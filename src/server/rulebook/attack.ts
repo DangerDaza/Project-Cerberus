@@ -51,7 +51,7 @@ import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type 
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
-import { attackCost, barelyWhy, cantripCost, critStep, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack } from "../../shared/rulebook-turn.ts";
+import { attackCost, ledCost, barelyWhy, cantripCost, critStep, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
@@ -60,8 +60,9 @@ import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
-import { OWN, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
+import { OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
+import { useFeature } from "./uses.ts";
 
 const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -84,9 +85,34 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   // A roll of it that was mended before a Reaction answered it is mended the same way as it is made again
   // (src/shared/rulebook-mend.ts): the die that was added is the one it was, and what it cost stays paid.
   const mended = opts.again?.mended;
-  if (!mended) return attackOnce(world, storyId, raw, opts);
+  if (!mended)
+    return world.db.transaction(() => {
+      if (!opts.again && !opts.chance) tellToStrike(world, storyId, raw, opts);
+      return attackOnce(world, storyId, raw, opts);
+    });
   const { made: _made, ...mend } = mended;
   return withMend(mend, {}, () => attackOnce(world, storyId, raw, opts));
+}
+
+/**
+ * A companion strikes when whoever it belongs to tells it to. An attack chosen for it is that word: when no strike is
+ * left, the first use of its holder's that has it strike is made before the blow, and costs them what it costs.
+ */
+function tellToStrike(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): void {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const turn = r.back === true ? null : turnLeftNow(world, storyId, id(r.personId));
+  if (!turn?.holder || turn.left.strikes > 0) return;
+  let why: UserError | undefined;
+  for (const order of strikeOrders(usesNow(world, storyId, turn.holder.id)?.cls)) {
+    try {
+      useFeature(world, storyId, { personId: turn.holder.id, ...order }, { writing: opts.writing });
+      return;
+    } catch (err) {
+      if (!(err instanceof UserError)) throw err;
+      why ??= err;
+    }
+  }
+  if (why) throw why;
 }
 
 function attackOnce(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): DiceRoll {
@@ -158,9 +184,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const runs = stance.ran.get(target.id)?.has(attacker.id) === true;
   const chance = opts.chance ?? (r.back !== true ? "" : runs ? `An Opportunity Attack, as ${target.name} turns to run.` : `${attacker.name} strikes back at once.`);
   const back = chance !== "";
-  const purse = purseNow(world, storyId, attacker.id);
+  // What goes with a companion's attack is its holder's: they have it, pay for it, and have it once a turn.
+  const keeper = (sheet.companion && world.getPerson(sheet.companion.of)) || attacker;
+  const led = keeper !== attacker;
+  const purse = purseNow(world, storyId, keeper.id);
   const ticks = Array.isArray(r.extras) ? r.extras.filter((x): x is string => typeof x === "string") : [];
-  const scene_ = { how: howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee"), bare: onSheet.name === UNARMED, props: propertiesOf(onSheet), mine: !back && (turn?.mine ?? true), used: hitsOf(world, storyId).used(attacker.id), opening: openingNow(world, storyId), name: onSheet.name, marks: lastingNow(world, storyId).filter((g) => g.by === attacker.id && g.personId === target.id).map((g) => g.what as string), flees: !!opts.chance || (back && runs) };
+  const scene_ = { how: howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee"), bare: onSheet.name === UNARMED, props: propertiesOf(onSheet), mine: !back && (turn?.mine ?? true), used: hitsOf(world, storyId).used(keeper.id), ...(led ? { companion: true } : {}), held: heldNow(world, storyId).find((h) => h.by === keeper.id && h.on.includes(target.id))?.spell ?? "", opening: openingNow(world, storyId), name: onSheet.name, marks: lastingNow(world, storyId).filter((g) => g.by === keeper.id && g.personId === target.id).map((g) => g.what as string), flees: !!opts.chance || (back && runs) };
   // A blow against somebody who just missed them, by something of a subclass of the world's own.
   const riposte = back && !opts.chance && !runs && purse ? ridersOf(purse.cls, purse.purse, scene_, ticks, ["riposte", "answer"]).riders[0] : undefined;
   if (back && !opts.chance && !runs && !riposte && !retaliates(classStateOf(sheet))) throw new UserError(`${attacker.name} has no Retaliation to strike back with.`, 409);
@@ -188,7 +217,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     const problem = missing(left, mine, costs);
     return problem ? { problem } : { costs, ...(left.quick ? { gives: { quick: false } } : {}) };
   };
-  const paid = charge(world, storyId, attacker, ({ left, mine }) => opts.chance || (back && runs) ? openingCost(left) : riposte?.x.when === "answer" ? strikeAtBlow(left, lastStriker(linesNow(world, storyId)), attacker.id, target.id, riposte.x.follows !== undefined) : riposte ? strikeAtMiss(left, target.id) : back ? strikeBack(left, target.id) : trueStrike ? asCantrip({ left, mine }) : attackCost(left, mine, sheet, onSheet, target.id));
+  const paid = charge(world, storyId, attacker, ({ left, mine, holder }) => opts.chance || (back && runs) ? openingCost(left) : riposte?.x.when === "answer" ? strikeAtBlow(left, lastStriker(linesNow(world, storyId)), attacker.id, target.id, riposte.x.follows !== undefined) : riposte ? strikeAtMiss(left, target.id) : back ? strikeBack(left, target.id) : holder ? ledCost(left, holder.name) : trueStrike ? asCantrip({ left, mine }) : attackCost(left, mine, sheet, onSheet, target.id));
 
   const how = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
   // What was used this turn already, and who attacks recklessly (docs/rulebook.md R60).
@@ -581,7 +610,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const further = riders.reduce((n, x) => n + (thrown.hit ? (x.x.attacks ?? 0) : 0), 0);
   if (further > 0 && paid.spends) paid.spends = { ...paid.spends, gives: { ...paid.spends.gives, attacks: (paid.spends.gives?.attacks ?? 0) + further } };
   const spent = riders.flatMap((x) => (x.cost ? [x.cost] : []));
-  const own_: OwnDone[] = riders.length > 0 ? [{ personId: attacker.id, who: attacker.name, spent, ...(riders.some((x) => x.spared) ? { spared: true as const } : {}), done }] : [];
+  const own_: OwnDone[] = riders.length > 0 ? [{ personId: keeper.id, who: keeper.name, spent, ...(riders.some((x) => x.spared) ? { spared: true as const } : {}), done }] : [];
   const ownSays = done.map((d) => d.says).filter((x) => x !== "").join(" ");
 
   // Hurt while concentrating on a spell: a saving throw to keep it, in the same line.

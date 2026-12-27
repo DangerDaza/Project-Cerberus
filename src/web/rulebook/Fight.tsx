@@ -148,7 +148,10 @@ function FightStart({
   fill: (() => Promise<OpponentsFilled>) | undefined;
   onClose: () => void;
 }) {
-  const alive = standing.filter((s) => s.standing.state !== "dead");
+  const living = standing.filter((s) => s.standing.state !== "dead");
+  /** Whose companion somebody is, when that person is here as well: they act in that one's turn, and come with them. */
+  const holderOf = (s: StandingView): StandingView | undefined => living.find((x) => x.personId === sheets[s.personId]?.companion?.of);
+  const alive = living.filter((s) => !holderOf(s));
   const [chosen, setChosen] = useState<Record<number, Chosen>>({});
   const of = (s: StandingView): Chosen => chosen[s.personId] ?? { inIt: true, side: s.own ? "with" : sideGuess(sheets[s.personId], last[s.personId]), surprised: false };
   const set = (s: StandingView, change: Partial<Chosen>): void => setChosen((c) => ({ ...c, [s.personId]: { ...of(s), ...change } }));
@@ -208,6 +211,16 @@ function FightStart({
           );
         })}
       </div>
+      {living.map((s) => {
+        const holder = holderOf(s);
+        return (
+          holder && (
+            <p key={s.personId} className="fine" data-fight-led={s.name}>
+              {s.name} comes with {holder.name} and acts in the same turn.
+            </p>
+          )
+        );
+      })}
       <div className="row">
         <Button look="primary" type="submit" disabled={working || fighters.length < 2}>
           Roll Initiative

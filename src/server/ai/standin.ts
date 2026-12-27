@@ -675,7 +675,7 @@ export function standinTalk(req: AiRequest): string {
  * few words: "behind the cart" moves the one whose turn it is into half cover,
  * "first aid" to NAME asks for Medicine, "potion" gives NAME one the player's
  * character carries, "strike NAME" attacks with their first attack, "help NAME"
- * makes NAME's next blow easier, "guard" guards. Anything else is only seen.
+ * makes NAME's next blow easier, "guard" guards, "I send" has a companion move. Anything else is only seen.
  */
 export function standinTell(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
@@ -702,7 +702,9 @@ export function standinTell(req: AiRequest): string {
     answer.uses = "action";
   }
   else if (said.includes("guard")) answer.guard = [turn];
-  return JSON.stringify(answer);
+  // Whoever acts in the same turn is the one who moves when they are sent.
+  const sent = said.startsWith("i send ") ? /write "mover": "([^"]+)"/.exec(text)?.[1] : undefined;
+  return JSON.stringify(sent ? { ...answer, mover: sent, where: where.map((w) => ({ ...w, who: sent })) } : answer);
 }
 
 /** The fight told in short: how it ended, and who stands how. */

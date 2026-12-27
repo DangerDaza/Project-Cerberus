@@ -9,14 +9,14 @@ import { UNARMED, attacksOf, damageWords, howOf, type AttackRequest } from "../.
 import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
-import { OUTCOMES, TALK_MOST, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
+import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
 import { attackCost, cantripCost, feetLeft, isLong, lastStriker, missing, spellCost, strikeAtBlow, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
 import { plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
-import { OWN, SPARE, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
+import { OWN, SPARE, strikeOrders, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { givenWords, lastingAmount, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { giftTick, giftsLeft, strikeTicks } from "../../shared/rulebook-strikes.ts";
@@ -111,6 +111,8 @@ export function FightScreen({
   const [working, setWorking] = useState<"" | "move" | "talk" | "tell" | "finish">("");
   const [line, setLine] = useState("");
   const [attackName, setAttackName] = useState("");
+  /** The companion whose attack was pressed, or 0 for whoever has the turn. */
+  const [petId, setPetId] = useState(0);
   /** Push, Sap or Slow in place of the weapon's own mastery: a Fighter's Tactical Master. */
   const [swap, setSwap] = useState("");
   const [thrown, setThrown] = useState(false);
@@ -183,6 +185,7 @@ export function FightScreen({
     setPicked([]);
     setSpellName("");
     setAttackName("");
+    setPetId(0);
     setThrown(false);
     setExtras({});
     setKinds({});
@@ -308,16 +311,25 @@ export function FightScreen({
     return "problem" in cost ? cost.problem : "";
   };
   const strikes = attacks.filter((a) => !cannot(a));
-  const attack = strikes.find((a) => a.name === attackName) ?? strikes[0] ?? attacks[0]!;
+  const usesOfTurn = (book.uses ?? []).find((u) => u.personId === fight.turn);
+  /** Who acts in this turn beside whoever has it, and why they cannot strike now, if they cannot: a strike left, or a word of their holder's that is still to be had. */
+  const orders = strikeOrders(classStateOf(sheet)).flatMap((o) => usesOfTurn?.actions.filter((a) => a.id === o.action) ?? []);
+  const pets = ledBy(fight, fight.turn)
+    .filter((f) => up(f.personId))
+    .map((f) => ({ f, sheet: book.sheets[f.personId] ?? plainSheet(), left: leftOf(f.personId), why: leftOf(f.personId).strikes > 0 || orders.some((a) => a.why === "") ? "" : (orders[0]?.why ?? "Nothing tells it to strike.") }));
+  const ready = pets.filter((p) => p.why === "");
+  const pet = ready.find((p) => p.f.personId === petId) ?? (strikes.length === 0 ? ready[0] : undefined);
+  const armed = pet ? attacksOf(pet.sheet) : strikes;
+  const attack = armed.find((a) => a.name === attackName) ?? armed[0] ?? attacks[0]!;
+  const blowSheet = pet?.sheet ?? sheet;
+  const how = howOf(attack, thrown ? "ranged" : "melee");
   const spent = left.actions <= 0 && left.attacks <= 0;
   const feet = feetLeft(left, Math.max(0, vitalsOf(sheet).speed + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed") - slowedBy(stance, fight.turn)));
   /** Cleave gives one attack more, and never at who was just hit. */
-  const reaches = (a: (typeof attacks)[number], target: number): boolean => !("problem" in attackCost(left, true, sheet, a, target));
-  const how = howOf(attack, thrown ? "ranged" : "melee");
+  const reaches = (a: (typeof attacks)[number], target: number): boolean => !!pet || !("problem" in attackCost(left, true, sheet, a, target));
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
-  const usesOfTurn = (book.uses ?? []).find((u) => u.personId === fight.turn);
-  const ofOwn = ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [], opening: fight.round === 1 }).filter((t) => !isAnswer(t.when));
-  const ticks = [...strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, ...casterScene(caster), gifts: giftsLeft(usesOfTurn) }), ...ofOwn];
+  const ofOwn = ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [], opening: fight.round === 1, held: caster?.holding ?? "", ...(pet ? { companion: true } : {}) }).filter((t) => !isAnswer(t.when));
+  const ticks = [...(pet ? [] : strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, ...casterScene(caster), gifts: giftsLeft(usesOfTurn) })), ...ofOwn];
   const ticked = ticks.filter((t) => extras[t.id] ?? t.start);
   const kindOf = (t: { id: string; kinds?: readonly string[] }): string => kinds[t.id] ?? t.kinds?.[0] ?? "";
   const swings = ofOwn.some((t) => t.second && ticked.includes(t));
@@ -420,7 +432,7 @@ export function FightScreen({
       if (f.personId === fight.turn || dead(f.personId) || (move === "attack" && f.side === "with") || !reaches(attack, f.personId)) return undefined;
       return () =>
         void act("move", () =>
-          actions.attack({ personId: fight.turn, targetId: f.personId, attack: attack.name, how, extras: ticked.map((t) => (t.kinds ? `${t.id}:${kindOf(t)}` : t.id)), ...secondOf(f.personId), ...(swap ? { mastery: swap } : {}) }),
+          actions.attack({ personId: pet?.f.personId ?? fight.turn, targetId: f.personId, attack: attack.name, how, extras: ticked.map((t) => (t.kinds ? `${t.id}:${kindOf(t)}` : t.id)), ...secondOf(f.personId), ...(swap ? { mastery: swap } : {}) }),
         ).then((ok) => {
           if (ok) setMove(null);
         });
@@ -447,7 +459,7 @@ export function FightScreen({
   /** Whose moves are being chosen, or the player's own character meanwhile: whom they stand beside is on the cards, since moving away has a price. */
   const whom = mine ? now : own;
   const beside = (whom && stance.near.get(whom.personId)) ?? new Set<number>();
-  const team = fight.fighters.filter((f) => f.side === "with" && !f.own && up(f.personId));
+  const team = fight.fighters.filter((f) => f.side === "with" && !f.own && f.of === undefined && up(f.personId));
   const card = (f: Fighter): ReactNode => {
     const s = stands(f.personId);
     const press = aim(f);
@@ -538,7 +550,10 @@ export function FightScreen({
     if (move === "cast") return "Which spell?";
     if (left.attacks > 0) return `${left.attacks === 1 ? "One more attack" : `${left.attacks} more attacks`} this turn. Press whom to attack.`;
     if (left.strikes > 0) return `${left.strikes === 1 ? "One Unarmed Strike" : `${left.strikes} Unarmed Strikes`} left. Press whom to strike.`;
+    const told = pets.find((p) => p.left.strikes > 0);
+    if (told) return `${told.f.name} has ${told.left.strikes === 1 ? "a strike" : `${told.left.strikes} strikes`} left. Press whom to attack.`;
     if (spent && left.cleave && !left.cleaved && strikes.length > 0) return "Cleave: one more attack, at somebody beside who you hit.";
+    if (spent && strikes.length === 0 && ready[0]) return `The action is used. ${ready[0].f.name} can still strike.`;
     if (spent) return strikes.length > 0 ? `The action is used. One more attack with ${attack.name} is there.` : "The action is used. End the turn, or do what is left of it.";
     if (acted) return "End the turn, or do something more with it.";
     return now?.own ? "What do you do?" : "Choose for them, or let them decide.";
@@ -614,7 +629,7 @@ export function FightScreen({
     if (!canMove) return <div className="fight-moves">{endTurn(true)}</div>;
     return (
       <div className="fight-moves">
-        <Button look={spent || (move !== null && move !== "attack") ? undefined : "primary"} disabled={held || strikes.length === 0} aria-pressed={move === "attack"} onClick={pressed("attack")}>
+        <Button look={spent || (move !== null && move !== "attack") ? undefined : "primary"} disabled={held || (strikes.length === 0 && ready.length === 0)} aria-pressed={move === "attack"} onClick={pressed("attack")}>
           Attack
         </Button>
         {spells.length > 0 && (
@@ -643,7 +658,7 @@ export function FightScreen({
       return (
         <div className="fight-choices" role="group" aria-label="With what">
           {attacks.map((a) => (
-            <button key={a.name} type="button" className="fight-choice" disabled={!strikes.includes(a)} title={cannot(a)} aria-pressed={a === attack} onClick={() => setAttackName(a.name)}>
+            <button key={a.name} type="button" className="fight-choice" disabled={!strikes.includes(a)} title={cannot(a)} aria-pressed={!pet && a === attack} onClick={() => { setAttackName(a.name); setPetId(0); }}>
               <b>{a.name}</b>
               <span>
                 {signed(a.bonus)} to hit, {damageWords(a.damage)}
@@ -651,6 +666,18 @@ export function FightScreen({
               </span>
             </button>
           ))}
+          {pets.flatMap((p) =>
+            attacksOf(p.sheet).map((a) => (
+              <button key={`${p.f.personId}/${a.name}`} type="button" className="fight-choice" disabled={p.why !== ""} title={p.why} aria-pressed={p === pet && a === attack} onClick={() => { setAttackName(a.name); setPetId(p.f.personId); }} data-companion-attack={p.f.name}>
+                <b>
+                  {p.f.name}: {a.name}
+                </b>
+                <span>
+                  {signed(a.bonus)} to hit, {damageWords(a.damage)}
+                </span>
+              </button>
+            )),
+          )}
           {attack.reach === "either" && (
             <button type="button" className="fight-choice" aria-pressed={thrown} onClick={() => setThrown(!thrown)}>
               <b>From a distance</b>
@@ -684,12 +711,12 @@ export function FightScreen({
               ))}
             </select>
           )}
-          {canSwap(sheet) &&
-            masteryOf(sheet, attack) &&
+          {canSwap(blowSheet) &&
+            masteryOf(blowSheet, attack) &&
             SWAPS.map((m) => (
               <button key={m} type="button" className="fight-choice" aria-pressed={swap === m} onClick={() => setSwap(swap === m ? "" : m)}>
                 <b>{m}</b>
-                <span>Instead of {masteryOf(sheet, attack)}</span>
+                <span>Instead of {masteryOf(blowSheet, attack)}</span>
               </button>
             ))}
           <button type="button" className="fight-choice fight-choice-more" onClick={() => setMove("attack-form")}>

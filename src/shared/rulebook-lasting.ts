@@ -5,6 +5,8 @@
 // the spell it hangs on being let go, whoever did it going down, and a line that lifts it (a saving throw made again
 // that succeeds, a Paladin's hands).
 
+import { turnTakers } from "./rulebook-fight.ts";
+
 /** The rule book's conditions, by the key the app knows each by, and what is no condition but lasts all the same. */
 export const GIVEN_CONDITIONS = ["blinded", "charmed", "deafened", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "poisoned", "prone", "restrained", "stunned", "unconscious"] as const;
 export const GIVEN_IDS = [
@@ -138,7 +140,7 @@ interface Blow {
 export interface LastingLine extends Blow {
   gives?: readonly Given[];
   lifts?: readonly Lift[];
-  fight?: { type: string; turn?: number; round?: number; next?: string; over?: boolean };
+  fight?: { type: string; turn?: number; round?: number; next?: string; over?: boolean; personId?: number; fighters?: readonly { personId: number; of?: number }[]; fighter?: { personId: number; of?: number } };
   attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean };
   cast?: { personId: number; concentration?: boolean; how?: string; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
   use?: { personId?: number; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[] }[] };
@@ -187,7 +189,7 @@ const lifted = (g: Given, x: Lift): boolean => g.personId === x.personId && (x.w
 /** Everything given in a fight that still lasts, the oldest first. */
 export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
   let on: Kept[] = [];
-  let turn: number | undefined;
+  const takers = turnTakers();
   let round = 1;
   // Without a fight there are no turns for anything to end with: what a line did there is for the story to tell.
   let fighting = false;
@@ -197,20 +199,21 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
     if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = [];
     if (f?.type === "start") fighting = true;
     if (f?.type === "end" || (f?.type === "leave" && f.over)) fighting = false;
-    if (f?.turn !== undefined && (f.type === "start" || f.type === "turn" || (f.type === "leave" && f.next !== ""))) {
-      turn = f.turn;
+    // Whoever's turn begins, and the companions who act in it.
+    const turn = takers(f);
+    if (f && turn.length > 0) {
       round = f.type === "start" ? 1 : (f.round ?? round);
       on = on.filter((g) => {
         const whose = g.until === "their-start" || g.until === "their-end" ? g.personId : g.by;
         // Whoever is Prone gets up as their own turn begins, as the app has everyone do; unless a spell holds them down.
-        if (g.what === "prone" && g.personId === turn && !g.spell && !g.save) return false;
+        if (g.what === "prone" && turn.includes(g.personId) && !g.spell && !g.save) return false;
         if (g.until === "fight") return true;
         // Ten rounds on, as the turn of whoever did it comes round; a round later when they are no longer there to have one.
-        if (g.until === "minute") return !(round > g.round + MINUTE_ROUNDS || (round === g.round + MINUTE_ROUNDS && whose === turn));
+        if (g.until === "minute") return !(round > g.round + MINUTE_ROUNDS || (round === g.round + MINUTE_ROUNDS && turn.includes(whose)));
         if (g.until === "turn") return false;
-        if (g.until === "start" || g.until === "their-start") return whose !== turn;
+        if (g.until === "start" || g.until === "their-start") return !turn.includes(whose);
         if (g.begun) return false;
-        if (whose === turn) g.begun = true;
+        if (turn.includes(whose)) g.begun = true;
         return true;
       });
     }

@@ -4,6 +4,7 @@
 // Everything of it that is named beside the book's own things begins with "own-", so that nothing of a file can stand
 // in for something the book has: a count called "rage" in a file is "own-rage" here.
 
+import { plainName } from "./rulebook-held.ts";
 import type { Mender } from "./rulebook-mend.ts";
 import { type ActionDef, type Ask, type ClassState, type Resource, type SaveAsk, type UseEffect, type UseInput, type UseNow, type UsePerson, type UsesView } from "./rulebook-classes.ts";
 import { BEGUN, DID, SPARED, TURNED } from "./rulebook-hits.ts";
@@ -13,7 +14,7 @@ import type { DamagePart } from "./rulebook-attack.ts";
 import type { DamageType } from "./rulebook-full.ts";
 import type { Given } from "./rulebook-lasting.ts";
 import type { Apart } from "./rulebook-tell.ts";
-import { numOf, type Away, type Beside, type Dice, type NumState, type OwnSubclass, type Price, type SubAfter, type SubBack, type SubWay, type SubCheck, type SubFeature, type SubGives, type SubHit, type SubSave, type SubStrike, type SubState, type SubUse, type Takes } from "./rulebook-subclass.ts";
+import { numOf, type Away, type Beside, type Dice, type NumState, type OwnSubclass, type Price, type SubAfter, type SubBack, type SubWay, type SubCheck, type SubFeature, type SubGives, type SubHit, type SubSave, type SubStrike, type Order, type SubState, type SubUse, type Takes } from "./rulebook-subclass.ts";
 
 export const OWN = "own-";
 /** Whether the free die is taken first and not only when none is left. */
@@ -390,6 +391,24 @@ export function ownActions(s: ClassState, now: UseNow, auto = false): ActionDef[
   return out;
 }
 
+const ORDER_NAMES: Readonly<Record<Order, string>> = { strike: "Strike", dash: "Run (Dash)", disengage: "Slip away (Disengage)", dodge: "Guard itself (Dodge)", help: "Help" };
+/** What a companion can be told now. Help names whom it helps. */
+const ordersOf = (x: SubUse, now: UseNow): { id: string; name: string }[] =>
+  (x.commands?.acts ?? []).flatMap((act) =>
+    act === "help" ? now.people.filter((p) => p.personId !== now.companion?.personId && !p.down).map((p) => ({ id: `help-${p.personId}`, name: `Help ${p.name}` })) : [{ id: act, name: ORDER_NAMES[act] }],
+  );
+/** The names of the companions a use can call, those their level gives. */
+const callable = (s: Of, x: SubUse): { id: string; name: string }[] => gather(s, (f) => f.companions).flatMap(({ x: c }) => (x.brings?.includes(c.id) ? [{ id: c.id, name: c.name }] : []));
+
+/** The uses that have a companion strike, and what is chosen for each: first the one that leaves its holder's attacks alone. */
+export const strikeOrders = (s: Of | null | undefined): { action: string; choice?: string }[] =>
+  s
+    ? gather(s, (f) => f.uses)
+        .filter(({ x }) => x.commands?.acts.includes("strike"))
+        .sort((a, b) => Number(a.x.takes === "attack") - Number(b.x.takes === "attack"))
+        .map(({ x }) => ({ action: `${OWN}${x.id}`, ...(x.commands!.acts.length > 1 ? { choice: "strike" } : {}) }))
+    : [];
+
 /** What a use divides when no die decides it, so that the player can say who gets how much. */
 const fixedShare = (s: Of, x: SubUse): number => {
   if (!x.share || !x.roll) return 0;
@@ -408,6 +427,8 @@ function slotsBack(x: SubUse, now: UseNow): UseNow["slots"] {
 function asksOf(s: Of, x: SubUse, now: UseNow): Ask[] {
   const fixed = fixedShare(s, x);
   const asks: Ask[] = [];
+  if (x.brings && callable(s, x).length > 1) asks.push({ kind: "choice", label: "Who comes", options: callable(s, x) });
+  if (x.commands && ordersOf(x, now).length > 1) asks.push({ kind: "choice", label: "What it is to do", options: ordersOf(x, now) });
   const who = x.who ?? "self";
   if (x.share && fixed) asks.push({ kind: "share", label: x.does === "heal" ? "Hit Points for each" : "Temporary Hit Points for each", total: fixed });
   else if (who === "many") asks.push({ kind: "targets", label: "Who it is used on" });
@@ -465,7 +486,23 @@ function followed(own: OwnSubclass, x: { id: string; follows: string }, used: re
   return times(first) > times(`${OWN}${x.id}`);
 }
 
+/** Why nothing can be done with a companion now, or nothing. */
+function companionBlocks(s: Of, x: SubUse, now: UseNow): string {
+  const c = now.companion;
+  if ((x.brings || x.wakes) && now.fight) return "It takes longer than a fight leaves them. It is for before one, or after.";
+  if (x.brings) return callable(s, x).length > 0 ? "" : "None of them comes at their level.";
+  if (x.wakes) return !c ? "No companion of theirs is here." : c.dead ? "" : `${c.name} has not fallen.`;
+  if (!x.commands) return "";
+  if (!c) return "No companion of theirs is here.";
+  if (!c.up) return `${c.name} is down.`;
+  if (now.fight && !now.fight.mine) return "Their companion acts in their own turn.";
+  // Its action went on what it was told first: one thing a turn, and one more for whoever can have it use its Bonus Action.
+  return !now.fight ? "" : x.commands.bonus ? (c.quick ? `${c.name} has used its Bonus Action this turn.` : "") : c.told ? `${c.name} has done this turn what it was told.` : "";
+}
+
 function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): string {
+  const waits = companionBlocks(s, x, now);
+  if (waits) return waits;
   if (x.answers && !now.people.some((p) => answered(x, p, now))) {
     if ((x.who ?? "self") !== "self") return "Nobody it could be used on has just been hurt that way.";
     return now.blow ? (x.foe?.kinds ? "What hurt them did no damage of that kind." : "What hurt them was no melee attack.") : "Nothing has just hurt them.";
@@ -512,6 +549,11 @@ function backOf(s: Of, own: OwnSubclass, back: SubBack, now: UseNow, times: numb
 
 function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: Paid, input: UseInput, roll: (sides: number) => number): ReturnType<ActionDef["run"]> {
   const n = numbersOf(s);
+  const beast = now.companion;
+  const comes = x.brings ? (callable(s, x).length > 1 ? callable(s, x).find((c) => c.id === input.choice) : callable(s, x)[0]) : undefined;
+  if (x.brings && !comes) return { problem: "Say who comes." };
+  const told = x.commands ? (ordersOf(x, now).length > 1 ? ordersOf(x, now).find((o) => o.id === input.choice) : ordersOf(x, now)[0]) : undefined;
+  if (x.commands && !told) return { problem: "Say what it is to do." };
   const find = (id: number | undefined): UsePerson | undefined => now.people.find((p) => p.personId === id);
   const self = find(now.personId)!;
   const who = x.who ?? "self";
@@ -548,6 +590,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   const total = drawn !== undefined ? drawn : part && !waits ? Math.max(0, sum(dice) + part.plus) * (x.roll!.times ?? 1) : 0;
   const kind = x.kinds ? (x.kinds.find((k) => k === (struck ? struck.kind : input.choice)) ?? x.kinds[0]!) : "";
   const effects: UseEffect[] = [];
+  if (x.wakes && beast) effects.push({ type: "stand", target: beast.personId, amount: find(beast.personId)?.max ?? 1 });
   const saves: SaveAsk[] = [];
   const gives: Given[] = [];
   const away: Apart[] = [];
@@ -596,6 +639,11 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   const returned = x.slotBack === undefined ? undefined : slotsBack(x, now).find((y) => slotId(y) === input.choice);
   if (x.slotBack !== undefined && !returned) return { problem: "Say which spent spell slot comes back." };
   const row = chosen ?? (x.table ? rowOf(x, total)! : null);
+  line = line.replaceAll("{companion}", comes?.name ?? beast?.name ?? "their companion");
+  const act = told ? ((told.id.startsWith("help-") ? "help" : told.id) as Order) : undefined;
+  const helped = act === "help" ? find(Number(told!.id.slice("help-".length))) : undefined;
+  if (act && beast) line = `${line}${{ strike: "", dash: ` ${beast.name} runs.`, disengage: ` ${beast.name} moves with care, and gives nobody an opening.`, dodge: ` ${beast.name} guards itself.`, help: ` ${beast.name} helps ${helped?.name ?? ""}.` }[act]}`;
+  const order = act && beast ? { personId: beast.personId, who: beast.name, act, ...(helped ? { helps: helped.personId } : {}), ...(x.commands!.bonus ? { own: true as const } : {}), ...(act === "strike" ? { strikes: Math.max(1, numOf(x.commands!.strikes ?? 1, n)) } : {}) } : undefined;
   if (row) line = `${line} ${named(row.says, now.who, targets[0]!.name)}`;
   const lifts = x.lifts ? (x.lifts.all ? x.lifts.what : x.lifts.what.filter((w) => w === input.choice)) : [];
   const foe = x.foe && now.blow && now.blow.by !== null ? { target: now.blow.by, name: now.blow.byName } : null;
@@ -618,6 +666,8 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
     ...(gives.length > 0 ? { given: gives } : {}),
     ...(away.length > 0 ? { away: [...new Map(away.map((a) => [a.personId, a])).values()] } : {}),
     ...(orders ? { orders } : {}),
+    ...(comes ? { brings: comes.id } : {}),
+    ...(order ? { order } : {}),
     ...(foe ? { foe: { target: foe.target, ...(x.foe!.back ? { back: x.foe!.back } : {}), ...(x.foe!.save ? { save: { target: foe.target, ability: x.foe!.save.ability, dc: dcOf(s, x.foe!.save), fail: x.foe!.save.fail, pass: x.foe!.save.pass } } : {}), ...(x.foe!.save && !x.foe!.back ? { guards: true as const } : {}) } } : {}),
     effects,
     saves,
@@ -659,17 +709,23 @@ export interface OwnScene {
   ticked?: readonly string[];
   /** What they have done to the target that still lasts. */
   marks?: readonly string[];
+  /** The spell they keep on the target, or "" for none. Left out: it is not known. */
+  held?: string;
   /** It is an Opportunity Attack. */
   flees?: boolean;
+  /** Their companion makes it: only what names its attack goes with it. */
+  companion?: boolean;
 }
 
 /** What of a subclass goes with an Opportunity Attack by itself. */
 export const ownFlees = (s: ClassState | null, on: readonly string[]): string[] => (s && ownOf(s) ? gather(s, (f) => f.hits).flatMap(({ x }) => (x.flees && there(s, on, x) ? [`${OWN}${x.id}`] : [])) : []);
 
 const goesWith = (s: Of, x: SubHit, scene: OwnScene): boolean =>
+  (!scene.companion || x.names !== undefined) &&
   (!x.ticks || !scene.ticked || x.ticks.some((t) => scene.ticked!.some((y) => y.split(":")[0] === t))) &&
   (!x.names || x.names.some((n) => n.toLowerCase() === scene.name?.toLowerCase())) &&
   (!x.marks || !scene.marks || scene.marks.includes(x.marks)) &&
+  (!x.holds || scene.held === undefined || plainName(scene.held).toLowerCase() === plainName(x.holds).toLowerCase()) &&
   (!x.flees || scene.flees === true) &&
   (!x.follows || followed(ownOf(s)!, { id: x.id, follows: x.follows }, scene.used, true));
 

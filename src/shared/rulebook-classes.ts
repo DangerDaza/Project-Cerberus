@@ -19,7 +19,7 @@
 
 import { bornMissing, dragonOf, giftOf, type Born, type GiantGift } from "./rulebook-born.ts";
 import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
-import type { Apart } from "./rulebook-tell.ts";
+import type { Apart, CompanionOrder } from "./rulebook-tell.ts";
 import type { Ability } from "./rulebook.ts";
 import { ABILITIES, ABILITY_NAME, SKILLS, abilityModifier } from "./rulebook-play.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
@@ -960,6 +960,8 @@ export interface UseRoll {
   drew?: { from: string; n: number; all?: true };
   /** It threw the Bardic Inspiration die this person held, which is gone (rulebook-mend.ts). */
   dieOf?: number;
+  /** What their companion was told to do with it. */
+  order?: CompanionOrder;
   /** A Bard's inspiring: who holds the Bardic Inspiration die now, and what the story's clock read (rulebook-mend.ts). */
   inspires?: Inspires;
   /** The numbers and what is left to do, for the player's screen only. */
@@ -1108,6 +1110,8 @@ export interface UseNow {
   fell?: boolean;
   /** Set while they are in a fight: whether they have moved this turn, whether they are behind enough to hide, and what they have done since the turn that is on began. */
   fight?: { moved: boolean; covered: boolean; mine: boolean; done?: TurnDone };
+  /** The companion of theirs that is in the scene: a subclass of the world's own gave it to them. */
+  companion?: { personId: number; name: string; id: string; up: boolean; dead: boolean; /** What it did this turn already: what it was told to do, and what it did with its Bonus Action. */ told: boolean; quick: boolean };
   /** The app holds the hit this answers, and makes the attack again with the answer in it (src/shared/rulebook-answers.ts): nothing is typed in and nothing is given back here. */
   answering?: true;
 }
@@ -1216,6 +1220,10 @@ export interface UseOutcome {
   turn?: { dash?: true; feet?: number; gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean } };
   /** Somebody else makes one attack at once, with these dice on its damage. */
   orders?: { ally: number; target: number; dice: { count: number; sides: number; plus: number }; source: string };
+  /** The companion that comes to them with it, by its id in the subclass. */
+  brings?: string;
+  /** What their companion does on their word. */
+  order?: CompanionOrder & { strikes?: number };
   /** Whose Bardic Inspiration die it threw, which is gone. */
   dieOf?: number;
   /** Whose Reaction it takes, when that is not the one who uses it. */

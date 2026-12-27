@@ -142,7 +142,7 @@ export interface TellRoll {
 }
 
 /** The whole answer: the first half, the roll it needs, and what it takes of the turn. */
-export type Told = Outcome & { roll: TellRoll | null; uses: "none" | "action" | "bonus"; feet: number; dash: boolean; near: number[] | null; slips: boolean };
+export type Told = Outcome & { roll: TellRoll | null; uses: "none" | "action" | "bonus"; feet: number; dash: boolean; near: number[] | null; slips: boolean; /** Who it is that moves, when the answer names somebody. */ mover?: number };
 
 const SAYS_MOST = 600;
 const DOES_MOST = 3;
@@ -260,5 +260,6 @@ export function readTell(answer: string, people: readonly { personId: number; na
   const feet = typeof raw.feet === "number" && Number.isFinite(raw.feet) ? Math.min(500, Math.max(0, Math.round(raw.feet))) : 0;
   // Left out, it is not known who they are still beside: near is null, and they have left everyone.
   const near = Array.isArray(raw.near) ? raw.near.map(named).filter((x): x is number => x !== undefined) : null;
-  return { ...first, roll, uses, feet, dash, near, slips };
+  const mover = named(raw.mover);
+  return { ...first, roll, uses, feet, dash, near, slips, ...(mover === undefined ? {} : { mover }) };
 }

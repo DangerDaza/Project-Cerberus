@@ -55,6 +55,7 @@ import { hitsOf } from "./hits.ts";
 import { beginRoll, d20Of, dieOf, noTape, writeRoll } from "./dice.ts";
 import { blowOn, type Blow } from "./blow.ts";
 import { heldNow as spellsHeld, holdCheck, spellEvents } from "./hold.ts";
+import { bringCompanion, companionNow } from "./companion.ts";
 import { playViewLevels } from "./levels.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { bookPartRest } from "./rest.ts";
@@ -114,9 +115,19 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), taken: blow.event.taken, kind: blow.event.kind, ...(blow.how ? { how: blow.how } : {}) } } : {}),
     ...(turn && hitsOf(world, storyId).used(person.id).includes(SPARED) ? { spared: true } : {}),
     ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters", mine: turn.mine, done: turnDone(lines, person.id) ?? { hits: [], used: [] } }, used: hitsOf(world, storyId).used(person.id).filter((id) => id.startsWith(OWN)) } : {}),
+    ...companionOf(world, storyId, person.id, events),
     casts: castsNow(world, storyId, person.id, turn !== null, lines),
     kept: keptDice(world, storyId, person.id),
   };
+}
+
+/** The companion someone has with them, for what is told it: how it stands, and what it did this turn. */
+function companionOf(world: WorldDb, storyId: number, holderId: number, events: readonly BookEvent[]): Pick<UseNow, "companion"> {
+  const c = companionNow(world, storyId, holderId);
+  if (!c) return {};
+  const state = standingOf(events, c.personId, vitalsOf(sheetOf(world, c.personId)).hpMax).state;
+  const left = turnLeftNow(world, storyId, c.personId)?.left;
+  return { companion: { ...c, up: state === "up", dead: state === "dead", told: left ? left.actions <= 0 : false, quick: left ? !left.bonus : false } };
 }
 
 /** The class features of everyone in the scene who has any to use or to count, the player's own character first. */
@@ -199,12 +210,20 @@ function ordered(world: WorldDb, storyId: number, o: NonNullable<UseOutcome["ord
  * Use one feature of someone's class. It goes into the story as a dice line,
  * belongs to the next reply, and comes off with Undo like any other roll.
  */
-export function useFeature(
-  world: WorldDb,
-  storyId: number,
-  raw: unknown,
-  opts: { writing: boolean; /** It answers a hit the app holds (answer.ts). */ answering?: true; /** It happens by itself, because of the line before it. */ auto?: boolean },
-): DiceRoll {
+export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): DiceRoll {
+  // What it writes stands or falls together: a companion who comes with it, and the line that says so.
+  return world.db.transaction(() => useOnce(world, storyId, raw, opts));
+}
+
+interface UseOpts {
+  writing: boolean;
+  /** It answers a hit the app holds (answer.ts). */
+  answering?: true;
+  /** It happens by itself, because of the line before it. */
+  auto?: boolean;
+}
+
+function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): DiceRoll {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
   requireFull(world);
@@ -264,7 +283,7 @@ export function useFeature(
     const costs = late ? [] : costsOf(uses.cls, out.action, out.says, left, out.what);
     const feet = out.turn?.feet ?? 0;
     const problem = (out.action === "action-surge" || feet > 0) && !mine ? "It is not their turn yet." : feet > 0 && feetLeft(left, vitalsNow(world, storyId, person.id).speed) < feet ? `That takes ${feet} feet of movement, and they have less left.` : turnLacks(world, storyId, person.id, out.action, { left, mine }, costs);
-    return problem ? { problem } : { costs, ...(costs.includes("attack") ? { attacks: Math.max(attacksATurn(uses.cls.cls, uses.cls.level), ownAttacks(uses.cls)) } : {}), ...useGives(out.action, uses.cls.level, out.what ?? "", ownSteady(uses.cls)), ...(out.turn ?? {}) };
+    return problem ? { problem } : { costs, ...(costs.includes("attack") ? { attacks: Math.max(attacksATurn(uses.cls.cls, uses.cls.level), ownAttacks(uses.cls)) } : {}), ...useGives(out.action, uses.cls.level, out.what ?? "", ownSteady(uses.cls)), ...(out.turn ?? {}), ...(out.order ? { to: { personId: out.order.personId, ...(out.order.strikes ? { strikes: out.order.strikes } : {}), ...(out.order.act === "dash" ? { dash: true as const } : {}), ...(out.order.own ? { bonus: true as const } : {}) } } : {}) };
   });
 
   // The Reaction of whoever holds the die that is thrown, in place of anything of a turn of theirs.
@@ -321,6 +340,15 @@ export function useFeature(
     said.push(words ? words(after, max) : eventLine(event, stood));
     if (held) said.push(heldLine(held));
   };
+
+  // Whoever comes with it comes whole, however they were when they were last here.
+  if (out.brings) {
+    const came = bringCompanion(world, storyId, person, out.brings);
+    if (!inScene.includes(came.id)) inScene.push(came.id);
+    const before = stands(came.id);
+    const max = maxOf(came.id);
+    if (before.state !== "up" || before.hp < max) touch(came, { type: before.state === "dead" ? "revive" : "set", personId: came.id, who: came.name, hp: max, max }, () => "");
+  }
 
   for (const ask of [...out.saves, ...(out.foe?.save ? [out.foe.save] : [])]) {
     const target = world.getPerson(ask.target);
@@ -510,6 +538,7 @@ export function useFeature(
     ...(out.spared ? { spared: out.spared } : {}),
     ...(out.drew ? { drew: out.drew } : {}),
     ...(out.dieOf === undefined ? {} : { dieOf: out.dieOf }),
+    ...(out.order ? { order: { personId: out.order.personId, who: out.order.who, act: out.order.act, ...(out.order.helps === undefined ? {} : { helps: out.order.helps }), ...(out.order.own ? { own: true as const } : {}) } } : {}),
     // Who holds the Bardic Inspiration die now, and what the story's clock read: the hour it lasts is counted from there.
     ...(out.inspires ? { inspires: { ...out.inspires, since: scene.storyTime ?? "" } } : {}),
     ...(missed ? { turned: true as const } : {}),

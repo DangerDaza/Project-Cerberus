@@ -47,6 +47,7 @@ import {
   toolOf,
   withoutCheckTag,
   type CheckAsk,
+  type CompanionOf,
   type CheckInput,
   type RollLean,
   type CheckRoll,
@@ -65,6 +66,7 @@ import { drilledAt, swapProblem } from "../../shared/rulebook-mastery-swap.ts";
 import { FEATURES, featuresFor, readFeatures } from "../../shared/rulebook-features.ts";
 import { classKeyOf } from "../../shared/rulebook-classes.ts";
 import type { Drawn } from "../../shared/rulebook-answers.ts";
+import { companionSheet, readCompanion } from "../../shared/rulebook-companion.ts";
 import { playedSheet } from "../../shared/rulebook-played.ts";
 import type { OwnDone } from "../../shared/rulebook-subplay.ts";
 import { heldPicks } from "../../shared/rulebook-subpath.ts";
@@ -215,6 +217,8 @@ export function checkSheet(raw: unknown): Sheet {
   if (character.character) sheet.character = character.character;
   const size = CREATURE_SIZES.find((x) => x === r.size);
   if (size) sheet.size = size;
+  const companion = readCompanion(r.companion);
+  if (companion) sheet.companion = companion;
   const experience = readExperience(r.experience);
   if (experience.error) throw new UserError(experience.error);
   if (experience.experience !== null && experience.experience > 0) sheet.experience = experience.experience;
@@ -267,7 +271,18 @@ export function keptSheets(world: WorldDb): Record<number, Sheet> {
   for (const e of world.rules.open.list<Sheet>(SHEET)) {
     if (e.personId !== null) out[e.personId] = heldSheet(checkSheet(e.body), own, full, mine);
   }
+  for (const [id, sheet] of Object.entries(out)) if (sheet.companion) out[Number(id)] = grown(sheet, out[sheet.companion.of], full);
   return out;
+}
+
+/**
+ * A companion's sheet at the level its holder has now (rulebook-companion.ts). When its holder's sheet no longer gives
+ * it, or is another companion's, it stays as it was last written.
+ */
+function grown(sheet: Sheet, holder: Sheet | undefined, full: boolean): Sheet {
+  const c = sheet.companion;
+  if (!c || !holder || holder.companion) return sheet;
+  return companionSheet(playedSheet(holder, full), c.of, c.id) ?? sheet;
 }
 
 /** The sheet of everyone who has one, as it is played: with what they chose of their species worked into it. */
@@ -288,7 +303,11 @@ export function sheetOf(world: WorldDb, personId: number): Sheet {
 /** One person's sheet as it is kept, to be changed and saved again. */
 export function keptSheet(world: WorldDb, personId: number): Sheet {
   const entry = world.rules.open.list<Sheet>(SHEET, { personId }).at(-1);
-  return entry ? heldSheet(checkSheet(entry.body), () => ownSpecies(world), getSetting(world).mode === "full", () => ownSubclasses(world)) : plainSheet();
+  if (!entry) return plainSheet();
+  const full = getSetting(world).mode === "full";
+  const sheet = heldSheet(checkSheet(entry.body), () => ownSpecies(world), full, () => ownSubclasses(world));
+  const holder = sheet.companion && sheet.companion.of !== personId ? world.rules.open.list<Sheet>(SHEET, { personId: sheet.companion.of }).at(-1) : undefined;
+  return holder ? grown(sheet, heldSheet(checkSheet(holder.body), () => ownSpecies(world), full, () => ownSubclasses(world)), full) : sheet;
 }
 
 /**
@@ -314,10 +333,27 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown): Sheet 
   world.db.transaction(() => {
     const entries = world.rules.open.list<Sheet>(SHEET, { personId });
     const kept = entries.at(-1);
+    // Whose companion they are is not the page's to change, and one that does not know of it leaves it as it is.
+    if (kept?.body.companion && !sheet.companion) sheet.companion = kept.body.companion;
     if (kept) world.rules.open.setBody(kept.id, sheet);
     else world.rules.open.add({ kind: SHEET, personId, body: sheet });
   });
   return sheetOf(world, personId);
+}
+
+const links = new WeakMap<WorldDb, { at: number; links: ReadonlyMap<number, CompanionOf> }>();
+/** Everyone in the world who is somebody's companion, and whose. Read again only when something was written. */
+export function companionLinks(world: WorldDb): ReadonlyMap<number, CompanionOf> {
+  const at = world.db.version();
+  const kept = links.get(world);
+  if (kept?.at === at) return kept.links;
+  const found = new Map<number, CompanionOf>();
+  for (const e of world.rules.open.list<Sheet>(SHEET)) {
+    const link = e.personId === null ? undefined : readCompanion(e.body.companion);
+    if (link) found.set(e.personId!, link);
+  }
+  links.set(world, { at, links: found });
+  return found;
 }
 
 /** Takes a person's sheet away. They roll as someone average from then on. */

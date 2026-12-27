@@ -88,7 +88,7 @@ export async function talkInFight(app: AppDb, world: WorldDb, storyId: number, r
   const words = (id: number): string => inPlainWords(standing.find((s) => s.personId === id)?.words ?? "no longer here");
   const up = (id: number): boolean => standing.find((s) => s.personId === id)?.standing.state === "up";
   const beside = state.fighters
-    .filter((f) => f.side === "with" && !f.own && up(f.personId))
+    .filter((f) => f.side === "with" && !f.own && f.of === undefined && up(f.personId))
     .map((f) => ({ f, p: world.getPerson(f.personId) }))
     .map(({ f, p }) => ({ personId: f.personId, name: f.name, who: p?.summary ?? "", voice: p?.voice ?? "", samples: p?.sampleLines ?? "", refuses: p?.refuses ?? "", words: words(f.personId) }));
   if (beside.length === 0) throw new UserError("Nobody beside you can answer.", 409);
