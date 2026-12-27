@@ -61,9 +61,11 @@ test("a Druid takes a Wolf's form: the attack is the Wolf's Bite, no spell is ca
   await expect(uses.locator("[data-use-choice] option")).toHaveText(["Rat (CR 0)", "Riding Horse (CR 1/4)", "Spider (CR 0)", "Wolf (CR 1/4)"]);
   await uses.locator("[data-use-choice]").selectOption({ label: "Wolf (CR 1/4)" });
   await uses.locator("[data-use-go]").click();
+  await expect(uses).toHaveCount(0);
+  await features.click();
   await expect(uses.locator("[data-use-on]")).toHaveText("On now: Wild Shape (as a Wolf).");
   await expect(uses.locator('[data-counted="wild-shape"]')).toContainText("1 of 2");
-  await uses.getByRole("button", { name: "Close" }).first().click();
+  await closeOver(page);
   const taken = page.locator(".book-line").last();
   await expect(taken).toContainText("Sam Calloway takes the shape of a Beast: Wolf.");
   await expect(taken).toContainText("As a Wolf: Armor Class 12, Speed 40 feet. Attacks: Bite +4.");
@@ -89,8 +91,11 @@ test("a Druid takes a Wolf's form: the attack is the Wolf's Bite, no spell is ca
   await features.click();
   await uses.locator('[data-action="wild-shape-end"] .use-name').click();
   await uses.locator("[data-use-go]").click();
+  await expect(uses).toHaveCount(0);
+  await features.click();
+  await expect(uses.locator('[data-action="wild-shape"]')).toBeVisible();
   await expect(uses.locator("[data-use-on]")).toHaveCount(0);
-  await uses.getByRole("button", { name: "Close" }).first().click();
+  await closeOver(page);
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   await expect(attack.getByRole("group", { name: "With" }).locator("button")).toHaveText(["Quarterstaff+2, 1d6 Bludgeoning", "Unarmed Strike+2, 1 Bludgeoning"]);
   await closeOver(page);
