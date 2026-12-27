@@ -10,22 +10,21 @@ import { ABILITIES, ABILITY_NAME, signed, type RulebookPlay } from "../../shared
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import {
   CASTER_LEVEL_MAX,
-  PER_DAY_MOST,
   SLOTS_MOST,
   SLOT_LEVELS,
-  SPELLS_MOST,
   castCost,
   effectDice,
   effectWords,
   heldNumbers,
   type CastRequest,
   type Casting,
-  type SheetSpell,
   type SpellView,
 } from "../../shared/rulebook-spells.ts";
+import { perName } from "../../shared/rulebook-spell-list.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { api } from "../api.ts";
 import { Button, Field } from "../ui.tsx";
+import { SpellChooser } from "./SpellList.tsx";
 
 // ---- the Cast panel under the line you write on --------------------------------------
 
@@ -347,17 +346,16 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
 
 // ---- the spellcasting on a sheet -----------------------------------------------------
 
-const PER_NAME = (per: number): string => (per === 0 ? "With a spell slot" : per === -1 ? "At will" : `${per} a day`);
-
 /**
  * The spellcasting part of a sheet: the ability they cast with, their spell
  * slots, and their spells. `null` is a sheet of someone who casts nothing.
+ * `cls` is the name of the class the sheet was made as, when it has one: the
+ * page spells are chosen on opens at that class's own list.
  */
-export function SheetCasting({ casting, onChange }: { casting: Casting | null; onChange: (next: Casting | null) => void }) {
+export function SheetCasting({ casting, cls, onChange }: { casting: Casting | null; cls?: string; onChange: (next: Casting | null) => void }) {
   const [all, setAll] = useState<SpellEntry[] | null>(null);
-  const [name, setName] = useState("");
-  const [per, setPer] = useState(0);
-  const [problem, setProblem] = useState("");
+  // The page the spells are chosen on: every spell of the book as a list, over the sheet.
+  const [choosing, setChoosing] = useState(false);
 
   useEffect(() => {
     if (!casting || all) return;
@@ -391,19 +389,6 @@ export function SheetCasting({ casting, onChange }: { casting: Casting | null; o
 
   const set = (part: Partial<Casting>): void => onChange({ ...casting, ...part });
   const levelOf = (spellName: string): number | undefined => all?.find((e) => e.name.toLowerCase() === spellName.toLowerCase())?.level;
-  const key = (text: string): string => text.trim().toLowerCase().replace(/[\u2018\u2019]/g, "'");
-  function add(): void {
-    const wanted = key(name);
-    if (wanted === "") return;
-    const entry = all?.find((e) => key(e.name) === wanted);
-    if (!entry) return setProblem(`"${name.trim()}" is not a spell of the rule book.`);
-    if (casting!.spells.some((s) => key(s.name) === wanted)) return setProblem(`${entry.name} is on the sheet already.`);
-    if (casting!.spells.length >= SPELLS_MOST) return setProblem(`A sheet holds at most ${SPELLS_MOST} spells.`);
-    const spell: SheetSpell = { name: entry.name, per: entry.level === 0 ? 0 : per, asLevel: 0 };
-    set({ spells: [...casting!.spells, spell] });
-    setName("");
-    setProblem("");
-  }
   const sorted = [...casting.spells].sort((a, b) => (levelOf(a.name) ?? 0) - (levelOf(b.name) ?? 0) || a.name.localeCompare(b.name));
 
   return (
@@ -488,7 +473,7 @@ export function SheetCasting({ casting, onChange }: { casting: Casting | null; o
               <b>{s.name}</b>{" "}
               <span className="fine">
                 {levelOf(s.name) === 0 ? "Cantrip" : levelOf(s.name) !== undefined ? `Level ${levelOf(s.name)}` : ""}
-                {levelOf(s.name) !== 0 ? `. ${PER_NAME(s.per)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}${s.free ? `, and ${s.free === 1 ? "once" : `${s.free} times`} before a Long Rest without one` : ""}` : ""}.
+                {levelOf(s.name) !== 0 ? `. ${perName(s.per)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}${s.free ? `, and ${s.free === 1 ? "once" : `${s.free} times`} before a Long Rest without one` : ""}` : ""}.
               </span>
             </span>
             <Button small look="quiet" aria-label={`Take ${s.name} off the sheet`} onClick={() => set({ spells: casting.spells.filter((x) => x.name !== s.name) })}>
@@ -498,49 +483,19 @@ export function SheetCasting({ casting, onChange }: { casting: Casting | null; o
         ))}
         {sorted.length === 0 && <li className="muted">No spells yet.</li>}
       </ul>
-      <div className="form-two">
-        <Field label="Add a spell" hint={problem || "One of the rule book's 339, by its name."}>
-          <input
-            list="sheet-spell-names"
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              setProblem("");
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                add();
-              }
-            }}
-            placeholder="Fireball"
-          />
-        </Field>
-        <Field label="Cast how often">
-          <select value={per} onChange={(e) => setPer(Number(e.target.value))}>
-            <option value={0}>With a spell slot</option>
-            <option value={-1}>At will</option>
-            {Array.from({ length: Math.min(3, PER_DAY_MOST) }, (_, i) => (
-              <option key={i + 1} value={i + 1}>
-                {i + 1} a day
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
-      <datalist id="sheet-spell-names">
-        {(all ?? []).map((e) => (
-          <option key={e.id} value={e.name} />
-        ))}
-      </datalist>
+      <span className="field-hint" data-spell-choose-hint>
+        "Choose spells" opens every spell of the rule book on a page of its own: by spell level, each with what it does. One too high for them is
+        shown there and cannot be chosen.
+      </span>
       <div className="row">
-        <Button small onClick={add} disabled={name.trim() === ""}>
-          Add the spell
+        <Button small onClick={() => setChoosing(true)} aria-haspopup="dialog" data-spell-choose>
+          Choose spells
         </Button>
         <Button small look="quiet" onClick={() => onChange(null)}>
           They cast no spells
         </Button>
       </div>
+      {choosing && <SpellChooser casting={casting} cls={cls} onChange={onChange} onClose={() => setChoosing(false)} />}
     </div>
   );
 }

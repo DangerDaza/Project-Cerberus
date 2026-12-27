@@ -21,6 +21,7 @@ import type {
   RulebookInfo,
   SpellEntry,
 } from "../../shared/rulebook.ts";
+import type { SpellListed } from "../../shared/rulebook-spell-list.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // From src/server/rulebook (run directly) or dist/server/rulebook (built), the project is three folders up.
@@ -391,4 +392,42 @@ export function spellNamed(name: string): SpellEntry | undefined {
 export function spellText(entry: SpellEntry): string {
   const view = srd().entry(entry.id);
   return view ? srd().textOf(view) : "";
+}
+
+/**
+ * What a spell does, for a list of spells: the first paragraph of the book's
+ * description, in plain words. A spell's section opens with its kind in
+ * italics and its casting time, range, components and duration; what comes
+ * after those is the description. Where its first paragraph only leads into
+ * choices (it ends on a colon), the choices follow, each on a line of its own.
+ */
+export function spellAbout(blocks: readonly RuleBlock[]): string {
+  const rest = blocks.slice(blocks.findIndex((b) => b.type === "props") + 1);
+  const first = rest[0];
+  if (!first || first.type !== "p") return "";
+  const out = [bare(first.text)];
+  if (out[0]!.endsWith(":")) {
+    for (const b of rest.slice(1)) {
+      if (b.type === "list") {
+        out.push(...b.items.map((item) => `- ${bare(item)}`));
+        break;
+      }
+      // A choice is a paragraph that opens with its name in bold; "Using a Higher-Level Spell Slot" is bold italics, and ends them.
+      if (b.type !== "p" || !/^\*\*[^*]/.test(b.text)) break;
+      out.push(bare(b.text));
+    }
+  }
+  return out.join("\n");
+}
+
+const listedBy = new WeakMap<Rulebook, SpellListed[]>();
+
+/** Every spell of the book with the start of what it does, for the list spells are chosen from. Worked out once for a book. */
+export function spellsListed(book: Rulebook = srd()): SpellListed[] {
+  let list = listedBy.get(book);
+  if (!list) {
+    list = (book.ofKind("spell") as SpellEntry[]).map((e) => ({ ...e, about: spellAbout(book.section(e.section)?.section.blocks ?? []) }));
+    listedBy.set(book, list);
+  }
+  return list;
 }
