@@ -70,6 +70,8 @@ import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
 import { sheetWords } from "./Check.tsx";
 import { LevelUp } from "./LevelUp.tsx";
 import { SheetMasteries } from "./WeaponList.tsx";
+import { swapRule } from "../../shared/rulebook-mastery-swap.ts";
+import { masteriesChosen } from "../../shared/rulebook-weapon-list.ts";
 import { Maker, type Waiting } from "./Maker.tsx";
 import { OwnSpeciesSection } from "./Species.tsx";
 import { Credit } from "./RulebookPage.tsx";
@@ -623,6 +625,7 @@ export function SheetForm({
   existing,
   own,
   full,
+  rested,
   onSaved,
   onClose,
 }: {
@@ -633,6 +636,8 @@ export function SheetForm({
   own: OwnSpecies[];
   /** The world is played the Full way: the sheet also says what a fight needs. */
   full: boolean;
+  /** When they last finished a Long Rest, in any story of this world. */
+  rested: string | undefined;
   onSaved: (view: RulebookWorldView) => void;
   onClose: () => void;
 }) {
@@ -673,6 +678,8 @@ export function SheetForm({
   const [casting, setCasting] = useState<Casting | null>(start.casting ?? null);
   // What the sheet was made from, and their Experience Points: what going up a level needs.
   const [character, setCharacter] = useState<Character | null>(start.character ?? null);
+  /** The sheet was filled anew from a class or a stat block here: every choice of it is a first one again. */
+  const [remade, setRemade] = useState(false);
   const [experience, setExperience] = useState(String(start.experience ?? 0));
   // The loose numbers wait behind the class. They start open only on a sheet that has numbers and names no class.
   const [handOpen, setHandOpen] = useState(existing !== undefined && existing.character === undefined);
@@ -760,6 +767,18 @@ export function SheetForm({
     setRising(false);
     setTaken({ words: `Filled from ${from.name}, page ${from.page} of the rule book.`, notes: full ? [...notes, ...(fightNotes ?? [])] : notes });
     setError(null);
+  }
+
+  /** Filled from a class or a stat block: someone made anew, and not the same one a level on. */
+  function fillAnew(from: SheetFromBook, entry: { name: string; page: number }): void {
+    setRemade(true);
+    fill(from, entry);
+  }
+
+  /** What they are, only said: the weapons they had the mastery of stay theirs. */
+  function said(what: Character): void {
+    const had = existing?.character?.cls === what.cls ? masteriesChosen(existing.character) : [];
+    setCharacter(had.length > 0 && !remade ? { ...what, masteries: had } : what);
   }
 
   /** One level more, worked out below, is put into the boxes. Nothing is saved until Save. */
@@ -852,7 +871,7 @@ export function SheetForm({
     setBusy(true);
     const sheet = sheetNow();
     api
-      .setSheet(worldId, person.id, sheet)
+      .setSheet(worldId, person.id, sheet, remade)
       .then(onSaved)
       .catch((err: unknown) => {
         setError(messageOf(err));
@@ -883,6 +902,8 @@ export function SheetForm({
     lostSpecies: !!character?.species && !!origins && !origins.species.some((x) => x.id === character.species),
   };
   const raising = rising ? sheetToRaise() : null;
+  // The weapons already saved are held to the book: only a Long Rest lets them be changed.
+  const swap = full && !remade && existing?.character && existing.character.cls === character?.cls ? swapRule(existing.character, rested) : undefined;
 
   function remove(): void {
     setBusy(true);
@@ -936,6 +957,7 @@ export function SheetForm({
                   cls={madeFrom.cls}
                   attacks={attacks}
                   rising={rising}
+                  swap={swap}
                   onChange={(next) => {
                     setCharacter(next.character);
                     setAttacks(next.attacks);
@@ -945,7 +967,7 @@ export function SheetForm({
             </>
           ) : (
             <>
-              <FromClass full={full} origins={origins} error={originsError} onTaken={fill} onWaiting={waitClass} />
+              <FromClass full={full} origins={origins} error={originsError} onTaken={fillAnew} onWaiting={waitClass} />
               {existing && (
                 <>
                   <p className="muted" data-sheet-no-character>
@@ -953,7 +975,7 @@ export function SheetForm({
                     class above fills the sheet anew. To keep its numbers, only say here what they are: saying it changes nothing else on the sheet.
                   </p>
                   {origins ? (
-                    <WhatTheyAre origins={origins} level={level} onSaid={setCharacter} onWaiting={waitWhat} />
+                    <WhatTheyAre origins={origins} level={level} onSaid={said} onWaiting={waitWhat} />
                   ) : (
                     !originsError && <p className="muted">Opening the rule book...</p>
                   )}
@@ -1002,7 +1024,7 @@ export function SheetForm({
               {madeFrom.lostSpecies && (
                 <p className="muted">The species this sheet was made as is no longer among this world's own. The level is worked out without it.</p>
               )}
-              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
+              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} swap={swap} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
             </>
           )}
         </div>
@@ -1025,7 +1047,7 @@ export function SheetForm({
               {character ? "Everything the class filled in, to change where your table differs" : "For someone with no class: a stat block from the rule book, or your own numbers"}
             </span>
           </summary>
-        <FromBook onTaken={fill} />
+        <FromBook onTaken={fillAnew} />
         <p className="muted">
           A score runs from {SCORE_MIN} to {SCORE_MAX}. In the book's words: 2 to 9 is a weak capability, 10 and 11 are the human average, 12 to 19 is
           a strong capability, 20 is the highest an adventurer's score goes, and anything above is extraordinary. The number in brackets is what the

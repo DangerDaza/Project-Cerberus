@@ -174,8 +174,11 @@ export interface Character {
   choices: MakerChoices | null;
   /** The weapons whose mastery they use, by id, on a sheet that keeps no choices of the steps. With those kept, they are among them. */
   masteries?: string[];
+  /** When those weapons were last settled. The server writes it, and only a Long Rest after it lets them be changed. */
+  drilled?: string;
 }
 
+const WHEN = /^\d{4}-\d\d-\d\dT[\d:.]{8,12}Z$/;
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const idOf = (raw: unknown, prefixes: readonly string[]): string | null => {
   if (typeof raw !== "string") return null;
@@ -251,6 +254,7 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
       species: idOf(r.species, ["species", OWN]),
       choices,
       ...(masteries ? { masteries } : {}),
+      ...(typeof r.drilled === "string" && WHEN.test(r.drilled) ? { drilled: r.drilled } : {}),
     },
   };
 }

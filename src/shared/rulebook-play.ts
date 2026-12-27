@@ -783,4 +783,6 @@ export interface RulebookWorldView {
   sheets: Record<number, Sheet>;
   /** The species this world made for itself, beside the rule book's. */
   species: OwnSpecies[];
+  /** In a world played the Full way: when each person last finished a Long Rest, by person id. */
+  rested?: Record<number, string>;
 }

@@ -383,7 +383,8 @@ export const api = {
   rulebookSection: (id: string) => call<RuleSectionView>("GET", `/api/rulebook/section?id=${encodeURIComponent(id)}`),
   worldRulebook: (worldId: string) => call<RulebookWorldView>("GET", `${worldPath(worldId)}/rulebook`),
   setWorldRulebook: (worldId: string, change: Partial<RulebookSetting>) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook`, change),
-  setSheet: (worldId: string, personId: number, sheet: Sheet) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/people/${personId}/sheet`, sheet),
+  setSheet: (worldId: string, personId: number, sheet: Sheet, remade = false) =>
+    call<RulebookWorldView>("PUT", `${worldPath(worldId)}/people/${personId}/sheet`, remade ? { ...sheet, remade } : sheet),
   clearSheet: (worldId: string, personId: number) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/people/${personId}/sheet`),
   /** The species a world made for itself, written as a whole list. */
   setOwnSpecies: (worldId: string, species: OwnSpeciesInput[]) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook/species`, { species }),

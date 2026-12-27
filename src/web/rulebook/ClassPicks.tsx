@@ -5,13 +5,23 @@
 // options and hands back the answers.
 
 import type { ClassPick, PickId, Picks } from "../../shared/rulebook-picks.ts";
+import type { SwapRule } from "../../shared/rulebook-mastery-swap.ts";
 import type { WeaponEntry } from "../../shared/rulebook.ts";
 import { WeaponPicks } from "./WeaponList.tsx";
 
 /** A question with more options than this is folded once it is answered. */
 const LONG = 8;
 
-export function ClassPicks({ picks, answers, weapons, onChange }: { picks: readonly ClassPick[]; answers: Picks; weapons: readonly WeaponEntry[]; onChange: (next: Picks) => void }) {
+interface Props {
+  picks: readonly ClassPick[];
+  answers: Picks;
+  weapons: readonly WeaponEntry[];
+  /** What of the weapons already saved may be changed now. Left out while someone is being made. */
+  swap?: SwapRule;
+  onChange: (next: Picks) => void;
+}
+
+export function ClassPicks({ picks, answers, weapons, swap, onChange }: Props) {
   const set = (id: PickId, list: string[]): void => {
     const next: Picks = { ...answers };
     if (list.length > 0) next[id] = list;
@@ -23,7 +33,7 @@ export function ClassPicks({ picks, answers, weapons, onChange }: { picks: reado
       {picks.map((pick) => {
         const mine = answers[pick.id] ?? [];
         // Weapons have a list of their own, with what each is and does.
-        if (pick.id === "masteries") return <WeaponPicks key={pick.id} pick={pick} mine={mine} weapons={weapons} onChange={(list) => set(pick.id, list)} />;
+        if (pick.id === "masteries") return <WeaponPicks key={pick.id} pick={pick} mine={mine} weapons={weapons} swap={swap} onChange={(list) => set(pick.id, list)} />;
         const full = mine.length >= pick.count;
         const options = pick.options.map((o) => {
           const on = mine.includes(o.id);
