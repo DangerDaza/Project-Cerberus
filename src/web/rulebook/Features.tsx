@@ -8,7 +8,9 @@ import { countWords, type ActionView, type Ask, type UseRequest, type UsesView }
 import { eventNumbers } from "../../shared/rulebook-full.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import { heldNumbers } from "../../shared/rulebook-spells.ts";
+import { withoutDice } from "../../shared/rulebook-short.ts";
 import type { DiceRoll } from "../../shared/types.ts";
+import { Told } from "./Told.tsx";
 import { Button, Field } from "../ui.tsx";
 
 interface Answers {
@@ -314,17 +316,34 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
 export function UseLine({ roll, text }: { roll: DiceRoll; text: string }) {
   const use = roll.use;
   if (!use) return <>{text}</>;
-  const numbers: string[] = [...use.notes];
+  const numbers: string[] = [];
   for (const r of use.results ?? []) {
     numbers.push(`${r.book.who}: ${eventNumbers(r.book, r.stood)}.`);
     if (r.held && r.held.dice.length > 0) numbers.push(heldNumbers(r.held));
   }
   const because = (use.saves ?? []).flatMap((s) => s.because.map((line) => `${s.target}: ${line}`));
+  // The notes say what is left to do as well as what was counted, so they are never folded away.
+  const notes = use.notes.length > 0 && <span className="fine book-numbers"> {use.notes.join(" ")}</span>;
+  if (numbers.length === 0 && (use.saves ?? []).length === 0) {
+    return (
+      <>
+        {text}
+        {notes}
+      </>
+    );
+  }
   return (
-    <>
-      {text}
-      {numbers.length > 0 && <span className="fine book-numbers"> {numbers.join(" ")}</span>}
-      {because.length > 0 && <span className="fine book-because"> {because.join(" ")}</span>}
-    </>
+    <Told
+      dice={
+        <>
+          {text}
+          {numbers.length > 0 && <span className="book-numbers"> {numbers.join(" ")}</span>}
+          {because.length > 0 && <span className="book-because"> {because.join(" ")}</span>}
+        </>
+      }
+    >
+      {withoutDice(text)}
+      {notes}
+    </Told>
   );
 }

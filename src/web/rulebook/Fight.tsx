@@ -4,12 +4,13 @@
 // keeps the order; this only asks and shows.
 
 import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
-import { SIDES, fightBecause, fightNumbers, sideGuess, type FightRequest, type FightState, type Side } from "../../shared/rulebook-fight.ts";
+import { SIDES, fightBecause, fightNumbers, initiativeNumbers, sideGuess, skippedWords, turnOf, type FightRequest, type FightState, type Side } from "../../shared/rulebook-fight.ts";
 import type { FightCall } from "../../shared/rulebook-call.ts";
 import { sidedOf, type OpponentsFilled, type OpponentsRequest, type Sided } from "../../shared/rulebook-encounter.ts";
 import { eventNumbers, type StandingView } from "../../shared/rulebook-full.ts";
 import type { RulebookPlay, Sheet } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
+import { Told } from "./Told.tsx";
 import { Button, Field } from "../ui.tsx";
 import { HowHard, Opponents } from "./Opponents.tsx";
 
@@ -351,15 +352,65 @@ function FightOn({
 export function FightLine({ roll, text }: { roll: DiceRoll; text: string }) {
   const fight = roll.fight;
   if (!fight) return <>{text}</>;
-  const numbers = fightNumbers(fight);
-  const save = roll.book && roll.stood ? eventNumbers(roll.book, roll.stood) : "";
   const because = fightBecause(fight);
+  const why = because.length > 0 && <span className="fine book-because"> {because.join(" ")}</span>;
+  if (fight.type === "start") {
+    return (
+      <Told
+        dice={
+          <>
+            <span className="book-numbers">
+              {fight.fighters.map((f) => (
+                <span key={f.personId}>{initiativeNumbers(f)} </span>
+              ))}
+            </span>
+            {why}
+          </>
+        }
+      >
+        A fight begins.
+        <ol className="fight-order" aria-label="The order they act in">
+          {fight.fighters.map((f) => (
+            <li key={f.personId} data-first={f.personId === fight.turn ? "" : undefined}>
+              {f.name}
+              {f.personId === fight.turn && <span className="fine"> goes first</span>}
+            </li>
+          ))}
+        </ol>
+        {fight.skipped.length > 0 && <p>{skippedWords(fight.skipped)}</p>}
+      </Told>
+    );
+  }
+  const numbers = fightNumbers(fight);
+  if (numbers) {
+    return (
+      <Told
+        dice={
+          <>
+            <span className="book-numbers">{numbers}</span>
+            {why}
+          </>
+        }
+      >
+        {text}
+      </Told>
+    );
+  }
+  const save = roll.book && roll.stood ? eventNumbers(roll.book, roll.stood) : "";
+  // Whose turn it is stands out from what was said before it.
+  const turn = fight.type === "turn" ? turnOf(fight.who) : "";
+  const lead = turn !== "" && text.endsWith(turn) ? text.slice(0, -turn.length) : null;
   return (
     <>
-      {text}
-      {numbers && <span className="fine book-numbers"> {numbers}</span>}
+      {lead === null ? (
+        text
+      ) : (
+        <>
+          {lead}
+          <b>{turn}</b>
+        </>
+      )}
       {save && <span className="fine book-numbers"> {save}.</span>}
-      {because.length > 0 && <span className="fine book-because"> {because.join(" ")}</span>}
     </>
   );
 }

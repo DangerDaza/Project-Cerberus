@@ -254,7 +254,7 @@ describe("a character made step by step", () => {
     expect(attacks.Shortbow!.rider).toContain("Mastery, Vex:");
     expect(attacks.Flail!.rider).not.toContain("Mastery");
     expect(m.left).toContain("Fighting Style, Archery: 2 more on attack rolls with Ranged weapons. The steps add it to those attacks.");
-    expect(m.left).toContain("Weapon Mastery: Greatsword (Graze), Javelin (Slow) and Shortbow (Vex). What each property does is written on the attack, and saying that it happens is yours.");
+    expect(m.left).toContain("Weapon Mastery: Greatsword (Graze), Javelin (Slow) and Shortbow (Vex). The app has each property happen when an attack with the weapon calls for it.");
     // No sentence is left that hands one of the made choices back.
     expect(m.left.join(" ")).not.toMatch(/chooses \d+ skills|Choose what they wear|proficient in one more skill/);
   });

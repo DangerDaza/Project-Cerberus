@@ -1,5 +1,6 @@
-// The two things an AI is asked in a fight: what those beside the player call
-// back, and how it went once it is over. What is asked, and how the answer is
+// Two of the three things an AI is asked in a fight: what those beside the player
+// call back, and how it went once it is over. The third, what the player tells
+// the narrator, is in tell.ts. What is asked, and how the answer is
 // read, is in fightwords.ts.
 //
 // Both use the narrator's own AI, thinking as little as it can: talk in a
@@ -26,10 +27,10 @@ const TOLD_MS = 60_000;
 const LATELY = 10;
 
 /** How someone stands without the rule book's own word for it: "badly hurt", not "Bloodied: badly hurt". */
-const inPlainWords = (words: string): string => words.replace(/^(?:Bloodied|down): /, "");
+export const inPlainWords = (words: string): string => words.replace(/^(?:Bloodied|down): /, "");
 
 /** One request to the narrator's AI. Null when there is no AI, or it gave nothing. */
-async function ask(app: AppDb, world: WorldDb, storyId: number, prompt: Prompt, maxTokens: number, ms: number): Promise<string | null> {
+export async function ask(app: AppDb, world: WorldDb, storyId: number, prompt: Prompt, maxTokens: number, ms: number): Promise<string | null> {
   const narrator = app.getNarrator();
   const row = narrator.connectionId === null ? undefined : app.getConnection(narrator.connectionId);
   if (!row) return null;
@@ -54,7 +55,7 @@ async function ask(app: AppDb, world: WorldDb, storyId: number, prompt: Prompt, 
 /** One thing at a time in each story's fight: two answers would each be written from a fight the other has moved. */
 const busy = new Set<string>();
 
-async function alone<T>(world: WorldDb, storyId: number, work: () => Promise<T>): Promise<T> {
+export async function alone<T>(world: WorldDb, storyId: number, work: () => Promise<T>): Promise<T> {
   const key = `${world.id}/${storyId}`;
   if (busy.has(key)) throw new UserError("One moment: the last thing said in this fight is still being answered.", 409);
   busy.add(key);
@@ -65,9 +66,9 @@ async function alone<T>(world: WorldDb, storyId: number, work: () => Promise<T>)
   }
 }
 
-const newestLine = (world: WorldDb, storyId: number): number => world.listMessages(storyId).at(-1)?.id ?? 0;
+export const newestLine = (world: WorldDb, storyId: number): number => world.listMessages(storyId).at(-1)?.id ?? 0;
 
-function fightOn(world: WorldDb, storyId: number, writing: boolean) {
+export function fightOn(world: WorldDb, storyId: number, writing: boolean) {
   requireFull(world);
   if (writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
   const story = world.getStory(storyId);

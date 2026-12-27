@@ -170,8 +170,8 @@ test("a Paladin is given their class on their own page, makes the class's choice
   await expect(blow).toHaveAttribute("data-attack", "hit");
   await expect(blow).toContainText("d20 rolled 12, plus 7, total 19 against Armor Class 13. It hits.");
   await expect(blow).toContainText("Sacred Weapon: +2.");
-  // The mastery property chosen for the Longsword is said after a hit, for the player to see to.
-  await expect(blow.locator(".book-rider")).toContainText("Mastery, Sap:");
+  // The mastery property chosen for the Longsword happens by itself after a hit.
+  await expect(blow).toContainText("has Disadvantage on their next attack.");
 
   // Divine Smite once without a spell slot; after that only a slot casts it.
   await page.getByRole("button", { name: "Cast", exact: true }).click();

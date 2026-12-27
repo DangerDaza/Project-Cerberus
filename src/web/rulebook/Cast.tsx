@@ -6,9 +6,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { damageNumbers } from "../../shared/rulebook-attack.ts";
 import { eventNumbers } from "../../shared/rulebook-full.ts";
+import { afterWords, castResultWords, didWords } from "../../shared/rulebook-short.ts";
 import { ABILITIES, ABILITY_NAME, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import {
+  castHead,
+  castHolds,
+  heldLine,
   CASTER_LEVEL_MAX,
   SLOTS_MOST,
   SLOT_LEVELS,
@@ -25,6 +29,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { api } from "../api.ts";
 import { Button, Field, NumberInput } from "../ui.tsx";
 import { SpellChooser } from "./SpellList.tsx";
+import { HeldNote, Told } from "./Told.tsx";
 
 // ---- the Cast panel under the line you write on --------------------------------------
 
@@ -297,18 +302,6 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
 
 // ---- in the story --------------------------------------------------------------------
 
-/** What became of someone's Concentration, in numbers, after a line that hurt them. */
-export function HeldNote({ roll }: { roll: DiceRoll }) {
-  const h = roll.held;
-  if (!h || h.dice.length === 0) return null;
-  return (
-    <span className="fine book-numbers" data-held={h.kept ? "kept" : "lost"}>
-      {" "}
-      {heldNumbers(h)} {h.because.join(" ")}
-    </span>
-  );
-}
-
 /** The line a casting left in the story: the words the narrator read, and the numbers for the player. */
 export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
   const c = roll.cast;
@@ -335,12 +328,36 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
     ...(c.own ?? []),
     ...(roll.book?.type === "damage" ? roll.book.because : []),
   ];
+  // Every target the dice settled something for has a line of their own.
+  const settled = c.results.map((r) => ({ r, words: castResultWords(r) }));
+  const listed = settled.some((x) => x.words !== "");
+  const above = (c.how === "slot" || c.how === "pact") && c.slot > c.level ? ` with a level ${c.slot} slot` : "";
+  const head = castHead(listed ? { ...c, results: [] } : c).replace(/^Spell\. /, "").replace(/\.$/, `${above}.`);
+  const holds = castHolds(c);
   return (
-    <>
-      {text}
-      <span className="fine book-numbers"> {numbers.join(" ")}</span>
-      {because.length > 0 && <span className="fine book-because"> {because.join(" ")}</span>}
-    </>
+    <Told
+      dice={
+        <>
+          {text}
+          <span className="book-numbers"> {numbers.join(" ")}</span>
+          {because.length > 0 && <span className="book-because"> {because.join(" ")}</span>}
+        </>
+      }
+    >
+      <b>{c.who}</b>
+      {head.slice(c.who.length)}
+      {listed && (
+        <ul className="told-each">
+          {settled.map(({ r, words }) => (
+            <li key={r.targetId}>
+              <b>{r.target}</b>: {words || "nothing for the app to settle"}.{r.held && ` ${heldLine(r.held)}`}
+            </li>
+          ))}
+        </ul>
+      )}
+      {roll.book && roll.stood && <p>{`${c.who}: ${didWords(roll.book)}, ${afterWords(roll.stood)}.${roll.held ? ` ${heldLine(roll.held)}` : ""}`}</p>}
+      {holds && <p>{holds}</p>}
+    </Told>
   );
 }
 

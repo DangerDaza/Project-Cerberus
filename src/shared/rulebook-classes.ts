@@ -76,10 +76,10 @@ export interface ClassNotes {
 
 const n = (level: number, name: string, ways: Way[], does: string): FeatureNote => ({ level, name, ways, does });
 const improvement = n(4, "Ability Score Improvement", ["choice"], "Two points for their scores, placed in the steps, and no score above 20. A feat taken in its place is added by hand.");
-const extraAttack = n(5, "Extra Attack", ["yours"], "Two attacks with one Attack action: press Attack twice on their turn.");
+const extraAttack = n(5, "Extra Attack", ["yours"], "Two attacks with one Attack action. In a fight the app counts them.");
 const subclassNote = (cls: string, name: string): FeatureNote => n(3, `${cls} Subclass`, ["choice"], `The rule book prints one: ${name}. Take it in the steps, and its features come with each level.`);
 const mastery = (kinds: string): FeatureNote =>
-  n(1, "Weapon Mastery", ["choice", "yours"], `They use the mastery property of ${kinds} kinds of weapon, chosen in the steps. What each property does is written on the attack; saying that it happens is yours.`);
+  n(1, "Weapon Mastery", ["choice", "roll"], `They use the mastery property of ${kinds} kinds of weapon, chosen in the steps. The app has each property happen when an attack with the weapon calls for it.`);
 const casting = (cls: string, ability: string, how: string): FeatureNote =>
   n(1, "Spellcasting", ["spells", "choice"], `Cantrips, prepared spells and spell slots by the ${cls}'s table, chosen in the steps from the ${cls}'s own list and only at levels they have slots for. ${ability} casts them. ${how}`);
 
@@ -187,7 +187,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   monk: {
     own: [
-      n(1, "Martial Arts", ["sheet", "yours"], "Their Unarmed Strike and their Monk weapons use Dexterity and the Martial Arts die: the steps write those attacks. The Unarmed Strike as a Bonus Action is yours to take: press Attack once more."),
+      n(1, "Martial Arts", ["sheet", "yours"], "Their Unarmed Strike and their Monk weapons use Dexterity and the Martial Arts die: the steps write those attacks. The Unarmed Strike as a Bonus Action is there under Attack once the action is used."),
       n(1, "Unarmored Defense", ["sheet"], "With no armour and no Shield, their Armor Class is 10 plus their Dexterity and Wisdom modifiers. The steps work it out."),
       n(2, "Monk's Focus", ["counted"], "As many Focus Points as their Monk level, all back with a Short or a Long Rest. Flurry of Blows, Patient Defense and Step of the Wind each spend one under Features, and the line tells the narrator what they do."),
       n(2, "Unarmored Movement", ["sheet"], "Their Speed is 10 feet more with no armour and no Shield. The steps add it."),
@@ -243,7 +243,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       name: "Hunter",
       features: [
         n(3, "Hunter's Lore", ["story"], "They know the Immunities, Resistances and Vulnerabilities of a creature marked by their Hunter's Mark. They are on its sheet for you to read."),
-        n(3, "Hunter's Prey", ["choice", "roll"], "Colossus Slayer or Horde Breaker, chosen in the steps. Colossus Slayer is a tick on the attack: 1d8 more against a creature that is already hurt, once a turn. Horde Breaker's second attack is yours: press Attack again."),
+        n(3, "Hunter's Prey", ["choice", "roll"], "Colossus Slayer or Horde Breaker, chosen in the steps. Colossus Slayer is a tick on the attack: 1d8 more against a creature that is already hurt, once a turn. Horde Breaker's second attack is there under Attack, at somebody else."),
       ],
     },
   },
@@ -390,11 +390,11 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
   fighter: {
     own: [
       n(9, "Indomitable", ["counted"], "After a saving throw of theirs fails: under Features the app rolls it again with their Fighter level added, and the new roll stands. Once before a Long Rest, twice from level 13 and three times from level 17."),
-      n(9, "Tactical Master", ["yours"], "An attack with a weapon whose mastery property they use can use Push, Sap or Slow in its place. Saying which happens is yours."),
-      n(11, "Two Extra Attacks", ["yours"], "Three attacks with one Attack action: press Attack three times on their turn."),
+      n(9, "Tactical Master", ["roll"], "An attack with a weapon whose mastery property they use can use Push, Sap or Slow in its place: pressed on the fight screen, under Attack."),
+      n(11, "Two Extra Attacks", ["yours"], "Three attacks with one Attack action. In a fight the app counts them."),
       n(13, "Studied Attacks", ["yours"], "After an attack of theirs misses a creature, their next attack against it before the end of their next turn has Advantage: tick Advantage on it."),
       epicBoon,
-      n(20, "Three Extra Attacks", ["yours"], "Four attacks with one Attack action: press Attack four times on their turn."),
+      n(20, "Three Extra Attacks", ["yours"], "Four attacks with one Attack action. In a fight the app counts them."),
     ],
     sub: [
       n(7, "Additional Fighting Style", ["choice", "sheet"], "A second Fighting Style, chosen in the steps beside the first."),
@@ -973,6 +973,8 @@ export type UseEffect = { type: "heal" | "temp" | "back"; target: number; amount
 export interface UseOutcome {
   action: string;
   name: string;
+  /** What the panel says of it, which begins with what it takes: "A Bonus Action: ...". */
+  says: string;
   spent: { id: string; by: number }[];
   slots?: { level: number; by: number; pact?: true }[];
   on?: string;
@@ -991,7 +993,7 @@ export interface UseOutcome {
 }
 
 type Run = { s: ClassState; now: UseNow; input: UseInput; roll: (sides: number) => number; L: number };
-type Ran = Partial<Omit<UseOutcome, "action" | "name">> & { line: string };
+type Ran = Partial<Omit<UseOutcome, "action" | "name" | "says">> & { line: string };
 
 interface ActionDef {
   id: string;
@@ -2477,6 +2479,7 @@ export function useAction(s: ClassState, now: UseNow, id: string, input: UseInpu
   return {
     action: a.id,
     name: a.name,
+    says: a.says(s, L),
     ...ran,
     spent: ran.spent ?? (a.cost ? [a.cost] : []),
     effects: ran.effects ?? [],

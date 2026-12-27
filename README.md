@@ -1666,9 +1666,13 @@ A fight has a screen of its own. When it comes to blows in the story, the
 narrator says who is in it, the app brings them in from the rule book and
 rolls Initiative, and the red crosses to the fight. Press a move, then press
 whom it is for. The enemies play their own turns; on a teammate's turn you
-choose for them or let them decide. "Say something to your team" takes one
-short line, and one or two of them call back; someone told whom to go for goes
-for them. When it is over, the story gets a few sentences that say how it
+choose for them or let them decide. The app shows what
+is left of a turn (action, Bonus Action, moving, Reaction) and refuses what the
+rules do not give, and weapon masteries happen by themselves. In the box at the
+bottom you tell the narrator anything else you do, such as getting behind a
+cart or giving first aid: it answers in short, the app rolls when the rules ask
+for it, and it counts. "Say it to your team instead" calls the line to them,
+and one or two call back; someone told whom to go for goes for them. When it is over, the story gets a few sentences that say how it
 went, and the narrator reads those and not the rolls, which stay underneath
 as "Blow by blow". "Fight" under the line begins one yourself.
 

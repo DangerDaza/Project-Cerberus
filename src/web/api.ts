@@ -415,6 +415,8 @@ export const api = {
   bookFightBack: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/back`, {}),
   /** One short line to those beside the player, and what they call back. */
   bookFightTalk: (worldId: string, storyId: number, text: string) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/talk`, { text }),
+  /** What the player does, told to the narrator: it answers in short, and the app does what comes of it. */
+  bookFightTell: (worldId: string, storyId: number, text: string) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/tell`, { text }),
   /** The fight is over, and is told in short. */
   bookFightFinish: (worldId: string, storyId: number, outcome: Outcome, words: string) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/finish`, { outcome, words }),
   bookOpponents: (worldId: string, storyId: number, input: OpponentsRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/opponents`, input),
