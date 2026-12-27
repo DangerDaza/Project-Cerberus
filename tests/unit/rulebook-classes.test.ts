@@ -294,13 +294,14 @@ describe("using a feature", () => {
     expect(names(who("fighter", 1))).toEqual(["second-wind"]);
     expect(names(who("fighter", 2))).toEqual(["second-wind", "tactical-mind", "action-surge"]);
     expect(names(who("monk", 1))).toEqual([]);
-    expect(names(who("monk", 5))).toEqual(["flurry-of-blows", "patient-defense", "step-of-the-wind", "uncanny-metabolism", "deflect-attacks", "deflect-redirect", "slow-fall", "stunning-strike"]);
+    expect(names(who("monk", 5))).toEqual(["flurry-of-blows", "patient-defense", "step-of-the-wind", "monk-step", "uncanny-metabolism", "deflect-attacks", "deflect-redirect", "slow-fall", "stunning-strike"]);
     expect(names(who("cleric", 3))).toEqual(["divine-spark-heal", "divine-spark-harm", "turn-undead"]);
     expect(names(who("cleric", 3, { sub: true }))).toContain("preserve-life");
     // A subclass gives nothing before level 3.
     expect(names(who("cleric", 2, { sub: true }))).not.toContain("preserve-life");
-    expect(names(who("rogue", 4))).toEqual([]);
-    expect(names(who("rogue", 5))).toEqual(["uncanny-dodge", "cunning-strike-save"]);
+    expect(names(who("rogue", 1))).toEqual([]);
+    expect(names(who("rogue", 4))).toEqual(["cunning-action", "steady-aim"]);
+    expect(names(who("rogue", 5))).toEqual(["cunning-action", "steady-aim", "uncanny-dodge", "cunning-strike-save"]);
     // Every use belongs to a feature that has a note.
     for (const key of CLASS_KEYS) {
       const s = who(key, NOTES_TO, { sub: true });

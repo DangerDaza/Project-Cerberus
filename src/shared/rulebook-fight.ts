@@ -46,6 +46,8 @@ export interface Fighter {
   /** Their Initiative: "A combatant's check total is called their Initiative count". */
   total: number;
   surprised: boolean;
+  /** They have a second turn in the first round, at 10 less: a Thief's Reflexes. */
+  twice?: true;
   /** Each thing that changed the roll, in plain words, for the screen. */
   because: string[];
 }
@@ -175,12 +177,12 @@ export type FightEvent =
       /** What the narrator said it is: "an ambush at the ford". */
       why?: string;
     }
-  /** The turn passes to `turn`. `fresh` when that began a new round. `note` says why the one before did nothing, when the app played them. */
-  | { type: "turn"; turn: number; who: string; round: number; fresh: boolean; skipped: Skipped[]; note: string }
+  /** The turn passes to `turn`, for the second time this round when `again`. `fresh` when that began a new round. `note` says why the one before did nothing, when the app played them. */
+  | { type: "turn"; turn: number; who: string; round: number; fresh: boolean; skipped: Skipped[]; note: string; again?: true }
   /** Someone joins a fight that is on, with their own roll. */
   | { type: "join"; fighter: Fighter }
   /** Someone is out of it: fled, yielded, taken away. `turn` and `round` are how it stands afterwards; `over` when that left nobody to fight. */
-  | { type: "leave"; personId: number; who: string; turn: number; round: number; fresh: boolean; next: string; skipped: Skipped[]; over: boolean }
+  | { type: "leave"; personId: number; who: string; turn: number; round: number; fresh: boolean; next: string; skipped: Skipped[]; over: boolean; again?: true }
   /** Someone in it is on the other side from now on: they were set down wrong, or they turned. */
   | { type: "side"; personId: number; who: string; side: Side }
   /** It is over. `summary` stands for the whole fight from then on: the narrator is given it in place of every line since the start. */
@@ -220,6 +222,8 @@ export interface FightState {
   round: number;
   /** Whose turn it is: a person's id. */
   turn: number;
+  /** It is their second turn of the first round: a Thief's Reflexes. */
+  again?: true;
   /** Everyone in it, in the order they act. */
   fighters: Fighter[];
 }
@@ -230,12 +234,12 @@ export function applyFight(state: FightState | null, e: FightEvent): FightState 
     case "start":
       return { round: 1, turn: e.turn, fighters: e.fighters };
     case "turn":
-      return state ? { ...state, round: e.round, turn: e.turn } : null;
+      return state ? { round: e.round, turn: e.turn, ...(e.again ? { again: true as const } : {}), fighters: state.fighters } : null;
     case "join":
       return state ? { ...state, fighters: orderFighters([...state.fighters.filter((f) => f.personId !== e.fighter.personId), e.fighter]) } : null;
     case "leave":
       if (!state || e.over) return null;
-      return { round: e.round, turn: e.turn, fighters: state.fighters.filter((f) => f.personId !== e.personId) };
+      return { round: e.round, turn: e.turn, ...(e.again ? { again: true as const } : {}), fighters: state.fighters.filter((f) => f.personId !== e.personId) };
     case "side":
       return state ? { ...state, fighters: state.fighters.map((f) => (f.personId === e.personId ? { ...f, side: e.side } : f)) } : null;
     case "end":
@@ -292,18 +296,35 @@ export function nextUp(
   from: number,
   round: number,
   noTurn: (personId: number) => NoTurn | "",
-): { turn: number; who: string; round: number; fresh: boolean; skipped: Skipped[] } | undefined {
-  const n = fighters.length;
+  again = false,
+): { turn: number; who: string; round: number; fresh: boolean; skipped: Skipped[]; again?: true } | undefined {
+  const now = turnsOf(fighters, round);
+  const at = from < 0 ? -1 : now.findIndex((t) => t.f === fighters[from] && t.again === again);
+  const rest = now.slice(at + 1).map((t) => ({ ...t, fresh: false }));
+  const next = from < 0 ? [] : turnsOf(fighters, round + 1).map((t) => ({ ...t, fresh: true }));
   const skipped: Skipped[] = [];
-  for (let step = 1; step <= n; step++) {
-    const at = from + step;
-    const f = fighters[((at % n) + n) % n]!;
-    const fresh = from >= 0 && at >= n;
-    const why = noTurn(f.personId);
-    if (why === "") return { turn: f.personId, who: f.name, round: fresh ? round + 1 : round, fresh, skipped };
-    skipped.push({ personId: f.personId, who: f.name, why });
+  for (const t of [...rest, ...next]) {
+    const why = noTurn(t.f.personId);
+    if (why === "") return { turn: t.f.personId, who: t.f.name, round: t.fresh ? round + 1 : round, fresh: t.fresh, skipped, ...(t.again ? { again: true as const } : {}) };
+    if (!skipped.some((s) => s.personId === t.f.personId)) skipped.push({ personId: t.f.personId, who: t.f.name, why });
   }
   return undefined;
+}
+
+/**
+ * The turns of one round, in order. In the first, a Thief's Reflexes give a
+ * second: "You take your first turn at your normal Initiative and your second
+ * turn at your Initiative minus 10."
+ */
+function turnsOf(fighters: readonly Fighter[], round: number): { f: Fighter; again: boolean }[] {
+  const out = fighters.map((f) => ({ f, again: false, at: f.total }));
+  if (round === 1) {
+    for (const f of fighters.filter((x) => x.twice)) {
+      const later = out.findIndex((t) => t.at < f.total - 10);
+      out.splice(later < 0 ? out.length : later, 0, { f, again: true, at: f.total - 10 });
+    }
+  }
+  return out.map(({ f, again }) => ({ f, again }));
 }
 
 /**
@@ -347,7 +368,7 @@ export function fightLine(e: FightEvent): string {
       return join(`A fight begins. They act in this order: ${e.fighters.map((f) => f.name).join(", then ")}.`, skippedWords(e.skipped), `Round 1. ${turnOf(first?.name ?? "nobody")}`);
     }
     case "turn":
-      return join(e.note, skippedWords(e.skipped), e.fresh ? `Round ${e.round} begins.` : "", turnOf(e.who));
+      return join(e.note, skippedWords(e.skipped), e.fresh ? `Round ${e.round} begins.` : "", e.again ? `${e.who} is quick enough to act a second time this round.` : "", turnOf(e.who));
     case "join":
       return `${e.fighter.name} joins the fight.`;
     case "leave":

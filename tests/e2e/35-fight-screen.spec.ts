@@ -203,3 +203,40 @@ test("on a phone everything is on the one screen, big enough to press, and nothi
   await expect(card(page, "Goblin Warrior 3")).toContainText(/hurt/i);
   await context.close();
 });
+
+/** Sam is given a class and a level, beside what is on the sheet already. */
+async function classed(page: Page, request: APIRequestContext, worldId: string, cls: string, level: number): Promise<void> {
+  const world = await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`));
+  const sam = world.people.find((p) => p.name === "Sam Calloway")!.id;
+  const scores = { str: 16, dex: 14, con: 14, int: 10, wis: 10, cha: 10 };
+  const character = { cls: `class:${cls}`, level, species: null, background: null, choices: { method: "own", scores, subclass: true } };
+  await json(await request.put(`/api/worlds/${worldId}/people/${sam}/sheet`, { data: { scores, vitals: { ...vitals, hpMax: 90, ac: 10, initiative: 9 }, attacks: [longsword], character } }));
+  await page.reload();
+  await finished(page);
+}
+
+test("a Rogue runs for the Bonus Action, and what the turn has no room for says so", async ({ page, request }) => {
+  const { worldId } = await ready(page, request);
+  await classed(page, request, worldId, "rogue", 3);
+  await blows(page, "against Goblin Warrior; beside Sarah; for an ambush in the yard");
+  await expect(page.locator('[data-left="Move"]')).toHaveText("Move 30 feet");
+  await button(page, "Features").click();
+  await page.locator('[data-action="cunning-action"] .use-name').click();
+  await expect(page.locator("[data-use-choice] option")).toHaveText(["Dash", "Disengage"]);
+  await page.locator("[data-use-go]").click();
+  await expect(page.locator('[data-left="Move"]')).toHaveText("Move 60 feet");
+  await expect(page.locator('[data-left="Bonus Action"]')).toHaveText("Bonus Action used");
+  await expect(page.locator('[data-action="steady-aim"]')).toContainText("Their Bonus Action is used this turn.");
+});
+
+test("a Berserker is offered a blow back at whoever hurt them", async ({ page, request }) => {
+  const { worldId } = await ready(page, request);
+  await classed(page, request, worldId, "barbarian", 10);
+  await blows(page, "against Goblin Warrior; for a brawl in the yard");
+  await expect(page.locator("[data-strike-back]")).toHaveCount(0);
+  await button(page, "End turn").click();
+  const back = page.locator("[data-strike-back]").getByRole("button", { name: "Strike back at Goblin Warrior" });
+  await back.click({ timeout: 15_000 });
+  await expect(back).toHaveCount(0);
+  await expect(card(page, "Goblin Warrior")).not.toContainText(/unhurt/i);
+});

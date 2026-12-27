@@ -23,9 +23,12 @@ import {
   type UseNow,
   type UsePerson,
   type UseRoll,
+  type ClassState,
   type UseSave,
   type UseState,
   type UsesView,
+  attacksATurn,
+  fleetSteps,
 } from "../../shared/rulebook-classes.ts";
 import { applyEvent, damageAgainst, eventLine, standingOf, standingWords, vitalsOf, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
 import { classWord } from "../../shared/rulebook-levels.ts";
@@ -39,8 +42,8 @@ import { holdCheck, spellEvents } from "./hold.ts";
 import { playViewLevels } from "./levels.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { bookPartRest } from "./rest.ts";
-import { missing, useCost, useGives } from "../../shared/rulebook-turn.ts";
-import { charge } from "./stance.ts";
+import { missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
+import { charge, stanceNow, turnLeftNow } from "./stance.ts";
 import { useEvents, usesNow, vitalsNow } from "./used.ts";
 
 // ---- what the play screen is told ----------------------------------------------------
@@ -65,6 +68,7 @@ function lastHitOf(events: readonly BookEvent[], personId: number): number {
 
 function nowOf(world: WorldDb, storyId: number, person: { id: number; name: string }, sheet: Sheet, uses: { state: UseState; resources: Resource[] }, events: readonly BookEvent[]): UseNow {
   const casting = sheet.casting;
+  const turn = turnLeftNow(world, storyId, person.id);
   return {
     who: person.name,
     personId: person.id,
@@ -73,6 +77,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     slots: casting ? slotsLeft(casting, castingOf(spellEvents(world, storyId), person.id)) : [],
     people: peopleOf(world, storyId, events),
     lastHit: lastHitOf(events, person.id),
+    ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters" } } : {}),
   };
 }
 
@@ -89,7 +94,9 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
     if (!person || !uses) continue;
     const sheet = sheetOf(world, personId);
     const now = nowOf(world, storyId, person, sheet, uses, events);
-    const actions = actionsOf(uses.cls, now);
+    const turn = turnLeftNow(world, storyId, personId);
+    // In a fight, what the turn has no room for says so before it is pressed.
+    const actions = actionsOf(uses.cls, now).map((a) => (a.why !== "" || !turn ? a : { ...a, why: missing(turn.left, turn.mine, costsOf(uses.cls, a.id, a.says, turn.left)) }));
     if (actions.length === 0 && uses.resources.length === 0) continue;
     out.push({
       personId,
@@ -111,6 +118,12 @@ export function playViewUses(world: WorldDb, storyId: number): RulebookPlay | nu
   if (!view || view.mode !== "full") return view;
   const uses = usesView(world, storyId);
   return uses.length > 0 ? { ...view, uses } : view;
+}
+
+/** What a use takes of a turn. A Monk's Fleet Step makes Step of the Wind free right after another Bonus Action. */
+function costsOf(cls: ClassState, action: string, says: string, left: TurnLeft, what = ""): Cost[] {
+  if (fleetSteps(cls) && left.justBonus && (action === "step-of-the-wind" || (action === "monk-step" && what !== "Disengage"))) return [];
+  return useCost(says);
 }
 
 // ---- using one ---------------------------------------------------------------------------
@@ -172,11 +185,10 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
   // The app rolls, never the AI and never the browser.
   const out = useAction(uses.cls, now, typeof r.action === "string" ? r.action : "", input, (sides) => bookDice.die(sides));
   if ("problem" in out) throw new UserError(out.problem, 409);
-  const gives = useGives(out.action, uses.cls.level, out.what ?? "");
   const paid = charge(world, storyId, person, ({ left, mine }) => {
-    const costs = useCost(out.says);
+    const costs = costsOf(uses.cls, out.action, out.says, left, out.what);
     const problem = out.action === "action-surge" && !mine ? "It is not their turn yet." : missing(left, mine, costs);
-    return problem ? { problem } : { costs, ...(gives ? { gives } : {}) };
+    return problem ? { problem } : { costs, ...(costs.includes("attack") ? { attacks: attacksATurn(uses.cls.cls, uses.cls.level) } : {}), ...useGives(out.action, uses.cls.level, out.what ?? "") };
   });
 
   const said: string[] = [out.line];
@@ -203,10 +215,10 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     const before = stands(target.id);
     if (before.state === "dead") throw new UserError(`${target.name} is dead. Leave them out of it.`, 409);
     const plan = planCheck(sheetOf(world, target.id), conditionsFor(names(target.id), before), {
-      kind: "save",
+      kind: ask.skill ? "check" : "save",
       raging: usesNow(world, storyId, target.id)?.state.on.includes("rage") ?? false,
       ability: ask.ability,
-      skill: "",
+      skill: ask.skill ?? "",
       advantage: false,
       disadvantage: false,
       needsSight: false,
@@ -223,6 +235,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
       targetId: target.id,
       target: target.name,
       ability: ask.ability,
+      ...(ask.skill ? { skill: ask.skill } : {}),
       dc: ask.dc,
       dice: thrown.dice,
       mode: plan.mode,
