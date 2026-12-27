@@ -748,6 +748,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
           rested={played.rested?.[sheetOf.id]}
           hold={played.holds?.[sheetOf.id]}
           pickHold={played.picksHeld?.[sheetOf.id]}
+          pathHold={played.pathsHeld?.[sheetOf.id]}
           onClose={() => setSheetOf(null)}
           onSaved={(next) => {
             setBook(next);

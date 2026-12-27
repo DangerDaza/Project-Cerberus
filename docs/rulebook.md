@@ -1785,6 +1785,15 @@ What people carry, fights with company, and ending a scene (R45, R46):
     fight is weighed.
 344. It takes hold of nobody and shoves nobody. Held itself, it tries to get
     free at its holder's word for a Bonus Action, as "some other action".
+345. A choice whose file says nothing of changing it is chosen once. A file
+    made before this has no `swaps`, so it is brought in again to have one.
+346. Someone who has the book's own subclass, or none, may take one of the
+    world's: it may have come into the world after they were made. From then
+    on it stays.
+347. Making someone anew from their class starts every choice afresh, the
+    subclass too, as it does for the class's own choices (R85).
+348. A subclass whose file was taken out of the world holds nobody.
+349. Two levels in one save let two be replaced, as pick 414 has it.
 351. A Shield takes a hand. The book has no sentence that says so in as many
     words: the app reads it from the Animated Shield, which protects "as if
     you were wielding it, leaving your hands free", and from a creature
@@ -1991,9 +2000,9 @@ What people carry, fights with company, and ending a scene (R45, R46):
     a land, Spell Mastery) is changed in the questions of a new level,
     when the rest allows it. Between levels it stays as saved. The button
     came with R86 (pick 426).
-424. Not held here: the weapons whose mastery they use (R59), the
-    subclass itself and what a world's own subclass has them choose (R76,
-    R80), and what a species or a feat has them choose (R84).
+424. Not held here: the weapons whose mastery they use (R59), a world's
+    own subclass and what it has them choose (R80), and what a species or
+    a feat has them choose (R84).
 425. The server checks when a choice changes, not whether the new answer
     is one the class offers at that level: the steps and the questions of
     a new level do that, and refuse to go on with one that is not.
@@ -4898,6 +4907,37 @@ refuses a file with a companion in it, and says so.
 
 Held by `tests/unit/rulebook-companion.test.ts` and
 `tests/e2e/39-companion.spec.ts`, on a made-up subclass.
+
+## R80. What a world's own subclass has someone choose, held to the book
+
+The owner: "we start with the rules as rigid as possible then make them lose
+not the other way around". R83 and R85 hold a class's spells and choices. What
+a subclass of the world's own has someone choose was still free to change on a
+saved sheet, and one kind of subclass was not counted where it should be.
+
+- **Free spells in the spellbook.** A feature of level 3 of a Wizard's
+  subclass may say `gives.scribes: "<School>"`. The steps, a new level and the
+  spellbook's own check (R77) then count two spells of that school, of level 2
+  or lower, and one more with each new level of spell slots, as they do for
+  the book's Evoker.
+- **Spells the subclass teaches** (`casting`) change one spell and one cantrip
+  with each new level, and not between levels.
+- **Its other choices** change as their file says, with `swaps` on the choice:
+  `"level"` (one with each new level), `"grows"` (one each time a level adds
+  to how many they choose), `"long"` (anew after a Long Rest) or `"short"`
+  (after a rest of either kind). With nothing said it is chosen once, and so
+  are the skills and tools a subclass gives.
+- **The subclass itself** is chosen once.
+
+The server refuses the rest in words, and the sheet and the questions of a new
+level show what stays. A world played Light holds nobody. Filling a place that
+is still open is free. When a choice that goes by a rest last changed is kept
+in `pickedAt` beside the class's own.
+
+Code: `src/shared/rulebook-path-swap.ts`, `src/server/rulebook/pickswap.ts`,
+`savantOf` in `src/shared/rulebook-spellbook.ts`. Held by
+`tests/unit/rulebook-path-swap.test.ts`, on made-up subclasses. Picks 345 to
+349.
 
 ## R81. What a weapon asks of whoever holds it
 
