@@ -364,8 +364,8 @@ Under the line you write on are the words for what can be done next, in
 three groups. The first row is for the story as it stands: Send, and what can
 be done to the last reply (Another version, Edit, Continue, Undo), and End the scene. After it
 come what you can add to your own line (Private note to narrator, and Ideas
-when it is switched on), then what is rolled (Dice, and in a world played by
-the rule book Check, Attack, Cast, Hit Points, Fight, Rest and Belongings).
+when it is switched on), then what is rolled (Roll, and in a world played by
+the rule book Attack, Cast, Hit Points, Fight, Rest and Belongings).
 
 Everything else is one key away. **Tab** opens the other pages of a story,
 at the one you last used. They are listed in groups: where the story stands
@@ -1612,9 +1612,11 @@ makes a character,
 and rolls ability checks and saving throws by
 the book: against its difficulties, with Advantage and Disadvantage, with
 the book's fifteen conditions counted in, and with one of its thirty-seven
-tools where a thing is done with one. "Check" under the line you write on
-makes a roll; the result goes into the story and the narrator has to write
-from it. The narrator may also stop and ask for a roll, which you can make or
+tools where a thing is done with one. "Roll" under the line you write on
+opens a screen for it, filled in from the story and from the line you have
+begun: one small request to the note-taker's AI says which roll is called for
+and how hard it is, and you roll it, change it or pick another. The result
+goes into the story and the narrator has to write from it. The narrator may also stop and ask for a roll, which you can make or
 turn down. Turned off again, a story goes on exactly as it did before.
 
 The switch has a third position, "Full", which is Light with Hit Points: a
@@ -1650,7 +1652,7 @@ Stonecunning, a Goliath's Large Form, a Dragonborn's Breath Weapon and
 Draconic Flight are under "Features" with what is left of each. A Halfling, an
 Elf and a Dwarf have Advantage on a saving throw against being Frightened, Charmed or
 Poisoned: the narrator says what a roll is against when it asks for one, a
-spell says it by itself, and "Check" has a tick for it.
+spell says it by itself, and "Roll" has a tick for it.
 
 Some species let a character choose: a Goliath one of six giants' gifts, a
 Dragonborn their dragon, an Elf or a Gnome a lineage, a Tiefling a legacy, a
