@@ -637,12 +637,12 @@ export function rollCheck(
 
 // ---- what the narrator is told -----------------------------------------------------
 
-const SKILL_NAMES = SKILLS.map((s) => s.name).join(", ");
-const ABILITY_NAMES = ABILITIES.map((a) => ABILITY_NAME[a]).join(", ");
-const DIFFICULTY_NAMES = DIFFICULTIES.map((d) => d.name.toLowerCase()).join(", ");
-const TOOL_NAMES = TOOLS.map((t) => t.name).join(", ");
+export const SKILL_NAMES = SKILLS.map((s) => s.name).join(", ");
+export const ABILITY_NAMES = ABILITIES.map((a) => ABILITY_NAME[a]).join(", ");
+export const DIFFICULTY_NAMES = DIFFICULTIES.map((d) => d.name.toLowerCase()).join(", ");
+export const TOOL_NAMES = TOOLS.map((t) => t.name).join(", ");
 // In plain small letters: the narrator is never taught the game's names for what is wrong with someone, and these are ordinary words.
-const AGAINST_NAMES = BOOK_CONDITIONS.map((c) => c.name)
+export const AGAINST_NAMES = BOOK_CONDITIONS.map((c) => c.name)
   .filter((name) => name !== "Exhaustion" && name !== "Invisible")
   .map((name) => name.toLowerCase())
   .join(", ");

@@ -36,6 +36,16 @@ export function fillAsk(play: Play, world: WorldDb, storyId: number): FillAsk {
   };
 }
 
+/** The AI that reads a passage for what it says: the note-taker's, or the narrator's where it has none of its own. Throws `none` when nothing is set up. */
+export function storyReader(app: AppDb, none: string) {
+  const notes = app.getNoteTaker();
+  const narrator = app.getNarrator();
+  const connectionId = notes.connectionId ?? narrator.connectionId;
+  const row = connectionId === null ? undefined : app.getConnection(connectionId);
+  if (!row) throw new UserError(none, 409);
+  return { row, model: resolveModel(row, notes.model.trim() || (connectionId === narrator.connectionId ? narrator.model : "")), effort: notes.effort };
+}
+
 /**
  * Which of the book's stat blocks the latest of the story calls for, and how
  * many. Throws in plain words when the world is not played the Full way,
@@ -47,18 +57,12 @@ export async function fillOpponents(app: AppDb, play: Play, world: WorldDb, stor
   if (play.isWriting(world, storyId)) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
   if (!world.currentScene(storyId)) throw new UserError("That story has no scene to bring anyone into.", 404);
 
-  const notes = app.getNoteTaker();
-  const narrator = app.getNarrator();
-  const connectionId = notes.connectionId ?? narrator.connectionId;
-  const row = connectionId === null ? undefined : app.getConnection(connectionId);
-  if (!row) throw new UserError("No AI is set up to read the story. Add a connection in Settings, or look the opponents up by name.", 409);
-  const model = resolveModel(row, notes.model.trim() || (connectionId === narrator.connectionId ? narrator.model : ""));
-
+  const { row, model, effort } = storyReader(app, "No AI is set up to read the story. Add a connection in Settings, or look the opponents up by name.");
   const creatures = book.ofKind("creature") as CreatureEntry[];
   const used = useOf({ world, storyId, as: "opponents" });
   const result = await makeConnector(row)
     .stream(
-      { prompt: buildFillPrompt(fillAsk(play, world, storyId), creatures), model, effort: notes.effort, maxTokens: 2000, signal: signal ?? new AbortController().signal, options: aiOptions("noteTaker") },
+      { prompt: buildFillPrompt(fillAsk(play, world, storyId), creatures), model, effort, maxTokens: 2000, signal: signal ?? new AbortController().signal, options: aiOptions("noteTaker") },
       () => {},
     )
     .catch((err: unknown) => {

@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openSheet, openStory, replies, say } from "./helpers.ts";
+import { composer, finished, json, openRoll, openSheet, openStory, replies, say } from "./helpers.ts";
 
 // What a species lets its people choose, and what the app then does by itself:
 // a Goliath's gift, a Dragonborn's breath, a lineage's spells, and a Human's
@@ -101,8 +101,9 @@ test("a Human is offered one of their dice again, once a day, and nothing is off
   const { worldId, storyId } = await made(page, request, "human", { born: { size: "medium", feat: "skilled", trained: ["stealth", "arcana", "history"] } });
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   const check = page.getByRole("form", { name: "Roll a check" });
+  await check.locator('[data-roll-choice="check stealth"]').click();
   await check.getByRole("button", { name: "Roll", exact: true }).click();
   await expect(check).toBeHidden();
   const again = page.locator("[data-inspire]").getByRole("button", { name: /^Throw the 12 on the d20 again$/ });

@@ -26,6 +26,7 @@
 //   POST   /api/worlds/:world/stories/:story/goods/gather   after a fight, half of what someone shot in it comes back: { personId }
 //   POST   /api/worlds/:world/stories/:story/goods/offers/:id   whether what the narrator says changed hands did: { yes }
 //   POST   /api/worlds/:world/stories/:story/check     roll a check or a saving throw
+//   POST   /api/worlds/:world/stories/:story/check/which   ask the AI which roll the story calls for; nothing is rolled
 //   POST   /api/worlds/:world/stories/:story/check/asks/:id/skip   wave away a roll the narrator asked for
 //
 // Playing by the book the Full way (src/server/rulebook/full.ts). Refused
@@ -64,6 +65,7 @@ import { fightDo } from "./fight.ts";
 import { finishFight, talkInFight } from "./fightask.ts";
 import { tellInFight } from "./tell.ts";
 import { fillOpponents } from "./filling.ts";
+import { whichRoll } from "./whichroll.ts";
 import { answerGoods, changeGoods, gatherShots, goodsOf, setGoods } from "./goods.ts";
 import { bringOpponents } from "./opponents.ts";
 import { takeRest } from "./rest.ts";
@@ -372,6 +374,11 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     hono.post(`${base}/book/opponents/fill`, async (c) => {
       const w = world(c);
       return c.json(await fillOpponents(app, play, w, story(c, w), book(), c.req.raw.signal));
+    });
+
+    hono.post(`${base}/check/which`, async (c) => {
+      const w = world(c);
+      return c.json(await whichRoll(app, play, w, story(c, w), await body(c), c.req.raw.signal));
     });
   }
 

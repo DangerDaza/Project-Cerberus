@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openStory } from "./helpers.ts";
+import { finished, json, openRoll, openStory } from "./helpers.ts";
 
 // What the second reading of Full against the rule book changed on the screen
 // (docs/rulebook-check.md): a spell whose saving throw comes later than the
@@ -58,9 +58,9 @@ test("the Cast panel waits with a saving throw that comes later, and Check knows
   await json(await request.post(`/api/worlds/${worldId}/stories/${storyId}/book/hp`, { data: { personId: id("Sarah"), action: "damage", amount: 40 } }));
   await page.reload();
   await finished(page);
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   const check = page.getByRole("form", { name: "Roll a check" });
-  await field(check, "Who rolls").selectOption({ label: "Sarah" });
+  await check.getByRole("group", { name: "Who rolls" }).getByRole("button", { name: "Sarah" }).click();
   await field(check, "What kind of roll").selectOption("save");
   await field(check, "Ability").selectOption("dex");
   await expect(check.locator("[data-check-plan]")).toContainText("No roll");

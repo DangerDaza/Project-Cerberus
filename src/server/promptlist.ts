@@ -19,6 +19,7 @@ import { PICTURE_RULES, PORTRAIT_RULES } from "./pictures/describe.ts";
 import { FOUGHT_RULES, TALK_RULES } from "./rulebook/fightwords.ts";
 import { TELL_RULES } from "./rulebook/tellwords.ts";
 import { FILL_RULES } from "./rulebook/fromstory.ts";
+import { WHICH_RULES } from "./rulebook/whichroll.ts";
 import { SEED_RULES } from "./seeds/seeds.ts";
 import { STOCK_RULES } from "./fresh/stock.ts";
 import { TRACKER_RULES } from "./rules/tracker-reader.ts";
@@ -96,6 +97,13 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How the latest of a story is read for who your character is up against, as stat blocks of the rule book and how many of each. Only used in a world played by the rule book the Full way, and only when you press \"Fill in from the story\" on the Fight panel.",
     leansOn: `${JSON_SHAPE} A name that is not one of the rule book's stat blocks is thrown away and said, and nobody is brought in until you press the button for that.`,
     theDefault: FILL_RULES,
+  },
+  {
+    id: "whichRoll",
+    name: "The rules for which roll to make",
+    about: "How the latest of a story, and the line you have begun, are read for the roll they call for: who, which skill, how hard and what for. Only used in a world played by the rule book, each time you open the Roll screen.",
+    leansOn: "It ends by asking for one <check> line, or one <none> line, and the app reads the answer by the names in it. Keep both as they are, or the answer can't be read and nothing is filled in. Nothing is rolled until you press Roll.",
+    theDefault: WHICH_RULES,
   },
   {
     id: "newcomer",

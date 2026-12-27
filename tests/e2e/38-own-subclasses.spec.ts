@@ -4,7 +4,7 @@ import { subclassFile, type OwnSubclass } from "../../src/shared/rulebook-subcla
 import type { WorldDetail } from "../../src/shared/types.ts";
 import { readFile } from "node:fs/promises";
 import { inkThief, inkWitness, reedCaptain, tideClerk, weatherVane } from "../helpers/subclass.ts";
-import { composer, finished, json, openSheet, openStory } from "./helpers.ts";
+import { composer, finished, json, openRoll, openSheet, openStory } from "./helpers.ts";
 
 // A world's own subclasses: brought in as files, saved as files, chosen on a
 // sheet, and played in a fight and on a check.
@@ -129,7 +129,7 @@ test("a check takes a die of it when the skill is one it is for", async ({ page,
   await json(await request.put(`/api/worlds/${at.worldId}/people/${at.sam}/sheet`, { data: { ...sheet, character: { ...sheet.character, path: taken } } }));
   await page.reload();
   await finished(page);
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   const check = page.getByRole("form", { name: "Roll a check" });
   await expect(check.locator("[data-check-adds]")).toHaveCount(0);
   await check.locator(".field").filter({ hasText: "Picking a skill" }).locator("select").selectOption("stealth");

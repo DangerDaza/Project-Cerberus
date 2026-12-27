@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookInfo } from "../../src/shared/rulebook.ts";
 import type { PlayState, PromptView } from "../../src/shared/types.ts";
-import { backToStory, byHand, composer, finished, json, openElse, openSheet, openStory, personRow, replies, say } from "./helpers.ts";
+import { backToStory, byHand, composer, expectOnlyDice, finished, json, openElse, openRoll, openSheet, openStory, personRow, replies, say } from "./helpers.ts";
 
 // The rule book. A world is played without it unless it is turned on for that
 // world. Turned on ("Light"), people have sheets, a check is rolled by the app,
@@ -34,7 +34,7 @@ async function lastPrompt(request: APIRequestContext, worldId: string, storyId: 
 test("a world is played without the rule book until you turn it on, then a sheet and a check work", async ({ page, request }) => {
   const { worldId, storyId } = await openStory(page, request);
   // Off: nothing of the book is on the play screen, and nothing of it is sent.
-  await expect(page.getByRole("button", { name: "Check", exact: true })).toHaveCount(0);
+  await expectOnlyDice(page);
   expect(await lastPrompt(request, worldId, storyId)).not.toContain("[The rule book]");
 
   // The world's Rule book page turns it on.
@@ -75,7 +75,7 @@ test("a world is played without the rule book until you turn it on, then a sheet
   // Back in the story there is a Check, and it rolls from the sheet.
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   const form = page.getByRole("form", { name: "Roll a check" });
   await field(form, "Skill").selectOption("stealth");
   await expect(field(form, "Ability")).toHaveValue("dex");
@@ -96,7 +96,7 @@ test("a world is played without the rule book until you turn it on, then a sheet
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "off" } }));
   await page.reload();
   await finished(page);
-  await expect(page.getByRole("button", { name: "Check", exact: true })).toHaveCount(0);
+  await expectOnlyDice(page);
   await say(page, "I keep walking.");
   expect(await lastPrompt(request, worldId, storyId)).not.toContain("[The rule book]");
 });
@@ -162,7 +162,7 @@ test("a sheet is filled from one of the book's stat blocks, Expertise and all, a
   // In the story the roll is the one the book prints for a Spy: Stealth +6.
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   const form = page.getByRole("form", { name: "Roll a check" });
   await field(form, "Skill").selectOption("stealth");
   await expect(form.locator("[data-check-plan]")).toContainText("d20 +2 (Dexterity 15) +4 (Expertise).");
@@ -173,7 +173,7 @@ test("a sheet is filled from one of the book's stat blocks, Expertise and all, a
   await expect(checks(page)).toHaveText(["Sam Calloway, Dexterity (Stealth) against medium (15): d20 rolled 12 plus 6, total 18. Succeeded."]);
 
   // With a tool they are proficient with, the bonus counts though no skill is named. A tool they lack adds nothing.
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   await field(form, "Ability").selectOption("str");
   await field(form, "Tool").selectOption("thieves-tools");
   // Picking a tool picks the ability the book lists for it.
@@ -304,7 +304,7 @@ test("the narrator asks for a roll, and the story goes on from how it came out",
   await turnOn(request, worldId, { narratorAsks: false });
   await say(page, "I try the window. This needs a roll: Strength (Athletics), medium.");
   await expect(askCard(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Check", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Roll", exact: true })).toBeVisible();
 });
 
 test("one of the book's conditions changes a roll, and the narrator is never told its name", async ({ page, request }) => {
@@ -336,9 +336,10 @@ test("one of the book's conditions changes a roll, and the narrator is never tol
   await own.getByRole("button", { name: "Cancel" }).click();
 
   await backToStory(page);
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   const form = page.getByRole("form", { name: "Roll a check" });
-  await field(form, "Who rolls").selectOption({ label: "Sarah" });
+  await form.getByRole("group", { name: "Who rolls" }).getByRole("button", { name: "Sarah" }).click();
+  await field(form, "Ability").selectOption("dex");
   await expect(form.locator("[data-check-plan]")).toContainText("The lower of two d20");
   await expect(form.locator("[data-check-plan]")).toContainText("Poisoned: Disadvantage.");
   await form.getByRole("button", { name: "Roll", exact: true }).click();
