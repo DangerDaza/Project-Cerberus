@@ -46,7 +46,7 @@ import { UserError } from "../errors.ts";
 import type { Play } from "../play.ts";
 import type { BuiltinVoice } from "./builtin.ts";
 import { customVoiceRoutes } from "./custom-routes.ts";
-import { ServiceRefused, forgetSpoken, listVoices, speak, tryService, voiceAddress, type Spoken } from "./speak.ts";
+import { ServiceRefused, Unreachable, forgetSpoken, listVoices, speak as speakAtPc, tryService, voiceAddress, type Spoken } from "./speak.ts";
 import {
   createVoiceService,
   deleteVoiceService,
@@ -136,6 +136,17 @@ const OWN_ONLY = "Cerberus's own voice is not changed or deleted here. It has it
 
 export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
   const { app, play, builtin, outside, atPc, world, id } = deps;
+
+  // Another device is never told a voice service's address: not in the list of
+  // services, and not in the sentence about one that did not answer either.
+  const speak: typeof speakAtPc = async (...asked) => {
+    try {
+      return await speakAtPc(...asked);
+    } catch (err) {
+      if (outside && err instanceof Unreachable) throw new UserError(err.away, err.status);
+      throw err;
+    }
+  };
 
   /**
    * Once Cerberus's own voice is on this PC, it is one of the voice services
