@@ -2114,22 +2114,6 @@ What people carry, fights with company, and ending a scene (R45, R46):
     second attack opens it again.
 453. A higher spell slot is filled in only where the player's own line says
     to spend one. Otherwise it is the lowest that will do, as before.
-471. Hit Points and Rest open on screens of their own too, and no AI is
-    asked for either: the app fills them in from what it already keeps and
-    from the line the player has begun.
-472. Hit Points opens on an amount written in that line ("7 fire damage");
-    else on a dying person's Death Saving Throw, the player's own character
-    first, or on healing them while a fight is on, where the app rolls that
-    throw itself; else on healing whoever is down; else on damage to the
-    player's own character. With two people in the line it does not guess
-    which of them is hurt.
-473. Rest opens on a Long Rest when the line speaks of sleep or a camp, when
-    it is from 8 in the evening to 5 in the morning in the story, or when
-    nobody who is hurt has a Hit Point Die left. Otherwise it is a Short Rest.
-474. A Short Rest opens with the Hit Point Dice that would make each person
-    whole on an average roll, never more than are left. The app still stops
-    as soon as they are whole, and nothing is asked of someone who is.
-475. Both screens are gone once something has been done.
 456. Eldritch Smite is two ticks beside an attack with the pact weapon,
     the smite and the fall, because the book has the Warlock choose both
     ("you can expend", "you can give the target the Prone condition").
@@ -2175,6 +2159,22 @@ What people carry, fights with company, and ending a scene (R45, R46):
     with their Charisma.") came back after every hit under "The book
     adds, for you to see to". They are in the attack's numbers already,
     so a hit's line leaves them out. They stay on the sheet.
+471. Hit Points and Rest open on screens of their own too, and no AI is
+    asked for either: the app fills them in from what it already keeps and
+    from the line the player has begun.
+472. Hit Points opens on an amount written in that line ("7 fire damage");
+    else on a dying person's Death Saving Throw, the player's own character
+    first, or on healing them while a fight is on, where the app rolls that
+    throw itself; else on healing whoever is down; else on damage to the
+    player's own character. With two people in the line it does not guess
+    which of them is hurt.
+473. Rest opens on a Long Rest when the line speaks of sleep or a camp, when
+    it is from 8 in the evening to 5 in the morning in the story, or when
+    nobody who is hurt has a Hit Point Die left. Otherwise it is a Short Rest.
+474. A Short Rest opens with the Hit Point Dice that would make each person
+    whole on an average roll, never more than are left. The app still stops
+    as soon as they are whole, and nothing is asked of someone who is.
+475. Both screens are gone once something has been done.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
