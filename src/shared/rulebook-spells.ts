@@ -769,7 +769,15 @@ export interface CastRoll {
   moves?: true;
   /** A Sorcerer's Metamagic on this casting, an option each (src/shared/rulebook-metamagic.ts). */
   meta?: MetaDone[];
+  /**
+   * The spell failed as it was cast, and did nothing: by what, and the d100 that said so (Slow, and a spell with a
+   * Somatic component). What the casting cost is spent all the same.
+   */
+  fizzled?: { source: string; roll: number };
 }
+
+/** spells/spell-descriptions/slow: "there is a 25 percent chance the spell fails". A d100 of this or lower. */
+export const SLOW_FAILS = 25;
 
 /** What the screen sends to cast a spell. */
 export interface CastRequest {
@@ -817,7 +825,8 @@ const netWords = (net: number): string => (net === 0 ? "" : net > 0 ? `, plus ${
 const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /** The first sentence of a casting's line: "Spell. Mara casts Fireball at Sam Calloway and Sarah." */
-export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" | "choice" | "moves">): string {
+export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" | "choice" | "moves" | "fizzled">): string {
+  if (c.fizzled) return `Spell. ${c.who} makes the gestures of ${c.spell} too slowly, and fails to cast it.`;
   // Someone several rays were thrown at is named once.
   const at = c.results.length > 0 ? ` at ${list([...new Set(c.results.map((r) => r.target))])}` : "";
   if (c.moves) return `Spell. ${c.who}'s ${c.spell}, cast before, is now on ${list([...new Set(c.results.map((r) => r.target))])}.`;

@@ -45,6 +45,8 @@ export function givenShort(g: Given): string {
     staggered: "next saving throw worse",
     sundered: "next attack against them +5",
     "one-thing": "one thing a turn",
+    slowed: "slowed",
+    hasted: "hasted",
     blessed: "blessed, +1d4",
     baned: "baned, -1d4",
     lit: "outlined, easier to hit",

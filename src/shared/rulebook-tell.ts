@@ -106,7 +106,7 @@ export interface CompanionOrder {
 export interface StanceLine {
   fight?: FightEvent;
   attack?: Pick<AttackRoll, "personId"> & Partial<Pick<AttackRoll, "targetId" | "mastery" | "how">>;
-  cast?: { personId: number; spell?: string; results: readonly { targetId: number; attack?: unknown }[] };
+  cast?: { personId: number; spell?: string; fizzled?: unknown; results: readonly { targetId: number; attack?: unknown }[] };
   tell?: FightTell;
   gift?: Pick<GiftDone, "personId" | "targetId" | "id">;
   use?: { personId: number; action: string; what?: string; order?: CompanionOrder; saves?: readonly { targetId?: number; success: boolean }[] };
@@ -193,7 +193,7 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       if (struck.includes(s.vex.get(by)?.targetId)) s.vex.delete(by);
     }
     const target = roll.attack?.targetId;
-    if (roll.cast && BLINKS.has(roll.cast.spell ?? "")) part(roll.cast.personId);
+    if (roll.cast && !roll.cast.fizzled && BLINKS.has(roll.cast.spell ?? "")) part(roll.cast.personId);
     if (roll.cast?.spell === "Shocking Grasp") for (const r of roll.cast.results) if ((r.attack as { hit?: boolean } | undefined)?.hit) s.numb.add(r.targetId);
     if (by !== undefined && target !== undefined) {
       // One who ran is struck at from behind, and nobody stands beside them after it.

@@ -10,7 +10,7 @@ import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
 import { takesHold } from "./proof.ts";
 import { ledBy } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
-import { feetLeft, missing, oneMissing, stepFeet, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
+import { feetLeft, limitMissing, limitWhy, missing, stepFeet, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -87,7 +87,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const theirs = now ? classStateOf(sheetOf(world, now.personId)) : null;
   const quick = ["rogue", "monk"].includes(classKeyOf(theirs?.cls) ?? "") && (theirs?.level ?? 0) >= 2;
   const leftWords = (name: string): string =>
-    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${quick ? " Running, slipping away or hiding takes only their Bonus Action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}`;
+    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${quick ? " Running, slipping away or hiding takes only their Bonus Action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}${left.slow && left.actions > 0 && left.bonus ? " This turn they can take their action or their Bonus Action, not both." : ""}${left.actions <= 0 && left.haste ? " One more action is theirs this turn, for running or slipping away only." : ""}`;
   // A companion moves in the same turn on feet of its own, and what it does besides is told it with a button.
   const led = mine ? ledBy(state, state.turn).filter((f) => standing.find((s) => s.personId === f.personId)?.standing.state === "up") : [];
   const speedOf = (id: number): number => Math.max(0, vitalsNow(world, storyId, id).speed - slowedBy(stance, id));
@@ -125,15 +125,19 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     const its = other ? turnsLeft(lines.map((l) => l.roll))(other.personId) : left;
     const pace = other ? speedOf(other.personId) : speed;
     // What it takes is asked of the turn before a word of it is kept: half a move would be a story the dice do not know.
-    const costs: Cost[] = read.uses === "none" ? [] : [(read.dash || read.slips) && !quick ? "action" : read.uses];
+    // spells/spell-descriptions/haste: "That action can be used to take only the Attack (one attack only), Dash,
+    // Disengage, Hide, or Utilize action." With their own action gone, running or slipping away takes that one.
+    const swift = (read.dash || read.slips) && left.actions <= 0 && left.haste;
+    const costs: Cost[] = read.uses === "none" ? [] : [swift ? "haste" : (read.dash || read.slips) && !quick ? "action" : read.uses];
     const acts = costs.length > 0 || read.feet > 0 || read.does.some((d) => d.do !== "hurt" && d.do !== "leaves");
     const name = now?.name ?? "";
     if (acts && !mine) throw new UserError(`It is ${name}'s turn. That has to wait until it is over.`, 409);
     // Held to one of the three on their turn (Abjure Foes): a move and an action told in one breath are two.
-    const two = oneMissing(its, { costs: other ? [] : costs, feet: read.feet });
+    const two = limitMissing(its, { costs: other ? [] : costs, feet: read.feet });
     if (two) throw new UserError(`${mover?.name ?? name}: ${two} Tell the narrator something that takes less, or end the turn.`, 409);
     const why = missing(left, true, costs);
-    if (why) throw new UserError(`${name}: ${why} Tell the narrator something that takes less, or end the turn.`, 409);
+    // Where a limit on the turn alone is in the way (Abjure Foes, Slow), that is the reason said.
+    if (why) throw new UserError(`${name}: ${limitWhy(left, (plain) => missing(plain, true, costs) === "") || why} Tell the narrator something that takes less, or end the turn.`, 409);
     const nameOf = (id: number): string => state.fighters.find((f) => f.personId === id)?.name ?? "";
     const goes = mover?.name ?? "";
     // "Your Speed is 0 and can't increase": whoever is held goes nowhere, and says whose hand it is.

@@ -11,7 +11,7 @@ import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import { loads, masteryOf, pactWeaponIs, weaponOf } from "./rulebook-mastery.ts";
 import { holds, mostWith, readMultiattack } from "./rulebook-multiattack.ts";
-import { lastingOf, pinned, type LastingLine } from "./rulebook-lasting.ts";
+import { lastingOf, pinned, type Given, type LastingLine } from "./rulebook-lasting.ts";
 import { ownAttacks, ownBonusStrike, ownCantrip, ownWarcast } from "./rulebook-subplay.ts";
 import { turnTakers, type FightEvent } from "./rulebook-fight.ts";
 import type { Sheet } from "./rulebook-play.ts";
@@ -66,6 +66,11 @@ export interface TurnLeft {
    * turn; and the turn as it stood before the other two were taken out of it.
    */
   one?: { source: string; had: TurnThing[]; plain: TurnLeft };
+  /**
+   * They are held to an action or a Bonus Action on their turns, not both, and to one attack with an Attack action
+   * (Slow), by what; and the turn as it stood before that was taken out of it.
+   */
+  slow?: { source: string; plain: TurnLeft };
   actions: number;
   /** Attacks left of an Attack action that has begun. */
   attacks: number;
@@ -132,8 +137,7 @@ export const thingsHad = (left: TurnLeft): TurnThing[] => [...(left.feet > 0 || 
 export const thingsOf = (s: { costs: readonly Cost[]; feet?: number }): TurnThing[] => [...((s.feet ?? 0) > 0 ? (["move"] as const) : []), ...(s.costs.some((c) => ACTION_COSTS.has(c)) ? (["action"] as const) : []), ...(s.costs.includes("bonus") ? (["bonus"] as const) : [])];
 
 /** The turn of someone held to one of the three: once one is had, the other two are not there. A Reaction is none of them. */
-function heldToOne(plain: TurnLeft, source: string): TurnLeft {
-  const had = thingsHad(plain);
+function heldToOne(plain: TurnLeft, source: string, had: TurnThing[] = thingsHad(plain)): TurnLeft {
   const one = { source, had, plain };
   if (had.length === 0) return { ...plain, one };
   const moved = had.includes("move");
@@ -169,6 +173,54 @@ export function oneMissing(left: TurnLeft, s: { costs: readonly Cost[]; feet?: n
 
 /** The same for the screen, in a few words. */
 export const oneWords = (one: NonNullable<TurnLeft["one"]>): string => `${one.source}: only one of the action, the Bonus Action and the move`;
+
+// ---- an action or a Bonus Action, and one attack ---------------------------------------------
+// spells/spell-descriptions/slow: "On its turns, it can take either an action or a Bonus Action, not both, and it can
+// make only one attack if it takes the Attack action." (docs/rulebook.md R99)
+
+/**
+ * The turn of someone slowed. Once they take an action there is no Bonus Action and no second action, and the attack
+ * they made with an Attack action is its only one: none of those the class adds, none a Multiattack holds (a
+ * Multiattack is made "as part of the Attack action"), no Nick, Cleave or Horde Breaker after it. Once they take a
+ * Bonus Action there is no action. Their move is theirs either way, and a Reaction is taken from them by the spell itself.
+ */
+function heldSlow(plain: TurnLeft, source: string): TurnLeft {
+  const slow = { source, plain };
+  if (plain.acted) return { ...plain, actions: 0, haste: false, attacks: 0, bonus: false, quick: false, light: "", cleave: null, horde: true, slow };
+  if (!plain.bonus) return { ...plain, actions: 0, haste: false, attacks: 0, slow };
+  return { ...plain, slow };
+}
+
+/** Why the turn of someone slowed does not hold this. `both`: the line asked for takes an action and a Bonus Action at once. */
+export function slowWhy(slow: NonNullable<TurnLeft["slow"]>, both = false): string {
+  const head = `${slow.source}: on their turn they can take an action or a Bonus Action, not both, and make one attack with an Attack action`;
+  if (both) return `${head}, and this takes both.`;
+  return slow.plain.acted ? `${head}, and they have taken their action.` : slow.plain.bonus ? `${head}.` : `${head}, and they have taken their Bonus Action.`;
+}
+
+/** Whether a line fits the turn of someone slowed, where it takes an action and a Bonus Action at once. Answers with why not, or nothing. */
+export function slowMissing(left: TurnLeft, s: { costs: readonly Cost[] }): string {
+  if (!left.slow) return "";
+  return s.costs.some((c) => ACTION_COSTS.has(c)) && s.costs.includes("bonus") ? slowWhy(left.slow, true) : "";
+}
+
+/** The same for the screen, in a few words. */
+export const slowWords = (slow: NonNullable<TurnLeft["slow"]>): string => `${slow.source}: the action or the Bonus Action, not both, and one attack`;
+
+// ---- either limit ----------------------------------------------------------------------------
+
+/**
+ * Where a limit on their turn alone is in the way of something, the limit's reason; nothing where the turn would not
+ * hold it without the limit either. `fits`: whether a turn holds what was asked for.
+ */
+export function limitWhy(left: TurnLeft, fits: (left: TurnLeft) => boolean): string {
+  if (left.one && left.one.had.length > 0 && fits(left.one.plain)) return oneWhy(left.one);
+  if (left.slow && (left.slow.plain.acted || !left.slow.plain.bonus) && fits(left.slow.plain)) return slowWhy(left.slow);
+  return "";
+}
+
+/** Whether a line that the turn holds piece by piece is more than a limit lets one turn have. Answers with why, or nothing. */
+export const limitMissing = (left: TurnLeft, s: { costs: readonly Cost[]; feet?: number }): string => oneMissing(left, s) || slowMissing(left, s);
 
 function spend(left: TurnLeft, s: Spends): TurnLeft {
   const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, step: s.gives?.step === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], missedBy: [], late: false };
@@ -213,8 +265,8 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
 export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string }; mended?: { personId: number; by?: number; reaction?: true } } | null)[]): (personId: number) => TurnLeft {
   const left = new Map<number, TurnLeft>();
   const down = new Set<number>();
-  /** Whom each caster keeps Haste on. */
-  const haste = new Map<number, number>();
+  /** Whom each caster keeps Haste on, and whether the casting's own line keeps what it left (it was cast in a fight). */
+  const haste = new Map<number, { to: number; given: boolean }>();
   const takers = turnTakers();
   for (const [at, line] of lines.entries()) {
     const a = line?.attack;
@@ -222,13 +274,13 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     if (c?.dropped === "Haste") haste.delete(c.personId);
     if (c?.spell === "Haste" && c.results[0]) {
       const to = c.results[0].targetId;
-      haste.set(c.personId, to);
+      haste.set(c.personId, { to, given: ((line as LastingLine | null)?.gives ?? []).some((g) => g.what === "hasted" && g.personId === to) });
       left.set(to, { ...(left.get(to) ?? FRESH), hasted: true, haste: true });
     }
     if (line?.held?.spell === "Haste" && !line.held.kept) {
       const from = haste.get(line.held.personId);
       haste.delete(line.held.personId);
-      if (from !== undefined) left.set(from, { ...(left.get(from) ?? FRESH), hasted: false, haste: false });
+      if (from !== undefined) left.set(from.to, { ...(left.get(from.to) ?? FRESH), hasted: false, haste: false });
     }
     if (a?.mastery?.name === "Topple" && a.mastery.save?.success === false) down.add(a.targetId!);
     if (line?.gift?.id === "hill") down.add(line.gift.targetId);
@@ -274,16 +326,25 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
         const missedBy = left.get(who)?.missedBy ?? [];
         // Someone held stays where they are, on the ground: "If your Speed is 0, you can't right yourself."
         const rises = down.has(who) && !pinned(lastingOf(lines.slice(0, at + 1) as (LastingLine | null)[]), who) && down.delete(who);
-        left.set(who, { ...FRESH, kept: (left.get(who) ?? FRESH).reaction, gotUp: rises, ...([...haste.values()].includes(who) ? { hasted: true, haste: true } : {}), hurtBy, missedBy, late: hurtBy.length + missedBy.length > 0 });
+        left.set(who, { ...FRESH, kept: (left.get(who) ?? FRESH).reaction, gotUp: rises, ...([...haste.values()].some((h) => h.to === who) ? { hasted: true, haste: true } : {}), hurtBy, missedBy, late: hurtBy.length + missedBy.length > 0 });
       }
     }
   }
-  // Whoever is held to one of the three on their turns: once one is had, the turn holds neither of the others.
-  const bound = lines.some((l) => ((l as LastingLine | null)?.gives ?? []).some((g) => g.what === "one-thing")) ? lastingOf(lines as (LastingLine | null)[]).filter((g) => g.what === "one-thing") : [];
+  // What limits a turn is read from what lasts on them now: held to one of the three (Abjure Foes), slowed (Slow),
+  // and a Haste that has run out with its minute, which the lines above do not see.
+  const limits: ReadonlySet<string> = new Set(["one-thing", "slowed", "hasted"]);
+  const lasting = lines.some((l) => ((l as LastingLine | null)?.gives ?? []).some((g) => limits.has(g.what))) ? lastingOf(lines as (LastingLine | null)[]).filter((g) => limits.has(g.what)) : [];
+  const on = (personId: number, what: string): Given | undefined => lasting.find((g) => g.what === what && g.personId === personId);
   return (personId) => {
-    const plain = left.get(personId) ?? FRESH;
-    const by = bound.find((g) => g.personId === personId);
-    return by ? heldToOne(plain, by.source) : plain;
+    let now = left.get(personId) ?? FRESH;
+    const fast = now.hasted ? [...haste.values()].filter((h) => h.to === personId) : [];
+    if (fast.length > 0 && fast.every((h) => h.given) && !on(personId, "hasted")) now = { ...now, hasted: false, haste: false };
+    // Which of the three the turn has had is read before Slow takes anything out of it.
+    const had = thingsHad(now);
+    const slowed = on(personId, "slowed");
+    if (slowed) now = heldSlow(now, slowed.source);
+    const one = on(personId, "one-thing");
+    return one ? heldToOne(now, one.source, had) : now;
   };
 }
 

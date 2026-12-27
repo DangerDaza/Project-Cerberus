@@ -67,6 +67,17 @@ export const GIVEN_IDS = [
    * Abjure Foes). It rides on the Frightened that came with it, and goes when that goes (src/shared/rulebook-turn.ts).
    */
   "one-thing",
+  /**
+   * What Slow does besides their Speed, their Armor Class and their Reactions: 2 off their Dexterity saving throws,
+   * an action or a Bonus Action on their turns and not both, one attack in an Attack action, and a spell with a
+   * Somatic component that fails one time in four (src/shared/rulebook-turn.ts, src/server/rulebook/cast.ts).
+   */
+  "slowed",
+  /**
+   * What Haste does besides their Armor Class: Advantage on Dexterity saving throws. Their doubled Speed and the
+   * action it gives are the turn's (src/shared/rulebook-turn.ts), and go when this goes.
+   */
+  "hasted",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -129,6 +140,11 @@ export interface Given {
   escape?: number;
   /** A spell's casting gave it: the same spell cast twice does not add up (spells/casting-spells/effects/combining-spell-effects). */
   cast?: true;
+  /**
+   * What takes hold of them the moment this ends while the fight is still on, however it ended (Haste: "When the
+   * spell ends, the target is Incapacitated and has a Speed of 0 until the end of its next turn").
+   */
+  after?: readonly Given[];
 }
 
 /** What a line takes off someone: everything given that fits every part named. */
@@ -158,7 +174,7 @@ export interface LastingLine extends Blow {
   lifts?: readonly Lift[];
   fight?: { type: string; turn?: number; round?: number; next?: string; over?: boolean; personId?: number; fighters?: readonly { personId: number; of?: number }[]; fighter?: { personId: number; of?: number } };
   attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean; mastery?: { name: string; save?: unknown } };
-  cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
+  cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; fizzled?: unknown; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
   use?: { personId?: number; action?: string; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
   check?: { personId: number; dice?: readonly number[]; kind?: string };
   /** What a subclass of the world's own did with an attack, and the saving throws it asked of whoever was hit. */
@@ -228,7 +244,7 @@ function parts(l: LastingLine, a: number, b: number): boolean {
   return (
     (l.away ?? []).some((x) => gone(x.personId) && !(x.near !== undefined && gone(x.near))) ||
     (l.attack?.mastery?.name === "Push" && gone(l.attack.targetId)) ||
-    (l.cast !== undefined && BLINKS.has(l.cast.spell ?? "") && gone(l.cast.personId)) ||
+    (l.cast !== undefined && !l.cast.fizzled && BLINKS.has(l.cast.spell ?? "") && gone(l.cast.personId)) ||
     (l.use?.action === "clouds-jaunt" && gone(l.use.personId)) ||
     (l.fight?.type === "leave" && gone(l.fight.personId))
   );
@@ -254,6 +270,8 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
     if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = [];
     if (f?.type === "start") fighting = true;
     if (f?.type === "end" || (f?.type === "leave" && f.over)) fighting = false;
+    // What something leaves behind as it ends: looked for once the line has ended what it ends.
+    const leaving = on.filter((g) => g.after !== undefined);
     // Whoever's turn begins, and the companions who act in it.
     const turn = takers(f);
     if (f && turn.length > 0) {
@@ -305,6 +323,8 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
       on = on.filter((g) => !(g.hurt && hurt.includes(g.personId)) && !(g.spell !== undefined && letGo.includes(g.by)) && !(g.bound && down.includes(g.by)) && !(l.lifts ?? []).some((x) => lifted(g, x)));
     }
     if (on.some((g) => g.escape !== undefined)) on = on.filter((g) => g.escape === undefined || !parts(l, g.by, g.personId));
+    // "When the spell ends": what follows it takes hold as it goes, and lasts by its own rule from here.
+    for (const g of leaving) if (!on.includes(g)) on.push(...g.after!.map((a) => ({ ...a, begun: false, round })));
     // The same thing given again by the same person with the same means takes the place of the first.
     {
       for (const g of l.gives ?? []) {
@@ -381,11 +401,23 @@ export function lastingPlus(on: readonly Given[], by: number, target: number, ta
 
 /** What of it helps or hinders someone's saving throws, each with why. `caster`: whose spell it is against, when it is one. */
 export const lastingSaves = (on: readonly Given[], personId: number, caster?: number, ability?: string): { better: string[]; worse: string[] } => ({
-  better: on.filter((g) => g.what === "steeled" && g.personId === personId).map((g) => `${g.source}: Advantage.`),
+  better: [
+    ...on.filter((g) => g.what === "steeled" && g.personId === personId).map((g) => `${g.source}: Advantage.`),
+    // spells/spell-descriptions/haste: "it has Advantage on Dexterity saving throws". The same spell twice says it once.
+    ...[...new Set(on.filter((g) => g.what === "hasted" && g.personId === personId && ability === "dex").map((g) => g.source))].map((source) => `${source}: Advantage on Dexterity saving throws.`),
+  ],
   worse: on
     .filter((g) => g.personId === personId && ((g.what === "cursed" && g.by === caster) || (g.what === "jinxed" && g.ability === ability) || g.what === "staggered"))
     .map((g) => (g.what === "staggered" ? `${g.source}: Disadvantage on their next saving throw.` : `${g.source}: Disadvantage.`)),
 });
+/** What a saving throw of theirs loses outright, and why. spells/spell-descriptions/slow: "it takes a −2 penalty to AC and Dexterity saving throws". */
+export function lastingPenalty(on: readonly Given[], personId: number, ability: string): { amount: number; why: string } | null {
+  const g = ability === "dex" ? on.find((x) => x.what === "slowed" && x.personId === personId) : undefined;
+  return g ? { amount: -SLOWED_SAVE, why: `${g.source}: ${SLOWED_SAVE} less on a Dexterity saving throw.` } : null;
+}
+/** What Slow takes off a Dexterity saving throw. The same spell cast twice takes it off once. */
+export const SLOWED_SAVE = 2;
+
 /** The d4s someone adds to an attack roll or a saving throw, and those they take off, each by the name of what gave it. */
 export function lastingDice(on: readonly Given[], personId: number): { adds: string[]; takes: string[] } {
   const mine = on.filter((g) => g.personId === personId);
@@ -441,6 +473,8 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   staggered: (g) => `${g.who}'s next saving throw has Disadvantage`,
   sundered: (g) => `the next attack roll by somebody else against ${g.who} gains +${g.amount ?? 0}`,
   "one-thing": (g) => `${g.who} can do only one thing on their turn (move, take an action or take a Bonus Action)`,
+  slowed: (g) => `${g.who} takes ${SLOWED_SAVE} off Dexterity saving throws, takes an action or a Bonus Action on their turn and not both, makes one attack with an Attack action, and fails one time in four at a spell that needs gestures`,
+  hasted: (g) => `${g.who} has Advantage on Dexterity saving throws, twice their Speed and one action more on their turn, and loses their next turn when it ends`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
   turn: "until this turn ends",

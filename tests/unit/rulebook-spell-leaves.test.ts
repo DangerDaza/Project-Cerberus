@@ -76,9 +76,15 @@ describe("what the book says of each spell on the list", () => {
       "must succeed on a Wisdom saving throw or have the Charmed condition for the duration. While Charmed, the creature has the Incapacitated condition and a Speed of 0.",
       "The spell ends for an affected creature if it takes any damage",
     ],
+    Haste: [
+      "Choose a willing creature that you can see within range.",
+      "Until the spell ends, the target's Speed is doubled, it gains a +2 bonus to Armor Class, it has Advantage on Dexterity saving throws, and it gains an additional action on each of its turns.",
+      "When the spell ends, the target is Incapacitated and has a Speed of 0 until the end of its next turn, as a wave of lethargy washes over it.",
+    ],
     Slow: [
       "up to six creatures of your choice",
       "An affected target's Speed is halved, it takes a -2 penalty to AC and Dexterity saving throws, and it can't take Reactions.",
+      "On its turns, it can take either an action or a Bonus Action, not both, and it can make only one attack if it takes the Attack action.",
       "An affected target repeats the save at the end of each of its turns, ending the spell on itself on a success.",
     ],
     "Hold Monster": [
@@ -164,7 +170,7 @@ describe("what a line keeps of a spell", () => {
 
   it("Speed halved and Speed of 0 are worked out from the Speed they have", () => {
     const slowed = givenFrom(SPELL_LEAVES.Slow!.leaves, to, ann, "Slow", { ability: "wis", dc: 14 }, { held: true });
-    expect(slowed.map((g) => [g.what, g.amount])).toEqual([["speed", -15], ["ac", -2], ["no-reaction", undefined]]);
+    expect(slowed.map((g) => [g.what, g.amount])).toEqual([["speed", -15], ["ac", -2], ["no-reaction", undefined], ["slowed", undefined]]);
     const stilled = givenFrom(SPELL_LEAVES["Hypnotic Pattern"]!.leaves, to, ann, "Hypnotic Pattern", { ability: "wis", dc: 14 }, { held: true });
     expect(stilled.map((g) => [g.what, g.amount, g.hurt])).toEqual([["charmed", undefined, true], ["incapacitated", undefined, true], ["speed", -30, true]]);
   });
@@ -241,7 +247,8 @@ describe("what a line keeps of a spell", () => {
     expect(of("Bane", 1)).toEqual(["baned, -1d4"]);
     expect(of("Faerie Fire", 1)).toEqual(["outlined, easier to hit"]);
     expect(of("Shield of Faith", 1)).toEqual(["Armor Class +2"]);
-    expect(of("Slow", 1)).toEqual(["Speed \u221215", "Armor Class \u22122", "no Reaction"]);
+    expect(of("Slow", 1)).toEqual(["Speed \u221215", "Armor Class \u22122", "no Reaction", "slowed"]);
+    expect(of("Haste", 1)).toEqual(["Armor Class +2", "hasted"]);
   });
 });
 
@@ -564,7 +571,7 @@ describe("in a story", () => {
     expect(vitalsNow(t.world, storyId, walter()).speed).toBe(30);
     round(storyId);
     const slowed = cast(storyId, "Slow", [walter()]);
-    expect(slowed.gives!.map((g) => [g.what, g.amount])).toEqual([["speed", -15], ["ac", -2], ["no-reaction", undefined]]);
+    expect(slowed.gives!.map((g) => [g.what, g.amount])).toEqual([["speed", -15], ["ac", -2], ["no-reaction", undefined], ["slowed", undefined]]);
     expect(vitalsNow(t.world, storyId, walter())).toMatchObject({ speed: 15, ac: 8 });
   });
 

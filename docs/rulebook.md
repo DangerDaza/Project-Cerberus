@@ -2507,6 +2507,41 @@ What people carry, fights with company, and ending a scene (R45, R46):
     is, however it ended (the first damage, the minute, a Rage entered, a
     Monk's own restoring), and someone the fright does not take hold of
     is not held to one thing either.
+541. Slow: "it can take either an action or a Bonus Action, not both".
+    "An action" is one action, as in pick 537: Action Surge and Haste's
+    own action give no second one. The move is not named and stays
+    theirs, at half their Speed.
+542. "it can make only one attack if it takes the Attack action" is read
+    as it stands: on a turn with the Attack action there is one attack.
+    None of the further attacks the class gives, no extra attack of a
+    Light weapon (with Nick it is "part of the Attack action", without it
+    a Bonus Action they no longer have), no Cleave and no Horde Breaker's
+    attack after it. A stat block's Multiattack is made "as part of the
+    Attack action" and holds one attack too. A Flurry of Blows comes of a
+    Bonus Action with no Attack action, and its strikes are made.
+543. "there is a 25 percent chance the spell fails": a d100, and 25 or
+    lower fails. The spell was cast all the same, so what it took of the
+    turn, its spell slot or its casting for the day, and the Sorcery
+    Points of its Metamagic are spent. Empowered Spell is paid for when
+    it changes a die, and no die was thrown.
+544. A spell that fails so still began: "You lose Concentration on an
+    effect the moment you start casting a spell that requires
+    Concentration". Where the failed spell would have been held, the one
+    they held is let go of.
+545. Subtle Spell casts "without any Verbal, Somatic, or Material
+    components": there are no gestures to make too slowly, and nothing is
+    rolled. Rolling a spell's dice again on a later turn is no casting
+    and is not rolled for either.
+546. Haste: "When the spell ends" is however it ended while the fight is
+    on: let go of, Concentration lost, another held spell begun, the
+    minute over. "until the end of its next turn" is kept to the letter:
+    where the spell ends in the middle of their own turn, the rest of
+    that turn and the whole of the next are lost. A fight that ends takes
+    it with it, as everything a fight keeps.
+547. Haste's action "can be used to take only the Attack (one attack
+    only), Dash, Disengage, Hide, or Utilize action". The app spends
+    their own action first. Haste's pays for one attack, and for a Dash
+    or a Disengage told to the narrator once their own action is gone.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -4467,11 +4502,11 @@ a Death Saving Throw with Bless (pick 218); the Strength (Athletics) check to br
 Entangle or Ensnaring Strike; what kind of creature a spell works on (Hold
 Person's Humanoid, Sleep and those that do not sleep); an area that stays
 (Web, Stinking Cloud, Spirit Guardians, Grease after its first moment);
-Slow's penalty to Dexterity saving throws and its one action a turn; Fear's
-Dash away and its saving throw out of sight; spells whose effect is a
-choice or a tale (Charm Person, Command, Haste, Invisibility, Mage Armor,
+Fear's Dash away and its saving throw out of sight; spells whose effect is
+a choice or a tale (Charm Person, Command, Invisibility, Mage Armor,
 Barkskin); and anything outside a fight (pick 210). An enemy the app plays
-never spends its action to break free.
+never spends its action to break free. Slow's penalty to Dexterity saving
+throws, what it leaves of a turn, and Haste are R99.
 
 ## R65. Blows changed after the roll, and what follows a spell
 
@@ -6742,7 +6777,141 @@ Hit. Someone held to one thing cannot choose to stay on the ground: the
 app gets everyone up. A fright that stops counting later without ending
 (an aura they come to stand in, Heroism cast on them after) still holds
 them to one thing. Slow's "either an action or a Bonus Action, not both"
-is still the player's.
+is R99.
 
 Tests: `tests/unit/rulebook-abjure.test.ts` (18),
 `tests/e2e/13-rulebook-abjure.spec.ts` (2).
+
+## R99. Slow and Haste, whole
+
+R64 kept three of the things Slow leaves (Speed, Armor Class, Reactions)
+and left the rest to the player, with everything of Haste but twice the
+Speed and one attack more (R53). The owner: "we start with the rules as
+rigid as possible then make them lose not the other way around". Picks
+541 to 547. Full worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Slow: "An affected target’s Speed is halved, it takes a −2 penalty to
+  AC and Dexterity saving throws, and it can’t take Reactions. On its
+  turns, it can take either an action or a Bonus Action, not both, and it
+  can make only one attack if it takes the Attack action. If it casts a
+  spell with a Somatic component, there is a 25 percent chance the spell
+  fails as a result of the target making the spell’s gestures too
+  slowly."
+- Haste: "Until the spell ends, the target’s Speed is doubled, it gains a
+  +2 bonus to Armor Class, it has Advantage on Dexterity saving throws,
+  and it gains an additional action on each of its turns. That action can
+  be used to take only the Attack (one attack only), Dash, Disengage,
+  Hide, or Utilize action." "When the spell ends, the target is
+  Incapacitated and has a Speed of 0 until the end of its next turn, as a
+  wave of lethargy washes over it."
+- Multiattack: "This entry details the attacks a creature can make, as
+  well as any additional abilities it can use, as part of the Attack
+  action."
+- Nick: "When you make the extra attack of the Light property, you can
+  make it as part of the Attack action instead of as a Bonus Action."
+- Concentration: "You lose Concentration on an effect the moment you
+  start casting a spell that requires Concentration or activate another
+  effect that requires Concentration."
+- Subtle Spell: "When you cast a spell, you can spend 1 Sorcery Point to
+  cast it without any Verbal, Somatic, or Material components, except
+  Material components that are consumed by the spell or that have a cost
+  specified in the spell."
+
+**Kept with Slow** (`slowed` in `src/shared/rulebook-lasting.ts`). A
+failed saving throw against Slow now leaves four things on the line's
+`gives`: half Speed, 2 less Armor Class and no Reactions, as in R64, and
+a new thing given, `slowed`. It lasts the same minute, is held by the
+same Concentration, and ends with the same saving throw made again as
+each of their turns ends. On their card the fight's screen says "slowed".
+
+**2 off a Dexterity saving throw** (`lastingPenalty`; `rollLean` in
+`src/server/rulebook/lean.ts`). Every saving throw the app rolls goes
+through `rollLean`. For someone slowed it takes 2 off a Dexterity saving
+throw, as a number on the roll with its reason: "Slow: 2 less on a
+Dexterity saving throw." The saving throw that ends Slow is a Wisdom one
+and loses nothing.
+
+**An action or a Bonus Action** (`heldSlow` inside `turnsLeft`, and
+`slow` on what a turn has left, in `src/shared/rulebook-turn.ts`). Once
+an action is taken the Bonus Action is not there, nor a further action
+(Action Surge's, Haste's), nor a further attack: the Attack action's
+other attacks, the other Light weapon whether it would take a Bonus
+Action or a Nick, a Cleave, a Horde Breaker's attack. Once a Bonus Action
+is taken there is no action and no attack with one. The move is theirs
+beside either. As in R98 the server and the fight's screen both read
+`turnsLeft`, so every check that was there already refuses the rest.
+
+**The reason is said** (`limitWhy`, `limitMissing`, which ask R98's limit
+first and then this one; `charge` in `src/server/rulebook/stance.ts`).
+Where the limit alone is in the way, the refusal is "Walter Brask: Slow:
+on their turn they can take an action or a Bonus Action, not both, and
+make one attack with an Attack action, and they have taken their action."
+(or "they have taken their Bonus Action"). A move told to the narrator
+that would take both in one breath is refused whole, "... and this takes
+both." (`src/server/rulebook/tell.ts`). While both are still there the
+narrator is told "This turn they can take their action or their Bonus
+Action, not both.": in plain words, with no name of a condition.
+
+**The app's own turn for an enemy** (`playTurn` in
+`src/server/rulebook/fight.ts`). It asks what the turn has left before
+each attack, so a slowed enemy makes one attack where its Multiattack or
+its two weapons would have made more.
+
+**A spell with gestures** (`castOnce` in `src/server/rulebook/cast.ts`;
+`SLOW_FAILS`; `fizzled` on a cast). When someone slowed casts a spell
+whose Components hold an S, the app rolls a d100 after every check that
+could refuse the casting and before any other die. On 25 or lower the
+spell fails. The line says "Walter Brask makes the gestures of Fireball
+too slowly, and fails to cast it. Nothing comes of the spell." It names
+nobody as struck, leaves nothing on anyone, and holds `fizzled` with what
+was rolled. What the spell took of the turn, its spell slot or its
+casting for the day, and the Sorcery Points of its Metamagic are spent.
+Where the spell would have been held, a spell they held is let go of. On
+26 or higher the spell is cast, and its line says what was rolled. A
+spell with no S in its Components (Vicious Mockery, Misty Step) and one
+cast with Subtle Spell roll nothing. The two readers that go by a spell's
+name alone (who a Misty Step takes out of a grip) pass over a casting
+that failed.
+
+**Kept with Haste** (`hasted`). In a fight Haste now leaves two things on
+its target for the minute it is held: 2 more Armor Class, and `hasted`,
+which gives Advantage on Dexterity saving throws (`lastingSaves`) and
+carries what follows its end. Twice their Speed and one attack more were
+the turn's already; they now end when the minute does, too.
+
+**Its action** (`src/server/rulebook/tell.ts`). Haste's action already
+paid for one attack. It now also pays for a Dash or a Disengage told to
+the narrator once their own action is gone: the line costs "haste", and
+the narrator is told "One more action is theirs this turn, for running or
+slipping away only."
+
+**The turn it takes** (`after` on a thing given; `lastingOf`).
+`hasted` carries `after`: Incapacitated and a Speed of 0 until the end of
+their next turn. `lastingOf` puts what is in `after` on them the moment
+the thing that carries it goes while the fight is on, however it went:
+let go of, Concentration lost to a blow, another held spell begun, the
+minute over. When the fight itself ends nothing follows. `Leaves.after`
+in `src/shared/rulebook-leaves.ts` is how a spell's list says so, and
+what follows is tied to no Concentration.
+
+**On the fight's screen** (`src/web/rulebook/FightScreen.tsx`). The list
+of what the turn has left gains one line, "Slow: the action or the Bonus
+Action, not both, and one attack" (`slowWords`), and shows the Bonus
+Action as used once the action is taken. A card says "slowed" or
+"hasted".
+
+**The tests' stand-in AI** (`src/server/ai/standin.ts`) reads "dash" in a
+told move as the Dash action.
+
+**Not done.** Hide and Utilize with Haste's action: the reader of a told
+move does not say which action a move is, so those take their own action
+as before. Someone proof against Incapacitated is still left so when
+Haste ends. Haste cast before the fight began leaves nothing, as
+everything in R64 (pick 210), and outside a fight a slowed caster's spell
+is not rolled for, since nothing lasts there. Whether Slow's targets
+stand in its Cube is the player's to know.
+
+Tests: `tests/unit/rulebook-slow-haste.test.ts` (45),
+`tests/e2e/13-rulebook-slow-haste.spec.ts` (2).
