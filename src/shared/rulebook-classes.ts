@@ -54,10 +54,11 @@ export const NOTES_TO = 20;
  * - counted: it is spent, the app counts what is left, and a rest brings it back.
  * - choice: something is chosen for it in the steps.
  * - spells: it gives spells or spell slots, which are on the sheet.
+ * - turn: in a fight the app holds their turn to it: what it gives a turn, or takes of one, is counted there.
  * - yours: the app does not play it. The player says when it happens.
  * - story: it changes no number. It is for the story to tell.
  */
-export type Way = "sheet" | "roll" | "counted" | "choice" | "spells" | "yours" | "story";
+export type Way = "sheet" | "roll" | "counted" | "choice" | "spells" | "turn" | "yours" | "story";
 
 export const WAY_WORDS: Readonly<Record<Way, string>> = {
   sheet: "On the sheet",
@@ -65,6 +66,7 @@ export const WAY_WORDS: Readonly<Record<Way, string>> = {
   counted: "Counted",
   choice: "Chosen in the steps",
   spells: "Spells",
+  turn: "In a fight's turn",
   yours: "Yours to call",
   story: "For the story",
 };
@@ -86,7 +88,7 @@ export interface ClassNotes {
 
 const n = (level: number, name: string, ways: Way[], does: string): FeatureNote => ({ level, name, ways, does });
 const improvement = n(4, "Ability Score Improvement", ["choice"], "Two points for their scores, placed in the steps, and no score above 20. A feat taken in its place is added by hand.");
-const extraAttack = n(5, "Extra Attack", ["yours"], "Two attacks with one Attack action. In a fight the app counts them.");
+const extraAttack = n(5, "Extra Attack", ["turn"], "Two attacks with one Attack action. In a fight the app counts them, and refuses a third.");
 const subclassNote = (cls: string, name: string): FeatureNote => n(3, `${cls} Subclass`, ["choice"], `The rule book prints one: ${name}. Take it in the steps, and its features come with each level.`);
 const mastery = (kinds: string): FeatureNote =>
   n(1, "Weapon Mastery", ["choice", "roll"], `They use the mastery property of ${kinds} kinds of weapon, chosen from the list of weapons. The app has each property happen when an attack with the weapon calls for it.`);
@@ -179,7 +181,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       n(1, "Fighting Style", ["choice", "sheet"], "One of the book's four, chosen in the steps. Archery adds 2 to their attacks with Ranged weapons and Defense adds 1 to their Armor Class in armour: both are put on the sheet. Great Weapon Fighting counts a 1 or a 2 on the dice of a weapon held in two hands as 3, and Two-Weapon Fighting adds the ability modifier to the extra attack of a Light weapon: the app does both."),
       n(1, "Second Wind", ["counted"], "Under Features: they regain 1d10 plus their Fighter level in Hit Points. Two uses at first; one comes back with a Short Rest, all with a Long Rest."),
       mastery("three"),
-      n(2, "Action Surge", ["counted", "yours"], "One more action on their turn: press it under Features, then act again. It comes back with a Short or a Long Rest."),
+      n(2, "Action Surge", ["counted", "turn"], "One more action on their turn, for anything but the Magic action: press it under Features, then act again. In a fight the app gives the turn that action, and no second one for magic. It comes back with a Short or a Long Rest."),
       n(2, "Tactical Mind", ["counted"], "The moment an ability check of theirs fails, the app offers it: 1d10 is rolled and added to the check. A use of Second Wind is spent only if that turns the check into a success."),
       subclassNote("Fighter", "Champion"),
       improvement,
@@ -197,7 +199,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   monk: {
     own: [
-      n(1, "Martial Arts", ["sheet", "yours"], "Their Unarmed Strike and their Monk weapons use Dexterity and the Martial Arts die: the steps write those attacks. The Unarmed Strike as a Bonus Action is there under Attack once the action is used."),
+      n(1, "Martial Arts", ["sheet", "turn"], "Their Unarmed Strike and their Monk weapons use Dexterity and the Martial Arts die: the steps write those attacks. The Unarmed Strike as a Bonus Action is there under Attack once the action is used."),
       n(1, "Unarmored Defense", ["sheet"], "With no armour and no Shield, their Armor Class is 10 plus their Dexterity and Wisdom modifiers. The steps work it out."),
       n(2, "Monk's Focus", ["counted"], "As many Focus Points as their Monk level, all back with a Short or a Long Rest. Flurry of Blows, Patient Defense and Step of the Wind each spend one under Features, and the line tells the narrator what they do."),
       n(2, "Unarmored Movement", ["sheet"], "Their Speed is 10 feet more with no armour and no Shield. The steps add it."),
@@ -274,7 +276,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       id: "subclass:thief",
       name: "Thief",
       features: [
-        n(3, "Fast Hands", ["yours"], "A Sleight of Hand check, or using an object, as a Bonus Action. In a fight, tell the narrator what they do: it takes the Bonus Action."),
+        n(3, "Fast Hands", ["turn"], "A Sleight of Hand check, or using an object, as a Bonus Action. In a fight, tell the narrator what they do: it takes the Bonus Action."),
         n(3, "Second-Story Work", ["story"], "They climb as fast as they walk, and jump by their Dexterity. For the story."),
       ],
     },
@@ -300,7 +302,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   warlock: {
     own: [
-      n(1, "Eldritch Invocations", ["choice", "yours"], "One at first, three from level 2 and five from level 5, chosen in the steps from those their level allows. What each gives is written on the sheet; a spell it lets them cast without a slot is put among their spells. Pact of the Blade asks for the pact weapon and writes its attack, Pact of the Tome asks for the cantrips and rituals of the Book of Shadows, and Eldritch Mind's Advantage is given by the app."),
+      n(1, "Eldritch Invocations", ["choice", "roll", "yours"], "One at first, three from level 2 and five from level 5, chosen in the steps from those their level allows. What each gives is written on the sheet; a spell it lets them cast without a slot is put among their spells. Pact of the Blade asks for the pact weapon and writes its attack, Pact of the Tome asks for the cantrips and rituals of the Book of Shadows, Eldritch Mind's Advantage is given by the app, Eldritch Smite is a tick beside an attack with the pact weapon, and Repelling Blast drives back whoever its cantrip hits. Still yours to play: the familiar of Pact of the Chain, and the feat of Lessons of the First Ones."),
       n(1, "Pact Magic", ["spells", "choice"], "Cantrips, prepared spells and Pact Magic slots by the Warlock's table, chosen in the steps from the Warlock's own list. Charisma casts them, every slot is of one level, and they come back with a Short or a Long Rest. One prepared spell and one cantrip can be replaced when they gain a level."),
       n(2, "Magical Cunning", ["counted"], "Once before a Long Rest: under Features, half their Pact Magic slots, rounded up, come back."),
       subclassNote("Warlock", "Fiend Patron"),
@@ -401,10 +403,10 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
     own: [
       n(9, "Indomitable", ["counted"], "The moment a saving throw of theirs fails, the app offers it: the saving throw is rolled again with their Fighter level added, and the new roll stands with all that hangs on it. Once before a Long Rest, twice from level 13 and three times from level 17."),
       n(9, "Tactical Master", ["roll"], "An attack with a weapon whose mastery property they use can use Push, Sap or Slow in its place: pressed on the fight screen, under Attack."),
-      n(11, "Two Extra Attacks", ["yours"], "Three attacks with one Attack action. In a fight the app counts them."),
+      n(11, "Two Extra Attacks", ["turn"], "Three attacks with one Attack action. In a fight the app counts them."),
       n(13, "Studied Attacks", ["yours"], "After an attack of theirs misses a creature, their next attack against it before the end of their next turn has Advantage: tick Advantage on it."),
       epicBoon,
-      n(20, "Three Extra Attacks", ["yours"], "Four attacks with one Attack action. In a fight the app counts them."),
+      n(20, "Three Extra Attacks", ["turn"], "Four attacks with one Attack action. In a fight the app counts them."),
     ],
     sub: [
       n(7, "Additional Fighting Style", ["choice", "sheet"], "A second Fighting Style, chosen in the steps beside the first."),
