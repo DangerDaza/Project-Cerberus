@@ -4,13 +4,15 @@
 // because an attack and a spell ask it, and a fight is made of those.
 
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
-import { stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
+import { lastingLean, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
+import { leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
 import { turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 
-function linesNow(world: WorldDb, storyId: number): DiceRoll[] {
+/** The dice lines of the scene that is on, oldest first. */
+export function linesNow(world: WorldDb, storyId: number): DiceRoll[] {
   const lines: DiceRoll[] = [];
   for (const m of world.listMessages(storyId)) {
     // A new scene ends whatever was going on in the last one.
@@ -18,6 +20,16 @@ function linesNow(world: WorldDb, storyId: number): DiceRoll[] {
     if (m.kind === "dice" && m.data) lines.push(JSON.parse(m.data) as DiceRoll);
   }
   return lines;
+}
+
+/** What the lines of the fight left on people until a turn comes round. */
+export const lastingNow = (world: WorldDb, storyId: number): Given[] => lastingOf(linesNow(world, storyId));
+
+/** What the next attack by someone against someone gains or loses, and why: by what was told and done in the fight. */
+export function leanNow(world: WorldDb, storyId: number, by: number, target: number, targetName: string, stance: Stance = stanceNow(world, storyId)): { better: string[]; worse: string[] } {
+  const told = leanOf(stance, by, target, targetName);
+  const given = lastingLean(lastingNow(world, storyId), by, target, targetName);
+  return { better: [...told.better, ...given.better], worse: [...told.worse, ...given.worse] };
 }
 
 export const stanceNow = (world: WorldDb, storyId: number): Stance => stanceOf(linesNow(world, storyId));
@@ -28,7 +40,9 @@ export function turnLeftNow(world: WorldDb, storyId: number, personId: number): 
   let fight: FightState | null = null;
   for (const l of lines) if (l.fight) fight = applyFight(fight, l.fight);
   if (!fight || !fight.fighters.some((f) => f.personId === personId)) return null;
-  return { left: turnsLeft(lines)(personId), mine: fight.turn === personId };
+  const left = turnsLeft(lines)(personId);
+  const numb = lastingOf(lines).some((g) => g.what === "no-reaction" && g.personId === personId);
+  return { left: numb ? { ...left, reaction: false } : left, mine: fight.turn === personId };
 }
 
 /** What a line in a fight costs, for the line to carry. A UserError when the turn does not hold it. */

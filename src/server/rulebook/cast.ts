@@ -51,8 +51,7 @@ import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, type ClassState, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES } from "../../shared/rulebook-picks.ts";
 import { againCost, isLong, missing, spellCost } from "../../shared/rulebook-turn.ts";
-import { leanOf } from "../../shared/rulebook-tell.ts";
-import { charge, stanceNow } from "./stance.ts";
+import { charge, leanNow, stanceNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { wildAgainst } from "../../shared/rulebook-hits.ts";
 import { pressedBy } from "./attack.ts";
@@ -192,6 +191,9 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   // rules-glossary/rules-definitions/incapacitated: no action, Bonus Action or Reaction, so no spell either.
   const stuck = names(caster.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck) throw new UserError(`${stuck.trim()}: ${caster.name} cannot cast a spell.`, 409);
+  // classes/barbarian/barbarian-class-features/level-1-rage: "You can't maintain Concentration, and you can't cast spells."
+  // Rolling again what a spell cast before the Rage still does is no casting.
+  if (r.again !== true && isOn(world, storyId, caster.id, "rage")) throw new UserError(`${caster.name} is raging, and no spell is cast in a Rage. End the Rage under Features first.`, 409);
 
   const wanted = typeof r.spell === "string" ? r.spell : "";
   const entry = spellNamed(wanted);
@@ -367,7 +369,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     let crit = false;
     if (effect?.attack) {
       const attack: Attack = { name: entry.name, reach: effect.attack, span: entry.range, bonus, damage: dice.damage, rider: "" };
-      const lean = leanOf(stance, caster.id, target.id, target.name);
+      const lean = leanNow(world, storyId, caster.id, target.id, target.name, stance);
       // A spell's attack roll is an attack roll: someone who attacked recklessly is an easier mark for it too (docs/rulebook.md R60).
       const wild = reckless.fighting && reckless.reckless.has(target.id) ? [wildAgainst(target.name)] : [];
       const plan = planAttack(attack, conditionsFor(names(caster.id), own), conditionsFor([...names(target.id), ...(stance.prone.has(target.id) ? ["Prone"] : [])], before), vitals.ac, {

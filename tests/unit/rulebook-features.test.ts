@@ -69,6 +69,8 @@ const SENTENCES: Record<FeatureId, string> = {
   "jack-of-all-trades": "You can add half your Proficiency Bonus (round down) to any ability check you make that uses a skill proficiency you lack and that doesn't otherwise use your Proficiency Bonus.",
   "reliable-talent": "Whenever you make an ability check that uses one of your skill or tool proficiencies, you can treat a d20 roll of 9 or lower as a 10.",
   "danger-sense": "You have Advantage on Dexterity saving throws unless you have the Incapacitated condition.",
+  "primal-knowledge":
+    "whenever you make an ability check using one of the following skills, you can make it as a Strength check even if it normally uses a different ability: Acrobatics, Intimidation, Perception, Stealth, or Survival.",
   "feral-instinct": "you have Advantage on Initiative rolls.",
   "indomitable-might": "If your total for a Strength check or Strength saving throw is less than your Strength score, you can use that score in place of the total.",
   "aura-of-protection": "You and your allies in the aura gain a bonus to saving throws equal to your Charisma modifier (minimum bonus of +1).",
@@ -92,9 +94,9 @@ const SENTENCES: Record<FeatureId, string> = {
 
 describe("what the book says of each feature", () => {
   it("has the sentence the code follows, in the section the feature names", () => {
-    expect(all).toHaveLength(21);
-    expect(FEATURES_MOST).toBe(21);
-    expect(new Set(all.map((f) => f.id)).size).toBe(21);
+    expect(all).toHaveLength(22);
+    expect(FEATURES_MOST).toBe(22);
+    expect(new Set(all.map((f) => f.id)).size).toBe(22);
     for (const f of all) {
       if (f.id === "magic-resistance") continue;
       expect(words(f.section), f.name).toContain(SENTENCES[f.id as FeatureId]);
@@ -175,8 +177,9 @@ describe("features on a sheet", () => {
     expect(featuresFor("monk", 7, null)).toEqual(["evasion"]);
     expect(featuresFor("barbarian", 1, null)).toEqual([]);
     expect(featuresFor("barbarian", 2, null)).toEqual(["danger-sense"]);
-    expect(featuresFor("barbarian", 7, null)).toEqual(["danger-sense", "feral-instinct"]);
-    expect(featuresFor("barbarian", 18, null)).toEqual(["danger-sense", "feral-instinct", "indomitable-might"]);
+    expect(featuresFor("barbarian", 3, null)).toEqual(["danger-sense", "primal-knowledge"]);
+    expect(featuresFor("barbarian", 7, null)).toEqual(["danger-sense", "primal-knowledge", "feral-instinct"]);
+    expect(featuresFor("barbarian", 18, null)).toEqual(["danger-sense", "primal-knowledge", "feral-instinct", "indomitable-might"]);
     expect(featuresFor("paladin", 5, null)).toEqual([]);
     expect(featuresFor("paladin", 6, null)).toEqual(["aura-of-protection"]);
     // A subclass is a choice, so a Fighter is given none of the Champion's.
@@ -198,7 +201,7 @@ describe("features on a sheet", () => {
     const light = sheetFromClass(cls("Rogue"), 7, acolyte, kin("Halfling"));
     expect(light.sheet.features).toEqual(["reliable-talent", "luck", "brave"]);
     expect(sheetFromClass(cls("Barbarian"), 7, acolyte, null).sheet.features).toEqual(["danger-sense"]);
-    expect(sheetFromClass(cls("Barbarian"), 7, acolyte, null, { full: true }).sheet.features).toEqual(["danger-sense", "feral-instinct"]);
+    expect(sheetFromClass(cls("Barbarian"), 7, acolyte, null, { full: true }).sheet.features).toEqual(["danger-sense", "primal-knowledge", "feral-instinct"]);
     // Nobody is given an empty list.
     expect(sheetFromClass(cls("Wizard"), 3, acolyte, kin("Human"), { full: true }).sheet.features).toBeUndefined();
     // The Champion's are named for the player to tick.

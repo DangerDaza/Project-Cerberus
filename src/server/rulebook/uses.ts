@@ -32,7 +32,10 @@ import {
 } from "../../shared/rulebook-classes.ts";
 import { applyEvent, damageAgainst, endures, eventLine, standingOf, standingWords, vitalsOf, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
 import { classWord } from "../../shared/rulebook-levels.ts";
-import { ABILITY_NAME, bookCondition, planCheck, throwCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
+import { ABILITY_NAME, bookCondition, failedCheck, planCheck, throwCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
+import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
+import { rageAtTurnEnd } from "../../shared/rulebook-rage.ts";
+import { rageNow } from "./rage.ts";
 import { castingOf, heldLine, slotsLeft, type Held } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -43,7 +46,7 @@ import { playViewLevels } from "./levels.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { bookPartRest } from "./rest.ts";
 import { missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
-import { charge, stanceNow, turnLeftNow } from "./stance.ts";
+import { charge, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { useEvents, usesNow, vitalsNow } from "./used.ts";
 
 // ---- what the play screen is told ----------------------------------------------------
@@ -66,10 +69,13 @@ function lastHitOf(events: readonly BookEvent[], personId: number): number {
   return last?.type === "damage" ? last.taken : 0;
 }
 
-function nowOf(world: WorldDb, storyId: number, person: { id: number; name: string }, sheet: Sheet, uses: { state: UseState; resources: Resource[] }, events: readonly BookEvent[]): UseNow {
+function nowOf(world: WorldDb, storyId: number, person: { id: number; name: string }, sheet: Sheet, uses: { state: UseState; resources: Resource[] }, events: readonly BookEvent[], lines: readonly DiceRoll[]): UseNow {
   const casting = sheet.casting;
   const turn = turnLeftNow(world, storyId, person.id);
+  const failed = failedCheck(lines, person.id);
   return {
+    ...(failed ? { failed } : {}),
+    ...(uses.state.fell ? { fell: true } : {}),
     who: person.name,
     personId: person.id,
     left: leftOf(uses.resources, uses.state),
@@ -87,14 +93,20 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
   if (!story) return [];
   const events = bookEvents(world, storyId);
   const used = useEvents(world, storyId);
+  const lines = linesNow(world, storyId);
+  let fight: FightState | null = null;
+  for (const l of lines) if (l.fight) fight = applyFight(fight, l.fight);
   const out: UsesView[] = [];
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
     const uses = usesNow(world, storyId, personId, used);
     if (!person || !uses) continue;
     const sheet = sheetOf(world, personId);
-    const now = nowOf(world, storyId, person, sheet, uses, events);
+    const now = nowOf(world, storyId, person, sheet, uses, events, lines);
     const turn = turnLeftNow(world, storyId, personId);
+    // On the turn a Rage lasts to the end of: whether anything has kept it up yet.
+    const rage = uses.state.on.includes("rage") ? rageNow(world, storyId, fight, personId, uses.cls.level, lines) : null;
+    const rageNote = rage && rageAtTurnEnd(rage, uses.cls.level, rage.bonus) !== "stays" ? (rage.bonus ? "nothing has kept it up this turn yet, so their Bonus Action goes on it as the turn ends" : "it ends with this turn unless they attack an enemy or make one roll a saving throw") : "";
     // In a fight, what the turn has no room for says so before it is pressed.
     const actions = actionsOf(uses.cls, now).map((a) => (a.why !== "" || !turn ? a : { ...a, why: missing(turn.left, turn.mine, costsOf(uses.cls, a.id, a.says, turn.left)) }));
     if (actions.length === 0 && uses.resources.length === 0) continue;
@@ -105,7 +117,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
       title: `Level ${uses.cls.level} ${classWord(uses.cls.cls)}`,
       // Something only kept count of (how often Relentless Rage was used) is not a thing to run out of, and is not listed.
       counted: uses.resources.filter((r) => !r.tally).map((r) => ({ id: r.id, name: r.name, left: now.left[r.id] ?? 0, max: r.max, unit: r.unit, back: BACK_WORDS[r.back] })),
-      on: uses.state.on.map((id) => ({ id, name: stateName(id) })),
+      on: uses.state.on.map((id) => ({ id, name: stateName(id), ...(id === "rage" && rageNote ? { note: rageNote } : {}) })),
       actions,
     });
   }
@@ -168,7 +180,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
   const stuck = atZero ? undefined : names(person.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);
 
-  const now = nowOf(world, storyId, person, sheet, uses, events);
+  const now = nowOf(world, storyId, person, sheet, uses, events, linesNow(world, storyId));
   const input = {
     ...(r.target === undefined || r.target === null ? {} : { target: whole(r.target) }),
     targets: ids(r.targets, 12),
@@ -301,6 +313,14 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     notes,
   };
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid };
+  // classes/barbarian/barbarian-class-features/level-1-rage: "You can't maintain Concentration". Entering a Rage lets go
+  // of the spell they held, in a line of its own before the Rage's, as letting go of one by choice is written.
+  const holding = out.on === "rage" ? castingOf(spellsNow, person.id).holding : "";
+  if (holding) {
+    const held: Held = { personId: person.id, who: person.name, spell: holding, why: "stopped", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] };
+    world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: heldLine(held), data: { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, held } satisfies DiceRoll });
+    notes.push(`No Concentration in a Rage: ${holding} ended as it began.`);
+  }
   world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: `Class feature. ${said.join(" ")}`, data: roll });
   return roll;
 }
@@ -311,7 +331,7 @@ const FEATURES = `Class features
 A dice line that begins "Class feature" says that someone used something their training or their gift gives them: a second wind, a rage, a healing touch, a surge of focus, a turn of raw magic. It is settled. It happened as the line says, and what it did to anyone follows in the same line.
 - Write it into the story in the story's own words, as something that person does or draws on. Never write a number of uses, points or dice, and never a word of the game such as a feature's name in capitals, a saving throw or a spell slot.
 - Where the line says how a saving throw came out and what follows from it, that is what happened to them. Someone the line does not name is as they were.
-- A line that says something has begun (a rage, a beast's shape, a weapon that shines) means it lasts until another line says it has ended. You do not end it.
+- A line that says something has begun (a rage, a beast's shape, a weapon that shines) means it lasts until another line says it has ended. You do not end it. One thing ends a rage or a beast's shape with no line of its own: the one in it is knocked out.
 - You do not decide that someone uses such a thing, and you never write what it would do before a line says so. If the story reaches a moment where your own people would, have them act in ways that need no line.`;
 
 /** The rule book's standing part of the prompt: everything before it, and in a world played the Full way what a class feature is. */

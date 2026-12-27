@@ -16,6 +16,7 @@ import type { Challenge } from "./rulebook-encounter.ts";
 import type { Character, ExperienceView, OwnSpecies } from "./rulebook-levels.ts";
 import { hasFeature, withLuck, type FeatureId } from "./rulebook-features.ts";
 import type { GoodsOffer, GoodsView } from "./rulebook-goods.ts";
+import { primalFits, primalWhy } from "./rulebook-rage.ts";
 import type { UsesView } from "./rulebook-classes.ts";
 import type { RestView } from "./rulebook-rest.ts";
 import type { Casting, CastingView } from "./rulebook-spells.ts";
@@ -548,6 +549,52 @@ export interface CheckPlan {
   least: number;
   /** Luck: a 1 on the d20 is rolled again. */
   lucky: boolean;
+}
+
+/**
+ * How likely a planned roll is to succeed against a DC, from 0 to 1. A
+ * Halfling's Luck is left out: it helps every way of making the roll alike.
+ */
+export function chanceOf(plan: CheckPlan, dc: number): number {
+  if (plan.fails) return 0;
+  const single = { ...plan, mode: "normal" as const, lucky: false };
+  const one = Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => throwCheck(single, dc, () => n).success).length / 20;
+  return plan.mode === "advantage" ? 1 - (1 - one) ** 2 : plan.mode === "disadvantage" ? one * one : one;
+}
+
+/**
+ * A check as it is made: as it was asked for, or with Strength when a raging
+ * Barbarian's Primal Knowledge allows that and it gives the better chance
+ * against this DC (src/shared/rulebook-rage.ts). The book makes it a choice
+ * ("you can make it as a Strength check"); the app takes whichever is more
+ * likely to succeed, and says so when that is Strength. With Strength the
+ * Rage's own Advantage on Strength checks counts too.
+ */
+export function planCheckBest(sheet: Sheet, conditionNames: readonly string[], input: Parameters<typeof planCheck>[2], dc: number): { plan: CheckPlan; ability: Ability } {
+  const plan = planCheck(sheet, conditionNames, input);
+  if (!primalFits(input.raging === true, hasFeature(sheet.features, "primal-knowledge"), input.kind, input.skill, input.ability)) return { plan, ability: input.ability };
+  const strong = planCheck(sheet, conditionNames, { ...input, ability: "str" });
+  if (chanceOf(strong, dc) <= chanceOf(plan, dc)) return { plan, ability: input.ability };
+  return { plan: { ...strong, because: [...strong.because, primalWhy(ABILITY_NAME[input.ability])] }, ability: "str" };
+}
+
+/**
+ * The last thing someone rolled, when that was an ability check that failed
+ * with a die thrown: how far short of its DC it fell. What a Fighter's
+ * Tactical Mind answers: "When you fail an ability check, you can expend a
+ * use of your Second Wind to push yourself toward success"
+ * (classes/fighter/fighter-class-features/level-2-tactical-mind). A saving
+ * throw is no ability check, and a check that failed without a roll has no
+ * die to add to.
+ */
+export function failedCheck(
+  lines: readonly ({ total: number; check?: CheckRoll; attack?: { personId: number }; cast?: { personId: number }; use?: { personId: number } } | null)[],
+  personId: number,
+): { short: number; what: string } | undefined {
+  const last = [...lines].reverse().find((l) => l && (l.check ?? l.attack ?? l.cast ?? l.use)?.personId === personId);
+  const c = last?.check;
+  if (!last || !c || c.kind !== "check" || c.success || c.dice.length === 0 || last.total >= c.dc) return undefined;
+  return { short: c.dc - last.total, what: `the ${checkName(c.ability, c.skill, c.tool ?? "")} check` };
 }
 
 /** Incapacitated itself, and the conditions whose own text says "You have the Incapacitated condition". */

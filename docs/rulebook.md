@@ -917,9 +917,9 @@ Fully playable classes (R38 to R42):
     undone takes back what it restored.
 78. What is switched on (Rage, Innate Sorcery, Sacred Weapon, Wild Shape)
     ends with the fight, a rest or a new scene, or when the player ends it.
-    The book's shorter clocks (a Rage that ends after a round with no
-    attack, a minute, ten minutes) are not counted: the app keeps no rounds
-    outside a fight.
+    The book's shorter clocks (a minute, ten minutes) are not counted: the
+    app keeps no rounds outside a fight. Since R61 a Rage in a fight ends by
+    the book: after a turn in which nothing kept it up.
 79. A feature that asks a saving throw of someone rolls it in the same line,
     with everything a saving throw has (their conditions, their features).
     A condition that follows (Stunned, Frightened) is said, and giving the
@@ -1227,6 +1227,34 @@ What people carry, fights with company, and ending a scene (R45, R46):
     (playing-the-game/d20-tests), so a Sneak Attack and a Brutal Strike are
     left out or refused only when the roll is made with Disadvantage after
     that sum.
+178. A Rage's Bonus Action is taken without being asked. The book makes
+    keeping a Rage up a choice ("you can extend the Rage"); a Bonus Action
+    nobody used is lost with the turn anyway, so when a turn ends in which
+    nothing else kept the Rage up, the app spends it and says so. Whoever
+    wants the Rage over ends it under Features.
+179. Only what is done on their own turn keeps a Rage up. The book ties the
+    three ways to "your next turn", so an Opportunity Attack struck in
+    someone else's turn keeps nothing up. An enemy is anyone not on their own
+    side of the fight, somebody outside it included.
+190. Outside a fight a Rage has no turns to end with: it ends with the scene,
+    a rest, a fight's end, 0 Hit Points, or the player. The book's ten
+    minutes are not counted.
+191. A Rage that ends because a condition card keeps its Barbarian from
+    acting ends as the next turn passes, whoever's, with a line of its own:
+    a card has no place in the order of a story's lines. What a line of the
+    fight gives, and 0 Hit Points, end it at once, and need no line.
+192. Primal Knowledge is taken without being asked whenever it gives the
+    better chance against the DC of the roll, counted over the twenty faces
+    of the die, and left alone otherwise. The book makes it a choice ("you
+    can make it as a Strength check").
+193. Relentless Rage answers the blow that ended the Rage. Being at 0 Hit
+    Points ends a Rage, and the book's "while your Rage is active" is the
+    moment of the blow, so the feature may be used until they do anything
+    else; when its saving throw holds, the Rage is on as if it had never
+    ended.
+194. Tactical Mind answers only the last thing its Fighter rolled, once for
+    each check that failed, and never a check that failed without a roll or
+    a saving throw.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -2821,3 +2849,68 @@ Still the player's, of what an attack's damage holds: whether an ally stands
 beside the target for a Sneak Attack, which the tick says; which creature a
 Hunter marked; whether a Lance is used from a mount; and a stat block's
 damage that comes only under a condition.
+
+## R61. A Rage as long as the book has it, and two features that know what they answer
+
+More of the owner's rule in R60. Each of these the app had left to the player
+in so many words ("that is yours to keep", "that is yours to call", "say how
+far short it fell"). Full worlds only; no new table and no new kind of line.
+
+**How long a Rage lasts** (picks 178, 179, 190 and 191). "The Rage lasts until
+the end of your next turn ... If your Rage is still active on your next turn,
+you can extend the Rage for another round by doing one of the following: Make
+an attack roll against an enemy. Force an enemy to make a saving throw. Take
+a Bonus Action to extend your Rage."
+
+- In a fight, the turn a Rage was entered on asks nothing. On each turn of
+  theirs after it, an attack roll against an enemy or a saving throw forced on
+  one keeps it up to the end of the next, and nothing is written about it.
+- A turn with neither takes their Bonus Action as it ends, in a line of its
+  own ("keeps their Rage burning"). With the Bonus Action already spent, the
+  Rage ends, in a line that says why.
+- Under Features, "On now" says how the Rage stands on such a turn before the
+  turn is passed.
+- It is read back from the fight's lines (`rageTurn` in
+  `src/shared/rulebook-rage.ts`) and written by `ragesAtTurnEnd` in
+  `src/server/rulebook/rage.ts` as a turn passes, so Undo takes it back.
+- From level 15 nothing is asked: "it now lasts for 10 minutes without you
+  needing to do anything to extend it from round to round".
+
+**What ends it early.** "It ends early if you don Heavy armor or have the
+Incapacitated condition." Whoever is brought to 0 Hit Points is Unconscious,
+and so Incapacitated: the Rage ends with that blow, read back from it, and
+healing does not bring it back. The same ends a Druid's Wild Shape, a Monk's
+Superior Defense and a Dragonborn's Draconic Flight, each by its own sentence
+(`out` in `STATES`), and what a line of the fight gives ends them as well. A
+condition card that keeps a raging Barbarian from acting ends the Rage as the
+next turn passes. From level 15, of the conditions only Unconscious does:
+"not just the Incapacitated condition". A Barbarian's Relentless Rage still
+answers the blow (pick 193).
+
+**No Concentration or Spells.** "You can't maintain Concentration, and you
+can't cast spells." Entering a Rage lets go of a spell that was held, in a
+line of its own before the Rage's; and a casting by someone raging is
+refused. Rolling again what a spell cast before the Rage still does is no
+casting, and is allowed.
+
+**Tactical Mind** (pick 194). "When you fail an ability check, you can expend
+a use of your Second Wind to push yourself toward success." The app knows the
+check that just failed and how far short it fell (`failedCheck`), so nothing
+is typed in; the feature is greyed until a check of theirs has just failed.
+A use of Second Wind is spent only when the d10 turns the check.
+
+**Primal Knowledge** (pick 192). "Whenever you make an ability check using one
+of the following skills, you can make it as a Strength check even if it
+normally uses a different ability: Acrobatics, Intimidation, Perception,
+Stealth, or Survival." While their Rage is on, such a check is made with
+Strength when that gives the better chance against its DC (`planCheckBest`),
+the Rage's own Advantage on Strength checks with it, and a line says so. The
+Roll panel shows the same before the roll.
+
+Held against the book by `tests/unit/rulebook-rage.test.ts` (each sentence
+quoted here, the lines read back, and each rule in a story and in a fight)
+and `tests/e2e/13-rulebook-rage.spec.ts` (desk and phone).
+
+Still the player's: Heavy armour, which no sheet keeps, so a Rage is neither
+refused nor ended for it; the ten minutes of a Rage outside a fight; and a
+companion the app plays, who never chooses to end a Rage.

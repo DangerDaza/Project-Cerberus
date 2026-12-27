@@ -1733,7 +1733,13 @@ once a turn in a fight, Sneak Attack wants a Finesse or a Ranged weapon, and
 a Barbarian's Reckless Attack gives Advantage to them and to whoever strikes
 at them until their next turn begins. Great Weapon Fighting and Savage
 Attacker change the weapon's own dice by themselves. A raging Barbarian takes half damage from weapons and has Advantage on
-Strength; a Sorcerer's Innate Sorcery raises their spell save DC and gives
+Strength. In a fight the Rage lasts as the book has it: a turn in which they
+attack an enemy keeps it up, a turn in which they do not takes their Bonus
+Action for it, and with that spent the Rage ends. It ends when they are
+knocked out, no spell is cast in it, and a spell they were concentrating on
+ends as it begins. A Fighter's Tactical Mind knows the check that just
+failed, and a raging Barbarian's Primal Knowledge makes a check with Strength
+when that is the better chance. A Sorcerer's Innate Sorcery raises their spell save DC and gives
 Advantage on their spell attacks; a Life Cleric's healing spells restore
 more; a spell a class may cast without a spell slot (a Paladin's Divine
 Smite, a Ranger's Hunter's Mark) is counted for that.

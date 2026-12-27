@@ -33,10 +33,10 @@ import { heldLine } from "../../shared/rulebook-spells.ts";
 import { strikeOf } from "../../shared/rulebook-strikes.ts";
 import { bookCondition, planCheck, throwCheck } from "../../shared/rulebook-play.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
-import { leanOf, type Stance } from "../../shared/rulebook-tell.ts";
+import type { Stance } from "../../shared/rulebook-tell.ts";
 import { classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import { attackCost, barelyWhy, openingCost, strikeBack } from "../../shared/rulebook-turn.ts";
-import { charge, stanceNow, turnLeftNow } from "./stance.ts";
+import { charge, leanNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
@@ -109,7 +109,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   if (hits.fighting && hits.reckless.has(target.id)) wild.push(wildAgainst(target.name));
   const behind = how === "ranged" ? stance.places.get(target.id)?.cover : undefined;
   const cover = COVERS.find((c) => c.id === r.cover)?.id ?? behind ?? "none";
-  const lean = leanOf(stance, attacker.id, target.id, target.name);
+  const lean = leanNow(world, storyId, attacker.id, target.id, target.name, stance);
   // What their class adds: Rage Damage, Sneak Attack and the like, each a tick of the panel.
   const theirs = usesNow(world, storyId, attacker.id);
   const asked = Array.isArray(r.extras) ? r.extras.filter((x): x is string => typeof x === "string") : [];

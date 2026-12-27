@@ -38,7 +38,7 @@ import {
   checkName,
   difficultyWords,
   plainSheet,
-  planCheck,
+  planCheckBest,
   readAgainst,
   readCheckTag,
   skillOf,
@@ -61,6 +61,8 @@ import { readChallenge } from "../../shared/rulebook-encounter.ts";
 import { readCharacter, readExperience, type OwnSpecies } from "../../shared/rulebook-levels.ts";
 import { FEATURES, featuresFor, readFeatures } from "../../shared/rulebook-features.ts";
 import { classKeyOf } from "../../shared/rulebook-classes.ts";
+import { lastingConditions } from "../../shared/rulebook-lasting.ts";
+import { lastingNow } from "./stance.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
@@ -343,16 +345,23 @@ function inScene(world: WorldDb, storyId: number, personId: number): boolean {
   return personId === world.getStory(storyId)?.player_id || world.listCast(scene.id).some((c) => c.personId === personId && c.present);
 }
 
+/** A condition that counts for a roll: one of the world's cards, or only its name when a line of the fight left it on someone. */
+export type Counted = Pick<Condition, "name"> & Partial<Condition>;
+
 /**
  * The conditions that count for one person's rolls in one story: those a
  * screen may see, still in force, not from a story set later than this one's
  * clock, and not left behind in another story when the stories of this world
  * have been cut apart.
  */
-export function countedConditions(world: WorldDb, storyId: number, personId: number): Condition[] {
+export function countedConditions(world: WorldDb, storyId: number, personId: number): Counted[] {
   const apart = !linked(world);
   const clock = world.currentScene(storyId)?.storyTime ?? "";
-  return listConditions(world.rules.open, { personId }).filter((c) => countsAt(c, storyId, clock) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId));
+  const cards = listConditions(world.rules.open, { personId }).filter((c) => countsAt(c, storyId, clock) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId));
+  // What a line of the fight left on them until a turn comes round. A card that says the same already says it.
+  const lines = getSetting(world).mode === "full" ? lastingConditions(lastingNow(world, storyId), personId) : [];
+  const more = lines.filter((key) => !cards.some((c) => bookCondition(c.name)?.key === key)).map((key) => ({ name: `${key[0]!.toUpperCase()}${key.slice(1)}` }));
+  return [...cards, ...more];
 }
 
 /**
@@ -416,14 +425,15 @@ export function rollCheck(
 
   const sheet = sheetOf(world, person.id);
   const names = countedConditions(world, storyId, person.id).map((c) => c.name);
-  const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false });
+  // A raging Barbarian's Primal Knowledge makes some checks with Strength when that is the better chance.
+  const { plan, ability } = planCheckBest(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false }, input.dc);
   // The app rolls, never the AI and never the browser.
   const thrown = throwCheck(plan, input.dc, () => bookDice.d20());
   const check: CheckRoll = {
     personId: person.id,
     who: person.name,
     kind: input.kind,
-    ability: input.ability,
+    ability,
     skill: input.skill,
     tool: input.tool ?? "",
     dc: input.dc,

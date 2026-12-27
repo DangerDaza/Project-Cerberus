@@ -21,7 +21,7 @@ import {
   checkName,
   difficultyWords,
   plainSheet,
-  planCheck,
+  planCheckBest,
   signed,
   skillOf,
   toolOf,
@@ -68,7 +68,10 @@ function PlanWords({
   book,
   personId,
   input,
+  dc,
 }: {
+  /** What the roll is against, for a raging Barbarian's Primal Knowledge: it takes Strength when that is the better chance. */
+  dc: number;
   book: RulebookPlay;
   personId: number;
   input: Pick<CheckInput, "kind" | "ability" | "skill" | "tool" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight" | "against">;
@@ -76,7 +79,9 @@ function PlanWords({
   const sheet = sheetFor(book, personId);
   // Someone who is down counts as Unconscious, as the server counts them.
   const standing = (book.standing ?? []).find((s) => s.personId === personId)?.standing;
-  const plan = planCheck(sheet, conditionsFor(book.counted[personId] ?? [], standing), input);
+  // What is switched on for them counts as the server counts it: a Rage, a Goliath's Large Form.
+  const on = (book.uses ?? []).find((u) => u.personId === personId)?.on.map((o) => o.id) ?? [];
+  const { plan, ability } = planCheckBest(sheet, conditionsFor(book.counted[personId] ?? [], standing), { ...input, raging: on.includes("rage"), large: on.includes("large-form") }, dc);
   const dice = plan.fails ? "No roll" : plan.mode === "advantage" ? "The higher of two d20" : plan.mode === "disadvantage" ? "The lower of two d20" : "d20";
   return (
     <p className="check-plan" data-check-plan>
@@ -84,7 +89,7 @@ function PlanWords({
       {!plan.fails && (
         <>
           {" "}
-          {signed(plan.modifier)} ({ABILITY_NAME[input.ability]} {sheet.scores[input.ability]})
+          {signed(plan.modifier)} ({ABILITY_NAME[ability]} {sheet.scores[ability]})
           {plan.proficiency > 0 &&
             ` ${signed(plan.proficiency)} (${plan.jack ? "Jack of All Trades" : plan.expert ? "Expertise" : plan.byTool ? "proficient with the tool" : "proficient"})`}
           {plan.extra > 0 && ` ${signed(plan.extra)} (Aura of Protection)`}
@@ -300,7 +305,7 @@ export function CheckForm({
       <Field label="What the roll is for" hint="Optional. The narrator sees this with the result.">
         <input type="text" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={120} placeholder="Crossing the yard unseen" />
       </Field>
-      <PlanWords book={book} personId={personId} input={input} />
+      <PlanWords book={book} personId={personId} input={input} dc={dcOk ? dc : 10} />
       <p className="fine">
         The app rolls, by the rule book, from the sheet. The result goes into the story and the narrator has to work with it. A sheet opens from
         the person's own page, on <a href={href.world(state.world.id, "people")}>the world's People page</a>.
@@ -380,7 +385,7 @@ export function CheckAskCard({
         {ask.why && `, for ${ask.why}`}
         {said.length > 0 && `, against ${againstWords(said)}`}.
       </p>
-      <PlanWords book={book} personId={ask.personId} input={input} />
+      <PlanWords book={book} personId={ask.personId} input={input} dc={ask.dc} />
       <div className="row">
         <label className="check-lean">
           <span className="sr-only">How the moment leans</span>
