@@ -23,7 +23,7 @@ import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rul
 import type { Sheet, SkillId } from "./rulebook-play.ts";
 import type { Held } from "./rulebook-spells.ts";
 import type { GivenId } from "./rulebook-lasting.ts";
-import { flurryHit, monkHit, timesUsed, type Leaves, type TurnDone } from "./rulebook-leaves.ts";
+import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone } from "./rulebook-leaves.ts";
 
 export const CLASS_KEYS = ["barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin", "ranger", "rogue", "sorcerer", "warlock", "wizard"] as const;
 export type ClassKey = (typeof CLASS_KEYS)[number];
@@ -996,7 +996,8 @@ export interface UseNow {
 
 /** What the form of a use asks for. */
 export type Ask =
-  | { kind: "target"; label: string; self: boolean; others: boolean }
+  // `first` is who the app already knows it is about (the one just hit, in a fight): the form starts on them.
+  | { kind: "target"; label: string; self: boolean; others: boolean; first?: number }
   | { kind: "targets"; label: string }
   | { kind: "amount"; label: string; min: number; max: number; start: number }
   | { kind: "share"; label: string; total: number }
@@ -1104,6 +1105,13 @@ const rollMany = (roll: (sides: number) => number, count: number, sides: number)
 const diceWords = (dice: readonly number[], sides: number, plus = 0): string =>
   `${dice.length}d${sides}${plus === 0 ? "" : ` ${signed(plus)}`}: ${dice.join(" + ")}${plus === 0 ? "" : ` ${signed(plus)}`}${dice.length > 1 || plus !== 0 ? ` = ${sumOf(dice) + plus}` : ""}`;
 const personOf = (now: UseNow, id: number | undefined): UsePerson | undefined => now.people.find((p) => p.personId === id);
+
+/** In a fight, the one their latest hit of this turn that fits landed on, if they still stand: who a feature that follows a hit starts on. */
+const firstHit = (now: UseNow, fits: (h: HitDone) => boolean): { first?: number } => {
+  const hit = (now.fight?.done?.hits ?? []).filter(fits).at(-1);
+  const p = hit ? personOf(now, hit.targetId) : undefined;
+  return p && !p.dead && p.personId !== now.personId ? { first: p.personId } : {};
+};
 const whom = (now: UseNow, p: UsePerson): string => (p.personId === now.personId ? "themself" : p.name);
 /** The spell save DC of a class's Spellcasting: 8 plus the ability's modifier plus the Proficiency Bonus. */
 const saveDc = (s: ClassState, a: Ability): number => 8 + mod(s, a) + s.proficiency;
@@ -1574,8 +1582,8 @@ const ACTIONS: readonly ActionDef[] = [
     has: subOf("monk"),
     says: (s) =>
       `After a hit with a strike of their Flurry of Blows: Addle (the target makes no Opportunity Attack until its next turn begins), Push (a Strength saving throw against DC ${saveDc(s, "wis")}, or it is pushed up to 15 feet away) or Topple (a Dexterity saving throw against DC ${saveDc(s, "wis")}, or it is Prone).`,
-    asks: () => [
-      { kind: "target", label: "Who was hit", self: false, others: true },
+    asks: (_s, now) => [
+      { kind: "target", label: "Who was hit", self: false, others: true, ...firstHit(now, flurryHit) },
       { kind: "choice", label: "The effect", options: OPEN_HAND.map((o) => ({ id: o.id, name: o.ability ? `${o.name} (${ABILITY_NAME[o.ability]})` : o.name })) },
     ],
     // "Whenever you hit a creature with an attack granted by your Flurry of Blows". In a fight the app knows the Flurry and the hits after it.
@@ -1761,7 +1769,7 @@ const ACTIONS: readonly ActionDef[] = [
     has: is("monk", 5),
     cost: { id: "focus", by: 1 },
     says: (s) => `Once a turn, after a hit with a Monk weapon or an Unarmed Strike: the target makes a Constitution saving throw against DC ${saveDc(s, "wis")}. Failed, it is Stunned until the start of their next turn. Succeeded, its Speed is halved and the next attack against it has Advantage.`,
-    asks: () => [{ kind: "target", label: "Who was hit", self: false, others: true }],
+    asks: (_s, now) => [{ kind: "target", label: "Who was hit", self: false, others: true, ...firstHit(now, (h) => monkHit(h.name)) }],
     // "Once per turn when you hit a creature with a Monk weapon or an Unarmed Strike". In a fight the app knows both.
     blocked: (_s, now) => {
       const done = now.fight?.done;
@@ -2517,8 +2525,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Cunning Strike",
     has: is("rogue", 5),
     says: (s) => `After a hit with a Cunning Strike effect that asks for one: the target makes its saving throw against DC ${8 + mod(s, "dex") + s.proficiency}.`,
-    asks: (_s, _now, L) => [
-      { kind: "target", label: "Who was hit", self: false, others: true },
+    asks: (_s, now, L) => [
+      { kind: "target", label: "Who was hit", self: false, others: true, ...firstHit(now, (h) => h.extras.some((x) => CUNNING_TICKS.includes(x))) },
       { kind: "choice", label: "The effect", options: CUNNING.filter((c) => c.from <= L).map((c) => ({ id: c.id, name: `${c.name} (${ABILITY_NAME[c.ability]})` })) },
     ],
     run: ({ s, now, input, L }) => {

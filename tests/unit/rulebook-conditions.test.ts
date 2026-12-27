@@ -264,6 +264,11 @@ describe("in a story", () => {
   const strike = (storyId: number, by: number, at: number, name: string, more: Record<string, unknown> = {}): DiceRoll => attackWith(t.world, storyId, { personId: by, targetId: at, attack: name, ...more }, { writing: false });
   const has = (storyId: number, who: number): string[] => countedConditions(t.world, storyId, who).map((c) => c.name);
   const why = (storyId: number, action: string): string => usesView(t.world, storyId).find((u) => u.own)!.actions.find((a) => a.id === action)!.why;
+  /** Who the form of a feature starts on. */
+  const first = (storyId: number, action: string): number | undefined => {
+    const ask = usesView(t.world, storyId).find((u) => u.own)!.actions.find((a) => a.id === action)!.asks.find((a) => a.kind === "target");
+    return ask?.kind === "target" ? ask.first : undefined;
+  };
   const card = (name: string, who: number): void => {
     const found = BOOK_CONDITIONS.find((c) => c.name === name) ?? fail(`no condition ${name}`);
     const input: ConditionInput = { ...found, cause: "", target: "", how: "", strength: 1, seen: "open" };
@@ -277,7 +282,10 @@ describe("in a story", () => {
     expect(why(storyId, "stunning-strike")).toBe("It follows a hit with a Monk weapon or an Unarmed Strike, and they have landed none this turn.");
     strike(storyId, sam(), walter(), "Longsword");
     expect(refusal(storyId, "stunning-strike", { target: walter() })).toContain("It follows a hit with a Monk weapon or an Unarmed Strike");
+    expect(first(storyId, "stunning-strike")).toBeUndefined();
     strike(storyId, sam(), walter(), "Fists");
+    // The form starts on the one who was just hit.
+    expect(first(storyId, "stunning-strike")).toBe(walter());
     expect(refusal(storyId, "stunning-strike", { target: sarah() })).toBe("Sarah was not hit by them with a Monk weapon or an Unarmed Strike this turn.");
     // Walter rolls 10 against DC 14 and fails.
     const made = use(storyId, "stunning-strike", { target: walter() });

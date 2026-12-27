@@ -26,8 +26,10 @@ interface Answers {
 const startOf = (a: ActionView): Answers => {
   const amount = a.asks.find((x) => x.kind === "amount");
   const choice = a.asks.find((x) => x.kind === "choice");
+  const target = a.asks.find((x) => x.kind === "target");
   return {
-    target: "",
+    // Who the app already knows it is about (the one just hit) is where the form starts.
+    target: target?.kind === "target" && target.first !== undefined ? String(target.first) : "",
     targets: [],
     amount: amount?.kind === "amount" ? String(amount.start) : "",
     share: {},
