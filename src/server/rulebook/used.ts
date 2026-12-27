@@ -7,7 +7,7 @@
 // feature itself, because a rest, an attack and a casting each need to know
 // how things stand.
 
-import { ENDURE, RESIST, backWords, classStateOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
+import { ENDURE, GIANT, RESIST, backWords, classStateOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { DAMAGE_TYPES, endures, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
@@ -25,6 +25,8 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
     const d = parseJson<DiceRoll>(m.data);
     if (!d) continue;
     if (d.use) events.push({ type: "use", personId: d.use.personId, spent: d.use.spent, ...(d.use.on ? { on: d.use.on } : {}), ...(d.use.off ? { off: d.use.off } : {}) });
+    // A Goliath's gift that went with a hit of theirs.
+    if (d.gift) events.push({ type: "use", personId: d.gift.personId, spent: [{ id: GIANT, by: 1 }] });
     // An Orc's Relentless Endurance is spent by the blow it answered, wherever that blow came from.
     const blows: { book?: BookEvent; stood?: Stood }[] = [d, ...(d.cast?.results ?? []), ...(d.rest?.results ?? []), ...(d.use?.results ?? [])];
     for (const b of blows) {

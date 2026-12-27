@@ -11,11 +11,13 @@
 // the damage or the healing. Anything else a spell does is handed to the
 // narrator in the book's words, for the reply that follows the casting.
 
-import type { SpellEntry } from "../../shared/rulebook.ts";
+import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, planAttack, rollDamage, throwAttack, type Attack, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { applyEvent, eventLine, standingOf, vitalsOf, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
+import type { GiftDone } from "../../shared/rulebook-born.ts";
+import { sleepless } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
-import { abilityModifier, bookCondition, incapacitated, planCheck, throwCheck, type RulebookPlay } from "../../shared/rulebook-play.ts";
+import { abilityModifier, bookCondition, incapacitated, planCheck, throwCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import {
   castHead,
   castHolds,
@@ -45,6 +47,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookPartFight, playViewFight } from "./fight.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
+import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { holdCheck, spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
@@ -119,6 +122,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         asLevel: how === "will" || how === "day" ? s.asLevel || entry.level : 0,
         ...(how === "slot" && (s.free ?? 0) > 0 ? { free: Math.max(0, (s.free ?? 0) - (state.used[entry.name.toLowerCase()] ?? 0)) } : {}),
         effect: effectOf(entry),
+        ...(s.ability ? { own: ownNumbers(sheet, s.ability) } : {}),
       });
     }
     spells.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
@@ -138,6 +142,14 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
   }
   return out;
 }
+
+/** The numbers of a spell cast with an ability of its own: one a species or a feat gives. */
+const ownNumbers = (sheet: Sheet, ability: Ability): NonNullable<SpellView["own"]> => ({
+  ability,
+  dc: spellSaveDc(sheet, { ability, dc: null }),
+  bonus: spellAttackBonus(sheet, { ability, attack: null }),
+  modifier: abilityModifier(sheet.scores[ability]),
+});
 
 /** What the play screen needs: Light's, Hit Points, the fight, and everyone's spellcasting. */
 export function playViewSpells(world: WorldDb, storyId: number): RulebookPlay | null {
@@ -268,14 +280,17 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   if (effect && targets.length === 0) throw new UserError(`Say who ${entry.name} is cast at.`);
   if (effect?.attack && targets.some((t) => t.id === caster.id)) throw new UserError("Nobody attacks themselves.");
 
-  const modifier = abilityModifier(sheet.scores[casting.ability]);
+  // A spell their species or a feat gives is cast with the ability of that, and is no spell of their class.
+  const by = known.ability ? { ability: known.ability, dc: null, attack: null } : casting;
+  const ofClass = known.born !== true;
+  const modifier = abilityModifier(sheet.scores[by.ability]);
   // What the caster's class adds to a casting.
   const theirs = classStateOf(sheet);
   const classKey = classKeyOf(theirs?.cls);
   const hasSub = !!theirs && theirs.sub && theirs.level >= SUBCLASS_LEVEL;
   // classes/sorcerer/sorcerer-class-features/level-1-innate-sorcery: "The spell save DC of your Sorcerer spells
   // increases by 1", and "You have Advantage on the attack rolls of Sorcerer spells you cast".
-  const innate = classKey === "sorcerer" && isOn(world, storyId, caster.id, "innate-sorcery");
+  const innate = classKey === "sorcerer" && ofClass && isOn(world, storyId, caster.id, "innate-sorcery");
   // classes/cleric/cleric-subclass-life-domain/level-3-disciple-of-life: "When a spell you cast with a spell slot
   // restores Hit Points to a creature, that creature regains additional Hit Points on the turn you cast the spell.
   // The additional Hit Points equal 2 plus the spell slot's level."
@@ -284,8 +299,8 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   // with the attack roll or the target succeeds on a saving throw against the cantrip, the target takes half the
   // cantrip's damage (if any) but suffers no additional effect."
   const potent = classKey === "wizard" && hasSub && entry.level === 0 && how !== "again";
-  const dc = spellSaveDc(sheet, casting) + (innate ? 1 : 0);
-  const bonus = spellAttackBonus(sheet, casting);
+  const dc = spellSaveDc(sheet, by) + (innate ? 1 : 0);
+  const bonus = spellAttackBonus(sheet, by);
   const dice = effect ? effectDice(effect, { above: entry.level > 0 ? slot - entry.level : 0, casterLevel: casting.level, modifier }) : { damage: [], heal: null };
   const die = (sides: number): number => bookDice.die(sides);
   const level = theirs?.level ?? 0;
@@ -298,6 +313,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   const overchannel = r.overchannel === true;
   if (overchannel) {
     if (!mayOverchannel(theirs)) throw new UserError(`${caster.name} has no Overchannel: it is an Evoker's, from Wizard level 14.`);
+    if (!ofClass) throw new UserError(`Overchannel is for a Wizard's own spells, and ${entry.name} comes to them another way.`);
     if (how !== "slot" || slot > OVERCHANNEL_TOP) throw new UserError(`Overchannel is for a spell cast with a spell slot of level 1 to ${OVERCHANNEL_TOP}.`);
     if (dice.damage.length === 0) throw new UserError(`The app rolls no damage for ${entry.name}, so there is nothing for Overchannel to raise.`);
     ownWhy.push("Overchannel: every damage die counts as its highest number.");
@@ -312,12 +328,12 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   // (classes/cleric/cleric-class-features/level-7-blessed-strikes and classes/druid/druid-class-features/level-7-elemental-fury,
   // "Add your Wisdom modifier to the damage you deal with any Cleric cantrip").
   const everyTime =
-    entry.level === 0 && how !== "again" && level >= 7 && ((classKey === "cleric" && chose("blessed-strikes", "potent-spellcasting")) || (classKey === "druid" && chose("elemental-fury", "potent-spellcasting")))
+    entry.level === 0 && ofClass && how !== "again" && level >= 7 && ((classKey === "cleric" && chose("blessed-strikes", "potent-spellcasting")) || (classKey === "druid" && chose("elemental-fury", "potent-spellcasting")))
       ? Math.max(0, abilityModifier(sheet.scores.wis))
       : 0;
   // On one damage roll of the spell: an Evoker's Empowered Evocation (classes/wizard/wizard-subclass-evoker/level-10-empowered-evocation,
   // "Whenever you cast a Wizard spell from the Evocation school, you can add your Intelligence modifier to one damage roll of that spell") ...
-  const empowered = classKey === "wizard" && hasSub && level >= 10 && entry.school === "Evocation" && how !== "again" ? Math.max(0, abilityModifier(sheet.scores.int)) : 0;
+  const empowered = classKey === "wizard" && ofClass && hasSub && level >= 10 && entry.school === "Evocation" && how !== "again" ? Math.max(0, abilityModifier(sheet.scores.int)) : 0;
   // ... and a Draconic Sorcerer's Elemental Affinity (classes/sorcerer/sorcerer-subclass-draconic-sorcery/level-6-elemental-affinity,
   // "when you cast a spell that deals damage of that type, you can add your Charisma modifier to one damage roll of that spell").
   const kin = classKey === "sorcerer" && hasSub && level >= 6 && how !== "again" ? AFFINITIES.find((kind) => chose("affinity", kind.toLowerCase())) : undefined;
@@ -350,6 +366,10 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   // "You lose Concentration on an effect the moment you start casting a spell that requires Concentration": should the
   // new spell hurt its own caster, it is the new one that their saving throw keeps.
   const spellsNow: SpellEvent[] = concentration ? [...spellsSoFar, { type: "cast", personId: caster.id, spell: entry.name, how, slot, concentration }] : spellsSoFar;
+
+  // A Goliath's gift, asked for with the casting: it goes with the first of its attack rolls that hits and does damage.
+  const wants = r.gift === true && effect?.attack ? giftReady(world, storyId, caster.id) : null;
+  let gift: GiftDone | undefined;
 
   const results: CastResult[] = [];
   for (const target of targets) {
@@ -411,7 +431,10 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         needsHearing: false,
         fearOutOfSight: false,
       });
-      const thrown = throwCheck(plan, dc, () => bookDice.d20());
+      // spells/spell-descriptions/sleep: "Creatures that don't sleep, such as elves ... automatically succeed on saves against this spell."
+      const awake = entry.name === "Sleep" && sleepless(targetSheet);
+      if (awake) plan.because.push("They do not sleep: no magic can make them.");
+      const thrown = awake ? { dice: [], used: 0, total: 0, success: true, notes: [] } : throwCheck(plan, dc, () => bookDice.d20());
       const because = [...plan.because, ...thrown.notes];
       // Evasion: "subjected to an effect that allows you to make a Dexterity saving throw to take only half damage,
       // you instead take no damage if you succeed on the saving throw and only half damage if you fail", and not while Incapacitated.
@@ -438,6 +461,16 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
       event = { type: "heal", personId: target.id, who: target.name, amount: Math.max(1, rolled[0].total) + disciple, max };
       if (disciple > 0) result.more = `Disciple of Life: ${disciple} more Hit Points.`;
     } else if (result.damage.length > 0) {
+      if (wants && !gift && result.attack?.hit) {
+        const plain = damageTaken(result.damage, vitals).taken;
+        const after = applyEvent(before, { type: "damage", personId: target.id, who: target.name, amount: plain, kind: "", taken: plain, crit, knockOut: false, max, fate: fateOf(world, storyId, target.id), because: [], ...endureOf(world, storyId, target.id) });
+        const idle = plain > 0 ? giftIdle(world, wants, target, { up: after.state === "up", prone: stance.prone.has(target.id) || names(target.id).some((n) => bookCondition(n)?.key === "prone") }) : "";
+        if (idle) result.attack.because.push(idle);
+        else if (plain > 0) {
+          gift = giftDone(wants, caster, target);
+          result.damage = [...result.damage, ...giftDamage(wants, crit, die)];
+        }
+      }
       const { dealt, taken, because } = damageTaken(result.damage, vitals);
       const kinds = new Set(result.damage.map((d) => d.kind));
       event = {
@@ -522,6 +555,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     parts.push(castRollLine(made, res));
     if (res.book && res.stood) parts.push(eventLine(res.book, res.stood));
     else if (res.attack?.hit) parts.push("It does no damage of its own.");
+    if (gift?.targetId === res.targetId) parts.push(gift.says);
     if (res.held) parts.push(heldLine(res.held));
   }
   if (ownEvent && ownStood) {
@@ -541,6 +575,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     ...(ownEvent && ownStood ? { book: ownEvent, stood: ownStood } : {}),
     ...(ownHeld ? { held: ownHeld } : {}),
     ...(use ? { use } : {}),
+    ...(gift ? { gift } : {}),
   });
 }
 

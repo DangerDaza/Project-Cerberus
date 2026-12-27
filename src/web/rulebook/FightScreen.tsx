@@ -9,7 +9,7 @@ import { attacksOf, damageWords, howOf, type AttackRequest } from "../../shared/
 import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
 import { OUTCOMES, TALK_MOST, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
-import { stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
+import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { SWAPS, canSwap, masteryOf } from "../../shared/rulebook-mastery.ts";
 import { attackCost, feetLeft, isLong, missing, spellCost, turnsLeft } from "../../shared/rulebook-turn.ts";
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
@@ -204,7 +204,7 @@ export function FightScreen({
   const strikes = attacks.filter((a) => !cannot(a));
   const attack = strikes.find((a) => a.name === attackName) ?? strikes[0] ?? attacks[0]!;
   const spent = left.actions <= 0 && left.attacks <= 0;
-  const feet = feetLeft(left, Math.max(0, vitalsOf(sheet).speed - (stance.slowed.has(fight.turn) ? 10 : 0)));
+  const feet = feetLeft(left, Math.max(0, vitalsOf(sheet).speed + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) - slowedBy(stance, fight.turn)));
   /** Cleave gives one attack more, and never at who was just hit. */
   const reaches = (a: (typeof attacks)[number], target: number): boolean => !("problem" in attackCost(left, true, sheet, a, target));
   const how = howOf(attack, thrown ? "ranged" : "melee");

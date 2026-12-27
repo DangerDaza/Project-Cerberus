@@ -154,6 +154,14 @@ export interface SheetSpell {
    * expending a spell slot"). Left out for none.
    */
   free?: number;
+  /**
+   * The ability this one is cast with, when it is not the class's: a spell a
+   * species or a feat gives. `born`: it comes from there alone, and is no
+   * spell of their class. Both are worked out when a sheet is played
+   * (rulebook-played.ts) and never kept.
+   */
+  ability?: Ability;
+  born?: true;
 }
 
 export const SPELLS_MOST = 60;
@@ -749,6 +757,8 @@ export interface CastRequest {
   disadvantage?: boolean;
   /** An Evoker's Overchannel: every damage die counts as its highest number, and from the second time before a Long Rest it hurts them. */
   overchannel?: boolean;
+  /** A Goliath's Fire's Burn, Frost's Chill or Hill's Tumble goes with a spell attack of theirs that hits. */
+  gift?: boolean;
   /** Not a casting: they stop concentrating. */
   stop?: boolean;
 }
@@ -778,7 +788,7 @@ export function castRollLine(c: Pick<CastRoll, "who" | "spell">, r: CastResult):
   }
   if (r.save) {
     const s = r.save;
-    if (s.dice.length === 0) return `Saving throw for ${r.target}, ${ABILITY_NAME[s.ability]}, against ${c.spell}: failed without a roll.`;
+    if (s.dice.length === 0) return `Saving throw for ${r.target}, ${ABILITY_NAME[s.ability]}, against ${c.spell}: ${s.success ? "succeeded" : "failed"} without a roll.`;
     const used = usedOf(s);
     const net = s.bonus - s.penalty;
     return `Saving throw for ${r.target}, ${ABILITY_NAME[s.ability]}, against ${c.spell}: d20 rolled ${used}${twoOf(s)}${netWords(net)}, total ${used + net} against ${s.dc}. ${s.success ? "Succeeded" : "Failed"}.`;
@@ -943,6 +953,8 @@ export interface SpellView {
   free?: number;
   /** What the app rolls for it; null when it only casts it. */
   effect: SpellEffect | null;
+  /** The numbers of a spell that is not cast with the class's ability: one a species or a feat gives. Left out for the rest. */
+  own?: { ability: Ability; dc: number; bonus: number; modifier: number };
 }
 
 /** One person's spellcasting in play. */

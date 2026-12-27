@@ -76,9 +76,11 @@ export interface TurnLeft {
   /** Who hurt them from close by while their Reaction was there, for a Barbarian's Retaliation. `late`: their own turn began since. */
   hurtBy: number[];
   late: boolean;
+  /** Their Reaction was unused when their own turn began: it can still answer a blow from right before it. */
+  kept: boolean;
 }
 
-const FRESH: TurnLeft = { actions: 1, attacks: 0, bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, justBonus: false, hurtBy: [], late: false };
+const FRESH: TurnLeft = { actions: 1, attacks: 0, bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, justBonus: false, hurtBy: [], late: false, kept: true };
 
 function spend(left: TurnLeft, s: Spends): TurnLeft {
   const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], late: false };
@@ -114,7 +116,7 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
 }
 
 /** What everyone in the fight has left, by person. Someone not in it is who has done nothing yet. */
-export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number } } | null)[]): (personId: number) => TurnLeft {
+export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string } } | null)[]): (personId: number) => TurnLeft {
   const left = new Map<number, TurnLeft>();
   const down = new Set<number>();
   /** Whom each caster keeps Haste on. */
@@ -134,6 +136,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
       if (from !== undefined) left.set(from, { ...(left.get(from) ?? FRESH), hasted: false, haste: false });
     }
     if (a?.mastery?.name === "Topple" && a.mastery.save?.success === false) down.add(a.targetId!);
+    if (line?.gift?.id === "hill") down.add(line.gift.targetId);
     if (line?.spends) left.set(line.spends.personId, spend(left.get(line.spends.personId) ?? FRESH, line.spends));
     if (a?.targetId !== undefined && a.name !== undefined && line?.spends) left.set(line.spends.personId, { ...left.get(line.spends.personId)!, last: { targetId: a.targetId, name: a.name } });
     if (a?.mastery?.name === "Cleave" && line?.spends) left.set(a.personId!, { ...left.get(a.personId!)!, cleave: { targetId: a.targetId!, name: a.name! } });
@@ -152,7 +155,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
       // A blow that was not answered before their own turn ended is past answering.
       for (const [who, was] of left) if (was.late) left.set(who, { ...was, hurtBy: [], late: false });
       const hurtBy = left.get(f.turn)?.hurtBy ?? [];
-      left.set(f.turn, { ...FRESH, gotUp: down.delete(f.turn), ...([...haste.values()].includes(f.turn) ? { hasted: true, haste: true } : {}), hurtBy, late: hurtBy.length > 0 });
+      left.set(f.turn, { ...FRESH, kept: (left.get(f.turn) ?? FRESH).reaction, gotUp: down.delete(f.turn), ...([...haste.values()].includes(f.turn) ? { hasted: true, haste: true } : {}), hurtBy, late: hurtBy.length > 0 });
     }
   }
   return (personId) => left.get(personId) ?? FRESH;

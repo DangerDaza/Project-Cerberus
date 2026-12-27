@@ -382,6 +382,7 @@ import type { ScenePictures } from "./pictures.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent, FightTalk } from "./rulebook-fight.ts";
+import type { GiftDone } from "./rulebook-born.ts";
 import type { FightTell } from "./rulebook-tell.ts";
 import type { Spends } from "./rulebook-turn.ts";
 import type { RestRoll } from "./rulebook-rest.ts";
@@ -504,6 +505,8 @@ export interface DiceRoll {
   tell?: FightTell;
   /** In a fight: what the line cost of someone's turn. */
   spends?: Spends;
+  /** Beside an attack or a spell of a Goliath's that hit: the giant's gift that went with it. One use is read back from here. */
+  gift?: GiftDone;
 }
 
 export interface StoryMessage {

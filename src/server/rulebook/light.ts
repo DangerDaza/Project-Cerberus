@@ -21,6 +21,7 @@ import { randomInt } from "node:crypto";
 import type { Condition } from "../../shared/rules.ts";
 import {
   ABILITIES,
+  CREATURE_SIZES,
   ABILITY_NAME,
   BOOK_CONDITIONS,
   DC_MAX,
@@ -60,6 +61,7 @@ import { readChallenge } from "../../shared/rulebook-encounter.ts";
 import { readCharacter, readExperience, type OwnSpecies } from "../../shared/rulebook-levels.ts";
 import { FEATURES, featuresFor, readFeatures } from "../../shared/rulebook-features.ts";
 import { classKeyOf } from "../../shared/rulebook-classes.ts";
+import { playedSheet } from "../../shared/rulebook-played.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
@@ -187,6 +189,8 @@ export function checkSheet(raw: unknown): Sheet {
   const character = readCharacter(r.character);
   if (character.error) throw new UserError(character.error);
   if (character.character) sheet.character = character.character;
+  const size = CREATURE_SIZES.find((x) => x === r.size);
+  if (size) sheet.size = size;
   const experience = readExperience(r.experience);
   if (experience.error) throw new UserError(experience.error);
   if (experience.experience !== null && experience.experience > 0) sheet.experience = experience.experience;
@@ -224,8 +228,8 @@ export function heldSheet(sheet: Sheet, own: () => readonly OwnSpecies[], full: 
   return out;
 }
 
-/** The sheet of everyone who has one. */
-export function listSheets(world: WorldDb): Record<number, Sheet> {
+/** The sheet of everyone who has one, as it is kept: what the page that changes a sheet is given. */
+export function keptSheets(world: WorldDb): Record<number, Sheet> {
   const out: Record<number, Sheet> = {};
   let species: OwnSpecies[] | null = null;
   const own = (): OwnSpecies[] => (species ??= ownSpecies(world));
@@ -236,8 +240,23 @@ export function listSheets(world: WorldDb): Record<number, Sheet> {
   return out;
 }
 
-/** One person's sheet. Someone with none is average at everything and trained in nothing. */
+/** The sheet of everyone who has one, as it is played: with what they chose of their species worked into it. */
+export function listSheets(world: WorldDb): Record<number, Sheet> {
+  const full = getSetting(world).mode === "full";
+  return Object.fromEntries(Object.entries(keptSheets(world)).map(([id, sheet]) => [id, playedSheet(sheet, full)]));
+}
+
+/**
+ * One person's sheet as it is played. Someone with none is average at
+ * everything and trained in nothing. Never save this one again: what their
+ * species gives is worked into it, and keptSheet is the one without.
+ */
 export function sheetOf(world: WorldDb, personId: number): Sheet {
+  return playedSheet(keptSheet(world, personId), getSetting(world).mode === "full");
+}
+
+/** One person's sheet as it is kept, to be changed and saved again. */
+export function keptSheet(world: WorldDb, personId: number): Sheet {
   const entry = world.rules.open.list<Sheet>(SHEET, { personId }).at(-1);
   return entry ? heldSheet(checkSheet(entry.body), () => ownSpecies(world), getSetting(world).mode === "full") : plainSheet();
 }
@@ -251,7 +270,7 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown): Sheet 
     if (kept) world.rules.open.setBody(kept.id, sheet);
     else world.rules.open.add({ kind: SHEET, personId, body: sheet });
   });
-  return heldSheet(sheet, () => ownSpecies(world), getSetting(world).mode === "full");
+  return sheetOf(world, personId);
 }
 
 /** Takes a person's sheet away. They roll as someone average from then on. */
@@ -260,7 +279,7 @@ export function clearSheet(world: WorldDb, personId: number): void {
 }
 
 export function worldView(world: WorldDb): RulebookWorldView {
-  return { setting: getSetting(world), sheets: listSheets(world), species: ownSpecies(world) };
+  return { setting: getSetting(world), sheets: keptSheets(world), species: ownSpecies(world) };
 }
 
 // ---- the die ----------------------------------------------------------------------

@@ -178,6 +178,11 @@ export function toolFrom(text: string): ToolId | undefined {
 
 // ---- a sheet -----------------------------------------------------------------------
 
+export type CreatureSize = "tiny" | "small" | "medium" | "large" | "huge" | "gargantuan";
+export const CREATURE_SIZES: readonly CreatureSize[] = ["tiny", "small", "medium", "large", "huge", "gargantuan"];
+/** Whether someone is Large or smaller. Someone whose sheet does not say how big they are is taken to be. */
+export const largeOrSmaller = (sheet: Pick<Sheet, "size">): boolean => sheet.size !== "huge" && sheet.size !== "gargantuan";
+
 /** What the rules need to know about one person. Light keeps no class, level or hit points. */
 export interface Sheet {
   /** playing-the-game/the-six-abilities/ability-scores: from 1 to 30. */
@@ -224,6 +229,11 @@ export interface Sheet {
    * (src/shared/rulebook-encounter.ts). Left out of a character's sheet.
    */
   challenge?: Challenge;
+  /**
+   * How big they are, when the sheet was taken from a stat block: a few things
+   * work only on somebody "Large or smaller". Left out when nothing says it.
+   */
+  size?: CreatureSize;
   /**
    * What the sheet was made from by the rule book's steps: class, level,
    * background, species and each choice, kept so that they can go up a level

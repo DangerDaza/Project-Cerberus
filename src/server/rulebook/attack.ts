@@ -19,6 +19,7 @@ import {
   throwAttack,
   type AttackInput,
   type AttackRoll,
+  type DamageRolled,
 } from "../../shared/rulebook-attack.ts";
 import { applyEvent, eventLine, standingOf, vitalsOf, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -26,14 +27,16 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
 import { endureOf } from "./full.ts";
+import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { castingNow, holdCheck } from "./hold.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { strikeOf } from "../../shared/rulebook-strikes.ts";
-import { planCheck, throwCheck } from "../../shared/rulebook-play.ts";
+import { bookCondition, largeOrSmaller, planCheck, throwCheck } from "../../shared/rulebook-play.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import { leanOf } from "../../shared/rulebook-tell.ts";
-import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
+import type { GiftDone } from "../../shared/rulebook-born.ts";
+import { GIANT, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import { attackCost, barelyWhy, strikeBack } from "../../shared/rulebook-turn.ts";
 import { charge, stanceNow } from "./stance.ts";
 import { usesNow, vitalsNow } from "./used.ts";
@@ -157,16 +160,17 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   // equipment/weapons/mastery-properties/graze: on a miss, "damage to that creature equal to the ability modifier you used".
   const grazed = mastery === "Graze" && !thrown.hit && modifier > 0 && onSheet.damage[0] ? [{ sides: 0, kind: ownDamage[0]!.kind, plus: modifier, dice: [], total: modifier }] : [];
   const hurt = thrown.hit ? rolled : grazed;
-  if (hurt.length > 0) {
-    const { dealt, taken, because } = damageTaken(hurt, targetVitals);
-    const kinds = new Set(hurt.map((d) => d.kind));
-    event = {
+  /** What an amount of rolled damage does to them, as the line keeps it. */
+  const struck = (rolls: readonly DamageRolled[]): { event: BookEvent; stood: Stood } => {
+    const { dealt, taken, because } = damageTaken(rolls, targetVitals);
+    const kinds = new Set(rolls.map((d) => d.kind));
+    const event: BookEvent = {
       type: "damage",
       personId: target.id,
       who: target.name,
       amount: dealt,
       // Damage of more than one type has no one name; each type was taken through their defences by itself.
-      kind: kinds.size === 1 ? hurt[0]!.kind : "",
+      kind: kinds.size === 1 ? rolls[0]!.kind : "",
       taken,
       crit: thrown.crit,
       knockOut: plan.knockOut,
@@ -175,7 +179,23 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
       because,
       ...endureOf(world, storyId, target.id),
     };
-    stood = { before, after: applyEvent(before, event), max };
+    return { event, stood: { before, after: applyEvent(before, event), max } };
+  };
+  if (hurt.length > 0) ({ event, stood } = struck(hurt));
+  // A Goliath's gift goes with a hit that did damage.
+  let gift: GiftDone | undefined;
+  const wants = ticked.includes(GIANT) ? giftReady(world, storyId, attacker.id) : null;
+  if (wants && thrown.hit && stood && event?.type === "damage" && event.taken > 0) {
+    const idle = giftIdle(world, wants, target, { up: stood.after.state === "up", prone: [...names(target.id), ...down(target.id)].some((n) => bookCondition(n)?.key === "prone") });
+    if (idle) made.because.push(idle);
+    else {
+      gift = giftDone(wants, attacker, target);
+      const more = giftDamage(wants, thrown.crit, (sides) => bookDice.die(sides));
+      if (more.length > 0) {
+        rolled.push(...more);
+        ({ event, stood } = struck(rolled));
+      }
+    }
   }
 
   const dealtAny = event?.type === "damage" && event.taken > 0;
@@ -188,6 +208,8 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     if (name === "Graze") return at.grazed ? { name, says: `Graze: even the miss catches ${target!.name}.` } : undefined;
     if (name === "Cleave") return at.hit && at.how === "melee" && paid.spends && !paid.spends.costs.includes("cleave") ? { name, says: "" } : undefined;
     if (!at.hit || !at.stands || name === "Nick") return undefined;
+    // equipment/weapons/mastery-properties/push: "if it is Large or smaller".
+    if (name === "Push" && !largeOrSmaller(sheetOf(world, target!.id))) return undefined;
     if (name === "Push") return { name, says: `Push: ${target!.name} is driven 10 feet back.` };
     if (name === "Sap") return { name, says: `Sap: ${target!.name} has Disadvantage on their next attack.` };
     if (name === "Topple") {
@@ -214,7 +236,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
 
   // Hurt while concentrating on a spell: a saving throw to keep it, in the same line.
   const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after) : undefined;
-  const text = `${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  const text = `${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,
@@ -224,6 +246,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     attack: made,
     ...paid,
     ...(event && stood ? { book: event, stood } : {}),
+    ...(gift ? { gift } : {}),
     ...(held ? { held } : {}),
   };
   world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text, data: roll });

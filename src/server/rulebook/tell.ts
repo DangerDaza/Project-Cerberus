@@ -7,7 +7,7 @@
 import { attacksOf } from "../../shared/rulebook-attack.ts";
 import { classKeyOf, classStateOf, fastHands } from "../../shared/rulebook-classes.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
-import { stanceOf, TELL_MOST, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
+import { slowedBy, stanceOf, TELL_MOST, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, missing, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { AppDb } from "../db/appdb.ts";
@@ -68,7 +68,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   };
   const now = state.fighters.find((f) => f.personId === state.turn);
   const mine = now?.side === "with";
-  const speed = now ? Math.max(0, vitalsNow(world, storyId, now.personId).speed - (stance.slowed.has(now.personId) ? 10 : 0)) : 0;
+  const speed = now ? Math.max(0, vitalsNow(world, storyId, now.personId).speed - slowedBy(stance, now.personId)) : 0;
   const left = turnsLeft(lines.map((l) => l.roll))(state.turn);
   // Running for a Bonus Action is a Rogue's Cunning Action and a Monk's Step of the Wind, from level 2. For everyone else it is the action.
   const theirs = now ? classStateOf(sheetOf(world, now.personId)) : null;
