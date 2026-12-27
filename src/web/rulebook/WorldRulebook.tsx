@@ -73,6 +73,7 @@ import { sheetWords } from "./Check.tsx";
 import { LevelUp } from "./LevelUp.tsx";
 import { BornOnSheet } from "./BornPicks.tsx";
 import { SheetMasteries } from "./WeaponList.tsx";
+import { bornKeeps } from "../../shared/rulebook-born-swap.ts";
 import { swapRule } from "../../shared/rulebook-mastery-swap.ts";
 import type { SpellHold } from "../../shared/rulebook-spell-swap.ts";
 import { masteriesChosen } from "../../shared/rulebook-weapon-list.ts";
@@ -814,10 +815,11 @@ export function SheetForm({
     fill(from, entry);
   }
 
-  /** What they are, only said: the weapons they had the mastery of stay theirs. */
+  /** What they are, only said: the weapons they had the mastery of stay theirs, and so does what they chose of the same species. */
   function said(what: Character): void {
     const had = existing?.character?.cls === what.cls ? masteriesChosen(existing.character) : [];
-    setCharacter(had.length > 0 && !remade ? { ...what, masteries: had } : what);
+    const born = existing?.character?.species === what.species ? existing.character.born : undefined;
+    setCharacter(remade ? what : { ...what, ...(had.length > 0 ? { masteries: had } : {}), ...(born ? { born } : {}) });
   }
 
   /** One level more, worked out below, is put into the boxes. Nothing is saved until Save. */
@@ -949,6 +951,9 @@ export function SheetForm({
   // The same for the spells they chose: held to the saved sheet while it is the same character of the same class.
   const spellsHeld = full && !remade && existing?.character && existing.character.cls === character?.cls ? hold : undefined;
 
+  // And for what they chose of their species, whatever their class.
+  const bornHeld = full && !remade && existing?.character && character ? bornKeeps(existing.character, character, rested) : undefined;
+
   function remove(): void {
     setBusy(true);
     api
@@ -1003,6 +1008,7 @@ export function SheetForm({
                   background={character.background}
                   has={[...skills, ...tools]}
                   born={character.born}
+                  keeps={bornHeld}
                   onChange={(born) => {
                     const { born: _was, ...rest } = character;
                     setCharacter(born ? { ...rest, born } : rest);

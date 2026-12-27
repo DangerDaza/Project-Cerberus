@@ -10,7 +10,7 @@ import type { WeaponEntry } from "../../shared/rulebook.ts";
 import { WeaponPicks } from "./WeaponList.tsx";
 
 /** Any question asked this way: a class's, or a species' (BornPicks.tsx). */
-type Question<Id extends string> = Omit<ClassPick, "id"> & { id: Id; /** What each option does is said beside it, however many there are. */ told?: boolean };
+type Question<Id extends string> = Omit<ClassPick, "id"> & { id: Id; /** What each option does is said beside it, however many there are. */ told?: boolean; /** Answers already saved that cannot be changed now. */ keep?: readonly string[] };
 type Answers<Id extends string> = Partial<Record<Id, string[]>>;
 
 /** A question with more options than this is folded once it is answered. */
@@ -44,10 +44,11 @@ export function ClassPicks<Id extends string>({
         // Weapons have a list of their own, with what each is and does.
         if (pick.id === "masteries") return <WeaponPicks key={pick.id} pick={pick} mine={mine} weapons={weapons} swap={swap} onChange={(list) => set(pick.id, list)} />;
         const full = mine.length >= pick.count;
+        const kept = pick.keep ?? [];
         const options = pick.options.map((o) => {
           const on = mine.includes(o.id);
           // A question with one answer swaps it for another; one with several stops taking more when it is full.
-          const blocked = !on && (!!o.why || (pick.count > 1 && full));
+          const blocked = on ? kept.includes(o.id) : !!o.why || (pick.count > 1 ? full : kept.length > 0);
           return (
             <label key={o.id} className="pick class-pick" data-pick-option={o.id}>
               <input

@@ -184,6 +184,8 @@ export interface Character {
    */
   spellsAt?: string;
   cantripsAt?: string;
+  /** When a High Elf's Wizard cantrip was last settled (src/shared/rulebook-born-swap.ts). The server writes it. */
+  bornAt?: string;
   /**
    * The species of the rule book whose traits count for them, as its tables
    * name it: "elf". For one of the book's species that is the species itself;
@@ -286,6 +288,7 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
       ...(typeof r.drilled === "string" && WHEN.test(r.drilled) ? { drilled: r.drilled } : {}),
       ...(typeof r.spellsAt === "string" && WHEN.test(r.spellsAt) ? { spellsAt: r.spellsAt } : {}),
       ...(typeof r.cantripsAt === "string" && WHEN.test(r.cantripsAt) ? { cantripsAt: r.cantripsAt } : {}),
+      ...(typeof r.bornAt === "string" && WHEN.test(r.bornAt) ? { bornAt: r.bornAt } : {}),
       ...(typeof r.kin === "string" && ID.test(r.kin) ? { kin: r.kin } : {}),
       ...(born ? { born } : {}),
       ...(path ? { path } : {}),

@@ -61,6 +61,7 @@ import { readAttacks } from "../../shared/rulebook-attack.ts";
 import { readVitals } from "../../shared/rulebook-full.ts";
 import { readChallenge } from "../../shared/rulebook-encounter.ts";
 import { readCharacter, readExperience, type Character, type OwnSpecies } from "../../shared/rulebook-levels.ts";
+import { bornProblem, bornSettled } from "../../shared/rulebook-born-swap.ts";
 import { drilledAt, swapProblem } from "../../shared/rulebook-mastery-swap.ts";
 import { settledAt, spellSwapProblem } from "../../shared/rulebook-spell-swap.ts";
 import { chosenOf, mostPrepared, spellHolds, syncChoices } from "./spellswap.ts";
@@ -304,8 +305,8 @@ export function keptSheet(world: WorldDb, personId: number): Sheet {
 
 /**
  * Keeps a person's sheet. In a world played the Full way the weapons they have
- * the mastery of, the spells they prepared and their cantrips change only as
- * the book lets them, unless the sheet was made anew from a class (`remade`).
+ * the mastery of, the spells they prepared, their cantrips and what they chose
+ * of their species change only as the book lets them, unless the sheet was made anew from a class (`remade`).
  * When each was last settled is written here, whatever the sheet that came
  * says. `studied`: a feature of theirs makes the change (a Wizard's Memorize
  * Spell), which is no change of the list after a rest and is asked nothing.
@@ -326,6 +327,7 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: {
       const rested = longRests(world)[personId];
       const problem =
         swapProblem(saved, sheet.character, rested) ||
+        bornProblem(saved, sheet.character, rested) ||
         (was && !opts.studied
           ? spellSwapProblem({ cls: saved.cls, from: saved.level, to: sheet.character.level, saved: was, next: is, held, rested, spellsAt: saved.spellsAt, cantripsAt: saved.cantripsAt, ...(mostPrepared(sheet.character) === undefined ? {} : { most: mostPrepared(sheet.character)! }) })
           : "");
@@ -341,6 +343,9 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: {
     else delete sheet.character.spellsAt;
     if (at.cantrips) sheet.character.cantripsAt = at.cantrips;
     else delete sheet.character.cantripsAt;
+    const bornAt = bornSettled(saved, sheet.character, now());
+    if (bornAt) sheet.character.bornAt = bornAt;
+    else delete sheet.character.bornAt;
     if (was) syncChoices(sheet.character, was, is, held);
   }
   world.db.transaction(() => {

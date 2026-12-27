@@ -1,10 +1,12 @@
 // What a species lets its people choose: a giant's gift, a dragon, a lineage or
 // a legacy, a Human's Origin feat. Asked in the steps that make a character,
-// and on the sheet of one who is made already, where it can be chosen or
-// changed at any time. The questions are in src/shared/rulebook-born.ts.
+// and on the sheet of one who is made already, where what was never chosen can
+// be, and what was changes only as the book lets it (rulebook-born-swap.ts).
+// The questions are in src/shared/rulebook-born.ts.
 
 import { useEffect, useMemo, useState } from "react";
 import { bornAnswer, bornAsks, bornOpen, bornWith, type Born, type BornAsk, type BornBook } from "../../shared/rulebook-born.ts";
+import type { BornKeep } from "../../shared/rulebook-born-swap.ts";
 import { SKILLS, TOOLS } from "../../shared/rulebook-play.ts";
 import type { SpellEntry } from "../../shared/rulebook.ts";
 import { api, messageOf } from "../api.ts";
@@ -20,20 +22,22 @@ interface Props {
   /** The skills and tools they have without this. */
   has: readonly string[];
   born: Born | undefined;
+  /** What of the answers saved cannot be changed now. Left out while someone is being made. */
+  keeps?: Partial<Record<keyof Born, BornKeep>>;
   onChange: (born: Born | undefined) => void;
 }
 
 /** The questions of a species, and what is asked of them with the answers so far. */
-export function bornQuestions({ kin, background, has, born }: Omit<Props, "onChange">, spells: readonly SpellEntry[]): BornAsk[] {
+export function bornQuestions({ kin, background, has, born }: Omit<Props, "onChange" | "keeps">, spells: readonly SpellEntry[]): BornAsk[] {
   return bornAsks(kin, born, { spells, trades: TRADES, has, background });
 }
 
-export function BornPicks({ spells, onChange, ...props }: Props & { spells: readonly SpellEntry[] }) {
+export function BornPicks({ spells, keeps, onChange, ...props }: Props & { spells: readonly SpellEntry[] }) {
   const { born } = props;
   const asks = bornQuestions(props, spells);
   return (
     <ClassPicks
-      picks={asks.map((a) => ({ id: a.id, feature: a.label, says: a.hint ?? "", count: a.count, options: a.options }))}
+      picks={asks.map((a) => ({ id: a.id, feature: a.label, says: [a.hint, keeps?.[a.id]?.says].filter(Boolean).join(" "), count: a.count, options: a.options, keep: keeps?.[a.id]?.keep }))}
       answers={Object.fromEntries(asks.map((a) => [a.id, bornAnswer(born, a.id)]))}
       onChange={(next) => {
         // One question is answered at a time, and an answer can take another question's answers away with it.
