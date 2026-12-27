@@ -252,7 +252,8 @@ describe("the choices of a class, held against the rule book", () => {
     expect(asks("wizard", 20, { sub: true }).map((p) => p.id)).toEqual(["mastery-1", "mastery-2", "signature"]);
     // In the order the levels bring them.
     expect(asks("ranger", 3, { sub: true }).map((p) => p.id)).toEqual(["masteries", "style", "prey"]);
-    expect(asks("druid", 3, { sub: true }).map((p) => p.id)).toEqual(["order", "land"]);
+    expect(asks("druid", 3, { sub: true }).map((p) => p.id)).toEqual(["order", "forms", "land"]);
+    expect(asks("druid", 1, { sub: true }).map((p) => p.id)).toEqual(["order"]);
   });
 });
 

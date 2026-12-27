@@ -1790,7 +1790,19 @@ Disadvantage on every saving throw against it, Transmuted Spell deals
 another type of damage, Empowered Spell rolls the low damage dice again and
 costs nothing when none is low, Extended Spell gives Advantage on keeping
 Concentration, and Seeking Spell is offered when a spell's attack roll
-misses. A sheet keeps the
+misses. A Druid's Wild Shape is played with the Beast's own numbers. The
+forms they know are chosen on the sheet, four of Challenge Rating 1/4 or
+lower at level 2 and more as the book's table gives them, and until one is
+chosen they know the Rat, the Riding Horse, the Spider and the Wolf. Under
+"Features" they take one, and for as long as it lasts the app plays the
+Beast's stat block: its Strength, Dexterity and Constitution, its Armor
+Class and Speed, and its attacks in place of their own, with their own Hit
+Points, their other three scores and their class features kept. No spell is
+cast in the form before level 18, and "Cast" says so before it is pressed;
+a spell cast before goes on, and Concentration is kept with the Beast's
+Constitution. The form ends after half their Druid level in hours, counted
+by the story's clock and by a Short Rest as an hour, at 0 Hit Points, with
+a Long Rest, or when they leave it. A sheet keeps the
 armour and Shield someone wears, and the app counts what they cost: armour
 whose line in the table says so gives Disadvantage on Dexterity (Stealth)
 checks, armour worn without training gives Disadvantage on every roll made

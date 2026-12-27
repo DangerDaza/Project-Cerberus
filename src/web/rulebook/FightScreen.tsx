@@ -345,6 +345,9 @@ export function FightScreen({
   const instead = (s: SpellView): boolean => !left.quick && ((s.how === "cantrip" && cantripCost(left, sheet, s.castingTime, hadCantrip) !== null) || warcastCost(left, sheet, s.castingTime, s.level, takesSlot(s)) !== null);
   /** A spell the turn has no room for, by its casting time and its slot, or by the other way they have to cast it. */
   const noTime = (s: SpellView): string => {
+    // A Rage, armour they lack training with, a Beast's form: no new spell, as the server would say it.
+    const barred = movesNow(s) ? "" : (caster?.barred ?? s.barred ?? "");
+    if (barred) return barred;
     if (isLong(s.castingTime)) return "It takes too long for a fight.";
     // spells/spell-descriptions/hex: "you can take a Bonus Action on a later turn to curse a new creature".
     if (movesNow(s) && plainName(s.name) === "Hex" && (caster?.on ?? []).some((id) => droppedThisTurn(lines.map((m) => m.dice), id))) return "Hex moves on a later turn than the one its creature dropped in.";
@@ -710,7 +713,7 @@ export function FightScreen({
               }}
             >
               <b>{s.name}</b>
-              <span>{noneLeft(s) ? "None left" : noTime(s) ? "Not this turn" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
+              <span>{noneLeft(s) ? "None left" : !movesNow(s) && (caster?.barred || s.barred) ? "Not now" : noTime(s) ? "Not this turn" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
             </button>
           ))}
           <button type="button" className="fight-choice fight-choice-more" onClick={() => setMove("cast-form")}>

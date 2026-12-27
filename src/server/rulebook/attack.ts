@@ -61,6 +61,7 @@ import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { OWN, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
+import { sheetIn } from "./shape.ts";
 
 const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -132,7 +133,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (!here.includes(target.id)) throw new UserError(`${target.name} is not in the scene.`);
   if (attacker.id === target.id) throw new UserError("Nobody attacks themselves. Deal that damage from \"Hit Points\".");
 
-  const sheet = sheetOf(world, attacker.id);
+  const sheet = sheetIn(world, storyId, attacker.id);
   const wanted = typeof r.attack === "string" ? r.attack.trim().toLowerCase() : "";
   const onSheet = attacksOf(sheet).find((a) => a.name.toLowerCase() === wanted);
   if (!onSheet) throw new UserError(`${attacker.name} has no attack by that name. Their attacks are on their sheet, which opens from their own page under People.`);
@@ -261,7 +262,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const planned = () => {
     const made = planAttack(attack, conditionsFor([...names(attacker.id), ...down(attacker.id)], own), conditionsFor([...names(target.id), ...down(target.id)], before), targetVitals.ac, input, {
       features: sheet.features,
-      targetFeatures: sheetOf(world, target.id).features,
+      targetFeatures: sheetIn(world, storyId, target.id).features,
       untrained: hindersOf(sheet).untrained,
       ...(strike.advantage || mark?.advantage ? { advantage: strike.advantage ?? mark!.advantage! } : {}),
       ...(strike.forgo ? { forgo: true } : {}),
@@ -498,12 +499,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     if (name === "Cleave") return at.hit && at.how === "melee" && paid.spends && !paid.spends.costs.includes("cleave") ? { name, says: "" } : undefined;
     if (!at.hit || !at.stands || name === "Nick") return undefined;
     // equipment/weapons/mastery-properties/push: "if it is Large or smaller".
-    if (name === "Push" && !largeOrSmaller(sheetOf(world, target!.id))) return undefined;
+    if (name === "Push" && !largeOrSmaller(sheetIn(world, storyId, target!.id))) return undefined;
     if (name === "Push") return { name, says: `Push: ${target!.name} is driven 10 feet back.` };
     if (name === "Sap") return { name, says: `Sap: ${target!.name} has Disadvantage on their next attack.` };
     if (name === "Topple") {
       const dc = 8 + modifier + sheet.proficiency;
-      const check = planCheck(sheetOf(world, target!.id), conditionsFor([...names(target!.id)], stood?.after ?? before), {
+      const check = planCheck(sheetIn(world, storyId, target!.id), conditionsFor([...names(target!.id)], stood?.after ?? before), {
         kind: "save",
         raging: usesNow(world, storyId, target!.id)?.state.on.includes("rage") ?? false,
         ability: "con",
@@ -533,7 +534,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   for (const x of riders) {
     const says: string[] = [];
     let save: OwnDone["done"][number]["save"];
-    const reaches = thrown.hit && stands && !(x.x.large && !largeOrSmaller(sheetOf(world, target.id)));
+    const reaches = thrown.hit && stands && !(x.x.large && !largeOrSmaller(sheetIn(world, storyId, target.id)));
     if (thrown.hit && x.x.large && stands && !reaches) says.push(`${target.name} is too large for it.`);
     if (x.x.save && reaches && purse) {
       save = early.get(x.id) ?? savedAgainst(x, stood?.after ?? before)!;
@@ -555,7 +556,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     if (!x.x.save || !purse) return null;
     const against = (x.x.gives ?? []).map((g) => g.what);
     const dc = dcOf(purse.cls, x.x.save);
-    const check = planCheck(sheetOf(world, target!.id), conditionsFor([...names(target!.id)], at), {
+    const check = planCheck(sheetIn(world, storyId, target!.id), conditionsFor([...names(target!.id)], at), {
       kind: "save",
       raging: usesNow(world, storyId, target!.id)?.state.on.includes("rage") ?? false,
       against,

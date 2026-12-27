@@ -189,6 +189,19 @@ export const CREATURE_SIZES: readonly CreatureSize[] = ["tiny", "small", "medium
 /** Whether someone is Large or smaller. Someone whose sheet does not say how big they are is taken to be. */
 export const largeOrSmaller = (sheet: Pick<Sheet, "size">): boolean => sheet.size !== "huge" && sheet.size !== "gargantuan";
 
+/**
+ * The Beast's form a Druid is in (src/shared/rulebook-shape.ts): the stat
+ * block it is, and the saving throw and skill modifiers that stat block
+ * prints, which count wherever they are higher than the Druid's own.
+ */
+export interface BeastShape {
+  /** The stat block, by its id in the rule book. */
+  id: string;
+  name: string;
+  saves: Record<Ability, number>;
+  skills: Partial<Record<SkillId, number>>;
+}
+
 /** What the rules need to know about one person. Light keeps no class, level or hit points. */
 export interface Sheet {
   /** playing-the-game/the-six-abilities/ability-scores: from 1 to 30. */
@@ -256,6 +269,11 @@ export interface Sheet {
   character?: Character;
   /** character-creation/level-advancement: their Experience Points. Left out of a sheet that has none. */
   experience?: number;
+  /**
+   * The Beast's form they are in. Only ever on a sheet as a story plays it
+   * while a Wild Shape lasts: no sheet is kept with it.
+   */
+  shape?: BeastShape;
 }
 
 export const SCORE_MIN = 1;
@@ -784,6 +802,13 @@ export function planCheck(
   if (input.large && input.kind === "check" && input.ability === "str") {
     better = true;
     because.push("Large Form: Advantage on a Strength check.");
+  }
+  // classes/druid/druid-class-features/level-2-wild-shape: "If a skill or saving throw modifier in the Beast's stat
+  // block is higher than yours, use the one in the stat block." A skill's modifier there is for the ability the skill goes with.
+  const printed = !sheet.shape ? undefined : input.kind === "save" ? sheet.shape.saves[input.ability] : input.skill !== "" && skillOf(input.skill)?.ability === input.ability ? sheet.shape.skills[input.skill] : undefined;
+  if (sheet.shape && printed !== undefined && printed > modifier + proficiency) {
+    extra += printed - (modifier + proficiency);
+    because.push(`The ${sheet.shape.name}'s stat block has this at ${signed(printed)}, higher than their own ${signed(modifier + proficiency)}: the stat block's counts.`);
   }
   if (input.lean) {
     if (input.lean.better.length > 0) better = true;

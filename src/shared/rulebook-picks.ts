@@ -16,6 +16,7 @@ import type { SpellEntry, WeaponEntry } from "./rulebook.ts";
 import { CLASS_COLUMNS, METAMAGIC, SUBCLASS_LEVEL, classKeyOf, masteryCount, type ClassKey } from "./rulebook-classes.ts";
 import type { DamageType } from "./rulebook-full.ts";
 import { SKILLS } from "./rulebook-play.ts";
+import { formsFor, shapesAt } from "./rulebook-shape.ts";
 
 export const PICK_IDS = [
   "style",
@@ -27,6 +28,7 @@ export const PICK_IDS = [
   "invocations",
   "prey",
   "land",
+  "forms",
   // Levels 6 to 20.
   "blessed-strikes",
   "elemental-fury",
@@ -311,6 +313,17 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
 
   if (key === "cleric") out.push({ id: "order", feature: "Divine Order", says: "One sacred role.", count: 1, options: [...DIVINE_ORDERS] });
   if (key === "druid") out.push({ id: "order", feature: "Primal Order", says: "One sacred role.", count: 1, options: [...PRIMAL_ORDERS] });
+  const shapes = key === "druid" ? shapesAt(L) : null;
+  if (shapes) {
+    // classes/druid/druid-class-features/level-2-wild-shape, Known Forms and the Beast Shapes table.
+    out.push({
+      id: "forms",
+      feature: "Wild Shape",
+      says: `${times(shapes.forms, "Beast form", "Beast forms")} they know, of Challenge Rating ${shapes.cr} or lower${shapes.fly ? "" : " and without a Fly Speed"}. Until one is chosen they know the Rat, the Riding Horse, the Spider and the Wolf, which the book recommends. A Long Rest lets one be changed: change it here.`,
+      count: shapes.forms,
+      options: formsFor(L).map((b) => ({ id: b.id, name: `${b.name} (CR ${b.cr})`, does: `${b.size}. Speed ${b.speed}` })),
+    });
+  }
 
   if (key === "sorcerer" && metamagicCount(L) > 0) {
     out.push({

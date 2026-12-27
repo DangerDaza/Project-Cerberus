@@ -61,6 +61,7 @@ import { READY, readied, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { addToRoll } from "./full.ts";
 import { d20For } from "./throw.ts";
 import { usesNow } from "./used.ts";
+import { sheetIn } from "./shape.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
 export function fightEvents(world: WorldDb, storyId: number): FightEvent[] {
@@ -124,7 +125,7 @@ function rollInitiative(world: WorldDb, storyId: number, input: FighterInput & {
   const story = world.getStory(storyId);
   const { standing } = standingIn(world, storyId, input.personId);
   const names = countedConditions(world, storyId, input.personId).map((c) => c.name);
-  const sheet = sheetOf(world, input.personId);
+  const sheet = sheetIn(world, storyId, input.personId);
   const plan = planInitiative(vitalsOf(sheet).initiative, conditionsFor(names, standing), {
     surprised: input.surprised,
     features: sheet.features,
@@ -249,11 +250,13 @@ interface Castable {
 function castable(world: WorldDb, storyId: number, personId: number, kind: "harm" | "heal"): Castable[] {
   const casting = sheetOf(world, personId).casting;
   const view = castingView(world, storyId).find((c) => c.personId === personId);
-  if (!casting || !view) return [];
+  // In a Rage, in armour they lack training with or in a Beast's form no new spell is cast.
+  if (!casting || !view || view.barred) return [];
   const state = castingOf(spellEvents(world, storyId), personId);
   const out: Castable[] = [];
   for (const s of view.spells) {
     const effect = s.effect;
+    if (s.barred) continue;
     // Only what is rolled at the casting, and only what takes an action: no Reaction, and nothing that takes a minute.
     if (!effect || effect.when !== "cast" || spellNamed(s.name)?.castingTime !== "Action") continue;
     if (kind === "harm" ? effect.damage.length === 0 : !effect.heal) continue;
@@ -321,7 +324,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     const told = toldToStrike(world, storyId, id);
     const target = pickTarget(state, id, up, struckBy, told);
     if (!target) return `${me!.name} has nobody left standing to attack.`;
-    const sheet = sheetOf(world, id);
+    const sheet = sheetIn(world, storyId, id);
     const attack = attacksOf(sheet)[0]!;
     // With somebody at arm's length a shot has Disadvantage, and is worth less.
     const pressed = pressedBy(world, storyId, stanceNow(world, storyId), id);
@@ -348,7 +351,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   function strike(target: Fighter | undefined, more: boolean, planned: readonly Attack[] = []): string {
     const id = me!.personId;
     if (!target) return more ? "" : `${me!.name} has nobody left standing to attack.`;
-    const sheet = sheetOf(world, id);
+    const sheet = sheetIn(world, storyId, id);
     const struckBy = lastStruckBy(world, storyId, id);
     const told = toldToStrike(world, storyId, id);
     const pressed = pressedBy(world, storyId, stanceNow(world, storyId), id);
