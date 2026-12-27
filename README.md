@@ -1838,7 +1838,11 @@ after a Long Rest and Hunter's Prey and Defensive Tactics after a Short or
 a Long Rest; and a choice the rule book gives no way to change, such as a
 Divine Order or a Paladin's Fighting Style, stays as chosen. The questions
 of a new level say under each what can change and keep the rest ticked,
-and a save that changes more is refused with the reason. A sheet keeps the
+and a save that changes more is refused with the reason. Between levels the
+same questions are on the sheet under "Choices of the class": a place that
+is still open is filled there at any time, and a choice a rest lets change
+is changed there once the rest is finished, with what it puts on the sheet
+(a land's spells) following it. A sheet keeps the
 armour and Shield someone wears, and the app counts what they cost: armour
 whose line in the table says so gives Disadvantage on Dexterity (Stealth)
 checks, armour worn without training gives Disadvantage on every roll made

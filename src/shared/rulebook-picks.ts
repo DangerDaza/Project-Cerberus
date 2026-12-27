@@ -551,7 +551,7 @@ export function giftsOf(input: Pick<PickInput, "cls" | "level" | "sub" | "picks"
     const ward = land && L >= 10 ? WARDS[land.id] : undefined;
     if (ward) {
       out.resist.push(ward);
-      out.resistWhy.push(`Resistance to ${ward} damage: Nature's Ward, for the ${land!.name.toLowerCase()} land they chose. If the land is changed, change it under Resistances too.`);
+      out.resistWhy.push(`Resistance to ${ward} damage: Nature's Ward, for the ${land!.name.toLowerCase()} land they chose. It follows the land when the land is chosen again under Choices of the class.`);
     }
   }
   if (key === "ranger" && sub && L >= 7) {

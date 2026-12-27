@@ -22,7 +22,7 @@ import { ABILITIES, ABILITY_NAME, PROFICIENCY_MAX, PROFICIENCY_MIN, SCORE_MAX, S
 import { featureOf } from "./rulebook-features.ts";
 import { SPELLBOOK_MOST, slotWords } from "./rulebook-spells.ts";
 import { masteryCount } from "./rulebook-classes.ts";
-import { readPicks } from "./rulebook-picks.ts";
+import { readPicks, type Picks } from "./rulebook-picks.ts";
 import { PICK_GROUPS } from "./rulebook-pick-swap.ts";
 
 // ---- experience ----------------------------------------------------------------------------
@@ -669,6 +669,21 @@ export function takeSubclass(mine: Sheet, origin: Origin, t: Taken, full: boolea
   const to = { ...from, subclass: t.printed };
   const make = (choices: MakerChoices, own: OwnSubclass | undefined): Sheet => makeCharacter(cls, c.level, background, species, choices, book, { full, ...(own ? { own } : {}) }).sheet;
   return { ...sheetAfterLevel(mine, make(from, c.own), make(to, t.own)).sheet, character: withTaken({ ...c, choices: to }, t) };
+}
+
+/**
+ * The sheet with other answers to the class's own questions, at the level it has. What the old answers put into the
+ * sheet comes off and what the new ones give goes on, worked out as going up a level is, so a number changed by hand
+ * keeps its change. A sheet that does not keep the choices of the steps is handed back as it is.
+ */
+export function withPicks(mine: Sheet, origin: Origin, picks: Picks, full: boolean): Sheet {
+  const c = mine.character;
+  if (!c?.choices) return mine;
+  const { cls, background, species, book } = origin;
+  const from = grownChoices(c.choices, makerPlan(cls, c.level, background, species, book));
+  const to = { ...from, picks };
+  const make = (choices: MakerChoices): Sheet => makeCharacter(cls, c.level, background, species, choices, book, { full, ...(c.own ? { own: c.own } : {}) }).sheet;
+  return { ...sheetAfterLevel(mine, make(from), make(to)).sheet, character: { ...c, choices: to } };
 }
 
 /** A level gone up with a subclass of the world's own taken, or kept from before. */

@@ -119,7 +119,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   bard: {
     own: [
       n(1, "Bardic Inspiration", ["counted"], "As many uses as their Charisma modifier, at least one. Give a die to someone under Features. The app keeps who holds it, and offers it the moment an attack roll, a check or a saving throw of theirs fails within the hour. The uses come back with a Long Rest."),
-      casting("Bard", "Charisma", "The spells of the day can be changed on the sheet after a Long Rest."),
+      casting("Bard", "Charisma", "One prepared spell and one cantrip can be replaced when they gain a level."),
       n(2, "Expertise", ["choice", "sheet"], "The Proficiency Bonus counts twice in two of their skills, chosen in the steps."),
       n(2, "Jack of All Trades", ["roll"], "Half the Proficiency Bonus on a check with a skill they are not proficient in, in every roll the app makes for them."),
       subclassNote("Bard", "College of Lore"),
@@ -137,7 +137,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   cleric: {
     own: [
-      casting("Cleric", "Wisdom", "The spells of the day can be changed on the sheet after a Long Rest."),
+      casting("Cleric", "Wisdom", "The prepared spells can be changed on the sheet after a Long Rest, and one cantrip when they gain a level."),
       n(1, "Divine Order", ["choice", "sheet"], "Protector or Thaumaturge, chosen in the steps. A Protector is trained with Martial weapons and Heavy armor. A Thaumaturge knows one more cantrip and adds their Wisdom modifier, at least 1, to Arcana and Religion checks: the app adds it."),
       n(2, "Channel Divinity", ["counted"], "Two uses at first. Under Features, Divine Spark rolls d8s plus their Wisdom modifier and heals who you choose, or harms them after a Constitution saving throw the app rolls. Turn Undead rolls a Wisdom saving throw for each Undead you choose, and in a fight the app keeps each one that failed Frightened and Incapacitated for a minute, until it takes damage or the Cleric goes down. One use comes back with a Short Rest, all with a Long Rest."),
       subclassNote("Cleric", "Life Domain"),
@@ -156,7 +156,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   druid: {
     own: [
-      casting("Druid", "Wisdom", "The spells of the day can be changed on the sheet after a Long Rest."),
+      casting("Druid", "Wisdom", "The prepared spells can be changed on the sheet after a Long Rest, and one cantrip when they gain a level."),
       n(1, "Druidic", ["spells", "story"], "The secret language of Druids is for the story. Speak with Animals is always prepared: the steps put it on the sheet."),
       n(1, "Primal Order", ["choice", "sheet"], "Magician or Warden, chosen in the steps. A Magician knows one more cantrip and adds their Wisdom modifier, at least 1, to Arcana and Nature checks: the app adds it. A Warden is trained with Martial weapons and Medium armor."),
       n(2, "Wild Shape", ["choice", "counted", "roll"], "Two uses at first. The Beast forms they know are chosen in the steps. Under Features, choose one of them: they gain Temporary Hit Points equal to their level, and for as long as the form lasts the app plays the Beast's stat block, with its Strength, Dexterity and Constitution, its Armor Class, Speed and attacks, and casts no spell for them. The form ends after half their level in hours, at 0 Hit Points, or when they leave it. One use comes back with a Short Rest, all with a Long Rest."),
@@ -169,7 +169,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       id: "subclass:circle-of-the-land",
       name: "Circle of the Land",
       features: [
-        n(3, "Circle of the Land Spells", ["spells", "choice"], "A kind of land, chosen in the steps: arid, polar, temperate or tropical. Its spells are always prepared, and the steps put them on the sheet. The book lets the land change with each Long Rest: change it on the sheet."),
+        n(3, "Circle of the Land Spells", ["spells", "choice"], "A kind of land, chosen in the steps: arid, polar, temperate or tropical. Its spells are always prepared, and the steps put them on the sheet. After a Long Rest the land can be chosen again, under Choices of the class on the sheet."),
         n(3, "Land's Aid", ["counted"], "Spends a use of Wild Shape under Features and rolls 2d6: one creature you choose regains that many Hit Points, and each one you name for the thorns makes a Constitution saving throw the app rolls and takes the Necrotic damage, or half."),
       ],
     },
@@ -218,7 +218,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   paladin: {
     own: [
       n(1, "Lay On Hands", ["counted"], "A pool of five Hit Points for each Paladin level, back with a Long Rest. Under Features, say who is touched and how many are given; 5 of them end the Poisoned condition instead, and the app takes it off them, card and all."),
-      casting("Paladin", "Charisma", "The spells of the day can be changed on the sheet after a Long Rest."),
+      casting("Paladin", "Charisma", "One prepared spell can be replaced on the sheet after a Long Rest."),
       mastery("two"),
       n(2, "Fighting Style", ["choice", "sheet"], "One of the book's four, or Blessed Warrior for two Cleric cantrips, chosen in the steps. Archery adds 2 to their attacks with Ranged weapons and Defense adds 1 to their Armor Class in armour: both are put on the sheet. The app plays the other two in an attack's damage."),
       n(2, "Paladin's Smite", ["spells", "counted"], "Divine Smite is always prepared, and once before a Long Rest it is cast without a spell slot. The steps put it on the sheet, and the app counts the free casting when it is cast."),
@@ -239,7 +239,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   ranger: {
     own: [
-      casting("Ranger", "Wisdom", "The spells of the day can be changed on the sheet after a Long Rest."),
+      casting("Ranger", "Wisdom", "One prepared spell can be replaced on the sheet after a Long Rest."),
       n(1, "Favored Enemy", ["spells", "counted", "roll"], "Hunter's Mark is always prepared, and twice before a Long Rest it is cast without a spell slot (more often at higher levels). The steps put it on the sheet, and the app counts the free castings when it is cast. The app knows whom it is on, and adds its extra damage to every hit against that creature by itself."),
       mastery("two"),
       n(2, "Deft Explorer", ["choice", "sheet", "story"], "Expertise in one of their skills, chosen in the steps. The two languages are for the story."),
@@ -281,7 +281,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   sorcerer: {
     own: [
-      casting("Sorcerer", "Charisma", "A spell is swapped for another when they gain a level."),
+      casting("Sorcerer", "Charisma", "One prepared spell and one cantrip can be replaced when they gain a level."),
       n(1, "Innate Sorcery", ["counted", "roll"], "Twice before a Long Rest, for a minute: switch it on under Features. While it is on the app raises the spell save DC of their spells by 1 and gives Advantage on their spell attacks. It ends with the fight, a rest or a new scene."),
       n(2, "Font of Magic", ["counted"], "As many Sorcery Points as their Sorcerer level, back with a Long Rest. Under Features a spell slot is turned into points, or points into a spell slot, at the book's prices."),
       n(2, "Metamagic", ["choice", "counted", "roll"], "Two options, chosen in the steps. Each is a tick on Cast: the app spends its Sorcery Points and does what it says to the spell. Seeking Spell is offered when a spell's attack roll misses."),
@@ -301,7 +301,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   warlock: {
     own: [
       n(1, "Eldritch Invocations", ["choice", "yours"], "One at first, three from level 2 and five from level 5, chosen in the steps from those their level allows. What each gives is written on the sheet; a spell it lets them cast without a slot is put among their spells."),
-      n(1, "Pact Magic", ["spells", "choice"], "Cantrips, prepared spells and Pact Magic slots by the Warlock's table, chosen in the steps from the Warlock's own list. Charisma casts them, every slot is of one level, and they come back with a Short or a Long Rest."),
+      n(1, "Pact Magic", ["spells", "choice"], "Cantrips, prepared spells and Pact Magic slots by the Warlock's table, chosen in the steps from the Warlock's own list. Charisma casts them, every slot is of one level, and they come back with a Short or a Long Rest. One prepared spell and one cantrip can be replaced when they gain a level."),
       n(2, "Magical Cunning", ["counted"], "Once before a Long Rest: under Features, half their Pact Magic slots, rounded up, come back."),
       subclassNote("Warlock", "Fiend Patron"),
       improvement,
@@ -317,7 +317,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   wizard: {
     own: [
-      casting("Wizard", "Intelligence", "Their spellbook is on the sheet: six level 1 spells at first and two more with each level, chosen in the steps, and their prepared spells are chosen from it. A spell copied into the book in the story is added on the sheet."),
+      casting("Wizard", "Intelligence", "Their spellbook is on the sheet: six level 1 spells at first and two more with each level, chosen in the steps, and their prepared spells are chosen from it. The prepared spells can be changed after a Long Rest, and one cantrip with them. A spell copied into the book in the story is added on the sheet."),
       n(1, "Ritual Adept", ["spells"], "A spell in their spellbook with the Ritual tag can be cast as a Ritual without being prepared: Cast lists it, marked as from the spellbook, and casts it as a Ritual and no other way."),
       n(1, "Arcane Recovery", ["counted"], "Once before a Long Rest, after a Short Rest: under Features, choose spent spell slots to get back, with levels that add up to no more than half their Wizard level, rounded up."),
       n(2, "Scholar", ["choice", "sheet"], "Expertise in Arcana, History, Investigation, Medicine, Nature or Religion, chosen in the steps."),
