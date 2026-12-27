@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openSheet, openStory } from "./helpers.ts";
+import { composer, finished, json, openSheet, openStory, replies, say } from "./helpers.ts";
 
 // What a species lets its people choose, and what the app then does by itself:
 // a Goliath's gift, a Dragonborn's breath, a lineage's spells, and a Human's
@@ -111,6 +111,72 @@ test("a Human is offered one of their dice again, once a day, and nothing is off
   await expect(page.locator(".check-line").last()).toContainText("Heroic Inspiration");
 });
 
+test("the narrator waits while a failed roll it asked for can be thrown again, and writes on once it is thrown or let stand", async ({ page, request }) => {
+  const { worldId, storyId } = await made(page, request, "human", { born: { size: "medium", feat: "alert" } });
+  await page.goto(`/#/world/${worldId}/story/${storyId}`);
+  await finished(page);
+  const strip = page.locator("[data-inspire]");
+  const roll = page.getByRole("region", { name: "The narrator asks for a roll" }).getByRole("button", { name: "Roll", exact: true });
+
+  // 12 on the die and Strength 3 is 15: enough for medium, and nothing is waited for.
+  await say(page, "I haul myself over the wall. This needs a roll: Strength (Athletics), medium.");
+  const first = await replies(page).count();
+  await roll.click();
+  await expect(replies(page)).toHaveCount(first + 1);
+  await finished(page);
+
+  // Not enough for 20: the die can be thrown again, and the narrator has not written what came of it.
+  await say(page, "I try the higher wall. This needs a roll: Strength (Athletics), hard.");
+  const second = await replies(page).count();
+  await roll.click();
+  await expect(strip.locator("[data-inspire-stand]")).toHaveText("Let it stand");
+  await page.waitForTimeout(1_500);
+  await expect(replies(page)).toHaveCount(second);
+  await strip.locator("[data-inspire-stand]").click();
+  await expect(replies(page)).toHaveCount(second + 1);
+  await finished(page);
+  await expect(strip).toHaveCount(0);
+
+  // Thrown again it is a 12 once more, the inspiration is spent, and the story goes on by itself.
+  await say(page, "I try the highest wall. This needs a roll: Strength (Athletics), hard.");
+  const third = await replies(page).count();
+  await roll.click();
+  await strip.getByRole("button", { name: "Throw the 12 on the d20 again" }).click();
+  await expect(replies(page)).toHaveCount(third + 1);
+  await finished(page);
+  await expect(page.locator(".check-line").last()).toContainText("Heroic Inspiration");
+  await expect(strip).toHaveCount(0);
+});
+
+/** An Ogre's hit on a Goliath with an Armor Class of 15 stops the fight, and the gift answers it. */
+async function answered(page: Page, request: APIRequestContext, press: (at: Locator) => Promise<void>): Promise<void> {
+  const { worldId, storyId } = await made(page, request, "goliath", { born: { gift: "stone" } });
+  await page.goto(`/#/world/${worldId}/story/${storyId}`);
+  await finished(page);
+  await blows(page);
+  await press(button(page, "End turn"));
+  const offer = screen(page).locator("[data-fight-answer]");
+  const stone = offer.locator('[data-answer="stones-endurance"]');
+  await expect(stone).toBeVisible({ timeout: 15_000 });
+  await expect(stone).toHaveText(/^Stone's Endurance1d12 \+2 would come off its \d+ damage\.$/);
+  // It is offered in one place, and the Ogre's turn waits for it.
+  await expect(screen(page).getByRole("button", { name: /Stone's Endurance/ })).toHaveCount(1);
+  expect((await stone.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  const hp = async (): Promise<number> => Number(/(\d+) of 40/.exec((await card(page, "Sam Calloway").textContent()) ?? "")![1]);
+  const before = await hp();
+  await press(stone);
+  await expect(offer).toHaveCount(0);
+  await expect(card(page, "Sam Calloway")).toHaveAttribute("data-turn", "true", { timeout: 15_000 });
+  // 3 on the die and 2 for Constitution 14.
+  expect(await hp()).toBe(before + 5);
+  await expect(screen(page).locator("[data-attack]").last()).toContainText("Stone's Endurance answered it.");
+  await expect(screen(page).getByRole("button", { name: /Stone's Endurance/ })).toHaveCount(0);
+}
+
+test("an enemy's hit waits for a Stone Goliath, and the blow is made again with that much less of it", async ({ page, request }) => {
+  await answered(page, request, (at) => at.click());
+});
+
 test("a new character is asked in the steps, and one answer opens the next question", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
@@ -134,6 +200,11 @@ test("a new character is asked in the steps, and one answer opens the next quest
 
 test.describe("on a small touch screen", () => {
   test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+
+  test("a hit is answered with a thumb", async ({ page, request }) => {
+    await answered(page, request, (at) => at.tap());
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
 
   test("the choices, the breath and the die thrown again fit a phone and a finger", async ({ page, request }) => {
     const { worldId, storyId } = await made(page, request, "human");

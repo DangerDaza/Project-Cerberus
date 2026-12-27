@@ -18,6 +18,11 @@
 //   roll, you can take a Reaction to expend one use of your Bardic
 //   Inspiration; roll your Bardic Inspiration die, and subtract the number
 //   rolled from the creature's roll".
+//   Stone's Endurance: "When you take damage, you can take a Reaction to roll
+//   1d12. Add your Constitution modifier to the number rolled and reduce the
+//   damage by that total."
+//   Storm's Thunder: "When you take damage from a creature within 60 feet of
+//   you, you can take a Reaction to deal 1d8 Thunder damage to that creature."
 //
 // So in a fight the app stops at the hit: the attack's line is the newest in
 // the story, the one who was hit (or a Bard beside them) is offered what they
@@ -29,7 +34,9 @@
 
 import type { DamageRolled } from "./rulebook-attack.ts";
 
-export const ANSWER_IDS = ["shield", "uncanny-dodge", "deflect-attacks", "cutting-words"] as const;
+export const ANSWER_IDS = ["shield", "uncanny-dodge", "deflect-attacks", "cutting-words", "stones-endurance", "storms-thunder"] as const;
+/** Those that leave the hit as it landed and do something else about it: the attack is not made again. */
+export const AFTER_HIT: readonly string[] = ["storms-thunder"];
 /** One of the book's, or one of a subclass of the world's own, by "own-" and its id: that one turns the blow as it stands, and the attack is not made again. */
 export type AnswerId = (typeof ANSWER_IDS)[number] | `own-${string}`;
 

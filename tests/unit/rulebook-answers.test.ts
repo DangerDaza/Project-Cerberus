@@ -132,6 +132,14 @@ describe("one spell slot a turn", () => {
   });
 });
 
+describe("a Goliath's gifts, by the book", () => {
+  it("answer damage at once, for the Reaction", () => {
+    const text = said("character-origins/character-species/species-descriptions/goliath");
+    expect(text).toContain("When you take damage, you can take a Reaction to roll 1d12. Add your Constitution modifier to the number rolled and reduce the damage by that total.");
+    expect(text).toContain("When you take damage from a creature within 60 feet of you, you can take a Reaction to deal 1d8 Thunder damage to that creature.");
+  });
+});
+
 describe("in a fight", () => {
   let t: TestApp;
   let d20: () => number;
@@ -237,6 +245,75 @@ describe("in a fight", () => {
     expect(fightNow(t.world, storyId)!.turn).toBe(sam());
     expect(blows(storyId)).toHaveLength(1);
     expect(vitalsNow(t.world, storyId, sam()).ac).toBe(12);
+  });
+
+  /** Sam as a Goliath with one gift, struck at by Walter: 15 to hit and 4 damage. */
+  const goliath = async (gift: string, hpMax: number, resist: string[] = []): Promise<number> => {
+    setSheet(t.world, sam(), { scores: plain, proficiency: 3, vitals: { ...vitals(hpMax, 12, 9), resist, deathSaves: true }, attacks: [fists], character: { ...cls("fighter", 1), species: "species:goliath", born: { gift } } } as never);
+    setSheet(t.world, walter(), { scores: plain, vitals: vitals(40, 12, 1), attacks: [fists] } as never);
+    const storyId = await brawl();
+    while (fightNow(t.world, storyId)!.turn !== walter()) next(storyId);
+    play(storyId);
+    return storyId;
+  };
+  const gifts = (storyId: number): number => state(storyId).rulebook!.uses!.find((u) => u.personId === sam())!.counted.find((c) => c.id === "giant-ancestry")!.left;
+
+  it("Stone's Endurance: 1d12 and the Constitution modifier come off the same hit, before Resistance, even one that brings them down", async () => {
+    const storyId = await goliath("stone", 4);
+    expect(fightNow(t.world, storyId)!.turn).toBe(walter());
+    expect(hp(storyId, sam())).toBe(0);
+    expect(offer(storyId)!.answers).toEqual([{ id: "stones-endurance", personId: sam(), who: "Sam Calloway", name: "Stone's Endurance", would: "1d12 +1 would come off its 4 damage." }]);
+    bookDice.d20 = () => 19;
+    const again = answer(storyId, "stones-endurance", sam());
+    // 2 on the die and 1 for Constitution 12.
+    expect(again).toMatchObject({ answered: "Stone's Endurance", attack: { hit: true, dice: [10] } });
+    expect(hp(storyId, sam())).toBe(3);
+    expect(dice(storyId).at(-2)).toMatchObject({ use: { action: "stones-endurance", answer: { less: 3 } }, spends: { personId: sam(), costs: ["reaction"] } });
+    expect(gifts(storyId)).toBe(2);
+    expect(offer(storyId)).toBeUndefined();
+    play(storyId);
+    expect(fightNow(t.world, storyId)!.turn).toBe(sam());
+    // One Reaction, one blow: nothing is left to press on their own turn.
+    expect(state(storyId).rulebook!.uses!.find((u) => u.personId === sam())!.actions.find((a) => a.id === "stones-endurance")!.why).not.toBe("");
+  });
+
+  it("Stone's Endurance comes off before Resistance halves the rest", async () => {
+    const storyId = await goliath("stone", 20, ["Bludgeoning"]);
+    expect(hp(storyId, sam())).toBe(18);
+    bookDice.die = () => 1;
+    answer(storyId, "stones-endurance", sam());
+    // 4, less 1 and 1: 2, and half of it is 1.
+    expect(hp(storyId, sam())).toBe(19);
+  });
+
+  it("a hit that is taken is past answering: the gift is not there on the turn that follows", async () => {
+    const storyId = await goliath("stone", 20);
+    play(storyId);
+    expect(fightNow(t.world, storyId)!.turn).toBe(sam());
+    expect(hp(storyId, sam())).toBe(16);
+    expect(refusal(() => useFeature(t.world, storyId, { personId: sam(), action: "stones-endurance" }, { writing: false }))).toBe("It answers damage at once, and nothing has just hurt them.");
+    expect(gifts(storyId)).toBe(3);
+  });
+
+  it("Storm's Thunder: the hit stands, and whoever dealt it takes 1d8 Thunder damage", async () => {
+    const storyId = await goliath("storm", 20);
+    expect(offer(storyId)!.answers).toEqual([{ id: "storms-thunder", personId: sam(), who: "Sam Calloway", name: "Storm's Thunder", would: "The hit stands, and Walter Brask takes 1d8 Thunder damage." }]);
+    const boom = answer(storyId, "storms-thunder", sam());
+    expect(boom.use).toMatchObject({ action: "storms-thunder", results: [{ book: { type: "damage", personId: walter(), kind: "Thunder", taken: 2 } }] });
+    expect(boom.spends).toMatchObject({ personId: sam(), costs: ["reaction"] });
+    expect([hp(storyId, sam()), hp(storyId, walter())]).toEqual([16, 38]);
+    expect(blows(storyId)).toHaveLength(1);
+    expect(offer(storyId)).toBeUndefined();
+    play(storyId);
+    expect(blows(storyId)).toHaveLength(1);
+    expect(fightNow(t.world, storyId)!.turn).toBe(sam());
+  });
+
+  it("Storm's Thunder is not offered to someone the hit brought down", async () => {
+    const storyId = await goliath("storm", 4);
+    expect(hp(storyId, sam())).toBe(0);
+    expect(offer(storyId)).toBeUndefined();
+    expect(gifts(storyId)).toBe(3);
   });
 
   it("Shield that would not turn the hit says so, and cast all the same the hit stands with the dice it had", async () => {
