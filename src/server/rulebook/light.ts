@@ -302,7 +302,7 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown): Sheet 
   const sheet = checkSheet(raw);
   if (sheet.character) {
     const remade = (raw as { remade?: unknown }).remade === true;
-    const saved = remade ? undefined : sheetOf(world, personId).character;
+    const saved = remade ? undefined : keptSheet(world, personId).character;
     if (saved && getSetting(world).mode === "full") {
       const problem = swapProblem(saved, sheet.character, longRests(world)[personId]);
       if (problem) throw new UserError(problem, 409);
