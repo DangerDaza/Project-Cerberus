@@ -166,7 +166,7 @@ describe("in a story", () => {
 
   it("has an attack of its own, with the numbers of the level, while what it waits for is on", async () => {
     ringer(10);
-    expect(sheetOf(t.world, sam()).attacks!.at(-1)).toMatchObject({ name: "Bell Note", bonus: 5, damage: [{ count: 2, sides: 8, plus: 3, kind: "Thunder" }] });
+    expect(sheetOf(t.world, sam()).attacks!.find((a) => a.name === "Bell Note")).toMatchObject({ name: "Bell Note", bonus: 5, damage: [{ count: 2, sides: 8, plus: 3, kind: "Thunder" }] });
     const storyId = await brawl();
     expect(() => hit(storyId, sam(), walter(), "Bell Note")).toThrow("only there while Peal is on");
     use(storyId, "own-peal");
@@ -224,6 +224,28 @@ describe("in a story", () => {
     expect(saved()).toBe("disadvantage");
     next(storyId, 3);
     expect(saved()).toBe("normal");
+  });
+
+  it("burdens the saving throws of others against what deals one kind of damage", async () => {
+    ringer();
+    const storyId = await brawl();
+    use(storyId, "own-peal");
+    use(storyId, "own-chime");
+    expect(cast(storyId, { spell: "Sacred Flame" }).cast!.results[0]!.save!.mode).toBe("disadvantage");
+  });
+
+  it("makes an attack of its own with a Bonus Action, once for nothing as it begins, and one only after another", async () => {
+    ringer();
+    const storyId = await brawl();
+    expect(() => hit(storyId, sam(), walter(), "Echo")).toThrow("right after an attack with Clapper");
+    use(storyId, "own-peal");
+    hit(storyId, sam(), walter(), "Clapper");
+    hit(storyId, sam(), walter(), "Clapper");
+    expect(() => hit(storyId, sam(), walter(), "Echo")).toThrow("Bonus Action is used");
+    hit(storyId, sam(), walter(), "Mace");
+    next(storyId, 3);
+    hit(storyId, sam(), walter(), "Clapper");
+    expect(() => hit(storyId, sam(), walter(), "Clapper")).toThrow("Bonus Action is used");
   });
 
   it("lets one cantrip take the place of an attack", async () => {

@@ -12,7 +12,7 @@ import type { DamagePart } from "./rulebook-attack.ts";
 import type { DamageType } from "./rulebook-full.ts";
 import type { Given } from "./rulebook-lasting.ts";
 import type { Apart } from "./rulebook-tell.ts";
-import { numOf, type Away, type Beside, type Dice, type NumState, type OwnSubclass, type Price, type SubCheck, type SubFeature, type SubGives, type SubHit, type SubSave, type SubState, type SubUse, type Takes } from "./rulebook-subclass.ts";
+import { numOf, type Away, type Beside, type Dice, type NumState, type OwnSubclass, type Price, type SubCheck, type SubFeature, type SubGives, type SubHit, type SubSave, type SubStrike, type SubState, type SubUse, type Takes } from "./rulebook-subclass.ts";
 
 export const OWN = "own-";
 /** Whether the free die is taken first and not only when none is left. */
@@ -90,7 +90,13 @@ export interface LeanAt {
   /** Against a spell, or to keep one they concentrate on. */
   spell?: boolean;
   holds?: boolean;
+  /** What it would deal. */
+  kinds?: readonly string[];
 }
+
+/** Why others have Disadvantage on a saving throw against what someone does, one that deals these. */
+export const ownBurdens = (s: Of | null | undefined, on: readonly string[], kinds: readonly string[]): string[] =>
+  s && ownOf(s) ? gather(s, (f) => f.whiles).flatMap(({ x, feature }) => (x.burdens && there(s, on, x) && (x.burdens === "all" || x.burdens.some((k) => kinds.includes(k))) ? [`${feature}: Disadvantage.`] : [])) : [];
 
 /** What the subclass does for one roll, each with the name of its feature. */
 export function ownLeans(s: Of | null | undefined, on: readonly string[], at: LeanAt): RollLean {
@@ -114,6 +120,9 @@ export function ownLeans(s: Of | null | undefined, on: readonly string[], at: Le
 /** What of the subclass gives an attack roll of theirs Advantage. `opening`: the first round is on, and the target has not had a turn. */
 export const ownAims = (s: Of | null | undefined, on: readonly string[], at: { opening: boolean }): string[] =>
   s && ownOf(s) ? gather(s, (f) => f.aims).flatMap(({ x, feature }) => (there(s, on, x) && (!x.opening || at.opening) ? [`${feature}: Advantage.`] : [])) : [];
+
+/** An attack of the subclass's own that takes a Bonus Action, by its name. */
+export const ownBonusStrike = (s: Of | null | undefined, attack: string): SubStrike | undefined => (s && ownOf(s) ? gather(s, (f) => f.gives?.strikes).find((g) => g.x.bonus && g.x.name.toLowerCase() === attack.toLowerCase())?.x : undefined);
 
 /** An attack the subclass gives that waits for something that is not on, with what it waits for, or nothing. */
 export function strikeWaits(s: Of | null | undefined, on: readonly string[], attack: string): string {
@@ -414,7 +423,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
     ...(x.stops ? { off: stateId(own, x.stops) } : {}),
     ...(dice.length > 0 ? { dice, sides: part!.sides, plus: part!.plus, total } : {}),
     ...(x.turn?.disengage ? { what: "Disengage" } : {}),
-    ...(x.turn ? { turn: { ...(x.turn.dash ? { dash: true } : {}), ...(x.turn.feet ? { feet: x.turn.feet } : {}), ...(x.turn.action || x.turn.attacks ? { gives: { ...(x.turn.action ? { action: x.turn.action } : {}), ...(x.turn.attacks ? { attacks: x.turn.attacks } : {}) } } : {}) } } : {}),
+    ...(x.turn ? { turn: { ...(x.turn.dash ? { dash: true } : {}), ...(x.turn.feet ? { feet: x.turn.feet } : {}), ...(x.turn.action || x.turn.attacks || x.turn.strikes ? { gives: { ...(x.turn.action ? { action: x.turn.action } : {}), ...(x.turn.attacks ? { attacks: x.turn.attacks } : {}), ...(x.turn.strikes ? { strikes: x.turn.strikes } : {}) } } : {}) } } : {}),
     ...(gives.length > 0 ? { gives } : {}),
     ...(away.length > 0 ? { away: [...new Map(away.map((a) => [a.personId, a])).values()] } : {}),
     ...(orders ? { orders } : {}),

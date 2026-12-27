@@ -3047,5 +3047,10 @@ Held by `tests/unit/rulebook-subclass-blows.test.ts`, on a made-up subclass.
   action. The spell is paid as an attack is.
 - **One more thing that lasts**: Disadvantage on the next saving throw against
   a spell of whoever did it (`cursed`). It is gone after that saving throw.
+- **An attack of its own for a Bonus Action** (`strikes` with `bonus`), one that
+  only comes right after another (`second`), and a use that gives one of them,
+  or an Unarmed Strike, for nothing (`turn.strikes`).
+- **While something is on, others save worse** (`whiles` with `burdens`):
+  against all their owner does, or only what deals one kind of damage.
 
 Held by `tests/unit/rulebook-subclass-blows.test.ts`, on a made-up subclass.

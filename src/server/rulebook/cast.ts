@@ -437,7 +437,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         raging: isOn(world, storyId, target.id, "rage"),
         ability: effect.save,
         skill: "",
-        lean: rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true, by: caster.id }),
+        lean: rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true, by: caster.id, kinds: dice.damage.map((p) => p.kind) }),
         advantage: r.advantage === true,
         disadvantage: r.disadvantage === true,
         needsSight: false,

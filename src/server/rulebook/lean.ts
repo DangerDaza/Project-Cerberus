@@ -3,7 +3,7 @@
 
 import { lastingSaves } from "../../shared/rulebook-lasting.ts";
 import type { RollLean } from "../../shared/rulebook-play.ts";
-import { ownLeans, type LeanAt } from "../../shared/rulebook-subplay.ts";
+import { ownBurdens, ownLeans, type LeanAt } from "../../shared/rulebook-subplay.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { lastingNow } from "./stance.ts";
 import { usesNow } from "./used.ts";
@@ -12,5 +12,7 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   const uses = usesNow(world, storyId, personId);
   const own = uses ? ownLeans(uses.cls, uses.state.on, at) : { better: [], worse: [], extra: [] };
   const given = at.kind === "save" ? lastingSaves(lastingNow(world, storyId), personId, at.spell ? at.by : undefined) : { better: [], worse: [] };
-  return { ...own, better: [...own.better, ...given.better], worse: given.worse };
+  const doer = at.kind === "save" && at.by !== undefined && at.by !== personId ? usesNow(world, storyId, at.by) : null;
+  const burdens = doer ? ownBurdens(doer.cls, doer.state.on, at.kinds ?? []) : [];
+  return { ...own, better: [...own.better, ...given.better], worse: [...given.worse, ...burdens] };
 }

@@ -125,6 +125,10 @@ export interface SubStrike {
   bare?: boolean;
   /** Only while this is on. */
   on?: string;
+  /** It is made with a Bonus Action, and not with the Attack action. */
+  bonus?: boolean;
+  /** Only right after this other attack, in the same turn. */
+  second?: string;
   says?: string;
 }
 
@@ -143,6 +147,8 @@ export interface SubWhile extends Needs {
   ac?: Num;
   /** What it does to the attacks of others in a fight, against whoever stands beside them. */
   beside?: Beside;
+  /** Others have Disadvantage on saving throws against their spells and what the subclass lets them do: against all of it, or only what deals one of these. */
+  burdens?: DamageType[] | "all";
 }
 /** allies: their friends have Advantage against an enemy beside them. guards: an enemy beside them has Disadvantage against anybody else. */
 export type Beside = "allies" | "guards";
@@ -244,7 +250,7 @@ export interface SubUse extends Needs {
   starts?: string;
   stops?: string;
   /** What it does to the turn besides what it costs. */
-  turn?: { dash?: boolean; disengage?: boolean; action?: number; attacks?: number; /** Feet of their movement it takes. */ feet?: number };
+  turn?: { dash?: boolean; disengage?: boolean; action?: number; attacks?: number; /** Unarmed Strikes, or the attacks of the subclass that take a Bonus Action. */ strikes?: number; /** Feet of their movement it takes. */ feet?: number };
   /** An ally makes one attack at once with their Reaction, and what is rolled goes on its damage: how a commander's order is played. */
   orders?: boolean;
   /** Who is moved by it. With a saving throw, only on a failure. */
@@ -508,7 +514,7 @@ const stateAt = (raw: unknown, where: string): SubState => {
   const r = known(objectAt(raw, where), where, ["id", "name", "ends", "with", "resist", "speed", "ac", "beside"]);
   return { id: idAt(r.id, where), name: words(r.name, where, 60), ends: r.with !== undefined && Array.isArray(r.ends) && r.ends.length === 0 ? [] : several(r.ends, ENDS, where), ...maybe<SubState>(r, where, { with: idAt, resist: kindsAt, speed: numAt, ac: numAt, beside: besideAt }) };
 };
-const whileAt = (raw: unknown, where: string): SubWhile => maybe<SubWhile>(known(objectAt(raw, where), where, [...NEEDS, "resist", "speed", "ac", "beside"]), where, { ...needs, resist: kindsAt, speed: numAt, ac: numAt, beside: besideAt });
+const whileAt = (raw: unknown, where: string): SubWhile => maybe<SubWhile>(known(objectAt(raw, where), where, [...NEEDS, "resist", "speed", "ac", "beside", "burdens"]), where, { ...needs, resist: kindsAt, speed: numAt, ac: numAt, beside: besideAt, burdens: (x, w) => (x === "all" ? "all" : kindsAt(x, w)) });
 const leanAt = (raw: unknown, where: string): SubLean => {
   const r = known(objectAt(raw, where), where, [...NEEDS, "kind", "abilities", "skills", "against", "spells", "holds", "better", "plus", "floor"]);
   const out: SubLean = {
@@ -568,8 +574,8 @@ const useAt = (raw: unknown, where: string): SubUse => {
       starts: idAt,
       stops: idAt,
       turn: (x, w) => {
-        const t = known(objectAt(x, w), w, ["dash", "disengage", "action", "attacks", "feet"]);
-        return maybe<NonNullable<SubUse["turn"]>>(t, w, { dash: yes, disengage: yes, action: (y, v) => whole(y, v, 1, 1), attacks: (y, v) => whole(y, v, 1, 3), feet: (y, v) => whole(y, v, 5, 60) });
+        const t = known(objectAt(x, w), w, ["dash", "disengage", "action", "attacks", "strikes", "feet"]);
+        return maybe<NonNullable<SubUse["turn"]>>(t, w, { dash: yes, disengage: yes, action: (y, v) => whole(y, v, 1, 1), attacks: (y, v) => whole(y, v, 1, 3), strikes: (y, v) => whole(y, v, 1, 3), feet: (y, v) => whole(y, v, 5, 60) });
       },
       orders: yes,
       away: awayAt,
@@ -635,7 +641,7 @@ const checkAt = (raw: unknown, where: string): SubCheck => {
   };
 };
 const strikeAt = (raw: unknown, where: string): SubStrike => {
-  const r = known(objectAt(raw, where), where, ["name", "reach", "span", "mod", "dice", "kind", "bare", "on", "says"]);
+  const r = known(objectAt(raw, where), where, ["name", "reach", "span", "mod", "dice", "kind", "bare", "bonus", "second", "on", "says"]);
   return {
     name: words(r.name, where, 60),
     reach: oneOf(r.reach, ["melee", "ranged", "either"], where),
@@ -643,7 +649,7 @@ const strikeAt = (raw: unknown, where: string): SubStrike => {
     mod: several(r.mod, ABILITIES, where),
     dice: diceAt(r.dice, where),
     kind: oneOf(r.kind, DAMAGE_TYPES, where),
-    ...maybe<SubStrike>(r, where, { bare: yes, on: idAt, says: (x, w) => words(x, w, 600) }),
+    ...maybe<SubStrike>(r, where, { bare: yes, on: idAt, bonus: yes, second: (x, w) => words(x, w, 60), says: (x, w) => words(x, w, 600) }),
   };
 };
 const giftAt = (raw: unknown, where: string): SubGift => {
@@ -756,7 +762,9 @@ function joined(s: OwnSubclass): void {
     if (x.pick && !answers.includes(x.pick)) bad(s.name, `something belongs to the choice "${x.pick}", and there is none.`);
     for (const id of [...(x.on ? [x.on] : []), ...(x.not ?? [])]) known_(id, s.name);
   }
-  for (const x of all((f) => f.gives?.strikes)) if (x.on) known_(x.on, `"${x.name}"`);
+  const strikes = all((f) => f.gives?.strikes);
+  for (const x of strikes) if (x.second && (!x.bonus || x.second === x.name || !strikes.some((y) => y.name === x.second))) bad(`"${x.name}"`, "an attack that comes second takes a Bonus Action, and names another attack of the subclass.");
+  for (const x of strikes) if (x.on) known_(x.on, `"${x.name}"`);
   for (const x of all((f) => f.whiles)) {
     if (!x.on) bad(s.name, "what holds while something is on says what that is.");
     if (x.pick && !answers.includes(x.pick)) bad(s.name, `something belongs to the choice "${x.pick}", and there is none.`);

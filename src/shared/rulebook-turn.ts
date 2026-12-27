@@ -10,7 +10,7 @@ import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import { masteryOf, weaponOf } from "./rulebook-mastery.ts";
 import { holds, mostWith, readMultiattack } from "./rulebook-multiattack.ts";
-import { ownAttacks, ownCantrip } from "./rulebook-subplay.ts";
+import { ownAttacks, ownBonusStrike, ownCantrip } from "./rulebook-subplay.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
 import type { Sheet } from "./rulebook-play.ts";
 
@@ -200,7 +200,12 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
   const cls = classKeyOf(sheet.character?.cls);
   const bare = attack.name === UNARMED;
   const light = weaponOf(attack)?.light === true;
-  if (bare && left.strikes > 0) return { costs: ["strike"] };
+  const own = ownBonusStrike(classStateOf(sheet), attack.name);
+  if ((bare || own) && left.strikes > 0) return { costs: ["strike"] };
+  if (own) {
+    if (own.second && left.last?.name !== own.second) return { problem: `${own.name} comes right after an attack with ${own.second}, in the same turn.` };
+    return left.bonus ? { costs: ["bonus"] } : { problem: "Their Bonus Action is used this turn." };
+  }
   const ways = readMultiattack(sheet.multiattack, sheet.attacks ?? []);
   if (left.attacks > 0 && left.multi.length > 0) {
     if (holds(ways, [...left.multi, attack.name])) return { costs: ["attack"], with: attack.name };

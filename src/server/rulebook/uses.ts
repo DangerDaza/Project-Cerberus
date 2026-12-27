@@ -273,7 +273,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
       ...(ask.against ? { against: ask.against } : {}),
       ability: ask.ability,
       skill: ask.skill ?? "",
-      lean: rollLean(world, storyId, target.id, { kind: ask.skill ? "check" : "save", ability: ask.ability, skill: ask.skill ?? "", ...(ask.against ? { against: ask.against } : {}) }),
+      lean: rollLean(world, storyId, target.id, { kind: ask.skill ? "check" : "save", ability: ask.ability, skill: ask.skill ?? "", ...(ask.against ? { against: ask.against } : {}), ...(ask.damage ? { kinds: [ask.damage.kind] } : {}), by: person.id }),
       advantage: false,
       disadvantage: false,
       needsSight: false,
