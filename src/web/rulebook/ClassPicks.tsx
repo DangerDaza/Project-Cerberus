@@ -5,6 +5,7 @@
 // options and hands back the answers.
 
 import type { ClassPick } from "../../shared/rulebook-picks.ts";
+import type { SwapRule } from "../../shared/rulebook-mastery-swap.ts";
 import type { WeaponEntry } from "../../shared/rulebook.ts";
 import { WeaponPicks } from "./WeaponList.tsx";
 
@@ -15,7 +16,21 @@ type Answers<Id extends string> = Partial<Record<Id, string[]>>;
 /** A question with more options than this is folded once it is answered. */
 const LONG = 8;
 
-export function ClassPicks<Id extends string>({ picks, answers, weapons = [], onChange }: { picks: readonly Question<Id>[]; answers: Answers<Id>; /** The book's weapons, for the question about their masteries. */ weapons?: readonly WeaponEntry[]; onChange: (next: Answers<Id>) => void }) {
+export function ClassPicks<Id extends string>({
+  picks,
+  answers,
+  weapons = [],
+  swap,
+  onChange,
+}: {
+  picks: readonly Question<Id>[];
+  answers: Answers<Id>;
+  /** The book's weapons, for the question about their masteries. */
+  weapons?: readonly WeaponEntry[];
+  /** What of the weapons already saved may be changed now. Left out while someone is being made. */
+  swap?: SwapRule;
+  onChange: (next: Answers<Id>) => void;
+}) {
   const set = (id: Id, list: string[]): void => {
     const next: Answers<Id> = { ...answers };
     if (list.length > 0) next[id] = list;
@@ -27,7 +42,7 @@ export function ClassPicks<Id extends string>({ picks, answers, weapons = [], on
       {picks.map((pick) => {
         const mine = answers[pick.id] ?? [];
         // Weapons have a list of their own, with what each is and does.
-        if (pick.id === "masteries") return <WeaponPicks key={pick.id} pick={pick} mine={mine} weapons={weapons} onChange={(list) => set(pick.id, list)} />;
+        if (pick.id === "masteries") return <WeaponPicks key={pick.id} pick={pick} mine={mine} weapons={weapons} swap={swap} onChange={(list) => set(pick.id, list)} />;
         const full = mine.length >= pick.count;
         const options = pick.options.map((o) => {
           const on = mine.includes(o.id);

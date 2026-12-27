@@ -61,6 +61,7 @@ import { readAttacks } from "../../shared/rulebook-attack.ts";
 import { readVitals } from "../../shared/rulebook-full.ts";
 import { readChallenge } from "../../shared/rulebook-encounter.ts";
 import { readCharacter, readExperience, type Character, type OwnSpecies } from "../../shared/rulebook-levels.ts";
+import { drilledAt, swapProblem } from "../../shared/rulebook-mastery-swap.ts";
 import { FEATURES, featuresFor, readFeatures } from "../../shared/rulebook-features.ts";
 import { classKeyOf } from "../../shared/rulebook-classes.ts";
 import type { Drawn } from "../../shared/rulebook-answers.ts";
@@ -78,10 +79,12 @@ import { checkFor, evenOut } from "./throw.ts";
 import { srd } from "./library.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
+import { now } from "../db/sqlite.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { countsAt, listConditions } from "../rules/conditions.ts";
 import { spellNamed } from "./library.ts";
+import { longRests } from "./longrest.ts";
 import { ownSpecies } from "./species.ts";
 import { linked } from "../rules/happenings.ts";
 import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
@@ -288,9 +291,26 @@ export function keptSheet(world: WorldDb, personId: number): Sheet {
   return entry ? heldSheet(checkSheet(entry.body), () => ownSpecies(world), getSetting(world).mode === "full", () => ownSubclasses(world)) : plainSheet();
 }
 
+/**
+ * Keeps a person's sheet. In a world played the Full way the weapons they have
+ * the mastery of change only as the book lets them, unless the sheet was made
+ * anew from a class (`remade`). When they were last settled is written here,
+ * whatever the sheet that came says.
+ */
 export function setSheet(world: WorldDb, personId: number, raw: unknown): Sheet {
   if (!world.getPerson(personId)) throw new UserError("That person isn't in this world.", 404);
   const sheet = checkSheet(raw);
+  if (sheet.character) {
+    const remade = (raw as { remade?: unknown }).remade === true;
+    const saved = remade ? undefined : keptSheet(world, personId).character;
+    if (saved && getSetting(world).mode === "full") {
+      const problem = swapProblem(saved, sheet.character, longRests(world)[personId]);
+      if (problem) throw new UserError(problem, 409);
+    }
+    const drilled = drilledAt(saved, sheet.character, now());
+    if (drilled) sheet.character.drilled = drilled;
+    else delete sheet.character.drilled;
+  }
   world.db.transaction(() => {
     const entries = world.rules.open.list<Sheet>(SHEET, { personId });
     const kept = entries.at(-1);
@@ -306,7 +326,8 @@ export function clearSheet(world: WorldDb, personId: number): void {
 }
 
 export function worldView(world: WorldDb): RulebookWorldView {
-  return { setting: getSetting(world), sheets: keptSheets(world), species: ownSpecies(world), subclasses: ownSubclasses(world) };
+  const setting = getSetting(world);
+  return { setting, sheets: keptSheets(world), species: ownSpecies(world), subclasses: ownSubclasses(world), ...(setting.mode === "full" ? { rested: longRests(world) } : {}) };
 }
 
 // ---- the die ----------------------------------------------------------------------

@@ -1188,9 +1188,12 @@ What people carry, fights with company, and ending a scene (R45, R46):
     "Every weapon" shows the rest too, greyed, to read.
 153. A sheet filled without the steps keeps its weapons too (`masteries` on
     what the sheet was made from).
-154. The book lets one weapon be changed after a Long Rest. The sheet lets
-    them be changed at any time, as it does everything on it: a rest belongs to
-    a story and the sheet to the world, so the sheet does not know of it.
+154. The weapons someone has the mastery of change only after a Long Rest, in
+    any story of the world. The book lets a Barbarian and a Fighter change one,
+    and a Paladin, a Ranger and a Rogue all of them, and the app goes by that.
+    A place still open is filled freely, so a sheet that never chose has its
+    first choice whenever it likes. Making them anew from a class is a new
+    start, and is free too.
 155. What a species lets someone choose can be chosen or changed on the sheet
     at any time. The book has it chosen once, when the character is made; the
     app cannot tell a correction from a change of mind.
@@ -3191,6 +3194,13 @@ chosen, with the same words.
 A choice on the sheet is written on each attack made with the weapon and taken
 off the others (`withMasteries` in `src/shared/rulebook-weapon-list.ts`), so a
 fight goes by it as soon as the sheet is saved. Full worlds only.
+
+The owner: "we start with the rules as rigid as possible". So a weapon already
+saved is held until a Long Rest (`src/shared/rulebook-mastery-swap.ts`). The
+server keeps on the character when their weapons were last settled (`drilled`)
+and refuses a change unless a Long Rest that still stands came after it; a
+rest taken back does not count. The list shows the same: "Can be changed after
+a Long Rest" stands where "Take off" would.
 
 ## R58. Whole stat blocks, and leaving someone's reach
 

@@ -10,6 +10,7 @@ import type { Character } from "../../shared/rulebook-levels.ts";
 import { proficientWith } from "../../shared/rulebook-maker.ts";
 import { MASTERY_WORDS, classPicks, type ClassPick } from "../../shared/rulebook-picks.ts";
 import type { Attack } from "../../shared/rulebook-attack.ts";
+import { canTakeOff, type SwapRule } from "../../shared/rulebook-mastery-swap.ts";
 import { damageWords, firstKinds, handsWords, isLight, masteriesChosen, otherProperties, weaponGroups, withMasteries, type WeaponFilter } from "../../shared/rulebook-weapon-list.ts";
 import type { ClassEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { api, messageOf } from "../api.ts";
@@ -55,12 +56,14 @@ interface ChooserProps {
   pick: Omit<ClassPick, "id"> & { id: string };
   mine: readonly string[];
   weapons: readonly WeaponEntry[];
+  /** What of the weapons already saved may be changed now. Left out while nothing holds them. */
+  swap?: SwapRule;
   onChange: (next: string[]) => void;
   onClose: () => void;
 }
 
 /** The page the weapons are chosen on. `pick` says how many, and which their class may choose. */
-function WeaponChooser({ pick, mine, weapons, onChange, onClose }: ChooserProps) {
+function WeaponChooser({ pick, mine, weapons, swap, onChange, onClose }: ChooserProps) {
   const [find, setFind] = useState("");
   const [mastery, setMastery] = useState("");
   const [held, setHeld] = useState<NonNullable<WeaponFilter["held"]>>("");
@@ -69,6 +72,7 @@ function WeaponChooser({ pick, mine, weapons, onChange, onClose }: ChooserProps)
   const groups = useMemo(() => weaponGroups(weapons, { find, mastery, held, ...(every ? {} : { among: allowed }) }), [weapons, find, mastery, held, every, allowed]);
   const shown = groups.reduce((n, g) => n + g.weapons.length, 0);
   const full = mine.length >= pick.count;
+  const stuck = full && !mine.some((id) => canTakeOff(swap, mine, id));
 
   return (
     <Modal
@@ -84,7 +88,7 @@ function WeaponChooser({ pick, mine, weapons, onChange, onClose }: ChooserProps)
       <div className="spell-chooser" data-weapon-chooser>
         <p className="muted" data-weapon-count aria-live="polite">
           {mine.length} of {pick.count} chosen{mine.length > 0 ? `: ${namesOf(mine, weapons)}` : ""}.{" "}
-          {full ? "Take one off to choose another." : "They use the mastery of each weapon chosen here, and of no other."}
+          {full ? (stuck ? "" : "Take one off to choose another.") : "They use the mastery of each weapon chosen here, and of no other."}{swap ? ` ${swap.says}` : ""}
         </p>
         <div className="spell-tools form-two" role="group" aria-label="Which weapons are shown">
           <Field label="Find by name">
@@ -144,9 +148,15 @@ function WeaponChooser({ pick, mine, weapons, onChange, onClose }: ChooserProps)
                           <span className="badge" data-weapon-on>
                             Chosen
                           </span>
-                          <Button small aria-label={`Take ${w.name} off`} onClick={() => onChange(mine.filter((id) => id !== w.id))}>
-                            Take off
-                          </Button>
+                          {canTakeOff(swap, mine, w.id) ? (
+                            <Button small aria-label={`Take ${w.name} off`} onClick={() => onChange(mine.filter((id) => id !== w.id))}>
+                              Take off
+                            </Button>
+                          ) : (
+                            <span className="fine" data-weapon-held>
+                              Can be changed after a Long Rest
+                            </span>
+                          )}
                         </>
                       ) : locked ? (
                         <span className="badge" data-weapon-barred>
@@ -173,7 +183,7 @@ function WeaponChooser({ pick, mine, weapons, onChange, onClose }: ChooserProps)
 const namesOf = (ids: readonly string[], weapons: readonly WeaponEntry[]): string => ids.map((id) => weapons.find((w) => w.id === id)?.name ?? id).join(", ");
 
 /** The question itself, wherever it is asked: how many, what each one chosen is, and the way to the list. */
-export function WeaponPicks({ pick, mine, weapons, onChange, hint, disabled }: Omit<ChooserProps, "onClose"> & { hint?: string; disabled?: boolean }) {
+export function WeaponPicks({ pick, mine, weapons, swap, onChange, hint, disabled }: Omit<ChooserProps, "onClose"> & { hint?: string; disabled?: boolean }) {
   const [choosing, setChoosing] = useState(false);
   const chosen = mine.flatMap((id) => weapons.filter((w) => w.id === id));
   return (
@@ -196,12 +206,17 @@ export function WeaponPicks({ pick, mine, weapons, onChange, hint, disabled }: O
           {hint}
         </span>
       )}
+      {swap && (
+        <span className="field-hint" data-weapon-swap>
+          {swap.says}
+        </span>
+      )}
       <div className="row">
         <Button small disabled={disabled} onClick={() => setChoosing(true)} aria-haspopup="dialog" data-weapon-choose>
           Choose weapons
         </Button>
       </div>
-      {choosing && <WeaponChooser pick={pick} mine={mine} weapons={weapons} onChange={onChange} onClose={() => setChoosing(false)} />}
+      {choosing && <WeaponChooser pick={pick} mine={mine} weapons={weapons} swap={swap} onChange={onChange} onClose={() => setChoosing(false)} />}
     </div>
   );
 }
@@ -216,6 +231,7 @@ export function SheetMasteries({
   cls,
   attacks,
   rising,
+  swap,
   onChange,
 }: {
   character: Character;
@@ -223,6 +239,7 @@ export function SheetMasteries({
   attacks: Attack[];
   /** The next level's questions are open, and ask this one too. */
   rising: boolean;
+  swap?: SwapRule;
   onChange: (next: { character: Character; attacks: Attack[] }) => void;
 }) {
   const [weapons, setWeapons] = useState<WeaponEntry[] | null>(null);
@@ -267,7 +284,7 @@ export function SheetMasteries({
       : undefined;
   return (
     <div className="sheet-masteries" data-sheet-masteries>
-      <WeaponPicks pick={pick} mine={mine} weapons={weapons} hint={hint} disabled={rising} onChange={(ids) => onChange(withMasteries({ character, attacks }, ids, weapons))} />
+      <WeaponPicks pick={pick} mine={mine} weapons={weapons} swap={swap} hint={hint} disabled={rising} onChange={(ids) => onChange(withMasteries({ character, attacks }, ids, weapons))} />
     </div>
   );
 }
