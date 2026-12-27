@@ -34,8 +34,10 @@ export interface Spends {
   /** Feet moved, and whether the Dash action was taken. */
   feet?: number;
   dash?: boolean;
-  /** What it gave: an action (Action Surge), Unarmed Strikes (Flurry of Blows), an action spell for a Bonus Action (Quickened Spell). */
-  gives?: { action?: number; strikes?: number; quick?: boolean };
+  /** Their Speed is 0 until the turn ends: Steady Aim. */
+  still?: boolean;
+  /** What it gave: an action (Action Surge), Unarmed Strikes (Flurry of Blows), an action spell for a Bonus Action (Quickened Spell), half their Speed to move (Tactical Shift). */
+  gives?: { action?: number; strikes?: number; quick?: boolean; half?: boolean };
 }
 
 export interface TurnLeft {
@@ -66,12 +68,20 @@ export interface TurnLeft {
   haste: boolean;
   feet: number;
   dashes: number;
+  /** Times half their Speed was given on top of it, and whether their Speed is 0 for the rest of the turn. */
+  halves: number;
+  still: boolean;
+  /** The last thing they did took their Bonus Action and was not Step of the Wind: what a Monk's Fleet Step follows. */
+  justBonus: boolean;
+  /** Who hurt them from close by while their Reaction was there, for a Barbarian's Retaliation. `late`: their own turn began since. */
+  hurtBy: number[];
+  late: boolean;
 }
 
-const FRESH: TurnLeft = { actions: 1, attacks: 0, bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0 };
+const FRESH: TurnLeft = { actions: 1, attacks: 0, bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, justBonus: false, hurtBy: [], late: false };
 
 function spend(left: TurnLeft, s: Spends): TurnLeft {
-  const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0) };
+  const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], late: false };
   for (const cost of s.costs) {
     if (cost === "action" || cost === "magic") now.actions -= 1;
     if (cost === "magic") now.magic = true;
@@ -97,13 +107,14 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
     now.actions += s.gives.action ?? 0;
     now.strikes += s.gives.strikes ?? 0;
     if (s.gives.quick !== undefined) now.quick = s.gives.quick;
+    if (s.gives.half) now.halves += 1;
   }
   now.actions = Math.max(0, now.actions);
   return now;
 }
 
 /** What everyone in the fight has left, by person. Someone not in it is who has done nothing yet. */
-export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept"> } | null)[]): (personId: number) => TurnLeft {
+export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number } } | null)[]): (personId: number) => TurnLeft {
   const left = new Map<number, TurnLeft>();
   const down = new Set<number>();
   /** Whom each caster keeps Haste on. */
@@ -126,13 +137,23 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     if (line?.spends) left.set(line.spends.personId, spend(left.get(line.spends.personId) ?? FRESH, line.spends));
     if (a?.targetId !== undefined && a.name !== undefined && line?.spends) left.set(line.spends.personId, { ...left.get(line.spends.personId)!, last: { targetId: a.targetId, name: a.name } });
     if (a?.mastery?.name === "Cleave" && line?.spends) left.set(a.personId!, { ...left.get(a.personId!)!, cleave: { targetId: a.targetId!, name: a.name! } });
+    // classes/barbarian: Retaliation answers "damage from a creature that is within 5 feet of you". A blow by hand is struck from there.
+    if (a?.how === "melee" && a.personId !== undefined && line?.book?.type === "damage" && (line.book.taken ?? 0) > 0) {
+      const hurt = left.get(a.targetId!) ?? FRESH;
+      if (hurt.reaction && !hurt.hurtBy.includes(a.personId)) left.set(a.targetId!, { ...hurt, hurtBy: [...hurt.hurtBy, a.personId] });
+    }
     const f = line?.fight;
     if (f?.type === "start" || f?.type === "end") {
       left.clear();
       down.clear();
     }
     // A turn begins: everything is there again, a Reaction among it.
-    if (f?.type === "turn" || (f?.type === "leave" && f.next !== "")) left.set(f.turn, { ...FRESH, gotUp: down.delete(f.turn), ...([...haste.values()].includes(f.turn) ? { hasted: true, haste: true } : {}) });
+    if (f?.type === "turn" || (f?.type === "leave" && f.next !== "")) {
+      // A blow that was not answered before their own turn ended is past answering.
+      for (const [who, was] of left) if (was.late) left.set(who, { ...was, hurtBy: [], late: false });
+      const hurtBy = left.get(f.turn)?.hurtBy ?? [];
+      left.set(f.turn, { ...FRESH, gotUp: down.delete(f.turn), ...([...haste.values()].includes(f.turn) ? { hasted: true, haste: true } : {}), hurtBy, late: hurtBy.length > 0 });
+    }
   }
   return (personId) => left.get(personId) ?? FRESH;
 }
@@ -187,6 +208,7 @@ export function missing(left: TurnLeft, mine: boolean, costs: readonly Cost[]): 
   if (!mine && costs.some((c) => c !== "reaction" && c !== "slot")) return "It is not their turn yet.";
   if (costs.includes("reaction") && !left.reaction) return "Their Reaction is used until their next turn begins.";
   if (costs.includes("bonus") && !left.bonus) return "Their Bonus Action is used this turn.";
+  if (costs.includes("attack") && left.attacks <= 0 && left.actions <= 0) return "There is no attack left in their turn to give up for it.";
   if ((costs.includes("action") || costs.includes("magic")) && left.actions <= 0) return "Their action is used this turn.";
   if (costs.includes("magic") && left.magic) return "Their action went on magic this turn, and a second one cannot.";
   // playing-the-game/spells: "On a turn, you can expend only one spell slot to cast a spell."
@@ -209,22 +231,34 @@ export const againCost = (text: string): Cost[] => (/\bBonus Action\b/.test(text
 /** What a use of a class feature costs, read from the first words of what the panel says of it. */
 export function useCost(says: string): Cost[] {
   if (/^A Bonus Action|as a Bonus Action\.|^With Lay On Hands/.test(says)) return ["bonus"];
+  if (/^One attack of the Attack action/.test(says)) return ["attack"];
   if (/^A Magic action/.test(says)) return ["magic"];
   if (/^An action/.test(says)) return ["action"];
   if (/^A Reaction/.test(says)) return ["reaction"];
   return [];
 }
 
-/** What a use of a class feature adds to the turn. */
-export function useGives(action: string, level: number, what: string): Spends["gives"] {
-  if (action === "action-surge") return { action: 1 };
-  if (action === "flurry-of-blows") return { strikes: level >= 10 ? 3 : 2 };
-  if (what === "Quickened Spell") return { quick: true };
-  return undefined;
+/** What a use of a class feature does to the turn besides what it costs. */
+export function useGives(action: string, level: number, what: string): Pick<Spends, "gives" | "dash" | "still"> {
+  if (action === "action-surge") return { gives: { action: 1 } };
+  if (action === "flurry-of-blows") return { gives: { strikes: level >= 10 ? 3 : 2 } };
+  // classes/fighter/fighter-class-features/level-5-tactical-shift
+  if (action === "second-wind" && level >= 5) return { gives: { half: true } };
+  if (action === "step-of-the-wind" || action === "adrenaline-rush" || what === "Dash") return { dash: true };
+  if (action === "steady-aim") return { still: true };
+  if (what === "Quickened Spell") return { gives: { quick: true } };
+  return {};
+}
+
+/** Whom someone may strike back at with Retaliation, and what it costs: nothing of a turn that began after the blow. */
+export function strikeBack(left: TurnLeft, targetId: number): Omit<Spends, "personId"> | { problem: string } {
+  if (!left.hurtBy.includes(targetId)) return { problem: "Retaliation answers a blow at once, and there is none of theirs to answer." };
+  return { costs: left.late ? [] : ["reaction"] };
 }
 
 /** How many feet someone can still move this turn. */
 export function feetLeft(left: TurnLeft, speed: number): number {
+  if (left.still) return 0;
   const now = left.hasted ? speed * 2 : speed;
-  return Math.max(0, now * (1 + left.dashes) - (left.gotUp ? Math.floor(now / 2) : 0) - left.feet);
+  return Math.max(0, now * (1 + left.dashes) + Math.floor(now / 2) * left.halves - (left.gotUp ? Math.floor(now / 2) : 0) - left.feet);
 }

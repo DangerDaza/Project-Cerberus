@@ -32,7 +32,8 @@ import { strikeOf } from "../../shared/rulebook-strikes.ts";
 import { planCheck, throwCheck } from "../../shared/rulebook-play.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import { leanOf } from "../../shared/rulebook-tell.ts";
-import { attackCost, barelyWhy } from "../../shared/rulebook-turn.ts";
+import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
+import { attackCost, barelyWhy, strikeBack } from "../../shared/rulebook-turn.ts";
 import { charge, stanceNow } from "./stance.ts";
 import { usesNow, vitalsNow } from "./used.ts";
 
@@ -71,9 +72,13 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const own = standingOf(events, attacker.id, vitalsOf(sheet).hpMax);
   if (own.state === "dead") throw new UserError(`${attacker.name} is dead, and attacks nobody.`, 409);
   if (before.state === "dead") throw new UserError(`${target.name} is dead already.`, 409);
-  const paid = charge(world, storyId, attacker, ({ left, mine }) => attackCost(left, mine, sheet, onSheet, target.id));
+  // Retaliation: a blow in answer to one, outside what the turn holds.
+  const back = r.back === true;
+  if (back && !retaliates(classStateOf(sheet))) throw new UserError(`${attacker.name} has no Retaliation to strike back with.`, 409);
+  if (back && onSheet.reach === "ranged") throw new UserError("Retaliation is a melee attack.", 409);
+  const paid = charge(world, storyId, attacker, ({ left, mine }) => back ? strikeBack(left, target.id) : attackCost(left, mine, sheet, onSheet, target.id));
 
-  const how = howOf(onSheet, r.how === "ranged" ? "ranged" : "melee");
+  const how = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
   // What the player told the narrator in this fight: who is behind something, whose next blow is easier, who guards themselves.
   const stance = stanceNow(world, storyId);
   const behind = how === "ranged" ? stance.places.get(target.id)?.cover : undefined;
