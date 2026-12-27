@@ -348,6 +348,8 @@ export function unarmedStrike(sheet: Pick<Sheet, "scores" | "proficiency">): Att
  */
 export function attacksOf(sheet: Sheet): Attack[] {
   const own = sheet.attacks ?? [];
+  // A companion is told to use the attacks its subclass gives it, and has no other.
+  if (sheet.companion && own.length > 0) return [...own];
   const bare = (a: Attack): boolean => a.name.toLowerCase() === UNARMED.toLowerCase();
   const ended = martialArtsEnded(sheet);
   if (ended) return [...own.filter((a) => !bare(a)), { ...unarmedStrike(sheet), rider: `They wear ${ended}: no Martial Arts, so this is the Unarmed Strike everyone has.` }];

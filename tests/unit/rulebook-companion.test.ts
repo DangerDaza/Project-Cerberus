@@ -158,6 +158,7 @@ describe("in a story", () => {
     use(s, "word", { choice: "dodge" });
     expect(stanceNow(t.world, s).guard.has(hound())).toBe(true);
     expect(why(s, "word")).not.toBe("");
+    expect(() => use(s, "more", { choice: `help-${walter()}` })).toThrow();
     use(s, "more", { choice: `help-${sarah()}` });
     expect(why(s, "more")).not.toBe("");
     expect(stanceNow(t.world, s).next.get(sarah())).toBe("advantage");

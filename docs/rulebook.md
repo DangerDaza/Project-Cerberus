@@ -1679,6 +1679,27 @@ What people carry, fights with company, and ending a scene (R45, R46):
     whose subclass says nothing of it is offered the same 64 as before.
 305. The spells a subclass lets a Druid cast in a form are the ones it always
     prepares and no others, below level 18. From there Beast Spells rules.
+335. A companion is a person of the world, made the first time it is called
+    and the same one ever after, so it can be renamed, described and given a
+    picture. Its sheet has nothing to fill in: the numbers are worked out
+    from its holder's each time they are read.
+336. It comes with all of its Hit Points when it is called. How long ago it
+    fell is not asked when it is brought back: the hour is the player's to
+    keep. Neither is done while a fight is on.
+337. Its attack can be pressed without telling it first. That is the word: the
+    Bonus Action when the turn has one, and else one attack given up.
+338. It does one thing a turn on its holder's word, whichever way it was told,
+    and one more where its Bonus Action is its own to use. Told nothing, it
+    Dodges, and that begins as its holder's turn ends.
+339. "Incapacitated" is read as the app reads it everywhere: down at 0 Hit
+    Points, or a condition that takes the action away. It then has a turn of
+    its own, right after its holder's place in the order, and does as anyone
+    does with one.
+340. What goes with its attack is its holder's: only what names that attack,
+    paid from what they have, and once a turn for the two of them together.
+341. It rolls no Initiative and is never picked for a fight by itself while
+    its holder is in it. It is on their side, and goes when they go.
+342. Its attacks are those of the subclass and no Unarmed Strike.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -4375,3 +4396,43 @@ An older Cerberus refuses a file with a word it does not know, and says so.
 
 Held by `tests/unit/rulebook-subclass-joins.test.ts`, on made-up subclasses,
 and by the tests of R63 to R69.
+
+## R79. A companion that a world's own subclass gives
+
+A subclass can hold somebody who fights beside its holder. In a file it is
+`companions` on a feature: what it looks like, its size and scores, its Hit
+Points, Armor Class, Speed and attacks, each a number that can go by its
+holder's level and scores, whether it is `trained` (their Proficiency Bonus on
+every check and saving throw) and whether it gives no opening when it leaves
+(`flyby`). Three kinds of use go with it (picks 335 to 342):
+
+- `brings` calls one of them into the scene, and any other of theirs leaves.
+- `wakes` stands the fallen one up with all of its Hit Points.
+- `commands` tells it what to do: strike (how often goes by level), Dash,
+  Disengage, Dodge or Help; `bonus` when it does that with a Bonus Action of
+  its own.
+
+`src/shared/rulebook-companion.ts` works its sheet out from its holder's, and
+`src/server/rulebook/light.ts` lays that over what was kept whenever the sheet
+is read. `Sheet.companion` says whose it is. When its holder is dead it is no
+longer in the scene (`sceneIds`).
+
+In a fight it stands right after its holder with `of` on it, and has no turn:
+theirs is its turn too. What lasts until somebody's turn, what the turn
+holds and what is once a turn all go by that (`turnTakers`). A use that
+commands it says so on its line (`order`, and `to` in what the line spends),
+and Undo takes it back. Its Reaction is its own, for Opportunity Attacks.
+Where the player tells the narrator what they do, the answer can name it as
+the one who moves (`mover`), on feet of its own. The app plays its blows when
+it plays its holder's turn.
+
+A hit's `holds` keeps something to whoever a spell of the holder's is on.
+
+Not played: the Advantage that Dodge gives on Dexterity saving throws, which
+the app plays for nobody, and which spells reach a companion besides.
+
+Full worlds only; no new table and no new kind of line. An older Cerberus
+refuses a file with a companion in it, and says so.
+
+Held by `tests/unit/rulebook-companion.test.ts` and
+`tests/e2e/39-companion.spec.ts`, on a made-up subclass.

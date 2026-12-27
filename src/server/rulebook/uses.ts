@@ -60,6 +60,7 @@ import { playViewLevels } from "./levels.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { bookPartRest } from "./rest.ts";
 import { feetLeft, missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
+import { fightOf } from "../../shared/rulebook-fight.ts";
 import { charge, d4sNow, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { checkFor, evenOut } from "./throw.ts";
 import { heldNow } from "./menders.ts";
@@ -127,7 +128,10 @@ function companionOf(world: WorldDb, storyId: number, holderId: number, events: 
   if (!c) return {};
   const state = standingOf(events, c.personId, vitalsOf(sheetOf(world, c.personId)).hpMax).state;
   const left = turnLeftNow(world, storyId, c.personId)?.left;
-  return { companion: { ...c, up: state === "up", dead: state === "dead", told: left ? left.actions <= 0 : false, quick: left ? !left.bonus : false } };
+  const fighters = fightOf(linesNow(world, storyId).flatMap((l) => (l.fight ? [l.fight] : [])))?.fighters ?? [];
+  const side = fighters.find((f) => f.personId === c.personId)?.side;
+  const foes = side === undefined ? [] : fighters.filter((f) => f.side !== side).map((f) => f.personId);
+  return { companion: { ...c, foes, up: state === "up", dead: state === "dead", told: left ? left.actions <= 0 : false, quick: left ? !left.bonus : false } };
 }
 
 /** The class features of everyone in the scene who has any to use or to count, the player's own character first. */

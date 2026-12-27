@@ -1111,7 +1111,7 @@ export interface UseNow {
   /** Set while they are in a fight: whether they have moved this turn, whether they are behind enough to hide, and what they have done since the turn that is on began. */
   fight?: { moved: boolean; covered: boolean; mine: boolean; done?: TurnDone };
   /** The companion of theirs that is in the scene: a subclass of the world's own gave it to them. */
-  companion?: { personId: number; name: string; id: string; up: boolean; dead: boolean; /** What it did this turn already: what it was told to do, and what it did with its Bonus Action. */ told: boolean; quick: boolean };
+  companion?: { personId: number; name: string; id: string; up: boolean; dead: boolean; /** What it did this turn already: what it was told to do, and what it did with its Bonus Action. */ told: boolean; quick: boolean; /** Whoever it is up against in the fight that is on: it helps none of them. */ foes: readonly number[] };
   /** The app holds the hit this answers, and makes the attack again with the answer in it (src/shared/rulebook-answers.ts): nothing is typed in and nothing is given back here. */
   answering?: true;
 }

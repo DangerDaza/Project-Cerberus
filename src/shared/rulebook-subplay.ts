@@ -395,7 +395,7 @@ const ORDER_NAMES: Readonly<Record<Order, string>> = { strike: "Strike", dash: "
 /** What a companion can be told now. Help names whom it helps. */
 const ordersOf = (x: SubUse, now: UseNow): { id: string; name: string }[] =>
   (x.commands?.acts ?? []).flatMap((act) =>
-    act === "help" ? now.people.filter((p) => p.personId !== now.companion?.personId && !p.down).map((p) => ({ id: `help-${p.personId}`, name: `Help ${p.name}` })) : [{ id: act, name: ORDER_NAMES[act] }],
+    act === "help" ? now.people.filter((p) => p.personId !== now.companion?.personId && !p.down && !now.companion?.foes.includes(p.personId)).map((p) => ({ id: `help-${p.personId}`, name: `Help ${p.name}` })) : [{ id: act, name: ORDER_NAMES[act] }],
   );
 /** The names of the companions a use can call, those their level gives. */
 const callable = (s: Of, x: SubUse): { id: string; name: string }[] => gather(s, (f) => f.companions).flatMap(({ x: c }) => (x.brings?.includes(c.id) ? [{ id: c.id, name: c.name }] : []));
