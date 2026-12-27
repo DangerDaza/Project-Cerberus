@@ -1059,6 +1059,8 @@ export interface SpellView {
   points?: { cost: number; name: string; left: number };
   /** For a caster with Metamagic: why an option of theirs cannot change this spell, by the option's id. An option not named here can. */
   unfit?: Record<string, string>;
+  /** Why this one spell is not cast now, in words: in a Beast's form, one whose Material component has a price or is used up. */
+  barred?: string;
 }
 
 /** One person's spellcasting in play. */
@@ -1086,4 +1088,6 @@ export interface CastingView {
   overchannel?: number;
   /** A Sorcerer's Metamagic: their options and what they have to pay with. Left out for everyone else. */
   meta?: MetaView;
+  /** Why they cast no new spell now, in words: a Rage, armour they lack training with, a Beast's form. What a spell cast before still does is rolled all the same. */
+  barred?: string;
 }

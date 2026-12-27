@@ -32,6 +32,7 @@ import type { Given, GivenId } from "./rulebook-lasting.ts";
 import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone } from "./rulebook-leaves.ts";
 import type { OwnSubclass } from "./rulebook-subclass.ts";
 import { OWN, ownActions, ownResources, ownStates } from "./rulebook-subplay.ts";
+import { formsKnown, shapeHours } from "./rulebook-shape.ts";
 
 export { CLASS_KEYS, type ClassKey };
 
@@ -158,7 +159,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       casting("Druid", "Wisdom", "The spells of the day can be changed on the sheet after a Long Rest."),
       n(1, "Druidic", ["spells", "story"], "The secret language of Druids is for the story. Speak with Animals is always prepared: the steps put it on the sheet."),
       n(1, "Primal Order", ["choice", "sheet"], "Magician or Warden, chosen in the steps. A Magician knows one more cantrip and adds their Wisdom modifier, at least 1, to Arcana and Nature checks: the app adds it. A Warden is trained with Martial weapons and Medium armor."),
-      n(2, "Wild Shape", ["counted", "yours"], "Two uses at first. Under Features, name the Beast: they gain Temporary Hit Points equal to their level, and the line tells the narrator what they have become. The Beast's own numbers are in its stat block in the rule book, and using them is yours. One use comes back with a Short Rest, all with a Long Rest."),
+      n(2, "Wild Shape", ["choice", "counted", "roll"], "Two uses at first. The Beast forms they know are chosen in the steps. Under Features, choose one of them: they gain Temporary Hit Points equal to their level, and for as long as the form lasts the app plays the Beast's stat block, with its Strength, Dexterity and Constitution, its Armor Class, Speed and attacks, and casts no spell for them. The form ends after half their level in hours, at 0 Hit Points, or when they leave it. One use comes back with a Short Rest, all with a Long Rest."),
       n(2, "Wild Companion", ["counted"], "Spends a use of Wild Shape under Features to cast Find Familiar. Spending a spell slot for it instead is done by casting the spell."),
       subclassNote("Druid", "Circle of the Land"),
       improvement,
@@ -386,7 +387,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
     own: [
       n(7, "Elemental Fury", ["choice", "roll"], "Potent Spellcasting or Primal Strike, chosen in the steps. With Potent Spellcasting the app adds their Wisdom modifier to the damage of a Druid cantrip. Primal Strike is a tick on the attack: once a turn a hit with a weapon, or with a Beast form's attack, deals 1d8 more Cold, Fire, Lightning or Thunder damage."),
       n(15, "Improved Elemental Fury", ["roll", "story"], "Primal Strike rolls 2d8. With Potent Spellcasting, a Druid cantrip with a range of 10 feet or more reaches 300 feet farther: for the story."),
-      n(18, "Beast Spells", ["yours"], "In a Beast's form they can cast spells, except ones with a Material component that has a price or is used up. Cast them under Cast as ever."),
+      n(18, "Beast Spells", ["roll"], "In a Beast's form they can cast spells, except ones with a Material component that has a price or is used up: the app refuses only those. Cast them under Cast as ever."),
       epicBoon,
       n(20, "Archdruid", ["counted", "story"], "When Initiative is rolled with no use of Wild Shape left, one comes back; and once before a Long Rest, uses of Wild Shape are turned into one spell slot, two levels for each use. Both are under Features. They age one year for every ten: for the story."),
     ],
@@ -938,6 +939,8 @@ export interface UseRoll {
   total?: number;
   /** A word the player gave: the Beast's name, the Metamagic option. */
   what?: string;
+  /** How long what it switched on lasts, where the book counts that in hours: the hours, and what the story's clock read when it began. */
+  lasts?: { hours: number; since: string };
   /** Saving throws it asked for. */
   saves?: UseSave[];
   /** What it did to Hit Points, person by person. `held`: what became of a spell they were concentrating on. */
@@ -1182,6 +1185,8 @@ export interface UseOutcome {
   plus?: number;
   total?: number;
   what?: string;
+  /** How long what it switches on lasts, where the book counts that in hours. */
+  hours?: number;
   /** What it does to Hit Points. "back" gives back what a hit took, and is told as a hit that did less; "less" takes that much off the last blow and works out anew how it left them, on their feet or not; "harm" is damage with no roll to avoid it. */
   effects: UseEffect[];
   saves: SaveAsk[];
@@ -1576,12 +1581,13 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Wild Shape",
     has: is("druid", 2),
     cost: { id: "wild-shape", by: 1 },
-    says: (_s, L) => `A Bonus Action: they take the form of a Beast they know, for up to ${Math.max(1, Math.floor(L / 2))} ${Math.floor(L / 2) > 1 ? "hours" : "hour"}, and gain ${L} Temporary Hit Points. The Beast's numbers are in its stat block; they keep their own Hit Points, and cannot cast spells in the form.`,
-    asks: () => [{ kind: "text", label: "The Beast" }],
-    run: ({ now, input, L }) => {
-      const beast = (input.text ?? "").trim().slice(0, 60);
-      if (!beast) return { problem: "Say which Beast they become." };
-      return { on: "wild-shape", what: beast, effects: [{ type: "temp", target: now.personId, amount: L }], line: `${now.who} takes the shape of a Beast: ${beast}.`, notes: ["Its attacks, Armor Class and Speed are in its stat block in the rule book: put them on the sheet by hand if you want the app to roll them."] };
+    says: (_s, L) =>
+      `A Bonus Action: they take the form of a Beast they know, for up to ${shapeHours(L)} ${shapeHours(L) > 1 ? "hours" : "hour"}, and gain ${L} Temporary Hit Points. While the form lasts the app plays the Beast's stat block: its Strength, Dexterity and Constitution, its Armor Class, Speed and attacks. They keep their own Hit Points, ${L >= 18 ? "and cast spells in the form but for one whose Material component has a price or is used up" : "and cast no spell in the form"}.`,
+    asks: (s, _now, L) => [{ kind: "choice", label: "The Beast", options: formsKnown(L, s.picks?.forms).map((b) => ({ id: b.id, name: `${b.name} (CR ${b.cr})` })) }],
+    run: ({ s, now, input, L }) => {
+      const beast = formsKnown(L, s.picks?.forms).find((b) => b.id === input.choice);
+      if (!beast) return { problem: "Choose one of the Beast forms they know. Which forms those are is chosen on their sheet." };
+      return { on: "wild-shape", what: beast.name, hours: shapeHours(L), effects: [{ type: "temp", target: now.personId, amount: L }], line: `${now.who} takes the shape of a Beast: ${beast.name}.` };
     },
   },
   {
@@ -1600,6 +1606,8 @@ const ACTIONS: readonly ActionDef[] = [
     has: is("druid", 2),
     cost: { id: "wild-shape", by: 1 },
     says: () => "A Magic action: Find Familiar is cast without its Material components. The familiar is Fey, and is gone after a Long Rest.",
+    // classes/druid/druid-class-features/level-2-wild-shape: "You can't cast spells", until Beast Spells at level 18.
+    blocked: (_s, now, L) => (now.on.includes("wild-shape") && L < 18 ? "They cast no spell in a Beast's form." : ""),
     run: ({ now }) => ({ line: `${now.who} calls a nature spirit to them, and it takes an animal's form as their familiar.` }),
   },
   {

@@ -64,6 +64,8 @@ import { checkFor, evenOut } from "./throw.ts";
 import { heldNow } from "./menders.ts";
 import { castsNow } from "./casts.ts";
 import { keptDice, useEvents, usesNow, vitalsNow } from "./used.ts";
+import { beastNamed, shapeWords, shapedSheet } from "../../shared/rulebook-shape.ts";
+import { formOf, sheetIn, shapeNow } from "./shape.ts";
 
 // ---- what the play screen is told ----------------------------------------------------
 
@@ -137,6 +139,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
     // In a fight, what the turn has no room for says so before it is pressed.
     const actions = actionsOf(uses.cls, now).map((a) => (a.why !== "" || !turn ? a : { ...a, why: turnLacks(world, storyId, personId, a.id, turn, costsOf(uses.cls, a.id, a.says, turn.left)) }));
     if (actions.length === 0 && uses.resources.length === 0) continue;
+    const shape = uses.state.on.includes("wild-shape") ? shapeNow(world, storyId, personId, used) : null;
     const once = hitsOf(world, storyId).used(personId).filter((id) => id.startsWith(OWN));
     out.push({
       personId,
@@ -145,7 +148,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
       title: `Level ${uses.cls.level} ${classWord(uses.cls.cls)}`,
       // Something only kept count of (how often Relentless Rage was used) is not a thing to run out of, and is not listed.
       counted: uses.resources.filter((r) => !r.tally).map((r) => ({ id: r.id, name: r.name, left: now.left[r.id] ?? 0, max: r.max, unit: r.unit, back: BACK_WORDS[r.back] })),
-      on: uses.state.on.map((id) => ({ id, name: stateName(id, ownStates(uses.cls)), ...(id === "rage" && rageNote ? { note: rageNote } : {}) })),
+      on: uses.state.on.map((id) => ({ id, name: stateName(id, ownStates(uses.cls)), ...(id === "rage" && rageNote ? { note: rageNote } : id === "wild-shape" && shape ? { note: `as ${/^[aeiou]/i.test(shape.name) ? "an" : "a"} ${shape.name}` } : {}) })),
       actions,
       ...(once.length > 0 ? { used: once } : {}),
     });
@@ -263,6 +266,10 @@ export function useFeature(
 
   const said: string[] = [out.line];
   const notes = [...out.notes];
+  // A Beast's form: what the app plays for them from here on, in a line for the player's screen (shape.ts).
+  const form = out.on === "wild-shape" ? beastNamed(out.what ?? "") : undefined;
+  const taken = form ? formOf(form.id) : null;
+  if (taken) notes.push(`${shapeWords(taken.name, shapedSheet(sheet, taken))} Their Hit Points stay their own, and the form lasts ${out.hours === 1 ? "an hour" : `${out.hours ?? 1} hours`} at most.`);
   const results: NonNullable<UseRoll["results"]> = [];
   const saves: UseSave[] = [];
   // What it leaves on anyone, kept by the line while a fight is on (src/shared/rulebook-lasting.ts). Outside a fight
@@ -305,7 +312,7 @@ export function useFeature(
     if (!target || !inScene.includes(target.id)) throw new UserError("Everyone it is used on has to be in the scene.");
     const before = stands(target.id);
     if (before.state === "dead") throw new UserError(`${target.name} is dead. Leave them out of it.`, 409);
-    const plan = planCheck(sheetOf(world, target.id), conditionsFor(names(target.id), before), {
+    const plan = planCheck(sheetIn(world, storyId, target.id), conditionsFor(names(target.id), before), {
       kind: ask.skill ? "check" : "save",
       raging: usesNow(world, storyId, target.id)?.state.on.includes("rage") ?? false,
       ...(ask.against ? { against: ask.against } : {}),
@@ -350,7 +357,7 @@ export function useFeature(
     said.push(useSaveLine(save, ABILITY_NAME[ask.ability]), `${target.name} ${save.success ? ask.pass : ask.fail}.`);
     // rules: Evasion, for a Dexterity saving throw that would halve damage, and not while Incapacitated.
     const theirs = conditionsFor(names(target.id), before);
-    const evades = ask.damage?.onPass === "half" && ask.ability === "dex" && hasFeature(sheetOf(world, target.id).features, "evasion") && !incapacitated(theirs);
+    const evades = ask.damage?.onPass === "half" && ask.ability === "dex" && hasFeature(sheetIn(world, storyId, target.id).features, "evasion") && !incapacitated(theirs);
     if (evades) save.because.push(save.success ? "Evasion: no damage on a success." : "Evasion: half the damage on a failure.");
     const amount = !ask.damage ? 0 : evades ? (save.success ? 0 : Math.floor(ask.damage.amount / 2)) : save.success ? (ask.damage.onPass === "half" ? Math.floor(ask.damage.amount / 2) : 0) : ask.damage.amount;
     if (ask.damage && amount > 0) {
@@ -480,6 +487,8 @@ export function useFeature(
     ...(out.off ? { off: out.off } : {}),
     ...(out.dice ? { dice: out.dice, sides: out.sides ?? 0, plus: out.plus ?? 0, total: out.total ?? 0 } : {}),
     ...(out.what ? { what: out.what } : {}),
+    // What lasts by the hour is counted from what the story's clock reads now.
+    ...(out.on && out.hours ? { lasts: { hours: out.hours, since: scene.storyTime ?? "" } } : {}),
     ...(out.answer ? { answer: out.answer } : {}),
     ...(saves.length > 0 ? { saves } : {}),
     ...(results.length > 0 ? { results } : {}),

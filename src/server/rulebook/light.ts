@@ -85,6 +85,7 @@ import { spellNamed } from "./library.ts";
 import { ownSpecies } from "./species.ts";
 import { linked } from "../rules/happenings.ts";
 import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
+import { sheetIn, sheetsIn } from "./shape.ts";
 
 const MODE_KEY = "rulebook";
 const ASKS_KEY = "rulebook_asks";
@@ -512,7 +513,7 @@ export function rollCheck(
   if (!scene || !person) throw new UserError("That person isn't in this world.", 404);
   if (!inScene(world, storyId, person.id)) throw new UserError(`${person.name} is not in the scene, so there is nothing for them to roll.`);
 
-  const sheet = sheetOf(world, person.id);
+  const sheet = sheetIn(world, storyId, person.id);
   const names = countedConditions(world, storyId, person.id).map((c) => c.name);
   // A raging Barbarian's Primal Knowledge makes some checks with Strength when that is the better chance.
   const { plan, ability } = planCheckBest(
@@ -760,7 +761,8 @@ export function playView(world: WorldDb, storyId: number): RulebookPlay | null {
       if (names.length > 0) counted[personId] = names;
     }
   }
-  return { mode: setting.mode, narratorAsks: setting.narratorAsks, sheets: listSheets(world), counted, ask: openAsk(world, storyId) };
+  // The sheets as this story plays them now: a Druid in a Beast's form has the Beast's numbers on theirs (shape.ts).
+  return { mode: setting.mode, narratorAsks: setting.narratorAsks, sheets: setting.mode === "full" ? sheetsIn(world, storyId) : listSheets(world), counted, ask: openAsk(world, storyId) };
 }
 
 export type { Ability, SkillId };

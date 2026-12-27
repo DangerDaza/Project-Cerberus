@@ -16,12 +16,16 @@ import { SPARED } from "../../shared/rulebook-hits.ts";
 import { hitsOf } from "./hits.ts";
 import { OWN, ownGiven, ownStates, type Purse } from "../../shared/rulebook-subplay.ts";
 import { INCAPACITATING } from "../../shared/rulebook-play.ts";
+import { hoursBetween } from "../../shared/time.ts";
 import { sheetOf } from "./light.ts";
+import { sheetIn } from "./shape.ts";
 import { lastingNow, openingNow } from "./stance.ts";
 
 /** Everything that changed what anyone has left of their class's features in a story, in the order it happened. */
 export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
   const events: UseEvent[] = [];
+  // What lasts a number of hours, by who has it on: a Druid's Wild Shape (src/shared/rulebook-shape.ts).
+  const hours = new Map<number, { on: string; hours: number; since: string; rests: number }>();
   for (const m of world.listMessages(storyId)) {
     if (m.kind === "scene") {
       events.push({ type: "scene" });
@@ -38,6 +42,7 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
       const stoodUp = d.use.action === "relentless-rage" && d.use.saves?.[0]?.success === true;
       const on = d.use.on ?? (stoodUp ? "rage" : undefined);
       events.push({ type: "use", personId: d.use.personId, spent: d.use.spent, ...(on ? { on } : {}), ...(d.use.off ? { off: d.use.off } : {}) });
+      if (d.use.lasts && d.use.on) hours.set(d.use.personId, { on: d.use.on, ...d.use.lasts, rests: 0 });
     }
     for (const o of d.own ?? []) events.push({ type: "use", personId: o.personId, spent: o.spent, ...(o.on ? { on: o.on } : {}), ...(o.off ? { off: o.off } : {}) });
     // Heroic Inspiration, spent on a die of this line.
@@ -58,7 +63,24 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
     // The same of a condition a line of the fight left on someone that keeps them from acting.
     for (const g of d.gives ?? []) if (INCAPACITATING.has(g.what)) events.push({ type: "out", personId: g.personId, unconscious: g.what === "unconscious" });
     if (d.rest) for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind });
+    // "A Short Rest is a 1-hour period of downtime" (rules-glossary/rules-definitions/short-rest): each one is an hour
+    // of what lasts by the hour, whatever the story's clock says.
+    if (d.rest?.kind === "short") {
+      for (const personId of d.rest.people) {
+        const h = hours.get(personId);
+        if (h && ++h.rests >= h.hours) {
+          events.push({ type: "use", personId, spent: [], off: h.on });
+          hours.delete(personId);
+        }
+      }
+    }
     if (d.fight && (d.fight.type === "end" || (d.fight.type === "leave" && d.fight.over))) events.push({ type: "fight-end" });
+  }
+  // And by the story's clock, where it tells the hour both then and now.
+  const clock = world.currentScene(storyId)?.storyTime ?? "";
+  for (const [personId, h] of hours) {
+    const gone = hoursBetween(h.since, clock);
+    if (gone !== null && gone >= h.hours) events.push({ type: "use", personId, spent: [], off: h.on });
   }
   return events;
 }
@@ -111,7 +133,8 @@ export function isOn(world: WorldDb, storyId: number, personId: number, id: stri
  * chose (classes/warlock/warlock-subclass-fiend-patron/level-10-fiendish-resilience).
  */
 export function vitalsNow(world: WorldDb, storyId: number, personId: number, events?: UseEvent[]): Vitals {
-  const vitals = vitalsOf(sheetOf(world, personId));
+  // In a Beast's form the Armor Class, the Speed and what is resisted are the Beast's (shape.ts).
+  const vitals = vitalsOf(sheetIn(world, storyId, personId, events));
   const now = usesNow(world, storyId, personId, events);
   const on = now?.state.on ?? [];
   const given = lastingNow(world, storyId);

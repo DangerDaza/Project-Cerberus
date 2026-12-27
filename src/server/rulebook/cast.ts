@@ -56,7 +56,7 @@ import { easeNow } from "./heldon.ts";
 import { spellNamed, spellText } from "./library.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
-import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type ClassState, type UseRoll } from "../../shared/rulebook-classes.ts";
+import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type ClassState, type UseEvent, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES } from "../../shared/rulebook-picks.ts";
 import { againCost, isLong, missing, cantripCost, spellCost, warcastCost, type Cost } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
@@ -92,10 +92,11 @@ import { pressedBy } from "./attack.ts";
 import { hitsOf } from "./hits.ts";
 import { wildAgainst } from "../../shared/rulebook-hits.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
-import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
+import { isOn, purseNow, useEvents, usesNow, vitalsNow } from "./used.ts";
 import { blowOn } from "./blow.ts";
 import { castsNow } from "./casts.ts";
 import { SPELL_ANSWER, SPELL_PLUS, ownPoints, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, type OwnDone } from "../../shared/rulebook-subplay.ts";
+import { sheetIn } from "./shape.ts";
 
 /** Whether someone may Overchannel: an Evoker of level 14 (classes/wizard/wizard-subclass-evoker/level-14-overchannel). */
 const mayOverchannel = (s: ClassState | null): boolean => !!s && classKeyOf(s.cls) === "wizard" && s.sub && s.level >= 14;
@@ -187,10 +188,39 @@ function wayNow(world: WorldDb, storyId: number, person: { id: number }, entry: 
 }
 
 /** The spellcasting of everyone in the scene who has any on their sheet, the player's own character first. */
+/**
+ * Why someone casts no new spell now, or "".
+ *
+ * classes/barbarian/barbarian-class-features/level-1-rage: "You can't maintain Concentration, and you can't cast spells."
+ * equipment/armor/armor-training: "If you wear Light, Medium, or Heavy armor and lack training with it, you have
+ * Disadvantage on any D20 Test that involves Strength or Dexterity, and you can't cast spells."
+ * classes/druid/druid-class-features/level-2-wild-shape: "You can't cast spells, but shape-shifting doesn't break your
+ * Concentration or otherwise interfere with a spell you've already cast." Until Beast Spells, at Druid level 18.
+ */
+function noCasting(world: WorldDb, storyId: number, caster: { id: number; name: string }, sheet: Sheet, events?: UseEvent[]): string {
+  if (isOn(world, storyId, caster.id, "rage", events)) return `${caster.name} is raging, and no spell is cast in a Rage. End the Rage under Features first.`;
+  const untrained = hindersOf(sheet).untrained;
+  if (untrained) return `${caster.name} wears ${untrained}, and no spell is cast in it. Change what they wear on their sheet first.`;
+  if ((sheet.character?.level ?? 0) < 18 && isOn(world, storyId, caster.id, "wild-shape", events)) return `${caster.name} is in a Beast's form, and casts no spell in it. Leave the form under Features first.`;
+  return "";
+}
+
+/**
+ * Why a spell is not cast in a Beast's form by someone with Beast Spells, or "".
+ *
+ * classes/druid/druid-class-features/level-18-beast-spells: "you can cast spells in Beast form, except for any spell
+ * that has a Material component with a cost specified or that consumes its Material component."
+ */
+function notInForm(entry: SpellEntry): string {
+  if (!entry.components.material || !/\b[GSC]P\b|consume/i.test(entry.components.materials ?? "")) return "";
+  return `${entry.name} has a Material component with a price or one it uses up, and Beast Spells casts no such spell in a Beast's form. Leave the form under Features first.`;
+}
+
 export function castingView(world: WorldDb, storyId: number): CastingView[] {
   const events = spellEvents(world, storyId);
   const held = heldNow(world, storyId, events);
   const lasting = lastingNow(world, storyId);
+  const uses = useEvents(world, storyId);
   const out: CastingView[] = [];
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
@@ -203,6 +233,8 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
     const cls = classStateOf(sheet);
     const purse = cls?.own ? purseNow(world, storyId, personId) : null;
     const metaView = metaViewOf(world, storyId, personId, cls, abilityModifier(sheet.scores.cha));
+    const barred = noCasting(world, storyId, person, sheet, uses);
+    const shaped = !barred && isOn(world, storyId, personId, "wild-shape", uses);
     for (const s of casting.spells) {
       const entry = spellNamed(s.name);
       if (!entry) continue;
@@ -228,6 +260,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...wayView(cls?.own ? wayNow(world, storyId, person, entry) : null),
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
+        ...(shaped && notInForm(entry) ? { barred: notInForm(entry) } : {}),
       });
     }
     spells.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
@@ -248,6 +281,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       ...(ownTurns(cls) ? { turns: ownTurns(cls)!.kind } : {}),
       ...(mayOverchannel(classStateOf(sheet)) ? { overchannel: usesNow(world, storyId, personId)?.state.spent.overchannel ?? 0 } : {}),
       ...(metaView ? { meta: metaView } : {}),
+      ...(barred ? { barred } : {}),
     });
   }
   return out;
@@ -363,18 +397,16 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   // rules-glossary/rules-definitions/incapacitated: no action, Bonus Action or Reaction, so no spell either.
   const stuck = names(caster.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck) throw new UserError(`${stuck.trim()}: ${caster.name} cannot cast a spell.`, 409);
-  // classes/barbarian/barbarian-class-features/level-1-rage: "You can't maintain Concentration, and you can't cast spells."
-  // Rolling again what a spell cast before the Rage still does is no casting.
-  if (r.again !== true && isOn(world, storyId, caster.id, "rage")) throw new UserError(`${caster.name} is raging, and no spell is cast in a Rage. End the Rage under Features first.`, 409);
-  // equipment/armor/armor-training: "If you wear Light, Medium, or Heavy armor and lack training with it, you have
-  // Disadvantage on any D20 Test that involves Strength or Dexterity, and you can't cast spells."
-  const untrained = hindersOf(sheet).untrained;
-  if (r.again !== true && untrained) throw new UserError(`${caster.name} wears ${untrained}, and no spell is cast in it. Change what they wear on their sheet first.`, 409);
+  // Rolling again what a spell cast before still does is no casting.
+  const barred = r.again === true ? "" : noCasting(world, storyId, caster, sheet);
+  if (barred) throw new UserError(barred, 409);
 
   const wanted = typeof r.spell === "string" ? r.spell : "";
   const entry = spellNamed(wanted);
   const known = entry ? casting.spells.find((s) => s.name.toLowerCase() === entry.name.toLowerCase()) : undefined;
   if (!entry || !known) throw new UserError(`${caster.name} does not have that spell. Their spells are on their sheet, which opens from their own page under People.`);
+  const notThis = r.again === true || !isOn(world, storyId, caster.id, "wild-shape") ? "" : notInForm(entry);
+  if (notThis) throw new UserError(notThis, 409);
 
   // How it is paid for.
   const asked = r.slot === undefined || r.slot === null ? 0 : id(r.slot);
@@ -540,7 +572,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   // spells/spell-descriptions/mage-armor: "You touch a willing creature who isn't wearing armor."
   if (entry.name === "Mage Armor" && how !== "again") {
     for (const t of targets.length > 0 ? targets : [caster]) {
-      const on = armorNamed(sheetOf(world, t.id).worn?.armor ?? "");
+      const on = armorNamed(sheetIn(world, storyId, t.id).worn?.armor ?? "");
       if (on) throw new UserError(`${t.name} wears ${on.name}, and Mage Armor is for someone who wears no armor.`, 409);
     }
   }
@@ -750,7 +782,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   const fighting = turnDone(linesNow(world, storyId), caster.id) !== null;
   const results: CastResult[] = [];
   for (const target of each) {
-    const targetSheet = sheetOf(world, target.id);
+    const targetSheet = sheetIn(world, storyId, target.id);
     // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
     const plainVitals = vitalsNow(world, storyId, target.id);
     // Somebody whom spells hurt half as much has Resistance to all a spell does.

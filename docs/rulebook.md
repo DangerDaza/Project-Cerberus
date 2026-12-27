@@ -921,7 +921,8 @@ Fully playable classes (R38 to R42):
     ends with the fight, a rest or a new scene, or when the player ends it.
     The book's shorter clocks (a minute, ten minutes) are not counted: the
     app keeps no rounds outside a fight. Since R61 a Rage in a fight ends by
-    the book: after a turn in which nothing kept it up.
+    the book: after a turn in which nothing kept it up. Since R75 the hours
+    of a Wild Shape are counted (pick 290).
 79. A feature that asks a saving throw of someone rolls it in the same line,
     with everything a saving throw has (their conditions, their features).
     A condition that follows (Stunned, Frightened) is said, and giving the
@@ -960,7 +961,8 @@ Fully playable classes (R38 to R42):
     dealt from "Hit Points". It is not joined to the attack's own line.
 89. Wild Shape gives the Temporary Hit Points and tells the narrator what
     they have become. The Beast's numbers are in its stat block in the rule
-    book, and using them is the player's.
+    book, and using them is the player's. (Since R75 the app plays the
+    Beast's numbers for as long as the form lasts: picks 284 to 295.)
 90. A Wizard's spellbook is not kept: the app keeps the prepared spells.
 91. A casting that a feature gives without a spell slot, of a spell chosen
     at the moment (Divine Intervention, a Land Druid's Natural Recovery,
@@ -1598,6 +1600,49 @@ What people carry, fights with company, and ending a scene (R45, R46):
     while Innate Sorcery is on, and Empowered Spell is the one left unpaid
     last, since it may come to nothing. Outside a fight, where nothing is
     a turn, every casting has one option for nothing.
+284. The forms a Druid knows are a choice on the sheet, in the steps and at
+    a new level. A sheet that chose none knows the Rat, the Riding Horse,
+    the Spider and the Wolf, which the book recommends, so that a Druid
+    made before this piece has forms at once. One that chose fewer than
+    the table gives knows those it chose.
+285. Only the book's own stat blocks are forms, and a swarm is none: "Beast
+    stat blocks" are single Beasts, and a swarm is a crowd of them. The
+    list is the 64 Beasts of Challenge Rating 1 or lower in the bestiary.
+286. "Whenever you finish a Long Rest, you can replace one of your known
+    forms with another eligible form" is not held to the Long Rest or to
+    one form: the choice is changed on the sheet, as every other choice
+    that a rest or a level lets them change.
+287. The Beast's proficiencies are rolled with the Druid's Proficiency Bonus.
+    The stat block's own modifier counts where it is higher: for every
+    saving throw, and for the skills on its Skills line, made with the
+    skill's own ability. A skill made with another ability is worked out
+    from the scores.
+288. Initiative in a form is the Beast's Dexterity with whatever the Druid's
+    own sheet adds beyond their Dexterity (a feat such as Alert), since
+    feats are kept.
+289. Their equipment is taken as merged into the form: no armour, Shield,
+    weapon or tool of their own counts while it lasts. The book lets the
+    player choose to have the form wear it where the Game Master finds
+    that practical; that choice is not offered.
+290. The hours are counted two ways, whichever comes first: a Short Rest
+    they take in the form is an hour ("A Short Rest is a 1-hour period of
+    downtime"), and the story's clock, where a scene says the time. Words
+    for a time that give no hour count nothing. A Long Rest ends it as
+    before.
+291. Species traits that are always on in a roll are left out in the form,
+    since the stat block replaces all but what the book lists as kept.
+    What a species lets them press under Features is not held back in a
+    form, and is the player's to leave alone.
+292. A form taken before this piece, typed in by hand, plays the stat block
+    if the book has a Beast of that name and their own sheet if not. No
+    spell is cast either way.
+293. From level 18, a spell is refused in a form when the text of its
+    Material component names a price in GP, SP or CP or says it is
+    consumed. The app holds no components otherwise (R74).
+294. The Beast's size is taken with its numbers, so what goes by size (who
+    can be pushed or grappled) goes by the Beast's.
+295. An Unarmed Strike in a form goes by the Beast's Strength, as every
+    creature has one.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -2354,8 +2399,9 @@ level N Class has", newest level last:
 - **counted**: used under Features while playing, with what is left;
 - **a choice**: asked in the steps;
 - **spells**: spells the class has by itself;
-- **yours**: the player says or ticks it (a Beast's numbers). Reckless
-  Attack's Advantage was here, and is in a roll since R60;
+- **yours**: the player says or ticks it (Extra Attack's further
+  attacks). Reckless Attack's Advantage was here, and is in a roll since
+  R60; a Beast's numbers were here, and are played since R75;
 - **for the story**: nothing to roll (a Druid's secret language).
 
 **The numbers.** What a class's Features table gives level by level (Rages,
@@ -2458,6 +2504,7 @@ access to all spells."
 | Three skills | Lore Bard | Added to their skills, before Expertise is chosen. |
 | Hunter's Prey | Hunter | Colossus Slayer is a tick on the attack. |
 | A kind of land | Land Druid | Its spells are always prepared. |
+| Beast forms | Druid, from level 2 | As many as the Beast Shapes table gives, among the Beasts their level allows. Wild Shape offers those, and the app plays the form's stat block (R75). |
 
 An open choice never blocks: it is a line "still to choose", as every open
 choice of the steps is. A choice against the book does block, in words.
@@ -2613,7 +2660,8 @@ bonus to saving throws is typed into the roll's box), a Monk's and a
 Rogue's movement, Extra Attack's further attacks (press Attack again),
 Reliable or Advantage on a roll that a feature gives only in some cases
 (tick Advantage), the Epic Boon feat at level 19 (its numbers by hand, as
-every feat but the background's), a Beast's numbers in Wild Shape, and
+every feat but the background's), a Beast's numbers in Wild Shape (played
+by the app since R75), and
 conditions a feature gives, which are given as any condition is. Each such
 feature says so in its note on the sheet.
 
@@ -4165,3 +4213,82 @@ fight (pick 279); "except Material components that are consumed by the
 spell or that have a cost specified in the spell", since the app holds no
 components; and replacing an option on gaining a level, which is done on
 the sheet.
+
+## R75. A Druid's Wild Shape, played with the Beast's own numbers
+
+More of the owner's rule in R60. Wild Shape gave its Temporary Hit Points
+and told the narrator what the Druid had become; the Beast's numbers were
+the player's to look up and use (pick 89). The app now plays them (picks
+284 to 295). Full worlds only; no new table and no new kind of line.
+
+**The forms they know** (`src/shared/rulebook-shape.ts`). "You know four
+Beast forms for this feature, chosen from among Beast stat blocks that have
+a maximum Challenge Rating of 1/4 and that lack a Fly Speed". The Beast
+Shapes table gives four forms up to Challenge Rating 1/4 at Druid level 2,
+six up to 1/2 at level 4, and eight up to 1 at level 8, and "starting at
+level 8, you can adopt a form that has a Fly Speed." The book's 64 Beast
+stat blocks of Challenge Rating 1 or lower are listed with what each level
+allows, and the forms are a choice in the sheet's steps and at a new level
+("Wild Shape", pick id `forms`). Under Features the card offers only the
+forms they know, and a form the level does not allow is refused (picks 284
+to 286).
+
+**While the form lasts.** "Your game statistics are replaced by the Beast's
+stat block, but you retain your creature type; Hit Points; Hit Point Dice;
+Intelligence, Wisdom, and Charisma scores; class features; languages; and
+feats." The sheet a story plays is the Druid's own with the Beast's laid
+over it (`shapedSheet`, read by `sheetIn` in
+`src/server/rulebook/shape.ts`): the Beast's Strength, Dexterity and
+Constitution, its Armor Class, Speed, size, attacks and Multiattack, its
+Resistances, Immunities and Vulnerabilities; the Druid's Hit Points, Hit
+Point Dice, the other three scores, class features and spellcasting.
+Attacks, checks, saving throws, Initiative, the Armor Class an attack is
+rolled against, the Speed a turn has and the saving throw that keeps
+Concentration all go by that sheet. "You also retain your skill and saving
+throw proficiencies and use your Proficiency Bonus for them, in addition to
+gaining the proficiencies of the creature. If a skill or saving throw
+modifier in the Beast's stat block is higher than yours, use the one in the
+stat block." Both halves are in the roll, and the line says when the stat
+block's number counts (pick 287). "When you assume a Wild Shape form, you
+gain a number of Temporary Hit Points equal to your Druid level", as
+before.
+
+**No spell in the form.** "You can't cast spells, but shape-shifting doesn't
+break your Concentration or otherwise interfere with a spell you've already
+cast." A new casting is refused, on the Cast panel and on the fight's
+screen before it is pressed; what a spell cast before still does is rolled
+all the same, and Concentration is kept. Wild Companion casts a spell, so
+it is refused in a form too. Beast Spells, level 18: "While using Wild
+Shape, you can cast spells in Beast form, except for any spell that has a
+Material component with a cost specified or that consumes its Material
+component." From level 18 only those are refused (pick 293). The Cast
+panel now also says beforehand what it used to say only at the press: no
+spell in a Rage, and none in armour worn without training.
+
+**How long.** "You stay in that form for a number of hours equal to half
+your Druid level or until you use Wild Shape again, have the Incapacitated
+condition, or die. You can also leave the form early as a Bonus Action."
+Taking another form replaces the first, 0 Hit Points and a condition that
+leaves them Incapacitated end it, and "Leave the Beast's form" is under
+Features, all as before. New: the hours are counted (pick 290), with half
+an odd level rounded down as the book rounds ("round down if you end up
+with a fraction, even if the fraction is one-half or greater").
+
+**What the lines keep.** The use that takes a form keeps how long it lasts
+and the story's time at that moment (`lasts` on the `use`). Nothing is
+saved on a sheet: the Beast's numbers are read from the rule book each time
+from the form's name on that line, and `shape` is only ever on the sheet as
+it is played. Optional fields on lines that exist.
+
+Held against the book by `tests/unit/rulebook-shape.test.ts` (every
+sentence quoted here, the table, the list of Beasts against the book's
+stat blocks both ways, the sheet laid over, and a form taken, played and
+ended in a story) and `tests/e2e/13-rulebook-shape.spec.ts` (a Wolf's form
+on the story's page and on the fight's screen, and the forms chosen in the
+sheet's steps).
+
+Still the player's: a Beast's traits and what its attacks do beyond their
+damage (a Wolf's Pack Tactics, the Prone its Bite can leave), which the
+narrator reads in the stat block; "the GM decides whether it's practical
+for the new form to wear a piece of equipment" (pick 289); and forms from
+"other sources", which the book leaves to the Game Master.

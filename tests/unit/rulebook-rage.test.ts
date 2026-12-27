@@ -10,7 +10,7 @@ import { PERSISTENT_FROM, PRIMAL_SKILLS, RAGE_END, RAGE_KEEP, primalFits, rageAt
 import type { ConditionInput } from "../../src/shared/rules.ts";
 import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
-import { castSpell } from "../../src/server/rulebook/cast.ts";
+import { castSpell, castingView } from "../../src/server/rulebook/cast.ts";
 import { fightDo, fightNow } from "../../src/server/rulebook/fight.ts";
 import { changeHitPoints, rollCheckNow } from "../../src/server/rulebook/full.ts";
 import { castingNow } from "../../src/server/rulebook/hold.ts";
@@ -417,7 +417,11 @@ describe("in a story", () => {
     expect(entered.use!.notes.at(-1)).toBe("No Concentration in a Rage: Shield of Faith ended as it began.");
     expect(castingNow(t.world, storyId, sam()).holding).toBe("");
     expect(() => castSpell(t.world, storyId, { personId: sam(), spell: "Guidance", targets: [sarah()], choice: "Athletics" }, { writing: false })).toThrow(/Sam Calloway is raging, and no spell is cast in a Rage/);
+    // The Cast panel is told so before anything is pressed.
+    const told = (): string | undefined => castingView(t.world, storyId).find((c) => c.personId === sam())?.barred;
+    expect(told()).toBe("Sam Calloway is raging, and no spell is cast in a Rage. End the Rage under Features first.");
     use(storyId, "rage-end");
+    expect(told()).toBeUndefined();
     castSpell(t.world, storyId, { personId: sam(), spell: "Guidance", targets: [sarah()], choice: "Athletics" }, { writing: false });
     expect(castingNow(t.world, storyId, sam()).holding).toBe("Guidance");
   });

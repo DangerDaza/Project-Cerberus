@@ -459,11 +459,14 @@ describe("using a feature", () => {
   it("a Druid's Wild Shape gives Temporary Hit Points equal to their level, and trades with spell slots from level 5", () => {
     expect(words("classes/druid/druid-class-features/level-2-wild-shape")).toContain("you gain a number of Temporary Hit Points equal to your Druid level");
     const s = who("druid", 5, { scores: scores({ wis: 16 }), sub: true });
-    const shape = used(s, "wild-shape", { text: " Wolf " });
+    // The Beast is one of the forms they know (tests/unit/rulebook-shape.test.ts), and the form lasts half their level in hours.
+    const shape = used(s, "wild-shape", { choice: "creature:wolf" });
     expect(shape.on).toBe("wild-shape");
     expect(shape.what).toBe("Wolf");
+    expect(shape.hours).toBe(2);
     expect(shape.effects).toEqual([{ type: "temp", target: 1, amount: 5 }]);
-    expect(refused(s, "wild-shape", {})).toBe("Say which Beast they become.");
+    expect(refused(s, "wild-shape", {})).toBe("Choose one of the Beast forms they know. Which forms those are is chosen on their sheet.");
+    expect(refused(s, "wild-shape", { text: "Wolf" })).toBe("Choose one of the Beast forms they know. Which forms those are is chosen on their sheet.");
     const slots = [
       { level: 1, left: 2, of: 4, pact: false },
       { level: 2, left: 0, of: 3, pact: false },

@@ -20,6 +20,7 @@ import { bookDice, countedConditions, sheetOf } from "./light.ts";
 import { dieOf } from "./dice.ts";
 import { checkFor, evenOut } from "./throw.ts";
 import { d4sNow } from "./stance.ts";
+import { sheetIn } from "./shape.ts";
 
 /** Everything that changed anyone's spellcasting in a story, in the order it happened. A new scene ends all Concentration. */
 export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
@@ -100,7 +101,7 @@ export function holdCheck(
   const theirs = classStateOf(sheetOf(world, person.id));
   if (theirs && classKeyOf(theirs.cls) === "ranger" && theirs.level >= 13 && spell.replace(/\u2019/g, "'").toLowerCase() === "hunter's mark") return undefined;
   const plan = planCheck(
-    sheetOf(world, person.id),
+    sheetIn(world, storyId, person.id),
     countedConditions(world, storyId, person.id).map((c) => c.name),
     { kind: "save", ability: "con", skill: "", lean: steadied(rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), extended ? spell : ""), advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
   );

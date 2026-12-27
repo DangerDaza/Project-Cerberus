@@ -36,6 +36,7 @@ import { bookDice, checkLine, countedConditions, droppedAsks, getSetting, openAs
 import { tally, type Decided, type Panel, type Vote } from "./judges.ts";
 import { Sent } from "./people.ts";
 import { ScriptStopped, type ScriptBase } from "./scripted.ts";
+import { sheetIn } from "../rulebook/shape.ts";
 
 // ---- the script ---------------------------------------------------------------------
 
@@ -205,7 +206,7 @@ type CloseRoll = Pick<CheckInput, "personId" | "kind" | "ability" | "skill" | "d
  */
 export function closeDie(world: WorldDb, storyId: number, roll: CloseRoll, meant: Meant): number {
   const conditions = countedConditions(world, storyId, roll.personId).map((c) => c.name);
-  const plan = planCheck(sheetOf(world, roll.personId), conditions, { tool: "", advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false, unworn: getSetting(world).mode !== "full", ...roll });
+  const plan = planCheck(sheetIn(world, storyId, roll.personId), conditions, { tool: "", advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false, unworn: getSetting(world).mode !== "full", ...roll });
   const works = Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => throwCheck(plan, roll.dc, () => n).success);
   if (meant === "succeeds") return works[0] ?? 20;
   return works.length === 0 ? 20 : Math.max(1, works[0]! - 1);

@@ -145,7 +145,10 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const shared = shots && aimed.length > 0 ? shareShots(shotTotal, named) : null;
   const sharedOut = shared && "to" in shared ? shared.to : null;
   const tooMany = (most > 0 && aimed.length > most) || (!!shots && aimed.length > shotTotal);
-  const ready = !!spell && !spent && !noneLeft && (!effect || aimed.length > 0) && !tooMany && (!needsChoice || chosen !== "") && (!onOther || (moving ? aimed.length === 1 : aimed.length > 0)) && !meta?.problem;
+  // Why no new spell is cast now, as the server would say it: a Rage, armour they lack training with, a Beast's form.
+  // What a spell cast before still does is rolled all the same.
+  const barred = again && !plain ? "" : (caster.barred ?? spell?.barred ?? "");
+  const ready = !!spell && !barred && !spent && !noneLeft && (!effect || aimed.length > 0) && !tooMany && (!needsChoice || chosen !== "") && (!onOther || (moving ? aimed.length === 1 : aimed.length > 0)) && !meta?.problem;
   // An Evoker's Overchannel, from Wizard level 14: for a spell that deals damage, cast with a spell slot of level 1 to 5.
   const mayOver = caster.overchannel !== undefined && bySlot && slotLevel >= 1 && slotLevel <= 5 && dice.damage.length > 0;
   const overNow = mayOver && over;
@@ -431,27 +434,33 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
               </label>
             )}
           </div>
-          <p className="check-plan" data-cast-plan>
-            {will ? <b>{will} </b> : <b>The app casts it and rolls nothing. </b>}
-            <span className="fine">
-              {will
-                ? "Anything else the spell does is in its own words, which the narrator is given."
-                : later && !plain
-                  ? `Its saving throw comes ${spell.effect?.when === "end" ? "when the spell ends" : "later, in the moment the spell names"}: tick "It is already cast" then. What the spell does is in its own words, which the narrator is given.`
-                  : "What the spell does is in its own words, which the narrator is given. Deal any damage from Hit Points."}{" "}
-            </span>
-            {spell.keeps && !plain && (
-              <span className="fine" data-cast-keeps>
-                {spell.held ? "" : "In a fight the app keeps what it leaves and ends it by itself. "}
-                {spell.keeps}{" "}
-              </span>
-            )}
-            {spell.concentration && !again && !(spell.freeFrom > 0 && slotLevel >= spell.freeFrom) && (
+          {barred ? (
+            <p className="check-plan" data-cast-barred>
+              <b>{barred}</b>
+            </p>
+          ) : (
+            <p className="check-plan" data-cast-plan>
+              {will ? <b>{will} </b> : <b>The app casts it and rolls nothing. </b>}
               <span className="fine">
-                It needs Concentration{caster.holding && caster.holding !== spell.name ? `, so ${caster.holding} ends` : ""}.{" "}
+                {will
+                  ? "Anything else the spell does is in its own words, which the narrator is given."
+                  : later && !plain
+                    ? `Its saving throw comes ${spell.effect?.when === "end" ? "when the spell ends" : "later, in the moment the spell names"}: tick "It is already cast" then. What the spell does is in its own words, which the narrator is given.`
+                    : "What the spell does is in its own words, which the narrator is given. Deal any damage from Hit Points."}{" "}
               </span>
-            )}
-          </p>
+              {spell.keeps && !plain && (
+                <span className="fine" data-cast-keeps>
+                  {spell.held ? "" : "In a fight the app keeps what it leaves and ends it by itself. "}
+                  {spell.keeps}{" "}
+                </span>
+              )}
+              {spell.concentration && !again && !(spell.freeFrom > 0 && slotLevel >= spell.freeFrom) && (
+                <span className="fine">
+                  It needs Concentration{caster.holding && caster.holding !== spell.name ? `, so ${caster.holding} ends` : ""}.{" "}
+                </span>
+              )}
+            </p>
+          )}
         </>
       )}
       <div className="row">
