@@ -1376,6 +1376,11 @@ What people carry, fights with company, and ending a scene (R45, R46):
 248. The Speed a Barbarian's Fast Movement, a Monk's Unarmored Movement and a
     Ranger's Roving add is worked into the Speed box when the sheet is made
     from the class. Armour changed afterwards does not change that box.
+249. A Monk whose sheet says they wear armour or carry a Shield has no
+    Martial Arts: their Unarmed Strike is the one everyone has, and none is
+    made as a Bonus Action. A Monk weapon on their list keeps the numbers it
+    was given: the app does not keep which ability and die those were
+    worked out with.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -3297,7 +3302,7 @@ More of the owner's rule in R60. Until now a sheet kept one number of all
 this, the Armor Class, and the helper that worked it out forgot what was
 picked. Everything else the Armor table says was left to the player. The
 sheet now keeps what is worn, and the app counts what it costs (picks 240 to
-248). Full worlds only; one optional field on a sheet (`worn`), no new
+249). Full worlds only; one optional field on a sheet (`worn`), no new
 table and no new kind of line.
 
 **By the book.** The Armor table's two columns: "If the table shows a
@@ -3345,6 +3350,10 @@ rest.
   saying why, and every spell they try to cast is refused (pick 245).
 - Too weak for the armour, their Speed is 10 feet less in a fight (pick 243).
 - A Rage is refused in Heavy armor, and Mage Armor on someone in armour.
+- A Monk in armour or with a Shield has no Martial Arts ("You gain the
+  following benefits while you are unarmed or wielding only Monk weapons and
+  you aren't wearing armor or wielding a Shield"): their Unarmed Strike is
+  the one everyone has, and the turn holds none as a Bonus Action (pick 249).
 - The narrator is told what they wear now in place of what they set out in.
 
 **Training.** Each class's Armor Training line, a Protector Cleric's
@@ -3355,14 +3364,14 @@ Held against the book by `tests/unit/rulebook-armor.test.ts` (every
 sentence quoted here; the table line for line against the book's own
 entries and each class's training against its Armor Training line; and in a
 story the Stealth check, each roll of an untrained wearer, the refused
-spell, Rage and Mage Armor, a world played Light, and a sheet that says
-nothing as before) and `tests/e2e/13-rulebook-armor.spec.ts` (desk and
+spell, Rage and Mage Armor, a Monk's bare hand with and without a Shield, a
+world played Light, and a sheet that says nothing as before) and `tests/e2e/13-rulebook-armor.spec.ts` (desk and
 phone).
 
 Still the player's: training from a world's own subclass (pick 241), which
 until then is best left unsaid on such a sheet; the Speed a class adds when
-armour changes after the sheet was made (pick 248); a Monk's Martial Arts
-and Unarmored Movement, which the book ends in armour or with a Shield;
-Mage Armor's own Armor Class; armour that is more than its line in the
+armour changes after the sheet was made (pick 248), a Monk's Unarmored
+Movement among it; the numbers of a Monk weapon in armour (pick 249); Mage
+Armor's own Armor Class; armour that is more than its line in the
 table, by the Armor Class box; and the minutes it takes to put armour on or
 take it off, which are the telling's.

@@ -14,6 +14,7 @@
 //    that to the player and does not play it.
 
 import { readMultiattack } from "./rulebook-multiattack.ts";
+import { martialArtsEnded } from "./rulebook-armor.ts";
 import type { MasteryDone } from "./rulebook-mastery.ts";
 import type { Ability, RuleStatBlock, WeaponEntry } from "./rulebook.ts";
 import { hasFeature, withLuck } from "./rulebook-features.ts";
@@ -340,10 +341,17 @@ export function unarmedStrike(sheet: Pick<Sheet, "scores" | "proficiency">): Att
   };
 }
 
-/** Everything someone can attack with: what their sheet holds, and the Unarmed Strike unless the sheet has one of its own. */
+/**
+ * Everything someone can attack with: what their sheet holds, and the Unarmed Strike unless the sheet has one of its
+ * own. A Monk's own is their Martial Arts, which they do not have in armour or with a Shield
+ * (src/shared/rulebook-armor.ts): theirs is then the one everyone has.
+ */
 export function attacksOf(sheet: Sheet): Attack[] {
   const own = sheet.attacks ?? [];
-  return own.some((a) => a.name.toLowerCase() === UNARMED.toLowerCase()) ? [...own] : [...own, unarmedStrike(sheet)];
+  const bare = (a: Attack): boolean => a.name.toLowerCase() === UNARMED.toLowerCase();
+  const ended = martialArtsEnded(sheet);
+  if (ended) return [...own.filter((a) => !bare(a)), { ...unarmedStrike(sheet), rider: `They wear ${ended}: no Martial Arts, so this is the Unarmed Strike everyone has.` }];
+  return own.some(bare) ? [...own] : [...own, unarmedStrike(sheet)];
 }
 
 // ---- what the book's conditions do to an attack -------------------------------------

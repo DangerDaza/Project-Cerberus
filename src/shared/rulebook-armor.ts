@@ -177,6 +177,19 @@ export function hindersOf(who: Wearer): Hinders {
   };
 }
 
+/**
+ * classes/monk/monk-class-features/level-1-martial-arts: "You gain the
+ * following benefits while you are unarmed or wielding only Monk weapons and
+ * you aren't wearing armor or wielding a Shield." What a Monk's sheet says
+ * they wear that ends them, in words: "Leather Armor", "a Shield". "" for
+ * none of it, for anyone else, and for a sheet that does not say what is worn.
+ */
+export function martialArtsEnded(who: Pick<Wearer, "character" | "worn">): string {
+  const key = (who.character?.cls ?? "").trim().toLowerCase().replace(/^class:/, "");
+  if (key !== "monk" || !who.worn) return "";
+  return armorNamed(who.worn.armor) || who.worn.shield ? wornWords(who.worn) : "";
+}
+
 /** What the armour they wear costs them, a sentence each, for a sheet's page. */
 export function costWords(who: Wearer): string[] {
   const costs = hindersOf(who);
@@ -185,6 +198,7 @@ export function costWords(who: Wearer): string[] {
     costs.stealth ? "Disadvantage on Dexterity (Stealth) checks." : "",
     costs.slowerWhy,
     costs.heavy && /^(class:)?barbarian$/i.test((who.character?.cls ?? "").trim()) ? "No Rage is entered in Heavy armor." : "",
+    martialArtsEnded(who) ? "No Martial Arts in armor or with a Shield: their Unarmed Strike is the one everyone has, and none is made as a Bonus Action." : "",
   ].filter((s) => s !== "");
 }
 

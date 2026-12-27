@@ -12,12 +12,14 @@ import {
   columnWords,
   costWords,
   hindersOf,
+  martialArtsEnded,
   readWorn,
   strOrDex,
   trainingOf,
   wornWords,
   type Training,
 } from "../../src/shared/rulebook-armor.ts";
+import { attacksOf } from "../../src/shared/rulebook-attack.ts";
 import { sheetFromClass } from "../../src/shared/rulebook-character.ts";
 import { ownVitals, vitalsOf } from "../../src/shared/rulebook-full.ts";
 import type { ArmorEntry, ClassEntry } from "../../src/shared/rulebook.ts";
@@ -168,6 +170,28 @@ describe("what armour costs its wearer", () => {
       "Plate Armor asks for Strength 15: their Speed is 10 feet less in it.",
       "No Rage is entered in Heavy armor.",
     ]);
+  });
+
+  it("a Monk's Martial Arts ends in armor or with a Shield, and their Unarmed Strike is then the one everyone has", () => {
+    expect(said("classes/monk/monk-class-features/level-1-martial-arts")).toContain("You gain the following benefits while you are unarmed or wielding only Monk weapons and you aren't wearing armor or wielding a Shield.");
+    expect(martialArtsEnded(of("monk", { armor: "", shield: true }))).toBe("a Shield");
+    expect(martialArtsEnded(of("monk", { armor: "Leather Armor", shield: false }))).toBe("Leather Armor");
+    expect(martialArtsEnded(of("monk", { armor: "", shield: false }))).toBe("");
+    expect(martialArtsEnded(of("monk"))).toBe("");
+    expect(martialArtsEnded(of("fighter", { armor: "Chain Mail", shield: true }))).toBe("");
+    // Their own Unarmed Strike, a d6 with Dexterity; the one everyone has, 1 and Strength.
+    const own = { name: "Unarmed Strike", reach: "melee" as const, span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 6, plus: 3, kind: "Bludgeoning" as const }], rider: "" };
+    const staff = { ...own, name: "Quarterstaff" };
+    const monk = { scores: { str: 12, dex: 16, con: 10, int: 10, wis: 14, cha: 10 }, proficiency: 2, skills: [], expertise: [], saves: [], tools: [], attacks: [own, staff], character: { cls: "class:monk", level: 1 } };
+    expect(attacksOf(monk as never)).toEqual([own, staff]);
+    expect(attacksOf({ ...monk, worn: { armor: "", shield: false } } as never)).toEqual([own, staff]);
+    expect(attacksOf({ ...monk, worn: { armor: "", shield: true } } as never)).toEqual([
+      staff,
+      { name: "Unarmed Strike", reach: "melee", span: "reach 5 ft.", bonus: 3, damage: [{ count: 0, sides: 0, plus: 2, kind: "Bludgeoning" }], rider: "They wear a Shield: no Martial Arts, so this is the Unarmed Strike everyone has." },
+    ]);
+    // Anyone else's own Unarmed Strike stays theirs.
+    expect(attacksOf({ ...monk, character: { cls: "class:fighter", level: 1 }, worn: { armor: "Chain Mail", shield: true } } as never)).toEqual([own, staff]);
+    expect(costWords(of("monk", { armor: "", shield: true }))).toEqual(["No Martial Arts in armor or with a Shield: their Unarmed Strike is the one everyone has, and none is made as a Bonus Action."]);
   });
 
   it("the rolls it touches are those made with Strength or Dexterity", () => {
@@ -382,6 +406,30 @@ describe("in a story", () => {
     expect(refusal(() => useFeature(t.world, storyId, { personId: sam(), action: "rage" }, { writing: false }))).toContain("They wear Chain Mail, and a Rage is not entered in Heavy armor.");
     setSheet(t.world, sam(), { ...barbarian, worn: { armor: "Hide Armor", shield: true } } as never);
     expect(refusal(() => useFeature(t.world, storyId, { personId: sam(), action: "rage" }, { writing: false }))).toBe("");
+  });
+
+  it("a Monk strikes with a bare hand as a Bonus Action, and not with a Shield on their arm", async () => {
+    const strike = { name: "Unarmed Strike", reach: "melee" as const, span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 6, plus: 3, kind: "Bludgeoning" as const }], rider: "" };
+    const monk = { scores: { ...plain, dex: 16 }, proficiency: 2, vitals: vitals(30, 13, 9), attacks: [strike], character: cls("monk", 1) };
+    const blow = (storyId: number): DiceRoll => attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Unarmed Strike" }, { writing: false });
+    setSheet(t.world, walter(), { scores: plain, vitals: vitals(40, 12, 1), attacks: [fists] } as never);
+
+    // Bare of armour: 10 on the die and their 5, and a second strike for the Bonus Action.
+    setSheet(t.world, sam(), monk as never);
+    let storyId = await startStory(t, ["Walter Brask"]);
+    falls();
+    await say(storyId, "This comes to blows: against Walter Brask; for a brawl in the kitchen.");
+    expect(blow(storyId).total).toBe(15);
+    expect(blow(storyId).spends!.costs).toEqual(["bonus"]);
+
+    // With a Shield: the Unarmed Strike everyone has (Strength 10 and the Proficiency Bonus), and no second one.
+    setSheet(t.world, sam(), { ...monk, worn: { armor: "", shield: true } } as never);
+    storyId = await startStory(t, ["Walter Brask"]);
+    await say(storyId, "This comes to blows: against Walter Brask; for a brawl in the kitchen.");
+    const first = blow(storyId);
+    expect(first.total).toBe(12);
+    expect(first.attack!.damage.map((d) => d.total)).toEqual([1]);
+    expect(refusal(() => blow(storyId))).toBe("Sam Calloway: They wear a Shield, and Martial Arts gives no Unarmed Strike as a Bonus Action in armor or with a Shield.");
   });
 
   it("Mage Armor is for someone who wears no armor", async () => {
