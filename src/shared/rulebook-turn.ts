@@ -9,7 +9,7 @@ import { martialArtsEnded } from "./rulebook-armor.ts";
 import { attacksATurn, classKeyOf, classStateOf } from "./rulebook-classes.ts";
 import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
-import { loads, masteryOf, weaponOf } from "./rulebook-mastery.ts";
+import { loads, masteryOf, pactWeaponIs, weaponOf } from "./rulebook-mastery.ts";
 import { holds, mostWith, readMultiattack } from "./rulebook-multiattack.ts";
 import { lastingOf, pinned, type LastingLine } from "./rulebook-lasting.ts";
 import { ownAttacks, ownBonusStrike, ownCantrip, ownWarcast } from "./rulebook-subplay.ts";
@@ -215,8 +215,8 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
 export function attacksWith(sheet: Sheet, attack: Pick<Attack, "name">): number {
   const own = Math.max(attacksATurn(sheet.character?.cls, sheet.character?.level ?? 0), ownAttacks(classStateOf(sheet)));
   const has = picksOf(sheet);
-  // Only the pact weapon has them, and nothing on a sheet says which that is: any weapon counts, and a bare hand does not.
-  if (attack.name === UNARMED || !has.includes("thirsting-blade")) return own;
+  // Only the pact weapon has them: the one chosen in the steps, or any Melee weapon for a sheet that names none.
+  if (attack.name === UNARMED || !has.includes("thirsting-blade") || !pactWeaponIs(sheet, attack)) return own;
   return Math.max(own, has.includes("devouring-blade") ? 3 : 2);
 }
 

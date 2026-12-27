@@ -105,9 +105,9 @@ describe("levels 6 to 20 in a story: spells and features", () => {
     expect(bolt.results[0]!.attack!.hit).toBe(true);
     expect(bolt.own).toBeUndefined();
     expect(hp(storyId, sarah())).toBe(189 - 16);
-    // A Cleric who chose Divine Strike, and one of level 6, add nothing.
+    // A Cleric who chose Divine Strike, and one of level 6, add nothing. Blessed Strikes is chosen once, so this is another Cleric, made anew.
     bookDice.d20 = falls(3);
-    setSheet(t.world, sam(), sheet("cleric", 7, { scores: wise, casting: magic }, choices({ picks: { "blessed-strikes": ["divine-strike"] } })));
+    setSheet(t.world, sam(), { ...sheet("cleric", 7, { scores: wise, casting: magic }, choices({ picks: { "blessed-strikes": ["divine-strike"] } })), remade: true });
     expect(cast(storyId, { spell: "Sacred Flame", targets: [sarah()] }).cast!.own).toBeUndefined();
     expect(hp(storyId, sarah())).toBe(173 - 8);
     // Another Cleric, made anew: the spells someone has prepared do not change between rests (rulebook-spell-swap.ts).

@@ -84,12 +84,43 @@ test("files bring subclasses into a world, one is saved as a file again, and one
   const view = await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`));
   expect(view.sheets[sam]!.character!.path).toMatchObject({ id: "reed-captain", picks: { knack: ["hook", "wake"] } });
 
+  // Saved, it stays: the subclass is chosen once, and so is what its file gives no way to change.
+  const again = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  await expect(again.locator("[data-sheet-subclass] [data-subclass-choose]")).toBeDisabled();
+  await expect(again.locator('[data-pick="own-knack"] [data-pick-hold]')).toHaveText("Chosen once: it stays as saved.");
+  await expect(pick(again, "own-knack", "hook")).toBeDisabled();
+  await again.locator("[data-sheet-subclass]").screenshot({ path: test.info().outputPath("held.png") });
+
   // Taken out, whoever has it keeps their choice and plays without it.
   await page.goto(`/#/world/${worldId}/rulebook`);
   await section.locator('[data-own-subclass="reed-captain"]').click();
   await page.locator("[data-own-subclass-remove]").click();
   await page.getByRole("button", { name: "Take it out", exact: true }).click();
   await expect(section.locator("[data-own-subclass]")).toHaveCount(1);
+});
+
+test("a new level lets one knack be replaced, and holds the others", async ({ page, request }) => {
+  const { worldId, sam } = await fighter(page, request);
+  const first = reedCaptain.features[0]!;
+  const captain: OwnSubclass = { ...reedCaptain, features: [{ ...first, picks: [{ ...first.picks![0]!, swaps: "level" }] }, ...reedCaptain.features.slice(1)] };
+  const view = await json<RulebookWorldView>(await request.post(`/api/worlds/${worldId}/rulebook/subclasses`, { data: { files: [{ name: "a.json", text: subclassFile(captain) }] } }));
+  const sheet = view.sheets[sam]!;
+  await json(await request.put(`/api/worlds/${worldId}/people/${sam}/sheet`, { data: { ...sheet, experience: 14_000, character: { ...sheet.character, path: taken } } }));
+
+  const box = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  await expect(pick(box, "own-knack", "hook")).toBeDisabled();
+  await box.locator("[data-level-open]").click();
+  const rise = box.locator("[data-level-up]");
+  await expect(rise.locator("[data-subclass-choose]")).toBeDisabled();
+  await expect(rise.locator('[data-pick="own-knack"] [data-pick-hold]')).toHaveText("With the new level, one that is saved can be replaced.");
+  await pick(rise, "own-knack", "hook").uncheck();
+  await expect(pick(rise, "own-knack", "wake")).toBeDisabled();
+  await pick(rise, "own-knack", "true").check();
+  await rise.screenshot({ path: test.info().outputPath("rising.png") });
+  await box.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(box).toBeHidden();
+  const after = await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`));
+  expect(after.sheets[sam]!.character).toMatchObject({ level: 6, path: { picks: { knack: ["wake", "true"] } } });
 });
 
 test("what it lets go with an attack is a press on the fight screen, and is spent on a hit", async ({ page, request }) => {

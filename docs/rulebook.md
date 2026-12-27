@@ -947,7 +947,8 @@ Fully playable classes (R38 to R42):
     instead" is ticked. They come back with a Long Rest.
 85. An invocation that gives a spell puts the spell on the sheet, cast
     without a slot. Every other invocation is words on the sheet. Pact of
-    the Blade's weapon and Pact of the Tome's spells are added by hand.
+    the Blade's weapon and Pact of the Tome's spells were added by hand;
+    since R87 the steps ask for them.
 86. What a class adds to a hit is a tick on the Attack panel, because each
     turns on something the app cannot see (an ally beside the target for
     Sneak Attack). Only the two that follow from something switched on start
@@ -1197,8 +1198,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     first choice whenever it likes. Making them anew from a class is a new
     start, and is free too.
 155. What a species lets someone choose can be chosen or changed on the sheet
-    at any time. The book has it chosen once, when the character is made; the
-    app cannot tell a correction from a change of mind.
+    at any time. Not since R84: what was never chosen can be, and what was
+    chosen changes only as the book lets it.
 156. A sheet that never chose has nothing of it: no gift, no breath, no
     lineage's spells. It says what is still to choose. The two exceptions are
     a spellcasting ability (the highest of the three counts) and a High Elf's
@@ -1784,6 +1785,15 @@ What people carry, fights with company, and ending a scene (R45, R46):
     fight is weighed.
 344. It takes hold of nobody and shoves nobody. Held itself, it tries to get
     free at its holder's word for a Bonus Action, as "some other action".
+345. A choice whose file says nothing of changing it is chosen once. A file
+    made before this has no `swaps`, so it is brought in again to have one.
+346. Someone who has the book's own subclass, or none, may take one of the
+    world's: it may have come into the world after they were made. From then
+    on it stays.
+347. Making someone anew from their class starts every choice afresh, the
+    subclass too, as it does for the class's own choices (R85).
+348. A subclass whose file was taken out of the world holds nobody.
+349. Two levels in one save let two be replaced, as pick 414 has it.
 351. A Shield takes a hand. The book has no sentence that says so in as many
     words: the app reads it from the Animated Shield, which protects "as if
     you were wielding it, leaving your hands free", and from a creature
@@ -1890,7 +1900,9 @@ What people carry, fights with company, and ending a scene (R45, R46):
     the class's own number and one more for an Acolyte or a Sage (their
     Magic Initiate's level 1 spell), two more for a Warlock with Pact of
     the Tome and one more with Lessons of the First Ones, since those are
-    written on the sheet by hand as spells cast with a spell slot.
+    written on the sheet by hand as spells cast with a spell slot. (Since
+    R87 the Tome's two are asked for in the steps, and the room for them
+    ends once they are answered there: pick 438.)
 389. Cantrips are not counted. A feat's and a Book of Shadows' cantrips
     stand beside the class's own, and a cantrip cannot be written as cast
     at will, so a count could refuse what the book gives with no way out.
@@ -1908,15 +1920,152 @@ What people carry, fights with company, and ending a scene (R45, R46):
     level does not let them replace stays ticked and cannot be unticked;
     once one is unticked where one is allowed, the others stay.
 394. Not held in this piece: the spells of a species or a feat chosen under
-    Class and level (a High Elf's cantrip "Whenever you finish a Long
-    Rest", Magic Initiate's "Whenever you gain a new level"), since nothing
-    keeps when they were chosen; and the spells a world's own subclass has
+    Class and level, which are held since R84; and the spells a world's own subclass has
     someone choose, which change one at a time with a new level and are
     held there (R80).
 395. Not in this piece either: a class's other choices the book lets
     change only with a new level or a Long Rest (Metamagic options,
     Eldritch Invocations, a Mystic Arcanum, Magical Discoveries, the forms
-    of Wild Shape).
+    of Wild Shape). They are held since R85 (picks 411 to 425).
+396. What a species lets someone choose is chosen once: a gift, a dragon, a
+    lineage or a legacy, the ability its spells are cast with, a size, an
+    Origin feat, its spell list, its skills and tools. A saved one stays.
+    The way out of a wrong choice is a character made anew, or a sheet taken
+    away and made again.
+397. What was never chosen can be chosen at any time and is free, so a sheet
+    from before the app asked loses nothing. An ability never chosen goes on
+    counting as the highest of the three until one is.
+398. A High Elf's first cantrip is free to choose when their lineage is
+    chosen: the book starts them with Prestidigitation, and whoever steps
+    into a story has slept before it. From then on each change needs a Long
+    Rest that ended after the last one, in any story of the world.
+399. One spell of Magic Initiate, a cantrip or the level 1 spell, can be
+    replaced for each level the save raises them by. A level gone up without
+    using that is not kept for later, as with a Bard's spells (pick 386).
+400. A sheet that names another species is another person to the book, and
+    all of it is chosen afresh. Another class with the same species keeps
+    what was chosen.
+411. A choice of the class is "taken off" when an answer saved on the sheet
+    is no longer among the answers sent. Filling a place that is still
+    open replaces nothing and is free at any time: the first answer, and a
+    place a new level adds (a Sorcerer's two more Metamagic options at
+    level 10, a Druid's two more forms at level 4).
+412. Only the questions the sheet is still asked are held. A saved answer
+    to a question that went away (the damage type of a subclass they no
+    longer have) was not replaced.
+413. A choice whose feature has no sentence that changes it is chosen once
+    and stays: a Divine Order, a Primal Order, a Lore Bard's three skills,
+    Blessed Strikes, Elemental Fury, the damage type of Elemental Affinity
+    and a Wizard's Signature Spells. So is a Paladin's and a Ranger's
+    Fighting Style: their sentence replaces the cantrips of Blessed
+    Warrior and Druidic Warrior and says nothing of the feat, where a
+    Fighter's replaces the feat. The way out is to make them anew.
+414. "Whenever you gain a level, you can replace one" is one for each level
+    gained, in the save that raises the level. Two levels in one save
+    allow two; between levels none; a level taken down again none.
+415. A Warlock's arcanum spells share one replacement for each level ("one
+    of your arcanum spells"), though the app asks about each spell level
+    by itself. The two spells of Spell Mastery share one for each Long
+    Rest ("one of those spells").
+416. A choice that goes by a rest keeps the time it last changed
+    (`pickedAt` on what the sheet was made from, by the name of the
+    choice), set when the first answers are given and moved on when one is
+    taken off; adding to an open place leaves it. A rest counts when it
+    ended later than that time, in any story of the world, and a rest that
+    was undone does not count: once for each rest, as pick 385 reads it
+    for spells.
+417. A Short Rest counts only where the book says so: Hunter's Prey and
+    Defensive Tactics ("Whenever you finish a Short or Long Rest"). The
+    forms of Wild Shape, a land and Spell Mastery wait for a Long Rest.
+418. A new level does not stand in for a rest: a Druid who gains a level
+    with no Long Rest behind them keeps the forms they know, and fills the
+    places the level adds.
+419. A land is "chosen again" rather than replaced: the book has them
+    choose one after every Long Rest, so the one answer may change once
+    for each Long Rest.
+420. An invocation that another one asks for stays while the other does
+    ("You can't replace an invocation if it's a prerequisite for another
+    invocation that you have"), new level or not. The server refuses it;
+    the questions already refused the one left without its prerequisite.
+421. Someone made anew from a class or a stat block starts free, and so
+    does a sheet that changes class. In a world not played the Full way
+    nothing is held. As pick 391.
+422. The questions of a new level are the one screen that changes the
+    class choices of a saved sheet. A saved answer the book does not let
+    them replace stays ticked and cannot be unticked; once one is unticked
+    where one is allowed, the others stay. Each question says in a line
+    what can change.
+423. Until the sheet has a button of its own for them, a choice that goes
+    by a rest (the forms of Wild Shape, Hunter's Prey, Defensive Tactics,
+    a land, Spell Mastery) is changed in the questions of a new level,
+    when the rest allows it. Between levels it stays as saved. The button
+    came with R86 (pick 426).
+424. Not held here: the weapons whose mastery they use (R59), a world's
+    own subclass and what it has them choose (R80), and what a species or
+    a feat has them choose (R84).
+425. The server checks when a choice changes, not whether the new answer
+    is one the class offers at that level: the steps and the questions of
+    a new level do that, and refuse to go on with one that is not.
+426. The class's questions are on a saved sheet between levels too, in a
+    fold "Choices of the class" under what the class gives, for a sheet
+    that keeps the choices of the steps. They are the questions the steps
+    ask at that level, without the weapons whose mastery they use, which
+    have their own list (R59). This is the button pick 423 waited for.
+427. Other answers given there go into the boxes of the sheet and are
+    kept by Save, as going up a level is. What the old answer put on the
+    sheet comes off and what the new one gives goes on (a land's spells
+    and, from level 10, its Resistance), and a number or a spell changed
+    by hand stays as it is.
+428. A place that is still open is filled there at any time (pick 411),
+    so a question skipped in the steps no longer waits for the next level.
+429. An invocation that another ticked invocation asks for stays ticked,
+    in the fold and in the questions of a new level, so the save the
+    server would refuse (pick 420) cannot be put together on a page.
+430. Someone made anew in the same visit is not saved yet, and the fold
+    says so and holds nothing. A sheet made without the steps keeps no
+    choices and has no fold. In a world played Light only the questions
+    that are no fight's are there (an Order, a Lore Bard's skills), free.
+431. The note under Spellcasting said of five classes "The spells of the
+    day can be changed on the sheet after a Long Rest", which is a
+    Cleric's and a Druid's rule only. Each class's note now says its own
+    (R83): one prepared spell after a Long Rest for a Paladin and a
+    Ranger, one prepared spell and one cantrip with a level for a Bard, a
+    Sorcerer and a Warlock.
+432. Not in this piece: a word in the story when a rest ends that a
+    choice can now change, and changing one from the story's own page.
+    The sheet is where it is done.
+433. A Warlock's pact weapon is an answer on the sheet, not a Bonus Action
+    in a fight: the app keeps no word of what is in a hand, so conjuring
+    it takes nothing of a turn. Since a Bonus Action conjures another, the
+    answer changes at any time, and is held to no level and no rest.
+434. The damage a pact weapon deals is one answer on the sheet, not a
+    question with every attack. The book lets it be chosen "whenever you
+    attack", so the answer too changes at any time, and the attack deals
+    that type until it is changed.
+435. A pact weapon's attack is written with their Proficiency Bonus, and
+    with Charisma where it is higher than the Strength or Dexterity the
+    weapon would use ("you can use"). Only that weapon is struck with
+    Charisma and has Thirsting Blade's attacks. A sheet with Pact of the
+    Blade that names no weapon, as one saved before R87, keeps having any
+    weapon count, except that a Ranged one no longer does: a pact weapon
+    is a Melee weapon. A magic weapon they bond with is the weapon of its
+    kind to the app ("Longsword +1" is a Longsword).
+436. The cantrips and rituals of a Book of Shadows are one choice: all of
+    them can be chosen again once a Short or a Long Rest is finished, and
+    none before. A place that is still open is filled at any time.
+437. "They must be spells you don't already have prepared" refuses
+    nothing. A spell chosen for the book that is also among the Warlock's
+    own is the book's, and the place among their own opens again, as with
+    every spell a class always has prepared.
+438. The room for two more prepared spells that pick 388 gave a Warlock
+    with Pact of the Tome lasts until the book's rituals are answered in
+    the steps. A sheet that wrote them by hand keeps them, and is never
+    refused for holding what it holds.
+439. Eldritch Mind's Advantage goes on the throw the app rolls when they
+    are hurt while they concentrate. Not in this piece: Eldritch Smite and
+    Lifedrinker (each a choice on a hit with the pact weapon), Lessons of
+    the First Ones (an Origin feat), the special forms of Pact of the
+    Chain's familiar, and Gift of the Protectors.
 440. The button is called "Roll", and "Check" and "Dice" are gone from the
     row: one word for every roll that is not an attack, a spell or a rest.
 441. The story is read once each time the screen opens, with the
@@ -3563,8 +3712,8 @@ species it plays as asks (pick 147).
 
 **Where it is kept.** `character.born` on the sheet, and nothing on any other
 part of it: `playedSheet` in `src/shared/rulebook-played.ts` adds what it
-gives whenever a sheet is read. So a choice changed takes its spells and its
-Resistance with it, and what was typed by hand stays. No new kind of event is
+gives whenever a sheet is read. So a choice that changes takes what it gave with
+it, and what was typed by hand stays. When one may change is R84. No new kind of event is
 saved in a story.
 
 **Held against the book.** `tests/unit/rulebook-born.test.ts` reads each
@@ -4442,7 +4591,7 @@ Cast panel, True Strike beside an attack).
 
 Still the player's: Shield as a Reaction to Magic Missile (pick 262);
 Hunter's Mark's Advantage "to find it" (pick 266); Repelling Blast's push
-and anything else that needs a map; Pact of the Blade; Divine Favor and
+and anything else that needs a map; Pact of the Blade (R87 since); Divine Favor and
 Shillelagh outside a fight (pick 270); and the spells of these levels that
 change the story and not a roll, which the narrator is given in their own
 words as before.
@@ -4805,6 +4954,37 @@ refuses a file with a companion in it, and says so.
 Held by `tests/unit/rulebook-companion.test.ts` and
 `tests/e2e/39-companion.spec.ts`, on a made-up subclass.
 
+## R80. What a world's own subclass has someone choose, held to the book
+
+The owner: "we start with the rules as rigid as possible then make them lose
+not the other way around". R83 and R85 hold a class's spells and choices. What
+a subclass of the world's own has someone choose was still free to change on a
+saved sheet, and one kind of subclass was not counted where it should be.
+
+- **Free spells in the spellbook.** A feature of level 3 of a Wizard's
+  subclass may say `gives.scribes: "<School>"`. The steps, a new level and the
+  spellbook's own check (R77) then count two spells of that school, of level 2
+  or lower, and one more with each new level of spell slots, as they do for
+  the book's Evoker.
+- **Spells the subclass teaches** (`casting`) change one spell and one cantrip
+  with each new level, and not between levels.
+- **Its other choices** change as their file says, with `swaps` on the choice:
+  `"level"` (one with each new level), `"grows"` (one each time a level adds
+  to how many they choose), `"long"` (anew after a Long Rest) or `"short"`
+  (after a rest of either kind). With nothing said it is chosen once, and so
+  are the skills and tools a subclass gives.
+- **The subclass itself** is chosen once.
+
+The server refuses the rest in words, and the sheet and the questions of a new
+level show what stays. A world played Light holds nobody. Filling a place that
+is still open is free. When a choice that goes by a rest last changed is kept
+in `pickedAt` beside the class's own.
+
+Code: `src/shared/rulebook-path-swap.ts`, `src/server/rulebook/pickswap.ts`,
+`savantOf` in `src/shared/rulebook-spellbook.ts`. Held by
+`tests/unit/rulebook-path-swap.test.ts`, on made-up subclasses. Picks 345 to
+349.
+
 ## R81. What a weapon asks of whoever holds it
 
 More of the owner's rule in R60. Three of the book's weapon properties were
@@ -4993,9 +5173,254 @@ sheet's line and its held buttons, the list of spells, the server's
 refusal, the change after a Long Rest, the questions of a new level, a
 Wizard's spellbook, and the sheet on a phone).
 
-Still the player's: the spells of a species or a feat and of a world's own
-subclass (pick 394), and a class's other choices that change with a level
-or a rest (pick 395).
+Still the player's: the spells of a world's own subclass (pick 394). A
+class's other choices that change with a level or a rest (pick 395) are held
+since R85.
+
+## R84. What a species lets someone choose is chosen once
+
+The rest of pick 394, and the end of pick 155. A saved Goliath could trade
+Stone's Endurance for Fire's Burn before a fight and trade it back after. The
+book has each such choice made with the species: "Some traits involve making
+a choice from a handful of options", a size "chosen when you select this
+species", an ability "when you select the lineage". So in a Full world a
+saved one stays (picks 396 to 400). Two of them the book itself lets change:
+
+**A High Elf's cantrip.** "Whenever you finish a Long Rest, you can replace
+that cantrip with a different cantrip from the Wizard spell list." When it
+was last settled is kept on the sheet as `bornAt`, an optional field that the
+server writes, and a Long Rest counts when it ended later.
+
+**The spells of Magic Initiate.** "Whenever you gain a new level, you can
+replace one of the spells you chose for this feat with a different spell of
+the same level from the chosen spell list."
+
+The rules are in `src/shared/rulebook-born-swap.ts`. The server refuses a
+save by them in `src/server/rulebook/light.ts`, with the reason in words, and
+the sheet holds the ticks that cannot be changed and says why beside each
+question. No new table and no new kind of line.
+
+Held against the book by `tests/unit/rulebook-born-swap.test.ts` (every
+sentence quoted here, each kind of choice, a Long Rest used once, a rise of a
+level, someone made anew) and on the screen by
+`tests/e2e/37-species-gifts.spec.ts`.
+
+## R85. A class's other choices change when the book lets them
+
+The same rule as R83, for everything else a class has someone choose. The
+questions of a new level said of each earlier answer that it "can be
+changed", and a sheet sent to the server could change any of them at any
+time: a Cleric could be a Protector in a fight and a Thaumaturge after it.
+The book says of each choice when it changes, or says nothing, and the app
+now holds a saved sheet to that (picks 411 to 425). Full worlds only; no
+new table and no new kind of line.
+
+**With a new level, one.** A Fighter's Fighting Style: "Whenever you gain
+a Fighter level, you can replace the feat you chose with a different
+Fighting Style feat." Metamagic: "Whenever you gain a Sorcerer level, you
+can replace one of your Metamagic options with one you don’t know."
+Eldritch Invocations: "Whenever you gain a Warlock level, you can replace
+one of your invocations with another one for which you qualify. You can’t
+replace an invocation if it’s a prerequisite for another invocation that
+you have." Mystic Arcanum: "Whenever you gain a Warlock level, you can
+replace one of your arcanum spells with another Warlock spell of the same
+level." Magical Discoveries: "whenever you gain a Bard level, you can
+replace one of the spells with another spell that meets these
+requirements." The cantrips of Blessed Warrior and Druidic Warrior:
+"Whenever you gain a Paladin level, you can replace one of these cantrips
+with another Cleric cantrip."
+
+**After a rest.** The forms of Wild Shape: "Whenever you finish a Long
+Rest, you can replace one of your known forms with another eligible form."
+Spell Mastery: "Whenever you finish a Long Rest, you can study your
+spellbook and replace one of those spells with an eligible spell of the
+same level from the book." A Land Druid's land: "Whenever you finish a
+Long Rest, choose one type of land: arid, polar, temperate, or tropical."
+Hunter's Prey and Defensive Tactics: "Whenever you finish a Short or Long
+Rest, you can replace the chosen option with the other one."
+
+**Never.** The features of the other choices have no such sentence, so
+what was chosen stays (pick 413): a Divine Order, a Primal Order, a
+Paladin's and a Ranger's Fighting Style, a Lore Bard's Bonus
+Proficiencies, Blessed Strikes, Elemental Fury, Elemental Affinity and
+Signature Spells.
+
+**The rule** (`src/shared/rulebook-pick-swap.ts`). `pickWhen` names for
+every question which of the five it is: never, one with a level, one after
+a Long Rest, chosen again after a Long Rest, chosen again after a Short or
+a Long Rest. The weapons whose mastery they use keep their own rule (R59).
+The arcanum spells count as one choice, and so do the two spells of Spell
+Mastery (pick 415).
+
+**On the server** (`src/server/rulebook/pickswap.ts`, asked when a sheet
+is saved in `src/server/rulebook/light.ts`). The answers saved are
+compared with the answers sent, for the questions the sheet is still asked
+(pick 412). An answer that is gone was taken off (pick 411), and more of
+them than the book allows refuses the save, in words that say what stays
+and until when: "Metamagic: one choice is replaced when they gain a level,
+and not between levels. Distant Spell (1 point) stays until then."; "Divine
+Order is chosen once, and the rule book has no way to change it. Protector
+stays."; "Wild Shape: one choice is replaced when they finish a Long Rest,
+and they have finished none since the last one was replaced. Wolf (CR 1/4)
+stays until then." A choice that goes by a rest keeps when it last changed
+in `pickedAt` (pick 416), an optional field beside `spellsAt`, and
+`lastRests` in `src/server/rulebook/longrest.ts` reads each person's last
+Long Rest and last rest of either kind from the rest lines, as R59 does.
+
+**In the questions of a new level.** The server sends, for each person,
+what is saved and how many answers of each choice may go now and with one
+level more (`picksHeld` in the world's rule book view). Under each earlier
+question one line says which it is: "With the new level, one that is
+saved can be replaced.", "One that is saved can be replaced after a Long
+Rest.", "Chosen once: it stays as saved." A saved answer that cannot go
+stays ticked and cannot be unticked (pick 422). The fold that holds them
+is now called "Choices of the class made earlier, and what the rule book
+lets change now", and the questions no longer say "change it here".
+
+Held against the book by `tests/unit/rulebook-pick-swap.test.ts` (every
+sentence quoted here, that the features chosen once hold no sentence that
+changes them, a rule for every question but the weapons, the count for
+each rule, the reasons in words, the arcanum spells as one, an invocation
+another asks for, the times kept, what the questions are told, and on a
+saved sheet a Sorcerer's Metamagic between levels and with one, a
+Warlock's invocations, a Fighter's and a Paladin's Fighting Style, a
+Divine Order through a Long Rest and a level, a Druid's forms through a
+Short Rest, a level and two Long Rests, Hunter's Prey after a Short Rest,
+a land after a Long Rest, someone made anew, another class and a world
+played Light) and `tests/e2e/13-rulebook-pick-rest.spec.ts` (the line
+under each question, the tick that stays, one replaced and saved, the
+server's refusals, a Druid's form after a Long Rest, and the questions on
+a phone).
+
+Still the player's: what a species, a feat or a world's own subclass has
+them choose (pick 424). Changing a choice that goes by a rest between
+levels had no button on the sheet yet (pick 423); R86 adds it.
+
+## R86. The class's choices on a saved sheet, between levels
+
+R85 held a class's choices to the book, and left one thing short: the
+only page that changed them was the questions of a new level. A Druid who
+finished a Long Rest could replace a known form by the book, and had no
+way to do it until the next level; a Hunter could not change their prey
+after a Short Rest at all. The sheet now has the questions between levels
+too (picks 426 to 432). Full worlds hold them to R85; no new table, no new
+kind of line, and nothing new on the server.
+
+**On the sheet** (`src/web/rulebook/ChoicesOnSheet.tsx`). Under what the
+class gives, a fold "Choices of the class" names the features that ask
+something ("Primal Order, Wild Shape, Circle of the Land Spells") and
+opens the same questions the steps ask at that level. Its first line
+says: "A place that is still open is filled at any time. What is saved
+changes when the rule book lets it, as each says below." Each question
+then says its own state, from what the server sends in `picksHeld`: "They
+have finished a Long Rest: one that is saved can be replaced.", "It stays
+as saved until they finish a Short or a Long Rest.", "One that is saved
+can be replaced when they gain a level.", "Chosen once: it stays as
+saved." A saved answer that cannot go stays ticked, and one ticked and
+not saved yet comes off again.
+
+**What a change does** (`withPicks` in `src/shared/rulebook-levels.ts`).
+The sheet the steps make with the old answers and the one they make with
+the new are compared, and the difference is laid over the sheet as it
+stands, exactly as going up a level does (R36): a Land Druid who chooses
+the polar land for the arid one loses Blur, Burning Hands and Fire Bolt
+and gains Fog Cloud, Hold Person and Ray of Frost, and keeps the spells
+they chose and anything changed by hand (pick 427). The change is in the
+boxes until Save, where the server checks it against R85 and moves on the
+time of a choice that goes by a rest.
+
+**An invocation another asks for** stays ticked while the other is, in
+this fold and in the questions of a new level (pick 429).
+
+**The notes that said otherwise.** Five classes' Spellcasting note said
+their spells "can be changed on the sheet after a Long Rest"; each now
+says its own class's rule from R83 (pick 431). The note of Circle of the
+Land Spells points to the fold, and Nature's Ward says its Resistance
+follows the land.
+
+Held by `tests/unit/rulebook-pick-swap.test.ts` (a land's spells going
+and coming with it beside a spell added by hand and a changed number, an
+answer that puts nothing on the sheet, a sheet made without the steps,
+an invocation another asks for, and a Land Druid's land with its cantrip
+saved after a Long Rest beside the spell rule of R83) and
+`tests/e2e/13-rulebook-pick-rest.spec.ts` (an open place filled between
+levels and held once saved, a Druid's form replaced after a Long Rest
+with no new level and that rest used, a Hunter's prey after a Short Rest,
+and the fold on a phone).
+
+Still the player's: a word in the story when a rest ends that a choice
+can change (pick 432).
+
+## R87. A Warlock's pacts, and Eldritch Mind
+
+Three invocations a Warlock can take at level 1 ended in a line for the
+player: Pact of the Blade ("Write its attack on the sheet with their
+Charisma modifier"), Pact of the Tome ("Add those spells to the sheet by
+hand") and Eldritch Mind ("Tick Advantage when that throw is theirs to
+roll"). The owner: "we start with the rules as rigid as possible then make
+them lose not the other way around". The app does all three now (picks 433
+to 439). Full worlds only; no new table and no new kind of line.
+
+**Eldritch Mind** (`holdCheck` in `src/server/rulebook/hold.ts`). "You
+have Advantage on Constitution saving throws that you make to maintain
+Concentration." When a Warlock who has it is hurt while they concentrate,
+the saving throw the app rolls is rolled twice and the higher die is kept,
+and the line says "Eldritch Mind: Advantage on a Constitution saving throw
+to keep Concentration." Disadvantage from something else cancels it, as
+with every roll.
+
+**Pact of the Blade** (`pactAttack` in `src/shared/rulebook-attack.ts`,
+`isPactWeapon` in `src/shared/rulebook-mastery.ts`). "As a Bonus Action,
+you can conjure a pact weapon in your hand—a Simple or Martial Melee
+weapon of your choice with which you bond". With the invocation ticked the
+steps ask two things more: the pact weapon, from every Melee weapon of the
+Weapons table, and the damage it deals. "Until the bond ends, you have
+proficiency with the weapon", so its attack has their Proficiency Bonus
+though a Warlock's own training ends at Simple weapons. "Whenever you
+attack with the bonded weapon, you can use your Charisma modifier for the
+attack and damage rolls instead of using Strength or Dexterity; and you
+can cause the weapon to deal Necrotic, Psychic, or Radiant damage or its
+normal damage type": the attack is written with Charisma where that is the
+higher, in the type chosen, and says so ("Pact weapon, made with their
+Charisma, dealing Radiant damage."). A weapon of the starting equipment
+that is chosen as the pact weapon is written once, as the pact's. In play
+only that weapon counts as made with Charisma (for what a mastery, an
+off-hand blow or True Strike reads of the modifier) and only it has
+Thirsting Blade's second attack and Devouring Blade's third. Both answers
+change at any time (picks 433 and 434).
+
+**Pact of the Tome** (`classPicks` and `alwaysPrepared` in
+`src/shared/rulebook-picks.ts`). "When the book appears, choose three
+cantrips, and choose two level 1 spells that have the Ritual tag. The
+spells can be from any class’s spell list". With the invocation ticked the
+steps ask for both: every cantrip of the book is offered, and every level 1
+spell with the Ritual tag. "While the book is on your person, you have the
+chosen spells prepared, and they function as Warlock spells for you": they
+are put among their spells as always prepared, cast with their Charisma,
+and count against neither the cantrips nor the prepared spells of the
+Warlock's table. The book is conjured "at the end of a Short or Long
+Rest", so R85 holds the two questions together to that: saved, they stay
+until a rest of either kind is finished, and then every one can be chosen
+again ("Pact of the Tome is chosen again when they finish a Short or a
+Long Rest, and they have finished none since it was last chosen. Fire
+Bolt, Identify and Detect Magic stay until then."). The sheet's "Choices
+of the class" (R86) is where it is done between levels.
+
+Held against the book by `tests/unit/rulebook-pacts.test.ts` (each
+sentence quoted here; the questions and their options; the attack the
+steps write, with Charisma, with Strength where that is higher, and for a
+weapon they already carry; the book's spells always prepared; both changed
+on a saved sheet; which weapon counts in play; and in a story Eldritch
+Mind's two dice, the book held until a Short Rest, an open book filled at
+any time, and the pact weapon changed freely) and
+`tests/e2e/13-rulebook-pacts.spec.ts` (a Warlock made in the steps with
+both pacts, the book's spells and the weapon's attack on the saved sheet,
+and the fold between levels).
+
+Still the player's: Eldritch Smite, Lifedrinker, Lessons of the First
+Ones, the special forms of Pact of the Chain's familiar and Gift of the
+Protectors (pick 439); and conjuring the weapon as a Bonus Action in a
+fight (pick 433).
 
 ## R90. Rolling has a screen of its own, filled in from the story
 

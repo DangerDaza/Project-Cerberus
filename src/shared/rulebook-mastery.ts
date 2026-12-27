@@ -107,14 +107,33 @@ export function masteryOf(sheet: Sheet, attack: Pick<Attack, "name" | "rider">):
 /** The attack's rider without the mastery, which the app sees to. */
 export const riderLeft = (rider: string): string => rider.replace(/\s*\bMastery, (?:Cleave|Graze|Nick|Push|Sap|Slow|Topple|Vex): .*$/, "").trim();
 
+type Pacted = Pick<Sheet, "character" | "scores" | "proficiency" | "worn">;
+
+/**
+ * Whether an attack is made with the weapon a sheet has as a Warlock's pact weapon
+ * (classes/warlock/eldritch-invocation-options/pact-of-the-blade: "a Simple or Martial Melee weapon of your choice").
+ * The weapon chosen in the steps is the one. A sheet that names none, as one saved before the steps asked, has it be
+ * any Melee weapon, as it was. Whether they have a pact weapon at all is the caller's to ask.
+ */
+export function pactWeaponIs(sheet: Pacted, attack: Pick<Attack, "name">): boolean {
+  const weapon = weaponOf(attack);
+  // A weapon attacked with Dexterity alone is a Ranged one.
+  if (!weapon || weapon.with === "dex") return false;
+  const chosen = classStateOf(sheet)?.picks?.["pact-weapon"]?.[0];
+  return chosen === undefined || chosen.replace(/^weapon:/, "").replace(/-/g, " ") === weapon.name.toLowerCase();
+}
+/** Whether an attack is made with the pact weapon of a Warlock who has Pact of the Blade. */
+export const isPactWeapon = (sheet: Pacted, attack: Pick<Attack, "name">): boolean => (classStateOf(sheet)?.picks?.invocations ?? []).includes("pact-of-the-blade") && pactWeaponIs(sheet, attack);
+
 /** The ability modifier an attack with a weapon is made with. */
 export function modifierWith(sheet: Sheet, attack: Pick<Attack, "name">): number {
   const [str, dex] = [abilityModifier(sheet.scores.str), abilityModifier(sheet.scores.dex)];
   const how = weaponOf(attack)?.with ?? "either";
   // classes/monk/monk-class-features/level-1-martial-arts: Dexterity in place of Strength.
-  if (how === "either" || classKeyOf(sheet.character?.cls) === "monk") return Math.max(str, dex);
-  const own = how === "dex" ? dex : str;
-  return JSON.stringify(sheet.character ?? {}).includes('"pact-of-the-blade"') ? Math.max(own, abilityModifier(sheet.scores.cha)) : own;
+  if (classKeyOf(sheet.character?.cls) === "monk") return Math.max(str, dex);
+  const own = how === "either" ? Math.max(str, dex) : how === "dex" ? dex : str;
+  // "You can use your Charisma modifier for the attack and damage rolls instead of using Strength or Dexterity."
+  return isPactWeapon(sheet, attack) ? Math.max(own, abilityModifier(sheet.scores.cha)) : own;
 }
 
 /** classes/fighter/fighter-class-features/level-9-tactical-master: Push, Sap or Slow in place of the weapon's own. */
