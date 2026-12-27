@@ -26,8 +26,10 @@ interface Answers {
 const startOf = (a: ActionView): Answers => {
   const amount = a.asks.find((x) => x.kind === "amount");
   const choice = a.asks.find((x) => x.kind === "choice");
+  const target = a.asks.find((x) => x.kind === "target");
   return {
-    target: "",
+    // Who the app already knows it is about (the one just hit) is where the form starts.
+    target: target?.kind === "target" && target.first !== undefined ? String(target.first) : "",
     targets: [],
     amount: amount?.kind === "amount" ? String(amount.start) : "",
     share: {},
@@ -248,7 +250,7 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
         <b>
           {who.name}, {who.title}
         </b>
-        {who.on.length > 0 && <span data-use-on> On now: {who.on.map((o) => o.name).join(", ")}.</span>}
+        {who.on.length > 0 && <span data-use-on> On now: {who.on.map((o) => (o.note ? `${o.name} (${o.note})` : o.name)).join(", ")}.</span>}
       </p>
       {who.counted.length > 0 && (
         <p className="field-label use-head" data-use-head="left">

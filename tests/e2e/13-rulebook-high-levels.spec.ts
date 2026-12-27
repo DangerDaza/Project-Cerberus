@@ -150,7 +150,7 @@ test("a Barbarian at 0 Hit Points still has Relentless Rage under Features, and 
   // What grows with each use is counted by the app, and is not a line among what is left.
   await expect(uses.locator("[data-counted]")).toHaveCount(1);
   // On their feet, it says why it cannot be used.
-  await expect(uses.locator('[data-action="relentless-rage"]')).toContainText("They are not raging.");
+  await expect(uses.locator('[data-action="relentless-rage"]')).toContainText("They were not raging when they went down.");
   await uses.locator('[data-action="rage"] .use-name').click();
   await uses.locator("[data-use-go]").click();
   await expect(uses.locator("[data-use-on]")).toHaveText("On now: Rage.");

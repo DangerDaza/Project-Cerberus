@@ -39,7 +39,7 @@ import {
   checkName,
   difficultyWords,
   plainSheet,
-  planCheck,
+  planCheckBest,
   readAgainst,
   readCheckTag,
   skillOf,
@@ -68,7 +68,7 @@ import type { OwnDone } from "../../shared/rulebook-subplay.ts";
 import { heldPicks } from "../../shared/rulebook-subpath.ts";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { ownSubclasses } from "./subclasses.ts";
-import { lastingConditions } from "../../shared/rulebook-lasting.ts";
+import { lastingConditions, type Lift } from "../../shared/rulebook-lasting.ts";
 import type { SpellEntry } from "../../shared/rulebook.ts";
 import { lastingNow } from "./stance.ts";
 import { srd } from "./library.ts";
@@ -438,6 +438,8 @@ export function rollCheck(
     adding?: (person: { id: number; name: string }, skill: string, id: string) => { extra: number; why: string; own: OwnDone };
     /** Something else is done at once by what comes of it, so its die is not thrown again. */
     settles?: boolean;
+    /** What the roll takes off anyone of what a line of the fight left on them: a saving throw made again that succeeds (lasting.ts). */
+    lifts?: (success: boolean) => Lift[];
   },
 ): DiceRoll {
   const story = world.getStory(storyId);
@@ -464,7 +466,8 @@ export function rollCheck(
 
   const sheet = sheetOf(world, person.id);
   const names = countedConditions(world, storyId, person.id).map((c) => c.name);
-  const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false, ...(opts.leaning ? { lean: opts.leaning(input) } : {}) });
+  // A raging Barbarian's Primal Knowledge makes some checks with Strength when that is the better chance.
+  const { plan, ability } = planCheckBest(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false, ...(opts.leaning ? { lean: opts.leaning(input) } : {}) }, input.dc);
   if (opts.settles) noTape();
   else beginRoll("check", raw);
   // The app rolls, never the AI and never the browser.
@@ -478,7 +481,7 @@ export function rollCheck(
     personId: person.id,
     who: person.name,
     kind: input.kind,
-    ability: input.ability,
+    ability,
     skill: input.skill,
     tool: input.tool ?? "",
     dc: input.dc,
@@ -501,6 +504,8 @@ export function rollCheck(
     check,
     ...(added ? { own: [added.own] } : {}),
   };
+  const lifts = opts.lifts?.(thrown.success) ?? [];
+  if (lifts.length > 0) roll.lifts = lifts;
   writeRoll(world, { storyId, sceneId: scene.id, text: checkLine(roll), data: roll });
   return roll;
 }

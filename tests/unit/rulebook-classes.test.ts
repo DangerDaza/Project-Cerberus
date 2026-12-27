@@ -336,13 +336,18 @@ describe("using a feature", () => {
   it("Tactical Mind spends a Second Wind only when the check then succeeds", () => {
     expect(words("classes/fighter/fighter-class-features/level-2-tactical-mind")).toContain("you roll 1d10 and add the number rolled to the ability check, potentially turning it into a success. If the check still fails, this use of Second Wind isn't expended.");
     const s = who("fighter", 2);
-    expect(used(s, "tactical-mind", { amount: 4 }, nowFor(s), falls(4)).spent).toEqual([{ id: "second-wind", by: 1 }]);
-    const missed = used(s, "tactical-mind", { amount: 5 }, nowFor(s), falls(4));
+    expect(words("classes/fighter/fighter-class-features/level-2-tactical-mind")).toContain("When you fail an ability check, you can expend a use of your Second Wind to push yourself toward success.");
+    // The app knows the check that just failed and how far short it fell: nothing is typed in.
+    const failed = (short: number) => ({ failed: { short, what: "the Strength (Athletics) check" } });
+    const made = used(s, "tactical-mind", {}, nowFor(s, failed(4)), falls(4));
+    expect(made.spent).toEqual([{ id: "second-wind", by: 1 }]);
+    expect(made.line).toBe("Sam Calloway thinks it through again (Tactical Mind), and the Strength (Athletics) check that failed succeeds after all.");
+    const missed = used(s, "tactical-mind", {}, nowFor(s, failed(5)), falls(4));
     expect(missed.spent).toEqual([]);
     expect(missed.line).toContain("still fails");
-    expect(refused(s, "tactical-mind", { amount: 3 }, nowFor(s, { left: { "second-wind": 0, "action-surge": 1 } }))).toContain("none is left");
-    expect(refused(s, "tactical-mind", {})).toContain("how far short");
-    expect(refused(who("fighter", 1), "tactical-mind", { amount: 3 })).toBe("That is not something their class and level give them.");
+    expect(refused(s, "tactical-mind", {}, nowFor(s, { ...failed(3), left: { "second-wind": 0, "action-surge": 1 } }))).toContain("none is left");
+    expect(refused(s, "tactical-mind", {})).toContain("the last thing they rolled was no such check");
+    expect(refused(who("fighter", 1), "tactical-mind", {})).toBe("That is not something their class and level give them.");
   });
 
   it("Rage is switched on and off, and not twice", () => {

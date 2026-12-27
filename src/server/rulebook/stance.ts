@@ -13,7 +13,8 @@ import { UserError } from "../errors.ts";
 import { ownAims, ownBeside } from "../../shared/rulebook-subplay.ts";
 import { usesNow } from "./used.ts";
 
-function linesNow(world: WorldDb, storyId: number): DiceRoll[] {
+/** The dice lines of the scene that is on, oldest first. */
+export function linesNow(world: WorldDb, storyId: number): DiceRoll[] {
   const lines: DiceRoll[] = [];
   for (const m of world.listMessages(storyId)) {
     // A new scene ends whatever was going on in the last one.

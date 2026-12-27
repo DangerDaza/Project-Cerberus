@@ -90,6 +90,11 @@ export interface SubGives {
   amount?: Num | "roll";
   /** The dice of the same line go with the damage of the attack it waits for, and are thrown then: for "feinted" and "more". */
   dice?: boolean;
+  /** Whoever failed the saving throw makes it again as each turn of theirs ends, and a success ends it. */
+  repeats?: boolean;
+  /** Damage to whoever has it ends it, and so does whoever did it going down or being kept from acting. */
+  hurt?: boolean;
+  bound?: boolean;
   /** Given whatever the saving throw came to. Otherwise only a failure gives it. */
   always?: boolean;
 }
@@ -478,11 +483,11 @@ const saveAt = (raw: unknown, where: string): SubSave => {
   return { ability: oneOf(r.ability, ABILITIES, where), dc: several(r.dc, ABILITIES, where), fail: words(r.fail, where, 200), pass: words(r.pass, where, 200), ...maybe<SubSave>(r, where, { half: yes }) };
 };
 const givesAt = (raw: unknown, where: string): SubGives => {
-  const r = known(objectAt(raw, where), where, ["what", "to", "until", "amount", "dice", "always"]);
+  const r = known(objectAt(raw, where), where, ["what", "to", "until", "amount", "dice", "always", "repeats", "hurt", "bound"]);
   const what = oneOf(r.what, GIVEN_IDS, where);
   const amount = r.amount === undefined ? undefined : r.amount === "roll" ? ("roll" as const) : numAt(r.amount, where);
   if ((what === "ac" || what === "speed") !== (amount !== undefined)) return bad(where, "Armor Class and Speed say how much, and nothing else does.");
-  return { what, to: oneOf(r.to, ["self", "target"], where), until: oneOf(r.until, UNTILS, where), ...(amount === undefined ? {} : { amount }), ...maybe<SubGives>(r, where, { always: yes, dice: yes }) };
+  return { what, to: oneOf(r.to, ["self", "target"], where), until: oneOf(r.until, UNTILS, where), ...(amount === undefined ? {} : { amount }), ...maybe<SubGives>(r, where, { always: yes, dice: yes, repeats: yes, hurt: yes, bound: yes }) };
 };
 const kindsAt = (raw: unknown, where: string): DamageType[] => several(raw, DAMAGE_TYPES, where);
 const skillIds = SKILLS.map((s) => s.id);
@@ -782,6 +787,7 @@ function joined(s: OwnSubclass): void {
     for (const price of [x.cost, back]) if (price && !mayPay.includes(price.id)) bad(where, `nothing called "${price.id}" is counted for this class.`);
     if (x.on && !mayWait.includes(x.on)) bad(where, `it waits for "${x.on}", and nothing begins that.`);
     if (x.pick && !answers.includes(x.pick)) bad(where, `it belongs to the choice "${x.pick}", and there is none.`);
+    if ("gives" in x && x.gives?.some((g) => g.repeats) && !x.save) bad(where, "a saving throw is made again each turn, and there is none.");
     if ("starts" in x && x.starts && !states.includes(x.starts)) bad(where, `it begins "${x.starts}", and that is not described.`);
     if ("stops" in x && x.stops && !states.includes(x.stops)) bad(where, `it ends "${x.stops}", and that is not described.`);
   }

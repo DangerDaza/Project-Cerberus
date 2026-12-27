@@ -120,6 +120,9 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const riposte = back && !opts.chance && !runs && purse ? ridersOf(purse.cls, purse.purse, scene_, ticks, ["riposte"]).riders[0] : undefined;
   if (back && !opts.chance && !runs && !riposte && !retaliates(classStateOf(sheet))) throw new UserError(`${attacker.name} has no Retaliation to strike back with.`, 409);
   if (back && onSheet.reach === "ranged") throw new UserError("That takes a melee attack.", 409);
+  // An Open Hand Monk's Addle (classes/monk/monk-subclass-warrior-of-the-open-hand/level-3-open-hand-technique):
+  // "The target can't make Opportunity Attacks until the start of its next turn."
+  if ((opts.chance || (back && runs)) && lastingNow(world, storyId).some((g) => g.what === "addled" && g.personId === attacker.id)) throw new UserError(`${attacker.name} can make no Opportunity Attack until their next turn begins.`, 409);
   // A blow that came of someone moving goes with that move, and is not made again by itself.
   if (opts.chance) noTape();
   else beginRoll("attack", raw);
@@ -431,7 +434,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     if (thrown.hit && x.x.away === "self") away.push(...awayOf("self", attacker.id, target.id));
     for (const g of x.x.gives ?? []) {
       if (!purse || !(g.to === "self" ? thrown.hit : reaches) || (x.x.save && !g.always && save?.success !== false)) continue;
-      gives.push(givenBy(purse.cls, attacker.id, x.name, g, g.to === "self" ? { personId: attacker.id, name: attacker.name } : { personId: target.id, name: target.name }, 0, x.dice));
+      gives.push(givenBy(purse.cls, attacker.id, x.name, g, g.to === "self" ? { personId: attacker.id, name: attacker.name } : { personId: target.id, name: target.name }, 0, x.dice, x.x.save));
     }
     done.push({ id: x.id, name: x.name, says: says.join(" "), ...(save ? { save } : {}) });
   }

@@ -222,7 +222,9 @@ describe("levels 6 to 20: using a feature", () => {
     expect(text).toContain("Each time you use this feature after the first, the DC increases by 5. When you finish a Short or Long Rest, the DC resets to 10.");
     const s = who("barbarian", 11);
     const downed = people.map((p) => (p.personId === 1 ? { ...p, hp: 0, down: true } : p));
-    expect(refused(s, "relentless-rage", {}, nowFor(s, { people: downed }))).toBe("They are not raging.");
+    expect(refused(s, "relentless-rage", {}, nowFor(s, { people: downed }))).toBe("They were not raging when they went down.");
+    // The blow that brought them down ended the Rage: that is the moment the book means by "while your Rage is active".
+    expect(used(s, "relentless-rage", {}, nowFor(s, { fell: true, people: downed })).saves).toHaveLength(1);
     expect(refused(s, "relentless-rage", {}, nowFor(s, { on: ["rage"] }))).toBe("They are not at 0 Hit Points.");
     const first = used(s, "relentless-rage", {}, nowFor(s, { on: ["rage"], people: downed }));
     expect(first.spent).toEqual([{ id: "relentless-rage", by: 1 }]);
@@ -503,7 +505,7 @@ describe("levels 6 to 20: using a feature", () => {
     expect(devious).toContain("Obscure (Cost: 3d6). The target must succeed on a Dexterity saving throw");
     // DC 8 + Dexterity 4 + Proficiency Bonus 5.
     // Each says which condition a failure gives, so that a Dwarf's resilience counts against the poison.
-    expect(used(s, "cunning-strike-save", { target: 3, choice: "poison" }).saves).toEqual([{ target: 3, ability: "con", dc: 17, fail: "is Poisoned for a minute", pass: "shrugs the toxin off", against: ["poisoned"] }]);
+    expect(used(s, "cunning-strike-save", { target: 3, choice: "poison" }).saves).toEqual([{ target: 3, ability: "con", dc: 17, fail: "is Poisoned for a minute", pass: "shrugs the toxin off", against: ["poisoned"], leaves: { fail: [{ what: "poisoned", until: "minute", again: true }] } }]);
     expect(used(s, "cunning-strike-save", { target: 3, choice: "obscure" }).saves[0]).toMatchObject({ ability: "dex", against: ["blinded"] });
     expect(refused(who("rogue", 13), "cunning-strike-save", { target: 3, choice: "daze" })).toBe("Say which effect: one their level gives.");
     const luck = words("classes/rogue/rogue-class-features/level-20-stroke-of-luck");

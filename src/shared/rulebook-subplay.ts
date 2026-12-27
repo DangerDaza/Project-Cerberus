@@ -221,9 +221,11 @@ const shape = (d: { count: number; sides: number; plus: number }): string => [d.
 export const dcOf = (s: Of, save: SubSave): number => 8 + s.proficiency + Math.max(...save.dc.map((a) => abilityModifier(s.scores[a])));
 
 /** What something of the subclass gives to someone, as the line keeps it. */
-export function givenBy(s: Of, by: number, from: string, g: SubGives, to: { personId: number; name: string }, rolled: number, dice?: { count: number; sides: number; plus: number }): Given {
+export function givenBy(s: Of, by: number, from: string, g: SubGives, to: { personId: number; name: string }, rolled: number, dice?: { count: number; sides: number; plus: number }, save?: SubSave): Given {
   const amount = g.amount === undefined ? undefined : g.amount === "roll" ? rolled : numOf(g.amount, numbersOf(s));
-  return { what: g.what, personId: to.personId, who: to.name, by, source: from, until: g.until, ...(amount === undefined ? {} : { amount }), ...(g.dice && dice ? { dice } : {}) };
+  // Read by the same rules as a class's own: a saving throw each turn, and what ends it early.
+  const early = { ...(g.repeats && save ? { save: { ability: save.ability, dc: dcOf(s, save) } } : {}), ...(g.hurt ? { hurt: true as const } : {}), ...(g.bound ? { bound: true as const } : {}) };
+  return { what: g.what, personId: to.personId, who: to.name, by, source: from, until: g.until, ...early, ...(amount === undefined ? {} : { amount }), ...(g.dice && dice ? { dice } : {}) };
 }
 
 // ---- used by pressing it -----------------------------------------------------------------------
@@ -373,7 +375,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   const saves: SaveAsk[] = [];
   const gives: Given[] = [];
   const away: Apart[] = [];
-  const given = (g: SubGives, t: UsePerson): Given => givenBy(s, now.personId, x.name, g, g.to === "self" ? self : t, total, part);
+  const given = (g: SubGives, t: UsePerson): Given => givenBy(s, now.personId, x.name, g, g.to === "self" ? self : t, total, part, x.save);
   for (const t of targets) {
     if (x.does === "heal" || x.does === "temp") effects.push({ type: x.does, target: t.personId, amount: total });
     if (x.does === "stand") effects.push({ type: "stand", target: t.personId, amount: Math.max(1, total) });
@@ -424,7 +426,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
     ...(dice.length > 0 ? { dice, sides: part!.sides, plus: part!.plus, total } : {}),
     ...(x.turn?.disengage ? { what: "Disengage" } : {}),
     ...(x.turn ? { turn: { ...(x.turn.dash ? { dash: true } : {}), ...(x.turn.feet ? { feet: x.turn.feet } : {}), ...(x.turn.action || x.turn.attacks || x.turn.strikes ? { gives: { ...(x.turn.action ? { action: x.turn.action } : {}), ...(x.turn.attacks ? { attacks: x.turn.attacks } : {}), ...(x.turn.strikes ? { strikes: x.turn.strikes } : {}) } } : {}) } } : {}),
-    ...(gives.length > 0 ? { gives } : {}),
+    ...(gives.length > 0 ? { given: gives } : {}),
     ...(away.length > 0 ? { away: [...new Map(away.map((a) => [a.personId, a])).values()] } : {}),
     ...(orders ? { orders } : {}),
     effects,

@@ -382,7 +382,7 @@ import type { ScenePictures } from "./pictures.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent, FightTalk } from "./rulebook-fight.ts";
-import type { Given } from "./rulebook-lasting.ts";
+import type { Given, Lift } from "./rulebook-lasting.ts";
 import type { OwnDone } from "./rulebook-subplay.ts";
 import type { GiftDone } from "./rulebook-born.ts";
 import type { Tape } from "./rulebook-inspire.ts";
@@ -520,6 +520,8 @@ export interface DiceRoll {
   tape?: Tape;
   /** Someone spent their Heroic Inspiration on it: one die was thrown again, and this is the line with the new one. */
   inspired?: { personId: number; who: string; was: number; sides: number; now: number };
+  /** What it took off anyone of what earlier lines left on them. */
+  lifts?: Lift[];
 }
 
 export interface StoryMessage {

@@ -11,6 +11,7 @@ import { fightDo, fightNow } from "../../src/server/rulebook/fight.ts";
 import { standingIn } from "../../src/server/rulebook/full.ts";
 import { bookDice, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
 import { importSubclasses } from "../../src/server/rulebook/subclasses.ts";
+import { lastingNow } from "../../src/server/rulebook/stance.ts";
 import { usesNow, vitalsNow } from "../../src/server/rulebook/used.ts";
 import { useFeature } from "../../src/server/rulebook/uses.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
@@ -246,6 +247,20 @@ describe("in a story", () => {
     next(storyId, 3);
     hit(storyId, sam(), walter(), "Clapper");
     expect(() => hit(storyId, sam(), walter(), "Clapper")).toThrow("Bonus Action is used");
+  });
+
+  it("leaves a condition for a minute, saved against as each of their turns ends, and one that a blow ends", async () => {
+    ringer();
+    const storyId = await brawl();
+    bookDice.d20 = () => 2;
+    expect(use(storyId, "own-daze", { target: walter() }).gives).toMatchObject([{ what: "frightened", until: "minute", save: { ability: "wis" } }, { what: "exposed", until: "minute", hurt: true }]);
+    const lasts = (): string[] => lastingNow(t.world, storyId).map((g) => g.what);
+    bookDice.d20 = () => 15;
+    next(storyId);
+    expect(hit(storyId, sarah(), walter(), "Staff", []).mode).toBe("advantage");
+    expect(lasts()).toEqual(["frightened"]);
+    next(storyId, 2);
+    expect(lasts()).toEqual([]);
   });
 
   it("lets one cantrip take the place of an attack", async () => {
