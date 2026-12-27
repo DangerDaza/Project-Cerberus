@@ -333,7 +333,8 @@ async function leaveVersion(to: "newest" | "main"): Promise<void> {
       await showFailed("This is already the newest version there is, and it does not start on this PC.");
       return;
     }
-    startOver(`Now on ${after.branch} at ${after.commit}. Starting again.`, false);
+    // As when nobody is there to ask: whatever packages that version wants are part of what was pressed.
+    startOver(`Now on ${after.branch} at ${after.commit}. Starting again.`, false, true);
   } catch (err) {
     await showFailed(err instanceof Error ? err.message : String(err));
   }

@@ -17,6 +17,8 @@
 //   - Whole numbers come back as numbers, never as BigInt.
 
 import { createRequire } from "node:module";
+import { delimiter } from "node:path";
+import { fileURLToPath } from "node:url";
 import type * as Ladybug from "@ladybugdb/core";
 import { LINKS, NODES, type Column, type Label, type LinkLabel } from "./graphschema.ts";
 
@@ -42,7 +44,23 @@ let engine: typeof Ladybug | undefined;
  * Loaded the first time a world is opened, and not by looking at this file.
  * CERBERUS_GRAPH_ENGINE names another one; only the tests of a PC that cannot load it do.
  */
-const ladybug = (): typeof Ladybug => (engine ??= createRequire(import.meta.url)(process.env.CERBERUS_GRAPH_ENGINE || "@ladybugdb/core") as typeof Ladybug);
+const ladybug = (): typeof Ladybug => (engine ??= load(process.env.CERBERUS_GRAPH_ENGINE || "@ladybugdb/core"));
+
+/** OpenSSL's libraries for Windows, which the database needs there and Windows does not come with. See vendor/openssl-win-x64/README.md. */
+const OPENSSL = fileURLToPath(new URL("../../../vendor/openssl-win-x64", import.meta.url));
+
+function load(name: string): typeof Ladybug {
+  const require = createRequire(import.meta.url);
+  if (process.platform !== "win32") return require(name) as typeof Ladybug;
+  // Windows looks along the PATH for what a library needs. Ours is put first, for as long as the loading takes.
+  const before = process.env.PATH ?? "";
+  process.env.PATH = `${OPENSSL}${delimiter}${before}`;
+  try {
+    return require(name) as typeof Ladybug;
+  } finally {
+    process.env.PATH = before;
+  }
+}
 
 /** Where Microsoft hands out the one thing the database needs that a new Windows PC may not have. */
 export const RUNTIME_PAGE = "https://aka.ms/vs/17/release/vc_redist.x64.exe";

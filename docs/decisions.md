@@ -6803,16 +6803,20 @@ laid over. Connections made here are numbered from 1001, so that the two sides
 never give one number to two of them. A connection deleted here leaves its
 number behind and nothing else: its key goes at once.
 
-**G7. A version that does not load can be left again.** 2026-12-27.
-LadybugDB stays at 0.24.0: the Windows file of 0.24.1 needs OpenSSL, which
-Windows does not come with, so Cerberus did not start on a player's PC while
-GitHub's machine, which has OpenSSL, was fine. The Windows check now loads the
-database with nothing on the PATH but Windows; try that before moving to a
-newer one. And because the Update page is inside Cerberus, the window's own
-"could not start" page now offers the newest version and the main version.
-When the database itself does not load, it goes back after a minute without a
-press, since a switch made from a phone has nobody at the PC. The minute is a
-pick made while building.
+**G7. What Windows does not come with is brought along.** 2026-12-27.
+LadybugDB 0.24.1 needs two OpenSSL libraries on Windows. GitHub's machine has
+them, a player's PC does not, and Cerberus did not start there. 0.24.0 does not
+need them but does not load inside the app window. So both libraries are in
+`vendor/openssl-win-x64`, made from OpenSSL's own source by a workflow in this
+repository, and are found only while the database is loaded. The Windows check
+now runs with nothing on the PATH but Windows, Node and git. Try a newer
+LadybugDB there before moving to it.
+
+**G8. A version that does not start can be left again.** 2026-12-27.
+The Update page is inside Cerberus, so the window's own "could not start" page
+now offers the newest version and the main version. When the database itself
+does not load, it goes back after a minute without a press, since a switch made
+from a phone has nobody at the PC. The minute is a pick made while building.
 
 ## The web of a world
 
