@@ -185,7 +185,7 @@ export function AttackForm({
   const carried = (book.goods ?? []).find((g) => g.personId === attacker?.personId);
   const wield = attacker ? wielding(sheetOf(attacker.personId), attack, how, attacker.name, { kept: carried?.kept === true, things: carried?.things ?? [] }) : null;
   const plan = target
-    ? planAttack(made, own, theirs, vitalsOf(sheetOf(target.personId)).ac, input, {
+    ? planAttack(made, own, theirs, book.acNow?.[target.personId] ?? vitalsOf(sheetOf(target.personId)).ac, input, {
         features: attacker ? sheetOf(attacker.personId).features : undefined,
         targetFeatures: sheetOf(target.personId).features,
         untrained: attacker ? hindersOf(sheetOf(attacker.personId)).untrained : "",

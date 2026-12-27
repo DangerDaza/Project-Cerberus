@@ -3,6 +3,9 @@
 // the casting keeps it (src/shared/rulebook-lasting.ts) and the app ends it: with a turn, with the minute, with the
 // spell being let go, with damage, or with the saving throw the spell has made again.
 //
+// A spell that lasts ten minutes or longer says how many minutes (`long`): the line keeps it outside a fight too, and
+// past the end of one, until a rest, the story's clock or the end of its scene is past its time.
+//
 // Every entry is held against the spell's sentence in the book by tests/unit/rulebook-spell-leaves.test.ts. A spell
 // that is not here is still cast, rolled and told as before.
 
@@ -25,6 +28,8 @@ export interface SpellLeaves {
 }
 
 const minute = (what: Leaves["what"], more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
+/** For a spell of ten minutes or longer: its Duration in minutes. In a fight it outlasts the fight. */
+const long = (what: Leaves["what"], minutes: number, more: Partial<Leaves> = {}): Leaves => ({ what, until: "fight", minutes, ...more });
 
 /** Haste: "When the spell ends, the target is Incapacitated and has a Speed of 0 until the end of its next turn, as a wave of lethargy washes over it." */
 const LETHARGY: readonly Leaves[] = [
@@ -32,7 +37,7 @@ const LETHARGY: readonly Leaves[] = [
   { what: "speed", until: "their-end", amount: "all" },
 ];
 
-/** By the spell's name in the book. "minute" is a spell of "up to 1 minute"; one that lasts longer lasts the fight. */
+/** By the spell's name in the book. "minute" is a spell of "up to 1 minute"; one that lasts longer says its minutes. */
 export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // ---- cantrips
   "Ray of Frost": { on: "hit", leaves: [{ what: "speed", until: "start", amount: -10 }], most: 1 },
@@ -50,12 +55,14 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   Grease: { on: "fail", leaves: [{ what: "prone", until: "their-start" }] },
   "Guiding Bolt": { on: "hit", leaves: [{ what: "marked", until: "end" }], most: 1 },
   "Hideous Laughter": { on: "fail", leaves: [minute("prone", { again: true }), minute("incapacitated", { again: true })], most: 1, more: true },
-  Longstrider: { on: "target", leaves: [{ what: "speed", until: "fight", amount: 10 }], most: 1, more: true },
+  Longstrider: { on: "target", leaves: [long("speed", 60, { amount: 10 })], most: 1, more: true },
+  "Mage Armor": { on: "target", leaves: [long("ac-base", 480, { amount: 13 })], most: 1 },
   "Ray of Sickness": { on: "hit", leaves: [{ what: "poisoned", until: "end" }], most: 1 },
   Shield: { on: "self", leaves: [{ what: "ac", until: "start", amount: 5 }] },
-  "Shield of Faith": { on: "target", leaves: [{ what: "ac", until: "fight", amount: 2 }], most: 1 },
+  "Shield of Faith": { on: "target", leaves: [long("ac", 10, { amount: 2 })], most: 1 },
   Sleep: { on: "fail", leaves: [{ what: "incapacitated", until: "their-end", again: true, hurt: true, then: [minute("unconscious", { hurt: true })] }] },
   // ---- level 2
+  Barkskin: { on: "target", leaves: [long("ac-least", 60, { amount: 17 })], most: 1 },
   "Blindness/Deafness": { on: "fail", leaves: [minute("blinded", { again: true })], most: 1, more: true },
   Blur: { on: "self", leaves: [minute("blurred")] },
   "Hold Person": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },

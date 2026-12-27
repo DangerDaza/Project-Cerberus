@@ -1772,7 +1772,7 @@ until the Monk's next turn begins, Poisoned from a Rogue's Cunning Strike
 until the saving throw the app rolls as each of the target's turns ends
 succeeds, Frightened and Incapacitated from Turn Undead until damage, and a
 Paladin's Lay On Hands takes Poisoned off. What a spell leaves is kept the
-same way for 28 spells: Hold Person's Paralyzed with its saving throw made
+same way for 30 spells: Hold Person's Paralyzed with its saving throw made
 again as each turn ends, Sleep, Entangle, Hideous Laughter, Faerie Fire and
 Guiding Bolt's Advantage, Shield and Shield of Faith in Armor Class, and the
 d4 of Bless and Bane on attack rolls and saving throws, each for as many
@@ -1782,7 +1782,14 @@ their turn and not both, makes one attack with an Attack action, and fails
 one time in four at a spell that needs gestures, which is spent all the
 same. Someone hasted has 2 more Armor Class, Advantage on Dexterity saving
 throws and one action more for an attack, a Dash or a Disengage, and loses
-their next turn when the spell ends. A Reaction that answers a hit is offered the
+their next turn when the spell ends. A spell that lasts ten minutes or
+longer is kept outside a fight too, and past the end of one: Mage Armor
+makes an Armor Class of 13 and the Dexterity modifier for eight hours,
+Barkskin one of 17 for an hour where it was lower, Longstrider adds its 10
+feet and Shield of Faith its 2, and every attack rolls against the number
+as it stands. A rest as long as its time, the story's clock where the
+scenes tell the hour, or the end of its scene for a spell of an hour or
+less ends it. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

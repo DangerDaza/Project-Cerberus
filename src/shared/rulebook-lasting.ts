@@ -1,6 +1,9 @@
 // What a line of a fight leaves on somebody until a turn comes round: a condition, more Armor Class, an opening for the
 // next attack. Nothing of it is kept anywhere else. It is read back from the lines, so Undo takes it back with them.
 //
+// What a spell leaves for ten minutes or longer (`minutes`) is kept past the fight and outside one: a rest, the story's
+// clock, or for an hour or less the end of its scene ends it.
+//
 // What ends it is read from the lines as well: the turn it lasts until, a minute of rounds, damage to whoever has it,
 // the spell it hangs on being let go, whoever did it going down, and a line that lifts it (a saving throw made again
 // that succeeds, a Paladin's hands).
@@ -78,6 +81,13 @@ export const GIVEN_IDS = [
    * action it gives are the turn's (src/shared/rulebook-turn.ts), and go when this goes.
    */
   "hasted",
+  /**
+   * Their base Armor Class is at least this much plus their Dexterity modifier while they wear no armor (Mage Armor:
+   * "the target's base AC becomes 13 plus its Dexterity modifier"). What adds to Armor Class adds to it.
+   */
+  "ac-base",
+  /** Their Armor Class is at least this much, whatever else it comes to (Barkskin: "an Armor Class of 17 if its AC is lower than that"). */
+  "ac-least",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -145,6 +155,14 @@ export interface Given {
    * spell ends, the target is Incapacitated and has a Speed of 0 until the end of its next turn").
    */
   after?: readonly Given[];
+  /**
+   * It lasts this many minutes of the story: past the fight it was given in, and outside one. A rest as long ends it,
+   * and so does the story's clock when it tells the hour; where it does not as a new scene begins, what lasts an
+   * hour or less ends with the scene it was in.
+   */
+  minutes?: number;
+  /** The story's time when it was given, for `minutes`. */
+  since?: string;
 }
 
 /** What a line takes off someone: everything given that fits every part named. */
@@ -160,7 +178,15 @@ interface Kept extends Given {
   begun: boolean;
   /** The round it was given in. */
   round: number;
+  /** For what lasts by the minute: the minutes of rest since it was given. */
+  rested?: number;
 }
+
+/** Where a new scene began in a story's lines, with the story's time as it began where that is known. */
+export type SceneMark = "scene" | { newScene: string };
+
+/** A Short Rest is "a 1-hour period of downtime" and a Long Rest "at least 8 hours" (rules-glossary/rules-definitions). */
+const REST_MINUTES: Readonly<Record<string, number>> = { short: 60, long: 480 };
 
 /** A change to someone's Hit Points inside a line, and what became of a spell they held. */
 interface Blow {
@@ -179,7 +205,7 @@ export interface LastingLine extends Blow {
   check?: { personId: number; dice?: readonly number[]; kind?: string };
   /** What a subclass of the world's own did with an attack, and the saving throws it asked of whoever was hit. */
   own?: readonly { done: readonly { save?: unknown }[] }[];
-  rest?: { results?: readonly Blow[] };
+  rest?: { kind?: string; results?: readonly Blow[] };
   /** Who was moved, and beside whom they are now. */
   away?: readonly { personId: number; near?: number }[];
 }
@@ -257,19 +283,45 @@ export const pinned = (on: readonly Given[], personId: number): boolean => on.so
 
 const lifted = (g: Given, x: Lift): boolean => g.personId === x.personId && (x.what === undefined || g.what === x.what) && (x.by === undefined || g.by === x.by) && (x.source === undefined || g.source === x.source);
 
-/** Everything given in a fight that still lasts, the oldest first. */
-export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
+/**
+ * Everything given that still lasts, the oldest first: what a fight's lines gave while that fight is on, and what
+ * lasts by the minute for as long as it does. A mark stands where a new scene began. `hours` says how long after a
+ * time on the story's clock another one is (now, when it is left out), or null when the clock cannot tell; without
+ * it nothing is ended by the clock.
+ */
+export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], hours?: (since: string, at?: string) => number | null): Given[] {
   let on: Kept[] = [];
-  const takers = turnTakers();
+  let takers = turnTakers();
   let round = 1;
   // Without a fight there are no turns for anything to end with: what a line did there is for the story to tell.
   let fighting = false;
   for (const l of lines) {
     if (!l) continue;
+    if (l === "scene" || "newScene" in l) {
+      // A new scene ends whatever fight was on and all Concentration (src/server/rulebook/hold.ts). What lasts by the
+      // minute and is held by nobody goes on: by the story's clock as the scene begins where it tells the hour, and
+      // where it does not, only what lasts longer than an hour. What has ended stays ended, whatever a later clock says.
+      const began = l === "scene" ? "" : l.newScene;
+      on = on.filter((g) => {
+        if (g.minutes === undefined || g.spell !== undefined) return false;
+        const gone = hours && g.since && began ? hours(g.since, began) : null;
+        return gone === null ? g.minutes > 60 : gone * 60 <= g.minutes;
+      });
+      takers = turnTakers();
+      round = 1;
+      fighting = false;
+      continue;
+    }
     const f = l.fight;
-    if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = [];
+    if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = on.filter((g) => g.minutes !== undefined);
     if (f?.type === "start") fighting = true;
     if (f?.type === "end" || (f?.type === "leave" && f.over)) fighting = false;
+    // A rest takes its time for everyone: what lasts no longer than the rest is over with it.
+    const rest = l.rest ? (REST_MINUTES[l.rest.kind ?? ""] ?? 0) : 0;
+    if (rest > 0) {
+      for (const g of on) if (g.minutes !== undefined) g.rested = (g.rested ?? 0) + rest;
+      on = on.filter((g) => g.minutes === undefined || (g.rested ?? 0) < g.minutes);
+    }
     // What something leaves behind as it ends: looked for once the line has ended what it ends.
     const leaving = on.filter((g) => g.after !== undefined);
     // Whoever's turn begins, and the companions who act in it.
@@ -328,7 +380,7 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
     // The same thing given again by the same person with the same means takes the place of the first.
     {
       for (const g of l.gives ?? []) {
-        if (!fighting && !FOR_A_ROLL.has(g.what)) continue;
+        if (!fighting && !FOR_A_ROLL.has(g.what) && g.minutes === undefined) continue;
         const last = on.filter(
           (x) =>
             x.what === g.what &&
@@ -340,7 +392,12 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
     // "While Frightened in this way": what rides on a fright goes with it, however that ended.
     if (on.some((g) => g.what === "one-thing")) on = on.filter((g) => g.what !== "one-thing" || on.some((h) => h.what === "frightened" && h.personId === g.personId && h.by === g.by && h.source === g.source));
   }
-  return on.map(({ begun: _begun, round: _round, ...g }) => g);
+  // And by the story's clock as it stands now, which can move within a scene.
+  const over = (g: Kept): boolean => {
+    const gone = g.minutes !== undefined && hours && g.since ? hours(g.since) : null;
+    return gone !== null && gone * 60 > g.minutes!;
+  };
+  return on.filter((g) => !over(g)).map(({ begun: _begun, round: _round, rested: _rested, ...g }) => g);
 }
 
 /** A saving throw someone has to make again as their turn ends: what a success lifts, and what a failure puts in its place. */
@@ -442,6 +499,11 @@ export function lastingAmount(on: readonly Given[], personId: number, what: "ac"
   return mine.filter((g) => !g.cast).reduce((n, g) => n + (g.amount ?? 0), 0) + [...spells.values()].reduce((n, x) => n + x, 0);
 }
 
+/** The highest base Armor Class, before their Dexterity modifier, that something left gives them with no armor on; 0 with none. */
+export const lastingBase = (on: readonly Given[], personId: number): number => on.reduce((n, g) => (g.what === "ac-base" && g.personId === personId ? Math.max(n, g.amount ?? 0) : n), 0);
+/** The least their Armor Class can be, whatever else it comes to; 0 with none. */
+export const lastingLeast = (on: readonly Given[], personId: number): number => on.reduce((n, g) => (g.what === "ac-least" && g.personId === personId ? Math.max(n, g.amount ?? 0) : n), 0);
+
 const ABILITY_WORDS: Readonly<Record<string, string>> = { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" };
 const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => string>> = {
   ac: (g) => ((g.amount ?? 0) < 0 ? `${g.who} has ${-(g.amount ?? 0)} less Armor Class` : `${g.who} has ${g.amount} more Armor Class`),
@@ -475,6 +537,8 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   "one-thing": (g) => `${g.who} can do only one thing on their turn (move, take an action or take a Bonus Action)`,
   slowed: (g) => `${g.who} takes ${SLOWED_SAVE} off Dexterity saving throws, takes an action or a Bonus Action on their turn and not both, makes one attack with an Attack action, and fails one time in four at a spell that needs gestures`,
   hasted: (g) => `${g.who} has Advantage on Dexterity saving throws, twice their Speed and one action more on their turn, and loses their next turn when it ends`,
+  "ac-base": (g) => `${g.who}, wearing no armor, has a base Armor Class of ${g.amount ?? 0} plus their Dexterity modifier`,
+  "ac-least": (g) => `${g.who} has an Armor Class of at least ${g.amount ?? 0}`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
   turn: "until this turn ends",
@@ -491,6 +555,13 @@ export function givenWords(g: Given): string {
   const what = condition ? `${g.who} is ${condition[0]!.toUpperCase()}${condition.slice(1)}` : WORDS[g.what as Exclude<GivenId, GivenCondition>](g);
   const ends = [g.shows ? "until they attack, do damage or cast a spell" : "", g.hurt ? "until they take damage" : "", g.spell ? `while ${g.spell} is held` : "", g.save ? "with a saving throw to end it as each of their turns ends" : ""].filter(Boolean);
   if (g.escape !== undefined) return `${what} until they get free, against ${g.escape}, or are let go.`;
-  const s = `${what} ${condition === "prone" ? "until their next turn begins" : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
+  const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.minutes !== undefined ? minutesWords(g.minutes) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
   return s[0]!.toUpperCase() + s.slice(1);
+}
+
+/** "for 10 minutes", "for an hour", "for 8 hours". */
+export function minutesWords(minutes: number): string {
+  if (minutes < 60) return `for ${minutes} minutes`;
+  const whole = minutes / 60;
+  return whole === 1 ? "for an hour" : `for ${Number.isInteger(whole) ? whole : whole.toFixed(1)} hours`;
 }

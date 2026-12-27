@@ -167,7 +167,9 @@ export function FightScreen({
   const shown = lines.filter((m) => !onlyPasses(m));
   const stance = stanceOf(lines.map((m) => m.dice));
   /** What a line of this fight left on somebody until a turn comes round. */
-  const lasting = lastingOf(lines.map((m) => m.dice));
+  // What a spell left by the minute comes from the server: it may have been cast before this fight began.
+  const fought = lastingOf(lines.map((m) => m.dice));
+  const lasting = book.lasting ? [...book.lasting, ...fought.filter((g) => g.minutes === undefined)] : fought;
   const held = busy || working !== "";
   const begun = lines[0]?.dice?.fight;
   const why = begun?.type === "start" ? (begun.why ?? "") : "";

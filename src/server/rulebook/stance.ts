@@ -4,11 +4,12 @@
 // because an attack and a spell ask it, and a fight is made of those.
 
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
-import { lastingDice, lastingLean, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
+import { lastingDice, lastingLean, lastingOf, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
 import { leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
 import { limitMissing, limitWhy, turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
-import type { DiceRoll } from "../../shared/types.ts";
-import type { WorldDb } from "../db/worlddb.ts";
+import type { DiceRoll, SceneEventData } from "../../shared/types.ts";
+import { hoursBetween } from "../../shared/time.ts";
+import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { ownAims, ownBeside, ownPlain } from "../../shared/rulebook-subplay.ts";
 import { usesNow } from "./used.ts";
@@ -31,8 +32,34 @@ function fightOf(lines: readonly DiceRoll[]): FightState | null {
   return fight;
 }
 
-/** What the lines of the fight left on people until a turn comes round. */
-export const lastingNow = (world: WorldDb, storyId: number): Given[] => lastingOf(linesNow(world, storyId));
+/**
+ * What the lines of the fight left on people until a turn comes round, and what a line of the story left on them by
+ * the minute: that is read from every scene, since it outlasts the one it was given in.
+ */
+export function lastingNow(world: WorldDb, storyId: number): Given[] {
+  const clock = world.currentScene(storyId)?.storyTime ?? "";
+  const messages = world.listMessages(storyId);
+  let from = 0;
+  for (const [i, m] of messages.entries()) if (m.kind === "scene") from = i;
+  // Of the scenes before this one only the lines that left something by the minute matter, and the rests that wore
+  // it down: the others are not read at all, so a long story costs no more than its last scene. Should one of those
+  // things be ended by what a line does (damage, an attack of theirs), every line after it is read.
+  const lines: (DiceRoll | SceneMark)[] = [];
+  let whole = false;
+  for (const [i, m] of messages.entries()) {
+    if (m.kind === "scene") {
+      // With the story's time as that scene began, which its own line holds.
+      if (lines.length > 0) lines.push({ newScene: parseJson<SceneEventData>(m.data)?.start?.storyTime ?? "" });
+      continue;
+    }
+    if (m.kind !== "dice" || !m.data) continue;
+    if (i < from && !whole && !m.data.includes('"minutes"') && !(lines.length > 0 && m.data.includes('"rest"'))) continue;
+    const d = JSON.parse(m.data) as DiceRoll;
+    if (i < from && (d.gives ?? []).some((g) => g.minutes !== undefined && (g.hurt || g.shows || g.bound || g.save))) whole = true;
+    lines.push(d);
+  }
+  return lastingOf(lines, (since, at) => hoursBetween(since, at ?? clock));
+}
 
 /**
  * The d4s that something left on someone puts on an attack roll or a saving throw of theirs, rolled here: "the target

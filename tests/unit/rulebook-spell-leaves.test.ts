@@ -51,6 +51,8 @@ describe("what the book says of each spell on the list", () => {
       "On a successful save, the spell ends.",
     ],
     Longstrider: ["You touch a creature. The target's Speed increases by 10 feet until the spell ends."],
+    "Mage Armor": ["Until the spell ends, the target's base AC becomes 13 plus its Dexterity modifier.", "The spell ends early if the target dons armor."],
+    Barkskin: ["Until the spell ends, the target's skin assumes a bark-like appearance, and the target has an Armor Class of 17 if its AC is lower than that."],
     "Ray of Sickness": ["On a hit, the target takes 2d8 Poison damage and has the Poisoned condition until the end of your next turn."],
     Shield: ["Until the start of your next turn, you have a +5 bonus to AC"],
     "Shield of Faith": ["A shimmering field surrounds a creature of your choice within range, granting it a +2 bonus to AC for the duration."],
@@ -98,12 +100,19 @@ describe("what the book says of each spell on the list", () => {
     for (const [name, said] of Object.entries(SAID)) for (const s of said) expect(words(name), `${name}: ${s}`).toContain(s);
   });
 
-  it("lasts as long as the spell's Duration: a minute for a spell of up to a minute, the fight for a longer one", () => {
+  it("lasts as long as the spell's Duration: a minute for a spell of up to a minute, and its own minutes for a longer one", () => {
+    // "Concentration, up to 10 minutes", "1 hour", "8 hours", in minutes.
+    const minutesOf = (duration: string): number => {
+      const m = /(\d+) (minute|hour)s?$/.exec(duration) ?? fail(`no time in ${duration}`);
+      return Number(m[1]) * (m[2] === "hour" ? 60 : 1);
+    };
     for (const [name, l] of Object.entries(SPELL_LEAVES)) {
       const duration = entryOf(name).duration;
       for (const leave of [...l.leaves, ...l.leaves.flatMap((x) => x.then ?? [])]) {
         if (leave.until === "minute") expect(duration, name).toMatch(/^(Concentration, up to )?1 minute$/);
-        if (leave.until === "fight") expect(duration, name).toMatch(/(10 minutes|1 hour)$/);
+        // Longer than a minute: it outlasts the fight, and says for how long.
+        if (leave.until === "fight") expect(leave.minutes, name).toBe(minutesOf(duration));
+        if (leave.minutes !== undefined) expect(leave.until, name).toBe("fight");
       }
       // What ends with a turn is said in the spell's own sentence, read above; such a spell is over at once or in a round.
       if (l.leaves.every((x) => x.until !== "minute" && x.until !== "fight") && name !== "Sleep" && name !== "Grease") expect(duration, name).toMatch(/^(Instantaneous|1 round)$/);
