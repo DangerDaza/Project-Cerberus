@@ -248,7 +248,9 @@ export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow
     const a = line?.attack;
     if (!a || !fighting) continue;
     const mine = [...(a.extras ?? []), ...(a.feats ?? [])];
-    if (mine.length > 0) used.set(a.personId, [...(used.get(a.personId) ?? []), ...mine]);
+    // What goes with a companion's attack is its holder's, and it is they who have had it this turn.
+    const whose = line?.own?.find((o) => o.done?.some((d) => a.extras?.includes(d.id)))?.personId ?? a.personId;
+    if (mine.length > 0) used.set(whose, [...(used.get(whose) ?? []), ...mine]);
     if (a.extras?.includes(RECKLESS)) reckless.add(a.personId);
   }
   return { fighting, used: (personId) => used.get(personId) ?? [], casts: (personId) => casts.get(personId) ?? [], reckless };
