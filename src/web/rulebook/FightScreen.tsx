@@ -9,11 +9,12 @@ import { UNARMED, attacksOf, damageWords, howOf, type AttackRequest } from "../.
 import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
+import { QUICK_ATTACK, chainTicks, chainWhy, hasChain, isInvested } from "../../shared/rulebook-familiar.ts";
 import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
 import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
-import { attackCost, cantripCost, feetLeft, isLong, lastStriker, missing, spellCost, strikeAtBlow, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
+import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, spellCost, strikeAtBlow, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
 import { bookCondition, plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
@@ -339,9 +340,16 @@ export function FightScreen({
   const usesOfTurn = (book.uses ?? []).find((u) => u.personId === fight.turn);
   /** Who acts in this turn beside whoever has it, and why they cannot strike now, if they cannot: a strike left, or a word of their holder's that is still to be had. */
   const orders = strikeOrders(classStateOf(sheet)).flatMap((o) => usesOfTurn?.actions.filter((a) => a.id === o.action) ?? []);
-  const pets = ledBy(fight, fight.turn)
-    .filter((f) => up(f.personId))
-    .map((f) => ({ f, sheet: book.sheets[f.personId] ?? plainSheet(), left: leftOf(f.personId), why: leftOf(f.personId).strikes > 0 || orders.some((a) => a.why === "") ? "" : (orders[0]?.why ?? "Nothing tells it to strike.") }));
+  // A Warlock's familiar attacks in their turn, in place of one of their attacks or for their Bonus Action
+  // (src/shared/rulebook-familiar.ts, docs/rulebook.md R92). Anyone else's familiar is not offered: it makes no attack.
+  const served = hasChain(classStateOf(sheet)) ? fight.fighters.find((f) => book.sheets[f.personId]?.familiar?.of === fight.turn && up(f.personId)) : undefined;
+  const invested = !!served && isInvested(classStateOf(sheet), book.sheets[served.personId]?.familiar);
+  const pets = [
+    ...ledBy(fight, fight.turn)
+      .filter((f) => up(f.personId))
+      .map((f) => ({ f, sheet: book.sheets[f.personId] ?? plainSheet(), left: leftOf(f.personId), chain: false, why: leftOf(f.personId).strikes > 0 || orders.some((a) => a.why === "") ? "" : (orders[0]?.why ?? "Nothing tells it to strike.") })),
+    ...(served ? [{ f: served, sheet: book.sheets[served.personId] ?? plainSheet(), left: leftOf(served.personId), chain: true, why: chainWhy(left, leftOf(served.personId), { name: served.name, holder: nameOf(fight.turn), invested, attacks: Math.max(1, ...attacks.map((a) => attacksWith(sheet, a))) }) }] : []),
+  ];
   const ready = pets.filter((p) => p.why === "");
   const pet = ready.find((p) => p.f.personId === petId) ?? (strikes.length === 0 ? ready[0] : undefined);
   const armed = pet ? attacksOf(pet.sheet) : strikes;
@@ -354,8 +362,10 @@ export function FightScreen({
   /** Cleave gives one attack more, and never at who was just hit. */
   const reaches = (a: (typeof attacks)[number], target: number): boolean => !!pet || !("problem" in attackCost(left, true, sheet, a, target));
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
-  const ofOwn = ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [], opening: fight.round === 1, held: caster?.holding ?? "", ...(pet ? { companion: true } : {}) }).filter((t) => !isAnswer(t.when));
-  const ticks = [...(pet ? [] : strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, ...casterScene(caster), gifts: giftsLeft(usesOfTurn) })), ...ofOwn];
+  // What goes with a familiar's attack is the Warlock's to tick, and nothing of their class's own goes with it.
+  const ofOwn = pet?.chain ? [] : ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [], opening: fight.round === 1, held: caster?.holding ?? "", ...(pet ? { companion: true } : {}) }).filter((t) => !isAnswer(t.when));
+  const ofChain = pet?.chain ? chainTicks(classStateOf(sheet), pet.sheet.familiar, { fighting: true, bonus: left.bonus, attack: (left.attacks > 0 || left.actions > 0) && pet.left.reaction, kinds: attack.damage.map((d) => d.kind) }) : [];
+  const ticks = [...(pet ? [] : strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, ...casterScene(caster), gifts: giftsLeft(usesOfTurn) })), ...ofOwn, ...ofChain];
   const ticked = ticks.filter((t) => extras[t.id] ?? t.start);
   const kindOf = (t: { id: string; kinds?: readonly string[] }): string => kinds[t.id] ?? t.kinds?.[0] ?? "";
   const swings = ofOwn.some((t) => t.second && ticked.includes(t));
@@ -741,10 +751,10 @@ export function FightScreen({
           {(grabbing ? [] : ticks).map((t) => (
             <button key={t.id} type="button" className="fight-choice" title={t.says} aria-pressed={ticked.includes(t)} onClick={() => setExtras({ ...extras, [t.id]: !(extras[t.id] ?? t.start) })}>
               <b>{t.name}</b>
-              <span>{t.kinds ? kindOf(t) : t.id === gift?.id ? "From the giants" : t.id.startsWith(OWN) ? "From their subclass" : "From their class"}</span>
+              <span>{t.kinds ? kindOf(t) : t.id === QUICK_ATTACK ? "For their Bonus Action" : t.id === gift?.id ? "From the giants" : t.id.startsWith(OWN) ? "From their subclass" : "From their class"}</span>
             </button>
           ))}
-          {ofOwn
+          {(grabbing ? [] : ticks)
             .filter((t) => t.kinds && ticked.includes(t))
             .map((t) => (
               <select key={t.id} aria-label={`${t.name}: the damage`} value={kindOf(t)} onChange={(e) => setKinds({ ...kinds, [t.id]: e.target.value })}>

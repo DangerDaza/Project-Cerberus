@@ -66,8 +66,8 @@ describe("the book's words", () => {
     expect(hasChain(plainWarlock)).toBe(false);
     expect(hasChain({ cls: "class:wizard", picks: { invocations: ["pact-of-the-chain"] } })).toBe(false);
     // What the sheet says of it: the familiar comes by the app, and its attack is the one thing left to the player.
-    expect(INVOCATIONS.find((i) => i.id === "pact-of-the-chain")!.does).toBe("Find Familiar as a Magic action without a spell slot, with special forms to choose from at its casting. The familiar's attack in place of one of theirs is still theirs to play.");
-    expect(CLASS_NOTES.warlock.own.find((f) => f.name === "Eldritch Invocations")!.does).toContain("Pact of the Chain's familiar comes with the casting of Find Familiar, in the form chosen there.");
+    expect(INVOCATIONS.find((i) => i.id === "pact-of-the-chain")!.does).toBe("Find Familiar as a Magic action without a spell slot, with special forms to choose from at its casting. In their turn the familiar makes one attack in place of one of theirs, with its Reaction.");
+    expect(CLASS_NOTES.warlock.own.find((f) => f.name === "Eldritch Invocations")!.does).toContain("Pact of the Chain's familiar comes with the casting of Find Familiar, in the form chosen there, and its attack is offered in their turn in a fight");
     expect(hasChain(null)).toBe(false);
     expect(familiarForms(chained).map((f) => f.name)).toEqual([...FAMILIAR_FORMS, ...CHAIN_FORMS].map((f) => f.name));
     expect(familiarForms(null)).toEqual([...FAMILIAR_FORMS]);

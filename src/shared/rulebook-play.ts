@@ -226,6 +226,11 @@ export interface FamiliarOf {
   form: string;
   /** Called with a Druid's Wild Companion: it "disappears when you finish a Long Rest". */
   fey?: true;
+  /**
+   * Called by a Warlock who had Investment of the Chain Master at that casting: "When you cast Find Familiar, you
+   * infuse the summoned familiar with a measure of your eldritch power" (docs/rulebook.md R92).
+   */
+  invested?: true;
 }
 
 export interface Sheet {

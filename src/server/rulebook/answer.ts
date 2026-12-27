@@ -17,6 +17,7 @@ import { standingOf, vitalsOf } from "../../shared/rulebook-full.ts";
 import { OWN, ownAnswerUses } from "../../shared/rulebook-subplay.ts";
 import { bardicDie, classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
 import { abilityModifier, bookCondition, signed } from "../../shared/rulebook-play.ts";
+import { CHAIN_RESISTANCE } from "../../shared/rulebook-familiar.ts";
 import { FROM_HIDING } from "../../shared/rulebook-tell.ts";
 import { missing, spellCost } from "../../shared/rulebook-turn.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
@@ -27,7 +28,7 @@ import { attackWith } from "./attack.ts";
 import { castSpell, castingView } from "./cast.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull } from "./full.ts";
-import { countedConditions, sheetOf } from "./light.ts";
+import { countedConditions, familiarLinks, sheetOf } from "./light.ts";
 import { turnLeftNow } from "./stance.ts";
 import { playViewUses, useFeature, usesView } from "./uses.ts";
 
@@ -105,6 +106,13 @@ export function answersNow(world: WorldDb, storyId: number): AnswerOffer | null 
     if (can(target.personId, "storms-thunder") && usable(world, storyId, target.personId)) {
       answers.push({ id: "storms-thunder", personId: target.personId, who: target.name, name: "Storm's Thunder", would: `The hit stands, and ${attacker.name} takes 1d8 Thunder damage.` });
     }
+  }
+  // A Warlock's Investment of the Chain Master, for their familiar: "When the familiar takes damage, you can take a
+  // Reaction to grant it Resistance against that damage." The hit may have sent it away: answered, it is made again.
+  const serves = familiarLinks(world).get(target.personId);
+  const holder = serves && fight.fighters.find((f) => f.personId === serves.of);
+  if (holder && holder.side === target.side && dealt > 0 && free(holder.personId) && usable(world, storyId, holder.personId) && can(holder.personId, CHAIN_RESISTANCE)) {
+    answers.push({ id: CHAIN_RESISTANCE, personId: holder.personId, who: holder.name, name: "Investment of the Chain Master", would: `${target.name} would have Resistance against its ${dealt} damage, which halves it.` });
   }
   // A Bard's Cutting Words, for anyone on their side who sees it land.
   for (const f of fight.fighters) {

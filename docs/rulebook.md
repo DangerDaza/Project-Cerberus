@@ -2199,6 +2199,51 @@ What people carry, fights with company, and ending a scene (R45, R46):
     Warlock's and Investment of the Chain Master (R92); the Help action
     and a touch spell delivered by the familiar; sending it away and
     calling it back as a Magic action; and seeing through its eyes.
+486. A Chain Warlock's familiar attacks in the Warlock's turn and is paid
+    for there (R92): one attack of their Attack action, and the
+    familiar's own Reaction. When the action is not begun, the familiar's
+    attack begins it, and it holds as many attacks as the Warlock's best
+    attack gives them. It is never an Opportunity Attack or a blow struck
+    back. Outside a fight, or when the Warlock is in none, nothing is
+    counted, as for any attack. The Warlock must be in the scene, on
+    their feet and able to act.
+487. Giving up an attack or making a Quick Attack is the Warlock's to
+    choose, so it is a tick beside the familiar's attack, ticked from
+    the start when no attack is left to give up. "take the Attack
+    action" is one attack: a stat block's Multiattack is an action of its
+    own. Both ways can be used in one turn, since one takes the
+    familiar's Reaction and the other the Warlock's Bonus Action.
+488. What Investment of the Chain Master gives is held to a familiar
+    called with it: "When you cast *Find Familiar*, you infuse the
+    summoned familiar". The familiar's sheet says whether its casting did. One
+    called before the invocation was chosen is told to be cast again,
+    which for this Warlock is a Magic action with no spell slot. A
+    Warlock who no longer has the invocation gives none of it.
+489. Necrotic or Radiant is a tick with the type to choose. It turns each
+    Bludgeoning, Piercing or Slashing part of the attack and leaves the
+    rest (an Imp's Poison stays Poison). The fight's screen offers it.
+    The Attack screen outside a fight does not offer it yet, though the
+    request takes it there too.
+490. The Warlock's Reaction for their familiar is offered where a
+    Reaction that answers a hit is: an enemy's hit on the familiar in a
+    fight waits, and answered, the same attack is made again with the
+    same dice and Resistance against its damage. A Resistance the form
+    has already is not had twice, and an Immunity stands. For damage
+    from anything else, a button under Features asks the damage taken
+    and gives half of it back.
+491. "Your Save DC" changes no number the app rolls: no attack on the
+    sheet of any form asks for a saving throw, and a stat block's action
+    that is a saving throw and no attack (a Pseudodragon's Sting) is not
+    played by the app for a familiar. It is the player's to use when
+    they play such an action by hand.
+492. "Aerial or Aquatic" changes no number either: a sheet has one Speed,
+    the walking one, and the app has no flying or swimming. It stays a
+    line the player writes.
+493. The familiar's attack is one of the attacks its sheet lists, the
+    damage of an Unarmed Strike among them. A hold or a shove in place
+    of that damage is still refused for every familiar. A Warlock whose
+    turn the app plays for them does not give an attack up for their
+    familiar.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -5768,6 +5813,81 @@ and back with the next casting, Wild Companion both ways and its leaving
 with a Long Rest) and `tests/e2e/13-rulebook-familiar.spec.ts`.
 
 Still the player's: the familiar's attack for a Warlock with Pact of the
-Chain and Investment of the Chain Master (R92 is to play them), its Help
+Chain and Investment of the Chain Master (played since R92), its Help
 action, a touch spell cast through it, and sending it away for a while
 (pick 485).
+
+## R92. A Warlock's familiar that attacks
+
+R91 made a familiar a person of the scene that never attacks, and left the
+one familiar that can to the player: Pact of the Chain's note ended "Still
+yours to play: that familiar's attack in place of one of theirs." The
+owner: "we start with the rules as rigid as possible then make them lose
+not the other way around". Picks 486 to 493. Full worlds only; no new table
+and no new kind of line.
+
+**The attack** (`chainCost` in `src/shared/rulebook-familiar.ts`, `chainOf`
+and `makeAttack` in `src/server/rulebook/attack.ts`, `turnsLeft` in
+`src/shared/rulebook-turn.ts`). "Additionally, when you take the Attack
+action, you can forgo one of your own attacks to allow your familiar to
+make one attack of its own with its Reaction." A familiar still makes no
+attack for anyone else. For a Warlock with Pact of the Chain it attacks
+with what its form's stat block gives, in the Warlock's own turn, and the
+line is charged to the Warlock: its `spends` names them, costs one attack
+of their Attack action, and carries `to: { personId, reaction: true }`,
+which takes the familiar's Reaction and nothing else of its turn. The line
+says "Pact of the Chain: Sam Calloway's familiar attacks in place of one of
+Sam Calloway's attacks, with its Reaction." With no attack left, or with
+the familiar's Reaction used, it is refused in words ("There is no attack
+left in Sam Calloway's turn to give up for it."), and in any other turn
+("Sam Calloway's familiar attacks only in Sam Calloway's own turn, in place
+of one of their attacks."). What the Warlock attacked last, and what they
+have loaded, is not changed by an attack that was not theirs.
+
+**Investment of the Chain Master** (`hasInvestment`, `isInvested`,
+`chainTicks` and `chainKind` in `src/shared/rulebook-familiar.ts`). "When
+you cast *Find Familiar*, you infuse the summoned familiar with a measure of
+your eldritch power, granting the creature the following benefits." The
+casting writes `invested` on the familiar's sheet when its Warlock has the
+invocation then, and each benefit asks for both: the mark, and the
+invocation still chosen.
+
+- "As a Bonus Action, you can command the familiar to take the Attack
+  action." The tick "Quick Attack" beside the familiar's attack: the line
+  costs the Warlock's Bonus Action and none of their attacks, and says
+  "Quick Attack: Sam Calloway's familiar attacks on Sam Calloway's word, for
+  their Bonus Action."
+- "Whenever the familiar deals Bludgeoning, Piercing, or Slashing damage,
+  you can make it deal Necrotic or Radiant damage instead." The tick
+  "Necrotic or Radiant" with the type to choose; the line says "Investment
+  of the Chain Master: its damage is dealt as Radiant."
+- "When the familiar takes damage, you can take a Reaction to grant it
+  Resistance against that damage." The use `chain-resistance` in
+  `src/shared/rulebook-classes.ts`, offered by `answersNow` in
+  `src/server/rulebook/answer.ts` when an enemy's hit on the familiar waits
+  in a fight. Answered, the attack is made again with the same dice and
+  `resist` in its answer, which `struck` in `attack.ts` reads as Resistance
+  to each type of that damage. By hand under Features it asks the damage
+  taken and gives half back.
+- "If the familiar forces a creature to make a saving throw, it uses your
+  spell save DC." and "The familiar gains either a Fly Speed or a Swim Speed
+  (your choice) of 40 feet." change no number the app rolls (picks 491 and
+  492).
+
+**The fight's screen** (`src/web/rulebook/FightScreen.tsx`). In the turn of
+a Warlock with Pact of the Chain, the familiar's attacks are listed under
+"With what" after their own, as a companion's are, with the two ticks when
+the familiar has them. They are greyed with the reason when neither way of
+paying is open.
+
+Held against the book by `tests/unit/rulebook-chain.test.ts` (each sentence
+quoted here; what the attack costs and whom; the turn's count; the ticks;
+and in a story the attack outside a fight, charged in a fight and refused
+past it, refused when the Warlock is down, a Quick Attack and both ways in
+one turn, the damage turned, the benefits held to a familiar called with
+the invocation, the Reaction offered and the blow halved, and half given
+back by hand) and `tests/e2e/13-rulebook-chain.spec.ts`.
+
+Still the player's: "Your Save DC" and "Aerial or Aquatic" (picks 491 and
+492), the familiar's Help action, a touch spell cast through it, and
+sending it away for a while.

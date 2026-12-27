@@ -33,7 +33,7 @@ import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone
 import { ownForms, ownFormSpells, type OwnSubclass } from "./rulebook-subclass.ts";
 import { OWN, ownActions, ownResources, ownStates } from "./rulebook-subplay.ts";
 import { formsKnown, shapeHours } from "./rulebook-shape.ts";
-import { FAMILIAR_FORMS } from "./rulebook-familiar.ts";
+import { CHAIN_RESISTANCE, FAMILIAR_FORMS, castAgain, chainGuards, hasInvestment } from "./rulebook-familiar.ts";
 
 export { CLASS_KEYS, type ClassKey };
 
@@ -303,7 +303,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   warlock: {
     own: [
-      n(1, "Eldritch Invocations", ["choice", "roll", "yours"], "One at first, three from level 2 and five from level 5, chosen in the steps from those their level allows. What each gives is written on the sheet; a spell it lets them cast without a slot is put among their spells. Pact of the Blade asks for the pact weapon and writes its attack, Pact of the Tome asks for the cantrips and rituals of the Book of Shadows, Lessons of the First Ones asks for its Origin feat, Eldritch Mind's Advantage is given by the app, Eldritch Smite is a tick beside an attack with the pact weapon, and Repelling Blast drives back whoever its cantrip hits. Pact of the Chain's familiar comes with the casting of Find Familiar, in the form chosen there. Still yours to play: that familiar's attack in place of one of theirs."),
+      n(1, "Eldritch Invocations", ["choice", "roll", "yours"], "One at first, three from level 2 and five from level 5, chosen in the steps from those their level allows. What each gives is written on the sheet; a spell it lets them cast without a slot is put among their spells. Pact of the Blade asks for the pact weapon and writes its attack, Pact of the Tome asks for the cantrips and rituals of the Book of Shadows, Lessons of the First Ones asks for its Origin feat, Eldritch Mind's Advantage is given by the app, Eldritch Smite is a tick beside an attack with the pact weapon, and Repelling Blast drives back whoever its cantrip hits. Pact of the Chain's familiar comes with the casting of Find Familiar, in the form chosen there, and its attack is offered in their turn in a fight, in place of one of theirs; Investment of the Chain Master's Quick Attack and its Necrotic or Radiant damage are ticks beside that attack, and its Resistance is offered when the familiar is hit. Still yours to play: Lifedrinker and Gift of the Protectors, which come at level 9."),
       n(1, "Pact Magic", ["spells", "choice"], "Cantrips, prepared spells and Pact Magic slots by the Warlock's table, chosen in the steps from the Warlock's own list. Charisma casts them, every slot is of one level, and they come back with a Short or a Long Rest. One prepared spell and one cantrip can be replaced when they gain a level."),
       n(2, "Magical Cunning", ["counted"], "Once before a Long Rest: under Features, half their Pact Magic slots, rounded up, come back."),
       subclassNote("Warlock", "Fiend Patron"),
@@ -963,7 +963,7 @@ export interface UseRoll {
   /** What it did to Hit Points, person by person. `held`: what became of a spell they were concentrating on. */
   results?: { book: BookEvent; stood: Stood; held?: Held }[];
   /** What it did to the hit it answered, which the attack made again carries out. */
-  answer?: Pick<HitAnswer, "halve" | "less" | "off">;
+  answer?: Pick<HitAnswer, "halve" | "less" | "off" | "resist">;
   /** It answered the last blow they took: one Reaction for one blow. */
   answered?: true;
   /** Whose blow it answered, when it was somebody else's. */
@@ -1132,6 +1132,8 @@ export interface UseNow {
   fight?: { moved: boolean; covered: boolean; mine: boolean; done?: TurnDone };
   /** The companion of theirs that is in the scene: a subclass of the world's own gave it to them. */
   companion?: { personId: number; name: string; id: string; up: boolean; dead: boolean; /** What it did this turn already: what it was told to do, and what it did with its Bonus Action. */ told: boolean; quick: boolean; /** Whoever it is up against in the fight that is on: it helps none of them. */ foes: readonly number[] };
+  /** Their familiar, wherever it is: a Warlock's Investment of the Chain Master answers what hurts it. `here`: it is in the scene now. */
+  familiar?: { personId: number; name: string; here: boolean; invested: boolean };
   /** The app holds the hit this answers, and makes the attack again with the answer in it (src/shared/rulebook-answers.ts): nothing is typed in and nothing is given back here. */
   answering?: true;
   /**
@@ -1265,7 +1267,7 @@ export interface UseOutcome {
   /** The conditions it takes off someone: what a line of the fight left, and a card that says the same. */
   lifts?: { target: number; what: GivenId[] }[];
   /** What it does to the hit it answers, when the app holds that hit. */
-  answer?: Pick<HitAnswer, "halve" | "less" | "off">;
+  answer?: Pick<HitAnswer, "halve" | "less" | "off" | "resist">;
   /** The line as the narrator reads it. What it did to Hit Points and how saving throws came out follow it. */
   line: string;
   notes: string[];
@@ -2168,6 +2170,28 @@ const ACTIONS: readonly ActionDef[] = [
     has: subOf("warlock"),
     says: (s, L) => `When they bring an enemy to 0 Hit Points, or someone does within 10 feet of them: they gain ${Math.max(1, mod(s, "cha") + L)} Temporary Hit Points.`,
     run: ({ s, now, L }) => ({ effects: [{ type: "temp", target: now.personId, amount: Math.max(1, mod(s, "cha") + L) }], line: `As the enemy falls, ${now.who}'s patron rewards them (Dark One's Blessing).` }),
+  },
+  {
+    // classes/warlock/eldritch-invocation-options/investment-of-the-chain-master: "Resistance. When the familiar takes
+    // damage, you can take a Reaction to grant it Resistance against that damage."
+    id: CHAIN_RESISTANCE,
+    name: "Investment of the Chain Master",
+    feature: "Eldritch Invocations",
+    has: (s) => hasInvestment(s),
+    says: () => "A Reaction when their familiar takes damage: it has Resistance to that damage, so half of it is given back.",
+    asks: () => [{ kind: "amount", label: "The damage it took", min: 1, max: 999, start: 1 }],
+    blocked: (_s, now) => (!now.familiar ? "They have no familiar." : now.familiar.invested ? "" : castAgain(now.who, now.familiar.name)),
+    run: ({ now, input }) => {
+      const it = now.familiar;
+      if (!it) return { problem: "They have no familiar." };
+      if (!it.invested) return { problem: castAgain(now.who, it.name) };
+      if (now.answering) return { answer: { resist: true }, line: chainGuards(now.who, it.name), notes: ["It has Resistance to the attack's damage."] };
+      if (!it.here) return { problem: `${it.name} is not here.` };
+      const hit = input.amount ?? 0;
+      if (!(hit >= 1)) return { problem: "Say how much damage it took." };
+      const off = hit - Math.floor(hit / 2);
+      return { effects: [{ type: "back", target: it.personId, amount: off }], line: chainGuards(now.who, it.name), notes: [`Half of the ${hit} damage, rounded down, stands: ${off} is given back.`] };
+    },
   },
   // ---- Wizard
   {
