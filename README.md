@@ -1892,7 +1892,12 @@ be Frightened, nor Charmed with the Oath of Devotion, while their aura is
 up. Such a card is not given them, a spell or a feature in a fight does
 not leave it on them, and one they carry all the same counts for no roll
 and is not told to the narrator. A Monk of level 10 ends Charmed,
-Frightened or Poisoned on themself as each of their turns ends. A feature
+Frightened or Poisoned on themself as each of their turns ends. A
+Paladin's aura reaches their allies: under Features the player ticks who
+stands in it, and from then on the app adds the Paladin's Charisma
+modifier to every saving throw it rolls for them, a Death Saving Throw
+among them, and their fear (and a charm, with the Oath of Devotion) does
+not count while they stand there. A feature
 that a
 fight's turn plays (Extra Attack, Action Surge, the Unarmed Strike of
 Martial Arts, Fast Hands) is marked "In a fight's turn" on the sheet. A

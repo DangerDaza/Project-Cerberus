@@ -35,7 +35,8 @@ import { OWN, ownActions, ownResources, ownStates } from "./rulebook-subplay.ts"
 import { formsKnown, shapeHours } from "./rulebook-shape.ts";
 import { CHAIN_RESISTANCE, FAMILIAR_FORMS, castAgain, chainGuards, hasInvestment } from "./rulebook-familiar.ts";
 import { PAGE, PAGE_ERASE, PAGE_WRITE, cannotWrite, hasPage, pageErased, pageGuards, pageRoom, pageWrote, type PageChange } from "./rulebook-page.ts";
-import { RESTORES, SELF_RESTORATION, SELF_RESTORATION_LEVEL, cardName, ragesMindless, restorable, type Restored } from "./rulebook-proof.ts";
+import { AURA_OF_COURAGE_LEVEL, AURA_OF_DEVOTION_LEVEL, RESTORES, SELF_RESTORATION, SELF_RESTORATION_LEVEL, cardName, ragesMindless, restorable, type Restored } from "./rulebook-proof.ts";
+import { AURA, AURA_CLEAR, AURA_LEVEL, auraBonus, auraFeet, listed } from "./rulebook-aura.ts";
 
 export { CLASS_KEYS, type ClassKey };
 
@@ -440,16 +441,16 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
   },
   paladin: {
     own: [
-      n(6, "Aura of Protection", ["roll", "yours"], "Their Charisma modifier, at least 1, on their own saving throws, in every roll the app makes for them, unless Incapacitated. Allies within 10 feet add it too: that is yours to add when one of them rolls."),
+      n(6, "Aura of Protection", ["roll"], "Their Charisma modifier, at least 1, on their own saving throws, in every roll the app makes for them, unless Incapacitated. Their allies within 10 feet add it too: under Features, say who stands in the aura, and the app adds it to every saving throw it rolls for them, a Death Saving Throw among them, until that is said anew or the scene ends."),
       n(9, "Abjure Foes", ["counted"], "Spends a use of Channel Divinity under Features: as many creatures as their Charisma modifier, at least one, each make a Wisdom saving throw against their spell save DC, rolled by the app. One that fails is Frightened for a minute or until it takes damage, and can only move, act or take a Bonus Action on its turn."),
-      n(10, "Aura of Courage", ["roll", "yours"], "They cannot be Frightened unless they are Incapacitated: that card is not given them, and one they have does not count. Their allies in the aura cannot be either: leave that card off them while they are in it."),
+      n(10, "Aura of Courage", ["roll"], "They cannot be Frightened unless they are Incapacitated: that card is not given them, and one they have does not count. Nor can the allies said to stand in their aura: a Frightened card of theirs does not count while they stand there, and a spell or a feature leaves none on them."),
       n(11, "Radiant Strikes", ["roll"], "A hit with a Melee weapon or an Unarmed Strike deals 1d8 more Radiant damage: a tick on the attack, ticked from the start for an attack made hand to hand."),
       n(14, "Restoring Touch", ["counted"], "With Lay On Hands, 5 Hit Points of the pool for each also end Blinded, Charmed, Deafened, Frightened, Paralyzed or Stunned on the creature touched: under Features. The app takes off those they have, in that order, as many as are asked for."),
-      n(18, "Aura Expansion", ["story"], "The Aura of Protection reaches 30 feet. For the story, and for what you add to an ally's roll."),
+      n(18, "Aura Expansion", ["story"], "The Aura of Protection reaches 30 feet: that is how far off an ally can be said to stand in it."),
       epicBoon,
     ],
     sub: [
-      n(7, "Aura of Devotion", ["roll", "yours"], "They cannot be Charmed unless they are Incapacitated: that card is not given them, and one they have does not count. Their allies in the aura cannot be either: leave that card off them while they are in it."),
+      n(7, "Aura of Devotion", ["roll"], "They cannot be Charmed unless they are Incapacitated: that card is not given them, and one they have does not count. Nor can the allies said to stand in their aura: a Charmed card of theirs does not count while they stand there, and a spell or a feature leaves none on them."),
       n(15, "Smite of Protection", ["yours"], "After they cast Divine Smite, they and their allies in the aura are behind Half Cover until the start of their next turn: choose Half Cover on attacks made against them."),
       n(20, "Holy Nimbus", ["counted", "yours"], "Once before a Long Rest, or again for a level 5 spell slot: under Features, for ten minutes. An enemy that starts its turn in the aura takes Radiant damage equal to their Charisma modifier plus their Proficiency Bonus, dealt there by the app. Advantage on a saving throw a Fiend or an Undead forces on them is yours to tick."),
     ],
@@ -971,6 +972,8 @@ export interface UseRoll {
   hitDice?: number;
   /** A name written on the page of their Book of Shadows, or erased from it. Who is on the page is read back from these (rulebook-page.ts). */
   page?: PageChange;
+  /** Who is said to stand in their Aura of Protection from now on, all of them: the newest saying of a scene is how things stand (rulebook-aura.ts). */
+  aura?: number[];
   /** What it did to the hit it answered, which the attack made again carries out. */
   answer?: Pick<HitAnswer, "halve" | "less" | "off" | "resist">;
   /** It answered the last blow they took: one Reaction for one blow. */
@@ -1145,6 +1148,10 @@ export interface UseNow {
   familiar?: { personId: number; name: string; here: boolean; invested: boolean };
   /** The names on the page of their Book of Shadows, in the order they were written: a Warlock's Gift of the Protectors. */
   page?: readonly { personId: number; name: string }[];
+  /** Who is said to stand in their Aura of Protection, besides themself: a Paladin's. */
+  aura?: readonly { personId: number; name: string }[];
+  /** In a fight that is on, who fights on the other side from them. */
+  foes?: readonly number[];
   /** The app holds the hit this answers, and makes the attack again with the answer in it (src/shared/rulebook-answers.ts): nothing is typed in and nothing is given back here. */
   answering?: true;
   /**
@@ -1277,6 +1284,8 @@ export interface UseOutcome {
   acts?: number;
   /** A name written on the page of their Book of Shadows, or erased from it. */
   page?: PageChange;
+  /** Who stands in their Aura of Protection from now on, besides themself: all of them, or nobody. */
+  aura?: number[];
   /** What it leaves on someone with no roll to avoid it, while a fight is on. */
   gives?: { target: number; leaves: readonly Leaves[] }[];
   /** The conditions it takes off someone: what a line of the fight left, and a card that says the same. */
@@ -1315,6 +1324,11 @@ const rollMany = (roll: (sides: number) => number, count: number, sides: number)
 const diceWords = (dice: readonly number[], sides: number, plus = 0): string =>
   `${dice.length}d${sides}${plus === 0 ? "" : ` ${signed(plus)}`}: ${dice.join(" + ")}${plus === 0 ? "" : ` ${signed(plus)}`}${dice.length > 1 || plus !== 0 ? ` = ${sumOf(dice) + plus}` : ""}`;
 const personOf = (now: UseNow, id: number | undefined): UsePerson | undefined => now.people.find((p) => p.personId === id);
+/** What a Paladin's aura keeps off those who stand in it, as the end of a sentence: Aura of Courage, and an Oath of Devotion's Aura of Devotion. */
+const auraKept = (s: ClassState, L: number, lead: string): string => {
+  const off = [...(classKeyOf(s.cls) === "paladin" && hasSub(s) && L >= AURA_OF_DEVOTION_LEVEL ? ["Charmed"] : []), ...(L >= AURA_OF_COURAGE_LEVEL ? ["Frightened"] : [])];
+  return off.length === 0 ? "" : `${lead}while they stand there they cannot be ${off.join(" or ")}`;
+};
 
 /** In a fight, the one their latest hit of this turn that fits landed on, if they still stand: who a feature that follows a hit starts on. */
 const firstHit = (now: UseNow, fits: (h: HitDone) => boolean): { first?: number } => {
@@ -2115,6 +2129,44 @@ const ACTIONS: readonly ActionDef[] = [
     says: () => "The weapon's light goes out, with no action.",
     blocked: (_s, now) => (now.on.includes("sacred-weapon") ? "" : "No weapon of theirs is imbued."),
     run: ({ now }) => ({ off: "sacred-weapon", line: `The holy light on ${now.who}'s weapon goes out.` }),
+  },
+  {
+    // classes/paladin/paladin-class-features/level-6-aura-of-protection: "You and your allies in the aura gain a bonus
+    // to saving throws equal to your Charisma modifier (minimum bonus of +1)." The app has no map, so who is in it is
+    // said here, and the app does the rest from what was last said (rulebook-aura.ts).
+    id: AURA,
+    name: "Aura of Protection: who stands in it",
+    feature: "Aura of Protection",
+    has: is("paladin", AURA_LEVEL),
+    still: true,
+    says: (s, L) => `No action, and at any time: tick the allies who stand within ${auraFeet(L)} feet of them. From then on the app adds ${signed(auraBonus(s.scores.cha))} to every saving throw it rolls for each of them${auraKept(s, L, ", and ")}. It stands until it is said anew or the scene ends.`,
+    asks: () => [{ kind: "targets", label: "Who stands in it" }],
+    run: ({ s, now, input, L }) => {
+      const picked = [...new Set(input.targets ?? [])].filter((id) => id !== now.personId).map((id) => personOf(now, id));
+      if (picked.length === 0 || picked.some((p) => !p)) return { problem: "Tick who stands in it: people in the scene, other than themself." };
+      const people = picked.flatMap((p) => (p ? [p] : []));
+      const dead = people.find((p) => p.dead);
+      if (dead) return { problem: `${dead.name} is dead, and the aura does nothing for them.` };
+      const foe = people.find((p) => now.foes?.includes(p.personId));
+      if (foe) return { problem: `${foe.name} fights against them, and the aura is for their allies.` };
+      const names = listed(people.map((p) => p.name));
+      const before = listed((now.aura ?? []).filter((a) => !people.some((p) => p.personId === a.personId)).map((a) => a.name));
+      return {
+        aura: people.map((p) => p.personId),
+        line: `${names} ${people.length === 1 ? "stands" : "stand"} within ${auraFeet(L)} feet of ${now.who}, in their Aura of Protection${before ? `. ${before} no longer ${before.includes(" and ") ? "do" : "does"}` : ""}.`,
+        notes: [`${people.length === 1 ? "They add" : "Each adds"} ${signed(auraBonus(s.scores.cha))} to every saving throw the app rolls for them, a Death Saving Throw among them${auraKept(s, L, ", and ")}. The aura is out while ${now.who} has the Incapacitated condition or is down.`],
+      };
+    },
+  },
+  {
+    id: AURA_CLEAR,
+    name: "Aura of Protection: nobody stands in it",
+    feature: "Aura of Protection",
+    has: is("paladin", AURA_LEVEL),
+    still: true,
+    says: () => "No action, and at any time: nobody but themself stands in their aura any more.",
+    blocked: (_s, now) => ((now.aura?.length ?? 0) > 0 ? "" : "Nobody is said to stand in it."),
+    run: ({ now }) => ({ aura: [], line: `Nobody but ${now.who} stands in their Aura of Protection now.`, notes: [] }),
   },
   // ---- Rogue
   {

@@ -13,6 +13,8 @@ import { standingIn } from "./full.ts";
 import { heldNow } from "./hold.ts";
 import { allConditions, getSetting, sheetOf } from "./light.ts";
 import { usesNow } from "./used.ts";
+import { auraProof } from "../../shared/rulebook-aura.ts";
+import { aurasNow } from "./aura.ts";
 
 /**
  * Everything someone is proof against in a story now. `raw` is every condition on them, by its card's name, before
@@ -22,6 +24,10 @@ export function proofNow(world: WorldDb, storyId: number, personId: number, raw:
   if (getSetting(world).mode !== "full") return [];
   // Heroism: "immune to the Frightened condition" for as long as it is held on them. The card waits it out.
   const out: Proof[] = heldProof(heldNow(world, storyId), personId).map((key) => ({ key, by: "Heroism", when: "while the spell is held on them", own: false }));
+  // Aura of Courage, Aura of Devotion: "You and your allies have Immunity ... while in your Aura of Protection." The
+  // Paladin's own is their class's, below; this is for whoever is said to stand in it. Theirs waits too: "If a
+  // Frightened ally enters the aura, that condition has no effect on that ally while there."
+  out.push(...auraProof(aurasNow(world, storyId), personId));
   const cls = classStateOf(sheetOf(world, personId));
   if (!cls) return out;
   // Asked only of those it can matter to: each reads the story's lines.

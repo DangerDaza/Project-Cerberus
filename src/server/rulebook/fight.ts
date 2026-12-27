@@ -197,7 +197,7 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
     label: "",
     sides: book ? 20 : 0,
     rolled: book?.rolled ?? 0,
-    bonus: book?.off ? -book.off : 0,
+    bonus: book ? deathSaveTotal(book) - book.rolled : 0,
     total: book ? deathSaveTotal(book) : 0,
     fight,
     ...(book && stood ? { book, stood } : gain ? gain : {}),

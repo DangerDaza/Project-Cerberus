@@ -70,6 +70,12 @@ export function classProof(s: Of | null | undefined, on: readonly string[], help
   return out;
 }
 
+/** What a Paladin's aura keeps off whoever stands in it, their allies too (src/shared/rulebook-aura.ts). Nothing, for anyone else. */
+export function auraKeeps(s: Of | null | undefined): { paladin: boolean; courage: boolean; devotion: boolean } {
+  const paladin = !!s && keyOf(s) === "paladin";
+  return { paladin, courage: paladin && s.level >= AURA_OF_COURAGE_LEVEL, devotion: !!s && sub(s, "paladin", AURA_OF_DEVOTION_LEVEL) };
+}
+
 /** Why a card is not given someone, for the player who tried: "Sam Calloway cannot be Frightened while they rage: Mindless Rage." */
 export const refusal = (who: string, condition: string, p: Proof): string => `${who} cannot be ${condition}${p.when ? ` ${p.when}` : ""}: ${p.by}.`;
 

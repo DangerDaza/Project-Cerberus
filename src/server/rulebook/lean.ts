@@ -11,6 +11,8 @@ import { countedConditions } from "./light.ts";
 import { heldNow } from "./hold.ts";
 import { lastingNow } from "./stance.ts";
 import { usesNow } from "./used.ts";
+import { auraPlus } from "../../shared/rulebook-aura.ts";
+import { aurasNow } from "./aura.ts";
 
 export function rollLean(world: WorldDb, storyId: number, personId: number, at: LeanAt): RollLean {
   const uses = usesNow(world, storyId, personId);
@@ -23,5 +25,8 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   // classes/sorcerer/metamagic-options/heightened-spell: "Disadvantage on saves against the spell", so on the ones
   // it has its target make again as well. Such a saving throw is asked for by the spell's name.
   const heightened = at.kind === "save" && at.label ? lastingNow(world, storyId).filter((g) => g.personId === personId && g.save?.worse && g.source === at.label).slice(0, 1).map((g) => META_WORDS.harder(g.source)) : [];
-  return { ...own, better: [...own.better, ...given.better], worse: [...given.worse, ...burdens, ...hexed, ...heightened] };
+  // classes/paladin/paladin-class-features/level-6-aura-of-protection: "You and your allies in the aura gain a bonus
+  // to saving throws equal to your Charisma modifier". The Paladin's own is in the roll already; this is an ally's.
+  const aura = at.kind === "save" ? auraPlus(aurasNow(world, storyId), personId) : undefined;
+  return { ...own, better: [...own.better, ...given.better], worse: [...given.worse, ...burdens, ...hexed, ...heightened], extra: aura ? [...own.extra, { amount: aura.amount, why: aura.why }] : own.extra };
 }

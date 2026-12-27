@@ -113,14 +113,14 @@ describe("who is proof against what", () => {
     expect(restorable(["stunned"])).toEqual([]);
   });
 
-  it("is written in the notes of each class, with only a Paladin's allies still the player's", () => {
+  it("is written in the notes of each class, a Paladin's allies among them (docs/rulebook.md R95)", () => {
     const note = (cls: keyof typeof CLASS_NOTES, name: string) => [...CLASS_NOTES[cls].own, ...CLASS_NOTES[cls].sub.features].find((f) => f.name === name) ?? fail(`no note ${name}`);
     expect(note("barbarian", "Mindless Rage").ways).toEqual(["roll"]);
     expect(note("druid", "Nature's Ward").ways).toEqual(["sheet", "roll"]);
     expect(note("monk", "Self-Restoration").ways).toEqual(["turn", "story"]);
     for (const name of ["Aura of Courage", "Aura of Devotion"]) {
-      expect(note("paladin", name).ways).toEqual(["roll", "yours"]);
-      expect(note("paladin", name).does).toMatch(/Their allies in the aura cannot be either: leave that card off them while they are in it\.$/);
+      expect(note("paladin", name).ways).toEqual(["roll"]);
+      expect(note("paladin", name).does).toMatch(/Nor can the allies said to stand in their aura: /);
     }
   });
 });
