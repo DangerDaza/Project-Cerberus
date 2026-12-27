@@ -949,6 +949,8 @@ export interface SpellView {
   most?: number;
   /** One more creature for each spell slot level above its own. */
   more?: boolean;
+  /** It must be cast on somebody named: with nobody named it is not its caster's. */
+  named?: boolean;
 }
 
 /** One person's spellcasting in play. */

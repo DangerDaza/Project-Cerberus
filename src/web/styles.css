@@ -4715,6 +4715,10 @@ button.fighter[aria-pressed="true"] {
   width: auto;
   min-height: 44px;
 }
+.fight-keeps {
+  flex: 1 0 100%;
+  margin: 0;
+}
 .fight-end {
   display: grid;
   gap: 10px;

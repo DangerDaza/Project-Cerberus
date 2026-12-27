@@ -6,6 +6,8 @@
 
 import type { AttackRoll } from "./rulebook-attack.ts";
 import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
+import type { Given } from "./rulebook-lasting.ts";
+import { signed } from "./rulebook-play.ts";
 import type { CastResult } from "./rulebook-spells.ts";
 
 /** How someone stands after it: "is badly hurt", "goes down", "dies". */
@@ -22,6 +24,28 @@ export function didWords(e: BookEvent): string {
   if (e.type === "heal") return `${e.amount} healed`;
   if (e.type !== "damage") return "";
   return e.taken <= 0 ? "no harm" : `${e.taken}${e.kind ? ` ${e.kind}` : ""} damage`;
+}
+
+/** What lasts on somebody, in a word or two: for their card in a fight, and for the short line that left it. */
+export function givenShort(g: Given): string {
+  if (g.what === "ac") return `Armor Class ${signed(g.amount ?? 0)}`;
+  if (g.what === "speed") return `Speed ${signed(g.amount ?? 0)}`;
+  const words: Partial<Record<Given["what"], string>> = {
+    goaded: "goaded",
+    open: "open to the next blow",
+    feinted: "off guard",
+    more: "next blow harder",
+    hindered: "next attack worse",
+    helped: "next attack better",
+    "no-reaction": "no Reaction",
+    marked: "open to the next attack",
+    addled: "no Opportunity Attack",
+    blessed: "blessed, +1d4",
+    baned: "baned, -1d4",
+    lit: "outlined, easier to hit",
+    blurred: "blurred, harder to hit",
+  };
+  return words[g.what] ?? g.what;
 }
 
 /** What an attack did: "hits", "misses", "lands a critical hit on". */

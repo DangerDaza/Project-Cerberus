@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { damageNumbers } from "../../shared/rulebook-attack.ts";
 import { eventNumbers } from "../../shared/rulebook-full.ts";
 import { givenWords } from "../../shared/rulebook-lasting.ts";
-import { afterWords, castResultWords, didWords } from "../../shared/rulebook-short.ts";
+import { afterWords, castResultWords, didWords, givenShort } from "../../shared/rulebook-short.ts";
 import { ABILITIES, ABILITY_NAME, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import {
@@ -348,9 +348,13 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
     ...new Set((roll.gives ?? []).map(givenWords)),
     ...(roll.lifts ?? []).map((x) => `${c.spell} has ended on ${c.results.find((r) => r.targetId === x.personId)?.target ?? "them"}.`),
   ];
-  // Every target the dice settled something for has a line of their own.
-  const settled = c.results.map((r) => ({ r, words: castResultWords(r) }));
+  // Every target the dice settled something for, or the spell left something on, has a line of their own.
+  const leftOn = (personId: number): string => [...new Set((roll.gives ?? []).filter((g) => g.personId === personId).map(givenShort))].join(", ");
+  const freed = (personId: number): string => ((roll.lifts ?? []).some((x) => x.personId === personId) ? `free of ${c.spell}` : "");
+  const settled = c.results.map((r) => ({ r, words: [castResultWords(r), leftOn(r.targetId) && `now ${leftOn(r.targetId)}`, freed(r.targetId)].filter((t) => t !== "").join(", ") }));
   const listed = settled.some((x) => x.words !== "");
+  // A spell that is its caster's own (Shield, Blur) names nobody, and still leaves something on them.
+  const own = c.results.some((r) => r.targetId === c.personId) ? "" : leftOn(c.personId);
   const above = (c.how === "slot" || c.how === "pact") && c.slot > c.level ? ` with a level ${c.slot} slot` : "";
   const head = castHead(listed ? { ...c, results: [] } : c).replace(/^Spell\. /, "").replace(/\.$/, `${above}.`);
   const holds = castHolds(c);
@@ -376,6 +380,7 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
         </ul>
       )}
       {roll.book && roll.stood && <p>{`${c.who}: ${didWords(roll.book)}, ${afterWords(roll.stood)}.${roll.held ? ` ${heldLine(roll.held)}` : ""}`}</p>}
+      {own && <p data-cast-own>{`${c.who}: now ${own}.`}</p>}
       {holds && <p>{holds}</p>}
     </Told>
   );

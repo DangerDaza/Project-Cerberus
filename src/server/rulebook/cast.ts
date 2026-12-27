@@ -91,10 +91,10 @@ export function againstOf(entry: SpellEntry): string[] {
 }
 
 /** What the form is told the app keeps of a spell in a fight, and for how many creatures it is. */
-function keepsOf(entry: SpellEntry, caster: string): Pick<SpellView, "keeps" | "most" | "more"> {
+function keepsOf(entry: SpellEntry, caster: string): Pick<SpellView, "keeps" | "most" | "more" | "named"> {
   const kept = spellLeaves(entry.name);
   if (!kept) return {};
-  return { keeps: spellKeeps(entry.name, caster, entry.concentration), ...(kept.most ? { most: kept.most } : {}), ...(kept.more ? { more: true } : {}) };
+  return { keeps: spellKeeps(entry.name, caster, entry.concentration), ...(kept.most ? { most: kept.most } : {}), ...(kept.more ? { more: true } : {}), ...(kept.named ? { named: true } : {}) };
 }
 
 const metaOf = (e: SpellEntry): string =>
