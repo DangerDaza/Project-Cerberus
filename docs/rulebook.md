@@ -2260,6 +2260,31 @@ What people carry, fights with company, and ending a scene (R45, R46):
     of that damage is still refused for every familiar. A Warlock whose
     turn the app plays for them does not give an attack up for their
     familiar.
+494. Lifedrinker's die of damage is a tick that starts ticked, since it
+    costs nothing, and its Hit Point Die is a second tick that starts
+    unticked, since the book says "you can expend". The die is spent only
+    on a hit that had the damage, never on a miss, and not at their Hit
+    Point maximum, where it would heal nothing: the line says so and the
+    die is kept.
+495. The healing is on the attack's own line, as a use beside the attack,
+    so that taking the blow back takes the healing and the Hit Point Die
+    back with it. A Hit Point Die spent this way is counted with those a
+    Short Rest spends, and a Long Rest brings it back as it does theirs.
+496. A name is written under the Warlock's Features, by the Warlock or by
+    anyone in the scene who can act. "A creature can take an action" is
+    held to the writer: in a fight it is the action of the writer's own
+    turn, and the Warlock's turn is charged nothing. The Warlock's leave
+    is the pressing of the button.
+497. The page keeps its names through every rest, and when the Book of
+    Shadows is made anew after one: the book says the book "disappears"
+    only when another is conjured or the Warlock dies, and the app does
+    not empty the page for a new book. A name is taken off by erasing it.
+498. Where the page and someone's own Relentless Endurance could both
+    answer a blow, the page answers and their own is kept for a later
+    one. One line that hurts several people on a page (a Fireball) is
+    answered once, for the first of them it would bring down.
+499. A dead Warlock's page protects nobody: "The book disappears ... if
+    you die." The names are still there if the Warlock is brought back.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -5921,3 +5946,88 @@ back by hand) and `tests/e2e/13-rulebook-chain.spec.ts`.
 Still the player's: "Your Save DC" and "Aerial or Aquatic" (picks 491 and
 492), the familiar's Help action, a touch spell cast through it, and
 sending it away for a while.
+
+## R93. Lifedrinker and Gift of the Protectors
+
+The Eldritch Invocations note ended "Still yours to play: Lifedrinker and
+Gift of the Protectors, which come at level 9." The owner: "we start with the
+rules as rigid as possible then make them lose not the other way around".
+Picks 494 to 499. Full worlds only; no new table and no new kind of line.
+
+**Lifedrinker** (`strikeTicks` and `strikeOf` in
+`src/shared/rulebook-strikes.ts`, `heldTicks` in
+`src/shared/rulebook-hits.ts`, `attackWith` in
+`src/server/rulebook/attack.ts`). "Once per turn when you hit a creature
+with your pact weapon, you can deal an extra 1d6 Necrotic, Psychic, or
+Radiant damage (your choice) to the creature, and you can expend one of
+your Hit Point Dice to roll it and regain a number of Hit Points equal to
+the roll plus your Constitution modifier (minimum of 1 Hit Point)." A
+Warlock of level 9 with Pact of the Blade and Lifedrinker has two ticks
+beside an attack with the pact weapon, and with no other attack:
+
+- "Lifedrinker", ticked to begin with, with the type to choose. On a hit
+  the app rolls 1d6 of that type with the blow, and the line says
+  "Lifedrinker: 1d6 Psychic damage more."
+- "Lifedrinker: spend a Hit Point Die", unticked to begin with, and not
+  offered when none is left. On a hit that had the damage, one of their
+  Hit Point Dice is rolled and they regain that and their Constitution
+  modifier, at least 1. The healing is kept on the attack's own line as a
+  use with `hitDice: 1`, and the line says "Lifedrinker: a Hit Point Die
+  is spent. 1d8: 4 + 2 = 6 Hit Points regained. 8 of 9 Hit Point Dice
+  left." At their Hit Point maximum nothing is spent (pick 494).
+
+In a fight both are held to once a turn: asked for again in the same
+turn, the line says "Lifedrinker was left out: it is once a turn, and this
+turn has had it." Hit Point Dice spent this way are counted by
+`hitDiceGone` in `src/shared/rulebook-rest.ts` with those a Short Rest
+spent, and the Rest screen and the next Short Rest see what is left.
+
+**Gift of the Protectors** (`src/shared/rulebook-page.ts`, the uses
+`page-write` and `page-erase` in `src/shared/rulebook-classes.ts`,
+`pagesNow` and `endureOf` in `src/server/rulebook/full.ts`). "With your
+permission, a creature can take an action to write its name on that page,
+which can contain a number of names equal to your Charisma modifier
+(minimum of one name)." A Warlock of level 9 with Pact of the Tome and
+Gift of the Protectors has two lines under Features. "Gift of the
+Protectors: a name is written" asks who writes it, the Warlock or someone
+else of the scene; it refuses a name that is on the page, a full page and
+anyone who is down, and in a fight it takes the action of the writer's own
+turn (pick 496). "As a Magic action, you can erase a name on the page by
+touching it." is "Gift of the Protectors: erase a name", which asks whose.
+The names are read back from those two uses, across the whole story.
+
+"When any creature whose name is on the page is reduced to 0 Hit Points
+but not killed outright, the creature magically drops to 1 Hit Point
+instead. Once this magic is triggered, no creature can benefit from it
+until you finish a Long Rest." Every blow against someone on a living
+Warlock's page, while its magic is unspent, carries `page: { by, who }`.
+`endures` in `src/shared/rulebook-full.ts` reads it as it reads an Orc's
+Relentless Endurance: the blow that would bring them to 0 Hit Points,
+with less left over than their Hit Point maximum and no knock-out, leaves
+them at 1. The use "Gift of the Protectors" is then spent on the Warlock,
+counted 1 of 1 under their Features, and only their own Long Rest brings
+it back. The line tells the narrator whose book held them, and the
+player's screen adds "Gift of the Protectors: 1 Hit Point instead of 0,
+and the page's magic is spent until Sam Calloway finishes a Long Rest".
+`onceEndured` holds a line that hurts several people to one answer from a
+page and one from each person's own Relentless Endurance (pick 498), in a
+spell as in a feature.
+
+Mended beside it: someone held at 1 Hit Point who was at 1 already was
+told the blow "does not get through to them"; the line now says what held
+them.
+
+Held against the book by `tests/unit/rulebook-nine.test.ts` (each sentence
+quoted here; the ticks and who has them; the type chosen; once a turn; the
+Hit Point Dice counted; the page's names read back, its room and its
+refusals; which blows it answers; once inside a line; and in a story the
+healing on the hit's own line, nothing spent on a miss or when whole, no
+die left after a Short Rest and all back after a Long Rest, names written
+and erased, the blow that leaves someone at 1 and the next that does not,
+the Warlock's Long Rest alone bringing it back, a blow that kills
+outright, an erased name, a dead Warlock, a Fireball over two names, an
+Orc's own endurance kept, and whose action a name takes in a fight) and
+`tests/e2e/13-rulebook-nine.spec.ts`.
+
+With these, no Warlock feature is marked "Yours to call" but the Epic Boon
+of level 19.

@@ -1879,7 +1879,13 @@ Warlock's familiar is the one that attacks: in their turn, in place of one
 of their attacks and with its own Reaction, and with Investment of the
 Chain Master for their Bonus Action instead, with Necrotic or Radiant
 damage as a tick and their Reaction offered to give it Resistance when it
-is hit. A feature that a
+is hit. From level 9 Lifedrinker is two ticks beside an attack with the
+pact weapon: 1d6 more Necrotic, Psychic or Radiant damage once a turn, and
+a Hit Point Die spent on the same hit to heal. Gift of the Protectors is
+under Features, where a name is written on the page of the Book of Shadows
+or erased from it: the blow that would bring someone on the page to 0 Hit
+Points leaves them at 1, once before the Warlock's Long Rest. A feature
+that a
 fight's turn plays (Extra Attack, Action Surge, the Unarmed Strike of
 Martial Arts, Fast Hands) is marked "In a fight's turn" on the sheet. A
 sheet keeps the

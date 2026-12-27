@@ -97,6 +97,27 @@ export function hitDiceSpent(rests: readonly RestRoll[], personId: number): numb
   return spent;
 }
 
+/** A line of the story, as far as Hit Point Dice go: a rest, or something used that spent some outside one. */
+export interface HitDiceLine {
+  rest?: RestRoll;
+  use?: { personId: number; hitDice?: number };
+}
+
+/**
+ * Hit Point Dice spent and not yet back, read from a story's lines in order:
+ * a Short Rest spends them, so does what spends one outside a rest (a
+ * Warlock's Lifedrinker), and a Long Rest returns them all.
+ */
+export function hitDiceGone(lines: readonly HitDiceLine[], personId: number): number {
+  let spent = 0;
+  for (const l of lines) {
+    if (l.use?.personId === personId) spent += Math.max(0, l.use.hitDice ?? 0);
+    const mine = l.rest?.results.find((r) => r.personId === personId);
+    if (l.rest && mine) spent = l.rest.kind === "long" ? 0 : spent + mine.dice.length;
+  }
+  return spent;
+}
+
 /** What one Hit Point Die gives back: the roll plus the Constitution modifier, and never less than 1. */
 export function hitDieHeals(rolled: number, con: number): number {
   return Math.max(1, rolled + con);

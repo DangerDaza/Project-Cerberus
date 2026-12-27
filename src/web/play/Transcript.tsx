@@ -330,8 +330,9 @@ export const EventMessage = memo(function EventMessage({ message: m, seq, age, b
       </div>
     );
   }
-  if (m.kind === "dice" && m.dice?.use) {
-    // A feature of someone's class, used: what it spent, what it rolled, and what it did.
+  if (m.kind === "dice" && m.dice?.use && !m.dice.attack) {
+    // A feature of someone's class, used: what it spent, what it rolled, and what it did. One that went with a hit
+    // (a Warlock's Lifedrinker and the Hit Point Die it spent) is on the attack's own line, and is drawn with it.
     return (
       <div className="beat event-line book-line" data-age={age} data-use={m.dice.use.action}>
         <UseLine roll={m.dice} text={m.text} />

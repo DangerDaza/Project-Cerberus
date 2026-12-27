@@ -138,9 +138,8 @@ describe("the book's words", () => {
   it("say on the sheet that the app plays all of it", () => {
     const note = CLASS_NOTES.warlock.own.find((f) => f.name === "Eldritch Invocations")!;
     expect(note.does).toContain("its attack is offered in their turn in a fight, in place of one of theirs; Investment of the Chain Master's Quick Attack and its Necrotic or Radiant damage are ticks beside that attack, and its Resistance is offered when the familiar is hit.");
-    // What the app does not play yet comes four levels later.
-    expect(note.ways).toContain("yours");
-    expect(note.does).toMatch(/Still yours to play: Lifedrinker and Gift of the Protectors, which come at level 9\.$/);
+    // Nothing of a Warlock's invocations is left to the player (docs/rulebook.md R93).
+    expect(note.ways).not.toContain("yours");
     expect(INVOCATIONS.find((i) => i.id === "pact-of-the-chain")!.does).toBe("Find Familiar as a Magic action without a spell slot, with special forms to choose from at its casting. In their turn the familiar makes one attack in place of one of theirs, with its Reaction.");
     expect(INVOCATIONS.find((i) => i.id === "investment-of-the-chain-master")!.does).toBe("A familiar called with it attacks for their Bonus Action, deals Necrotic or Radiant damage in place of Bludgeoning, Piercing or Slashing when they say so, and has Resistance against a hit for their Reaction.");
   });

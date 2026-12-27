@@ -113,15 +113,15 @@ test("a sheet says what a fight's turn plays, and what of a Warlock's invocation
   await expect(gives.locator('[data-gives="Action Surge"]')).toContainText("for anything but the Magic action");
   await expect(gives).not.toContainText("Yours to call");
 
-  // Made anew as a Warlock: one note is still the player's, and it says which part.
+  // Made anew as a Warlock: no note is the player's any more, the invocations' among them.
   const warlock = { cls: "class:warlock", level: 5, species: null, background: null, choices: { method: "own", scores: SCORES, subclass: false, picks: PICKS } };
   await json(await request.put(`/api/worlds/${at.worldId}/people/${sam}/sheet`, { data: { remade: true, scores: SCORES, vitals: { ...vitals, hpMax: 38, ac: 13, initiative: 2 }, attacks: [longsword], character: warlock } }));
   await page.reload();
   sheet = await openSheet(page, at.worldId, "Sam Calloway", { folded: true });
   const note = sheet.locator('[data-gives="Eldritch Invocations"]');
-  await expect(note).toContainText("Level 1. Chosen in the steps, In the roll, Yours to call.");
-  await expect(note).toContainText("Still yours to play: Lifedrinker and Gift of the Protectors, which come at level 9.");
-  await expect(sheet.locator("[data-sheet-gives]").getByText("Yours to call")).toHaveCount(1);
+  await expect(note).toContainText("Level 1. Chosen in the steps, In the roll, Counted.");
+  await expect(note).toContainText("Lifedrinker is a tick beside an attack with the pact weapon");
+  await expect(sheet.locator("[data-sheet-gives]").getByText("Yours to call")).toHaveCount(0);
 });
 
 test("on a phone the two ticks fit beside the attack, big enough to press", async ({ browser, request }) => {

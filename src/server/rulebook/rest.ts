@@ -8,14 +8,14 @@
 
 import { applyEvent, eventLine, standingOf, vitalsOf, type BookEvent } from "../../shared/rulebook-full.ts";
 import { abilityModifier, bookCondition, type RulebookPlay } from "../../shared/rulebook-play.ts";
-import { REST_NAME, hitDiceSpent, restHead, spendHitDice, type RestKind, type RestResult, type RestRoll, type RestView } from "../../shared/rulebook-rest.ts";
+import { REST_NAME, restHead, spendHitDice, type RestKind, type RestResult, type RestRoll, type RestView } from "../../shared/rulebook-rest.ts";
 import { castingOf } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookPartSpells, playViewSpells } from "./cast.ts";
 import { fightNow } from "./fight.ts";
-import { bookEvents, requireFull, sceneIds } from "./full.ts";
+import { bookEvents, hitDiceSpentIn, requireFull, sceneIds } from "./full.ts";
 import { spellEvents } from "./hold.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { restBrings, useEvents } from "./used.ts";
@@ -48,7 +48,6 @@ export function restView(world: WorldDb, storyId: number): RestView[] {
   const story = world.getStory(storyId);
   if (!story) return [];
   const events = bookEvents(world, storyId);
-  const rests = restEvents(world, storyId);
   const out: RestView[] = [];
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
@@ -64,7 +63,7 @@ export function restView(world: WorldDb, storyId: number): RestView[] {
       why: cannotRest(person.name, standing),
       hp: standing.hp,
       max: vitals.hpMax,
-      hitDice: hd ? { die: hd.die, of: hd.count, left: Math.max(0, hd.count - hitDiceSpent(rests, personId)), con: abilityModifier(sheet.scores.con) } : null,
+      hitDice: hd ? { die: hd.die, of: hd.count, left: Math.max(0, hd.count - hitDiceSpentIn(world, storyId, personId)), con: abilityModifier(sheet.scores.con) } : null,
     });
   }
   return out;
@@ -113,7 +112,6 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
   const inScene = sceneIds(world, storyId);
   const events = bookEvents(world, storyId);
   const spells = spellEvents(world, storyId);
-  const rests = restEvents(world, storyId);
   const used = useEvents(world, storyId);
   const results: RestResult[] = [];
   for (const [personId, ask] of asked) {
@@ -127,7 +125,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
     const why = cannotRest(person.name, before);
     if (why) throw new UserError(why, 409);
     const hd = vitals.hitDice;
-    const left = hd ? Math.max(0, hd.count - hitDiceSpent(rests, personId)) : 0;
+    const left = hd ? Math.max(0, hd.count - hitDiceSpentIn(world, storyId, personId)) : 0;
     const con = abilityModifier(sheet.scores.con);
     const casting = castingOf(spells, personId);
     // What the rest brings back of their class's features, said on the player's screen. Reading it back from the story does the rest.
