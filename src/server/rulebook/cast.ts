@@ -51,7 +51,10 @@ import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, type ClassState, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES } from "../../shared/rulebook-picks.ts";
 import { againCost, isLong, missing, spellCost } from "../../shared/rulebook-turn.ts";
-import { charge, leanNow, stanceNow } from "./stance.ts";
+import { charge, d4sNow, lastingNow, leanNow, linesNow, stanceNow } from "./stance.ts";
+import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
+import { givenFrom, turnDone } from "../../shared/rulebook-leaves.ts";
+import { spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
 import { hitsOf } from "./hits.ts";
 import { wildAgainst } from "../../shared/rulebook-hits.ts";
 import { pressedBy } from "./attack.ts";
@@ -85,6 +88,13 @@ const againsts = new Map<string, string[]>();
 export function againstOf(entry: SpellEntry): string[] {
   if (!againsts.has(entry.id)) againsts.set(entry.id, spellConditions(spellText(entry)));
   return againsts.get(entry.id) ?? [];
+}
+
+/** What the form is told the app keeps of a spell in a fight, and for how many creatures it is. */
+function keepsOf(entry: SpellEntry, caster: string): Pick<SpellView, "keeps" | "most" | "more"> {
+  const kept = spellLeaves(entry.name);
+  if (!kept) return {};
+  return { keeps: spellKeeps(entry.name, caster, entry.concentration), ...(kept.most ? { most: kept.most } : {}), ...(kept.more ? { more: true } : {}) };
 }
 
 const metaOf = (e: SpellEntry): string =>
@@ -121,6 +131,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         asLevel: how === "will" || how === "day" ? s.asLevel || entry.level : 0,
         ...(how === "slot" && (s.free ?? 0) > 0 ? { free: Math.max(0, (s.free ?? 0) - (state.used[entry.name.toLowerCase()] ?? 0)) } : {}),
         effect: effectOf(entry),
+        ...keepsOf(entry, person.name),
       });
     }
     spells.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
@@ -273,6 +284,14 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   });
   if (effect && targets.length === 0) throw new UserError(`Say who ${entry.name} is cast at.`);
   if (effect?.attack && targets.some((t) => t.id === caster.id)) throw new UserError("Nobody attacks themselves.");
+  // What the spell leaves on whom it takes hold of, which a fight's lines keep (src/shared/rulebook-spell-leaves.ts),
+  // and the number of creatures its own words give it.
+  const kept = r.plain === true ? undefined : spellLeaves(entry.name);
+  const most = how === "again" ? 0 : spellMost(entry.name, entry.level, slot);
+  if (kept && most > 0 && targets.length > most) {
+    throw new UserError(`${entry.name} is for ${most === 1 ? "one creature" : `at most ${most} creatures`}${kept.more && entry.level > 0 ? ` with a level ${slot} spell slot` : ""}.`);
+  }
+  if (kept?.named && targets.length === 0) throw new UserError(`Say who ${entry.name} is cast on.`);
 
   const modifier = abilityModifier(sheet.scores[casting.ability]);
   // What the caster's class adds to a casting.
@@ -383,6 +402,10 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
       if (innate && r.advantage !== true) plan.because.unshift("Innate Sorcery: Advantage.");
       plan.because.unshift(...lean.better, ...wild, ...lean.worse);
       if (plan.cannot) throw new UserError(plan.cannot, 409);
+      // Bless and Bane: a d4 on the attack roll, or off it.
+      const d4 = d4sNow(world, storyId, caster.id, (sides) => bookDice.die(sides));
+      plan.bonus += d4.plus;
+      plan.because.push(...d4.because);
       const thrown = throwAttack(plan, () => bookDice.d20());
       crit = thrown.crit;
       result.attack = {
@@ -420,6 +443,11 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         needsHearing: false,
         fearOutOfSight: false,
       });
+      if (!plan.fails) {
+        const d4 = d4sNow(world, storyId, target.id, (sides) => bookDice.die(sides));
+        plan.extra += d4.plus;
+        plan.because.push(...d4.because);
+      }
       const thrown = throwCheck(plan, dc, () => bookDice.d20());
       const because = [...plan.because, ...thrown.notes];
       // Evasion: "subjected to an effect that allows you to make a Dexterity saving throw to take only half damage,
@@ -511,6 +539,36 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     }
   }
 
+  // What the casting leaves on people, and what a saving throw made again takes off them. Kept only while a fight is
+  // on: its turns and rounds are what end it.
+  const gives: Given[] = [];
+  const lifts: Lift[] = [];
+  if (kept) {
+    const save = effect?.save ? { ability: effect.save, dc } : undefined;
+    // Held with Concentration, it lasts no longer than the spell is held.
+    const spell = { held: how === "again" ? entry.concentration && state.holding === entry.name : concentration };
+    const hold = (p: { id: number; name: string }): void => {
+      gives.push(...givenFrom(kept.leaves, { personId: p.id, who: p.name, speed: vitalsNow(world, storyId, p.id).speed }, caster.id, entry.name, save, spell));
+    };
+    const gone = (res: CastResult): boolean => res.stood?.after.state === "dead";
+    if (how === "again") {
+      // Rolled again, a saving throw that succeeds ends the spell on them; one that fails takes hold of whoever it had not.
+      const had = lastingNow(world, storyId);
+      for (const res of results) {
+        if (!res.save || gone(res)) continue;
+        if (res.save.success) lifts.push({ personId: res.targetId, by: caster.id, source: entry.name });
+        else if (kept.on === "fail" && !had.some((g) => g.personId === res.targetId && g.by === caster.id && g.source === entry.name)) hold({ id: res.targetId, name: res.target });
+      }
+    } else if (kept.on === "self") hold(caster);
+    else if (kept.on === "target") for (const t of targets.length > 0 ? targets : [caster]) hold(t);
+    else for (const res of results) if (!gone(res) && (kept.on === "fail" ? res.save && !res.save.success : res.attack?.hit)) hold({ id: res.targetId, name: res.target });
+    // Outside a fight there are no turns to end it with: the spell's own words are the narrator's to tell, as before.
+    if (turnDone(linesNow(world, storyId), caster.id) === null) {
+      gives.length = 0;
+      lifts.length = 0;
+    }
+  }
+
   const made: CastRoll = {
     personId: caster.id,
     who: caster.name,
@@ -547,6 +605,8 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     total: 0,
     cast: made,
     ...paid,
+    ...(gives.length > 0 ? { gives } : {}),
+    ...(lifts.length > 0 ? { lifts } : {}),
     ...(ownEvent && ownStood ? { book: ownEvent, stood: ownStood } : {}),
     ...(ownHeld ? { held: ownHeld } : {}),
     ...(use ? { use } : {}),

@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { damageNumbers } from "../../shared/rulebook-attack.ts";
 import { eventNumbers } from "../../shared/rulebook-full.ts";
+import { givenWords } from "../../shared/rulebook-lasting.ts";
 import { afterWords, castResultWords, didWords } from "../../shared/rulebook-short.ts";
 import { ABILITIES, ABILITY_NAME, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
@@ -96,7 +97,10 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const aimed = targets.filter((t) => people.some((p) => p.personId === t) && !(effect?.attack && t === caster.personId));
   const spent = bySlot && levels.length === 0;
   const noneLeft = !!spell && spell.how === "day" && spell.left <= 0 && !again;
-  const ready = !!spell && !spent && !noneLeft && (!effect || aimed.length > 0);
+  // The number of creatures the spell's own words give it, with one more for each spell slot level above its own.
+  const most = spell?.most && !again && !plain ? spell.most + (spell.more && spell.level > 0 ? Math.max(0, slotLevel - spell.level) : 0) : 0;
+  const tooMany = most > 0 && aimed.length > most;
+  const ready = !!spell && !spent && !noneLeft && (!effect || aimed.length > 0) && !tooMany;
   // An Evoker's Overchannel, from Wizard level 14: for a spell that deals damage, cast with a spell slot of level 1 to 5.
   const mayOver = caster.overchannel !== undefined && bySlot && slotLevel >= 1 && slotLevel <= 5 && dice.damage.length > 0;
   const overNow = mayOver && over;
@@ -207,7 +211,15 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
             )}
           </div>
           <div className="cast-targets" role="group" aria-label="Cast at">
-            <span className="field-label">Cast at</span>
+            <span className="field-label">
+              Cast at
+              {most > 0 && (
+                <span className="field-hint" data-cast-most data-over={tooMany ? "" : undefined}>
+                  {" "}
+                  {most === 1 ? "One creature." : `At most ${most} creatures.`}
+                </span>
+              )}
+            </span>
             <div className="row hp-ticks">
               {people.map((p) => (
                 <label className="check" key={p.personId}>
@@ -271,6 +283,11 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
                   ? `Its saving throw comes ${spell.effect?.when === "end" ? "when the spell ends" : "later, in the moment the spell names"}: tick "It is already cast" then. What the spell does is in its own words, which the narrator is given.`
                   : "What the spell does is in its own words, which the narrator is given. Deal any damage from Hit Points."}{" "}
             </span>
+            {spell.keeps && !plain && (
+              <span className="fine" data-cast-keeps>
+                In a fight the app keeps what it leaves and ends it by itself. {spell.keeps}{" "}
+              </span>
+            )}
             {spell.concentration && !again && !(spell.freeFrom > 0 && slotLevel >= spell.freeFrom) && (
               <span className="fine">
                 It needs Concentration{caster.holding && caster.holding !== spell.name ? `, so ${caster.holding} ends` : ""}.{" "}
@@ -327,6 +344,9 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
     ...c.results.flatMap((r) => [...(r.attack?.because ?? []), ...(r.save?.because ?? []), ...(r.more ? [r.more] : [])].map((line) => `${r.target}: ${line}`)),
     ...(c.own ?? []),
     ...(roll.book?.type === "damage" ? roll.book.because : []),
+    // What the casting left on people, which the fight's turns end, and what a saving throw made again took off.
+    ...new Set((roll.gives ?? []).map(givenWords)),
+    ...(roll.lifts ?? []).map((x) => `${c.spell} has ended on ${c.results.find((r) => r.targetId === x.personId)?.target ?? "them"}.`),
   ];
   // Every target the dice settled something for has a line of their own.
   const settled = c.results.map((r) => ({ r, words: castResultWords(r) }));

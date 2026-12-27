@@ -1,0 +1,100 @@
+// What a spell of the rule book leaves on whom it takes hold of, for the spells whose own words say it in a way the
+// app can keep: a condition, Armor Class, Speed, a d4 on their rolls, an opening for an attack. In a fight the line of
+// the casting keeps it (src/shared/rulebook-lasting.ts) and the app ends it: with a turn, with the minute, with the
+// spell being let go, with damage, or with the saving throw the spell has made again.
+//
+// Every entry is held against the spell's sentence in the book by tests/unit/rulebook-spell-leaves.test.ts. A spell
+// that is not here is still cast, rolled and told as before.
+
+import { givenWords } from "./rulebook-lasting.ts";
+import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
+
+export interface SpellLeaves {
+  /**
+   * When it takes hold: on a failed saving throw, on a spell attack that hits, on everyone it is cast on with no
+   * roll at all, or on the caster.
+   */
+  on: "fail" | "hit" | "target" | "self";
+  leaves: readonly Leaves[];
+  /** The most creatures one casting is for, at the spell's own level. Left out for a spell that fills an area. */
+  most?: number;
+  /** "You can target one additional creature for each spell slot level above" its own. */
+  more?: true;
+  /** Cast on someone with no roll, it has to be said on whom: it follows a hit on them. */
+  named?: true;
+}
+
+const minute = (what: Leaves["what"], more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
+
+/** By the spell's name in the book. "minute" is a spell of "up to 1 minute"; one that lasts longer lasts the fight. */
+export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
+  // ---- cantrips
+  "Ray of Frost": { on: "hit", leaves: [{ what: "speed", until: "start", amount: -10 }], most: 1 },
+  "Shocking Grasp": { on: "hit", leaves: [{ what: "addled", until: "their-start" }], most: 1 },
+  "Vicious Mockery": { on: "fail", leaves: [{ what: "hindered", until: "their-end" }], most: 1 },
+  // ---- level 1
+  Bane: { on: "fail", leaves: [minute("baned")], most: 3, more: true },
+  Bless: { on: "target", leaves: [minute("blessed")], most: 3, more: true },
+  "Color Spray": { on: "fail", leaves: [{ what: "blinded", until: "end" }] },
+  "Ensnaring Strike": { on: "fail", leaves: [minute("restrained")], most: 1 },
+  Entangle: { on: "fail", leaves: [minute("restrained")] },
+  "Faerie Fire": { on: "fail", leaves: [minute("lit")] },
+  Grease: { on: "fail", leaves: [{ what: "prone", until: "their-start" }] },
+  "Guiding Bolt": { on: "hit", leaves: [{ what: "marked", until: "end" }], most: 1 },
+  "Hideous Laughter": { on: "fail", leaves: [minute("prone", { again: true }), minute("incapacitated", { again: true })], most: 1, more: true },
+  Longstrider: { on: "target", leaves: [{ what: "speed", until: "fight", amount: 10 }], most: 1, more: true },
+  "Ray of Sickness": { on: "hit", leaves: [{ what: "poisoned", until: "end" }], most: 1 },
+  Shield: { on: "self", leaves: [{ what: "ac", until: "start", amount: 5 }] },
+  "Shield of Faith": { on: "target", leaves: [{ what: "ac", until: "fight", amount: 2 }], most: 1 },
+  Sleep: { on: "fail", leaves: [{ what: "incapacitated", until: "their-end", again: true, hurt: true, then: [minute("unconscious", { hurt: true })] }] },
+  // ---- level 2
+  "Blindness/Deafness": { on: "fail", leaves: [minute("blinded", { again: true })], most: 1, more: true },
+  Blur: { on: "self", leaves: [minute("blurred")] },
+  "Hold Person": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
+  "Shining Smite": { on: "target", leaves: [minute("lit")], most: 1, named: true },
+  // ---- level 3
+  Fear: { on: "fail", leaves: [minute("frightened")] },
+  "Hypnotic Pattern": { on: "fail", leaves: [minute("charmed", { hurt: true }), minute("incapacitated", { hurt: true }), minute("speed", { amount: "all", hurt: true })] },
+  Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true })], most: 6 },
+  // ---- level 5
+  "Hold Monster": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
+};
+
+const byName = new Map(Object.entries(SPELL_LEAVES).map(([name, l]) => [name.toLowerCase(), l]));
+
+/** What a spell leaves, by its name; nothing for a spell the app does not keep anything of. */
+export const spellLeaves = (name: string): SpellLeaves | undefined => byName.get(name.trim().toLowerCase());
+
+/** The most creatures a casting with this spell slot is for; 0 when the spell names no number. */
+export function spellMost(name: string, spellLevel: number, slot: number): number {
+  const l = spellLeaves(name);
+  if (!l?.most) return 0;
+  return l.most + (l.more && spellLevel > 0 ? Math.max(0, slot - spellLevel) : 0);
+}
+
+const WHEN: Readonly<Record<SpellLeaves["on"], string>> = {
+  fail: "On a failed saving throw: ",
+  hit: "On a hit: ",
+  target: "",
+  self: "",
+};
+
+/**
+ * What the app will keep of a casting in a fight, in words for the form it is cast from, before anyone is chosen.
+ * `held` is whether this casting is held with Concentration.
+ */
+export function spellKeeps(name: string, caster: string, held: boolean): string {
+  const l = spellLeaves(name);
+  if (!l) return "";
+  const who = l.on === "self" ? caster : "the target";
+  const Who = `${who[0]!.toUpperCase()}${who.slice(1)}`;
+  const said = l.leaves.map((leave) => {
+    const [g] = givenFrom([{ ...leave, ...(leave.amount !== undefined ? { amount: typeof leave.amount === "number" ? leave.amount : 0 } : {}) }], { personId: 0, who, speed: 0 }, 0, name, leave.again ? { ability: "", dc: 0 } : undefined, { held });
+    const words = givenWords(g!);
+    if (leave.amount === "half") return words.replace(`${Who} has 0 feet more Speed`, `${Who}'s Speed is halved`);
+    if (leave.amount === "all") return words.replace(`${Who} has 0 feet more Speed`, `${Who}'s Speed is 0`);
+    return words;
+  });
+  const then = l.leaves.flatMap((leave) => leave.then ?? []).map((t) => givenWords(givenFrom([t], { personId: 0, who, speed: 0 }, 0, name, undefined, { held })[0]!));
+  return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}`;
+}
