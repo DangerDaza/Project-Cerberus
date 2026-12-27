@@ -13,6 +13,7 @@
 //    Large or smaller creature, it has the Prone condition"). The app shows
 //    that to the player and does not play it.
 
+import { readMultiattack } from "./rulebook-multiattack.ts";
 import type { MasteryDone } from "./rulebook-mastery.ts";
 import type { Ability, RuleStatBlock, WeaponEntry } from "./rulebook.ts";
 import { hasFeature, withLuck } from "./rulebook-features.ts";
@@ -183,14 +184,15 @@ const clip = (text: string, most: number): string => (text.length <= most ? text
  * a spell calls up and use the caster's, one hits without a roll). Those come
  * back as a note, not as an attack.
  */
-export function attacksFromStatBlock(block: Pick<RuleStatBlock, "name" | "sections">): { attacks: Attack[]; notes: string[] } {
+export function attacksFromStatBlock(block: Pick<RuleStatBlock, "name" | "sections">): { attacks: Attack[]; notes: string[]; multiattack?: string } {
   const attacks: Attack[] = [];
+  let multiattack = "";
   const notes: string[] = [];
   for (const section of block.sections) {
     for (const entry of section.entries) {
       const head = HEAD.exec(entry.text);
       if (!head) {
-        if (/^multiattack$/i.test(entry.name.trim())) notes.push(`Multiattack: ${plain(entry.text)}`);
+        if (/^multiattack\b/i.test(entry.name.trim())) multiattack = plain(entry.text);
         continue;
       }
       const name = clip(plain(entry.name), ATTACK_NAME_MOST);
@@ -240,7 +242,13 @@ export function attacksFromStatBlock(block: Pick<RuleStatBlock, "name" | "sectio
       attacks.push({ name, reach, span, bonus: Number(bonus[2]) * (MINUS.test(bonus[1]!) ? -1 : 1), damage, rider: clip(said.join(" "), ATTACK_RIDER_MOST) });
     }
   }
-  return { attacks: attacks.slice(0, ATTACKS_MOST), notes };
+  const kept = attacks.slice(0, ATTACKS_MOST);
+  // A Multiattack that names none of those (it "uses" other things) stays a note.
+  if (multiattack && readMultiattack(multiattack, kept).length === 0) {
+    notes.push(`Multiattack: ${multiattack}`);
+    multiattack = "";
+  }
+  return { attacks: kept, notes, ...(multiattack ? { multiattack } : {}) };
 }
 
 // ---- attacks worked out from a weapon ------------------------------------------------
@@ -729,6 +737,8 @@ export interface AttackRoll {
   extras?: string[];
   /** The feats that changed its damage: "savage-attacker", "great-weapon-fighting". */
   feats?: string[];
+  /** Why it was made outside what a turn holds: "An Opportunity Attack, as Sam leaves their reach." */
+  chance?: string;
 }
 
 /** What an attack request looks like when it reaches the server. */
@@ -741,7 +751,7 @@ export interface AttackRequest extends Partial<AttackInput> {
   extras?: string[];
   /** A Fighter's Tactical Master: Push, Sap or Slow in place of the weapon's own mastery. */
   mastery?: string;
-  /** A Barbarian's Retaliation: a melee attack in answer to a blow. */
+  /** A melee attack for a Reaction: an Opportunity Attack at an enemy who runs, or a Barbarian's Retaliation. */
   back?: boolean;
 }
 

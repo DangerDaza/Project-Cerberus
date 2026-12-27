@@ -55,6 +55,7 @@ import { leanOf } from "../../shared/rulebook-tell.ts";
 import { charge, stanceNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { wildAgainst } from "../../shared/rulebook-hits.ts";
+import { pressedBy } from "./attack.ts";
 import { isOn, usesNow, vitalsNow } from "./used.ts";
 
 /** Whether someone may Overchannel: an Evoker of level 14 (classes/wizard/wizard-subclass-evoker/level-14-overchannel). */
@@ -372,7 +373,8 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
       const plan = planAttack(attack, conditionsFor(names(caster.id), own), conditionsFor([...names(target.id), ...(stance.prone.has(target.id) ? ["Prone"] : [])], before), vitals.ac, {
         ...PLAIN_ATTACK,
         how: effect.attack,
-        close: effect.attack === "melee",
+        close: effect.attack === "melee" || stance.near.get(caster.id)?.has(target.id) === true,
+        ...(effect.attack === "ranged" ? { crowded: pressedBy(world, storyId, stance, caster.id) } : {}),
         advantage: r.advantage === true || innate || lean.better.length > 0 || wild.length > 0,
         disadvantage: r.disadvantage === true || lean.worse.length > 0,
       }, { features: sheet.features, weapon: false, targetFeatures: targetSheet.features });

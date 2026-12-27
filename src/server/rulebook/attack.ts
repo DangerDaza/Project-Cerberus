@@ -7,6 +7,7 @@
 // nowhere else.
 
 import {
+  ATTACK_EFFECTS,
   COVERS,
   PLAIN_ATTACK,
   attackLine,
@@ -30,11 +31,11 @@ import { castingNow, holdCheck } from "./hold.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { strikeOf } from "../../shared/rulebook-strikes.ts";
-import { planCheck, throwCheck } from "../../shared/rulebook-play.ts";
+import { bookCondition, planCheck, throwCheck } from "../../shared/rulebook-play.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
-import { leanOf } from "../../shared/rulebook-tell.ts";
+import { leanOf, type Stance } from "../../shared/rulebook-tell.ts";
 import { classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
-import { attackCost, barelyWhy, strikeBack } from "../../shared/rulebook-turn.ts";
+import { attackCost, barelyWhy, openingCost, strikeBack } from "../../shared/rulebook-turn.ts";
 import { charge, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
@@ -44,12 +45,22 @@ import { usesNow, vitalsNow } from "./used.ts";
 
 const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
+/** Whether an enemy who could make something of it stands within reach of them: a shot or a spell at range has Disadvantage then. */
+export function pressedBy(world: WorldDb, storyId: number, stance: Stance, personId: number): boolean {
+  const events = bookEvents(world, storyId);
+  return [...(stance.near.get(personId) ?? [])].some((id) => {
+    if (standingOf(events, id, vitalsNow(world, storyId, id).hpMax).state !== "up") return false;
+    // playing-the-game/combat/ranged-attacks: "an enemy who can see you and doesn't have the Incapacitated condition".
+    return !countedConditions(world, storyId, id).some((c) => /^blinded$/i.test(c.name.trim()) || ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);
+  });
+}
+
 /**
  * Roll one attack by someone in the scene against someone else in it. The
  * result goes into the story as a dice line, belongs to the next reply, and
  * comes off with Undo like any other roll.
  */
-export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; /** An Opportunity Attack the app makes for someone, and why. */ chance?: string }): DiceRoll {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
   requireFull(world);
@@ -79,11 +90,15 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   if (before.state === "dead") throw new UserError(`${target.name} is dead already.`, 409);
   // What is left of their turn before this attack, when a fight is on and they are in it.
   const turn = turnLeftNow(world, storyId, attacker.id);
-  // Retaliation: a blow in answer to one, outside what the turn holds.
-  const back = r.back === true;
-  if (back && !retaliates(classStateOf(sheet))) throw new UserError(`${attacker.name} has no Retaliation to strike back with.`, 409);
-  if (back && onSheet.reach === "ranged") throw new UserError("Retaliation is a melee attack.", 409);
-  const paid = charge(world, storyId, attacker, ({ left, mine }) => back ? strikeBack(left, target.id) : attackCost(left, mine, sheet, onSheet, target.id));
+  // What the player told the narrator in this fight: who is behind something, whose next blow is easier, who guards themselves.
+  const stance = stanceNow(world, storyId);
+  // A blow outside what the turn holds: an Opportunity Attack, or a Berserker's Retaliation.
+  const runs = stance.ran.get(target.id)?.has(attacker.id) === true;
+  const chance = opts.chance ?? (r.back !== true ? "" : runs ? `An Opportunity Attack, as ${target.name} turns to run.` : `${attacker.name} strikes back at once.`);
+  const back = chance !== "";
+  if (back && !opts.chance && !runs && !retaliates(classStateOf(sheet))) throw new UserError(`${attacker.name} has no Retaliation to strike back with.`, 409);
+  if (back && onSheet.reach === "ranged") throw new UserError("That takes a melee attack.", 409);
+  const paid = charge(world, storyId, attacker, ({ left, mine }) => opts.chance || (back && runs) ? openingCost(left) : back ? strikeBack(left, target.id) : attackCost(left, mine, sheet, onSheet, target.id));
 
   const how = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
   // What was used this turn already, and who attacks recklessly (docs/rulebook.md R60).
@@ -92,8 +107,6 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const wild: string[] = [];
   if (turn && hits.reckless.has(attacker.id) && strength) wild.push("Reckless Attack: Advantage on their attacks made with Strength until their next turn begins.");
   if (hits.fighting && hits.reckless.has(target.id)) wild.push(wildAgainst(target.name));
-  // What the player told the narrator in this fight: who is behind something, whose next blow is easier, who guards themselves.
-  const stance = stanceNow(world, storyId);
   const behind = how === "ranged" ? stance.places.get(target.id)?.cover : undefined;
   const cover = COVERS.find((c) => c.id === r.cover)?.id ?? behind ?? "none";
   const lean = leanOf(stance, attacker.id, target.id, target.name);
@@ -103,7 +116,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   // What is once a turn stays once a turn, and a Reckless Attack is decided with the first attack of a turn.
   const allowed = heldTicks(asked, {
     fighting: !!turn,
-    // A blow struck back is no attack of their own turn, so nothing is decided with it.
+    // A blow struck back, or at someone who turns to run, is no attack of their own turn, so nothing is decided with it.
     mine: back ? false : (turn?.mine ?? true),
     attacked: turn?.left.attacked ?? false,
     used: turn ? hits.used(attacker.id) : [],
@@ -129,9 +142,9 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     ...PLAIN_ATTACK,
     how,
     // A blow by hand is struck from beside them unless the player says it reached farther; a shot is not.
-    close: typeof r.close === "boolean" ? r.close : how === "melee",
+    close: how === "ranged" && stance.near.get(attacker.id)?.has(target.id) ? true : typeof r.close === "boolean" ? r.close : how === "melee",
     longRange: r.longRange === true,
-    crowded: r.crowded === true,
+    crowded: r.crowded === true || (how === "ranged" && pressedBy(world, storyId, stance, attacker.id)),
     cover,
     advantage: r.advantage === true || lean.better.length > 0 || wild.length > 0,
     disadvantage: r.disadvantage === true || lean.worse.length > 0,
@@ -217,6 +230,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     ...(featsDone.length > 0 ? { feats: featsDone } : {}),
     damage: rolled,
     rider: thrown.hit ? riderLeft(attack.rider) : "",
+    ...(chance ? { chance } : {}),
   };
 
   let event: BookEvent | undefined;
@@ -285,7 +299,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
 
   // Hurt while concentrating on a spell: a saving throw to keep it, in the same line.
   const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after) : undefined;
-  const text = `${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,
