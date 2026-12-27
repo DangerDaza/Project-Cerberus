@@ -5816,6 +5816,12 @@ Tested by `tests/unit/rulebook-openings.test.ts` and
 `tests/e2e/43-last-panels-screens.spec.ts` (each filled in and done with one
 press, no request counted, and all four on a phone).
 
+The Attack screen offers nobody who cannot attack: a familiar (R91) is left
+out of who attacks, but for one that serves a Warlock with Pact of the Chain
+(R92), and can still be attacked. The AI that reads the story for the screen
+is told the same. Lifedrinker's Hit Point Die (R93) is offered there only
+while one is left, with how many.
+
 ## R91. A familiar, played by the app
 
 Find Familiar was a spell the app cast and did nothing more about: the

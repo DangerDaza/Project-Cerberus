@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState } from "../../src/shared/types.ts";
-import { choose, composer, finished, json, openStory } from "./helpers.ts";
+import { choose, closeOver, composer, finished, json, openStory } from "./helpers.ts";
 
 // A familiar is played by the app (docs/rulebook.md R91): Find Familiar asks which form it takes at its casting, the
 // familiar is someone of the scene with that form's numbers, comes into a fight with whoever it serves and makes no
@@ -62,6 +62,13 @@ test("Find Familiar asks its form, the familiar is in the scene, and in a fight 
   await press(page, "Cast it");
   await expect(page.locator("[data-cast]").last()).toContainText("A spirit answers Sam Calloway and takes the form of an owl: Sam Calloway's familiar.");
   expect(await inScene(request, at)).toContain(FAMILIAR);
+
+  // It is nobody the Attack screen has attack, and somebody that can be attacked.
+  await press(page, "Attack");
+  const attack = page.getByRole("form", { name: "Attack" });
+  await expect(attack.getByRole("group", { name: "Who attacks" }).locator("button")).toHaveText(["Sam Calloway", "Sarah"]);
+  await expect(attack.getByRole("group", { name: "Whom" }).locator("button", { hasText: FAMILIAR })).toBeVisible();
+  await closeOver(page);
 
   // It comes into a fight with whoever it serves, though the fight's call did not name it.
   await composer(page).fill("I step into the yard. This comes to blows: against Ogre; beside Sarah; for a fight in the yard.");

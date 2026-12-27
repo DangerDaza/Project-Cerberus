@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { freshStanding, type Standing, type StandingView } from "../../src/shared/rulebook-full.ts";
 import type { ActionView } from "../../src/shared/rulebook-classes.ts";
 import type { GoodsView } from "../../src/shared/rulebook-goods.ts";
-import { diceWanted, fillAgainst, fillFeature, fillGoods, fillHp, fillRest, fillSlots, fillTarget } from "../../src/shared/rulebook-openings.ts";
+import { plainSheet, type Sheet } from "../../src/shared/rulebook-play.ts";
+import { canStrike, diceWanted, fillAgainst, fillFeature, fillGoods, fillHp, fillRest, fillSlots, fillTarget } from "../../src/shared/rulebook-openings.ts";
 import type { RestView } from "../../src/shared/rulebook-rest.ts";
 
 const one = (personId: number, name: string, over: Partial<Standing> = {}): StandingView => ({ personId, name, max: 20, standing: { ...freshStanding(20), ...over }, words: "", own: personId === 1, fate: personId === 1 ? "spared" : "dies" }) as StandingView;
@@ -85,6 +86,21 @@ describe("the Rest screen", () => {
 });
 
 const action = (id: string, name: string, why = ""): ActionView => ({ id, name, feature: name, says: "", costs: "", asks: [], why });
+
+describe("the Attack screen", () => {
+  const owl: Sheet = { ...plainSheet(), familiar: { of: 1, form: "creature:owl" } };
+  const warlock = (invocations: string[]): Sheet => ({ ...plainSheet(), character: { cls: "class:warlock", level: 3, species: null, background: null, choices: { picks: { invocations } } } }) as unknown as Sheet;
+
+  it("leaves a familiar out of who can attack, but for a Chain Warlock's", () => {
+    expect(canStrike({ 1: plainSheet(), 2: owl }, 1)).toBe(true);
+    expect(canStrike({ 1: plainSheet(), 2: owl }, 2)).toBe(false);
+    expect(canStrike({ 2: owl }, 2)).toBe(false);
+    expect(canStrike({ 1: warlock(["pact-of-the-blade"]), 2: owl }, 2)).toBe(false);
+    expect(canStrike({ 1: warlock(["pact-of-the-chain"]), 2: owl }, 2)).toBe(true);
+    // Someone with no sheet yet has their fists.
+    expect(canStrike({}, 7)).toBe(true);
+  });
+});
 
 describe("the Features screen", () => {
   const view = { actions: [action("rage", "Rage"), action("turn", "Turn"), action("turn-undead", "Turn Undead"), action("wind", "Second Wind", "None left.")] };

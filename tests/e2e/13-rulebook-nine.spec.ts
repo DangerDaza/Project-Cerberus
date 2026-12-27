@@ -172,3 +172,9 @@ test("on a phone Lifedrinker's ticks are pressed with a thumb, and nothing runs 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await context.close();
 });
+
+test("the Attack screen over the story says how many Hit Point Dice Lifedrinker has to spend", async ({ page, request }) => {
+  await begin(page, request);
+  await page.getByRole("button", { name: "Attack", exact: true }).click();
+  await expect(page.getByRole("form", { name: "Attack" }).locator("[data-attack-extras]")).toContainText("9 left.");
+});
