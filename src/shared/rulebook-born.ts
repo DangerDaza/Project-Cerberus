@@ -5,8 +5,9 @@
 // a Gnome a lineage, a Tiefling a legacy, and a Human an Origin feat. What was
 // chosen is kept on the sheet beside the class and the species, as `born`. What
 // it gives is never written into the sheet's numbers: rulebook-played.ts puts it
-// there each time a sheet is played, so a choice can be changed at any time and
-// a character made before the app knew it has it as soon as it is said.
+// there each time a sheet is played, so a character made before the app knew it
+// has it as soon as it is said. When a choice may change is in
+// rulebook-born-swap.ts.
 //
 // This file holds the tables and reads the answers. It knows nothing of a sheet.
 
@@ -284,7 +285,7 @@ export function bornAsks(kin: string | undefined, born: Born | undefined, book: 
   if (kin === "elf" || kin === "gnome" || kin === "tiefling") {
     out.push({ id: "lineage", label: kin === "tiefling" ? "Fiendish Legacy" : kin === "elf" ? "Elven Lineage" : "Gnomish Lineage", count: 1, options: LINEAGES.filter((l) => l.kin === kin).map(({ id, name, does }) => ({ id, name, does })) });
     if (lineageOf(kin, b)) out.push(ability("The ability these spells are cast with"));
-    if (lineageOf(kin, b)?.id === "high") out.push({ id: "cantrip", label: "Their Wizard cantrip", hint: "Prestidigitation, until another is chosen. It can be changed after any Long Rest.", count: 1, settled: true, options: spellsOf("wizard", 0) });
+    if (lineageOf(kin, b)?.id === "high") out.push({ id: "cantrip", label: "Their Wizard cantrip", hint: "Prestidigitation, until another is chosen.", count: 1, settled: true, options: spellsOf("wizard", 0) });
   }
   if (kin === "human") {
     const taken = FEAT_OF_BACKGROUND[book.background ?? ""];

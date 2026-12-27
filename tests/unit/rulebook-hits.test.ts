@@ -306,8 +306,9 @@ describe("in a story", () => {
   });
   const fists = { name: "Fists", reach: "melee" as const, span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 4, plus: 2, kind: "Bludgeoning" as const }], rider: "" };
   /** Sam, of a class, with these attacks; Sarah and Walter with their fists. Walter has Hit Points to spare. */
-  const people = (cls: string, level: number, attacks: unknown[], more: Record<string, unknown> = {}): void => {
+  const people = (cls: string, level: number, attacks: unknown[], more: Record<string, unknown> = {}, anew = false): void => {
     setSheet(t.world, sam(), {
+      ...(anew ? { remade: true } : {}),
       scores,
       vitals: vitals(40, 9),
       attacks,
@@ -360,7 +361,8 @@ describe("in a story", () => {
     const storyId = await quiet();
     bookDice.die = () => 1;
     expect(strike(storyId, "Greatsword").damage.map((d) => d.dice)).toEqual([[3, 3], [1]]);
-    people("fighter", 1, [flaming]);
+    // A Fighting Style is not given up between levels: this is another Fighter, made anew.
+    people("fighter", 1, [flaming], {}, true);
     expect(strike(storyId, "Greatsword").damage.map((d) => d.dice)).toEqual([[1, 1], [1]]);
   });
 

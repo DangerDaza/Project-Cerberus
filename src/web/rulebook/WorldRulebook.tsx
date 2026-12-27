@@ -73,12 +73,16 @@ import { sheetWords } from "./Check.tsx";
 import { LevelUp } from "./LevelUp.tsx";
 import { BornOnSheet } from "./BornPicks.tsx";
 import { SheetMasteries } from "./WeaponList.tsx";
+import { bornKeeps } from "../../shared/rulebook-born-swap.ts";
 import { swapRule } from "../../shared/rulebook-mastery-swap.ts";
 import type { SpellHold } from "../../shared/rulebook-spell-swap.ts";
+import type { PickHold } from "../../shared/rulebook-pick-swap.ts";
+import type { PathHold } from "../../shared/rulebook-path-swap.ts";
 import { masteriesChosen } from "../../shared/rulebook-weapon-list.ts";
 import { Maker, type Waiting } from "./Maker.tsx";
 import { OwnSpeciesSection } from "./Species.tsx";
 import { SubclassOnSheet, SubclassesSection } from "./Subclasses.tsx";
+import { ChoicesOnSheet } from "./ChoicesOnSheet.tsx";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { Credit } from "./RulebookPage.tsx";
 
@@ -647,6 +651,8 @@ export function SheetForm({
   full,
   rested,
   hold,
+  pickHold,
+  pathHold,
   onSaved,
   onClose,
 }: {
@@ -663,6 +669,10 @@ export function SheetForm({
   rested: string | undefined;
   /** What of the spells they chose may be taken off now, as the server worked it out for the saved sheet. */
   hold?: SpellHold | undefined;
+  /** And of the class's other choices. */
+  pickHold?: PickHold | undefined;
+  /** And of a subclass of the world's own. */
+  pathHold?: PathHold | undefined;
   onSaved: (view: RulebookWorldView) => void;
   onClose: () => void;
 }) {
@@ -814,10 +824,11 @@ export function SheetForm({
     fill(from, entry);
   }
 
-  /** What they are, only said: the weapons they had the mastery of stay theirs. */
+  /** What they are, only said: the weapons they had the mastery of stay theirs, and so does what they chose of the same species. */
   function said(what: Character): void {
     const had = existing?.character?.cls === what.cls ? masteriesChosen(existing.character) : [];
-    setCharacter(had.length > 0 && !remade ? { ...what, masteries: had } : what);
+    const born = existing?.character?.species === what.species ? existing.character.born : undefined;
+    setCharacter(remade ? what : { ...what, ...(had.length > 0 ? { masteries: had } : {}), ...(born ? { born } : {}) });
   }
 
   /** One level more, worked out below, is put into the boxes. Nothing is saved until Save. */
@@ -948,6 +959,11 @@ export function SheetForm({
   const swap = full && !remade && existing?.character && existing.character.cls === character?.cls ? swapRule(existing.character, rested) : undefined;
   // The same for the spells they chose: held to the saved sheet while it is the same character of the same class.
   const spellsHeld = full && !remade && existing?.character && existing.character.cls === character?.cls ? hold : undefined;
+  const picksHeld = full && !remade && existing?.character && existing.character.cls === character?.cls ? pickHold : undefined;
+  const pathHeld = full && !remade && existing?.character && existing.character.cls === character?.cls ? pathHold : undefined;
+
+  // And for what they chose of their species, whatever their class.
+  const bornHeld = full && !remade && existing?.character && character ? bornKeeps(existing.character, character, rested) : undefined;
 
   function remove(): void {
     setBusy(true);
@@ -1029,6 +1045,7 @@ export function SheetForm({
                   background={character.background}
                   has={[...skills, ...tools]}
                   born={character.born}
+                  keeps={bornHeld}
                   onChange={(born) => {
                     const { born: _was, ...rest } = character;
                     setCharacter(born ? { ...rest, born } : rest);
@@ -1044,8 +1061,21 @@ export function SheetForm({
                   background={madeFrom.background}
                   species={madeFrom.species}
                   full={full}
+                  held={pathHeld && { hold: pathHeld, phase: character.level > existing!.character!.level ? "rising" : "now" }}
                   onChange={(next) => fill({ sheet: next, notes: [] }, null)}
                   onPicks={setCharacter}
+                />
+              )}
+              {madeFrom.cls && !rising && (
+                <ChoicesOnSheet
+                  key={`choices/${madeFrom.cls.id}`}
+                  sheet={typedSheet() ? sheetNow() : null}
+                  cls={madeFrom.cls}
+                  background={madeFrom.background}
+                  species={madeFrom.species}
+                  full={full}
+                  hold={picksHeld}
+                  onChange={(next) => fill({ sheet: next, notes: [] }, null)}
                 />
               )}
               {full && madeFrom.cls && (
@@ -1121,7 +1151,7 @@ export function SheetForm({
               {madeFrom.lostSpecies && (
                 <p className="muted">The species this sheet was made as is no longer among this world's own. The level is worked out without it.</p>
               )}
-              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} subclasses={subclasses} swap={swap} hold={spellsHeld} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
+              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} subclasses={subclasses} swap={swap} hold={spellsHeld} pickHold={picksHeld} pathHold={pathHeld} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
             </>
           )}
         </div>
