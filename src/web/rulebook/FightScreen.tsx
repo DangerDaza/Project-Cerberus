@@ -196,15 +196,23 @@ export function FightScreen({
   // What is left of the turn, and what of it an attack would take.
   const leftOf = turnsLeft(lines.map((m) => m.dice));
   const left = leftOf(fight.turn);
-  /** Blows that a Barbarian's Retaliation can still answer, whoever's turn it is. */
+  /** Blows for a Reaction: at an enemy who runs, and those that a Barbarian's Retaliation can still answer, whoever's turn it is. */
+  const chances = [...stance.ran].flatMap(([gone, past]) =>
+    fight.fighters.flatMap((f) => {
+      const blow = attacksOf(book.sheets[f.personId] ?? plainSheet()).find((a) => a.reach !== "ranged");
+      const at = stands(gone);
+      return f.side === "with" && past.has(f.personId) && up(f.personId) && up(gone) && blow && at && leftOf(f.personId).reaction ? [{ by: f, blow, at: { personId: gone, name: at.name }, words: "as they run" }] : [];
+    }),
+  );
   const answers = over
     ? []
     : fight.fighters
         .filter((f) => f.side === "with" && up(f.personId) && retaliates(classStateOf(book.sheets[f.personId] ?? plainSheet())))
         .flatMap((f) => {
           const blow = attacksOf(book.sheets[f.personId] ?? plainSheet()).find((a) => a.reach !== "ranged");
-          return blow ? leftOf(f.personId).hurtBy.filter(up).map((at) => ({ by: f, blow, at: fight.fighters.find((x) => x.personId === at)! })).filter((x) => x.at) : [];
+          return blow ? leftOf(f.personId).hurtBy.filter(up).map((at) => ({ by: f, blow, at: fight.fighters.find((x) => x.personId === at)!, words: "" })).filter((x) => x.at) : [];
         });
+  const openings = [...chances, ...answers];
   const cannot = (a: (typeof attacks)[number]): string => {
     const cost = attackCost(left, true, sheet, a);
     return "problem" in cost ? cost.problem : "";
@@ -279,6 +287,9 @@ export function FightScreen({
   };
   const finish = (outcome: Outcome): void => void act("finish", () => actions.finish(outcome, words));
 
+  /** Whose moves are being chosen, or the player's own character meanwhile: whom they stand beside is on the cards, since moving away has a price. */
+  const whom = mine ? now : own;
+  const beside = (whom && stance.near.get(whom.personId)) ?? new Set<number>();
   const team = fight.fighters.filter((f) => f.side === "with" && !f.own && up(f.personId));
   const card = (f: Fighter): ReactNode => {
     const s = stands(f.personId);
@@ -299,6 +310,7 @@ export function FightScreen({
             {place && `, ${place}`}
             {stance.prone.has(f.personId) && ", on the ground"}
             {stance.hidden.has(f.personId) && ", hidden"}
+            {f.side === "against" && up(f.personId) && beside.has(f.personId) && `, within reach${whom?.own ? "" : ` of ${whom?.name}`}`}
             {s && f.side === "with" && (
               <span className="fighter-hp">
                 {" "}
@@ -593,11 +605,12 @@ export function FightScreen({
             ))}
           </div>
         )}
-        {move !== "end" && answers.length > 0 && (
+        {move !== "end" && openings.length > 0 && (
           <div className="fight-moves" data-strike-back>
-            {answers.map(({ by, blow, at }) => (
+            {openings.map(({ by, blow, at, words: how }) => (
               <Button key={`${by.personId}/${at.personId}`} disabled={held} onClick={() => void act("move", () => actions.attack({ personId: by.personId, targetId: at.personId, attack: blow.name, how: "melee", back: true }))}>
-                {by.own ? "Strike back" : `${by.name} strikes back`} at {at.name}
+                {by.own ? (how ? "Strike" : "Strike back") : `${by.name} strikes${how ? "" : " back"}`} at {at.name}
+                {how && ` ${how}`}
               </Button>
             ))}
           </div>

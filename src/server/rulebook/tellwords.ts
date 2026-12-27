@@ -42,6 +42,8 @@ What else counts
 What it takes of the turn
 A turn holds one action, one Bonus Action when something gives them one, and moving as far as their speed. You are told what is left of it.
 - "uses": "action" for what takes real effort: first aid, helping someone, hiding, searching, guarding, forcing a door, shoving, running twice as far. "bonus" for drinking a potion or giving someone one, and for a Rogue or a Monk who runs or slips away. "none" for a few words, a look, a question, picking up or dropping one thing, opening a door, and moving. An attack or a spell under "does" is counted by itself, so "uses" is "none" for it.
+- "near": when the one whose turn it is moves, the names of the enemies they are still within arm's reach of, or now are, where they end up. [] when it is nobody. You are told who is within reach now. Leaving an enemy's reach gives that enemy a blow at them, and the app rolls it: never write of it.
+- "slips": true when they take care to slip away so that nobody gets that blow. It takes the action.
 - "feet": how far the one whose turn it is moves, 0 when they stay. "dash": true when they use the action to run.
 - When what is left does not cover it, nothing happens: say in one sentence that it has to wait for the next turn, with "uses" "none" and nothing else filled in.
 
@@ -51,7 +53,7 @@ Fill in "roll", and say what follows each way. "says" then stops at the moment o
 "kind" is check, or save when someone has to withstand it: then "who" is the one who withstands, "skill" is empty, and "yes" is what follows when they do. "difficulty" is very easy, easy, medium, hard or very hard.
 
 Use every name exactly as it is given to you. One JSON object and nothing else:
-{"says": "", "uses": "none", "feet": 0, "dash": false, "does": [], "where": [], "next": [], "guard": [], "roll": null}`;
+{"says": "", "uses": "none", "feet": 0, "dash": false, "near": [], "slips": false, "does": [], "where": [], "next": [], "guard": [], "roll": null}`;
 
 export interface TellPerson {
   personId: number;
@@ -61,6 +63,8 @@ export interface TellPerson {
   attacks: string[];
   spells: string[];
   carries: string;
+  /** The enemies within reach of them, by name. */
+  near: string[];
 }
 
 export interface TellAsk {
@@ -83,6 +87,7 @@ export interface TellAsk {
 const personLines = (p: TellPerson, own: string): string =>
   [
     `${p.name}${p.name === own ? " (the player's character)" : ""}: ${p.words}${p.place ? `, ${p.place}` : ""}.`,
+    p.near.length > 0 ? `Within reach of: ${p.near.join(", ")}.` : "",
     p.attacks.length > 0 ? `Attacks: ${p.attacks.join(", ")}.` : "",
     p.spells.length > 0 ? `Spells: ${p.spells.join(", ")}.` : "",
     p.carries ? `Carries: ${p.carries}.` : "",
@@ -137,7 +142,7 @@ export interface TellRoll {
 }
 
 /** The whole answer: the first half, the roll it needs, and what it takes of the turn. */
-export type Told = Outcome & { roll: TellRoll | null; uses: "none" | "action" | "bonus"; feet: number; dash: boolean };
+export type Told = Outcome & { roll: TellRoll | null; uses: "none" | "action" | "bonus"; feet: number; dash: boolean; near: number[] | null; slips: boolean };
 
 const SAYS_MOST = 600;
 const DOES_MOST = 3;
@@ -248,9 +253,12 @@ export function readTell(answer: string, people: readonly { personId: number; na
   if (bad || (!first.says && !roll)) return null;
   const all = [...first.does, ...(roll?.yes.does ?? []), ...(roll?.no.does ?? [])];
   const dash = raw.dash === true;
+  const slips = raw.slips === true;
   // What the book prices is priced so, whatever was written: first aid, guarding and running take the action, a potion the Bonus Action.
   const uses =
-    first.guard.length > 0 || all.some((d) => d.do === "first aid") || (dash && raw.uses !== "bonus") ? "action" : all.some((d) => d.do === "potion") && raw.uses !== "action" ? "bonus" : raw.uses === "action" || raw.uses === "bonus" ? raw.uses : "none";
+    first.guard.length > 0 || all.some((d) => d.do === "first aid") || ((dash || slips) && raw.uses !== "bonus") ? "action" : all.some((d) => d.do === "potion") && raw.uses !== "action" ? "bonus" : raw.uses === "action" || raw.uses === "bonus" ? raw.uses : "none";
   const feet = typeof raw.feet === "number" && Number.isFinite(raw.feet) ? Math.min(500, Math.max(0, Math.round(raw.feet))) : 0;
-  return { ...first, roll, uses, feet, dash };
+  // Left out, it is not known who they are still beside: near is null, and they have left everyone.
+  const near = Array.isArray(raw.near) ? raw.near.map(named).filter((x): x is number => x !== undefined) : null;
+  return { ...first, roll, uses, feet, dash, near, slips };
 }

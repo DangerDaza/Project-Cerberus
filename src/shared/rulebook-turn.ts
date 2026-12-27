@@ -9,6 +9,7 @@ import { attacksATurn, classKeyOf, classStateOf } from "./rulebook-classes.ts";
 import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import { masteryOf, weaponOf } from "./rulebook-mastery.ts";
+import { holds, mostWith, readMultiattack } from "./rulebook-multiattack.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
 import type { Sheet } from "./rulebook-play.ts";
 
@@ -31,6 +32,8 @@ export interface Spends {
   attacks?: number;
   /** On an "attack" with a Light weapon: which, for it allows one more with a different one as a Bonus Action. */
   light?: string;
+  /** On an "attack" that is part of a Multiattack: which attack it was. */
+  with?: string;
   /** Feet moved, and whether the Dash action was taken. */
   feet?: number;
   dash?: boolean;
@@ -44,6 +47,8 @@ export interface TurnLeft {
   actions: number;
   /** Attacks left of an Attack action that has begun. */
   attacks: number;
+  /** The attacks a Multiattack that has begun has held so far. Empty when the action is no Multiattack. */
+  multi: string[];
   bonus: boolean;
   reaction: boolean;
   /** An action went on magic: whatever Action Surge gives is not for another. */
@@ -80,7 +85,7 @@ export interface TurnLeft {
   kept: boolean;
 }
 
-const FRESH: TurnLeft = { actions: 1, attacks: 0, bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, justBonus: false, hurtBy: [], late: false, kept: true };
+const FRESH: TurnLeft = { actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, justBonus: false, hurtBy: [], late: false, kept: true };
 
 function spend(left: TurnLeft, s: Spends): TurnLeft {
   const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], late: false };
@@ -96,8 +101,11 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
     if (cost === "cleave") now.cleaved = true;
     if (cost === "slot") now.slot = true;
     if (cost === "attack") {
-      if (now.attacks > 0) now.attacks -= 1;
-      else {
+      if (now.attacks > 0) {
+        now.attacks -= 1;
+        if (now.multi.length > 0) now.multi = [...now.multi, s.with ?? ""];
+      } else {
+        now.multi = s.with ? [s.with] : [];
         now.actions -= 1;
         now.attacks = (s.attacks ?? 1) - 1;
       }
@@ -176,15 +184,21 @@ const picksOf = (sheet: Sheet): string[] => Object.values(classStateOf(sheet)?.p
 
 /**
  * What one more attack would cost someone, or why the turn does not hold it.
- * `mine`: it is their turn; at any other time an attack is a Reaction.
+ * `mine`: it is their turn. At any other time an attack needs an opening (`openingCost`).
  */
 export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: Pick<Attack, "name" | "rider">, targetId?: number): Omit<Spends, "personId"> | { problem: string } {
-  if (!mine) return left.reaction ? { costs: ["reaction"] } : { problem: "It is not their turn, and their Reaction is used until it is." };
+  if (!mine) return { problem: "It is not their turn. Until it is, they strike only at someone who leaves their reach, for their Reaction." };
   const cls = classKeyOf(sheet.character?.cls);
   const bare = attack.name === UNARMED;
   const light = weaponOf(attack)?.light === true;
   if (bare && left.strikes > 0) return { costs: ["strike"] };
+  const ways = readMultiattack(sheet.multiattack, sheet.attacks ?? []);
+  if (left.attacks > 0 && left.multi.length > 0) {
+    if (holds(ways, [...left.multi, attack.name])) return { costs: ["attack"], with: attack.name };
+    return { problem: `Their Multiattack has no ${attack.name} left in it: ${sheet.multiattack}` };
+  }
   if (left.attacks > 0) return { costs: ["attack"], ...(light ? { light: attack.name } : {}) };
+  if (left.actions > 0 && holds(ways, [attack.name])) return { costs: ["attack"], attacks: mostWith(ways, attack.name), with: attack.name };
   if (left.actions > 0) return { costs: ["attack"], attacks: attacksWith(sheet, attack), ...(light ? { light: attack.name } : {}) };
   // equipment/weapons/properties/light: "That extra attack must be made with a different Light weapon", and the mastery property Nick: the extra attack is part of the Attack action.
   const second = light && left.light !== "" && left.light !== attack.name && !left.nick;
@@ -196,6 +210,7 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
   if (left.haste) return { costs: ["haste"] };
   // equipment/weapons/mastery-properties/cleave: "against a second creature within 5 feet of the first".
   if (left.cleave && !left.cleaved && left.cleave.name === attack.name && left.cleave.targetId !== targetId) return { costs: ["cleave"] };
+  if (left.multi.length > 0) return { problem: "Their Multiattack is all made this turn. End the turn." };
   const each = attacksWith(sheet, attack);
   return { problem: left.attacked ? `Their Attack action holds ${each === 1 ? "one attack" : `${each} attacks`}, and the turn has had ${each === 1 ? "it" : "them"}. End the turn.` : "Their action is used this turn, so there is no attack left in it. End the turn." };
 }
@@ -252,6 +267,9 @@ export function useGives(action: string, level: number, what: string): Pick<Spen
   if (what === "Quickened Spell") return { gives: { quick: true } };
   return {};
 }
+
+/** What an Opportunity Attack costs, or why there is none. */
+export const openingCost = (left: TurnLeft): Omit<Spends, "personId"> | { problem: string } => (left.reaction ? { costs: ["reaction"] } : { problem: "Their Reaction is used until their next turn begins." });
 
 /** Whom someone may strike back at with Retaliation, and what it costs: nothing of a turn that began after the blow. */
 export function strikeBack(left: TurnLeft, targetId: number): Omit<Spends, "personId"> | { problem: string } {

@@ -212,6 +212,8 @@ export interface Sheet {
    * in a world played the Full way, and left out of a sheet that has none.
    */
   attacks?: Attack[];
+  /** A stat block's Multiattack, as the book prints it (src/shared/rulebook-multiattack.ts). */
+  multiattack?: string;
   /**
    * Their spellcasting: the ability they cast with, their spell slots and
    * their spells. Used only in a world played the Full way, and left out of a

@@ -303,7 +303,11 @@ describe("a choice in a story", () => {
     expect(giftTick(classStateOf(sheetOf(t.world, sam())), 2)).toBeNull();
     begin(id);
     while (turnLeftNow(t.world, id, sam())?.mine !== true) next(id);
+    strike(id, []);
+    expect([...stanceNow(t.world, id).near.get(sam())!]).toEqual([sarah()]);
     const gone = use(id, "clouds-jaunt");
+    // Nobody is beside them where they are now, and nobody got a blow at them.
+    expect([...(stanceNow(t.world, id).near.get(sam()) ?? [])]).toEqual([]);
     expect(gone.spends?.costs).toEqual(["bonus"]);
     expect(left(id)).toBe(1);
     expect(action(id, "clouds-jaunt")!.why).toMatch(/Bonus Action/);

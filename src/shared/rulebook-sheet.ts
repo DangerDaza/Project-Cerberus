@@ -162,6 +162,7 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
       tools: readGearLine(block.fields.Gear ?? ""),
       vitals: fight.vitals,
       ...(struck.attacks.length > 0 ? { attacks: struck.attacks } : {}),
+      ...(struck.multiattack ? { multiattack: struck.multiattack } : {}),
       ...(cast.casting ? { casting: cast.casting } : {}),
       ...(features.length > 0 ? { features } : {}),
       ...(challenge ? { challenge } : {}),

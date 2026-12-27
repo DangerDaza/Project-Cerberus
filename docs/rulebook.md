@@ -685,9 +685,8 @@ chosen without them and is one small place in the code:
     thing only: whom someone the app plays goes for.
 15. Someone the app plays makes one attack on their turn, the first on their
     sheet, at whoever on the other side struck them last, or else the first of
-    that side still standing. It does not move them, does not choose among
-    attacks, and makes one attack where a stat block's Multiattack gives
-    several. Your own character is never played.
+    that side still standing. It does not move them, makes the whole of a
+    stat block's Multiattack (R58). Your own character is never played.
 16. A fight ends when you end it, when one of the last two leaves it, or when
     a new scene begins. The app does not decide that one side has lost.
 17. A turn is not counted out: the app does not hold anyone to one action, a
@@ -1193,7 +1192,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     after the hit; the app rolls the hit and its damage in one go.
 158. Stone's Endurance and Storm's Thunder can still be pressed through the
     turn of theirs that follows the blow, because the app passes the turns
-    quickly. They cost the Reaction of the turn before, not the new one.
+    quickly. They cost the Reaction of the turn before, not the new one. Of
+    several blows in one turn, a Multiattack's, it is the last that is answered.
 159. Stone's Endurance reckons the blow again with that much less of it. If
     that leaves them up, they never fell, and a Death Saving Throw rolled
     since counts for nothing. A Concentration saving throw already failed is
@@ -1204,6 +1204,19 @@ What people carry, fights with company, and ending a scene (R45, R46):
     fell, and it stands in place of the first.
 161. The one die of someone else's (an enemy's attack against them) is never
     offered: "you can expend it to reroll any die" is read as a die of theirs.
+165. Who is within reach of whom, with no map: a melee attack puts the two
+    beside each other, both ways round, however long the weapon. They stay so
+    until one moves away, is pushed, blinks away by a spell, or leaves the
+    fight. Someone nobody has struck is beside nobody.
+166. When the player tells a move, the narrator says which enemies are still
+    in reach where it ends. If it says nothing of it, a step of 5 feet stays
+    and anything farther leaves them all.
+167. An enemy always takes its Opportunity Attack, with its strongest melee
+    attack. The player is offered theirs and may let it go.
+168. An attack outside one's turn with no such opening is refused. The Ready
+    action is not played, so nobody can hold an attack for later.
+169. Whoever the app plays makes a Multiattack the way that does most damage on
+    average; a shot counts for less with an enemy beside them.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -1215,9 +1228,8 @@ the sheet names as a note; ammunition; and the six attacks in the book that
 have no bonus of their own because they use a spell attack modifier or hit
 without a roll.
 
-Not played by the app in a fight: positions and distance, movement and
-Opportunity Attacks, the Dodge, Dash, Disengage, Help, Hide and Ready
-actions, one roll for a group of identical creatures, and Initiative scores
+Not played by the app in a fight: positions and distance on a map (who is
+within reach is known from blows, R58), the Ready action, one roll for a group of identical creatures, and Initiative scores
 in place of rolls.
 
 Not played by the app for a spell: areas and who is inside one, components
@@ -1277,7 +1289,7 @@ everything else the book prints for the attack, word for word.
   with their own bonus, reach or range, and every part of their damage, and a
   test holds each one's dice against the average the book prints beside them.
   The six that have no bonus of their own are named in the sheet's notes.
-  A Multiattack is a note too: the app rolls one attack at a time.
+  A Multiattack is kept as it is printed, and played (R58).
 - One of the book's 38 weapons. The bonus is the ability modifier (Strength
   for a melee weapon, Dexterity for a ranged one, the better of the two for a
   Finesse weapon, and a Thrown melee weapon keeps its own) plus the
@@ -2574,8 +2586,8 @@ The fight screen shows what is left, and what cannot be done any more cannot be
 pressed. Outside a fight nothing is counted.
 
 Not in it: what lets someone make an Opportunity Attack is not checked, since
-nobody has a place on a map; an enemy's own Multiattack is not played, and
-each makes one attack a turn unless they have a class; "Hit Points" by hand,
+nobody has a place on a map (R58 does since); an enemy's own Multiattack
+(R58 again); "Hit Points" by hand,
 from the story, is for setting things right and takes nothing of a turn.
 
 ## R54. Weapon masteries happen
@@ -2715,6 +2727,29 @@ chosen, with the same words.
 A choice on the sheet is written on each attack made with the weapon and taken
 off the others (`withMasteries` in `src/shared/rulebook-weapon-list.ts`), so a
 fight goes by it as soon as the sheet is saved. Full worlds only.
+
+## R58. Whole stat blocks, and leaving someone's reach
+
+**Multiattack.** The sentence of a stat block is kept on the sheet
+(`multiattack`) and read into the attacks it holds
+(`src/shared/rulebook-multiattack.ts`). Of the book's 181, 178 are read; the
+other three hang on whoever called the creature up. The app plays all of it,
+and a person who makes one by hand is held to it: a Brown Bear has one Bite and
+one Claw, not two Bites. A breath, a gaze or a spell that a creature uses
+beside its attacks is not played. A sheet filled from a stat block before this
+has none until it is filled again.
+
+**Opportunity Attacks.** Someone who moves out of an enemy's reach is struck at
+first, for that enemy's Reaction, and if it brings them down they get no
+farther. Nobody gets the blow at someone who Disengages (now also by telling
+the narrator, for the action), who is hidden, or who blinks away by a spell;
+nor does anyone who is down, Incapacitated, or was just hit by Shocking Grasp.
+An enemy who is told to run gives everyone beside them the same chance, as a
+button over the moves. The cards say who is within reach.
+
+It also settles two things that were ticks: a shot or a spell at range with an
+enemy beside the one who makes it has Disadvantage by itself, and Cunning
+Action's Disengage now does something.
 
 ## R59. What a species lets them choose
 

@@ -4,7 +4,7 @@
 // line made by the same code the buttons use, so the book is kept to and Undo
 // works on it.
 
-import { attacksOf } from "../../shared/rulebook-attack.ts";
+import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classKeyOf, classStateOf, fastHands } from "../../shared/rulebook-classes.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
 import { slowedBy, stanceOf, TELL_MOST, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
@@ -21,6 +21,7 @@ import { alone, ask, fightOn, inPlainWords, newestLine } from "./fightask.ts";
 import { changeHitPoints, rollCheckNow, standingView } from "./full.ts";
 import { changeGoods, goodsOf } from "./goods.ts";
 import { bookDice, sheetOf } from "./light.ts";
+import { turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
 
@@ -63,6 +64,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       place: stance.places.get(f.personId)?.place ?? "",
       attacks: mine ? attacksOf(sheet).map((a) => a.name) : [],
       spells: mine ? (sheet.casting?.spells.map((s) => s.name) ?? []) : [],
+      near: [...(stance.near.get(f.personId) ?? [])].flatMap((id) => state.fighters.find((x) => x.personId === id && x.side !== f.side)?.name ?? []),
       carries: goods && !noGoods(goods) ? goodsWords(goods) : "",
     };
   };
@@ -101,7 +103,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     if (newestLine(world, storyId) !== mark || !fightNow(world, storyId)) throw new UserError("The fight moved on before the narrator could answer. Tell it again if you still want to.", 409);
 
     // What it takes is asked of the turn before a word of it is kept: half a move would be a story the dice do not know.
-    const costs: Cost[] = read.uses === "none" ? [] : [read.dash && !quick ? "action" : read.uses];
+    const costs: Cost[] = read.uses === "none" ? [] : [(read.dash || read.slips) && !quick ? "action" : read.uses];
     const acts = costs.length > 0 || read.feet > 0 || read.does.some((d) => d.do !== "hurt" && d.do !== "leaves");
     const name = now?.name ?? "";
     if (acts && !mine) throw new UserError(`It is ${name}'s turn. That has to wait until it is over.`, 409);
@@ -141,9 +143,27 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       }
     };
 
-    const firstId = write(tellOf(own, line, read), spends);
-    doAll(read.does);
-    if (read.roll) {
+    // playing-the-game/combat/opportunity-attacks: "You can make an Opportunity Attack when a creature that you can see
+    // leaves your reach", and it comes "right before the creature leaves your reach".
+    const foes = (id: number): boolean => state.fighters.some((f) => f.personId === id && f.side === "against");
+    const beside = [...(now ? (stance.near.get(now.personId) ?? []) : [])].filter(foes);
+    const near = (read.near ?? []).filter(foes);
+    // A single step with nothing said of who is near is a step beside them.
+    const leaves = now && read.feet > 0 && !(read.near === null && read.feet <= 5) ? beside.filter((id) => !near.includes(id)) : [];
+    const moved = now && read.feet > 0 ? { moved: { personId: now.personId, left: leaves, near } } : {};
+    const slips = now && read.slips ? { slips: { personId: now.personId, who: name } } : {};
+    const open = now && !read.slips && !stance.slips.has(now.personId) && !stance.hidden.has(now.personId) ? leaves.filter((id) => !stance.numb.has(id)) : [];
+
+    let firstId: number;
+    let stopped = false;
+    if (open.length === 0) firstId = write({ ...tellOf(own, line, read), ...moved, ...slips }, spends);
+    else {
+      firstId = write({ who: own, you: line, says: "" }, spends);
+      for (const id of open) if (!stopped) stopped = opening(world, storyId, id, now!.personId, name);
+      write(stopped ? { who: "", you: "", says: `${name} is brought down before they get away.` } : { ...tellOf("", "", read), ...moved });
+    }
+    if (!stopped) doAll(read.does);
+    if (read.roll && !stopped) {
       const r = read.roll;
       try {
         const roll = rollCheckNow(world, storyId, { personId: r.who, kind: r.kind, ability: r.ability, skill: r.skill, dc: r.dc, label: r.why }, { writing: false, settles: true });
@@ -158,6 +178,21 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     if (missed.length > 0) write({ who: "", you: "", says: "", missed });
     markTell(world, storyId, firstId, world.listMessages(storyId).filter((m) => m.id >= firstId).length);
   });
+}
+
+/** An enemy strikes at someone who leaves their reach, when they can. True when it brought them down. */
+function opening(world: WorldDb, storyId: number, by: number, at: number, name: string): boolean {
+  if (!turnLeftNow(world, storyId, by)?.left.reaction || standingView(world, storyId).find((s) => s.personId === by)?.standing.state !== "up") return false;
+  const sum = (a: Attack): number => a.damage.reduce((n, d) => n + (d.count * (d.sides + 1)) / 2 + d.plus, 0);
+  const blow = attacksOf(sheetOf(world, by)).filter((a) => a.reach !== "ranged").reduce<Attack | undefined>((best, a) => (best && sum(best) >= sum(a) ? best : a), undefined);
+  if (!blow) return false;
+  try {
+    attackWith(world, storyId, { personId: by, targetId: at, attack: blow.name }, { writing: false, chance: `An Opportunity Attack, as ${name} leaves their reach.` });
+  } catch (err) {
+    // A condition that leaves them unable to strike: no blow, and the move goes on.
+    if (!(err instanceof UserError)) throw err;
+  }
+  return standingView(world, storyId).find((s) => s.personId === at)?.standing.state !== "up";
 }
 
 /** One thing the answer asks for, done by the code its button would use. Throws a UserError when it cannot be. */
@@ -201,7 +236,7 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
       if (f?.side !== "against") throw new UserError(`${nameOf(deed.who)} stays in the fight. "Who is in it" takes someone out of it.`);
       // The last of them leaving would end it with nothing told: ending it is the player's press.
       if (state.fighters.filter((x) => x.side === "against").length === 1) throw new UserError(`Nobody else is left against you. Press "End the fight" and say how it ended.`);
-      fightDo(world, storyId, { do: "leave", personId: deed.who }, opts);
+      fightDo(world, storyId, { do: "leave", personId: deed.who }, { ...opts, ran: true });
       return;
     }
   }

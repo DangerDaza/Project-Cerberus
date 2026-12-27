@@ -52,7 +52,7 @@ function WeaponWords({ weapon }: { weapon: WeaponEntry }) {
 }
 
 interface ChooserProps {
-  pick: Omit<ClassPick, "id">;
+  pick: Omit<ClassPick, "id"> & { id: string };
   mine: readonly string[];
   weapons: readonly WeaponEntry[];
   onChange: (next: string[]) => void;

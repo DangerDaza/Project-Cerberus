@@ -181,8 +181,8 @@ export type FightEvent =
   | { type: "turn"; turn: number; who: string; round: number; fresh: boolean; skipped: Skipped[]; note: string; again?: true }
   /** Someone joins a fight that is on, with their own roll. */
   | { type: "join"; fighter: Fighter }
-  /** Someone is out of it: fled, yielded, taken away. `turn` and `round` are how it stands afterwards; `over` when that left nobody to fight. */
-  | { type: "leave"; personId: number; who: string; turn: number; round: number; fresh: boolean; next: string; skipped: Skipped[]; over: boolean; again?: true }
+  /** Someone is out of it: fled, yielded, taken away. `turn` and `round` are how it stands afterwards; `over` when that left nobody to fight, `ran` when they turned their back and ran. */
+  | { type: "leave"; personId: number; who: string; turn: number; round: number; fresh: boolean; next: string; skipped: Skipped[]; over: boolean; again?: true; ran?: true }
   /** Someone in it is on the other side from now on: they were set down wrong, or they turned. */
   | { type: "side"; personId: number; who: string; side: Side }
   /** It is over. `summary` stands for the whole fight from then on: the narrator is given it in place of every line since the start. */
