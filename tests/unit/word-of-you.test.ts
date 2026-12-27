@@ -211,7 +211,7 @@ describe("someone met before", () => {
   it("goes by the order of the scenes where the dates are words", async () => {
     add("Old Ferris");
     await nextScene(a, END, "the first evening", ["Old Ferris"]);
-    await nextScene(a, SHOP, "the next morning", ["Nine Coins"]);
+    await nextScene(a, SHOP, "the next morning", ["Sarah"]);
     await say(a, `For all to see: ${WINDOW}`);
     await nextScene(a, END, "the night after", ["Old Ferris"]);
     expect(look()).toContain("- Old Ferris last met Sam Calloway before this scene (the first evening).");
@@ -225,8 +225,8 @@ describe("who is called a new face", () => {
     ({ id: 1, name, role: "cast", summary: "", look: "", voice: "", sampleLines: "", want: "", refuses: "", notes: "", privateNotes: "", ...more }) as Person;
 
   it("is nobody a card ties to the player's character", () => {
-    const sam = person(SAM, { notes: "Lives at number 9 with Nine Coins." });
-    expect(tiedByCard(person("Nine Coins"), sam)).toBe(true);
+    const sam = person(SAM, { notes: "Lives at number 9 with Sarah." });
+    expect(tiedByCard(person("Sarah"), sam)).toBe(true);
     expect(tiedByCard(person("Mara Vell", { want: "To get her money back from Sam." }), sam)).toBe(true);
     expect(tiedByCard(person("Callum Reyes", { summary: "Leads the lads who egged your house." }), sam)).toBe(true);
     expect(tiedByCard(person("Ada Calloway"), sam)).toBe(true);
@@ -324,7 +324,7 @@ describe("what the narrator is handed", () => {
 describe("between stories", () => {
   it("lets a big change through only where it has been let through, and at once in its own", async () => {
     add("Old Ferris");
-    const b = await other(SAM, { place: SHOP, storyTime: "2026-03-03T10:00" }, ["Nine Coins"]);
+    const b = await other(SAM, { place: SHOP, storyTime: "2026-03-03T10:00" }, ["Sarah"]);
     await say(b, "For all to see, and it is a big change: Sam Calloway burned down Hollin's corner shop.");
     await nextScene(b, END, "2026-03-05T10:00", ["Old Ferris"]);
     expect(look(b)).toContain("Sam Calloway burned down Hollin's corner shop.");
@@ -335,7 +335,7 @@ describe("between stories", () => {
 
   it("carries nothing over when the stories are cut apart", async () => {
     add("Old Ferris");
-    const b = await other(SAM, { place: SHOP, storyTime: "2026-03-03T10:00" }, ["Nine Coins"]);
+    const b = await other(SAM, { place: SHOP, storyTime: "2026-03-03T10:00" }, ["Sarah"]);
     await say(b, `For all to see: ${WINDOW}`);
     await nextScene(a, END, "2026-03-05T10:00", ["Old Ferris"]);
     expect(look(a)).toContain(WINDOW);
@@ -357,14 +357,14 @@ describe("the page", () => {
 
   it("hushes a thing up and lets it get about, for every story", async () => {
     add("Old Ferris");
-    await nextScene(a, SHOP, "2026-03-03T21:00", ["Nine Coins"]);
+    await nextScene(a, SHOP, "2026-03-03T21:00", ["Sarah"]);
     await say(a, `For all to see: ${WINDOW}`);
     await nextScene(a, END, "2026-03-05T10:00", ["Old Ferris"]);
     const line = listHappenings(t.world, t.world.rules.open)[0]!;
     const path = `/api/worlds/${t.world.id}/stories/${a}/word`;
     expect((await call("GET", path)).json).toMatchObject({ on: true, playerName: SAM, about: [{ id: line.id }], quiet: [] });
     const hushed = await call("PUT", `${path}/${line.id}`, { seen: "witnessed" });
-    expect(hushed.json).toMatchObject({ about: [], quiet: [{ id: line.id, knownBy: ["Nine Coins"] }], here: [{ name: "Old Ferris", heard: [] }] });
+    expect(hushed.json).toMatchObject({ about: [], quiet: [{ id: line.id, knownBy: ["Sarah"] }], here: [{ name: "Old Ferris", heard: [] }] });
     expect(look()).not.toContain(WINDOW);
     expect((await call("PUT", `${path}/${line.id}`, { seen: "open" })).json).toMatchObject({ about: [{ id: line.id }], here: [{ heard: [{ how: "near" }] }] });
     expect((await call("PUT", `${path}/${line.id}`, { seen: "gone" })).status).toBe(400);
@@ -384,7 +384,7 @@ describe("the page", () => {
   });
 
   it("lists what people know of without the name", async () => {
-    const factId = t.world.memory.addFact(note({ text: WINDOW, knowerIds: [id("Nine Coins")] }));
+    const factId = t.world.memory.addFact(note({ text: WINDOW, knowerIds: [id("Sarah")] }));
     addHappening(t.world, { what: "Someone put a brick through Hollin's window.", who: "", where: SHOP, when: "2026-03-02T10:00", size: "small", seen: "open", cause: "", from: "story", factId });
     const view = wordView(t.world, a, true);
     expect(view.about).toEqual([]);
@@ -404,9 +404,9 @@ describe("the page", () => {
     line({ what: "A price was put on Sam Calloway's head.", from: "plot", storyId: null, size: "big", state: "waiting" });
 
     // Word of it takes three days to come this far.
-    await nextScene(a, END, "2026-03-05T11:00", ["Nine Coins"]);
+    await nextScene(a, END, "2026-03-05T11:00", ["Sarah"]);
     expect(wordView(t.world, a, true)).toMatchObject({ about: [], quiet: [] });
-    await nextScene(a, END, "2026-03-08T11:00", ["Nine Coins"]);
+    await nextScene(a, END, "2026-03-08T11:00", ["Sarah"]);
     expect(wordView(t.world, a, true)).toMatchObject({ about: [{ what: TOLD }], quiet: [] });
   });
 

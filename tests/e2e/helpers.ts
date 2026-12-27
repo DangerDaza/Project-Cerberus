@@ -3,15 +3,24 @@
 
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { AppState, WorldDetail } from "../../src/shared/types.ts";
+import { STREET } from "../helpers/street.ts";
 
 export async function json<T>(res: { ok(): boolean; status(): number; json(): Promise<unknown> }): Promise<T> {
   expect(res.ok(), `request failed with ${res.status()}`).toBe(true);
   return (await res.json()) as T;
 }
 
-/** A fresh copy of the starter world with its first story begun, made without the screen. */
+/** A fresh copy of the tests' own street, made without the screen. */
+export async function newStreet(request: APIRequestContext): Promise<WorldDetail> {
+  const { id } = await json<WorldDetail>(await request.post("/api/worlds", { data: STREET.world }));
+  for (const person of STREET.people) await json(await request.post(`/api/worlds/${id}/people`, { data: person }));
+  for (const place of STREET.places) await json(await request.post(`/api/worlds/${id}/places`, { data: place }));
+  return json<WorldDetail>(await request.get(`/api/worlds/${id}`));
+}
+
+/** A fresh copy of that street with its first story begun, made without the screen. */
 export async function newStory(request: APIRequestContext): Promise<{ worldId: string; storyId: number; url: string }> {
-  const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
+  const world = await newStreet(request);
   const id = (name: string): number => world.people.find((p) => p.name === name)!.id;
   const { storyId } = await json<{ storyId: number }>(
     await request.post(`/api/worlds/${world.id}/stories`, {
@@ -19,7 +28,7 @@ export async function newStory(request: APIRequestContext): Promise<{ worldId: s
         title: "A quiet night",
         playerId: id("Sam Calloway"),
         scene: { place: "The kitchen at home", storyTime: "2026-03-03T19:40", weather: "Rain" },
-        castIds: [id("Nine Coins")],
+        castIds: [id("Sarah")],
         opening: "Sam gets home from a late shift.",
       },
     }),

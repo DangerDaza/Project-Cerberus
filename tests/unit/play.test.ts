@@ -21,7 +21,7 @@ describe("playing a story", () => {
     expect(state.messages[1]!.variant?.status).toBe("done");
     expect(state.canUndo).toBe(false);
     expect(state.live).toBeNull();
-    expect(state.cast.map((c) => c.personId)).toEqual([personId(t.world, "Sam Calloway"), personId(t.world, "Nine Coins")]);
+    expect(state.cast.map((c) => c.personId)).toEqual([personId(t.world, "Sam Calloway"), personId(t.world, "Sarah")]);
   });
 
   it("sends the player's message and saves the reply with its numbers", async () => {
@@ -153,7 +153,7 @@ describe("playing a story", () => {
     t.connect({});
     const storyId = await startStory(t);
     const before = narratorMessages(storyId)[0]!;
-    t.play.editMessage(t.world, storyId, before.id, "The kitchen is warm.\n\n[Nine Coins] \"You're late.\"");
+    t.play.editMessage(t.world, storyId, before.id, "The kitchen is warm.\n\n[Sarah] \"You're late.\"");
     const after = narratorMessages(storyId)[0]!;
     expect(after.text).toContain("The kitchen is warm.");
     expect(after.variantCount).toBe(2);
@@ -209,15 +209,15 @@ describe("undo", () => {
   it("puts a person back as they were when the exchange that moved them is undone", async () => {
     t.connect({});
     const storyId = await startStory(t);
-    const nine = personId(t.world, "Nine Coins");
-    t.play.setCast(t.world, storyId, { personId: nine, present: true, state: "Cheerful, cooking" });
-    t.play.setCast(t.world, storyId, { personId: nine, present: false, state: "Cheerful, cooking" });
+    const sarah = personId(t.world, "Sarah");
+    t.play.setCast(t.world, storyId, { personId: sarah, present: true, state: "Cheerful, cooking" });
+    t.play.setCast(t.world, storyId, { personId: sarah, present: false, state: "Cheerful, cooking" });
     t.play.send(t.world, storyId, { text: "I wait for her to go.", note: "" });
     await t.play.settled(t.world, storyId);
-    expect(t.play.getState(t.world, storyId).cast.find((c) => c.personId === nine)?.present).toBe(false);
+    expect(t.play.getState(t.world, storyId).cast.find((c) => c.personId === sarah)?.present).toBe(false);
     t.play.undo(t.world, storyId);
-    const back = t.play.getState(t.world, storyId).cast.find((c) => c.personId === nine);
-    expect(back).toEqual({ personId: nine, present: true, state: "Cheerful, cooking" });
+    const back = t.play.getState(t.world, storyId).cast.find((c) => c.personId === sarah);
+    expect(back).toEqual({ personId: sarah, present: true, state: "Cheerful, cooking" });
   });
 
   it("undoes the end of a scene", async () => {

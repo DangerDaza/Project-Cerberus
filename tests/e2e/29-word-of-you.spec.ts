@@ -51,7 +51,7 @@ test("a stranger two days on has heard what was done, until it is hushed up", as
   await expect(person).toContainText(`${WINDOW} Talk of this part of the world.`);
   const about = page.locator('[data-word-part="about"]');
   await expect(about).toContainText("It is the talk of the part of the world it happened in.");
-  await expect(about).toContainText("Known at first hand to Nine Coins.");
+  await expect(about).toContainText("Known at first hand to Sarah.");
 
   // Hushed up, it is known only to those who were there.
   await about.getByRole("button", { name: "Hush it up" }).click();
@@ -72,7 +72,7 @@ test("the page says so when it is switched off, and leads to the switch", async 
   const { worldId, storyId } = await openStory(page, request);
   await page.goto(`/#/world/${worldId}/story/${storyId}/word`);
   await expect(page.locator('[data-page="word"]')).toContainText("The narrator is not told any of this now.");
-  await expect(page.locator('[data-word-person="Nine Coins"]')).toContainText("They may well know Sam Calloway already.");
+  await expect(page.locator('[data-word-person="Sarah"]')).toContainText("They may well know Sam Calloway already.");
   await page.locator('[data-page="word"]').getByRole("link", { name: "Settings" }).click();
   await expect(page.locator("[data-word]")).toBeInViewport();
 });

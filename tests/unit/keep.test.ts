@@ -16,7 +16,7 @@ const story = (lines: Line[], extra: Record<string, unknown> = {}) => ({
   story: { id: 1, title: "A quiet night" },
   people: [
     { id: 1, name: "Sam Calloway" },
-    { id: 2, name: "Nine Coins" },
+    { id: 2, name: "Sarah" },
   ],
   messages: lines,
   live: null as { messageId: number; text: string } | null,

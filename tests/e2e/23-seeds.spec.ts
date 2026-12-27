@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { AppState, WorldDetail } from "../../src/shared/types.ts";
-import { ensureConnected, json } from "./helpers.ts";
+import { ensureConnected, json, newStreet } from "./helpers.ts";
 
 // Material to start a world from: a page of every world unless switched off, one request when
 // pressed, and nothing added that was not ticked.
@@ -11,7 +11,7 @@ test.afterEach(async ({ request }) => {
 
 test("a world offers starting material, and none once that is switched off", async ({ page, request }) => {
   await ensureConnected(request);
-  const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
+  const world = await newStreet(request);
   expect((await json<AppState>(await request.get("/api/state"))).seeds).toBe(true);
   await page.goto(`/#/world/${world.id}/pages`);
   await expect(page.getByRole("link", { name: "Material to start from" })).toBeVisible();
@@ -26,7 +26,7 @@ test("a world offers starting material, and none once that is switched off", asy
 
 test("say a line, see suggestions, and only what is ticked is added to the world", async ({ page, request }) => {
   await ensureConnected(request);
-  const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
+  const world = await newStreet(request);
   await page.goto(`/#/world/${world.id}/start`);
   const start = page.locator('[data-start="on"]');
   await expect(start).toContainText("One request to the note-taker's AI each time you press it.");

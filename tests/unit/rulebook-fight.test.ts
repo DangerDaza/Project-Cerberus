@@ -137,7 +137,7 @@ describe("Initiative, by the book", () => {
   });
 
   it("says one roll with its numbers", () => {
-    expect(initiativeNumbers(fighter(1, "Nine Coins", 15, { dice: [12], bonus: 3 }))).toBe("Nine Coins: d20 12 + 3 = 15");
+    expect(initiativeNumbers(fighter(1, "Sarah", 15, { dice: [12], bonus: 3 }))).toBe("Sarah: d20 12 + 3 = 15");
     expect(initiativeNumbers(fighter(1, "Sam", 3, { dice: [17, 4], mode: "disadvantage", bonus: -1 }))).toBe("Sam: d20 4 (the lower of 17 and 4) - 1 = 3");
     expect(initiativeNumbers(fighter(1, "Sam", 14, { dice: [3, 18], mode: "advantage", bonus: 2, penalty: 6 }))).toBe("Sam: d20 18 (the higher of 3 and 18) - 4 = 14");
   });
@@ -220,43 +220,43 @@ describe("rounds and turns, by the book", () => {
 
 describe("a fight in words", () => {
   const a = fighter(1, "Sam Calloway", 13, { dice: [12], bonus: 1, side: "with", own: true });
-  const b = fighter(2, "Nine Coins", 15, { dice: [17, 12], mode: "disadvantage", bonus: 3, surprised: true, because: ["Surprised: Disadvantage."] });
+  const b = fighter(2, "Sarah", 15, { dice: [17, 12], mode: "disadvantage", bonus: 3, surprised: true, because: ["Surprised: Disadvantage."] });
 
   it("names the order and whose turn it is, and keeps every Initiative number out of the line", () => {
     const start: FightEvent = { type: "start", fighters: [b, a], turn: 2, skipped: [] };
-    expect(fightLine(start)).toBe("A fight begins. They act in this order: Nine Coins, then Sam Calloway. Round 1. It is Nine Coins's turn.");
-    expect(fightNumbers(start)).toBe("Initiative. Nine Coins: d20 12 (the lower of 17 and 12) + 3 = 15; Sam Calloway: d20 12 + 1 = 13.");
-    expect(fightBecause(start)).toEqual(["Nine Coins: Surprised: Disadvantage."]);
-    expect(fightLine({ type: "start", fighters: [b, a], turn: 1, skipped: [{ personId: 2, who: "Nine Coins", why: "down" }] })).toBe(
-      "A fight begins. They act in this order: Nine Coins, then Sam Calloway. Nine Coins is down and takes no turn. Round 1. It is Sam Calloway's turn.",
+    expect(fightLine(start)).toBe("A fight begins. They act in this order: Sarah, then Sam Calloway. Round 1. It is Sarah's turn.");
+    expect(fightNumbers(start)).toBe("Initiative. Sarah: d20 12 (the lower of 17 and 12) + 3 = 15; Sam Calloway: d20 12 + 1 = 13.");
+    expect(fightBecause(start)).toEqual(["Sarah: Surprised: Disadvantage."]);
+    expect(fightLine({ type: "start", fighters: [b, a], turn: 1, skipped: [{ personId: 2, who: "Sarah", why: "down" }] })).toBe(
+      "A fight begins. They act in this order: Sarah, then Sam Calloway. Sarah is down and takes no turn. Round 1. It is Sam Calloway's turn.",
     );
   });
 
   it("says each passing of the turn", () => {
     expect(fightLine({ type: "turn", turn: 1, who: "Sam Calloway", round: 1, fresh: false, skipped: [], note: "" })).toBe("It is Sam Calloway's turn.");
-    expect(fightLine({ type: "turn", turn: 2, who: "Nine Coins", round: 2, fresh: true, skipped: [], note: "" })).toBe("Round 2 begins. It is Nine Coins's turn.");
+    expect(fightLine({ type: "turn", turn: 2, who: "Sarah", round: 2, fresh: true, skipped: [], note: "" })).toBe("Round 2 begins. It is Sarah's turn.");
     expect(
-      fightLine({ type: "turn", turn: 1, who: "Sam Calloway", round: 3, fresh: true, skipped: [{ personId: 2, who: "Nine Coins", why: "dead" }, { personId: 3, who: "Walter Brask", why: "gone" }], note: "Dawn Reyes cannot act this turn." }),
-    ).toBe("Dawn Reyes cannot act this turn. Nine Coins is dead and takes no turn. Walter Brask is no longer here and takes no turn. Round 3 begins. It is Sam Calloway's turn.");
+      fightLine({ type: "turn", turn: 1, who: "Sam Calloway", round: 3, fresh: true, skipped: [{ personId: 2, who: "Sarah", why: "dead" }, { personId: 3, who: "Walter Brask", why: "gone" }], note: "Dawn Reyes cannot act this turn." }),
+    ).toBe("Dawn Reyes cannot act this turn. Sarah is dead and takes no turn. Walter Brask is no longer here and takes no turn. Round 3 begins. It is Sam Calloway's turn.");
     expect(fightNumbers({ type: "turn", turn: 1, who: "Sam Calloway", round: 1, fresh: false, skipped: [], note: "" })).toBe("");
   });
 
   it("says a joining, a leaving and the end", () => {
-    expect(fightLine({ type: "join", fighter: b })).toBe("Nine Coins joins the fight.");
-    expect(fightNumbers({ type: "join", fighter: b })).toBe("Initiative. Nine Coins: d20 12 (the lower of 17 and 12) + 3 = 15.");
-    expect(fightBecause({ type: "join", fighter: b })).toEqual(["Nine Coins: Surprised: Disadvantage."]);
-    expect(fightLine({ type: "leave", personId: 2, who: "Nine Coins", turn: 1, round: 1, fresh: false, next: "", skipped: [], over: false })).toBe("Nine Coins is out of the fight.");
-    expect(fightLine({ type: "leave", personId: 2, who: "Nine Coins", turn: 1, round: 2, fresh: true, next: "Sam Calloway", skipped: [], over: false })).toBe(
-      "Nine Coins is out of the fight. Round 2 begins. It is Sam Calloway's turn.",
+    expect(fightLine({ type: "join", fighter: b })).toBe("Sarah joins the fight.");
+    expect(fightNumbers({ type: "join", fighter: b })).toBe("Initiative. Sarah: d20 12 (the lower of 17 and 12) + 3 = 15.");
+    expect(fightBecause({ type: "join", fighter: b })).toEqual(["Sarah: Surprised: Disadvantage."]);
+    expect(fightLine({ type: "leave", personId: 2, who: "Sarah", turn: 1, round: 1, fresh: false, next: "", skipped: [], over: false })).toBe("Sarah is out of the fight.");
+    expect(fightLine({ type: "leave", personId: 2, who: "Sarah", turn: 1, round: 2, fresh: true, next: "Sam Calloway", skipped: [], over: false })).toBe(
+      "Sarah is out of the fight. Round 2 begins. It is Sam Calloway's turn.",
     );
-    expect(fightLine({ type: "leave", personId: 2, who: "Nine Coins", turn: 1, round: 1, fresh: false, next: "", skipped: [], over: true })).toBe("Nine Coins is out of the fight. The fight is over.");
+    expect(fightLine({ type: "leave", personId: 2, who: "Sarah", turn: 1, round: 1, fresh: false, next: "", skipped: [], over: true })).toBe("Sarah is out of the fight. The fight is over.");
     expect(fightLine({ type: "end" })).toBe("The fight is over.");
     expect(fightBecause({ type: "end" })).toEqual([]);
   });
 
   it("tells the narrator the round, the order and whose turn it is, and no roll", () => {
     expect(fightBlock({ round: 2, turn: 1, fighters: [b, a] })).toBe(
-      "<fight>\nA fight is on, round 2. They act in this order, one turn each in a round: Nine Coins, then Sam Calloway. It is Sam Calloway's turn now. Sam Calloway fights alone against Nine Coins.\n</fight>",
+      "<fight>\nA fight is on, round 2. They act in this order, one turn each in a round: Sarah, then Sam Calloway. It is Sam Calloway's turn now. Sam Calloway fights alone against Sarah.\n</fight>",
     );
   });
 });
@@ -286,22 +286,22 @@ describe("a fight in a story", () => {
     await t.play.settled(t.world, storyId);
   };
   const sam = (): number => personId(t.world, "Sam Calloway");
-  const nine = (): number => personId(t.world, "Nine Coins");
+  const sarah = (): number => personId(t.world, "Sarah");
   const walter = (): number => personId(t.world, "Walter Brask");
   const vitals = (hpMax: number, ac: number, initiative: number, more: Record<string, unknown> = {}) => ({ hpMax, ac, speed: 30, initiative, resist: [], immune: [], vulnerable: [], deathSaves: false, ...more });
   const sword: Attack = { name: "Longsword", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 8, plus: 3, kind: "Slashing" }], rider: "" };
   const knife: Attack = { name: "Knife", reach: "either", span: "reach 5 ft. or range 20/60 ft.", bonus: 4, damage: [{ count: 1, sides: 4, plus: 2, kind: "Piercing" }], rider: "" };
-  /** Sam (+1 to Initiative) and Walter (no sheet) stand against Nine Coins (+3). */
+  /** Sam (+1 to Initiative) and Walter (no sheet) stand against Sarah (+3). */
   const ready = async (more: Record<string, unknown> = {}): Promise<number> => {
     setSetting(t.world, { mode: "full" });
     setSheet(t.world, sam(), { vitals: vitals(24, 15, 1), attacks: [sword] });
-    setSheet(t.world, nine(), { vitals: vitals(11, 13, 3, more), attacks: [knife] });
-    return startStory(t, ["Nine Coins", "Walter Brask"]);
+    setSheet(t.world, sarah(), { vitals: vitals(11, 13, 3, more), attacks: [knife] });
+    return startStory(t, ["Sarah", "Walter Brask"]);
   };
   const act = (storyId: number, body: Record<string, unknown>): void => fightDo(t.world, storyId, body, { writing: false });
   const two = () => [
     { personId: sam(), side: "with", surprised: false },
-    { personId: nine(), side: "against", surprised: false },
+    { personId: sarah(), side: "against", surprised: false },
   ];
   const three = () => [...two(), { personId: walter(), side: "with", surprised: false }];
   const begin = (storyId: number, fighters = two()): void => act(storyId, { do: "start", fighters });
@@ -345,15 +345,15 @@ describe("a fight in a story", () => {
     const storyId = await ready();
     bookDice.d20 = falls(10, 9, 14);
     begin(storyId, three());
-    // Sam 10 + 1, Nine Coins 9 + 3, Walter 14 + 0 with no sheet.
+    // Sam 10 + 1, Sarah 9 + 3, Walter 14 + 0 with no sheet.
     const state = fightNow(t.world, storyId)!;
     expect(state.fighters.map((f) => [f.name, f.total, f.bonus, f.side, f.own])).toEqual([
       ["Walter Brask", 14, 0, "with", false],
-      ["Nine Coins", 12, 3, "against", false],
+      ["Sarah", 12, 3, "against", false],
       ["Sam Calloway", 11, 1, "with", true],
     ]);
-    expect(now(storyId)).toEqual({ round: 1, turn: "Walter Brask", order: ["Walter Brask", "Nine Coins", "Sam Calloway"] });
-    expect(last(storyId)).toBe("A fight begins. They act in this order: Walter Brask, then Nine Coins, then Sam Calloway. Round 1. It is Walter Brask's turn.");
+    expect(now(storyId)).toEqual({ round: 1, turn: "Walter Brask", order: ["Walter Brask", "Sarah", "Sam Calloway"] });
+    expect(last(storyId)).toBe("A fight begins. They act in this order: Walter Brask, then Sarah, then Sam Calloway. Round 1. It is Walter Brask's turn.");
     const roll = lines(storyId).at(-1)!.dice!;
     expect(roll.fight?.type).toBe("start");
     expect(roll).not.toHaveProperty("book");
@@ -362,17 +362,17 @@ describe("a fight in a story", () => {
 
   it("counts surprise and conditions in the roll", async () => {
     const storyId = await ready();
-    give(nine(), "Poisoned");
+    give(sarah(), "Poisoned");
     bookDice.d20 = falls(15, 6, 18, 3);
     begin(storyId, [
       { personId: sam(), side: "with", surprised: true },
-      { personId: nine(), side: "against", surprised: false },
+      { personId: sarah(), side: "against", surprised: false },
     ]);
     const state = fightNow(t.world, storyId)!;
-    // Sam: the lower of 15 and 6, plus 1. Nine Coins: the lower of 18 and 3, plus 3.
+    // Sam: the lower of 15 and 6, plus 1. Sarah: the lower of 18 and 3, plus 3.
     expect(state.fighters.map((f) => [f.name, f.dice, f.mode, f.total])).toEqual([
       ["Sam Calloway", [15, 6], "disadvantage", 7],
-      ["Nine Coins", [18, 3], "disadvantage", 6],
+      ["Sarah", [18, 3], "disadvantage", 6],
     ]);
     expect(state.fighters[0]!.because).toEqual(["Surprised: Disadvantage."]);
     expect(state.fighters[1]!.because).toEqual(["Poisoned: Disadvantage on ability checks."]);
@@ -381,29 +381,29 @@ describe("a fight in a story", () => {
   it("passes the turn down the order and begins the next round after the last", async () => {
     const storyId = await ready();
     begin(storyId);
-    // Both rolled 10: Nine Coins 13, Sam 11.
-    expect(now(storyId)).toEqual({ round: 1, turn: "Nine Coins", order: ["Nine Coins", "Sam Calloway"] });
+    // Both rolled 10: Sarah 13, Sam 11.
+    expect(now(storyId)).toEqual({ round: 1, turn: "Sarah", order: ["Sarah", "Sam Calloway"] });
     act(storyId, { do: "next" });
     expect(last(storyId)).toBe("It is Sam Calloway's turn.");
     expect(now(storyId)).toMatchObject({ round: 1, turn: "Sam Calloway" });
     act(storyId, { do: "next" });
-    expect(last(storyId)).toBe("Round 2 begins. It is Nine Coins's turn.");
-    expect(now(storyId)).toMatchObject({ round: 2, turn: "Nine Coins" });
+    expect(last(storyId)).toBe("Round 2 begins. It is Sarah's turn.");
+    expect(now(storyId)).toMatchObject({ round: 2, turn: "Sarah" });
   });
 
   it("passes over the dead and says so", async () => {
     const storyId = await ready();
     bookDice.d20 = falls(10, 9, 3);
     begin(storyId, three());
-    // Sam 11, Nine Coins 12, Walter 3: Nine Coins, Sam, Walter.
+    // Sam 11, Sarah 12, Walter 3: Sarah, Sam, Walter.
     act(storyId, { do: "next" });
     expect(now(storyId)).toMatchObject({ turn: "Sam Calloway" });
-    hurt(storyId, nine(), 11);
-    expect(hpOf(storyId, nine()).state).toBe("dead");
+    hurt(storyId, sarah(), 11);
+    expect(hpOf(storyId, sarah()).state).toBe("dead");
     act(storyId, { do: "next" });
     expect(last(storyId)).toBe("It is Walter Brask's turn.");
     act(storyId, { do: "next" });
-    expect(last(storyId)).toBe("Nine Coins is dead and takes no turn. Round 2 begins. It is Sam Calloway's turn.");
+    expect(last(storyId)).toBe("Sarah is dead and takes no turn. Round 2 begins. It is Sam Calloway's turn.");
     expect(now(storyId)).toMatchObject({ round: 2, turn: "Sam Calloway" });
   });
 
@@ -412,19 +412,19 @@ describe("a fight in a story", () => {
     const storyId = await ready({ deathSaves: true });
     begin(storyId);
     act(storyId, { do: "next" });
-    hurt(storyId, nine(), 11);
-    expect(hpOf(storyId, nine()).state).toBe("dying");
+    hurt(storyId, sarah(), 11);
+    expect(hpOf(storyId, sarah()).state).toBe("dying");
     bookDice.d20 = falls(7);
     act(storyId, { do: "next" });
-    expect(last(storyId)).toBe("Round 2 begins. It is Nine Coins's turn. Death Saving Throw for Nine Coins: d20 rolled 7. Failed. Nine Coins is still unconscious and dying.");
+    expect(last(storyId)).toBe("Round 2 begins. It is Sarah's turn. Death Saving Throw for Sarah: d20 rolled 7. Failed. Sarah is still unconscious and dying.");
     const roll = lines(storyId).at(-1)!.dice!;
     expect(roll).toMatchObject({ sides: 20, rolled: 7, total: 7 });
-    expect(roll.fight).toMatchObject({ type: "turn", turn: nine(), round: 2, fresh: true });
-    expect(roll.book).toMatchObject({ type: "death-save", personId: nine(), rolled: 7 });
-    expect(hpOf(storyId, nine())).toMatchObject({ state: "dying", failures: 1, successes: 0 });
+    expect(roll.fight).toMatchObject({ type: "turn", turn: sarah(), round: 2, fresh: true });
+    expect(roll.book).toMatchObject({ type: "death-save", personId: sarah(), rolled: 7 });
+    expect(hpOf(storyId, sarah())).toMatchObject({ state: "dying", failures: 1, successes: 0 });
     // Undo takes the turn and the throw back together.
     t.play.undo(t.world, storyId);
-    expect(hpOf(storyId, nine())).toMatchObject({ state: "dying", failures: 0 });
+    expect(hpOf(storyId, sarah())).toMatchObject({ state: "dying", failures: 0 });
     expect(now(storyId)).toMatchObject({ round: 1, turn: "Sam Calloway" });
   });
 
@@ -443,23 +443,23 @@ describe("a fight in a story", () => {
     const storyId = await ready();
     bookDice.d20 = falls(10, 9, 3);
     begin(storyId, three());
-    // Nine Coins first. Nobody has struck her: she goes for the first of the other side in the order, Sam.
+    // Sarah first. Nobody has struck her: she goes for the first of the other side in the order, Sam.
     bookDice.d20 = falls(12);
     act(storyId, { do: "play" });
     const made = lines(storyId).slice(-2);
-    expect(made[0]!.text).toBe("Attack roll for Nine Coins against Sam Calloway, with Knife: d20 rolled 12, plus 4, total 16 against Armor Class 15. It hits. Sam Calloway takes Piercing damage: a hard hurt. Sam Calloway is now hurt.");
-    expect(made[0]!.dice!.attack).toMatchObject({ who: "Nine Coins", target: "Sam Calloway", name: "Knife", how: "melee", damage: [{ kind: "Piercing", dice: [4], sides: 4, plus: 2, total: 6 }] });
+    expect(made[0]!.text).toBe("Attack roll for Sarah against Sam Calloway, with Knife: d20 rolled 12, plus 4, total 16 against Armor Class 15. It hits. Sam Calloway takes Piercing damage: a hard hurt. Sam Calloway is now hurt.");
+    expect(made[0]!.dice!.attack).toMatchObject({ who: "Sarah", target: "Sam Calloway", name: "Knife", how: "melee", damage: [{ kind: "Piercing", dice: [4], sides: 4, plus: 2, total: 6 }] });
     expect(made[1]!.text).toBe("It is Sam Calloway's turn.");
     expect(hpOf(storyId, sam())).toMatchObject({ hp: 18 });
 
     // Walter strikes her with his bare hands; on her next turn she turns on him.
     act(storyId, { do: "next" });
     expect(now(storyId)).toMatchObject({ turn: "Walter Brask" });
-    attackWith(t.world, storyId, { personId: walter(), targetId: nine(), attack: "Unarmed Strike" }, { writing: false });
+    attackWith(t.world, storyId, { personId: walter(), targetId: sarah(), attack: "Unarmed Strike" }, { writing: false });
     act(storyId, { do: "next" });
-    expect(now(storyId)).toMatchObject({ round: 2, turn: "Nine Coins" });
+    expect(now(storyId)).toMatchObject({ round: 2, turn: "Sarah" });
     act(storyId, { do: "play" });
-    expect(lines(storyId).at(-2)!.dice!.attack).toMatchObject({ who: "Nine Coins", target: "Walter Brask" });
+    expect(lines(storyId).at(-2)!.dice!.attack).toMatchObject({ who: "Sarah", target: "Walter Brask" });
     expect(now(storyId)).toMatchObject({ round: 2, turn: "Sam Calloway" });
   });
 
@@ -467,18 +467,18 @@ describe("a fight in a story", () => {
     const storyId = await ready();
     bookDice.d20 = falls(10, 9, 3);
     begin(storyId, three());
-    const side = (): string => fightNow(t.world, storyId)!.fighters.find((f) => f.personId === nine())!.side;
+    const side = (): string => fightNow(t.world, storyId)!.fighters.find((f) => f.personId === sarah())!.side;
     expect(side()).toBe("against");
-    act(storyId, { do: "side", personId: nine(), side: "with" });
-    expect(last(storyId)).toBe("Nine Coins fights beside the player's character from here on.");
+    act(storyId, { do: "side", personId: sarah(), side: "with" });
+    expect(last(storyId)).toBe("Sarah fights beside the player's character from here on.");
     expect(side()).toBe("with");
-    expect(now(storyId)).toMatchObject({ round: 1, turn: "Nine Coins" });
+    expect(now(storyId)).toMatchObject({ round: 1, turn: "Sarah" });
     expect(() => act(storyId, { do: "side", personId: sam(), side: "against" })).toThrow(/always on your side/);
     // The next fight anywhere in the world starts from the side they were last on.
-    expect(t.play.getState(t.world, storyId).rulebook?.sides?.[nine()]).toBe("with");
+    expect(t.play.getState(t.world, storyId).rulebook?.sides?.[sarah()]).toBe("with");
     t.play.undo(t.world, storyId);
     expect(side()).toBe("against");
-    expect(t.play.getState(t.world, storyId).rulebook?.sides?.[nine()]).toBe("against");
+    expect(t.play.getState(t.world, storyId).rulebook?.sides?.[sarah()]).toBe("against");
   });
 
   it("guesses a side from the last fight, then a Challenge Rating, then a class", () => {
@@ -490,9 +490,9 @@ describe("a fight in a story", () => {
 
   it("has someone who casts play a spell and not a punch, a slot only where it is worth one, and a healing spell for a dying friend", async () => {
     const storyId = await ready();
-    const magic = (ability: "int" | "wis", spells: string[], slots: number[]) => ({ ...sheetOf(t.world, nine()), attacks: [], casting: { ability, level: 1, slots, spells: spells.map((name) => ({ name })) } });
+    const magic = (ability: "int" | "wis", spells: string[], slots: number[]) => ({ ...sheetOf(t.world, sarah()), attacks: [], casting: { ability, level: 1, slots, spells: spells.map((name) => ({ name })) } });
     const cast = (): string[] => lines(storyId).filter((m) => m.dice?.cast).map((m) => m.text);
-    setSheet(t.world, nine(), magic("int", ["Fire Bolt"], []));
+    setSheet(t.world, sarah(), magic("int", ["Fire Bolt"], []));
     begin(storyId);
     act(storyId, { do: "play" });
     expect(cast()).toHaveLength(1);
@@ -502,7 +502,7 @@ describe("a fight in a story", () => {
 
     // Sam is far from falling: the spell that costs a slot is stronger, and is spent.
     act(storyId, { do: "next" });
-    setSheet(t.world, nine(), magic("int", ["Fire Bolt", "Burning Hands"], [2]));
+    setSheet(t.world, sarah(), magic("int", ["Fire Bolt", "Burning Hands"], [2]));
     act(storyId, { do: "play" });
     expect(cast().at(-1)).toContain("Burning Hands");
     // Nearly down: what costs nothing is enough.
@@ -513,15 +513,15 @@ describe("a fight in a story", () => {
 
     act(storyId, { do: "end" });
     changeHitPoints(t.world, storyId, { personId: sam(), action: "heal", amount: 30 }, { writing: false });
-    setSheet(t.world, nine(), magic("wis", ["Sacred Flame", "Cure Wounds"], [2]));
+    setSheet(t.world, sarah(), magic("wis", ["Sacred Flame", "Cure Wounds"], [2]));
     setSheet(t.world, walter(), { vitals: vitals(10, 10, 0, { deathSaves: true }) });
     bookDice.d20 = falls(10, 9, 3);
     begin(storyId, [
       { personId: sam(), side: "with", surprised: false },
-      { personId: nine(), side: "against", surprised: false },
+      { personId: sarah(), side: "against", surprised: false },
       { personId: walter(), side: "against", surprised: false },
     ]);
-    while (now(storyId)!.turn !== "Nine Coins") act(storyId, { do: "next" });
+    while (now(storyId)!.turn !== "Sarah") act(storyId, { do: "next" });
     hurt(storyId, walter(), 10);
     expect(hpOf(storyId, walter()).state).toBe("dying");
     act(storyId, { do: "play" });
@@ -531,7 +531,7 @@ describe("a fight in a story", () => {
 
   it("makes every attack a class has in a turn", async () => {
     const storyId = await ready();
-    setSheet(t.world, nine(), { ...sheetOf(t.world, nine()), character: { cls: "class:fighter", level: 5, background: null, species: null, choices: null } });
+    setSheet(t.world, sarah(), { ...sheetOf(t.world, sarah()), character: { cls: "class:fighter", level: 5, background: null, species: null, choices: null } });
     begin(storyId);
     act(storyId, { do: "play" });
     expect(lines(storyId).filter((m) => m.dice?.attack)).toHaveLength(2);
@@ -541,10 +541,10 @@ describe("a fight in a story", () => {
   it("never plays your own character, and says why a turn it plays comes to nothing", async () => {
     const storyId = await ready();
     begin(storyId);
-    // Nine Coins is Stunned: she cannot attack, and the turn passes with a word on it.
-    give(nine(), "Stunned");
+    // Sarah is Stunned: she cannot attack, and the turn passes with a word on it.
+    give(sarah(), "Stunned");
     act(storyId, { do: "play" });
-    expect(last(storyId)).toBe("Nine Coins cannot attack this turn. It is Sam Calloway's turn.");
+    expect(last(storyId)).toBe("Sarah cannot attack this turn. It is Sam Calloway's turn.");
     expect(lines(storyId).filter((m) => m.dice?.attack)).toEqual([]);
     expect(() => act(storyId, { do: "play" })).toThrow(/does not play your own character/);
   });
@@ -554,7 +554,7 @@ describe("a fight in a story", () => {
     begin(storyId);
     hurt(storyId, sam(), 48);
     act(storyId, { do: "play" });
-    expect(last(storyId)).toBe("Nine Coins has nobody left standing to attack. Sam Calloway is down and takes no turn. Round 2 begins. It is Nine Coins's turn.");
+    expect(last(storyId)).toBe("Sarah has nobody left standing to attack. Sam Calloway is down and takes no turn. Round 2 begins. It is Sarah's turn.");
     expect(lines(storyId).filter((m) => m.dice?.attack)).toEqual([]);
   });
 
@@ -565,19 +565,19 @@ describe("a fight in a story", () => {
     act(storyId, { do: "join", fighter: { personId: walter(), side: "with", surprised: false } });
     expect(last(storyId)).toBe("Walter Brask joins the fight.");
     // 20 with no bonus puts him first; the turn stays where it was.
-    expect(now(storyId)).toEqual({ round: 1, turn: "Nine Coins", order: ["Walter Brask", "Nine Coins", "Sam Calloway"] });
+    expect(now(storyId)).toEqual({ round: 1, turn: "Sarah", order: ["Walter Brask", "Sarah", "Sam Calloway"] });
     expect(() => act(storyId, { do: "join", fighter: { personId: walter(), side: "with", surprised: false } })).toThrow(/in the fight already/);
 
     // Someone whose turn it is not leaves: the turn stays.
     act(storyId, { do: "leave", personId: sam() });
     expect(last(storyId)).toBe("Sam Calloway is out of the fight.");
-    expect(now(storyId)).toEqual({ round: 1, turn: "Nine Coins", order: ["Walter Brask", "Nine Coins"] });
+    expect(now(storyId)).toEqual({ round: 1, turn: "Sarah", order: ["Walter Brask", "Sarah"] });
     t.play.undo(t.world, storyId);
-    expect(now(storyId)?.order).toEqual(["Walter Brask", "Nine Coins", "Sam Calloway"]);
+    expect(now(storyId)?.order).toEqual(["Walter Brask", "Sarah", "Sam Calloway"]);
 
     // The one whose turn it is leaves: it passes on as it would have.
-    act(storyId, { do: "leave", personId: nine() });
-    expect(last(storyId)).toBe("Nine Coins is out of the fight. It is Sam Calloway's turn.");
+    act(storyId, { do: "leave", personId: sarah() });
+    expect(last(storyId)).toBe("Sarah is out of the fight. It is Sam Calloway's turn.");
     expect(now(storyId)).toEqual({ round: 1, turn: "Sam Calloway", order: ["Walter Brask", "Sam Calloway"] });
 
     // One of the last two leaves: there is nobody left to fight.
@@ -596,9 +596,9 @@ describe("a fight in a story", () => {
     expect(() => act(storyId, { do: "next" })).toThrow(/No fight is on/);
     // Undo brings it back as it stood.
     t.play.undo(t.world, storyId);
-    expect(now(storyId)).toMatchObject({ round: 1, turn: "Nine Coins" });
+    expect(now(storyId)).toMatchObject({ round: 1, turn: "Sarah" });
 
-    t.play.endScene(t.world, storyId, { scene: { place: "The yard behind the house", storyTime: "2026-03-03T20:10", weather: "Rain" }, castIds: [nine()] });
+    t.play.endScene(t.world, storyId, { scene: { place: "The yard behind the house", storyTime: "2026-03-03T20:10", weather: "Rain" }, castIds: [sarah()] });
     await t.play.settled(t.world, storyId);
     expect(now(storyId)).toBeNull();
     expect(fightEvents(t.world, storyId).at(-1)).toEqual({ type: "end" });
@@ -613,7 +613,7 @@ describe("a fight in a story", () => {
     expect(() => begin(storyId, [two()[0]!])).toThrow(/at least two people/);
     expect(() => begin(storyId, [two()[0]!, two()[0]!])).toThrow(/named for the fight twice/);
     expect(() => begin(storyId, [two()[0]!, { personId: personId(t.world, "Dawn Reyes"), side: "against", surprised: false }])).toThrow(/Dawn Reyes is not in the scene/);
-    expect(() => begin(storyId, [two()[0]!, { personId: nine(), side: "sideways", surprised: false }])).toThrow(/which side Nine Coins is on/);
+    expect(() => begin(storyId, [two()[0]!, { personId: sarah(), side: "sideways", surprised: false }])).toThrow(/which side Sarah is on/);
     expect(() => begin(storyId, [two()[0]!, { personId: 99999, side: "with", surprised: false }])).toThrow(/isn't in this world/);
     expect(() => fightDo(t.world, storyId, { do: "start", fighters: two() }, { writing: true })).toThrow(/still writing/);
     begin(storyId);
@@ -621,7 +621,7 @@ describe("a fight in a story", () => {
     expect(() => act(storyId, { do: "dance" })).toThrow(/Say what happens in the fight/);
     expect(() => act(storyId, { do: "leave", personId: walter() })).toThrow(/not in the fight/);
     // Everyone left in it is dead or down: there is no next turn to pass to.
-    hurt(storyId, nine(), 11);
+    hurt(storyId, sarah(), 11);
     hurt(storyId, sam(), 48);
     expect(() => act(storyId, { do: "next" })).toThrow(/Nobody left in the fight can take a turn/);
   });
@@ -635,10 +635,10 @@ describe("a fight in a story", () => {
     const sent = t.play.promptView(t.world, storyId, reply.id, reply.variant!.id);
     const parts = sent.messages.flatMap((m) => m.parts);
     expect(parts.find((p) => p.label === "The fight")!.text).toBe(
-      "<fight>\nA fight is on, round 1. They act in this order, one turn each in a round: Nine Coins, then Sam Calloway. It is Sam Calloway's turn now. Sam Calloway fights alone against Nine Coins.\n</fight>",
+      "<fight>\nA fight is on, round 1. They act in this order, one turn each in a round: Sarah, then Sam Calloway. It is Sam Calloway's turn now. Sam Calloway fights alone against Sarah.\n</fight>",
     );
     const dice = parts.filter((p) => p.label === "Dice").map((p) => p.text);
-    expect(dice[0]).toBe("<dice>A fight begins. They act in this order: Nine Coins, then Sam Calloway. Round 1. It is Nine Coins's turn.</dice>");
+    expect(dice[0]).toBe("<dice>A fight begins. They act in this order: Sarah, then Sam Calloway. Round 1. It is Sarah's turn.</dice>");
     expect(dice.at(-1)).toBe("<dice>It is Sam Calloway's turn.</dice>");
     const everything = [...sent.system, ...parts].map((p) => p.text).join("\n");
     expect(everything).toContain("A fight\nWhen a fight is on, a block named <fight> before your reply gives the round");
@@ -657,7 +657,7 @@ describe("a fight in a story", () => {
     const path = `/api/worlds/${t.world.id}/stories/${storyId}/book/fight`;
     const started = await call<PlayState>("POST", path, { do: "start", fighters: two() });
     expect(started.status).toBe(200);
-    expect(started.json.rulebook?.fight).toMatchObject({ round: 1, turn: nine() });
+    expect(started.json.rulebook?.fight).toMatchObject({ round: 1, turn: sarah() });
     const next = await call<PlayState>("POST", path, { do: "next" });
     expect(next.json.rulebook?.fight).toMatchObject({ round: 1, turn: sam() });
     const twice = await call<{ error: string }>("POST", path, { do: "start", fighters: two() });

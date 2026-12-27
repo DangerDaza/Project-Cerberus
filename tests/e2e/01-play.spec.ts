@@ -30,15 +30,15 @@ test("first start: connect an AI, begin the ready-made story, and read the openi
   // The starter world offers its first story already filled in.
   await expect(page.getByLabel("Title")).toHaveValue("A quiet night");
   await expect(page.getByLabel("Who you play")).toContainText("Sam Calloway");
-  await expect(page.getByRole("checkbox", { name: /Nine Coins/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /Sarah/ })).toBeChecked();
   await page.getByRole("button", { name: "Begin" }).click();
 
   await finished(page);
   await expect(page.getByRole("separator", { name: "Scene 1" })).toContainText("The kitchen at home");
   await expect(replies(page)).toHaveCount(1);
   // The narrator's speaker tag is drawn as a named block, not as raw text.
-  await expect(replies(page).first().locator(".speech-name")).toHaveText("Nine Coins");
-  await expect(replies(page).first()).not.toContainText("[Nine Coins]");
+  await expect(replies(page).first().locator(".speech-name")).toHaveText("Sarah");
+  await expect(replies(page).first()).not.toContainText("[Sarah]");
   // The screen holds the story's words and nothing else. The scene and who is in it, and the facts
   // about the reply, are pages of their own, one key away.
   await expect(page.getByRole("heading")).toHaveCount(0);
@@ -98,12 +98,12 @@ test("edit a reply: your words replace it, and the narrator's original is kept a
   await openStory(page, request);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const box = page.getByRole("textbox", { name: "Edit the text" });
-  await box.fill('The kettle clicks off.\n\n[Nine Coins] "You\'re late."');
+  await box.fill('The kettle clicks off.\n\n[Sarah] "You\'re late."');
   await page.getByRole("button", { name: "Save" }).click();
 
   const reply = replies(page).first();
   await expect(reply.locator(".story-text")).toContainText("The kettle clicks off.");
-  await expect(reply.locator(".speech-name")).toHaveText("Nine Coins");
+  await expect(reply.locator(".speech-name")).toHaveText("Sarah");
   await expect(reply).toContainText("Edited by you");
   await expect(reply).toContainText("Version 2 of 2");
   await reply.getByRole("button", { name: "Earlier version" }).click();
@@ -147,10 +147,10 @@ test("dice, bringing someone in, and ending a scene all land in the story", asyn
   await expect(scene.getByRole("listitem").filter({ hasText: "Walter Brask" })).toBeVisible();
 
   // A line on what someone is doing right now, written by hand where the tracker keeps it.
-  await scene.getByRole("button", { name: /^Nine Coins, doing/ }).click();
-  await page.getByRole("textbox", { name: "Nine Coins, doing" }).fill("Cheerful, cooking");
+  await scene.getByRole("button", { name: /^Sarah, doing/ }).click();
+  await page.getByRole("textbox", { name: "Sarah, doing" }).fill("Cheerful, cooking");
   await page.keyboard.press("Enter");
-  await expect(scene.getByRole("listitem").filter({ hasText: "Nine Coins" })).toContainText("Cheerful, cooking");
+  await expect(scene.getByRole("listitem").filter({ hasText: "Sarah" })).toContainText("Cheerful, cooking");
 
   await scene.getByRole("button", { name: "End the scene" }).click();
   await page.getByRole("combobox", { name: "Where" }).fill("The end of the row");

@@ -175,8 +175,8 @@ describe("with a pretend ComfyUI", () => {
 
   it("tells the AI nothing the player was not shown", async () => {
     await setUp();
-    const nine = t.world.listPeople().find((p) => p.name === "Nine Coins")!;
-    t.world.updatePerson(nine.id, { ...nine, look: "A long grey coat", privateNotes: "SECRET-PRIVATE", notes: "SECRET-NOTES", want: "SECRET-WANT" });
+    const sarah = t.world.listPeople().find((p) => p.name === "Sarah")!;
+    t.world.updatePerson(sarah.id, { ...sarah, look: "A long grey coat", privateNotes: "SECRET-PRIVATE", notes: "SECRET-NOTES", want: "SECRET-WANT" });
     t.play.send(t.world, storyId, { text: "I put the kettle on.", note: "SECRET-NOTE-TO-NARRATOR" });
     await t.play.settled(t.world, storyId);
     await picture(last());
@@ -346,8 +346,8 @@ describe("with a pretend ComfyUI", () => {
   });
 
   it("people named in the lines are described, and nobody else", async () => {
-    const other = t.world.listPeople().find((p) => p.id !== personId(t.world, "Nine Coins") && p.id !== state().story.playerId);
+    const other = t.world.listPeople().find((p) => p.id !== personId(t.world, "Sarah") && p.id !== state().story.playerId);
     if (other) expect(momentText(state(), last())).not.toContain(`- ${other.name}`);
-    expect(momentText(state(), last())).toContain("Nine Coins");
+    expect(momentText(state(), last())).toContain("Sarah");
   });
 });

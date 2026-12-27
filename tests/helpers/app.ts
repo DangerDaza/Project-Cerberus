@@ -5,11 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ConnectionInput } from "../../src/shared/types.ts";
 import { AppDb } from "../../src/server/db/appdb.ts";
-import { STARTER_WORLD } from "../../src/server/db/starter.ts";
+import { seedStarter } from "../../src/server/db/starter.ts";
 import type { WorldDb } from "../../src/server/db/worlddb.ts";
 import { Worlds } from "../../src/server/db/worlds.ts";
 import type { MeaningOptions } from "../../src/server/memory/fingerprints.ts";
 import { Play } from "../../src/server/play.ts";
+import { STREET } from "./street.ts";
 
 export interface TestApp {
   dir: string;
@@ -31,7 +32,7 @@ export function makeTestApp(meaning: MeaningOptions = {}): TestApp {
   const app = new AppDb(join(dir, "app.db"));
   const worlds = new Worlds(join(dir, "worlds"));
   const play = new Play(app, meaning);
-  const world = worlds.create(STARTER_WORLD, { starter: true });
+  const world = worlds.create(STREET.world, { seed: (w) => seedStarter(w, STREET) });
   return {
     dir,
     app,
@@ -59,7 +60,7 @@ export function makeTestApp(meaning: MeaningOptions = {}): TestApp {
   };
 }
 
-/** The starter world's people by name, so tests don't depend on row numbers. */
+/** The test world's people by name, so tests don't depend on row numbers. */
 export function personId(world: WorldDb, name: string): number {
   const p = world.listPeople().find((x) => x.name === name);
   if (!p) throw new Error(`No one called ${name} in the test world`);
@@ -67,7 +68,7 @@ export function personId(world: WorldDb, name: string): number {
 }
 
 /** Start the suggested opening story and wait for the opening reply. */
-export async function startStory(t: TestApp, castNames: string[] = ["Nine Coins"]): Promise<number> {
+export async function startStory(t: TestApp, castNames: string[] = ["Sarah"]): Promise<number> {
   const storyId = t.play.createStory(t.world, {
     title: "A quiet night",
     playerId: personId(t.world, "Sam Calloway"),

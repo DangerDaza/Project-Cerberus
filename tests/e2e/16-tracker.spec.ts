@@ -18,10 +18,10 @@ const read = (page: Page) => page.locator("[data-track-read]");
 
 test("the scene keeps itself up to date from what the story shows, and Undo takes it back", async ({ page, request }) => {
   await openStory(page, request);
-  await expect(nowLine(page)).toHaveText(/7:40 pm · The kitchen at home · Rain · with Nine Coins$/);
+  await expect(nowLine(page)).toHaveText(/7:40 pm · The kitchen at home · Rain · with Sarah$/);
 
   await say(page, "Walter Brask walks in. Walter is busy with the fuse box. An hour passes. The weather turns to sleet.");
-  await expect(nowLine(page)).toHaveText(/8:40 pm · The kitchen at home · sleet · with Nine Coins, Walter Brask$/);
+  await expect(nowLine(page)).toHaveText(/8:40 pm · The kitchen at home · sleet · with Sarah, Walter Brask$/);
 
   // The line goes to the scene, where every line the tracker keeps is set out.
   await nowLine(page).getByRole("link").click();
@@ -63,12 +63,12 @@ test("a line fixed by hand is left alone until it is let go, and a line can be w
   await expect(row(page, "the weather")).toContainText("hail");
 
   // A line written by hand stands until the story shows otherwise.
-  await page.getByRole("button", { name: /^Nine Coins, looks/ }).click();
-  await page.getByRole("textbox", { name: "Nine Coins, looks" }).fill("Flour to the elbows.");
+  await page.getByRole("button", { name: /^Sarah, looks/ }).click();
+  await page.getByRole("textbox", { name: "Sarah, looks" }).fill("Flour to the elbows.");
   await page.keyboard.press("Enter");
-  await expect(row(page, "Nine Coins, looks")).toContainText("Flour to the elbows.");
-  await sayFrom(page, "Who is here", "Nine Coins now wears a green scarf.");
-  await expect(row(page, "Nine Coins, looks")).toContainText("Wears a green scarf.");
+  await expect(row(page, "Sarah, looks")).toContainText("Flour to the elbows.");
+  await sayFrom(page, "Who is here", "Sarah now wears a green scarf.");
+  await expect(row(page, "Sarah, looks")).toContainText("Wears a green scarf.");
 });
 
 test("a field of the world's own is kept like the rest", async ({ page, request }) => {
@@ -92,9 +92,9 @@ test("a field of the world's own is kept like the rest", async ({ page, request 
 test("the world now shows where everyone was last seen", async ({ page, request }) => {
   await openStory(page, request);
   await say(page, "Walter Brask walks in. Walter is busy with the fuse box.");
-  await expect(nowLine(page)).toHaveText(/with Nine Coins, Walter Brask$/);
+  await expect(nowLine(page)).toHaveText(/with Sarah, Walter Brask$/);
   await say(page, "Walter walks out.");
-  await expect(nowLine(page)).toHaveText(/with Nine Coins$/);
+  await expect(nowLine(page)).toHaveText(/with Sarah$/);
 
   await openElse(page, "The world now");
   const world = page.locator("[data-world-now]");
@@ -102,7 +102,7 @@ test("the world now shows where everyone was last seen", async ({ page, request 
   // Here: who is in the scene, and who has left it.
   const here = world.locator('[data-now="here"]');
   await expect(here).toContainText("The kitchen at home");
-  await expect(here.locator('[data-here="Nine Coins"]')).toBeVisible();
+  await expect(here.locator('[data-here="Sarah"]')).toBeVisible();
   await expect(here.locator('[data-here="Walter Brask"]')).toContainText("left the scene");
   // Nobody the story has not shown is placed anywhere.
   await expect(world.locator('[data-now="unseen"]')).toContainText("Callum Reyes");

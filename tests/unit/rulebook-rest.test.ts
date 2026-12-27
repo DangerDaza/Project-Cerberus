@@ -224,9 +224,9 @@ describe("resting in a story", () => {
     await t.play.settled(t.world, storyId);
   };
   const sam = (): number => personId(t.world, "Sam Calloway");
-  const nine = (): number => personId(t.world, "Nine Coins");
+  const sarah = (): number => personId(t.world, "Sarah");
   const vitals = (hpMax: number, more: Record<string, unknown> = {}) => ({ hpMax, ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: true, ...more });
-  /** Sam: 30 Hit Points, five d8 Hit Point Dice, Constitution 14 (+2), and spells. Nine Coins: 40 Hit Points and no Hit Point Dice. */
+  /** Sam: 30 Hit Points, five d8 Hit Point Dice, Constitution 14 (+2), and spells. Sarah: 40 Hit Points and no Hit Point Dice. */
   const ready = async (casting: Record<string, unknown> = {}): Promise<number> => {
     setSetting(t.world, { mode: "full" });
     setSheet(t.world, sam(), {
@@ -235,8 +235,8 @@ describe("resting in a story", () => {
       vitals: vitals(30, { hitDice: { count: 5, die: 8 } }),
       casting: { ability: "wis", level: 5, slots: [4, 3, 2], spells: ["Bless", "Cure Wounds", "Hold Person", "Fire Bolt"].map((name) => ({ name })), ...casting },
     });
-    setSheet(t.world, nine(), { vitals: vitals(40) });
-    return startStory(t, ["Nine Coins", "Walter Brask"]);
+    setSheet(t.world, sarah(), { vitals: vitals(40) });
+    return startStory(t, ["Sarah", "Walter Brask"]);
   };
   const rest = (storyId: number, kind: string, people: { personId: number; dice?: number }[]): RestRoll => takeRest(t.world, storyId, { kind, people }, { writing: false }).rest!;
   const hurt = (storyId: number, who: number, amount: number): DiceRoll => changeHitPoints(t.world, storyId, { action: "damage", personId: who, amount }, { writing: false });
@@ -254,7 +254,7 @@ describe("resting in a story", () => {
   }
 
   it("is taken only in a world played the Full way, by people who can rest", async () => {
-    const plain = await startStory(t, ["Nine Coins"]);
+    const plain = await startStory(t, ["Sarah"]);
     expect(() => rest(plain, "short", [{ personId: sam() }])).toThrow(/Full way/);
     const storyId = await ready();
     expect(() => rest(storyId, "nap", [{ personId: sam() }])).toThrow(/Say which rest it is: a Short Rest or a Long Rest/);
@@ -262,17 +262,17 @@ describe("resting in a story", () => {
     expect(() => rest(storyId, "short", [{ personId: personId(t.world, "Dawn Reyes") }])).toThrow(/Dawn Reyes is not in the scene/);
     expect(() => rest(storyId, "short", [{ personId: sam(), dice: -1 }])).toThrow(/a whole number, 0 or more/);
     expect(() => rest(storyId, "short", [{ personId: sam(), dice: 6 }])).toThrow(/Sam Calloway has 5 Hit Point Dice left, not 6/);
-    expect(() => rest(storyId, "short", [{ personId: nine(), dice: 1 }])).toThrow(/Nine Coins has no Hit Point Dice on their sheet/);
+    expect(() => rest(storyId, "short", [{ personId: sarah(), dice: 1 }])).toThrow(/Sarah has no Hit Point Dice on their sheet/);
     expect(() => takeRest(t.world, storyId, { kind: "long", people: [{ personId: sam() }] }, { writing: true })).toThrow(/still writing/);
     // At 0 Hit Points nobody starts a rest, and the dead do not rest.
     hurt(storyId, sam(), 30);
     expect(standingIn(t.world, storyId, sam()).standing.state).toBe("dying");
     expect(() => rest(storyId, "long", [{ personId: sam() }])).toThrow(/Sam Calloway has 0 Hit Points\. A rest starts with at least 1: heal them first/);
-    changeHitPoints(t.world, storyId, { action: "dead", personId: nine() }, { writing: false });
-    expect(() => rest(storyId, "short", [{ personId: nine() }])).toThrow(/Nine Coins is dead, and does not rest/);
+    changeHitPoints(t.world, storyId, { action: "dead", personId: sarah() }, { writing: false });
+    expect(() => rest(storyId, "short", [{ personId: sarah() }])).toThrow(/Sarah is dead, and does not rest/);
     expect(restView(t.world, storyId).map((r) => r.why)).toEqual([
       "Sam Calloway has 0 Hit Points. A rest starts with at least 1: heal them first.",
-      "Nine Coins is dead, and does not rest.",
+      "Sarah is dead, and does not rest.",
       "",
     ]);
     expect(restEvents(t.world, storyId)).toHaveLength(0);
@@ -280,7 +280,7 @@ describe("resting in a story", () => {
 
   it("is refused while a fight is on, since rolling Initiative breaks a rest", async () => {
     const storyId = await ready();
-    fightDo(t.world, storyId, { do: "start", fighters: [{ personId: sam(), side: "with", surprised: false }, { personId: nine(), side: "against", surprised: false }] }, { writing: false });
+    fightDo(t.world, storyId, { do: "start", fighters: [{ personId: sam(), side: "with", surprised: false }, { personId: sarah(), side: "against", surprised: false }] }, { writing: false });
     expect(() => rest(storyId, "short", [{ personId: sam() }])).toThrow(/A fight is on, and rolling Initiative breaks a rest\. End the fight first/);
     fightDo(t.world, storyId, { do: "end" }, { writing: false });
     expect(rest(storyId, "short", [{ personId: sam() }]).kind).toBe("short");
@@ -289,18 +289,18 @@ describe("resting in a story", () => {
   it("a Short Rest spends Hit Point Dice, heals by them, and Undo takes it back", async () => {
     const storyId = await ready();
     hurt(storyId, sam(), 20);
-    hurt(storyId, nine(), 10);
+    hurt(storyId, sarah(), 10);
     expect(diceOf(storyId, sam())).toEqual({ die: 8, left: 5, of: 5, con: 2 });
-    expect(diceOf(storyId, nine())).toBeNull();
+    expect(diceOf(storyId, sarah())).toBeNull();
     // d8 rolls 4, plus 2: 6 each. Two dice: 10 becomes 22.
-    const took = rest(storyId, "short", [{ personId: sam(), dice: 2 }, { personId: nine() }]);
-    expect(took.people).toEqual([sam(), nine()]);
+    const took = rest(storyId, "short", [{ personId: sam(), dice: 2 }, { personId: sarah() }]);
+    expect(took.people).toEqual([sam(), sarah()]);
     expect(took.results[0]).toMatchObject({ dice: [4, 4], die: 8, con: 2, diceLeft: 3, diceOf: 5, book: { type: "heal", amount: 12 } });
     expect(took.results[1]).toMatchObject({ dice: [], diceOf: 0 });
     expect(took.results[1]!.book).toBeUndefined();
     expect(hp(storyId, sam())).toBe(22);
-    expect(hp(storyId, nine())).toBe(30);
-    expect(last(storyId)).toBe("Short Rest. Sam Calloway and Nine Coins rest for an hour, doing nothing strenuous, and nothing breaks it. Sam Calloway is healed. Sam Calloway is now hurt.");
+    expect(hp(storyId, sarah())).toBe(30);
+    expect(last(storyId)).toBe("Short Rest. Sam Calloway and Sarah rest for an hour, doing nothing strenuous, and nothing breaks it. Sam Calloway is healed. Sam Calloway is now hurt.");
     expect(diceOf(storyId, sam())?.left).toBe(3);
     // The next rest has only what is left, and stops at full: 22 + 6 + 6 is past 30, so two of the three are rolled.
     expect(() => rest(storyId, "short", [{ personId: sam(), dice: 4 }])).toThrow(/has 3 Hit Point Dice left, not 4\. They come back with a Long Rest/);
@@ -319,21 +319,21 @@ describe("resting in a story", () => {
   it("a Long Rest brings back Hit Points, Hit Point Dice, spell slots, and ends Concentration", async () => {
     const storyId = await ready();
     hurt(storyId, sam(), 20);
-    hurt(storyId, nine(), 10);
+    hurt(storyId, sarah(), 10);
     rest(storyId, "short", [{ personId: sam(), dice: 2 }]);
-    changeHitPoints(t.world, storyId, { action: "temp", personId: nine(), amount: 5 }, { writing: false });
-    castSpell(t.world, storyId, { personId: sam(), spell: "Cure Wounds", targets: [nine()], slot: 2 }, { writing: false });
-    castSpell(t.world, storyId, { personId: sam(), spell: "Hold Person", targets: [nine()] }, { writing: false });
+    changeHitPoints(t.world, storyId, { action: "temp", personId: sarah(), amount: 5 }, { writing: false });
+    castSpell(t.world, storyId, { personId: sam(), spell: "Cure Wounds", targets: [sarah()], slot: 2 }, { writing: false });
+    castSpell(t.world, storyId, { personId: sam(), spell: "Hold Person", targets: [sarah()] }, { writing: false });
     expect(castingNow(t.world, storyId, sam())).toMatchObject({ spent: [0, 2, 0, 0, 0, 0, 0, 0, 0], holding: "Hold Person" });
-    const took = rest(storyId, "long", [{ personId: sam() }, { personId: nine() }]);
+    const took = rest(storyId, "long", [{ personId: sam() }, { personId: sarah() }]);
     expect(took.results[0]).toMatchObject({ dice: [], diceLeft: 5, diceOf: 5, book: { type: "rest" }, dropped: "Hold Person", slots: true });
     expect(took.results[1]!.slots).toBeUndefined();
     expect(hp(storyId, sam())).toBe(30);
-    expect(standingIn(t.world, storyId, nine()).standing).toMatchObject({ hp: 40, temp: 0 });
+    expect(standingIn(t.world, storyId, sarah()).standing).toMatchObject({ hp: 40, temp: 0 });
     expect(diceOf(storyId, sam())?.left).toBe(5);
     expect(castingNow(t.world, storyId, sam())).toMatchObject({ spent: [0, 0, 0, 0, 0, 0, 0, 0, 0], holding: "" });
     expect(last(storyId)).toBe(
-      "Long Rest. Sam Calloway and Nine Coins rest for at least eight hours, most of them asleep, and nothing breaks it. Sam Calloway is rested and whole again. Sam Calloway is now unhurt. Sam Calloway is no longer concentrating on Hold Person. Nine Coins is rested and whole again. Nine Coins is now unhurt.",
+      "Long Rest. Sam Calloway and Sarah rest for at least eight hours, most of them asleep, and nothing breaks it. Sam Calloway is rested and whole again. Sam Calloway is now unhurt. Sam Calloway is no longer concentrating on Hold Person. Sarah is rested and whole again. Sarah is now unhurt.",
     );
     // Someone who is whole and holds nothing leaves no more than the head of the line.
     rest(storyId, "long", [{ personId: sam() }]);
@@ -346,7 +346,7 @@ describe("resting in a story", () => {
 
   it("brings Pact Magic back with a Short Rest, and a day's castings only with a Long Rest", async () => {
     const storyId = await ready({ slots: [], pact: { count: 2, level: 3 }, spells: [{ name: "Hold Person" }, { name: "Bless", per: 1 }] });
-    castSpell(t.world, storyId, { personId: sam(), spell: "Hold Person", targets: [nine()] }, { writing: false });
+    castSpell(t.world, storyId, { personId: sam(), spell: "Hold Person", targets: [sarah()] }, { writing: false });
     castSpell(t.world, storyId, { personId: sam(), spell: "Bless" }, { writing: false });
     expect(castingNow(t.world, storyId, sam())).toMatchObject({ pactSpent: 1, used: { bless: 1 } });
     expect(rest(storyId, "short", [{ personId: sam() }]).results[0]!.slots).toBe(true);
@@ -360,22 +360,22 @@ describe("resting in a story", () => {
 
   it("wakes someone knocked out, and names a level of Exhaustion for the player to take off", async () => {
     const storyId = await ready();
-    changeHitPoints(t.world, storyId, { action: "damage", personId: nine(), amount: 60, knockOut: true }, { writing: false });
-    expect(standingIn(t.world, storyId, nine()).standing).toMatchObject({ hp: 1, state: "out" });
+    changeHitPoints(t.world, storyId, { action: "damage", personId: sarah(), amount: 60, knockOut: true }, { writing: false });
+    expect(standingIn(t.world, storyId, sarah()).standing).toMatchObject({ hp: 1, state: "out" });
     // The condition ends "at the end of" a Short Rest, die or no die, and they are left with the 1 Hit Point they have.
-    rest(storyId, "short", [{ personId: nine() }]);
-    expect(standingIn(t.world, storyId, nine()).standing).toMatchObject({ hp: 1, state: "up" });
+    rest(storyId, "short", [{ personId: sarah() }]);
+    expect(standingIn(t.world, storyId, sarah()).standing).toMatchObject({ hp: 1, state: "up" });
     t.play.undo(t.world, storyId);
-    expect(standingIn(t.world, storyId, nine()).standing.state).toBe("out");
+    expect(standingIn(t.world, storyId, sarah()).standing.state).toBe("out");
     const card = BOOK_CONDITIONS.find((c) => c.name === "Exhaustion")!;
     const input: ConditionInput = { ...card, name: "Exhaustion 2", cause: "", target: "", how: "", strength: 2, seen: "open" };
-    giveCondition(t.world, input, { personId: nine(), origin: "player", since: "" });
-    const took = rest(storyId, "long", [{ personId: nine() }, { personId: sam() }]);
+    giveCondition(t.world, input, { personId: sarah(), origin: "player", since: "" });
+    const took = rest(storyId, "long", [{ personId: sarah() }, { personId: sam() }]);
     expect(took.results[0]).toMatchObject({ exhaustion: 2, book: { type: "rest" } });
     expect(took.results[1]!.exhaustion).toBeUndefined();
-    expect(standingIn(t.world, storyId, nine()).standing).toMatchObject({ hp: 40, state: "up" });
+    expect(standingIn(t.world, storyId, sarah()).standing).toMatchObject({ hp: 40, state: "up" });
     expect(last(storyId)).toBe(
-      "Long Rest. Nine Coins and Sam Calloway rest for at least eight hours, most of them asleep, and nothing breaks it. Nine Coins has slept it off and come round. Nine Coins is now unhurt.",
+      "Long Rest. Sarah and Sam Calloway rest for at least eight hours, most of them asleep, and nothing breaks it. Sarah has slept it off and come round. Sarah is now unhurt.",
     );
     expect(last(storyId)).not.toMatch(/Exhaustion/);
   });
@@ -383,12 +383,12 @@ describe("resting in a story", () => {
   it("tells the narrator what a rest is, and gives it the line with no game number", async () => {
     const storyId = await ready();
     hurt(storyId, sam(), 20);
-    rest(storyId, "short", [{ personId: sam(), dice: 2 }, { personId: nine() }]);
+    rest(storyId, "short", [{ personId: sam(), dice: 2 }, { personId: sarah() }]);
     await say(storyId, "I get up.");
     const reply = t.play.getState(t.world, storyId).messages.filter((m) => m.role === "narrator").at(-1)!;
     const sent = t.play.promptView(t.world, storyId, reply.id, reply.variant!.id);
     const parts = sent.messages.flatMap((m) => m.parts);
-    expect(parts.filter((p) => p.label === "Dice").map((p) => p.text).at(-1)).toMatch(/^<dice>Short Rest\. Sam Calloway and Nine Coins rest for an hour/);
+    expect(parts.filter((p) => p.label === "Dice").map((p) => p.text).at(-1)).toMatch(/^<dice>Short Rest\. Sam Calloway and Sarah rest for an hour/);
     const everything = [...sent.system, ...parts].map((p) => p.text).join("\n");
     expect(everything).toContain('Resting\nA dice line that begins "Short Rest" or "Long Rest" says who rested');
     expect(everything).not.toMatch(/\d+ of \d+|\d+ Hit Points|Hit Points \d+|Hit Point Di/);
@@ -405,7 +405,7 @@ describe("resting in a story", () => {
     expect(took.json.messages.at(-1)).toMatchObject({ kind: "dice", dice: { rest: { kind: "short", people: [sam()] } } });
     expect(took.json.rulebook?.rest?.map((r) => [r.name, r.own, r.hp, r.max, r.hitDice?.left ?? null, r.why])).toEqual([
       ["Sam Calloway", true, 16, 30, 4, ""],
-      ["Nine Coins", false, 40, 40, null, ""],
+      ["Sarah", false, 40, 40, null, ""],
       ["Walter Brask", false, 4, 4, null, ""],
     ]);
     const refused = await call<{ error: string }>("POST", `${path}/book/rest`, { kind: "short", people: [] });

@@ -67,10 +67,10 @@ describe("which condition wins", () => {
 describe("what the narrator is told", () => {
   it("gives one must, every can't, and never a name or a reason", () => {
     const vengeful = has("Vengeful", { target: "the lads from number 3", how: "Sweetly, and never in front of Sam", cause: "They egged the house" });
-    const lines = standingLines("Nine Coins", standing([vengeful, has("Guilty"), has("Liar", { strength: 3 })]), false).join("\n");
+    const lines = standingLines("Sarah", standing([vengeful, has("Guilty"), has("Liar", { strength: 3 })]), false).join("\n");
     expect(lines).toContain("Must, once in this scene");
     expect(lines).toContain("Take one real step against the target (this is about: the lads from number 3)");
-    expect(lines).toContain("How Nine Coins does it: Sweetly, and never in front of Sam.");
+    expect(lines).toContain("How Sarah does it: Sweetly, and never in front of Sam.");
     // The waiting condition's "must" is held back, but its "can't" still counts.
     expect(lines).not.toContain("Make it up to someone");
     expect(lines).toContain("Cannot: Accept an apology");
@@ -86,7 +86,7 @@ describe("what the narrator is told", () => {
   });
 
   it("makes a second rendering with nothing sealed in it", () => {
-    const people = [{ id: 1, name: "Nine Coins" }];
+    const people = [{ id: 1, name: "Sarah" }];
     const open = has("Smitten");
     const sealed = has("Vengeful", { seen: "sealed", target: "CANARY" });
     const both = conditionLines(people, [open, sealed], 99);
@@ -146,10 +146,10 @@ describe("conditions in a world", () => {
 
   it("tells the narrator about the people who are in the scene, and nobody else", async () => {
     const storyId = await startStory(t);
-    give("Nine Coins", "Smitten");
+    give("Sarah", "Smitten");
     give("Walter Brask", "Jealous");
     await say(storyId, "I sit down at the table.");
-    expect(sent(storyId)).toContain("<conditions>\nNine Coins:\n- Must, once in this scene");
+    expect(sent(storyId)).toContain("<conditions>\nSarah:\n- Must, once in this scene");
     expect(sent(storyId)).toContain("Do favours nobody asked for");
     expect(sent(storyId)).not.toContain("the rival");
     // The same block is what the screen shows, because nothing in it is sealed.
@@ -158,7 +158,7 @@ describe("conditions in a world", () => {
 
   it("keeps a sealed condition off every screen, while the narrator still gets its rules", async () => {
     const storyId = await startStory(t);
-    give("Nine Coins", "Vengeful", { seen: "sealed", target: "CANARY-TARGET", cause: "CANARY-CAUSE", how: "CANARY-HOW" });
+    give("Sarah", "Vengeful", { seen: "sealed", target: "CANARY-TARGET", cause: "CANARY-CAUSE", how: "CANARY-HOW" });
     await say(storyId, "I sit down at the table.");
 
     // The narrator was told what she must do, and how.
@@ -174,9 +174,9 @@ describe("conditions in a world", () => {
     expect(shown(storyId)).not.toContain("<conditions>");
     expect(listConditions(t.world.rules.open, { includeEnded: true })).toEqual([]);
     // It is not counted either: two more can still be given without a word about a third.
-    give("Nine Coins", "Smitten");
-    give("Nine Coins", "Guilty");
-    expect(names("Nine Coins")).toEqual(["Smitten", "Guilty"]);
+    give("Sarah", "Smitten");
+    give("Sarah", "Guilty");
+    expect(names("Sarah")).toEqual(["Smitten", "Guilty"]);
     // And on disk the words are scrambled.
     const rows = t.world.db.all<{ body: string }>("SELECT body FROM entries WHERE sealed = 1");
     expect(rows.length).toBe(1);
@@ -188,18 +188,18 @@ describe("conditions in a world", () => {
   });
 
   it("cannot end or remove a sealed condition from the screen's side", () => {
-    const sealed = give("Nine Coins", "Vengeful", { seen: "sealed" })!;
+    const sealed = give("Sarah", "Vengeful", { seen: "sealed" })!;
     expect(endCondition(t.world.rules.open, sealed.id, { reason: "", quote: "", until: "", origin: "player" })).toBe(false);
     expect(listConditions(t.world.rules.all).map((c) => c.name)).toEqual(["Vengeful"]);
   });
 
   it("ends a condition when the passage shows its ending, with the words that show it", async () => {
     const storyId = await startStory(t);
-    give("Nine Coins", "Smitten");
-    await say(storyId, "Nine Coins is no longer smitten.");
-    expect(names("Nine Coins")).toEqual([]);
+    give("Sarah", "Smitten");
+    await say(storyId, "Sarah is no longer smitten.");
+    expect(names("Sarah")).toEqual([]);
     const ended = listConditions(t.world.rules.open, { includeEnded: true })[0]!;
-    expect(ended.ended).toMatchObject({ origin: "notes", quote: "Nine Coins is no longer smitten.", until: "2026-03-03T19:40" });
+    expect(ended.ended).toMatchObject({ origin: "notes", quote: "Sarah is no longer smitten.", until: "2026-03-03T19:40" });
     // The narrator is no longer told about it.
     await say(storyId, "I wash the cups.");
     expect(sent(storyId)).not.toContain("<conditions>");
@@ -207,43 +207,43 @@ describe("conditions in a world", () => {
 
   it("gives the condition back when the reply that ended it is undone", async () => {
     const storyId = await startStory(t);
-    give("Nine Coins", "Smitten");
-    await say(storyId, "Nine Coins is no longer smitten.");
-    expect(names("Nine Coins")).toEqual([]);
+    give("Sarah", "Smitten");
+    await say(storyId, "Sarah is no longer smitten.");
+    expect(names("Sarah")).toEqual([]);
     t.play.undo(t.world, storyId);
-    expect(names("Nine Coins")).toEqual(["Smitten"]);
+    expect(names("Sarah")).toEqual(["Smitten"]);
   });
 
   it("notes an injury from the passage, and takes it back with the reply", async () => {
     const storyId = await startStory(t);
-    await say(storyId, "Nine Coins is now hurt: her right wrist.");
-    const hurt = listConditions(t.world.rules.open, { personId: personId(t.world, "Nine Coins") })[0]!;
+    await say(storyId, "Sarah is now hurt: her right wrist.");
+    const hurt = listConditions(t.world.rules.open, { personId: personId(t.world, "Sarah") })[0]!;
     expect(hurt).toMatchObject({ name: "Hurt", target: "her right wrist", origin: "notes", seen: "open", since: "2026-03-03T19:40" });
     expect(t.play.getState(t.world, storyId).conditions.map((c) => c.name)).toEqual(["Hurt"]);
     t.play.undo(t.world, storyId);
-    expect(names("Nine Coins")).toEqual([]);
+    expect(names("Sarah")).toEqual([]);
   });
 
   it("keeps one injury, not two, when a reply's notes are taken again", async () => {
     const storyId = await startStory(t);
-    await say(storyId, "Nine Coins is now hurt: her right wrist.");
+    await say(storyId, "Sarah is now hurt: her right wrist.");
     t.play.retryNotes(t.world, storyId);
     await t.play.settled(t.world, storyId);
-    expect(names("Nine Coins")).toEqual(["Hurt"]);
+    expect(names("Sarah")).toEqual(["Hurt"]);
     expect(t.play.getState(t.world, storyId).notes.rejected).toEqual([]);
 
     // The same for an ending: taken again, it is still ended once.
-    await say(storyId, "Nine Coins is no longer hurt.");
+    await say(storyId, "Sarah is no longer hurt.");
     t.play.retryNotes(t.world, storyId);
     await t.play.settled(t.world, storyId);
-    expect(names("Nine Coins")).toEqual([]);
+    expect(names("Sarah")).toEqual([]);
   });
 
   it("will not take a feeling, or an unquoted claim, from the note-taker", async () => {
     const storyId = await startStory(t);
     t.connect({ model: "stand-in-bad-notes" });
-    await say(storyId, "Nine Coins is now hurt: her right wrist.");
-    expect(names("Nine Coins")).toEqual([]);
+    await say(storyId, "Sarah is now hurt: her right wrist.");
+    expect(names("Sarah")).toEqual([]);
     expect(t.play.getState(t.world, storyId).notes.rejected.map((r) => r.reason)).toContain("Its quote is not in the message.");
   });
 

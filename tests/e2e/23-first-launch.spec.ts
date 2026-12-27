@@ -1,7 +1,7 @@
 // What a new player meets first: three steps, a guide, and a world to begin in.
 //
-// The other browser tests share one server that starts the old way, with the
-// small starter world already there. The first launch only ever shows on a
+// The other browser tests share one server that starts without it, with the
+// tests' own street already there. The first launch only ever shows on a
 // copy that has never had a world, so each test of it here starts a copy of
 // its own, in a folder of its own, and stops it afterwards.
 
@@ -23,7 +23,7 @@ interface Copy {
   stop(): Promise<void>;
 }
 
-/** Start a Cerberus of its own. `data` left out is a folder nobody has used; `welcome` false starts it the old way. */
+/** Start a Cerberus of its own. `data` left out is a folder nobody has used; `welcome` false starts it without the first launch. */
 async function startCopy(opts: { data?: string; welcome?: boolean } = {}): Promise<Copy> {
   const port = nextPort;
   nextPort += 2;
@@ -116,13 +116,11 @@ test.describe("the first launch", () => {
     await expect.poll(ground).not.toBe(before);
     await expect.poll(async () => (await state(copy!)).look.chosen).toBe("bone");
 
-    // 3. A world. Three come with Cerberus; one with secrets offers to keep them, and does unless told otherwise.
+    // 3. A world. Two come with Cerberus; one with secrets offers to keep them, and does unless told otherwise.
     await page.getByRole("button", { name: "Next: a world" }).click();
     await expect(page.getByRole("heading", { name: "A world to begin in" })).toBeVisible();
     const starters = page.getByRole("list", { name: "Worlds that come with Cerberus" });
-    await expect(starters.getByRole("listitem")).toHaveCount(3);
-    await starters.getByRole("button", { name: /Tallow Row/ }).click();
-    await expect(page.getByRole("checkbox", { name: "Keep its secrets from me" })).toHaveCount(0);
+    await expect(starters.getByRole("listitem")).toHaveCount(2);
     await starters.getByRole("button", { name: /Halfway/ }).click();
     await expect(page.getByRole("checkbox", { name: "Keep its secrets from me" })).toBeChecked();
     await page.getByRole("button", { name: "Begin in Halfway" }).click();
@@ -180,7 +178,7 @@ test.describe("the first launch", () => {
     expect((await state(copy)).firstLaunch).toBe(false);
   });
 
-  test("can be gone through backwards, and skipped: the copy is then as a fresh one always was", async ({ page }) => {
+  test("can be gone through backwards, and skipped: the list of worlds is then empty, and nothing was made", async ({ page }) => {
     copy = await startCopy();
     await page.goto(copy.base);
     await page.getByRole("button", { name: "Go on without one" }).click();
@@ -193,8 +191,8 @@ test.describe("the first launch", () => {
     await page.getByRole("button", { name: "Skip all of this" }).click();
     await expect(page.getByRole("heading", { name: "Worlds" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "First, connect an AI to write the story" })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Tallow Row/ })).toBeVisible();
-    expect((await worldsOf(copy)).map((w) => w.name)).toEqual(["Tallow Row"]);
+    await expect(page.getByRole("button", { name: "New world" })).toBeVisible();
+    expect(await worldsOf(copy)).toEqual([]);
     expect((await state(copy)).firstLaunch).toBe(false);
   });
 
@@ -240,7 +238,8 @@ test.describe("the first launch", () => {
   test("is never shown to someone who already has worlds", async ({ page }) => {
     // A copy from before there was a first launch: it has its world and nothing written down about any welcome.
     const old = await startCopy({ welcome: false });
-    expect((await worldsOf(old)).map((w) => w.name)).toEqual(["Tallow Row"]);
+    expect((await fetch(`${old.base}/api/worlds`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "An old world", premise: "", style: "" }) })).ok).toBe(true);
+    expect((await worldsOf(old)).map((w) => w.name)).toEqual(["An old world"]);
     await old.stop();
 
     // The same folder, opened by a Cerberus that has the first launch.
@@ -248,13 +247,13 @@ test.describe("the first launch", () => {
     expect((await state(copy)).firstLaunch).toBe(false);
     await page.goto(copy.base);
     await expect(page.getByRole("heading", { name: "Worlds" })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Tallow Row/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /An old world/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "An AI to tell the story" })).toHaveCount(0);
     // Even its address leads to the list of worlds.
     await page.goto(`${copy.base}/#/welcome/world`);
     await expect(page.getByRole("heading", { name: "Worlds" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "A world to begin in" })).toHaveCount(0);
-    expect((await worldsOf(copy)).map((w) => w.name)).toEqual(["Tallow Row"]);
+    expect((await worldsOf(copy)).map((w) => w.name)).toEqual(["An old world"]);
   });
 });
 
@@ -317,7 +316,7 @@ test.describe("a new world, where there are worlds already", () => {
     await page.getByRole("button", { name: "New world" }).click();
     await page.getByRole("button", { name: "Use a ready-made world instead" }).click();
     const dialog = page.getByRole("dialog", { name: "A ready-made world" });
-    await expect(dialog.getByRole("list", { name: "Worlds that come with Cerberus" }).getByRole("listitem")).toHaveCount(3);
+    await expect(dialog.getByRole("list", { name: "Worlds that come with Cerberus" }).getByRole("listitem")).toHaveCount(2);
     await dialog.getByRole("button", { name: /Greywether/ }).click();
     await dialog.getByRole("button", { name: "Begin in Greywether" }).click();
     await expect(page.getByRole("heading", { name: "Greywether", level: 1 })).toBeVisible();

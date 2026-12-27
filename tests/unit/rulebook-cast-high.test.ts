@@ -58,7 +58,7 @@ describe("levels 6 to 20 in a story: spells and features", () => {
   });
 
   const sam = (): number => personId(t.world, "Sam Calloway");
-  const nine = (): number => personId(t.world, "Nine Coins");
+  const sarah = (): number => personId(t.world, "Sarah");
   const walter = (): number => personId(t.world, "Walter Brask");
   const vitals = (hpMax: number, more: Record<string, unknown> = {}) => ({ hpMax, ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: true, ...more });
   const sword: Attack = { name: "Longsword", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 8, plus: 3, kind: "Slashing" }], rider: "" };
@@ -71,13 +71,13 @@ describe("levels 6 to 20 in a story: spells and features", () => {
     character: { cls: `class:${cls}`, level, background: null, species: null, choices: chosen },
     ...more,
   });
-  /** Sam is of a class and a level, with 60 Hit Points. Nine Coins and Walter Brask have 200 each behind an Armor Class of 13. */
+  /** Sam is of a class and a level, with 60 Hit Points. Sarah and Walter Brask have 200 each behind an Armor Class of 13. */
   const ready = async (cls: string, level: number, more: Record<string, unknown> = {}, chosen: Record<string, unknown> | null = null): Promise<number> => {
     setSetting(t.world, { mode: "full" });
     setSheet(t.world, sam(), sheet(cls, level, more, chosen));
-    setSheet(t.world, nine(), { scores: PLAIN, proficiency: 2, vitals: vitals(200), attacks: [sword] });
+    setSheet(t.world, sarah(), { scores: PLAIN, proficiency: 2, vitals: vitals(200), attacks: [sword] });
     setSheet(t.world, walter(), { scores: PLAIN, proficiency: 2, vitals: vitals(200), attacks: [sword] });
-    return startStory(t, ["Nine Coins", "Walter Brask"]);
+    return startStory(t, ["Sarah", "Walter Brask"]);
   };
   const use = (storyId: number, action: string, more: Record<string, unknown> = {}): DiceRoll => useFeature(t.world, storyId, { personId: sam(), action, ...more }, { writing: false });
   const cast = (storyId: number, body: Record<string, unknown>): DiceRoll => castSpell(t.world, storyId, { personId: sam(), ...body }, { writing: false });
@@ -94,23 +94,23 @@ describe("levels 6 to 20 in a story: spells and features", () => {
     const magic = casting("wis", 7, ["Sacred Flame", "Guiding Bolt"]);
     const storyId = await ready("cleric", 7, { scores: wise, casting: magic }, choices({ picks: { "blessed-strikes": ["potent-spellcasting"] } }));
     // 2d8 at level 7 (a 4 each) and Wisdom 3.
-    const flame = cast(storyId, { spell: "Sacred Flame", targets: [nine()] }).cast!;
+    const flame = cast(storyId, { spell: "Sacred Flame", targets: [sarah()] }).cast!;
     expect(flame.results[0]!.save!.success).toBe(false);
     expect(flame.own).toEqual(["Potent Spellcasting: 3 more damage, their Wisdom modifier."]);
-    expect(hp(storyId, nine())).toBe(200 - 11);
+    expect(hp(storyId, sarah())).toBe(200 - 11);
     // A spell of level 1 is no cantrip: 4d6 and no more.
     bookDice.d20 = falls(15);
-    const bolt = cast(storyId, { spell: "Guiding Bolt", targets: [nine()] }).cast!;
+    const bolt = cast(storyId, { spell: "Guiding Bolt", targets: [sarah()] }).cast!;
     expect(bolt.results[0]!.attack!.hit).toBe(true);
     expect(bolt.own).toBeUndefined();
-    expect(hp(storyId, nine())).toBe(189 - 16);
+    expect(hp(storyId, sarah())).toBe(189 - 16);
     // A Cleric who chose Divine Strike, and one of level 6, add nothing.
     bookDice.d20 = falls(3);
     setSheet(t.world, sam(), sheet("cleric", 7, { scores: wise, casting: magic }, choices({ picks: { "blessed-strikes": ["divine-strike"] } })));
-    expect(cast(storyId, { spell: "Sacred Flame", targets: [nine()] }).cast!.own).toBeUndefined();
-    expect(hp(storyId, nine())).toBe(173 - 8);
+    expect(cast(storyId, { spell: "Sacred Flame", targets: [sarah()] }).cast!.own).toBeUndefined();
+    expect(hp(storyId, sarah())).toBe(173 - 8);
     setSheet(t.world, sam(), sheet("cleric", 6, { scores: wise, casting: casting("wis", 6, ["Sacred Flame"]) }, choices({ picks: { "blessed-strikes": ["potent-spellcasting"] } })));
-    expect(cast(storyId, { spell: "Sacred Flame", targets: [nine()] }).cast!.own).toBeUndefined();
+    expect(cast(storyId, { spell: "Sacred Flame", targets: [sarah()] }).cast!.own).toBeUndefined();
   });
 
   it("a Druid's Potent Spellcasting does the same for their cantrips", async () => {
@@ -118,10 +118,10 @@ describe("levels 6 to 20 in a story: spells and features", () => {
     const storyId = await ready("druid", 7, { scores: { ...SCORES, wis: 18 }, casting: casting("wis", 7, ["Produce Flame"]) }, choices({ picks: { "elemental-fury": ["potent-spellcasting"] } }));
     bookDice.d20 = falls(15);
     // 2d6 at level 7 and Wisdom 4.
-    const flame = cast(storyId, { spell: "Produce Flame", targets: [nine()] }).cast!;
+    const flame = cast(storyId, { spell: "Produce Flame", targets: [sarah()] }).cast!;
     expect(flame.results[0]!.attack!.hit).toBe(true);
     expect(flame.own).toEqual(["Potent Spellcasting: 4 more damage, their Wisdom modifier."]);
-    expect(hp(storyId, nine())).toBe(200 - 12);
+    expect(hp(storyId, sarah())).toBe(200 - 12);
   });
 
   it("an Evoker's Empowered Evocation adds Intelligence once, to one damage roll of an Evocation spell", async () => {
@@ -130,22 +130,22 @@ describe("levels 6 to 20 in a story: spells and features", () => {
     const magic = casting("int", 10, ["Fireball", "Ray of Sickness", "Fire Bolt"]);
     const storyId = await ready("wizard", 10, { scores: clever, casting: magic }, choices({ subclass: true }));
     // One roll for everyone in the blast: 8d6 (a 4 each) and Intelligence 4, the same for both.
-    const ball = cast(storyId, { spell: "Fireball", targets: [nine(), walter()] }).cast!;
+    const ball = cast(storyId, { spell: "Fireball", targets: [sarah(), walter()] }).cast!;
     expect(ball.own).toEqual(["Empowered Evocation: 4 more on one damage roll, their Intelligence modifier."]);
-    expect([hp(storyId, nine()), hp(storyId, walter())]).toEqual([200 - 36, 200 - 36]);
+    expect([hp(storyId, sarah()), hp(storyId, walter())]).toEqual([200 - 36, 200 - 36]);
     // A cantrip of the school has it too: 2d10 and 4.
     bookDice.d20 = falls(15);
-    cast(storyId, { spell: "Fire Bolt", targets: [nine()] });
-    expect(hp(storyId, nine())).toBe(164 - 12);
+    cast(storyId, { spell: "Fire Bolt", targets: [sarah()] });
+    expect(hp(storyId, sarah())).toBe(164 - 12);
     // Ray of Sickness is Necromancy: 2d8 and no more.
-    const ray = cast(storyId, { spell: "Ray of Sickness", targets: [nine()] }).cast!;
+    const ray = cast(storyId, { spell: "Ray of Sickness", targets: [sarah()] }).cast!;
     expect(ray.own).toBeUndefined();
-    expect(hp(storyId, nine())).toBe(152 - 8);
+    expect(hp(storyId, sarah())).toBe(152 - 8);
     // Not before level 10, and not without the subclass.
     setSheet(t.world, sam(), sheet("wizard", 9, { scores: clever, casting: casting("int", 9, ["Fire Bolt"]) }, choices({ subclass: true })));
-    expect(cast(storyId, { spell: "Fire Bolt", targets: [nine()] }).cast!.own).toBeUndefined();
+    expect(cast(storyId, { spell: "Fire Bolt", targets: [sarah()] }).cast!.own).toBeUndefined();
     setSheet(t.world, sam(), sheet("wizard", 10, { scores: clever, casting: magic }, choices({ subclass: false })));
-    expect(cast(storyId, { spell: "Fire Bolt", targets: [nine()] }).cast!.own).toBeUndefined();
+    expect(cast(storyId, { spell: "Fire Bolt", targets: [sarah()] }).cast!.own).toBeUndefined();
   });
 
   it("a Draconic Sorcerer's Elemental Affinity adds Charisma to one roll of the damage type they chose", async () => {
@@ -154,28 +154,28 @@ describe("levels 6 to 20 in a story: spells and features", () => {
     const storyId = await ready("sorcerer", 6, { casting: magic }, choices({ subclass: true, picks: { affinity: ["fire"] } }));
     bookDice.d20 = falls(15);
     // 2d10 at level 6 and Charisma 3.
-    const fire = cast(storyId, { spell: "Fire Bolt", targets: [nine()] }).cast!;
+    const fire = cast(storyId, { spell: "Fire Bolt", targets: [sarah()] }).cast!;
     expect(fire.own).toEqual(["Elemental Affinity: 3 more on one roll of Fire damage, their Charisma modifier."]);
-    expect(hp(storyId, nine())).toBe(200 - 11);
+    expect(hp(storyId, sarah())).toBe(200 - 11);
     // Cold is not what they chose: 2d8.
-    expect(cast(storyId, { spell: "Ray of Frost", targets: [nine()] }).cast!.own).toBeUndefined();
-    expect(hp(storyId, nine())).toBe(189 - 8);
+    expect(cast(storyId, { spell: "Ray of Frost", targets: [sarah()] }).cast!.own).toBeUndefined();
+    expect(hp(storyId, sarah())).toBe(189 - 8);
     // Before level 6 there is no affinity.
     setSheet(t.world, sam(), sheet("sorcerer", 5, { casting: casting("cha", 5, ["Fire Bolt"]) }, choices({ subclass: true, picks: { affinity: ["fire"] } })));
-    expect(cast(storyId, { spell: "Fire Bolt", targets: [nine()] }).cast!.own).toBeUndefined();
+    expect(cast(storyId, { spell: "Fire Bolt", targets: [sarah()] }).cast!.own).toBeUndefined();
   });
 
   it("a Life Cleric's Blessed Healer heals them too when they heal someone else with a spell slot", async () => {
     expect(words("classes/cleric/cleric-subclass-life-domain/level-6-blessed-healer")).toContain("Immediately after you cast a spell with a spell slot that restores Hit Points to one or more creatures other than yourself, you regain Hit Points equal to 2 plus the spell slot's level.");
     const magic = casting("wis", 6, ["Cure Wounds"]);
     const storyId = await ready("cleric", 6, { casting: magic }, choices({ subclass: true }));
-    hurt(storyId, nine(), 100);
+    hurt(storyId, sarah(), 100);
     // Unhurt themself, there is nothing to regain.
-    const whole = cast(storyId, { spell: "Cure Wounds", targets: [nine()] });
+    const whole = cast(storyId, { spell: "Cure Wounds", targets: [sarah()] });
     expect(whole.book).toBeUndefined();
     expect(whole.cast!.own).toBeUndefined();
     hurt(storyId, sam(), 20);
-    const healed = cast(storyId, { spell: "Cure Wounds", slot: 2, targets: [nine()] });
+    const healed = cast(storyId, { spell: "Cure Wounds", slot: 2, targets: [sarah()] });
     // 2 and the slot's level, 2.
     expect(healed.book).toMatchObject({ type: "heal", personId: sam(), amount: 4 });
     expect(healed.stood).toMatchObject({ before: { hp: 40 }, after: { hp: 44 } });
@@ -190,21 +190,21 @@ describe("levels 6 to 20 in a story: spells and features", () => {
     // Before level 6 it is not theirs.
     setSheet(t.world, sam(), sheet("cleric", 5, { casting: casting("wis", 5, ["Cure Wounds"]) }, choices({ subclass: true })));
     hurt(storyId, sam(), 10);
-    expect(cast(storyId, { spell: "Cure Wounds", targets: [nine()] }).book).toBeUndefined();
+    expect(cast(storyId, { spell: "Cure Wounds", targets: [sarah()] }).book).toBeUndefined();
   });
 
   it("a Life Cleric's Supreme Healing takes every healing die at its highest from level 17", async () => {
     expect(words("classes/cleric/cleric-subclass-life-domain/level-17-supreme-healing")).toContain("don't roll those dice for the healing; instead use the highest number possible for each die");
     const storyId = await ready("cleric", 17, { casting: casting("wis", 17, ["Cure Wounds"]) }, choices({ subclass: true }));
-    hurt(storyId, nine(), 150);
+    hurt(storyId, sarah(), 150);
     // 2d8 as 16, Wisdom 1, and Disciple of Life's 2 + 1.
-    const healed = cast(storyId, { spell: "Cure Wounds", targets: [nine()] }).cast!;
+    const healed = cast(storyId, { spell: "Cure Wounds", targets: [sarah()] }).cast!;
     expect(healed.own).toEqual(["Supreme Healing: every healing die counts as its highest number."]);
-    expect(hp(storyId, nine())).toBe(50 + 16 + 1 + 3);
+    expect(hp(storyId, sarah())).toBe(50 + 16 + 1 + 3);
     // At level 16 the dice are rolled: 2d8 as 8.
     setSheet(t.world, sam(), sheet("cleric", 16, { casting: casting("wis", 16, ["Cure Wounds"]) }, choices({ subclass: true })));
-    expect(cast(storyId, { spell: "Cure Wounds", targets: [nine()] }).cast!.own).toBeUndefined();
-    expect(hp(storyId, nine())).toBe(70 + 8 + 1 + 3);
+    expect(cast(storyId, { spell: "Cure Wounds", targets: [sarah()] }).cast!.own).toBeUndefined();
+    expect(hp(storyId, sarah())).toBe(70 + 8 + 1 + 3);
   });
 
   it("an Evoker's Overchannel deals the most a spell can, free the first time and at a cost in Necrotic damage after", async () => {
@@ -218,11 +218,11 @@ describe("levels 6 to 20 in a story: spells and features", () => {
     const storyId = await ready("wizard", 14, { casting: magic, vitals: vitals(60, { resist: ["Necrotic"] }) }, choices({ subclass: true }));
     expect(spells(storyId).overchannel).toBe(0);
     // Without it: 8d6, a 4 each.
-    cast(storyId, { spell: "Fireball", targets: [nine()] });
-    expect(hp(storyId, nine())).toBe(200 - 32);
+    cast(storyId, { spell: "Fireball", targets: [sarah()] });
+    expect(hp(storyId, sarah())).toBe(200 - 32);
     // With it: 8d6 as 48, and no harm the first time.
-    const first = cast(storyId, { spell: "Fireball", targets: [nine()], overchannel: true });
-    expect(hp(storyId, nine())).toBe(168 - 48);
+    const first = cast(storyId, { spell: "Fireball", targets: [sarah()], overchannel: true });
+    expect(hp(storyId, sarah())).toBe(168 - 48);
     expect(first.use).toMatchObject({ action: "overchannel", spent: [{ id: "overchannel", by: 1 }] });
     expect(first.book).toBeUndefined();
     expect(first.cast!.own).toEqual(["Overchannel: every damage die counts as its highest number.", "Overchannel costs them nothing the first time. Again before a Long Rest, it costs 2d12 Necrotic damage for each level of the slot."]);
@@ -231,27 +231,27 @@ describe("levels 6 to 20 in a story: spells and features", () => {
     // It is not listed among what they count under Features.
     expect(uses(storyId).counted.map((c) => c.id)).not.toContain("overchannel");
     // The second time, with a level 3 slot: 2d12 a level, six dice, a 4 each, in full despite the Resistance.
-    const second = cast(storyId, { spell: "Fireball", targets: [nine()], overchannel: true });
+    const second = cast(storyId, { spell: "Fireball", targets: [sarah()], overchannel: true });
     expect(second.book).toMatchObject({ type: "damage", personId: sam(), amount: 24, taken: 24, kind: "Necrotic" });
     expect(hp(storyId, sam())).toBe(36);
     expect(second.cast!.own!.at(-1)).toBe("Overchannel, used 2 times since a Long Rest: 2d12 Necrotic damage for each level of the slot, 6d12 (4, 4, 4, 4, 4, 4) = 24.");
     const line = t.play.getState(t.world, storyId).messages.filter((m) => m.kind === "dice").at(-1)!.text;
     expect(line).toContain("The spell is more than Sam Calloway can channel unharmed.");
     // The third time, with a level 1 slot: 3d12 a level. Burning Hands' 3d6 count as 18.
-    const before = hp(storyId, nine());
-    const third = cast(storyId, { spell: "Burning Hands", targets: [nine()], overchannel: true });
-    expect(hp(storyId, nine())).toBe(before - 18);
+    const before = hp(storyId, sarah());
+    const third = cast(storyId, { spell: "Burning Hands", targets: [sarah()], overchannel: true });
+    expect(hp(storyId, sarah())).toBe(before - 18);
     expect(third.book).toMatchObject({ amount: 12 });
     expect(hp(storyId, sam())).toBe(24);
     // What it is not for.
-    expect(() => cast(storyId, { spell: "Fire Bolt", targets: [nine()], overchannel: true })).toThrow("Overchannel is for a spell cast with a spell slot of level 1 to 5.");
-    expect(() => cast(storyId, { spell: "Disintegrate", targets: [nine()], overchannel: true })).toThrow("Overchannel is for a spell cast with a spell slot of level 1 to 5.");
+    expect(() => cast(storyId, { spell: "Fire Bolt", targets: [sarah()], overchannel: true })).toThrow("Overchannel is for a spell cast with a spell slot of level 1 to 5.");
+    expect(() => cast(storyId, { spell: "Disintegrate", targets: [sarah()], overchannel: true })).toThrow("Overchannel is for a spell cast with a spell slot of level 1 to 5.");
     expect(() => cast(storyId, { spell: "Mage Armor", targets: [sam()], overchannel: true })).toThrow("The app rolls no damage for Mage Armor, so there is nothing for Overchannel to raise.");
     expect(spells(storyId).overchannel).toBe(3);
     // A Long Rest and it costs nothing again.
     takeRest(t.world, storyId, { kind: "long", people: [{ personId: sam() }] }, { writing: false });
     expect(spells(storyId).overchannel).toBe(0);
-    const again = cast(storyId, { spell: "Burning Hands", targets: [nine()], overchannel: true });
+    const again = cast(storyId, { spell: "Burning Hands", targets: [sarah()], overchannel: true });
     expect(again.book).toBeUndefined();
   });
 
@@ -259,11 +259,11 @@ describe("levels 6 to 20 in a story: spells and features", () => {
     const magic = casting("int", 14, ["Fireball"]);
     const storyId = await ready("wizard", 13, { casting: magic }, choices({ subclass: true }));
     expect(spells(storyId).overchannel).toBeUndefined();
-    expect(() => cast(storyId, { spell: "Fireball", targets: [nine()], overchannel: true })).toThrow("Sam Calloway has no Overchannel: it is an Evoker's, from Wizard level 14.");
+    expect(() => cast(storyId, { spell: "Fireball", targets: [sarah()], overchannel: true })).toThrow("Sam Calloway has no Overchannel: it is an Evoker's, from Wizard level 14.");
     setSheet(t.world, sam(), sheet("wizard", 14, { casting: magic }, choices({ subclass: false })));
-    expect(() => cast(storyId, { spell: "Fireball", targets: [nine()], overchannel: true })).toThrow("has no Overchannel");
+    expect(() => cast(storyId, { spell: "Fireball", targets: [sarah()], overchannel: true })).toThrow("has no Overchannel");
     setSheet(t.world, sam(), sheet("sorcerer", 20, { casting: magic }, choices({ subclass: true })));
-    expect(() => cast(storyId, { spell: "Fireball", targets: [nine()], overchannel: true })).toThrow("has no Overchannel");
+    expect(() => cast(storyId, { spell: "Fireball", targets: [sarah()], overchannel: true })).toThrow("has no Overchannel");
   });
 
   it("a Barbarian's Relentless Rage gets them up from 0 Hit Points, against a DC that grows until a rest", async () => {
@@ -308,13 +308,13 @@ describe("levels 6 to 20 in a story: spells and features", () => {
 
   it("a Devotion Paladin's Holy Nimbus burns whoever starts their turn in it", async () => {
     const storyId = await ready("paladin", 20, { casting: casting("cha", 20, ["Bless"]) }, choices({ subclass: true }));
-    expect(() => use(storyId, "holy-nimbus-burn", { target: nine() })).toThrow("Holy Nimbus is not on.");
+    expect(() => use(storyId, "holy-nimbus-burn", { target: sarah() })).toThrow("Holy Nimbus is not on.");
     use(storyId, "holy-nimbus");
     expect(uses(storyId).on.map((o) => o.name)).toEqual(["Holy Nimbus"]);
     // Charisma 3 and Proficiency Bonus 6, Radiant, with no roll to avoid it.
-    const burnt = use(storyId, "holy-nimbus-burn", { target: nine() }).use!;
-    expect(burnt.results![0]!.book).toMatchObject({ type: "damage", personId: nine(), amount: 9, kind: "Radiant" });
-    expect(hp(storyId, nine())).toBe(191);
+    const burnt = use(storyId, "holy-nimbus-burn", { target: sarah() }).use!;
+    expect(burnt.results![0]!.book).toMatchObject({ type: "damage", personId: sarah(), amount: 9, kind: "Radiant" });
+    expect(hp(storyId, sarah())).toBe(191);
     // Its one use is spent; a level 5 spell slot buys it back.
     use(storyId, "holy-nimbus-end");
     expect(() => use(storyId, "holy-nimbus")).toThrow("No use of Holy Nimbus left");

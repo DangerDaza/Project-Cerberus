@@ -33,7 +33,7 @@ interface Copy {
   stop(): Promise<void>;
 }
 
-/** Start a Cerberus of its own, with the small starter world, and the tunnel program wherever `env` says. `data` left out is a folder nobody has used. */
+/** Start a Cerberus of its own, and the tunnel program wherever `env` says. `data` left out is a folder nobody has used. */
 async function startCopy(env: Record<string, string>, data = mkdtempSync(join(tmpdir(), "cerberus-phone-link-"))): Promise<Copy> {
   const port = nextPort;
   nextPort += 2;

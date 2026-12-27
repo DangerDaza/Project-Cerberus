@@ -136,15 +136,15 @@ describe("putting back what Undo took off", () => {
 
   it("puts someone the exchange moved back where the exchange left them", async () => {
     const storyId = await startStory(t);
-    const nine = personId(t.world, "Nine Coins");
-    t.play.setCast(t.world, storyId, { personId: nine, present: true, state: "Cheerful, cooking" });
-    t.play.setCast(t.world, storyId, { personId: nine, present: false, state: "Gone up to bed" });
+    const sarah = personId(t.world, "Sarah");
+    t.play.setCast(t.world, storyId, { personId: sarah, present: true, state: "Cheerful, cooking" });
+    t.play.setCast(t.world, storyId, { personId: sarah, present: false, state: "Gone up to bed" });
     await say(storyId, "I wait for her to go.");
     const before = state(storyId);
-    expect(before.cast.find((c) => c.personId === nine)).toEqual({ personId: nine, present: false, state: "Gone up to bed" });
+    expect(before.cast.find((c) => c.personId === sarah)).toEqual({ personId: sarah, present: false, state: "Gone up to bed" });
 
     t.play.undo(t.world, storyId);
-    expect(state(storyId).cast.find((c) => c.personId === nine)?.present).toBe(true);
+    expect(state(storyId).cast.find((c) => c.personId === sarah)?.present).toBe(true);
     t.play.redo(t.world, storyId);
     const after = state(storyId);
     expect(after.cast).toEqual(before.cast);

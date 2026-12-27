@@ -134,11 +134,11 @@ describe("a class's extras in a story", () => {
   });
 
   const sam = (): number => personId(t.world, "Sam Calloway");
-  const nine = (): number => personId(t.world, "Nine Coins");
+  const sarah = (): number => personId(t.world, "Sarah");
   const vitals = (hpMax: number, more: Record<string, unknown> = {}) => ({ hpMax, ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: true, ...more });
   const sword: Attack = { name: "Longsword", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 8, plus: 3, kind: "Slashing" }], rider: "" };
   const choices = (more: Record<string, unknown> = {}) => ({ method: "own", scores: SCORES, ...more });
-  /** Sam is of a class and a level, with 30 Hit Points and a sword. Nine Coins has 40 behind an Armor Class of 13. */
+  /** Sam is of a class and a level, with 30 Hit Points and a sword. Sarah has 40 behind an Armor Class of 13. */
   const ready = async (cls: string, level: number, more: Record<string, unknown> = {}, chosen: Record<string, unknown> | null = null, other = 40): Promise<number> => {
     setSetting(t.world, { mode: "full" });
     setSheet(t.world, sam(), {
@@ -149,11 +149,11 @@ describe("a class's extras in a story", () => {
       character: { cls: `class:${cls}`, level, background: null, species: null, choices: chosen },
       ...more,
     });
-    setSheet(t.world, nine(), { scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, proficiency: 2, vitals: vitals(other), attacks: [sword] });
-    return startStory(t, ["Nine Coins", "Walter Brask"]);
+    setSheet(t.world, sarah(), { scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, proficiency: 2, vitals: vitals(other), attacks: [sword] });
+    return startStory(t, ["Sarah", "Walter Brask"]);
   };
   const use = (storyId: number, action: string, more: Record<string, unknown> = {}) => useFeature(t.world, storyId, { personId: sam(), action, ...more }, { writing: false }).use!;
-  const strike = (storyId: number, more: Record<string, unknown> = {}) => attackWith(t.world, storyId, { personId: sam(), targetId: nine(), attack: "Longsword", ...more }, { writing: false }).attack!;
+  const strike = (storyId: number, more: Record<string, unknown> = {}) => attackWith(t.world, storyId, { personId: sam(), targetId: sarah(), attack: "Longsword", ...more }, { writing: false }).attack!;
   const cast = (storyId: number, body: Record<string, unknown>): DiceRoll => castSpell(t.world, storyId, { personId: sam(), ...body }, { writing: false });
   const hurt = (storyId: number, who: number, amount: number, kind = ""): DiceRoll => changeHitPoints(t.world, storyId, { action: "damage", personId: who, amount, kind }, { writing: false });
   const hp = (storyId: number, who: number): number => standingIn(t.world, storyId, who).standing.hp;
@@ -172,7 +172,7 @@ describe("a class's extras in a story", () => {
     // Three more d6 at level 5, a 4 each.
     expect(total(sneak)).toBe(7 + 12);
     expect(sneak.because).toContain("Sneak Attack: 3d6 more.");
-    expect(hp(storyId, nine())).toBe(120 - 7 - 19);
+    expect(hp(storyId, sarah())).toBe(120 - 7 - 19);
     const cunning = strike(storyId, { extras: ["sneak-attack", "cunning-strike"] });
     expect(total(cunning)).toBe(7 + 8);
     expect(cunning.because).toContain("Sneak Attack: 2d6 more, one die given up for a Cunning Strike.");
@@ -212,7 +212,7 @@ describe("a class's extras in a story", () => {
     hurt(storyId, sam(), 10, "Fire");
     expect(hp(storyId, sam())).toBe(5);
     // Someone else's sword too.
-    attackWith(t.world, storyId, { personId: nine(), targetId: sam(), attack: "Longsword" }, { writing: false });
+    attackWith(t.world, storyId, { personId: sarah(), targetId: sam(), attack: "Longsword" }, { writing: false });
     expect(hp(storyId, sam())).toBe(5 - 3);
     const strength = check("str");
     expect(strength.mode).toBe("advantage");
@@ -223,7 +223,7 @@ describe("a class's extras in a story", () => {
     use(storyId, "rage-end");
     expect(total(strike(storyId, { extras: ["rage-damage"] }))).toBe(7);
     expect(check("str").mode).toBe("normal");
-    hurt(storyId, nine(), 1);
+    hurt(storyId, sarah(), 1);
   });
 
   it("a Paladin's Divine Smite is cast once without a spell slot, and comes back with a Long Rest", async () => {
@@ -257,41 +257,41 @@ describe("a class's extras in a story", () => {
     const storyId = await ready("sorcerer", 1, { casting: { ability: "cha", level: 1, slots: [2], spells: [{ name: "Fire Bolt" }, { name: "Burning Hands" }] } });
     // 8 + Proficiency Bonus 2 + Charisma 3.
     expect(spells(storyId).dc).toBe(13);
-    const before = cast(storyId, { spell: "Fire Bolt", targets: [nine()] }).cast!;
+    const before = cast(storyId, { spell: "Fire Bolt", targets: [sarah()] }).cast!;
     expect(before.results[0]!.attack).toMatchObject({ mode: "normal" });
     expect(before.dc).toBe(13);
 
     use(storyId, "innate-sorcery");
     expect(spells(storyId).dc).toBe(14);
-    const bolt = cast(storyId, { spell: "Fire Bolt", targets: [nine()] }).cast!;
+    const bolt = cast(storyId, { spell: "Fire Bolt", targets: [sarah()] }).cast!;
     expect(bolt.results[0]!.attack).toMatchObject({ mode: "advantage" });
     expect(bolt.results[0]!.attack!.because[0]).toBe("Innate Sorcery: Advantage.");
     expect(bolt.results[0]!.attack!.dice).toHaveLength(2);
-    const hands = cast(storyId, { spell: "Burning Hands", targets: [nine()] }).cast!;
+    const hands = cast(storyId, { spell: "Burning Hands", targets: [sarah()] }).cast!;
     expect(hands.dc).toBe(14);
     expect(hands.results[0]!.save!.dc).toBe(14);
 
     use(storyId, "innate-sorcery-end");
     expect(spells(storyId).dc).toBe(13);
-    expect(cast(storyId, { spell: "Fire Bolt", targets: [nine()] }).cast!.results[0]!.attack).toMatchObject({ mode: "normal" });
+    expect(cast(storyId, { spell: "Fire Bolt", targets: [sarah()] }).cast!.results[0]!.attack).toMatchObject({ mode: "normal" });
   });
 
   it("a Life Cleric's healing with a spell slot restores 2 more and the slot's level", async () => {
     expect(words("classes/cleric/cleric-subclass-life-domain/level-3-disciple-of-life")).toContain("The additional Hit Points equal 2 plus the spell slot's level.");
     const casting = { ability: "wis", level: 3, slots: [4, 2], spells: [{ name: "Cure Wounds" }, { name: "Healing Word", per: 1 }] };
     const storyId = await ready("cleric", 3, { casting }, choices({ subclass: true }));
-    hurt(storyId, nine(), 35);
-    expect(hp(storyId, nine())).toBe(5);
+    hurt(storyId, sarah(), 35);
+    expect(hp(storyId, sarah())).toBe(5);
     // 2d8 (a 4 each) + Wisdom 1, and Disciple of Life: 2 + 1.
-    const first = cast(storyId, { spell: "Cure Wounds", targets: [nine()] }).cast!;
+    const first = cast(storyId, { spell: "Cure Wounds", targets: [sarah()] }).cast!;
     expect(first.results[0]!.more).toBe("Disciple of Life: 3 more Hit Points.");
-    expect(hp(storyId, nine())).toBe(5 + 9 + 3);
+    expect(hp(storyId, sarah())).toBe(5 + 9 + 3);
     // With a level 2 slot: 4d8 + 1, and 2 + 2.
-    cast(storyId, { spell: "Cure Wounds", slot: 2, targets: [nine()] });
-    expect(hp(storyId, nine())).toBe(17 + 17 + 4);
+    cast(storyId, { spell: "Cure Wounds", slot: 2, targets: [sarah()] });
+    expect(hp(storyId, sarah())).toBe(17 + 17 + 4);
     // Cast without a spell slot, it adds nothing: the book says "with a spell slot".
-    hurt(storyId, nine(), 30);
-    const noSlot = cast(storyId, { spell: "Healing Word", targets: [nine()] }).cast!;
+    hurt(storyId, sarah(), 30);
+    const noSlot = cast(storyId, { spell: "Healing Word", targets: [sarah()] }).cast!;
     expect(noSlot.how).toBe("day");
     expect(noSlot.results[0]!.more).toBeUndefined();
   });
@@ -299,12 +299,12 @@ describe("a class's extras in a story", () => {
   it("a Cleric without the Life Domain, and one below level 3, heal the plain amount", async () => {
     const casting = { ability: "wis", level: 3, slots: [4, 2], spells: [{ name: "Cure Wounds" }] };
     const storyId = await ready("cleric", 3, { casting }, choices({ subclass: false }));
-    hurt(storyId, nine(), 35);
-    expect(cast(storyId, { spell: "Cure Wounds", targets: [nine()] }).cast!.results[0]!.more).toBeUndefined();
-    expect(hp(storyId, nine())).toBe(5 + 9);
+    hurt(storyId, sarah(), 35);
+    expect(cast(storyId, { spell: "Cure Wounds", targets: [sarah()] }).cast!.results[0]!.more).toBeUndefined();
+    expect(hp(storyId, sarah())).toBe(5 + 9);
     setSheet(t.world, sam(), { scores: SCORES, proficiency: 2, vitals: vitals(30), casting, character: { cls: "class:cleric", level: 2, background: null, species: null, choices: choices({ subclass: true }) } });
-    cast(storyId, { spell: "Cure Wounds", targets: [nine()] });
-    expect(hp(storyId, nine())).toBe(14 + 9);
+    cast(storyId, { spell: "Cure Wounds", targets: [sarah()] });
+    expect(hp(storyId, sarah())).toBe(14 + 9);
   });
 
   it("an Evoker's cantrip still deals half when it misses or is saved against", async () => {
@@ -314,26 +314,26 @@ describe("a class's extras in a story", () => {
     const casting = { ability: "int", level: 3, slots: [4, 2], spells: [{ name: "Fire Bolt" }, { name: "Poison Spray" }, { name: "Sacred Flame" }, { name: "Chromatic Orb" }] };
     const storyId = await ready("wizard", 3, { casting }, choices({ subclass: true }));
     bookDice.d20 = falls(2);
-    const missed = cast(storyId, { spell: "Fire Bolt", targets: [nine()] }).cast!.results[0]!;
+    const missed = cast(storyId, { spell: "Fire Bolt", targets: [sarah()] }).cast!.results[0]!;
     expect(missed.attack!.hit).toBe(false);
     // 1d10 (a 4), halved.
     expect(total(missed)).toBe(2);
     expect(missed.attack!.because.at(-1)).toBe("Potent Cantrip: half the damage on a miss: 1d10 Fire: 4 = 4, halved.");
-    expect(hp(storyId, nine())).toBe(38);
+    expect(hp(storyId, sarah())).toBe(38);
     // A spell that is not a cantrip gets nothing from it.
-    const orb = cast(storyId, { spell: "Chromatic Orb", targets: [nine()] }).cast!.results[0]!;
+    const orb = cast(storyId, { spell: "Chromatic Orb", targets: [sarah()] }).cast!.results[0]!;
     expect(orb.attack!.hit).toBe(false);
     expect(orb.damage).toEqual([]);
     // A saving throw passed: half where the cantrip alone gives none.
     bookDice.d20 = falls(19);
-    const saved = cast(storyId, { spell: "Sacred Flame", targets: [nine()] }).cast!.results[0]!;
+    const saved = cast(storyId, { spell: "Sacred Flame", targets: [sarah()] }).cast!.results[0]!;
     expect(saved.save!.success).toBe(true);
     expect(saved.save!.because).toContain("Potent Cantrip: half the damage on a success.");
     expect(total(saved)).toBe(2);
     // Without the subclass, a miss is a miss.
     setSheet(t.world, sam(), { scores: SCORES, proficiency: 2, vitals: vitals(30), casting, character: { cls: "class:wizard", level: 3, background: null, species: null, choices: choices({ subclass: false }) } });
     bookDice.d20 = falls(2);
-    expect(cast(storyId, { spell: "Fire Bolt", targets: [nine()] }).cast!.results[0]!.damage).toEqual([]);
+    expect(cast(storyId, { spell: "Fire Bolt", targets: [sarah()] }).cast!.results[0]!.damage).toEqual([]);
   });
 
   it("a Cleric who is a Thaumaturge adds their Wisdom to Arcana and Religion, and to nothing else", async () => {

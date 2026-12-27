@@ -29,7 +29,7 @@ describe("the narrator's prompt", () => {
     expect(view.messages[0]!.parts.map((p) => p.label)).toEqual(["Scene 1", "Opening", "For this reply only"]);
     expect(view.messages[0]!.parts[0]!.text).toContain("Place: The kitchen at home.");
     expect(view.messages[0]!.parts[0]!.text).toContain("Time: Tuesday 3 March 2026, 7:40 pm.");
-    expect(view.messages[0]!.parts[0]!.text).toContain("Present: Sam Calloway (the player), Nine Coins.");
+    expect(view.messages[0]!.parts[0]!.text).toContain("Present: Sam Calloway (the player), Sarah.");
   });
 
   it("marks the parts that rarely change, and never the instructions for one reply", async () => {
@@ -54,7 +54,7 @@ describe("the narrator's prompt", () => {
     const view = promptOfLastReply(storyId);
     const cast = view.system[2]!.text;
     expect(cast).toContain("## Sam Calloway (the player's character; never write for them)");
-    expect(cast).toContain("## Nine Coins");
+    expect(cast).toContain("## Sarah");
     // People outside the story are named after the cast, without their cards.
     expect(cast).not.toContain("## Walter Brask");
     expect(view.system[1]!.text).not.toContain("- Walter Brask");
@@ -62,8 +62,8 @@ describe("the narrator's prompt", () => {
   });
 
   it("never sends the player's own private notes about a person", async () => {
-    const nine = t.world.listPeople().find((p) => p.name === "Nine Coins")!;
-    t.world.updatePerson(nine.id, { ...nine, privateNotes: "ZEBRA-PRIVATE-NOTE" });
+    const sarah = t.world.listPeople().find((p) => p.name === "Sarah")!;
+    t.world.updatePerson(sarah.id, { ...sarah, privateNotes: "ZEBRA-PRIVATE-NOTE" });
     const storyId = await startStory(t);
     expect(allText(promptOfLastReply(storyId))).not.toContain("ZEBRA-PRIVATE-NOTE");
   });
@@ -87,7 +87,7 @@ describe("the narrator's prompt", () => {
     expect(text).toMatch(/<dice>Listening at the wall: d20 rolled \d+, plus 2, total \d+<\/dice>/);
     expect(text).toContain("<event>Walter Brask joins the scene.</event>");
     expect(text).toContain("The player waits.");
-    expect(text).toContain("Present now: Sam Calloway (the player), Nine Coins, Walter Brask.");
+    expect(text).toContain("Present now: Sam Calloway (the player), Sarah, Walter Brask.");
     // Someone who joins the story gets their full card from then on.
     expect(promptOfLastReply(storyId).system[2]!.text).toContain("## Walter Brask");
   });

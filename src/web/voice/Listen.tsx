@@ -5,16 +5,22 @@
 // story dims. The button is there before voices are set up too: a press then
 // says what is missing and leads to where it is put right.
 //
+// A press always shows, at the button itself. The button gives under the
+// finger; a ring turns round it for as long as the voice is on its way; and
+// whatever there is to say (what is missing, why the reading ended) is said
+// at the top of the line, beside the button, because the foot of a long line
+// is off the screen of a phone.
+//
 // Two things more, each off until it is switched on in Settings. A new reply
 // is read by itself once it is written, on the screen that asked for it and
 // on no other. And a press reads on past the end of a reply, through the
 // replies after it, to the story's newest words.
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { parseBlocks, type Block } from "../../shared/blocks.ts";
 import { lettersOf, readFrom, readsByItself, replyAfter, type AskedReply, type ReadableMessage } from "../../shared/voice.ts";
 import { useSettingsHref } from "../App.tsx";
-import { Notice } from "../ui.tsx";
+import { Button, Notice } from "../ui.tsx";
 import { allowance, asked as replies, limitSentence } from "./byItself.ts";
 import { reader, type ReplyPart } from "./player.ts";
 import { useVoices } from "./store.ts";
@@ -29,6 +35,9 @@ interface Scope {
   /** With reading on switched on: the reply read after the one given. */
   next: ((after: number) => ReplyPart | null) | undefined;
 }
+
+/** How long the play button shows a press at the least, so that a quick tap is seen. */
+const PRESS_SHOWS_MS = 200;
 
 /** Null where there is nothing to press: this is not a story, or it is not known yet how voices stand. */
 const ReadingContext = createContext<Scope | null>(null);
@@ -148,6 +157,8 @@ export function ReadingScope({
   useEffect(
     () => () => {
       if (reader.now().what === "story") reader.stop();
+      // A sentence that belongs to a line of this story does not follow to the next page.
+      if (reader.now().errorAt !== null) reader.dismiss();
     },
     [worldId, storyId],
   );
@@ -203,32 +214,102 @@ export function Beat({
   const scope = useContext(ReadingContext);
   const setUp = `${useSettingsHref()}/voices`;
   const can = scope !== null && listen !== undefined;
-  const speaking = useSyncExternalStore(reader.subscribe, () => {
+  // One of: nothing, "wait" (pressed, and the voice is on its way), "on" (it is being heard).
+  const state = useSyncExternalStore(reader.subscribe, () => {
     const r = reader.now();
-    return can && r.what === "story" && r.messageId === listen && r.block !== null && blocks.includes(r.block);
+    if (!(can && r.what === "story" && r.messageId === listen && r.block !== null && blocks.includes(r.block))) return "";
+    return r.waiting ? "wait" : "on";
+  });
+  const speaking = state !== "";
+  // Why a reading that was begun with a press ended early, when it ended in this row.
+  const failed = useSyncExternalStore(reader.subscribe, () => {
+    const r = reader.now();
+    return can && r.error !== null && r.errorAt !== null && r.errorAt.messageId === listen && blocks.includes(r.errorAt.block) ? r.error : null;
   });
   const first = blocks[0] ?? 0;
-  // Pressed before voices are set up: what is missing is said under the row, until it is pressed again or put right.
-  const [told, setTold] = useState(false);
+  // What a press that could not be read was answered with: what is missing before voices are set up, or that
+  // there is nothing to read from here. It stays at the top of the row until the button is pressed again.
+  const [told, setTold] = useState<"missing" | "nothing" | null>(null);
+  const missing = can ? scope.missing : null;
+  useEffect(() => {
+    // Put right meanwhile: the sentence about it goes.
+    if (missing === null) setTold((t) => (t === "missing" ? null : t));
+  }, [missing]);
   const label = speaking ? "Stop reading aloud" : "Listen from here";
+
+  // The button shows a press for as long as the finger or the mouse is down, and for a moment after, so that
+  // the quickest tap is still seen. It is done here and not left to the browser, which on a touch screen
+  // shows a press late or not at all.
+  const [down, setDown] = useState(false);
+  const pressed = useRef({ at: 0, timer: 0 });
+  const release = (): void => {
+    window.clearTimeout(pressed.current.timer);
+    pressed.current.timer = window.setTimeout(() => setDown(false), Math.max(0, PRESS_SHOWS_MS - (Date.now() - pressed.current.at)));
+  };
+  useEffect(() => () => window.clearTimeout(pressed.current.timer), []);
+
+  // A line the reading ended at may have left the screen by then: someone who pressed play and read on down
+  // the story. The sentence is then said at the foot of the story, as it is for a reading nobody pressed for.
+  const said = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (failed === null || !said.current) return;
+    const box = said.current.getBoundingClientRect();
+    if (box.bottom <= 0 || box.top >= window.innerHeight) reader.sayAtFoot();
+  }, [failed]);
 
   return (
     <div className={className} data-speaker={speaker} data-drawn={drawn} data-speaking={speaking ? "" : undefined}>
+      {can && failed !== null && (
+        <div className="listen-said notice notice-error" role="alert" ref={said}>
+          <div className="notice-text">{failed}</div>
+          {/* Like the play button, it does not take the focus: see there. */}
+          <Button look="quiet" small onMouseDown={(e) => e.preventDefault()} onClick={reader.dismiss}>
+            Dismiss
+          </Button>
+        </div>
+      )}
+      {can && failed === null && told === "missing" && missing !== null && (
+        <p className="listen-said listen-missing" role="status">
+          {missing}{" "}
+          <a href={setUp} onMouseDown={(e) => e.preventDefault()}>
+            Set up a voice
+          </a>
+        </p>
+      )}
+      {can && failed === null && told === "nothing" && (
+        <p className="listen-said listen-missing" role="status">
+          There is nothing to read aloud from this line on.
+        </p>
+      )}
       {children}
       {can && (
         <button
           type="button"
           className="listen"
           aria-label={label}
-          title={label}
+          title={state === "wait" ? "Getting the voice. Press to stop." : label}
+          aria-busy={state === "wait" ? true : undefined}
           data-on={speaking ? "" : undefined}
+          data-wait={state === "wait" ? "" : undefined}
+          data-down={down ? "" : undefined}
+          onPointerDown={() => {
+            window.clearTimeout(pressed.current.timer);
+            pressed.current.at = Date.now();
+            setDown(true);
+          }}
+          onPointerUp={release}
+          onPointerCancel={release}
+          onPointerLeave={release}
           // A finger or a mouse does not move the focus here. On a phone that would bring out the reply's own
           // words under it, which pushes the story up from under the finger before the press has landed.
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
-            if (scope.missing !== null) setTold(!told);
-            else if (speaking) reader.stop();
-            else reader.listen({ worldId: scope.worldId, storyId: scope.storyId, messageId: listen, blocks: readFrom(all, first), speed: scope.speed, next: scope.next });
+            if (scope.missing !== null) return setTold(told === "missing" ? null : "missing");
+            if (speaking) return reader.stop();
+            const from = readFrom(all, first);
+            if (from.length === 0) return setTold(told === "nothing" ? null : "nothing");
+            setTold(null);
+            reader.listen({ worldId: scope.worldId, storyId: scope.storyId, messageId: listen, blocks: from, speed: scope.speed, next: scope.next });
           }}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -236,18 +317,16 @@ export function Beat({
           </svg>
         </button>
       )}
-      {can && told && scope.missing !== null && (
-        <p className="listen-missing" role="status">
-          {scope.missing} <a href={setUp}>Set up a voice</a>
-        </p>
-      )}
     </div>
   );
 }
 
-/** Why reading aloud ended early, when it did. */
+/**
+ * Why reading aloud ended early, when it did. A reading that a press began
+ * says so at the line it had got to, so this stays silent for it.
+ */
 export function ReadingNotice() {
-  const error = useSyncExternalStore(reader.subscribe, () => reader.now().error);
+  const error = useSyncExternalStore(reader.subscribe, () => (reader.now().errorAt === null ? reader.now().error : null));
   if (!error) return null;
   return (
     <div className="listen-notice">

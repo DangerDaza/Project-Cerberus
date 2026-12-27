@@ -96,6 +96,19 @@ export class ServiceRefused extends UserError {
   }
 }
 
+/**
+ * Nothing answered at a voice service's address. The sentence names the
+ * address, which is right at the PC. `away` is the same thing said to another
+ * device, which is never told a voice service's address.
+ */
+export class Unreachable extends UserError {
+  readonly away: string;
+  constructor(sentence: string, away: string) {
+    super(sentence, SERVICE_FAILED);
+    this.away = away;
+  }
+}
+
 /** Where a service answers, or empty when its address cannot be one. */
 export function voiceAddress(service: Pick<VoiceService, "kind" | "baseUrl">): string {
   const typed = service.baseUrl.trim().replace(/\/+$/, "");
@@ -154,10 +167,10 @@ export async function ask(service: VoiceService, url: string, init: RequestInit,
   } catch {
     if (signal?.aborted) throw new UserError("Reading aloud was stopped.", 400);
     if (timeout.aborted) throw fail(`${service.name} took too long to answer. Try again in a moment.`);
-    throw fail(
-      service.baseUrl
-        ? `Couldn't reach ${service.name}: nothing answered at ${service.baseUrl}. If it is a program on this PC, check that it is running.`
-        : `Couldn't reach ${service.name}. This PC may be offline, or the service may be down.`,
+    if (!service.baseUrl) throw fail(`Couldn't reach ${service.name}. This PC may be offline, or the service may be down.`);
+    throw new Unreachable(
+      `Couldn't reach ${service.name}: nothing answered at ${service.baseUrl}. If it is a program on this PC, check that it is running.`,
+      `Couldn't reach ${service.name}: nothing answered at its address. If it is a program on the PC Cerberus runs on, check there that it is running.`,
     );
   }
   if (!res.ok) throw await refusal(service, res);

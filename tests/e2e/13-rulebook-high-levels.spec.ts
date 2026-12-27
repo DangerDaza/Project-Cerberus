@@ -49,7 +49,7 @@ test("a Cleric's Divine Strike is a tick on the attack, with the damage type the
   const id = await people(request, worldId);
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
   await become(request, worldId, id("Sam Calloway"), "cleric", 7, {}, { picks: { "blessed-strikes": ["divine-strike"] } });
-  await json(await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, { data: { vitals: vitals(60) } }));
+  await json(await request.put(`/api/worlds/${worldId}/people/${id("Sarah")}/sheet`, { data: { vitals: vitals(60) } }));
   await page.reload();
   await finished(page);
 
@@ -71,7 +71,7 @@ test("a Cleric's Divine Strike is a tick on the attack, with the damage type the
   // 1d6 (a 3) + 3 Bludgeoning, and 1d8 (a 3) Necrotic.
   await expect(blow).toContainText("Divine Strike: 1d8 Necrotic damage more.");
   await expect(blow.locator(".book-numbers")).toContainText("9 damage. 51 of 60 Hit Points.");
-  expect(await hpOf(request, worldId, storyId, "Nine Coins")).toBe(51);
+  expect(await hpOf(request, worldId, storyId, "Sarah")).toBe(51);
   // Once a turn: the tick is off again, and the type stays as it was chosen.
   await expect(extras.locator('[data-attack-extra="divine-strike"]')).not.toBeChecked();
   await expect(kind).toHaveValue("Necrotic");
@@ -83,7 +83,7 @@ test("an Evoker's Overchannel is a tick on the spell: the most it can deal, and 
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
   const casting = { ability: "int", level: 14, slots: [4, 3, 3, 3, 2, 1, 1], spells: ["Fire Bolt", "Fireball", "Mage Armor"].map((name) => ({ name })) };
   await become(request, worldId, id("Sam Calloway"), "wizard", 14, { casting }, { subclass: true });
-  await json(await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, { data: { vitals: vitals(200) } }));
+  await json(await request.put(`/api/worlds/${worldId}/people/${id("Sarah")}/sheet`, { data: { vitals: vitals(200) } }));
   await page.reload();
   await finished(page);
 
@@ -103,7 +103,7 @@ test("an Evoker's Overchannel is a tick on the spell: the most it can deal, and 
   await expect(over).toHaveCount(0);
   await field(form, "Spell slot").selectOption("3");
   await over.check();
-  await form.getByRole("group", { name: "Cast at" }).getByLabel("Nine Coins").check();
+  await form.getByRole("group", { name: "Cast at" }).getByLabel("Sarah").check();
   await form.getByRole("button", { name: "Cast it" }).click();
 
   // 8d6 at their highest, and Intelligence 3 once for an Evoker's Empowered Evocation. The saving throw fails.
@@ -112,7 +112,7 @@ test("an Evoker's Overchannel is a tick on the spell: the most it can deal, and 
   await expect(first.locator(".book-numbers")).toContainText("8d6 + 3 Fire: 6 + 6 + 6 + 6 + 6 + 6 + 6 + 6 + 3 = 51.");
   await expect(first).toContainText("Overchannel: every damage die counts as its highest number.");
   await expect(first).toContainText("Overchannel costs them nothing the first time.");
-  expect(await hpOf(request, worldId, storyId, "Nine Coins")).toBe(149);
+  expect(await hpOf(request, worldId, storyId, "Sarah")).toBe(149);
   expect(await hpOf(request, worldId, storyId, "Sam Calloway")).toBe(60);
 
   // The tick is off again, and now says what it will cost.
@@ -131,7 +131,7 @@ test("an Evoker's Overchannel is a tick on the spell: the most it can deal, and 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(bookLines(page)).toHaveCount(1);
   expect(await hpOf(request, worldId, storyId, "Sam Calloway")).toBe(60);
-  expect(await hpOf(request, worldId, storyId, "Nine Coins")).toBe(149);
+  expect(await hpOf(request, worldId, storyId, "Sarah")).toBe(149);
   await field(form, "Which spell").selectOption("Fireball");
   await expect(form).toContainText("Used once since a Long Rest");
 });

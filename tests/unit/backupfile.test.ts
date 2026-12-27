@@ -101,10 +101,10 @@ describe("a world's backup", () => {
     });
     t.play.send(t.world, a, { text: "The well in the yard is forty feet deep.", note: "" });
     await t.play.settled(t.world, a);
-    t.play.endScene(t.world, a, { scene: { place: "The kitchen at home", storyTime: "2026-03-04T08:00", weather: "" }, castIds: [personId(t.world, "Nine Coins")] });
+    t.play.endScene(t.world, a, { scene: { place: "The kitchen at home", storyTime: "2026-03-04T08:00", weather: "" }, castIds: [personId(t.world, "Sarah")] });
     await t.play.settled(t.world, a);
     await t.play.second.settled(t.world);
-    t.world.setPicture(personId(t.world, "Nine Coins"), "image/png", Uint8Array.from([0x89, 0x50, 0x4e, 0x47, ...new Array<number>(500).fill(7)]));
+    t.world.setPicture(personId(t.world, "Sarah"), "image/png", Uint8Array.from([0x89, 0x50, 0x4e, 0x47, ...new Array<number>(500).fill(7)]));
   });
   afterEach(() => {
     t.cleanup();
@@ -117,7 +117,7 @@ describe("a world's backup", () => {
     // All of this is in the world's own file in so many words, or the test would prove nothing.
     const plain = text(unwrapBackup(bytes));
     const wrapped = text(bytes);
-    for (const words of ["SQLite format 3", WALL, "What Callum did", "forty feet deep", "Nine Coins", "CREATE TABLE", t.world.getMeta("seal_key")]) {
+    for (const words of ["SQLite format 3", WALL, "What Callum did", "forty feet deep", "Sarah", "CREATE TABLE", t.world.getMeta("seal_key")]) {
       expect(plain, words).toContain(words);
       expect(wrapped, words).not.toContain(words);
     }

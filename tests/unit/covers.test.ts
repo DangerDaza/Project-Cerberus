@@ -64,9 +64,9 @@ describe("what a person hides, on paper", () => {
   });
 
   it("gives the narrator the answer, and never what is really so or why", () => {
-    const lines = coverLinesOf("Nine Coins", cover(), NONE);
+    const lines = coverLinesOf("Sarah", cover(), NONE);
     expect(lines).toBe(
-      "Nine Coins, about MATTER-ONE where she was on Monday night:\n" +
+      "Sarah, about MATTER-ONE where she was on Monday night:\n" +
         "- Their answer: STORY-ONE she worked late and came straight home.\n" +
         "- If what is asked about can be seen or checked on the spot, they own up to this much and no more: ADMITS-ONE that she was out late.",
     );
@@ -76,8 +76,8 @@ describe("what a person hides, on paper", () => {
 
   it("never tells the narrator that anyone lies", () => {
     const everything = [
-      coverLinesOf("Nine Coins", cover(), NONE),
-      coverLinesOf("Nine Coins", cover({ skill: "clumsy", admits: "" }), { wornDown: true, cornered: true }),
+      coverLinesOf("Sarah", cover(), NONE),
+      coverLinesOf("Sarah", cover({ skill: "clumsy", admits: "" }), { wornDown: true, cornered: true }),
       /<says>[^\n]*/.exec(NARRATOR_RULES)?.[0] ?? "",
     ].join("\n");
     expect(everything).toContain("<says>");
@@ -87,19 +87,19 @@ describe("what a person hides, on paper", () => {
   });
 
   it("has them own up to nothing more than they must when it can be checked", () => {
-    expect(coverLinesOf("Nine Coins", cover({ admits: "" }), NONE)).toContain("they do not deny it. They say as little as they can and move the talk on.");
+    expect(coverLinesOf("Sarah", cover({ admits: "" }), NONE)).toContain("they do not deny it. They say as little as they can and move the talk on.");
   });
 
   it("has a clumsy or cornered one give the answer against plain sight, and a worn-down one get a detail wrong", () => {
     const against = "- They give this answer even when what is in plain sight says otherwise.";
-    expect(coverLinesOf("Nine Coins", cover({ skill: "clumsy" }), NONE)).toContain(against);
-    expect(coverLinesOf("Nine Coins", cover(), { wornDown: false, cornered: true })).toContain(against);
-    expect(coverLinesOf("Nine Coins", cover({ skill: "skilled" }), NONE)).not.toContain(against);
+    expect(coverLinesOf("Sarah", cover({ skill: "clumsy" }), NONE)).toContain(against);
+    expect(coverLinesOf("Sarah", cover(), { wornDown: false, cornered: true })).toContain(against);
+    expect(coverLinesOf("Sarah", cover({ skill: "skilled" }), NONE)).not.toContain(against);
     // Someone who denies what is in plain sight is not also told what to own up to.
-    expect(coverLinesOf("Nine Coins", cover({ skill: "clumsy" }), NONE)).not.toContain("ADMITS-ONE");
-    const worn = coverLinesOf("Nine Coins", cover(), { wornDown: true, cornered: false });
+    expect(coverLinesOf("Sarah", cover({ skill: "clumsy" }), NONE)).not.toContain("ADMITS-ONE");
+    const worn = coverLinesOf("Sarah", cover(), { wornDown: true, cornered: false });
     expect(worn).toContain("one small detail comes out different from how they have told it");
-    expect(coverLinesOf("Nine Coins", cover(), NONE)).not.toContain("comes out different");
+    expect(coverLinesOf("Sarah", cover(), NONE)).not.toContain("comes out different");
   });
 
   it("works strain out from the conditions a person is under", () => {
@@ -118,7 +118,7 @@ describe("what a person hides, on paper", () => {
     const c = cover({
       tellings: [telling(1, "told", ""), telling(2, "added", "The lift home was in a blue van"), telling(3, "against", "She said she walked"), telling(4, "added", "the lift home was in a blue van"), telling(5, "added", "It was raining.")],
     });
-    const lines = coverLinesOf("Nine Coins", c, NONE);
+    const lines = coverLinesOf("Sarah", c, NONE);
     expect(lines).toContain("- They have since added, and keep to it: The lift home was in a blue van. It was raining.");
     // A slip is not something to keep to.
     expect(lines).not.toContain("walked");
@@ -127,7 +127,7 @@ describe("what a person hides, on paper", () => {
 
   it("makes a second rendering with nothing sealed in it, not even how a sealed condition bears on a visible answer", () => {
     const people = [
-      { id: 1, name: "Nine Coins" },
+      { id: 1, name: "Sarah" },
       { id: 2, name: "Walter Brask" },
     ];
     const covers = [cover({ sealed: true }), cover({ id: 2, personId: 2, ...TWO })];
@@ -142,7 +142,7 @@ describe("what a person hides, on paper", () => {
     expect(coverLines(people, [cover({ sealed: true })]).shown).toBe("");
     // Once the truth is out there is no answer left to give, and the narrator is told what came out.
     const out = coverLines(people, [cover({ out: { quote: "", reason: "", at: "", origin: "player" } })]).text;
-    expect(out).toBe("<says>\nNine Coins, about MATTER-ONE where she was on Monday night:\n- It has come out, and they no longer deny it: TRUTH-ONE she was somewhere she will not name.\n</says>");
+    expect(out).toBe("<says>\nSarah, about MATTER-ONE where she was on Monday night:\n- It has come out, and they no longer deny it: TRUTH-ONE she was somewhere she will not name.\n</says>");
   });
 });
 
@@ -160,7 +160,7 @@ function clue(more: Partial<Clue> = {}): Clue {
 
 describe("what can be found, on paper", () => {
   const people = [
-    { id: 1, name: "Nine Coins" },
+    { id: 1, name: "Sarah" },
     { id: 2, name: "Sam Calloway" },
   ];
   const at = (more: Partial<Moment> = {}): Moment => ({ place: "The yard", presentIds: [1, 2], player: "I look around.", before: "", ...more });
@@ -211,13 +211,13 @@ describe("what can be found, on paper", () => {
   });
 
   it("does not say what proof shows while only the person who carries it is in the room", () => {
-    const carried = cover({ clues: [clue({ id: 17, what: "WHAT-KEY the key to the till", where: "Nine Coins", innocent: "", proof: true })] });
+    const carried = cover({ clues: [clue({ id: 17, what: "WHAT-KEY the key to the till", where: "Sarah", innocent: "", proof: true })] });
     const near = hereLines(people, [carried], at()).text;
-    expect(near).toContain("- Can be found (Nine Coins): WHAT-KEY the key to the till. There is no ordinary explanation for it.");
+    expect(near).toContain("- Can be found (Sarah): WHAT-KEY the key to the till. There is no ordinary explanation for it.");
     expect(near).not.toContain(SHOWS);
     expect(near).not.toContain(carried.truth);
     // The player's own words going there is what puts it within reach.
-    expect(hereLines(people, [carried], at({ player: "I search Nine Coins." })).text).toContain(SHOWS);
+    expect(hereLines(people, [carried], at({ player: "I search Sarah." })).text).toContain(SHOWS);
   });
 
   it("keeps what proof holds only for proof", () => {
@@ -227,12 +227,12 @@ describe("what can be found, on paper", () => {
 
   it("lets nobody settle the matter while the person is away, and says nothing when it is not touched", () => {
     const c = cover();
-    const away = at({ presentIds: [2], player: "Was Nine Coins really working late on Monday?" });
+    const away = at({ presentIds: [2], player: "Was Sarah really working late on Monday?" });
     expect(hereLines(people, [c], away).text).toBe(
-      "<here>\n- About MATTER-ONE where she was on Monday night: Nine Coins is not here. Nobody present saw for themselves, and nothing in this place shows it either way.\n</here>",
+      "<here>\n- About MATTER-ONE where she was on Monday night: Sarah is not here. Nobody present saw for themselves, and nothing in this place shows it either way.\n</here>",
     );
     // Her name in the reply before, and one word of the matter now, is enough.
-    expect(hereLines(people, [c], at({ presentIds: [2], player: "Monday, then?", before: "Nine Coins? She comes and goes." })).text).toContain("Nine Coins is not here.");
+    expect(hereLines(people, [c], at({ presentIds: [2], player: "Monday, then?", before: "Sarah? She comes and goes." })).text).toContain("Sarah is not here.");
     // With her in the room it is hers to answer.
     expect(hereLines(people, [c], { ...away, presentIds: [1, 2] }).text).toBe("");
     expect(hereLines(people, [c], at({ presentIds: [2], player: "I put the kettle on." })).text).toBe("");
@@ -262,11 +262,11 @@ describe("what can be found, on paper", () => {
 });
 
 describe("the keeper's reading of what was found", () => {
-  const nameOf = (id: number): string => (id === 1 ? "Nine Coins" : "Sam Calloway");
+  const nameOf = (id: number): string => (id === 1 ? "Sarah" : "Sam Calloway");
   const covers = [cover({ id: 7, clues: [clue(), clue({ id: 16, ...PROOF })] })];
   const input: KeeperInput = {
     people: [
-      { id: 1, name: "Nine Coins" },
+      { id: 1, name: "Sarah" },
       { id: 2, name: "Sam Calloway" },
     ],
     playerId: 2,
@@ -285,7 +285,7 @@ describe("the keeper's reading of what was found", () => {
     expect(coversToCheck(covers, [2])).toEqual([]);
     expect(input.covers).toMatchObject([{ id: 7, here: false, clues: [{ id: 15 }, { id: 16 }] }]);
     const text = buildKeeperPrompt(input).messages[0]!.parts[0]!.text;
-    expect(text).toContain("(7) Nine Coins, about MATTER-ONE where she was on Monday night.\n    Nine Coins is not here.\n    Their answer:");
+    expect(text).toContain("(7) Sarah, about MATTER-ONE where she was on Monday night.\n    Sarah is not here.\n    Their answer:");
     expect(text).toContain("    Can be found:\n      (15) At the wash-house behind the yard: WHAT-HINT a dress soaking in the tub.\n      (16) At the shop ledger: WHAT-PROOF");
     // What was found already is not listed again.
     const found = cover({ id: 7, clues: [clue({ found: { quote: "", at: "" } })] });
@@ -336,7 +336,7 @@ describe("the keeper's reading of what was found", () => {
 describe("the keeper's reading of what was said", () => {
   const input: KeeperInput = {
     people: [
-      { id: 1, name: "Nine Coins" },
+      { id: 1, name: "Sarah" },
       { id: 2, name: "Sam Calloway" },
     ],
     playerId: 2,
@@ -344,7 +344,7 @@ describe("the keeper's reading of what was said", () => {
     scene: { seq: 1, place: "The kitchen", storyTime: "" },
     passage: [
       { kind: "player", messageId: 10, text: "I ask where she was on Monday." },
-      { kind: "narrator", messageId: 11, text: '[Nine Coins] "At work. Late, then straight home. Dev gave me a lift."' },
+      { kind: "narrator", messageId: 11, text: '[Sarah] "At work. Late, then straight home. Dev gave me a lift."' },
     ],
     covers: coversToCheck([cover({ id: 7 }), cover({ id: 8, ...TWO })], [1]),
   };
@@ -352,10 +352,10 @@ describe("the keeper's reading of what was said", () => {
   it("is shown the answer and what is really so, for each matter of someone present", () => {
     const text = buildKeeperPrompt(input).messages[0]!.parts[0]!.text;
     expect(text).toContain(
-      "# Matters\n(7) Nine Coins, about MATTER-ONE where she was on Monday night.\n    Their answer: STORY-ONE she worked late and came straight home.\n    May own up to, when it can be seen or checked on the spot: ADMITS-ONE that she was out late.\n    What is really so: TRUTH-ONE she was somewhere she will not name.",
+      "# Matters\n(7) Sarah, about MATTER-ONE where she was on Monday night.\n    Their answer: STORY-ONE she worked late and came straight home.\n    May own up to, when it can be seen or checked on the spot: ADMITS-ONE that she was out late.\n    What is really so: TRUTH-ONE she was somewhere she will not name.",
     );
     // A matter whose card sets nothing to own up to says nothing of it.
-    expect(text).toContain("(8) Nine Coins, about MATTER-TWO the letter from the bank.\n    Their answer: STORY-TWO no letter ever came.\n    What is really so: TRUTH-TWO she opened it and burned it.");
+    expect(text).toContain("(8) Sarah, about MATTER-TWO the letter from the bank.\n    Their answer: STORY-TWO no letter ever came.\n    What is really so: TRUTH-TWO she opened it and burned it.");
     // The keeper is told that owning up to that much is part of the answer, not a slip and not the truth coming out.
     const rules = buildKeeperPrompt(input).system[0]!.text;
     expect(rules).toContain('Owning up to what the matter says they may own up to, and to no more than that, is "told" as well');
@@ -408,7 +408,7 @@ describe("what a person hides, in a world", () => {
   });
   afterEach(() => t.cleanup());
 
-  const nine = (): number => personId(t.world, "Nine Coins");
+  const sarah = (): number => personId(t.world, "Sarah");
   const say = async (storyId: number, text: string): Promise<void> => {
     t.play.send(t.world, storyId, { text, note: "" });
     await t.play.settled(t.world, storyId);
@@ -422,14 +422,14 @@ describe("what a person hides, in a world", () => {
     return view.messages.flatMap((m) => m.parts.map((p) => p.text)).join("\n");
   };
   const onScreen = (storyId: number): Cover[] => t.play.getState(t.world, storyId).covers;
-  const engine = (): CoverState[] => listCovers(t.world.rules.all, { personId: nine(), includeOut: true });
+  const engine = (): CoverState[] => listCovers(t.world.rules.all, { personId: sarah(), includeOut: true });
 
   it("gives the narrator her answer, the keeper what is really so, and the note-taker neither", async () => {
     const storyId = await startStory(t);
-    t.play.setCovers(t.world, nine(), [ONE], "ordinary");
+    t.play.setCovers(t.world, sarah(), [ONE], "ordinary");
     await say(storyId, "I sit down at the table.");
 
-    expect(narrator().last).toContain("<says>\nNine Coins, about MATTER-ONE where she was on Monday night:\n- Their answer: STORY-ONE");
+    expect(narrator().last).toContain("<says>\nSarah, about MATTER-ONE where she was on Monday night:\n- Their answer: STORY-ONE");
     expect(narrator().all).not.toContain("TRUTH-ONE");
     expect(narrator().all).not.toContain("BECAUSE-ONE");
     // The answer comes after where she stands and before what she must do.
@@ -442,7 +442,7 @@ describe("what a person hides, in a world", () => {
     expect(keeperCalls().at(-1)!.all).toContain("What is really so: TRUTH-ONE she was somewhere she will not name.");
 
     // You wrote it, so you can read all of it.
-    expect(onScreen(storyId)).toMatchObject([{ personId: nine(), ...ONE, skill: "ordinary", tellings: [], out: null }]);
+    expect(onScreen(storyId)).toMatchObject([{ personId: sarah(), ...ONE, skill: "ordinary", tellings: [], out: null }]);
   });
 
   it("sends nothing about someone who is not in the scene", async () => {
@@ -456,18 +456,18 @@ describe("what a person hides, in a world", () => {
 
   it("writes down each time the story shows her giving her answer", async () => {
     const storyId = await startStory(t);
-    t.play.setCovers(t.world, nine(), [ONE], "ordinary");
-    await say(storyId, "Nine Coins gives her answer.");
+    t.play.setCovers(t.world, sarah(), [ONE], "ordinary");
+    await say(storyId, "Sarah gives her answer.");
     const [c] = onScreen(storyId);
-    expect(c!.tellings).toMatchObject([{ how: "told", quote: "Nine Coins gives her answer.", detail: "", forced: false }]);
+    expect(c!.tellings).toMatchObject([{ how: "told", quote: "Sarah gives her answer.", detail: "", forced: false }]);
     // Who was there to hear it: everyone present but her.
     expect(c!.tellings[0]!.toIds).toEqual([personId(t.world, "Sam Calloway")]);
   });
 
   it("keeps to a detail once she has added it", async () => {
     const storyId = await startStory(t);
-    t.play.setCovers(t.world, nine(), [ONE], "ordinary");
-    await say(storyId, "Nine Coins adds that Dev gave her a lift in a blue van.");
+    t.play.setCovers(t.world, sarah(), [ONE], "ordinary");
+    await say(storyId, "Sarah adds that Dev gave her a lift in a blue van.");
     expect(onScreen(storyId)[0]!.tellings).toMatchObject([{ how: "added", detail: "Dev gave her a lift in a blue van" }]);
     await say(storyId, "I ask who Dev is.");
     expect(narrator().last).toContain("- They have since added, and keep to it: Dev gave her a lift in a blue van.");
@@ -477,8 +477,8 @@ describe("what a person hides, in a world", () => {
 
   it("writes down a slip, and whether she was in a state to make one", async () => {
     const storyId = await startStory(t);
-    t.play.setCovers(t.world, nine(), [ONE], "ordinary");
-    await say(storyId, "Nine Coins slips and says she walked home.");
+    t.play.setCovers(t.world, sarah(), [ONE], "ordinary");
+    await say(storyId, "Sarah slips and says she walked home.");
     expect(onScreen(storyId)[0]!.tellings).toMatchObject([{ how: "against", detail: "she walked home", forced: false }]);
     // A slip is not added to her answer.
     await say(storyId, "I let it pass.");
@@ -486,38 +486,38 @@ describe("what a person hides, in a world", () => {
     expect(narrator().last).not.toContain("They have since added");
 
     const exhausted = STARTER_CONDITIONS.find((c) => c.name === "Exhausted")!;
-    giveCondition(t.world, { ...exhausted, cause: "", target: "", how: "", strength: 2, seen: "open" }, { personId: nine(), origin: "player", since: "" });
-    await say(storyId, "Nine Coins slips and says she took the bus.");
+    giveCondition(t.world, { ...exhausted, cause: "", target: "", how: "", strength: 2, seen: "open" }, { personId: sarah(), origin: "player", since: "" });
+    await say(storyId, "Sarah slips and says she took the bus.");
     expect(narrator().last).toContain("one small detail comes out different");
     expect(onScreen(storyId)[0]!.tellings.at(-1)).toMatchObject({ how: "against", detail: "she took the bus", forced: true });
   });
 
   it("stops giving the answer once the truth is out", async () => {
     const storyId = await startStory(t);
-    t.play.setCovers(t.world, nine(), [ONE], "ordinary");
-    await say(storyId, "The truth about Nine Coins is out.");
-    expect(onScreen(storyId)[0]!.out).toMatchObject({ origin: "notes", quote: "The truth about Nine Coins is out." });
+    t.play.setCovers(t.world, sarah(), [ONE], "ordinary");
+    await say(storyId, "The truth about Sarah is out.");
+    expect(onScreen(storyId)[0]!.out).toMatchObject({ origin: "notes", quote: "The truth about Sarah is out." });
     await say(storyId, "I say nothing for a while.");
     expect(narrator().last).not.toContain("STORY-ONE");
     // From here she is played knowing it is known, so the narrator is told what came out.
     expect(narrator().last).toContain("- It has come out, and they no longer deny it: TRUTH-ONE");
     // Nothing is left for the keeper to watch.
     const before = keeperCalls().length;
-    await say(storyId, "Nine Coins gives her answer.");
+    await say(storyId, "Sarah gives her answer.");
     expect(keeperCalls().length).toBe(before);
   });
 
   it("takes back what was said when the reply that showed it is undone, and keeps one record when notes are taken again", async () => {
     const storyId = await startStory(t);
-    t.play.setCovers(t.world, nine(), [ONE], "ordinary");
-    await say(storyId, "Nine Coins adds that it rained all night.");
+    t.play.setCovers(t.world, sarah(), [ONE], "ordinary");
+    await say(storyId, "Sarah adds that it rained all night.");
     t.play.retryNotes(t.world, storyId);
     await t.play.settled(t.world, storyId);
     expect(onScreen(storyId)[0]!.tellings).toHaveLength(1);
     t.play.undo(t.world, storyId);
     expect(onScreen(storyId)[0]!.tellings).toEqual([]);
 
-    await say(storyId, "The truth about Nine Coins is out.");
+    await say(storyId, "The truth about Sarah is out.");
     expect(onScreen(storyId)[0]!.out).not.toBeNull();
     t.play.undo(t.world, storyId);
     expect(onScreen(storyId)[0]!.out).toBeNull();
@@ -525,16 +525,16 @@ describe("what a person hides, in a world", () => {
 
   it("will not write down words that are not in the message", async () => {
     const storyId = await startStory(t);
-    t.play.setCovers(t.world, nine(), [ONE], "ordinary");
+    t.play.setCovers(t.world, sarah(), [ONE], "ordinary");
     t.connect({ model: "stand-in-bad-notes" });
-    await say(storyId, "Nine Coins adds that it rained all night.");
+    await say(storyId, "Sarah adds that it rained all night.");
     expect(onScreen(storyId)[0]!.tellings).toEqual([]);
   });
 
   it("tells one matter from another when she hides two", async () => {
     const storyId = await startStory(t);
-    t.play.setCovers(t.world, nine(), [ONE, TWO], "skilled");
-    await say(storyId, "Nine Coins gives her answer (about the letter).");
+    t.play.setCovers(t.world, sarah(), [ONE, TWO], "skilled");
+    await say(storyId, "Sarah gives her answer (about the letter).");
     const [first, second] = onScreen(storyId);
     expect(first!.tellings).toEqual([]);
     expect(second!.tellings).toMatchObject([{ how: "told" }]);
@@ -544,8 +544,8 @@ describe("what a person hides, in a world", () => {
 
   it("can be marked as out by hand and taken back, changed with its record kept, and removed", async () => {
     const storyId = await startStory(t);
-    t.play.setCovers(t.world, nine(), [ONE, TWO], "ordinary");
-    await say(storyId, "Nine Coins gives her answer.");
+    t.play.setCovers(t.world, sarah(), [ONE, TWO], "ordinary");
+    await say(storyId, "Sarah gives her answer.");
     const [first, second] = onScreen(storyId);
 
     t.play.truthOut(t.world, storyId, first!.id, "She told Sam herself.");
@@ -556,7 +556,7 @@ describe("what a person hides, in a world", () => {
     expect(() => t.play.truthBackIn(t.world, first!.id)).toThrow(/not marked by hand/);
 
     // Sent back with its id it is the same one, and what was told of it stays. The one left out goes.
-    t.play.setCovers(t.world, nine(), [{ ...ONE, id: first!.id, story: "STORY-REWRITTEN she was at her sister's" }], "clumsy");
+    t.play.setCovers(t.world, sarah(), [{ ...ONE, id: first!.id, story: "STORY-REWRITTEN she was at her sister's" }], "clumsy");
     const after = onScreen(storyId);
     expect(after).toHaveLength(1);
     expect(after[0]).toMatchObject({ id: first!.id, story: "STORY-REWRITTEN she was at her sister's", skill: "clumsy" });
@@ -571,18 +571,18 @@ describe("what a person hides, in a world", () => {
   it("is never given to the character you play, and stops at three", async () => {
     await startStory(t);
     expect(() => t.play.setCovers(t.world, personId(t.world, "Sam Calloway"), [ONE], "ordinary")).toThrow(/character you play/);
-    expect(() => t.play.setCovers(t.world, nine(), [ONE, TWO, ONE, TWO], "ordinary")).toThrow(/at most 3/);
+    expect(() => t.play.setCovers(t.world, sarah(), [ONE, TWO, ONE, TWO], "ordinary")).toThrow(/at most 3/);
     expect(engine()).toEqual([]);
   });
 
-  const nextScene = async (storyId: number, place: string, cast: string[] = ["Nine Coins"]): Promise<void> => {
+  const nextScene = async (storyId: number, place: string, cast: string[] = ["Sarah"]): Promise<void> => {
     t.play.endScene(t.world, storyId, { scene: { place, storyTime: "2026-03-04T08:00", weather: "" }, castIds: cast.map((n) => personId(t.world, n)) });
     await t.play.settled(t.world, storyId);
   };
 
   it("offers a thing to find only where it is, and writes down when the story shows it found", async () => {
     const storyId = await startStory(t);
-    t.play.setCovers(t.world, nine(), [{ ...ONE, clues: [HINT] }], "ordinary");
+    t.play.setCovers(t.world, sarah(), [{ ...ONE, clues: [HINT] }], "ordinary");
     expect(onScreen(storyId)[0]!.clues).toMatchObject([{ what: HINT.what, where: HINT.where, innocent: HINT.innocent, proof: false, found: null }]);
     await say(storyId, "I sit down at the table.");
     expect(narrator().last).not.toContain("<here>");
@@ -610,7 +610,7 @@ describe("what a person hides, in a world", () => {
 
   it("brings the truth out when proof is found, and not before", async () => {
     const storyId = await startStory(t);
-    t.play.setCovers(t.world, nine(), [{ ...ONE, clues: [HINT, PROOF] }], "ordinary");
+    t.play.setCovers(t.world, sarah(), [{ ...ONE, clues: [HINT, PROOF] }], "ordinary");
     await say(storyId, "Sam finds the dress soaking in the tub.");
     expect(onScreen(storyId)[0]!.out).toBeNull();
     await say(storyId, "Sam finds the ledger shows the shop shut at six.");
@@ -626,13 +626,13 @@ describe("what a person hides, in a world", () => {
 
   it("keeps what can be found when a cover is sent back without it, and changes it when it is sent", async () => {
     const storyId = await startStory(t);
-    t.play.setCovers(t.world, nine(), [{ ...ONE, clues: [HINT, PROOF] }], "ordinary");
+    t.play.setCovers(t.world, sarah(), [{ ...ONE, clues: [HINT, PROOF] }], "ordinary");
     await say(storyId, "Sam finds the dress soaking in the tub.");
     const before = onScreen(storyId)[0]!;
-    t.play.setCovers(t.world, nine(), [{ ...ONE, id: before.id, story: "STORY-REWRITTEN" }], "ordinary");
+    t.play.setCovers(t.world, sarah(), [{ ...ONE, id: before.id, story: "STORY-REWRITTEN" }], "ordinary");
     expect(onScreen(storyId)[0]!.clues.map((k) => k.id)).toEqual(before.clues.map((k) => k.id));
     // Sent with its id a clue is the same one and stays found. The one left out goes.
-    t.play.setCovers(t.world, nine(), [{ ...ONE, id: before.id, clues: [{ ...HINT, id: before.clues[0]!.id, innocent: "INNOCENT-NEW" }] }], "ordinary");
+    t.play.setCovers(t.world, sarah(), [{ ...ONE, id: before.id, clues: [{ ...HINT, id: before.clues[0]!.id, innocent: "INNOCENT-NEW" }] }], "ordinary");
     const after = onScreen(storyId)[0]!;
     expect(after.clues).toHaveLength(1);
     expect(after.clues[0]).toMatchObject({ id: before.clues[0]!.id, innocent: "INNOCENT-NEW" });
@@ -641,39 +641,39 @@ describe("what a person hides, in a world", () => {
 
   it("lets nobody settle it while she is away, and has the keeper watch for the truth all the same", async () => {
     const storyId = await startStory(t);
-    t.play.setCovers(t.world, nine(), [ONE], "ordinary");
+    t.play.setCovers(t.world, sarah(), [ONE], "ordinary");
     await nextScene(storyId, "The corner shop", ["Walter Brask"]);
     await say(storyId, "I put my basket down.");
     expect(narrator().last).not.toContain("<here>");
     const calls = keeperCalls().length;
 
-    await say(storyId, "Was Nine Coins really working late on Monday?");
-    expect(narrator().last).toContain("<here>\n- About MATTER-ONE where she was on Monday night: Nine Coins is not here. Nobody present saw for themselves");
+    await say(storyId, "Was Sarah really working late on Monday?");
+    expect(narrator().last).toContain("<here>\n- About MATTER-ONE where she was on Monday night: Sarah is not here. Nobody present saw for themselves");
     expect(narrator().all).not.toContain("TRUTH-ONE");
     // The keeper reads this passage, and is told she is not there to say anything.
     expect(keeperCalls().length).toBe(calls + 1);
-    expect(keeperCalls().at(-1)!.all).toContain("    Nine Coins is not here.");
-    await say(storyId, "Nine Coins gives her answer about working late on Monday.");
+    expect(keeperCalls().at(-1)!.all).toContain("    Sarah is not here.");
+    await say(storyId, "Sarah gives her answer about working late on Monday.");
     expect(onScreen(storyId)[0]!.tellings).toEqual([]);
 
-    await say(storyId, "Something does not fit Nine Coins's answer: Walter saw her on the bridge on Monday night.");
+    await say(storyId, "Something does not fit Sarah's answer: Walter saw her on the bridge on Monday night.");
     expect(onScreen(storyId)[0]!.doubts).toMatchObject([{ detail: "Walter saw her on the bridge on Monday night" }]);
     expect(onScreen(storyId)[0]!.out).toBeNull();
 
-    await say(storyId, "The truth about Nine Coins and Monday night is out.");
+    await say(storyId, "The truth about Sarah and Monday night is out.");
     expect(onScreen(storyId)[0]!.out).not.toBeNull();
   });
 
   describe("sealed", () => {
     const seal = (covers: CoverInput[] = [ONE]): void => {
-      const made = setCovers(t.world, nine(), covers, "skilled", { byHand: false });
+      const made = setCovers(t.world, sarah(), covers, "skilled", { byHand: false });
       expect(made.every((c) => c.sealed)).toBe(true);
     };
 
     it("is played without any screen being able to see it", async () => {
       const storyId = await startStory(t);
       seal();
-      await say(storyId, "Nine Coins adds that it rained all night.");
+      await say(storyId, "Sarah adds that it rained all night.");
       await say(storyId, "I sit down at the table.");
       expect(narrator().last).toContain("- Their answer: STORY-ONE");
       expect(narrator().last).toContain("- They have since added, and keep to it: it rained all night.");
@@ -711,11 +711,11 @@ describe("what a person hides, in a world", () => {
       const storyId = await startStory(t);
       seal([ONE, ONE, ONE]);
       // Three sealed things do not count against the three you may write.
-      t.play.setCovers(t.world, nine(), [TWO, TWO, TWO], "clumsy");
+      t.play.setCovers(t.world, sarah(), [TWO, TWO, TWO], "clumsy");
       expect(onScreen(storyId)).toHaveLength(3);
       expect(engine()).toHaveLength(6);
       // Rewriting yours leaves the sealed ones, and their skill, alone.
-      t.play.setCovers(t.world, nine(), [], "clumsy");
+      t.play.setCovers(t.world, sarah(), [], "clumsy");
       expect(onScreen(storyId)).toEqual([]);
       expect(engine().map((c) => [c.sealed, c.skill])).toEqual([
         [true, "skilled"],
@@ -723,16 +723,16 @@ describe("what a person hides, in a world", () => {
         [true, "skilled"],
       ]);
       // And the app rewriting its own leaves yours alone.
-      t.play.setCovers(t.world, nine(), [TWO], "ordinary");
+      t.play.setCovers(t.world, sarah(), [TWO], "ordinary");
       seal([]);
       expect(engine().map((c) => c.sealed)).toEqual([false]);
     });
 
     it("lets a sealed condition bear on a sealed answer, and not show through a visible one", async () => {
       const storyId = await startStory(t);
-      t.play.setCovers(t.world, nine(), [TWO], "ordinary");
+      t.play.setCovers(t.world, sarah(), [TWO], "ordinary");
       const cornered = STARTER_CONDITIONS.find((c) => c.name === "Cornered")!;
-      giveCondition(t.world, { ...cornered, cause: "", target: "", how: "", strength: 2, seen: "sealed" }, { personId: nine(), origin: "knife", since: "" });
+      giveCondition(t.world, { ...cornered, cause: "", target: "", how: "", strength: 2, seen: "sealed" }, { personId: sarah(), origin: "knife", since: "" });
       await say(storyId, "I sit down at the table.");
       expect(narrator().last).toContain("- They give this answer even when what is in plain sight says otherwise.");
       // The screen's copy is worked out as if the sealed condition were not there.
@@ -767,7 +767,7 @@ describe("what a person hides, in a world", () => {
       const storyId = await startStory(t);
       seal();
       t.connect({ model: "stand-in-unreadable-notes" });
-      await say(storyId, "Nine Coins adds that it rained all night.");
+      await say(storyId, "Sarah adds that it rained all night.");
       expect(engine()[0]!.tellings).toEqual([]);
       const notes = t.play.getState(t.world, storyId).notes;
       expect(JSON.stringify(notes)).not.toContain("keeper");
