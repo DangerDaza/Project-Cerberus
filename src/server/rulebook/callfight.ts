@@ -169,8 +169,10 @@ const titled = (name: string): string => name.replace(/(^|[\s-])\p{Ll}/gu, (m) =
 
 /** Whoever was made for a fight that was then taken back: brought in from the book, and in no scene of any story. */
 function leftOver(world: WorldDb, base: string): Person[] {
-  const used = new Set(world.db.all<{ person_id: number }>("SELECT DISTINCT person_id FROM scene_cast").map((r) => r.person_id));
-  return world.listPeople().filter((p) => !used.has(p.id) && p.privateNotes.startsWith("Brought in from the rule book") && isOneOf(p.name, base));
+  const made = world.listPeople().filter((p) => p.privateNotes.startsWith("Brought in from the rule book") && isOneOf(p.name, base));
+  if (made.length === 0) return [];
+  const used = new Set(world.listStories({ sealed: "all" }).flatMap((s) => world.listScenes(s.id).flatMap((scene) => world.listCast(scene.id).map((c) => c.personId))));
+  return made.filter((p) => !used.has(p.id));
 }
 
 /** Whether a name is `base` or a numbered one of them: "Bandit", "Bandit 3". */

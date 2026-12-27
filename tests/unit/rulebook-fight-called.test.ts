@@ -131,8 +131,8 @@ describe("a called fight in a story", () => {
     expect(reply(storyId).text).not.toContain("<fight");
     const fight = fightOf(storyId)!;
     expect(fight.fighters.map((f) => [f.name, f.side]).sort()).toEqual([
-      ["Goblin Warrior", "against"],
       ["Goblin Warrior 2", "against"],
+      ["Goblin Warrior", "against"],
       ["Sam Calloway", "with"],
       ["Sarah", "with"],
       ["Walter Brask", "against"],

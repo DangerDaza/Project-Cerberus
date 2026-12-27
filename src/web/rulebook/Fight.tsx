@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import { SIDES, fightBecause, fightNumbers, sideGuess, type FightRequest, type FightState, type Side } from "../../shared/rulebook-fight.ts";
+import type { FightCall } from "../../shared/rulebook-call.ts";
 import { sidedOf, type OpponentsRequest, type Sided } from "../../shared/rulebook-encounter.ts";
 import { eventNumbers, type StandingView } from "../../shared/rulebook-full.ts";
 import type { RulebookPlay, Sheet } from "../../shared/rulebook-play.ts";
@@ -15,12 +16,46 @@ import { HowHard, Opponents } from "./Opponents.tsx";
 const SIDE_NAME: Record<Side, string> = { with: "With you", against: "Against you" };
 
 /** "Fight, round 2. Sam Calloway's turn." Shown under the line you write on for as long as a fight is on. */
-export function FightNow({ fight }: { fight: FightState }) {
+export function FightNow({ fight, to }: { fight: FightState; /** The fight's own screen. */ to: string }) {
   const now = fight.fighters.find((f) => f.personId === fight.turn);
   return (
-    <p className="fine fight-now" data-fight-now>
-      Fight, round {fight.round}. {now ? `${now.name}'s turn.` : ""}
-    </p>
+    <div className="row fight-on">
+      <p className="fine fight-now" data-fight-now>
+        Fight, round {fight.round}. {now ? `${now.name}'s turn.` : ""}
+      </p>
+      <a className="btn btn-primary" href={to}>
+        Back to the fight
+      </a>
+    </div>
+  );
+}
+
+/** The narrator called a fight that has not begun: it was taken back, or it could not begin by itself. */
+export function FightCalled({ call, onAnswer }: { call: FightCall; onAnswer: (yes: boolean) => Promise<boolean> }) {
+  const [sent, setSent] = useState(false);
+  const answer = (yes: boolean): void => {
+    setSent(true);
+    void onAnswer(yes).then((ok) => {
+      if (!ok) setSent(false);
+    });
+  };
+  return (
+    <section className="quest-ask" aria-label="It comes to blows" data-fight-call={call.id}>
+      <div className="quest-ask-head">
+        <strong>It comes to blows</strong>
+      </div>
+      <p className="quest-ask-text">
+        {call.why ? `${call.why[0]!.toUpperCase()}${call.why.slice(1)}. ` : ""}Against you: {call.against.join("; ")}.
+      </p>
+      <div className="row">
+        <Button look="primary" disabled={sent} onClick={() => answer(true)}>
+          Start the fight
+        </Button>
+        <Button disabled={sent} onClick={() => answer(false)}>
+          No fight
+        </Button>
+      </div>
+    </section>
   );
 }
 

@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FullWord } from "../full.tsx";
 import type { PlayState } from "../../shared/types.ts";
-import { api } from "../api.ts";
+import { api, ApiError } from "../api.ts";
 import { Frame, go, href, PageError, useApp, type IndexWord, type StorySection } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
 import { QUEST_KIND_LABEL, type QuestsNow } from "../../shared/rules.ts";
@@ -21,7 +21,8 @@ import { Button, Loading, Notice } from "../ui.tsx";
 import { CheckAskCard, CheckForm, RulebookContext } from "../rulebook/Check.tsx";
 import { AttackForm } from "../rulebook/Attack.tsx";
 import { CastForm } from "../rulebook/Cast.tsx";
-import { FightForm, FightNow } from "../rulebook/Fight.tsx";
+import { FightCalled, FightForm, FightNow } from "../rulebook/Fight.tsx";
+import { FightScreen, type FightActions } from "../rulebook/FightScreen.tsx";
 import { RestForm } from "../rulebook/Rest.tsx";
 import { FeaturesForm } from "../rulebook/Features.tsx";
 import { GoodsAsk, GoodsForm } from "../rulebook/Goods.tsx";
@@ -161,7 +162,7 @@ export function Play({
   const lastSection = useRef<StorySection>("who");
   const firstPage = useRef(true);
   useEffect(() => {
-    if (section !== null && !atIndex) lastSection.current = section;
+    if (section !== null && section !== "fight" && !atIndex) lastSection.current = section;
     if (section === null && soughtRef.current) {
       // The story has opened at a line that was looked for. Where that leaves the reader is read off the page.
       const el = scroller.current;
@@ -182,6 +183,40 @@ export function Play({
     if (firstPage.current) firstPage.current = false;
     else void reload();
   }, [section, atIndex, reload]);
+
+  // A fight has a screen of its own. Where one begins while the story is being read, the story goes there, and
+  // when it is over it comes back. A story opened with a fight already on stays where it was opened: the way there is on it.
+  const fighting = state ? !!state.rulebook?.fight : null;
+  const wasFighting = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (fighting === null) return;
+    const was = wasFighting.current;
+    wasFighting.current = fighting;
+    if (fighting && was === false && section === null) go(href.story(worldId, storyId, "fight"));
+    // At the fight's address with none on: it is over, or there never was one.
+    if (!fighting && section === "fight") go(href.story(worldId, storyId));
+  }, [fighting, section, worldId, storyId]);
+
+  const fightActions = useMemo<FightActions>(
+    () => ({
+      // A turn that has passed already was played by another device: what is wanted then is the fight as it stands.
+      fight: (input) =>
+        act(() =>
+          api.bookFight(worldId, storyId, input).catch((err: unknown) => {
+            if (err instanceof ApiError && err.status === 409 && "personId" in input && (input.do === "play" || input.do === "next")) return api.story(worldId, storyId);
+            throw err;
+          }),
+        ),
+      attack: (input) => act(() => api.bookAttack(worldId, storyId, input)),
+      cast: (input) => act(() => api.bookCast(worldId, storyId, input)),
+      use: (input) => act(() => api.bookUse(worldId, storyId, input)),
+      opponents: (input) => act(() => api.bookOpponents(worldId, storyId, input)),
+      talk: (text) => act(() => api.bookFightTalk(worldId, storyId, text)),
+      back: () => act(() => api.bookFightBack(worldId, storyId)),
+      finish: (outcome, words) => act(() => api.bookFightFinish(worldId, storyId, outcome, words)),
+    }),
+    [act, worldId, storyId],
+  );
 
   // Once the story moves on, the line that was looked for is let go, and its mark with it.
   useEffect(() => {
@@ -213,6 +248,7 @@ export function Play({
     return () => document.removeEventListener("keydown", onKey);
   }, [atStory, ready, worldId, storyId]);
 
+  const lastFight = useRef<{ state: PlayState; book: RulebookPlay; fight: NonNullable<RulebookPlay["fight"]> } | null>(null);
   const draftRef = useRef(draft);
   draftRef.current = draft;
 
@@ -355,6 +391,24 @@ export function Play({
     />
   );
 
+  // ---- a fight ------------------------------------------------------------------
+
+  // Once it is over the fight's last moment stays up until the red has covered it.
+  const fightShown = book?.fight ?? null;
+  if (fightShown) lastFight.current = { state, book: book!, fight: fightShown };
+  if (section === "fight") {
+    const shown = fightShown ? { state, book: book!, fight: fightShown } : lastFight.current;
+    return shown ? (
+      <RulebookContext.Provider value={shown.book}>
+        <FightScreen worldId={worldId} {...shown} busy={busy || !fightShown} storyHref={href.story(worldId, storyId)} actions={fightActions} notices={toasts} />
+      </RulebookContext.Provider>
+    ) : (
+      <main className="page page-alone">
+        <Loading what="the story" />
+      </main>
+    );
+  }
+
   // ---- the story ----------------------------------------------------------------
 
   if (section === null) {
@@ -401,6 +455,16 @@ export function Play({
                 return rolled && goOn ? act(() => api.continueStory(worldId, storyId, "")) : rolled;
               }}
               onSkip={() => act(() => api.skipCheckAsk(worldId, storyId, book.ask!.id))}
+            />
+          )}
+          {book?.fightCall && canAct && (
+            <FightCalled
+              key={book.fightCall.id}
+              call={book.fightCall}
+              onAnswer={(yes) => {
+                stick.current = true;
+                return act(() => api.bookFightCalled(worldId, storyId, book.fightCall!.id, yes));
+              }}
             />
           )}
           {book?.goodsOffers?.[0] && canAct && (
@@ -509,7 +573,7 @@ export function Play({
             />
           )}
           {book?.standing && <OwnHitPoints standing={book.standing} />}
-          {book?.fight && <FightNow fight={book.fight} />}
+          {book?.fight && <FightNow fight={book.fight} to={href.story(worldId, storyId, "fight")} />}
           {book?.standing && part === "fight" && !busy && (
             <FightForm
               book={book}
