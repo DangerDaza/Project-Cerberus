@@ -442,7 +442,7 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose, 
               </span>
             </label>
           )}
-          <ClassPicks picks={classAsks} answers={choices.picks} onChange={(picks) => set({ picks })} />
+          <ClassPicks picks={classAsks} answers={choices.picks} weapons={book.weapons} onChange={(picks) => set({ picks })} />
         </section>
       )}
 

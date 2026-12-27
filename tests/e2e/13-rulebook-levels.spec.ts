@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { byHand, finished, json, openSheet, openStory } from "./helpers.ts";
+import { chooseMasteries, byHand, finished, json, openSheet, openStory } from "./helpers.ts";
 
 // The rule book: a world lists species of its own beside the book's nine, a
 // character made as one keeps what it was made from, experience is added
@@ -81,7 +81,7 @@ test("a world's own species, a character made as one, experience from jobs, and 
   await maker.locator('[data-maker-equipment="background-A"]').check();
   // What a Fighter chooses for themselves: a Fighting Style, and the three kinds of weapon whose mastery they use.
   await maker.locator('[data-pick="style"] [data-pick-option="great-weapon-fighting"] input').check();
-  for (const weapon of ["greatsword", "flail", "javelin"]) await maker.locator(`[data-pick="masteries"] [data-pick-option="weapon:${weapon}"] input`).check();
+  await chooseMasteries(maker, ["Greatsword", "Flail", "Javelin"]);
   // Whoever plays as an Elf has an Elven Lineage to choose.
   await maker.locator('[data-pick="lineage"] [data-pick-option="wood"] input').check();
   await expect(maker.locator("[data-maker-done]")).toBeVisible();

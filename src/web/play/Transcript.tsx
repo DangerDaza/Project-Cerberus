@@ -359,6 +359,7 @@ export const EventMessage = memo(function EventMessage({ message: m, seq, age, b
             {g.who} is on guard: attacks against them have Disadvantage until their next turn.
           </p>
         ))}
+        {t.slips && <p className="fine">{t.slips.who} moves with care, and gives nobody an opening this turn.</p>}
         {(t.missed ?? []).map((line) => (
           <p key={line} className="fine">
             Not done: {line}

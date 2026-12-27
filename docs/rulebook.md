@@ -685,9 +685,8 @@ chosen without them and is one small place in the code:
     thing only: whom someone the app plays goes for.
 15. Someone the app plays makes one attack on their turn, the first on their
     sheet, at whoever on the other side struck them last, or else the first of
-    that side still standing. It does not move them, does not choose among
-    attacks, and makes one attack where a stat block's Multiattack gives
-    several. Your own character is never played.
+    that side still standing. It does not move them, makes the whole of a
+    stat block's Multiattack (R58). Your own character is never played.
 16. A fight ends when you end it, when one of the last two leaves it, or when
     a new scene begins. The app does not decide that one side has lost.
 17. A turn is not counted out: the app does not hold anyone to one action, a
@@ -799,7 +798,7 @@ chosen without them and is one small place in the code:
 50. An Ability Score Improvement traded for another feat is left unplaced.
     The maker knows the one feat whose effect is a number on a sheet at the
     start (Alert, through R34); every other feat stays a line to play by
-    hand. A Human's extra Origin feat is chosen since R57.
+    hand. A Human's extra Origin feat is chosen since R59.
 51. Starting equipment is one of the book's lettered choices for the class
     and one for the background. Buying equipment with the gold of the last
     choice is left to the player: the sheet then gets no armour and no
@@ -1174,29 +1173,50 @@ What people carry, fights with company, and ending a scene (R45, R46):
 150. Three-quarters cover is what lets someone hide. Darkness and fog count
     only when the narrator gives them as that.
 151. These uses are for a fight. Outside one a check is rolled as any other.
-152. What a species lets someone choose can be chosen or changed on the sheet
+152. The list of weapon masteries opens on the weapons the class can choose.
+    "Every weapon" shows the rest too, greyed, to read.
+153. A sheet filled without the steps keeps its weapons too (`masteries` on
+    what the sheet was made from).
+154. The book lets one weapon be changed after a Long Rest. The sheet lets
+    them be changed at any time, as it does everything on it: a rest belongs to
+    a story and the sheet to the world, so the sheet does not know of it.
+155. What a species lets someone choose can be chosen or changed on the sheet
     at any time. The book has it chosen once, when the character is made; the
     app cannot tell a correction from a change of mind.
-153. A sheet that never chose has nothing of it: no gift, no breath, no
+156. A sheet that never chose has nothing of it: no gift, no breath, no
     lineage's spells. It says what is still to choose. The two exceptions are
     a spellcasting ability (the highest of the three counts) and a High Elf's
     cantrip (Prestidigitation, which the book gives).
-154. A gift that goes with a hit is said before the roll, with a tick, and is
+157. A gift that goes with a hit is said before the roll, with a tick, and is
     spent only when the attack hits and does damage. The book has it chosen
     after the hit; the app rolls the hit and its damage in one go.
-155. Stone's Endurance and Storm's Thunder can still be pressed through the
+158. Stone's Endurance and Storm's Thunder can still be pressed through the
     turn of theirs that follows the blow, because the app passes the turns
-    quickly. They cost the Reaction of the turn before, not the new one.
-156. Stone's Endurance reckons the blow again with that much less of it. If
+    quickly. They cost the Reaction of the turn before, not the new one. Of
+    several blows in one turn, a Multiattack's, it is the last that is answered.
+159. Stone's Endurance reckons the blow again with that much less of it. If
     that leaves them up, they never fell, and a Death Saving Throw rolled
     since counts for nothing. A Concentration saving throw already failed is
     not taken back.
-157. Heroic Inspiration is offered while the dice are the newest thing in the
+160. Heroic Inspiration is offered while the dice are the newest thing in the
     story, which is how the app reads "immediately after rolling it". The line
     is made again with that one die thrown anew and every other die as it
     fell, and it stands in place of the first.
-158. The one die of someone else's (an enemy's attack against them) is never
+161. The one die of someone else's (an enemy's attack against them) is never
     offered: "you can expend it to reroll any die" is read as a die of theirs.
+165. Who is within reach of whom, with no map: a melee attack puts the two
+    beside each other, both ways round, however long the weapon. They stay so
+    until one moves away, is pushed, blinks away by a spell, or leaves the
+    fight. Someone nobody has struck is beside nobody.
+166. When the player tells a move, the narrator says which enemies are still
+    in reach where it ends. If it says nothing of it, a step of 5 feet stays
+    and anything farther leaves them all.
+167. An enemy always takes its Opportunity Attack, with its strongest melee
+    attack. The player is offered theirs and may let it go.
+168. An attack outside one's turn with no such opening is refused. The Ready
+    action is not played, so nobody can hold an attack for later.
+169. Whoever the app plays makes a Multiattack the way that does most damage on
+    average; a shot counts for less with an enemy beside them.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -1208,9 +1228,8 @@ the sheet names as a note; ammunition; and the six attacks in the book that
 have no bonus of their own because they use a spell attack modifier or hit
 without a roll.
 
-Not played by the app in a fight: positions and distance, movement and
-Opportunity Attacks, the Dodge, Dash, Disengage, Help, Hide and Ready
-actions, one roll for a group of identical creatures, and Initiative scores
+Not played by the app in a fight: positions and distance on a map (who is
+within reach is known from blows, R58), the Ready action, one roll for a group of identical creatures, and Initiative scores
 in place of rolls.
 
 Not played by the app for a spell: areas and who is inside one, components
@@ -1232,7 +1251,7 @@ levels 6 to 20; a stat block's Pack Tactics (18 stat blocks) and Legendary
 Resistance (32), which turn on where allies stand and on a choice; and the
 half of Remarkable Athlete that moves someone after a Critical Hit. (The
 Halfling's Brave and the Elf's Fey Ancestry were on this list until R55, a
-Dragonborn's and a Tiefling's Resistance until R57.)
+Dragonborn's and a Tiefling's Resistance until R59.)
 
 Not played by the app among opponents: XP given for a fight won and gaining a
 level by it; the book's advice on a whole day of fights and on the ground a
@@ -1270,7 +1289,7 @@ everything else the book prints for the attack, word for word.
   with their own bonus, reach or range, and every part of their damage, and a
   test holds each one's dice against the average the book prints beside them.
   The six that have no bonus of their own are named in the sheet's notes.
-  A Multiattack is a note too: the app rolls one attack at a time.
+  A Multiattack is kept as it is printed, and played (R58).
 - One of the book's 38 weapons. The bonus is the ability modifier (Strength
   for a melee weapon, Dexterity for a ranged one, the better of the two for a
   Finesse weapon, and a Thrown melee weapon keeps its own) plus the
@@ -2567,8 +2586,8 @@ The fight screen shows what is left, and what cannot be done any more cannot be
 pressed. Outside a fight nothing is counted.
 
 Not in it: what lets someone make an Opportunity Attack is not checked, since
-nobody has a place on a map; an enemy's own Multiattack is not played, and
-each makes one attack a turn unless they have a class; "Hit Points" by hand,
+nobody has a place on a map (R58 does since); an enemy's own Multiattack
+(R58 again); "Hit Points" by hand,
 from the story, is for setting things right and takes nothing of a turn.
 
 ## R54. Weapon masteries happen
@@ -2597,7 +2616,7 @@ way around". Every species trait but three was a line on the sheet for the
 player to remember. These are the ones with nothing to choose, and the app
 plays each now. Those with a choice (a Dragonborn's ancestry, a Goliath's
 gift, the spells an Elf, a Gnome or a Tiefling is born with, a Human's feat)
-are R57.
+are R59.
 
 **A roll knows what it is against.** Four traits turn on which condition a
 roll is made to avoid or end:
@@ -2689,7 +2708,50 @@ turn has no room for says so there before it is pressed.
 - A feature that takes "One attack of the Attack action" takes one of the
   turn's attacks, and Adrenaline Rush is a Dash.
 
-## R57. What a species lets them choose
+## R57. Weapon masteries are chosen from a list
+
+The owner: "the weapon mastery section of the character sheets and level up
+needs the same treatment as spells", "and its damage and if its light and if
+its 1 or 2 handed". It was a fold of ticks with a name and a word each, and on
+a finished sheet there was nowhere to change it.
+
+"Choose weapons" opens a page of its own (`src/web/rulebook/WeaponList.tsx`)
+from the steps, from going up a level and from the sheet itself: the book's 38
+weapons by the kinds of its Weapons table, each with its damage (a Versatile
+one's in two hands beside it), the hands it takes, whether it is Light, its
+other properties, and what its mastery does. It can be narrowed by name,
+mastery and how a weapon is held. Only what the class can choose can be
+chosen, and only as many as the level gives. Under the question stand the ones
+chosen, with the same words.
+
+A choice on the sheet is written on each attack made with the weapon and taken
+off the others (`withMasteries` in `src/shared/rulebook-weapon-list.ts`), so a
+fight goes by it as soon as the sheet is saved. Full worlds only.
+
+## R58. Whole stat blocks, and leaving someone's reach
+
+**Multiattack.** The sentence of a stat block is kept on the sheet
+(`multiattack`) and read into the attacks it holds
+(`src/shared/rulebook-multiattack.ts`). Of the book's 181, 178 are read; the
+other three hang on whoever called the creature up. The app plays all of it,
+and a person who makes one by hand is held to it: a Brown Bear has one Bite and
+one Claw, not two Bites. A breath, a gaze or a spell that a creature uses
+beside its attacks is not played. A sheet filled from a stat block before this
+has none until it is filled again.
+
+**Opportunity Attacks.** Someone who moves out of an enemy's reach is struck at
+first, for that enemy's Reaction, and if it brings them down they get no
+farther. Nobody gets the blow at someone who Disengages (now also by telling
+the narrator, for the action), who is hidden, or who blinks away by a spell;
+nor does anyone who is down, Incapacitated, or was just hit by Shocking Grasp.
+An enemy who is told to run gives everyone beside them the same chance, as a
+button over the moves. The cards say who is within reach.
+
+It also settles two things that were ticks: a shot or a spell at range with an
+enemy beside the one who makes it has Disadvantage by itself, and Cunning
+Action's Disengage now does something.
+
+## R59. What a species lets them choose
 
 The owner: "it should be all racials". R55 played the traits with nothing to
 choose. These are the ones with a choice, and every one of the nine species

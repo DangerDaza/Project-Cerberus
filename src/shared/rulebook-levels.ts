@@ -20,6 +20,7 @@ import { makeCharacter, makerPlan, type MakerBook, type MakerChoices, type Maker
 import { ABILITIES, ABILITY_NAME, PROFICIENCY_MAX, PROFICIENCY_MIN, SCORE_MAX, SCORE_MIN, SKILLS, TOOLS, abilityModifier, signed, skillOf, toolOf, type Sheet, type SkillId, type ToolId } from "./rulebook-play.ts";
 import { featureOf } from "./rulebook-features.ts";
 import { slotWords } from "./rulebook-spells.ts";
+import { masteryCount } from "./rulebook-classes.ts";
 import { readPicks } from "./rulebook-picks.ts";
 
 // ---- experience ----------------------------------------------------------------------------
@@ -172,6 +173,8 @@ export interface Character {
   species: string | null;
   /** Each choice made in the steps. Null when the sheet was filled from the four boxes and the choices left to do by hand. */
   choices: MakerChoices | null;
+  /** The weapons whose mastery they use, by id, on a sheet that keeps no choices of the steps. With those kept, they are among them. */
+  masteries?: string[];
   /**
    * The species of the rule book whose traits count for them, as its tables
    * name it: "elf". For one of the book's species that is the species itself;
@@ -254,13 +257,16 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
     return { character: null, error: `A level is a whole number from ${LEVEL_MIN} to ${LEVEL_MAX}.` };
   }
   const born = readBorn(r.born);
+  const choices = readChoices(r.choices);
+  const masteries = choices ? undefined : readPicks({ masteries: r.masteries }).masteries;
   return {
     character: {
       cls,
       level: r.level,
       background: idOf(r.background, ["background"]),
       species: idOf(r.species, ["species", OWN]),
-      choices: readChoices(r.choices),
+      choices,
+      ...(masteries ? { masteries } : {}),
       ...(typeof r.kin === "string" && ID.test(r.kin) ? { kin: r.kin } : {}),
       ...(born ? { born } : {}),
     },
@@ -559,6 +565,8 @@ export function levelUp(mine: Sheet, origin: Origin, choices: MakerChoices | nul
     const after_ = makerPlan(cls, to, background, species, book);
     const news = levelNews(cls, makerPlan(cls, from, background, species, book), after_);
     if (news.improvement !== null) left.unshift(`Level ${to} is an Ability Score Improvement: raise one score by 2 or two scores by 1 in the boxes below, none above 20, or trade it for another feat.`);
+    const kinds = masteryCount(character.cls, to) - masteryCount(character.cls, from);
+    if (full && kinds > 0) left.push(`Level ${to} gives the mastery of ${kinds} more ${kinds === 1 ? "kind" : "kinds"} of weapon: choose under Weapon Mastery.`);
     if (news.expertise > 0) left.push(`Level ${to} gives Expertise in ${news.expertise} more ${news.expertise === 1 ? "skill" : "skills"}: tick ${news.expertise === 1 ? "it" : "them"} under Expertise.`);
     if (news.cantrips > 0 || news.prepared > 0) left.push(`Level ${to} gives a caster more spells: add them under Spellcasting.`);
     if (news.subclass && after_.subclass) {

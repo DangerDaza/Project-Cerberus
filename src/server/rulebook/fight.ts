@@ -7,8 +7,8 @@
 // on.
 
 import { attackCost } from "../../shared/rulebook-turn.ts";
-import { turnLeftNow } from "./stance.ts";
-import { attacksOf, conditionsFor, type AttackRoll, type DamagePart } from "../../shared/rulebook-attack.ts";
+import { stanceNow, turnLeftNow } from "./stance.ts";
+import { attacksOf, conditionsFor, type Attack, type AttackRoll, type DamagePart } from "../../shared/rulebook-attack.ts";
 import {
   FIGHTERS_MOST,
   SIDES,
@@ -38,7 +38,8 @@ import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { attackWith } from "./attack.ts";
+import { bestOf, readMultiattack } from "../../shared/rulebook-multiattack.ts";
+import { attackWith, pressedBy } from "./attack.ts";
 import { bookEvents, bookPartFull, playViewFull, requireFull, rollDeathSave, sceneIds, standingIn } from "./full.ts";
 import { actsTwice, attacksATurn, classStateOf } from "../../shared/rulebook-classes.ts";
 import { castingOf, effectDice, pickSlot } from "../../shared/rulebook-spells.ts";
@@ -281,8 +282,14 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     if (!target) return `${me!.name} has nobody left standing to attack.`;
     const sheet = sheetOf(world, id);
     const attack = attacksOf(sheet)[0]!;
-    const times = attacksATurn(sheet.character?.cls, sheet.character?.level ?? 0);
-    const blows = average(attack.damage) * LANDS * times;
+    // With somebody at arm's length a shot has Disadvantage, and is worth less.
+    const pressed = pressedBy(world, storyId, stanceNow(world, storyId), id);
+    const worth = (a: Attack): number => average(a.damage) * (pressed && a.reach === "ranged" ? LANDS * LANDS : LANDS);
+    const ofName = (name: string): Attack => attacksOf(sheet).find((a) => a.name === name)!;
+    // A stat block's Multiattack, the way of making it that is worth most. Everyone else attacks as often as their class gives them.
+    const multi = bestOf(readMultiattack(sheet.multiattack, sheet.attacks ?? []), (name) => worth(ofName(name))).map(ofName);
+    const planned: Attack[] = multi.length > 0 ? multi : Array.from({ length: attacksATurn(sheet.character?.cls, sheet.character?.level ?? 0) }, () => attack);
+    const blows = planned.reduce((sum, a) => sum + worth(a), 0);
     const spells = castable(world, storyId, id, "harm");
     const plain = strongest(spells.filter((s) => !s.costs || s.free));
     const dear = strongest(spells.filter((s) => s.costs && !s.free));
@@ -293,7 +300,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     // As often as the turn holds: a second Light weapon and a Monk's Bonus Action are in it too. Cleave needs two who stand together, which the app does not know, so it is the player's to press.
     for (let n = 0; n < 8; n++) {
       const now = turnLeftNow(world, storyId, id);
-      const weapon = n < times ? attack : attacksOf(sheet).find((a) => {
+      const weapon = n < planned.length ? planned[n] : attacksOf(sheet).find((a) => {
         const cost = now ? attackCost(now.left, true, sheet, a) : null;
         return cost && !("problem" in cost) && !cost.costs.includes("cleave") && !cost.costs.includes("horde");
       });
@@ -329,7 +336,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
  * a turn, let someone join or leave, end it. Each goes into the story as a
  * dice line, belongs to the next reply, and comes off with Undo.
  */
-export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; /** The narrator's call this begins, when it is one. */ called?: { id: number; why: string } }): void {
+export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; /** The narrator's call this begins, when it is one. */ called?: { id: number; why: string }; /** Who leaves runs, and may be struck at. */ ran?: boolean }): void {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
   requireFull(world);
@@ -382,7 +389,7 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
         return;
       }
       if (state.turn !== leaver.personId) {
-        write(world, storyId, scene.id, { type: "leave", ...gone, turn: state.turn, round: state.round, fresh: false, next: "", skipped: [], over: false, ...(state.again ? { again: true as const } : {}) }, null);
+        write(world, storyId, scene.id, { type: "leave", ...gone, turn: state.turn, round: state.round, fresh: false, next: "", skipped: [], over: false, ...(state.again ? { again: true as const } : {}), ...(opts.ran ? { ran: true as const } : {}) }, null);
         return;
       }
       // It was their turn: it passes on as it would have at its end.

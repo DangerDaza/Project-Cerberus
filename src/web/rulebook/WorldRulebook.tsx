@@ -71,6 +71,7 @@ import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
 import { sheetWords } from "./Check.tsx";
 import { LevelUp } from "./LevelUp.tsx";
 import { BornOnSheet } from "./BornPicks.tsx";
+import { SheetMasteries } from "./WeaponList.tsx";
 import { Maker, type Waiting } from "./Maker.tsx";
 import { OwnSpeciesSection } from "./Species.tsx";
 import { Credit } from "./RulebookPage.tsx";
@@ -674,6 +675,8 @@ export function SheetForm({
   const [size, setSize] = useState(start.size);
   // What they attack with. Like the rest of what a fight needs, Light neither shows nor changes it.
   const [attacks, setAttacks] = useState<Attack[]>(start.attacks ?? []);
+  // How many of them one Multiattack is, as a stat block says it.
+  const [multiattack, setMultiattack] = useState(start.multiattack ?? "");
   // Their spellcasting, the same way: kept as it is in a world played Light.
   const [casting, setCasting] = useState<Casting | null>(start.casting ?? null);
   // What the sheet was made from, and their Experience Points: what going up a level needs.
@@ -747,7 +750,10 @@ export function SheetForm({
     setChallenge(sheet.challenge ?? null);
     setSize(sheet.size);
     // A stat block brings its attacks. A class brings none, and leaves the ones already here.
-    if (sheet.attacks) setAttacks(sheet.attacks);
+    if (sheet.attacks) {
+      setAttacks(sheet.attacks);
+      setMultiattack(sheet.multiattack ?? "");
+    }
     // A stat block or a spellcasting class brings its spellcasting; the spells already chosen stay when a class brings none.
     if (sheet.casting) setCasting({ ...sheet.casting, spells: sheet.casting.spells.length > 0 ? sheet.casting.spells : (casting?.spells ?? []) });
     setScores(Object.fromEntries(ABILITIES.map((a) => [a, String(sheet.scores[a])])) as Record<Ability, string>);
@@ -809,6 +815,7 @@ export function SheetForm({
       sheet.vitals = kept;
     }
     if (attacks.length > 0) sheet.attacks = attacks;
+    if (multiattack) sheet.multiattack = multiattack;
     if (casting) sheet.casting = casting;
     if (features.length > 0) sheet.features = features;
     if (challenge) sheet.challenge = challenge;
@@ -948,6 +955,18 @@ export function SheetForm({
                   onChange={(born) => {
                     const { born: _was, ...rest } = character;
                     setCharacter(born ? { ...rest, born } : rest);
+                  }}
+                />
+              )}
+              {full && madeFrom.cls && (
+                <SheetMasteries
+                  character={character}
+                  cls={madeFrom.cls}
+                  attacks={attacks}
+                  rising={rising}
+                  onChange={(next) => {
+                    setCharacter(next.character);
+                    setAttacks(next.attacks);
                   }}
                 />
               )}
@@ -1241,6 +1260,11 @@ export function SheetForm({
             </div>
             <FromArmor dexterity={numberOf(scores.dex)} onUse={(n) => setAc(String(n))} />
             <SheetAttacks attacks={attacks} onChange={setAttacks} sheet={typedSheet()} />
+            {multiattack && (
+              <p className="fine" data-sheet-multiattack>
+                Multiattack: {multiattack}
+              </p>
+            )}
             <SheetCasting casting={casting} cls={madeFrom.cls?.name} onChange={setCasting} />
             <details className="sheet-damage" data-sheet-damage>
               <summary>

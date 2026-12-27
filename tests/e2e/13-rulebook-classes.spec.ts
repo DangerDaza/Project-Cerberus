@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openStory } from "./helpers.ts";
+import { chooseMasteries, finished, json, openStory } from "./helpers.ts";
 
 // The rule book: a class played whole. The class is given on the character's
 // own page; the steps ask what that class chooses and offer only its own
@@ -96,11 +96,10 @@ test("a Paladin is given their class on their own page, makes the class's choice
   await expect(pick(maker, "style", "defense")).not.toBeChecked();
   await expect(maker.locator("[data-maker-vitals]")).toContainText("Armor Class 18,");
   await pick(maker, "style", "defense").check();
-  // Two kinds of weapon and no third; the list folds once it is full.
-  await pick(maker, "masteries", "weapon:longsword").check();
-  await pick(maker, "masteries", "weapon:javelin").check();
-  await expect(step.locator('[data-pick="masteries"] [data-pick-count]')).toContainText("2 of 2 chosen: Javelin (Slow), Longsword (Sap).");
-  await expect(step.locator('[data-pick="masteries"] [data-pick-fold]')).not.toHaveAttribute("open", "");
+  // Two kinds of weapon, from a list of their own.
+  await chooseMasteries(step, ["Longsword", "Javelin"]);
+  await expect(step.locator('[data-pick="masteries"] [data-pick-count]')).toContainText("2 of 2 chosen.");
+  await expect(step.locator("[data-weapon-chosen]")).toHaveCount(2);
   await expect(maker.locator("[data-maker-attacks]")).toContainText("Mastery, Sap:");
 
   // Spells: only the Paladin's own, only of a level they have slots for, and only as many as their table gives.
