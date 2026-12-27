@@ -587,7 +587,7 @@ healing; healing never goes above the maximum; Resistance halves rounding
 down, then Vulnerability doubles, in that order; Immunity takes none.
 "Bloodied" is half or fewer.
 
-"Hit Points" under the line you write on opens the panel: a line for each
+"Hit Points" under the line you write on opens a screen (R90): a line for each
 person in the scene with their number, then what happens to one of them.
 This is doing it by hand. Attacks that roll and deal the damage themselves
 are the next piece.
@@ -2179,6 +2179,22 @@ What people carry, fights with company, and ending a scene (R45, R46):
     Initiative. The panel that starts a fight says so in a line and gives
     it no row. It is no part of the sums that say how hard a fight is,
     and takes no share of the Experience Points.
+471. Hit Points and Rest open on screens of their own too, and no AI is
+    asked for either: the app fills them in from what it already keeps and
+    from the line the player has begun.
+472. Hit Points opens on an amount written in that line ("7 fire damage");
+    else on a dying person's Death Saving Throw, the player's own character
+    first, or on healing them while a fight is on, where the app rolls that
+    throw itself; else on healing whoever is down; else on damage to the
+    player's own character. With two people in the line it does not guess
+    which of them is hurt.
+473. Rest opens on a Long Rest when the line speaks of sleep or a camp, when
+    it is from 8 in the evening to 5 in the morning in the story, or when
+    nobody who is hurt has a Hit Point Die left. Otherwise it is a Short Rest.
+474. A Short Rest opens with the Hit Point Dice that would make each person
+    whole on an average roll, never more than are left. The app still stops
+    as soon as they are whole, and nothing is asked of someone who is.
+475. Both screens are gone once something has been done.
 481. "When the familiar drops to 0 Hit Points, it disappears": nothing
     new is saved for that. A familiar at 0 Hit Points is in no scene as
     the app reads one, and the narrator is told it is gone and stays gone
@@ -5678,8 +5694,22 @@ in and made with one press, nothing to fill in, nothing readable, a late
 answer left out, and both on a phone). With the stand-in only: a real AI has
 not been asked for either.
 
-Still under the line, and next to move to screens of their own: Hit Points,
-Fight (before one begins), Rest, Features, Belongings and Experience.
+**Hit Points and Rest** (picks 471 to 475; Full worlds only). The same kind
+of screen (`src/web/rulebook/Full.tsx`, `Rest.tsx`), filled in with no AI
+request (`src/shared/rulebook-openings.ts`): how everyone stands, the dice
+left on their sheets, the story's clock and the line the player has begun say
+enough. A person is picked by pressing the line that shows how they stand.
+What a blow was besides its number is folded away. Hit Point Dice go up and
+down one press at a time, and the foot says who rests or what is about to
+happen.
+
+Tested by `tests/unit/rulebook-openings.test.ts` (what is filled in, and
+where nothing is guessed) and `tests/e2e/42-hit-points-rest-screens.spec.ts`
+(both filled in and done with one press, changed by hand, no request counted,
+and both on a phone).
+
+Still under the line, and next to move to screens of their own: Fight (before
+one begins), Features, Belongings and Experience.
 
 ## R91. A familiar, played by the app
 
