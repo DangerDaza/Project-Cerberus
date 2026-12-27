@@ -157,6 +157,8 @@ test("a Barbarian at 0 Hit Points still has Relentless Rage under Features, and 
   await expect(uses.locator('[data-action="relentless-rage"]')).toContainText("They were not raging when they went down.");
   await uses.locator('[data-action="rage"] .use-name').click();
   await uses.locator("[data-use-go]").click();
+  await expect(uses).toHaveCount(0);
+  await page.getByRole("button", { name: "Features", exact: true }).click();
   await expect(uses.locator("[data-use-on]")).toHaveText("On now: Rage.");
   await expect(uses.locator('[data-action="relentless-rage"]')).toContainText("They are not at 0 Hit Points.");
   // Brought to 0 while raging.

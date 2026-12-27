@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { choose, finished, json, openSheet, openStory } from "./helpers.ts";
+import { choose, closeOver, finished, json, openSheet, openStory } from "./helpers.ts";
 
 // The rule book: a Wizard's spellbook (docs/rulebook.md R77). The book is chosen in the steps before the prepared
 // spells, which are offered from it alone; a Ritual in the book is cast straight from it without being prepared; and
@@ -154,12 +154,13 @@ test("Memorize Spell waits for a Short Rest, swaps one prepared spell for anothe
   await expect(uses.locator('[data-action="memorize-spell"]')).toHaveAttribute("data-blocked", "");
   await expect(uses.locator('[data-action="memorize-spell"] .use-name')).toContainText("No use of Memorize Spell left. It is there again when a Short Rest ends, until it is used or a Long Rest ends.");
 
+  await closeOver(page);
   await page.getByRole("button", { name: "Rest", exact: true }).click();
   const rest = page.getByRole("form", { name: "Rest" });
   await rest.getByRole("button", { name: "Take a Short Rest" }).click();
   await expect(bookLines(page).last()).toHaveAttribute("data-rest", "short");
 
-  // What was open under the line is still open behind the screen.
+  await page.getByRole("button", { name: "Features", exact: true }).click();
   uses = page.getByRole("group", { name: "Class features" });
   await expect(uses.locator('[data-counted="memorize-spell"] b')).toHaveText(/^1 of 1/);
   await uses.locator('[data-action="memorize-spell"] .use-name').click();
@@ -171,8 +172,10 @@ test("Memorize Spell waits for a Short Rest, swaps one prepared spell for anothe
   await uses.locator("[data-use-other]").selectOption("Fireball");
   await uses.locator("[data-use-go]").click();
   await expect(bookLines(page).last()).toContainText("Class feature. As the rest ends Sam Calloway studies their spellbook, and has Fireball ready in place of Shield.");
+  await page.getByRole("button", { name: "Features", exact: true }).click();
   await expect(uses.locator('[data-counted="memorize-spell"] b')).toHaveText(/^0 of 1/);
   await expect(uses.locator('[data-action="memorize-spell"]')).toHaveAttribute("data-blocked", "");
+  await closeOver(page);
 
   // The sheet that is kept is changed, and the Cast panel goes by it.
   const saved = (await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`))).sheets[sam]!;
