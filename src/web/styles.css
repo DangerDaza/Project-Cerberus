@@ -3927,6 +3927,11 @@ p.preset-panel-body {
 .sheet-from-armor .btn {
   margin-top: 0.5rem;
 }
+/* What follows from what they wear, a line each. */
+.sheet-from-armor ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+}
 
 /* Hit Points on the play screen: a line for each person here, then what to do to one of them. */
 .standing-list {

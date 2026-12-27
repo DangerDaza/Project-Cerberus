@@ -32,7 +32,7 @@ import type { Ability } from "../../shared/rulebook.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import type { Worlds } from "../db/worlds.ts";
 import type { Play } from "../play.ts";
-import { bookDice, checkLine, countedConditions, droppedAsks, openAsk, rollCheck, setSetting, setSheet, sheetOf, skipAsk, type DroppedWhy } from "../rulebook/light.ts";
+import { bookDice, checkLine, countedConditions, droppedAsks, getSetting, openAsk, rollCheck, setSetting, setSheet, sheetOf, skipAsk, type DroppedWhy } from "../rulebook/light.ts";
 import { tally, type Decided, type Panel, type Vote } from "./judges.ts";
 import { Sent } from "./people.ts";
 import { ScriptStopped, type ScriptBase } from "./scripted.ts";
@@ -205,7 +205,7 @@ type CloseRoll = Pick<CheckInput, "personId" | "kind" | "ability" | "skill" | "d
  */
 export function closeDie(world: WorldDb, storyId: number, roll: CloseRoll, meant: Meant): number {
   const conditions = countedConditions(world, storyId, roll.personId).map((c) => c.name);
-  const plan = planCheck(sheetOf(world, roll.personId), conditions, { tool: "", advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false, ...roll });
+  const plan = planCheck(sheetOf(world, roll.personId), conditions, { tool: "", advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false, unworn: getSetting(world).mode !== "full", ...roll });
   const works = Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => throwCheck(plan, roll.dc, () => n).success);
   if (meant === "succeeds") return works[0] ?? 20;
   return works.length === 0 ? 20 : Math.max(1, works[0]! - 1);

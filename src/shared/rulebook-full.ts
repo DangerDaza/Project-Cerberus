@@ -7,6 +7,7 @@
 
 import type { ArmorEntry, ClassEntry, CreatureEntry, SpeciesEntry } from "./rulebook.ts";
 import { abilityModifier, signed, type Sheet } from "./rulebook-play.ts";
+import { hindersOf } from "./rulebook-armor.ts";
 
 // ---- damage types -----------------------------------------------------------------
 
@@ -134,9 +135,20 @@ export function plainVitals(sheet: Pick<Sheet, "scores">): Vitals {
   return { hpMax: COMMONER_HP, ac: 10 + dex, speed: COMMONER_SPEED, initiative: dex, resist: [], immune: [], vulnerable: [], deathSaves: false };
 }
 
-/** A sheet's vitals, or the ordinary person's when it has none. */
-export function vitalsOf(sheet: Sheet): Vitals {
+/** What the sheet itself says of their vitals, or the ordinary person's when it says nothing: what the sheet's own page shows and saves. */
+export function ownVitals(sheet: Sheet): Vitals {
   return sheet.vitals ?? plainVitals(sheet);
+}
+
+/**
+ * A sheet's vitals as they are played. Armour that asks for more Strength
+ * than they have "reduces the wearer's speed by 10 feet" (equipment/armor,
+ * src/shared/rulebook-armor.ts).
+ */
+export function vitalsOf(sheet: Sheet): Vitals {
+  const vitals = ownVitals(sheet);
+  const slower = hindersOf(sheet).slower;
+  return slower > 0 ? { ...vitals, speed: Math.max(0, vitals.speed - slower) } : vitals;
 }
 
 /**

@@ -82,7 +82,7 @@ export interface InitiativePlan {
  *   taken to be in sight when a fight starts), and Exhaustion's 2 off the
  *   roll for each level.
  */
-export function planInitiative(bonus: number, conditionNames: readonly string[], opts: { surprised: boolean; features?: readonly string[] }): InitiativePlan {
+export function planInitiative(bonus: number, conditionNames: readonly string[], opts: { surprised: boolean; features?: readonly string[]; untrained?: string }): InitiativePlan {
   const because: string[] = [];
   let better = false;
   // "you have Advantage on Initiative rolls": the Barbarian's Feral Instinct and the Champion's Remarkable Athlete.
@@ -97,6 +97,11 @@ export function planInitiative(bonus: number, conditionNames: readonly string[],
   if (opts.surprised) {
     worse = true;
     because.push("Surprised: Disadvantage.");
+  }
+  // Initiative is a Dexterity check: armour worn without training gives it Disadvantage (src/shared/rulebook-armor.ts).
+  if (opts.untrained) {
+    worse = true;
+    because.push(`${opts.untrained}: Disadvantage on every roll made with Strength or Dexterity.`);
   }
   for (const name of conditionNames) {
     const found = bookCondition(name);

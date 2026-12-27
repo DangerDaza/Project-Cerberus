@@ -29,6 +29,7 @@ import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
 import { endureOf } from "./full.ts";
 import { castingNow, holdCheck } from "./hold.ts";
 import { bookDice, countedConditions, sheetOf, withDice } from "./light.ts";
+import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { askedOf, lessWhy, lessened, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { strikeOf } from "../../shared/rulebook-strikes.ts";
@@ -180,6 +181,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     planAttack(attack, conditionsFor([...names(attacker.id), ...down(attacker.id)], own), conditionsFor([...names(target.id), ...down(target.id)], before), targetVitals.ac, input, {
       features: sheet.features,
       targetFeatures: sheetOf(world, target.id).features,
+      untrained: hindersOf(sheet).untrained,
       ...(strike.advantage ? { advantage: strike.advantage } : {}),
       ...(strike.forgo ? { forgo: true } : {}),
     });

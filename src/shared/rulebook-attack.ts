@@ -14,6 +14,7 @@
 //    that to the player and does not play it.
 
 import { readMultiattack } from "./rulebook-multiattack.ts";
+import { martialArtsEnded } from "./rulebook-armor.ts";
 import type { MasteryDone } from "./rulebook-mastery.ts";
 import type { Ability, RuleStatBlock, WeaponEntry } from "./rulebook.ts";
 import { hasFeature, withLuck } from "./rulebook-features.ts";
@@ -340,10 +341,17 @@ export function unarmedStrike(sheet: Pick<Sheet, "scores" | "proficiency">): Att
   };
 }
 
-/** Everything someone can attack with: what their sheet holds, and the Unarmed Strike unless the sheet has one of its own. */
+/**
+ * Everything someone can attack with: what their sheet holds, and the Unarmed Strike unless the sheet has one of its
+ * own. A Monk's own is their Martial Arts, which they do not have in armour or with a Shield
+ * (src/shared/rulebook-armor.ts): theirs is then the one everyone has.
+ */
 export function attacksOf(sheet: Sheet): Attack[] {
   const own = sheet.attacks ?? [];
-  return own.some((a) => a.name.toLowerCase() === UNARMED.toLowerCase()) ? [...own] : [...own, unarmedStrike(sheet)];
+  const bare = (a: Attack): boolean => a.name.toLowerCase() === UNARMED.toLowerCase();
+  const ended = martialArtsEnded(sheet);
+  if (ended) return [...own.filter((a) => !bare(a)), { ...unarmedStrike(sheet), rider: `They wear ${ended}: no Martial Arts, so this is the Unarmed Strike everyone has.` }];
+  return own.some(bare) ? [...own] : [...own, unarmedStrike(sheet)];
 }
 
 // ---- what the book's conditions do to an attack -------------------------------------
@@ -492,6 +500,8 @@ export interface AttackExtras {
   advantage?: string;
   /** A Barbarian's Brutal Strike: any Advantage is given up, and the attack cannot be made with Disadvantage. */
   forgo?: boolean;
+  /** The attacker wears armour they lack training with, in words (src/shared/rulebook-armor.ts): Disadvantage on a weapon's attack roll. */
+  untrained?: string;
 }
 
 /** The way an attack is made, given what it can do and what was asked. */
@@ -553,6 +563,12 @@ export function planAttack(attack: Attack, own: readonly string[], theirs: reado
       penalty += off * found.level;
       because.push(`${shown}: ${off * found.level} off the roll.`);
     }
+  }
+  // equipment/armor/armor-training: "Disadvantage on any D20 Test that involves Strength or Dexterity". A weapon's
+  // attack roll is made with one or the other.
+  if (extras.untrained && extras.weapon !== false) {
+    worse = true;
+    because.push(`${extras.untrained}: Disadvantage on every roll made with Strength or Dexterity.`);
   }
 
   for (const name of theirs) {

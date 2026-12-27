@@ -1753,7 +1753,13 @@ creatures as the spell says. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks and a Bard's Cutting
 Words. The same attack roll is then judged again with the answer in it, so
-a hit that Shield turns into a miss does no harm at all. A Sorcerer's Innate Sorcery raises their spell save DC and gives
+a hit that Shield turns into a miss does no harm at all. A sheet keeps the
+armour and Shield someone wears, and the app counts what they cost: armour
+whose line in the table says so gives Disadvantage on Dexterity (Stealth)
+checks, armour worn without training gives Disadvantage on every roll made
+with Strength or Dexterity and lets no spell be cast, armour too heavy for
+their Strength takes 10 feet off their Speed, and no Rage is entered in
+Heavy armor. A Sorcerer's Innate Sorcery raises their spell save DC and gives
 Advantage on their spell attacks; a Life Cleric's healing spells restore
 more; a spell a class may cast without a spell slot (a Paladin's Divine
 Smite, a Ranger's Hunter's Mark) is counted for that.
@@ -1805,7 +1811,8 @@ casts.
 
 The narrator is told what each person is, in one line of words: their class
 and level, their subclass, species and background, what they are armed
-with, the armour they set out in, and a caster's spells. It is told so that
+with, the armour they wear (or set out in, where the sheet does not say),
+and a caster's spells. It is told so that
 it writes a Fighter as a Fighter and hands nobody a spell they do not have.
 It is told no number of the sheet but the level, and is told never to write
 that number or a word of the game. Only the stand-in narrator has been

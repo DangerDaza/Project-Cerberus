@@ -23,6 +23,7 @@ import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rul
 import type { Sheet, SkillId } from "./rulebook-play.ts";
 import type { Held } from "./rulebook-spells.ts";
 import type { HitAnswer } from "./rulebook-answers.ts";
+import { hindersOf } from "./rulebook-armor.ts";
 import type { GivenId } from "./rulebook-lasting.ts";
 import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone } from "./rulebook-leaves.ts";
 
@@ -629,6 +630,8 @@ export interface ClassState {
   picks?: Readonly<Record<string, readonly string[] | undefined>>;
   /** The species of the rule book whose traits count for them, as its table names it: "orc". Left out for none. */
   species?: string;
+  /** The Heavy armor they wear, by its name (src/shared/rulebook-armor.ts). Left out for none, or for a sheet that does not say what is worn. */
+  heavy?: string;
 }
 
 /**
@@ -642,12 +645,13 @@ export function kinOf(c: { species: string | null; kin?: string }): string | und
 }
 
 /** What a sheet says its character is, or nothing for a sheet that names no class of the book. */
-export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "proficiency">): ClassState | null {
+export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "proficiency" | "worn">): ClassState | null {
   const c = sheet.character;
   if (!c || !classKeyOf(c.cls)) return null;
   const picks = c.choices?.picks ?? (c.masteries ? { masteries: c.masteries } : {});
   const species = kinOf(c);
-  return { cls: c.cls, level: c.level, sub: c.choices?.subclass === true, scores: sheet.scores, proficiency: sheet.proficiency, metamagic: picks.metamagic ?? [], picks, ...(species ? { species } : {}) };
+  const heavy = hindersOf(sheet).heavy;
+  return { cls: c.cls, level: c.level, sub: c.choices?.subclass === true, scores: sheet.scores, proficiency: sheet.proficiency, metamagic: picks.metamagic ?? [], picks, ...(species ? { species } : {}), ...(heavy ? { heavy } : {}) };
 }
 
 /**
@@ -1260,7 +1264,8 @@ const ACTIONS: readonly ActionDef[] = [
     has: is("barbarian"),
     cost: { id: "rage", by: 1 },
     says: (_s, L) => `A Bonus Action, with no Heavy armor on. Until it ends: half damage from Bludgeoning, Piercing and Slashing, ${signed(rageDamage(L)).replace(" ", "")} damage on a hit made with Strength, and Advantage on Strength checks and saving throws. No spells, and no Concentration.`,
-    blocked: (_s, now) => (now.on.includes("rage") ? "They are raging already." : ""),
+    // "You can enter it as a Bonus Action if you aren't wearing Heavy armor."
+    blocked: (s, now) => (now.on.includes("rage") ? "They are raging already." : s.heavy ? `They wear ${s.heavy}, and a Rage is not entered in Heavy armor.` : ""),
     run: ({ now }) => ({
       on: "rage",
       line: `${now.who} enters a Rage.`,

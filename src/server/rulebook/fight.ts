@@ -53,6 +53,7 @@ import { spellNamed } from "./library.ts";
 // callfight.ts reads this file as well. Neither calls the other while it is being loaded.
 import { openFightCall } from "./callfight.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
+import { hindersOf } from "../../shared/rulebook-armor.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
 export function fightEvents(world: WorldDb, storyId: number): FightEvent[] {
@@ -117,7 +118,7 @@ function rollInitiative(world: WorldDb, storyId: number, input: FighterInput & {
   const { standing } = standingIn(world, storyId, input.personId);
   const names = countedConditions(world, storyId, input.personId).map((c) => c.name);
   const sheet = sheetOf(world, input.personId);
-  const plan = planInitiative(vitalsOf(sheet).initiative, conditionsFor(names, standing), { surprised: input.surprised, features: sheet.features });
+  const plan = planInitiative(vitalsOf(sheet).initiative, conditionsFor(names, standing), { surprised: input.surprised, features: sheet.features, untrained: hindersOf(sheet).untrained });
   const thrown = throwInitiative(plan, () => bookDice.d20());
   return {
     personId: input.personId,

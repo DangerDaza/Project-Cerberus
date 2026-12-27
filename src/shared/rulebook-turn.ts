@@ -5,6 +5,7 @@
 // Nothing of it is counted by hand. Every line of a fight that costs something carries what it cost, and what is left is
 // read back from those lines, so Undo gives it back with the line.
 
+import { martialArtsEnded } from "./rulebook-armor.ts";
 import { attacksATurn, classKeyOf, classStateOf } from "./rulebook-classes.ts";
 import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
@@ -204,13 +205,17 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
   const second = light && left.light !== "" && left.light !== attack.name && !left.nick;
   if (second && masteryOf(sheet, attack) === "Nick") return { costs: ["nick"] };
   if (second && left.bonus) return { costs: ["bonus", "nick"] };
-  // classes/monk/monk-class-features/level-1-martial-arts: "You can make an Unarmed Strike as a Bonus Action."
-  if (bare && cls === "monk" && left.bonus) return { costs: ["bonus"] };
+  // classes/monk/monk-class-features/level-1-martial-arts: "You can make an Unarmed Strike as a Bonus Action", one of
+  // the benefits they have "while you are unarmed or wielding only Monk weapons and you aren't wearing armor or
+  // wielding a Shield" (src/shared/rulebook-armor.ts).
+  const ended = bare && cls === "monk" && left.bonus ? martialArtsEnded(sheet) : "";
+  if (bare && cls === "monk" && left.bonus && !ended) return { costs: ["bonus"] };
   if (left.last && !left.horde && left.last.name === attack.name && left.last.targetId !== targetId && picksOf(sheet).includes("horde-breaker")) return { costs: ["horde"] };
   if (left.haste) return { costs: ["haste"] };
   // equipment/weapons/mastery-properties/cleave: "against a second creature within 5 feet of the first".
   if (left.cleave && !left.cleaved && left.cleave.name === attack.name && left.cleave.targetId !== targetId) return { costs: ["cleave"] };
   if (left.multi.length > 0) return { problem: "Their Multiattack is all made this turn. End the turn." };
+  if (ended) return { problem: `They wear ${ended}, and Martial Arts gives no Unarmed Strike as a Bonus Action in armor or with a Shield.` };
   const each = attacksWith(sheet, attack);
   return { problem: left.attacked ? `Their Attack action holds ${each === 1 ? "one attack" : `${each} attacks`}, and the turn has had ${each === 1 ? "it" : "them"}. End the turn.` : "Their action is used this turn, so there is no attack left in it. End the turn." };
 }
