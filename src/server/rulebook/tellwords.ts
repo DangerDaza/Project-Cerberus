@@ -7,6 +7,7 @@
 // a roll it says which, and what follows either way, and the app throws the
 // die and keeps the half that came true.
 
+import type { Grab } from "../../shared/rulebook-grapple.ts";
 import type { Cover } from "../../shared/rulebook-attack.ts";
 import { abilityFrom, askedDifficulty, skillFrom, type SkillId } from "../../shared/rulebook-play.ts";
 import type { Ability } from "../../shared/rulebook.ts";
@@ -30,6 +31,8 @@ What the app can do, under "does", three things at most
 - {"do": "cast", "who": "", "spell": "one of their spells", "at": ["names"]}
 - {"do": "first aid", "who": "the one who is down"}: they stop dying, and stay unconscious. A Medicine check (Wisdom, easy) unless a Healer's Kit is used.
 - {"do": "potion", "who": "who drinks it", "from": "who carries it", "with": "Potion of Healing"}: only one that someone is listed as carrying. This does wake someone who is down.
+- {"do": "grab", "who": "", "target": ""}: takes hold of someone, who then cannot move away. {"do": "shove down", "who": "", "target": ""} puts them on the ground, {"do": "shove back", "who": "", "target": ""} drives them off. Each is in place of a blow, and the app rolls whether it works.
+- {"do": "break free", "who": "", "target": "who holds them"}: someone who is held tries to get loose. The app rolls it. {"do": "let go", "who": "", "target": "whom they hold"} takes no effort.
 - {"do": "hurt", "who": "", "dice": "1d6", "kind": "Bludgeoning"}: from a fall, a fire, something thrown over them. Never for an attack.
 - {"do": "leaves", "who": ""}: an enemy who yields or runs. Only when the story gives them reason to.
 Someone who is down gets back on their feet only by healing: a spell, a potion, or a feature of a class (the button "Features"). If the player wants them up and nobody has any of it, give first aid and say what would wake them.
@@ -41,10 +44,10 @@ What else counts
 
 What it takes of the turn
 A turn holds one action, one Bonus Action when something gives them one, and moving as far as their speed. You are told what is left of it.
-- "uses": "action" for what takes real effort: first aid, helping someone, hiding, searching, guarding, forcing a door, shoving, running twice as far. "bonus" for drinking a potion or giving someone one, and for a Rogue or a Monk who runs or slips away. "none" for a few words, a look, a question, picking up or dropping one thing, opening a door, and moving. An attack or a spell under "does" is counted by itself, so "uses" is "none" for it.
+- "uses": "action" for what takes real effort: first aid, helping someone, hiding, searching, guarding, forcing a door, running twice as far. "bonus" for drinking a potion or giving someone one, and for a Rogue or a Monk who runs or slips away. "none" for a few words, a look, a question, picking up or dropping one thing, opening a door, and moving. An attack, a spell, a grab, a shove or breaking free under "does" is counted by itself, so "uses" is "none" for it.
 - "near": when the one whose turn it is moves, the names of the enemies they are still within arm's reach of, or now are, where they end up. [] when it is nobody. You are told who is within reach now. Leaving an enemy's reach gives that enemy a blow at them, and the app rolls it: never write of it.
 - "slips": true when they take care to slip away so that nobody gets that blow. It takes the action.
-- "feet": how far the one whose turn it is moves, 0 when they stay. "dash": true when they use the action to run.
+- "feet": how far the one whose turn it is moves, 0 when they stay. "dash": true when they use the action to run. Someone who is held goes nowhere until they are free, and whoever holds someone drags them along at half the pace.
 - When what is left does not cover it, nothing happens: say in one sentence that it has to wait for the next turn, with "uses" "none" and nothing else filled in.
 
 When it needs a roll
@@ -65,6 +68,9 @@ export interface TellPerson {
   carries: string;
   /** The enemies within reach of them, by name. */
   near: string[];
+  /** Who holds them, and whom they hold, by name. */
+  held: string[];
+  holds: string[];
 }
 
 export interface TellAsk {
@@ -88,6 +94,8 @@ const personLines = (p: TellPerson, own: string): string =>
   [
     `${p.name}${p.name === own ? " (the player's character)" : ""}: ${p.words}${p.place ? `, ${p.place}` : ""}.`,
     p.near.length > 0 ? `Within reach of: ${p.near.join(", ")}.` : "",
+    p.held.length > 0 ? `Held fast by: ${p.held.join(", ")}.` : "",
+    p.holds.length > 0 ? `Has hold of: ${p.holds.join(", ")}.` : "",
     p.attacks.length > 0 ? `Attacks: ${p.attacks.join(", ")}.` : "",
     p.spells.length > 0 ? `Spells: ${p.spells.join(", ")}.` : "",
     p.carries ? `Carries: ${p.carries}.` : "",
@@ -115,6 +123,7 @@ export function buildTellPrompt(ask: TellAsk): Prompt {
 
 export type Deed =
   | { do: "attack"; who: number; target: number; with: string }
+  | { do: "grab"; who: number; target: number; does: Grab }
   | { do: "cast"; who: number; spell: string; at: number[] }
   | { do: "first aid"; who: number }
   | { do: "potion"; who: number; from: number; with: string }
@@ -143,6 +152,9 @@ export interface TellRoll {
 
 /** The whole answer: the first half, the roll it needs, and what it takes of the turn. */
 export type Told = Outcome & { roll: TellRoll | null; uses: "none" | "action" | "bonus"; feet: number; dash: boolean; near: number[] | null; slips: boolean };
+
+/** What an answer calls each thing done with the hands, and what the app calls it. */
+const HANDS: Readonly<Record<string, Grab>> = { grab: "grapple", grapple: "grapple", "shove down": "prone", "shove back": "push", shove: "push", "break free": "escape", "let go": "release" };
 
 const SAYS_MOST = 600;
 const DOES_MOST = 3;
@@ -193,6 +205,14 @@ export function readTell(answer: string, people: readonly { personId: number; na
     switch (kind) {
       case "attack":
         return { do: "attack", who: must(d.who), target: must(d.target), with: flat(d.with, 80) };
+      case "grab":
+      case "grapple":
+      case "shove down":
+      case "shove back":
+      case "shove":
+      case "break free":
+      case "let go":
+        return { do: "grab", who: must(d.who), target: must(d.target), does: HANDS[kind]! };
       case "cast":
         return { do: "cast", who: must(d.who), spell: flat(d.spell, 80), at: (Array.isArray(d.at) ? d.at : typeof d.at === "string" && d.at.trim() ? [d.at] : []).map(must) };
       case "first aid":

@@ -8,7 +8,8 @@
 
 import { rollLean } from "./lean.ts";
 import { attackCost, attacksWith } from "../../shared/rulebook-turn.ts";
-import { stanceNow, turnLeftNow } from "./stance.ts";
+import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
+import { lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { answersNow } from "./answer.ts";
 import { ragesAtTurnEnd } from "./rage.ts";
 import { savesAtTurnEnd } from "./lasting.ts";
@@ -218,6 +219,11 @@ function lastStruckBy(world: WorldDb, storyId: number, personId: number): number
   return last;
 }
 
+/** Whom someone turns on: whoever holds them, since every blow at anyone else is a worse one, and otherwise who struck at them last. */
+function turnsOn(world: WorldDb, storyId: number, personId: number): number | null {
+  return heldBy(lastingNow(world, storyId), personId)[0]?.by ?? lastStruckBy(world, storyId, personId);
+}
+
 /** Whom someone agreed to go for when the player told them to, since the fight began. The newest word counts. */
 function toldToStrike(world: WorldDb, storyId: number, personId: number): number | null {
   let told: number | null = null;
@@ -317,12 +323,12 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     const id = me!.personId;
     // They have attacked this turn already: the app stopped at a hit, and now carries on.
     const begun = turnLeftNow(world, storyId, id)?.left.attacked === true;
-    if (begun) return strike(pickTarget(state, id, up, lastStruckBy(world, storyId, id), toldToStrike(world, storyId, id)), true);
+    if (begun) return strike(pickTarget(state, id, up, turnsOn(world, storyId, id), toldToStrike(world, storyId, id)), true);
     const falling = state.fighters.find((f) => f.side === me!.side && f.personId !== id && here.includes(f.personId) && stands(f.personId).state === "dying");
     const heals = falling ? castable(world, storyId, id, "heal").sort((a, b) => a.level - b.level) : [];
     if (falling && heals[0] && cast(heals[0], falling.personId)) return "";
 
-    const struckBy = lastStruckBy(world, storyId, id);
+    const struckBy = turnsOn(world, storyId, id);
     const told = toldToStrike(world, storyId, id);
     const target = pickTarget(state, id, up, struckBy, told);
     if (!target) return `${me!.name} has nobody left standing to attack.`;
@@ -355,19 +361,26 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     const id = me!.personId;
     if (!target) return more ? "" : `${me!.name} has nobody left standing to attack.`;
     const sheet = sheetIn(world, storyId, id);
-    const struckBy = lastStruckBy(world, storyId, id);
+    const struckBy = turnsOn(world, storyId, id);
     const told = toldToStrike(world, storyId, id);
     const pressed = pressedBy(world, storyId, stanceNow(world, storyId), id);
     const worth = (a: Attack): number => average(a.damage) * (pressed && a.reach === "ranged" ? LANDS * LANDS : LANDS);
     for (let n = 0; n < 8; n++) {
       const now = turnLeftNow(world, storyId, id);
+      const on = lastingNow(world, storyId);
       const fits = attacksOf(sheet).filter((a) => {
+        if (handsWhy(sheet, on, id, a, a.reach === "ranged" ? "ranged" : "melee")) return false;
         const cost = now ? attackCost(now.left, true, sheet, a) : null;
-        return cost && !("problem" in cost) && !cost.costs.includes("cleave") && !cost.costs.includes("horde") && wieldable(world, { id, name: me!.name }, sheet, a);
+        // Who has shot a crossbow does not run in to use up the rest of their attacks: only another shot follows it.
+        const reloads = (now?.left.shot.length ?? 0) > 0 && a.reach !== "ranged";
+        return cost && !("problem" in cost) && !cost.costs.includes("cleave") && !cost.costs.includes("horde") && !(reloads && cost.costs.includes("attack")) && wieldable(world, { id, name: me!.name }, sheet, a);
       });
       // A Multiattack that was stopped at a hit goes on with what it still holds, never a second one: of that, what is worth most.
       const under = (now?.left.multi.length ?? 0) > 0;
-      const weapon = n < planned.length ? planned[n] : under ? fits.reduce<Attack | undefined>((best, a) => (!best || worth(a) > worth(best) ? a : best), undefined) : fits[0];
+      // With no hand free for the weapon, or one that has to be loaded again, they go on with something else they have.
+      const want = planned[n];
+      const able = want && ((n === 0 && fits.length === 0) || fits.some((a) => a.name === want.name));
+      const weapon = able ? want : under ? fits.reduce<Attack | undefined>((best, a) => (!best || worth(a) > worth(best) ? a : best), undefined) : fits[0];
       if (!weapon) break;
       // Whoever is down is left alone: the next blow goes to the next of them.
       const at = n === 0 ? target : pickTarget(state, id, up, struckBy, told);
