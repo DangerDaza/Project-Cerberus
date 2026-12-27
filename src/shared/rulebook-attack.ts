@@ -13,6 +13,7 @@
 //    Large or smaller creature, it has the Prone condition"). The app shows
 //    that to the player and does not play it.
 
+import type { MasteryDone } from "./rulebook-mastery.ts";
 import type { Ability, RuleStatBlock, WeaponEntry } from "./rulebook.ts";
 import { hasFeature, withLuck } from "./rulebook-features.ts";
 import { damageAgainst, damageTypeFrom, type DamageType, type Standing, type Vitals } from "./rulebook-full.ts";
@@ -722,6 +723,8 @@ export interface AttackRoll {
   damage: DamageRolled[];
   /** What else the book says of the attack, for the player to act on after a hit. */
   rider: string;
+  /** The weapon's mastery property, when it did something: Graze on a miss, the others on a hit. */
+  mastery?: MasteryDone;
 }
 
 /** What an attack request looks like when it reaches the server. */
@@ -732,6 +735,8 @@ export interface AttackRequest extends Partial<AttackInput> {
   attack: string;
   /** What their class adds to it, by the ticks of src/shared/rulebook-strikes.ts: "sneak-attack", "rage-damage" and the rest. */
   extras?: string[];
+  /** A Fighter's Tactical Master: Push, Sap or Slow in place of the weapon's own mastery. */
+  mastery?: string;
 }
 
 const usedOf = (a: Pick<AttackRoll, "dice" | "mode">): number => (a.mode === "advantage" ? Math.max(...a.dice) : a.mode === "disadvantage" ? Math.min(...a.dice) : (a.dice[0] ?? 0));

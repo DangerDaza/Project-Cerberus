@@ -1,0 +1,256 @@
+// What the narrator is asked when the player tells it what they do in a fight,
+// and how its answer is read. Asking, and doing what the answer says, is in
+// tell.ts.
+//
+// The answer is a short passage and a list of things the app can do. The AI
+// never rolls and never writes a number of Hit Points: when something hangs on
+// a roll it says which, and what follows either way, and the app throws the
+// die and keeps the half that came true.
+
+import type { Cover } from "../../shared/rulebook-attack.ts";
+import { abilityFrom, askedDifficulty, skillFrom, type SkillId } from "../../shared/rulebook-play.ts";
+import type { Ability } from "../../shared/rulebook.ts";
+import type { Prompt } from "../ai/types.ts";
+import { edited } from "../edited.ts";
+
+export const TELL_RULES_LABEL = "The rules for what you tell the narrator in a fight";
+
+export const TELL_RULES = `A fight is on in a story, played turn by turn by the D&D rule book. You are its narrator. The player tells you, in their own words, something they do, try or ask that no button covers. You answer at once and in short, and you say what it comes to, so that the app can do it.
+
+How to answer
+- "says" is what happens, one to three sentences, fifty words at most, in the manner of the story. When the player asks something, answer from what they could see or know.
+- Someone beside the player may say a few words in it. Never speak or decide for the player's character beyond what the player told you.
+- No numbers and no words from a game in "says", with one exception: when it cannot be done, say so plainly and what would do it instead.
+- Take what the player tells you as tried, not as done. What is easy and safe simply happens. What could fail, and matters, needs a roll.
+- Only the one whose turn it is acts. When it is not a turn of the player's side, nothing is done: say that it has to wait. A few words or a question need no turn.
+- An attack or a spell the player tells you of is real: put it under "does", and leave out of "says" whether it lands. Never write a wound, a fall, a death or a healing that is not under "does".
+
+What the app can do, under "does", three things at most
+- {"do": "attack", "who": "", "target": "", "with": "one of their attacks"}
+- {"do": "cast", "who": "", "spell": "one of their spells", "at": ["names"]}
+- {"do": "first aid", "who": "the one who is down"}: they stop dying, and stay unconscious. A Medicine check (Wisdom, easy) unless a Healer's Kit is used.
+- {"do": "potion", "who": "who drinks it", "from": "who carries it", "with": "Potion of Healing"}: only one that someone is listed as carrying. This does wake someone who is down.
+- {"do": "hurt", "who": "", "dice": "1d6", "kind": "Bludgeoning"}: from a fall, a fire, something thrown over them. Never for an attack.
+- {"do": "leaves", "who": ""}: an enemy who yields or runs. Only when the story gives them reason to.
+Someone who is down gets back on their feet only by healing: a spell, a potion, or a feature of a class (the button "Features"). If the player wants them up and nobody has any of it, give first aid and say what would wake them.
+
+What else counts
+- "where": who has moved, and where they are now, in under six words: {"who": "", "place": "behind the cart", "cover": "none"}. "cover" is none, half or three-quarters.
+- "next": whose next attack is made easier or harder by it: {"who": "", "way": "advantage"}. Someone who helps gives it to the one they help.
+- "guard": the names of those who do nothing this turn but guard themselves.
+
+What it takes of the turn
+A turn holds one action, one Bonus Action when something gives them one, and moving as far as their speed. You are told what is left of it.
+- "uses": "action" for what takes real effort: first aid, helping someone, hiding, searching, guarding, forcing a door, shoving, running twice as far. "bonus" for drinking a potion or giving someone one, and for a Rogue or a Monk who runs or slips away. "none" for a few words, a look, a question, picking up or dropping one thing, opening a door, and moving. An attack or a spell under "does" is counted by itself, so "uses" is "none" for it.
+- "feet": how far the one whose turn it is moves, 0 when they stay. "dash": true when they use the action to run.
+- When what is left does not cover it, nothing happens: say in one sentence that it has to wait for the next turn, with "uses" "none" and nothing else filled in.
+
+When it needs a roll
+Fill in "roll", and say what follows each way. "says" then stops at the moment of trying.
+{"who": "", "kind": "check", "ability": "Dexterity", "skill": "Stealth", "difficulty": "medium", "for": "slipping behind the cart", "yes": {"says": "", "does": [], "where": [], "next": []}, "no": {"says": "", "does": [], "where": [], "next": []}}
+"kind" is check, or save when someone has to withstand it: then "who" is the one who withstands, "skill" is empty, and "yes" is what follows when they do. "difficulty" is very easy, easy, medium, hard or very hard.
+
+Use every name exactly as it is given to you. One JSON object and nothing else:
+{"says": "", "uses": "none", "feet": 0, "dash": false, "does": [], "where": [], "next": [], "guard": [], "roll": null}`;
+
+export interface TellPerson {
+  personId: number;
+  name: string;
+  words: string;
+  place: string;
+  attacks: string[];
+  spells: string[];
+  carries: string;
+}
+
+export interface TellAsk {
+  /** The player's character. */
+  name: string;
+  line: string;
+  /** Whose turn it is, and whether they are on the player's side. */
+  turn: { name: string; mine: boolean };
+  /** What is left of it, in words. */
+  left: string;
+  why: string;
+  /** The last of the story before the fight, for its manner and what is around them. */
+  before: string;
+  beside: TellPerson[];
+  against: TellPerson[];
+  conditions: string;
+  lately: string[];
+}
+
+const personLines = (p: TellPerson, own: string): string =>
+  [
+    `${p.name}${p.name === own ? " (the player's character)" : ""}: ${p.words}${p.place ? `, ${p.place}` : ""}.`,
+    p.attacks.length > 0 ? `Attacks: ${p.attacks.join(", ")}.` : "",
+    p.spells.length > 0 ? `Spells: ${p.spells.join(", ")}.` : "",
+    p.carries ? `Carries: ${p.carries}.` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+export function buildTellPrompt(ask: TellAsk): Prompt {
+  const text = [
+    ask.before.trim() ? `# The story just before the fight\n${ask.before.trim()}` : "",
+    ask.why.trim() ? `# The fight\n${ask.why.trim()}` : "",
+    `# On the player's side\n${ask.beside.map((p) => personLines(p, ask.name)).join("\n\n")}`,
+    `# Against them\n${ask.against.map((p) => personLines(p, ask.name)).join("\n\n") || "Nobody is left."}`,
+    ask.conditions.trim(),
+    ask.lately.length > 0 ? `# What just happened, newest last\n${ask.lately.join("\n")}` : "",
+    `# Whose turn it is\n${ask.turn.name}, ${ask.turn.mine ? "on the player's side" : "against the player"}.${ask.left ? ` ${ask.left}` : ""}`,
+    `# The player tells you\n${ask.line}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { system: [{ label: TELL_RULES_LABEL, text: edited("fightTell", TELL_RULES), cache: true }], messages: [{ role: "user", parts: [{ label: "The fight", text }] }] };
+}
+
+// ---- the answer ----------------------------------------------------------------------
+
+export type Deed =
+  | { do: "attack"; who: number; target: number; with: string }
+  | { do: "cast"; who: number; spell: string; at: number[] }
+  | { do: "first aid"; who: number }
+  | { do: "potion"; who: number; from: number; with: string }
+  | { do: "hurt"; who: number; count: number; sides: number; plus: number; kind: string }
+  | { do: "leaves"; who: number };
+
+/** One half of an answer: what happens, and what the app does about it. */
+export interface Outcome {
+  says: string;
+  does: Deed[];
+  places: { who: number; place: string; cover: Exclude<Cover, "total"> }[];
+  next: { who: number; way: "advantage" | "disadvantage" }[];
+  guard: number[];
+}
+
+export interface TellRoll {
+  who: number;
+  kind: "check" | "save";
+  ability: Ability;
+  skill: SkillId | "";
+  dc: number;
+  why: string;
+  yes: Outcome;
+  no: Outcome;
+}
+
+/** The whole answer: the first half, the roll it needs, and what it takes of the turn. */
+export type Told = Outcome & { roll: TellRoll | null; uses: "none" | "action" | "bonus"; feet: number; dash: boolean };
+
+const SAYS_MOST = 600;
+const DOES_MOST = 3;
+
+const record = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const flat = (v: unknown, most: number): string => {
+  const text = typeof v === "string" ? v.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim() : "";
+  if (text.length <= most) return text;
+  const head = text.slice(0, most);
+  const end = Math.max(head.lastIndexOf("."), head.lastIndexOf("!"), head.lastIndexOf("?"));
+  return end > 20 ? head.slice(0, end + 1) : `${head.slice(0, head.lastIndexOf(" "))}…`;
+};
+
+/**
+ * What the AI wrote, read against who is in the fight. Null when it cannot be
+ * read: then nothing has happened, and the player is told to say it again.
+ * A deed that names nobody in the fight, or a roll that is not one of the
+ * book's, makes the whole answer unreadable too: half of it would be a story
+ * the dice do not know of.
+ */
+export function readTell(answer: string, people: readonly { personId: number; name: string }[]): Told | null {
+  const start = answer.indexOf("{");
+  const end = answer.lastIndexOf("}");
+  let raw: Record<string, unknown>;
+  try {
+    raw = record(JSON.parse(answer.slice(start, end + 1).replace(/,\s*([}\]])/g, "$1")));
+  } catch {
+    return null;
+  }
+  const named = (v: unknown): number | undefined => {
+    const n = typeof v === "string" ? v.trim().toLowerCase() : "";
+    if (!n) return undefined;
+    const whole = people.find((p) => p.name.toLowerCase() === n);
+    if (whole) return whole.personId;
+    const first = people.filter((p) => p.name.toLowerCase().split(/\s+/)[0] === n);
+    return first.length === 1 ? first[0]!.personId : undefined;
+  };
+  let bad = false;
+  const must = (v: unknown): number => {
+    const id = named(v);
+    if (id === undefined) bad = true;
+    return id ?? 0;
+  };
+  const deed = (v: unknown): Deed | undefined => {
+    const d = record(v);
+    const kind = typeof d.do === "string" ? d.do.trim().toLowerCase().replace(/[-_]+/g, " ") : "";
+    switch (kind) {
+      case "attack":
+        return { do: "attack", who: must(d.who), target: must(d.target), with: flat(d.with, 80) };
+      case "cast":
+        return { do: "cast", who: must(d.who), spell: flat(d.spell, 80), at: (Array.isArray(d.at) ? d.at : typeof d.at === "string" && d.at.trim() ? [d.at] : []).map(must) };
+      case "first aid":
+        return { do: "first aid", who: must(d.who) };
+      case "potion":
+        return { do: "potion", who: must(d.who), from: d.from ? must(d.from) : must(d.who), with: flat(d.with, 80) || "Potion of Healing" };
+      case "hurt": {
+        const dice = /^(?:(\d+)d(\d+))?\s*\+?\s*(\d+)?$/.exec(typeof d.dice === "string" ? d.dice.trim() : "");
+        const [count, sides, plus] = [Number(dice?.[1] ?? 0), Number(dice?.[2] ?? 0), Number(dice?.[3] ?? 0)];
+        // What the surroundings do to someone is no more than a hard fall.
+        if (!dice || count > 6 || sides > 12 || plus > 12 || count * sides + plus < 1) bad = true;
+        return { do: "hurt", who: must(d.who), count, sides, plus, kind: flat(d.kind, 30) };
+      }
+      case "leaves":
+        return { do: "leaves", who: must(d.who) };
+      case "":
+        return undefined;
+      default:
+        bad = true;
+        return undefined;
+    }
+  };
+  const half = (v: unknown): Outcome => {
+    const o = record(v);
+    return {
+      says: flat(o.says, SAYS_MOST),
+      does: listOf(o.does)
+        .slice(0, DOES_MOST)
+        .map(deed)
+        .filter((d): d is Deed => d !== undefined),
+      places: listOf(o.where).flatMap((w) => {
+        const p = record(w);
+        const who = named(p.who);
+        const cover = p.cover === "half" || p.cover === "three-quarters" ? p.cover : "none";
+        return who === undefined ? [] : [{ who, place: flat(p.place, 60).replace(/[.]$/, ""), cover } as const];
+      }),
+      next: listOf(o.next).flatMap((n) => {
+        const x = record(n);
+        const who = named(x.who);
+        const way = typeof x.way === "string" ? x.way.trim().toLowerCase() : "";
+        return who === undefined || (way !== "advantage" && way !== "disadvantage") ? [] : [{ who, way } as const];
+      }),
+      guard: listOf(o.guard).map(named).filter((x): x is number => x !== undefined),
+    };
+  };
+  const first = half(raw);
+  let roll: TellRoll | null = null;
+  if (raw.roll && typeof raw.roll === "object") {
+    const r = record(raw.roll);
+    const ability = abilityFrom(typeof r.ability === "string" ? r.ability : "");
+    const dc = askedDifficulty(typeof r.difficulty === "string" ? r.difficulty : "");
+    const kind = r.kind === "save" ? "save" : "check";
+    if (!ability || dc === undefined) return null;
+    const skill = kind === "check" && typeof r.skill === "string" ? (skillFrom(r.skill) ?? "") : "";
+    roll = { who: must(r.who), kind, ability, skill, dc, why: flat(r.for, 100), yes: half(r.yes), no: half(r.no) };
+    if (!roll.yes.says && !roll.no.says) return null;
+  }
+  if (bad || (!first.says && !roll)) return null;
+  const all = [...first.does, ...(roll?.yes.does ?? []), ...(roll?.no.does ?? [])];
+  const dash = raw.dash === true;
+  // What the book prices is priced so, whatever was written: first aid, guarding and running take the action, a potion the Bonus Action.
+  const uses =
+    first.guard.length > 0 || all.some((d) => d.do === "first aid") || (dash && raw.uses !== "bonus") ? "action" : all.some((d) => d.do === "potion") && raw.uses !== "action" ? "bonus" : raw.uses === "action" || raw.uses === "bonus" ? raw.uses : "none";
+  const feet = typeof raw.feet === "number" && Number.isFinite(raw.feet) ? Math.min(500, Math.max(0, Math.round(raw.feet))) : 0;
+  return { ...first, roll, uses, feet, dash };
+}

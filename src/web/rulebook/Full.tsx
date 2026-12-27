@@ -5,7 +5,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { DAMAGE_HIGH, DAMAGE_TYPES, HP_ACTIONS, eventNumbers, type DamageType, type HpAction, type HpRequest, type StandingView } from "../../shared/rulebook-full.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
+import { afterWords, didWords } from "../../shared/rulebook-short.ts";
+import { heldLine } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
+import { HeldNote, Told } from "./Told.tsx";
 import { Button, Field } from "../ui.tsx";
 
 /** What can be done to someone as they stand: nothing is offered that the app would refuse. */
@@ -180,11 +183,28 @@ export function HitPointsForm({ book, onChange, onClose }: { book: RulebookPlay;
 
 /** A line the rule book left in the story about someone's Hit Points: the words the narrator read, and the numbers for the player. */
 export function BookLine({ roll, text }: { roll: DiceRoll; text: string }) {
-  const numbers = roll.book && roll.stood ? eventNumbers(roll.book, roll.stood) : "";
+  const e = roll.book;
+  const numbers = e && roll.stood ? eventNumbers(e, roll.stood) : "";
+  if (e && roll.stood && (e.type === "damage" || e.type === "heal")) {
+    return (
+      <Told
+        dice={
+          <>
+            {text}
+            <span className="book-numbers"> {numbers}.</span>
+            <HeldNote roll={roll} />
+          </>
+        }
+      >
+        <b>{e.who}</b> {e.type === "heal" ? `is healed by ${e.amount}` : `takes ${didWords(e)}`}. {e.who} {afterWords(roll.stood)}.{roll.held && ` ${heldLine(roll.held)}`}
+      </Told>
+    );
+  }
   return (
     <>
       {text}
       {numbers && <span className="fine book-numbers"> {numbers}.</span>}
+      <HeldNote roll={roll} />
     </>
   );
 }

@@ -56,7 +56,7 @@ test("the narrator calls a fight, the red leads to its screen, it is fought ther
   await expect(screen(page).getByRole("button", { name: /^Longsword/ })).toHaveAttribute("aria-pressed", "true");
   await card(page, "Goblin Warrior").click();
   await expect(card(page, "Goblin Warrior")).toContainText(/hurt/i);
-  await expect(screen(page).locator("[data-attack]").last()).toContainText("Sam Calloway hits Goblin Warrior with Longsword. Rolled 12, 17 against 15. 6 Slashing damage.");
+  await expect(screen(page).locator("[data-attack]").last()).toContainText("Sam Calloway hits Goblin Warrior with Longsword. 6 Slashing damage. Goblin Warrior is badly hurt.");
   // Taken back, the goblin is whole again.
   await button(page, "Take it back").click();
   await expect(card(page, "Goblin Warrior")).toContainText("Unhurt");
@@ -66,10 +66,10 @@ test("the narrator calls a fight, the red leads to its screen, it is fought ther
 
   // Sarah is told whom to go for, agrees, and does when her turn is left to her.
   await expect(turn(page)).toHaveText("Sarah's turn");
-  await screen(page).getByLabel("Say something to your team").fill("Sarah, take Goblin Warrior 2!");
-  await button(page, "Say it").click();
+  await screen(page).getByLabel("Tell the narrator what you do").fill("Sarah, take Goblin Warrior 2!");
+  await button(page, "Say it to your team instead").click();
   await expect(screen(page).locator("[data-fight-said]")).toContainText("On Goblin Warrior 2!");
-  await expect(screen(page).getByLabel("Say something to your team")).toHaveValue("");
+  await expect(screen(page).getByLabel("Tell the narrator what you do")).toHaveValue("");
   await button(page, "Let them decide").click();
   await expect(card(page, "Goblin Warrior 2")).toContainText(/hurt/i);
 
@@ -121,6 +121,32 @@ test("a spell is aimed the same way, and a fight can be ended in your own words"
   await expect(page.locator("[data-fought]")).toHaveAttribute("data-fought", "fled");
 });
 
+test("the narrator is told what no button is for, and a fallen teammate is helped", async ({ page, request }) => {
+  const { worldId, storyId } = await ready(page, request);
+  await blows(page, "against Goblin Warrior x2; beside Sarah; for an ambush in the yard");
+  const world = await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`));
+  const id = (name: string): number => world.people.find((p) => p.name === name)!.id;
+  const tell = screen(page).getByLabel("Tell the narrator what you do");
+
+  await tell.fill("I get behind the cart");
+  await tell.press("Enter");
+  await expect(card(page, "Sam Calloway")).toContainText("behind the cart");
+  await expect(tell).toHaveValue("");
+  await expect(screen(page).locator('[data-left="Move"]')).toContainText("15 feet");
+
+  await json(await request.put(`/api/worlds/${worldId}/people/${id("Sarah")}/sheet`, { data: { vitals: { ...vitals, hpMax: 16, ac: 14, initiative: 8, deathSaves: true }, attacks: [longsword] } }));
+  // With the only teammate down, the box is still there, and it helps her.
+  await json(await request.post(`/api/worlds/${worldId}/stories/${storyId}/book/hp`, { data: { personId: id("Sarah"), action: "damage", amount: 16, kind: "" } }));
+  await expect(card(page, "Sarah")).not.toContainText("16 of 16");
+  await tell.fill("I give Sarah first aid");
+  await expect(button(page, "Say it to your team instead")).toHaveCount(0);
+  await button(page, "Tell").click();
+  await expect(screen(page).locator("[data-fight-told]").last()).toContainText("Only healing would wake Sarah.");
+  await button(page, "Take it back").click();
+  await expect(screen(page).getByText("Only healing would wake Sarah.")).toHaveCount(0);
+  await expect(card(page, "Sam Calloway")).toContainText("behind the cart");
+});
+
 test("a fight that is left stands where it was, and the story has the way back", async ({ page, request }) => {
   const { worldId, storyId } = await ready(page, request);
   await blows(page, "against Goblin Warrior; beside Sarah; for a brawl");
@@ -149,10 +175,10 @@ test("nobody answers and nobody tells it: the fight goes on, and the app tells i
   await blows(page, "against Goblin Warrior; beside Sarah; for a brawl");
   await setNarratorModel(request, "stand-in-unreadable-notes");
   try {
-    await screen(page).getByLabel("Say something to your team").fill("Anyone?");
-    await button(page, "Say it").click();
+    await screen(page).getByLabel("Tell the narrator what you do").fill("Anyone?");
+    await button(page, "Say it to your team instead").click();
     await expect(page.getByText("Nobody answered over the noise.", { exact: false })).toBeVisible();
-    await expect(screen(page).getByLabel("Say something to your team")).toHaveValue("Anyone?");
+    await expect(screen(page).getByLabel("Tell the narrator what you do")).toHaveValue("Anyone?");
     await button(page, "End the fight").click();
     await button(page, "We talked it down").click();
     await expect(page.locator("[data-fought]")).toContainText("Sam Calloway");

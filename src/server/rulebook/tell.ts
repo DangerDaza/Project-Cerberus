@@ -1,0 +1,208 @@
+// The player tells the narrator what they do in a fight. One request to the
+// narrator's AI (tellwords.ts), and the app does what the answer says: it
+// throws the die, strikes, casts, gives the potion. Every part of it is a dice
+// line made by the same code the buttons use, so the book is kept to and Undo
+// works on it.
+
+import { attacksOf } from "../../shared/rulebook-attack.ts";
+import { classKeyOf } from "../../shared/rulebook-classes.ts";
+import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
+import { stanceOf, TELL_MOST, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
+import { feetLeft, missing, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import type { AppDb } from "../db/appdb.ts";
+import type { WorldDb } from "../db/worlddb.ts";
+import { UserError } from "../errors.ts";
+import { conditionLines, countsAt, listConditions } from "../rules/conditions.ts";
+import { attackWith } from "./attack.ts";
+import { castSpell } from "./cast.ts";
+import { fightDo, fightNow, fightSoFar, markTell } from "./fight.ts";
+import { alone, ask, fightOn, inPlainWords, newestLine } from "./fightask.ts";
+import { changeHitPoints, rollCheckNow, standingView } from "./full.ts";
+import { changeGoods, goodsOf } from "./goods.ts";
+import { bookDice, sheetOf } from "./light.ts";
+import { vitalsNow } from "./used.ts";
+import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
+
+const TELL_MS = 60_000;
+const LATELY = 14;
+
+/** The book's potions that heal, and what each is rolled with. */
+const POTIONS: Record<string, { count: number; plus: number }> = {
+  [thingKey("Potion of Healing")]: { count: 2, plus: 2 },
+  [thingKey("Potion of Greater Healing")]: { count: 4, plus: 4 },
+  [thingKey("Potion of Healing (greater)")]: { count: 4, plus: 4 },
+  [thingKey("Potion of Superior Healing")]: { count: 8, plus: 8 },
+  [thingKey("Potion of Healing (superior)")]: { count: 8, plus: 8 },
+  [thingKey("Potion of Supreme Healing")]: { count: 10, plus: 20 },
+  [thingKey("Potion of Healing (supreme)")]: { count: 10, plus: 20 },
+};
+
+const thrown = (count: number, sides: number, plus: number): number => Array.from({ length: count }, () => bookDice.die(sides)).reduce((n, d) => n + d, plus);
+
+/** The player tells the narrator what they do, and it is done. Nothing is kept when no answer can be read. */
+export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): Promise<void> {
+  const { story, state, own } = fightOn(world, storyId, opts.writing);
+  const text = raw && typeof raw === "object" ? (raw as { text?: unknown }).text : undefined;
+  const line = typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "";
+  if (!line) throw new UserError("Say what you do first.");
+  if (line.length > TELL_MOST) throw new UserError(`Keep it to one move: ${TELL_MOST} letters at most.`);
+
+  const standing = standingView(world, storyId);
+  const lines = fightSoFar(world, storyId);
+  const stance = stanceOf(lines.map((l) => l.roll));
+  const begun = lines[0]?.roll.fight;
+  const person = (f: { personId: number; name: string; side: string }): TellPerson => {
+    const mine = f.side === "with";
+    const sheet = sheetOf(world, f.personId);
+    const goods = mine ? goodsOf(world, f.personId) : null;
+    return {
+      personId: f.personId,
+      name: f.name,
+      words: inPlainWords(standing.find((s) => s.personId === f.personId)?.words ?? "no longer here"),
+      place: stance.places.get(f.personId)?.place ?? "",
+      attacks: mine ? attacksOf(sheet).map((a) => a.name) : [],
+      spells: mine ? (sheet.casting?.spells.map((s) => s.name) ?? []) : [],
+      carries: goods && !noGoods(goods) ? goodsWords(goods) : "",
+    };
+  };
+  const now = state.fighters.find((f) => f.personId === state.turn);
+  const mine = now?.side === "with";
+  const speed = now ? Math.max(0, vitalsNow(world, storyId, now.personId).speed - (stance.slowed.has(now.personId) ? 10 : 0)) : 0;
+  const left = turnsLeft(lines.map((l) => l.roll))(state.turn);
+  const leftWords = (name: string): string =>
+    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.`;
+  const time = world.currentScene(storyId)?.storyTime ?? "";
+  const inForce = listConditions(world.rules.open).filter((c) => state.fighters.some((f) => f.personId === c.personId) && countsAt(c, storyId, time));
+  const all = world.listMessages(storyId);
+  const from = all.findLastIndex((m) => m.kind === "dice" && !!m.data && (JSON.parse(m.data) as DiceRoll).fight?.type === "start");
+  const query = {
+    name: own,
+    line,
+    turn: { name: now?.name ?? "Nobody", mine },
+    left: mine && now ? leftWords(now.name) : "",
+    why: begun?.type === "start" ? (begun.why ?? "") : "",
+    before: (all.slice(0, Math.max(0, from)).filter((m) => m.role === "narrator").at(-1)?.text ?? "").slice(-1500),
+    beside: state.fighters.filter((f) => f.side === "with").map(person),
+    against: state.fighters.filter((f) => f.side === "against").map(person),
+    conditions: conditionLines(state.fighters.map((f) => ({ id: f.personId, name: f.name })), inForce, story.player_id).shown,
+    lately: lines.slice(-LATELY).map((l) => l.text),
+  };
+
+  await alone(world, storyId, async () => {
+    const mark = newestLine(world, storyId);
+    const answer = await ask(app, world, storyId, buildTellPrompt(query), 2500, TELL_MS);
+    if (answer === null) throw new UserError("The narrator did not answer, so nothing has happened. Tell it again, or use the buttons.", 502);
+    const read = readTell(answer, state.fighters);
+    if (!read) throw new UserError("The narrator's answer could not be read, so nothing has happened. Tell it again, perhaps in other words.", 502);
+    if (newestLine(world, storyId) !== mark || !fightNow(world, storyId)) throw new UserError("The fight moved on before the narrator could answer. Tell it again if you still want to.", 409);
+
+    // What it takes is asked of the turn before a word of it is kept: half a move would be a story the dice do not know.
+    // Running for a Bonus Action is a Rogue's Cunning Action and a Monk's Step of the Wind, from level 2. For everyone else it is the action.
+    const cls = now ? sheetOf(world, now.personId).character : undefined;
+    const quick = ["rogue", "monk"].includes(classKeyOf(cls?.cls) ?? "") && (cls?.level ?? 0) >= 2;
+    const costs: Cost[] = read.uses === "none" ? [] : [read.dash && !quick ? "action" : read.uses];
+    const acts = costs.length > 0 || read.feet > 0 || read.does.some((d) => d.do !== "hurt" && d.do !== "leaves");
+    const name = now?.name ?? "";
+    if (acts && !mine) throw new UserError(`It is ${name}'s turn. That has to wait until it is over.`, 409);
+    const why = missing(left, true, costs);
+    if (why) throw new UserError(`${name}: ${why} Tell the narrator something that takes less, or end the turn.`, 409);
+    if (read.feet > feetLeft(read.dash ? { ...left, dashes: left.dashes + 1 } : left, speed)) {
+      throw new UserError(`${name} can move ${feetLeft(left, speed)} more feet this turn, and that is ${read.feet}. Running with the action goes farther, or it waits for the next turn.`, 409);
+    }
+    const spends: Spends | undefined = now && acts ? { personId: now.personId, costs, ...(read.feet > 0 ? { feet: read.feet } : {}), ...(read.dash ? { dash: true } : {}) } : undefined;
+
+    const nameOf = (id: number): string => state.fighters.find((f) => f.personId === id)?.name ?? "";
+    const write = (tell: FightTell, spent?: Spends): number => {
+      const scene = world.currentScene(storyId)!;
+      const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...(spent ? { spends: spent } : {}) };
+      world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: roll });
+      return newestLine(world, storyId);
+    };
+    const tellOf = (who: string, you: string, o: Outcome): FightTell => ({
+      who,
+      you,
+      says: o.says,
+      ...(o.places.length > 0 ? { places: o.places.map((p) => ({ personId: p.who, who: nameOf(p.who), place: p.place, cover: p.cover })) } : {}),
+      ...(o.next.length > 0 ? { next: o.next.map((n) => ({ personId: n.who, who: nameOf(n.who), way: n.way })) } : {}),
+      ...(o.guard.length > 0 ? { guard: o.guard.map((g) => ({ personId: g, who: nameOf(g) })) } : {}),
+    });
+
+    const missed: string[] = [];
+    const doAll = (deeds: readonly Deed[]): void => {
+      for (const deed of deeds) {
+        try {
+          perform(world, storyId, deed, nameOf);
+        } catch (err) {
+          // What the book or a sheet does not allow is said, and the rest goes on.
+          if (!(err instanceof UserError)) throw err;
+          missed.push(err.message);
+        }
+      }
+    };
+
+    const firstId = write(tellOf(own, line, read), spends);
+    doAll(read.does);
+    if (read.roll) {
+      const r = read.roll;
+      try {
+        const roll = rollCheckNow(world, storyId, { personId: r.who, kind: r.kind, ability: r.ability, skill: r.skill, dc: r.dc, label: r.why }, { writing: false });
+        const came = roll.check?.success ? r.yes : r.no;
+        if (came.says || came.places.length > 0 || came.next.length > 0 || came.guard.length > 0) write(tellOf("", "", came));
+        doAll(came.does);
+      } catch (err) {
+        if (!(err instanceof UserError)) throw err;
+        missed.push(err.message);
+      }
+    }
+    if (missed.length > 0) write({ who: "", you: "", says: "", missed });
+    markTell(world, storyId, firstId, world.listMessages(storyId).filter((m) => m.id >= firstId).length);
+  });
+}
+
+/** One thing the answer asks for, done by the code its button would use. Throws a UserError when it cannot be. */
+function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: number) => string): void {
+  const opts = { writing: false };
+  const state = fightNow(world, storyId);
+  if (!state) throw new UserError("The fight is over.", 409);
+  if (deed.do === "attack" || deed.do === "cast") {
+    if (deed.who !== state.turn || state.fighters.find((f) => f.personId === deed.who)?.side !== "with") throw new UserError(`It is not ${nameOf(deed.who)}'s turn.`, 409);
+  }
+  switch (deed.do) {
+    case "attack": {
+      const attacks = attacksOf(sheetOf(world, deed.who));
+      const wanted = deed.with.toLowerCase();
+      const attack = attacks.find((a) => a.name.toLowerCase() === wanted) ?? attacks.find((a) => wanted !== "" && (a.name.toLowerCase().includes(wanted) || wanted.includes(a.name.toLowerCase())));
+      if (!attack) throw new UserError(`${nameOf(deed.who)} has no attack called "${deed.with}". Theirs are ${attacks.map((a) => a.name).join(", ")}.`);
+      attackWith(world, storyId, { personId: deed.who, targetId: deed.target, attack: attack.name, how: attack.reach === "ranged" ? "ranged" : "melee" }, opts);
+      return;
+    }
+    case "cast":
+      castSpell(world, storyId, { personId: deed.who, spell: deed.spell, targets: deed.at }, opts);
+      return;
+    case "first aid":
+      changeHitPoints(world, storyId, { personId: deed.who, action: "aid" }, opts);
+      return;
+    case "potion": {
+      const potion = POTIONS[thingKey(deed.with)];
+      if (!potion) throw new UserError(`"${deed.with}" is not one of the rule book's potions of healing.`);
+      const held = standingView(world, storyId).find((s) => s.personId === deed.who);
+      if (!held || held.standing.state === "dead") throw new UserError(`${nameOf(deed.who)} is past the help of a potion.`, 409);
+      // The thing is given up first: someone who does not carry one cannot give it.
+      changeGoods(world, storyId, { personId: deed.from, loses: deed.with }, opts);
+      changeHitPoints(world, storyId, { personId: deed.who, action: "heal", amount: thrown(potion.count, 4, potion.plus) }, opts);
+      return;
+    }
+    case "hurt":
+      changeHitPoints(world, storyId, { personId: deed.who, action: "damage", amount: thrown(deed.count, deed.sides, deed.plus), kind: deed.kind }, opts);
+      return;
+    case "leaves": {
+      const f = state.fighters.find((x) => x.personId === deed.who);
+      if (f?.side !== "against") throw new UserError(`${nameOf(deed.who)} stays in the fight. "Who is in it" takes someone out of it.`);
+      // The last of them leaving would end it with nothing told: ending it is the player's press.
+      if (state.fighters.filter((x) => x.side === "against").length === 1) throw new UserError(`Nobody else is left against you. Press "End the fight" and say how it ended.`);
+      fightDo(world, storyId, { do: "leave", personId: deed.who }, opts);
+      return;
+    }
+  }
+}

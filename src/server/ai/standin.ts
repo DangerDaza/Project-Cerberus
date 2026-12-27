@@ -54,6 +54,7 @@ import { PRETEND_RULES_LABEL } from "../pretend.ts";
 import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
 import { NEWCOMER_RULES_LABEL } from "../newcomers/newcomers.ts";
 import { FOUGHT_RULES_LABEL, TALK_RULES_LABEL } from "../rulebook/fightwords.ts";
+import { TELL_RULES_LABEL } from "../rulebook/tellwords.ts";
 import { FILL_LIST_LABEL, FILL_RULES_LABEL } from "../rulebook/fromstory.ts";
 import { SEED_RULES_LABEL } from "../seeds/seeds.ts";
 import { SUGGEST_RULES_LABEL } from "../suggest.ts";
@@ -668,6 +669,40 @@ export function standinTalk(req: AiRequest): string {
   return JSON.stringify({ answers: who.map((n) => ({ who: n, says: target ? `On ${target}!` : "I hear you!", target })) });
 }
 
+/**
+ * What the player tells the narrator in a fight, for the stand-in. It knows a
+ * few words: "behind the cart" moves the one whose turn it is into half cover,
+ * "first aid" to NAME asks for Medicine, "potion" gives NAME one the player's
+ * character carries, "strike NAME" attacks with their first attack, "help NAME"
+ * makes NAME's next blow easier, "guard" guards. Anything else is only seen.
+ */
+export function standinTell(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const part = (head: string): string => new RegExp(`# ${head}[^\\n]*\\n([\\s\\S]*?)(?=\\n\\n# |$)`).exec(text)?.[1] ?? "";
+  const people = (block: string): string[] => [...block.matchAll(/^(?!Attacks:|Spells:|Carries:)([^:\n]+?)(?: \(the player's character\))?: /gm)].map((m) => m[1] ?? "");
+  const own = /^([^:\n]+?) \(the player's character\): /m.exec(text)?.[1] ?? "";
+  const line = part("The player tells you").trim();
+  const said = line.toLowerCase();
+  const turn = /^(.+), (?:on the player's side|against the player)\./m.exec(part("Whose turn it is"))?.[1] ?? own;
+  const beside = people(part("On the player's side"));
+  const named = [...people(part("Against them")), ...beside].filter((n) => said.includes(n.toLowerCase()) || beside.includes(n) && said.includes(n.toLowerCase().split(" ")[0]!)).sort((a, b) => b.length - a.length)[0] ?? "";
+  const place = /\bbehind (?:the |a )?\w+/.exec(said)?.[0];
+  const where = place ? [{ who: turn, place, cover: "half" }] : [];
+  const says = (what: string): string => `(Stand-in: scripted.) ${what}`;
+  const answer = { says: says(place ? `${turn} gets ${place}.` : "The narrator sees it."), does: [] as unknown[], where, next: [] as unknown[], guard: [] as string[], roll: null as unknown, uses: "none", feet: place ? 15 : 0, dash: false };
+  if (said.includes("first aid") && named) {
+    answer.says = says(`${turn} kneels beside ${named}.`);
+    answer.roll = { who: turn, kind: "check", ability: "Wisdom", skill: "Medicine", difficulty: "easy", for: `keeping ${named} alive`, yes: { says: `The bleeding stops. Only healing would wake ${named}.`, does: [{ do: "first aid", who: named }] }, no: { says: "It does not stop." } };
+  } else if (said.includes("potion") && named) answer.does = [{ do: "potion", who: named, from: own, with: "Potion of Healing" }];
+  else if (said.includes("strike") && named) answer.does = [{ do: "attack", who: turn, target: named, with: new RegExp(`^${turn}[^\\n]*\\nAttacks: ([^,.\\n]+)`, "m").exec(text)?.[1] ?? "" }];
+  else if (said.includes("help") && named) {
+    answer.next = [{ who: named, way: "advantage" }];
+    answer.uses = "action";
+  }
+  else if (said.includes("guard")) answer.guard = [turn];
+  return JSON.stringify(answer);
+}
+
 /** The fight told in short: how it ended, and who stands how. */
 export function standinFought(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
@@ -737,6 +772,10 @@ export class StandinConnector implements Connector {
       const job = req.prompt.system[0]?.label;
       if (job === SUGGEST_RULES_LABEL) {
         const answer = req.model === "stand-in-unreadable-notes" ? "I have no ideas in the form you asked for." : standinIdeas(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === TELL_RULES_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "You try." : standinTell(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       if (job === TALK_RULES_LABEL || job === FOUGHT_RULES_LABEL) {

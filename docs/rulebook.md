@@ -932,8 +932,8 @@ Fully playable classes (R38 to R42):
     none of the class's own choices, and says so in a line each. The steps
     ask them. A choice is never guessed.
 82. Weapon Mastery: the kinds of weapon are chosen, and what the property
-    does is written on that attack. Saying that it happens after a hit is
-    the player's, because most of them turn on where people stand.
+    does is written on that attack. The app has it
+    happen (R54).
 83. Fighting Style: Archery and Defense are worked into the sheet's
     numbers. Great Weapon Fighting (a 1 or 2 on a damage die counts as 3)
     and Two-Weapon Fighting are the player's to call.
@@ -1127,10 +1127,30 @@ What people carry, fights with company, and ending a scene (R45, R46):
 134. The telling is two to four sentences. It stands for the fight in the
     story and in everything an AI reads, so what it leaves out is forgotten.
     The narrator does not write on by itself after it.
+135. What the player reads of a roll and what the narrator reads are two
+    things. The screen says what happened, and "Dice" at the end of the line
+    opens the rest; the narrator's line is not shortened.
+136. What the player tells the narrator in a fight is one AI request, and
+    nothing of it is kept when the answer cannot be read or the turn does not
+    hold it: half a move would be a story the dice do not know of.
+137. The narrator says what a telling takes of the turn and which roll it
+    needs; the app prices first aid, guarding and running as the action and a
+    potion as the Bonus Action whatever was written.
+138. Where someone stands is a few words the narrator gave. It counts as
+    cover against ranged attacks, and is not a place on a map.
+139. The extra attack of a Light weapon asks for another attack of the
+    sheet: someone with a pair of daggers has both written there, as "Dagger"
+    and "Second Dagger".
+140. A mastery always happens: a push is a push of 10 feet, and Topple always
+    asks for its saving throw. The size of a target is not looked at, because
+    a sheet does not say it.
+141. A sheet whose class has Weapon Mastery and never chose has it for the
+    first weapons on it, as many kinds as the level gives.
+142. Someone Topple laid down gets up as their own turn begins, for half their
+    Speed.
 
 Not played by the app in an attack (each is left to the player, most by the
-"How the moment leans" choice): what a weapon's mastery property does after a
-hit, which the attack names when it is one of theirs (pick 82); damage a stat
+"How the moment leans" choice): damage a stat
 block gives only under a condition ("plus 2 (1d4) Slashing damage if the
 attack roll had Advantage"); a Charmed creature not attacking its charmer;
 whether the attacker can see an Invisible target; a Petrified creature's
@@ -2422,3 +2442,100 @@ cost". Their rules are among the prompts that can be edited.
 Not done: a real AI has not called, talked in or told a fight. Enemies do not
 flee or yield by themselves. The dead stay in the scene until they are taken
 out of it.
+
+## R51. A fight's lines in short
+
+The owner sent a picture of the line a fight begins with, the order as one
+long sentence and every Initiative roll run together in a second one: "this
+needs to be easier to read and understand".
+
+A line of the rule book's now says what happened in a few words, and "Dice"
+at its end opens how (`Told` in `src/web/rulebook/Told.tsx`, the words in
+`src/shared/rulebook-short.ts`):
+
+- A fight that begins is a list, one name to a line in the order they act,
+  with whoever goes first standing out. Each Initiative roll has a line of
+  its own under "Dice".
+- An attack: "Mirei hits Giant Rat with Dagger. 5 Piercing damage. Giant Rat
+  is badly hurt." The fight screen and the story say it the same way.
+- A spell: who casts what, then a line for each target.
+- Damage and healing by hand, and a class feature that asks for saving
+  throws, the same way.
+
+What is the player's to act on is never under "Dice": what an attack's rider
+adds, what a feature leaves to do. The line itself is as it was, for the
+narrator and in what is kept (pick 135), so lines written before this read
+the new way too.
+
+## R52. Telling the narrator what you do
+
+The owner, of the fight screen: "I am not seeing a way to chat with the AI, If
+i need to move or do something like get a party member up I cant because I
+cant talk to the DM". The box there spoke to teammates only, and was gone when
+none of them was standing.
+
+The box is now always there and goes to the narrator (`tell.ts`,
+`tellwords.ts`, `POST .../book/fight/tell`). With a teammate on their feet a
+second button says the same line to the team instead. The narrator answers in
+a sentence or three and lists what the app is to do: an attack, a spell, first
+aid, a potion, harm from the surroundings, an enemy who leaves; where someone
+now stands; whose next attack is easier or harder; and, when something can
+fail, the check or saving throw, with what follows either way. The app throws
+the die and does it with the code the buttons use. An AI never writes a number
+of Hit Points or whether a blow lands.
+
+By the book, someone at 0 Hit Points gets up only by healing. First aid keeps
+them from dying (a Medicine check against 10, or a Healer's Kit), and the
+narrator is told to say what would wake them.
+
+Everything told is a line of the story (`tell` on it), and where people stand
+is read back from those lines (`stanceOf` in `src/shared/rulebook-tell.ts`).
+"Take it back" takes a telling with everything that came of it: how many lines
+that was is an entry of the rules store. No new table.
+
+## R53. What a turn holds
+
+The owner: "we also need the action economy in combat", and "we start with the
+rules as rigid as possible then make them lose not the other way around". So
+the app refuses what a turn does not hold; it does not only warn.
+
+A turn holds one action, one Bonus Action when something gives them one, and
+moving as far as their Speed; a Reaction is there again when their turn
+begins. Every line of a fight that costs something says what (`spends`), and
+`src/shared/rulebook-turn.ts` reads back what is left, so Undo gives it back.
+
+- Attacks: as many as the class and level give with one Attack action, and
+  what adds to them: Action Surge, Haste, a second Light weapon, a Monk's
+  Unarmed Strike, Flurry of Blows, Horde Breaker, Thirsting Blade.
+- A spell by its casting time. One spell slot a turn at most, Action Surge
+  never pays for a second Magic action, and a spell or Ritual that takes a
+  minute or longer is not cast in a fight.
+- A class feature by the first words of what the panel says of it.
+- What is told the narrator, which is told what is left of the turn.
+- An attack made when it is not one's turn is a Reaction.
+
+The fight screen shows what is left, and what cannot be done any more cannot be
+pressed. Outside a fight nothing is counted.
+
+Not in it: what lets someone make an Opportunity Attack is not checked, since
+nobody has a place on a map; an enemy's own Multiattack is not played, and
+each makes one attack a turn unless they have a class; "Hit Points" by hand,
+from the story, is for setting things right and takes nothing of a turn.
+
+## R54. Weapon masteries happen
+
+The owner, of a miss with a Greatsword that did nothing: "looks like the weapon
+masteries are not working either". They were written on the attack and left to
+the player. Now they happen (`src/shared/rulebook-mastery.ts`, `attackWith`):
+
+- Graze: a miss deals the ability modifier it was made with.
+- Vex: Advantage on their next attack against that target, until the end of
+  their next turn. Sap: Disadvantage on the target's next attack. Slow: 10 feet
+  less Speed. Topple: a Constitution saving throw, or the ground. Push: 10 feet
+  back, and out of any cover.
+- Cleave: one more attack a turn at somebody else, without the ability
+  modifier. Whether they stand beside the first is the player's to know.
+- Nick: the second Light weapon costs no Bonus Action.
+- A Fighter's Tactical Master (level 9) presses Push, Sap or Slow instead.
+
+This replaces what pick 82 left to the player.

@@ -37,6 +37,7 @@
 //   POST   /api/worlds/:world/stories/:story/book/fight/called/:id   the fight the narrator called is begun, or let go: { yes }
 //   POST   /api/worlds/:world/stories/:story/book/fight/back         the player's last move in a fight is taken back, with what the enemies did after it
 //   POST   /api/worlds/:world/stories/:story/book/fight/talk         something is said to those beside you, and they answer: { text }
+//   POST   /api/worlds/:world/stories/:story/book/fight/tell         the narrator is told what the player does, answers in short, and the app does what comes of it: { text }
 //   POST   /api/worlds/:world/stories/:story/book/fight/finish       the fight is over, and is told in short: { outcome, words }
 //   POST   /api/worlds/:world/stories/:story/experience    add to the Experience Points of the player's own character: { amount, why } or { fight: true, shared }
 //   POST   /api/worlds/:world/stories/:story/book/attack   roll one attack: { personId, targetId, attack, how, close, longRange, crowded, cover, advantage, disadvantage, fearOutOfSight, onGrappler, knockOut }
@@ -53,6 +54,7 @@ import { castSpell } from "./cast.ts";
 import { skipFightCall } from "./callfight.ts";
 import { fightDo } from "./fight.ts";
 import { finishFight, talkInFight } from "./fightask.ts";
+import { tellInFight } from "./tell.ts";
 import { fillOpponents } from "./filling.ts";
 import { answerGoods, changeGoods, goodsOf, setGoods } from "./goods.ts";
 import { bringOpponents } from "./opponents.ts";
@@ -293,6 +295,14 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
       const w = world(c);
       const s = story(c, w);
       await talkInFight(app, w, s, await body(c), { writing: play.isWriting(w, s) });
+      play.nudge(w, s);
+      return c.json(play.getState(w, s));
+    });
+
+    hono.post(`${base}/book/fight/tell`, async (c) => {
+      const w = world(c);
+      const s = story(c, w);
+      await tellInFight(app, w, s, await body(c), { writing: play.isWriting(w, s) });
       play.nudge(w, s);
       return c.json(play.getState(w, s));
     });

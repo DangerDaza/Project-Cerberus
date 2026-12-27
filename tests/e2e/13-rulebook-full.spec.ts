@@ -240,6 +240,7 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   await form.getByRole("button", { name: "Roll the attack" }).click();
   const line = bookLines(page).last();
   await expect(line).toHaveAttribute("data-attack", "hit");
+  await expect(line.locator(".told-short")).toContainText("Sam Calloway hits Sarah with Longsword. 6 Slashing damage. Sarah is hurt.");
   await expect(line).toContainText(
     "Attack roll for Sam Calloway against Sarah, with Longsword: d20 rolled 12, plus 5, total 17 against Armor Class 14. It hits. Sarah takes Slashing damage: a hard hurt. Sarah is now hurt.",
   );
@@ -323,8 +324,13 @@ test("a fight: Initiative sets the order, the turn passes round by round, and th
   // The d20 falls 12 for everyone: she has 15 even with the lower of two dice, he has 13.
   const start = bookLines(page).last();
   await expect(start).toHaveAttribute("data-fight", "start");
-  await expect(start).toContainText("A fight begins. They act in this order: Sarah, then Sam Calloway. Round 1. It is Sarah's turn.");
-  await expect(start.locator(".book-numbers")).toHaveText("Initiative. Sarah: d20 12 (the lower of 12 and 12) + 3 = 15; Sam Calloway: d20 12 + 1 = 13.");
+  await expect(start).toContainText("A fight begins.");
+  await expect(start.locator(".fight-order li")).toHaveText(["Sarah goes first", "Sam Calloway"]);
+  // The dice are there for whoever presses for them, one to a line.
+  await expect(start.locator(".book-numbers")).toBeHidden();
+  await start.getByRole("button", { name: "Dice" }).click();
+  await expect(start.locator(".book-numbers")).toBeVisible();
+  await expect(start.locator(".book-numbers")).toHaveText("Sarah: d20 12 (the lower of 12 and 12) + 3 = 15 Sam Calloway: d20 12 + 1 = 13");
   await expect(start.locator(".book-because")).toHaveText("Sarah: Surprised: Disadvantage.");
   await expect(page.locator("[data-fight-now]")).toHaveText("Fight, round 1. Sarah's turn.");
   await expect(form.locator("[data-fight-round]")).toHaveText("Round 1");
@@ -427,6 +433,7 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
   const ball = bookLines(page).last();
   await expect(ball).toHaveAttribute("data-cast", "slot");
   await expect(ball).toContainText("Spell. Sam Calloway casts Fireball at Sarah. Saving throw for Sarah, Dexterity, against Fireball: d20 rolled 12, total 12 against 14. Failed.");
+  await expect(ball.locator(".told-each li")).toHaveText(["Sarah: fails the save, 24 Fire damage, is badly hurt."]);
   await expect(ball.locator(".book-numbers")).toContainText("A level 3 spell slot. Damage, rolled once: 8d6 Fire: 3 + 3 + 3 + 3 + 3 + 3 + 3 + 3 = 24.");
   expect(await hpOf("Sarah")).toBe(10);
   await expect(form.locator("[data-cast-slots]")).toContainText("1 of 2 at level 3");

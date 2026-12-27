@@ -30,6 +30,11 @@ import { castingNow, holdCheck } from "./hold.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { strikeOf } from "../../shared/rulebook-strikes.ts";
+import { planCheck, throwCheck } from "../../shared/rulebook-play.ts";
+import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
+import { leanOf } from "../../shared/rulebook-tell.ts";
+import { attackCost, barelyWhy } from "../../shared/rulebook-turn.ts";
+import { charge, stanceNow } from "./stance.ts";
 import { usesNow, vitalsNow } from "./used.ts";
 
 const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -67,9 +72,14 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const own = standingOf(events, attacker.id, vitalsOf(sheet).hpMax);
   if (own.state === "dead") throw new UserError(`${attacker.name} is dead, and attacks nobody.`, 409);
   if (before.state === "dead") throw new UserError(`${target.name} is dead already.`, 409);
+  const paid = charge(world, storyId, attacker, ({ left, mine }) => attackCost(left, mine, sheet, onSheet, target.id));
 
-  const cover = COVERS.find((c) => c.id === r.cover)?.id ?? "none";
   const how = howOf(onSheet, r.how === "ranged" ? "ranged" : "melee");
+  // What the player told the narrator in this fight: who is behind something, whose next blow is easier, who guards themselves.
+  const stance = stanceNow(world, storyId);
+  const behind = how === "ranged" ? stance.places.get(target.id)?.cover : undefined;
+  const cover = COVERS.find((c) => c.id === r.cover)?.id ?? behind ?? "none";
+  const lean = leanOf(stance, attacker.id, target.id, target.name);
   // What their class adds: Rage Damage, Sneak Attack and the like, each a tick of the panel.
   const theirs = usesNow(world, storyId, attacker.id);
   const ticked = Array.isArray(r.extras) ? r.extras.filter((x): x is string => typeof x === "string") : [];
@@ -81,7 +91,11 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     holding: castingNow(world, storyId, attacker.id).holding,
   });
   // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
-  const ownDamage = strike.kind ? onSheet.damage.map((d) => ({ ...d, kind: strike.kind! })) : onSheet.damage;
+  // equipment/weapons/properties/light and mastery-properties/cleave: "don't add your ability modifier to that damage unless that modifier is negative".
+  const modifier = modifierWith(sheet, onSheet);
+  const barely = paid.spends ? barelyWhy(paid.spends, JSON.stringify(sheet.character ?? {}).includes('"two-weapon-fighting"')) : "";
+  const dealtBy = barely ? onSheet.damage.map((d, i) => (i === 0 ? { ...d, plus: d.plus - Math.max(0, Math.min(d.plus, modifier)) } : d)) : onSheet.damage;
+  const ownDamage = strike.kind ? dealtBy.map((d) => ({ ...d, kind: strike.kind! })) : dealtBy;
   const attack = { ...onSheet, bonus: onSheet.bonus + strike.toHit, damage: [...ownDamage, ...strike.damage] };
   const input: AttackInput = {
     ...PLAIN_ATTACK,
@@ -91,14 +105,16 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     longRange: r.longRange === true,
     crowded: r.crowded === true,
     cover,
-    advantage: r.advantage === true,
-    disadvantage: r.disadvantage === true,
+    advantage: r.advantage === true || lean.better.length > 0,
+    disadvantage: r.disadvantage === true || lean.worse.length > 0,
     fearOutOfSight: r.fearOutOfSight === true,
     onGrappler: r.onGrappler === true,
     knockOut: r.knockOut === true,
   };
   const names = (personId: number): string[] => countedConditions(world, storyId, personId).map((c) => c.name);
-  const plan = planAttack(attack, conditionsFor(names(attacker.id), own), conditionsFor(names(target.id), before), targetVitals.ac, input, {
+  /** Laid down by Topple, until their own turn begins. */
+  const down = (personId: number): string[] => (stance.prone.has(personId) && !names(personId).some((n) => /^prone$/i.test(n.trim())) ? ["Prone"] : []);
+  const plan = planAttack(attack, conditionsFor([...names(attacker.id), ...down(attacker.id)], own), conditionsFor([...names(target.id), ...down(target.id)], before), targetVitals.ac, input, {
     features: sheet.features,
     targetFeatures: sheetOf(world, target.id).features,
     ...(strike.advantage ? { advantage: strike.advantage } : {}),
@@ -122,23 +138,30 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     ac: plan.ac,
     hit: thrown.hit,
     crit: thrown.crit,
-    because: [...plan.because, ...strike.hitWhy, ...thrown.notes, ...(thrown.hit ? strike.damageWhy : [])],
+    because: [...lean.better, ...lean.worse, ...plan.because.filter((b) => !(b === "Advantage, as asked." && r.advantage !== true) && !(b === "Disadvantage, as asked." && r.disadvantage !== true)), ...(barely ? [barely] : []), ...strike.hitWhy, ...thrown.notes, ...(thrown.hit ? strike.damageWhy : [])],
     damage: rolled,
-    rider: thrown.hit ? attack.rider : "",
+    rider: thrown.hit ? riderLeft(attack.rider) : "",
   };
 
   let event: BookEvent | undefined;
   let stood: Stood | undefined;
-  if (thrown.hit && rolled.length > 0) {
-    const { dealt, taken, because } = damageTaken(rolled, targetVitals);
-    const kinds = new Set(rolled.map((d) => d.kind));
+  // The weapon's mastery property, for whoever has it.
+  const swapped = canSwap(sheet) ? SWAPS.find((m) => m === r.mastery) : undefined;
+  const theirMastery = masteryOf(sheet, onSheet);
+  const mastery = theirMastery && (swapped ?? theirMastery);
+  // equipment/weapons/mastery-properties/graze: on a miss, "damage to that creature equal to the ability modifier you used".
+  const grazed = mastery === "Graze" && !thrown.hit && modifier > 0 && onSheet.damage[0] ? [{ sides: 0, kind: ownDamage[0]!.kind, plus: modifier, dice: [], total: modifier }] : [];
+  const hurt = thrown.hit ? rolled : grazed;
+  if (hurt.length > 0) {
+    const { dealt, taken, because } = damageTaken(hurt, targetVitals);
+    const kinds = new Set(hurt.map((d) => d.kind));
     event = {
       type: "damage",
       personId: target.id,
       who: target.name,
       amount: dealt,
       // Damage of more than one type has no one name; each type was taken through their defences by itself.
-      kind: kinds.size === 1 ? rolled[0]!.kind : "",
+      kind: kinds.size === 1 ? hurt[0]!.kind : "",
       taken,
       crit: thrown.crit,
       knockOut: plan.knockOut,
@@ -150,9 +173,43 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     stood = { before, after: applyEvent(before, event), max };
   }
 
+  const dealtAny = event?.type === "damage" && event.taken > 0;
+  const stands = (stood?.after ?? before).state === "up";
+  const did = mastery ? masteryDone(mastery, { hit: thrown.hit, how, dealt: dealtAny, stands, grazed: grazed.length > 0 }) : undefined;
+  if (did) made.mastery = did;
+
+  /** What the mastery came to, or nothing when it had nothing to do. Nobody who is down is pushed, sapped or toppled. */
+  function masteryDone(name: Mastery, at: { hit: boolean; how: string; dealt: boolean; stands: boolean; grazed: boolean }): MasteryDone | undefined {
+    if (name === "Graze") return at.grazed ? { name, says: `Graze: even the miss catches ${target!.name}.` } : undefined;
+    if (name === "Cleave") return at.hit && at.how === "melee" && paid.spends && !paid.spends.costs.includes("cleave") ? { name, says: "" } : undefined;
+    if (!at.hit || !at.stands || name === "Nick") return undefined;
+    if (name === "Push") return { name, says: `Push: ${target!.name} is driven 10 feet back.` };
+    if (name === "Sap") return { name, says: `Sap: ${target!.name} has Disadvantage on their next attack.` };
+    if (name === "Topple") {
+      const dc = 8 + modifier + sheet.proficiency;
+      const check = planCheck(sheetOf(world, target!.id), conditionsFor([...names(target!.id)], stood?.after ?? before), {
+        kind: "save",
+        raging: usesNow(world, storyId, target!.id)?.state.on.includes("rage") ?? false,
+        ability: "con",
+        skill: "",
+        advantage: false,
+        disadvantage: false,
+        needsSight: false,
+        needsHearing: false,
+        fearOutOfSight: false,
+      });
+      const fell = throwCheck(check, dc, () => bookDice.d20());
+      const save = { dc, dice: fell.dice, bonus: check.modifier + check.proficiency + check.extra - check.penalty, success: fell.success };
+      return { name, save, says: fell.success ? `Topple: ${target!.name} keeps their feet.` : `Topple: ${target!.name} is knocked to the ground.` };
+    }
+    if (!at.dealt) return undefined;
+    if (name === "Slow") return { name, says: `Slow: ${target!.name} has 10 feet less Speed until ${attacker!.name}'s next turn.` };
+    return { name, says: `Vex: ${attacker!.name} has Advantage on the next attack against ${target!.name}.` };
+  }
+
   // Hurt while concentrating on a spell: a saving throw to keep it, in the same line.
   const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after) : undefined;
-  const text = `${attackLine(made)}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  const text = `${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,
@@ -160,6 +217,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     bonus: plan.bonus - plan.penalty,
     total: thrown.total,
     attack: made,
+    ...paid,
     ...(event && stood ? { book: event, stood } : {}),
     ...(held ? { held } : {}),
   };
