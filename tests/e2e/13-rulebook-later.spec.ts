@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openStory } from "./helpers.ts";
+import { choose, closeOver, finished, json, openRoll, openStory } from "./helpers.ts";
 
 // What the second reading of Full against the rule book changed on the screen
 // (docs/rulebook-check.md): a spell whose saving throw comes later than the
@@ -35,7 +35,7 @@ test("the Cast panel waits with a saving throw that comes later, and Check knows
   await page.getByRole("button", { name: "Cast", exact: true }).click();
   const form = page.getByRole("form", { name: "Cast" });
   const plan = form.locator("[data-cast-plan]");
-  await field(form, "Which spell").selectOption("Sanctuary");
+  await choose(form, "Which spell", "Sanctuary");
   await expect(plan).toContainText('Its saving throw comes later, in the moment the spell names: tick "It is already cast" then.');
   await expect(plan).not.toContainText("Each target makes");
   await form.getByRole("button", { name: "Cast it" }).click();
@@ -43,24 +43,26 @@ test("the Cast panel waits with a saving throw that comes later, and Check knows
   await expect(line).toContainText("Spell. Sam Calloway casts Sanctuary");
   await expect(line).not.toContainText("Saving throw");
   // Someone strikes at whoever it protects: now it is rolled, and no slot is spent.
+  await page.getByRole("button", { name: "Cast", exact: true }).click();
+  await choose(form, "Which spell", "Sanctuary");
   await form.getByLabel("It is already cast: only roll it again").check();
   await expect(plan).toContainText("Each target makes a Wisdom saving throw against 14.");
 
   // The highest slot needs no Concentration, a lower one does.
   await form.getByLabel("It is already cast: only roll it again").uncheck();
-  await field(form, "Which spell").selectOption("Bestow Curse");
+  await choose(form, "Which spell", "Bestow Curse");
   await expect(plan).toContainText("It needs Concentration.");
   await field(form, "Spell slot").selectOption("5");
   await expect(plan).not.toContainText("Concentration");
-  await form.getByRole("button", { name: "Close" }).click();
+  await closeOver(page);
 
   // Someone lying unconscious fails a Dexterity saving throw, and the panel says so before the button is pressed.
   await json(await request.post(`/api/worlds/${worldId}/stories/${storyId}/book/hp`, { data: { personId: id("Sarah"), action: "damage", amount: 40 } }));
   await page.reload();
   await finished(page);
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   const check = page.getByRole("form", { name: "Roll a check" });
-  await field(check, "Who rolls").selectOption({ label: "Sarah" });
+  await check.getByRole("group", { name: "Who rolls" }).getByRole("button", { name: "Sarah" }).click();
   await field(check, "What kind of roll").selectOption("save");
   await field(check, "Ability").selectOption("dex");
   await expect(check.locator("[data-check-plan]")).toContainText("No roll");

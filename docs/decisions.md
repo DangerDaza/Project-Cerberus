@@ -6255,6 +6255,7 @@ and what is rolled (Dice, with the rule book's own rolls beside it, where
 they had been apart; Cast and Rest joined them when spells and resting
 arrived). The gap between two groups is twice the gap between two
 words. Nothing was renamed and nothing was removed.
+Since R90 in docs/rulebook.md, Dice and Check are one word, Roll.
 
 **O6. "Big changes", not "The world".** 2026-12-25. My choice.
 C97 named the story's page of waiting changes "The world". The tracker then

@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openSheet, openStory } from "./helpers.ts";
+import { finished, json, openRoll, openSheet, openStory } from "./helpers.ts";
 
 // The rule book: what playing the classes by hand found wanting.
 //
@@ -249,7 +249,7 @@ test("under Features a name to press is underlined and what only counts is not, 
   await uses.getByRole("button", { name: "Close" }).click();
 
   // The Check panel sends you to the People page for a sheet, where sheets are now.
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   const check = page.getByRole("form", { name: "Roll a check" });
   await expect(check).toContainText("A sheet opens from the person's own page, on the world's People page.");
   await expect(check.getByRole("link", { name: "the world's People page" })).toHaveAttribute("href", `#/world/${worldId}/people`);

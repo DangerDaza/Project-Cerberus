@@ -2066,6 +2066,36 @@ What people carry, fights with company, and ending a scene (R45, R46):
     Lifedrinker (each a choice on a hit with the pact weapon), Lessons of
     the First Ones (an Origin feat), the special forms of Pact of the
     Chain's familiar, and Gift of the Protectors.
+440. The button is called "Roll", and "Check" and "Dice" are gone from the
+    row: one word for every roll that is not an attack, a spell or a rest.
+441. The story is read once each time the screen opens, with the
+    note-taker's AI. It is a small request of its own, counted as "Which
+    roll to make" on the page for time and cost.
+442. How hard it is comes from the story too. The book leaves it to whoever
+    runs the game, so it can be changed by hand like everything else.
+443. The AI only fills the boxes in. Nothing is rolled until Roll is pressed.
+444. A choice made by hand is never written over by an answer that comes
+    late.
+445. While the narrator's own request for a roll waits, the screen says so and
+    no AI is asked.
+446. Picking another skill keeps the difficulty and drops a lean that was
+    given for the first attempt.
+447. The line the player has begun stays on the line after the roll, for them
+    to send.
+448. A die with nothing else to it is folded away at the foot of the screen.
+    In a world without the rule book it is the whole screen.
+449. Attack and Cast open on screens of their own the same way, and each
+    reads the story once as it opens. On a fight's screen, and while a fight
+    is on, whose turn it is says who acts, and nothing is read.
+450. Once anything is chosen by hand, an answer that comes after it is left
+    out whole, and nothing can be rolled or cast while the story is being
+    read and nothing has been chosen. So nothing changes under a press.
+451. A weapon or a spell the story names that is not on the sheet is not
+    filled in, and the nearest thing is not put in its place.
+452. The screen is gone once the attack is rolled or the spell is cast. A
+    second attack opens it again.
+453. A higher spell slot is filled in only where the player's own line says
+    to spend one. Otherwise it is the lowest that will do, as before.
 456. Eldritch Smite is two ticks beside an attack with the pact weapon,
     the smite and the fall, because the book has the Warlock choose both
     ("you can expend", "you can give the target the Prone condition").
@@ -5497,3 +5527,68 @@ Large, on no miss and for no other cantrip) and
 Still the player's: a familiar, Lessons of the First Ones, and leaving
 someone where they stand when a Repelling Blast hits them (picks 460, 463
 and 464).
+
+## R90. Rolling has a screen of its own, filled in from the story
+
+A check was made in a form that opened under the line, with nine boxes to
+fill in and a second form for a loose die beneath it. The owner, playing on
+a phone, asked for it to pop up from one button and to be filled in by the
+app like everything else (picks 440 to 448). No new table and no new kind of
+line.
+
+**The page that would not stay down.** The form for a loose die brought
+itself into view each time the page was drawn again, and scrolling to the
+bottom draws it again: the page sprang back up. That form is no longer on
+the page, and nothing on the new screen moves it by itself.
+
+**The screen** (`src/web/rulebook/Roll.tsx`). "Roll" under the line opens
+it. Who rolls, the eighteen skills and the six saving throws are each one
+press, with what that person adds beside each. At the foot, in sight however
+far the list is scrolled, stands the roll as it will be made, with its
+reasons, and the button that makes it. "Change it by hand" holds the boxes
+the old form had: the kind of roll, ability, skill, tool, difficulty, lean
+and what it is for. Close, Escape and a phone's Back button leave it.
+
+**Filled in by the app** (`src/server/rulebook/whichroll.ts`). As the screen
+opens, an AI is given the latest of the story as the player has read it, who
+is in the scene and the line the player has begun, and answers with the one
+roll it calls for: who, which skill or save, how hard, a tool, and whether
+something in the story helps or hinders. The answer is the same line the
+narrator writes when it asks for a roll, read by the same code, so an
+ability, skill or difficulty the book does not have is never guessed at. It
+may also say that nothing uncertain is being tried. When no answer can be
+had, the screen says why and a roll is picked by hand. What the app already
+knew, it still counts itself: the sheet's numbers, conditions, armour.
+
+Tested by `tests/unit/rulebook-whichroll.test.ts` (what is asked, how an
+answer is read, that nobody outside the scene is named to it, the refusals
+and the count) and `tests/e2e/40-roll-screen.spec.ts` (filled in and rolled
+with one press, another skill, no roll called for, nothing readable, and on a
+phone scrolling to the end and staying there, with everything big enough for
+a finger).
+
+Tried with the stand-in only. A real AI has not been asked yet, so how well
+it chooses the skill and the difficulty is not known.
+
+**Attack and Cast** (picks 449 to 453; Full worlds only). Both words under
+the line open a screen like it (`src/web/rulebook/Attack.tsx`, `Cast.tsx`,
+and what they share in `Filled.tsx`). Who acts, whom it is for and with what
+are each one press, a weapon with its numbers beside it. Cover, distance and
+what helps are folded on Attack, and the list of spells folds away on Cast
+once the story has said which it is. The reasons stand in the page and the
+foot keeps to who, what and the numbers, so it leaves a phone its screen. A
+fight's own screen has the same forms where it had them, with nothing read.
+
+The AI is handed who is there and what is on their sheets, both of which the
+player has on the same screen (`src/server/rulebook/whichblow.ts`), and
+answers with one `<attack>` or `<cast>` line. Code holds it to those lists.
+
+Tested by `tests/unit/rulebook-whichblow.test.ts` (how an answer is held to
+who is there and what they have, what is asked, that nothing is rolled or
+spent, the count) and `tests/e2e/41-attack-cast-screens.spec.ts` (both filled
+in and made with one press, nothing to fill in, nothing readable, a late
+answer left out, and both on a phone). With the stand-in only: a real AI has
+not been asked for either.
+
+Still under the line, and next to move to screens of their own: Hit Points,
+Fight (before one begins), Rest, Features, Belongings and Experience.

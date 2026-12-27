@@ -26,6 +26,7 @@
 //   POST   /api/worlds/:world/stories/:story/goods/gather   after a fight, half of what someone shot in it comes back: { personId }
 //   POST   /api/worlds/:world/stories/:story/goods/offers/:id   whether what the narrator says changed hands did: { yes }
 //   POST   /api/worlds/:world/stories/:story/check     roll a check or a saving throw
+//   POST   /api/worlds/:world/stories/:story/check/which   ask the AI which roll the story calls for; nothing is rolled
 //   POST   /api/worlds/:world/stories/:story/check/asks/:id/skip   wave away a roll the narrator asked for
 //
 // Playing by the book the Full way (src/server/rulebook/full.ts). Refused
@@ -33,6 +34,8 @@
 //
 //   POST   /api/worlds/:world/stories/:story/book/hp       damage, healing, a Death Saving Throw ...: { personId, action, amount, kind, crit, knockOut }
 //   POST   /api/worlds/:world/stories/:story/book/cast     a spell is cast, rolled again, or let go: { personId, spell, slot, targets, ritual, plain, again, stop }
+//   POST   /api/worlds/:world/stories/:story/book/attack/which   ask the AI which attack the story calls for; nothing is rolled
+//   POST   /api/worlds/:world/stories/:story/book/cast/which     ask the AI which spell the story calls for; nothing is spent
 //   POST   /api/worlds/:world/stories/:story/book/rest     a Short Rest or a Long Rest is taken: { kind, people: [{ personId, dice }] }
 //   POST   /api/worlds/:world/stories/:story/book/opponents  people made from the book's stat blocks, brought into the scene and into a fight that is on: { list: [{ id, count }] }
 //   POST   /api/worlds/:world/stories/:story/book/opponents/fill  one request to an AI: which stat blocks the latest of the story calls for, and how many. Brings nobody in.
@@ -66,6 +69,8 @@ import { fightDo } from "./fight.ts";
 import { finishFight, talkInFight } from "./fightask.ts";
 import { tellInFight } from "./tell.ts";
 import { fillOpponents } from "./filling.ts";
+import { whichAttack, whichCast } from "./whichblow.ts";
+import { whichRoll } from "./whichroll.ts";
 import { answerGoods, changeGoods, gatherShots, goodsOf, setGoods } from "./goods.ts";
 import { bringOpponents } from "./opponents.ts";
 import { takeRest } from "./rest.ts";
@@ -382,6 +387,21 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     hono.post(`${base}/book/opponents/fill`, async (c) => {
       const w = world(c);
       return c.json(await fillOpponents(app, play, w, story(c, w), book(), c.req.raw.signal));
+    });
+
+    hono.post(`${base}/check/which`, async (c) => {
+      const w = world(c);
+      return c.json(await whichRoll(app, play, w, story(c, w), await body(c), c.req.raw.signal));
+    });
+
+    hono.post(`${base}/book/attack/which`, async (c) => {
+      const w = world(c);
+      return c.json(await whichAttack(app, play, w, story(c, w), await body(c), c.req.raw.signal));
+    });
+
+    hono.post(`${base}/book/cast/which`, async (c) => {
+      const w = world(c);
+      return c.json(await whichCast(app, play, w, story(c, w), await body(c), c.req.raw.signal));
     });
   }
 

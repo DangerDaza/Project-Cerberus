@@ -19,7 +19,7 @@ import { Memory } from "../screens/Memory.tsx";
 import { askWords, Quests } from "../screens/Quests.tsx";
 import { Settings } from "../screens/Settings.tsx";
 import { Button, Loading, Notice } from "../ui.tsx";
-import { CheckAskCard, CheckForm, RulebookContext } from "../rulebook/Check.tsx";
+import { CheckAskCard, RulebookContext } from "../rulebook/Check.tsx";
 import { AttackForm } from "../rulebook/Attack.tsx";
 import { CastForm } from "../rulebook/Cast.tsx";
 import { FightCalled, FightForm, FightNow } from "../rulebook/Fight.tsx";
@@ -35,6 +35,8 @@ import { HitPointsForm, OwnHitPoints } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { below, glides, isAway } from "./away.ts";
 import { Composer, type Draft } from "./Composer.tsx";
+import { OverStory } from "../rulebook/Filled.tsx";
+import { RollScreen } from "../rulebook/Roll.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
 import { LeftOffLines } from "./LeftOff.tsx";
 import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
@@ -55,16 +57,16 @@ const EMPTY: Draft = { text: "", note: "" };
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
+/** What opens on a screen of its own over the story. */
+type Over = "roll" | "attack" | "cast";
+
 /** The parts of the rule book that open under the line. */
-type BookPart = "check" | "attack" | "cast" | "hp" | "fight" | "rest" | "features" | "goods" | "experience";
+type BookPart = "hp" | "fight" | "rest" | "features" | "goods" | "experience";
 
 /** Which of them a world has: Hit Points and all that goes with them only when it is played the Full way. */
 function partsOf(book: RulebookPlay): { id: BookPart; word: string }[] {
   const full = book.standing !== undefined;
   const all: [BookPart, string, boolean][] = [
-    ["check", "Check", true],
-    ["attack", "Attack", full],
-    ["cast", "Cast", full],
     ["hp", "Hit Points", full],
     ["fight", "Fight", full],
     ["rest", "Rest", full],
@@ -103,6 +105,9 @@ export function Play({
   /** Which part of the rule book is open under the line. One at a time, and only ever in a world played by it. */
   const [part, setPart] = useState<BookPart | null>(null);
   const closePart = useCallback(() => setPart(null), []);
+  /** Which screen lies over the story: the one a roll, an attack or a spell is made on. */
+  const [over, setOver] = useState<Over | null>(null);
+  const closeOver = useCallback(() => setOver(null), []);
   const [ending, setEnding] = useState(false);
   /** Whether the list of tellings that were left is open under the line. */
   const [telling, setTelling] = useState(false);
@@ -199,6 +204,7 @@ export function Play({
     wasFighting.current = fighting;
     if (fighting && was === false && section === null) {
       setPart(null);
+      setOver(null);
       go(href.story(worldId, storyId, "fight"));
     }
     // At the fight's address with none on: it is over, or there never was one.
@@ -235,6 +241,7 @@ export function Play({
   useEffect(() => {
     if (busy) setSought(null);
     if (busy) setOwed(0);
+    if (busy) setOver(null);
   }, [busy]);
 
   /**
@@ -586,15 +593,24 @@ export function Play({
             busy={busy}
             onSend={send}
             onStop={play.stop}
-            onRoll={(label, sides, bonus) => {
-              stick.current = true;
-              return act(() => api.dice(worldId, storyId, label, sides, bonus));
-            }}
             onIdeas={app.ideas ? async () => (await api.ideas(worldId, storyId)).ideas : undefined}
             playerName={playerName}
             rolls={
-              book &&
-              partsOf(book).map(({ id, word }) => (
+              <>
+                <Button look="quiet" small aria-haspopup="dialog" onClick={() => setOver("roll")} disabled={busy}>
+                  Roll
+                </Button>
+                {book?.standing && (
+                  <>
+                    <Button look="quiet" small aria-haspopup="dialog" onClick={() => setOver("attack")} disabled={busy}>
+                      Attack
+                    </Button>
+                    <Button look="quiet" small aria-haspopup="dialog" onClick={() => setOver("cast")} disabled={busy}>
+                      Cast
+                    </Button>
+                  </>
+                )}
+                {book && partsOf(book).map(({ id, word }) => (
                 <Button
                   key={id}
                   look="quiet"
@@ -608,7 +624,8 @@ export function Play({
                 >
                   {word}
                 </Button>
-              ))
+              ))}
+              </>
             }
           >
             {canAct && lastNarrator && lastNarrator.variant?.status !== "failed" && (
@@ -711,26 +728,6 @@ export function Play({
               }}
             />
           )}
-          {book?.standing && part === "cast" && !busy && (
-            <CastForm
-              book={book}
-              onClose={closePart}
-              onCast={(input) => {
-                stick.current = true;
-                return act(() => api.bookCast(worldId, storyId, input));
-              }}
-            />
-          )}
-          {book?.standing && part === "attack" && !busy && (
-            <AttackForm
-              book={book}
-              onClose={closePart}
-              onAttack={(input) => {
-                stick.current = true;
-                return act(() => api.bookAttack(worldId, storyId, input));
-              }}
-            />
-          )}
           {book?.standing && part === "hp" && !busy && (
             <HitPointsForm
               book={book}
@@ -738,17 +735,6 @@ export function Play({
               onChange={(input) => {
                 stick.current = true;
                 return act(() => api.bookHp(worldId, storyId, input));
-              }}
-            />
-          )}
-          {book && part === "check" && !busy && (
-            <CheckForm
-              state={state}
-              book={book}
-              onClose={closePart}
-              onRoll={(input) => {
-                stick.current = true;
-                return act(() => api.check(worldId, storyId, input));
               }}
             />
           )}
@@ -776,8 +762,51 @@ export function Play({
           {!comfort.way && <span className="key">Tab</span>}
           <span>everything else</span>
         </a>
-        {toasts}
+        {!over && toasts}
         {newFaceForm}
+        {over === "roll" && !busy && (
+          <RollScreen
+            state={state}
+            book={book}
+            onWhich={() => api.whichRoll(worldId, storyId, draft.text)}
+            onRoll={(input) => {
+              stick.current = true;
+              return act(() => api.check(worldId, storyId, input));
+            }}
+            onDice={(label, sides, bonus) => {
+              stick.current = true;
+              return act(() => api.dice(worldId, storyId, label, sides, bonus));
+            }}
+            onClose={closeOver}
+            notices={toasts}
+          />
+        )}
+        {book?.standing && over === "attack" && !busy && (
+          <OverStory title="Attack" onClose={closeOver} notices={toasts}>
+            <AttackForm
+              book={book}
+              over={{ onWhich: () => api.whichAttack(worldId, storyId, draft.text) }}
+              onClose={closeOver}
+              onAttack={(input) => {
+                stick.current = true;
+                return act(() => api.bookAttack(worldId, storyId, input));
+              }}
+            />
+          </OverStory>
+        )}
+        {book?.standing && over === "cast" && !busy && (
+          <OverStory title="Cast" onClose={closeOver} notices={toasts}>
+            <CastForm
+              book={book}
+              over={{ onWhich: () => api.whichCast(worldId, storyId, draft.text) }}
+              onClose={closeOver}
+              onCast={(input) => {
+                stick.current = true;
+                return act(() => api.bookCast(worldId, storyId, input));
+              }}
+            />
+          </OverStory>
+        )}
         {ending && <EndScene state={state} onClose={() => setEnding(false)} onEnd={sceneActions.endScene} />}
       </div>
       </RulebookContext.Provider>
