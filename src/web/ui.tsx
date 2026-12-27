@@ -1,8 +1,9 @@
 // The small pieces every screen is built from. There are no icons, no boxes
 // and no colour here: a thing you can do is a word, and a list is its lines.
 
-import { Children, Fragment, isValidElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import { cx } from "./lib.ts";
+import { shownNumber, typedNumber } from "./number.ts";
 
 // ---- buttons -----------------------------------------------------------------
 
@@ -116,6 +117,52 @@ export function Field({
       {children}
       {hint && <span className="field-hint">{hint}</span>}
     </label>
+  );
+}
+
+/**
+ * A whole number you can type, for a number the screen always holds. What is
+ * typed is kept as typed while it is being typed, so the box can be emptied on
+ * the way to another number. Until a real one is typed the number it stood at
+ * holds, and leaving the box puts that number back in it.
+ */
+export function NumberInput({
+  value,
+  min,
+  max,
+  onChange,
+  onBlur,
+  ...rest
+}: {
+  value: number;
+  min: number;
+  max: number;
+  onChange: (value: number) => void;
+} & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "min" | "max" | "onChange" | "type">) {
+  const [text, setText] = useState(String(value));
+  // Another number arrived from outside (a limit, a button): show that one.
+  useEffect(() => {
+    setText((was) => shownNumber(was, value));
+  }, [value]);
+
+  return (
+    <input
+      step={1}
+      {...rest}
+      type="number"
+      min={min}
+      max={max}
+      value={text}
+      onChange={(e) => {
+        const typed = typedNumber(e.target.value, min, max);
+        setText(typed.text);
+        if (typed.value !== null && typed.value !== value) onChange(typed.value);
+      }}
+      onBlur={(e) => {
+        setText(String(value));
+        onBlur?.(e);
+      }}
+    />
   );
 }
 

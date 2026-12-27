@@ -16,7 +16,7 @@ import {
 } from "../../shared/rulebook-encounter.ts";
 import type { RuleHit } from "../../shared/rulebook.ts";
 import { api, messageOf } from "../api.ts";
-import { Button, Field, Notice } from "../ui.tsx";
+import { Button, Field, Notice, NumberInput } from "../ui.tsx";
 
 /** How hard the fight is by the book, in words, with what the book warns of and who was left out of the sums. */
 export function EncounterLine({ withYou, againstYou }: { withYou: readonly Sided[]; againstYou: readonly Sided[] }) {
@@ -192,15 +192,7 @@ export function Opponents({
                     {p.challenge ? `Challenge ${p.challenge.rating}, ${p.challenge.xp.toLocaleString("en-US")} XP each` : "no Challenge Rating in the book"}
                   </span>
                 </span>
-                <input
-                  type="number"
-                  aria-label={`How many of ${p.name}`}
-                  value={p.count}
-                  min={1}
-                  max={OPPONENTS_MOST}
-                  step={1}
-                  onChange={(e) => setCount(p.id, Number(e.target.value))}
-                />
+                <NumberInput aria-label={`How many of ${p.name}`} value={p.count} min={1} max={Math.max(1, OPPONENTS_MOST - (total - p.count))} onChange={(n) => setCount(p.id, n)} />
                 <Button look="quiet" small aria-label={`Leave ${p.name} out`} onClick={() => setPicked((list) => list.filter((x) => x.id !== p.id))}>
                   Leave out
                 </Button>

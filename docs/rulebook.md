@@ -2261,3 +2261,30 @@ Not done: the other boxes that still use the browser's own suggestions hold
 a world's own place and area names (on the World, Moves and Days pages).
 Those are a world's short lists, not hundreds of names, and are left as they
 are.
+
+## R48. A number box can be emptied
+
+On a phone the count beside an opponent from the rule book could not be
+changed: taking the 1 out put the 1 straight back, so another number could
+not be typed in its place. The owner sent a picture of it. The cause was the
+same in every box whose number the screen held as a number: an empty box was
+read as "no number", turned into the lowest one allowed, and written back
+into the box.
+
+`NumberInput` in `src/web/ui.tsx` is one box for all of them. It keeps what
+is typed as typed, so it can stand empty on the way to another number. Only a
+whole number inside the box's limits is handed on (`typedNumber` in
+`src/web/number.ts`); until one is typed, the number it stood at holds, and
+leaving the box puts that number back in it. A number above the highest
+allowed comes down to it at once, as before.
+
+It is used for the count of an opponent, a caster's level, the nine spell
+slot boxes, Pact Magic slots and their level, the XP an opponent is worth,
+and outside the rule book for a plot step's days and the messages a pretend
+player writes in each scene. The boxes that already held their text (a
+sheet's scores and vitals, the lorebooks' numbers, the AI settings) were
+right and are left alone.
+
+A box for a number the screen always holds is this one from now on. Its
+tests press keys one at a time, since filling a box in one go never showed
+the fault.

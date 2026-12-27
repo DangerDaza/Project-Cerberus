@@ -63,7 +63,7 @@ import { BACK_WORDS, WAY_WORDS, classStateOf, countWords, featuresAt, resourcesO
 import type { Person, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href } from "../App.tsx";
-import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
+import { Button, Field, Loading, Modal, Notice, NumberInput } from "../ui.tsx";
 import { SheetAttacks } from "./Attack.tsx";
 import { SheetCasting } from "./Cast.tsx";
 import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
@@ -1213,14 +1213,7 @@ export function SheetForm({
               </Field>
               {challenge && (
                 <Field label="XP they are worth">
-                  <input
-                    type="number"
-                    value={challenge.xp}
-                    onChange={(e) => setChallenge({ rating: challenge.rating, xp: Math.max(0, Math.round(Number(e.target.value)) || 0) })}
-                    min={0}
-                    max={XP_MOST}
-                    step={1}
-                  />
+                  <NumberInput value={challenge.xp} min={0} max={XP_MOST} onChange={(xp) => setChallenge({ rating: challenge.rating, xp })} />
                 </Field>
               )}
             </div>
