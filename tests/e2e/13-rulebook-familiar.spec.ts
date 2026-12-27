@@ -99,6 +99,12 @@ test("on a phone a Druid calls a Wild Companion from under Features, and nothing
   await expect(companion.locator("[data-use-says]")).toContainText("The familiar is Fey, and is gone after a Long Rest.");
   // The other way to pay for it has a button of its own.
   await expect(page.locator('[data-action="wild-companion-slot"]')).toContainText("Wild Companion, for a spell slot");
+  // Its long button stands under the words at the foot, which stay readable and leave the phone its screen.
+  await page.locator('[data-action="wild-companion-slot"] .use-name').tap();
+  const foot = page.getByRole("dialog").locator(".roll-now");
+  await expect(foot).toContainText("Wild Companion, for a spell slot");
+  expect((await foot.boundingBox())!.height).toBeLessThan(230);
+  await companion.locator(".use-name").tap();
   await companion.locator("[data-use-choice]").selectOption({ label: "Cat" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   // Over the story the button that uses it is at the foot of the screen, and the screen is gone once it is pressed.
