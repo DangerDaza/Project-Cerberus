@@ -1842,7 +1842,17 @@ and a save that changes more is refused with the reason. Between levels the
 same questions are on the sheet under "Choices of the class": a place that
 is still open is filled there at any time, and a choice a rest lets change
 is changed there once the rest is finished, with what it puts on the sheet
-(a land's spells) following it. A sheet keeps the
+(a land's spells) following it. A Warlock's pacts are questions of the
+same kind. Pact of the Blade asks which Simple or Martial Melee weapon is
+the pact weapon and whether it deals its own damage type or Necrotic,
+Psychic or Radiant: the app writes its attack with their Proficiency Bonus
+and with Charisma where that is the better score, only that weapon is
+struck with Charisma or has Thirsting Blade's second attack, and both
+answers change at any time. Pact of the Tome asks for the three cantrips
+and the two level 1 rituals of the Book of Shadows, from any class's list:
+they are always prepared, and are chosen again after a Short or a Long
+Rest. Eldritch Mind's Advantage is given to the saving throw the app rolls
+to keep Concentration. A sheet keeps the
 armour and Shield someone wears, and the app counts what they cost: armour
 whose line in the table says so gives Disadvantage on Dexterity (Stealth)
 checks, armour worn without training gives Disadvantage on every roll made

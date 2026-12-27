@@ -947,7 +947,8 @@ Fully playable classes (R38 to R42):
     instead" is ticked. They come back with a Long Rest.
 85. An invocation that gives a spell puts the spell on the sheet, cast
     without a slot. Every other invocation is words on the sheet. Pact of
-    the Blade's weapon and Pact of the Tome's spells are added by hand.
+    the Blade's weapon and Pact of the Tome's spells were added by hand;
+    since R87 the steps ask for them.
 86. What a class adds to a hit is a tick on the Attack panel, because each
     turns on something the app cannot see (an ally beside the target for
     Sneak Attack). Only the two that follow from something switched on start
@@ -1890,7 +1891,9 @@ What people carry, fights with company, and ending a scene (R45, R46):
     the class's own number and one more for an Acolyte or a Sage (their
     Magic Initiate's level 1 spell), two more for a Warlock with Pact of
     the Tome and one more with Lessons of the First Ones, since those are
-    written on the sheet by hand as spells cast with a spell slot.
+    written on the sheet by hand as spells cast with a spell slot. (Since
+    R87 the Tome's two are asked for in the steps, and the room for them
+    ends once they are answered there: pick 438.)
 389. Cantrips are not counted. A feat's and a Book of Shadows' cantrips
     stand beside the class's own, and a cantrip cannot be written as cast
     at will, so a count could refuse what the book gives with no way out.
@@ -2006,6 +2009,38 @@ What people carry, fights with company, and ending a scene (R45, R46):
 432. Not in this piece: a word in the story when a rest ends that a
     choice can now change, and changing one from the story's own page.
     The sheet is where it is done.
+433. A Warlock's pact weapon is an answer on the sheet, not a Bonus Action
+    in a fight: the app keeps no word of what is in a hand, so conjuring
+    it takes nothing of a turn. Since a Bonus Action conjures another, the
+    answer changes at any time, and is held to no level and no rest.
+434. The damage a pact weapon deals is one answer on the sheet, not a
+    question with every attack. The book lets it be chosen "whenever you
+    attack", so the answer too changes at any time, and the attack deals
+    that type until it is changed.
+435. A pact weapon's attack is written with their Proficiency Bonus, and
+    with Charisma where it is higher than the Strength or Dexterity the
+    weapon would use ("you can use"). Only that weapon is struck with
+    Charisma and has Thirsting Blade's attacks. A sheet with Pact of the
+    Blade that names no weapon, as one saved before R87, keeps having any
+    weapon count, except that a Ranged one no longer does: a pact weapon
+    is a Melee weapon. A magic weapon they bond with is the weapon of its
+    kind to the app ("Longsword +1" is a Longsword).
+436. The cantrips and rituals of a Book of Shadows are one choice: all of
+    them can be chosen again once a Short or a Long Rest is finished, and
+    none before. A place that is still open is filled at any time.
+437. "They must be spells you don't already have prepared" refuses
+    nothing. A spell chosen for the book that is also among the Warlock's
+    own is the book's, and the place among their own opens again, as with
+    every spell a class always has prepared.
+438. The room for two more prepared spells that pick 388 gave a Warlock
+    with Pact of the Tome lasts until the book's rituals are answered in
+    the steps. A sheet that wrote them by hand keeps them, and is never
+    refused for holding what it holds.
+439. Eldritch Mind's Advantage goes on the throw the app rolls when they
+    are hurt while they concentrate. Not in this piece: Eldritch Smite and
+    Lifedrinker (each a choice on a hit with the pact weapon), Lessons of
+    the First Ones (an Origin feat), the special forms of Pact of the
+    Chain's familiar, and Gift of the Protectors.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -4485,7 +4520,7 @@ Cast panel, True Strike beside an attack).
 
 Still the player's: Shield as a Reaction to Magic Missile (pick 262);
 Hunter's Mark's Advantage "to find it" (pick 266); Repelling Blast's push
-and anything else that needs a map; Pact of the Blade; Divine Favor and
+and anything else that needs a map; Pact of the Blade (R87 since); Divine Favor and
 Shillelagh outside a fight (pick 270); and the spells of these levels that
 change the story and not a roll, which the narrator is given in their own
 words as before.
@@ -5185,3 +5220,74 @@ and the fold on a phone).
 
 Still the player's: a word in the story when a rest ends that a choice
 can change (pick 432).
+
+## R87. A Warlock's pacts, and Eldritch Mind
+
+Three invocations a Warlock can take at level 1 ended in a line for the
+player: Pact of the Blade ("Write its attack on the sheet with their
+Charisma modifier"), Pact of the Tome ("Add those spells to the sheet by
+hand") and Eldritch Mind ("Tick Advantage when that throw is theirs to
+roll"). The owner: "we start with the rules as rigid as possible then make
+them lose not the other way around". The app does all three now (picks 433
+to 439). Full worlds only; no new table and no new kind of line.
+
+**Eldritch Mind** (`holdCheck` in `src/server/rulebook/hold.ts`). "You
+have Advantage on Constitution saving throws that you make to maintain
+Concentration." When a Warlock who has it is hurt while they concentrate,
+the saving throw the app rolls is rolled twice and the higher die is kept,
+and the line says "Eldritch Mind: Advantage on a Constitution saving throw
+to keep Concentration." Disadvantage from something else cancels it, as
+with every roll.
+
+**Pact of the Blade** (`pactAttack` in `src/shared/rulebook-attack.ts`,
+`isPactWeapon` in `src/shared/rulebook-mastery.ts`). "As a Bonus Action,
+you can conjure a pact weapon in your hand—a Simple or Martial Melee
+weapon of your choice with which you bond". With the invocation ticked the
+steps ask two things more: the pact weapon, from every Melee weapon of the
+Weapons table, and the damage it deals. "Until the bond ends, you have
+proficiency with the weapon", so its attack has their Proficiency Bonus
+though a Warlock's own training ends at Simple weapons. "Whenever you
+attack with the bonded weapon, you can use your Charisma modifier for the
+attack and damage rolls instead of using Strength or Dexterity; and you
+can cause the weapon to deal Necrotic, Psychic, or Radiant damage or its
+normal damage type": the attack is written with Charisma where that is the
+higher, in the type chosen, and says so ("Pact weapon, made with their
+Charisma, dealing Radiant damage."). A weapon of the starting equipment
+that is chosen as the pact weapon is written once, as the pact's. In play
+only that weapon counts as made with Charisma (for what a mastery, an
+off-hand blow or True Strike reads of the modifier) and only it has
+Thirsting Blade's second attack and Devouring Blade's third. Both answers
+change at any time (picks 433 and 434).
+
+**Pact of the Tome** (`classPicks` and `alwaysPrepared` in
+`src/shared/rulebook-picks.ts`). "When the book appears, choose three
+cantrips, and choose two level 1 spells that have the Ritual tag. The
+spells can be from any class’s spell list". With the invocation ticked the
+steps ask for both: every cantrip of the book is offered, and every level 1
+spell with the Ritual tag. "While the book is on your person, you have the
+chosen spells prepared, and they function as Warlock spells for you": they
+are put among their spells as always prepared, cast with their Charisma,
+and count against neither the cantrips nor the prepared spells of the
+Warlock's table. The book is conjured "at the end of a Short or Long
+Rest", so R85 holds the two questions together to that: saved, they stay
+until a rest of either kind is finished, and then every one can be chosen
+again ("Pact of the Tome is chosen again when they finish a Short or a
+Long Rest, and they have finished none since it was last chosen. Fire
+Bolt, Identify and Detect Magic stay until then."). The sheet's "Choices
+of the class" (R86) is where it is done between levels.
+
+Held against the book by `tests/unit/rulebook-pacts.test.ts` (each
+sentence quoted here; the questions and their options; the attack the
+steps write, with Charisma, with Strength where that is higher, and for a
+weapon they already carry; the book's spells always prepared; both changed
+on a saved sheet; which weapon counts in play; and in a story Eldritch
+Mind's two dice, the book held until a Short Rest, an open book filled at
+any time, and the pact weapon changed freely) and
+`tests/e2e/13-rulebook-pacts.spec.ts` (a Warlock made in the steps with
+both pacts, the book's spells and the weapon's attack on the saved sheet,
+and the fold between levels).
+
+Still the player's: Eldritch Smite, Lifedrinker, Lessons of the First
+Ones, the special forms of Pact of the Chain's familiar and Gift of the
+Protectors (pick 439); and conjuring the weapon as a Bonus Action in a
+fight (pick 433).
