@@ -196,6 +196,15 @@ export function checkSheet(raw: unknown): Sheet {
         if (!entry) throw new UserError(`"${spell.name}" is not a spell of the rule book.`);
         spell.name = entry.name;
       }
+      // classes/wizard/wizard-class-features/level-1-spellcasting: "The book contains the level 1+ spells you know."
+      if (read.casting.spellbook) {
+        read.casting.spellbook = read.casting.spellbook.map((name) => {
+          const entry = spellNamed(name);
+          if (!entry) throw new UserError(`"${name}" is not a spell of the rule book.`);
+          if (entry.level < 1) throw new UserError(`${entry.name} is a cantrip, and a spellbook holds spells of level 1 or higher.`);
+          return entry.name;
+        });
+      }
       sheet.casting = read.casting;
     }
   }

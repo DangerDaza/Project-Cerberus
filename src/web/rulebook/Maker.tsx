@@ -26,6 +26,7 @@ import { characterOf, openWith, type Taken } from "../../shared/rulebook-levels.
 import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, toolOf, type SkillId, type ToolId } from "../../shared/rulebook-play.ts";
 import type { SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import { spellFacts } from "../../shared/rulebook-spells.ts";
+import { BOOK_RECOMMENDED, bookProblem, bookSize, bookWords } from "../../shared/rulebook-spellbook.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice } from "../ui.tsx";
 import type { OwnSubclass, Path } from "../../shared/rulebook-subclass.ts";
@@ -494,7 +495,7 @@ function Steps({ cls, level, background, species, full, subclasses, book, onTake
       {full && plan.spells && (
         <section className="maker-step" data-maker-step="spells">
           <h4 className="maker-head">{++step}. Spells</h4>
-          <SpellPicks spells={plan.spells} choices={choices} set={set} cantrips={made.cantrips} always={made.always} />
+          <SpellPicks spells={plan.spells} choices={choices} set={set} cantrips={made.cantrips} always={made.always} level={plan.level} evoker={plan.subclass !== null && choices.subclass} />
         </section>
       )}
 
@@ -552,56 +553,81 @@ function Steps({ cls, level, background, species, full, subclasses, book, onTake
   );
 }
 
-/** A caster's cantrips and prepared spells, ticked from the class's own list. Shared by the steps and by going up a level. */
+/**
+ * A caster's cantrips and prepared spells, ticked from the class's own list. Shared by the steps and by going up a level.
+ * A Wizard's spellbook is chosen first, and their prepared spells are offered from it alone.
+ */
 export function SpellPicks({
   spells: asked,
   choices,
   set,
   cantrips: cantripCount,
   always = [],
+  level = 1,
+  evoker = false,
 }: {
   spells: NonNullable<MakerPlan["spells"]>;
-  choices: Pick<MakerChoices, "cantrips" | "spells">;
+  choices: Pick<MakerChoices, "cantrips" | "spells" | "spellbook">;
   set: (patch: Partial<MakerChoices>) => void;
   /** How many cantrips they choose, when a choice of the class gives one more than its table. */
   cantrips?: number;
   /** The spells they always have prepared: shown as theirs, and not offered again. */
   always?: readonly AlwaysSpell[];
+  /** Their level in the class, for what a Wizard's spellbook holds by then. */
+  level?: number;
+  /** A Wizard whose subclass is the book's Evoker: Evocation Savant adds spells to the book for free. */
+  evoker?: boolean;
 }) {
   const theirs = (name: string): boolean => always.some((a) => a.name.toLowerCase() === name.toLowerCase());
   const spells = { ...asked, cantrips: cantripCount ?? asked.cantrips, list: asked.list.filter((s) => !theirs(s.name)) };
-  // The one spell whose own words are open, right under its row.
+  // The one spell whose own words are open, right under its row. A spell of the book has a row in two lists.
   const [reading, setReading] = useState("");
   /** One spell to choose: its box and name, its heading in a line, and the way to what it does. */
-  const row = (s: SpellEntry, on: boolean, full: boolean, change: (on: boolean) => void) => (
-    <Fragment key={s.id}>
-      <div className="spell-pick">
-        <label className="pick">
-          <input type="checkbox" checked={on} disabled={!on && full} onChange={(e) => change(e.target.checked)} data-maker-spell={s.name} />
-          <span className="pick-name">{s.name}</span>
-        </label>
-        <div className="spell-more">
-          <span className="fine" data-spell-facts={s.name}>
-            {spellFacts(s)}
-          </span>{" "}
-          <Button small aria-expanded={reading === s.id} onClick={() => setReading(reading === s.id ? "" : s.id)} data-spell-read={s.name}>
-            What it does
-          </Button>
+  const row = (s: SpellEntry, on: boolean, full: boolean, change: (on: boolean) => void, list: "spell" | "book" = "spell") => {
+    const key = `${list}:${s.id}`;
+    return (
+      <Fragment key={s.id}>
+        <div className="spell-pick">
+          <label className="pick">
+            <input type="checkbox" checked={on} disabled={!on && full} onChange={(e) => change(e.target.checked)} {...(list === "book" ? { "data-maker-book": s.name } : { "data-maker-spell": s.name })} />
+            <span className="pick-name">{s.name}</span>
+          </label>
+          <div className="spell-more">
+            <span className="fine" data-spell-facts={s.name}>
+              {spellFacts(s)}
+            </span>{" "}
+            <Button small aria-expanded={reading === key} onClick={() => setReading(reading === key ? "" : key)} data-spell-read={s.name}>
+              What it does
+            </Button>
+          </div>
         </div>
-      </div>
-      {reading === s.id && <SpellWords spell={s} onClose={() => setReading("")} />}
-    </Fragment>
-  );
+        {reading === key && <SpellWords spell={s} onClose={() => setReading("")} />}
+      </Fragment>
+    );
+  };
   // Which spell levels are unfolded. A long list stays folded until asked for; level 1 starts open.
   const [unfolded, setUnfolded] = useState<number[]>([1]);
+  const [bookUnfolded, setBookUnfolded] = useState<number[]>([1]);
   const toggle = <T,>(list: readonly T[], item: T, on: boolean): T[] => (on ? [...list, item] : list.filter((x) => x !== item));
   const cantrips = spells.list.filter((s) => s.level === 0);
   const spellLevels = [...new Set(spells.list.filter((s) => s.level > 0).map((s) => s.level))];
+  // A Wizard's spellbook. Choices from before the app kept one start it as the spells they prepared.
+  const kept = !!spells.spellbook;
+  const inBook = kept ? (choices.spellbook ?? choices.spells) : [];
+  // A spell they always have prepared is offered for the book all the same: Spell Mastery and Signature Spells are chosen "in your spellbook".
+  const bookList = asked.list.filter((s) => s.level > 0);
+  const bookLevels = [...new Set(bookList.map((s) => s.level))];
+  const bookEntries = bookList.filter((s) => inBook.includes(s.name));
+  const bookFull = (s: SpellEntry): boolean => bookProblem([...bookEntries, s], level, evoker) !== "";
+  /** What a caster prepares from: the class's list, or for a Wizard the spells of their book. */
+  const offered = kept ? bookEntries.filter((s) => !theirs(s.name)) : spells.list.filter((s) => s.level > 0);
+  const preparedLevels = kept ? spellLevels.filter((lvl) => offered.some((s) => s.level === lvl)) : spellLevels;
   return (
     <>
       <p className="muted" data-maker-spell-rule>
         Only the class's own spells are offered, and only of a level they have spell slots for. Under each is its school, how long it takes to cast,
         how far it reaches and how long it lasts. "What it does" opens the rule book's own words for it.
+        {kept ? " A Wizard chooses the spells of their spellbook first, and prepares spells from the book." : ""}
       </p>
       {always.length > 0 && (
         <p className="maker-sum" data-maker-always>
@@ -619,13 +645,56 @@ export function SpellPicks({
           </div>
         </div>
       )}
+      {kept && (
+        <div className="field" role="group" aria-label="Spellbook">
+          <span className="field-label">Spellbook</span>
+          <span className="field-hint" data-maker-spellbook>
+            {bookEntries.length} of {bookSize(level, evoker)} chosen. The class puts in {bookWords(level, evoker)} The rule book recommends {BOOK_RECOMMENDED.slice(0, -1).join(", ")} and{" "}
+            {BOOK_RECOMMENDED.at(-1)} to start with. A spell copied into the book in the story is added on the sheet.
+          </span>
+          {bookLevels.map((lvl) => {
+            const here = bookList.filter((s) => s.level === lvl);
+            const picked = here.filter((s) => inBook.includes(s.name)).length;
+            return (
+              <details
+                key={lvl}
+                className="maker-spells"
+                open={bookUnfolded.includes(lvl)}
+                onToggle={(e) => {
+                  const now = e.currentTarget.open;
+                  setBookUnfolded((was) => (now ? [...new Set([...was, lvl])] : was.filter((x) => x !== lvl)));
+                }}
+                data-maker-book-level={lvl}
+              >
+                <summary>
+                  Level {lvl}
+                  <span className="fine"> {picked > 0 ? `${picked} in the book` : `${here.length} to choose from`}</span>
+                </summary>
+                <div className="sheet-picks">
+                  {here.map((s) =>
+                    row(
+                      s,
+                      inBook.includes(s.name),
+                      bookFull(s),
+                      // A spell taken out of the book is no longer prepared either.
+                      (on) => set({ spellbook: toggle(inBook, s.name, on), ...(on ? {} : { spells: choices.spells.filter((n) => n !== s.name) }) }),
+                      "book",
+                    ),
+                  )}
+                </div>
+              </details>
+            );
+          })}
+        </div>
+      )}
       <div className="field" role="group" aria-label="Prepared spells">
         <span className="field-label">Prepared spells</span>
         <span className="field-hint" data-maker-prepared>
-          {choices.spells.length} of {spells.prepared} chosen, of level 1{spells.maxLevel > 1 ? ` to ${spells.maxLevel}` : ""}.
+          {choices.spells.length} of {spells.prepared} chosen, of level 1{spells.maxLevel > 1 ? ` to ${spells.maxLevel}` : ""}
+          {kept ? ", from the spellbook" : ""}.{kept && offered.length === 0 ? " Choose the spellbook first: its spells are offered here." : ""}
         </span>
-        {spellLevels.map((lvl) => {
-          const here = spells.list.filter((s) => s.level === lvl);
+        {preparedLevels.map((lvl) => {
+          const here = offered.filter((s) => s.level === lvl);
           const picked = here.filter((s) => choices.spells.includes(s.name)).length;
           return (
             <details

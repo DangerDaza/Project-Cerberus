@@ -822,7 +822,7 @@ chosen without them and is one small place in the code:
 56. Spells: every class that casts is treated as picking so many cantrips
     and so many prepared spells from its own list, by the Cantrips and
     Prepared Spells columns of its Features table. A Wizard's spellbook
-    (which holds more than is prepared), a Cleric's or Druid's or Paladin's
+    (which holds more than is prepared; kept since R77), a Cleric's or Druid's or Paladin's
     always-prepared spells from a subclass, a Warlock's Eldritch Invocations
     and the spells a species or a feat adds are not there. Add them under
     Spellcasting by hand.
@@ -964,6 +964,8 @@ Fully playable classes (R38 to R42):
     book, and using them is the player's. (Since R75 the app plays the
     Beast's numbers for as long as the form lasts: picks 284 to 295.)
 90. A Wizard's spellbook is not kept: the app keeps the prepared spells.
+    (Since R77 the spellbook is kept on the sheet, and the prepared spells
+    are chosen from it: picks 306 to 319.)
 91. A casting that a feature gives without a spell slot, of a spell chosen
     at the moment (Divine Intervention, a Land Druid's Natural Recovery,
     a Wizard's Signature Spells), is a use under Features that adds one
@@ -1679,6 +1681,67 @@ What people carry, fights with company, and ending a scene (R45, R46):
     whose subclass says nothing of it is offered the same 64 as before.
 305. The spells a subclass lets a Druid cast in a form are the ones it always
     prepares and no others, below level 18. From there Beast Spells rules.
+306. The app keeps which spells are in a Wizard's spellbook, not the level
+    each went in at. It holds the whole book to what the class could have
+    put in it: no more spells than six and two for each level since, and of
+    each spell level no more than the levels since those spell slots came
+    allow. So a level 3 Wizard's book of ten holds at most two spells of
+    level 2.
+307. Evocation Savant's free spells are counted into the same book, for the
+    book's Evoker alone; a subclass of the world's own says what it gives
+    itself. "whenever you gain access to a new level of spell slots in this
+    class" is read as Wizard levels 5, 7, 9, 11, 13, 15 and 17. The free
+    spells are
+    given to the highest Evocation spells that fit, which leaves the most
+    room for the rest.
+308. A spell copied into the book in the story is added on the sheet by
+    hand, where the list takes any Wizard spell of level 1 or higher and
+    has no count. The check a Spell Scroll asks for ("the copier must
+    succeed on an Intelligence (Arcana) check with a DC equal to 10 plus the
+    spell's level") is rolled with Check, and the app does not tie the two
+    together.
+309. A book over the class's count is refused in the steps and at a new
+    level. A spell added to the book by hand stays through a new level and
+    is not counted against what the class gives.
+310. Choices and sheets from before the app kept a spellbook: the book
+    starts as the spells they prepared, and the steps say how many more the
+    class would have put in. Nothing is added by itself.
+311. A Wizard's prepared spells are offered from the book alone: in the
+    steps, at a new level, and on the sheet's own spell list, where a spell
+    cast with a spell slot that is not in the book says "Not in their
+    spellbook". A spell cast at will or so many times a day (a stat
+    block's, an item's) is not held to the book, and the server refuses no
+    sheet for it, as it refuses no sheet made by hand.
+312. A spell taken out of the book, in the steps or on the sheet, is taken
+    off the prepared spells with it.
+313. Ritual Adept: a spell of the book with the Ritual tag that is not
+    prepared is listed on Cast, marked as from the spellbook, with the
+    Ritual tick set and not to be changed. It is not among the spells of a
+    turn in a fight, since a Ritual is slow: "The Ritual version of a spell
+    takes 10 minutes longer to cast than normal." Only a Wizard reads a
+    Ritual from a book: such a list on another class's sheet gives nothing.
+314. Memorize Spell is counted as one use that the end of a Short Rest
+    fills and a Long Rest empties. It need not be used in the same breath
+    as the rest: it waits until it is used, or until a Long Rest ends. A
+    story begins with none, since no Short Rest has ended in it.
+315. Memorize Spell changes the sheet that is kept, as a new level does, so
+    the swap holds in every story of the world. Undo takes the line and the
+    use back and leaves the sheet as swapped, which the card says before it
+    is pressed.
+316. What Memorize Spell swaps out is a spell of level 1 or higher they
+    chose to prepare: not a cantrip, not a spell they always have prepared,
+    not one a species or a feat gives. What comes in is a spell of the book
+    that is not prepared and of a level they have spell slots for.
+317. Spell Mastery and Signature Spells are chosen "in your spellbook". The
+    steps offer the Wizard's list as before and refuse a choice that is not
+    in the book, in words, until it is put in.
+318. Not held to the rest yet: changing the prepared spells and replacing
+    one cantrip, each of which the book gives "Whenever you finish a Long
+    Rest". Both are still changed on the sheet at any time.
+319. A feature that says they study the spellbook (Arcane Recovery,
+    Memorize Spell) does not ask whether the book is at hand. A book lost
+    or destroyed is the story's to tell, and its spells are then taken off
+    the sheet by hand.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -2541,6 +2604,7 @@ access to all spells."
 | Hunter's Prey | Hunter | Colossus Slayer is a tick on the attack. |
 | A kind of land | Land Druid | Its spells are always prepared. |
 | Beast forms | Druid, from level 2 | As many as the Beast Shapes table gives, among the Beasts their level allows. Wild Shape offers those, and the app plays the form's stat block (R75). |
+| Spellbook | Wizard | Six level 1 spells at first and two more with each level, each of a level they had spell slots for. The prepared spells are offered from the book alone (R77). |
 
 An open choice never blocks: it is a line "still to choose", as every open
 choice of the steps is. A choice against the book does block, in words.
@@ -4375,3 +4439,71 @@ An older Cerberus refuses a file with a word it does not know, and says so.
 
 Held by `tests/unit/rulebook-subclass-joins.test.ts`, on made-up subclasses,
 and by the tests of R63 to R69.
+
+## R77. A Wizard's spellbook
+
+More of the owner's rule in R60. The app kept a Wizard's prepared spells
+and nothing else (picks 56 and 90): what the book held was for the player's
+notes, a Ritual in it was a tick with nothing behind it, and Memorize Spell
+was a line to do by hand. The spellbook is now on the sheet and the app
+plays it (picks 306 to 319). Full worlds only; no new table and no new kind
+of line.
+
+**What the class puts in it** (`src/shared/rulebook-spellbook.ts`). "The
+book contains the level 1+ spells you know. It starts with six level 1
+Wizard spells of your choice." "Whenever you gain a Wizard level after 1,
+add two Wizard spells of your choice to your spellbook. Each of these spells
+must be of a level for which you have spell slots, as shown in the Wizard
+Features table." The steps ask for the spellbook before the prepared
+spells, name the six the book recommends, and count: six at level 1, eight
+at level 2, fourteen at level 5. A book the class could not have filled is
+refused in words (pick 306). An Evoker's Evocation Savant is counted in:
+"Choose two Wizard spells from the Evocation school, each of which must be
+no higher than level 2, and add them to your spellbook for free", and
+"whenever you gain access to a new level of spell slots in this class, you
+can add one Wizard spell from the Evocation school to your spellbook for
+free" (pick 307). A new level asks for the two spells it adds and keeps
+whatever was added to the book by hand.
+
+**Prepared from the book.** "To do so, choose four spells from your
+spellbook. The chosen spells must be of a level for which you have spell
+slots." The steps, a new level and the sheet's own spell list offer a Wizard
+only the spells of their book to prepare, and a spell taken out of the book
+is no longer prepared (picks 311 and 312). The sheet has a Spellbook part
+under Spellcasting: each spell of the book with whether it is prepared,
+"Prepare", "Take out", and a list to add a spell copied in the story (pick
+308). It is kept as `casting.spellbook` on the sheet, a list of names.
+
+**Ritual Adept.** "You can cast any spell as a Ritual if that spell has the
+Ritual tag and the spell is in your spellbook. You needn't have the spell
+prepared, but you must read from the book to cast a spell in this way."
+Cast lists such a spell, marked as from the spellbook, and casts it as a
+Ritual and no other way: without the tick it is refused, and it costs no
+spell slot (pick 313).
+
+**Memorize Spell**, level 5. "Whenever you finish a Short Rest, you can
+study your spellbook and replace one of the level 1+ Wizard spells you have
+prepared for your Spellcasting feature with another level 1+ spell from the
+book." Under Features, with nothing to study until a Short Rest has ended:
+the card asks which prepared spell goes and which spell of the book takes
+its place, and the sheet is changed with the line (picks 314 to 316). The
+line keeps the two names (`swaps` on the `use`), an optional field on a
+line that exists.
+
+**Spell Mastery and Signature Spells.** "Choose a level 1 and a level 2
+spell in your spellbook that have a casting time of an action." "Choose two
+level 3 spells in your spellbook as your signature spells." A choice that
+is not in the book is refused until it is (pick 317).
+
+Held against the book by `tests/unit/rulebook-spellbook.test.ts` (every
+sentence quoted here, the count at every level against the class's table
+with and without an Evoker, books the class could and could not have
+filled, the steps, a new level, and a Ritual read from the book and
+Memorize Spell in a story) and `tests/e2e/13-rulebook-spellbook.spec.ts`
+(the book chosen in the steps and kept on the sheet, a Ritual cast from it
+on the story's page, Memorize Spell after a Short Rest, and the sheet and
+the card on a phone).
+
+Still the player's: the check a Spell Scroll asks for when a spell is copied
+from it (pick 308), and changing prepared spells and a cantrip only after a
+Long Rest (pick 318).

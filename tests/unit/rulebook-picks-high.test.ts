@@ -269,6 +269,12 @@ describe("whole characters of the later levels", () => {
     choices.subclass = true;
     change(choices);
     answered(c, level, choices);
+    // A Wizard's Spell Mastery and Signature Spells are chosen from their spellbook: the ones chosen are in it.
+    if (choices.spellbook) {
+      choices.spellbook = alwaysPrepared({ cls: c.id, level, sub: true, picks: choices.picks }, tables)
+        .filter((s) => s.from === "Spell Mastery" || s.from === "Signature Spells")
+        .map((s) => s.name);
+    }
     return { plan, choices, ...makeCharacter(c, level, null, sp ? species(sp) : null, choices, tables, { full: true }) };
   };
   const spell = (m: { sheet: { casting?: { spells: { name: string; per?: number; free?: number }[] } } }, name: string) => m.sheet.casting?.spells.find((s) => s.name === name);
