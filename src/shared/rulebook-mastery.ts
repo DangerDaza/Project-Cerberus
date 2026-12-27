@@ -69,6 +69,14 @@ export function weaponOf(attack: Pick<Attack, "name">): (typeof WEAPONS)[number]
 
 const HEAVY = ["Glaive", "Greataxe", "Greatsword", "Halberd", "Lance", "Maul", "Pike", "Heavy Crossbow", "Longbow"];
 const VERSATILE = ["Quarterstaff", "Spear", "Battleaxe", "Longsword", "Trident", "Warhammer", "War Pick"];
+/** equipment/weapons/properties/loading, by the Weapons table. A test holds this against it. */
+export const LOADING: readonly string[] = ["Light Crossbow", "Blowgun", "Hand Crossbow", "Heavy Crossbow", "Musket", "Pistol"];
+/**
+ * "You can fire only one piece of ammunition from a Loading weapon when you use an action, a Bonus Action, or a Reaction
+ * to fire it, regardless of the number of attacks you can normally make."
+ */
+export const loads = (attack: Pick<Attack, "name">): boolean => LOADING.includes(weaponOf(attack)?.name ?? "");
+
 /** Which of the properties that something may ask for the weapon of an attack has. */
 export function propertiesOf(attack: Pick<Attack, "name">): string[] {
   const name = weaponOf(attack)?.name ?? "";
