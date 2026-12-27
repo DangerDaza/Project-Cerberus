@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory, replies, say } from "./helpers.ts";
+import { closeOver, composer, finished, json, openStory, replies, say } from "./helpers.ts";
 
 // The rule book: a roll of one's own that failed is offered what can still
 // mend it the moment it fails (docs/rulebook.md R72). A Fighter's Tactical
@@ -169,7 +169,7 @@ test("in a fight a held Bardic Inspiration die is offered for a missed attack an
   await page.getByRole("button", { name: "Features", exact: true }).click();
   const uses = page.getByRole("group", { name: "Class features" });
   await expect(uses.locator('[data-bardic-held="Sam Calloway"]')).toHaveText("Sam Calloway holds a Bardic Inspiration die. A d6 from Sarah, for one roll of theirs that fails within the hour. The app offers it then.");
-  await uses.getByRole("button", { name: "Close" }).first().click();
+  await closeOver(page);
   await fight(page, (at) => at.click());
 });
 

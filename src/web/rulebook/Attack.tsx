@@ -39,7 +39,7 @@ import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { giftsLeft, strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { DIVINE_FAVOR, casterScene, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { markStrike } from "../../shared/rulebook-held.ts";
-import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
+import { propertiesOf, riderOpen, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { isAnswer, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { hitWords } from "../../shared/rulebook-hits.ts";
 import { takesWhy, wielding } from "../../shared/rulebook-wield.ts";
@@ -382,7 +382,7 @@ export function AttackForm({
             </span>
           )}
           {attack.span && <span className="fine">{attack.span[0]!.toUpperCase() + attack.span.slice(1)} </span>}
-          {attack.rider && <span className="fine">The book adds, for you to see to: {attack.rider}</span>}
+          {riderOpen(attack.rider) && <span className="fine">The book adds, for you to see to: {riderOpen(attack.rider)}</span>}
         </p>
       )}
       <div className={cx("roll-now", alone && "roll-now-still")}>
