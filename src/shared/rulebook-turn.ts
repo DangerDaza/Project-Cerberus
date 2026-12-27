@@ -9,8 +9,9 @@ import { martialArtsEnded } from "./rulebook-armor.ts";
 import { attacksATurn, classKeyOf, classStateOf } from "./rulebook-classes.ts";
 import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
-import { masteryOf, weaponOf } from "./rulebook-mastery.ts";
+import { loads, masteryOf, weaponOf } from "./rulebook-mastery.ts";
 import { holds, mostWith, readMultiattack } from "./rulebook-multiattack.ts";
+import { lastingOf, pinned, type LastingLine } from "./rulebook-lasting.ts";
 import { ownAttacks, ownBonusStrike, ownCantrip, ownWarcast } from "./rulebook-subplay.ts";
 import { turnTakers, type FightEvent } from "./rulebook-fight.ts";
 import type { Sheet } from "./rulebook-play.ts";
@@ -32,6 +33,8 @@ export interface Spends {
   costs: Cost[];
   /** On a first "attack": how many the Attack action holds. */
   attacks?: number;
+  /** This "attack" begins another Attack action, though the last one still held some: a Loading weapon shoots again only with a new one. */
+  fresh?: true;
   /** On an "attack" with a Light weapon: which, for it allows one more with a different one as a Bonus Action. */
   light?: string;
   /** On an "attack" that is part of a Multiattack: which attack it was. */
@@ -66,6 +69,8 @@ export interface TurnLeft {
   attacked: boolean;
   /** Whom they attacked last this turn, and with what. */
   last: { targetId: number; name: string } | null;
+  /** The Loading weapons shot in the Attack action that is on, by the attack's name. */
+  shot: string[];
   nick: boolean;
   horde: boolean;
   /** Who was hit this turn with a weapon that has Cleave, and with which attack; and whether the attack it gives was made. */
@@ -94,7 +99,7 @@ export interface TurnLeft {
   kept: boolean;
 }
 
-const FRESH: TurnLeft = { actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, step: false, justBonus: false, hurtBy: [], missedBy: [], late: false, kept: true };
+const FRESH: TurnLeft = { actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, shot: [], nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, step: false, justBonus: false, hurtBy: [], missedBy: [], late: false, kept: true };
 
 function spend(left: TurnLeft, s: Spends): TurnLeft {
   const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, step: s.gives?.step === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], missedBy: [], late: false };
@@ -110,10 +115,11 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
     if (cost === "cleave") now.cleaved = true;
     if (cost === "slot") now.slot = true;
     if (cost === "attack") {
-      if (now.attacks > 0) {
+      if (now.attacks > 0 && !s.fresh) {
         now.attacks -= 1;
         if (now.multi.length > 0) now.multi = [...now.multi, s.with ?? ""];
       } else {
+        now.shot = [];
         now.multi = s.with ? [s.with] : [];
         now.actions -= 1;
         now.attacks = (s.attacks ?? 1) - 1;
@@ -140,7 +146,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
   /** Whom each caster keeps Haste on. */
   const haste = new Map<number, number>();
   const takers = turnTakers();
-  for (const line of lines) {
+  for (const [at, line] of lines.entries()) {
     const a = line?.attack;
     const c = line?.cast;
     if (c?.dropped === "Haste") haste.delete(c.personId);
@@ -156,6 +162,8 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     }
     if (a?.mastery?.name === "Topple" && a.mastery.save?.success === false) down.add(a.targetId!);
     if (line?.gift?.id === "hill") down.add(line.gift.targetId);
+    for (const g of (line as LastingLine | null)?.gives ?? []) if (g.what === "prone" && !g.spell && !g.save) down.add(g.personId);
+    for (const x of (line as LastingLine | null)?.lifts ?? []) if (x.what === "prone") down.delete(x.personId);
     if (line?.spends) left.set(line.spends.personId, spend(left.get(line.spends.personId) ?? FRESH, line.spends));
     const to = line?.spends?.to;
     if (to) left.set(to.personId, spend(left.get(to.personId) ?? FRESH, { personId: to.personId, costs: [to.bonus ? "bonus" : "action"], ...(to.dash ? { dash: true } : {}), ...(to.strikes ? { gives: { strikes: to.strikes } } : {}) }));
@@ -165,6 +173,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
       left.set(who, spend(left.get(who) ?? FRESH, { personId: who, costs: ["reaction"] }));
     }
     if (a?.targetId !== undefined && a.name !== undefined && line?.spends) left.set(line.spends.personId, { ...left.get(line.spends.personId)!, last: { targetId: a.targetId, name: a.name } });
+    if (a?.name !== undefined && line?.spends?.costs.includes("attack") && loads({ name: a.name })) left.set(line.spends.personId, { ...left.get(line.spends.personId)!, shot: [...left.get(line.spends.personId)!.shot, a.name] });
     if (a?.mastery?.name === "Cleave" && line?.spends) left.set(a.personId!, { ...left.get(a.personId!)!, cleave: { targetId: a.targetId!, name: a.name! } });
     // classes/barbarian: Retaliation answers "damage from a creature that is within 5 feet of you". A blow by hand is struck from there.
     if (a?.how === "melee" && a.personId !== undefined && line?.book?.type === "damage" && (line.book.taken ?? 0) > 0) {
@@ -191,7 +200,9 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
       for (const who of begins) {
         const hurtBy = left.get(who)?.hurtBy ?? [];
         const missedBy = left.get(who)?.missedBy ?? [];
-        left.set(who, { ...FRESH, kept: (left.get(who) ?? FRESH).reaction, gotUp: down.delete(who), ...([...haste.values()].includes(who) ? { hasted: true, haste: true } : {}), hurtBy, missedBy, late: hurtBy.length + missedBy.length > 0 });
+        // Someone held stays where they are, on the ground: "If your Speed is 0, you can't right yourself."
+        const rises = down.has(who) && !pinned(lastingOf(lines.slice(0, at + 1) as (LastingLine | null)[]), who) && down.delete(who);
+        left.set(who, { ...FRESH, kept: (left.get(who) ?? FRESH).reaction, gotUp: rises, ...([...haste.values()].includes(who) ? { hasted: true, haste: true } : {}), hurtBy, missedBy, late: hurtBy.length + missedBy.length > 0 });
       }
     }
   }
@@ -231,6 +242,10 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
     if (holds(ways, [...left.multi, attack.name])) return { costs: ["attack"], with: attack.name };
     return { problem: `Their Multiattack has no ${attack.name} left in it: ${sheet.multiattack}` };
   }
+  if (left.attacks > 0 && left.shot.includes(attack.name)) {
+    if (left.actions > 0) return { costs: ["attack"], attacks: attacksWith(sheet, attack), fresh: true, ...(light ? { light: attack.name } : {}) };
+    return { problem: loadingWhy(attack.name) };
+  }
   if (left.attacks > 0) return { costs: ["attack"], ...(light ? { light: attack.name } : {}) };
   if (left.actions > 0 && holds(ways, [attack.name])) return { costs: ["attack"], attacks: mostWith(ways, attack.name), with: attack.name };
   if (left.actions > 0) return { costs: ["attack"], attacks: attacksWith(sheet, attack), ...(light ? { light: attack.name } : {}) };
@@ -243,7 +258,7 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
   // wielding a Shield" (src/shared/rulebook-armor.ts).
   const ended = bare && cls === "monk" && left.bonus ? martialArtsEnded(sheet) : "";
   if (bare && cls === "monk" && left.bonus && !ended) return { costs: ["bonus"] };
-  if (left.last && !left.horde && left.last.name === attack.name && left.last.targetId !== targetId && picksOf(sheet).includes("horde-breaker")) return { costs: ["horde"] };
+  if (left.last && !left.horde && !left.shot.includes(attack.name) && left.last.name === attack.name && left.last.targetId !== targetId && picksOf(sheet).includes("horde-breaker")) return { costs: ["horde"] };
   if (left.haste) return { costs: ["haste"] };
   // equipment/weapons/mastery-properties/cleave: "against a second creature within 5 feet of the first".
   if (left.cleave && !left.cleaved && left.cleave.name === attack.name && left.cleave.targetId !== targetId) return { costs: ["cleave"] };
@@ -259,6 +274,9 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
  */
 export const ledCost = (left: TurnLeft, holder: string): Omit<Spends, "personId"> | { problem: string } =>
   left.strikes > 0 ? { costs: ["strike"] } : { problem: `It strikes only when ${holder} tells it to, and nothing is left this turn to tell it with.` };
+
+/** Why a Loading weapon shoots no more in the same action. */
+export const loadingWhy = (name: string): string => `${name} has to be loaded again, and shoots once in an action. Attack with something else, or end the turn.`;
 
 /** Why an attack adds no ability modifier to its damage: it is the second of two Light weapons, or the one Cleave gives. Empty when it does. */
 export const barelyWhy = (s: Omit<Spends, "personId">, bothHands: boolean): string =>

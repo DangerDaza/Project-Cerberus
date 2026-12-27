@@ -111,6 +111,11 @@ export interface Given {
   passed?: true;
   /** When the saving throw it asks for fails, these take its place (Sleep: "If the target fails the second save"). */
   then?: readonly Given[];
+  /**
+   * It is a grip, and this is what getting out of it is rolled against (rulebook-grapple.ts). It ends when the two are
+   * no longer beside each other: "if the distance between the Grappled target and the grappler exceeds the grapple's range".
+   */
+  escape?: number;
   /** A spell's casting gave it: the same spell cast twice does not add up (spells/casting-spells/effects/combining-spell-effects). */
   cast?: true;
 }
@@ -141,11 +146,13 @@ export interface LastingLine extends Blow {
   gives?: readonly Given[];
   lifts?: readonly Lift[];
   fight?: { type: string; turn?: number; round?: number; next?: string; over?: boolean; personId?: number; fighters?: readonly { personId: number; of?: number }[]; fighter?: { personId: number; of?: number } };
-  attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean };
-  cast?: { personId: number; concentration?: boolean; how?: string; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
-  use?: { personId?: number; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[] }[] };
+  attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean; mastery?: { name: string } };
+  cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
+  use?: { personId?: number; action?: string; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[] }[] };
   check?: { personId: number; dice?: readonly number[] };
   rest?: { results?: readonly Blow[] };
+  /** Who was moved, and beside whom they are now. */
+  away?: readonly { personId: number; near?: number }[];
 }
 
 /** The conditions that keep someone from acting, as rulebook-play.ts has them. */
@@ -184,6 +191,26 @@ const letGoIn = (l: LastingLine): number[] => [
   ...(l.cast?.concentration && l.cast.how !== "again" ? [l.cast.personId] : []),
 ];
 
+/** Spells that take someone away without crossing what lies between: nobody gets an opening, and nobody keeps hold of them. */
+export const BLINKS: ReadonlySet<string> = new Set(["Misty Step", "Dimension Door", "Teleport", "Plane Shift", "Word of Recall", "Tree Stride"]);
+
+/** Whether a line took two people from beside each other: one was pushed, was somewhere else in a blink, or left the fight. */
+function parts(l: LastingLine, a: number, b: number): boolean {
+  const gone = (id: number | undefined): boolean => id === a || id === b;
+  return (
+    (l.away ?? []).some((x) => gone(x.personId) && !(x.near !== undefined && gone(x.near))) ||
+    (l.attack?.mastery?.name === "Push" && gone(l.attack.targetId)) ||
+    (l.cast !== undefined && BLINKS.has(l.cast.spell ?? "") && gone(l.cast.personId)) ||
+    (l.use?.action === "clouds-jaunt" && gone(l.use.personId)) ||
+    (l.fight?.type === "leave" && gone(l.fight.personId))
+  );
+}
+
+/** The conditions that say "Your Speed is 0 and can't increase" (rules-glossary/rules-definitions). */
+export const SPEED_ZERO: ReadonlySet<string> = new Set(["grappled", "paralyzed", "petrified", "restrained", "unconscious"]);
+/** Whether something left on somebody holds their Speed at 0. Prone is then not got rid of: "If your Speed is 0, you can't right yourself." */
+export const pinned = (on: readonly Given[], personId: number): boolean => on.some((g) => g.personId === personId && (SPEED_ZERO.has(g.what) || (g.what === "speed" && (g.amount ?? 0) <= -200)));
+
 const lifted = (g: Given, x: Lift): boolean => g.personId === x.personId && (x.what === undefined || g.what === x.what) && (x.by === undefined || g.by === x.by) && (x.source === undefined || g.source === x.source);
 
 /** Everything given in a fight that still lasts, the oldest first. */
@@ -205,8 +232,6 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
       round = f.type === "start" ? 1 : (f.round ?? round);
       on = on.filter((g) => {
         const whose = g.until === "their-start" || g.until === "their-end" ? g.personId : g.by;
-        // Whoever is Prone gets up as their own turn begins, as the app has everyone do; unless a spell holds them down.
-        if (g.what === "prone" && turn.includes(g.personId) && !g.spell && !g.save) return false;
         if (g.until === "fight") return true;
         // Ten rounds on, as the turn of whoever did it comes round; a round later when they are no longer there to have one.
         if (g.until === "minute") return !(round > g.round + MINUTE_ROUNDS || (round === g.round + MINUTE_ROUNDS && turn.includes(whose)));
@@ -216,6 +241,9 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
         if (turn.includes(whose)) g.begun = true;
         return true;
       });
+      // Whoever is Prone gets up as their own turn begins, as the app has everyone do; unless a spell or a grip holds them down.
+      const rise = turn.filter((id) => !pinned(on, id));
+      on = on.filter((g) => !(g.what === "prone" && rise.includes(g.personId) && !g.spell && !g.save));
     }
     // An attack roll uses up what was waiting for it.
     const by = l.attack?.personId ?? l.cast?.personId;
@@ -243,6 +271,7 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
       const down = [...downIn(l), ...(l.gives ?? []).filter((g) => NO_ACTION.has(g.what)).map((g) => g.personId)];
       on = on.filter((g) => !(g.hurt && hurt.includes(g.personId)) && !(g.spell !== undefined && letGo.includes(g.by)) && !(g.bound && down.includes(g.by)) && !(l.lifts ?? []).some((x) => lifted(g, x)));
     }
+    if (on.some((g) => g.escape !== undefined)) on = on.filter((g) => g.escape === undefined || !parts(l, g.by, g.personId));
     // The same thing given again by the same person with the same means takes the place of the first.
     {
       for (const g of l.gives ?? []) {
@@ -373,6 +402,7 @@ export function givenWords(g: Given): string {
   const condition = GIVEN_CONDITIONS.find((c) => c === g.what);
   const what = condition ? `${g.who} is ${condition[0]!.toUpperCase()}${condition.slice(1)}` : WORDS[g.what as Exclude<GivenId, GivenCondition>](g);
   const ends = [g.shows ? "until they attack, do damage or cast a spell" : "", g.hurt ? "until they take damage" : "", g.spell ? `while ${g.spell} is held` : "", g.save ? "with a saving throw to end it as each of their turns ends" : ""].filter(Boolean);
+  if (g.escape !== undefined) return `${what} until they get free, against ${g.escape}, or are let go.`;
   const s = `${what} ${condition === "prone" ? "until their next turn begins" : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
   return s[0]!.toUpperCase() + s.slice(1);
 }

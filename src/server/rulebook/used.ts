@@ -11,13 +11,13 @@ import { ENDURE, GIANT, INSPIRATION, RESIST, backWords, classStateOf, leftOf, re
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { DAMAGE_TYPES, endures, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
-import { lastingAmount, rolledIn } from "../../shared/rulebook-lasting.ts";
+import { SPEED_ZERO, lastingAmount, rolledIn } from "../../shared/rulebook-lasting.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { hitsOf } from "./hits.ts";
 import { OWN, ownGiven, ownStates, type Purse } from "../../shared/rulebook-subplay.ts";
-import { INCAPACITATING } from "../../shared/rulebook-play.ts";
+import { INCAPACITATING, bookCondition } from "../../shared/rulebook-play.ts";
 import { hoursBetween } from "../../shared/time.ts";
-import { sheetOf } from "./light.ts";
+import { countedConditions, sheetOf } from "./light.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow, openingNow } from "./stance.ts";
 
@@ -149,7 +149,9 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   }
   const added = [...more].filter((kind) => !vitals.resist.includes(kind));
   // character-origins/character-species/species-descriptions/goliath, Large Form: "your Speed increases by 10 feet".
-  const speed = vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed");
+  // "Your Speed is 0 and can't increase": Grappled, Restrained, and whoever cannot move at all.
+  const held = countedConditions(world, storyId, personId).some((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? ""));
+  const speed = held ? 0 : vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed");
   const weak = own.vulnerable.filter((kind) => !vitals.vulnerable.includes(kind));
   return added.length > 0 || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac ? { ...vitals, ac, speed: Math.max(0, speed), resist: [...vitals.resist, ...added], vulnerable: [...vitals.vulnerable, ...weak] } : vitals;
 }

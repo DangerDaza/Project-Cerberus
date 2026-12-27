@@ -762,6 +762,8 @@ export interface AttackRoll {
   chance?: string;
   /** The class's ticks that counted in it, by id: what is once a turn is read back from here. */
   extras?: string[];
+  /** What the attack's own words did to whoever it hit, done by the app: held, or on the ground. */
+  lays?: string;
   /** The feats that changed its damage: "savage-attacker", "great-weapon-fighting". */
   feats?: string[];
   /** What a Champion's Critical Hit lets them do at once. */

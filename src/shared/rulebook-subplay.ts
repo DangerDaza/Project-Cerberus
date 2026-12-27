@@ -409,6 +409,9 @@ export const strikeOrders = (s: Of | null | undefined): { action: string; choice
         .map(({ x }) => ({ action: `${OWN}${x.id}`, ...(x.commands!.acts.length > 1 ? { choice: "strike" } : {}) }))
     : [];
 
+/** Whether a word for a Bonus Action has a companion act, and so also try to get out of a grip: "some other action". */
+export const commandsQuick = (s: Of | null | undefined): boolean => !!s && gather(s, (f) => f.uses).some(({ x }) => x.commands && !x.commands.bonus && x.takes === "bonus");
+
 /** What a use divides when no die decides it, so that the player can say who gets how much. */
 const fixedShare = (s: Of, x: SubUse): number => {
   if (!x.share || !x.roll) return 0;

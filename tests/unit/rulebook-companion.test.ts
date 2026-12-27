@@ -10,9 +10,10 @@ import { attackWith } from "../../src/server/rulebook/attack.ts";
 import { experienceView } from "../../src/server/rulebook/levels.ts";
 import { castSpell } from "../../src/server/rulebook/cast.ts";
 import { fightDo, fightNow } from "../../src/server/rulebook/fight.ts";
+import { grab } from "../../src/server/rulebook/grapple.ts";
 import { changeHitPoints, sceneIds, standingIn } from "../../src/server/rulebook/full.ts";
 import { bookDice, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
-import { stanceNow, turnLeftNow } from "../../src/server/rulebook/stance.ts";
+import { lastingNow, stanceNow, turnLeftNow } from "../../src/server/rulebook/stance.ts";
 import { importSubclasses } from "../../src/server/rulebook/subclasses.ts";
 import { tellInFight } from "../../src/server/rulebook/tell.ts";
 import { usesNow } from "../../src/server/rulebook/used.ts";
@@ -221,6 +222,34 @@ describe("in a story", () => {
     expect(hp(s, hound())).toBe(24);
     expect(why(s, "wake")).toContain("has not fallen");
     expect(usesNow(t.world, s, sam())).toBeTruthy();
+  });
+
+  it("can be held, gets free at a word for a Bonus Action, and takes hold of nobody", async () => {
+    const s = await brawl(5);
+    const does = (by: number, at: number, what: string): DiceRoll => grab(t.world, s, { personId: by, targetId: at, does: what }, quiet);
+    expect(() => does(hound(), walter(), "grapple")).toThrow(/only what Sam Calloway can tell it/);
+    next(s, 2);
+    bookDice.d20 = () => 2;
+    expect(does(walter(), hound(), "grapple").gives).toMatchObject([{ what: "grappled", personId: hound() }]);
+    next(s);
+    bookDice.d20 = () => 20;
+    const free = does(hound(), walter(), "escape");
+    expect(free.spends).toMatchObject({ personId: sam(), costs: ["bonus"], to: { personId: hound() } });
+    expect(free.lifts).toMatchObject([{ personId: hound() }]);
+    expect(left(s, sam())).toMatchObject({ bonus: false, actions: 1 });
+    expect(left(s, hound()).actions).toBe(0);
+    expect(() => use(s, "send", { choice: "dash" })).toThrow();
+  });
+
+  it("gets up as its holder's turn begins, unless it is held down", async () => {
+    const s = await brawl(5);
+    next(s, 2);
+    bookDice.d20 = () => 2;
+    grab(t.world, s, { personId: walter(), targetId: hound(), does: "prone" }, quiet);
+    expect(stanceNow(t.world, s).prone.has(hound()) || lastingNow(t.world, s).some((g) => g.what === "prone" && g.personId === hound())).toBe(true);
+    next(s);
+    expect(lastingNow(t.world, s).some((g) => g.what === "prone")).toBe(false);
+    expect(left(s, hound()).gotUp).toBe(true);
   });
 
   it("takes no share of the Experience Points", async () => {
