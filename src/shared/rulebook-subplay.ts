@@ -4,13 +4,15 @@
 // Everything of it that is named beside the book's own things begins with "own-", so that nothing of a file can stand
 // in for something the book has: a count called "rage" in a file is "own-rage" here.
 
-import type { ActionDef, Ask, ClassState, Resource, SaveAsk, UseEffect, UseNow, UsePerson, UsesView } from "./rulebook-classes.ts";
-import { SPARED } from "./rulebook-hits.ts";
-import { abilityModifier, SKILLS, type SkillId } from "./rulebook-play.ts";
+import { AFTER_REROLL, rerollAsks, rerollOf, type ActionDef, type Ask, type ClassState, type Resource, type SaveAsk, type UseEffect, type UseInput, type UseNow, type UsePerson, type UsesView } from "./rulebook-classes.ts";
+import { BEGUN, SPARED } from "./rulebook-hits.ts";
+import type { Ability } from "./rulebook.ts";
+import { abilityModifier, SKILLS, type RollLean, type SkillId } from "./rulebook-play.ts";
 import type { DamagePart } from "./rulebook-attack.ts";
 import type { DamageType } from "./rulebook-full.ts";
 import type { Given } from "./rulebook-lasting.ts";
-import { numOf, type Dice, type NumState, type OwnSubclass, type Price, type SubCheck, type SubFeature, type SubGives, type SubHit, type SubSave, type SubState, type SubUse, type Takes } from "./rulebook-subclass.ts";
+import type { Apart } from "./rulebook-tell.ts";
+import { numOf, type Away, type Beside, type Dice, type NumState, type OwnSubclass, type Price, type SubCheck, type SubFeature, type SubGives, type SubHit, type SubSave, type SubState, type SubUse, type Takes } from "./rulebook-subclass.ts";
 
 export const OWN = "own-";
 /** Whether the free die is taken first and not only when none is left. */
@@ -42,7 +44,7 @@ const stateId = (own: OwnSubclass, id: string): string => (own.features.some((f)
 export function ownResources(s: Of): Resource[] {
   const n = numbersOf(s);
   return gather(s, (f) => f.counts)
-    .map(({ x, feature }): Resource => ({ id: `${OWN}${x.id}`, name: x.name, feature, max: numOf(x.max, n), unit: x.unit, back: x.back }))
+    .map(({ x, feature }): Resource => ({ id: `${OWN}${x.id}`, name: x.name, feature, max: numOf(x.max, n), unit: x.unit, back: x.back, ...(x.with ? { with: stateId(ownOf(s)!, x.with) } : {}) }))
     .filter((r) => r.max > 0);
 }
 
@@ -67,7 +69,53 @@ export function ownGiven(s: Of | null | undefined, on: readonly string[]): { res
     out.speed += numOf(x.speed, n);
     out.ac += numOf(x.ac, n);
   }
+  for (const { x } of gather(s, (f) => f.whiles)) {
+    if (!there(s, on, x)) continue;
+    out.resist.push(...(x.resist ?? []));
+    out.speed += numOf(x.speed, n);
+    out.ac += numOf(x.ac, n);
+  }
   return out;
+}
+
+/** One roll, as what may help it has to know it. */
+export interface LeanAt {
+  kind: "check" | "save";
+  ability: Ability;
+  skill?: SkillId | "";
+  /** The conditions a saving throw is to avoid or end, by key. */
+  against?: readonly string[];
+  /** Against a spell, or to keep one they concentrate on. */
+  spell?: boolean;
+  holds?: boolean;
+}
+
+/** What the subclass does for one roll, each with the name of its feature. */
+export function ownLeans(s: Of | null | undefined, on: readonly string[], at: LeanAt): RollLean {
+  const out: RollLean = { better: [], extra: [] };
+  if (!s || !ownOf(s)) return out;
+  const n = numbersOf(s);
+  for (const { x, feature } of gather(s, (f) => f.leans)) {
+    if (x.kind !== at.kind || !there(s, on, x)) continue;
+    if (x.abilities && !x.abilities.includes(at.ability)) continue;
+    if (x.skills && !x.skills.some((k) => k === at.skill)) continue;
+    // Any one of what it is against will do.
+    if ((x.against || x.spells || x.holds) && !(x.against?.some((c) => at.against?.includes(c)) || (x.spells && at.spell) || (x.holds && at.holds))) continue;
+    if (x.better) out.better.push(`${feature}: Advantage.`);
+    const plus = numOf(x.plus, n);
+    if (plus !== 0) out.extra.push({ amount: plus, why: `${feature}: ${plus < 0 ? "\u2212" : "+"}${Math.abs(plus)}.` });
+    if (x.floor !== undefined && x.floor > (out.floor?.at ?? 0)) out.floor = { at: x.floor, name: feature };
+  }
+  return out;
+}
+
+/** What someone does now to the attacks of others in a fight, by standing beside whoever attacks or is attacked, each with its name. */
+export function ownBeside(s: Of | null | undefined, on: readonly string[]): { beside: Beside; name: string }[] {
+  if (!s || !ownOf(s)) return [];
+  return [
+    ...gather(s, (f) => f.states).flatMap(({ x }) => (x.beside && on.includes(`${OWN}${x.id}`) ? [{ beside: x.beside, name: x.name }] : [])),
+    ...gather(s, (f) => f.whiles).flatMap(({ x, feature }) => (x.beside && there(s, on, x) ? [{ beside: x.beside, name: feature }] : [])),
+  ];
 }
 
 /** How many attacks the subclass gives with one Attack action, when it says. */
@@ -80,10 +128,11 @@ function spareOf(s: Of): { id: string; sides: number; name: string } | null {
 }
 
 /** Whether something is theirs now: chosen, begun, and not for a later level. */
-function there(s: Of, on: readonly string[], x: { pick?: string; on?: string; from?: number }): boolean {
+function there(s: Of, on: readonly string[], x: { pick?: string; on?: string; not?: readonly string[]; from?: number }): boolean {
   const own = ownOf(s)!;
   if (x.from !== undefined && levelOf(s) < x.from) return false;
   if (x.on && !on.includes(stateId(own, x.on))) return false;
+  if ((x.not ?? []).some((id) => on.includes(stateId(own, id)))) return false;
   if (x.pick) {
     const [pick, option] = x.pick.split(":");
     if (!(s.picks?.[`${OWN}${pick}`] ?? []).includes(option!)) return false;
@@ -111,6 +160,8 @@ interface Paid {
   /** The die is the free one. */
   spared?: true;
   sides?: number;
+  /** A spell slot of this level at least. */
+  slot?: number;
 }
 
 /** How something is paid for now: with what is counted, or with the free die once a turn. */
@@ -119,8 +170,18 @@ function payFor(s: Of, purse: Purse, price: Price | undefined, rolls: boolean): 
   const cost = { id: countId(ownOf(s)!, price.id), by: numOf(price.by, numbersOf(s)) };
   const spare = spareOf(s);
   if (rolls && spare?.id === cost.id && !purse.spared && ((purse.left[cost.id] ?? 0) < cost.by || purse.on.includes(SPARE))) return { spared: true, sides: spare.sides };
+  if (price.or && (purse.left[cost.id] ?? 0) < cost.by) {
+    const by = numOf(price.or.by, numbersOf(s));
+    return price.or.id === "slot" ? { slot: by } : { cost: { id: countId(ownOf(s)!, price.or.id), by } };
+  }
   return { cost };
 }
+
+/** The lowest slot left of a level or higher. */
+const slotFrom = (slots: UseNow["slots"], level: number): UseNow["slots"][number] | undefined => [...slots].sort((a, b) => a.level - b.level).find((x) => x.level >= level && x.left > 0);
+
+/** How many of a price they may spend at once. */
+const mostOf = (s: Of, now: Pick<UseNow, "left">, price: Price, cost: { id: string; by: number }): number => Math.max(cost.by, Math.min(numOf(price.most, numbersOf(s)), now.left[cost.id] ?? 0));
 
 const partOf = (s: Of, d: Dice, sides?: number): { count: number; sides: number; plus: number } => {
   const n = numbersOf(s);
@@ -152,25 +213,27 @@ const TAKES_WORDS: Readonly<Record<Takes, string>> = {
 const named = (text: string, who: string, target: string): string => text.replaceAll("{who}", who).replaceAll("{target}", target);
 
 /** Everything the subclass lets someone use, in the shape the class's own uses have. */
-export function ownActions(s: ClassState, now: UseNow): ActionDef[] {
+export function ownActions(s: ClassState, now: UseNow, auto = false): ActionDef[] {
   const own = ownOf(s);
   if (!own) return [];
   const out: ActionDef[] = [];
   for (const { x, feature } of gather(s, (f) => f.uses)) {
-    if (!there(s, now.on, x)) continue;
+    if ((x.auto !== undefined) !== auto || !there(s, now.on, x)) continue;
     const paid = payFor(s, now, x.cost, x.roll !== undefined);
+    const slot = paid.slot === undefined ? undefined : slotFrom(now.slots, paid.slot);
     out.push({
       id: `${OWN}${x.id}`,
       name: x.name,
       feature,
       has: () => true,
       ...(paid.cost ? { cost: paid.cost } : {}),
-      says: () => `${TAKES_WORDS[x.takes]}: ${x.says}${paid.spared ? ` ${spareOf(s)!.name}: a d${paid.sides}, and nothing is spent.` : ""}`,
-      asks: () => asksOf(x, now),
-      blocked: () => blockedBy(s, own, x, now),
+      says: () => `${TAKES_WORDS[x.takes]}: ${x.says}${paid.spared ? ` ${spareOf(s)!.name}: a d${paid.sides}, and nothing is spent.` : slot ? ` It takes a level ${slot.level} spell slot now.` : x.cost?.or && paid.cost && paid.cost.id !== countId(own, x.cost.id) ? ` It takes ${paid.cost.by} ${countName(s, paid.cost.id)} now.` : ""}`,
+      asks: () => [...asksOf(x, now), ...(x.cost?.most !== undefined && paid.cost ? [{ kind: "amount" as const, label: "How many are spent", min: paid.cost.by, max: mostOf(s, now, x.cost, paid.cost), start: paid.cost.by }] : []), ...(x.again === undefined ? [] : rerollAsks())],
+      blocked: () => (paid.slot !== undefined && !slot ? `Nothing is left to pay for it, and no spell slot of level ${paid.slot} or higher.` : blockedBy(s, own, x, now)),
       run: ({ input, roll }) => runUse(s, own, x, now, paid, input, roll),
     });
   }
+  if (auto) return out;
   for (const { x, feature } of gather(s, (f) => f.checks)) {
     if (!x.initiative || !there(s, now.on, x)) continue;
     const id = `${READY}${x.id}`;
@@ -203,15 +266,36 @@ function asksOf(x: SubUse, now: UseNow): Ask[] {
   const asks: Ask[] = [];
   const who = x.who ?? "self";
   if (who === "many") asks.push({ kind: "targets", label: "Who it is used on" });
-  else if (who !== "self") asks.push({ kind: "target", label: x.orders ? "Who strikes" : "Who it is used on", self: who === "any", others: true });
+  else if (x.answers && who !== "self") {
+    // Only whoever that blow hurt.
+    const hurt = now.people.filter((p) => answered(x, p, now)).map((p) => p.personId);
+    asks.push({ kind: "target", label: "Who it is used on", self: hurt.includes(now.personId), others: true, only: hurt });
+  } else if (who !== "self") asks.push({ kind: "target", label: x.orders ? "Who strikes" : "Who it is used on", self: who === "any", others: true });
   if (x.orders) asks.push({ kind: "choice", label: "Whom they strike", options: now.people.filter((p) => p.personId !== now.personId && !p.down).map((p) => ({ id: String(p.personId), name: p.name })) });
   else if (x.kinds && x.kinds.length > 1) asks.push({ kind: "choice", label: "The damage type", options: x.kinds.map((k) => ({ id: k, name: k })) });
   return asks;
 }
 
+/** Whether someone has just been hurt in the way a use answers, and may be the one it is used on. */
+function answered(x: SubUse, p: UsePerson, now: UseNow): boolean {
+  const who = x.who ?? "self";
+  const self = p.personId === now.personId;
+  if (who === "self" ? !self : who !== "any" && self) return false;
+  const blow = self ? (now.blow ?? p.blow) : p.blow;
+  return !!blow && (x.answers !== "melee" || blow.how === "melee") && (x.does !== "stand" || p.down);
+}
+
+/** Who is elsewhere after something, as the line keeps it. */
+export const awayOf = (a: Away, by: number, target: number): Apart[] => (a === "self" ? [{ personId: by }] : [{ personId: target, ...(a === "drawn" ? { near: by } : {}) }]);
+
 function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): string {
-  if (x.answers && !now.blow) return "Nothing has just hurt them.";
-  if (x.answers === "melee" && now.blow?.how !== "melee") return "What hurt them was no melee attack.";
+  if (x.answers && !now.people.some((p) => answered(x, p, now))) {
+    if ((x.who ?? "self") !== "self") return "Nobody it could be used on has just been hurt that way.";
+    return now.blow ? "What hurt them was no melee attack." : "Nothing has just hurt them.";
+  }
+  if (x.mine && now.fight && !now.fight.mine) return "It is only for their own turn.";
+  if (x.fresh && now.fight && !now.used?.includes(`${BEGUN}${stateId(own, x.on!)}`)) return "It goes with the turn that began it, and that is over.";
+  if (x.once && now.used?.includes(`${OWN}${x.id}`)) return "It is once a turn, and this turn has had it.";
   if (x.starts && now.on.includes(stateId(own, x.starts))) return "It is on already.";
   if (x.stops && !now.on.includes(stateId(own, x.stops))) return "It is not on.";
   if (x.back) {
@@ -230,15 +314,22 @@ function defenceWords(p: UsePerson): string {
   return `${p.name}: ${said.length > 0 ? said.join(" ") : "no Immunities, Resistances or Vulnerabilities."}`;
 }
 
-function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: Paid, input: { target?: number; targets?: number[]; choice?: string }, roll: (sides: number) => number): ReturnType<ActionDef["run"]> {
+function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: Paid, input: UseInput, roll: (sides: number) => number): ReturnType<ActionDef["run"]> {
   const n = numbersOf(s);
   const find = (id: number | undefined): UsePerson | undefined => now.people.find((p) => p.personId === id);
   const self = find(now.personId)!;
   const who = x.who ?? "self";
   const targets = who === "self" ? [self] : who === "many" ? (input.targets ?? []).map(find).filter((p): p is UsePerson => !!p && p.personId !== now.personId && !p.dead) : [find(input.target)].filter((p): p is UsePerson => !!p);
   if (targets.length === 0) return { problem: "Say who it is used on." };
+  if (x.answers && !targets.every((t) => answered(x, t, now))) return { problem: `Nothing of that kind has just hurt ${targets[0]!.name}.` };
   if (who === "other" && targets[0]!.personId === now.personId) return { problem: "It is used on somebody else." };
-  const part = x.roll ? partOf(s, x.roll, paid.sides) : undefined;
+  // Of a pool that several can be spent of at once, each one spent throws the dice again.
+  const times = x.cost?.most !== undefined && paid.cost ? (input.amount ?? paid.cost.by) : 1;
+  if (x.cost?.most !== undefined && paid.cost && (!Number.isInteger(times) || times < paid.cost.by || times > mostOf(s, now, x.cost, paid.cost))) return { problem: `Say how many are spent: from ${paid.cost.by} to ${mostOf(s, now, x.cost, paid.cost)}.` };
+  const one = x.roll ? partOf(s, x.roll, paid.sides) : undefined;
+  const part = one && { ...one, count: one.count * times };
+  const again = x.again === undefined ? null : rerollOf(input);
+  if (x.again !== undefined && !again) return { problem: "Say which saving throw failed, and its DC: a number from 1 to 40." };
   // Dice that wait for an attack are thrown with its damage.
   const waits = x.orders === true || (x.gives ?? []).some((g) => g.dice);
   const dice = part && !waits ? Array.from({ length: part.count }, () => roll(part.sides)) : [];
@@ -247,11 +338,14 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   const effects: UseEffect[] = [];
   const saves: SaveAsk[] = [];
   const gives: Given[] = [];
+  const away: Apart[] = [];
   const given = (g: SubGives, t: UsePerson): Given => givenBy(s, now.personId, x.name, g, g.to === "self" ? self : t, total, part);
   for (const t of targets) {
     if (x.does === "heal" || x.does === "temp") effects.push({ type: x.does, target: t.personId, amount: total });
+    if (x.does === "stand") effects.push({ type: "stand", target: t.personId, amount: Math.max(1, total) });
     if (x.does === "less") effects.push({ type: "less", target: t.personId, amount: total });
     if (x.does === "harm" && !x.save) effects.push({ type: "harm", target: t.personId, amount: total, kind });
+    if (x.away && !x.save) away.push(...awayOf(x.away, now.personId, t.personId));
     if (x.save) {
       const failing = (x.gives ?? []).filter((g) => !g.always).map((g) => given(g, t));
       saves.push({
@@ -262,12 +356,17 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
         pass: x.save.pass,
         ...(x.does === "harm" ? { damage: { amount: total, kind, onPass: x.save.half ? ("half" as const) : ("none" as const) } } : {}),
         ...(failing.length > 0 ? { gives: failing, against: failing.map((g) => g.what) } : {}),
+        ...(x.away ? { away: awayOf(x.away, now.personId, t.personId) } : {}),
       });
     }
     for (const g of x.gives ?? []) {
       if ((x.save && !g.always) || (g.to === "self" && t !== targets[0])) continue;
       gives.push(given(g, t));
     }
+  }
+  if (again) {
+    const plus = numOf(x.again, n);
+    saves.push({ target: now.personId, ability: again.ability, dc: again.dc, fail: "fails it again", pass: "holds after all", ...(plus > 0 ? { plus: { amount: plus, why: `${x.name}: ${plus} more.` } } : {}) });
   }
   let orders: { ally: number; target: number; dice: { count: number; sides: number; plus: number }; source: string } | undefined;
   let line = named(x.line, now.who, targets.map((t) => (t === self ? "themself" : t.name)).join(", "));
@@ -277,22 +376,25 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
     orders = { ally: targets[0]!.personId, target: at.personId, dice: part ?? { count: 0, sides: 0, plus: 0 }, source: x.name };
     line = line.replaceAll("{enemy}", at.name);
   }
-  const spent = [...(paid.cost ? [paid.cost] : []), ...(x.back ? [{ id: countId(own, x.back.id), by: -numOf(x.back.by, n) }] : [])];
+  const slot = paid.slot === undefined ? undefined : slotFrom(now.slots, paid.slot);
+  const spent = [...(paid.cost ? [{ ...paid.cost, by: x.cost?.most === undefined ? paid.cost.by : times }] : []), ...(x.back ? [{ id: countId(own, x.back.id), by: -numOf(x.back.by, n) }] : [])];
   return {
     line,
     spent,
+    ...(slot ? { slots: [{ level: slot.level, by: 1, ...(slot.pact ? { pact: true as const } : {}) }] } : {}),
     ...(paid.spared ? { spared: true as const } : {}),
-    ...(x.answers ? { answered: true as const } : {}),
+    ...(x.answers ? { answered: true as const, ...(targets[0] === self ? {} : { answeredFor: targets[0]!.personId }) } : {}),
     ...(x.starts ? { on: stateId(own, x.starts) } : {}),
     ...(x.stops ? { off: stateId(own, x.stops) } : {}),
     ...(dice.length > 0 ? { dice, sides: part!.sides, plus: part!.plus, total } : {}),
     ...(x.turn?.disengage ? { what: "Disengage" } : {}),
     ...(x.turn ? { turn: { ...(x.turn.dash ? { dash: true } : {}), ...(x.turn.feet ? { feet: x.turn.feet } : {}), ...(x.turn.action || x.turn.attacks ? { gives: { ...(x.turn.action ? { action: x.turn.action } : {}), ...(x.turn.attacks ? { attacks: x.turn.attacks } : {}) } } : {}) } } : {}),
     ...(gives.length > 0 ? { gives } : {}),
+    ...(away.length > 0 ? { away: [...new Map(away.map((a) => [a.personId, a])).values()] } : {}),
     ...(orders ? { orders } : {}),
     effects,
     saves,
-    notes: x.tells ? targets.map(defenceWords) : dice.length > 0 ? [`${x.name}: ${shape(part!)}, ${dice.join(" + ")}${part!.plus ? ` ${part!.plus < 0 ? "\u2212" : "+"} ${Math.abs(part!.plus)}` : ""} = ${total}.`] : [],
+    notes: again ? [AFTER_REROLL] : x.tells ? targets.map(defenceWords) : dice.length > 0 ? [`${x.name}: ${shape(part!)}, ${dice.join(" + ")}${part!.plus ? ` ${part!.plus < 0 ? "\u2212" : "+"} ${Math.abs(part!.plus)}` : ""} = ${total}.`] : [],
   };
 }
 
@@ -314,12 +416,16 @@ export interface OwnScene {
   how: "melee" | "ranged";
   /** An Unarmed Strike and no weapon. */
   bare: boolean;
+  /** The weapon's own properties, for what goes only with some of them. */
+  props?: readonly string[];
+  /** It is their own turn, or no fight is on. */
+  mine?: boolean;
   /** What was used since this turn began, by tick. */
   used?: readonly string[];
 }
 
 const fits = (s: Of, purse: Purse, x: SubHit, scene: OwnScene): boolean =>
-  there(s, purse.on, x) && (!x.reach || x.reach === scene.how) && (!x.with || (x.with === "unarmed") === scene.bare) && !(x.once && scene.used?.includes(`${OWN}${x.id}`));
+  there(s, purse.on, x) && (!x.reach || x.reach === scene.how) && (!x.with || (x.with === "unarmed") === scene.bare) && (!x.props || x.props.some((p) => scene.props?.includes(p))) && !(x.mine && scene.mine === false) && !(x.once && scene.used?.includes(`${OWN}${x.id}`));
 
 /** Whether something can be paid for now. */
 const pays = (purse: Purse, paid: Paid): boolean => !paid.cost || (purse.left[paid.cost.id] ?? 0) >= paid.cost.by;
@@ -337,7 +443,7 @@ export function ownTicks(s: ClassState | null, purse: Purse, scene: OwnScene): O
       id: `${OWN}${x.id}`,
       name: x.name,
       says: `${x.says}${paid.cost && r ? ` ${purse.left[paid.cost.id]} ${r} left.` : paid.spared ? ` ${spareOf(s)!.name}: a d${paid.sides}, and nothing is spent.` : ""}`,
-      start: false,
+      start: x.start === true,
       when: x.when,
       ...(x.kinds && x.kinds.length > 1 ? { kinds: x.kinds } : {}),
       ...(x.second ? { second: true as const } : {}),
@@ -345,6 +451,12 @@ export function ownTicks(s: ClassState | null, purse: Purse, scene: OwnScene): O
   }
   return out;
 }
+const countName = (s: Of, id: string): string => resourceName(s, id) || id.replaceAll("-", " ");
+/** What happens by itself when something begins: the ids of the uses, in the order the features come. */
+export const ownAuto = (s: Of | null | undefined, begun: string, on: readonly string[]): string[] => {
+  const own = ownOf(s);
+  return s && own ? gather(s, (f) => f.uses).flatMap(({ x }) => (x.auto !== undefined && stateId(own, x.auto) === begun && there(s, on, x) ? [`${OWN}${x.id}`] : [])) : [];
+};
 const resourceName = (s: Of, id: string): string => ownResources(s).find((r) => r.id === id)?.name ?? "";
 
 /** One thing that goes with an attack, worked out and not yet paid for. */

@@ -11,7 +11,7 @@ import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
 import { OUTCOMES, TALK_MOST, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
-import { SWAPS, canSwap, masteryOf } from "../../shared/rulebook-mastery.ts";
+import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
 import { attackCost, feetLeft, isLong, missing, spellCost, turnsLeft } from "../../shared/rulebook-turn.ts";
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
 import { plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
@@ -206,7 +206,13 @@ export function FightScreen({
   // What answers a blow just taken: a Stone or a Storm Goliath's Reaction. It can put someone back on their feet, so it is there when all are down.
   const reactions = (book.uses ?? [])
     .filter((u) => fight.fighters.some((f) => f.personId === u.personId && f.side === "with"))
-    .flatMap((u) => u.actions.filter((a) => (a.id === "stones-endurance" || a.id === "storms-thunder" || ownAnswers(classStateOf(book.sheets[u.personId] ?? plainSheet()), a.id)) && a.why === "" && a.asks.length === 0).map((a) => ({ ...a, personId: u.personId, who: u.name, own: u.own })));
+    .flatMap((u) => u.actions.filter((a) => (a.id === "stones-endurance" || a.id === "storms-thunder" || ownAnswers(classStateOf(book.sheets[u.personId] ?? plainSheet()), a.id)) && a.why === "")
+        // One button for each of those it could be used on, and none when it asks for something else.
+        .flatMap((a) => {
+          const [ask, ...more] = a.asks;
+          const on: (number | undefined)[] = !ask ? [undefined] : ask.kind === "target" && ask.only && more.length === 0 ? ask.only : [];
+          return on.map((target) => ({ ...a, ...(target === undefined ? {} : { target, on: fight.fighters.find((f) => f.personId === target)?.name ?? "" }), personId: u.personId, who: u.name, own: u.own }));
+        }));
 
   // ---- an attack ---------------------------------------------------------------------
   const sheet = book.sheets[fight.turn] ?? plainSheet();
@@ -257,7 +263,7 @@ export function FightScreen({
   const how = howOf(attack, thrown ? "ranged" : "melee");
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
   const usesOfTurn = (book.uses ?? []).find((u) => u.personId === fight.turn);
-  const ofOwn = ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, bare: attack.name === UNARMED, used: usesOfTurn?.used ?? [] }).filter((t) => t.when !== "riposte");
+  const ofOwn = ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [] }).filter((t) => t.when !== "riposte");
   const ticks = [...strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, holding: caster?.holding ?? "", gifts: giftsLeft(usesOfTurn) }), ...ofOwn];
   const ticked = ticks.filter((t) => extras[t.id] ?? t.start);
   const kindOf = (t: { id: string; kinds?: readonly string[] }): string => kinds[t.id] ?? t.kinds?.[0] ?? "";
@@ -668,8 +674,9 @@ export function FightScreen({
         {move !== "end" && reactions.length > 0 && (
           <div className="fight-moves" data-fight-reactions>
             {reactions.map((a) => (
-              <Button key={`${a.personId}/${a.id}`} disabled={held} title={a.says} onClick={() => void act("move", () => actions.use({ personId: a.personId, action: a.id }))}>
+              <Button key={`${a.personId}/${a.id}/${a.target ?? ""}`} disabled={held} title={a.says} onClick={() => void act("move", () => actions.use({ personId: a.personId, action: a.id, ...(a.target === undefined ? {} : { target: a.target }) }))}>
                 {a.own ? a.name : `${a.who}: ${a.name}`}
+                {a.target !== undefined && a.target !== a.personId && ` for ${a.on}`}
               </Button>
             ))}
           </div>

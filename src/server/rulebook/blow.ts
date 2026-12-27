@@ -44,7 +44,7 @@ export function blowOn(world: WorldDb, storyId: number, personId: number): Blow 
     }
     // One Reaction for one blow, whether it was enough or not.
     if (d.use?.personId === personId && d.use.spent.some((s) => s.id === GIANT && s.by > 0)) blow = null;
-    if (d.use?.personId === personId && d.use.answered) blow = null;
+    if (d.use?.answered && (d.use.answeredFor ?? d.use.personId) === personId) blow = null;
     for (const c of changesOf(d)) {
       if (c.book.personId !== personId) continue;
       blow = c.book.type === "damage" && c.book.taken > 0 && c.stood?.before.state === "up" ? { by: c.by, ...(c.how ? { how: c.how } : {}), event: c.book, stood: c.stood, late: false } : null;

@@ -19,6 +19,7 @@
 
 import { bornMissing, dragonOf, giftOf, type Born, type GiantGift } from "./rulebook-born.ts";
 import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
+import type { Apart } from "./rulebook-tell.ts";
 import type { Ability } from "./rulebook.ts";
 import { ABILITIES, ABILITY_NAME, SKILLS, abilityModifier } from "./rulebook-play.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
@@ -693,8 +694,9 @@ const hasSub = (s: ClassState): boolean => s.sub && s.level >= SUBCLASS_LEVEL;
  * of it back; "long" only a Long Rest does; "one-short" a Short Rest brings
  * one back and a Long Rest all ("You regain one expended use when you finish
  * a Short Rest, and you regain all expended uses when you finish a Long Rest").
+ * "state" is for a subclass of the world's own: all of it when `with` begins.
  */
-export type Back = "short" | "long" | "one-short";
+export type Back = "short" | "long" | "one-short" | "state";
 
 export interface Resource {
   id: string;
@@ -705,6 +707,8 @@ export interface Resource {
   /** Counted in uses, or in points that are spent several at a time. */
   unit: "use" | "point" | "die";
   back: Back;
+  /** What brings it back when it begins, for "state": "rage". */
+  with?: string;
   /** Only kept count of, never run out of: how often Relentless Rage was used since a rest. The screen does not list it. */
   tally?: true;
 }
@@ -713,6 +717,7 @@ export const BACK_WORDS: Readonly<Record<Back, string>> = {
   short: "All back with a Short or a Long Rest.",
   long: "All back with a Long Rest.",
   "one-short": "One back with a Short Rest, all with a Long Rest.",
+  state: "All back the next time that begins, and with a Long Rest.",
 };
 
 /** What an Orc's Relentless Endurance is counted as. Nothing presses it: a blow that would bring them to 0 Hit Points spends it. */
@@ -914,6 +919,8 @@ export interface UseRoll {
   results?: { book: BookEvent; stood: Stood; held?: Held }[];
   /** It answered the last blow they took: one Reaction for one blow. */
   answered?: true;
+  /** Whose blow it answered, when it was somebody else's. */
+  answeredFor?: number;
   /** It rolled the free die a subclass gives once a turn. */
   spared?: true;
   /** The numbers and what is left to do, for the player's screen only. */
@@ -960,7 +967,10 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
     } else {
       for (const s of e.spent) spent[s.id] = Math.max(0, (spent[s.id] ?? 0) + s.by);
       if (e.off) on = on.filter((id) => id !== e.off);
-      if (e.on && !on.includes(e.on)) on = [...on, e.on];
+      if (e.on && !on.includes(e.on)) {
+        on = [...on, e.on];
+        for (const r of resources) if (r.back === "state" && r.with === e.on) spent[r.id] = 0;
+      }
       together();
     }
   }
@@ -995,6 +1005,8 @@ export interface UsePerson {
   /** Dead, or down at 0 Hit Points. */
   down: boolean;
   dead: boolean;
+  /** What has just hurt them, when it is still the last thing that happened to them: how it came. */
+  blow?: { how?: "melee" | "ranged" };
   /** What damage does less, nothing or twice as much to them, for a feature that reads it. */
   defences?: { resist: readonly DamageType[]; immune: readonly DamageType[]; vulnerable: readonly DamageType[] };
 }
@@ -1017,12 +1029,14 @@ export interface UseNow {
   /** The free die a subclass of their world gives once a turn has been had. */
   spared?: boolean;
   /** Set while they are in a fight: whether they have moved this turn, and whether they are behind enough to hide. */
-  fight?: { moved: boolean; covered: boolean };
+  fight?: { moved: boolean; covered: boolean; mine: boolean };
+  /** What of a subclass of the world's own they used since this turn began. */
+  used?: readonly string[];
 }
 
 /** What the form of a use asks for. */
 export type Ask =
-  | { kind: "target"; label: string; self: boolean; others: boolean }
+  | { kind: "target"; label: string; self: boolean; others: boolean; /** Nobody but these. */ only?: number[] }
   | { kind: "targets"; label: string }
   | { kind: "amount"; label: string; min: number; max: number; start: number }
   | { kind: "share"; label: string; total: number }
@@ -1074,9 +1088,11 @@ export interface SaveAsk {
   skill?: SkillId;
   /** What a failure leaves on them until a turn comes round. */
   gives?: Given[];
+  /** Who is somewhere else after a failure. */
+  away?: Apart[];
 }
 
-export type UseEffect = { type: "heal" | "temp" | "back" | "less"; target: number; amount: number } | { type: "harm"; target: number; amount: number; kind: DamageType | "" };
+export type UseEffect = { type: "heal" | "temp" | "back" | "less" | "stand"; target: number; amount: number } | { type: "harm"; target: number; amount: number; kind: DamageType | "" };
 
 /** What using something comes to, before the server gives it to the story. */
 export interface UseOutcome {
@@ -1100,6 +1116,10 @@ export interface UseOutcome {
   gives?: Given[];
   /** It answered the last blow they took, and nothing else does. */
   answered?: true;
+  /** Whose blow it answered, when it was somebody else's. */
+  answeredFor?: number;
+  /** Who is somewhere else after it. */
+  away?: Apart[];
   /** The free die of the turn was the one rolled. */
   spared?: true;
   /** What it does to the turn besides what it costs. */
@@ -1228,17 +1248,17 @@ function recoveryRun(now: UseNow, input: UseInput, L: number, name: string, cls:
 }
 
 // A saving throw of their own made again: a Fighter's Indomitable and a Monk's Disciplined Survivor.
-const rerollAsks = (): Ask[] => [
+export const rerollAsks = (): Ask[] => [
   { kind: "choice", label: "The saving throw that failed", options: ABILITIES.map((a) => ({ id: a, name: ABILITY_NAME[a] })) },
   { kind: "amount", label: "Its DC", min: 1, max: 40, start: 10 },
 ];
-const rerollOf = (input: UseInput): { ability: Ability; dc: number } | null => {
+export const rerollOf = (input: UseInput): { ability: Ability; dc: number } | null => {
   const ability = ABILITIES.find((a) => a === input.choice);
   const dc = input.amount ?? 0;
   return ability && dc >= 1 && dc <= 40 ? { ability, dc } : null;
 };
 const REROLL_PROBLEM = "Say which saving throw failed, and its DC: a number from 1 to 40.";
-const AFTER_REROLL = "If it holds now, what the failure did is yours to undo: give damage back under Hit Points, or take a card off.";
+export const AFTER_REROLL = "If it holds now, what the failure did is yours to undo: give damage back under Hit Points, or take a card off.";
 
 /**
  * The Cunning Strike effects that ask a saving throw of the target
@@ -2844,9 +2864,9 @@ export function actionsOf(s: ClassState, now: UseNow): ActionView[] {
 }
 
 /** Uses one. Nothing is changed here: what comes back is for the server to give to the story. */
-export function useAction(s: ClassState, now: UseNow, id: string, input: UseInput, roll: (sides: number) => number): UseOutcome | { problem: string } {
+export function useAction(s: ClassState, now: UseNow, id: string, input: UseInput, roll: (sides: number) => number, /** It happens by itself, because something else began. */ auto = false): UseOutcome | { problem: string } {
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
-  const a = ACTIONS.find((x) => x.id === id && x.has(s, L)) ?? ownActions(s, now).find((x) => x.id === id);
+  const a = ACTIONS.find((x) => x.id === id && x.has(s, L)) ?? ownActions(s, now, auto).find((x) => x.id === id);
   if (!a) return { problem: "That is not something their class and level give them." };
   const view = actionsOf(s, now).find((x) => x.id === id);
   if (view?.why) return { problem: view.why };

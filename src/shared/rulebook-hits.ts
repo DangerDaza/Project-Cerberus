@@ -154,6 +154,8 @@ export const RECKLESS = "reckless-attack";
 /** Why an attack roll against someone who attacked recklessly has Advantage: a weapon's, a fist's or a spell's. */
 export const wildAgainst = (name: string): string => `Reckless Attack: attack rolls against ${name} have Advantage until their next turn begins.`;
 export const SPARED = "own-spared";
+/** Before the id of something that was switched on this turn. */
+export const BEGUN = "own-begun-";
 export const RAGE_DAMAGE = "rage-damage";
 
 /** A line of the story, as far as this reads it. */
@@ -161,7 +163,7 @@ export interface HitLine {
   fight?: FightEvent;
   attack?: Pick<AttackRoll, "personId"> & { extras?: readonly string[]; feats?: readonly string[] };
   own?: readonly { personId: number; spared?: true }[];
-  use?: { personId: number; spared?: true };
+  use?: { personId: number; action?: string; on?: string; spared?: true };
 }
 
 export interface HitsNow {
@@ -198,6 +200,10 @@ export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow
     // The free die a subclass of the world's own gives once a turn, whatever it was rolled for.
     const frees = [...(line?.own ?? []), ...(line?.use ? [line.use] : [])].filter((x) => x.spared).map((x) => x.personId);
     if (fighting) for (const free of frees) used.set(free, [...(used.get(free) ?? []), SPARED]);
+    // What of such a subclass was pressed: some of it is once a turn.
+    const pressed = line?.use;
+    if (fighting && pressed?.action?.startsWith("own-")) used.set(pressed.personId, [...(used.get(pressed.personId) ?? []), pressed.action]);
+    if (fighting && pressed?.on) used.set(pressed.personId, [...(used.get(pressed.personId) ?? []), `${BEGUN}${pressed.on}`]);
     const a = line?.attack;
     if (!a || !fighting) continue;
     const mine = [...(a.extras ?? []), ...(a.feats ?? [])];

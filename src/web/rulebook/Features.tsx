@@ -114,7 +114,7 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
     const set = (patch: Partial<Answers>): void => setAnswers({ ...v, ...patch });
     if (ask.kind === "target") {
       // Left as it is, it is the one who uses it, where that is allowed.
-      const options = ask.others ? scene.filter((p) => p.personId !== who?.personId) : [];
+      const options = ask.others ? scene.filter((p) => p.personId !== who?.personId && (!ask.only || ask.only.includes(p.personId))) : [];
       return (
         <Field label={ask.label} key={i}>
           <select value={v.target} onChange={(e) => set({ target: e.target.value })} data-use-target>

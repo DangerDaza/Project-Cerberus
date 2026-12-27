@@ -17,6 +17,12 @@ export interface Place {
   cover: Exclude<Cover, "total">;
 }
 
+/** Someone who was moved: beside nobody any more, or beside just one. */
+export interface Apart {
+  personId: number;
+  near?: number;
+}
+
 /** What the next attack roll someone makes is made with. */
 export interface NextAttack {
   personId: number;
@@ -96,6 +102,7 @@ export interface StanceLine {
   tell?: FightTell;
   gift?: Pick<GiftDone, "personId" | "targetId" | "id">;
   use?: { personId: number; action: string; what?: string; saves?: readonly { success: boolean }[] };
+  away?: readonly Apart[];
 }
 
 /** How many feet slower someone is for now. */
@@ -190,6 +197,11 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
     if (roll.use?.action === "clouds-jaunt") {
       s.places.delete(roll.use.personId);
       part(roll.use.personId);
+    }
+    for (const a of roll.away ?? []) {
+      s.places.delete(a.personId);
+      part(a.personId);
+      if (a.near !== undefined) link(a.near, a.personId);
     }
     if (roll.use?.action === "patient-defense") s.guard.add(roll.use.personId);
     if (roll.use && (roll.use.what === "Disengage" || roll.use.action === "patient-defense" || roll.use.action === "step-of-the-wind")) s.slips.add(roll.use.personId);

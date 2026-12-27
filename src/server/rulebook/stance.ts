@@ -10,6 +10,8 @@ import { turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-tur
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { ownBeside } from "../../shared/rulebook-subplay.ts";
+import { usesNow } from "./used.ts";
 
 function linesNow(world: WorldDb, storyId: number): DiceRoll[] {
   const lines: DiceRoll[] = [];
@@ -21,6 +23,13 @@ function linesNow(world: WorldDb, storyId: number): DiceRoll[] {
   return lines;
 }
 
+/** The fight that is on after these lines. */
+function fightOf(lines: readonly DiceRoll[]): FightState | null {
+  let fight: FightState | null = null;
+  for (const l of lines) if (l.fight) fight = applyFight(fight, l.fight);
+  return fight;
+}
+
 /** What the lines of the fight left on people until a turn comes round. */
 export const lastingNow = (world: WorldDb, storyId: number): Given[] => lastingOf(linesNow(world, storyId));
 
@@ -28,7 +37,32 @@ export const lastingNow = (world: WorldDb, storyId: number): Given[] => lastingO
 export function leanNow(world: WorldDb, storyId: number, by: number, target: number, targetName: string, stance: Stance = stanceNow(world, storyId)): { better: string[]; worse: string[] } {
   const told = leanOf(stance, by, target, targetName);
   const given = lastingLean(lastingNow(world, storyId), by, target, targetName);
-  return { better: [...told.better, ...given.better], worse: [...told.worse, ...given.worse] };
+  const beside = besideLean(world, storyId, by, target, targetName, stance);
+  return { better: [...told.better, ...given.better, ...beside.better], worse: [...told.worse, ...given.worse, ...beside.worse] };
+}
+
+/** What a subclass of the world's own does to the attacks of others by where its holder stands: friends helped against an enemy beside them, an enemy beside them kept to them. */
+function besideLean(world: WorldDb, storyId: number, by: number, target: number, targetName: string, stance: Stance): { better: string[]; worse: string[] } {
+  const out = { better: [] as string[], worse: [] as string[] };
+  const fight = fightOf(linesNow(world, storyId));
+  const side = (id: number): string | undefined => fight?.fighters.find((f) => f.personId === id)?.side;
+  if (!fight || side(by) === undefined || side(by) === side(target)) return out;
+  const does = (id: number): ReturnType<typeof ownBeside> => {
+    const uses = usesNow(world, storyId, id);
+    return uses ? ownBeside(uses.cls, uses.state.on) : [];
+  };
+  for (const f of fight.fighters) {
+    const near = stance.near.get(f.personId);
+    if (f.personId === by || !near) continue;
+    const helps = f.side === side(by) && near.has(target);
+    const guards = f.side !== side(by) && f.personId !== target && near.has(by);
+    if (!helps && !guards) continue;
+    for (const { beside, name } of does(f.personId)) {
+      if (helps && beside === "allies") out.better.push(`${name}: Advantage against ${targetName}, who is beside ${f.name}.`);
+      if (guards && beside === "guards" && !does(target).some((d) => d.beside === "guards")) out.worse.push(`${name}: Disadvantage against anyone but ${f.name}.`);
+    }
+  }
+  return out;
 }
 
 export const stanceNow = (world: WorldDb, storyId: number): Stance => stanceOf(linesNow(world, storyId));
@@ -36,8 +70,7 @@ export const stanceNow = (world: WorldDb, storyId: number): Stance => stanceOf(l
 /** What someone has left in the fight that is on, or null when none is, or they are not in it: then nothing is counted. */
 export function turnLeftNow(world: WorldDb, storyId: number, personId: number): { left: TurnLeft; mine: boolean } | null {
   const lines = linesNow(world, storyId);
-  let fight: FightState | null = null;
-  for (const l of lines) if (l.fight) fight = applyFight(fight, l.fight);
+  const fight = fightOf(lines);
   if (!fight || !fight.fighters.some((f) => f.personId === personId)) return null;
   const left = turnsLeft(lines)(personId);
   const numb = lastingOf(lines).some((g) => g.what === "no-reaction" && g.personId === personId);

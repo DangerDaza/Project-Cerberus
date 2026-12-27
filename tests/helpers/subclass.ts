@@ -69,3 +69,54 @@ export const inkThief: OwnSubclass = {
   casting: { list: "wizard", ability: "int", cantrips: 2, spells: { steps: [[3, 3], [4, 4]] }, with: ["Mage Hand"] },
   features: [{ level: 3, name: "Stolen Pages", does: "Spells.", gives: { spells: [[3, ["Fog Cloud"]]] } }],
 };
+
+/** A Barbarian of the high pastures: what begins with a Rage, comes back with one, and is done for somebody else. */
+export const stormHerder: OwnSubclass = {
+  id: "storm-herder",
+  name: "Storm Herder",
+  cls: "barbarian",
+  about: "",
+  features: [
+    {
+      level: 3,
+      name: "Weather Sense",
+      does: "The weather comes with the Rage.",
+      counts: [
+        { id: "crooks", name: "Crooks", max: 4, unit: "die", back: "long" },
+        { id: "gale", name: "Gale", max: 1, unit: "use", back: "state", with: "rage" },
+        { id: "calm", name: "Calm", max: 1, unit: "use", back: "long" },
+      ],
+      states: [
+        { id: "fog", name: "Fog", ends: [], with: "rage", resist: ["Cold", "Fire"] },
+        { id: "wind", name: "Wind", ends: [], with: "rage", beside: "allies" },
+        { id: "wall", name: "Wall", ends: [], with: "rage", beside: "guards" },
+      ],
+      leans: [
+        { kind: "save", against: ["frightened"], better: true },
+        { kind: "check", skills: ["survival"], plus: { mod: ["wis"], least: 1 } },
+        { kind: "save", on: "rage", holds: true, abilities: ["con"], floor: 11 },
+      ],
+      whiles: [{ on: "rage", from: 6, speed: 10 }],
+      uses: [
+        { id: "shelter", name: "Shelter", takes: "free", auto: "rage", roll: { count: 0, sides: 6, plus: { level: 1 } }, does: "temp", says: "Shelter with the Rage.", line: "{who} is sheltered by the storm." },
+        { id: "fog", name: "Fog", takes: "free", on: "rage", not: ["fog", "wind", "wall"], starts: "fog", says: "Fog.", line: "{who} calls the fog." },
+        { id: "wind", name: "Wind", takes: "free", on: "rage", not: ["fog", "wind", "wall"], starts: "wind", says: "Wind.", line: "{who} calls the wind." },
+        { id: "wall", name: "Wall", takes: "free", on: "rage", not: ["fog", "wind", "wall"], starts: "wall", says: "A wall of rain.", line: "{who} calls the rain." },
+        { id: "mend", name: "Mend", takes: "bonus", cost: { id: "crooks", by: 1, most: 4 }, roll: { count: 1, sides: 12 }, does: "heal", says: "Hit Points back.", line: "{who} mends." },
+        { id: "gust", name: "Gust", takes: "free", on: "rage", mine: true, once: true, who: "other", roll: { count: 2, sides: 6 }, does: "temp", says: "Shelter for a friend.", line: "{who} shelters {target}." },
+        { id: "stubborn", name: "Stubborn", takes: "free", on: "rage", cost: { id: "gale", by: 1 }, again: 2, says: "A failed saving throw again.", line: "{who} will not have it." },
+        { id: "calm", name: "Calm", takes: "bonus", cost: { id: "calm", by: 1, or: { id: "rage", by: 1 } }, turn: { disengage: true }, says: "A quiet moment.", line: "{who} is calm." },
+        { id: "shield", name: "Shield Another", takes: "reaction", who: "other", answers: "any", roll: { count: 1, sides: 6 }, does: "less", says: "Less damage for somebody else.", line: "{who} shields {target}." },
+        { id: "hold-up", name: "Hold Up", takes: "reaction", who: "other", answers: "any", from: 6, roll: { count: 0, sides: 6, plus: { level: 1 } }, does: "stand", says: "Somebody else does not fall.", line: "{who} holds {target} up." },
+        { id: "leap", name: "Leap", takes: "free", on: "rage", fresh: true, once: true, away: "self", says: "Somewhere else as the Rage begins.", line: "{who} is gone with the lightning." },
+        { id: "snatch", name: "Snatch", takes: "reaction", on: "rage", who: "other", save: { ability: "str", dc: ["str"], fail: "is dragged over", pass: "holds on" }, away: "drawn", says: "The wind brings somebody to them.", line: "The wind takes hold of {target}." },
+        { id: "rally", name: "Rally", takes: "bonus", who: "many", gives: [{ what: "bold", to: "target", until: "start" }, { what: "blessed", to: "target", until: "start" }, { what: "sworn", to: "target", until: "fight" }], says: "Everybody named fights better.", line: "{who} calls out to {target}." },
+      ],
+      hits: [
+        { id: "thunder", name: "Thunder", on: "rage", when: "hit", mine: true, once: true, start: true, kinds: ["Thunder", "Cold"], roll: { count: 1, sides: 6, plus: { level: 0.5 } }, says: "The first hit of a turn." },
+        { id: "shove", name: "Shove", when: "hit", reach: "melee", props: ["Heavy"], large: true, gives: [{ what: "prone", to: "target", until: "fight" }], says: "A Heavy weapon knocks them down." },
+        { id: "blast", name: "Blast", when: "hit", away: "target", line: "{target} is blown away from {who}.", says: "The wind drives them off." },
+      ],
+    },
+  ],
+};

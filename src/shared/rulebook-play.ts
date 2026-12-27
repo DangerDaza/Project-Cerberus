@@ -556,6 +556,8 @@ export interface CheckPlan {
   extra: number;
   /** Reliable Talent: the lowest the d20 counts as. 0 for no floor. */
   floor: number;
+  /** What gives it. */
+  floorName?: string;
   /** Indomitable Might: the lowest the total counts as. 0 for none. */
   least: number;
   /** Luck: a 1 on the d20 is rolled again. */
@@ -567,6 +569,14 @@ export const INCAPACITATING: ReadonlySet<string> = new Set(["incapacitated", "pa
 
 export function incapacitated(conditionNames: readonly string[]): boolean {
   return conditionNames.some((name) => INCAPACITATING.has(bookCondition(name)?.key ?? ""));
+}
+
+/** What helps a roll besides the sheet and the conditions, each with why. */
+export interface RollLean {
+  better: string[];
+  extra: { amount: number; why: string }[];
+  /** A lower number on the die counts as this. */
+  floor?: { at: number; name: string };
 }
 
 /**
@@ -594,6 +604,8 @@ export function planCheck(
     against?: readonly string[];
     /** A Goliath's Large Form is on: "you have Advantage on Strength checks" (character-origins/character-species/species-descriptions/goliath). */
     large?: boolean;
+    /** What else helps the roll now. */
+    lean?: RollLean;
   },
 ): CheckPlan {
   const because: string[] = [];
@@ -640,6 +652,7 @@ export function planCheck(
   let jack = false;
   let extra = 0;
   let floor = 0;
+  let floorName = "Reliable Talent";
   let least = 0;
   if (input.kind === "check") {
     // "any ability check you make that uses a skill proficiency you lack and that doesn't otherwise use your Proficiency Bonus"
@@ -701,6 +714,19 @@ export function planCheck(
     better = true;
     because.push("Large Form: Advantage on a Strength check.");
   }
+  if (input.lean) {
+    if (input.lean.better.length > 0) better = true;
+    because.push(...input.lean.better);
+    for (const e of input.lean.extra) {
+      extra += e.amount;
+      because.push(e.why);
+    }
+    if (input.lean.floor && input.lean.floor.at > floor) {
+      floor = input.lean.floor.at;
+      floorName = input.lean.floor.name;
+      because.push(`${floorName}: a ${floor - 1} or lower on the die counts as ${floor}.`);
+    }
+  }
   // "If your total for a Strength check or Strength saving throw is less than your Strength score"
   if (has("indomitable-might") && input.ability === "str") {
     least = sheet.scores.str;
@@ -712,7 +738,7 @@ export function planCheck(
   const mode: RollMode = better && worse ? "normal" : better ? "advantage" : worse ? "disadvantage" : "normal";
   if (better && worse) because.push("Advantage and Disadvantage cancel: one die.");
   if (fails) because.push(fails);
-  return { modifier, proficiency, expert, byTool: withTool && !inSkill, penalty, mode, fails, because, jack, extra, floor, least, lucky: has("luck") };
+  return { modifier, proficiency, expert, byTool: withTool && !inSkill, penalty, mode, fails, because, jack, extra, floor, ...(floor > 0 ? { floorName } : {}), least, lucky: has("luck") };
 }
 
 /**
@@ -730,7 +756,7 @@ export function throwCheck(plan: CheckPlan, dc: number, d20: () => number): { di
   const dice = plan.mode === "normal" ? [die()] : [die(), die()];
   let used = plan.mode === "advantage" ? Math.max(...dice) : plan.mode === "disadvantage" ? Math.min(...dice) : dice[0]!;
   if (plan.floor > 0 && used < plan.floor) {
-    notes.push(`Reliable Talent: the ${used} on the die counts as ${plan.floor}.`);
+    notes.push(`${plan.floorName ?? "Reliable Talent"}: the ${used} on the die counts as ${plan.floor}.`);
     used = plan.floor;
   }
   let total = used + plan.modifier + plan.proficiency + plan.extra - plan.penalty;

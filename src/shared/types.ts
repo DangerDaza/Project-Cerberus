@@ -386,7 +386,7 @@ import type { Given } from "./rulebook-lasting.ts";
 import type { OwnDone } from "./rulebook-subplay.ts";
 import type { GiftDone } from "./rulebook-born.ts";
 import type { Tape } from "./rulebook-inspire.ts";
-import type { FightTell } from "./rulebook-tell.ts";
+import type { Apart, FightTell } from "./rulebook-tell.ts";
 import type { Spends } from "./rulebook-turn.ts";
 import type { RestRoll } from "./rulebook-rest.ts";
 import type { GoodsChange } from "./rulebook-goods.ts";
@@ -514,6 +514,8 @@ export interface DiceRoll {
   own?: OwnDone[];
   /** What it left on anyone until a turn comes round (src/shared/rulebook-lasting.ts). */
   gives?: Given[];
+  /** Who was moved by it: beside nobody any more, or beside just one. */
+  away?: Apart[];
   /** The dice the line was made of and what was asked for, while somebody could still throw one of them again by Heroic Inspiration. */
   tape?: Tape;
   /** Someone spent their Heroic Inspiration on it: one die was thrown again, and this is the line with the new one. */

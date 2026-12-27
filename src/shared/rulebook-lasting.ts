@@ -21,6 +21,11 @@ export const GIVEN_IDS = [
   "helped",
   /** They can take no Reaction. */
   "no-reaction",
+  /** All their attack rolls have Advantage, and all their saving throws. */
+  "bold",
+  "blessed",
+  /** All attack rolls against them by whoever did it have Advantage. */
+  "sworn",
 ] as const;
 export type GivenId = (typeof GIVEN_IDS)[number];
 export type GivenCondition = (typeof GIVEN_CONDITIONS)[number];
@@ -112,12 +117,17 @@ export function lastingLean(on: readonly Given[], by: number, target: number, ta
   for (const g of on) {
     if (g.what === "helped" && g.personId === by) better.push(`${g.source}: Advantage.`);
     if (g.what === "open" && g.personId === target && g.by !== by) better.push(`${g.source}: Advantage against ${targetName}.`);
+    if (g.what === "bold" && g.personId === by) better.push(`${g.source}: Advantage.`);
+    if (g.what === "sworn" && g.personId === target && g.by === by) better.push(`${g.source}: Advantage against ${targetName}.`);
     if (g.what === "feinted" && g.personId === target && g.by === by) better.push(`${g.source}: Advantage against ${targetName}.`);
     if (g.what === "hindered" && g.personId === by) worse.push(`${g.source}: Disadvantage.`);
     if (g.what === "goaded" && g.personId === by && g.by !== target) worse.push(`${g.source}: Disadvantage against anyone but whoever goaded them.`);
   }
   return { better, worse };
 }
+
+/** What of it helps someone's saving throws, each with why. */
+export const lastingSaves = (on: readonly Given[], personId: number): { better: string[] } => ({ better: on.filter((g) => g.what === "blessed" && g.personId === personId).map((g) => `${g.source}: Advantage.`) });
 
 /** The conditions someone has from it. */
 export const lastingConditions = (on: readonly Given[], personId: number): GivenCondition[] => [
@@ -136,6 +146,9 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   hindered: (g) => `${g.who}'s next attack has Disadvantage`,
   helped: (g) => `${g.who}'s next attack has Advantage`,
   "no-reaction": (g) => `${g.who} can take no Reaction`,
+  bold: (g) => `${g.who} has Advantage on attacks`,
+  blessed: (g) => `${g.who} has Advantage on saving throws`,
+  sworn: (g) => `whoever swore it has Advantage on attacks against ${g.who}`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
   turn: "until this turn ends",

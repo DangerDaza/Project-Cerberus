@@ -6,6 +6,7 @@
 // (`book`), so how they stand is still read back from the story and from
 // nowhere else.
 
+import { rollLean } from "./lean.ts";
 import {
   ATTACK_EFFECTS,
   UNARMED,
@@ -27,6 +28,7 @@ import {
   type DamageRolled,
 } from "../../shared/rulebook-attack.ts";
 import { applyEvent, damageAgainst, eventLine, standingOf, vitalsOf, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
+import type { Apart } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { Sheet } from "../../shared/rulebook-play.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -49,10 +51,10 @@ import { charge, lastingNow, leanNow, stanceNow, turnLeftNow } from "./stance.ts
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
-import { weaponOf } from "../../shared/rulebook-mastery.ts";
+import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { purseNow, usesNow, vitalsNow } from "./used.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
-import { OWN, dcOf, diceShape, givenBy, riderDamage, ridersOf, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
+import { OWN, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
 
 const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -109,7 +111,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const back = chance !== "";
   const purse = purseNow(world, storyId, attacker.id);
   const ticks = Array.isArray(r.extras) ? r.extras.filter((x): x is string => typeof x === "string") : [];
-  const scene_ = { how: howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee"), bare: onSheet.name === UNARMED, used: hitsOf(world, storyId).used(attacker.id) };
+  const scene_ = { how: howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee"), bare: onSheet.name === UNARMED, props: propertiesOf(onSheet), mine: !back && (turn?.mine ?? true), used: hitsOf(world, storyId).used(attacker.id) };
   // A blow against somebody who just missed them, by something of a subclass of the world's own.
   const riposte = back && !opts.chance && !runs && purse ? ridersOf(purse.cls, purse.purse, scene_, ticks, ["riposte"]).riders[0] : undefined;
   if (back && !opts.chance && !runs && !riposte && !retaliates(classStateOf(sheet))) throw new UserError(`${attacker.name} has no Retaliation to strike back with.`, 409);
@@ -372,6 +374,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
         raging: usesNow(world, storyId, target!.id)?.state.on.includes("rage") ?? false,
         ability: "con",
         skill: "",
+        lean: rollLean(world, storyId, target!.id, { kind: "save", ability: "con", against: ["prone"] }),
         advantage: false,
         disadvantage: false,
         needsSight: false,
@@ -390,6 +393,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   // What a subclass of the world's own does to whoever was hit: a saving throw, and what follows from it.
   const gives: Given[] = [];
   const done: OwnDone["done"] = [];
+  const away: Apart[] = [];
   for (const x of riders) {
     const says: string[] = [];
     let save: OwnDone["done"][number]["save"];
@@ -403,6 +407,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
         against: (x.x.gives ?? []).map((g) => g.what),
         ability: x.x.save.ability,
         skill: "",
+        lean: rollLean(world, storyId, target.id, { kind: "save", ability: x.x.save.ability, against: (x.x.gives ?? []).map((g) => g.what) }),
         advantage: false,
         disadvantage: false,
         needsSight: false,
@@ -413,6 +418,11 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
       save = { ability: x.x.save.ability, dc, dice: fell.dice, bonus: check.modifier + check.proficiency + check.extra - check.penalty, success: fell.success };
       says.push(`${target.name} ${fell.success ? x.x.save.pass : x.x.save.fail}.`);
     }
+    if (reaches && !(x.x.save && save?.success !== false)) {
+      if (x.x.line) says.push(x.x.line.replaceAll("{who}", attacker.name).replaceAll("{target}", target.name));
+      if (x.x.away && x.x.away !== "self") away.push(...awayOf(x.x.away, attacker.id, target.id));
+    }
+    if (thrown.hit && x.x.away === "self") away.push(...awayOf("self", attacker.id, target.id));
     for (const g of x.x.gives ?? []) {
       if (!purse || !(g.to === "self" ? thrown.hit : reaches) || (x.x.save && !g.always && save?.success !== false)) continue;
       gives.push(givenBy(purse.cls, attacker.id, x.name, g, g.to === "self" ? { personId: attacker.id, name: attacker.name } : { personId: target.id, name: target.name }, 0, x.dice));
@@ -438,6 +448,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     ...(gift ? { gift } : {}),
     ...(own_.length > 0 ? { own: own_ } : {}),
     ...(gives.length > 0 ? { gives } : {}),
+    ...(away.length > 0 ? { away } : {}),
     ...(held ? { held } : {}),
   };
   writeRoll(world, { storyId, sceneId: scene.id, text, data: roll });

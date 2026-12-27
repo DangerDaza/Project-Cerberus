@@ -11,6 +11,7 @@
 // the damage or the healing. Anything else a spell does is handed to the
 // narrator in the book's words, for the reply that follows the casting.
 
+import { rollLean } from "./lean.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, planAttack, rollDamage, throwAttack, type Attack, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { applyEvent, eventLine, standingOf, vitalsOf, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
@@ -433,6 +434,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         raging: isOn(world, storyId, target.id, "rage"),
         ability: effect.save,
         skill: "",
+        lean: rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true }),
         advantage: r.advantage === true,
         disadvantage: r.disadvantage === true,
         needsSight: false,

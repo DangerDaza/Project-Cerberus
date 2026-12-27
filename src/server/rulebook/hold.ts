@@ -7,6 +7,7 @@
 // any quarter (an attack, the Hit Points panel, another spell) can break
 // someone's Concentration.
 
+import { rollLean } from "./lean.ts";
 import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Standing } from "../../shared/rulebook-full.ts";
 import { planCheck, throwCheck } from "../../shared/rulebook-play.ts";
@@ -74,7 +75,7 @@ export function holdCheck(
   const plan = planCheck(
     sheetOf(world, person.id),
     countedConditions(world, storyId, person.id).map((c) => c.name),
-    { kind: "save", ability: "con", skill: "", advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
+    { kind: "save", ability: "con", skill: "", lean: rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
   );
   const dc = concentrationDc(taken);
   const thrown = throwCheck(plan, dc, () => d20Of(person.id));

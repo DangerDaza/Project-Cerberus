@@ -5,6 +5,7 @@
 // read back from those lines in order (src/shared/rulebook-full.ts), so Undo
 // and a rewritten reply need nothing more than they already do.
 
+import { rollLean } from "./lean.ts";
 import {
   DAMAGE_HIGH,
   HP_ACTIONS,
@@ -157,6 +158,7 @@ export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts
       ? {
           counting: (personId, names) => conditionsFor(names, standingIn(world, storyId, personId).standing),
           // A Barbarian's Rage: Advantage on Strength checks and Strength saving throws.
+          leaning: (input) => rollLean(world, storyId, input.personId, input),
           raging: (personId) => isOn(world, storyId, personId, "rage"),
           // A Goliath's Large Form: Advantage on Strength checks.
           large: (personId) => isOn(world, storyId, personId, "large-form"),

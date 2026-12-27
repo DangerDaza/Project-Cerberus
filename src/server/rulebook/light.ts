@@ -48,6 +48,7 @@ import {
   withoutCheckTag,
   type CheckAsk,
   type CheckInput,
+  type RollLean,
   type CheckRoll,
   type RulebookPlay,
   type RulebookSetting,
@@ -431,6 +432,8 @@ export function rollCheck(
     raging?: (personId: number) => boolean;
     /** Whether a Goliath's Large Form is on, which only a world played the Full way knows. */
     large?: (personId: number) => boolean;
+    /** What else helps the roll now, which only a world played the Full way knows. */
+    leaning?: (input: CheckInput) => RollLean;
     /** What a subclass of the world's own can add to it, paid for on the line. */
     adding?: (person: { id: number; name: string }, skill: string, id: string) => { extra: number; why: string; own: OwnDone };
     /** Something else is done at once by what comes of it, so its die is not thrown again. */
@@ -461,7 +464,7 @@ export function rollCheck(
 
   const sheet = sheetOf(world, person.id);
   const names = countedConditions(world, storyId, person.id).map((c) => c.name);
-  const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false });
+  const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false, ...(opts.leaning ? { lean: opts.leaning(input) } : {}) });
   if (opts.settles) noTape();
   else beginRoll("check", raw);
   // The app rolls, never the AI and never the browser.
