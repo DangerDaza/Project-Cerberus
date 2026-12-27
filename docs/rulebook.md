@@ -1204,9 +1204,8 @@ the sheet names as a note; ammunition; and the six attacks in the book that
 have no bonus of their own because they use a spell attack modifier or hit
 without a roll.
 
-Not played by the app in a fight: positions and distance, movement and
-Opportunity Attacks, the Dodge, Dash, Disengage, Help, Hide and Ready
-actions, one roll for a group of identical creatures, and Initiative scores
+Not played by the app in a fight: positions and distance on a map (who is
+within reach is known from blows, R58), the Ready action, one roll for a group of identical creatures, and Initiative scores
 in place of rolls.
 
 Not played by the app for a spell: areas and who is inside one, components
