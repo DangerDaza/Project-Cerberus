@@ -1,0 +1,52 @@
+# Makes the two OpenSSL libraries in vendor/openssl-win-x64, from OpenSSL's own
+# source, on a Windows machine of GitHub's. The database's Windows file needs
+# them and Windows does not come with them. What is made here is downloaded
+# from the run and put in that folder by hand, so this is only needed when
+# OpenSSL has a newer version worth having.
+
+name: OpenSSL for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - Graph-Database
+    paths:
+      - ".github/workflows/openssl-windows.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      OPENSSL_TAG: openssl-3.5.10
+      # What that name stood for on 2026-12-27. Anything else is not built.
+      OPENSSL_COMMIT: 938b2b47eb2a7c2d12fd0f23aa14b560249883ca
+    steps:
+      - name: The source
+        shell: pwsh
+        run: |
+          git clone -q --depth 1 --branch $env:OPENSSL_TAG https://github.com/openssl/openssl ossl
+          if ((git -C ossl rev-parse HEAD) -ne $env:OPENSSL_COMMIT) { throw "That is not the source that was looked at." }
+      # Without its hand-written assembly, which would need one more program to build.
+      - name: Build
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          cd ossl
+          perl Configure VC-WIN64A no-asm no-tests no-docs no-apps no-legacy || exit /b 1
+          set CL=/MP
+          nmake /nologo build_libs > build.log 2>&1 || (powershell -c "Get-Content build.log -Tail 60" & exit /b 1)
+      - name: What came out
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item ossl\libssl-3-x64.dll, ossl\libcrypto-3-x64.dll, ossl\LICENSE.txt out
+          Get-FileHash out\* -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openssl-win-x64
+          path: out
