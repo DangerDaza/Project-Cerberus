@@ -31,8 +31,8 @@ import {
 } from "../../shared/rulebook-attack.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { DAMAGE_TYPES, eventNumbers, vitalsOf, type DamageType } from "../../shared/rulebook-full.ts";
-import { bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
-import type { WeaponEntry } from "../../shared/rulebook.ts";
+import { ABILITY_NAME, bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
+import type { Ability, WeaponEntry } from "../../shared/rulebook.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { giftsLeft, strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
@@ -355,6 +355,7 @@ export function AttackLine({ roll, text }: { roll: DiceRoll; text: string }) {
           {text}
           {numbers && <span className="book-numbers"> {numbers}.</span>}
           {a.mastery?.save && ` Constitution saving throw ${a.mastery.save.dice.join(" and ")}, ${signed(a.mastery.save.bonus)}, against ${a.mastery.save.dc}.`}
+          {(roll.own ?? []).flatMap((o) => o.done).map((d) => d.save && ` ${d.name}: ${ABILITY_NAME[d.save.ability as Ability] ?? d.save.ability} saving throw ${d.save.dice.length > 0 ? d.save.dice.join(" and ") : "without a roll"}, ${signed(d.save.bonus)}, against ${d.save.dc}.`)}
           {a.because.length > 0 && <span className="book-because"> {a.because.join(" ")}</span>}
           <HeldNote roll={roll} />
         </>
@@ -364,6 +365,7 @@ export function AttackLine({ roll, text }: { roll: DiceRoll; text: string }) {
       <b>{a.who}</b> {strikeWords(a)} <b>{a.target}</b> with {a.name}.{a.mastery?.name === "Graze" && ` ${a.mastery.says}`}{roll.book && (roll.book.type === "damage" && roll.book.taken <= 0 ? " It does no harm." : ` ${didWords(roll.book)}.`)}
       {roll.book && roll.stood && ` ${a.target} ${afterWords(roll.stood)}.`}
       {a.mastery?.says && a.mastery.name !== "Graze" && ` ${a.mastery.says}`}
+      {(roll.own ?? []).flatMap((o) => o.done).map((d) => d.says && ` ${d.name}: ${d.says}`)}
       {roll.held && ` ${heldLine(roll.held)}`}
       {roll.inspired && ` ${againWords(roll.inspired)}`}
       {a.hit && a.rider && <span className="fine book-rider"> The book adds, for you to see to: {a.rider}</span>}
