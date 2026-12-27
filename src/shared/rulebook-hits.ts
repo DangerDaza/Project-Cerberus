@@ -166,8 +166,8 @@ export const RAGE_DAMAGE = "rage-damage";
 export interface HitLine {
   fight?: FightEvent;
   attack?: Pick<AttackRoll, "personId"> & { extras?: readonly string[]; feats?: readonly string[] };
-  own?: readonly { personId: number; spared?: true }[];
-  cast?: { personId: number; spell: string; how: string };
+  own?: readonly { personId: number; spared?: true; done?: readonly { id: string }[] }[];
+  cast?: { personId: number; spell: string; how: string; slot?: number };
   use?: { personId: number; action?: string; on?: string; spared?: true; turned?: true; what?: string; saves?: readonly { success: boolean }[] };
 }
 
@@ -177,7 +177,7 @@ export interface HitsNow {
   /** What someone has used since the turn that is on began. */
   used: (personId: number) => readonly string[];
   /** The spells someone has cast since then. */
-  casts: (personId: number) => readonly { spell: string; slot: boolean }[];
+  casts: (personId: number) => readonly { spell: string; slot: boolean; level: number }[];
   /** Who attacked recklessly, until their own next turn begins. */
   reckless: ReadonlySet<number>;
 }
@@ -187,7 +187,7 @@ export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow
   let fighting = false;
   const used = new Map<number, string[]>();
   const reckless = new Set<number>();
-  const casts = new Map<number, { spell: string; slot: boolean }[]>();
+  const casts = new Map<number, { spell: string; slot: boolean; level: number }[]>();
   for (const line of lines) {
     const f = line?.fight;
     if (f?.type === "start") {
@@ -204,12 +204,14 @@ export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow
       reckless.delete(f.turn);
     }
     if (f && f.type !== "join" && f.type !== "side" && !(f.type === "leave" && f.next === "" && !f.over)) casts.clear();
-    if (fighting && line?.cast && line.cast.how !== "again") casts.set(line.cast.personId, [...(casts.get(line.cast.personId) ?? []), { spell: line.cast.spell, slot: line.cast.how === "slot" || line.cast.how === "pact" }]);
+    if (fighting && line?.cast && line.cast.how !== "again") casts.set(line.cast.personId, [...(casts.get(line.cast.personId) ?? []), { spell: line.cast.spell, slot: line.cast.how === "slot" || line.cast.how === "pact", level: line.cast.slot ?? 0 }]);
     // Whoever is out of the fight is nobody's easier mark any more.
     if (f?.type === "leave") reckless.delete(f.personId);
     // The free die a subclass of the world's own gives once a turn, whatever it was rolled for.
     const frees = [...(line?.own ?? []), ...(line?.use ? [line.use] : [])].filter((x) => x.spared).map((x) => x.personId);
     if (fighting) for (const free of frees) used.set(free, [...(used.get(free) ?? []), SPARED]);
+    // What such a subclass added to a spell by itself: some of it is once a turn.
+    if (fighting && line?.cast) for (const o of line.own ?? []) used.set(o.personId, [...(used.get(o.personId) ?? []), ...(o.done ?? []).map((d) => d.id)]);
     // What of such a subclass was pressed: some of it is once a turn.
     const pressed = line?.use;
     if (fighting && pressed?.action?.startsWith("own-")) used.set(pressed.personId, [...(used.get(pressed.personId) ?? []), pressed.action]);

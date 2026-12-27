@@ -10,7 +10,7 @@ import { turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-tur
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { ownAims, ownBeside } from "../../shared/rulebook-subplay.ts";
+import { ownAims, ownBeside, ownPlain } from "../../shared/rulebook-subplay.ts";
 import { usesNow } from "./used.ts";
 
 /** The dice lines of the scene that is on, oldest first. */
@@ -65,6 +65,12 @@ export function leanNow(world: WorldDb, storyId: number, by: number, target: num
   const uses = usesNow(world, storyId, by);
   const aims = uses ? ownAims(uses.cls, uses.state.on, { opening: fight?.round === 1 && !fight.again && place(target) > place(fight.turn) }) : [];
   return { better: [...told.better, ...given.better, ...beside.better, ...aims], worse: [...told.worse, ...given.worse, ...beside.worse] };
+}
+
+/** Why no attack roll has Advantage against someone now, or nothing. */
+export function plainNow(world: WorldDb, storyId: number, personId: number): string {
+  const uses = usesNow(world, storyId, personId);
+  return uses ? ownPlain(uses.cls, uses.state.on) : "";
 }
 
 /** What a subclass of the world's own does to the attacks of others by where its holder stands: friends helped against an enemy beside them, an enemy beside them kept to them. */

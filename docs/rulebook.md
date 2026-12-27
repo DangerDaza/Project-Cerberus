@@ -1361,7 +1361,20 @@ What people carry, fights with company, and ending a scene (R45, R46):
 223. Disadvantage put on a roll already made: with Advantage the first die
      counts, with neither a second die is thrown and the lower counts. A
      critical hit that still hits stays one.
-224. What follows a spell is held to the same turn in a fight only.
+224. What follows a spell is held to the same turn in a fight. With no fight on
+     it has to be the last thing that happened.
+225. Dice known beforehand are shown on the line that threw them, and one of
+     them is given to someone before their roll. It waits for their next
+     d20 until the turn ends in a fight, and for as long as it takes
+     outside one.
+226. A d20 decided beforehand is one die: with Advantage or Disadvantage it
+     stands for the whole roll.
+227. A ward takes its share after Resistance, and the app never asks how
+     much: as much as the blow did, or all that is left of it.
+228. Rolls made plain (`evened`) lose what gave them Advantage as well as
+     what took it away. Whoever does it says so before the roll.
+229. Initiative does not use up what helps "the next roll".
+230. More damage on a spell once a turn goes to its first target.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -3426,3 +3439,36 @@ More that a subclass's file can ask for, all of it read as strictly as R63.
   whoever swore it (`sworn`).
 
 Held by `tests/unit/rulebook-subclass-rage.test.ts`, on a made-up subclass.
+
+## R69. Wards, dice kept for later, and other ways to cast
+
+What the subclasses of spellcasters ask for, read as strictly as R63.
+
+- **A ward** (`gives.ward`, with a count that begins `empty`). The first spell
+  of one school cast with a slot makes it, the next ones mend it, and a use
+  whose price has `fit` lets it take a blow, for its owner or somebody else.
+- **What comes back with a use** (`back`): so many of something counted, for
+  each one spent, for each level of the slot spent, or anew. A spell slot can be
+  the whole price of a use.
+- **Dice kept until a Long Rest** (`keeps`), and what draws on them (`draws`):
+  as somebody's next d20 (`foretold`), or as the row of a table. A row can also
+  be chosen (`chooses`), when it is not one that never can (`never`).
+- **Other ways to cast** (`gives.casts`): as a Reaction to being hurt, with a
+  Bonus Action, or free right after another spell. `gives.points` pays for
+  some spells with something counted in place of a slot, and the casting screen
+  offers all of it.
+- **What a spell does**: its damage can be of another type (`gives.turns`), more
+  once a turn (`gives.spellPlus`), or halved for whoever has `gives.spellproof`.
+- **A slot that comes back** after a spell (`slotBack`), always of a lower level
+  than that spell.
+- **A blow of one kind given back** (`foe.back` and `foe.kinds`), **someone down
+  brought back up** (`rouse`), and **several uses of which one goes with each
+  spell** (`group`).
+- **What lasts**: `awed` (Disadvantage against whoever did it), `jinxed`
+  (Disadvantage on the saving throws of one ability), `foretold` and `evened`.
+  The last two are used up by the holder's next d20, in a fight or not. A state
+  can end the same way (`ends: ["roll"]`), leave its owner vulnerable, or keep
+  every attack roll against them plain.
+- Every d20 the app rolls now goes through one place, `src/server/rulebook/throw.ts`.
+
+Held by `tests/unit/rulebook-subclass-winds.test.ts`, on two made-up subclasses.

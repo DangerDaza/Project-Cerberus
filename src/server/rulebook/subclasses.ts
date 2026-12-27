@@ -33,7 +33,7 @@ function withSpells(s: OwnSubclass, book: Rulebook): OwnSubclass {
     ...(s.casting?.with ? { casting: { ...s.casting, with: s.casting.with.map(known) } } : {}),
     features: s.features.map((f) => ({
       ...f,
-      ...(f.gives ? { gives: { ...f.gives, ...(f.gives.spells ? { spells: f.gives.spells.map(([level, list]): [number, string[]] => [level, list.map(known)]) } : {}), ...(f.gives.free ? { free: f.gives.free.map((x) => ({ ...x, spell: known(x.spell) })) } : {}) } } : {}),
+      ...(f.gives ? { gives: { ...f.gives, ...(f.gives.spells ? { spells: f.gives.spells.map(([level, list]): [number, string[]] => [level, list.map(known)]) } : {}), ...(f.gives.free ? { free: f.gives.free.map((x) => ({ ...x, spell: known(x.spell) })) } : {}), ...(f.gives.casts ? { casts: f.gives.casts.map((x) => ({ ...x, spell: known(x.spell) })) } : {}), ...(f.gives.points ? { points: { ...f.gives.points, spells: f.gives.points.spells.map(known) } } : {}) } } : {}),
     })),
   };
 }

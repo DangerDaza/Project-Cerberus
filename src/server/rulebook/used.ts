@@ -11,10 +11,10 @@ import { ENDURE, GIANT, INSPIRATION, RESIST, backWords, classStateOf, leftOf, re
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { DAMAGE_TYPES, endures, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
-import { lastingAmount } from "../../shared/rulebook-lasting.ts";
+import { lastingAmount, rolledIn } from "../../shared/rulebook-lasting.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { hitsOf } from "./hits.ts";
-import { ownGiven, ownStates, type Purse } from "../../shared/rulebook-subplay.ts";
+import { OWN, ownGiven, ownStates, type Purse } from "../../shared/rulebook-subplay.ts";
 import { INCAPACITATING } from "../../shared/rulebook-play.ts";
 import { sheetOf } from "./light.ts";
 import { lastingNow, openingNow } from "./stance.ts";
@@ -30,6 +30,8 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
     if (m.kind !== "dice") continue;
     const d = parseJson<DiceRoll>(m.data);
     if (!d) continue;
+    // Whoever threw a d20 has used up what waited for their next roll.
+    for (const personId of rolledIn(d)) events.push({ type: "rolled", personId });
     if (d.use) {
       // classes/barbarian/barbarian-class-features/level-11-relentless-rage: "your Hit Points instead change to a number
       // equal to twice your Barbarian level". They never lay at 0, so the Rage the blow would have ended is still on.
@@ -37,7 +39,7 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
       const on = d.use.on ?? (stoodUp ? "rage" : undefined);
       events.push({ type: "use", personId: d.use.personId, spent: d.use.spent, ...(on ? { on } : {}), ...(d.use.off ? { off: d.use.off } : {}) });
     }
-    for (const o of d.own ?? []) events.push({ type: "use", personId: o.personId, spent: o.spent, ...(o.off ? { off: o.off } : {}) });
+    for (const o of d.own ?? []) events.push({ type: "use", personId: o.personId, spent: o.spent, ...(o.on ? { on: o.on } : {}), ...(o.off ? { off: o.off } : {}) });
     // Heroic Inspiration, spent on a die of this line.
     if (d.inspired) events.push({ type: "use", personId: d.inspired.personId, spent: [{ id: INSPIRATION, by: 1 }] });
     // A Goliath's gift that went with a hit of theirs.
@@ -57,6 +59,24 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
     if (d.fight && (d.fight.type === "end" || (d.fight.type === "leave" && d.fight.over))) events.push({ type: "fight-end" });
   }
   return events;
+}
+
+/** The dice that uses of a subclass of the world's own kept for someone since a Long Rest, those that nothing has drawn yet, by the use. */
+export function keptDice(world: WorldDb, storyId: number, personId: number): Record<string, number[]> {
+  const kept: Record<string, number[]> = {};
+  for (const m of world.listMessages(storyId)) {
+    const d = m.kind === "dice" ? parseJson<DiceRoll>(m.data) : null;
+    if (d?.rest?.kind === "long" && d.rest.people.includes(personId)) for (const id of Object.keys(kept)) delete kept[id];
+    const use = d?.use;
+    if (use?.personId !== personId || !use.action.startsWith(OWN)) continue;
+    if (use.dice) kept[use.action.slice(OWN.length)] = [...use.dice];
+    const from = use.drew ? kept[use.drew.from] : undefined;
+    if (use.drew && from) {
+      if (use.drew.all) from.length = 0;
+      else if (from.includes(use.drew.n)) from.splice(from.indexOf(use.drew.n), 1);
+    }
+  }
+  return kept;
 }
 
 /** What one person has spent and switched on, now. Nothing for someone whose sheet names no class. */
@@ -105,7 +125,8 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   const added = [...more].filter((kind) => !vitals.resist.includes(kind));
   // character-origins/character-species/species-descriptions/goliath, Large Form: "your Speed increases by 10 feet".
   const speed = vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed");
-  return added.length > 0 || speed !== vitals.speed || ac !== vitals.ac ? { ...vitals, ac, speed: Math.max(0, speed), resist: [...vitals.resist, ...added] } : vitals;
+  const weak = own.vulnerable.filter((kind) => !vitals.vulnerable.includes(kind));
+  return added.length > 0 || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac ? { ...vitals, ac, speed: Math.max(0, speed), resist: [...vitals.resist, ...added], vulnerable: [...vitals.vulnerable, ...weak] } : vitals;
 }
 
 /** What a rest brings back of someone's class features, in words for the player's screen. */

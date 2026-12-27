@@ -12,7 +12,7 @@ import { usesNow } from "./used.ts";
 export function rollLean(world: WorldDb, storyId: number, personId: number, at: LeanAt): RollLean {
   const uses = usesNow(world, storyId, personId);
   const own = uses ? ownLeans(uses.cls, uses.state.on, at) : { better: [], worse: [], extra: [] };
-  const given = at.kind === "save" ? lastingSaves(lastingNow(world, storyId), personId, at.spell ? at.by : undefined) : { better: [], worse: [] };
+  const given = at.kind === "save" ? lastingSaves(lastingNow(world, storyId), personId, at.spell ? at.by : undefined, at.ability) : { better: [], worse: [] };
   const doer = at.kind === "save" && at.by !== undefined && at.by !== personId ? usesNow(world, storyId, at.by) : null;
   const burdens = doer ? ownBurdens(doer.cls, [...doer.state.on, ...(countedConditions(world, storyId, at.by!).some((c) => bookCondition(c.name)?.key === "invisible") ? ["invisible"] : [])], at.kinds ?? [], at.spell === true) : [];
   return { ...own, better: [...own.better, ...given.better], worse: [...given.worse, ...burdens] };

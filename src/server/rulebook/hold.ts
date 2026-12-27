@@ -15,7 +15,8 @@ import { castingOf, concentrationDc, type CastingState, type Held, type SpellEve
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
-import { d20Of, dieOf } from "./dice.ts";
+import { dieOf } from "./dice.ts";
+import { d20For, evenOut } from "./throw.ts";
 import { d4sNow } from "./stance.ts";
 
 /** Everything that changed anyone's spellcasting in a story, in the order it happened. A new scene ends all Concentration. */
@@ -85,7 +86,8 @@ export function holdCheck(
     plan.extra += d4.plus;
     plan.because.push(...d4.because);
   }
-  const thrown = throwCheck(plan, dc, () => d20Of(person.id));
+  evenOut(world, storyId, person.id, plan);
+  const thrown = throwCheck(plan, dc, d20For(world, storyId, person.id, plan.because));
   return {
     ...base,
     why: "damage",

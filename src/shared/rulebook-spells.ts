@@ -759,6 +759,10 @@ export interface CastRequest {
   overchannel?: boolean;
   /** A Goliath's Fire's Burn, Frost's Chill or Hill's Tumble goes with a spell attack of theirs that hits. */
   gift?: boolean;
+  /** Cast for something counted in place of a spell slot, as a subclass of the world's own lets them. */
+  points?: boolean;
+  /** Its damage is of the other type a subclass of the world's own lets it be. */
+  turned?: boolean;
   /** Not a casting: they stop concentrating. */
   stop?: boolean;
 }
@@ -963,6 +967,10 @@ export interface SpellView {
   more?: boolean;
   /** It must be cast on somebody named: with nobody named it is not its caster's. */
   named?: boolean;
+  /** Another way a subclass of the world's own lets them cast it now, which the app takes by itself. `free`: it costs no spell slot. */
+  way?: { free: boolean; says: string };
+  /** What it can be cast for in place of a spell slot: how many, of what, and how many are left. */
+  points?: { cost: number; name: string; left: number };
 }
 
 /** One person's spellcasting in play. */
@@ -978,6 +986,8 @@ export interface CastingView {
   /** The spell they are concentrating on, or nothing. */
   holding: string;
   spells: SpellView[];
+  /** The type the damage of their spells can be instead, by a subclass of the world's own. */
+  turns?: string;
   /** An Evoker who may Overchannel: how often they have since a Long Rest. Left out for everyone else. */
   overchannel?: number;
 }

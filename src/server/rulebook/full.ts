@@ -33,9 +33,10 @@ import { heldLine } from "../../shared/rulebook-spells.ts";
 import { holdCheck } from "./hold.ts";
 import { bookDice, bookPart, countedConditions, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
+import { d20For } from "./throw.ts";
 import { diceShape, ownCheck, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { ENDURE } from "../../shared/rulebook-classes.ts";
-import { beginRoll, d20Of, dieOf, writeRoll } from "./dice.ts";
+import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 
 export function requireFull(world: WorldDb): void {
@@ -125,11 +126,12 @@ export function standingView(world: WorldDb, storyId: number): StandingView[] {
 export function rollDeathSave(world: WorldDb, storyId: number, person: { id: number; name: string }): Extract<BookEvent, { type: "death-save" }> {
   const features = sheetOf(world, person.id).features;
   let lucky = false;
+  const d20 = d20For(world, storyId, person.id, []);
   const die = (): number => {
-    const first = d20Of(person.id);
+    const first = d20();
     if (first !== 1 || !hasFeature(features, "luck")) return first;
     lucky = true;
-    return d20Of(person.id);
+    return d20();
   };
   // classes/fighter/fighter-subclass-champion/level-18-survivor, "Defy Death": "You have Advantage on Death Saving
   // Throws. Moreover, when you roll 18-20 on a Death Saving Throw, you gain the benefit of rolling a 20 on it."

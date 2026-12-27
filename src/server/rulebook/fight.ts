@@ -53,9 +53,10 @@ import { spellNamed } from "./library.ts";
 // callfight.ts reads this file as well. Neither calls the other while it is being loaded.
 import { openFightCall } from "./callfight.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
-import { beginRoll, d20Of, writeRoll } from "./dice.ts";
+import { beginRoll, writeRoll } from "./dice.ts";
 import { READY, readied, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { addToRoll } from "./full.ts";
+import { d20For } from "./throw.ts";
 import { usesNow } from "./used.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
@@ -131,7 +132,7 @@ function rollInitiative(world: WorldDb, storyId: number, input: FighterInput & {
     plan.because.push(added.why);
     owns.push({ ...added.own, off: on.find((x) => x.startsWith(READY))! });
   }
-  const thrown = throwInitiative(plan, () => d20Of(input.personId));
+  const thrown = throwInitiative(plan, d20For(world, storyId, input.personId, plan.because));
   return {
     personId: input.personId,
     name: input.name,

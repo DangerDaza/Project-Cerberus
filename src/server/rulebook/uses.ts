@@ -9,7 +9,6 @@
 // The rules are in src/shared/rulebook-classes.ts. This file gives them the
 // story: who is in the scene, how they stand, and what the dice roll.
 
-import { spellNamed } from "./library.ts";
 import { rollLean } from "./lean.ts";
 import { ATTACK_EFFECTS, conditionsFor } from "../../shared/rulebook-attack.ts";
 import {
@@ -49,7 +48,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
-import { OWN, ownAnswers, ownAttacks, ownAuto, ownStates, ownSteady } from "../../shared/rulebook-subplay.ts";
+import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownStates, ownSteady } from "../../shared/rulebook-subplay.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { attackWith, strongestAttack } from "./attack.ts";
 import { hitsOf } from "./hits.ts";
@@ -61,7 +60,9 @@ import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { bookPartRest } from "./rest.ts";
 import { feetLeft, missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
-import { useEvents, usesNow, vitalsNow } from "./used.ts";
+import { d20For, evenOut } from "./throw.ts";
+import { castsNow } from "./casts.ts";
+import { keptDice, useEvents, usesNow, vitalsNow } from "./used.ts";
 
 // ---- what the play screen is told ----------------------------------------------------
 
@@ -76,7 +77,7 @@ function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[],
     const blow = blowOn(world, storyId, personId);
     const failed = failedCheck(lines, personId);
     const conditions = [...new Set(countedConditions(world, storyId, personId).flatMap((c) => bookCondition(c.name)?.key ?? []))];
-    out.push({ personId, name: person.name, ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}) } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(failed ? { failed } : {}) });
+    out.push({ personId, name: person.name, ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(failed ? { failed } : {}) });
   }
   return out;
 }
@@ -103,9 +104,11 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     people: peopleOf(world, storyId, events, lines),
     did: lastingNow(world, storyId).flatMap((g) => (g.by === person.id ? [{ personId: g.personId, what: g.what }] : [])),
     lastHit: blow?.event.taken ?? lastHitOf(events, person.id),
-    ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), ...(blow.how ? { how: blow.how } : {}) } } : {}),
+    ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), taken: blow.event.taken, kind: blow.event.kind, ...(blow.how ? { how: blow.how } : {}) } } : {}),
     ...(turn && hitsOf(world, storyId).used(person.id).includes(SPARED) ? { spared: true } : {}),
-    ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters", mine: turn.mine, done: turnDone(lines, person.id) ?? { hits: [], used: [] } }, used: hitsOf(world, storyId).used(person.id).filter((id) => id.startsWith(OWN)), casts: hitsOf(world, storyId).casts(person.id).map((c) => ({ ...c, school: spellNamed(c.spell)?.school ?? "" })) } : {}),
+    ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters", mine: turn.mine, done: turnDone(lines, person.id) ?? { hits: [], used: [] } }, used: hitsOf(world, storyId).used(person.id).filter((id) => id.startsWith(OWN)) } : {}),
+    casts: castsNow(world, storyId, person.id, turn !== null, lines),
+    kept: keptDice(world, storyId, person.id),
   };
 }
 
@@ -217,7 +220,8 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
   if (own.state === "dead" && r.action !== "stones-endurance" && !parries) throw new UserError(`${person.name} is dead.`, 409);
   // One thing is used at 0 Hit Points and takes no action: a Barbarian's Relentless Rage ("If you drop to 0 Hit
   // Points while your Rage is active and don't die outright, you can make a DC 10 Constitution saving throw").
-  const atZero = usableDown(typeof r.action === "string" ? r.action : "") || (parries && own.state !== "up");
+  const rises = ownRises(uses.cls, typeof r.action === "string" ? r.action : "") && r.target === person.id;
+  const atZero = usableDown(typeof r.action === "string" ? r.action : "") || ((parries || rises) && own.state !== "up");
   if (own.state !== "up" && !atZero) throw new UserError(`${person.name} is down, and can do nothing until they are on their feet again.`, 409);
   // rules-glossary/rules-definitions/incapacitated: no action, Bonus Action or Reaction.
   const stuck = atZero ? undefined : names(person.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
@@ -317,7 +321,8 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
       plan.extra += d4.plus;
       plan.because.push(...d4.because);
     }
-    const thrown = throwCheck(plan, ask.dc, () => d20Of(target.id));
+    evenOut(world, storyId, target.id, plan);
+    const thrown = throwCheck(plan, ask.dc, d20For(world, storyId, target.id, plan.because));
     const save: UseSave = {
       targetId: target.id,
       target: target.name,
@@ -471,6 +476,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     ...(saves.length > 0 ? { saves } : {}),
     ...(results.length > 0 ? { results } : {}),
     ...(out.spared ? { spared: out.spared } : {}),
+    ...(out.drew ? { drew: out.drew } : {}),
     ...(missed ? { turned: true as const } : {}),
     ...(out.answered ? { answered: out.answered } : {}),
     ...(out.answeredFor ? { answeredFor: out.answeredFor } : {}),

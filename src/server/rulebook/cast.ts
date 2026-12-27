@@ -14,7 +14,7 @@
 import { rollLean } from "./lean.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, planAttack, rollDamage, throwAttack, type Attack, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
-import { applyEvent, eventLine, standingOf, vitalsOf, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
+import { applyEvent, eventLine, standingOf, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
@@ -48,22 +48,26 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookPartFight, playViewFight } from "./fight.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
-import { beginRoll, d20Of, dieOf, writeRoll } from "./dice.ts";
+import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { holdCheck, spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
-import { SUBCLASS_LEVEL, classKeyOf, classStateOf, type ClassState, type UseRoll } from "../../shared/rulebook-classes.ts";
+import { SUBCLASS_LEVEL, classKeyOf, classStateOf, resourcesOf, type ClassState, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES } from "../../shared/rulebook-picks.ts";
-import { againCost, isLong, missing, cantripCost, spellCost, warcastCost } from "../../shared/rulebook-turn.ts";
-import { charge, d4sNow, lastingNow, leanNow, linesNow, stanceNow } from "./stance.ts";
+import { againCost, isLong, missing, cantripCost, spellCost, warcastCost, type Cost } from "../../shared/rulebook-turn.ts";
+import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone } from "../../shared/rulebook-leaves.ts";
 import { spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
 import { pressedBy } from "./attack.ts";
 import { hitsOf } from "./hits.ts";
 import { wildAgainst } from "../../shared/rulebook-hits.ts";
-import { isOn, usesNow, vitalsNow } from "./used.ts";
+import { d20For, evenOut } from "./throw.ts";
+import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
+import { blowOn } from "./blow.ts";
+import { castsNow } from "./casts.ts";
+import { SPELL_PLUS, ownPoints, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, type OwnDone } from "../../shared/rulebook-subplay.ts";
 
 /** Whether someone may Overchannel: an Evoker of level 14 (classes/wizard/wizard-subclass-evoker/level-14-overchannel). */
 const mayOverchannel = (s: ClassState | null): boolean => !!s && classKeyOf(s.cls) === "wizard" && s.sub && s.level >= 14;
@@ -107,6 +111,26 @@ const metaOf = (e: SpellEntry): string =>
 
 // ---- what the play screen is told ----------------------------------------------------
 
+/** The way a subclass of the world's own lets someone cast a spell now: one that costs nothing at once after another spell, one with a Bonus Action while they have it, or a Reaction when something has just hurt them. */
+function wayNow(world: WorldDb, storyId: number, person: { id: number }, entry: SpellEntry): { free: boolean; costs: Cost[]; says: string } | null {
+  const uses = usesNow(world, storyId, person.id);
+  if (!uses) return null;
+  const lines = linesNow(world, storyId);
+  const turn = turnLeftNow(world, storyId, person.id);
+  const blow = blowOn(world, storyId, person.id);
+  const ways = ownWays(uses.cls, uses.state.on, entry.name, { casts: castsNow(world, storyId, person.id, turn !== null, lines), hurt: blow !== null });
+  const found = (takes: string): (typeof ways)[number] | undefined => ways.find((w) => w.way.takes === takes);
+  const free = found("free");
+  if (free) return { free: free.way.free === true, costs: [], says: `${free.feature}: it takes no action${free.way.free ? " and no spell slot" : ""}.` };
+  const slot: Cost[] = entry.level > 0 ? ["slot"] : [];
+  const bonus = found("bonus");
+  if (bonus && turn?.mine && turn.left.bonus) return { free: bonus.way.free === true, costs: ["bonus", ...(bonus.way.free ? [] : slot)], says: `${bonus.feature}: a Bonus Action.` };
+  const reaction = found("reaction");
+  // In their own turn a Bonus Action spell is cast as ever; what hurt them right before it is still answered.
+  if (reaction && turn && (!turn.mine || blow?.late) && (blow?.late ? turn.left.kept : turn.left.reaction)) return { free: reaction.way.free === true, costs: [...(blow?.late ? [] : (["reaction"] as const)), ...(reaction.way.free ? [] : slot)], says: `${reaction.feature}: a Reaction to what has just hurt them.` };
+  return null;
+}
+
 /** The spellcasting of everyone in the scene who has any on their sheet, the player's own character first. */
 export function castingView(world: WorldDb, storyId: number): CastingView[] {
   const events = spellEvents(world, storyId);
@@ -118,6 +142,8 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
     if (!person || !casting) continue;
     const state = castingOf(events, personId);
     const spells: SpellView[] = [];
+    const cls = classStateOf(sheet);
+    const purse = cls?.own ? purseNow(world, storyId, personId) : null;
     for (const s of casting.spells) {
       const entry = spellNamed(s.name);
       if (!entry) continue;
@@ -138,6 +164,8 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         effect: effectOf(entry),
         ...(s.ability ? { own: ownNumbers(sheet, s.ability) } : {}),
         ...keepsOf(entry, person.name),
+        ...wayView(cls?.own ? wayNow(world, storyId, person, entry) : null),
+        ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
       });
     }
     spells.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
@@ -152,10 +180,17 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       slots: slotsLeft(casting, state),
       holding: state.holding,
       spells,
+      ...(ownTurns(cls) ? { turns: ownTurns(cls)!.kind } : {}),
       ...(mayOverchannel(classStateOf(sheet)) ? { overchannel: usesNow(world, storyId, personId)?.state.spent.overchannel ?? 0 } : {}),
     });
   }
   return out;
+}
+
+const wayView = (way: ReturnType<typeof wayNow>): Pick<SpellView, "way"> => (way ? { way: { free: way.free, says: way.says } } : {});
+function pointsView(purse: NonNullable<ReturnType<typeof purseNow>>, entry: SpellEntry): Pick<SpellView, "points"> {
+  const by = ownPoints(purse.cls, entry.name);
+  return by ? { points: { cost: entry.level, name: resourcesOf(purse.cls).find((r) => r.id === by.id)?.name ?? by.id, left: purse.purse.left[by.id] ?? 0 } } : {};
 }
 
 /** The numbers of a spell cast with an ability of its own: one a species or a feat gives. */
@@ -230,6 +265,9 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   if (!(asked >= 0 && asked <= 9)) throw new UserError("A spell slot has a level from 1 to 9.");
   let how: CastHow;
   let slot = 0;
+  // What a subclass of the world's own does to the casting, kept beside it: what it spent, and what goes once a turn.
+  const owns: OwnDone = { personId: caster.id, who: caster.name, spent: [], done: [] };
+  const way = r.again === true || r.ritual === true ? null : wayNow(world, storyId, caster, entry);
   if (r.again === true) {
     const before = [...spellsSoFar].reverse().find((e) => e.type === "cast" && e.personId === caster.id && e.how !== "again" && e.spell === entry.name);
     if (!before || before.type !== "cast") throw new UserError(`${caster.name} has not cast ${entry.name} in this story, so there is nothing of it to roll again.`, 409);
@@ -252,6 +290,18 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     }
     how = "day";
     slot = known.asLevel || entry.level;
+  } else if (way?.free) {
+    how = "will";
+    slot = entry.level;
+  } else if (r.points === true) {
+    const purse = purseNow(world, storyId, caster.id);
+    const by = purse ? ownPoints(purse.cls, entry.name) : undefined;
+    if (!purse || !by) throw new UserError(`${caster.name} has nothing but a spell slot to cast ${entry.name} with.`);
+    if ((purse.purse.left[by.id] ?? 0) < entry.level) throw new UserError(`${entry.name} takes ${entry.level} of ${resourcesOf(purse.cls).find((x) => x.id === by.id)?.name ?? by.id}, and ${caster.name} has fewer left.`, 409);
+    how = "will";
+    slot = entry.level;
+    owns.spent.push({ id: by.id, by: entry.level });
+    owns.done.push({ id: "own-points", name: by.feature, says: `${by.feature}: ${entry.level} spent, and no spell slot.` });
   } else if (r.free === true) {
     // "You can cast it without expending a spell slot, but you must finish a Long Rest before you can cast it in this way again."
     const free = known.free ?? 0;
@@ -283,6 +333,11 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   beginRoll("cast", raw);
   const paid = charge(world, storyId, caster, ({ left, mine }) => {
     if (how === "ritual" || (how !== "again" && isLong(entry.castingTime))) return { problem: `${entry.name} takes ${how === "ritual" ? "ten minutes longer as a Ritual" : entry.castingTime} to cast, and a turn is six seconds. End the fight first.` };
+    // The other ways a subclass gives come first: they never cost more of a turn than the spell itself.
+    if (way) {
+      const problem = missing(left, mine, way.costs);
+      return problem ? { problem } : { costs: way.costs };
+    }
     // A cantrip can be one of the attacks, for a subclass of the world's own that says so.
     const swap = how === "cantrip" && !left.quick && mine ? cantripCost(left, sheet, entry.castingTime, reckless.casts(caster.id).some((c) => spellNamed(c.spell)?.level === 0)) : null;
     if (swap) return swap;
@@ -335,12 +390,19 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   const potent = classKey === "wizard" && hasSub && entry.level === 0 && how !== "again";
   const dc = spellSaveDc(sheet, by) + (innate ? 1 : 0);
   const bonus = spellAttackBonus(sheet, by);
-  const dice = effect ? effectDice(effect, { above: entry.level > 0 ? slot - entry.level : 0, casterLevel: casting.level, modifier }) : { damage: [], heal: null };
+  let dice = effect ? effectDice(effect, { above: entry.level > 0 ? slot - entry.level : 0, casterLevel: casting.level, modifier }) : { damage: [], heal: null };
+  const turns = r.turned === true && ofClass ? ownTurns(theirs) : undefined;
+  if (r.turned === true && !turns) throw new UserError(`The damage of ${caster.name}'s spells is of their own types.`);
+  if (turns) dice = { ...dice, damage: dice.damage.map((p) => ({ ...p, kind: turns.kind })) };
   const die = (sides: number): number => dieOf(caster.id, sides);
   const level = theirs?.level ?? 0;
   const chose = (pick: string, option: string): boolean => (theirs?.picks?.[pick] ?? []).includes(option);
   /** What the caster's class did to this casting, a line each, for the player's screen. */
   const ownWhy: string[] = [];
+  if (way) ownWhy.push(way.says);
+  if (turns) ownWhy.push(`${turns.feature}: the damage is ${turns.kind}.`);
+  ownWhy.push(...owns.done.map((d) => d.says));
+  const spellPlus = how === "again" ? undefined : ownSpellPlus(theirs, hitsOf(world, storyId).used(caster.id));
 
   // classes/wizard/wizard-subclass-evoker/level-14-overchannel: "When you cast a Wizard spell with a spell slot of
   // levels 1-5 that deals damage, you can deal maximum damage with that spell on the turn you cast it."
@@ -409,7 +471,10 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   for (const target of targets) {
     const targetSheet = sheetOf(world, target.id);
     // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
-    const vitals = vitalsNow(world, storyId, target.id);
+    const plainVitals = vitalsNow(world, storyId, target.id);
+    // Somebody whom spells hurt half as much has Resistance to all a spell does.
+    const proof = ownSpellproof(classStateOf(targetSheet));
+    const vitals = proof ? { ...plainVitals, resist: [...DAMAGE_TYPES] } : plainVitals;
     const max = vitals.hpMax;
     const before = standingOf(events, target.id, max);
     if (effect && before.state === "dead") throw new UserError(`${target.name} is dead. Leave them out of it.`, 409);
@@ -427,7 +492,8 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         ...(effect.attack === "ranged" ? { crowded: pressedBy(world, storyId, stance, caster.id) } : {}),
         advantage: r.advantage === true || innate || lean.better.length > 0 || wild.length > 0,
         disadvantage: r.disadvantage === true || lean.worse.length > 0,
-      }, { features: sheet.features, weapon: false, targetFeatures: targetSheet.features });
+      }, { features: sheet.features, weapon: false, targetFeatures: targetSheet.features, ...(plainNow(world, storyId, target.id) ? { plain: plainNow(world, storyId, target.id) } : {}) });
+      evenOut(world, storyId, caster.id, plan);
       if (innate && r.advantage !== true) plan.because.unshift("Innate Sorcery: Advantage.");
       plan.because.unshift(...lean.better, ...wild, ...lean.worse);
       if (plan.cannot) throw new UserError(plan.cannot, 409);
@@ -435,7 +501,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
       const d4 = d4sNow(world, storyId, caster.id, (sides) => dieOf(caster.id, sides));
       plan.bonus += d4.plus;
       plan.because.push(...d4.because);
-      const thrown = throwAttack(plan, () => d20Of(caster.id));
+      const thrown = throwAttack(plan, d20For(world, storyId, caster.id, plan.because, true));
       crit = thrown.crit;
       result.attack = {
         how: plan.how,
@@ -481,7 +547,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         plan.extra += d4.plus;
         plan.because.push(...d4.because);
       }
-      const thrown = awake ? { dice: [], used: 0, total: 0, success: true, notes: [] } : throwCheck(plan, dc, () => d20Of(target.id));
+      const thrown = awake ? { dice: [], used: 0, total: 0, success: true, notes: [] } : (evenOut(world, storyId, target.id, plan), throwCheck(plan, dc, d20For(world, storyId, target.id, plan.because)));
       const because = [...plan.because, ...thrown.notes];
       // Evasion: "subjected to an effect that allows you to make a Dexterity saving throw to take only half damage,
       // you instead take no damage if you succeed on the saving throw and only half damage if you fail", and not while Incapacitated.
@@ -501,6 +567,18 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         because,
       };
       result.damage = evades ? (thrown.success ? [] : halved) : thrown.success ? (effect.half || stillHalf ? halved : []) : rolled;
+    }
+
+    // Once a turn, one target of a spell that deals the right damage takes more of it.
+    const more = spellPlus && owns.done.every((d) => d.id !== SPELL_PLUS) ? result.damage.findIndex((d) => d.total > 0 && spellPlus.kinds.some((k) => k === d.kind)) : -1;
+    if (spellPlus && more >= 0) {
+      // Half of the damage is half of all of it.
+      const half = result.save?.success === true || (result.attack && !result.attack.hit) || (result.damage === halved);
+      const whole = half ? rolled[more] : undefined;
+      result.damage = result.damage.map((d, i) => (i !== more ? d : { ...d, plus: d.plus + spellPlus.plus, total: half ? (whole ? Math.floor((whole.total + spellPlus.plus) / 2) : d.total + Math.floor(spellPlus.plus / 2)) : d.total + spellPlus.plus }));
+      const says = `${spellPlus.feature}: ${spellPlus.plus} more damage to ${target.name}, once this turn.`;
+      owns.done.push({ id: SPELL_PLUS, name: spellPlus.feature, says });
+      ownWhy.push(says);
     }
 
     let event: BookEvent | undefined;
@@ -612,6 +690,17 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     }
   }
 
+  // A ward that spells of one school make and mend, when a spell slot paid for this one.
+  const purse = how === "slot" || how === "pact" ? purseNow(world, storyId, caster.id) : null;
+  const warded = purse ? ownWarded(purse.cls, purse.purse, entry.school, slot) : undefined;
+  if (warded) {
+    const says = warded.on ? `${warded.name}: made, with ${warded.by}.` : `${warded.name}: ${warded.by} back.`;
+    owns.spent.push({ id: warded.id, by: -warded.by });
+    owns.done.push({ id: warded.id, name: warded.name, says });
+    if (warded.on) owns.on = warded.on;
+    ownWhy.push(says);
+  }
+
   const made: CastRoll = {
     personId: caster.id,
     who: caster.name,
@@ -649,6 +738,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     total: 0,
     cast: made,
     ...paid,
+    ...(owns.done.length > 0 ? { own: [owns] } : {}),
     ...(gives.length > 0 ? { gives } : {}),
     ...(lifts.length > 0 ? { lifts } : {}),
     ...(ownEvent && ownStood ? { book: ownEvent, stood: ownStood } : {}),

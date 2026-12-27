@@ -36,7 +36,7 @@ import { UserError } from "../errors.ts";
 import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
 import { endureOf } from "./full.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
-import { beginRoll, d20Of, dieOf, noTape, writeRoll } from "./dice.ts";
+import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { castingNow, holdCheck } from "./hold.ts";
 import { countedConditions, sheetOf } from "./light.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
@@ -47,11 +47,12 @@ import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import { attackCost, barelyWhy, openingCost, lastStriker, strikeAtBlow, strikeAtMiss, strikeBack } from "../../shared/rulebook-turn.ts";
-import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
+import { d20For, evenOut } from "./throw.ts";
 import { purseNow, usesNow, vitalsNow } from "./used.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { OWN, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
@@ -186,13 +187,18 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const names = (personId: number): string[] => countedConditions(world, storyId, personId).map((c) => c.name);
   /** Laid down by Topple, until their own turn begins. */
   const down = (personId: number): string[] => (stance.prone.has(personId) && !names(personId).some((n) => /^prone$/i.test(n.trim())) ? ["Prone"] : []);
-  const planned = () =>
-    planAttack(attack, conditionsFor([...names(attacker.id), ...down(attacker.id)], own), conditionsFor([...names(target.id), ...down(target.id)], before), targetVitals.ac, input, {
+  const plainly = plainNow(world, storyId, target.id);
+  const planned = () => {
+    const made = planAttack(attack, conditionsFor([...names(attacker.id), ...down(attacker.id)], own), conditionsFor([...names(target.id), ...down(target.id)], before), targetVitals.ac, input, {
       features: sheet.features,
       targetFeatures: sheetOf(world, target.id).features,
       ...(strike.advantage ? { advantage: strike.advantage } : {}),
       ...(strike.forgo ? { forgo: true } : {}),
+      ...(plainly ? { plain: plainly } : {}),
     });
+    evenOut(world, storyId, attacker.id, made);
+    return made;
+  };
   let plan = planned();
   // classes/rogue/rogue-class-features/level-1-sneak-attack: with an ally beside the target it needs no Advantage, as long as "you don't have Disadvantage on the attack roll".
   if (plan.mode === "disadvantage" && ticked.some((t) => t === "sneak-attack")) {
@@ -207,7 +213,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   plan.bonus += d4.plus;
   plan.because.push(...d4.because);
 
-  const thrown = throwAttack(plan, () => d20Of(attacker.id));
+  const thrown = throwAttack(plan, d20For(world, storyId, attacker.id, plan.because, true));
   // What of a subclass of the world's own goes with it. Something for a miss is thrown only when it could still turn the miss into a hit.
   const riders: Rider[] = riposte ? [riposte] : [];
   const ownWhy: string[] = [];
@@ -418,7 +424,8 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
         fearOutOfSight: false,
       });
       if (!check.fails) check.extra += d4sNow(world, storyId, target!.id, (sides) => dieOf(target!.id, sides)).plus;
-      const fell = throwCheck(check, dc, () => d20Of(target!.id));
+      evenOut(world, storyId, target!.id, check);
+      const fell = throwCheck(check, dc, d20For(world, storyId, target!.id, check.because));
       const save = { dc, dice: fell.dice, bonus: check.modifier + check.proficiency + check.extra - check.penalty, success: fell.success };
       return { name, save, says: fell.success ? `Topple: ${target!.name} keeps their feet.` : `Topple: ${target!.name} is knocked to the ground.` };
     }
@@ -469,7 +476,8 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
       needsHearing: false,
       fearOutOfSight: false,
     });
-    const fell = throwCheck(check, dc, () => d20Of(target!.id));
+    evenOut(world, storyId, target!.id, check);
+    const fell = throwCheck(check, dc, d20For(world, storyId, target!.id, check.because));
     return { ability: x.x.save.ability, dc, dice: fell.dice, bonus: check.modifier + check.proficiency + check.extra - check.penalty, success: fell.success };
   }
 

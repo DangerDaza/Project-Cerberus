@@ -229,3 +229,87 @@ export const gateWarden: OwnSubclass = {
     },
   ],
 };
+
+/** A Wizard of the tide tables: a ward that spells fill, dice known beforehand, a slot that comes back, and spells cast another way. */
+export const tideClerk: OwnSubclass = {
+  id: "tide-clerk",
+  name: "Tide Clerk",
+  cls: "wizard",
+  about: "Writes down what the water will do.",
+  features: [
+    {
+      level: 3,
+      name: "Sea Wall",
+      does: "A wall that spells raise.",
+      counts: [
+        { id: "wall", name: "Sea Wall", max: { sum: [{ level: 2 }, { mod: ["int"] }] }, unit: "point", back: "long", empty: true },
+        { id: "table", name: "Tide Table", max: 1, unit: "use", back: "long" },
+      ],
+      states: [{ id: "raised", name: "Wall raised", ends: ["long"] }],
+      gives: {
+        spells: [[3, ["Misty Step"]]],
+        ward: { count: "wall", state: "raised", school: "Abjuration", each: 2 },
+        casts: [
+          { spell: "Misty Step", takes: "reaction", hurt: true },
+          { spell: "Misty Step", takes: "free", free: true, after: { schools: ["Enchantment"], slot: true, action: true } },
+          { spell: "Minor Illusion", takes: "bonus" },
+        ],
+      },
+      uses: [
+        { id: "break", name: "Break on the wall", takes: "free", answers: "any", who: "any", cost: { id: "wall", by: 1, most: { sum: [{ level: 2 }, { mod: ["int"] }] }, points: true, fit: true }, roll: { count: 0, sides: 6, plus: 1 }, does: "less", says: "The wall takes it.", line: "The wall stands before {target}." },
+        { id: "mend", name: "Mend the wall", takes: "bonus", on: "raised", cost: { id: "slot", by: 1 }, back: { id: "wall", by: 2, slot: true }, says: "A spell slot for the wall.", line: "{who} mends the wall." },
+        { id: "read", name: "Read the table", takes: "free", cost: { id: "table", by: 1 }, keeps: true, roll: { count: 2, sides: 20 }, says: "Two dice are thrown and kept.", line: "{who} reads the tide table." },
+        { id: "as-written", name: "As written", takes: "free", once: true, who: "any", draws: { from: "read" }, gives: [{ what: "foretold", to: "target", until: "turn", amount: "roll" }], says: "A kept die is somebody's next.", line: "It was written of {target}." },
+        { id: "ebb-back", name: "Ebb", takes: "free", once: true, after: { schools: ["Divination", "Enchantment"], slot: true }, slotBack: 5, says: "A lower slot comes back.", line: "{who} draws breath." },
+        { id: "splash", name: "Splash", takes: "free", once: true, group: "step", after: { spells: ["Misty Step"] }, roll: { count: 1, sides: 10 }, does: "temp", says: "Temporary Hit Points.", line: "Water runs off {who}." },
+        { id: "vanish", name: "Vanish", takes: "free", once: true, group: "step", after: { spells: ["Misty Step"] }, gives: [{ what: "invisible", to: "self", until: "start", shows: true }], says: "Unseen until they strike.", line: "{who} is gone." },
+      ],
+    },
+    { level: 14, name: "Oilskin", does: "Spells run off.", gives: { spellproof: true }, leans: [{ kind: "save", spells: true, better: true }] },
+  ],
+};
+
+/** A Sorcerer of the weather: a table of what may happen, spells for points, and rolls made plain. */
+export const weatherVane: OwnSubclass = {
+  id: "weather-vane",
+  name: "Weather Vane",
+  cls: "sorcerer",
+  about: "Turns as the wind does.",
+  features: [
+    {
+      level: 3,
+      name: "Fickle Wind",
+      does: "The wind helps, and then does as it likes.",
+      counts: [
+        { id: "gust", name: "Gust", max: 1, unit: "use", back: "long" },
+        { id: "calm", name: "Calm", max: { mod: ["cha"], least: 1 }, unit: "use", back: "long" },
+        { id: "sails", name: "Sails", max: 5, unit: "die", back: "long", empty: true },
+      ],
+      states: [
+        { id: "gust", name: "Gust at their back", ends: ["roll", "long"] },
+        { id: "becalmed", name: "Becalmed", ends: ["fight", "long"] },
+        { id: "soaked", name: "Soaked", ends: ["fight", "long"], vulnerable: ["Lightning"] },
+      ],
+      leans: [
+        { kind: "check", on: "gust", better: true },
+        { kind: "save", on: "gust", better: true },
+        { kind: "attack", on: "becalmed", floor: 10 },
+      ],
+      aims: [{ on: "gust" }],
+      whiles: [{ on: "becalmed", plain: true }],
+      gives: { spells: [[3, ["Hold Person"]]], points: { id: "sorcery-points", spells: ["Hold Person"] }, turns: "Psychic", spellPlus: { kinds: ["Fire"], plus: { mod: ["cha"] } } },
+      uses: [
+        { id: "gust", name: "Gust", takes: "free", cost: { id: "gust", by: 1 }, starts: "gust", says: "Advantage on the next roll.", line: "The wind is with {who}." },
+        { id: "becalm", name: "Becalm", takes: "bonus", starts: "becalmed", says: "No swings of luck.", line: "The wind drops around {who}." },
+        { id: "still-air", name: "Still air", takes: "reaction", who: "any", cost: { id: "calm", by: 1 }, gives: [{ what: "evened", to: "target", until: "turn" }], says: "Someone's next roll is plain.", line: "The air is still around {target}." },
+        { id: "trim", name: "Trim the sails", takes: "magic", cost: { id: "sorcery-points", by: 1, most: 5 }, back: { id: "sails", by: 1, each: true, anew: true }, says: "One to five dice.", line: "{who} trims the sails." },
+        { id: "vane", name: "Turn the vane", takes: "free", after: { slot: true }, once: true, keeps: true, roll: { count: 2, sides: 20 }, says: "Two winds, of which they take one.", line: "The vane turns." },
+        { id: "wind", name: "Take a wind", takes: "free", draws: { from: "vane", all: true }, table: [{ to: 10, says: "Rain falls on {who}.", starts: "soaked" }, { to: 20, says: "The sky clears." }], says: "One of the two happens.", line: "The wind settles." },
+        { id: "name-wind", name: "Name the wind", takes: "free", from: 6, chooses: true, table: [{ to: 10, says: "Rain falls on {who}.", starts: "soaked" }, { to: 19, says: "The sky clears." }, { to: 20, says: "A storm.", never: true }], says: "They say what happens.", line: "{who} names a wind." },
+        { id: "chill", name: "Chill", takes: "bonus", who: "other", gives: [{ what: "jinxed", to: "target", until: "fight", ability: "pick", alone: true }, { what: "awed", to: "target", until: "fight" }], says: "Worse at one kind of saving throw.", line: "{target} shivers." },
+        { id: "second-breath", name: "Second Breath", takes: "free", who: "any", does: "rouse", says: "Someone down stands again.", line: "Air fills {target} again." },
+        { id: "backwash", name: "Backwash", takes: "free", once: true, answers: "any", foe: { back: "Psychic", kinds: ["Psychic"] }, says: "Psychic damage goes back.", line: "It washes back." },
+      ],
+    },
+  ],
+};

@@ -712,6 +712,8 @@ export interface Resource {
   with?: string;
   /** Only kept count of, never run out of: how often Relentless Rage was used since a rest. The screen does not list it. */
   tally?: true;
+  /** There is none of it until something fills it, and a Long Rest empties it: a ward. */
+  empty?: true;
 }
 
 export const BACK_WORDS: Readonly<Record<Back, string>> = {
@@ -928,6 +930,8 @@ export interface UseRoll {
   answeredFor?: number;
   /** It rolled the free die a subclass gives once a turn. */
   spared?: true;
+  /** Its number is one of the dice another use kept: which use, and the number. `all`: the others are gone with it. */
+  drew?: { from: string; n: number; all?: true };
   /** The numbers and what is left to do, for the player's screen only. */
   notes: string[];
 }
@@ -938,6 +942,8 @@ export type UseEvent =
   | { type: "rest"; personId: number; kind: "short" | "long" }
   /** They can no longer act: dropped to 0 Hit Points, or under a condition that leaves them Incapacitated. `unconscious`: it is that one, or 0 Hit Points, which gives it. */
   | { type: "out"; personId: number; unconscious: boolean }
+  /** They threw a d20 for an attack roll, a check or a saving throw. */
+  | { type: "rolled"; personId: number }
   | { type: "scene" }
   | { type: "fight-end" };
 
@@ -952,11 +958,11 @@ export interface UseState {
 
 /** Reads what one person has spent and switched on back from everything that happened in the story. */
 export function usesOf(events: readonly UseEvent[], personId: number, resources: readonly Resource[], own: ReturnType<typeof ownStates> = {}): UseState {
-  const spent: Record<string, number> = {};
+  const spent: Record<string, number> = Object.fromEntries(resources.filter((r) => r.empty).map((r) => [r.id, r.max]));
   let on: string[] = [];
   let fell = false;
-  const ending = (what: "fight" | "scene" | "short" | "long"): void => {
-    on = on.filter((id) => !(STATES[id] ?? own[id])?.ends.includes(what));
+  const ending = (what: "fight" | "scene" | "short" | "long" | "roll"): void => {
+    on = on.filter((id) => !((STATES[id] ?? own[id])?.ends as readonly string[] | undefined)?.includes(what));
     together();
   };
   /** What lasts only as long as something else does. */
@@ -969,6 +975,7 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
       fell = false;
     } else if (e.type === "fight-end") ending("fight");
     else if (e.personId !== personId) continue;
+    else if (e.type === "rolled") ending("roll");
     else if (e.type === "out") {
       // Persistent Rage, from level 15: "Your Rage ends early if you have the Unconscious condition (not just the Incapacitated condition)".
       const rageHolds = !e.unconscious && resources.some((r) => r.id === "persistent-rage");
@@ -980,7 +987,8 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
       ending(e.kind);
       for (const r of resources) {
         const now = spent[r.id] ?? 0;
-        if (e.kind === "long" || r.back === "short") spent[r.id] = 0;
+        if (r.empty) spent[r.id] = e.kind === "long" ? r.max : now;
+        else if (e.kind === "long" || r.back === "short") spent[r.id] = 0;
         else if (r.back === "one-short") spent[r.id] = Math.max(0, now - 1);
       }
     } else {
@@ -1008,7 +1016,7 @@ export function backWords(resources: readonly Resource[], state: UseState, kind:
   const out: string[] = [];
   for (const r of resources) {
     const spent = state.spent[r.id] ?? 0;
-    if (spent <= 0 || r.tally) continue;
+    if (spent <= 0 || r.tally || r.empty) continue;
     const back = kind === "long" || r.back === "short" ? spent : r.back === "one-short" ? 1 : 0;
     if (back > 0) out.push(`${r.name}: ${back >= spent ? "all" : countWords(r, back)} back`);
   }
@@ -1027,7 +1035,7 @@ export interface UsePerson {
   down: boolean;
   dead: boolean;
   /** What has just hurt them, when it is still the last thing that happened to them: how it came. */
-  blow?: { how?: "melee" | "ranged" };
+  blow?: { how?: "melee" | "ranged"; taken?: number };
   /** What damage does less, nothing or twice as much to them, for a feature that reads it. */
   defences?: { resist: readonly DamageType[]; immune: readonly DamageType[]; vulnerable: readonly DamageType[] };
   /** The book's conditions they have, by key: what a card says and what a line of the fight left on them. */
@@ -1050,7 +1058,7 @@ export interface UseNow {
   /** The damage of the last thing that hurt them, when nothing has happened to their Hit Points since. */
   lastHit: number;
   /** That blow, when it is still the last thing that happened to them and the story has not moved on: who dealt it, and what it was taken for. */
-  blow?: { by: number | null; byName: string; how?: "melee" | "ranged" };
+  blow?: { by: number | null; byName: string; how?: "melee" | "ranged"; taken?: number; kind?: string };
   /** The free die a subclass of their world gives once a turn has been had. */
   spared?: boolean;
   /** What of a subclass of the world's own they used since this turn began. */
@@ -1058,7 +1066,9 @@ export interface UseNow {
   /** What they have done to others that still lasts. */
   did?: readonly { personId: number; what: string }[];
   /** The spells they have cast since this turn began. */
-  casts?: readonly { spell: string; school: string; slot: boolean }[];
+  casts?: readonly { spell: string; school: string; slot: boolean; level?: number; action?: boolean }[];
+  /** The dice a use of the subclass kept since a Long Rest that nothing has drawn yet, by its id. */
+  kept?: Readonly<Record<string, readonly number[]>>;
   /** The last roll of theirs was an ability check that failed with a die thrown: how far short of its DC it fell, and what it was, as "the Strength (Athletics) check". */
   failed?: { short: number; what: string };
   /** Their Rage ended with the blow that brought them down, and they have done nothing since. */
@@ -1161,6 +1171,8 @@ export interface UseOutcome {
   away?: Apart[];
   /** The free die of the turn was the one rolled. */
   spared?: true;
+  /** It drew one of the dice another use kept. */
+  drew?: { from: string; n: number; all?: true };
   /** What it does to the turn besides what it costs. */
   turn?: { dash?: true; feet?: number; gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean } };
   /** Somebody else makes one attack at once, with these dice on its damage. */

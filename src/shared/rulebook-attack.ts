@@ -483,6 +483,8 @@ export interface AttackPlan {
 
 /** What else an attack's plan may be told: the attacker's always-on features, and whether it is a weapon or an Unarmed Strike. */
 export interface AttackExtras {
+  /** The feature of a subclass of the world's own by which no attack has Advantage against the target. */
+  plain?: string;
   features?: readonly string[];
   /** False for a spell's attack, which the Champion's features do not touch. */
   weapon?: boolean;
@@ -606,6 +608,11 @@ export function planAttack(attack: Attack, own: readonly string[], theirs: reado
   if (better && !targetHelpless && hasFeature(extras.targetFeatures, "elusive")) {
     better = false;
     because.push("The target is Elusive: no attack has Advantage against them.");
+  }
+
+  if (better && extras.plain) {
+    better = false;
+    because.push(`${extras.plain}: no attack has Advantage against the target.`);
   }
 
   const cover = COVER_AC[input.cover];

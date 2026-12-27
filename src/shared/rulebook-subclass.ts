@@ -72,6 +72,20 @@ export interface Price {
   and?: { id: string; by: Num };
   /** Each one spent is worth what is added to the dice, and throws none: a pool of points. */
   points?: boolean;
+  /** Nobody says how many: as many as the blow it answers did damage, or all there are. */
+  fit?: boolean;
+}
+
+/** What is counted that comes back with a use. */
+export interface SubBack {
+  id: string;
+  by: Num;
+  /** That many for each one of the price that was spent. */
+  each?: boolean;
+  /** That many for each level of the spell slot that paid for it. */
+  slot?: boolean;
+  /** Whatever was left of it is gone first. */
+  anew?: boolean;
 }
 
 export interface SubSave {
@@ -101,6 +115,12 @@ export interface SubGives {
   bound?: boolean;
   /** Only one at a time: given to someone else, the last one ends. */
   alone?: boolean;
+  /** An attack roll, damage or a spell of whoever has it ends it. */
+  shows?: boolean;
+  /** It lasts only while whoever did it holds this spell. */
+  holds?: string;
+  /** For "jinxed": the ability whose saving throws it is about. "pick": the player says which. */
+  ability?: Ability | "pick";
   /** Given whatever the saving throw came to. Otherwise only a failure gives it. */
   always?: boolean;
 }
@@ -115,6 +135,8 @@ export interface SubCount {
   with?: string;
   /** From this level a Short Rest brings it all back as well. */
   short?: number;
+  /** There is none of it until something fills it, and a Long Rest empties it: a ward. */
+  empty?: boolean;
 }
 
 /** What of their attack rolls has Advantage without anything being used. */
@@ -151,6 +173,32 @@ export interface SubAfter {
   spells?: string[];
   /** Only one that took a spell slot. */
   slot?: boolean;
+  /** Only one that is cast with an action. */
+  action?: boolean;
+}
+
+/** Another way they have to cast one spell. */
+export interface SubWay extends Needs {
+  spell: string;
+  /** What it takes in place of its casting time. */
+  takes: "reaction" | "bonus" | "free";
+  /** No spell slot is spent. */
+  free?: boolean;
+  /** Only at once after a spell of theirs. */
+  after?: SubAfter;
+  /** Only when something has just hurt them. */
+  hurt?: boolean;
+}
+
+/** Hit Points of a kind that a spell of one school fills: made by the first one cast with a spell slot, and mended by the next. */
+export interface SubWard {
+  /** What it is counted as, one that is `empty` to begin with. */
+  count: string;
+  /** What is on once it was made, until a Long Rest. */
+  state: string;
+  school: string;
+  /** What each level of the slot mends. */
+  each: number;
 }
 
 /** Something that is so for as long as something else is on, and is never pressed. */
@@ -164,13 +212,15 @@ export interface SubWhile extends Needs {
   beside?: Beside;
   /** Others have Disadvantage on saving throws against their spells and what the subclass lets them do: against all of it, only their spells, or only what deals one of these. */
   burdens?: DamageType[] | "all" | "spells";
+  /** No attack roll has Advantage against them. */
+  plain?: boolean;
 }
 /** allies: their friends have Advantage against an enemy beside them. guards: an enemy beside them has Disadvantage against anybody else. */
 export type Beside = "allies" | "guards";
 
 /** What is always so of some of their checks or saving throws, or while something is on. */
 export interface SubLean extends Needs {
-  kind: "check" | "save" | "initiative";
+  kind: "check" | "save" | "initiative" | "attack";
   /** Only with these. Left out: with any. */
   abilities?: Ability[];
   skills?: SkillId[];
@@ -187,7 +237,8 @@ export interface SubLean extends Needs {
 export interface SubState {
   id: string;
   name: string;
-  ends: ("fight" | "scene" | "short" | "long")[];
+  /** "roll": their next attack roll, ability check or saving throw uses it up. */
+  ends: ("fight" | "scene" | "short" | "long" | "roll")[];
   /** It lasts no longer than this does, one of the class's own: "rage". */
   with?: string;
   /** It ends when they are Incapacitated. */
@@ -196,6 +247,7 @@ export interface SubState {
   group?: string;
   /** What it gives while it lasts. */
   resist?: DamageType[];
+  vulnerable?: DamageType[];
   speed?: Num;
   ac?: Num;
   beside?: Beside;
@@ -249,6 +301,16 @@ export interface SubUse extends Needs {
   cost?: Price;
   /** Once in a turn. */
   once?: boolean;
+  /** Of those of one group that are once a turn, only one is used in a turn. */
+  group?: string;
+  /** The dice it throws are kept until a Long Rest, for something else to draw on. */
+  keeps?: boolean;
+  /** Its roll is one of the dice another use kept, the one the player says. "all": the others are gone with it. */
+  draws?: { from: string; all?: boolean };
+  /** They say which row of the table it is, and no die decides. */
+  chooses?: boolean;
+  /** A spell slot they spent comes back: of a lower level than that of the spell it follows, and no higher than this. */
+  slotBack?: number;
   /** It happens by itself when this begins, and is never pressed. */
   auto?: string;
   /** A saving throw of theirs that failed is made again with this much more, and the new roll stands. */
@@ -264,16 +326,16 @@ export interface SubUse extends Needs {
   who?: "self" | "other" | "any" | "many";
   roll?: Dice;
   /** What the roll does to whom it is used on. "raise" brings someone dead back to life with that many Hit Points. "less" takes it off the blow that has just hurt them, and "stand" leaves someone it brought down with that many Hit Points. Of an attack roll that hit them, "miss" makes it a miss, "armor" holds it against that much more Armor Class, "again" has it rolled with Disadvantage, and "half" halves the damage of any blow. */
-  does?: "heal" | "temp" | "harm" | "raise" | "less" | "stand" | "miss" | "armor" | "again" | "half";
+  does?: "heal" | "temp" | "harm" | "raise" | "less" | "stand" | "miss" | "armor" | "again" | "half" | /** Someone down has half of their most Hit Points again. */ "rouse";
   kinds?: DamageType[];
   /** One of these conditions ends, the one the player says. "all": every one of them. */
   lifts?: { what: GivenCondition[]; all?: boolean };
   /** What the dice came to says what happens: the first row that is no lower. A row can begin something of the subclass's own. */
-  table?: { to: number; says: string; starts?: string }[];
+  table?: { to: number; says: string; starts?: string; /** Not one that can be chosen. */ never?: boolean }[];
   /** Of the last ability check of whoever it is used on, one that failed: the roll is added to it. "kept": what it costs is only spent when the check succeeds by it. */
   mends?: "spent" | "kept";
   /** What becomes of whoever dealt the blow it answers. With a saving throw, a success keeps the blow as it was, or keeps the damage from them. */
-  foe?: { save?: SubSave; /** They take as much damage as the blow still does, of this type. */ back?: DamageType };
+  foe?: { save?: SubSave; /** They take as much damage as the blow still does, of this type. */ back?: DamageType; /** Only when the blow did one of these. */ kinds?: DamageType[] };
   save?: SubSave;
   gives?: SubGives[];
   /** Something of the subclass's own that begins or ends with it. */
@@ -292,7 +354,7 @@ export interface SubUse extends Needs {
   /** The player is told what damage the target resists, is immune to and is vulnerable to. */
   tells?: boolean;
   /** What is counted that comes back with it. */
-  back?: Price;
+  back?: SubBack;
 }
 
 /** Something that goes with an attack: a tick beside it. */
@@ -389,6 +451,17 @@ export interface SubGift {
   warcast?: { attacks: number; most: number };
   /** Steady Aim leaves them their movement. */
   steady?: boolean;
+  /** Other ways to cast a spell of theirs. */
+  casts?: SubWay[];
+  /** These spells can be cast for as many of something counted as their level, in place of a spell slot. */
+  points?: { id: string; spells: string[] };
+  /** The damage of their spells can be of this type instead. */
+  turns?: DamageType;
+  /** Once a turn, a spell of theirs that deals one of these deals this much more to one of its targets. */
+  spellPlus?: { kinds: DamageType[]; plus: Num };
+  /** They take half of the damage of spells. */
+  spellproof?: boolean;
+  ward?: SubWard;
 }
 
 export interface SubFeature {
@@ -501,13 +574,13 @@ function maybe<T extends object>(r: Raw, where: string, parts: { [K in keyof T]?
 }
 const yes = (raw: unknown, where: string): boolean => (typeof raw === "boolean" ? raw : bad(where, "yes or no (true or false) is needed."));
 
-const SIDES = [4, 6, 8, 10, 12, 20];
+const SIDES = [4, 6, 8, 10, 12, 20, 100];
 const NUMBER_HOLDERS = (n: Num): number[] => (typeof n === "number" ? [n] : "steps" in n ? n.steps.map(([, v]) => v) : []);
 const diceAt = (raw: unknown, where: string): Dice => {
   const r = known(objectAt(raw, where), where, ["count", "sides", "plus", "times"]);
   const sides = numAt(r.sides, `${where}, sides`);
   const faces = NUMBER_HOLDERS(sides);
-  if (faces.length === 0 || faces.some((f) => !SIDES.includes(f))) return bad(where, "a die has 4, 6, 8, 10, 12 or 20 sides.");
+  if (faces.length === 0 || faces.some((f) => !SIDES.includes(f))) return bad(where, "a die has 4, 6, 8, 10, 12, 20 or 100 sides.");
   const count = numAt(r.count, `${where}, count`);
   if (NUMBER_HOLDERS(count).some((c) => c < 0 || c > 20)) return bad(where, "no more than 20 dice are thrown at once.");
   return { count, sides, ...maybe<Dice>(r, where, { plus: numAt, times: (x, w) => whole(x, w, 2, 10) }) };
@@ -517,13 +590,14 @@ const otherAt = (raw: unknown, where: string): { id: string; by: Num } => {
   return { id: idAt(o.id, where), by: numAt(o.by ?? 1, where) };
 };
 const priceAt = (raw: unknown, where: string): Price => {
-  const r = known(objectAt(raw, where), where, ["id", "by", "most", "or", "and", "points"]);
+  const r = known(objectAt(raw, where), where, ["id", "by", "most", "or", "and", "points", "fit"]);
   return {
     id: idAt(r.id, where),
     by: numAt(r.by ?? 1, where),
     ...maybe<Price>(r, where, {
       most: numAt,
       points: yes,
+      fit: yes,
       or: otherAt,
       and: otherAt,
     }),
@@ -534,11 +608,12 @@ const saveAt = (raw: unknown, where: string): SubSave => {
   return { ability: oneOf(r.ability, ABILITIES, where), dc: several(r.dc, ABILITIES, where), fail: words(r.fail, where, 200), pass: words(r.pass, where, 200), ...maybe<SubSave>(r, where, { half: yes }) };
 };
 const givesAt = (raw: unknown, where: string): SubGives => {
-  const r = known(objectAt(raw, where), where, ["what", "to", "until", "amount", "dice", "always", "repeats", "hurt", "bound", "alone"]);
+  const r = known(objectAt(raw, where), where, ["what", "to", "until", "amount", "dice", "always", "repeats", "hurt", "bound", "alone", "shows", "holds", "ability"]);
   const what = oneOf(r.what, GIVEN_IDS, where);
   const amount = r.amount === undefined ? undefined : r.amount === "roll" ? ("roll" as const) : numAt(r.amount, where);
-  if ((what === "ac" || what === "speed") !== (amount !== undefined)) return bad(where, "Armor Class and Speed say how much, and nothing else does.");
-  return { what, to: oneOf(r.to, ["self", "target"], where), until: oneOf(r.until, UNTILS, where), ...(amount === undefined ? {} : { amount }), ...maybe<SubGives>(r, where, { always: yes, dice: yes, repeats: yes, hurt: yes, bound: yes, alone: yes }) };
+  if ((what === "ac" || what === "speed" || what === "foretold") !== (amount !== undefined)) return bad(where, "Armor Class, Speed and a die foretold say how much, and nothing else does.");
+  if ((what === "jinxed") !== (r.ability !== undefined)) return bad(where, "saving throws made worse say of which ability, and nothing else does.");
+  return { what, to: oneOf(r.to, ["self", "target"], where), until: oneOf(r.until, UNTILS, where), ...(amount === undefined ? {} : { amount }), ...maybe<SubGives>(r, where, { always: yes, dice: yes, repeats: yes, hurt: yes, bound: yes, alone: yes, shows: yes, holds: (x, w) => words(x, w, 60), ability: (x, w) => oneOf<Ability | "pick">(x, [...ABILITIES, "pick"], w) }) };
 };
 const kindsAt = (raw: unknown, where: string): DamageType[] => several(raw, DAMAGE_TYPES, where);
 const skillIds = SKILLS.map((s) => s.id);
@@ -559,22 +634,26 @@ const besideAt = (raw: unknown, where: string): Beside => oneOf(raw, BESIDE, whe
 const PROPERTIES = ["Heavy", "Versatile"] as const;
 const SCHOOLS = ["Abjuration", "Conjuration", "Divination", "Enchantment", "Evocation", "Illusion", "Necromancy", "Transmutation"] as const;
 const TAKES = ["action", "magic", "bonus", "reaction", "attack", "strike", "free"] as const;
-const ENDS = ["fight", "scene", "short", "long"] as const;
+const ENDS = ["fight", "scene", "short", "long", "roll"] as const;
+const afterAt = (raw: unknown, where: string): SubAfter => {
+  const a = known(objectAt(raw, where), where, ["schools", "spells", "slot", "action"]);
+  return maybe<SubAfter>(a, where, { schools: (y, v) => several(y, SCHOOLS, v), spells: (y, v) => listAt(y, v, 12, (z, u) => words(z, u, 60)), slot: yes, action: yes });
+};
 
 const countAt = (raw: unknown, where: string): SubCount => {
-  const r = known(objectAt(raw, where), where, ["id", "name", "max", "unit", "back", "with", "short"]);
+  const r = known(objectAt(raw, where), where, ["id", "name", "max", "unit", "back", "with", "short", "empty"]);
   if ((r.back === "state") !== (r.with !== undefined)) return bad(where, "what comes back when something begins says what that is, and nothing else does.");
-  return { id: idAt(r.id, where), name: words(r.name, where, 60), max: numAt(r.max, where), unit: oneOf(r.unit, ["use", "point", "die"], where), back: oneOf(r.back, ["short", "long", "one-short", "state"], where), ...maybe<SubCount>(r, where, { with: idAt, short: (x, w) => whole(x, w, 3, 20) }) };
+  return { id: idAt(r.id, where), name: words(r.name, where, 60), max: numAt(r.max, where), unit: oneOf(r.unit, ["use", "point", "die"], where), back: oneOf(r.back, ["short", "long", "one-short", "state"], where), ...maybe<SubCount>(r, where, { with: idAt, short: (x, w) => whole(x, w, 3, 20), empty: yes }) };
 };
 const stateAt = (raw: unknown, where: string): SubState => {
-  const r = known(objectAt(raw, where), where, ["id", "name", "ends", "with", "bound", "group", "resist", "speed", "ac", "beside"]);
-  return { id: idAt(r.id, where), name: words(r.name, where, 60), ends: r.with !== undefined && Array.isArray(r.ends) && r.ends.length === 0 ? [] : several(r.ends, ENDS, where), ...maybe<SubState>(r, where, { with: idAt, bound: yes, group: idAt, resist: kindsAt, speed: numAt, ac: numAt, beside: besideAt }) };
+  const r = known(objectAt(raw, where), where, ["id", "name", "ends", "with", "bound", "group", "resist", "vulnerable", "speed", "ac", "beside"]);
+  return { id: idAt(r.id, where), name: words(r.name, where, 60), ends: r.with !== undefined && Array.isArray(r.ends) && r.ends.length === 0 ? [] : several(r.ends, ENDS, where), ...maybe<SubState>(r, where, { with: idAt, bound: yes, group: idAt, resist: kindsAt, vulnerable: kindsAt, speed: numAt, ac: numAt, beside: besideAt }) };
 };
-const whileAt = (raw: unknown, where: string): SubWhile => maybe<SubWhile>(known(objectAt(raw, where), where, [...NEEDS, "resist", "speed", "ac", "acLeast", "beside", "burdens"]), where, { ...needs, resist: kindsAt, speed: numAt, ac: numAt, acLeast: numAt, beside: besideAt, burdens: (x, w) => (x === "all" || x === "spells" ? x : kindsAt(x, w)) });
+const whileAt = (raw: unknown, where: string): SubWhile => maybe<SubWhile>(known(objectAt(raw, where), where, [...NEEDS, "resist", "speed", "ac", "acLeast", "beside", "burdens", "plain"]), where, { ...needs, resist: kindsAt, speed: numAt, ac: numAt, acLeast: numAt, beside: besideAt, plain: yes, burdens: (x, w) => (x === "all" || x === "spells" ? x : kindsAt(x, w)) });
 const leanAt = (raw: unknown, where: string): SubLean => {
   const r = known(objectAt(raw, where), where, [...NEEDS, "kind", "abilities", "skills", "against", "spells", "holds", "better", "plus", "floor"]);
   const out: SubLean = {
-    kind: oneOf(r.kind, ["check", "save", "initiative"], where),
+    kind: oneOf(r.kind, ["check", "save", "initiative", "attack"], where),
     ...maybe<SubLean>(r, where, {
       ...needs,
       abilities: (x, w) => several(x, ABILITIES, w),
@@ -589,6 +668,7 @@ const leanAt = (raw: unknown, where: string): SubLean => {
   };
   if (!out.better && out.plus === undefined && out.floor === undefined) return bad(where, "it says which rolls, and not what happens to them.");
   if (out.kind === "initiative" && (out.abilities || out.skills || out.floor !== undefined || out.plus !== undefined)) return bad(where, "Initiative can only have Advantage here. What is added to it goes under what the feature gives.");
+  if (out.kind === "attack" && (out.abilities || out.skills || out.better || out.plus !== undefined)) return bad(where, "an attack roll can only have a lowest number here.");
   if (out.kind !== "save" && (out.against || out.spells || out.holds)) return bad(where, "only a saving throw is made against something.");
   if (out.kind === "save" && out.skills) return bad(where, "a saving throw uses no skill.");
   return out;
@@ -602,7 +682,7 @@ const pickAt = (raw: unknown, where: string): SubPick => {
   return options.length > 0 ? { id: idAt(r.id, where), says: words(r.says, where, 300), count: numAt(r.count, where), options } : bad(where, "a choice needs something to choose from.");
 };
 const useAt = (raw: unknown, where: string): SubUse => {
-  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share"]);
+  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "group", "keeps", "draws", "chooses", "slotBack", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share"]);
   const out: SubUse = {
     id: idAt(r.id, where),
     name: words(r.name, where, 60),
@@ -612,15 +692,20 @@ const useAt = (raw: unknown, where: string): SubUse => {
     ...maybe<SubUse>(r, where, {
       ...needs,
       once: yes,
+      group: idAt,
+      keeps: yes,
+      draws: (x, w) => {
+        const d = known(objectAt(x, w), w, ["from", "all"]);
+        return { from: idAt(d.from, w), ...maybe<NonNullable<SubUse["draws"]>>(d, w, { all: yes }) };
+      },
+      chooses: yes,
+      slotBack: (x, w) => whole(x, w, 1, 9),
       auto: idAt,
       again: numAt,
       cost: priceAt,
       follows: idAt,
       passes: (x, w) => oneOf(x, GIVEN_IDS, w),
-      after: (x, w) => {
-        const a = known(objectAt(x, w), w, ["schools", "spells", "slot"]);
-        return maybe<SubAfter>(a, w, { schools: (y, v) => several(y, SCHOOLS, v), spells: (y, v) => listAt(y, v, 12, (z, u) => words(z, u, 60)), slot: yes });
-      },
+      after: afterAt,
       answers: (x, w) => oneOf(x, ["melee", "any"], w),
       lifts: (x, w) => {
         const l = known(objectAt(x, w), w, ["what", "all"]);
@@ -628,14 +713,14 @@ const useAt = (raw: unknown, where: string): SubUse => {
       },
       table: (x, w) =>
         listAt(x, w, 100, (y, v) => {
-          const t = known(objectAt(y, v), v, ["to", "says", "starts"]);
-          return { to: whole(t.to, v, 1, 100), says: words(t.says, v, 400), ...(t.starts === undefined ? {} : { starts: idAt(t.starts, v) }) };
+          const t = known(objectAt(y, v), v, ["to", "says", "starts", "never"]);
+          return { to: whole(t.to, v, 1, 100), says: words(t.says, v, 400), ...(t.starts === undefined ? {} : { starts: idAt(t.starts, v) }), ...(t.never === undefined ? {} : { never: yes(t.never, v) }) };
         }),
       mends: (x, w) => oneOf(x, ["spent", "kept"], w),
-      foe: (x, w) => maybe(known(objectAt(x, w), w, ["save", "back"]), w, { save: saveAt, back: (y, v) => oneOf(y, DAMAGE_TYPES, v) }),
+      foe: (x, w) => maybe(known(objectAt(x, w), w, ["save", "back", "kinds"]), w, { save: saveAt, kinds: kindsAt, back: (y, v) => oneOf(y, DAMAGE_TYPES, v) }),
       who: (x, w) => oneOf(x, ["self", "other", "any", "many"], w),
       roll: diceAt,
-      does: (x, w) => oneOf(x, ["heal", "temp", "harm", "raise", "less", "stand", "miss", "armor", "again", "half"], w),
+      does: (x, w) => oneOf(x, ["heal", "temp", "harm", "raise", "less", "stand", "miss", "armor", "again", "half", "rouse"], w),
       kinds: kindsAt,
       save: saveAt,
       gives: (x, w) => listAt(x, w, 6, givesAt),
@@ -650,13 +735,27 @@ const useAt = (raw: unknown, where: string): SubUse => {
       share: yes,
       away: awayAt,
       tells: yes,
-      back: priceAt,
+      back: (x, w) => {
+        const b = known(objectAt(x, w), w, ["id", "by", "each", "slot", "anew"]);
+        return { id: idAt(b.id, w), by: numAt(b.by ?? 1, w), ...maybe<SubBack>(b, w, { each: yes, slot: yes, anew: yes }) };
+      },
     }),
   };
   const turns = out.does === "miss" || out.does === "again" || out.does === "half";
-  if (out.does && !out.roll && !turns) return bad(where, "it does something with a roll, and has none.");
+  const rouses = out.does === "rouse";
+  if (out.does && !out.roll && !turns && !rouses) return bad(where, "it does something with a roll, and has none.");
   if (out.foe && (!out.answers || (out.who ?? "self") !== "self" || (!out.foe.save && !out.foe.back))) return bad(where, "what becomes of whoever dealt a blow goes with a blow against themselves.");
-  if (out.table && (!out.roll || out.does || out.save || out.starts || out.table.some((t, i) => i > 0 && t.to <= out.table![i - 1]!.to))) return bad(where, "a table goes with a roll and nothing else, and its rows go up.");
+  if (rouses && (out.roll || out.save)) return bad(where, "half of their Hit Points come back, and nothing is rolled.");
+  if (out.table && ((!out.roll && !out.draws && !out.chooses) || out.does || out.save || out.starts || out.table.some((t, i) => i > 0 && t.to <= out.table![i - 1]!.to))) return bad(where, "a table goes with a roll and nothing else, and its rows go up.");
+  if (out.draws && (out.roll || out.does || out.save || out.chooses || (out.kinds?.length ?? 0) > 1 || out.orders)) return bad(where, "a die that was kept takes the place of a roll, and there is only one choice.");
+  if (out.chooses && (!out.table || out.roll)) return bad(where, "a row is chosen from a table, and no die is thrown.");
+  if (out.keeps && (!out.roll || out.does || out.save || out.table)) return bad(where, "dice that are kept are thrown and do nothing yet.");
+  if (out.slotBack !== undefined && !out.after) return bad(where, "a spell slot comes back after a spell, and it says after none.");
+  if (out.group && !out.once) return bad(where, "a group shares one time in a turn, and it is not once a turn.");
+  if (out.back?.each && out.cost?.most === undefined) return bad(where, "it gives back for each one spent, and does not say how many may be.");
+  if (out.back?.slot && out.cost?.id !== "slot") return bad(where, "it gives back by the level of a spell slot, and takes none.");
+  if (out.cost?.fit && (!out.cost.points || out.does !== "less")) return bad(where, "as many as a blow did are only spent on taking that much off it.");
+  if (out.gives?.some((g) => g.ability === "pick") && (out.draws || out.chooses || (out.kinds?.length ?? 0) > 1 || (out.lifts && !out.lifts.all) || out.orders || out.slotBack !== undefined)) return bad(where, "it asks for more than one choice.");
   if (out.lifts && !out.lifts.all && ((out.kinds?.length ?? 0) > 1 || out.orders)) return bad(where, "it asks for more than one choice.");
   if (out.does === "raise" && (out.who ?? "self") !== "other") return bad(where, "somebody else is brought back to life.");
   if (out.pierces && out.does !== "harm") return bad(where, "only damage passes Resistance by.");
@@ -667,7 +766,7 @@ const useAt = (raw: unknown, where: string): SubUse => {
   if (out.auto && ((out.who ?? "self") !== "self" || out.again !== undefined || (out.kinds?.length ?? 0) > 1 || out.cost?.most !== undefined)) return bad(where, "what happens by itself has nothing to ask, and is their own.");
   if (out.again !== undefined && ((out.who ?? "self") !== "self" || out.save || out.does)) return bad(where, "a saving throw made again is their own, and does nothing else.");
   if (out.cost?.points && (out.cost.most === undefined || out.roll?.plus === undefined || out.roll.count !== 0)) return bad(where, "a pool of points says how many may be spent, throws no dice, and says what one is worth.");
-  if (out.cost?.most !== undefined && !out.roll) return bad(where, "spending more of it throws more dice, and it has none.");
+  if (out.cost?.most !== undefined && !out.roll && !out.back?.each) return bad(where, "spending more of it throws more dice, and it has none.");
   if ((out.does === "less" || out.does === "stand" || out.does === "armor" || turns) && !out.answers) return bad(where, "only a blow that has just landed can be made less.");
   if ((out.save || out.does === "harm" || out.orders || out.tells) && (out.who ?? "self") === "self") return bad(where, "it is used on somebody else, and does not say so.");
   return out;
@@ -745,8 +844,28 @@ const strikeAt = (raw: unknown, where: string): SubStrike => {
   };
 };
 const giftAt = (raw: unknown, where: string): SubGift => {
-  const r = known(objectAt(raw, where), where, ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "attacks", "unarmored", "spells", "free", "strikes", "cantrip", "warcast", "steady"]);
+  const r = known(objectAt(raw, where), where, ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "attacks", "unarmored", "spells", "free", "strikes", "cantrip", "warcast", "steady", "casts", "points", "turns", "spellPlus", "spellproof", "ward"]);
   return maybe<SubGift>(r, where, {
+    casts: (x, w) =>
+      listAt(x, w, 6, (y, v) => {
+        const c = known(objectAt(y, v), v, [...NEEDS, "spell", "takes", "free", "after", "hurt"]);
+        const way: SubWay = { spell: words(c.spell, v, 60), takes: oneOf(c.takes, ["reaction", "bonus", "free"], v), ...maybe<SubWay>(c, v, { ...needs, free: yes, after: afterAt, hurt: yes }) };
+        return way.takes === "reaction" && !way.hurt ? bad(v, "a Reaction answers something: what hurt them.") : way;
+      }),
+    points: (x, w) => {
+      const p = known(objectAt(x, w), w, ["id", "spells"]);
+      return { id: idAt(p.id, w), spells: listAt(p.spells, w, 20, (y, v) => words(y, v, 60)) };
+    },
+    turns: (x, w) => oneOf(x, DAMAGE_TYPES, w),
+    spellPlus: (x, w) => {
+      const p = known(objectAt(x, w), w, ["kinds", "plus"]);
+      return { kinds: kindsAt(p.kinds, w), plus: numAt(p.plus, w) };
+    },
+    spellproof: yes,
+    ward: (x, w) => {
+      const d = known(objectAt(x, w), w, ["count", "state", "school", "each"]);
+      return { count: idAt(d.count, w), state: idAt(d.state, w), school: oneOf(d.school, SCHOOLS, w), each: whole(d.each, w, 1, 10) };
+    },
     skills: (x, w) => {
       const s = known(objectAt(x, w), w, ["count", "from"]);
       return { count: whole(s.count, w, 1, 6), ...(s.from === undefined ? {} : { from: several(s.from, skillIds, w) }) };
@@ -865,6 +984,13 @@ function joined(s: OwnSubclass): void {
     for (const id of [...(x.on ? [x.on] : []), ...(x.not ?? [])]) known_(id, s.name);
   }
   const strikes = all((f) => f.gives?.strikes);
+  for (const x of uses) if (x.draws && !uses.some((y) => y.id === x.draws!.from && y.keeps)) bad(`"${x.name}"`, `it draws on "${x.draws.from}", and that keeps no dice.`);
+  for (const x of all((f) => f.gives?.casts)) for (const id of [...(x.on ? [x.on] : []), ...(x.not ?? [])]) known_(id, `"${x.spell}"`);
+  for (const f of s.features) {
+    if (f.gives?.points && !mayPay.includes(f.gives.points.id)) bad(`"${f.name}"`, `nothing called "${f.gives.points.id}" is counted for this class.`);
+    const ward = f.gives?.ward;
+    if (ward && (!states.includes(ward.state) || !all((y) => y.counts).some((c) => c.id === ward.count && c.empty))) bad(`"${f.name}"`, "a ward names something counted that begins empty, and something that lasts.");
+  }
   for (const x of strikes) if (x.second && (!x.bonus || x.second === x.name || !strikes.some((y) => y.name === x.second))) bad(`"${x.name}"`, "an attack that comes second takes a Bonus Action, and names another attack of the subclass.");
   for (const x of strikes) if (x.on) known_(x.on, `"${x.name}"`);
   for (const x of all((f) => f.whiles)) {
@@ -885,7 +1011,8 @@ function joined(s: OwnSubclass): void {
     if (x.cost?.or?.id === "slot" && !uses.includes(x as SubUse)) bad(where, "a spell slot is only spent on something that is pressed.");
     if (x.cost?.most !== undefined && !uses.includes(x as SubUse)) bad(where, "how many are spent is only asked for something that is pressed.");
     const back = "back" in x ? x.back : undefined;
-    for (const price of [x.cost, back]) if (price && !mayPay.includes(price.id)) bad(where, `nothing called "${price.id}" is counted for this class.`);
+    if (x.cost?.id === "slot" && (!uses.includes(x as SubUse) || x.cost.most !== undefined || x.cost.or)) bad(where, "one spell slot is only spent on something that is pressed.");
+    for (const price of [x.cost, back]) if (price && !(price === x.cost && price.id === "slot") && !mayPay.includes(price.id)) bad(where, `nothing called "${price.id}" is counted for this class.`);
     if (x.on && !mayWait.includes(x.on)) bad(where, `it waits for "${x.on}", and nothing begins that.`);
     if (x.pick && !answers.includes(x.pick)) bad(where, `it belongs to the choice "${x.pick}", and there is none.`);
     if ("gives" in x && x.gives?.some((g) => g.repeats) && !x.save) bad(where, "a saving throw is made again each turn, and there is none.");
@@ -928,7 +1055,7 @@ export function readSubclass(raw: unknown): { subclass?: OwnSubclass; error?: st
         },
         spare: (x, w) => {
           const c = known(objectAt(x, w), w, ["id", "name", "from", "sides"]);
-          return { id: idAt(c.id, w), name: words(c.name, w, 60), from: whole(c.from, w, 3, 20), sides: SIDES.includes(c.sides as number) ? (c.sides as number) : bad(w, "a die has 4, 6, 8, 10, 12 or 20 sides.") };
+          return { id: idAt(c.id, w), name: words(c.name, w, 60), from: whole(c.from, w, 3, 20), sides: SIDES.includes(c.sides as number) ? (c.sides as number) : bad(w, "a die has 4, 6, 8, 10, 12, 20 or 100 sides.") };
         },
       }),
       features: listAt(r.features, name, 40, featureAt).sort((a, b) => a.level - b.level),
