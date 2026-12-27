@@ -1813,6 +1813,22 @@ What people carry, fights with company, and ending a scene (R45, R46):
     from before, which said to tick it, is read as saying the same.
 365. Not in this piece: the Loading property's one shot for each action,
     and Grapple and Shove, which are the fight screen's (R82).
+366. Whoever is grabbed or shoved saves with the ability more likely to
+    succeed, and gets free with the likelier of the two skills. The book lets
+    them choose; nobody is asked.
+367. A hand is free unless a Shield or somebody held is in it. The app does not
+    know which weapon is drawn, so one sword and one grip go together.
+368. "Shove back" parts the two: whoever is driven off is no longer within
+    reach, and any grip between them ends.
+369. Anyone given Prone gets up at once when their turn begins, for half their
+    Speed, as nobody is asked whether they would rather lie there.
+370. An enemy who is held goes for whoever holds them, and does not spend its
+    action on getting free. A person can press it for them.
+371. Letting go can be pressed at any time, whoever's turn it is.
+372. A stat block's hold or fall is done by the app only where a hit is all it
+    asks for.
+373. An enemy the app plays, with a crossbow and more attacks, takes the rest
+    with another ranged weapon if it has one, and otherwise stops.
 381. A spell is "taken off" when it has left the sheet altogether. One the
     class chose that a new level makes always prepared (a Life Domain
     Cleric's Bless at level 3) is still on the sheet, so nothing was
@@ -4805,6 +4821,53 @@ Still the player's: the Loading property and Grapple and Shove until R82
 (pick 365), a weapon thrown and picked up again (pick 360), and who is
 mounted (pick 354).
 
+
+## R82. Taking hold, shoving, and a weapon that has to be loaded
+
+The book gives an Unarmed Strike three effects, and the app had only the
+first. It now has all of them, and holds a weapon to its Loading property.
+Full worlds, in a fight; no new table and no new kind of line.
+
+- **Grapple and Shove.** Under "With what" on the fight's screen stand "Grapple",
+  "Shove down" and "Shove back", each in place of one attack. "The target must
+  succeed on a Strength or Dexterity saving throw (it chooses which)" against
+  8 plus the Strength modifier and Proficiency Bonus; a Monk with Martial Arts
+  uses Dexterity where it is higher. Refused where "the target is no more than
+  one size larger than you" does not hold, and a grab where there is no free
+  hand. The narrator can be told either in words as well.
+- **Being held.** Speed 0, and Disadvantage at anyone but whoever holds, both
+  by the app. Telling the narrator to walk away does not move someone who is
+  held. A weapon that needs two hands, any shot (a hand is needed to load it),
+  or any weapon beside a Shield, waits while a hand is full. Moving while holding somebody costs double, unless
+  they are Tiny or two or more sizes smaller.
+- **Its end.** "Get free of NAME" is an action: Strength (Athletics) or
+  Dexterity (Acrobatics), whichever is likelier, against the escape number.
+  "Let go of NAME" costs nothing and can be pressed on anyone's turn. It ends
+  by itself when the holder can no longer act, when the two are parted by a
+  push or a spell that moves one of them, and with the fight.
+- **On the ground.** Someone given Prone gets up as their turn begins, for half
+  their Speed, and not while their Speed is 0.
+- **Stat blocks.** A hit whose text says the target "has the Grappled
+  condition (escape DC 13)" or "has the Prone condition" now does it, with the
+  size it names, the Restrained that goes with some, and how many it can hold.
+- **Enemies.** One who is held strikes at whoever holds them, and never with a
+  weapon there is no hand for.
+- **Loading.** "You can fire only one piece of ammunition from a Loading weapon
+  when you use an action, a Bonus Action, or a Reaction to fire it, regardless
+  of the number of attacks you can normally make." The rest of the Attack
+  action can go to another weapon, and Action Surge is a new action. A stat
+  block's own Multiattack is as written there.
+
+The code is `src/shared/rulebook-grapple.ts` and
+`src/server/rulebook/grapple.ts`; a grip is a condition on a line's `gives`
+with the number to escape it (`escape`). Held by
+`tests/unit/rulebook-grapple.test.ts` and the last test of
+`tests/e2e/35-fight-screen.spec.ts`. Picks 366 to 373.
+
+Not played: grabbing or shoving outside a fight, or as an Opportunity Attack;
+the Grappler feat, which no sheet can hold yet; and an effect of a stat block
+that asks for more than a hit (a charge of 20 feet first, a choice between
+harm and hold), which stays in the attack's words.
 
 ## R83. Prepared spells and cantrips change when the book lets them
 
