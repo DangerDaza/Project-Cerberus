@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, ensureConnected, finished, json, newStreet } from "./helpers.ts";
+import { choose, composer, ensureConnected, finished, json, newStreet } from "./helpers.ts";
 
 // The rule book: the spells of the first levels that the app once left as a line by hand (docs/rulebook.md R73).
 // A Hex on the fight's own screen, with the ability chosen and the curse moved on when its creature drops; darts
@@ -117,7 +117,7 @@ test("the cast form shares darts out among those ticked, and asks for the skill 
   await ready(page, request, "wizard", 3, ["Magic Missile", "Guidance"]);
   await page.getByRole("button", { name: "Cast", exact: true }).click();
   const form = page.getByRole("form", { name: "Cast" });
-  await form.getByLabel("Which spell").selectOption("Magic Missile");
+  await choose(form, "Which spell", "Magic Missile");
   await expect(form.locator("[data-cast-shots-most]")).toHaveText("Three darts, at one creature or shared out.");
   await expect(form.locator("[data-cast-plan]")).toContainText("No roll: each one strikes for 1d4 + 1 Force damage.");
   const whom = form.getByRole("group", { name: "Cast at" });
@@ -135,9 +135,8 @@ test("the cast form shares darts out among those ticked, and asks for the skill 
   await expect(line).toContainText("8 Force damage");
 
   // Guidance: no skill, no casting. With nobody ticked it is on its caster.
-  await form.getByLabel("Which spell").selectOption("Guidance");
-  await whom.getByLabel("Sarah").uncheck();
-  await whom.getByLabel("Walter Brask").uncheck();
+  await page.getByRole("button", { name: "Cast", exact: true }).click();
+  await choose(form, "Which spell", "Guidance");
   await expect(form.locator("[data-cast-self]")).toHaveText("With nobody ticked it is on Sam Calloway.");
   await expect(form.locator("[data-cast-keeps]")).toHaveText("While it is held, the app adds 1d4 to their ability checks with the chosen skill.");
   await expect(form.getByRole("button", { name: "Cast it" })).toBeDisabled();

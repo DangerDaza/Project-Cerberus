@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory } from "./helpers.ts";
+import { closeOver, composer, finished, json, openStory } from "./helpers.ts";
 
 // The rule book: what happens in an attack's damage without anyone saying so,
 // and what a class's ticks are held to. A feat is said on the panel before the
@@ -87,6 +87,7 @@ test("on a phone the feats' lines fit the panel, and the Reckless Attack press i
   await expect(attack.locator('[data-attack-extra="reckless-attack"]')).not.toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
+  await closeOver(page);
   await blows(page, "against Goblin Warrior; for a brawl in the yard");
   await button(page, "Attack").tap();
   const reckless = screen(page).getByRole("button", { name: /^Reckless Attack/ });

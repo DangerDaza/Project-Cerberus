@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory } from "./helpers.ts";
+import { choose, closeOver, composer, finished, json, openStory } from "./helpers.ts";
 
 // The rule book: what a weapon asks of whoever holds it. A Heavy weapon in
 // hands too weak for it is rolled with Disadvantage, nothing that takes two
@@ -11,12 +11,7 @@ import { composer, finished, json, openStory } from "./helpers.ts";
 // The test server's d20 always comes up 12 and every other die 3.
 
 const bookLines = (page: Page) => page.locator(".book-line");
-const withWhat = (form: Locator, weapon: string): Promise<string[]> =>
-  form
-    .locator(".field")
-    .filter({ has: form.page().locator(".field-label").getByText("With", { exact: true }) })
-    .locator("select")
-    .selectOption({ label: weapon });
+const withWhat = (form: Locator, weapon: string): Promise<void> => choose(form, "With", weapon);
 const under = (page: Page, word: string) => page.locator(".next").getByRole("button", { name: word, exact: true });
 
 const SCORES = { str: 10, dex: 16, con: 14, int: 10, wis: 10, cha: 10 };
@@ -67,7 +62,9 @@ async function fought(request: APIRequestContext, at: At, shots: number): Promis
 
 async function openAttack(page: Page) {
   const form = page.getByRole("form", { name: "Attack" });
-  if (!(await form.isVisible())) await under(page, "Attack").click();
+  // The screen is gone once an attack is rolled.
+  await expect(form).toHaveCount(0);
+  await under(page, "Attack").click();
   await expect(form).toBeVisible();
   return form;
 }
@@ -84,13 +81,14 @@ test("the Attack panel says what a weapon asks before the roll, and a shot takes
 
   // The Greatsword asks for a Strength of 13, and theirs is 10.
   attack = await openAttack(page);
-  await withWhat(attack, "Greatsword (+2, 2d6 Slashing)");
+  await withWhat(attack, "Greatsword");
   await expect(plan).toContainText("The lower of two d20");
   await expect(plan).toContainText("Heavy: a Greatsword asks for a Strength of 13, and theirs is 10. Disadvantage.");
   await expect(plan).not.toContainText("It takes one");
   await attack.getByRole("button", { name: "Roll the attack" }).click();
   await expect(bookLines(page).last()).toContainText("Heavy: a Greatsword asks for a Strength of 13, and theirs is 10. Disadvantage.");
-  await (await openAttack(page)).getByRole("button", { name: "Close" }).click();
+  await openAttack(page);
+  await closeOver(page);
 
   await under(page, "Belongings").click();
   const panel = page.getByRole("form", { name: "Belongings" });
@@ -109,10 +107,10 @@ test("the Attack panel says what a weapon asks before the roll, and a shot takes
   const cannot = attack.locator("[data-attack-cannot]");
   await expect(cannot).toContainText("No attack. Sam Calloway has a Shield on, and a Longbow is used with two hands.");
   await expect(attack.getByRole("button", { name: "Roll the attack" })).toBeDisabled();
-  await withWhat(attack, "Greatsword (+2, 2d6 Slashing)");
+  await withWhat(attack, "Greatsword");
   await expect(cannot).toContainText("a Greatsword is used with two hands. The Shield comes off on their sheet, where it says what they wear.");
   await expect(attack.getByRole("button", { name: "Roll the attack" })).toBeDisabled();
-  await withWhat(attack, "Longsword (+2, 1d8 Slashing)");
+  await withWhat(attack, "Longsword");
   await expect(cannot).toHaveCount(0);
   await expect(attack.getByRole("button", { name: "Roll the attack" })).toBeEnabled();
 });
@@ -126,7 +124,7 @@ test("the last arrow gone, the bow is refused before the roll, and after a fight
   const attack = await openAttack(page);
   await expect(attack.locator("[data-attack-cannot]")).toContainText("No attack. Sam Calloway has no arrows for the Longbow. Each shot takes one of what they carry: it is written down under Belongings.");
   await expect(attack.getByRole("button", { name: "Roll the attack" })).toBeDisabled();
-  await attack.getByRole("button", { name: "Close" }).click();
+  await closeOver(page);
 
   await under(page, "Belongings").click();
   const panel = page.getByRole("form", { name: "Belongings" });
@@ -167,7 +165,7 @@ test("on a phone the refusal and the gathering fit, and the button is big enough
   const attack = await openAttack(page);
   await expect(attack.locator("[data-attack-cannot]")).toContainText("Sam Calloway has a Shield on, and a Longbow is used with two hands.");
   expect(await fits()).toBe(true);
-  await attack.getByRole("button", { name: "Close" }).tap();
+  await closeOver(page);
 
   // The Shield off, a fight with three shots in it.
   await json(

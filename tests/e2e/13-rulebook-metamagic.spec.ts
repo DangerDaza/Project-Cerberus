@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, ensureConnected, finished, json, newStreet } from "./helpers.ts";
+import { choose, closeOver, composer, ensureConnected, finished, json, newStreet } from "./helpers.ts";
 
 // The rule book: a Sorcerer's Metamagic, asked for with the casting (docs/rulebook.md R74). On the Cast form of the
 // story's page each option is a tick, with whom Careful Spell keeps safe and the damage type Transmuted Spell makes
@@ -66,7 +66,7 @@ test("each Metamagic option is a tick on Cast: Careful Spell keeps someone safe,
   const cast = form.getByRole("button", { name: "Cast it" });
   const line = () => page.locator("[data-cast]").last();
 
-  await form.getByLabel("Which spell").selectOption("Burning Hands");
+  await choose(form, "Which spell", "Burning Hands");
   await expect(left).toContainText("5 Sorcery Points left. One option to a spell, with Empowered Spell besides.");
   // Only the options chosen on the sheet, and Seeking Spell is no tick: it comes at a miss.
   await expect(form.locator("[data-metamagic-option]")).toHaveCount(3);
@@ -97,6 +97,10 @@ test("each Metamagic option is a tick on Cast: Careful Spell keeps someone safe,
   await expect(line()).toContainText("Careful Spell: Sarah succeeds on the saving throw without a roll, and takes no damage.");
 
   // The points are spent and the ticks are off again.
+  await page.getByRole("button", { name: "Cast", exact: true }).click();
+  await choose(form, "Which spell", "Burning Hands");
+  await whom.getByLabel("Sarah").check();
+  await whom.getByLabel("Walter Brask").check();
   await expect(left).toContainText("4 Sorcery Points left.");
   await expect(option("careful-spell")).not.toBeChecked();
 
@@ -111,7 +115,10 @@ test("each Metamagic option is a tick on Cast: Careful Spell keeps someone safe,
   await expect(line()).toContainText("Sarah: fails the save, 9 Cold damage");
 
   // Twinned Spell: Hold Person is for one creature with a level 2 spell slot, and for two when twinned.
-  await form.getByLabel("Which spell").selectOption("Hold Person");
+  await page.getByRole("button", { name: "Cast", exact: true }).click();
+  await choose(form, "Which spell", "Hold Person");
+  await whom.getByLabel("Sarah").check();
+  await whom.getByLabel("Walter Brask").check();
   await expect(form.locator("[data-cast-most]")).toHaveText("One creature.");
   await expect(cast).toBeDisabled();
   await option("twinned-spell").check();
@@ -119,11 +126,12 @@ test("each Metamagic option is a tick on Cast: Careful Spell keeps someone safe,
   await cast.click();
   await expect(line().locator("[data-metamagic-done]")).toHaveText("Twinned Spell, for 1 Sorcery Point.");
   await expect(line()).toContainText("Walter Brask: fails the save");
+  await page.getByRole("button", { name: "Cast", exact: true }).click();
   await expect(left).toContainText("2 Sorcery Points left.");
 
   // Seeking Spell: a Fire Bolt at Walter Brask misses by 1, and the roll can be made again for a Sorcery Point.
-  await form.getByLabel("Which spell").selectOption("Fire Bolt");
-  await whom.getByLabel("Sarah").uncheck();
+  await choose(form, "Which spell", "Fire Bolt");
+  await whom.getByLabel("Walter Brask").check();
   await cast.click();
   await expect(line()).toContainText("Walter Brask: missed");
   const mend = page.locator("[data-mend]");
@@ -131,9 +139,10 @@ test("each Metamagic option is a tick on Cast: Careful Spell keeps someone safe,
   await expect(mend.locator('[data-mend-how="seeking-spell"]')).toHaveText("Seeking Spell: roll it again, for 1 Sorcery Point");
   await mend.locator('[data-mend-how="seeking-spell"]').click();
   await expect(line().locator("[data-mended]")).toHaveText("Seeking Spell: Sam Calloway makes the attack roll again, and it misses again.");
-  await expect(left).toContainText("1 Sorcery Point left.");
   // Mended once, the roll stands.
   await expect(mend).toHaveCount(0);
+  await page.getByRole("button", { name: "Cast", exact: true }).click();
+  await expect(left).toContainText("1 Sorcery Point left.");
 });
 
 test("Quickened Spell is a press on the fight's screen: the spell takes the Bonus Action, and no other spell of level 1 or higher is cast that turn", async ({ page, request }) => {

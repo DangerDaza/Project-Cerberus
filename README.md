@@ -1635,7 +1635,9 @@ and can play someone else's turn for you. "Cast" casts a spell from a sheet:
 the app spends the spell slot, rolls the spell attack or each target's saving
 throw, deals the damage or the healing where the spell's own words say what
 it is, keeps track of who is concentrating on what, and hands the narrator
-the spell's text from the rule book. A sheet's spellcasting comes from a stat
+the spell's text from the rule book. "Attack" and "Cast" open screens of
+their own, filled in from the story and the line you have begun as "Roll" is,
+with one small request to the note-taker's AI each time. A sheet's spellcasting comes from a stat
 block, from a class and level, or is typed. "Rest" takes a Short Rest or a
 Long Rest: a Short Rest spends the Hit Point Dice you say and heals by them,
 a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
