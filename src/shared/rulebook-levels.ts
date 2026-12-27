@@ -174,6 +174,14 @@ export interface Character {
   choices: MakerChoices | null;
   /** The weapons whose mastery they use, by id, on a sheet that keeps no choices of the steps. With those kept, they are among them. */
   masteries?: string[];
+  /**
+   * The species of the rule book whose traits count for them, as its tables
+   * name it: "elf". For one of the book's species that is the species itself;
+   * a species a world made for itself plays as one of the book's, or as none.
+   * The server works it out each time it reads a sheet, so what is kept here
+   * is never trusted. Left out when none counts.
+   */
+  kin?: string;
 }
 
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
@@ -251,6 +259,7 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
       species: idOf(r.species, ["species", OWN]),
       choices,
       ...(masteries ? { masteries } : {}),
+      ...(typeof r.kin === "string" && ID.test(r.kin) ? { kin: r.kin } : {}),
     },
   };
 }
