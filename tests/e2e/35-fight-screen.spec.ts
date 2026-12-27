@@ -1,0 +1,179 @@
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import type { WorldDetail } from "../../src/shared/types.ts";
+import { composer, finished, json, openStory, setNarratorModel } from "./helpers.ts";
+
+// A fight's own screen: the narrator calls it, the red goes across, and the
+// fight is fought there and told in short when the story is back.
+//
+// The test server's d20 always comes up 12 and every other die 3.
+
+const screen = (page: Page) => page.locator("[data-fight-screen]");
+const card = (page: Page, name: string) => page.locator(`[data-fighter-card="${name}"]`);
+const turn = (page: Page) => page.locator("[data-fight-turn]");
+const button = (page: Page, name: string) => screen(page).getByRole("button", { name, exact: true });
+
+const vitals = { speed: 30, resist: [], immune: [], vulnerable: [], deathSaves: false };
+const longsword = { name: "Longsword", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 8, plus: 3, kind: "Slashing" }], rider: "" };
+const bow = { name: "Shortbow", reach: "ranged", span: "range 80/320 ft.", bonus: 4, damage: [{ count: 1, sides: 6, plus: 2, kind: "Piercing" }], rider: "" };
+
+/** Sam acts first and Sarah second. Whoever is brought in comes after them. */
+async function ready(page: Page, request: APIRequestContext): Promise<{ worldId: string; storyId: number }> {
+  const at = await openStory(page, request);
+  const world = await json<WorldDetail>(await request.get(`/api/worlds/${at.worldId}`));
+  const id = (name: string): number => world.people.find((p) => p.name === name)!.id;
+  await json(await request.put(`/api/worlds/${at.worldId}/rulebook`, { data: { mode: "full" } }));
+  const casting = { ability: "wis", level: 1, slots: [2, 0, 0, 0, 0, 0, 0, 0, 0], pact: null, dc: null, attack: null, spells: [{ name: "Sacred Flame", per: null }, { name: "Cure Wounds", per: null }] };
+  await json(await request.put(`/api/worlds/${at.worldId}/people/${id("Sam Calloway")}/sheet`, { data: { vitals: { ...vitals, hpMax: 24, ac: 15, initiative: 9 }, attacks: [longsword, bow] } }));
+  await json(await request.put(`/api/worlds/${at.worldId}/people/${id("Sarah")}/sheet`, { data: { vitals: { ...vitals, hpMax: 16, ac: 14, initiative: 8 }, attacks: [longsword], casting } }));
+  await page.reload();
+  await finished(page);
+  return at;
+}
+
+async function blows(page: Page, call: string): Promise<void> {
+  await composer(page).fill(`I step into the yard. This comes to blows: ${call}.`);
+  await composer(page).press("Enter");
+  await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+}
+
+test("the narrator calls a fight, the red leads to its screen, it is fought there, and one short telling comes back", async ({ page, request }) => {
+  await ready(page, request);
+  await composer(page).fill("I step into the yard. This comes to blows: against Goblin Warrior x2; beside Sarah; for an ambush in the yard.");
+  await composer(page).press("Enter");
+  // Red, not a jump: the slab is on its way across before the page changes.
+  await expect(page.locator(".wipe")).toBeVisible({ timeout: 15_000 });
+  await expect(screen(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/fight$/);
+  await expect(screen(page).getByRole("heading", { level: 1 })).toHaveText("An ambush in the yard");
+  await expect(screen(page)).not.toContainText("<fight");
+
+  await expect(turn(page)).toHaveText("Your turn");
+  await expect(card(page, "Goblin Warrior 2")).toContainText("Unhurt");
+  await expect(card(page, "Sam Calloway")).toContainText("24 of 24");
+
+  // Press the move, then whom it is for.
+  await button(page, "Attack").click();
+  await expect(screen(page).getByRole("button", { name: /^Longsword/ })).toHaveAttribute("aria-pressed", "true");
+  await card(page, "Goblin Warrior").click();
+  await expect(card(page, "Goblin Warrior")).toContainText(/hurt/i);
+  await expect(screen(page).locator("[data-attack]").last()).toContainText("Sam Calloway hits Goblin Warrior with Longsword. Rolled 12, 17 against 15. 6 Slashing damage.");
+  // Taken back, the goblin is whole again.
+  await button(page, "Take it back").click();
+  await expect(card(page, "Goblin Warrior")).toContainText("Unhurt");
+  await card(page, "Goblin Warrior").click();
+  await expect(card(page, "Goblin Warrior")).toContainText(/hurt/i);
+  await button(page, "End turn").click();
+
+  // Sarah is told whom to go for, agrees, and does when her turn is left to her.
+  await expect(turn(page)).toHaveText("Sarah's turn");
+  await screen(page).getByLabel("Say something to your team").fill("Sarah, take Goblin Warrior 2!");
+  await button(page, "Say it").click();
+  await expect(screen(page).locator("[data-fight-said]")).toContainText("On Goblin Warrior 2!");
+  await expect(screen(page).getByLabel("Say something to your team")).toHaveValue("");
+  await button(page, "Let them decide").click();
+  await expect(card(page, "Goblin Warrior 2")).toContainText(/hurt/i);
+
+  // The goblins play their own turns, one after the other, and it is yours again.
+  await expect(turn(page)).toHaveText("Your turn", { timeout: 15_000 });
+  await expect(screen(page).locator(".fight-count")).toHaveText("Round 2");
+  await expect(card(page, "Sam Calloway")).not.toContainText("24 of 24");
+
+  // Till nobody is left against you.
+  await card(page, "Goblin Warrior").click();
+  await expect(card(page, "Goblin Warrior")).toContainText("Dead");
+  await button(page, "End turn").click();
+  await expect(turn(page)).toHaveText("Sarah's turn");
+  await card(page, "Goblin Warrior 2").click();
+  await expect(turn(page)).toHaveText("It is over");
+  await button(page, "Back to the story").click();
+  await expect(page.locator(".wipe")).toBeVisible();
+  await expect(page).not.toHaveURL(/\/fight$/);
+
+  // One telling stands for all of it, with the blows kept underneath.
+  const fought = page.locator("[data-fought]");
+  await expect(fought).toHaveAttribute("data-fought", "won");
+  await expect(page.locator(".transcript-inner > [data-attack]")).toHaveCount(0);
+  await fought.getByText("Blow by blow").click();
+  await expect(fought.locator("[data-attack]").first()).toBeVisible();
+
+  // Undo puts the fight back on, and the story goes back to it.
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(turn(page)).toHaveText("It is over");
+});
+
+test("a spell is aimed the same way, and a fight can be ended in your own words", async ({ page, request }) => {
+  await ready(page, request);
+  await blows(page, "against Wolf; beside Sarah; for wolves");
+  await button(page, "End turn").click();
+  await expect(turn(page)).toHaveText("Sarah's turn");
+  await button(page, "Cast").click();
+  await screen(page).getByRole("button", { name: /^Cure Wounds/ }).click();
+  await expect(button(page, "Cast Cure Wounds")).toBeDisabled();
+  await card(page, "Sam Calloway").click();
+  await button(page, "Cast Cure Wounds").click();
+  await expect(screen(page).locator("[data-cast]")).toContainText("Cure Wounds");
+  await expect(button(page, "End turn")).toHaveClass(/btn-primary/);
+
+  await button(page, "End the fight").click();
+  await screen(page).getByLabel(/How did it end/).fill("We backed out through the gate and barred it.");
+  await button(page, "We got away").click();
+  await expect(page.locator("[data-fought]")).toContainText("We backed out through the gate and barred it.");
+  await expect(page.locator("[data-fought]")).toHaveAttribute("data-fought", "fled");
+});
+
+test("a fight that is left stands where it was, and the story has the way back", async ({ page, request }) => {
+  const { worldId, storyId } = await ready(page, request);
+  await blows(page, "against Goblin Warrior; beside Sarah; for a brawl");
+  await screen(page).getByRole("link", { name: "The story" }).click();
+  await expect(page.locator("[data-fight-now]")).toHaveText("Fight, round 1. Sam Calloway's turn.");
+  // Opened afresh, the story stays the story.
+  await page.reload();
+  await expect(page.locator("[data-fight-now]")).toBeVisible();
+  await page.getByRole("link", { name: "Back to the fight" }).click();
+  await expect(turn(page)).toHaveText("Your turn");
+
+  // Undone from the story, the call waits on a card, and can be let go.
+  await screen(page).getByRole("link", { name: "The story" }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  const call = page.locator("[data-fight-call]");
+  await expect(call).toContainText("A brawl. Against you: Goblin Warrior.");
+  await call.getByRole("button", { name: "No fight" }).click();
+  await expect(call).toHaveCount(0);
+  // The fight's address with none on leads back to the story.
+  await page.goto(`/#/world/${worldId}/story/${storyId}/fight`);
+  await expect(composer(page)).toBeVisible();
+});
+
+test("nobody answers and nobody tells it: the fight goes on, and the app tells it itself", async ({ page, request }) => {
+  await ready(page, request);
+  await blows(page, "against Goblin Warrior; beside Sarah; for a brawl");
+  await setNarratorModel(request, "stand-in-unreadable-notes");
+  try {
+    await screen(page).getByLabel("Say something to your team").fill("Anyone?");
+    await button(page, "Say it").click();
+    await expect(page.getByText("Nobody answered over the noise.", { exact: false })).toBeVisible();
+    await expect(screen(page).getByLabel("Say something to your team")).toHaveValue("Anyone?");
+    await button(page, "End the fight").click();
+    await button(page, "We talked it down").click();
+    await expect(page.locator("[data-fought]")).toContainText("Sam Calloway");
+  } finally {
+    await setNarratorModel(request, "");
+  }
+});
+
+test("on a phone everything is on the one screen, big enough to press, and nothing runs off the side", async ({ browser, request }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await ready(page, request);
+  await blows(page, "against Goblin Warrior x4; beside Sarah; for an ambush in the yard");
+  await expect(turn(page)).toHaveText("Your turn");
+  await button(page, "Attack").tap();
+  const small = await screen(page).evaluate((el) =>
+    [...el.querySelectorAll("button, input, select")].filter((b) => b.getClientRects().length > 0 && b.getBoundingClientRect().height < 43.5).map((b) => b.textContent || b.getAttribute("aria-label")),
+  );
+  expect(small).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+  await card(page, "Goblin Warrior 3").tap();
+  await expect(card(page, "Goblin Warrior 3")).toContainText(/hurt/i);
+  await context.close();
+});

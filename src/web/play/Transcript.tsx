@@ -7,6 +7,8 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "rea
 import { speakersIn } from "../../shared/blocks.ts";
 import { OLDEST_AGE } from "../../shared/keep.ts";
 import { withoutGoodsTags } from "../../shared/rulebook-goods.ts";
+import { withoutFightTag } from "../../shared/rulebook-call.ts";
+import { foldFights } from "../../shared/rulebook-fight.ts";
 import { withoutCheckTag } from "../../shared/rulebook-play.ts";
 import type { HeadMark } from "../../shared/rules.ts";
 import { formatStoryTime } from "../../shared/time.ts";
@@ -78,6 +80,32 @@ export const Transcript = memo(function Transcript({
   const playerName = player?.name ?? "You";
   const sceneSeq = useMemo(() => new Map(state.scenes.map((s) => [s.id, s.seq])), [state.scenes]);
   const canAct = !busy && editing === null;
+  // A fight that was told in short is that telling: the lines it stands for are folded away under it.
+  const fold = useMemo(() => {
+    const all = foldFights(state.messages, (m) => ({ scene: m.kind === "scene", dice: m.dice }));
+    // Whoever the app brought in for a fight the narrator called came for that fight: their coming is folded away with it.
+    for (const blows of all.blows.values()) {
+      const start = blows[0];
+      if (start?.dice?.fight?.type !== "start" || start.dice.fight.called === undefined) continue;
+      for (let i = state.messages.indexOf(start) - 1; state.messages[i]?.kind === "cast"; i--) {
+        all.hidden.add(state.messages[i]!);
+        blows.unshift(state.messages[i]!);
+      }
+    }
+    return all;
+  }, [state.messages]);
+  const messages = useMemo(() => (fold.hidden.size > 0 ? state.messages.filter((m) => !fold.hidden.has(m)) : state.messages), [state.messages, fold]);
+  /** The replies that ended in a fight. One can be that call and not a word more. */
+  const callers = useMemo(() => {
+    const out = new Set<number>();
+    let reply = 0;
+    for (const m of state.messages) {
+      if (m.role === "narrator") reply = m.id;
+      if (m.dice?.fight?.type === "start" && m.dice.fight.called !== undefined) out.add(reply);
+    }
+    if (state.rulebook?.fightCall && state.lastNarratorId !== null) out.add(state.lastNarratorId);
+    return out;
+  }, [state.messages, state.rulebook?.fightCall, state.lastNarratorId]);
   // While a reply is read aloud, the line being read stays bright and the rest dims.
   const readingAloud = useReadingAloud();
 
@@ -117,19 +145,19 @@ export const Transcript = memo(function Transcript({
   const drawingOf = useMemo(() => new Map(state.pictures.drawing.map((p) => [p.messageId, p])), [state.pictures.drawing]);
 
   // A long story is drawn from its newest part. The rest waits behind "Show earlier".
-  const total = state.messages.length;
+  const total = messages.length;
   const [held, setHeld] = useState(() => {
-    const at = show ? state.messages.findIndex((m) => m.id === show.id) : -1;
+    const at = show ? messages.findIndex((m) => m.id === show.id) : -1;
     return at >= 0 ? heldToShow(total, at) : heldAtOpen(total);
   });
   const from = firstDrawn(total, held);
   if (from !== held) setHeld(from);
-  const drawn = useMemo(() => (from > 0 ? state.messages.slice(from) : state.messages), [state.messages, from]);
+  const drawn = useMemo(() => (from > 0 ? messages.slice(from) : messages), [messages, from]);
   const repliesBefore = useMemo(() => {
     let replies = 0;
-    for (let i = 0; i < from; i++) if (state.messages[i]!.role === "narrator") replies++;
+    for (let i = 0; i < from; i++) if (messages[i]!.role === "narrator") replies++;
     return replies;
-  }, [state.messages, from]);
+  }, [messages, from]);
 
   // Rows added above must not move the row being read. The first row already drawn is the mark:
   // wherever it stood on the screen, it stands there again once the earlier rows are above it.
@@ -153,7 +181,7 @@ export const Transcript = memo(function Transcript({
   const broughtTo = useRef<object | null>(null);
   useLayoutEffect(() => {
     if (!show) return;
-    const at = state.messages.findIndex((m) => m.id === show.id);
+    const at = messages.findIndex((m) => m.id === show.id);
     if (at < 0) return;
     if (at < from) {
       setHeld(heldToShow(total, at));
@@ -172,7 +200,7 @@ export const Transcript = memo(function Transcript({
       }
     }
     return clearFound;
-  }, [show, from, total, state.messages]);
+  }, [show, from, total, messages]);
 
   return (
     // Whether a line may be changed right now is said once, here, and the stylesheet hides each line's
@@ -197,7 +225,7 @@ export const Transcript = memo(function Transcript({
       )}
       {drawn.map((m) => {
         const age = ages.get(m.id) ?? OLDEST_AGE;
-        if (m.role === "event") return <EventMessage key={m.id} message={m} seq={sceneSeq.get(m.sceneId) ?? 1} age={age} />;
+        if (m.role === "event") return <EventMessage key={m.id} message={m} seq={sceneSeq.get(m.sceneId) ?? 1} age={age} blows={fold.blows.get(m)} />;
         if (m.role === "player") {
           return (
             <PlayerMessage
@@ -232,6 +260,7 @@ export const Transcript = memo(function Transcript({
             picked={picked === m.id}
             setPicked={setPicked}
             isLast={m.id === state.lastNarratorId}
+            calledFight={callers.has(m.id)}
             canRewrite={m.id === state.lastNarratorId && state.canRewrite}
             editing={editing === m.id}
             // Only the latest reply has anything that is switched off while the narrator writes.
@@ -261,7 +290,7 @@ function sceneWords(scene: SceneInput | null, seq: number): string {
   return words || `Scene ${seq}.`;
 }
 
-const EventMessage = memo(function EventMessage({ message: m, seq, age }: { message: StoryMessage; seq: number; age: number }) {
+export const EventMessage = memo(function EventMessage({ message: m, seq, age, blows }: { message: StoryMessage; seq: number; age: number; /** The lines a fight's short telling stands for. */ blows?: StoryMessage[] }) {
   if (m.kind === "scene") {
     return (
       <p className="beat scene-mark" role="separator" aria-label={`Scene ${seq}`}>
@@ -307,6 +336,35 @@ const EventMessage = memo(function EventMessage({ message: m, seq, age }: { mess
       <p className="beat event-line book-line" data-age={age} data-use={m.dice.use.action}>
         <UseLine roll={m.dice} text={m.text} />
       </p>
+    );
+  }
+  if (m.kind === "dice" && m.dice?.talk) {
+    // Something said in the middle of a fight, and what was called back.
+    const said = [{ who: m.dice.talk.who, says: m.dice.talk.you }, ...m.dice.talk.answers];
+    return (
+      <div className="beat event-line fight-said" data-age={age} data-fight-said>
+        {said.map((l, i) => (
+          <p key={i}>
+            <b>{l.who}</b> &ldquo;{l.says}&rdquo;
+          </p>
+        ))}
+      </div>
+    );
+  }
+  if (m.kind === "dice" && m.dice?.fight?.type === "end" && m.dice.fight.summary) {
+    // The fight in short. It stands for every line of it, which are kept underneath for whoever wants them.
+    return (
+      <section className="beat msg fought" data-age={age} aria-label="How the fight went" data-fought={m.dice.fight.outcome}>
+        <p>{m.dice.fight.summary}</p>
+        {blows && blows.length > 0 && (
+          <details>
+            <summary>Blow by blow</summary>
+            {blows.map((b) => (
+              <EventMessage key={b.id} message={b} seq={seq} age={OLDEST_AGE} />
+            ))}
+          </details>
+        )}
+      </section>
     );
   }
   if (m.kind === "dice" && m.dice?.fight) {
@@ -506,6 +564,7 @@ const NarratorMessage = memo(function NarratorMessage({
   picked,
   setPicked,
   isLast,
+  calledFight,
   canRewrite,
   editing,
   canAct,
@@ -530,6 +589,8 @@ const NarratorMessage = memo(function NarratorMessage({
   picked: boolean;
   setPicked: (id: number | null) => void;
   isLast: boolean;
+  /** Whether it ended by calling a fight. */
+  calledFight: boolean;
   /** The latest reply, and its scene is still the current one. */
   canRewrite: boolean;
   editing: boolean;
@@ -547,8 +608,12 @@ const NarratorMessage = memo(function NarratorMessage({
   const v = m.variant;
   const writing = liveText !== null || v?.status === "writing";
   // Where the narrator may ask for a roll, its request is taken out of the reply when it is saved. It is not shown on the way either.
-  const asks = useRulebook()?.narratorAsks === true;
-  const text = liveText === null ? m.text : asks ? withoutCheckTag(withoutGoodsTags(liveText)) : liveText;
+  const book = useRulebook();
+  const asks = book?.narratorAsks === true;
+  // The same goes for the line that calls a fight, in a world played the Full way.
+  const fights = book?.standing !== undefined;
+  const written = liveText !== null && fights ? withoutFightTag(liveText) : liveText;
+  const text = written === null ? m.text : asks ? withoutCheckTag(withoutGoodsTags(written)) : written;
   const failure = v?.failure ?? null;
   const failed = v?.status === "failed";
   const stopped = v?.status === "stopped" && !writing;
@@ -592,9 +657,9 @@ const NarratorMessage = memo(function NarratorMessage({
         <div className="beat stopped-empty">Stopped before any words arrived.</div>
       ) : (
         // In a world played by the rule book, a reply can be a request for a roll and not a word more.
-        asks && !writing && !failed && (
+        (asks || fights) && !writing && !failed && (
           <div className="beat thinking muted" data-only-asked>
-            The narrator stopped here and asked for a roll.
+            {calledFight ? "It came to blows." : "The narrator stopped here and asked for a roll."}
           </div>
         )
       )}

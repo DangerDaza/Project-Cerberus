@@ -576,7 +576,10 @@ export function spellLines(world: WorldDb, storyId: number): string {
   for (const m of world.listMessages(storyId)) {
     if (m.role === "narrator") cast.clear();
     else if (m.kind === "dice") {
-      const made = parseJson<DiceRoll>(m.data)?.cast;
+      const roll = parseJson<DiceRoll>(m.data);
+      // A fight told in short stands for every spell cast in it.
+      if (roll?.fight?.type === "end" && roll.fight.summary) cast.clear();
+      const made = roll?.cast;
       if (made) cast.set(made.spell, made.slot);
     }
   }

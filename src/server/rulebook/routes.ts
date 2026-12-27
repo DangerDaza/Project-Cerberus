@@ -34,6 +34,10 @@
 //   POST   /api/worlds/:world/stories/:story/book/opponents  people made from the book's stat blocks, brought into the scene and into a fight that is on: { list: [{ id, count }] }
 //   POST   /api/worlds/:world/stories/:story/book/opponents/fill  one request to an AI: which stat blocks the latest of the story calls for, and how many. Brings nobody in.
 //   POST   /api/worlds/:world/stories/:story/book/fight    a fight begins, the turn passes, the app plays a turn, someone joins or leaves, it ends: { do, fighters, fighter, personId }
+//   POST   /api/worlds/:world/stories/:story/book/fight/called/:id   the fight the narrator called is begun, or let go: { yes }
+//   POST   /api/worlds/:world/stories/:story/book/fight/back         the player's last move in a fight is taken back, with what the enemies did after it
+//   POST   /api/worlds/:world/stories/:story/book/fight/talk         something is said to those beside you, and they answer: { text }
+//   POST   /api/worlds/:world/stories/:story/book/fight/finish       the fight is over, and is told in short: { outcome, words }
 //   POST   /api/worlds/:world/stories/:story/experience    add to the Experience Points of the player's own character: { amount, why } or { fight: true, shared }
 //   POST   /api/worlds/:world/stories/:story/book/attack   roll one attack: { personId, targetId, attack, how, close, longRange, crowded, cover, advantage, disadvantage, fearOutOfSight, onGrappler, knockOut }
 
@@ -46,7 +50,9 @@ import { UserError, type Play } from "../play.ts";
 import { RULE_KINDS, spellsListed, srd, type Rulebook } from "./library.ts";
 import { attackWith } from "./attack.ts";
 import { castSpell } from "./cast.ts";
+import { skipFightCall } from "./callfight.ts";
 import { fightDo } from "./fight.ts";
+import { finishFight, talkInFight } from "./fightask.ts";
 import { fillOpponents } from "./filling.ts";
 import { answerGoods, changeGoods, goodsOf, setGoods } from "./goods.ts";
 import { bringOpponents } from "./opponents.ts";
@@ -61,7 +67,7 @@ import { setOwnSpecies } from "./species.ts";
 export interface RulebookDeps {
   worlds: Worlds;
   play: Play;
-  /** Where the AI connections are kept. Left out, nothing here can ask an AI, and the one address that does is not added. */
+  /** Where the AI connections are kept. Left out, nothing here can ask an AI, and the addresses that do are not added. */
   app?: AppDb;
   book?: () => Rulebook;
 }
@@ -109,7 +115,7 @@ export function addRulebookRoutes(hono: Hono, deps?: RulebookDeps): void {
   });
 }
 
-function addPlayRoutes(hono: Hono, { worlds, play, app }: RulebookDeps, book: () => Rulebook): void {
+function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: () => Rulebook): void {
   const world = (c: Context): WorldDb => {
     const w = worlds.get(c.req.param("world") ?? "");
     if (!w) throw new UserError("That world doesn't exist.", 404);
@@ -255,6 +261,24 @@ function addPlayRoutes(hono: Hono, { worlds, play, app }: RulebookDeps, book: ()
     return c.json(play.getState(w, s));
   });
 
+  // The narrator called a fight that did not begin by itself, or was taken back: begin it now, or let it go.
+  hono.post(`${base}/book/fight/called/:id`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    if ((await body(c)).yes === true) play.startCalled(w, s, id(c, "id"));
+    else skipFightCall(w, s, id(c, "id"));
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  hono.post(`${base}/book/fight/back`, (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    play.takeBackInFight(w, s);
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
   hono.post(`${base}/book/opponents`, async (c) => {
     const w = world(c);
     const s = story(c, w);
@@ -263,8 +287,25 @@ function addPlayRoutes(hono: Hono, { worlds, play, app }: RulebookDeps, book: ()
     return c.json(play.getState(w, s));
   });
 
-  // The one address of the rule book's that asks an AI anything, and only when the player presses for it.
+  // The addresses of the rule book's that ask an AI anything, each only when the player presses for it.
   if (app) {
+    hono.post(`${base}/book/fight/talk`, async (c) => {
+      const w = world(c);
+      const s = story(c, w);
+      await talkInFight(app, w, s, await body(c), { writing: play.isWriting(w, s) });
+      play.nudge(w, s);
+      return c.json(play.getState(w, s));
+    });
+
+    // The telling is written even when the screen that asked for it goes away meanwhile: the fight is over either way.
+    hono.post(`${base}/book/fight/finish`, async (c) => {
+      const w = world(c);
+      const s = story(c, w);
+      await finishFight(app, w, s, await body(c), { writing: play.isWriting(w, s) });
+      play.nudge(w, s);
+      return c.json(play.getState(w, s));
+    });
+
     hono.post(`${base}/book/opponents/fill`, async (c) => {
       const w = world(c);
       return c.json(await fillOpponents(app, play, w, story(c, w), book(), c.req.raw.signal));

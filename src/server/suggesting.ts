@@ -32,7 +32,8 @@ export function suggestAsk(play: Play, world: WorldDb, storyId: number): Suggest
         .filter(Boolean),
     },
     seen: state.messages
-      .filter((m) => (m.role === "player" || m.role === "narrator") && m.text.trim())
+      // How a fight went is part of the story as the player has read it.
+      .filter((m) => (m.role === "player" || m.role === "narrator" || (m.dice?.fight?.type === "end" && m.dice.fight.summary)) && m.text.trim())
       .map((m) => ({ from: m.role === "player" ? ("you" as const) : ("story" as const), text: m.text })),
   };
 }

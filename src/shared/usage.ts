@@ -24,10 +24,10 @@ import type { Usage } from "./types.ts";
  * Who asked the AI: the narrator for a reply, the note-taker after a reply,
  * the note-taker for a scene's account, or one of the helpers around a story.
  */
-export type UsageJob = "reply" | "notes" | "scene" | "tracker" | "heads" | "pretend" | "ideas" | "newcomers" | "pictures" | "opponents";
+export type UsageJob = "reply" | "notes" | "scene" | "tracker" | "heads" | "pretend" | "ideas" | "fights" | "newcomers" | "pictures" | "opponents";
 
 /** The helpers, in the order a page lists them. Each has a line only once it has asked for something. */
-export const HELPER_JOBS = ["tracker", "heads", "pretend", "ideas", "newcomers", "pictures", "opponents"] as const satisfies readonly UsageJob[];
+export const HELPER_JOBS = ["tracker", "heads", "pretend", "ideas", "fights", "newcomers", "pictures", "opponents"] as const satisfies readonly UsageJob[];
 export type HelperJob = (typeof HELPER_JOBS)[number];
 
 /** One request to an AI, as it was saved. */
@@ -90,6 +90,7 @@ export interface StoryUsage {
   heads: UsageLine;
   pretend: UsageLine;
   ideas: UsageLine;
+  fights: UsageLine;
   newcomers: UsageLine;
   pictures: UsageLine;
   opponents: UsageLine;
@@ -206,6 +207,7 @@ export function summariseUsage(given: readonly UsageRow[]): StoryUsage {
     heads: lineOf(of("heads")),
     pretend: lineOf(of("pretend")),
     ideas: lineOf(of("ideas")),
+    fights: lineOf(of("fights")),
     newcomers: lineOf(of("newcomers")),
     pictures: lineOf(of("pictures")),
     opponents: lineOf(of("opponents")),

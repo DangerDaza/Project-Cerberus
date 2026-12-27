@@ -9,7 +9,8 @@
 import { randomInt } from "node:crypto";
 import type { CastEventData, SceneEventData } from "../../shared/events.ts";
 import { formatStoryTime } from "../../shared/time.ts";
-import type { Effort, Failure, NotesStatus, Usage } from "../../shared/types.ts";
+import { foldFights } from "../../shared/rulebook-fight.ts";
+import type { DiceRoll, Effort, Failure, NotesStatus, Usage } from "../../shared/types.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
 import { aiOptions } from "../ai/inforce.ts";
 import type { AiJobId } from "../../shared/aioptions.ts";
@@ -71,6 +72,7 @@ function pieceOf(m: MessageRow, opening: string): PassagePiece | null {
     // Someone the narrator brought in is already in the narrator's own words.
     return data && !data.auto && text ? { kind: "event", messageId: null, text } : null;
   }
+  if (m.kind === "dice" && parseJson<DiceRoll>(m.data)?.fight?.type === "end") return text ? { kind: "event", messageId: null, text: `A fight, in short: ${text}` } : null;
   if (m.kind === "dice") return text ? { kind: "event", messageId: null, text: `Dice: ${text}` } : null;
   if (m.kind === "scene") {
     const data = parseJson<SceneEventData>(m.data);
@@ -82,6 +84,17 @@ function pieceOf(m: MessageRow, opening: string): PassagePiece | null {
     return { kind: "event", messageId: null, text: [lead, ...bits].join(" ") };
   }
   return null;
+}
+
+/** What happened, as a helper that reads it is given it. A fight told in short is read as it was told, without its rolls. */
+function passageOf(world: WorldDb, storyId: number, messages: readonly MessageRow[], opening: string): PassagePiece[] {
+  const diceOf = (m: MessageRow): DiceRoll | null => (m.kind === "dice" ? parseJson<DiceRoll>(m.data) : null);
+  const { hidden } = foldFights(world.listMessages(storyId), (m) => ({ scene: m.kind === "scene", dice: diceOf(m) }));
+  const gone = new Set([...hidden].map((m) => m.id));
+  return messages
+    .filter((m) => !gone.has(m.id))
+    .map((m) => pieceOf(m, opening))
+    .filter((p): p is PassagePiece => p !== null);
 }
 
 /** A go at reading the replies of a scene that the tracker missed. */
@@ -219,10 +232,7 @@ export class Notes {
     const story = world.getStory(storyId);
     const scene = world.getScene(turn.scene_id);
     if (!story || !scene) return null;
-    const passage = world
-      .turnMessages(turn.id)
-      .map((m) => pieceOf(m, story.opening))
-      .filter((p): p is PassagePiece => p !== null);
+    const passage = passageOf(world, storyId, world.turnMessages(turn.id), story.opening);
     const presentIds = world
       .listCast(scene.id)
       .filter((c) => c.present)
@@ -433,10 +443,7 @@ export class Notes {
       const reply = this.replyOf(world, turnId);
       const story = world.getStory(storyId);
       if (!reply || reply.variantId !== variantId || !story) return null;
-      const passage = world
-        .turnMessages(turnId)
-        .map((m) => pieceOf(m, story.opening))
-        .filter((p): p is PassagePiece => p !== null);
+      const passage = passageOf(world, storyId, world.turnMessages(turnId), story.opening);
       const input = trackerInput(world, storyId, reply.turn, reply.message, passage);
       if (!input) return null;
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -575,7 +582,7 @@ export class Notes {
     const story = world.getStory(storyId);
     if (!story) return "";
     const turns = world.listTurns(storyId).filter((t) => t.id <= turn.id).slice(-2);
-    const pieces = turns.flatMap((t) => world.turnMessages(t.id)).map((m) => pieceOf(m, story.opening)).filter((p): p is PassagePiece => p !== null);
+    const pieces = passageOf(world, storyId, turns.flatMap((t) => world.turnMessages(t.id)), story.opening);
     const text = renderPassage(pieces, world.getPerson(story.player_id)?.name ?? "The player");
     return text.length > MAX_HEAD_PASSAGE ? text.slice(-MAX_HEAD_PASSAGE) : text;
   }
@@ -1052,7 +1059,7 @@ export class Notes {
         return;
       }
       const messages = world.listMessages(storyId).filter((m) => m.scene_id === sceneId);
-      const passage = messages.map((m) => pieceOf(m, story.opening)).filter((p): p is PassagePiece => p !== null);
+      const passage = passageOf(world, storyId, messages, story.opening);
       if (!passage.some((p) => p.kind !== "event")) {
         world.db.transaction(() => {
           world.memory.setSceneNote(sceneId, "Nothing was played in this scene.", { runId, edited: false });

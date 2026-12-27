@@ -69,7 +69,7 @@ import type { RuleEntry, RuleEntryView, RuleHit, RuleKind, RuleSectionView, Rule
 import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../shared/rulebook-play.ts";
 import type { AttackRequest } from "../shared/rulebook-attack.ts";
 import type { Goods, GoodsRequest } from "../shared/rulebook-goods.ts";
-import type { FightRequest } from "../shared/rulebook-fight.ts";
+import type { FightRequest, Outcome } from "../shared/rulebook-fight.ts";
 import type { OpponentsFilled, OpponentsRequest } from "../shared/rulebook-encounter.ts";
 import type { RestRequest } from "../shared/rulebook-rest.ts";
 import type { UseRequest } from "../shared/rulebook-classes.ts";
@@ -408,6 +408,14 @@ export const api = {
   answerGoods: (worldId: string, storyId: number, offerId: number, yes: boolean) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/goods/offers/${offerId}`, { yes }),
   /** One thing in a fight: it begins, the turn passes, the app plays a turn, someone joins or leaves, it ends. */
   bookFight: (worldId: string, storyId: number, input: FightRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight`, input),
+  /** The fight the narrator called is begun, or let go. */
+  bookFightCalled: (worldId: string, storyId: number, callId: number, yes: boolean) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/called/${callId}`, { yes }),
+  /** The player's last move in a fight, taken back. */
+  bookFightBack: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/back`, {}),
+  /** One short line to those beside the player, and what they call back. */
+  bookFightTalk: (worldId: string, storyId: number, text: string) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/talk`, { text }),
+  /** The fight is over, and is told in short. */
+  bookFightFinish: (worldId: string, storyId: number, outcome: Outcome, words: string) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/finish`, { outcome, words }),
   bookOpponents: (worldId: string, storyId: number, input: OpponentsRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/opponents`, input),
   /** Asks an AI once which stat blocks the latest of the story calls for, and how many. Nobody is brought in by it. */
   bookOpponentsFill: (worldId: string, storyId: number) => call<OpponentsFilled>("POST", `${storyPath(worldId, storyId)}/book/opponents/fill`, {}),

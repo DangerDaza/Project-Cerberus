@@ -1660,6 +1660,16 @@ press the same button as ever. A name the AI writes that the rule book has no
 stat block for is left out and said. Each press is one request, counted on
 the story's Time and cost page.
 
+A fight has a screen of its own. When it comes to blows in the story, the
+narrator says who is in it, the app brings them in from the rule book and
+rolls Initiative, and the red crosses to the fight. Press a move, then press
+whom it is for. The enemies play their own turns; on a teammate's turn you
+choose for them or let them decide. "Say something to your team" takes one
+short line, and one or two of them call back; someone told whom to go for goes
+for them. When it is over, the story gets a few sentences that say how it
+went, and the narrator reads those and not the rolls, which stay underneath
+as "Blow by blow". "Fight" under the line begins one yourself.
+
 Someone in a fight stands with you or against you, and can change sides while
 it is on. "Play their turn" has them do what they are good at: every attack
 their class has, a spell where one does more, a healing spell for a friend who

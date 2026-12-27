@@ -53,6 +53,7 @@ import { flatten, words } from "../memory/words.ts";
 import { PRETEND_RULES_LABEL } from "../pretend.ts";
 import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
 import { NEWCOMER_RULES_LABEL } from "../newcomers/newcomers.ts";
+import { FOUGHT_RULES_LABEL, TALK_RULES_LABEL } from "../rulebook/fightwords.ts";
 import { FILL_LIST_LABEL, FILL_RULES_LABEL } from "../rulebook/fromstory.ts";
 import { SEED_RULES_LABEL } from "../seeds/seeds.ts";
 import { SUGGEST_RULES_LABEL } from "../suggest.ts";
@@ -176,6 +177,12 @@ export function standinReply(req: AiRequest, salt = 0): string {
       .filter((p, i) => p.label === "Player" && i > settled)
       .map((p) => p.text)
       .join("\n");
+    // "This comes to blows: against Goblin Warrior x2, Sarah; beside Bob; surprised Bob; for an ambush at the ford." has it call that fight.
+    const blows = /This comes to blows: against ([^;.]+)(?:; beside ([^;.]+))?(?:; surprised ([^;.]+))?(?:; for ([^;.]+))?\./.exec(said);
+    if (blows && book.text.includes("Starting a fight")) {
+      const more = `${blows[2] ? ` beside="${blows[2]}"` : ""}${blows[3] ? ` surprised="${blows[3]}"` : ""}`;
+      parts.push(`<fight against="${blows[1]}"${more}>${blows[4] ?? "a fight"}</fight>`);
+    }
     const ask = /This needs (only )?a (roll|saving throw): ([A-Za-z]+)(?: \(([^)]+)\))?(?: with ([A-Za-z' -]+?))?, ([a-z ]+?)(?:, for ([^.]+))?\./.exec(said);
     if (ask && book.text.includes("Asking for a roll")) {
       const save = ask[2] === "saving throw" ? ' save="yes"' : "";
@@ -645,6 +652,28 @@ export function standinAccount(req: AiRequest): string {
   return `(Stand-in account: scripted text, no AI.) ${body}`.slice(0, 900);
 }
 
+/** The first one or two beside the player call back. "Name, take Enemy" makes that one go for them, if both are there. */
+export function standinTalk(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const part = (head: string): string => new RegExp(`# ${head}[^\\n]*\\n([\\s\\S]*?)(?=\\n\\n# |$)`).exec(text)?.[1] ?? "";
+  const names = (block: string): string[] => [...block.matchAll(/^([^:\n]+): [^\n]*\.$/gm)].map((m) => m[1] ?? "").filter((n) => !/^(Who they are|How they talk|Lines of theirs|What they will not do)$/.test(n));
+  const beside = names(part("Beside them"));
+  const against = names(part("Against them"));
+  const line = text.slice(text.lastIndexOf("calls out\n") + "calls out\n".length).trim();
+  const called = beside.filter((n) => line.toLowerCase().includes(n.toLowerCase().split(" ")[0] ?? n));
+  const target = against.filter((n) => line.toLowerCase().includes(n.toLowerCase())).sort((a, b) => b.length - a.length)[0] ?? "";
+  const who = called.length > 0 ? called.slice(0, 1) : beside.slice(0, 2);
+  return JSON.stringify({ answers: who.map((n) => ({ who: n, says: target ? `On ${target}!` : "I hear you!", target })) });
+}
+
+/** The fight told in short: how it ended, and who stands how. */
+export function standinFought(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const ended = /# How it ended\n([^\n]+)(?:\nThe player says of the end: ([^\n]+))?/.exec(text);
+  const stand = /# How everyone stands now\n([\s\S]*?)\n\n/.exec(text)?.[1]?.replace(/\n/g, " ") ?? "";
+  return `(Stand-in telling: scripted text, no AI.) ${ended?.[1] ?? ""}${ended?.[2] ? ` ${ended[2]}` : ""} ${stand}`.trim();
+}
+
 /** Counts replies since the app started, so "Another version" really gives another one. */
 let calls = 0;
 
@@ -706,6 +735,10 @@ export class StandinConnector implements Connector {
       const job = req.prompt.system[0]?.label;
       if (job === SUGGEST_RULES_LABEL) {
         const answer = req.model === "stand-in-unreadable-notes" ? "I have no ideas in the form you asked for." : standinIdeas(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === TALK_RULES_LABEL || job === FOUGHT_RULES_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "" : job === TALK_RULES_LABEL ? standinTalk(req) : standinFought(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       if (job === DAY_PLAN_RULES_LABEL) {
