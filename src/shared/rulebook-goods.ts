@@ -27,6 +27,8 @@ export interface Goods {
 export interface GoodsChange extends Goods {
   personId: number;
   who: string;
+  /** They gathered the ammunition they shot in the fight that ended last (src/shared/rulebook-wield.ts): that fight gives no more. */
+  gathered?: true;
 }
 
 export const THING_MOST = 80;
@@ -215,6 +217,10 @@ export interface GoodsView extends Goods {
   personId: number;
   name: string;
   own: boolean;
+  /** Something was written down for them at some time: what they shoot is counted. */
+  kept?: true;
+  /** The ammunition they shot in the fight that ended last and can still gather: how many of each, and how many come back. */
+  gather?: { thing: string; shot: number; back: number }[];
 }
 
 /** Something the latest reply says changed hands, waiting for the player to say whether it did. */

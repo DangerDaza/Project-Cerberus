@@ -464,7 +464,7 @@ describe("an attack with one of the book's weapons", () => {
 
   it("says when a Heavy weapon is in hands too weak for it", () => {
     expect(words("equipment/weapons/properties/heavy")).toMatch(/Disadvantage on attack rolls with a Heavy weapon if it.s a Melee weapon and your Strength score isn.t at least 13 or if it.s a Ranged weapon and your Dexterity score isn.t at least 13/);
-    expect(attackFromWeapon(weapon("Greataxe"), sheetWith({ str: 12 }), { proficient: true }).rider).toContain("their Strength is under 13: tick Disadvantage");
+    expect(attackFromWeapon(weapon("Greataxe"), sheetWith({ str: 12 }), { proficient: true }).rider).toContain("their Strength is under 13: every attack with it is rolled with Disadvantage");
     expect(attackFromWeapon(weapon("Greataxe"), sheetWith({ str: 13 }), { proficient: true }).rider).not.toContain("Disadvantage");
     expect(attackFromWeapon(weapon("Longbow"), sheetWith({ str: 18, dex: 12 }), { proficient: true }).rider).toContain("their Dexterity is under 13");
   });

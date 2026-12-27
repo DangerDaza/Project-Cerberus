@@ -62,6 +62,8 @@ import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { OWN, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
+import { shotWhy } from "../../shared/rulebook-wield.ts";
+import { wieldingNow } from "./wield.ts";
 
 const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -158,6 +160,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const runs = stance.ran.get(target.id)?.has(attacker.id) === true;
   const chance = opts.chance ?? (r.back !== true ? "" : runs ? `An Opportunity Attack, as ${target.name} turns to run.` : `${attacker.name} strikes back at once.`);
   const back = chance !== "";
+  // What the weapon asks of whoever holds it (docs/rulebook.md R81): both hands or a free one, which a Shield takes;
+  // a piece of ammunition for every shot; and strength enough for a Heavy one, or the roll has Disadvantage.
+  const madeHow = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
+  const wield = wieldingNow(world, attacker, sheet, onSheet, madeHow);
+  if (wield.cannot) throw new UserError(wield.cannot, 409);
   const purse = purseNow(world, storyId, attacker.id);
   const ticks = Array.isArray(r.extras) ? r.extras.filter((x): x is string => typeof x === "string") : [];
   const scene_ = { how: howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee"), bare: onSheet.name === UNARMED, props: propertiesOf(onSheet), mine: !back && (turn?.mine ?? true), used: hitsOf(world, storyId).used(attacker.id), opening: openingNow(world, storyId), name: onSheet.name, marks: lastingNow(world, storyId).filter((g) => g.by === attacker.id && g.personId === target.id).map((g) => g.what as string), flees: !!opts.chance || (back && runs) };
@@ -264,6 +271,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       features: sheet.features,
       targetFeatures: sheetIn(world, storyId, target.id).features,
       untrained: hindersOf(sheet).untrained,
+      ...(wield.heavy ? { heavy: wield.heavy } : {}),
       ...(strike.advantage || mark?.advantage ? { advantage: strike.advantage ?? mark!.advantage! } : {}),
       ...(strike.forgo ? { forgo: true } : {}),
       ...(plainly ? { plain: plainly } : {}),
@@ -421,12 +429,14 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       ...featWhy,
       ...allowed.why,
       ...ownWhy,
+      ...(wield.shot ? [shotWhy(wield.shot)] : []),
     ],
     ...(counted.length > 0 ? { extras: counted } : {}),
     ...(featsDone.length > 0 ? { feats: featsDone } : {}),
     damage: rolled,
     rider: thrown.hit ? riderLeft(attack.rider) : "",
     ...(chance ? { chance } : {}),
+    ...(wield.shot ? { shot: wield.shot.thing } : {}),
   };
 
   const step = critStep(paid.spends, thrown.crit, sheet.features);
@@ -632,7 +642,12 @@ function sweep(world: WorldDb, storyId: number, sceneId: number, by: { id: numbe
   start(`${by.name}'s swing carries on into ${second.name}. ${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, [{ book: event, stood, ...(held ? { held } : {}) }], dice, amount);
 }
 
-/** The attack of theirs that does most damage on average: what someone strikes with on another's word. */
-export function strongestAttack(sheet: Sheet): Attack {
-  return attacksOf(sheet).reduce((best, a) => (a.damage.reduce((t, p) => t + averageOf(p), 0) > best.damage.reduce((t, p) => t + averageOf(p), 0) ? a : best));
+/**
+ * The attack of theirs that does most damage on average: what someone strikes with on another's word. `can` leaves
+ * out what they could not make now, such as a bow with nothing to fire (R81).
+ */
+export function strongestAttack(sheet: Sheet, can: (a: Attack) => boolean = () => true): Attack {
+  const all = attacksOf(sheet);
+  const able = all.filter(can);
+  return (able.length > 0 ? able : all).reduce((best, a) => (a.damage.reduce((t, p) => t + averageOf(p), 0) > best.damage.reduce((t, p) => t + averageOf(p), 0) ? a : best));
 }
