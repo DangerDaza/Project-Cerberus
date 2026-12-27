@@ -51,8 +51,7 @@ import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, type ClassState, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES } from "../../shared/rulebook-picks.ts";
 import { againCost, isLong, missing, spellCost } from "../../shared/rulebook-turn.ts";
-import { leanOf } from "../../shared/rulebook-tell.ts";
-import { charge, stanceNow } from "./stance.ts";
+import { charge, leanNow, stanceNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { wildAgainst } from "../../shared/rulebook-hits.ts";
 import { pressedBy } from "./attack.ts";
@@ -367,7 +366,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     let crit = false;
     if (effect?.attack) {
       const attack: Attack = { name: entry.name, reach: effect.attack, span: entry.range, bonus, damage: dice.damage, rider: "" };
-      const lean = leanOf(stance, caster.id, target.id, target.name);
+      const lean = leanNow(world, storyId, caster.id, target.id, target.name, stance);
       // A spell's attack roll is an attack roll: someone who attacked recklessly is an easier mark for it too (docs/rulebook.md R60).
       const wild = reckless.fighting && reckless.reckless.has(target.id) ? [wildAgainst(target.name)] : [];
       const plan = planAttack(attack, conditionsFor(names(caster.id), own), conditionsFor([...names(target.id), ...(stance.prone.has(target.id) ? ["Prone"] : [])], before), vitals.ac, {

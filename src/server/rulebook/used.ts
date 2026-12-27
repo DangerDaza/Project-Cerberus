@@ -11,7 +11,9 @@ import { ENDURE, RESIST, backWords, classStateOf, resourcesOf, usesOf, type Clas
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { DAMAGE_TYPES, endures, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
+import { lastingAmount } from "../../shared/rulebook-lasting.ts";
 import { sheetOf } from "./light.ts";
+import { lastingNow } from "./stance.ts";
 
 /** Everything that changed what anyone has left of their class's features in a story, in the order it happened. */
 export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
@@ -61,7 +63,8 @@ export function isOn(world: WorldDb, storyId: number, personId: number, id: stri
 export function vitalsNow(world: WorldDb, storyId: number, personId: number, events?: UseEvent[]): Vitals {
   const vitals = vitalsOf(sheetOf(world, personId));
   const on = usesNow(world, storyId, personId, events)?.state.on ?? [];
-  if (on.length === 0) return vitals;
+  const given = lastingNow(world, storyId);
+  const ac = vitals.ac + lastingAmount(given, personId, "ac");
   const more = new Set<DamageType>();
   if (on.includes("rage")) for (const kind of ["Bludgeoning", "Piercing", "Slashing"] as const) more.add(kind);
   if (on.includes("superior-defense")) for (const kind of DAMAGE_TYPES) if (kind !== "Force") more.add(kind);
@@ -71,8 +74,8 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   }
   const added = [...more].filter((kind) => !vitals.resist.includes(kind));
   // character-origins/character-species/species-descriptions/goliath, Large Form: "your Speed increases by 10 feet".
-  const speed = vitals.speed + (on.includes("large-form") ? 10 : 0);
-  return added.length > 0 || speed !== vitals.speed ? { ...vitals, speed, resist: [...vitals.resist, ...added] } : vitals;
+  const speed = vitals.speed + (on.includes("large-form") ? 10 : 0) + lastingAmount(given, personId, "speed");
+  return added.length > 0 || speed !== vitals.speed || ac !== vitals.ac ? { ...vitals, ac, speed: Math.max(0, speed), resist: [...vitals.resist, ...added] } : vitals;
 }
 
 /** What a rest brings back of someone's class features, in words for the player's screen. */
