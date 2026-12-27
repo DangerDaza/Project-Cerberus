@@ -103,17 +103,20 @@ export const openingNow = (world: WorldDb, storyId: number): boolean => fightOf(
 export const stanceNow = (world: WorldDb, storyId: number): Stance => stanceOf(linesNow(world, storyId));
 
 /** What someone has left in the fight that is on, or null when none is, or they are not in it: then nothing is counted. */
-export function turnLeftNow(world: WorldDb, storyId: number, personId: number): { left: TurnLeft; mine: boolean } | null {
+export function turnLeftNow(world: WorldDb, storyId: number, personId: number): { left: TurnLeft; mine: boolean; /** Whose turn it is that they act in, for a companion. */ holder?: { id: number; name: string } } | null {
   const lines = linesNow(world, storyId);
   const fight = fightOf(lines);
-  if (!fight || !fight.fighters.some((f) => f.personId === personId)) return null;
+  const me = fight?.fighters.find((f) => f.personId === personId);
+  if (!fight || !me) return null;
   const left = turnsLeft(lines)(personId);
+  // A companion acts in the turn of whoever it belongs to.
+  const holder = me.of !== undefined && fight.turn === me.of ? fight.fighters.find((f) => f.personId === me.of) : undefined;
   const numb = lastingOf(lines).some((g) => g.what === "no-reaction" && g.personId === personId);
-  return { left: numb ? { ...left, reaction: false } : left, mine: fight.turn === personId };
+  return { left: numb ? { ...left, reaction: false } : left, mine: fight.turn === personId || holder !== undefined, ...(holder ? { holder: { id: holder.personId, name: holder.name } } : {}) };
 }
 
 /** What a line in a fight costs, for the line to carry. A UserError when the turn does not hold it. */
-export function charge(world: WorldDb, storyId: number, person: { id: number; name: string }, ask: (now: { left: TurnLeft; mine: boolean }) => Omit<Spends, "personId"> | { problem: string }): { spends?: Spends } {
+export function charge(world: WorldDb, storyId: number, person: { id: number; name: string }, ask: (now: NonNullable<ReturnType<typeof turnLeftNow>>) => Omit<Spends, "personId"> | { problem: string }): { spends?: Spends } {
   const now = turnLeftNow(world, storyId, person.id);
   if (!now) return {};
   const cost = ask(now);

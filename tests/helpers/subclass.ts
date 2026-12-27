@@ -372,3 +372,60 @@ export const inkWitness: OwnSubclass = {
     },
   ],
 };
+
+/** A Ranger with a pack of their own: two hounds to choose from, that act in their turn and go by their numbers. */
+export const kennelKeeper: OwnSubclass = {
+  id: "kennel-keeper",
+  name: "Kennel Keeper",
+  cls: "ranger",
+  about: "",
+  features: [
+    {
+      level: 3,
+      name: "The Pack",
+      does: "One hound walks with them.",
+      counts: [{ id: "whistle", name: "Whistles", max: 1, unit: "use", back: "long" }],
+      companions: [
+        {
+          id: "mastiff",
+          name: "Mastiff",
+          look: "A broad old dog with a torn ear.",
+          size: "medium",
+          scores: { str: 15, dex: 12, con: 14, int: 4, wis: 12, cha: 8 },
+          hp: { sum: [4, { level: 4 }] },
+          ac: { sum: [12, { mod: ["wis"] }] },
+          speed: 40,
+          die: 8,
+          trained: true,
+          strikes: [{ name: "Jaws", reach: "melee", span: "reach 5 ft.", mod: ["wis"], dice: { count: 1, sides: 8, plus: 1 }, kind: "Piercing" }],
+        },
+        {
+          id: "lurcher",
+          name: "Lurcher",
+          look: "All legs and eyes.",
+          size: "small",
+          scores: { str: 8, dex: 17, con: 12, int: 4, wis: 13, cha: 9 },
+          hp: { sum: [2, { level: 3 }] },
+          ac: 14,
+          speed: 60,
+          flyby: true,
+          strikes: [{ name: "Nip", reach: "melee", span: "reach 5 ft.", mod: ["wis"], dice: { count: 1, sides: 4 }, kind: "Piercing" }],
+        },
+      ],
+      uses: [
+        { id: "call", name: "Whistle", takes: "free", cost: { id: "whistle", by: 1 }, brings: ["mastiff", "lurcher"], says: "A hound comes.", line: "{who} whistles, and the {companion} comes." },
+        { id: "wake", name: "Tend the hound", takes: "magic", cost: { id: "slot", by: 1 }, wakes: true, says: "The one that fell stands up.", line: "{who} sits with {companion} until it breathes." },
+        { id: "word", name: "A word to the hound", takes: "bonus", mine: true, commands: { acts: ["strike", "dash", "disengage", "dodge", "help"], strikes: { steps: [[3, 1], [11, 2]] } }, says: "It does as it is told.", line: "{who} says a word to {companion}." },
+        { id: "point", name: "Point", takes: "attack", mine: true, commands: { acts: ["strike"], strikes: { steps: [[3, 1], [11, 2]] } }, says: "It strikes in their place.", line: "{who} points, and {companion} goes." },
+      ],
+      hits: [{ id: "drag", name: "Drag down", when: "hit", names: ["Jaws"], once: true, large: true, roll: { count: 1, sides: 6 }, gives: [{ what: "prone", to: "target", until: "their-start" }], says: "It pulls them over.", line: "{target} is dragged down." }],
+    },
+    {
+      level: 7,
+      name: "Old Friends",
+      does: "It needs telling once.",
+      uses: [{ id: "more", name: "And one thing more", takes: "free", mine: true, follows: "word", commands: { acts: ["dash", "disengage", "dodge", "help"], bonus: true }, says: "It does one thing more by itself.", line: "{companion} needs no telling." }],
+      hits: [{ id: "scent", name: "On the scent", when: "hit", names: ["Jaws", "Nip"], once: true, start: true, holds: "Hunter's Mark", kinds: ["Force"], roll: { count: 1, sides: 6 }, says: "The mark is on them." }],
+    },
+  ],
+};

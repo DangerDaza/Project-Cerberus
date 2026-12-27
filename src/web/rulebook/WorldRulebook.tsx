@@ -42,7 +42,7 @@ import {
   type DamageType,
   type Vitals,
 } from "../../shared/rulebook-full.ts";
-import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
+import { attackWords, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { ARMOR, SHIELD_BONUS, armorClassOf, columnWords, costWords, wornWords, type Wearer, type Worn } from "../../shared/rulebook-armor.ts";
 import { playedSheet } from "../../shared/rulebook-played.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
@@ -963,6 +963,32 @@ export function SheetForm({
         setError(messageOf(err));
         setBusy(false);
       });
+  }
+
+  // A companion's numbers are worked out from its holder's level and scores, so there is nothing of its own to write.
+  if (existing?.companion) {
+    return (
+      <Modal
+        title={`${person.name}'s sheet`}
+        onClose={onClose}
+        footer={
+          <>
+            <Button onClick={onClose}>Close</Button>
+            <Button onClick={remove} disabled={busy}>
+              Take the sheet away
+            </Button>
+          </>
+        }
+      >
+        <div data-companion-sheet={person.name}>
+          <p>Its numbers come from the subclass of whoever it belongs to, and grow with them. There is nothing to fill in here.</p>
+          <p>{sheetWords(existing)}</p>
+          {full && <p>{vitalsWords(vitalsOf(existing))}</p>}
+          {full && attacksOf(existing).map((a) => <p key={a.name}>{attackWords(a)}</p>)}
+        </div>
+        {error && <Notice kind="error">{error}</Notice>}
+      </Modal>
+    );
   }
 
   return (

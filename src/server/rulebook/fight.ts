@@ -13,11 +13,12 @@ import { lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { answersNow } from "./answer.ts";
 import { ragesAtTurnEnd } from "./rage.ts";
 import { savesAtTurnEnd } from "./lasting.ts";
-import { attacksOf, conditionsFor, type Attack, type AttackRoll, type DamagePart } from "../../shared/rulebook-attack.ts";
+import { ATTACK_EFFECTS, attacksOf, conditionsFor, type Attack, type AttackRoll, type DamagePart } from "../../shared/rulebook-attack.ts";
 import {
   FIGHTERS_MOST,
   SIDES,
   applyFight,
+  ledBy,
   fightBlock,
   fightLine,
   fightOf,
@@ -39,7 +40,7 @@ import {
   type Outcome,
 } from "../../shared/rulebook-fight.ts";
 import { applyEvent, canAct, deathSaveTotal, eventLine, vitalsOf, type Stood } from "../../shared/rulebook-full.ts";
-import type { RulebookPlay } from "../../shared/rulebook-play.ts";
+import { bookCondition, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -55,7 +56,8 @@ import { heartenAtTurn } from "./heldon.ts";
 import { spellNamed } from "./library.ts";
 // callfight.ts reads this file as well. Neither calls the other while it is being loaded.
 import { openFightCall } from "./callfight.ts";
-import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
+import { companionNow } from "./companion.ts";
+import { bookDice, companionLinks, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { beginRoll, writeRoll } from "./dice.ts";
 import { READY, readied, type OwnDone } from "../../shared/rulebook-subplay.ts";
@@ -97,15 +99,19 @@ export function fightNow(world: WorldDb, storyId: number): FightState | null {
 }
 
 /** Why someone takes no turn, as things stand: gone from the scene, dead, or down and not dying. */
-function noTurnIn(world: WorldDb, storyId: number): (personId: number) => NoTurn | "" {
+function noTurnIn(world: WorldDb, storyId: number, fighters: readonly Fighter[]): (personId: number) => NoTurn | "led" | "" {
   const here = sceneIds(world, storyId);
   const events = bookEvents(world, storyId);
+  /** Whether someone can act at all, and so tell a companion what to do. */
+  const acts = (personId: number): boolean => here.includes(personId) && canAct(standingIn(world, storyId, personId, events).standing) && !countedConditions(world, storyId, personId).some((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);
   return (personId) => {
     if (!here.includes(personId)) return "gone";
     const { standing } = standingIn(world, storyId, personId, events);
     if (standing.state === "dead") return "dead";
     // Knocked out or no longer dying: unconscious, with no Death Saving Throw to make.
     if (standing.state === "out" || standing.state === "stable") return "down";
+    const of = fighters.find((f) => f.personId === personId)?.of;
+    if (of !== undefined && acts(of)) return "led";
     return "";
   };
 }
@@ -160,6 +166,13 @@ function rollInitiative(world: WorldDb, storyId: number, input: FighterInput & {
   };
 }
 
+/** The companion of someone in a fight that acts in their turn, when it is in the scene and up: no Initiative of its own is rolled. */
+function ledFighter(world: WorldDb, storyId: number, holder: Fighter): Fighter[] {
+  const c = companionNow(world, storyId, holder.personId);
+  if (!c || !canAct(standingIn(world, storyId, c.personId).standing)) return [];
+  return [{ personId: c.personId, name: c.name, side: holder.side, own: false, dice: [], mode: "normal", bonus: 0, penalty: 0, total: holder.total, surprised: false, of: holder.personId, because: [`It acts in ${holder.name}'s turn.`] }];
+}
+
 /**
  * Put one thing a fight did into the story. When it hands the turn to someone
  * who is dying, their Death Saving Throw is rolled with it, as the book has
@@ -195,15 +208,18 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
 /** The turn passes to the next in the order who can take one. */
 function passTurn(world: WorldDb, storyId: number, sceneId: number, state: FightState, note: string): void {
   const from = state.fighters.findIndex((f) => f.personId === state.turn);
+  const noTurn = noTurnIn(world, storyId, state.fighters);
   // Passing it is a line of its own, whatever the turn held.
   beginRoll("fight", { do: "next" });
-  const next = nextUp(state.fighters, from, state.round, noTurnIn(world, storyId), state.again);
+  const next = nextUp(state.fighters, from, state.round, noTurn, state.again);
   if (!next) throw new UserError("Nobody left in the fight can take a turn. End the fight.", 409);
   // A Rage that nothing kept up this turn takes the Bonus Action, or ends, before the next turn begins (rage.ts).
   ragesAtTurnEnd(world, storyId, sceneId, state);
   // A saving throw that is made again as a turn ends is made now (lasting.ts).
   savesAtTurnEnd(world, storyId, state);
-  write(world, storyId, sceneId, { type: "turn", ...next, note }, next.turn);
+  // A companion that was told nothing does no more than Dodge.
+  const guards = ledBy(state, state.turn).filter((f) => noTurn(f.personId) === "led" && (turnLeftNow(world, storyId, f.personId)?.left.actions ?? 0) > 0).map((f) => ({ personId: f.personId, who: f.name }));
+  write(world, storyId, sceneId, { type: "turn", ...next, note, ...(guards.length > 0 ? { guards } : {}) }, next.turn);
 }
 
 /** Who struck last at someone since the fight began, or null. */
@@ -312,17 +328,38 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   const here = sceneIds(world, storyId);
   const stands = (id: number) => standingIn(world, storyId, id, bookEvents(world, storyId)).standing;
   const up = (id: number): boolean => here.includes(id) && canAct(stands(id));
-  const note = up(me.personId) ? act() : `${me.name} cannot act this turn.`;
+  const did = up(me.personId) ? act() : `${me.name} cannot act this turn.`;
+  const note = did !== WAITS && up(me.personId) ? companions(did) : did;
   // A hit that someone of the player's side can answer with a Reaction waits for them (answer.ts): the turn is not
   // passed, and asked to play it again the app carries on with what the turn has left.
   if (note === WAITS) return;
   passTurn(world, storyId, sceneId, state, note);
 
+  /** The blows of whoever acts in their turn, with what the turn has left to tell it with. */
+  function companions(note: string): string {
+    for (const c of ledBy(state, me!.personId)) {
+      for (let n = 0; n < 4 && up(c.personId); n++) {
+        const at = pickTarget(state, c.personId, up, lastStruckBy(world, storyId, c.personId), null);
+        const blow = attacksOf(sheetIn(world, storyId, c.personId))[0]!;
+        if (!at) break;
+        try {
+          attackWith(world, storyId, { personId: c.personId, targetId: at.personId, attack: blow.name, how: blow.reach === "ranged" ? "ranged" : "melee" }, opts);
+        } catch (err) {
+          if (!(err instanceof UserError)) throw err;
+          break;
+        }
+        if (answersNow(world, storyId)) return WAITS;
+      }
+    }
+    return note;
+  }
+
   /** What they do with it. Answers with words only when nothing came of it. */
   function act(): string {
     const id = me!.personId;
     // They have attacked this turn already: the app stopped at a hit, and now carries on.
-    const begun = turnLeftNow(world, storyId, id)?.left.attacked === true;
+    const left = turnLeftNow(world, storyId, id)?.left;
+    const begun = !!left && (left.attacked || left.actions <= 0);
     if (begun) return strike(pickTarget(state, id, up, turnsOn(world, storyId, id), toldToStrike(world, storyId, id)), true);
     const falling = state.fighters.find((f) => f.side === me!.side && f.personId !== id && here.includes(f.personId) && stands(f.personId).state === "dying");
     const heals = falling ? castable(world, storyId, id, "heal").sort((a, b) => a.level - b.level) : [];
@@ -434,8 +471,12 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
     if (list.length < 2) throw new UserError("A fight needs at least two people in it.");
     if (list.length > FIGHTERS_MOST) throw new UserError(`A fight holds ${FIGHTERS_MOST} people at most.`);
     const owns: OwnDone[] = [];
-    const fighters = orderFighters(list.map((f) => rollInitiative(world, storyId, f, owns)));
-    const first = nextUp(fighters, -1, 1, noTurnIn(world, storyId));
+    // Whoever acts in somebody's turn rolls nothing, and comes with them whether they were named or not.
+    const links = companionLinks(world);
+    const rolled = list.filter((f) => !list.some((x) => x.personId === links.get(f.personId)?.of)).map((f) => rollInitiative(world, storyId, f, owns));
+    const fighters = orderFighters([...rolled, ...rolled.flatMap((f) => ledFighter(world, storyId, f))]);
+    if (rolled.length < 2) throw new UserError("A fight needs at least two people in it.");
+    const first = nextUp(fighters, -1, 1, noTurnIn(world, storyId, fighters));
     if (!first) throw new UserError("Nobody named for the fight can take a turn.", 409);
     write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(called ? { called: called.id, why: called.why } : {}) }, first.turn, owns);
     return;
@@ -455,32 +496,42 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
       const input = readFighter(world, storyId, r.fighter);
       if (state.fighters.some((f) => f.personId === input.personId)) throw new UserError(`${input.name} is in the fight already.`, 409);
       if (state.fighters.length >= FIGHTERS_MOST) throw new UserError(`A fight holds ${FIGHTERS_MOST} people at most.`);
+      const holder = state.fighters.find((f) => f.personId === companionLinks(world).get(input.personId)?.of);
+      if (holder) {
+        const [led] = ledFighter(world, storyId, holder);
+        if (!led) throw new UserError(`${input.name} cannot fight now.`, 409);
+        write(world, storyId, scene.id, { type: "join", fighter: led }, null);
+        return;
+      }
       const owns: OwnDone[] = [];
       const fighter = rollInitiative(world, storyId, input, owns);
       write(world, storyId, scene.id, { type: "join", fighter }, null, owns);
+      for (const led of ledFighter(world, storyId, fighter)) write(world, storyId, scene.id, { type: "join", fighter: led }, null);
       return;
     }
     case "leave": {
-      const at = state.fighters.findIndex((f) => f.personId === whole(r.personId));
-      const leaver = state.fighters[at];
+      const at = state.fighters.findIndex((f) => f.personId === state.turn);
+      const leaver = state.fighters.find((f) => f.personId === whole(r.personId));
       if (!leaver) throw new UserError("They are not in the fight.", 409);
       const gone = { personId: leaver.personId, who: leaver.name };
-      if (state.fighters.length <= 2) {
+      // A companion goes with whoever it belongs to, and is no side of its own.
+      const goes = (f: Fighter | undefined): boolean => f !== undefined && (f.personId === leaver.personId || f.of === leaver.personId);
+      if (state.fighters.filter((f) => !goes(f) && f.of === undefined).length < 2) {
         write(world, storyId, scene.id, { type: "leave", ...gone, turn: state.turn, round: state.round, fresh: false, next: "", skipped: [], over: true }, null);
         return;
       }
-      if (state.turn !== leaver.personId) {
+      if (!goes(state.fighters[at])) {
         write(world, storyId, scene.id, { type: "leave", ...gone, turn: state.turn, round: state.round, fresh: false, next: "", skipped: [], over: false, ...(state.again ? { again: true as const } : {}), ...(opts.ran ? { ran: true as const } : {}) }, null);
         return;
       }
       // It was their turn: it passes on as it would have at its end.
-      const noTurn = noTurnIn(world, storyId);
-      const next = nextUp(state.fighters, at, state.round, (id) => (id === leaver.personId ? "gone" : noTurn(id)), state.again);
+      const noTurn = noTurnIn(world, storyId, state.fighters);
+      const next = nextUp(state.fighters, at, state.round, (id) => (goes(state.fighters.find((f) => f.personId === id)) ? "gone" : noTurn(id)), state.again);
       if (!next) {
         write(world, storyId, scene.id, { type: "leave", ...gone, turn: state.turn, round: state.round, fresh: false, next: "", skipped: [], over: true }, null);
         return;
       }
-      const skipped = next.skipped.filter((s) => s.personId !== leaver.personId);
+      const skipped = next.skipped.filter((s) => !goes(state.fighters.find((f) => f.personId === s.personId)));
       write(world, storyId, scene.id, { type: "leave", ...gone, turn: next.turn, round: next.round, fresh: next.fresh, next: next.who, skipped, over: false, ...(next.again ? { again: true as const } : {}) }, next.turn);
       return;
     }
