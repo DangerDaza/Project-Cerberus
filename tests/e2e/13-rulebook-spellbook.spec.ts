@@ -159,7 +159,7 @@ test("Memorize Spell waits for a Short Rest, swaps one prepared spell for anothe
   await rest.getByRole("button", { name: "Take a Short Rest" }).click();
   await expect(bookLines(page).last()).toHaveAttribute("data-rest", "short");
 
-  await page.getByRole("button", { name: "Features", exact: true }).click();
+  // What was open under the line is still open behind the screen.
   uses = page.getByRole("group", { name: "Class features" });
   await expect(uses.locator('[data-counted="memorize-spell"] b')).toHaveText(/^1 of 1/);
   await uses.locator('[data-action="memorize-spell"] .use-name').click();

@@ -198,10 +198,10 @@ test("a Paladin is given their class on their own page, makes the class's choice
   // A Long Rest brings the Channel Divinity, the spell slot and the free casting back, and the Sacred Weapon is over.
   await page.getByRole("button", { name: "Rest", exact: true }).click();
   const rest = page.getByRole("form", { name: "Rest" });
-  await field(rest, "Which rest").selectOption("long");
+  await choose(rest, "Which rest", "Long Rest");
   await rest.getByRole("button", { name: "Take a Long Rest" }).click();
   await expect(bookLines(page).last()).toHaveAttribute("data-rest", "long");
-  await page.getByRole("button", { name: "Features", exact: true }).click();
+  // The Features panel is still open behind the screen.
   await expect(uses.locator('[data-counted="channel-divinity"] b')).toHaveText(/^2 of 2/);
   await expect(uses.locator("[data-use-on]")).toHaveCount(0);
   await page.getByRole("button", { name: "Cast", exact: true }).click();
