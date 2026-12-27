@@ -33,11 +33,11 @@ import { strikeOf } from "../../shared/rulebook-strikes.ts";
 import { planCheck, throwCheck } from "../../shared/rulebook-play.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import { leanOf } from "../../shared/rulebook-tell.ts";
-import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
+import { classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import { attackCost, barelyWhy, strikeBack } from "../../shared/rulebook-turn.ts";
 import { charge, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
-import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, twoHands, withStrength } from "../../shared/rulebook-hits.ts";
+import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { weaponOf } from "../../shared/rulebook-mastery.ts";
 import { usesNow, vitalsNow } from "./used.ts";
@@ -91,7 +91,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const strength = withStrength(sheet, onSheet, how);
   const wild: string[] = [];
   if (turn && hits.reckless.has(attacker.id) && strength) wild.push("Reckless Attack: Advantage on their attacks made with Strength until their next turn begins.");
-  if (hits.fighting && hits.reckless.has(target.id)) wild.push(`Reckless Attack: attack rolls against ${target.name} have Advantage until their next turn begins.`);
+  if (hits.fighting && hits.reckless.has(target.id)) wild.push(wildAgainst(target.name));
   // What the player told the narrator in this fight: who is behind something, whose next blow is easier, who guards themselves.
   const stance = stanceNow(world, storyId);
   const behind = how === "ranged" ? stance.places.get(target.id)?.cover : undefined;
@@ -109,6 +109,8 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     used: turn ? hits.used(attacker.id) : [],
     reckless: !!turn && hits.reckless.has(attacker.id),
     strength,
+    raging: classKeyOf(theirs?.cls?.cls) === "barbarian" && (theirs?.state.on ?? []).includes("rage"),
+    known: strengthKnown(sheet, onSheet),
   });
   const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, holding: castingNow(world, storyId, attacker.id).holding } as const;
   // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.

@@ -96,7 +96,8 @@ export function strikeTicks(s: ClassState | null, on: readonly string[], how: "m
   }
   if (key === "barbarian" && on.includes("rage")) {
     // classes/barbarian/barbarian-class-features/level-1-rage, "Rage Damage".
-    out.push({ id: "rage-damage", name: "Made with Strength", says: `Rage Damage: ${rageDamage(L)} more on a hit with a weapon or an Unarmed Strike that uses Strength.`, start: how === "melee" });
+    // A weapon the book has made with Dexterity alone gets none, and one made with Strength always does, thrown or swung.
+    if (weapon?.with !== "dex") out.push({ id: "rage-damage", name: "Made with Strength", says: `Rage Damage: ${rageDamage(L)} more on a hit with a weapon or an Unarmed Strike that uses Strength.`, start: how === "melee" || weapon?.with === "str" });
     // classes/barbarian/barbarian-subclass-path-of-the-berserker/level-3-frenzy
     if (sub) out.push({ id: "frenzy", name: "Frenzy", says: `After a Reckless Attack, the first hit of their turn made with Strength deals ${rageDamage(L)}d6 more.`, start: false });
   }
@@ -109,7 +110,7 @@ export function strikeTicks(s: ClassState | null, on: readonly string[], how: "m
       start: false,
     });
   }
-  // classes/rogue/rogue-class-features/level-1-sneak-attack: "The attack must use a Finesse or a Ranged weapon." An attack whose
+  // classes/rogue/rogue-class-features/level-1-sneak-attack: "the attack uses a Finesse or a Ranged weapon". An attack whose
   // name is none of the book's weapons is the player's to know.
   const sneaks = scene.attack === undefined || (plain(scene.attack) !== "unarmed strike" && weapon?.with !== "str");
   if (key === "rogue" && sneaks) {

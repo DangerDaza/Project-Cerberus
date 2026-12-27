@@ -1728,7 +1728,11 @@ it, a Short or a Long Rest brings back what the book says it brings back,
 and Undo takes a use back. What a class adds to a hit is a tick on "Attack"
 (Rage Damage, a Berserker's Frenzy, a Rogue's Sneak Attack, a Hunter's
 Colossus Slayer, a Devotion Paladin's Sacred Weapon), and the app rolls the
-dice. A raging Barbarian takes half damage from weapons and has Advantage on
+dice. A tick is held to the rules: what the book gives once a turn is given
+once a turn in a fight, Sneak Attack wants a Finesse or a Ranged weapon, and
+a Barbarian's Reckless Attack gives Advantage to them and to whoever strikes
+at them until their next turn begins. Great Weapon Fighting and Savage
+Attacker change the weapon's own dice by themselves. A raging Barbarian takes half damage from weapons and has Advantage on
 Strength; a Sorcerer's Innate Sorcery raises their spell save DC and gives
 Advantage on their spell attacks; a Life Cleric's healing spells restore
 more; a spell a class may cast without a spell slot (a Paladin's Divine

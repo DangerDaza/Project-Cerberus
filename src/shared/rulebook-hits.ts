@@ -52,15 +52,26 @@ export function twoHands(attack: Pick<Attack, "name" | "damage">, how: "melee" |
   return grip.two || (grip.versatile > 0 && (attack.damage[0]?.sides === grip.versatile || /\(two hands\)/i.test(attack.name)));
 }
 
-/** Whether an attack is made with Strength, as far as a sheet can say: the weapon's own ability, and the better of the two where either may be used. */
-export function withStrength(sheet: Pick<Sheet, "scores" | "character">, attack: Pick<Attack, "name">, how: "melee" | "ranged"): boolean {
+/**
+ * Whether an attack is made with Strength, where the sheet can say: one of
+ * the book's weapons goes by its own ability (the better of the two where
+ * either may be used), and an Unarmed Strike is made with Strength. An attack
+ * by any other name is not known, and answers nothing.
+ */
+export function strengthKnown(sheet: Pick<Sheet, "scores" | "character">, attack: Pick<Attack, "name">): boolean | undefined {
   const weapon = weaponOf(attack);
   if (weapon?.with === "str") return true;
   if (weapon?.with === "dex") return false;
+  const unarmed = /^unarmed strike$/i.test(attack.name.trim());
+  if (!weapon && !unarmed) return undefined;
   // classes/monk/monk-class-features/level-1-martial-arts: Dexterity in place of Strength, when it is the better.
-  const either = !!weapon || classKeyOf(sheet.character?.cls) === "monk";
-  if (either) return abilityModifier(sheet.scores.str) >= abilityModifier(sheet.scores.dex);
-  return how === "melee";
+  if (weapon || classKeyOf(sheet.character?.cls) === "monk") return abilityModifier(sheet.scores.str) >= abilityModifier(sheet.scores.dex);
+  return true;
+}
+
+/** Whether an attack is made with Strength. What the sheet cannot say goes by the reach: a blow by hand is, a shot is not. */
+export function withStrength(sheet: Pick<Sheet, "scores" | "character">, attack: Pick<Attack, "name">, how: "melee" | "ranged"): boolean {
+  return strengthKnown(sheet, attack) ?? how === "melee";
 }
 
 // ---- feats -----------------------------------------------------------------------------------
@@ -75,8 +86,9 @@ export const BACKGROUND_FEATS: Readonly<Record<string, string>> = {
 
 /**
  * The feats a sheet has that the app plays in an attack: the Origin feat of
- * their background, and the Fighting Style chosen for their class. Whatever
- * else gives someone a feat is added here.
+ * their background, the one a species lets them choose (a Human's
+ * Versatile, kept as `born.feat`), and the Fighting Style chosen for their
+ * class. Whatever else gives someone a feat is added here.
  */
 export function featsOf(sheet: Pick<Sheet, "character">): string[] {
   const c = sheet.character;
@@ -84,6 +96,8 @@ export function featsOf(sheet: Pick<Sheet, "character">): string[] {
   const out: string[] = [];
   const from = BACKGROUND_FEATS[(c.background ?? "").replace(/^background:/, "")];
   if (from) out.push(from);
+  const born = (c as { born?: { feat?: unknown } }).born?.feat;
+  if (typeof born === "string" && born !== "" && !out.includes(born)) out.push(born);
   for (const style of c.choices?.picks?.style ?? []) out.push(style);
   return out;
 }
@@ -137,6 +151,9 @@ export const ONCE_A_TURN: Readonly<Record<string, string>> = {
 };
 
 export const RECKLESS = "reckless-attack";
+/** Why an attack roll against someone who attacked recklessly has Advantage: a weapon's, a fist's or a spell's. */
+export const wildAgainst = (name: string): string => `Reckless Attack: attack rolls against ${name} have Advantage until their next turn begins.`;
+export const RAGE_DAMAGE = "rage-damage";
 
 /** A line of the story, as far as this reads it. */
 export interface HitLine {
@@ -173,6 +190,8 @@ export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow
       used.clear();
       reckless.delete(f.turn);
     }
+    // Whoever is out of the fight is nobody's easier mark any more.
+    if (f?.type === "leave") reckless.delete(f.personId);
     const a = line?.attack;
     if (!a || !fighting) continue;
     const mine = [...(a.extras ?? []), ...(a.feats ?? [])];
@@ -195,6 +214,10 @@ export interface TickScene {
   reckless: boolean;
   /** This attack is made with Strength. */
   strength: boolean;
+  /** They are raging. */
+  raging?: boolean;
+  /** Whether it is made with Strength, where the sheet can say (`strengthKnown`). */
+  known?: boolean;
 }
 
 /**
@@ -223,6 +246,10 @@ export function heldTicks(ticked: readonly string[], scene: TickScene): { ticks:
   for (const name of ["frenzy", "brutal-strike"]) {
     if (has(name) && !reckless) drop(name, `${ONCE_A_TURN[name]} was left out: it follows a Reckless Attack made with Strength.`);
   }
+  // classes/barbarian/barbarian-class-features/level-1-rage, "Rage Damage": "When you make an attack using Strength ... you gain a bonus to the damage".
+  // Where the weapon says which ability it is made with, the app adds it or leaves it out; an attack by another name goes by the tick.
+  if (scene.raging && scene.known === true && !has(RAGE_DAMAGE)) ticks.push(RAGE_DAMAGE);
+  if (has(RAGE_DAMAGE) && scene.known === false) drop(RAGE_DAMAGE, "Rage Damage was left out: this attack is not made with Strength.");
   if (scene.fighting) {
     for (const [name, words] of Object.entries(ONCE_A_TURN)) {
       if (has(name) && scene.used.includes(name)) drop(name, `${words} was left out: it is once a turn, and this turn has had it.`);

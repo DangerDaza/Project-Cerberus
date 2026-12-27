@@ -42,9 +42,9 @@ const part = (count: number, sides: number, kind: string) => ({ count, sides, pl
 describe("what a class adds to an attack at levels 6 to 20", () => {
   it("offers each tick from the level the book gives it, to the one who has it", () => {
     // A Barbarian's Brutal Strike from level 9, raging or not: it goes with a Reckless Attack.
-    expect(ticks(state("barbarian", 8))).toEqual([]);
-    expect(ticks(state("barbarian", 9))).toEqual(["brutal-strike"]);
-    expect(ticks(state("barbarian", 9, { sub: true }), ["rage"])).toEqual(["rage-damage", "frenzy", "brutal-strike"]);
+    expect(ticks(state("barbarian", 8))).toEqual(["reckless-attack"]);
+    expect(ticks(state("barbarian", 9))).toEqual(["reckless-attack", "brutal-strike"]);
+    expect(ticks(state("barbarian", 9, { sub: true }), ["rage"])).toEqual(["reckless-attack", "rage-damage", "frenzy", "brutal-strike"]);
     // A Rogue's Cunning Strike effects, in the order they are paid for.
     expect(ticks(state("rogue", 10))).toEqual(["sneak-attack", "cunning-strike"]);
     expect(ticks(state("rogue", 11))).toEqual(["sneak-attack", "cunning-strike", "cunning-strike-2"]);
@@ -333,13 +333,21 @@ describe("levels 6 to 20 in a story: attacks", () => {
 
   it("a Barbarian's Brutal Strike gives up the Advantage for 1d10 more, and is refused with Disadvantage", async () => {
     const storyId = await ready("barbarian", 9);
-    const brutal = strike(storyId, { advantage: true, extras: ["brutal-strike"] });
+    // Without a Reckless Attack there is none: the tick is left out, and says why.
+    const tame = strike(storyId, { advantage: true, extras: ["brutal-strike"] });
+    expect(tame.mode).toBe("advantage");
+    expect(tame.because).toContain("Brutal Strike was left out: it follows a Reckless Attack made with Strength.");
+    const brutal = strike(storyId, { extras: ["reckless-attack", "brutal-strike"] });
     expect(brutal.mode).toBe("normal");
     expect(brutal.dice).toHaveLength(1);
     expect(brutal.because).toContain("Brutal Strike: the Advantage is given up.");
     // 1d8 (a 4) + 3, and 1d10 (a 4).
     expect(kinds(brutal)).toEqual(["7 Slashing", "4 Slashing"]);
-    expect(() => strike(storyId, { disadvantage: true, extras: ["brutal-strike"] })).toThrow("A Brutal Strike cannot be made with Disadvantage: take that tick off.");
+    // playing-the-game/d20-tests: with both, "the roll has neither of them". The Reckless Attack's Advantage and a Disadvantage leave one die, and the Brutal Strike stands.
+    const both = strike(storyId, { disadvantage: true, extras: ["reckless-attack", "brutal-strike"] });
+    expect(both.mode).toBe("normal");
+    expect(both.because).toContain("Advantage and Disadvantage cancel: one die.");
+    expect(kinds(both)).toEqual(["7 Slashing", "4 Slashing"]);
     // Without the tick, the Advantage is rolled.
     expect(strike(storyId, { advantage: true }).dice).toHaveLength(2);
   });

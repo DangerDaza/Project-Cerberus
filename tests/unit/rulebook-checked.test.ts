@@ -243,7 +243,7 @@ describe("a sheet started from a class", () => {
     expect(five.left).toContain("Initiative is +5: the Dexterity modifier, and the Proficiency Bonus from a Criminal's feat, Alert.");
     const soldier = sheetFromClass(cls("Rogue"), 5, background("Soldier"), null, { full: true });
     expect(soldier.sheet.vitals!.initiative).toBe(2);
-    expect(soldier.left).toContain("A Soldier also has the feat Savage Attacker. What it does is not on the sheet.");
+    expect(soldier.left).toContain("A Soldier also has the feat Savage Attacker: once a turn, when they hit with a weapon, the app rolls the weapon's dice twice and the better roll stands.");
     expect(sheetFromClass(cls("Rogue"), 5, null, null, { full: true }).sheet.vitals!.initiative).toBe(2);
   });
 
