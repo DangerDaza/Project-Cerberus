@@ -799,7 +799,7 @@ chosen without them and is one small place in the code:
 50. An Ability Score Improvement traded for another feat is left unplaced.
     The maker knows the one feat whose effect is a number on a sheet at the
     start (Alert, through R34); every other feat stays a line to play by
-    hand. A Human's extra Origin feat is chosen since R57.
+    hand. A Human's extra Origin feat is chosen since R59.
 51. Starting equipment is one of the book's lettered choices for the class
     and one for the background. Buying equipment with the gold of the last
     choice is left to the player: the sheet then gets no armour and no
@@ -1174,28 +1174,35 @@ What people carry, fights with company, and ending a scene (R45, R46):
 150. Three-quarters cover is what lets someone hide. Darkness and fog count
     only when the narrator gives them as that.
 151. These uses are for a fight. Outside one a check is rolled as any other.
-152. What a species lets someone choose can be chosen or changed on the sheet
+152. The list of weapon masteries opens on the weapons the class can choose.
+    "Every weapon" shows the rest too, greyed, to read.
+153. A sheet filled without the steps keeps its weapons too (`masteries` on
+    what the sheet was made from).
+154. The book lets one weapon be changed after a Long Rest. The sheet lets
+    them be changed at any time, as it does everything on it: a rest belongs to
+    a story and the sheet to the world, so the sheet does not know of it.
+155. What a species lets someone choose can be chosen or changed on the sheet
     at any time. The book has it chosen once, when the character is made; the
     app cannot tell a correction from a change of mind.
-153. A sheet that never chose has nothing of it: no gift, no breath, no
+156. A sheet that never chose has nothing of it: no gift, no breath, no
     lineage's spells. It says what is still to choose. The two exceptions are
     a spellcasting ability (the highest of the three counts) and a High Elf's
     cantrip (Prestidigitation, which the book gives).
-154. A gift that goes with a hit is said before the roll, with a tick, and is
+157. A gift that goes with a hit is said before the roll, with a tick, and is
     spent only when the attack hits and does damage. The book has it chosen
     after the hit; the app rolls the hit and its damage in one go.
-155. Stone's Endurance and Storm's Thunder can still be pressed through the
+158. Stone's Endurance and Storm's Thunder can still be pressed through the
     turn of theirs that follows the blow, because the app passes the turns
     quickly. They cost the Reaction of the turn before, not the new one.
-156. Stone's Endurance reckons the blow again with that much less of it. If
+159. Stone's Endurance reckons the blow again with that much less of it. If
     that leaves them up, they never fell, and a Death Saving Throw rolled
     since counts for nothing. A Concentration saving throw already failed is
     not taken back.
-157. Heroic Inspiration is offered while the dice are the newest thing in the
+160. Heroic Inspiration is offered while the dice are the newest thing in the
     story, which is how the app reads "immediately after rolling it". The line
     is made again with that one die thrown anew and every other die as it
     fell, and it stands in place of the first.
-158. The one die of someone else's (an enemy's attack against them) is never
+161. The one die of someone else's (an enemy's attack against them) is never
     offered: "you can expend it to reroll any die" is read as a die of theirs.
 
 Not played by the app in an attack (each is left to the player, most by the
@@ -1232,7 +1239,7 @@ levels 6 to 20; a stat block's Pack Tactics (18 stat blocks) and Legendary
 Resistance (32), which turn on where allies stand and on a choice; and the
 half of Remarkable Athlete that moves someone after a Critical Hit. (The
 Halfling's Brave and the Elf's Fey Ancestry were on this list until R55, a
-Dragonborn's and a Tiefling's Resistance until R57.)
+Dragonborn's and a Tiefling's Resistance until R59.)
 
 Not played by the app among opponents: XP given for a fight won and gaining a
 level by it; the book's advice on a whole day of fights and on the ground a
@@ -2597,7 +2604,7 @@ way around". Every species trait but three was a line on the sheet for the
 player to remember. These are the ones with nothing to choose, and the app
 plays each now. Those with a choice (a Dragonborn's ancestry, a Goliath's
 gift, the spells an Elf, a Gnome or a Tiefling is born with, a Human's feat)
-are R57.
+are R59.
 
 **A roll knows what it is against.** Four traits turn on which condition a
 roll is made to avoid or end:
@@ -2689,7 +2696,27 @@ turn has no room for says so there before it is pressed.
 - A feature that takes "One attack of the Attack action" takes one of the
   turn's attacks, and Adrenaline Rush is a Dash.
 
-## R57. What a species lets them choose
+## R57. Weapon masteries are chosen from a list
+
+The owner: "the weapon mastery section of the character sheets and level up
+needs the same treatment as spells", "and its damage and if its light and if
+its 1 or 2 handed". It was a fold of ticks with a name and a word each, and on
+a finished sheet there was nowhere to change it.
+
+"Choose weapons" opens a page of its own (`src/web/rulebook/WeaponList.tsx`)
+from the steps, from going up a level and from the sheet itself: the book's 38
+weapons by the kinds of its Weapons table, each with its damage (a Versatile
+one's in two hands beside it), the hands it takes, whether it is Light, its
+other properties, and what its mastery does. It can be narrowed by name,
+mastery and how a weapon is held. Only what the class can choose can be
+chosen, and only as many as the level gives. Under the question stand the ones
+chosen, with the same words.
+
+A choice on the sheet is written on each attack made with the weapon and taken
+off the others (`withMasteries` in `src/shared/rulebook-weapon-list.ts`), so a
+fight goes by it as soon as the sheet is saved. Full worlds only.
+
+## R59. What a species lets them choose
 
 The owner: "it should be all racials". R55 played the traits with nothing to
 choose. These are the ones with a choice, and every one of the nine species

@@ -71,6 +71,7 @@ import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
 import { sheetWords } from "./Check.tsx";
 import { LevelUp } from "./LevelUp.tsx";
 import { BornOnSheet } from "./BornPicks.tsx";
+import { SheetMasteries } from "./WeaponList.tsx";
 import { Maker, type Waiting } from "./Maker.tsx";
 import { OwnSpeciesSection } from "./Species.tsx";
 import { Credit } from "./RulebookPage.tsx";
@@ -948,6 +949,18 @@ export function SheetForm({
                   onChange={(born) => {
                     const { born: _was, ...rest } = character;
                     setCharacter(born ? { ...rest, born } : rest);
+                  }}
+                />
+              )}
+              {full && madeFrom.cls && (
+                <SheetMasteries
+                  character={character}
+                  cls={madeFrom.cls}
+                  attacks={attacks}
+                  rising={rising}
+                  onChange={(next) => {
+                    setCharacter(next.character);
+                    setAttacks(next.attacks);
                   }}
                 />
               )}

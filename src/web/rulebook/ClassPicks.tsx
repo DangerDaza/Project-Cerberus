@@ -5,6 +5,8 @@
 // options and hands back the answers.
 
 import type { ClassPick } from "../../shared/rulebook-picks.ts";
+import type { WeaponEntry } from "../../shared/rulebook.ts";
+import { WeaponPicks } from "./WeaponList.tsx";
 
 /** Any question asked this way: a class's, or a species' (BornPicks.tsx). */
 type Question<Id extends string> = Omit<ClassPick, "id"> & { id: Id };
@@ -13,7 +15,7 @@ type Answers<Id extends string> = Partial<Record<Id, string[]>>;
 /** A question with more options than this is folded once it is answered. */
 const LONG = 8;
 
-export function ClassPicks<Id extends string>({ picks, answers, onChange }: { picks: readonly Question<Id>[]; answers: Answers<Id>; onChange: (next: Answers<Id>) => void }) {
+export function ClassPicks<Id extends string>({ picks, answers, weapons = [], onChange }: { picks: readonly Question<Id>[]; answers: Answers<Id>; /** The book's weapons, for the question about their masteries. */ weapons?: readonly WeaponEntry[]; onChange: (next: Answers<Id>) => void }) {
   const set = (id: Id, list: string[]): void => {
     const next: Answers<Id> = { ...answers };
     if (list.length > 0) next[id] = list;
@@ -24,6 +26,8 @@ export function ClassPicks<Id extends string>({ picks, answers, onChange }: { pi
     <>
       {picks.map((pick) => {
         const mine = answers[pick.id] ?? [];
+        // Weapons have a list of their own, with what each is and does.
+        if (pick.id === "masteries") return <WeaponPicks key={pick.id} pick={pick} mine={mine} weapons={weapons} onChange={(list) => set(pick.id, list)} />;
         const full = mine.length >= pick.count;
         const options = pick.options.map((o) => {
           const on = mine.includes(o.id);
