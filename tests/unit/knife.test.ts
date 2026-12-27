@@ -82,7 +82,7 @@ describe("a Knife, on paper", () => {
 
 describe("a step written from the record", () => {
   const input: HandInput = {
-    person: "Nine Coins",
+    person: "Sarah",
     nature: "NATURE-K",
     truth: "TRUTH-K",
     step: { kind: "KIND-TWO", proof: false, comes: false },
@@ -119,12 +119,12 @@ describe("a Knife, in a world", () => {
   });
   afterEach(() => t.cleanup());
 
-  const nine = (): number => personId(t.world, "Nine Coins");
+  const sarah = (): number => personId(t.world, "Sarah");
   const say = async (storyId: number, text: string): Promise<void> => {
     t.play.send(t.world, storyId, { text, note: "" });
     await t.play.settled(t.world, storyId);
   };
-  const nextScene = async (storyId: number, place: string, cast: string[] = ["Nine Coins"]): Promise<void> => {
+  const nextScene = async (storyId: number, place: string, cast: string[] = ["Sarah"]): Promise<void> => {
     t.play.endScene(t.world, storyId, { scene: { place, storyTime: "2026-03-04T08:00", weather: "" }, castIds: cast.map((n) => personId(t.world, n)) });
     await t.play.settled(t.world, storyId);
   };
@@ -137,12 +137,12 @@ describe("a Knife, in a world", () => {
     return view.messages.flatMap((m) => m.parts.map((p) => p.text)).join("\n");
   };
   const knife = () => listKnives(t.world.rules.all)[0]!;
-  const core = (): CoverState => listCovers(t.world.rules.all, { personId: nine(), includeOut: true }).find((c) => !c.minor)!;
-  const arc = () => listArcs(t.world, t.world.rules.all, { personId: nine() })[0]!;
+  const core = (): CoverState => listCovers(t.world.rules.all, { personId: sarah(), includeOut: true }).find((c) => !c.minor)!;
+  const arc = () => listArcs(t.world, t.world.rules.all, { personId: sarah() })[0]!;
 
   it("is sealed from the first word: no screen, no saved prompt and no file shows any of it", async () => {
     const storyId = await startStory(t);
-    expect(setKnife(t.world, nine(), KNIFE)).toMatchObject({ phases: true });
+    expect(setKnife(t.world, sarah(), KNIFE)).toMatchObject({ phases: true });
     await say(storyId, "I sit down at the table.");
     // The narrator plays the mask, and is given her answer. That is all it has.
     expect(narrator().last).toContain("DOES-MASK");
@@ -158,7 +158,7 @@ describe("a Knife, in a world", () => {
     }
     expect(t.world.rules.open.list("knife")).toEqual([]);
     // In numbers, and nothing else.
-    expect(countKnives(t.world)).toEqual([{ person: "Nine Coins", steps: 3, taken: 0, found: 0, out: false, phase: 1, phases: 3 }]);
+    expect(countKnives(t.world)).toEqual([{ person: "Sarah", steps: 3, taken: 0, found: 0, out: false, phase: 1, phases: 3 }]);
   });
 
   it("is never given to the character you play", async () => {
@@ -168,7 +168,7 @@ describe("a Knife, in a world", () => {
 
   it("takes a step only when enough scenes have passed, and lets what it left come up by itself", async () => {
     const storyId = await startStory(t);
-    setKnife(t.world, nine(), KNIFE);
+    setKnife(t.world, sarah(), KNIFE);
     await nextScene(storyId, "The yard");
     expect(knife().taken).toEqual([]);
     await nextScene(storyId, "The street");
@@ -182,7 +182,7 @@ describe("a Knife, in a world", () => {
     // What she says about it is given only when the talk comes to it.
     expect(narrator().last).not.toContain("ANSWER-1");
     await say(storyId, "What became of the dog next door?");
-    expect(narrator().last).toContain("Nine Coins, about MATTER-1 what became of the dog next door:\n- Their answer: ANSWER-1 dogs wander.");
+    expect(narrator().last).toContain("Sarah, about MATTER-1 what became of the dog next door:\n- Their answer: ANSWER-1 dogs wander.");
 
     // Offered in two replies and not shown: it is let go, not repeated for ever.
     await say(storyId, "I say nothing.");
@@ -192,7 +192,7 @@ describe("a Knife, in a world", () => {
 
   it("does not use up an offer when the same reply is written again", async () => {
     const storyId = await startStory(t);
-    setKnife(t.world, nine(), { ...KNIFE, gap: 1 });
+    setKnife(t.world, sarah(), { ...KNIFE, gap: 1 });
     await nextScene(storyId, "The yard");
     await say(storyId, "I walk on.");
     t.play.regenerate(t.world, storyId);
@@ -204,10 +204,10 @@ describe("a Knife, in a world", () => {
 
   it("moves the mask when enough has been found, at the end of the scene, and never on anyone's say-so", async () => {
     const storyId = await startStory(t);
-    setKnife(t.world, nine(), { ...KNIFE, gap: 1 });
+    setKnife(t.world, sarah(), { ...KNIFE, gap: 1 });
     await nextScene(storyId, "The yard");
     // Nobody is asked to judge her turning point: it is not on the keeper's list.
-    await say(storyId, "Nine Coins reaches a turning point.");
+    await say(storyId, "Sarah reaches a turning point.");
     expect(arc()).toMatchObject({ current: 0, next: null });
 
     await say(storyId, "Sam finds the dog next door is gone.");
@@ -228,7 +228,7 @@ describe("a Knife, in a world", () => {
   it("writes the next step out of a line the story has on record, and waits when there is none", async () => {
     t.app.setNoteTaker({ ...t.app.getNoteTaker(), enabled: false });
     const storyId = await startStory(t);
-    setKnife(t.world, nine(), { ...KNIFE, gap: 1, steps: KNIFE.steps.slice(1) });
+    setKnife(t.world, sarah(), { ...KNIFE, gap: 1, steps: KNIFE.steps.slice(1) });
     // With no notes taken there is nothing on record, so nothing gives her a reason.
     await nextScene(storyId, "The yard");
     expect(hand()).toHaveLength(1);
@@ -239,7 +239,7 @@ describe("a Knife, in a world", () => {
     await say(storyId, "The lads from number 3 egged the house.");
     await nextScene(storyId, "The street");
     const asked = hand().at(-1)!.all;
-    expect(asked).toContain("# The person\nNine Coins. NATURE-K she removes whatever comes between her and Sam\nWhat they hide above all: TRUTH-K");
+    expect(asked).toContain("# The person\nSarah. NATURE-K she removes whatever comes between her and Sam\nWhat they hide above all: TRUTH-K");
     expect(asked).toContain("KIND-TWO someone who gave offence comes to harm\nThis step is not proof: it needs an ordinary explanation.");
     expect(asked).toMatch(/\[\d+\] The lads from number 3 egged the house\./);
     const fact = t.world.memory.listFacts().find((f) => f.text.startsWith("The lads from number 3"))!;
@@ -256,13 +256,13 @@ describe("a Knife, in a world", () => {
 
   it("breaks the mask only when proof is found, and tells the narrator what came out", async () => {
     const storyId = await startStory(t);
-    setKnife(t.world, nine(), { ...KNIFE, gap: 1, steps: [KNIFE.steps[0]!, KNIFE.steps[2]!] });
+    setKnife(t.world, sarah(), { ...KNIFE, gap: 1, steps: [KNIFE.steps[0]!, KNIFE.steps[2]!] });
     await nextScene(storyId, "The yard");
     await nextScene(storyId, "The street");
     expect(knife().taken).toHaveLength(2);
     // The proof lies somewhere else. Away from it, nothing of what is really so is handed over.
     await say(storyId, "I ask her about the dog next door.");
-    expect(narrator().last).toContain("Nine Coins, about MATTER-1 what became of the dog next door:\n- Their answer: ANSWER-1 dogs wander.");
+    expect(narrator().last).toContain("Sarah, about MATTER-1 what became of the dog next door:\n- Their answer: ANSWER-1 dogs wander.");
     for (const word of ["TRUTH-K", "REALLY-1", "REALLY-3", "WHAT-3"]) expect(everythingNarrated()).not.toContain(word);
 
     // Where it lies, the narrator is told what it shows, so that it need not make up what is in the box:
@@ -283,7 +283,7 @@ describe("a Knife, in a world", () => {
     expect(narrator().last).toContain("- It has come out, and they no longer deny it: TRUTH-K she follows whoever crosses them.");
     // The lesser things she hid are out with it: she does not go on saying that dogs wander.
     await say(storyId, "I ask her what became of the dog next door.");
-    expect(narrator().last).toContain("Nine Coins, about MATTER-1 what became of the dog next door:\n- It has come out, and they no longer deny it: REALLY-1 she took it away.");
+    expect(narrator().last).toContain("Sarah, about MATTER-1 what became of the dog next door:\n- It has come out, and they no longer deny it: REALLY-1 she took it away.");
     expect(narrator().last).not.toContain("ANSWER-1");
     await nextScene(storyId, "The kitchen at home");
     await say(storyId, "I back away.");
@@ -301,34 +301,34 @@ describe("a Knife, in a world", () => {
 
   it("takes a step back when the scene it began with is taken back", async () => {
     const storyId = await startStory(t);
-    setKnife(t.world, nine(), { ...KNIFE, gap: 1 });
+    setKnife(t.world, sarah(), { ...KNIFE, gap: 1 });
     await nextScene(storyId, "The yard");
     expect(knife().taken).toHaveLength(1);
     expect(core().clues).toHaveLength(1);
     t.play.undo(t.world, storyId);
     expect(knife().taken).toEqual([]);
     expect(core().clues).toEqual([]);
-    expect(listCovers(t.world.rules.all, { personId: nine() }).filter((c) => c.minor)).toEqual([]);
+    expect(listCovers(t.world.rules.all, { personId: sarah() }).filter((c) => c.minor)).toEqual([]);
     await nextScene(storyId, "The yard");
     expect(knife().taken).toHaveLength(1);
   });
 
   it("leaves phases written by hand alone, and goes when it is removed", async () => {
     const storyId = await startStory(t);
-    t.play.setPhases(t.world, nine(), [
+    t.play.setPhases(t.world, sarah(), [
       { name: "Mine", wants: "", does: "DOES-MINE", ifAsked: "", movesOnWhen: "Something happens" },
       { name: "Mine too", wants: "", does: "DOES-MINE-TOO", ifAsked: "", movesOnWhen: "" },
     ]);
-    expect(setKnife(t.world, nine(), KNIFE)).toMatchObject({ phases: false });
+    expect(setKnife(t.world, sarah(), KNIFE)).toMatchObject({ phases: false });
     await say(storyId, "I sit down.");
     expect(narrator().last).toContain("DOES-MINE");
     expect(narrator().last).not.toContain("DOES-MASK");
 
-    expect(removeKnife(t.world, nine())).toBe(true);
+    expect(removeKnife(t.world, sarah())).toBe(true);
     expect(listKnives(t.world.rules.all)).toEqual([]);
-    expect(listCovers(t.world.rules.all, { personId: nine(), includeOut: true })).toEqual([]);
+    expect(listCovers(t.world.rules.all, { personId: sarah(), includeOut: true })).toEqual([]);
     // What was written by hand is still there.
     expect(t.play.getState(t.world, storyId).arcs).toHaveLength(1);
-    expect(removeKnife(t.world, nine())).toBe(false);
+    expect(removeKnife(t.world, sarah())).toBe(false);
   });
 });

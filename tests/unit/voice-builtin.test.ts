@@ -657,9 +657,9 @@ describe("through the app's addresses", () => {
     await download();
     await call("PUT", "/api/voices", { enabled: true });
     const s = await story();
-    const nine = t.world.listPeople().find((p) => p.name === "Nine Coins")!;
-    expect((await call("PUT", `/api/worlds/${t.world.id}/people/${nine.id}/voice`, { pick: { service: 1, voice: "F4", label: "Woman 4" } })).status).toBe(200);
-    await rewrite(s, 'The kettle clicked off.\n\nNine Coins: "You are late."');
+    const sarah = t.world.listPeople().find((p) => p.name === "Sarah")!;
+    expect((await call("PUT", `/api/worlds/${t.world.id}/people/${sarah.id}/voice`, { pick: { service: 1, voice: "F4", label: "Woman 4" } })).status).toBe(200);
+    await rewrite(s, 'The kettle clicked off.\n\nSarah: "You are late."');
     expect((await call("POST", `${s.base}/speak`, { message: s.reply.id, block: 0 })).status).toBe(200);
     expect((await call("POST", `${s.base}/speak`, { message: s.reply.id, block: 1 })).status).toBe(200);
     expect(engine.calls.said.map((x) => x.style[0])).toEqual([1, 4]);

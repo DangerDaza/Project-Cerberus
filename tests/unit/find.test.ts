@@ -20,7 +20,7 @@ function line(role: StoryMessage["role"], text: string, over: Partial<StoryMessa
     ...over,
   };
 }
-const names = ["Nine Coins", "Sam Calloway"];
+const names = ["Sarah", "Sam Calloway"];
 const find = (messages: StoryMessage[], query: string, most?: number) => findInStory(messages, query, { knownNames: names, playerName: "Sam Calloway", most });
 
 describe("the pattern for what was typed", () => {
@@ -53,10 +53,10 @@ describe("a line's words as the screen shows them", () => {
   });
 
   it("splits a reply into narration and who is speaking, without the tags", () => {
-    const m = line("narrator", 'Rain on the quay.\n\n[Nine Coins] "The *last* ferry left."\n\nShe shrugs.');
+    const m = line("narrator", 'Rain on the quay.\n\n[Sarah] "The *last* ferry left."\n\nShe shrugs.');
     expect(passagesOf(m, { knownNames: names })).toEqual([
       { who: null, text: "Rain on the quay." },
-      { who: "Nine Coins", text: '"The last ferry left."' },
+      { who: "Sarah", text: '"The last ferry left."' },
       { who: null, text: "She shrugs." },
     ]);
   });
@@ -64,7 +64,7 @@ describe("a line's words as the screen shows them", () => {
   it("leaves out dice and the start of a scene, and keeps other things that happened", () => {
     expect(passagesOf(line("event", "d20 rolled 12", { kind: "dice" }))).toEqual([]);
     expect(passagesOf(line("event", "", { kind: "scene" }))).toEqual([]);
-    expect(passagesOf(line("event", "Nine Coins comes in."))).toEqual([{ who: null, text: "Nine Coins comes in." }]);
+    expect(passagesOf(line("event", "Sarah comes in."))).toEqual([{ who: null, text: "Sarah comes in." }]);
   });
 });
 
@@ -72,10 +72,10 @@ describe("finding words in a story", () => {
   const story = [
     line("event", "", { kind: "scene", sceneId: 1 }),
     line("player", "I ask about the ferry.", { sceneId: 1, note: "make the ferry late" }),
-    line("narrator", 'Rain on the quay.\n\n[Nine Coins] "The *last* ferry left an hour ago. No ferry till dawn."', { sceneId: 1 }),
+    line("narrator", 'Rain on the quay.\n\n[Sarah] "The *last* ferry left an hour ago. No ferry till dawn."', { sceneId: 1 }),
     line("event", "", { kind: "scene", sceneId: 2 }),
     line("player", "I walk to the bridge instead.", { sceneId: 2 }),
-    line("narrator", "The bridge is quiet.\n\n[Nine Coins] \"You never liked boats.\"", { sceneId: 2 }),
+    line("narrator", "The bridge is quiet.\n\n[Sarah] \"You never liked boats.\"", { sceneId: 2 }),
   ];
 
   it("says nothing was looked for when too little was typed", () => {
@@ -86,7 +86,7 @@ describe("finding words in a story", () => {
     const got = find(story, "ferry")!;
     expect(got.total).toBe(2);
     expect(got.lines.map((l) => [l.id, l.scene, l.role, l.who, l.times])).toEqual([
-      [story[2]!.id, 1, "narrator", "Nine Coins", 2],
+      [story[2]!.id, 1, "narrator", "Sarah", 2],
       [story[1]!.id, 1, "player", "Sam Calloway", 1],
     ]);
     expect(got.lines[0]).toMatchObject({ before: '"The last ', hit: "ferry", after: ' left an hour ago. No ferry till dawn."', at: 2 });
@@ -99,7 +99,7 @@ describe("finding words in a story", () => {
   it("never reads a private note, a speaker's tag or the rule book's request", () => {
     expect(find(story, "make the ferry late")!.total).toBe(0);
     // Her name over her words is not her words.
-    expect(find(story, "Nine Coins")!.total).toBe(0);
+    expect(find(story, "Sarah")!.total).toBe(0);
     const asked = [line("narrator", 'The lock is old. <check who="Sam Calloway" skill="Sleight of Hand" dc="15"/>')];
     expect(find(asked, "sleight")!.total).toBe(0);
     expect(find(asked, "lock is old")!.total).toBe(1);

@@ -149,17 +149,17 @@ describe("what the narrator is told from the books", () => {
 
   it("says who knows an entry", async () => {
     begin();
-    const nine = personId(t.world, "Nine Coins");
+    const sarah = personId(t.world, "Sarah");
     book("Secrets", [
       { keys: ["cellar"], known: "none", content: "There is a second door behind the cellar shelves." },
-      { keys: ["cellar"], known: "some", knowerIds: [nine], content: "The cellar key hangs under the stairs." },
+      { keys: ["cellar"], known: "some", knowerIds: [sarah], content: "The cellar key hangs under the stairs." },
       { keys: ["cellar"], content: "The cellar floods in spring." },
     ]);
     const storyId = await startStory(t);
     await say(storyId, "I go down to the cellar.");
     const lore = part(storyId, "From the lorebooks");
     expect(lore).toContain("second door behind the cellar shelves.\n(Nobody in the story knows this.");
-    expect(lore).toContain("The cellar key hangs under the stairs.\n(Here, only Nine Coins knows this.)");
+    expect(lore).toContain("The cellar key hangs under the stairs.\n(Here, only Sarah knows this.)");
     // What everybody knows carries no remark.
     expect(lore).toContain("The cellar floods in spring.\n</lore>");
     const names = new Map([[1, "Ada"], [2, "Bo"], [3, "Cy"]]);
@@ -171,13 +171,13 @@ describe("what the narrator is told from the books", () => {
 
   it("uses a person's book only while they are in the scene, and fills in the names", async () => {
     begin();
-    const nine = personId(t.world, "Nine Coins");
-    book("Hers", [{ always: true, place: "world", content: "{{char}} never lets {{user}} see the ledger." }], [{ kind: "person", id: nine }]);
-    const withHer = await startStory(t, ["Nine Coins"]);
+    const sarah = personId(t.world, "Sarah");
+    book("Hers", [{ always: true, place: "world", content: "{{char}} never lets {{user}} see the ledger." }], [{ kind: "person", id: sarah }]);
+    const withHer = await startStory(t, ["Sarah"]);
     await say(withHer, "I look around.");
     // A person's book cannot stay with the world's description: it is told with the reply.
     expect(part(withHer, "The lorebooks")).toBe("");
-    expect(part(withHer, "From the lorebooks")).toContain("Nine Coins never lets Sam Calloway see the ledger.");
+    expect(part(withHer, "From the lorebooks")).toContain("Sarah never lets Sam Calloway see the ledger.");
     const alone = await startStory(t, []);
     await say(alone, "I look around.");
     expect(part(alone, "From the lorebooks")).toBe("");
@@ -209,7 +209,7 @@ describe("what the narrator is told from the books", () => {
   it("finds a keyword in the private note and in who is in the scene", async () => {
     begin();
     book("People", [
-      { keys: ["Nine Coins"], content: "Nine Coins counts her change twice." },
+      { keys: ["Sarah"], content: "Sarah counts her change twice." },
       { keys: ["smugglers"], content: "Smugglers use the old culvert." },
     ]);
     const storyId = await startStory(t);
@@ -519,46 +519,46 @@ describe("a person or a story that was deleted and can be put back", () => {
   it("keeps the book that was theirs, unseen, and it is theirs again when they are back", async () => {
     begin();
     const storyId = await startStory(t);
-    const nine = personId(t.world, "Nine Coins");
+    const sarah = personId(t.world, "Sarah");
     const lore = loreOf(t.world);
-    const id = book("Her kitchen", [{ always: true, content: "The good knives are kept in the left drawer." }], [{ kind: "person", id: nine }, { kind: "story", id: storyId }]);
+    const id = book("Her kitchen", [{ always: true, content: "The good knives are kept in the left drawer." }], [{ kind: "person", id: sarah }, { kind: "story", id: storyId }]);
 
-    t.world.setDeleted("people", nine, true);
+    t.world.setDeleted("people", sarah, true);
     const while_ = (await call<LoreView>("GET", "")).json;
-    expect(while_.people.map((p) => p.id)).not.toContain(nine);
-    expect(while_.gone.people).toEqual([{ id: nine, name: "Nine Coins" }]);
+    expect(while_.people.map((p) => p.id)).not.toContain(sarah);
+    expect(while_.gone.people).toEqual([{ id: sarah, name: "Sarah" }]);
 
     // The page cannot see her, so what it sends does not name her. She keeps the book all the same.
     await call("PATCH", `/books/${id}`, { links: [{ kind: "world" }] });
-    expect(lore.requireBook(id).links).toEqual(expect.arrayContaining([{ kind: "world" }, { kind: "person", id: nine }]));
+    expect(lore.requireBook(id).links).toEqual(expect.arrayContaining([{ kind: "world" }, { kind: "person", id: sarah }]));
     expect(lore.requireBook(id).links).not.toContainEqual({ kind: "story", id: storyId });
 
-    t.world.setDeleted("people", nine, false);
+    t.world.setDeleted("people", sarah, false);
     const after = (await call<LoreView>("GET", "")).json;
     expect(after.gone.people).toEqual([]);
-    expect(after.books.find((b) => b.id === id)?.links).toContainEqual({ kind: "person", id: nine });
+    expect(after.books.find((b) => b.id === id)?.links).toContainEqual({ kind: "person", id: sarah });
   });
 
   it("keeps them in an entry that is saved meanwhile, and in the file the book is saved as", async () => {
     begin();
     await startStory(t);
-    const nine = personId(t.world, "Nine Coins");
+    const sarah = personId(t.world, "Sarah");
     const lore = loreOf(t.world);
-    const id = book("What she knows", [{ keys: ["cellar"], content: "The cellar door sticks.", known: "some", knowerIds: [nine], who: "only", whoIds: [nine] }]);
+    const id = book("What she knows", [{ keys: ["cellar"], content: "The cellar door sticks.", known: "some", knowerIds: [sarah], who: "only", whoIds: [sarah] }]);
     const entry = lore.listEntries(id)[0]!;
 
-    t.world.setDeleted("people", nine, true);
-    const saved = (await call<{ entry: LoreEntry }>("PATCH", `/entries/${entry.id}`, { content: "The cellar door sticks in wet weather.", knowerIds: [nine], whoIds: [nine] })).json.entry;
-    expect(saved.knowerIds).toEqual([nine]);
-    expect(saved.whoIds).toEqual([nine]);
+    t.world.setDeleted("people", sarah, true);
+    const saved = (await call<{ entry: LoreEntry }>("PATCH", `/entries/${entry.id}`, { content: "The cellar door sticks in wet weather.", knowerIds: [sarah], whoIds: [sarah] })).json.entry;
+    expect(saved.knowerIds).toEqual([sarah]);
+    expect(saved.whoIds).toEqual([sarah]);
 
     const res = await api.request(`http://localhost/api/worlds/${t.world.id}/lore/books/${id}/export`, { headers: { host: "localhost:42070" } });
     const file = (await res.json()) as { entries: Record<string, { characterFilter?: { names?: string[] } }> };
-    expect(Object.values(file.entries)[0]?.characterFilter?.names).toEqual(["Nine Coins"]);
+    expect(Object.values(file.entries)[0]?.characterFilter?.names).toEqual(["Sarah"]);
 
     // Somebody who was never in this world is still left out.
-    const stray = (await call<{ entry: LoreEntry }>("PATCH", `/entries/${entry.id}`, { knowerIds: [nine, 987654] })).json.entry;
-    expect(stray.knowerIds).toEqual([nine]);
+    const stray = (await call<{ entry: LoreEntry }>("PATCH", `/entries/${entry.id}`, { knowerIds: [sarah, 987654] })).json.entry;
+    expect(stray.knowerIds).toEqual([sarah]);
   });
 });
 
@@ -771,7 +771,7 @@ describe("an entry that keeps up with the story", () => {
 describe("the addresses the page talks to", () => {
   const file = {
     entries: {
-      "0": { ...blankSt(0), key: ["well"], comment: "The well", content: "The well is dry.", characterFilter: { isExclude: false, names: ["Nine Coins", "Somebody Else"], tags: [] } },
+      "0": { ...blankSt(0), key: ["well"], comment: "The well", content: "The well is dry.", characterFilter: { isExclude: false, names: ["Sarah", "Somebody Else"], tags: [] } },
       "1": { ...blankSt(1), key: ["mill"], content: "The mill burned.", position: 4, depth: 6, extra: "kept" },
     },
   };
@@ -796,7 +796,7 @@ describe("the addresses the page talks to", () => {
     expect(notes).toContain("1 entry sat at a depth inside the chat");
     expect(notes).toContain("1 entry is kept to characters who are nobody in this world: Somebody Else");
     // A name the file gave that is someone here became that person.
-    expect(entries[0]).toMatchObject({ who: "only", whoIds: [personId(t.world, "Nine Coins")], whoMissing: ["Somebody Else"] });
+    expect(entries[0]).toMatchObject({ who: "only", whoIds: [personId(t.world, "Sarah")], whoMissing: ["Somebody Else"] });
     expect(entries[1]?.kept.join(" ")).toContain("6 deep inside the chat");
     const out = await api.request(`http://localhost/api/worlds/${t.world.id}/lore/books/${book.id}/export`, { headers: { host: "localhost:42070" } });
     expect(out.headers.get("content-disposition")).toBe('attachment; filename="Old Town.json"');
@@ -805,10 +805,10 @@ describe("the addresses the page talks to", () => {
 
   it("put a card's book to use for the person who bears the card's name", async () => {
     begin();
-    const card = { spec: "chara_card_v2", data: { name: "Nine Coins", character_book: { entries: [{ id: 0, keys: ["ledger"], content: "{{char}} keeps two ledgers.", enabled: true, insertion_order: 5, extensions: {} }] } } };
+    const card = { spec: "chara_card_v2", data: { name: "Sarah", character_book: { entries: [{ id: 0, keys: ["ledger"], content: "{{char}} keeps two ledgers.", enabled: true, insertion_order: 5, extensions: {} }] } } };
     const res = await upload("nine.json", JSON.stringify(card));
-    expect(res.json.book.book).toMatchObject({ name: "Nine Coins", origin: "card", links: [{ kind: "person", id: personId(t.world, "Nine Coins") }] });
-    expect(res.json.book.report?.usedBy).toContain("while Nine Coins is in the scene");
+    expect(res.json.book.book).toMatchObject({ name: "Sarah", origin: "card", links: [{ kind: "person", id: personId(t.world, "Sarah") }] });
+    expect(res.json.book.report?.usedBy).toContain("while Sarah is in the scene");
   });
 
   it("put a card's book to use for the person it is brought in for, whatever the card calls them", async () => {
@@ -905,21 +905,21 @@ describe("the addresses the page talks to", () => {
     await say(storyId, "I light the lantern.");
     const view = (await call<LoreView>("GET", "")).json;
     expect(view.last).toMatchObject({ storyId, told: [{ how: "key", tokens: 5 }], tokens: 5 });
-    expect(view.people.some((p) => p.name === "Nine Coins")).toBe(true);
+    expect(view.people.some((p) => p.name === "Sarah")).toBe(true);
     await say(storyId, "I sit.");
     expect((await call<LoreView>("GET", "")).json.last).toBeNull();
   });
 
   it("copy a book into another world, where it arrives in use for nothing", async () => {
     begin();
-    const id = book("Harbour", [{ title: "Lanterns", keys: ["lantern"], who: "only", whoIds: [personId(t.world, "Nine Coins")], content: "They burn whale oil." }]);
+    const id = book("Harbour", [{ title: "Lanterns", keys: ["lantern"], who: "only", whoIds: [personId(t.world, "Sarah")], content: "They burn whale oil." }]);
     const other = t.worlds.create({ name: "Elsewhere", premise: "", style: "" });
     const res = await call<{ worldId: string; name: string; bookId: number }>("POST", `/books/${id}/copy`, { worldId: other.id });
     expect(res.json).toMatchObject({ worldId: other.id, name: "Harbour" });
     const there = loreOf(other);
     expect(there.listBooks()[0]).toMatchObject({ name: "Harbour", links: [] });
     // Nobody of that name lives there, so the name is kept for when someone does.
-    expect(there.listEntries(res.json.bookId)[0]).toMatchObject({ who: "only", whoIds: [], whoMissing: ["Nine Coins"] });
+    expect(there.listEntries(res.json.bookId)[0]).toMatchObject({ who: "only", whoIds: [], whoMissing: ["Sarah"] });
   });
 
   it("show the memory notes that speak of what an entry is about", async () => {

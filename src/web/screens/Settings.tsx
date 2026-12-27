@@ -32,6 +32,8 @@ import { UpdateSection } from "./Update.tsx";
 import { PicturesSection } from "./Pictures.tsx";
 import { VoicesSection } from "./Voices.tsx";
 import { groupsFor, partIn } from "./settingsOrder.ts";
+import { FoundInSettings, showSetting } from "./SettingsSearch.tsx";
+import type { Setting } from "./settingsSearch.ts";
 import { takeToPart } from "../comfort.ts";
 
 const EFFORTS: [Effort, string][] = [
@@ -102,6 +104,10 @@ export function Settings() {
   const was = useRef(part);
   // In a window too short for the whole column, the word that is open is brought into sight.
   const side = useRef<HTMLDivElement>(null);
+  // What is being looked for in Settings. It stays while a part it found is open, so the next one is a press away.
+  const [looking, setLooking] = useState("");
+  // The setting that was pressed in what the search found, until its part is open.
+  const wanted = useRef<Setting | null>(null);
   useEffect(() => {
     const column = side.current;
     const word = column?.querySelector('[aria-current="page"]');
@@ -122,6 +128,9 @@ export function Settings() {
     // For whoever finds their way without a mouse (Comfort): the keyboard goes to the heading of the part that was opened.
     const opened = part ? document.getElementById(`settings-${part}`) : null;
     if (opened) takeToPart(opened);
+    const setting = wanted.current;
+    wanted.current = null;
+    if (setting && setting.part === part) showSetting(setting);
   }, [part]);
 
   return (
@@ -131,7 +140,18 @@ export function Settings() {
           <div className="page-head">
             <h1>Settings</h1>
           </div>
-          <nav className="settings-list" aria-label="Parts of Settings">
+          <FoundInSettings
+            looking={looking}
+            onLook={setLooking}
+            groups={groups}
+            base={base}
+            page={page}
+            onPick={(setting) => {
+              if (setting.part === part) showSetting(setting);
+              else wanted.current = setting;
+            }}
+          />
+          <nav className="settings-list" aria-label="Parts of Settings" hidden={looking.trim() !== ""}>
             {groups.map((g) => (
               <div key={g.id} className="settings-group" role="group" aria-label={g.name}>
                 <span className="settings-group-name">{g.name}</span>

@@ -213,27 +213,25 @@ place of an empty list:
    later.
 2. **A look.** The eleven [themes](#themes), each drawn in its own letters and
    colours. Pick one and the page changes at once.
-3. **A world.** One of the three worlds Cerberus comes with, an empty world of
+3. **A world.** One of the two worlds Cerberus comes with, an empty world of
    your own, or a backup to restore.
 
 Any step can be gone to from any other, each has a way back, and **Skip all of
-this** leaves the copy as a fresh one always was: the list of worlds, with the
-small starter world in it.
+this** goes straight to the list of worlds, which is empty until you make one.
 
 It is only ever shown where there has never been a world. A copy that already
 has worlds opens exactly as it did before, and is never shown it, not even
 after every one of its worlds is gone. `CERBERUS_WELCOME=off` switches it off
-altogether, which is how the tests start a fresh copy the old way.
+altogether, which is how the tests start a fresh copy.
 
 ### The worlds that come with it
 
 | World | What it is |
 | --- | --- |
-| Tallow Row | Present day. One street, five people and a quiet first night. The smallest, for trying things out. |
 | Greywether | Low fantasy. A toll town under a mountain pass in the last weeks before the snow, with the last caravan of the year at its gate. Eight people, twelve places in three parts of the world. |
 | Halfway | Science fiction. The station half way up a cable to orbit, a dead passenger in its dock, and a quarrel over who owns it. Eight people, ten places in three parts of the world. |
 
-The two larger ones are written to show what Cerberus does, not only to give
+Both are written to show what Cerberus does, not only to give
 it somewhere to happen. Each comes with four plots that began before the
 first story opens and have steps still to come, things three of its people
 hide with what can be found about each, four pieces of talk with the truth
@@ -250,7 +248,7 @@ that would give a kept secret away is worded so that it does not. There is no
 way yet to open a kept world's secrets later: make the world again with them
 shown.
 
-"New world" on the Worlds page offers the same three under "Use a ready-made
+"New world" on the Worlds page offers the same two under "Use a ready-made
 world instead".
 
 ### Material to start from
@@ -387,6 +385,11 @@ or in a narrow window the column is a page, each part is a page, and "All
 settings" leads back. Every part has an address of its own
 (`#/settings/voices`, `#/settings/presets`), so a page that tells you to change
 something in Settings can take you to the part it means.
+
+**Search settings**, over that list, finds a setting as you type: by its name,
+by what is written about it, or by another word for it ("font", "API key").
+Press one and its part opens with that setting in sight and a line round it.
+**Enter** takes the first, **Esc** empties the box.
 
 In Settings, what can be pressed looks it: a button has a line all round it, a
 box to type in or pick from is filled, a drop-down has a wedge at its end, and
@@ -1427,7 +1430,9 @@ and the reply is read from that row to its end: each person in their own
 voice, everything else in the Narrator's. The row being read stays bright and
 has a stop button. Play on another row moves the reading there. It ends by itself
 at the end of the reply, when you leave the story, and when a new reply starts
-being written.
+being written. A press always shows at the button: it fills under your finger,
+a ring turns round it while the voice is on its way, and if nothing can be
+read, the reason is written at the top of that row.
 
 Two more things are in the same part of Settings, each off until you tick it:
 
@@ -1772,6 +1777,15 @@ boxes until their own button is pressed, so Save presses it first and then
 saves, and a line above Save says beforehand what it will do. When that
 button would be refused (a choice against the book, a level that is no
 number), Save keeps nothing and says why.
+
+A sheet's spells are chosen by hand from a list. Under "Change the numbers
+by hand", "Choose spells" opens every spell of the rule book on a page of
+its own: by spell level, each with what it is and what the book says it
+does, and all of its words one press away. Part of a name finds a spell, and
+the list narrows to one level or one class's own. A spell too high for them
+is shown and cannot be chosen: with a spell slot that means a level they
+have no slot of, and at will or by the day a level no caster of their level
+casts.
 
 The narrator is told what each person is, in one line of words: their class
 and level, their subclass, species and background, what they are armed

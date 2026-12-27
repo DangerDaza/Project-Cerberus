@@ -43,7 +43,7 @@ const say = async (text: string): Promise<Piece[]> => {
   return asked.at(-1)!;
 };
 const nextScene = async (storyTime: string): Promise<void> => {
-  t.play.endScene(t.world, storyId, { scene: { place: "The kitchen at home", storyTime, weather: "" }, castIds: [personId(t.world, "Nine Coins")] });
+  t.play.endScene(t.world, storyId, { scene: { place: "The kitchen at home", storyTime, weather: "" }, castIds: [personId(t.world, "Sarah")] });
   await t.play.settled(t.world, storyId);
 };
 

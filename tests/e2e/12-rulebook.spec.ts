@@ -314,10 +314,10 @@ test("one of the book's conditions changes a roll, and the narrator is never tol
   await finished(page);
 
   await openElse(page, "Who is here");
-  const castRow = page.locator(".cast-item", { hasText: "Nine Coins" });
+  const castRow = page.locator(".cast-item", { hasText: "Sarah" });
   await castRow.hover();
-  await castRow.getByRole("button", { name: "Give Nine Coins a condition" }).click();
-  const dialog = page.getByRole("dialog", { name: "Give Nine Coins a condition" });
+  await castRow.getByRole("button", { name: "Give Sarah a condition" }).click();
+  const dialog = page.getByRole("dialog", { name: "Give Sarah a condition" });
   await dialog.getByLabel("Condition").selectOption("book:Poisoned");
   await expect(dialog).toContainText("Disadvantage on ability checks.");
   await dialog.getByRole("button", { name: "Give it" }).click();
@@ -338,17 +338,17 @@ test("one of the book's conditions changes a roll, and the narrator is never tol
   await backToStory(page);
   await page.getByRole("button", { name: "Check", exact: true }).click();
   const form = page.getByRole("form", { name: "Roll a check" });
-  await field(form, "Who rolls").selectOption({ label: "Nine Coins" });
+  await field(form, "Who rolls").selectOption({ label: "Sarah" });
   await expect(form.locator("[data-check-plan]")).toContainText("The lower of two d20");
   await expect(form.locator("[data-check-plan]")).toContainText("Poisoned: Disadvantage.");
   await form.getByRole("button", { name: "Roll", exact: true }).click();
-  await expect(checks(page)).toHaveText(["Nine Coins, Dexterity against medium (15): d20 rolled 12 (the lower of 12 and 12), total 12. Failed.Poisoned: Disadvantage."]);
+  await expect(checks(page)).toHaveText(["Sarah, Dexterity against medium (15): d20 rolled 12 (the lower of 12 and 12), total 12. Failed.Poisoned: Disadvantage."]);
 
   await say(page, "I watch her try.");
   const sent = await lastPrompt(request, worldId, storyId);
-  expect(sent).toContain("<dice>Check for Nine Coins, Dexterity. Difficulty: medium (15). d20 rolled 12 (the lower of 12 and 12), total 12. Failed.</dice>");
+  expect(sent).toContain("<dice>Check for Sarah, Dexterity. Difficulty: medium (15). d20 rolled 12 (the lower of 12 and 12), total 12. Failed.</dice>");
   expect(sent).not.toContain("Poisoned");
-  await expect(replies(page).last()).toContainText("Nine Coins does not manage it.");
+  await expect(replies(page).last()).toContainText("Sarah does not manage it.");
 });
 
 test("the rule book can be read and searched, with its credit line, on a wide screen and a narrow one", async ({ page, request }) => {

@@ -66,12 +66,10 @@ afterEach(() => home.cleanup());
 
 const make = (s: StarterWorld, kept: boolean): WorldDb => home.worlds.create(s.world, { seed: (w) => seedStarter(w, s, { kept }) });
 
-const NEW = STARTERS.filter((s) => s.id !== "tallow-row");
-
 describe("the starter worlds", () => {
-  it("are three, each asked for by a name of its own, and the first is the one a fresh copy always had", () => {
-    expect(STARTERS.map((s) => s.id)).toEqual(["tallow-row", "greywether", "halfway"]);
-    expect(new Set(STARTERS.map((s) => s.world.name)).size).toBe(3);
+  it("are two, each asked for by a name of its own", () => {
+    expect(STARTERS.map((s) => s.id)).toEqual(["greywether", "halfway"]);
+    expect(new Set(STARTERS.map((s) => s.world.name)).size).toBe(2);
   });
 
   it("are unlike each other: no two share a person or a place", () => {
@@ -131,7 +129,7 @@ describe("the starter worlds", () => {
     expect(s.suggested.opening).not.toBe("");
   });
 
-  it.each(NEW.map((s) => [s.world.name, s] as const))("%s is a world with something already moving in it", (_name, s) => {
+  it.each(STARTERS.map((s) => [s.world.name, s] as const))("%s is a world with something already moving in it", (_name, s) => {
     const world = make(s, false);
     const opening = s.suggested.scene.storyTime;
     // The first story is set in a place the world knows, so the app can tell what is near it.
@@ -166,7 +164,7 @@ describe("the starter worlds", () => {
     expect(s.plots!.flatMap((p) => p.steps).filter((x) => x.size === "big").length).toBeGreaterThanOrEqual(2);
   });
 
-  it.each(NEW.map((s) => [s.world.name, s] as const))("%s can keep its secrets: sealed, they are on no page", (_name, s) => {
+  it.each(STARTERS.map((s) => [s.world.name, s] as const))("%s can keep its secrets: sealed, they are on no page", (_name, s) => {
     const world = make(s, true);
     const secrets = { plots: s.plots!.length, hidden: s.hidden!.reduce((n, h) => n + h.covers.length, 0), talk: s.talk!.length };
     expect(keptOf(world)).toEqual(secrets);
@@ -192,7 +190,7 @@ describe("the starter worlds", () => {
     expect(listHappenings(world, world.rules.all).length).toBeGreaterThan(s.happened!.length);
   });
 
-  it.each(NEW.flatMap((s) => [true, false].map((kept) => [s.world.name, kept ? "kept" : "shown", s, kept] as const)))(
+  it.each(STARTERS.flatMap((s) => [true, false].map((kept) => [s.world.name, kept ? "kept" : "shown", s, kept] as const)))(
     "%s, its secrets %s: the first story begins and the narrator answers",
     async (_name, _how, s, kept) => {
       const world = make(s, kept);
@@ -240,11 +238,11 @@ describe("asking the server for a starter world", () => {
     ...(s.hidden ?? []).flatMap((h) => h.covers.flatMap((c) => [c.truth, c.story, ...c.clues.flatMap((k) => [k.what, k.holds ?? ""])])),
   ].filter(Boolean);
 
-  it("lists the three, and gives nothing away while doing it", async () => {
+  it("lists the two, and gives nothing away while doing it", async () => {
     const { json, text } = await call<{ starters: StarterInfo[] }>("GET", "/api/starters");
-    expect(json.starters.map((s) => s.id)).toEqual(["tallow-row", "greywether", "halfway"]);
-    expect(json.starters.map((s) => s.secrets)).toEqual([false, true, true]);
-    expect(json.starters[1]).toMatchObject({ name: "Greywether", people: 8, plots: 4, story: "Before the snow" });
+    expect(json.starters.map((s) => s.id)).toEqual(["greywether", "halfway"]);
+    expect(json.starters.map((s) => s.secrets)).toEqual([true, true]);
+    expect(json.starters[0]).toMatchObject({ name: "Greywether", people: 8, plots: 4, story: "Before the snow" });
     for (const s of STARTERS) {
       expect(starterInfo(s).line).toBe(s.line);
       for (const secret of secretsOf(s)) expect(text.includes(secret), secret).toBe(false);
@@ -262,7 +260,7 @@ describe("asking the server for a starter world", () => {
     expect(shown.json.kept).toBeNull();
 
     // No page of the kept world holds a word of what it keeps.
-    const greywether = STARTERS[1]!;
+    const greywether = STARTERS[0]!;
     const pages = await Promise.all(
       ["", "/moves", "/rumours", "/covers", "/material"].map((page) => call<unknown>("GET", `/api/worlds/${kept.json.id}${page}`)),
     );
@@ -275,24 +273,22 @@ describe("asking the server for a starter world", () => {
     expect(moves.json.plots.map((p) => p.title)).toEqual(["The sale", "Splice Nine", "The quiet car", "Whose Cable"]);
   });
 
-  it("still makes Tallow Row when asked the old way, and an empty world when given a name", async () => {
-    const old = await call<WorldDetail>("POST", "/api/worlds", { starter: true });
-    expect(old.json.name).toBe("Tallow Row");
-    expect(old.json.people).toHaveLength(5);
-    expect(old.json.kept).toBeNull();
+  it("makes an empty world when given a name", async () => {
     const own = await call<WorldDetail>("POST", "/api/worlds", { name: "Mine", premise: "", style: "" });
     expect(own.json.people).toEqual([]);
   });
 
   it("says so when asked for a starter it does not have, and leaves nothing behind", async () => {
-    const res = await call<{ error: string }>("POST", "/api/worlds", { starter: "atlantis" });
-    expect(res.status).toBe(404);
-    expect(res.json.error).toBe("Cerberus has no starter world of that name.");
+    for (const starter of ["atlantis", true]) {
+      const res = await call<{ error: string }>("POST", "/api/worlds", { starter });
+      expect(res.status).toBe(404);
+      expect(res.json.error).toBe("Cerberus has no starter world of that name.");
+    }
     expect(home.worlds.ids()).toEqual([]);
   });
 
   it("leaves no half-made world behind when a starter cannot be put in", () => {
-    const broken: StarterWorld = { ...STARTERS[1]!, knives: [{ who: "Nobody At All", text: "x" }] };
+    const broken: StarterWorld = { ...STARTERS[0]!, knives: [{ who: "Nobody At All", text: "x" }] };
     expect(() => make(broken, false)).toThrow(/Nobody At All/);
     expect(home.worlds.ids()).toEqual([]);
   });
@@ -332,8 +328,8 @@ describe("the first launch", () => {
       const later = new Welcome(home.app, again);
       later.atStart();
       expect(later.waiting()).toBe(false);
-      // As it always was: with no worlds, the small starter world is made.
-      expect(again.summaries().map((w) => w.name)).toEqual(["Tallow Row"]);
+      // And no world is made in its place.
+      expect(again.ids()).toEqual([]);
     } finally {
       again.closeAll();
     }
@@ -350,22 +346,23 @@ describe("the first launch", () => {
     expect(welcome.waiting()).toBe(false);
     const api = createApp({ app: home.app, worlds: home.worlds, play: home.play, version: "test", welcome });
     expect((await stateOf(api)).firstLaunch).toBe(false);
-    // As it was before: with nothing on the list, the small starter world is made, and the deleted one still waits.
-    expect(home.worlds.summaries().map((w) => w.name)).toEqual(["Tallow Row"]);
+    // Nothing is made in its place, and the deleted one still waits.
+    expect(home.worlds.ids()).toEqual([]);
     expect(home.worlds.deleted().map((w) => w.name)).toEqual(["An old world"]);
   });
 
-  it("can be skipped, which leaves the PC as a fresh copy always was", async () => {
+  it("can be skipped, which makes no world and is remembered", async () => {
     const welcome = new Welcome(home.app, home.worlds);
     welcome.atStart();
     const api = createApp({ app: home.app, worlds: home.worlds, play: home.play, version: "test", welcome });
     const res = await post(api, "/api/welcome/skip");
     expect(res.status).toBe(200);
     expect(((await res.json()) as AppState).firstLaunch).toBe(false);
-    expect(home.worlds.summaries().map((w) => w.name)).toEqual(["Tallow Row"]);
-    // Skipping twice makes no second world.
-    await post(api, "/api/welcome/skip");
-    expect(home.worlds.ids()).toHaveLength(1);
+    expect(home.worlds.ids()).toEqual([]);
+    // Started again, it is still over.
+    const later = new Welcome(home.app, home.worlds);
+    later.atStart();
+    expect(later.waiting()).toBe(false);
   });
 
   it("is over once a world is restored from a backup", async () => {
@@ -384,10 +381,10 @@ describe("the first launch", () => {
     }
   });
 
-  it("can be switched off, for tests and tools: a fresh copy then starts with Tallow Row and nothing waits", () => {
+  it("can be switched off, for tests and tools: a fresh copy then starts with no worlds and nothing waits", () => {
     const welcome = new Welcome(home.app, home.worlds, false);
     welcome.atStart();
-    expect(home.worlds.summaries().map((w) => w.name)).toEqual(["Tallow Row"]);
+    expect(home.worlds.ids()).toEqual([]);
     expect(welcome.waiting()).toBe(false);
   });
 

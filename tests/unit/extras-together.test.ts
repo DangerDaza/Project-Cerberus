@@ -98,7 +98,7 @@ describe("the extras, all of them together", () => {
 
   it("follow the story when it goes back to a telling that was left", async () => {
     await allOn();
-    const storyId = await startStory(t, ["Walter Brask", "Nine Coins"]);
+    const storyId = await startStory(t, ["Walter Brask", "Sarah"]);
     const looks = () => (t.play.trackHistory(t.world, storyId).people.find((p) => p.name === "Walter Brask")?.lines.find((l) => l.key === "look")?.steps ?? []).map((s) => s.text);
     const lastLine = () => state(storyId).messages.filter((m) => m.role === "player").at(-1)!.text;
     await say(storyId, "Walter now wears a wet oilskin.");

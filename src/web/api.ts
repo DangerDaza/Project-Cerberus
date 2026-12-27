@@ -76,6 +76,7 @@ import type { RestRequest } from "../shared/rulebook-rest.ts";
 import type { UseRequest } from "../shared/rulebook-classes.ts";
 import type { ExperienceRequest, OwnSpeciesInput } from "../shared/rulebook-levels.ts";
 import type { CastRequest } from "../shared/rulebook-spells.ts";
+import type { SpellListed } from "../shared/rulebook-spell-list.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
 /** What is chosen to start a story the app plays by itself. */
@@ -236,7 +237,7 @@ export const api = {
   worlds: () => call<{ worlds: WorldSummary[]; notBrought: string[] }>("GET", "/api/worlds"),
   world: (id: string) => call<WorldDetail>("GET", worldPath(id)),
   /** An empty world with a name, or one Cerberus comes with: `starter` is its id. `kept` puts its secrets in sealed. */
-  createWorld: (input: WorldInput | { starter: true | string; kept?: boolean }) => call<WorldDetail>("POST", "/api/worlds", input),
+  createWorld: (input: WorldInput | { starter: string; kept?: boolean }) => call<WorldDetail>("POST", "/api/worlds", input),
   /** The worlds Cerberus comes with, to choose from. */
   starters: () => call<{ starters: StarterInfo[] }>("GET", "/api/starters"),
   /** "Skip all of this" on the first launch. */
@@ -388,6 +389,8 @@ export const api = {
   rulebookSearch: (q: string, kind?: RuleKind | "section") =>
     call<RuleHit[]>("GET", `/api/rulebook/search?q=${encodeURIComponent(q)}${kind ? `&kind=${kind}` : ""}&limit=30`),
   rulebookEntries: (kind: RuleKind) => call<RuleEntry[]>("GET", `/api/rulebook/entries?kind=${kind}`),
+  /** Every spell of the book, each with the start of what it does: the list a sheet's spells are chosen from. */
+  rulebookSpells: () => call<SpellListed[]>("GET", "/api/rulebook/spells"),
   rulebookEntry: (id: string) => call<RuleEntryView>("GET", `/api/rulebook/entry?id=${encodeURIComponent(id)}`),
   rulebookSection: (id: string) => call<RuleSectionView>("GET", `/api/rulebook/section?id=${encodeURIComponent(id)}`),
   worldRulebook: (worldId: string) => call<RulebookWorldView>("GET", `${worldPath(worldId)}/rulebook`),

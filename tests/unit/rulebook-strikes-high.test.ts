@@ -244,13 +244,13 @@ describe("levels 6 to 20 in a story: attacks", () => {
   });
 
   const sam = (): number => personId(t.world, "Sam Calloway");
-  const nine = (): number => personId(t.world, "Nine Coins");
+  const sarah = (): number => personId(t.world, "Sarah");
   const vitals = (hpMax: number, more: Record<string, unknown> = {}) => ({ hpMax, ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: true, ...more });
   const sword: Attack = { name: "Longsword", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 8, plus: 3, kind: "Slashing" }], rider: "" };
   const fist: Attack = { name: "Unarmed Strike", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 8, plus: 2, kind: "Bludgeoning" }], rider: "" };
   const choices = (more: Record<string, unknown> = {}) => ({ method: "own", scores: SCORES, ...more });
   const PLAIN = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
-  /** Sam is of a class and a level, with 60 Hit Points, a sword and their fists. Nine Coins has 120 behind an Armor Class of 13. */
+  /** Sam is of a class and a level, with 60 Hit Points, a sword and their fists. Sarah has 120 behind an Armor Class of 13. */
   const ready = async (cls: string, level: number, more: Record<string, unknown> = {}, chosen: Record<string, unknown> | null = null, theirs: Record<string, unknown> = {}): Promise<number> => {
     setSetting(t.world, { mode: "full" });
     setSheet(t.world, sam(), {
@@ -261,10 +261,10 @@ describe("levels 6 to 20 in a story: attacks", () => {
       character: { cls: `class:${cls}`, level, background: null, species: null, choices: chosen },
       ...more,
     });
-    setSheet(t.world, nine(), { scores: PLAIN, proficiency: 2, vitals: vitals(120), attacks: [sword], ...theirs });
-    return startStory(t, ["Nine Coins", "Walter Brask"]);
+    setSheet(t.world, sarah(), { scores: PLAIN, proficiency: 2, vitals: vitals(120), attacks: [sword], ...theirs });
+    return startStory(t, ["Sarah", "Walter Brask"]);
   };
-  const strike = (storyId: number, more: Record<string, unknown> = {}) => attackWith(t.world, storyId, { personId: sam(), targetId: nine(), attack: "Longsword", ...more }, { writing: false }).attack!;
+  const strike = (storyId: number, more: Record<string, unknown> = {}) => attackWith(t.world, storyId, { personId: sam(), targetId: sarah(), attack: "Longsword", ...more }, { writing: false }).attack!;
   const cast = (storyId: number, body: Record<string, unknown>): DiceRoll => castSpell(t.world, storyId, { personId: sam(), ...body }, { writing: false });
   const hurt = (storyId: number, who: number, amount: number, kind = ""): DiceRoll => changeHitPoints(t.world, storyId, { action: "damage", personId: who, amount, kind }, { writing: false });
   const hp = (storyId: number, who: number): number => standingIn(t.world, storyId, who).standing.hp;
@@ -275,7 +275,7 @@ describe("levels 6 to 20 in a story: attacks", () => {
     // 1d8 (a 4) + 3 Slashing, and 1d8 (a 4) of the type named.
     expect(kinds(strike(storyId, { extras: ["divine-strike:Necrotic"] }))).toEqual(["7 Slashing", "4 Necrotic"]);
     expect(kinds(strike(storyId, { extras: ["divine-strike"] }))).toEqual(["7 Slashing", "4 Radiant"]);
-    expect(hp(storyId, nine())).toBe(120 - 22);
+    expect(hp(storyId, sarah())).toBe(120 - 22);
     // A Cleric who chose Potent Spellcasting has no such tick.
     setSheet(t.world, sam(), { scores: SCORES, proficiency: 3, vitals: vitals(60), attacks: [sword], character: { cls: "class:cleric", level: 7, background: null, species: null, choices: choices({ picks: { "blessed-strikes": ["potent-spellcasting"] } }) } });
     expect(kinds(strike(storyId, { extras: ["divine-strike:Necrotic"] }))).toEqual(["7 Slashing"]);
@@ -289,7 +289,7 @@ describe("levels 6 to 20 in a story: attacks", () => {
     const before = strike(storyId, { extras: ["hunters-mark"] });
     expect(kinds(before)).toEqual(["7 Slashing"]);
     expect(before.mode).toBe("normal");
-    cast(storyId, { spell: MARK, targets: [nine()] });
+    cast(storyId, { spell: MARK, targets: [sarah()] });
     const marked = strike(storyId, { extras: ["hunters-mark"] });
     expect(kinds(marked)).toEqual(["7 Slashing", "4 Force"]);
     expect(marked.mode).toBe("advantage");
@@ -307,7 +307,7 @@ describe("levels 6 to 20 in a story: attacks", () => {
   it("a Ranger below level 13 makes the saving throw to keep Hunter's Mark", async () => {
     const casting = { ability: "wis", level: 12, slots: [4, 3, 3], spells: [{ name: MARK }] };
     const storyId = await ready("ranger", 12, { casting });
-    cast(storyId, { spell: MARK, targets: [nine()] });
+    cast(storyId, { spell: MARK, targets: [sarah()] });
     // No Advantage before level 17.
     expect(strike(storyId, { extras: ["hunters-mark"] }).mode).toBe("normal");
     // A 15 on the die and Constitution +2 against DC 15: kept.
@@ -322,11 +322,11 @@ describe("levels 6 to 20 in a story: attacks", () => {
     // 1d8 (a 4) + 2 Bludgeoning, halved by the Resistance.
     const plainHit = strike(storyId, { attack: "Unarmed Strike" });
     expect(kinds(plainHit)).toEqual(["6 Bludgeoning"]);
-    expect(hp(storyId, nine())).toBe(117);
+    expect(hp(storyId, sarah())).toBe(117);
     const empowered = strike(storyId, { attack: "Unarmed Strike", extras: ["empowered-strikes"] });
     expect(kinds(empowered)).toEqual(["6 Force"]);
     expect(empowered.because).toContain("Empowered Strikes: Force damage.");
-    expect(hp(storyId, nine())).toBe(111);
+    expect(hp(storyId, sarah())).toBe(111);
     // Their sword is not their fist.
     expect(kinds(strike(storyId, { extras: ["empowered-strikes"] }))).toEqual(["7 Slashing"]);
   });
@@ -352,7 +352,7 @@ describe("levels 6 to 20 in a story: attacks", () => {
     // Stunned carries Incapacitated: the Advantage is back.
     const card = BOOK_CONDITIONS.find((c) => c.name === "Stunned")!;
     const stunned: ConditionInput = { ...card, cause: "", target: "", how: "", strength: 2, seen: "open" };
-    giveCondition(t.world, stunned, { personId: nine(), origin: "player", since: "" });
+    giveCondition(t.world, stunned, { personId: sarah(), origin: "player", since: "" });
     expect(strike(storyId).mode).toBe("advantage");
   });
 

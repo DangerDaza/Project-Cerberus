@@ -736,7 +736,7 @@ const twoOf = (r: { dice: number[]; mode: RollMode }): string => (r.dice.length 
 const netWords = (net: number): string => (net === 0 ? "" : net > 0 ? `, plus ${net}` : `, minus ${Math.abs(net)}`);
 const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
-/** The first sentence of a casting's line: "Spell. Mara casts Fireball at Sam Calloway and Nine Coins." */
+/** The first sentence of a casting's line: "Spell. Mara casts Fireball at Sam Calloway and Sarah." */
 export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how">): string {
   const at = c.results.length > 0 ? ` at ${list(c.results.map((r) => r.target))}` : "";
   if (c.how === "again") return `Spell. ${c.who}'s ${c.spell}, cast before, works again${at}.`;

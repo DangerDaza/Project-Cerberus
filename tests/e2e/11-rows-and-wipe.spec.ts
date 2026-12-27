@@ -29,7 +29,7 @@ test("what someone says is a row of its own: their name over the words, and a le
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Edit the text" })
-    .fill('The kettle clicks off.\n\nNobody pours it.\n\n[Nine Coins] "You\'re late."\n\n[Nine Coins] "Sit down."\n\nShe does not turn round.');
+    .fill('The kettle clicks off.\n\nNobody pours it.\n\n[Sarah] "You\'re late."\n\n[Sarah] "Sit down."\n\nShe does not turn round.');
   await page.getByRole("button", { name: "Save" }).click();
 
   const rows = replies(page).first().locator(".beat");
@@ -43,11 +43,11 @@ test("what someone says is a row of its own: their name over the words, and a le
 
   // Someone carrying on stays in the row they began: one name, one face, both things said.
   const said = rows.nth(1);
-  await expect(said).toHaveAttribute("data-speaker", "Nine Coins");
-  await expect(said.locator(".speech-name")).toHaveText("Nine Coins");
+  await expect(said).toHaveAttribute("data-speaker", "Sarah");
+  await expect(said.locator(".speech-name")).toHaveText("Sarah");
   await expect(said.locator(".face")).toHaveCount(1);
   await expect(said.locator(".face")).toHaveAttribute("data-face", "letter");
-  await expect(said.locator(".face")).toHaveText("N");
+  await expect(said.locator(".face")).toHaveText("S");
   await expect(said).toContainText("You're late.");
   await expect(said).toContainText("Sit down.");
   await expect(rows.nth(2)).toHaveText("She does not turn round.");
@@ -70,9 +70,9 @@ test("what someone says is a row of its own: their name over the words, and a le
 test("a picture chosen on a person's page stands beside what they say, and can be taken away again", async ({ page, request }) => {
   const story = await openStory(page, request);
   await say(page, "I wait.");
-  await expect(saidBy(page, "Nine Coins").locator(".face")).toHaveAttribute("data-face", "letter");
+  await expect(saidBy(page, "Sarah").locator(".face")).toHaveAttribute("data-face", "letter");
 
-  let person = await openPerson(page, story.worldId, "Nine Coins");
+  let person = await openPerson(page, story.worldId, "Sarah");
   await person.getByLabel("Picture file").setInputFiles({ name: "her.png", mimeType: "image/png", buffer: PICTURE });
   await expect(person.getByRole("button", { name: "Choose another picture" })).toBeVisible();
   await expect(person.locator(".face img")).toBeVisible();
@@ -81,15 +81,15 @@ test("a picture chosen on a person's page stands beside what they say, and can b
 
   // It is kept in the world's own file, and sent as the kind of picture it is.
   let world = await json<WorldDetail>(await request.get(`/api/worlds/${story.worldId}`));
-  const nine = world.people.find((p) => p.name === "Nine Coins")!;
-  expect(nine.picture).toMatch(/^[0-9a-f]{12}$/);
-  const sent = await request.get(`/api/worlds/${story.worldId}/people/${nine.id}/picture`);
+  const sarah = world.people.find((p) => p.name === "Sarah")!;
+  expect(sarah.picture).toMatch(/^[0-9a-f]{12}$/);
+  const sent = await request.get(`/api/worlds/${story.worldId}/people/${sarah.id}/picture`);
   expect(sent.status()).toBe(200);
   expect(sent.headers()["content-type"]).toMatch(/^image\/(webp|jpeg)$/);
 
   await page.goto(storyAt(story));
   await finished(page);
-  const hers = saidBy(page, "Nine Coins");
+  const hers = saidBy(page, "Sarah");
   await expect(hers.locator(".face")).toHaveAttribute("data-face", "picture");
   const img = hers.locator(".face img");
   await expect(img).toBeVisible();
@@ -99,45 +99,45 @@ test("a picture chosen on a person's page stands beside what they say, and can b
   // Whoever has no picture keeps their letter.
   await expect(page.locator(".beat-you").last().locator(".face")).toHaveAttribute("data-face", "letter");
 
-  person = await openPerson(page, story.worldId, "Nine Coins");
+  person = await openPerson(page, story.worldId, "Sarah");
   await expect(person.locator(".face img")).toBeVisible();
   await person.getByRole("button", { name: "Take the picture away" }).click();
   await expect(person.getByRole("button", { name: "Choose a picture" })).toBeVisible();
   await person.getByRole("button", { name: "Save" }).click();
   await expect(person).toBeHidden();
   world = await json<WorldDetail>(await request.get(`/api/worlds/${story.worldId}`));
-  expect(world.people.find((p) => p.name === "Nine Coins")!.picture).toBe("");
+  expect(world.people.find((p) => p.name === "Sarah")!.picture).toBe("");
 
   await page.goto(storyAt(story));
   await finished(page);
-  await expect(saidBy(page, "Nine Coins").locator(".face")).toHaveAttribute("data-face", "letter");
-  await expect(saidBy(page, "Nine Coins").locator(".face")).toHaveText("N");
+  await expect(saidBy(page, "Sarah").locator(".face")).toHaveAttribute("data-face", "letter");
+  await expect(saidBy(page, "Sarah").locator(".face")).toHaveText("S");
 });
 
 test("a file that is not a picture is refused in plain words, on the page and by the server", async ({ page, request }) => {
   const story = await openStory(page, request);
-  const person = await openPerson(page, story.worldId, "Nine Coins");
+  const person = await openPerson(page, story.worldId, "Sarah");
   await person.getByLabel("Picture file").setInputFiles({ name: "notes.png", mimeType: "image/png", buffer: Buffer.from("These are words, not a picture.") });
   await expect(person).toContainText("That file could not be read as a picture.");
   await expect(person.getByRole("button", { name: "Choose a picture" })).toBeVisible();
 
   // The server is the one that says no, so the check cannot be dodged by another screen.
   const world = await json<WorldDetail>(await request.get(`/api/worlds/${story.worldId}`));
-  const nine = world.people.find((p) => p.name === "Nine Coins")!.id;
-  const refused = await request.put(`/api/worlds/${story.worldId}/people/${nine}/picture`, {
+  const sarah = world.people.find((p) => p.name === "Sarah")!.id;
+  const refused = await request.put(`/api/worlds/${story.worldId}/people/${sarah}/picture`, {
     headers: { "content-type": "image/png" },
     data: Buffer.from("These are words, not a picture."),
   });
   expect(refused.status()).toBe(400);
   expect(((await refused.json()) as { error: string }).error).toContain("not a picture");
-  expect((await request.get(`/api/worlds/${story.worldId}/people/${nine}/picture`)).status()).toBe(404);
+  expect((await request.get(`/api/worlds/${story.worldId}/people/${sarah}/picture`)).status()).toBe(404);
 });
 
 test("on a narrow screen the picture stands at the start of its row and nothing runs off the side", async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openStory(page, request);
   await say(page, "I wait.");
-  const hers = saidBy(page, "Nine Coins");
+  const hers = saidBy(page, "Sarah");
   const row = (await hers.boundingBox())!;
   const face = (await hers.locator(".face").boundingBox())!;
   // Where the letters of the name begin, which is not where its box does: the words run round the face.

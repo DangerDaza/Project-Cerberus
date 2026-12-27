@@ -70,7 +70,7 @@ describe("what reaches a story", () => {
     await t.play.settled(t.world, storyId);
     return t.play.getState(t.world, storyId).messages.filter((m) => m.role === "narrator").at(-1)!.text;
   };
-  const nextScene = async (storyId: number, place: string, storyTime: string, cast: string[] = ["Nine Coins"]): Promise<void> => {
+  const nextScene = async (storyId: number, place: string, storyTime: string, cast: string[] = ["Sarah"]): Promise<void> => {
     t.play.endScene(t.world, storyId, { scene: { place, storyTime, weather: "" }, castIds: cast.map(id) });
     await t.play.settled(t.world, storyId);
   };
@@ -169,7 +169,7 @@ describe("what reaches a story", () => {
     setArea("Number 9, Tallow Row", "Tallow Row");
     await nextScene(a, "Number 9, Tallow Row", "2026-03-04T08:00");
     const b = await other({ place: "The end of the row", storyTime: "2026-03-04T09:00" });
-    const LEFT = "Nine Coins has taken a room above the chandler's in Marle.";
+    const LEFT = "Sarah has taken a room above the chandler's in Marle.";
     await say(b, `For all to see: ${LEFT}`);
     await say(a, "Sam reads the paper.");
     expect(everHanded()).not.toContain(LEFT);
@@ -230,18 +230,18 @@ describe("what reaches a story", () => {
   });
 
   it("makes talk of what a played character tells someone, though nobody may write them down as a source by hand", async () => {
-    await say(a, "Sam Calloway tells Nine Coins that Walter Brask stole a horse from the fair.");
+    await say(a, "Sam Calloway tells Sarah that Walter Brask stole a horse from the fair.");
     expect(listRumours(t.world.rules.all)).toMatchObject([{ text: "Walter Brask stole a horse from the fair.", sourceId: id("Sam Calloway"), sealed: true }]);
-    expect(listRumours(t.world.rules.all)[0]!.versions[0]!.holders.map((h) => h.personId).sort()).toEqual([id("Sam Calloway"), id("Nine Coins")].sort());
+    expect(listRumours(t.world.rules.all)[0]!.versions[0]!.holders.map((h) => h.personId).sort()).toEqual([id("Sam Calloway"), id("Sarah")].sort());
     expect(() =>
-      addRumour(t.world, { about: "what is said about Walter Brask", text: "Walter Brask keeps two wives.", truth: "", sourceId: id("Sam Calloway"), sourceKnows: false, holderIds: [id("Nine Coins")] }, { byHand: true }),
+      addRumour(t.world, { about: "what is said about Walter Brask", text: "Walter Brask keeps two wives.", truth: "", sourceId: id("Sam Calloway"), sourceKnows: false, holderIds: [id("Sarah")] }, { byHand: true }),
     ).toThrow(/character you play/);
   });
 
   it("makes the same talk of a note that says only who said it, with who was told kept beside the note", async () => {
     await say(a, "Sam Calloway says that Walter Brask stole a horse from the fair.");
     expect(listRumours(t.world.rules.all)).toMatchObject([{ text: "Walter Brask stole a horse from the fair.", sourceId: id("Sam Calloway"), sealed: true }]);
-    expect(listRumours(t.world.rules.all)[0]!.versions[0]!.holders.map((h) => h.personId).sort()).toEqual([id("Sam Calloway"), id("Nine Coins")].sort());
+    expect(listRumours(t.world.rules.all)[0]!.versions[0]!.holders.map((h) => h.personId).sort()).toEqual([id("Sam Calloway"), id("Sarah")].sort());
   });
 
   describe("how much talk the app keeps going", () => {
@@ -257,7 +257,7 @@ describe("what reaches a story", () => {
       "sleeps with his boots on",
     ].map((x) => `Walter Brask ${x}.`);
     const HORSE = "Walter Brask stole a horse from the fair.";
-    const tell = (claim: string): Promise<string> => say(a, `Sam Calloway tells Nine Coins that ${claim}`);
+    const tell = (claim: string): Promise<string> => say(a, `Sam Calloway tells Sarah that ${claim}`);
     const going = (): string[] => listRumours(t.world.rules.all).map((r) => r.text);
 
     it("knows a grave claim by its words", () => {
@@ -289,7 +289,7 @@ describe("what reaches a story", () => {
     it("starts no more than two pieces of talk from one reply, and counts them at once", async () => {
       for (const claim of IDLE.slice(0, MAX_APP_RUMOURS - 2)) await tell(claim);
       // Three in one reply, with room for two: two start, the third is left as a note, and no more than eight go round.
-      await say(a, IDLE.slice(MAX_APP_RUMOURS - 2, MAX_APP_RUMOURS + 1).map((claim) => `Sam Calloway tells Nine Coins that ${claim}`).join(" "));
+      await say(a, IDLE.slice(MAX_APP_RUMOURS - 2, MAX_APP_RUMOURS + 1).map((claim) => `Sam Calloway tells Sarah that ${claim}`).join(" "));
       expect(MAX_TALK_PER_READING).toBe(2);
       expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS));
       t.play.undo(t.world, a);
@@ -297,7 +297,7 @@ describe("what reaches a story", () => {
     });
 
     it("starts the grave claim first when one reply holds more claims than it may start", async () => {
-      await say(a, [IDLE[0]!, IDLE[1]!, HORSE].map((claim) => `Sam Calloway tells Nine Coins that ${claim}`).join(" "));
+      await say(a, [IDLE[0]!, IDLE[1]!, HORSE].map((claim) => `Sam Calloway tells Sarah that ${claim}`).join(" "));
       expect(going()).toHaveLength(MAX_TALK_PER_READING);
       expect(going()).toContain(HORSE);
       expect(going()).toContain(IDLE[0]!);
@@ -514,18 +514,18 @@ describe("what reaches a story", () => {
         setArea("Hollin's corner shop", "Marle");
         setArea("The end of the row", "Marle");
         setArea("Number 9, Tallow Row", "Tallow Row");
-        await say(b, "For all to see: Nine Coins lost a month of stock that was kept at the back.");
+        await say(b, "For all to see: Sarah lost a month of stock that was kept at the back.");
         await nextScene(a, "Number 9, Tallow Row", "2026-03-08T08:00");
         await say(a, "Sam reads the post.");
         expect(everHanded()).not.toContain("a month of stock");
-        // The fire itself is far away and about nobody Sam knows. What happened to Nine Coins would be sent word of.
+        // The fire itself is far away and about nobody Sam knows. What happened to Sarah would be sent word of.
         await nextScene(a, "Number 9, Tallow Row", "2026-03-09T08:00");
         const [ask] = t.play.changes(t.world, a).waiting;
         expect(ask).toMatchObject({ what: BURNED });
         expect(ask!.hears).toContain("Word would be sent");
         t.play.answerChange(t.world, a, ask!.id, "let", "");
         await say(a, "Sam reads the post again.");
-        expect(handed()).toContain("- New, as word sent to Sam Calloway, the way it would come in life: Nine Coins lost a month of stock that was kept at the back.");
+        expect(handed()).toContain("- New, as word sent to Sam Calloway, the way it would come in life: Sarah lost a month of stock that was kept at the back.");
         expect(handed()).not.toContain(BURNED);
       });
     });
@@ -597,7 +597,7 @@ describe("plots", () => {
     return t.play.getState(t.world, storyId).messages.filter((m) => m.role === "narrator").at(-1)!.text;
   };
   const nextScene = async (storyTime: string, place = "The kitchen at home"): Promise<void> => {
-    t.play.endScene(t.world, a, { scene: { place, storyTime, weather: "" }, castIds: [id("Nine Coins")] });
+    t.play.endScene(t.world, a, { scene: { place, storyTime, weather: "" }, castIds: [id("Sarah")] });
     await t.play.settled(t.world, a);
   };
   const plot = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -717,7 +717,7 @@ describe("the second story", () => {
   };
   /** End a scene of your own story, and wait for the second story to play the scene that matches it. */
   const nextScene = async (storyTime: string, place = "The kitchen at home"): Promise<void> => {
-    t.play.endScene(t.world, a, { scene: { place, storyTime, weather: "" }, castIds: [id("Nine Coins")] });
+    t.play.endScene(t.world, a, { scene: { place, storyTime, weather: "" }, castIds: [id("Sarah")] });
     await t.play.settled(t.world, a);
     await t.play.second.settled(t.world);
   };

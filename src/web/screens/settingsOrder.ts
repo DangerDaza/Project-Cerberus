@@ -77,6 +77,40 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   },
 ];
 
+/**
+ * Other words a player may look for a part by (settingsSearch.ts). The search
+ * reads the page itself, so what a part says needs no word here: only what it
+ * doesn't say, or shows after a press.
+ */
+export const ALSO_CALLED: Record<string, string> = {
+  connections: "API key keys provider service proxy OpenRouter Anthropic Claude OpenAI Gemini Ollama LM Studio local model URL",
+  look: "theme themes appearance dark light mode colour colours color colors font typeface style background",
+  comfort: "accessibility font text size bigger larger letters zoom dyslexia contrast animation screen reader keyboard",
+  narrator: "writer model length effort thinking",
+  presets: "point of view tense tone prose style SillyTavern jailbreak panels",
+  fresh: "repetition repeats repeating clichés",
+  switches: "temperature top p top k min p sampler samplers penalty repetition frequency presence seed stop thinking tokens max maximum length effort advanced parameters",
+  prompts: "instructions system prompt advanced edit rewrite",
+  notes: "memory notes remember facts summary",
+  tracker: "state world inventory clothes injuries weather",
+  newcomers: "NPC NPCs characters new people",
+  seeds: "generate suggest suggestions world building",
+  meaning: "memory semantic embedding embeddings vector recall",
+  heads: "Evil Chaos Cerberus events",
+  pretend: "test second story simulate autopilot",
+  ideas: "suggestions stuck help",
+  word: "reputation rumours rumors gossip fame",
+  days: "schedule routine routines hours",
+  tellings: "undo branch branches swipe alternate versions",
+  leftoff: "recap summary resume reminder",
+  voices: "TTS text to speech read aloud speak audio sound narration ElevenLabs Google",
+  pictures: "images image generation art portrait portraits ComfyUI Moss Anima draw",
+  devices: "phone mobile tablet remote tunnel Cloudflare password login sign out",
+  services: "server tray window start close",
+  update: "upgrade version branch newest latest git",
+  spent: "cost costs money price usage tokens bill",
+};
+
 /** Parts that are only shown at the PC Cerberus runs on. */
 export const ONLY_AT_THE_PC = new Set(["services"]);
 

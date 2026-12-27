@@ -172,7 +172,7 @@ describe("worlds and stories over the web address", () => {
   });
 
   it("keeps what a proof shows when it is sent from the screen, and only for proof", async () => {
-    const nine = personId(t.world, "Nine Coins");
+    const sarah = personId(t.world, "Sarah");
     const cover = {
       matter: "the evening of the storm",
       truth: "TRUTH-A she was up at the quarry",
@@ -185,13 +185,13 @@ describe("worlds and stories over the web address", () => {
       ],
     };
     type Listed = { covers: { id: number; clues: { id: number; proof: boolean; holds?: string }[] }[] };
-    const saved = await call<Listed>("PUT", `/api/worlds/${t.world.id}/people/${nine}/covers`, { covers: [cover], skill: "ordinary" });
+    const saved = await call<Listed>("PUT", `/api/worlds/${t.world.id}/people/${sarah}/covers`, { covers: [cover], skill: "ordinary" });
     expect(saved.status).toBe(200);
     const [hint, proof] = saved.json.covers[0]!.clues;
     expect(hint).not.toHaveProperty("holds");
     expect(proof).toMatchObject({ proof: true, holds: "HOLDS-PROOF grey dust and a stub of fuse" });
     // Sent back as the screen got it, nothing is lost.
-    const again = await call<Listed>("PUT", `/api/worlds/${t.world.id}/people/${nine}/covers`, { covers: [{ ...cover, id: saved.json.covers[0]!.id, clues: saved.json.covers[0]!.clues }], skill: "ordinary" });
+    const again = await call<Listed>("PUT", `/api/worlds/${t.world.id}/people/${sarah}/covers`, { covers: [{ ...cover, id: saved.json.covers[0]!.id, clues: saved.json.covers[0]!.clues }], skill: "ordinary" });
     expect(again.json.covers[0]!.clues[1]).toMatchObject({ id: proof!.id, holds: "HOLDS-PROOF grey dust and a stub of fuse" });
   });
 
@@ -199,6 +199,6 @@ describe("worlds and stories over the web address", () => {
     const res = await call<{ error: string }>("POST", `/api/worlds/${t.world.id}/people`, { name: "Bad [Name]", role: "cast" });
     expect(res.status).toBe(400);
     expect(t.world.listPeople().some((p) => p.name.includes("["))).toBe(false);
-    expect(personId(t.world, "Nine Coins")).toBeGreaterThan(0);
+    expect(personId(t.world, "Sarah")).toBeGreaterThan(0);
   });
 });

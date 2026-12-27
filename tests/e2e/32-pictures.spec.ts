@@ -123,9 +123,9 @@ test("a person's portrait is drawn from their look, and is theirs once it is use
   await setUp(page);
   const { worldId } = await open(page);
   const world = async (): Promise<WorldDetail> => json<WorldDetail>(await page.request.get(`/api/worlds/${worldId}`));
-  const nine = (await world()).people.find((p) => p.name === "Nine Coins")!;
+  const sarah = (await world()).people.find((p) => p.name === "Sarah")!;
   await page.goto(`/#/world/${worldId}/people`);
-  await page.getByRole("button", { name: /Nine Coins/ }).first().click();
+  await page.getByRole("button", { name: /Sarah/ }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Draw a picture" }).click();
   await expect(dialog.getByLabel("What to draw")).toHaveValue(/head and shoulders/);
@@ -133,12 +133,12 @@ test("a person's portrait is drawn from their look, and is theirs once it is use
   await expect(dialog.getByLabel("What to draw")).toHaveValue(/grey braid/);
   await dialog.getByRole("button", { name: "Draw it", exact: true }).click();
   await expect(dialog.locator(".maker-drawn img")).toBeVisible();
-  expect((await world()).people.find((p) => p.id === nine.id)!.picture).toBe(nine.picture);
+  expect((await world()).people.find((p) => p.id === sarah.id)!.picture).toBe(sarah.picture);
   await dialog.getByRole("button", { name: "Use this picture" }).click();
   await expect(dialog.locator('.picture-row .face[data-face="picture"]')).toBeVisible();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  expect((await world()).people.find((p) => p.id === nine.id)!.picture).not.toBe(nine.picture);
+  expect((await world()).people.find((p) => p.id === sarah.id)!.picture).not.toBe(sarah.picture);
 });
 
 test("on a phone's width a picture fits the page", async ({ page }) => {

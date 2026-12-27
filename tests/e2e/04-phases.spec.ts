@@ -32,28 +32,28 @@ async function lastPrompt(request: APIRequestContext, worldId: string, storyId: 
 test("write someone's phases, watch the story move them on, and see the narrator told only the phase they are in", async ({ page, request }) => {
   const { worldId, storyId } = await openStory(page, request);
   await openElse(page, "Who is here");
-  await castRow(page, "Nine Coins").hover();
-  await castRow(page, "Nine Coins").getByRole("button", { name: "Give Nine Coins phases" }).click();
-  await fillPhases(page.getByRole("dialog", { name: "Nine Coins's phases" }));
-  await expect(phaseChip(page, "Nine Coins")).toContainText("Warm");
-  await expect(phaseChip(page, "Nine Coins")).toContainText("1 of 2");
+  await castRow(page, "Sarah").hover();
+  await castRow(page, "Sarah").getByRole("button", { name: "Give Sarah phases" }).click();
+  await fillPhases(page.getByRole("dialog", { name: "Sarah's phases" }));
+  await expect(phaseChip(page, "Sarah")).toContainText("Warm");
+  await expect(phaseChip(page, "Sarah")).toContainText("1 of 2");
   // Your own character is never offered phases.
   await castRow(page, "Sam Calloway").hover();
   await expect(castRow(page, "Sam Calloway").getByRole("button", { name: /phases/ })).toHaveCount(0);
 
   await sayFrom(page, "Who is here", "I sit down at the table.");
   let told = await lastPrompt(request, worldId, storyId);
-  expect(told).toContain("<now>\nNine Coins:\n- What they do: KESTREL asks about Sam's day.");
+  expect(told).toContain("<now>\nSarah:\n- What they do: KESTREL asks about Sam's day.");
   expect(told).not.toContain("OSPREY");
   expect(told).not.toContain("Sam mentions the letter");
 
   // The story shows the turning point. She does not change in the middle of the scene.
-  await sayFrom(page, "Who is here", "Nine Coins reaches a turning point.");
-  await expect(phaseChip(page, "Nine Coins").getByLabel("Moves on when this scene ends")).toBeVisible();
-  await phaseChip(page, "Nine Coins").click();
-  const details = page.getByRole("dialog", { name: "Nine Coins: Warm" });
-  await expect(details).toContainText('Nine Coins moves on to "Cold" when this scene ends.');
-  await expect(details).toContainText('The story showed it: "Nine Coins reaches a turning point."');
+  await sayFrom(page, "Who is here", "Sarah reaches a turning point.");
+  await expect(phaseChip(page, "Sarah").getByLabel("Moves on when this scene ends")).toBeVisible();
+  await phaseChip(page, "Sarah").click();
+  const details = page.getByRole("dialog", { name: "Sarah: Warm" });
+  await expect(details).toContainText('Sarah moves on to "Cold" when this scene ends.');
+  await expect(details).toContainText('The story showed it: "Sarah reaches a turning point."');
   await details.getByRole("button", { name: "Close" }).click();
   await sayFrom(page, "Who is here", "I dry the cups.");
   told = await lastPrompt(request, worldId, storyId);
@@ -64,8 +64,8 @@ test("write someone's phases, watch the story move them on, and see the narrator
   await who(page).getByRole("button", { name: "End the scene" }).click();
   await page.getByRole("button", { name: "Begin scene 2" }).click();
   await expect(who(page).getByRole("heading", { name: "Scene 2" })).toBeVisible();
-  await expect(phaseChip(page, "Nine Coins")).toContainText("Cold");
-  await expect(phaseChip(page, "Nine Coins")).toContainText("2 of 2");
+  await expect(phaseChip(page, "Sarah")).toContainText("Cold");
+  await expect(phaseChip(page, "Sarah")).toContainText("2 of 2");
   await sayFrom(page, "Who is here", "Good morning.");
   told = await lastPrompt(request, worldId, storyId);
   expect(told).toContain("- What they do: OSPREY answers in single words.");
@@ -75,25 +75,25 @@ test("write someone's phases, watch the story move them on, and see the narrator
 test("move someone on by hand, change your mind, and Undo takes back a move the story made", async ({ page, request }) => {
   await openStory(page, request);
   await openElse(page, "Who is here");
-  await castRow(page, "Nine Coins").hover();
-  await castRow(page, "Nine Coins").getByRole("button", { name: "Give Nine Coins phases" }).click();
-  await fillPhases(page.getByRole("dialog", { name: "Nine Coins's phases" }));
+  await castRow(page, "Sarah").hover();
+  await castRow(page, "Sarah").getByRole("button", { name: "Give Sarah phases" }).click();
+  await fillPhases(page.getByRole("dialog", { name: "Sarah's phases" }));
 
-  await phaseChip(page, "Nine Coins").click();
-  let details = page.getByRole("dialog", { name: "Nine Coins: Warm" });
+  await phaseChip(page, "Sarah").click();
+  let details = page.getByRole("dialog", { name: "Sarah: Warm" });
   await details.getByRole("button", { name: "Move on when this scene ends" }).click();
-  await expect(phaseChip(page, "Nine Coins").getByLabel("Moves on when this scene ends")).toBeVisible();
-  await phaseChip(page, "Nine Coins").click();
-  details = page.getByRole("dialog", { name: "Nine Coins: Warm" });
+  await expect(phaseChip(page, "Sarah").getByLabel("Moves on when this scene ends")).toBeVisible();
+  await phaseChip(page, "Sarah").click();
+  details = page.getByRole("dialog", { name: "Sarah: Warm" });
   await expect(details).toContainText("You moved them on by hand.");
   await details.getByRole("button", { name: "Keep them here" }).click();
-  await expect(phaseChip(page, "Nine Coins").getByLabel("Moves on when this scene ends")).toHaveCount(0);
+  await expect(phaseChip(page, "Sarah").getByLabel("Moves on when this scene ends")).toHaveCount(0);
 
-  await sayFrom(page, "Who is here", "Nine Coins reaches a turning point.");
-  await expect(phaseChip(page, "Nine Coins").getByLabel("Moves on when this scene ends")).toBeVisible();
+  await sayFrom(page, "Who is here", "Sarah reaches a turning point.");
+  await expect(phaseChip(page, "Sarah").getByLabel("Moves on when this scene ends")).toBeVisible();
   await undoFrom(page, "Who is here");
-  await expect(phaseChip(page, "Nine Coins").getByLabel("Moves on when this scene ends")).toHaveCount(0);
-  await expect(phaseChip(page, "Nine Coins")).toContainText("1 of 2");
+  await expect(phaseChip(page, "Sarah").getByLabel("Moves on when this scene ends")).toHaveCount(0);
+  await expect(phaseChip(page, "Sarah")).toContainText("1 of 2");
 });
 
 test("phases can be written on a person's page, and a phase with nothing to do is refused in plain words", async ({ page, request }) => {

@@ -120,7 +120,7 @@ describe("what the narrator is told of the people of a story", () => {
   });
 
   const sam = (): number => personId(t.world, "Sam Calloway");
-  const nine = (): number => personId(t.world, "Nine Coins");
+  const sarah = (): number => personId(t.world, "Sarah");
   const walter = (): number => personId(t.world, "Walter Brask");
   const say = async (storyId: number, text: string): Promise<void> => {
     t.play.send(t.world, storyId, { text, note: "" });
@@ -143,8 +143,8 @@ describe("what the narrator is told of the people of a story", () => {
     expect(lines).toContain("- Sam Calloway: a level 3 Fighter (Champion), a Human, a Soldier by background. Armed with ");
     expect(lines).toContain("a Greatsword");
     expect(lines).toContain("Set out in Chain Mail.");
-    // Nine Coins has no sheet: no line of hers.
-    expect(lines).not.toContain("Nine Coins");
+    // Sarah has no sheet: no line of hers.
+    expect(lines).not.toContain("Sarah");
   });
 
   it("names a species the world made for itself", async () => {
@@ -160,9 +160,9 @@ describe("what the narrator is told of the people of a story", () => {
     setSetting(t.world, { mode: "full" });
     setSheet(t.world, sam(), made("Fighter", 3, { background: "Soldier", equipment: ["A", "A"], subclass: true }));
     setSheet(t.world, walter(), made("Wizard", 5, { equipment: ["A"], cantrips: ["Fire Bolt", "Light"], spells: ["Fireball", "Shield"] }));
-    // Nine Coins has numbers and no class.
-    setSheet(t.world, nine(), { scores: { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10 }, proficiency: 2 });
-    const storyId = await startStory(t, ["Nine Coins", "Walter Brask"]);
+    // Sarah has numbers and no class.
+    setSheet(t.world, sarah(), { scores: { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10 }, proficiency: 2 });
+    const storyId = await startStory(t, ["Sarah", "Walter Brask"]);
     await say(storyId, "I look around the kitchen.");
     const first = promptOf(storyId);
     expect(first.system.map((p) => p.label)).toEqual(["The narrator's rules", "The rule book", "The world", "The cast", "Their sheets", "Other people"]);
@@ -172,7 +172,7 @@ describe("what the narrator is told of the people of a story", () => {
     expect(part).toContain("- Walter Brask: a level 5 Wizard.");
     expect(part).toContain("Spells they have ready: ");
     expect(part).toContain("Fireball");
-    expect(part).not.toContain("Nine Coins");
+    expect(part).not.toContain("Sarah");
     // The only numbers in it are the two levels and the head's "1" and "20": no Hit Points, Armor Class, bonus or slot.
     const lines = part.split("\n").filter((l) => l.startsWith("- "));
     expect(lines.join(" ").match(/\d+/g)).toEqual(["3", "5"]);

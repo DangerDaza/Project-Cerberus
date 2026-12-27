@@ -577,7 +577,7 @@ describe("a world played the Full way", () => {
     await t.play.settled(t.world, storyId);
   };
   const sam = (): number => personId(t.world, "Sam Calloway");
-  const nine = (): number => personId(t.world, "Nine Coins");
+  const sarah = (): number => personId(t.world, "Sarah");
   const sheet = (hpMax: number, more: Record<string, unknown> = {}): Partial<Sheet> => ({ vitals: { hpMax, ac: 12, speed: 30, initiative: 1, resist: [], immune: [], vulnerable: [], deathSaves: false, ...more } });
   const hp = (storyId: number, input: Record<string, unknown>) => changeHitPoints(t.world, storyId, input, { writing: false });
   const of = (storyId: number, who: number): Standing => standingIn(t.world, storyId, who).standing;
@@ -623,9 +623,9 @@ describe("a world played the Full way", () => {
     const storyId = await startStory(t);
     expect(standingView(t.world, storyId)).toEqual([
       { personId: sam(), name: "Sam Calloway", max: 24, standing: freshStanding(24), words: "unhurt", own: true, fate: "spared" },
-      { personId: nine(), name: "Nine Coins", max: 4, standing: freshStanding(4), words: "unhurt", own: false, fate: "dies" },
+      { personId: sarah(), name: "Sarah", max: 4, standing: freshStanding(4), words: "unhurt", own: false, fate: "dies" },
     ]);
-    expect(playViewFull(t.world, storyId)).toMatchObject({ mode: "full", ownMayDie: false, standing: [{ name: "Sam Calloway" }, { name: "Nine Coins" }] });
+    expect(playViewFull(t.world, storyId)).toMatchObject({ mode: "full", ownMayDie: false, standing: [{ name: "Sam Calloway" }, { name: "Sarah" }] });
     expect(bookEvents(t.world, storyId)).toEqual([]);
     expect(hurtLines(t.world, storyId)).toBe("");
   });
@@ -679,23 +679,23 @@ describe("a world played the Full way", () => {
   it("spares the player's own character, kills a monster at 0, and lets a marked companion make Death Saving Throws", async () => {
     setSetting(t.world, { mode: "full" });
     setSheet(t.world, sam(), sheet(10));
-    setSheet(t.world, nine(), sheet(10));
+    setSheet(t.world, sarah(), sheet(10));
     const storyId = await startStory(t);
     expect(fateOf(t.world, storyId, sam())).toBe("spared");
-    expect(fateOf(t.world, storyId, nine())).toBe("dies");
+    expect(fateOf(t.world, storyId, sarah())).toBe("dies");
     // Twenty over: the book says a character dies. Theirs does not.
     hp(storyId, { personId: sam(), action: "damage", amount: 30 });
     expect(of(storyId, sam())).toMatchObject({ hp: 0, state: "stable", spared: true });
-    hp(storyId, { personId: nine(), action: "damage", amount: 10 });
-    expect(of(storyId, nine())).toMatchObject({ state: "dead" });
-    expect(() => hp(storyId, { personId: nine(), action: "heal", amount: 3 })).toThrow(/Nine Coins is dead/);
-    hp(storyId, { personId: nine(), action: "revive" });
-    expect(of(storyId, nine())).toMatchObject({ state: "up", hp: 1 });
+    hp(storyId, { personId: sarah(), action: "damage", amount: 10 });
+    expect(of(storyId, sarah())).toMatchObject({ state: "dead" });
+    expect(() => hp(storyId, { personId: sarah(), action: "heal", amount: 3 })).toThrow(/Sarah is dead/);
+    hp(storyId, { personId: sarah(), action: "revive" });
+    expect(of(storyId, sarah())).toMatchObject({ state: "up", hp: 1 });
     // Marked to be treated like a character, she falls unconscious instead.
-    setSheet(t.world, nine(), sheet(10, { deathSaves: true }));
-    expect(fateOf(t.world, storyId, nine())).toBe("saves");
-    hp(storyId, { personId: nine(), action: "damage", amount: 3 });
-    expect(of(storyId, nine())).toMatchObject({ state: "dying" });
+    setSheet(t.world, sarah(), sheet(10, { deathSaves: true }));
+    expect(fateOf(t.world, storyId, sarah())).toBe("saves");
+    hp(storyId, { personId: sarah(), action: "damage", amount: 3 });
+    expect(of(storyId, sarah())).toMatchObject({ state: "dying" });
   });
 
   it("lets the dice kill the player's own character once the world says they may", async () => {
@@ -742,7 +742,7 @@ describe("a world played the Full way", () => {
     expect(() => hp(storyId, { personId: sam(), action: "revive" })).toThrow(/is not dead/);
     expect(() => hp(storyId, { personId: 99999, action: "damage", amount: 1 })).toThrow(/isn't in this world/);
     // Someone who is not in the scene.
-    expect(() => hp(storyId, { personId: nine(), action: "damage", amount: 1 })).toThrow(/not in the scene/);
+    expect(() => hp(storyId, { personId: sarah(), action: "damage", amount: 1 })).toThrow(/not in the scene/);
     expect(() => changeHitPoints(t.world, storyId, { personId: sam(), action: "damage", amount: 1 }, { writing: true })).toThrow(/still writing/);
     expect(bookEvents(t.world, storyId)).toEqual([]);
   });
@@ -750,7 +750,7 @@ describe("a world played the Full way", () => {
   it("tells the narrator who is hurt, down or dead in words, and never a number", async () => {
     setSetting(t.world, { mode: "full" });
     setSheet(t.world, sam(), sheet(24));
-    setSheet(t.world, nine(), sheet(11));
+    setSheet(t.world, sarah(), sheet(11));
     const storyId = await startStory(t);
     await say(storyId, "I look around the kitchen.");
     // Nobody is hurt: the rules are in the standing part, and there is no block.
@@ -760,9 +760,9 @@ describe("a world played the Full way", () => {
     expect(sent.messages.flatMap((m) => m.parts.map((p) => p.label))).not.toContain("How they stand");
 
     hp(storyId, { personId: sam(), action: "damage", amount: 13 });
-    hp(storyId, { personId: nine(), action: "damage", amount: 11 });
+    hp(storyId, { personId: sarah(), action: "damage", amount: 11 });
     expect(hurtLines(t.world, storyId)).toBe(
-      "<hurt>\nHow the people here stand now. It is settled: write it as it is.\n- Sam Calloway: Bloodied: badly hurt.\n- Nine Coins: dead.\n</hurt>",
+      "<hurt>\nHow the people here stand now. It is settled: write it as it is.\n- Sam Calloway: Bloodied: badly hurt.\n- Sarah: dead.\n</hurt>",
     );
     await say(storyId, "I back away from her.");
     sent = promptOf(storyId);
@@ -771,7 +771,7 @@ describe("a world played the Full way", () => {
     const dice = parts.filter((p) => p.label === "Dice").map((p) => p.text);
     expect(dice).toEqual([
       "<dice>Sam Calloway takes damage: a grave hurt. Sam Calloway is now Bloodied: badly hurt.</dice>",
-      "<dice>Nine Coins takes damage: a grave hurt. Nine Coins dies.</dice>",
+      "<dice>Sarah takes damage: a grave hurt. Sarah dies.</dice>",
     ]);
     // Not a number of Hit Points anywhere in what was sent.
     const everything = [...sent.system, ...parts].map((p) => p.text).join("\n");
@@ -782,7 +782,7 @@ describe("a world played the Full way", () => {
     await say(storyId, "I breathe.");
     const again = promptOf(storyId).messages.flatMap((m) => m.parts).filter((p) => p.label === "How they stand");
     expect(again).toHaveLength(1);
-    expect(again[0]!.text).toBe("<hurt>\nHow the people here stand now. It is settled: write it as it is.\n- Nine Coins: dead.\n</hurt>");
+    expect(again[0]!.text).toBe("<hurt>\nHow the people here stand now. It is settled: write it as it is.\n- Sarah: dead.\n</hurt>");
   });
 
   it("answers at its address, and the play screen is told how everyone stands", async () => {

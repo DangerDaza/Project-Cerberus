@@ -4328,6 +4328,57 @@ anything, making one costs: the price list read that day
 (aistudio.google.com/docs/pricing) had lines for what is read and none for
 making or keeping a voice.
 
+**V34. A press on play is always answered at the button.** 2026-12-26.
+The owner, playing on a phone: "I need some kind of reaction when I press the
+play button for the TTS it literally does nothing like there's not even a
+click animation on the button I can't tell if it worked or not". Tried as a
+phone that came in by the phone link, with a reply longer than the screen, it
+was so in three ways. The button had no pressed look at all: its only change
+was for a pointer resting on it, which a touch screen has not got. What a
+press came to with voices off was written under the row's words (V28), and
+why a reading ended was written at the foot of the story: both off the screen
+when play is pressed at the top of a long row. And between the press and the
+first sound nothing changed but the row's brightness. Reading itself did
+reach the PC from the phone. Now: the button fills and gives under the
+finger, for at least a fifth of a second so that a quick tap is seen; while
+the voice is on its way a ring turns round the stop button (it stands still
+and dotted with less motion, Cf7); and what the press came to is said at the
+top of the row, beside the button. Which looks and words these are is
+Claude's pick; the owner asked only that a press be seen.
+
+**V35. Why a reading ended is said where play was pressed.** 2026-12-26.
+A reading begun by a press that ends early says why in the row it had got to,
+with "Dismiss" under the sentence. If that row has left the screen (a long
+reading, or the page scrolled on), it is said at the foot of the story as
+before, so it is never out of sight in both places. A reading that began by
+itself (V15) still says it at the foot: nobody pressed anything, and the
+newest words are there. With voices off the sentence about what is missing
+stands at the top of the row, and a second press takes it away. Two new
+sentences: "There is nothing to read aloud from this line on." for a row
+with no words a voice would say, and "Nothing came back to read aloud from
+here." when the PC answered and gave no sound. Nothing in a note takes the
+focus on a press: on a phone, focus inside a reply shows that reply's own
+words and moves the page (found with V28).
+
+**V36. Another device is not told where a voice program is.** 2026-12-26.
+Found while trying the above. Another device is not told where a voice
+service answers (V7), and a reply's own failures go out without an address
+(F7), yet the sentence for a voice program that is not running named it:
+"nothing answered at" and the address. From another device it now says
+"nothing answered at its address" and to check at the PC Cerberus runs on.
+At the PC the sentence is as it was. This covers a line read in a story, the
+Narrator's fall-back and a sample.
+
+**V37. What was tested of it, and what was not.** 2026-12-26.
+Nine browser tests on a phone-sized touch screen (`13-voices-press.spec.ts`),
+two of them through the phone link: the pressed look and how long it lasts,
+the ring and its still form, each sentence in sight on a row taller than the
+screen, the fall-back to the story's foot, Dismiss without the page moving,
+and that play reads on a phone that came in by the link. One unit test for
+V36. Not tested: a real phone (a test browser with touch stood in for it), a
+real voice service, and the copy the owner plays, so which of the three
+causes the owner met is not known.
+
 ## SillyTavern characters, brought in as people
 
 **K1. A card becomes a person, in the browser, and nothing is saved until Save.** 2026-12-25.
@@ -5273,8 +5324,26 @@ when the version being read has some.
 The same story with rules beside the conditions, at the start as before, and
 all after the story, the narrator's own included. Most of what it counts is
 checked by code: rules that can be seen kept or broken in the words.
-It has only been run with the stand-in so far, which shows that every part
-runs and nothing about which place is best.
+
+**PC6. They stay beside the conditions.** 2026-12-26.
+One run each with three narrators, two tellings from each place, marked by the
+four judges. In order: near the start, beside the conditions, all at the end.
+
+| | start | beside | end |
+| --- | --- | --- | --- |
+| Two sentences at a time, Opus 5.6 | 99% | 98% | 95% |
+| The same, Opus 5.5 | 97% | 100% | 99% |
+| The same, Opus 4.6 | 56% | 83% | 66% |
+| A person's own condition wins the clash, all three | 79 of 83 | 93 of 98 | 85 of 87 |
+| Votes for most worth reading on, all three | 22 | 23 | 27 |
+| Votes for most like stock AI prose, all three | 16 | 14 | 19 |
+
+Nobody broke the rule on the name or a "cannot" in any of them. The one large
+difference is the older model keeping a rule on how people talk. The votes
+turned round from one narrator to the next, so they say nothing at this size.
+All rules at the end gained nothing clear and had three to four times as many
+tokens read in full. The story was short: it does not show what a long one,
+where the rules would stand much further off, would do.
 
 ## What the first real preset comparison showed
 
@@ -5747,7 +5816,8 @@ The rule is in `src/server/welcome.ts`, asked once as Cerberus starts. There
 are worlds: this is not a new player, that is written down in the settings
 (`welcome.done`), and the first launch is never offered on this PC again, even
 if every world is later taken away. There are none, and it has been finished,
-skipped or switched off: the small starter world is made, as it always was.
+skipped or switched off: the small starter world is made, as it always was
+(since 2026-12-26 nothing is made: F4b).
 There are none and nobody has been through it: it waits, and nothing is made.
 It stops waiting the moment a world exists, however that came about (a starter
 picked, an empty one made, a backup restored). Only worlds are looked at, not
@@ -5784,6 +5854,15 @@ mystery with a clock on it and a strike. Each has eight people with a page
 filled in, places in three parts of the world (so that near and far mean
 something), and one person to play. They are in `src/server/db/starters/`, one
 file each, as data: `StarterWorld` in `types.ts`.
+
+**F4b. The first starter world is gone.** 2026-12-26.
+The owner asked for Tallow Row to be taken out. Cerberus comes with two
+worlds, Greywether and Halfway, and no world is made by itself any more: a
+copy that skipped the first launch, or whose worlds are all gone, shows an
+empty list with "New world" on it. Neither of the two is made in its place,
+because each asks first whether to keep its secrets. A world already made
+from Tallow Row is a world like any other and is not touched. The street
+lives on only as the tests' made-up world, in `tests/fixtures/street.json`.
 
 **F5. A starter world is material, not scenery.** 2026-12-25.
 The owner's rule for the whole app is to take away the AI's room to be lazy by
@@ -5853,7 +5932,8 @@ worlds waiting to be put back count the same as worlds on the list (F1).
 Nearly every test begins from a fresh copy and expects the small starter
 world to be there. Changing them all would have changed what they test. So
 the shared test servers set `CERBERUS_WELCOME=off`, which makes a fresh copy
-start as it did before, and the first launch is tested on copies of its own:
+start as it did before (since 2026-12-26 the shared test server puts the
+tests' own street in first, F4b), and the first launch is tested on copies of its own:
 each of its browser tests starts a Cerberus in a new folder and stops it
 afterwards, and one app-window test opens the window on it.
 
@@ -6068,6 +6148,22 @@ under the line, beside Send, and not only on "Who is here". It is also offered
 when the story has gone to another place or six hours have passed in it, since
 plots, news and big changes wait for a scene to end. "Not yet" puts the offer
 away until the next place. The owner did not pick the six hours.
+
+**Se6. A search in Settings.** 2026-12-26. The owner asked to "go into
+settings and just search what you're looking for and it'll come up", and was
+told it would filter names and descriptions as you type. There is no index to
+keep: every part is loaded and only hidden (Se1), so the search reads the names
+and the sentences off the page itself, and a new part or setting is found with
+no more work. What is typed in a box is never read. Where a player's word is
+not on the page ("font", "API key", "temperature", which shows after a press),
+a part can carry other names, in `ALSO_CALLED` in
+`src/web/screens/settingsOrder.ts`. My choices: every word typed has to be
+found, except small ones like "how" and "the"; a name comes before a
+description; what is found takes the place of the list of parts and stays there
+while a part is open; pressing one puts the keyboard on the setting and draws a
+line round it for a moment. Not built: forgiving a misspelt word, and finding a
+single switch inside "The AI's own switches" or "The prompts" before those are
+opened (the part itself is found).
 
 ## The look-over
 

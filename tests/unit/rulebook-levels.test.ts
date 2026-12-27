@@ -635,8 +635,8 @@ describe("experience in a story, and a world's species, on the app's side", () =
 
   it("counts each opponent who is down once, by the rule book's number for them, shared with those who fought beside you", async () => {
     const storyId = await ready();
-    const nine = personId(t.world, "Nine Coins");
-    t.play.setCast(t.world, storyId, { personId: nine, present: true, state: "" });
+    const sarah = personId(t.world, "Sarah");
+    t.play.setCast(t.world, storyId, { personId: sarah, present: true, state: "" });
     const bandits = bring(storyId, [{ id: "creature:bandit", count: 2 }]);
     fightDo(
       t.world,
@@ -645,7 +645,7 @@ describe("experience in a story, and a world's species, on the app's side", () =
         do: "start",
         fighters: [
           { personId: sam(), side: "with", surprised: false },
-          { personId: nine, side: "with", surprised: false },
+          { personId: sarah, side: "with", surprised: false },
           ...bandits.map((b) => ({ personId: b.id, side: "against", surprised: false })),
         ],
       },
@@ -675,14 +675,14 @@ describe("experience in a story, and a world's species, on the app's side", () =
 
   it("an opponent with no Challenge Rating is listed and worth what you type", async () => {
     const storyId = await ready();
-    const nine = personId(t.world, "Nine Coins");
-    t.play.setCast(t.world, storyId, { personId: nine, present: true, state: "" });
-    setSheet(t.world, nine, sheetFromClass(cls("Rogue"), 1, null, null, { full: true }).sheet);
-    fightDo(t.world, storyId, { do: "start", fighters: [{ personId: sam(), side: "with", surprised: false }, { personId: nine, side: "against", surprised: false }] }, { writing: false });
-    changeHitPoints(t.world, storyId, { personId: nine, action: "damage", amount: 99, kind: "Slashing", knockOut: true }, { writing: false });
-    expect(experienceView(t.world, storyId)!.foes).toEqual([{ personId: nine, name: "Nine Coins", xp: null }]);
+    const sarah = personId(t.world, "Sarah");
+    t.play.setCast(t.world, storyId, { personId: sarah, present: true, state: "" });
+    setSheet(t.world, sarah, sheetFromClass(cls("Rogue"), 1, null, null, { full: true }).sheet);
+    fightDo(t.world, storyId, { do: "start", fighters: [{ personId: sam(), side: "with", surprised: false }, { personId: sarah, side: "against", surprised: false }] }, { writing: false });
+    changeHitPoints(t.world, storyId, { personId: sarah, action: "damage", amount: 99, kind: "Slashing", knockOut: true }, { writing: false });
+    expect(experienceView(t.world, storyId)!.foes).toEqual([{ personId: sarah, name: "Sarah", xp: null }]);
     expect(() => addExperience(t.world, storyId, { fight: true })).toThrow(/Type what they were worth/);
-    addExperience(t.world, storyId, { amount: 50, why: "Nine Coins" });
+    addExperience(t.world, storyId, { amount: 50, why: "Sarah" });
     expect(sheetOf(t.world, sam()).experience).toBe(50);
   });
 

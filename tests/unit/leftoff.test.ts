@@ -51,7 +51,7 @@ describe("where you left off", () => {
     const storyId = await startStory(t);
     await say(storyId, "I hang up my coat.");
     const first = state(storyId).scene;
-    t.play.endScene(t.world, storyId, { scene: { place: "The back garden", storyTime: "2026-03-03T21:00", weather: "Rain" }, castIds: [personId(t.world, "Nine Coins")] });
+    t.play.endScene(t.world, storyId, { scene: { place: "The back garden", storyTime: "2026-03-03T21:00", weather: "Rain" }, castIds: [personId(t.world, "Sarah")] });
     await t.play.settled(t.world, storyId);
 
     // A finished scene with no account yet says nothing rather than something half true.

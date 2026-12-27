@@ -1226,7 +1226,7 @@ export function SheetForm({
             </div>
             <FromArmor dexterity={numberOf(scores.dex)} onUse={(n) => setAc(String(n))} />
             <SheetAttacks attacks={attacks} onChange={setAttacks} sheet={typedSheet()} />
-            <SheetCasting casting={casting} onChange={setCasting} />
+            <SheetCasting casting={casting} cls={madeFrom.cls?.name} onChange={setCasting} />
             <details className="sheet-damage" data-sheet-damage>
               <summary>
                 <span className="field-label">Damage they shrug off, or that hurts them more</span>

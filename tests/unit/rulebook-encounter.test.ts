@@ -411,12 +411,12 @@ describe("opponents brought into a story", () => {
 
   it("keeps a Challenge Rating given by hand, and refuses one the book does not use", async () => {
     await ready();
-    const nine = personId(t.world, "Nine Coins");
-    const saved = setSheet(t.world, nine, { challenge: { rating: "3", xp: 700 } });
+    const sarah = personId(t.world, "Sarah");
+    const saved = setSheet(t.world, sarah, { challenge: { rating: "3", xp: 700 } });
     expect(saved.challenge).toEqual({ rating: "3", xp: 700 });
-    expect(listSheets(t.world)[nine]!.challenge).toEqual({ rating: "3", xp: 700 });
-    expect(() => setSheet(t.world, nine, { challenge: { rating: "2.5", xp: 700 } })).toThrow(/A Challenge Rating is 0, 1\/8, 1\/4, 1\/2 or a whole number from 1 to 30/);
+    expect(listSheets(t.world)[sarah]!.challenge).toEqual({ rating: "3", xp: 700 });
+    expect(() => setSheet(t.world, sarah, { challenge: { rating: "2.5", xp: 700 } })).toThrow(/A Challenge Rating is 0, 1\/8, 1\/4, 1\/2 or a whole number from 1 to 30/);
     // A sheet with none keeps none.
-    expect(setSheet(t.world, nine, {}).challenge).toBeUndefined();
+    expect(setSheet(t.world, sarah, {}).challenge).toBeUndefined();
   });
 });

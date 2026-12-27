@@ -21,7 +21,7 @@ describe("how it came to be so", () => {
     t = makeTestApp();
     t.connect({});
     standinHeard.length = 0;
-    a = await startStory(t, ["Nine Coins", "Walter Brask"]);
+    a = await startStory(t, ["Sarah", "Walter Brask"]);
   });
   afterEach(() => t.cleanup());
 
@@ -81,12 +81,12 @@ describe("how it came to be so", () => {
     const walter = id("Walter Brask");
     await say("Walter now wears a wet oilskin.");
     // The same evening: the look goes along, and going along is no step.
-    t.play.endScene(t.world, a, { scene: { place: "The end of the row", storyTime: "2026-03-03T22:00", weather: "" }, castIds: [id("Nine Coins"), walter] });
+    t.play.endScene(t.world, a, { scene: { place: "The end of the row", storyTime: "2026-03-03T22:00", weather: "" }, castIds: [id("Sarah"), walter] });
     await t.play.settled(t.world, a);
     expect(line("Walter Brask", "look").map((s) => `${s.scene}: ${s.text}`)).toEqual(["1: Wears a wet oilskin."]);
     // Fixed by hand, then a new day: the look is not carried, so nothing holds the next reading back.
     t.play.setTrackLock(t.world, a, { what: "look", personId: walter, locked: true });
-    t.play.endScene(t.world, a, { scene: { place: "The kitchen at home", storyTime: "2026-03-04T08:00", weather: "" }, castIds: [id("Nine Coins"), walter] });
+    t.play.endScene(t.world, a, { scene: { place: "The kitchen at home", storyTime: "2026-03-04T08:00", weather: "" }, castIds: [id("Sarah"), walter] });
     await t.play.settled(t.world, a);
     await say("Walter now wears a dry jersey.");
     expect(line("Walter Brask", "look").map((s) => `${s.scene}: ${s.text}`)).toEqual(["3: Wears a dry jersey.", "1: Wears a wet oilskin."]);

@@ -340,7 +340,7 @@ async function say(storyId: number, text: string, opts: { unprepared?: boolean }
 }
 
 async function nextScene(storyId: number, place: string, storyTime: string): Promise<void> {
-  t.play.endScene(t.world, storyId, { scene: { place, storyTime, weather: "" }, castIds: [personId(t.world, "Nine Coins")] });
+  t.play.endScene(t.world, storyId, { scene: { place, storyTime, weather: "" }, castIds: [personId(t.world, "Sarah")] });
   await t.play.settled(t.world, storyId);
 }
 

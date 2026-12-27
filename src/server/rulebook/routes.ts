@@ -6,6 +6,7 @@
 //   GET /api/rulebook                 what the book is, its credit line and its chapters
 //   GET /api/rulebook/search?q=...    look something up (kind= and limit= narrow it)
 //   GET /api/rulebook/entries?kind=   every spell, creature, magic item ... of one kind
+//   GET /api/rulebook/spells          every spell, each with the start of what the book says it does
 //   GET /api/rulebook/entry?id=       one of them, with its text
 //   GET /api/rulebook/section?id=     one heading of the book, with what is under it
 //
@@ -40,7 +41,7 @@ import type { RuleKind } from "../../shared/rulebook.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import type { Worlds } from "../db/worlds.ts";
 import { UserError, type Play } from "../play.ts";
-import { RULE_KINDS, srd, type Rulebook } from "./library.ts";
+import { RULE_KINDS, spellsListed, srd, type Rulebook } from "./library.ts";
 import { attackWith } from "./attack.ts";
 import { castSpell } from "./cast.ts";
 import { fightDo } from "./fight.ts";
@@ -87,6 +88,8 @@ export function addRulebookRoutes(hono: Hono, deps?: RulebookDeps): void {
     if (!kind || kind === "section") throw new UserError(`Say which kind: ${RULE_KINDS.join(", ")}.`);
     return c.json(book().ofKind(kind));
   });
+
+  hono.get("/api/rulebook/spells", (c) => c.json(spellsListed(book())));
 
   hono.get("/api/rulebook/entry", (c) => {
     const view = book().entry(c.req.query("id") ?? "");

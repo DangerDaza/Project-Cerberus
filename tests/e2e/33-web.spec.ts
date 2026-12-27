@@ -12,7 +12,7 @@ async function village(request: APIRequestContext, worldId: string): Promise<voi
   };
   await add("Bram Roe", "Bram Roe works for Edda Roe. Bram Roe belongs to the Lantern Guild.");
   await add("Edda Roe", "Edda Roe is Bram Roe's sister. Edda Roe leads the Lantern Guild. Edda Roe wields a rusty mace.");
-  await add("Old Tam", "Old Tam is a friend of Bram Roe. Old Tam lives at the Lantern House. Old Tam is an enemy of Nine Coins.");
+  await add("Old Tam", "Old Tam is a friend of Bram Roe. Old Tam lives at the Lantern House. Old Tam is an enemy of Sarah.");
   await json<{ places: Place[] }>(await request.post(`/api/worlds/${worldId}/places`, { data: { name: "The Lantern House", area: "", description: "A guild's old house." } }));
 }
 

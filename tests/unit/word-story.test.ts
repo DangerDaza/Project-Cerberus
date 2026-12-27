@@ -13,7 +13,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { STARTER_WORLD } from "../../src/server/db/starter.ts";
+import { STARTERS } from "../../src/server/db/starter.ts";
 import { HAPPENING, type HappeningBody } from "../../src/server/rules/happenings.ts";
 import { seated, type Judge } from "../../src/server/tools/judges.ts";
 import { statedIn } from "../../src/server/tools/loretest.ts";
@@ -89,8 +89,8 @@ describe("the story, as written", () => {
 
   it("is about nobody from a shipped world or another test story", () => {
     const names = [...script.people.map((p) => p.name), "Hexley", "Stanmoor"];
-    const shipped = JSON.stringify(STARTER_WORLD);
-    for (const name of names) expect(shipped, `${name} in the starter world`).not.toContain(name);
+    const shipped = JSON.stringify(STARTERS);
+    for (const name of names) expect(shipped, `${name} in a starter world`).not.toContain(name);
     const dir = new URL("../fixtures/", import.meta.url);
     for (const file of readdirSync(dir).filter((f) => f.endsWith(".json") && f !== "word-story.json")) {
       const text = readFileSync(new URL(file, dir), "utf8");

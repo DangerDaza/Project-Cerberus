@@ -19,13 +19,13 @@
      "sampleLines": "",
      "want": "",
      "refuses": "",
-     "notes": "Works shifts at the distribution depot on the ring road. A light sleeper. Lives at number 9 with Nine Coins.",
+     "notes": "Works shifts at the distribution depot on the ring road. A light sleeper. Lives at number 9 with Sarah.",
      "privateNotes": "",
      "picture": ""
     },
     {
      "id": 2,
-     "name": "Nine Coins",
+     "name": "Sarah",
      "role": "cast",
      "summary": "Your partner. Lives with you at number 9.",
      "look": "",
@@ -131,9 +131,9 @@
      "weather": "Rain"
     },
     "castNames": [
-     "Nine Coins"
+     "Sarah"
     ],
-    "opening": "Sam gets home from a late shift. Nine Coins is cooking. For the first night in weeks, Brask's dog is not barking."
+    "opening": "Sam gets home from a late shift. Sarah is cooking. For the first night in weeks, Brask's dog is not barking."
    },
    "kept": null
   },
@@ -202,13 +202,13 @@
      "sampleLines": "",
      "want": "",
      "refuses": "",
-     "notes": "Works shifts at the distribution depot on the ring road. A light sleeper. Lives at number 9 with Nine Coins.",
+     "notes": "Works shifts at the distribution depot on the ring road. A light sleeper. Lives at number 9 with Sarah.",
      "privateNotes": "",
      "picture": ""
     },
     {
      "id": 2,
-     "name": "Nine Coins",
+     "name": "Sarah",
      "role": "cast",
      "summary": "Your partner. Lives with you at number 9.",
      "look": "",
@@ -314,7 +314,7 @@
      "sceneId": 1,
      "role": "narrator",
      "kind": null,
-     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home holds still for a moment, the way a room does when someone has just stopped talking.\n\n[Nine Coins] \"I'm only a script, so I can't answer what you just did. A real narrator would.\"\n\nNothing else happens, because nobody is here to imagine it.",
+     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home holds still for a moment, the way a room does when someone has just stopped talking.\n\n[Sarah] \"I'm only a script, so I can't answer what you just did. A real narrator would.\"\n\nNothing else happens, because nobody is here to imagine it.",
      "note": "",
      "dice": null,
      "sceneStart": null,
@@ -361,7 +361,7 @@
      "sceneId": 1,
      "role": "narrator",
      "kind": null,
-     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home smells faintly of rain that has not arrived yet.\n\n[Nine Coins] \"Last line of the script. After this I start again from the top.\"\n\nNothing else happens, because nobody is here to imagine it.",
+     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home smells faintly of rain that has not arrived yet.\n\n[Sarah] \"Last line of the script. After this I start again from the top.\"\n\nNothing else happens, because nobody is here to imagine it.",
      "note": "",
      "dice": null,
      "sceneStart": null,
@@ -394,7 +394,7 @@
      "sceneId": 1,
      "role": "player",
      "kind": null,
-     "text": "I ring the bell. Sam owes Nine Coins ten pounds.",
+     "text": "I ring the bell. Sam owes Sarah ten pounds.",
      "note": "",
      "dice": null,
      "sceneStart": null,
@@ -408,7 +408,7 @@
      "sceneId": 1,
      "role": "narrator",
      "kind": null,
-     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home is quiet enough that the clock can be heard from the next room.\n\n[Nine Coins] \"If you can read this under my name, the speaker tags are working.\"\n\nNothing else happens, because nobody is here to imagine it.",
+     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home is quiet enough that the clock can be heard from the next room.\n\n[Sarah] \"If you can read this under my name, the speaker tags are working.\"\n\nNothing else happens, because nobody is here to imagine it.",
      "note": "",
      "dice": null,
      "sceneStart": null,
@@ -455,7 +455,7 @@
      "sceneId": 1,
      "role": "narrator",
      "kind": null,
-     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home holds still for a moment, the way a room does when someone has just stopped talking.\n\n[Nine Coins] \"I'm only a script, so I can't answer what you just did. A real narrator would.\"\n\nNothing else happens, because nobody is here to imagine it.",
+     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home holds still for a moment, the way a room does when someone has just stopped talking.\n\n[Sarah] \"I'm only a script, so I can't answer what you just did. A real narrator would.\"\n\nNothing else happens, because nobody is here to imagine it.",
      "note": "",
      "dice": null,
      "sceneStart": null,
@@ -520,7 +520,7 @@
      "sceneId": 3,
      "role": "narrator",
      "kind": null,
-     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home has not changed, though something in it feels as if it has been moved an inch.\n\n[Nine Coins] \"That's line two of four. Try Another version and you'll get a different one.\"\n\nNothing else happens, because nobody is here to imagine it.\n\nWord reaches you: The low wall at the turning circle has been knocked flat.",
+     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home has not changed, though something in it feels as if it has been moved an inch.\n\n[Sarah] \"That's line two of four. Try Another version and you'll get a different one.\"\n\nNothing else happens, because nobody is here to imagine it.\n\nWord reaches you: The low wall at the turning circle has been knocked flat.",
      "note": "",
      "dice": null,
      "sceneStart": null,
@@ -725,7 +725,7 @@
      },
      {
       "personId": 2,
-      "name": "Nine Coins",
+      "name": "Sarah",
       "present": true,
       "player": false,
       "lines": {},
@@ -838,10 +838,10 @@
     },
     {
      "id": 5,
-     "text": "Sam owes Nine Coins ten pounds.",
+     "text": "Sam owes Sarah ten pounds.",
      "about": [
       "Sam Calloway",
-      "Nine Coins"
+      "Sarah"
      ],
      "foundBy": [],
      "aboutIds": [
@@ -868,7 +868,7 @@
       "sceneSeq": 1,
       "messageId": 7,
       "turnId": 4,
-      "quote": "Sam owes Nine Coins ten pounds."
+      "quote": "Sam owes Sarah ten pounds."
      },
      "createdAt": "2026-12-26T22:32:28.958Z"
     },
@@ -946,7 +946,7 @@
      "sceneSeq": 1,
      "place": "The kitchen at home",
      "storyTime": "2026-03-03T19:40",
-     "text": "(Stand-in account: scripted text, no AI.) The player wrote: The well in the yard is forty feet deep. I ring the bell. Sam owes Nine Coins ten pounds. The clock in the hall runs ten minutes fast.",
+     "text": "(Stand-in account: scripted text, no AI.) The player wrote: The well in the yard is forty feet deep. I ring the bell. Sam owes Sarah ten pounds. The clock in the hall runs ten minutes fast.",
      "edited": false,
      "status": "ready",
      "failure": null
@@ -963,13 +963,13 @@
      "sampleLines": "",
      "want": "",
      "refuses": "",
-     "notes": "Works shifts at the distribution depot on the ring road. A light sleeper. Lives at number 9 with Nine Coins.",
+     "notes": "Works shifts at the distribution depot on the ring road. A light sleeper. Lives at number 9 with Sarah.",
      "privateNotes": "",
      "picture": ""
     },
     {
      "id": 2,
-     "name": "Nine Coins",
+     "name": "Sarah",
      "role": "cast",
      "summary": "Your partner. Lives with you at number 9.",
      "look": "",
@@ -1053,13 +1053,13 @@
      "sampleLines": "",
      "want": "",
      "refuses": "",
-     "notes": "Works shifts at the distribution depot on the ring road. A light sleeper. Lives at number 9 with Nine Coins.",
+     "notes": "Works shifts at the distribution depot on the ring road. A light sleeper. Lives at number 9 with Sarah.",
      "privateNotes": "",
      "picture": ""
     },
     {
      "id": 2,
-     "name": "Nine Coins",
+     "name": "Sarah",
      "role": "cast",
      "summary": "Your partner. Lives with you at number 9.",
      "look": "",
@@ -1118,7 +1118,7 @@
     {
      "id": 5,
      "kind": "debt",
-     "text": "Sam owes Nine Coins ten pounds.",
+     "text": "Sam owes Sarah ten pounds.",
      "aboutIds": [
       1,
       2
@@ -1128,8 +1128,8 @@
      "notes": [
       {
        "factId": 5,
-       "text": "Sam owes Nine Coins ten pounds.",
-       "quote": "Sam owes Nine Coins ten pounds.",
+       "text": "Sam owes Sarah ten pounds.",
+       "quote": "Sam owes Sarah ten pounds.",
        "sceneSeq": 1,
        "since": "2026-03-03T19:40",
        "stands": true
@@ -1394,7 +1394,7 @@
      },
      {
       "personId": 2,
-      "name": "Nine Coins",
+      "name": "Sarah",
       "present": true,
       "player": false,
       "lines": {},
@@ -1486,7 +1486,7 @@
     },
     {
      "id": 2,
-     "name": "Nine Coins",
+     "name": "Sarah",
      "about": "",
      "enabled": true,
      "links": [
@@ -1529,7 +1529,7 @@
     },
     {
      "id": 2,
-     "name": "Nine Coins",
+     "name": "Sarah",
      "role": "cast"
     },
     {
@@ -1569,7 +1569,7 @@
       "how": "key",
       "tokens": 9,
       "title": "Her coins",
-      "bookName": "Nine Coins"
+      "bookName": "Sarah"
      }
     ],
     "tokens": 9

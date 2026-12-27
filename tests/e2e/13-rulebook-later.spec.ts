@@ -28,7 +28,7 @@ test("the Cast panel waits with a saving throw that comes later, and Check knows
       },
     }),
   );
-  await json(await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, { data: { vitals: { ...vitals, hpMax: 40, deathSaves: true } } }));
+  await json(await request.put(`/api/worlds/${worldId}/people/${id("Sarah")}/sheet`, { data: { vitals: { ...vitals, hpMax: 40, deathSaves: true } } }));
   await page.reload();
   await finished(page);
 
@@ -55,12 +55,12 @@ test("the Cast panel waits with a saving throw that comes later, and Check knows
   await form.getByRole("button", { name: "Close" }).click();
 
   // Someone lying unconscious fails a Dexterity saving throw, and the panel says so before the button is pressed.
-  await json(await request.post(`/api/worlds/${worldId}/stories/${storyId}/book/hp`, { data: { personId: id("Nine Coins"), action: "damage", amount: 40 } }));
+  await json(await request.post(`/api/worlds/${worldId}/stories/${storyId}/book/hp`, { data: { personId: id("Sarah"), action: "damage", amount: 40 } }));
   await page.reload();
   await finished(page);
   await page.getByRole("button", { name: "Check", exact: true }).click();
   const check = page.getByRole("form", { name: "Roll a check" });
-  await field(check, "Who rolls").selectOption({ label: "Nine Coins" });
+  await field(check, "Who rolls").selectOption({ label: "Sarah" });
   await field(check, "What kind of roll").selectOption("save");
   await field(check, "Ability").selectOption("dex");
   await expect(check.locator("[data-check-plan]")).toContainText("No roll");

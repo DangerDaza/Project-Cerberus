@@ -80,11 +80,11 @@ test("a card's JSON file comes in without a picture, a second of the same name i
   await chooser(page).setInputFiles({ name: "plain.png", mimeType: "image/png", buffer: PICTURE });
   await expect(page.getByRole("alert")).toContainText("carries no character card");
 
-  await chooser(page).setInputFiles({ name: "nine.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ name: "Nine Coins", description: "Another of the name.", first_mes: "" })) });
+  await chooser(page).setInputFiles({ name: "nine.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ name: "Sarah", description: "Another of the name.", first_mes: "" })) });
   const form = page.getByRole("dialog", { name: "A new person" });
-  await expect(form.getByLabel("Name", { exact: true })).toHaveValue("Nine Coins");
+  await expect(form.getByLabel("Name", { exact: true })).toHaveValue("Sarah");
   await expect(form.locator(".face")).toHaveAttribute("data-face", "letter");
-  await expect(form.locator("[data-card-said]")).toContainText("already has someone called Nine Coins");
+  await expect(form.locator("[data-card-said]")).toContainText("already has someone called Sarah");
   await form.getByRole("button", { name: "Cancel" }).click();
   await expect(form).toBeHidden();
 });

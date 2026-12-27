@@ -263,7 +263,7 @@ describe("every address that answers a read", () => {
       followsStoryId: a,
       scenes: [{ place: "The end of the row", castIds: [id("Dawn Reyes")], turns: 2, moments: [{ turn: 2, does: "Callum scratches his name into the bus shelter where nobody is looking." }] }],
     });
-    t.play.endScene(t.world, a, { scene: { place: "The kitchen at home", storyTime: "2026-03-04T08:00", weather: "" }, castIds: [id("Nine Coins")] });
+    t.play.endScene(t.world, a, { scene: { place: "The kitchen at home", storyTime: "2026-03-04T08:00", weather: "" }, castIds: [id("Sarah")] });
     await t.play.settled(t.world, a);
     await t.play.second.settled(t.world);
     expect(t.world.getStory(b)).toMatchObject({ sealed: 1 });
@@ -295,7 +295,7 @@ describe("every address that answers a read", () => {
       followsStoryId: a,
       scenes: [{ place: "The end of the row", castIds: [id("Dawn Reyes")], turns: 2, moments: [{ turn: 2, does: "Callum scratches his name into the bus shelter where nobody is looking." }] }],
     });
-    t.play.endScene(t.world, a, { scene: { place: "The kitchen at home", storyTime: "2026-03-04T08:00", weather: "" }, castIds: [id("Nine Coins")] });
+    t.play.endScene(t.world, a, { scene: { place: "The kitchen at home", storyTime: "2026-03-04T08:00", weather: "" }, castIds: [id("Sarah")] });
     await t.play.settled(t.world, a);
     await t.play.second.settled(t.world);
     await t.play.settled(t.world, b);

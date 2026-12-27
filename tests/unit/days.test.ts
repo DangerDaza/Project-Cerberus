@@ -173,7 +173,7 @@ describe("whether the record says someone is dead", () => {
 
 const SHOP = "Hollin's corner shop";
 const KITCHEN = "The kitchen at home";
-const NINE = "Nine Coins";
+const NINE = "Sarah";
 
 let t: TestApp;
 let a: number;
@@ -182,7 +182,7 @@ beforeEach(async () => {
   t.connect({});
   setDays(t.app, true);
   standinHeard.length = 0;
-  // Sam Calloway, in the kitchen at home with Nine Coins, on a Tuesday evening.
+  // Sam Calloway, in the kitchen at home with Sarah, on a Tuesday evening.
   a = await startStory(t);
 });
 afterEach(() => t.cleanup());
@@ -236,21 +236,21 @@ describe("what the narrator is told", () => {
   it("says who of those present is where they would be, and until when", () => {
     day(NINE, [EVERY_DAY, "18:00", "23:00", KITCHEN, "going through the post"]);
     move(KITCHEN, `${TUESDAY}19:40`);
-    expect(told()).toBe("- Nine Coins is where their day has them: going through the post, until 11:00 pm.");
+    expect(told()).toBe("- Sarah is where their day has them: going through the post, until 11:00 pm.");
   });
 
   it("says who ought to be somewhere else", () => {
     day(NINE, [EVERY_DAY, "18:00", "23:00", SHOP, "minding the till"]);
     move(KITCHEN, `${TUESDAY}19:40`);
-    expect(told()).toBe(`- Nine Coins is here, and their day has them somewhere else: ${SHOP}, minding the till, until 11:00 pm.`);
+    expect(told()).toBe(`- Sarah is here, and their day has them somewhere else: ${SHOP}, minding the till, until 11:00 pm.`);
   });
 
   it("says who is about to be taken away, and only then", () => {
     day(NINE, [EVERY_DAY, "18:00", "20:00", KITCHEN], [EVERY_DAY, "20:00", "23:00", SHOP, "minding the till"]);
     move(KITCHEN, `${TUESDAY}19:10`);
-    expect(told()).toBe("- Nine Coins is where their day has them, until 8:00 pm.");
+    expect(told()).toBe("- Sarah is where their day has them, until 8:00 pm.");
     move(KITCHEN, `${TUESDAY}19:20`);
-    expect(told()).toBe(`- Nine Coins is where their day has them, until 8:00 pm.\n- From 8:00 pm, which is soon, their day has Nine Coins somewhere else: ${SHOP}, minding the till.`);
+    expect(told()).toBe(`- Sarah is where their day has them, until 8:00 pm.\n- From 8:00 pm, which is soon, their day has Sarah somewhere else: ${SHOP}, minding the till.`);
   });
 
   it("says who would be about the place and is not in the scene", () => {
@@ -571,7 +571,7 @@ describe("days written by an AI", () => {
     const sent = standinHeard.at(-1)!;
     expect(sent.job).toBe("The rules for writing someone's day");
     expect(sent.all).toContain("## Old Ferris");
-    expect(sent.all).toContain("- Nine Coins: Every day, 6:00 pm to 11:00 pm, The kitchen at home, going through the post");
+    expect(sent.all).toContain("- Sarah: Every day, 6:00 pm to 11:00 pm, The kitchen at home, going through the post");
     expect(sent.all).not.toContain("KEEP OUT");
     expect(res.json.drafts.map((d) => d.name).sort()).toEqual(["Old Ferris", "Sam Calloway"]);
     // The line with no hour in it was left out, and the place is spelled as the world has it.

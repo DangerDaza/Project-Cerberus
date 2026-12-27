@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { ensureConnected, json, openStory, say } from "./helpers.ts";
+import { ensureConnected, json, newStreet, openStory, say } from "./helpers.ts";
 
 const dialog = (page: Page) => page.getByRole("dialog");
 const deleted = (page: Page, what: "stories" | "people" | "places" | "worlds") => page.getByRole("region", { name: `Deleted ${what}` });
@@ -56,7 +56,7 @@ test("a person is deleted after a warning, leaves the scene, and comes back into
     );
     return state.cast.filter((c) => c.present).map((c) => state.people.find((p) => p.id === c.personId)?.name ?? "?");
   };
-  expect(await scene()).toContain("Nine Coins");
+  expect(await scene()).toContain("Sarah");
 
   await page.goto(`/#/world/${story.worldId}/people`);
 
@@ -68,14 +68,14 @@ test("a person is deleted after a warning, leaves the scene, and comes back into
   await dialog(page).getByRole("button", { name: "Keep it" }).click();
   await expect(page.getByRole("button", { name: /^Sam Calloway/ })).toBeVisible();
 
-  await page.getByRole("button", { name: /^Nine Coins/ }).click();
+  await page.getByRole("button", { name: /^Sarah/ }).click();
   await dialog(page).getByRole("button", { name: "Delete this person" }).click();
-  await expect(dialog(page).getByRole("heading", { name: "Delete Nine Coins?" })).toBeVisible();
+  await expect(dialog(page).getByRole("heading", { name: "Delete Sarah?" })).toBeVisible();
   await expect(dialog(page)).toContainText("They are not destroyed");
   await dialog(page).getByRole("button", { name: "Delete this person" }).click();
-  await expect(page.getByRole("button", { name: /^Nine Coins/ })).toHaveCount(0);
-  await expect(deleted(page, "people")).toContainText("Nine Coins");
-  expect(await scene()).not.toContain("Nine Coins");
+  await expect(page.getByRole("button", { name: /^Sarah/ })).toHaveCount(0);
+  await expect(deleted(page, "people")).toContainText("Sarah");
+  expect(await scene()).not.toContain("Sarah");
 
   // The story still opens and plays without them, and the world's other pages still open.
   await page.goto(`/#/world/${story.worldId}/story/${story.storyId}`);
@@ -96,15 +96,15 @@ test("a person is deleted after a warning, leaves the scene, and comes back into
   expect(broken).toEqual([]);
 
   await page.goto(`/#/world/${story.worldId}/people`);
-  await deleted(page, "people").getByRole("button", { name: "Put Nine Coins back" }).click();
-  await expect(page.getByRole("button", { name: /^Nine Coins/ })).toBeVisible();
+  await deleted(page, "people").getByRole("button", { name: "Put Sarah back" }).click();
+  await expect(page.getByRole("button", { name: /^Sarah/ })).toBeVisible();
   await expect(deleted(page, "people")).toHaveCount(0);
-  expect(await scene()).toContain("Nine Coins");
+  expect(await scene()).toContain("Sarah");
 });
 
 test("a place is deleted after a warning and put back", async ({ page, request }) => {
   await ensureConnected(request);
-  const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
+  const world = await newStreet(request);
   const place = world.places[0]!;
   await page.goto(`/#/world/${world.id}/places`);
   await page.getByRole("button", { name: new RegExp(`^${place.name}`) }).click();

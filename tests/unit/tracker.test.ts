@@ -334,7 +334,7 @@ describe("the tracker in a story", () => {
     t = makeTestApp();
     t.connect({});
     standinHeard.length = 0;
-    a = await startStory(t, ["Nine Coins", "Walter Brask"]);
+    a = await startStory(t, ["Sarah", "Walter Brask"]);
   });
   afterEach(() => t.cleanup());
 
@@ -408,7 +408,7 @@ describe("the tracker in a story", () => {
 
   it("lets someone leave and come back", async () => {
     await say("Walter walks out.");
-    expect(present()).toEqual(["Sam Calloway", "Nine Coins"]);
+    expect(present()).toEqual(["Sam Calloway", "Sarah"]);
     expect(now().people.find((p) => p.name === "Walter Brask")).toMatchObject({ present: false, moved: { here: false, quote: "Walter walks out." } });
     await say("Walter walks in.");
     expect(present()).toContain("Walter Brask");
@@ -440,7 +440,7 @@ describe("the tracker in a story", () => {
 
   it("still holds it in a later scene at the same place, and lets go of it when the reply is undone", async () => {
     await say("This place is now front window broken.");
-    t.play.endScene(t.world, a, { scene: { place: "The kitchen at home", storyTime: "2026-03-04T08:00", weather: "" }, castIds: [id("Nine Coins")] });
+    t.play.endScene(t.world, a, { scene: { place: "The kitchen at home", storyTime: "2026-03-04T08:00", weather: "" }, castIds: [id("Sarah")] });
     await t.play.settled(t.world, a);
     expect(now().stands?.text).toBe("front window broken");
     await say("This place is now front window boarded up.");
@@ -726,7 +726,7 @@ describe("the tracker in a story", () => {
   });
 
   it("writes nothing that a query through the open door cannot account for", async () => {
-    await say("An hour passes. Walter walks out. Nine Coins seems calm.");
+    await say("An hour passes. Walter walks out. Sarah seems calm.");
     const kinds = t.world.rules.open.list(TRACK, { storyId: a }).length + t.world.rules.open.list(TRACK_HERE, { storyId: a }).length + t.world.rules.open.list(TRACK_READ, { storyId: a }).length;
     expect(kinds).toBe(t.world.rules.open.listOfStory([TRACK, TRACK_HERE, TRACK_READ], a).length);
     expect(kinds).toBe(5);
@@ -739,7 +739,7 @@ describe("where everyone was last seen", () => {
   beforeEach(async () => {
     t = makeTestApp();
     t.connect({});
-    a = await startStory(t, ["Nine Coins", "Walter Brask"]);
+    a = await startStory(t, ["Sarah", "Walter Brask"]);
   });
   afterEach(() => t.cleanup());
 
@@ -753,7 +753,7 @@ describe("where everyone was last seen", () => {
   it("says where someone still in the scene is, and where someone who left was", async () => {
     await say("20 minutes pass. Walter walks out.");
     await say("We go to Hollin's corner shop. An hour passes.");
-    expect(seen("Nine Coins")).toMatchObject({ place: "Hollin's corner shop", when: "2026-03-03T21:00", there: true });
+    expect(seen("Sarah")).toMatchObject({ place: "Hollin's corner shop", when: "2026-03-03T21:00", there: true });
     expect(seen("Walter Brask")).toMatchObject({ place: "The kitchen at home", when: "2026-03-03T20:00", there: false, story: "" });
   });
 
@@ -765,10 +765,10 @@ describe("where everyone was last seen", () => {
   it("goes by the newest scene someone was in", async () => {
     await say("Walter is busy with the fuse box.");
     expect(seen("Walter Brask")).toMatchObject({ there: true, doing: "Busy with the fuse box." });
-    t.play.endScene(t.world, a, { scene: { place: "The end of the row", storyTime: "2026-03-04T08:00", weather: "" }, castIds: [id("Nine Coins")] });
+    t.play.endScene(t.world, a, { scene: { place: "The end of the row", storyTime: "2026-03-04T08:00", weather: "" }, castIds: [id("Sarah")] });
     await t.play.settled(t.world, a);
     expect(seen("Walter Brask")).toMatchObject({ place: "The kitchen at home", when: "2026-03-03T19:40", there: false, doing: "" });
-    expect(seen("Nine Coins")).toMatchObject({ place: "The end of the row", there: true });
+    expect(seen("Sarah")).toMatchObject({ place: "The end of the row", there: true });
   });
 
   it("sees people in the other stories of the world, and never in one that is sealed", async () => {
@@ -869,10 +869,10 @@ describe("where everyone was last seen", () => {
     });
     await t.play.settled(t.world, b);
     expect(sceneNow(t.world, b)!.stands?.text).toBe("shutters torn off");
-    expect(lastSeen(t.world, b).get(id("Nine Coins"))?.place).toBe("The end of the row");
+    expect(lastSeen(t.world, b).get(id("Sarah"))?.place).toBe("The end of the row");
     t.world.setDeleted("stories", a, true);
     expect(sceneNow(t.world, b)!.stands).toBeNull();
-    expect(lastSeen(t.world, b).has(id("Nine Coins"))).toBe(false);
+    expect(lastSeen(t.world, b).has(id("Sarah"))).toBe(false);
     t.world.setDeleted("stories", a, false);
     expect(sceneNow(t.world, b)!.stands?.text).toBe("shutters torn off");
   });
@@ -939,7 +939,7 @@ describe("where everyone was last seen", () => {
     await say("Walter walks out.");
     const page = worldNow(t.world, a)!;
     expect(page.here.place).toBe("The kitchen at home");
-    expect(page.here.people.filter((p) => p.present).map((p) => p.name)).toEqual(["Sam Calloway", "Nine Coins"]);
+    expect(page.here.people.filter((p) => p.present).map((p) => p.name)).toEqual(["Sam Calloway", "Sarah"]);
     expect(page.elsewhere.map((s) => s.name)).toEqual(["Walter Brask"]);
     expect(page.unseen.sort()).toEqual(["Callum Reyes", "Dawn Reyes"]);
     expect([...page.near, ...page.far].map((p) => p.name).sort()).toEqual(["Hollin's corner shop", "Number 11, Tallow Row", "Number 9, Tallow Row", "The end of the row"]);
@@ -978,7 +978,7 @@ describe("the tracker among the app's settings", () => {
   });
 
   it("reads by the person's own version of its rules once they have one, and by the default again when it is restored", async () => {
-    const a = await startStory(t, ["Nine Coins"]);
+    const a = await startStory(t, ["Sarah"]);
     expect(lastAsked()).toContain(TRACKER_RULES);
 
     const mine = `${TRACKER_RULES}\n\nA change of season counts as weather.`;
@@ -1010,7 +1010,7 @@ describe("the tracker among the app's settings", () => {
     expect(aiOptions("noteTaker")).toBeUndefined();
 
     // A story still plays, and the tracker still reads, with them set.
-    const a = await startStory(t, ["Nine Coins"]);
+    const a = await startStory(t, ["Sarah"]);
     t.play.send(t.world, a, { text: "An hour passes.", note: "" });
     await t.play.settled(t.world, a);
     expect(sceneNow(t.world, a)!.read.changes.map((c) => c.quote)).toEqual(["An hour passes."]);

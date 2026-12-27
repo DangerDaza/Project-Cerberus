@@ -28,7 +28,7 @@ async function storyWithAFerry(request: APIRequestContext, turns: number): Promi
       const state = await json<PlayState>(await request.get(api));
       await json(
         await request.put(`${api}/messages/${state.lastNarratorId}`, {
-          data: { text: 'The quay is empty.\n\n[Nine Coins] "The *last* ferry\nleft an hour ago. You can’t swim it."' },
+          data: { text: 'The quay is empty.\n\n[Sarah] "The *last* ferry\nleft an hour ago. You can’t swim it."' },
         }),
       );
     }
@@ -83,7 +83,7 @@ test("words typed on Find in the story list every line that has them, and pressi
   await expect(page.getByText("2 lines have it.")).toBeVisible();
   await expect(found(page)).toHaveCount(2);
   await expect(found(page).nth(0)).toContainText("The last ferry left an hour ago.");
-  await expect(found(page).nth(0)).toContainText(/Nine Coins, scene 1, 58 replies back$/);
+  await expect(found(page).nth(0)).toContainText(/Sarah, scene 1, 58 replies back$/);
   await expect(found(page).nth(0).locator("mark")).toHaveText("ferry");
   await expect(found(page).nth(1)).toContainText("Sam asks the ferryman when the last ferry leaves.");
   await expect(found(page).nth(1)).toContainText(/Sam Calloway \(you\), scene 1, 58 replies back, 2 times in this line$/);
@@ -91,7 +91,7 @@ test("words typed on Find in the story list every line that has them, and pressi
   // A private note to the narrator is not part of the story, and neither is a name over someone's words.
   await box(page).fill("lighthouse");
   await expect(page.getByText("No line of this story has that.")).toBeVisible();
-  await box(page).fill("Nine Coins");
+  await box(page).fill("Sarah");
   await expect(page.getByText("No line of this story has that.")).toBeVisible();
 
   // What the stand-in narrator says every time is in every reply. The list says how many and stops at a hundred... here there are fewer.

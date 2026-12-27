@@ -5,7 +5,7 @@
 // can still be changed by hand, and Save is the sheet's own.
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, RuleSectionView, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
+import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { attackWords } from "../../shared/rulebook-attack.ts";
 import { STANDARD_ARRAY, startedFrom } from "../../shared/rulebook-character.ts";
 import {
@@ -28,44 +28,8 @@ import { spellFacts } from "../../shared/rulebook-spells.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice } from "../ui.tsx";
 import { ClassPicks } from "./ClassPicks.tsx";
-import { Blocks, Credit } from "./RulebookPage.tsx";
+import { SpellWords } from "./SpellList.tsx";
 import type { AlwaysSpell } from "../../shared/rulebook-picks.ts";
-
-/** The rule book's own words for one spell, asked for when someone wants to read them, with the credit the book asks for. */
-function SpellWords({ spell, onClose }: { spell: SpellEntry; onClose: () => void }) {
-  const [view, setView] = useState<RuleSectionView | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let gone = false;
-    api
-      .rulebookSection(spell.section)
-      .then((v) => {
-        if (!gone) setView(v);
-      })
-      .catch((err: unknown) => {
-        if (!gone) setError(messageOf(err));
-      });
-    return () => {
-      gone = true;
-    };
-  }, [spell.section]);
-  return (
-    <div className="spell-words rule-text" data-spell-words={spell.name}>
-      <p className="maker-sum">
-        <b>{spell.name}</b>, page {spell.page} of the rule book.
-      </p>
-      {error && <Notice>{error}</Notice>}
-      {!view && !error && <p className="muted">Opening the rule book...</p>}
-      {view && <Blocks blocks={view.section.blocks} />}
-      {view && <Credit />}
-      <div className="row">
-        <Button small onClick={onClose} data-spell-words-close>
-          Close
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 /** "a Fighter", "an Elf". */
 const aOr = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;

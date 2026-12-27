@@ -43,7 +43,7 @@ test("after a reply, what was written down is shown on the Memory page, with the
   await expect(note).toHaveCount(1);
   // Dated by the story's clock, with who knows it, the exact words, and where they were said.
   await expect(note).toContainText("Since Tuesday 3 March 2026, 7:40 pm");
-  await expect(note).toContainText("Known to Sam Calloway, Nine Coins");
+  await expect(note).toContainText("Known to Sam Calloway, Sarah");
   await expect(note.locator(".fact-quote")).toContainText("“Walter Brask keeps a spare key under the blue flowerpot.”");
   await expect(note.getByRole("link", { name: "A quiet night, scene 1" })).toHaveAttribute("href", new RegExp(`#/world/${worldId}/story/\\d+$`));
   expect(worldId).toBeTruthy();
@@ -132,7 +132,7 @@ test("a note you add by hand and pin is given to the narrator", async ({ page, r
   await page.getByRole("button", { name: "What the narrator was sent" }).click();
   const prompt = page.getByRole("dialog");
   await expect(prompt).toContainText("<memory>");
-  // Nine Coins and Sam are in the room; neither is among those who know it.
+  // Sarah and Sam are in the room; neither is among those who know it.
   await expect(prompt).toContainText("- Tallow Row has no street lights at all. (Nobody here knows this.)");
 });
 

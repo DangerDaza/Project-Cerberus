@@ -51,19 +51,19 @@ describe("telling a picture from its first bytes", () => {
 describe("a person's picture", () => {
   it("is not there until one is given", async () => {
     expect(t.world.listPeople().every((p) => p.picture === "")).toBe(true);
-    expect((await get("Nine Coins")).status).toBe(404);
+    expect((await get("Sarah")).status).toBe(404);
   });
 
   it("is saved, listed by its stamp and sent back as the kind its bytes are", async () => {
     // What the sender calls it counts for nothing.
-    const saved = await put("Nine Coins", png(), "text/html");
+    const saved = await put("Sarah", png(), "text/html");
     expect(saved.status).toBe(200);
     const world = (await saved.json()) as World;
-    const stamp = stampOf(world, "Nine Coins");
+    const stamp = stampOf(world, "Sarah");
     expect(stamp).toMatch(/^[0-9a-f]{12}$/);
     expect(stampOf(world, "Walter Brask")).toBe("");
 
-    const res = await get("Nine Coins", `?v=${stamp}`);
+    const res = await get("Sarah", `?v=${stamp}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
@@ -73,34 +73,34 @@ describe("a person's picture", () => {
   });
 
   it("takes a JPEG and a WebP too", async () => {
-    expect((await put("Nine Coins", jpeg())).status).toBe(200);
-    expect((await get("Nine Coins")).headers.get("content-type")).toBe("image/jpeg");
-    expect((await put("Nine Coins", webp())).status).toBe(200);
-    expect((await get("Nine Coins")).headers.get("content-type")).toBe("image/webp");
+    expect((await put("Sarah", jpeg())).status).toBe(200);
+    expect((await get("Sarah")).headers.get("content-type")).toBe("image/jpeg");
+    expect((await put("Sarah", webp())).status).toBe(200);
+    expect((await get("Sarah")).headers.get("content-type")).toBe("image/webp");
   });
 
   it("changes its stamp when the picture changes, and only then", async () => {
-    const first = stampOf((await (await put("Nine Coins", png(1))).json()) as World, "Nine Coins");
-    const same = stampOf((await (await put("Nine Coins", png(1))).json()) as World, "Nine Coins");
-    const other = stampOf((await (await put("Nine Coins", png(2))).json()) as World, "Nine Coins");
+    const first = stampOf((await (await put("Sarah", png(1))).json()) as World, "Sarah");
+    const same = stampOf((await (await put("Sarah", png(1))).json()) as World, "Sarah");
+    const other = stampOf((await (await put("Sarah", png(2))).json()) as World, "Sarah");
     expect(same).toBe(first);
     expect(other).not.toBe(first);
-    expect(new Uint8Array(await (await get("Nine Coins")).arrayBuffer())).toEqual(png(2));
+    expect(new Uint8Array(await (await get("Sarah")).arrayBuffer())).toEqual(png(2));
   });
 
   it("is in what a story is shown, so the screen can draw it beside what is said", async () => {
     t.connect({});
     const storyId = await startStory(t);
-    await put("Nine Coins", png());
+    await put("Sarah", png());
     const res = await api.request(`http://localhost/api/worlds/${t.world.id}/stories/${storyId}`, { headers });
     const state = (await res.json()) as PlayState;
-    expect(state.people.find((p) => p.name === "Nine Coins")!.picture).toMatch(/^[0-9a-f]{12}$/);
+    expect(state.people.find((p) => p.name === "Sarah")!.picture).toMatch(/^[0-9a-f]{12}$/);
     expect(state.people.find((p) => p.name === "Sam Calloway")!.picture).toBe("");
   });
 
   it("is not changed by saving the rest of the person", async () => {
-    await put("Nine Coins", png());
-    const before = t.world.getPerson(personId(t.world, "Nine Coins"))!;
+    await put("Sarah", png());
+    const before = t.world.getPerson(personId(t.world, "Sarah"))!;
     const { id, picture, ...input } = before;
     const res = await api.request(`http://localhost/api/worlds/${t.world.id}/people/${id}`, {
       method: "PUT",
@@ -114,34 +114,34 @@ describe("a person's picture", () => {
   });
 
   it("can be taken away again", async () => {
-    await put("Nine Coins", png());
-    const res = await api.request(`http://localhost${path("Nine Coins")}`, { method: "DELETE", headers });
+    await put("Sarah", png());
+    const res = await api.request(`http://localhost${path("Sarah")}`, { method: "DELETE", headers });
     expect(res.status).toBe(200);
-    expect(stampOf((await res.json()) as World, "Nine Coins")).toBe("");
-    expect((await get("Nine Coins")).status).toBe(404);
+    expect(stampOf((await res.json()) as World, "Sarah")).toBe("");
+    expect((await get("Sarah")).status).toBe(404);
     // Taking away what is not there is no mistake.
-    expect((await api.request(`http://localhost${path("Nine Coins")}`, { method: "DELETE", headers })).status).toBe(200);
+    expect((await api.request(`http://localhost${path("Sarah")}`, { method: "DELETE", headers })).status).toBe(200);
   });
 
   it("refuses a file that is not a picture, in a sentence, and saves nothing", async () => {
     for (const bytes of [text("<!doctype html><script>alert(1)</script>"), text('<svg xmlns="http://www.w3.org/2000/svg"/>'), text("GIF89a"), new Uint8Array(0)]) {
-      const res = await put("Nine Coins", bytes, "image/png");
+      const res = await put("Sarah", bytes, "image/png");
       expect(res.status).toBe(400);
       expect(((await res.json()) as { error: string }).error).toMatch(/not a picture/);
     }
-    expect(t.world.getPerson(personId(t.world, "Nine Coins"))!.picture).toBe("");
+    expect(t.world.getPerson(personId(t.world, "Sarah"))!.picture).toBe("");
   });
 
   it("refuses a picture that is too large", async () => {
     const big = new Uint8Array(PICTURE_MAX_BYTES + 1);
     big.set(png());
-    const res = await put("Nine Coins", big);
+    const res = await put("Sarah", big);
     expect(res.status).toBe(413);
     expect(((await res.json()) as { error: string }).error).toMatch(/too large/);
-    expect(t.world.getPerson(personId(t.world, "Nine Coins"))!.picture).toBe("");
+    expect(t.world.getPerson(personId(t.world, "Sarah"))!.picture).toBe("");
     const justFits = new Uint8Array(PICTURE_MAX_BYTES);
     justFits.set(png());
-    expect((await put("Nine Coins", justFits)).status).toBe(200);
+    expect((await put("Sarah", justFits)).status).toBe(200);
   });
 
   it("says so when there is no such person", async () => {
@@ -157,20 +157,20 @@ describe("a person's picture", () => {
 
 describe("pictures and the world's file", () => {
   it("goes with a backup and comes back with it", async () => {
-    await put("Nine Coins", png(7));
+    await put("Sarah", png(7));
     const restored = t.worlds.restore(t.worlds.backup(t.world.id)!.bytes);
-    const nine = restored.listPeople().find((p) => p.name === "Nine Coins")!;
-    expect(nine.picture).toMatch(/^[0-9a-f]{12}$/);
-    expect(restored.getPicture(nine.id)!.bytes).toEqual(png(7));
+    const sarah = restored.listPeople().find((p) => p.name === "Sarah")!;
+    expect(sarah.picture).toMatch(/^[0-9a-f]{12}$/);
+    expect(restored.getPicture(sarah.id)!.bytes).toEqual(png(7));
   });
 
   it("never sends out what a file made elsewhere calls a picture when it is not one", async () => {
-    const id = personId(t.world, "Nine Coins");
+    const id = personId(t.world, "Sarah");
     t.world.db.put("PersonPicture", id, { mime: "image/png", bytes: toText(text("<!doctype html><script>alert(1)</script>")) });
     t.world.db.set("Person", id, { picture: "feedfacecafe" });
     // The list says there is one, since the file says so. Asking for it finds nothing to show.
     expect(t.world.getPerson(id)!.picture).toBe("feedfacecafe");
-    const res = await get("Nine Coins", "?v=feedfacecafe");
+    const res = await get("Sarah", "?v=feedfacecafe");
     expect(res.status).toBe(404);
     expect(res.headers.get("content-type")).toContain("application/json");
   });
@@ -185,8 +185,8 @@ describe("pictures and the world's file", () => {
 
     const opened = t.worlds.restore(readFileSync(file));
     expect(opened.listPeople().map((p) => p.picture)).toEqual(["", "", "", "", ""]);
-    const nine = opened.listPeople().find((p) => p.name === "Nine Coins")!;
-    expect(opened.setPicture(nine.id, "image/png", png())).toMatch(/^[0-9a-f]{12}$/);
-    expect(opened.getPicture(nine.id)!.bytes).toEqual(png());
+    const sarah = opened.listPeople().find((p) => p.name === "Sarah")!;
+    expect(opened.setPicture(sarah.id, "image/png", png())).toMatch(/^[0-9a-f]{12}$/);
+    expect(opened.getPicture(sarah.id)!.bytes).toEqual(png());
   });
 });

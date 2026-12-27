@@ -21,7 +21,7 @@ import { recordsIn } from "../helpers/held.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const SAM = "Sam Calloway";
-const COINS = "Nine Coins";
+const SARAH = "Sarah";
 
 let t: TestApp;
 beforeEach(() => {
@@ -54,7 +54,7 @@ describe("links read from a reply", () => {
   it("are kept, told to the narrator, and gone with Undo", async () => {
     add("Edda Roe");
     add("Bram Roe");
-    const s = await startStory(t, [COINS, "Edda Roe"]);
+    const s = await startStory(t, [SARAH, "Edda Roe"]);
     await say(s, "Edda Roe is Bram Roe's sister. Edda Roe carries a rusty mace. Bram Roe belongs to the Lantern Guild.");
     expect(lines(s)).toEqual(expect.arrayContaining(["Edda Roe is family of Bram Roe (sister)", "Edda Roe carries rusty mace", "Bram Roe belongs to The Lantern Guild"]));
     await say(s, "Hello again.");
@@ -68,23 +68,23 @@ describe("links read from a reply", () => {
 
   it("end when the story ends them, and an undone ending gives the link back", async () => {
     add("Edda Roe");
-    const s = await startStory(t, [COINS, "Edda Roe"]);
-    await say(s, "Edda Roe is a friend of Nine Coins.");
-    await say(s, "Edda Roe is no longer a friend of Nine Coins.");
+    const s = await startStory(t, [SARAH, "Edda Roe"]);
+    await say(s, "Edda Roe is a friend of Sarah.");
+    await say(s, "Edda Roe is no longer a friend of Sarah.");
     expect(lines(s)).toEqual([]);
     t.play.undo(t.world, s);
-    expect(lines(s)).toEqual(["Edda Roe is a friend of Nine Coins"]);
+    expect(lines(s)).toEqual(["Edda Roe is a friend of Sarah"]);
   });
 
   it("move a thing from hand to hand as the same thing, in every story", async () => {
     add("Edda Roe");
-    const s = await startStory(t, [COINS, "Edda Roe"]);
+    const s = await startStory(t, [SARAH, "Edda Roe"]);
     await say(s, "Edda Roe carries a rusty mace. Sam Calloway wields a mace.");
     expect(whoHas(t.world, "mace").map((b) => b.from.name).sort()).toEqual(["Edda Roe", SAM]);
     expect(whoHas(t.world, "maces").map((b) => b.from.name).sort()).toEqual(["Edda Roe", SAM]);
     const before = whoHas(t.world, "rusty mace")[0]!.to.id;
-    await say(s, "Edda Roe gives the rusty mace to Nine Coins.");
-    expect(whoHas(t.world, "rusty mace").map((b) => [b.from.name, b.to.id])).toEqual([[COINS, before]]);
+    await say(s, "Edda Roe gives the rusty mace to Sarah.");
+    expect(whoHas(t.world, "rusty mace").map((b) => [b.from.name, b.to.id])).toEqual([[SARAH, before]]);
     t.play.undo(t.world, s);
     expect(whoHas(t.world, "rusty mace").map((b) => b.from.name)).toEqual(["Edda Roe"]);
   });
@@ -92,43 +92,43 @@ describe("links read from a reply", () => {
   it("need a quote that is in the reply", async () => {
     t.connect({ model: "stand-in-bad-notes" });
     const s = await startStory(t);
-    await say(s, "Nine Coins carries a mace.");
+    await say(s, "Sarah carries a mace.");
     expect(allBonds(t.world)).toEqual([]);
   });
 
   it("are not asked for when switched off", async () => {
     setLinks(t.app, false);
     const s = await startStory(t);
-    await say(s, "Nine Coins carries a mace.");
+    await say(s, "Sarah carries a mace.");
     expect(allBonds(t.world)).toEqual([]);
     expect(standinHeard.some((h) => h.job === "The rules for keeping links")).toBe(false);
   });
 
   it("reach another story once its clock has come to them", async () => {
     add("Edda Roe");
-    const s = await startStory(t, [COINS, "Edda Roe"]);
-    await nextScene(s, "The end of the row", "2031-05-10 10:00", [id(COINS), id("Edda Roe")]);
-    await say(s, "Edda Roe is a friend of Nine Coins.");
+    const s = await startStory(t, [SARAH, "Edda Roe"]);
+    await nextScene(s, "The end of the row", "2031-05-10 10:00", [id(SARAH), id("Edda Roe")]);
+    await say(s, "Edda Roe is a friend of Sarah.");
     const early = await other({ place: "The end of the row", storyTime: "2031-05-01 10:00" }, [id("Edda Roe")]);
     const late = await other({ place: "The end of the row", storyTime: "2031-06-01 10:00" }, [id("Edda Roe")]);
     expect(lines(early)).toEqual([]);
-    expect(lines(late)).toEqual(["Edda Roe is a friend of Nine Coins"]);
+    expect(lines(late)).toEqual(["Edda Roe is a friend of Sarah"]);
   });
 });
 
 describe("links worked out before play", () => {
   it("come from the open pages, never from a private note or a lore entry kept from people, and one taken away stays away", async () => {
-    add("Edda Roe", { summary: "Edda Roe is Bram Roe's sister.", privateNotes: "Edda Roe is an enemy of Nine Coins." });
+    add("Edda Roe", { summary: "Edda Roe is Bram Roe's sister.", privateNotes: "Edda Roe is an enemy of Sarah." });
     add("Bram Roe", { notes: "Bram Roe carries a hand axe." });
     const lore = loreOf(t.world);
     const book = lore.createBook({ name: "Roes" });
-    lore.createEntry(book.id, { title: "Open", content: "Bram Roe works for Nine Coins." });
-    lore.createEntry(book.id, { title: "Kept", content: "Edda Roe loves Nine Coins.", known: "none" });
+    lore.createEntry(book.id, { title: "Open", content: "Bram Roe works for Sarah." });
+    lore.createEntry(book.id, { title: "Kept", content: "Edda Roe loves Sarah.", known: "none" });
     expect(await workOut(t.app, t.world)).toBe(3);
     const sentences = allBonds(t.world).map(sentenceOf).sort();
-    expect(sentences).toEqual(["Bram Roe carries hand axe", "Bram Roe works for Nine Coins", "Edda Roe is family of Bram Roe (sister)"]);
+    expect(sentences).toEqual(["Bram Roe carries hand axe", "Bram Roe works for Sarah", "Edda Roe is family of Bram Roe (sister)"]);
     const asked = standinHeard.filter((h) => h.job === "The rules for a world's first links").map((h) => h.last).join("\n");
-    expect(asked).not.toContain("enemy of Nine Coins");
+    expect(asked).not.toContain("enemy of Sarah");
     expect(asked).not.toContain("Edda Roe loves");
     removeBond(t.world, allBonds(t.world).find((b) => b.kind === "family")!.key);
     expect(await workOut(t.app, t.world)).toBe(0);
@@ -140,10 +140,10 @@ describe("the way between two people", () => {
   it("is told when someone who is not here joins them", async () => {
     const edda = add("Edda Roe");
     const bram = add("Bram Roe");
-    const s = await startStory(t, [COINS, "Edda Roe"]);
+    const s = await startStory(t, [SARAH, "Edda Roe"]);
     linkByHand(t.world, { type: "TIE", kind: "family", from: edda, to: bram });
-    linkByHand(t.world, { type: "TIE", kind: "enemy", from: bram, to: id(COINS) });
-    expect(linkLines(t.world, s, [id(COINS), edda])).toContain("Bram Roe is an enemy of Nine Coins");
+    linkByHand(t.world, { type: "TIE", kind: "enemy", from: bram, to: id(SARAH) });
+    expect(linkLines(t.world, s, [id(SARAH), edda])).toContain("Bram Roe is an enemy of Sarah");
   });
 });
 
@@ -152,11 +152,11 @@ describe("a death", () => {
     const edda = add("Edda Roe");
     const bram = add("Bram Roe");
     const far = add("Old Tam");
-    const s = await startStory(t, [COINS, "Edda Roe"]);
-    await nextScene(s, "The end of the row", "2031-05-10 10:00", [id(COINS), edda]);
+    const s = await startStory(t, [SARAH, "Edda Roe"]);
+    await nextScene(s, "The end of the row", "2031-05-10 10:00", [id(SARAH), edda]);
     linkByHand(t.world, { type: "TIE", kind: "family", from: bram, to: edda, words: "brother" });
     linkByHand(t.world, { type: "TIE", kind: "friend", from: far, to: edda });
-    linkByHand(t.world, { type: "TIE", kind: "friend", from: bram, to: id(COINS) });
+    linkByHand(t.world, { type: "TIE", kind: "friend", from: bram, to: id(SARAH) });
     return { s, edda, bram, far };
   };
   const avengers = (s: number) => Object.fromEntries(deathViews(t.world, s)[0]!.avengers.map((a) => [a.name, a]));
@@ -169,12 +169,12 @@ describe("a death", () => {
     expect(Object.keys(now).sort()).toEqual(["Bram Roe", "Old Tam"]);
     expect(now["Bram Roe"]).toMatchObject({ heard: false, strength: 3, knowsWho: false });
     expect(now["Old Tam"]!.how).toContain("nobody they know has it to tell");
-    // Nine Coins saw it and is a friend of Bram: a day on, he has it. Tam knows nobody who has.
-    await nextScene(s, "The end of the row", "2031-05-12 10:00", [id(COINS), bram]);
+    // Sarah saw it and is a friend of Bram: a day on, he has it. Tam knows nobody who has.
+    await nextScene(s, "The end of the row", "2031-05-12 10:00", [id(SARAH), bram]);
     const later = avengers(s);
-    expect(later["Bram Roe"]).toMatchObject({ heard: true, knowsWho: true, how: "had it from Nine Coins" });
+    expect(later["Bram Roe"]).toMatchObject({ heard: true, knowsWho: true, how: "had it from Sarah" });
     expect(later["Old Tam"]!.heard).toBe(false);
-    expect(linkLines(t.world, s, [id(COINS), bram])).toContain("Bram Roe (family of Edda Roe (brother)) knows that Edda Roe is dead, and knows it was Sam Calloway");
+    expect(linkLines(t.world, s, [id(SARAH), bram])).toContain("Bram Roe (family of Edda Roe (brother)) knows that Edda Roe is dead, and knows it was Sam Calloway");
     expect(() => revengePlot(t.world, deathViews(t.world, s)[0]!.id, far)).toThrow(/not heard/);
     revengePlot(t.world, deathViews(t.world, s)[0]!.id, bram);
     expect(listPlots(t.world).map((p) => p.title)).toContain("Bram Roe and the death of Edda Roe");
@@ -202,8 +202,8 @@ describe("a death", () => {
 describe("what they lived through", () => {
   it("is remembered by someone met again in another story, and only what they know", async () => {
     const edda = add("Edda Roe");
-    const s = await startStory(t, [COINS, "Edda Roe"]);
-    await nextScene(s, "The end of the row", "2031-05-10 10:00", [id(COINS), edda]);
+    const s = await startStory(t, [SARAH, "Edda Roe"]);
+    await nextScene(s, "The end of the row", "2031-05-10 10:00", [id(SARAH), edda]);
     await say(s, "Sam Calloway pulled Edda Roe out of the burning mill.");
     const b = await other({ place: "The end of the row", storyTime: "2031-06-01 10:00" }, [edda]);
     await say(b, "Good morning.");
@@ -217,8 +217,8 @@ describe("what they lived through", () => {
 
   it("is on a person's and a place's page, across stories, and a sealed story is on neither", async () => {
     const edda = add("Edda Roe");
-    const s = await startStory(t, [COINS, "Edda Roe"]);
-    await nextScene(s, "The end of the row", "2031-05-10 10:00", [id(COINS), edda]);
+    const s = await startStory(t, [SARAH, "Edda Roe"]);
+    await nextScene(s, "The end of the row", "2031-05-10 10:00", [id(SARAH), edda]);
     await say(s, "Edda Roe broke a window at the end of the row.");
     const b = await other({ place: "The end of the row", storyTime: "2031-06-01 10:00" }, [edda]);
     await say(b, "Edda Roe mended the window herself.");
@@ -257,9 +257,9 @@ describe("a backup", () => {
   it("brings every link back, and what was made of them", async () => {
     const edda = add("Edda Roe");
     const bram = add("Bram Roe");
-    const s = await startStory(t, [COINS, "Edda Roe", "Bram Roe"]);
+    const s = await startStory(t, [SARAH, "Edda Roe", "Bram Roe"]);
     linkByHand(t.world, { type: "MEMBER", kind: "member", from: bram, toName: "Lantern Guild" });
-    await say(s, "Edda Roe is Bram Roe's sister. Edda Roe carries a rusty mace. Nine Coins kills Bram Roe.");
+    await say(s, "Edda Roe is Bram Roe's sister. Edda Roe carries a rusty mace. Sarah kills Bram Roe.");
     const back = t.worlds.restore(t.worlds.backup(t.world.id)!.bytes);
     expect(recordsIn(back)).toEqual(recordsIn(t.world));
     expect(allBonds(back).map(sentenceOf)).toEqual(allBonds(t.world).map(sentenceOf));

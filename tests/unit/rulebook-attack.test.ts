@@ -521,17 +521,17 @@ describe("an attack in a story", () => {
     await t.play.settled(t.world, storyId);
   };
   const sam = (): number => personId(t.world, "Sam Calloway");
-  const nine = (): number => personId(t.world, "Nine Coins");
+  const sarah = (): number => personId(t.world, "Sarah");
   const vitals = (hpMax: number, ac: number, more: Record<string, unknown> = {}) => ({ hpMax, ac, speed: 30, initiative: 1, resist: [], immune: [], vulnerable: [], deathSaves: false, ...more });
   /** Sam has a sword and 24 Hit Points behind an Armor Class of 15; the other has a knife and 11 behind 13. */
   const knife: Attack = { name: "Knife", reach: "either", span: "reach 5 ft. or range 20/60 ft.", bonus: 4, damage: [{ count: 1, sides: 4, plus: 2, kind: "Piercing" }], rider: "The wound bleeds." };
   const ready = async (more: Record<string, unknown> = {}): Promise<number> => {
     setSetting(t.world, { mode: "full" });
     setSheet(t.world, sam(), { vitals: vitals(24, 15), attacks: [sword] });
-    setSheet(t.world, nine(), { vitals: vitals(11, 13, more), attacks: [knife] });
+    setSheet(t.world, sarah(), { vitals: vitals(11, 13, more), attacks: [knife] });
     return startStory(t);
   };
-  const strike = (storyId: number, more: Record<string, unknown> = {}) => attackWith(t.world, storyId, { personId: sam(), targetId: nine(), attack: "Longsword", ...more }, { writing: false });
+  const strike = (storyId: number, more: Record<string, unknown> = {}) => attackWith(t.world, storyId, { personId: sam(), targetId: sarah(), attack: "Longsword", ...more }, { writing: false });
   const hpOf = (storyId: number, who: number): Standing => standingIn(t.world, storyId, who).standing;
   const give = (who: number, name: string) => {
     const card = BOOK_CONDITIONS.find((c) => c.name === name.replace(/ \d$/, ""))!;
@@ -563,8 +563,8 @@ describe("an attack in a story", () => {
     expect(roll.attack).toEqual({
       personId: sam(),
       who: "Sam Calloway",
-      targetId: nine(),
-      target: "Nine Coins",
+      targetId: sarah(),
+      target: "Sarah",
       name: "Longsword",
       how: "melee",
       mode: "normal",
@@ -578,10 +578,10 @@ describe("an attack in a story", () => {
       damage: [{ kind: "Slashing", dice: [4], sides: 8, plus: 3, total: 7 }],
       rider: "",
     });
-    expect(roll.book).toMatchObject({ type: "damage", personId: nine(), amount: 7, taken: 7, kind: "Slashing", crit: false, knockOut: false, max: 11, fate: "dies" });
-    expect(hpOf(storyId, nine())).toMatchObject({ hp: 4, state: "up" });
+    expect(roll.book).toMatchObject({ type: "damage", personId: sarah(), amount: 7, taken: 7, kind: "Slashing", crit: false, knockOut: false, max: 11, fate: "dies" });
+    expect(hpOf(storyId, sarah())).toMatchObject({ hp: 4, state: "up" });
     expect(lines(storyId).map((m) => m.text)).toEqual([
-      "Attack roll for Sam Calloway against Nine Coins, with Longsword: d20 rolled 9, plus 5, total 14 against Armor Class 13. It hits. Nine Coins takes Slashing damage: a grave hurt. Nine Coins is now Bloodied: badly hurt.",
+      "Attack roll for Sam Calloway against Sarah, with Longsword: d20 rolled 9, plus 5, total 14 against Armor Class 13. It hits. Sarah takes Slashing damage: a grave hurt. Sarah is now Bloodied: badly hurt.",
     ]);
   });
 
@@ -592,8 +592,8 @@ describe("an attack in a story", () => {
     expect(roll.attack).toMatchObject({ hit: false, damage: [], rider: "" });
     expect(roll).not.toHaveProperty("book");
     expect(bookEvents(t.world, storyId)).toEqual([]);
-    expect(hpOf(storyId, nine())).toEqual(freshStanding(11));
-    expect(lines(storyId).at(-1)!.text).toBe("Attack roll for Sam Calloway against Nine Coins, with Longsword: d20 rolled 7, plus 5, total 12 against Armor Class 13. It misses.");
+    expect(hpOf(storyId, sarah())).toEqual(freshStanding(11));
+    expect(lines(storyId).at(-1)!.text).toBe("Attack roll for Sam Calloway against Sarah, with Longsword: d20 rolled 7, plus 5, total 12 against Armor Class 13. It misses.");
     bookDice.d20 = falls(1);
     expect(strike(storyId).attack).toMatchObject({ hit: false });
     expect(lines(storyId).at(-1)!.text).toMatch(/d20 rolled 1, plus 5, total 6 against Armor Class 13\. A 1 on the die: it misses, whatever the total\.$/);
@@ -605,28 +605,28 @@ describe("an attack in a story", () => {
     const roll = strike(storyId);
     expect(roll.attack).toMatchObject({ hit: true, crit: true, damage: [{ dice: [4, 4], plus: 3, total: 11 }] });
     expect(roll.book).toMatchObject({ crit: true, taken: 11 });
-    expect(hpOf(storyId, nine())).toMatchObject({ hp: 0, state: "dead" });
+    expect(hpOf(storyId, sarah())).toMatchObject({ hp: 0, state: "dead" });
     expect(lines(storyId).at(-1)!.text).toBe(
-      "Attack roll for Sam Calloway against Nine Coins, with Longsword: d20 rolled 20, plus 5, total 25 against Armor Class 13. A 20 on the die: a Critical Hit. Nine Coins takes Slashing damage: a grave hurt, from a Critical Hit. Nine Coins dies.",
+      "Attack roll for Sam Calloway against Sarah, with Longsword: d20 rolled 20, plus 5, total 25 against Armor Class 13. A 20 on the die: a Critical Hit. Sarah takes Slashing damage: a grave hurt, from a Critical Hit. Sarah dies.",
     );
     // The dead are attacked no more, and attack nobody.
-    expect(() => strike(storyId)).toThrow("Nine Coins is dead already.");
-    expect(() => attackWith(t.world, storyId, { personId: nine(), targetId: sam(), attack: "Knife" }, { writing: false })).toThrow("Nine Coins is dead, and attacks nobody.");
+    expect(() => strike(storyId)).toThrow("Sarah is dead already.");
+    expect(() => attackWith(t.world, storyId, { personId: sarah(), targetId: sam(), attack: "Knife" }, { writing: false })).toThrow("Sarah is dead, and attacks nobody.");
   });
 
   it("never lets a blow kill the player's own character unless the world says the dice may", async () => {
     const storyId = await ready();
     bookDice.d20 = falls(20);
     bookDice.die = () => 4;
-    setSheet(t.world, nine(), { vitals: vitals(11, 13), attacks: [{ ...knife, damage: [{ count: 10, sides: 4, plus: 2, kind: "Piercing" }] }] });
+    setSheet(t.world, sarah(), { vitals: vitals(11, 13), attacks: [{ ...knife, damage: [{ count: 10, sides: 4, plus: 2, kind: "Piercing" }] }] });
     // 20 dice of 4 and 2 more: 82, far past twice what Sam has.
-    const roll = attackWith(t.world, storyId, { personId: nine(), targetId: sam(), attack: "Knife" }, { writing: false });
+    const roll = attackWith(t.world, storyId, { personId: sarah(), targetId: sam(), attack: "Knife" }, { writing: false });
     expect(roll.book).toMatchObject({ taken: 82, fate: "spared" });
     expect(hpOf(storyId, sam())).toMatchObject({ hp: 0, state: "stable", spared: true });
     expect(lines(storyId).at(-1)!.text).toMatch(/Sam Calloway is left unconscious at death's door and does not die: down, and no longer dying\.$/);
     t.play.undo(t.world, storyId);
     setSetting(t.world, { ownMayDie: true });
-    attackWith(t.world, storyId, { personId: nine(), targetId: sam(), attack: "Knife" }, { writing: false });
+    attackWith(t.world, storyId, { personId: sarah(), targetId: sam(), attack: "Knife" }, { writing: false });
     expect(hpOf(storyId, sam())).toMatchObject({ state: "dead" });
   });
 
@@ -635,42 +635,42 @@ describe("an attack in a story", () => {
     bookDice.d20 = falls(20);
     const roll = strike(storyId, { knockOut: true });
     expect(roll.book).toMatchObject({ knockOut: true });
-    expect(hpOf(storyId, nine())).toMatchObject({ hp: 1, state: "out" });
-    expect(lines(storyId).at(-1)!.text).toMatch(/Nine Coins is knocked out: unconscious, alive, and not dying\.$/);
+    expect(hpOf(storyId, sarah())).toMatchObject({ hp: 1, state: "out" });
+    expect(lines(storyId).at(-1)!.text).toMatch(/Sarah is knocked out: unconscious, alive, and not dying\.$/);
     t.play.undo(t.world, storyId);
     // Thrown, the same knife kills.
     setSheet(t.world, sam(), { vitals: vitals(24, 15), attacks: [{ ...knife, damage: [{ count: 3, sides: 4, plus: 2, kind: "Piercing" }] }] });
-    const thrown = attackWith(t.world, storyId, { personId: sam(), targetId: nine(), attack: "Knife", how: "ranged", knockOut: true }, { writing: false });
+    const thrown = attackWith(t.world, storyId, { personId: sam(), targetId: sarah(), attack: "Knife", how: "ranged", knockOut: true }, { writing: false });
     expect(thrown.attack).toMatchObject({ how: "ranged", because: ["Only a melee attack can knock someone out: this one cannot."] });
     expect(thrown.book).toMatchObject({ knockOut: false });
-    expect(hpOf(storyId, nine())).toMatchObject({ state: "dead" });
+    expect(hpOf(storyId, sarah())).toMatchObject({ state: "dead" });
   });
 
   it("counts the conditions on both of them, and someone who is down as Unconscious", async () => {
     const storyId = await ready();
     // She has 30 Hit Points here and makes Death Saving Throws, so a blow at 0 does not kill her outright.
-    setSheet(t.world, nine(), { vitals: vitals(30, 13, { deathSaves: true }), attacks: [knife] });
+    setSheet(t.world, sarah(), { vitals: vitals(30, 13, { deathSaves: true }), attacks: [knife] });
     give(sam(), "Poisoned");
     bookDice.d20 = falls(18, 3);
     const worse = strike(storyId);
     expect(worse.attack).toMatchObject({ mode: "disadvantage", dice: [18, 3], hit: false, because: ["Poisoned: Disadvantage on their attacks."] });
     // The narrator's line never names the condition.
     expect(lines(storyId).at(-1)!.text).toBe(
-      "Attack roll for Sam Calloway against Nine Coins, with Longsword: d20 rolled 3 (the lower of 18 and 3), plus 5, total 8 against Armor Class 13. It misses.",
+      "Attack roll for Sam Calloway against Sarah, with Longsword: d20 rolled 3 (the lower of 18 and 3), plus 5, total 8 against Armor Class 13. It misses.",
     );
     // Bring her down by hand: she makes Death Saving Throws, so she lies dying.
-    changeHitPoints(t.world, storyId, { personId: nine(), action: "damage", amount: 30 }, { writing: false });
-    expect(hpOf(storyId, nine())).toMatchObject({ state: "dying" });
+    changeHitPoints(t.world, storyId, { personId: sarah(), action: "damage", amount: 30 }, { writing: false });
+    expect(hpOf(storyId, sarah())).toMatchObject({ state: "dying" });
     // Down, she cannot attack.
-    expect(() => attackWith(t.world, storyId, { personId: nine(), targetId: sam(), attack: "Knife" }, { writing: false })).toThrow("Unconscious: they cannot act, so they cannot attack.");
+    expect(() => attackWith(t.world, storyId, { personId: sarah(), targetId: sam(), attack: "Knife" }, { writing: false })).toThrow("Unconscious: they cannot act, so they cannot attack.");
     // A blow at her from beside her: Advantage for Unconscious and for lying on the ground against Poisoned's Disadvantage, one die, and a hit is a Critical Hit.
     bookDice.d20 = falls(9);
     const blow = strike(storyId);
     expect(blow.attack).toMatchObject({ mode: "normal", dice: [9], hit: true, crit: true });
     expect(blow.attack!.because).toContain("The target is Unconscious and within 5 feet: a hit is a Critical Hit.");
     // A Critical Hit on someone at 0 is two failed Death Saving Throws.
-    expect(hpOf(storyId, nine())).toMatchObject({ state: "dying", failures: 2 });
-    expect(lines(storyId).at(-1)!.text).toMatch(/It hits, and it is a Critical Hit\. Nine Coins takes Slashing damage: .* Nine Coins was already down, and is closer to death\.$/);
+    expect(hpOf(storyId, sarah())).toMatchObject({ state: "dying", failures: 2 });
+    expect(lines(storyId).at(-1)!.text).toMatch(/It hits, and it is a Critical Hit\. Sarah takes Slashing damage: .* Sarah was already down, and is closer to death\.$/);
   });
 
   it("takes each type of damage through the target's defences", async () => {
@@ -680,14 +680,14 @@ describe("an attack in a story", () => {
     const roll = strike(storyId);
     // 7 Slashing halved to 3, and 8 Fire not taken at all.
     expect(roll.book).toMatchObject({ amount: 15, taken: 3, kind: "", because: ["Resists Slashing damage: halved.", "Immune to Fire damage: none of it is taken."] });
-    expect(hpOf(storyId, nine())).toMatchObject({ hp: 8 });
+    expect(hpOf(storyId, sarah())).toMatchObject({ hp: 8 });
   });
 
   it("gives everyone the Unarmed Strike, and a hit that does nothing says so", async () => {
     const storyId = await ready();
-    setSheet(t.world, nine(), { scores: { str: 8 }, vitals: vitals(11, 13) });
+    setSheet(t.world, sarah(), { scores: { str: 8 }, vitals: vitals(11, 13) });
     bookDice.d20 = falls(19);
-    const roll = attackWith(t.world, storyId, { personId: nine(), targetId: sam(), attack: "unarmed strike" }, { writing: false });
+    const roll = attackWith(t.world, storyId, { personId: sarah(), targetId: sam(), attack: "unarmed strike" }, { writing: false });
     expect(roll.attack).toMatchObject({ name: UNARMED, bonus: 1, hit: true, damage: [{ kind: "Bludgeoning", dice: [], plus: 0, total: 0 }] });
     expect(hpOf(storyId, sam())).toEqual(freshStanding(24));
     expect(lines(storyId).at(-1)!.text).toMatch(/It hits\. Sam Calloway takes Bludgeoning damage and is not harmed by it at all\. Sam Calloway is unhurt\.$/);
@@ -699,7 +699,7 @@ describe("an attack in a story", () => {
     expect(() => strike(storyId, { targetId: sam() })).toThrow(/Nobody attacks themselves/);
     expect(() => strike(storyId, { targetId: 99999 })).toThrow(/Say who attacks, and whom/);
     expect(() => strike(storyId, { cover: "total" })).toThrow(/total cover/);
-    expect(() => attackWith(t.world, storyId, { personId: sam(), targetId: nine(), attack: "Longsword" }, { writing: true })).toThrow(/still writing/);
+    expect(() => attackWith(t.world, storyId, { personId: sam(), targetId: sarah(), attack: "Longsword" }, { writing: true })).toThrow(/still writing/);
     expect(lines(storyId)).toEqual([]);
   });
 
@@ -707,9 +707,9 @@ describe("an attack in a story", () => {
     const storyId = await ready();
     bookDice.d20 = falls(9);
     strike(storyId);
-    expect(hpOf(storyId, nine())).toMatchObject({ hp: 4 });
+    expect(hpOf(storyId, sarah())).toMatchObject({ hp: 4 });
     t.play.undo(t.world, storyId);
-    expect(hpOf(storyId, nine())).toEqual(freshStanding(11));
+    expect(hpOf(storyId, sarah())).toEqual(freshStanding(11));
     expect(lines(storyId)).toEqual([]);
 
     strike(storyId);
@@ -718,9 +718,9 @@ describe("an attack in a story", () => {
     const sent = t.play.promptView(t.world, storyId, last.id, last.variant!.id);
     const parts = sent.messages.flatMap((m) => m.parts);
     expect(parts.filter((p) => p.label === "Dice").map((p) => p.text)).toEqual([
-      "<dice>Attack roll for Sam Calloway against Nine Coins, with Longsword: d20 rolled 9, plus 5, total 14 against Armor Class 13. It hits. Nine Coins takes Slashing damage: a grave hurt. Nine Coins is now Bloodied: badly hurt.</dice>",
+      "<dice>Attack roll for Sam Calloway against Sarah, with Longsword: d20 rolled 9, plus 5, total 14 against Armor Class 13. It hits. Sarah takes Slashing damage: a grave hurt. Sarah is now Bloodied: badly hurt.</dice>",
     ]);
-    expect(parts.find((p) => p.label === "How they stand")!.text).toContain("- Nine Coins: Bloodied: badly hurt.");
+    expect(parts.find((p) => p.label === "How they stand")!.text).toContain("- Sarah: Bloodied: badly hurt.");
     const everything = [...sent.system, ...parts].map((p) => p.text).join("\n");
     expect(everything).not.toMatch(/\d+ of \d+|\d+ Hit Points|Hit Points \d+/);
     expect(bookPartFull(t.world)).toContain('A dice line that begins "Attack roll" says who struck at whom');
@@ -729,12 +729,12 @@ describe("an attack in a story", () => {
   it("answers at its address", async () => {
     const storyId = await ready();
     bookDice.d20 = falls(9);
-    const made = await call<PlayState>("POST", `/api/worlds/${t.world.id}/stories/${storyId}/book/attack`, { personId: sam(), targetId: nine(), attack: "Longsword" });
+    const made = await call<PlayState>("POST", `/api/worlds/${t.world.id}/stories/${storyId}/book/attack`, { personId: sam(), targetId: sarah(), attack: "Longsword" });
     expect(made.status).toBe(200);
     expect(made.json.messages.at(-1)).toMatchObject({ kind: "dice", dice: { attack: { hit: true, name: "Longsword" }, book: { type: "damage", taken: 7 }, stood: { after: { hp: 4 } } } });
-    expect(made.json.rulebook!.standing!.find((s) => s.name === "Nine Coins")).toMatchObject({ standing: { hp: 4 }, words: "Bloodied: badly hurt" });
+    expect(made.json.rulebook!.standing!.find((s) => s.name === "Sarah")).toMatchObject({ standing: { hp: 4 }, words: "Bloodied: badly hurt" });
     expect(made.json.rulebook!.sheets[sam()]!.attacks).toEqual([sword]);
-    const bad = await call<{ error: string }>("POST", `/api/worlds/${t.world.id}/stories/${storyId}/book/attack`, { personId: sam(), targetId: nine(), attack: "Halberd" });
+    const bad = await call<{ error: string }>("POST", `/api/worlds/${t.world.id}/stories/${storyId}/book/attack`, { personId: sam(), targetId: sarah(), attack: "Halberd" });
     expect(bad.status).toBe(400);
     expect(sheetOf(t.world, sam()).attacks).toEqual([sword]);
   });
