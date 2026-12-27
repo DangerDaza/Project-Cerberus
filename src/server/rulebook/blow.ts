@@ -8,6 +8,7 @@
 
 import { GIANT } from "../../shared/rulebook-classes.ts";
 import type { BookEvent, Stood } from "../../shared/rulebook-full.ts";
+import { SPELL_ANSWER } from "../../shared/rulebook-subplay.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 
@@ -51,6 +52,7 @@ export function blowOn(world: WorldDb, storyId: number, personId: number): Blow 
     }
     // One Reaction for one blow, whether it was enough or not.
     if (d.use?.personId === personId && d.use.spent.some((s) => s.id === GIANT && s.by > 0)) blow = null;
+    if (d.own?.some((o) => o.personId === personId && o.done.some((x) => x.id === SPELL_ANSWER))) blow = null;
     if (d.use?.answered && (d.use.answeredFor ?? d.use.personId) === personId) blow = null;
     for (const c of changesOf(d)) {
       if (c.book.personId !== personId) continue;

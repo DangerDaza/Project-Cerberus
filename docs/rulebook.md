@@ -3455,8 +3455,10 @@ What the subclasses of spellcasters ask for, read as strictly as R63.
   be chosen (`chooses`), when it is not one that never can (`never`).
 - **Other ways to cast** (`gives.casts`): as a Reaction to being hurt, with a
   Bonus Action, or free right after another spell. `gives.points` pays for
-  some spells with something counted in place of a slot, and the casting screen
-  offers all of it.
+  some spells with something counted in place of a slot. The casting screen and
+  the fight screen offer all of it, a blow just taken is answered with a press,
+  and one blow has one answer. A cantrip or a spell in place of attacks is
+  offered on the fight screen too.
 - **What a spell does**: its damage can be of another type (`gives.turns`), more
   once a turn (`gives.spellPlus`), or halved for whoever has `gives.spellproof`.
 - **A slot that comes back** after a spell (`slotBack`), always of a lower level

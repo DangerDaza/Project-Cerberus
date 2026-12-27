@@ -160,6 +160,19 @@ describe("in a story", () => {
     expect(standingIn(t.world, s, sam()).standing.temp).toBe(4);
   });
 
+  it("answers one blow with one spell, in the turn that follows it as well", async () => {
+    const s = await brawl("wizard", "tide-clerk", 5, ["Fire Bolt"]);
+    next(s, 2);
+    bookDice.d20 = () => 19;
+    hit(s, walter(), sam(), "Fists");
+    next(s);
+    const way = () => castingView(t.world, s).find((c) => c.personId === sam())!.spells.find((x) => x.name === "Misty Step")!.way;
+    expect(way()).toMatchObject({ answers: true, costs: ["slot"] });
+    const line = cast(s, "Misty Step", { targets: [] });
+    expect(line.own![0]!.done).toHaveLength(1);
+    expect(way()?.answers).toBeUndefined();
+  });
+
   it("casts a spell with no slot while something lasts, in its usual time", async () => {
     const s = await brawl("wizard", "tide-clerk", 5, ["Mage Armor"]);
     cast(s, "Mage Armor", { targets: [sam()] });

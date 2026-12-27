@@ -3,7 +3,7 @@ import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import { subclassFile, type OwnSubclass } from "../../src/shared/rulebook-subclass.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
 import { readFile } from "node:fs/promises";
-import { inkThief, reedCaptain } from "../helpers/subclass.ts";
+import { inkThief, reedCaptain, tideClerk, weatherVane } from "../helpers/subclass.ts";
 import { composer, finished, json, openSheet, openStory } from "./helpers.ts";
 
 // A world's own subclasses: brought in as files, saved as files, chosen on a
@@ -137,4 +137,56 @@ test("a check takes a die of it when the skill is one it is for", async ({ page,
   await check.getByRole("button", { name: "Roll", exact: true }).click();
   await expect(check).toBeHidden();
   await expect(page.locator(".check-why", { hasText: "Watch" })).toHaveCount(1);
+});
+
+/** Sam as a caster of level 6 whose subclass is one of the world's own, with the fight begun. */
+async function casting(page: Page, request: APIRequestContext, own: OwnSubclass, ability: "int" | "cha", spells: string[]): Promise<void> {
+  const at = await fighter(page, request);
+  const view = await json<RulebookWorldView>(await request.post(`/api/worlds/${at.worldId}/rulebook/subclasses`, { data: { files: [{ name: "a.json", text: subclassFile(own) }] } }));
+  const sheet = view.sheets[at.sam]!;
+  const list = spells.map((name) => ({ name, per: 0, asLevel: 0 }));
+  await json(await request.put(`/api/worlds/${at.worldId}/people/${at.sam}/sheet`, { data: { ...sheet, casting: { ability, level: 6, slots: [4, 3, 3, 0, 0, 0, 0, 0, 0], pact: null, saveDc: null, attack: null, spells: list }, character: { ...sheet.character, cls: `class:${own.cls}`, level: 6, path: { id: own.id, picks: {} } } } }));
+  await page.reload();
+  await finished(page);
+  await composer(page).fill("I step into the yard. This comes to blows: against Ogre; for a brawl in the yard.");
+  await composer(page).press("Enter");
+  await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+}
+const spell = (page: Page, name: string) => screen(page).getByRole("group", { name: "Which spell" }).getByRole("button", { name: new RegExp(`^${name}`) });
+
+test("in a fight a spell can be cast for something counted, and its damage turned", async ({ page, request }) => {
+  await casting(page, request, weatherVane, "cha", ["Fire Bolt"]);
+  await button(page, "Cast").click();
+  await spell(page, "Hold Person").click();
+  await expect(screen(page).locator("[data-cast-points]")).toContainText("For 2 of Sorcery Points");
+  await expect(screen(page).locator("[data-cast-points]")).toContainText("6 left");
+  await spell(page, "Fire Bolt").click();
+  await expect(screen(page).locator("[data-cast-points]")).toHaveCount(0);
+  await screen(page).locator("[data-cast-turned]").click();
+  await card(page, "Ogre").click();
+  await expect(screen(page)).toContainText("Psychic");
+});
+
+test("in a fight a spell can be cast at once after another, and to answer a blow", async ({ page, request }) => {
+  await casting(page, request, tideClerk, "int", ["Hold Person"]);
+  await button(page, "Cast").click();
+  await spell(page, "Hold Person").click();
+  await card(page, "Ogre").click();
+  await button(page, "Cast Hold Person").click();
+  await button(page, "Cast").click();
+  await expect(spell(page, "Hold Person")).toBeDisabled();
+  await spell(page, "Misty Step").click();
+  await expect(screen(page).locator("[data-cast-way]")).toContainText("it takes no action and no spell slot");
+  await button(page, "Cast Misty Step").click();
+  await button(page, "Cast").click();
+  await expect(spell(page, "Misty Step")).toBeDisabled();
+});
+
+test("a blow just taken is answered with a spell on the fight screen, once", async ({ page, request }) => {
+  await casting(page, request, tideClerk, "int", []);
+  await button(page, "End turn").click();
+  const answer = screen(page).locator("[data-fight-escapes]").getByRole("button", { name: "Cast Misty Step" });
+  await expect(answer).toBeVisible({ timeout: 15_000 });
+  await answer.click();
+  await expect(answer).toHaveCount(0);
 });

@@ -170,6 +170,8 @@ export function ownPoints(s: Of | null | undefined, spell: string): { id: string
 export const ownTurns = (s: Of | null | undefined): { kind: DamageType; feature: string } | undefined => (s && ownOf(s) ? ownFeatures(s).flatMap((f) => (f.gives?.turns ? [{ kind: f.gives.turns, feature: f.name }] : []))[0] : undefined);
 /** Before the id of what is added to a spell by itself, once a turn. */
 export const SPELL_PLUS = "own-spell-plus";
+/** Kept on a casting that answered a blow: the blow has had its answer. */
+export const SPELL_ANSWER = "own-spell-answer";
 export function ownSpellPlus(s: Of | null | undefined, used: readonly string[]): { kinds: readonly DamageType[]; plus: number; feature: string } | undefined {
   if (!s || !ownOf(s) || used.includes(SPELL_PLUS)) return undefined;
   const f = ownFeatures(s).find((x) => x.gives?.spellPlus);

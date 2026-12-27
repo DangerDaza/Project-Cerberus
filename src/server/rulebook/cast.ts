@@ -67,7 +67,7 @@ import { d20For, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import { blowOn } from "./blow.ts";
 import { castsNow } from "./casts.ts";
-import { SPELL_PLUS, ownPoints, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, type OwnDone } from "../../shared/rulebook-subplay.ts";
+import { SPELL_ANSWER, SPELL_PLUS, ownPoints, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, type OwnDone } from "../../shared/rulebook-subplay.ts";
 
 /** Whether someone may Overchannel: an Evoker of level 14 (classes/wizard/wizard-subclass-evoker/level-14-overchannel). */
 const mayOverchannel = (s: ClassState | null): boolean => !!s && classKeyOf(s.cls) === "wizard" && s.sub && s.level >= 14;
@@ -112,7 +112,7 @@ const metaOf = (e: SpellEntry): string =>
 // ---- what the play screen is told ----------------------------------------------------
 
 /** The way a subclass of the world's own lets someone cast a spell now: one that costs nothing at once after another spell, one with a Bonus Action while they have it, or a Reaction when something has just hurt them. */
-function wayNow(world: WorldDb, storyId: number, person: { id: number }, entry: SpellEntry): { free: boolean; costs?: Cost[]; says: string } | null {
+function wayNow(world: WorldDb, storyId: number, person: { id: number }, entry: SpellEntry): { free: boolean; costs?: Cost[]; says: string; answers?: true } | null {
   const uses = usesNow(world, storyId, person.id);
   if (!uses) return null;
   const lines = linesNow(world, storyId);
@@ -129,7 +129,7 @@ function wayNow(world: WorldDb, storyId: number, person: { id: number }, entry: 
   if (bonus && turn?.mine && turn.left.bonus) return { free: bonus.way.free === true, costs: ["bonus", ...(bonus.way.free ? [] : slot)], says: `${bonus.feature}: a Bonus Action.` };
   const reaction = found("reaction");
   // In their own turn a Bonus Action spell is cast as ever; what hurt them right before it is still answered.
-  if (reaction && turn && (!turn.mine || blow?.late) && (blow?.late ? turn.left.kept : turn.left.reaction)) return { free: reaction.way.free === true, costs: [...(blow?.late ? [] : (["reaction"] as const)), ...(reaction.way.free ? [] : slot)], says: `${reaction.feature}: a Reaction to what has just hurt them.` };
+  if (reaction && turn && (!turn.mine || blow?.late) && (blow?.late ? turn.left.kept : turn.left.reaction)) return { free: reaction.way.free === true, costs: [...(blow?.late ? [] : (["reaction"] as const)), ...(reaction.way.free ? [] : slot)], says: `${reaction.feature}: a Reaction to what has just hurt them.`, answers: true };
   return null;
 }
 
@@ -189,7 +189,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
   return out;
 }
 
-const wayView = (way: ReturnType<typeof wayNow>): Pick<SpellView, "way"> => (way ? { way: { free: way.free, says: way.says } } : {});
+const wayView = (way: ReturnType<typeof wayNow>): Pick<SpellView, "way"> => (way ? { way } : {});
 function pointsView(purse: NonNullable<ReturnType<typeof purseNow>>, entry: SpellEntry): Pick<SpellView, "points"> {
   const by = ownPoints(purse.cls, entry.name);
   return by ? { points: { cost: entry.level, name: resourcesOf(purse.cls).find((r) => r.id === by.id)?.name ?? by.id, left: purse.purse.left[by.id] ?? 0 } } : {};
@@ -337,8 +337,9 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     if (how === "ritual" || (how !== "again" && isLong(entry.castingTime))) return { problem: `${entry.name} takes ${how === "ritual" ? "ten minutes longer as a Ritual" : entry.castingTime} to cast, and a turn is six seconds. End the fight first.` };
     // The other ways a subclass gives come first: they never cost more of a turn than the spell itself.
     if (way?.costs) {
-      const problem = missing(left, mine, way.costs);
-      return problem ? { problem } : { costs: way.costs };
+      const costs = way.costs.filter((c) => c !== "slot" || how === "slot" || how === "pact");
+      const problem = missing(left, mine, costs);
+      return problem ? { problem } : { costs };
     }
     // A cantrip can be one of the attacks, for a subclass of the world's own that says so.
     const swap = how === "cantrip" && !left.quick && mine ? cantripCost(left, sheet, entry.castingTime, reckless.casts(caster.id).some((c) => spellNamed(c.spell)?.level === 0)) : null;
@@ -401,7 +402,8 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   const chose = (pick: string, option: string): boolean => (theirs?.picks?.[pick] ?? []).includes(option);
   /** What the caster's class did to this casting, a line each, for the player's screen. */
   const ownWhy: string[] = [];
-  if (way) ownWhy.push(way.says);
+  if (way?.answers) owns.done.push({ id: SPELL_ANSWER, name: entry.name, says: way.says });
+  else if (way) ownWhy.push(way.says);
   if (turns) ownWhy.push(`${turns.feature}: the damage is ${turns.kind}.`);
   ownWhy.push(...owns.done.map((d) => d.says));
   const spellPlus = how === "again" ? undefined : ownSpellPlus(theirs, hitsOf(world, storyId).used(caster.id));
