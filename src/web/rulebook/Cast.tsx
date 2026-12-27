@@ -23,7 +23,7 @@ import {
 import { perName } from "../../shared/rulebook-spell-list.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { api } from "../api.ts";
-import { Button, Field } from "../ui.tsx";
+import { Button, Field, NumberInput } from "../ui.tsx";
 import { SpellChooser } from "./SpellList.tsx";
 
 // ---- the Cast panel under the line you write on --------------------------------------
@@ -408,7 +408,7 @@ export function SheetCasting({ casting, cls, onChange }: { casting: Casting | nu
           </select>
         </Field>
         <Field label="Level as a caster" hint="A cantrip's damage grows at levels 5, 11 and 17.">
-          <input type="number" value={casting.level} min={1} max={CASTER_LEVEL_MAX} step={1} onChange={(e) => set({ level: Math.min(CASTER_LEVEL_MAX, Math.max(1, Math.round(Number(e.target.value)) || 1)) })} />
+          <NumberInput value={casting.level} min={1} max={CASTER_LEVEL_MAX} onChange={(level) => set({ level })} />
         </Field>
       </div>
       <div className="sheet-slots" role="group" aria-label="Spell slots">
@@ -417,43 +417,17 @@ export function SheetCasting({ casting, cls, onChange }: { casting: Casting | nu
           {casting.slots.map((n, i) => (
             <label key={i} className="sheet-slot">
               <span className="fine">{i + 1}</span>
-              <input
-                type="number"
-                aria-label={`Level ${i + 1} spell slots`}
-                value={n}
-                min={0}
-                max={SLOTS_MOST}
-                step={1}
-                onChange={(e) => set({ slots: casting.slots.map((x, at) => (at === i ? Math.min(SLOTS_MOST, Math.max(0, Math.round(Number(e.target.value)) || 0)) : x)) })}
-              />
+              <NumberInput aria-label={`Level ${i + 1} spell slots`} value={n} min={0} max={SLOTS_MOST} onChange={(count) => set({ slots: casting.slots.map((x, at) => (at === i ? count : x)) })} />
             </label>
           ))}
         </div>
       </div>
       <div className="form-two">
         <Field label="Pact Magic slots" hint="A Warlock's: all of one level, back with a Short Rest. 0 for none.">
-          <input
-            type="number"
-            value={casting.pact?.count ?? 0}
-            min={0}
-            max={SLOTS_MOST}
-            step={1}
-            onChange={(e) => {
-              const count = Math.min(SLOTS_MOST, Math.max(0, Math.round(Number(e.target.value)) || 0));
-              set({ pact: count > 0 ? { count, level: casting.pact?.level ?? 1 } : null });
-            }}
-          />
+          <NumberInput value={casting.pact?.count ?? 0} min={0} max={SLOTS_MOST} onChange={(count) => set({ pact: count > 0 ? { count, level: casting.pact?.level ?? 1 } : null })} />
         </Field>
         <Field label="Their level">
-          <input
-            type="number"
-            value={casting.pact?.level ?? 1}
-            min={1}
-            max={SLOT_LEVELS}
-            step={1}
-            disabled={!casting.pact}
-            onChange={(e) => casting.pact && set({ pact: { count: casting.pact.count, level: Math.min(SLOT_LEVELS, Math.max(1, Math.round(Number(e.target.value)) || 1)) } })}
-          />
+          <NumberInput value={casting.pact?.level ?? 1} min={1} max={SLOT_LEVELS} disabled={!casting.pact} onChange={(level) => casting.pact && set({ pact: { count: casting.pact.count, level } })} />
         </Field>
       </div>
       {(casting.dc !== null || casting.attack !== null) && (

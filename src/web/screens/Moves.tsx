@@ -25,7 +25,7 @@ import { api, messageOf, type SecondInput } from "../api.ts";
 import { go, href, useApp } from "../App.tsx";
 import { isPickerTime } from "../lib.ts";
 import { KeptLine } from "../starters.tsx";
-import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
+import { Button, Field, Loading, Modal, Notice, NumberInput } from "../ui.tsx";
 
 /** Loads how the world has moved, once, for whichever part of the page asks. */
 function useMoves(worldId: string): { moves: WorldMoves | null; error: string | null; setMoves: (m: WorldMoves) => void; reload: () => Promise<void> } {
@@ -412,7 +412,7 @@ function PlotForm({ world, existing, onSaved, onClose }: { world: WorldDetail; e
               </Field>
               <div className="form-two">
                 <Field label="Days after the step before" hint={i === 0 ? "Counted from the day the plot starts." : undefined}>
-                  <input type="number" min={0} max={PLOT_LIMITS.afterDays} value={s.afterDays} onChange={(e) => setStep(i, { afterDays: Number(e.target.value) })} required />
+                  <NumberInput min={0} max={PLOT_LIMITS.afterDays} value={s.afterDays} onChange={(afterDays) => setStep(i, { afterDays })} required />
                 </Field>
                 <Field label="Where, if somewhere else">
                   <input type="text" list="plot-places" value={s.where} onChange={(e) => setStep(i, { where: e.target.value })} maxLength={200} />
@@ -674,7 +674,7 @@ function SecondForm({ world, onStarted, onClose }: { world: WorldDetail; onStart
           <textarea value={places} onChange={(e) => setPlaces(e.target.value)} rows={4} placeholder={world.places.slice(0, 3).map((p) => p.name).join("\n")} required />
         </Field>
         <Field label="Messages the pretend player writes in each scene">
-          <input type="number" min={1} max={12} value={turns} onChange={(e) => setTurns(Number(e.target.value))} required />
+          <NumberInput min={1} max={12} value={turns} onChange={setTurns} required />
         </Field>
         <p className="fine">
           Every reply of it costs what a reply of your own story costs.{" "}
