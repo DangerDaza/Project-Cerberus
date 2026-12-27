@@ -5394,6 +5394,55 @@ button.track-value:hover {
   gap: 12px;
 }
 
+.settings-list[hidden] {
+  display: none;
+}
+
+.settings-search {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Tall enough for a finger. */
+.settings-search input {
+  min-height: 44px;
+}
+
+/* What the search found stands where the list of parts was. */
+.settings-found {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-found a {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 0 2px 12px;
+  border-left: calc(var(--rule) * 2) solid var(--hair);
+  color: var(--k1);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.settings-found a:hover {
+  color: var(--now);
+  border-left-color: var(--k3);
+}
+
+.settings-found-where,
+.settings-found-why {
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+/* The setting the search led to, for a moment. */
+[data-found-setting] {
+  outline: calc(var(--rule) * 2) solid var(--now);
+  outline-offset: 8px;
+}
+
 .settings-group {
   display: flex;
   flex-direction: column;
@@ -5425,7 +5474,7 @@ button.track-value:hover {
 }
 
 /* In a window that is not very tall the column draws closer together, so that all of it is seen without scrolling. */
-@media (min-width: 1041px) and (max-height: 880px) {
+@media (min-width: 1041px) and (max-height: 960px) {
   .settings-side {
     gap: 12px;
   }
@@ -5479,6 +5528,11 @@ button.track-value:hover {
   .settings-list a {
     display: flex;
     align-items: center;
+    min-height: 44px;
+  }
+
+  .settings-found a {
+    justify-content: center;
     min-height: 44px;
   }
 

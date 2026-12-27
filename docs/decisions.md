@@ -6086,6 +6086,22 @@ when the story has gone to another place or six hours have passed in it, since
 plots, news and big changes wait for a scene to end. "Not yet" puts the offer
 away until the next place. The owner did not pick the six hours.
 
+**Se6. A search in Settings.** 2026-12-26. The owner asked to "go into
+settings and just search what you're looking for and it'll come up", and was
+told it would filter names and descriptions as you type. There is no index to
+keep: every part is loaded and only hidden (Se1), so the search reads the names
+and the sentences off the page itself, and a new part or setting is found with
+no more work. What is typed in a box is never read. Where a player's word is
+not on the page ("font", "API key", "temperature", which shows after a press),
+a part can carry other names, in `ALSO_CALLED` in
+`src/web/screens/settingsOrder.ts`. My choices: every word typed has to be
+found, except small ones like "how" and "the"; a name comes before a
+description; what is found takes the place of the list of parts and stays there
+while a part is open; pressing one puts the keyboard on the setting and draws a
+line round it for a moment. Not built: forgiving a misspelt word, and finding a
+single switch inside "The AI's own switches" or "The prompts" before those are
+opened (the part itself is found).
+
 ## The look-over
 
 **O1. What it was, and what it left alone.** 2026-12-25.
