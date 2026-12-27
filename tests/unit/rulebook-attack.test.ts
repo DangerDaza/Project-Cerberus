@@ -2,6 +2,7 @@
 // sentence of the book, and the reader of stat block attacks against every
 // attack the book prints.
 
+import { bestOf, holds, readMultiattack } from "../../src/shared/rulebook-multiattack.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Hono } from "hono";
 import type { ConditionInput } from "../../src/shared/rules.ts";
@@ -364,9 +365,28 @@ describe("the attacks in the book's stat blocks", () => {
     expect(attackOf("Werewolf", "Bite (Wolf or Hybrid Form Only)").bonus).toBe(5);
   });
 
-  it("says how many attacks a turn the stat block gives, as a note", () => {
-    const { notes } = attacksFromStatBlock(blockOf("Brown Bear"));
-    expect(notes).toEqual(["Multiattack: The bear makes one Bite attack and one Claw attack."]);
+  it("reads a Multiattack into the attacks it holds, for every creature that states its number", () => {
+    const of = (name: string) => {
+      const { attacks, multiattack } = attacksFromStatBlock(blockOf(name));
+      return readMultiattack(multiattack, attacks);
+    };
+    const can = (name: string, ...made: string[]): boolean => holds(of(name), made);
+    expect(attacksFromStatBlock(blockOf("Brown Bear")).notes).toEqual([]);
+    expect([can("Brown Bear", "Claw", "Bite"), can("Brown Bear", "Bite", "Bite")]).toEqual([true, false]);
+    expect([can("Bandit Captain", "Pistol", "Scimitar"), can("Bandit Captain", "Pistol", "Pistol", "Pistol")]).toEqual([true, false]);
+    // "It can replace one attack with a Tail attack."
+    expect([can("Dragon Turtle", "Bite", "Tail", "Bite"), can("Dragon Turtle", "Tail", "Tail")]).toEqual([true, false]);
+    // One way or the other, never half of each.
+    expect([can("Barbed Devil", "Hurl Flame", "Hurl Flame"), can("Barbed Devil", "Claws", "Hurl Flame")]).toEqual([true, false]);
+    expect(of("Hydra")[0]!.slots).toHaveLength(5);
+    expect(of("Clay Golem")).toHaveLength(1);
+    expect(bestOf(of("Barbed Devil"), (n) => (n === "Hurl Flame" ? 17 : 9))).toEqual(["Hurl Flame", "Hurl Flame"]);
+    expect(bestOf(of("Dragon Turtle"), (n) => (n === "Tail" ? 20 : 9)).sort()).toEqual(["Bite", "Bite", "Tail"]);
+    const has = all.filter(({ block }) => block.sections.some((s) => s.entries.some((e) => /^multiattack/i.test(e.name))));
+    const unread = has.filter(({ block }) => !attacksFromStatBlock(block).multiattack).map((x) => x.name);
+    expect(has).toHaveLength(181);
+    // Theirs hangs on whoever called them up, and is said in the sheet's notes.
+    expect(unread.sort()).toEqual(["Avatar of Death", "Draconic Spirit", "Giant Insect"]);
   });
 
   it("comes with the rest of a sheet filled from a stat block", () => {

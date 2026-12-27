@@ -736,7 +736,7 @@ export function standinTalk(req: AiRequest): string {
 export function standinTell(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
   const part = (head: string): string => new RegExp(`# ${head}[^\\n]*\\n([\\s\\S]*?)(?=\\n\\n# |$)`).exec(text)?.[1] ?? "";
-  const people = (block: string): string[] => [...block.matchAll(/^(?!Attacks:|Spells:|Carries:)([^:\n]+?)(?: \(the player's character\))?: /gm)].map((m) => m[1] ?? "");
+  const people = (block: string): string[] => [...block.matchAll(/^(?!Within reach of:|Attacks:|Spells:|Carries:)([^:\n]+?)(?: \(the player's character\))?: /gm)].map((m) => m[1] ?? "");
   const own = /^([^:\n]+?) \(the player's character\): /m.exec(text)?.[1] ?? "";
   const line = part("The player tells you").trim();
   const said = line.toLowerCase();
@@ -746,11 +746,12 @@ export function standinTell(req: AiRequest): string {
   const place = /\bbehind (?:the |a )?\w+/.exec(said)?.[0];
   const where = place ? [{ who: turn, place, cover: "half" }] : [];
   const says = (what: string): string => `(Stand-in: scripted.) ${what}`;
-  const answer = { says: says(place ? `${turn} gets ${place}.` : "The narrator sees it."), does: [] as unknown[], where, next: [] as unknown[], guard: [] as string[], roll: null as unknown, uses: "none", feet: place ? 15 : 0, dash: false };
+  const answer = { says: says(place ? `${turn} gets ${place}.` : "The narrator sees it."), does: [] as unknown[], where, next: [] as unknown[], guard: [] as string[], roll: null as unknown, uses: "none", feet: place ? 15 : 0, dash: false, near: said.includes("stay close") && named ? [named] : ([] as string[]), slips: said.includes("slip") };
   if (said.includes("first aid") && named) {
     answer.says = says(`${turn} kneels beside ${named}.`);
     answer.roll = { who: turn, kind: "check", ability: "Wisdom", skill: "Medicine", difficulty: "easy", for: `keeping ${named} alive`, yes: { says: `The bleeding stops. Only healing would wake ${named}.`, does: [{ do: "first aid", who: named }] }, no: { says: "It does not stop." } };
   } else if (said.includes("potion") && named) answer.does = [{ do: "potion", who: named, from: own, with: "Potion of Healing" }];
+  else if (said.includes("scare") && named) answer.does = [{ do: "leaves", who: named }];
   else if (said.includes("strike") && named) answer.does = [{ do: "attack", who: turn, target: named, with: new RegExp(`^${turn}[^\\n]*\\nAttacks: ([^,.\\n]+)`, "m").exec(text)?.[1] ?? "" }];
   else if (said.includes("help") && named) {
     answer.next = [{ who: named, way: "advantage" }];
