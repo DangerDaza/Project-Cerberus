@@ -1,9 +1,11 @@
-// What the Hit Points and Rest screens are filled in with, and that nothing
+// What the screens that ask no AI are filled in with, and that nothing
 // is filled in where nothing says so.
 
 import { describe, expect, it } from "vitest";
 import { freshStanding, type Standing, type StandingView } from "../../src/shared/rulebook-full.ts";
-import { diceWanted, fillHp, fillRest } from "../../src/shared/rulebook-openings.ts";
+import type { ActionView } from "../../src/shared/rulebook-classes.ts";
+import type { GoodsView } from "../../src/shared/rulebook-goods.ts";
+import { diceWanted, fillAgainst, fillFeature, fillGoods, fillHp, fillRest, fillSlots, fillTarget } from "../../src/shared/rulebook-openings.ts";
 import type { RestView } from "../../src/shared/rulebook-rest.ts";
 
 const one = (personId: number, name: string, over: Partial<Standing> = {}): StandingView => ({ personId, name, max: 20, standing: { ...freshStanding(20), ...over }, words: "", own: personId === 1, fate: personId === 1 ? "spared" : "dies" }) as StandingView;
@@ -79,5 +81,76 @@ describe("the Rest screen", () => {
   it("says nothing of the hour when the story does not tell it", () => {
     expect(fillRest([rests()], { line: "", storyTime: "" })).toEqual({ kind: "short", dice: { 1: 4 }, why: "" });
     expect(fillRest([rests()], { line: "", storyTime: "2024-05-03" }).why).toBe("");
+  });
+});
+
+const action = (id: string, name: string, why = ""): ActionView => ({ id, name, feature: name, says: "", costs: "", asks: [], why });
+
+describe("the Features screen", () => {
+  const view = { actions: [action("rage", "Rage"), action("turn", "Turn"), action("turn-undead", "Turn Undead"), action("wind", "Second Wind", "None left.")] };
+
+  it("opens on the feature the line names, never on one that cannot be used", () => {
+    expect(fillFeature(view, "I rage and run at him.")).toBe("rage");
+    expect(fillFeature(view, "I turn undead with a word.")).toBe("turn-undead");
+    expect(fillFeature(view, "My second wind.")).toBe("");
+    expect(fillFeature(view, "What an outrage.")).toBe("");
+    expect(fillFeature(undefined, "I rage.")).toBe("");
+  });
+
+  it("opens on the only one there is to use", () => {
+    expect(fillFeature({ actions: [action("rage", "Rage"), action("wind", "Second Wind", "None left.")] }, "")).toBe("rage");
+  });
+
+  it("points it at whoever the line names, or the only one it could be", () => {
+    const people = [{ personId: 2, name: "Sarah" }, { personId: 3, name: "Tom" }];
+    expect(fillTarget(people, "I lay my hands on Tom.", true)).toBe(3);
+    expect(fillTarget(people, "I look at Tom and Sarah.", false)).toBeUndefined();
+    expect(fillTarget(people.slice(0, 1), "", false)).toBe(2);
+    expect(fillTarget(people.slice(0, 1), "", true)).toBeUndefined();
+  });
+
+  it("brings back the highest spell slots the levels allow", () => {
+    expect(fillSlots({ levels: [{ level: 1, spent: 3 }, { level: 2, spent: 1 }], budget: 3 })).toEqual([2, 1]);
+    expect(fillSlots({ levels: [{ level: 3, spent: 1 }], budget: 2 })).toEqual([]);
+  });
+});
+
+describe("the Belongings screen", () => {
+  const own: GoodsView = { personId: 1, name: "Sam Calloway", own: true, copper: 1000, things: [{ name: "Torches", count: 3 }, { name: "silver key", count: 1 }] };
+  const sarah: GoodsView = { personId: 2, name: "Sarah", own: false, copper: 0, things: [] };
+  const goods = [own, sarah];
+
+  it("writes down the money a line pays or takes", () => {
+    expect(fillGoods(goods, "I pay the ferryman 3 gold.")).toMatchObject({ personId: 1, what: "3 gold pieces", way: "gives" });
+    expect(fillGoods(goods, "I slowly hand over 5 gp.")).toMatchObject({ what: "5 GP", way: "gives" });
+    expect(fillGoods(goods, "I pocket the 1,200 silver pieces.")).toMatchObject({ what: "1,200 silver pieces", way: "gets" });
+  });
+
+  it("writes down one thing the player carries and gives up", () => {
+    expect(fillGoods(goods, "I light a torch.")).toMatchObject({ what: "1 torch", way: "gives" });
+    expect(fillGoods(goods, "I hand Sarah the silver key.")).toMatchObject({ what: "1 silver key", way: "gives" });
+  });
+
+  it("guesses at nothing else", () => {
+    for (const line of ["", "I wave.", "He pays me 3 gold.", "I give her a smile.", "I take the lamp.", "The torch goes out."]) expect(fillGoods(goods, line)).toEqual({ personId: 1, what: "", way: "gets", why: "" });
+    expect(fillGoods([], "I pay 3 gold.")).toMatchObject({ personId: 0, what: "" });
+  });
+
+  it("opens on whoever has shots to gather", () => {
+    expect(fillGoods([own, { ...sarah, gather: [{ thing: "Arrows", shot: 4, back: 2 }] }], "")).toMatchObject({ personId: 2 });
+  });
+});
+
+describe("the Fight screen", () => {
+  const people = [sam, sarah, one(3, "Bandit"), one(4, "Bandit 2")];
+
+  it("puts whoever the line goes for against the player", () => {
+    expect(fillAgainst(people, "I swing at Sarah.")).toEqual([2]);
+    expect(fillAgainst(people, "I rush the Bandit 2 by the door.")).toEqual([4]);
+    expect(fillAgainst(people, "I attack Bandit while Sarah runs.")).toEqual([3]);
+  });
+
+  it("puts nobody there otherwise", () => {
+    for (const line of ["", "I smile at Sarah.", "Sarah attacks.", "I attack. Sarah watches."]) expect(fillAgainst(people, line)).toEqual([]);
   });
 });

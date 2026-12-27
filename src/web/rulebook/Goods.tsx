@@ -1,72 +1,61 @@
-// What people carry, in a world played by the rule book: the panel on the
-// play screen, the question asked when the narrator says something changed
+// What people carry, in a world played by the rule book: the screen over the
+// story, the question asked when the narrator says something changed
 // hands, and the list on a person's own page.
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { coinWords, goodsWords, noGoods, thingWords, type Goods, type GoodsOffer, type GoodsRequest, type GoodsView } from "../../shared/rulebook-goods.ts";
+import { fillGoods } from "../../shared/rulebook-openings.ts";
 import { backWords, shotWords } from "../../shared/rulebook-wield.ts";
 import type { Person } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
+import { Pick } from "./Filled.tsx";
 
-/** The Belongings panel under the line you write on. */
+/** The Belongings screen over the story. What the line gives or takes is written in the box, and it is gone once that is done. */
 export function GoodsForm({
   goods,
+  line,
   onChange,
   onGather,
   onClose,
 }: {
   goods: GoodsView[];
+  /** The line the player has begun. */
+  line: string;
   onChange: (input: GoodsRequest) => Promise<boolean>;
   /** After a fight, half of what someone shot in it comes back. */
   onGather?: (personId: number) => Promise<boolean>;
   onClose: () => void;
 }) {
-  const [personId, setPersonId] = useState(goods[0]?.personId ?? 0);
-  const [what, setWhat] = useState("");
+  const [filled] = useState(() => fillGoods(goods, line));
+  const [personId, setPersonId] = useState(filled.personId);
+  const [what, setWhat] = useState(filled.what);
   const [working, setWorking] = useState(false);
-  const ref = useRef<HTMLFormElement>(null);
   const who = goods.find((g) => g.personId === personId) ?? goods[0];
 
-  useEffect(() => {
-    ref.current?.scrollIntoView({ block: "nearest" });
-    const onKey = (e: globalThis.KeyboardEvent): void => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   if (!who) return null;
+  const givesFirst = filled.way === "gives";
   const send = (input: Omit<GoodsRequest, "personId">, typed: boolean): void => {
     if (working) return;
     setWorking(true);
     void onChange({ personId: who.personId, ...input }).then((ok) => {
-      setWorking(false);
-      if (ok && typed) setWhat("");
+      // One taken off the list can be the first of several, so only what was written closes the screen.
+      if (ok && typed) onClose();
+      else setWorking(false);
     });
   };
 
   return (
     <form
-      ref={ref}
-      className="popover form goods-form"
+      className="form goods-form"
       aria-label="Belongings"
       onSubmit={(e) => {
         e.preventDefault();
-        if (what.trim()) send({ gains: what }, true);
+        if (what.trim()) send(givesFirst ? { loses: what } : { gains: what }, true);
       }}
     >
       {goods.length > 1 && (
-        <Field label="Whose">
-          <select value={who.personId} onChange={(e) => setPersonId(Number(e.target.value))}>
-            {goods.map((g) => (
-              <option key={g.personId} value={g.personId}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <Pick label="Whose" options={goods.map((g) => ({ id: g.personId, name: g.name }))} value={who.personId} onPick={setPersonId} />
       )}
       <p className="goods-coins" data-goods-coins>
         {who.name} has {who.copper === 0 ? "no coins" : coinWords(who.copper)}.
@@ -109,16 +98,22 @@ export function GoodsForm({
       <Field label="What changes hands" hint="A comma between things. Money as 12 GP, 5 SP or 3 CP.">
         <input type="text" value={what} onChange={(e) => setWhat(e.target.value)} maxLength={1000} placeholder="a silver key, 3 torches, 12 GP" />
       </Field>
-      <div className="row">
-        <Button look="primary" type="submit" disabled={working || !what.trim()}>
-          They get it
-        </Button>
-        <Button disabled={working || !what.trim()} onClick={() => send({ loses: what }, true)}>
-          They give or use it
-        </Button>
-        <Button onClick={onClose}>Close</Button>
-      </div>
+      {filled.why && what === filled.what && (
+        <p className="roll-read" data-goods-why>
+          {filled.why}
+        </p>
+      )}
       <p className="fine">Each change is a line in the story, so the narrator knows. Undo takes it back.</p>
+      <div className="roll-now">
+        <div className="row">
+          <Button look={givesFirst ? undefined : "primary"} disabled={working || !what.trim()} onClick={() => send({ gains: what }, true)}>
+            They get it
+          </Button>
+          <Button look={givesFirst ? "primary" : undefined} disabled={working || !what.trim()} onClick={() => send({ loses: what }, true)}>
+            They give or use it
+          </Button>
+        </div>
+      </div>
     </form>
   );
 }
@@ -207,7 +202,7 @@ export function PersonGoods({ worldId, person, onClose }: { worldId: string; per
             <textarea rows={12} value={text} onChange={(e) => setText(e.target.value)} maxLength={10_000} autoFocus placeholder={"Longsword\n3 Torches\n12 GP"} />
           </Field>
         )}
-        <p className="fine">The narrator is told this whenever they are in a scene. In a story, Belongings under the line you write on changes it.</p>
+        <p className="fine">The narrator is told this whenever they are in a scene. In a story, Belongings beside the line you write on changes it.</p>
       </form>
     </Modal>
   );

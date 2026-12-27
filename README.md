@@ -1699,7 +1699,8 @@ cart or giving first aid: it answers in short, the app rolls when the rules ask
 for it, and it counts. "Say it to your team instead" calls the line to them,
 and one or two call back; someone told whom to go for goes for them. When it is over, the story gets a few sentences that say how it
 went, and the narrator reads those and not the rolls, which stay underneath
-as "Blow by blow". "Fight" under the line begins one yourself.
+as "Blow by blow". "Fight" under the line begins one yourself, on a screen
+that already has everyone in the scene on a side.
 
 Someone in a fight stands with you or against you, and can change sides while
 it is on. "Play their turn" has them do what they are good at: every attack
@@ -1707,7 +1708,8 @@ their class has, a spell where one does more, a healing spell for a friend who
 is dying.
 
 People carry things. "Belongings" under the line you write on lists what
-someone has and their coins, and changes it; "Belongings" beside a person
+someone has and their coins, and changes it, with what your own line pays or
+gives up written in already; "Belongings" beside a person
 under People is the same list, to write by hand. The narrator is told what is
 carried. When it writes that something changed hands, you are asked, and
 nothing moves until you say yes.
