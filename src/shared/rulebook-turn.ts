@@ -240,6 +240,7 @@ export function missing(left: TurnLeft, mine: boolean, costs: readonly Cost[]): 
   if (!mine && costs.some((c) => c !== "reaction" && c !== "slot")) return "It is not their turn yet.";
   if (costs.includes("reaction") && !left.reaction) return "Their Reaction is used until their next turn begins.";
   if (costs.includes("bonus") && !left.bonus) return "Their Bonus Action is used this turn.";
+  if (costs.includes("strike") && left.strikes <= 0) return "No Unarmed Strike they were given this turn is left.";
   if (costs.includes("attack") && left.attacks <= 0 && left.actions <= 0) return "There is no attack left in their turn to give up for it.";
   if ((costs.includes("action") || costs.includes("magic")) && left.actions <= 0) return "Their action is used this turn.";
   if (costs.includes("magic") && left.magic) return "Their action went on magic this turn, and a second one cannot.";
@@ -269,6 +270,7 @@ export const againCost = (text: string): Cost[] => (/\bBonus Action\b/.test(text
 /** What a use of a class feature costs, read from the first words of what the panel says of it. */
 export function useCost(says: string): Cost[] {
   if (/^A Bonus Action|as a Bonus Action\.|^With Lay On Hands/.test(says)) return ["bonus"];
+  if (/^One of their Unarmed Strikes this turn/.test(says)) return ["strike"];
   if (/^One attack of the Attack action/.test(says)) return ["attack"];
   if (/^A Magic action/.test(says)) return ["magic"];
   if (/^An action/.test(says)) return ["action"];

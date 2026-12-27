@@ -224,7 +224,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
       ownWhy.push(`${h.name}: ${diceShape(h.dice!)}, ${more} more on the roll, ${thrown.total} against ${plan.ac}.`);
     }
   }
-  const baseKind = ownDamage[0]?.kind ?? "";
+  let baseKind = ownDamage[0]?.kind ?? "";
   const waiting = lastingNow(world, storyId).filter((g) => g.dice && ((g.what === "feinted" && g.by === attacker.id && g.personId === target.id) || (g.what === "more" && g.personId === attacker.id && how === "melee")));
   const ownDice: DamagePart[] = [];
   if (thrown.hit) {
@@ -233,6 +233,8 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
       const left = { ...purse.purse.left };
       for (const x of riders) if (x.cost) left[x.cost.id] = (left[x.cost.id] ?? 0) - x.cost.by;
       const { riders: more, why } = ridersOf(purse.cls, { ...purse.purse, left, ...(spare ? { spared: true } : {}) }, scene_, ticks, ["hit"], riders.flatMap((x) => (x.x.group ? [x.x.group] : [])));
+      // What goes with the attack is of its own type, or of the one a tick turned it into.
+      baseKind = more.find((x) => x.x.as && x.kind)?.kind || baseKind;
       riders.push(...more);
       ownWhy.push(...why);
     }

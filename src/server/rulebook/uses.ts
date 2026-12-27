@@ -65,7 +65,7 @@ import { useEvents, usesNow, vitalsNow } from "./used.ts";
 
 // ---- what the play screen is told ----------------------------------------------------
 
-function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[]): UsePerson[] {
+function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[], lines: readonly DiceRoll[]): UsePerson[] {
   const out: UsePerson[] = [];
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
@@ -74,8 +74,9 @@ function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[])
     const { resist, immune, vulnerable } = vitalsNow(world, storyId, personId);
     const standing = standingOf(events, personId, max);
     const blow = blowOn(world, storyId, personId);
+    const failed = failedCheck(lines, personId);
     const conditions = [...new Set(countedConditions(world, storyId, personId).flatMap((c) => bookCondition(c.name)?.key ?? []))];
-    out.push({ personId, name: person.name, ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}) } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions });
+    out.push({ personId, name: person.name, ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}) } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(failed ? { failed } : {}) });
   }
   return out;
 }
@@ -99,7 +100,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     left: leftOf(uses.resources, uses.state),
     on: uses.state.on,
     slots: casting ? slotsLeft(casting, castingOf(spellEvents(world, storyId), person.id)) : [],
-    people: peopleOf(world, storyId, events),
+    people: peopleOf(world, storyId, events, lines),
     lastHit: blow?.event.taken ?? lastHitOf(events, person.id),
     ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), ...(blow.how ? { how: blow.how } : {}) } } : {}),
     ...(turn && hitsOf(world, storyId).used(person.id).includes(SPARED) ? { spared: true } : {}),

@@ -94,7 +94,7 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   const on = now?.state.on ?? [];
   const given = lastingNow(world, storyId);
   const own = ownGiven(now?.cls, on);
-  const ac = vitals.ac + own.ac + lastingAmount(given, personId, "ac");
+  const ac = Math.max(vitals.ac, own.acLeast) + own.ac + lastingAmount(given, personId, "ac");
   const more = new Set<DamageType>(own.resist);
   if (on.includes("rage")) for (const kind of ["Bludgeoning", "Piercing", "Slashing"] as const) more.add(kind);
   if (on.includes("superior-defense")) for (const kind of DAMAGE_TYPES) if (kind !== "Force") more.add(kind);

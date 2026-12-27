@@ -49,18 +49,18 @@ export function ownResources(s: Of): Resource[] {
 }
 
 /** What of the subclass lasts for a while, by the id it is switched on with. */
-export function ownStates(s: Of | null | undefined): Record<string, { name: string; ends: SubState["ends"]; with?: string }> {
+export function ownStates(s: Of | null | undefined): Record<string, { name: string; ends: SubState["ends"]; with?: string; out?: true; group?: string }> {
   const own = ownOf(s);
   if (!s || !own) return {};
-  const out: ReturnType<typeof ownStates> = Object.fromEntries(gather(s, (f) => f.states).map(({ x }) => [`${OWN}${x.id}`, { name: x.name, ends: x.ends, ...(x.with ? { with: stateId(own, x.with) } : {}) }]));
+  const out: ReturnType<typeof ownStates> = Object.fromEntries(gather(s, (f) => f.states).map(({ x }) => [`${OWN}${x.id}`, { name: x.name, ends: x.ends, ...(x.with ? { with: stateId(own, x.with) } : {}), ...(x.bound ? { out: true as const } : {}), ...(x.group ? { group: x.group } : {}) }]));
   for (const { x } of gather(s, (f) => f.checks)) if (x.initiative) out[`${READY}${x.id}`] = { name: `${x.name}, ready for the next fight`, ends: [] };
   if (spareOf(s)) out[SPARE] = { name: `${own.spare!.name} first`, ends: [] };
   return out;
 }
 
 /** What is switched on now and gives something: Resistance, Speed, Armor Class. */
-export function ownGiven(s: Of | null | undefined, on: readonly string[]): { resist: DamageType[]; speed: number; ac: number } {
-  const out = { resist: [] as DamageType[], speed: 0, ac: 0 };
+export function ownGiven(s: Of | null | undefined, on: readonly string[]): { resist: DamageType[]; speed: number; ac: number; acLeast: number } {
+  const out = { resist: [] as DamageType[], speed: 0, ac: 0, acLeast: 0 };
   if (!s || !ownOf(s)) return out;
   const n = numbersOf(s);
   for (const { x } of gather(s, (f) => f.states)) {
@@ -71,6 +71,7 @@ export function ownGiven(s: Of | null | undefined, on: readonly string[]): { res
   }
   for (const { x } of gather(s, (f) => f.whiles)) {
     if (!there(s, on, x)) continue;
+    out.acLeast = Math.max(out.acLeast, numOf(x.acLeast, n));
     out.resist.push(...(x.resist ?? []));
     out.speed += numOf(x.speed, n);
     out.ac += numOf(x.ac, n);
@@ -236,6 +237,7 @@ const TAKES_WORDS: Readonly<Record<Takes, string>> = {
   bonus: "A Bonus Action",
   reaction: "A Reaction",
   attack: "One attack of the Attack action",
+  strike: "One of their Unarmed Strikes this turn",
   free: "No action",
 };
 
@@ -301,6 +303,7 @@ function asksOf(x: SubUse, now: UseNow): Ask[] {
     asks.push({ kind: "target", label: "Who it is used on", self: hurt.includes(now.personId), others: true, only: hurt });
   } else if (who !== "self") asks.push({ kind: "target", label: x.orders ? "Who strikes" : "Who it is used on", self: who === "any", others: true });
   if (x.orders) asks.push({ kind: "choice", label: "Whom they strike", options: now.people.filter((p) => p.personId !== now.personId && !p.down).map((p) => ({ id: String(p.personId), name: p.name })) });
+  else if (x.lifts && !x.lifts.all) asks.push({ kind: "choice", label: "What it ends", options: [{ id: "none", name: "Nothing" }, ...x.lifts.what.map((k) => ({ id: k, name: k[0]!.toUpperCase() + k.slice(1) }))] });
   else if (x.kinds && x.kinds.length > 1) asks.push({ kind: "choice", label: "The damage type", options: x.kinds.map((k) => ({ id: k, name: k })) });
   return asks;
 }
@@ -315,6 +318,12 @@ function answered(x: SubUse, p: UsePerson, now: UseNow): boolean {
   return !!blow && (!rolled || blow.how !== undefined) && (x.answers !== "melee" || blow.how === "melee") && (x.does !== "stand" || p.down);
 }
 
+/** Whether a check of theirs has just failed, and a use that adds to it can be used on them. */
+const mendable = (x: SubUse, p: UsePerson, now: UseNow): boolean => {
+  const self = p.personId === now.personId;
+  return ((x.who ?? "self") === "self" ? self : x.who === "any" || !self) && !!(p.failed ?? (self ? now.failed : undefined));
+};
+
 /** Who is elsewhere after something, as the line keeps it. */
 export const awayOf = (a: Away, by: number, target: number): Apart[] => (a === "self" ? [{ personId: by }] : [{ personId: target, ...(a === "drawn" ? { near: by } : {}) }]);
 
@@ -323,7 +332,8 @@ function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): str
     if ((x.who ?? "self") !== "self") return "Nobody it could be used on has just been hurt that way.";
     return now.blow ? "What hurt them was no melee attack." : "Nothing has just hurt them.";
   }
-  if (x.mends && !now.failed) return "It answers an ability check of theirs that has just failed, and the last thing they rolled was no such check.";
+  if (x.mends && !now.people.some((p) => mendable(x, p, now))) return "It answers an ability check that has just failed, and the last thing rolled was no such check.";
+  if (x.cost?.and && (now.left[countId(own, x.cost.and.id)] ?? 0) < numOf(x.cost.and.by, numbersOf(s))) return `Nothing is left of ${countName(s, countId(own, x.cost.and.id))}.`;
   if (x.foe && now.blow?.by === null) return "Nobody is named who dealt that blow.";
   if (x.mine && now.fight && !now.fight.mine) return "It is only for their own turn.";
   if (x.fresh && now.fight && !now.used?.includes(`${BEGUN}${stateId(own, x.on!)}`)) return "It goes with the turn that began it, and that is over.";
@@ -360,6 +370,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   const targets = who === "self" ? [self] : who === "many" ? (input.targets ?? []).map(find).filter((p): p is UsePerson => !!p && p.personId !== now.personId && !p.dead) : [find(input.target)].filter((p): p is UsePerson => !!p);
   if (targets.length === 0) return { problem: "Say who it is used on." };
   if (x.answers && !targets.every((t) => answered(x, t, now))) return { problem: `Nothing of that kind has just hurt ${targets[0]!.name}.` };
+  if ((x.does === "raise") !== targets[0]!.dead && (x.does === "raise" || !x.answers)) return { problem: x.does === "raise" ? `${targets[0]!.name} is not dead.` : `${targets[0]!.name} is dead.` };
   if (who === "other" && targets[0]!.personId === now.personId) return { problem: "It is used on somebody else." };
   // Of a pool that several can be spent of at once, each one spent throws the dice again.
   const times = x.cost?.most !== undefined && paid.cost ? (input.amount ?? paid.cost.by) : 1;
@@ -381,6 +392,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   for (const t of targets) {
     if (x.does === "heal" || x.does === "temp") effects.push({ type: x.does, target: t.personId, amount: total });
     if (x.does === "stand") effects.push({ type: "stand", target: t.personId, amount: Math.max(1, total) });
+    if (x.does === "raise") effects.push({ type: "stand", target: t.personId, amount: Math.max(1, total) });
     if (x.does === "less") effects.push({ type: "less", target: t.personId, amount: total });
     if (x.does === "miss" || x.does === "armor" || x.does === "again" || x.does === "half") effects.push({ type: "turn", target: t.personId, how: x.does, amount: total });
     if (x.does === "harm" && !x.save) effects.push({ type: "harm", target: t.personId, amount: total, kind });
@@ -417,7 +429,8 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   }
   const slot = paid.slot === undefined ? undefined : slotFrom(now.slots, paid.slot);
   if (x.mends) {
-    const failed = now.failed!;
+    const failed = targets[0]!.failed ?? (targets[0] === self ? now.failed : undefined);
+    if (!failed) return { problem: `No check of ${targets[0]!.name}'s has just failed.` };
     const made = total >= failed.short;
     const pays = made || x.mends === "spent";
     return {
@@ -431,15 +444,19 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
       notes: [`${x.name}: ${shape(part!)} = ${total}, and the check was ${failed.short} short.${pays ? "" : " Nothing is spent."}`],
     };
   }
+  const row = x.table ? (x.table.find((t) => total <= t.to) ?? x.table.at(-1)!) : null;
+  if (row) line = `${line} ${named(row.says, now.who, targets[0]!.name)}`;
+  const lifts = x.lifts ? (x.lifts.all ? x.lifts.what : x.lifts.what.filter((w) => w === input.choice)) : [];
   const foe = x.foe && now.blow && now.blow.by !== null ? { target: now.blow.by, name: now.blow.byName } : null;
-  const spent = [...(paid.cost ? [{ ...paid.cost, by: x.cost?.most === undefined ? paid.cost.by : times }] : []), ...(x.back ? [{ id: countId(own, x.back.id), by: -numOf(x.back.by, n) }] : [])];
+  const spent = [...(paid.cost ? [{ ...paid.cost, by: x.cost?.most === undefined ? paid.cost.by : times }] : []), ...(x.cost?.and ? [{ id: countId(own, x.cost.and.id), by: numOf(x.cost.and.by, n) }] : []), ...(x.back ? [{ id: countId(own, x.back.id), by: -numOf(x.back.by, n) }] : [])];
   return {
     line,
     spent,
     ...(slot ? { slots: [{ level: slot.level, by: 1, ...(slot.pact ? { pact: true as const } : {}) }] } : {}),
     ...(paid.spared ? { spared: true as const } : {}),
     ...(x.answers ? { answered: true as const, ...(targets[0] === self ? {} : { answeredFor: targets[0]!.personId }) } : {}),
-    ...(x.starts ? { on: stateId(own, x.starts) } : {}),
+    ...(x.starts || row?.starts ? { on: stateId(own, x.starts ?? row!.starts!) } : {}),
+    ...(lifts.length > 0 ? { lifts: targets.map((t) => ({ target: t.personId, what: [...lifts] })) } : {}),
     ...(x.stops ? { off: stateId(own, x.stops) } : {}),
     ...(dice.length > 0 ? { dice, sides: part!.sides, plus: part!.plus, total } : {}),
     ...(x.turn?.disengage ? { what: "Disengage" } : {}),

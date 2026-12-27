@@ -973,7 +973,8 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
       // Persistent Rage, from level 15: "Your Rage ends early if you have the Unconscious condition (not just the Incapacitated condition)".
       const rageHolds = !e.unconscious && resources.some((r) => r.id === "persistent-rage");
       fell ||= on.includes("rage") && !rageHolds;
-      on = on.filter((id) => !STATES[id]?.out || (id === "rage" && rageHolds));
+      on = on.filter((id) => !(STATES[id] ?? own[id])?.out || (id === "rage" && rageHolds));
+      together();
     } else if (e.type === "rest") {
       fell = false;
       ending(e.kind);
@@ -987,7 +988,8 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
       for (const s of e.spent) spent[s.id] = Math.max(0, (spent[s.id] ?? 0) + s.by);
       if (e.off) on = on.filter((id) => id !== e.off);
       if (e.on && !on.includes(e.on)) {
-        on = [...on, e.on];
+        const group = own[e.on]?.group;
+        on = [...on.filter((id) => group === undefined || own[id]?.group !== group), e.on];
         for (const r of resources) if (r.back === "state" && r.with === e.on) spent[r.id] = 0;
       }
       together();
@@ -1030,6 +1032,8 @@ export interface UsePerson {
   defences?: { resist: readonly DamageType[]; immune: readonly DamageType[]; vulnerable: readonly DamageType[] };
   /** The book's conditions they have, by key: what a card says and what a line of the fight left on them. */
   conditions?: readonly string[];
+  /** The last roll of theirs was an ability check that failed, as `failed` of UseNow has it. */
+  failed?: { short: number; what: string };
 }
 
 /** How things stand when a feature is about to be used. */

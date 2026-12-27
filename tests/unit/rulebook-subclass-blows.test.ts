@@ -294,6 +294,40 @@ describe("in a story", () => {
     expect(spent(storyId, "own-echo")).toBe(1);
   });
 
+  it("reads what dice came to from a table, keeps one of a group on, and ends it when they cannot act", async () => {
+    ringer();
+    const storyId = await brawl();
+    const on = (): string[] => usesNow(t.world, storyId, sam())!.state.on;
+    expect(use(storyId, "own-omen").use!.name).toBe("Omen");
+    expect(said(storyId)).toContain("high note");
+    expect(on()).toEqual(["own-high"]);
+    expect(vitalsNow(t.world, storyId, sam()).ac).toBe(15);
+    bookDice.die = () => 2;
+    use(storyId, "own-omen");
+    expect(on()).toEqual(["own-low"]);
+    expect(vitalsNow(t.world, storyId, sam()).ac).toBe(12);
+    bookDice.die = () => 100;
+    next(storyId, 2);
+    hit(storyId, walter(), sam(), "Fists");
+    expect(on()).toEqual([]);
+  });
+
+  it("ends a condition for two things at once, helps somebody else's failed check, and brings back the dead", async () => {
+    ringer();
+    const storyId = await brawl();
+    bookDice.d20 = () => 2;
+    const check = rollCheckNow(t.world, storyId, { personId: sarah(), kind: "check", ability: "str", skill: "", dc: 4 }, { writing: false });
+    expect(check.check!.success).toBe(false);
+    use(storyId, "own-help", { target: sarah() });
+    expect(said(storyId)).toContain("succeeds after all");
+    use(storyId, "own-daze", { target: walter() });
+    next(storyId, 3);
+    use(storyId, "own-clear", { target: walter(), choice: "frightened" });
+    expect([spent(storyId, "own-toll"), spent(storyId, "own-echo")]).toEqual([1, 3]);
+    expect(lastingNow(t.world, storyId).map((g) => g.what)).toEqual(["exposed"]);
+    expect(() => use(storyId, "own-wake", { target: sarah() })).toThrow("not dead");
+  });
+
   it("lets one cantrip take the place of an attack", async () => {
     ringer();
     const storyId = await brawl();

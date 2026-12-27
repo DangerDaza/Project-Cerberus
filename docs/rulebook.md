@@ -3241,6 +3241,13 @@ Held by `tests/unit/rulebook-subclass-blows.test.ts`, on a made-up subclass.
   answers the blow works, or they take as much as the blow still does.
 - **A check that has just failed** (`mends`): a roll is added to it, and when a
   file says so nothing is spent unless it succeeds by that.
+- **One of several** (`group`): a state that begins ends the last of its group.
+  `bound` ends one when its owner is Incapacitated, as R61 has it for a Rage.
+- **What dice decide** (`table`): the row they fall in says what happens, and may
+  begin a state. **Conditions ended** (`lifts`), the dead brought back
+  (`raise`), and two things paid at once (`and`).
+- **One of the Unarmed Strikes of a turn** can be what a use takes (`strike`).
+- **An Armor Class of at least so much** while something is on (`acLeast`).
 - **While something is on, others save worse** (`whiles` with `burdens`):
   against all their owner does, or only what deals one kind of damage.
 
