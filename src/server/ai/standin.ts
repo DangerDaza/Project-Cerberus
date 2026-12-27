@@ -55,6 +55,8 @@ import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
 import { NEWCOMER_RULES_LABEL } from "../newcomers/newcomers.ts";
 import { FOUGHT_RULES_LABEL, TALK_RULES_LABEL } from "../rulebook/fightwords.ts";
 import { TELL_RULES_LABEL } from "../rulebook/tellwords.ts";
+import { WHICH_RULES_LABEL } from "../rulebook/whichroll.ts";
+import { SKILLS } from "../../shared/rulebook-play.ts";
 import { FILL_LIST_LABEL, FILL_RULES_LABEL } from "../rulebook/fromstory.ts";
 import { SEED_RULES_LABEL } from "../seeds/seeds.ts";
 import { SUGGEST_RULES_LABEL } from "../suggest.ts";
@@ -798,6 +800,11 @@ export class StandinConnector implements Connector {
         const answer = job === PICTURE_RULES_LABEL ? "Two people stand in a small lamplit kitchen while rain runs down the window behind them." : "A weathered woman with a grey braid and a patient smile, in a blue work coat.";
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
+      if (job === WHICH_RULES_LABEL) {
+        if (req.model === "stand-in-refuses") return { text: "", stopReason: "refusal", problem: "refusal", problemDetail: "The stand-in was asked to refuse.", usage: usage(0), model: req.model };
+        const answer = standinWhich(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
       if (job === FILL_RULES_LABEL) {
         if (req.model === "stand-in-refuses") return { text: "", stopReason: "refusal", problem: "refusal", problemDetail: "The stand-in was asked to refuse.", usage: usage(0), model: req.model };
         const answer = standinFill(req);
@@ -906,6 +913,23 @@ export function standinFill(req: AiRequest): string {
   }
   if (req.model === "stand-in-one-bad-note") opponents.push({ name: "Lantern Wight", count: 2, for: "a name the rule book does not have" });
   return "```json\n" + JSON.stringify({ opponents }) + "\n```";
+}
+
+/**
+ * Which roll to make, for the stand-in: the first of the book's skills named
+ * in the line the player has begun ("I try Stealth, hard"), as hard as the
+ * line says, and with "a friend helps" in it, with Advantage. A line that
+ * names no skill calls for no roll.
+ */
+export function standinWhich(req: AiRequest): string {
+  if (req.model === "stand-in-unreadable-notes") return "I read the story, but I have nothing in the form you asked for.";
+  const asked = req.prompt.messages.at(-1)?.parts.map((p) => p.text).join("\n") ?? "";
+  const line = asked.slice(asked.indexOf("# The line the player has begun"));
+  const skill = SKILLS.find((s) => line.includes(s.name));
+  if (!skill) return "<none>nothing uncertain is being tried</none>";
+  const hard = /\b(very easy|easy|very hard|hard)\b/.exec(line)?.[1] ?? "medium";
+  const edge = line.includes("a friend helps") ? ' edge="advantage" because="a friend helps"' : "";
+  return `<check ability="${skill.ability}" skill="${skill.name}" difficulty="${hard}"${edge}>what was just begun</check>`;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory } from "./helpers.ts";
+import { composer, finished, json, closeRoll, openRoll, openStory } from "./helpers.ts";
 
 // The rule book: a Rage lasts as long as the book has it, Tactical Mind is
 // offered at the check that just failed, and Primal Knowledge takes Strength
@@ -93,11 +93,11 @@ test("Tactical Mind is offered the moment a check fails, and the check itself is
 
 test("a raging Barbarian's Stealth check is made with Strength, and the panel says so before the roll", async ({ page, request }) => {
   await ready(page, request, "barbarian", 3);
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   const calm = page.getByRole("form", { name: "Roll a check" });
   await field(calm, "Skill").selectOption("stealth");
   await expect(calm.locator("[data-check-plan]")).toContainText("d20 +2 (Dexterity 14)");
-  await calm.getByRole("button", { name: "Cancel" }).click();
+  await closeRoll(page);
 
   await page.getByRole("button", { name: "Features", exact: true }).click();
   const uses = page.getByRole("group", { name: "Class features" });
@@ -106,7 +106,7 @@ test("a raging Barbarian's Stealth check is made with Strength, and the panel sa
   await expect(uses.locator("[data-use-on]")).toHaveText("On now: Rage.");
   await uses.getByRole("button", { name: "Close" }).first().click();
 
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   const form = page.getByRole("form", { name: "Roll a check" });
   await field(form, "Skill").selectOption("stealth");
   const plan = form.locator("[data-check-plan]");

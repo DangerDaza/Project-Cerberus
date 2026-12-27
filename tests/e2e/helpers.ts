@@ -154,3 +154,21 @@ export async function chooseMasteries(scope: Locator, weapons: readonly string[]
   await chooser.getByRole("button", { name: "Done" }).click();
   await expect(chooser).toHaveCount(0);
 }
+
+/** Opens the screen a roll is made on, in a world played by the rule book, with every box that is folded away in sight. */
+export async function openRoll(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Roll", exact: true }).click();
+  await page.locator("[data-roll-hand] > summary").click();
+}
+
+export async function closeRoll(page: Page): Promise<void> {
+  await page.getByRole("dialog", { name: "Roll" }).getByRole("button", { name: "Close" }).click();
+}
+
+/** Nothing of the rule book is on the screen a roll is made on: only a die. */
+export async function expectOnlyDice(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Roll", exact: true }).click();
+  await expect(page.getByRole("form", { name: "Roll dice" })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Roll a check" })).toHaveCount(0);
+  await closeRoll(page);
+}

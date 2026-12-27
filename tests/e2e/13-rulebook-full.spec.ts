@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openSheet, openStory, say } from "./helpers.ts";
+import { finished, json, openRoll, openSheet, openStory, say } from "./helpers.ts";
 
 // The rule book, the Full way: a world's switch has a third position, a sheet
 // says what a fight needs, and the app keeps Hit Points through a story.
@@ -644,7 +644,7 @@ test("features that change a roll are ticked on a sheet, named before the roll, 
   // In the story, the Check panel names each feature before the button is pressed.
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   const check = page.getByRole("form", { name: "Roll a check" });
   const plan = check.locator("[data-check-plan]");
   await field(check, "Skill").selectOption("stealth");

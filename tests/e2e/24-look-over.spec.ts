@@ -185,7 +185,7 @@ test("the words under the line come in three groups, and the first keeps a row t
   // What you add to your own line. Ideas joins it when ideas are switched on.
   expect(await words(1)).toEqual(["Private note to narrator"]);
   // What is rolled. A world played by the rule book adds its own rolls here.
-  expect(await words(2)).toEqual(["Dice"]);
+  expect(await words(2)).toEqual(["Roll"]);
 
   const first = (await groups.nth(0).boundingBox())!;
   const second = (await groups.nth(1).boundingBox())!;
