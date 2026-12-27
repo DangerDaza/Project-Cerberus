@@ -181,6 +181,30 @@ export function bornSize(kin: string | undefined, born: Born | undefined): "medi
   return kin ? "medium" : undefined;
 }
 
+/** "You have Darkvision with a range of 60 feet": how far each species sees in the dark. A Drow sees farther. */
+const DARKVISION: Readonly<Record<string, number>> = { dragonborn: 60, dwarf: 120, elf: 60, gnome: 60, orc: 120, tiefling: 60 };
+export const darkvision = (kin: string | undefined, born: Born | undefined): number => (lineageOf(kin, born)?.id === "drow" ? 120 : (DARKVISION[kin ?? ""] ?? 0));
+
+/** What they come from, by what was chosen: "of the Drow", "a Fire Giant's blood". Nothing when it was not chosen. */
+export function bloodOf(kin: string | undefined, born: Born | undefined): string {
+  const line = lineageOf(kin, born);
+  if (line) return kin === "tiefling" ? `${line.name} legacy` : `${line.name} lineage`;
+  if (kin === "goliath") return born?.gift ? `${giftOf(born.gift)!.giant} blood` : "";
+  if (kin === "dragonborn") return born?.ancestry ? `${dragonOf(born.ancestry)!.name} Dragon blood` : "";
+  return "";
+}
+
+/** What of a species no roll and no number can hold, for the narrator to keep: said in plain words. */
+export function senses(kin: string | undefined, born: Born | undefined): string[] {
+  const out: string[] = [];
+  const far = darkvision(kin, born);
+  if (far > 0) out.push(`Sees in the dark, as far as ${far} feet.`);
+  if (kin === "elf") out.push("Never sleeps: four hours of a waking trance are a whole night's rest.");
+  if (kin === "halfling") out.push("Can slip through the space of anyone bigger, and hide behind them.");
+  if (bornSize(kin, born) === "small") out.push("Small: about half a grown person's height.");
+  return out;
+}
+
 // ---- reading what came in ------------------------------------------------------------------
 
 const among = <T extends string>(raw: unknown, of: readonly T[]): T | undefined => of.find((x) => x === raw);

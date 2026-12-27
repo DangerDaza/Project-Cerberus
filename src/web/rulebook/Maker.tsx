@@ -7,7 +7,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { attackWords } from "../../shared/rulebook-attack.ts";
-import { STANDARD_ARRAY, startedFrom } from "../../shared/rulebook-character.ts";
+import { BORN_KIN, bornOpen, type Born } from "../../shared/rulebook-born.ts";
+import { STANDARD_ARRAY, speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
 import {
   OWN_HIGH,
   OWN_LOW,
@@ -27,6 +28,7 @@ import type { SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import { spellFacts } from "../../shared/rulebook-spells.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice } from "../ui.tsx";
+import { BornPicks, bornQuestions } from "./BornPicks.tsx";
 import { ClassPicks } from "./ClassPicks.tsx";
 import { SpellWords } from "./SpellList.tsx";
 import type { AlwaysSpell } from "../../shared/rulebook-picks.ts";
@@ -120,12 +122,18 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose, 
   // Scores are kept as typed, so a box can be emptied on the way to another number.
   const [typed, setTyped] = useState<Record<Ability, string>>(() => Object.fromEntries(ABILITIES.map((a) => [a, String(plan.suggested[a])])) as Record<Ability, string>);
   const made = useMemo(() => makeCharacter(cls, level, background, species, choices, book, { full }), [cls, level, background, species, choices, book, full]);
+  /** What their species lets them choose is kept beside the choices of the steps, and can be changed on the sheet later. */
+  const [born, setBorn] = useState<Born | undefined>(undefined);
+  const kin = species ? speciesKey(species) : undefined;
+  const bornProps = { kin, background: background?.id ?? null, has: [...made.sheet.skills, ...made.sheet.tools], born };
+  const bornLeft = bornOpen(bornQuestions(bornProps, book.spells), born);
+  const open = [...made.open, ...bornLeft.map((label) => `Species: ${label}.`)];
   const set = (patch: Partial<MakerChoices>): void => setChoices((c) => ({ ...c, ...patch }));
 
   /** The sheet remembers what it was made from and each choice, so that they can go up a level by the same steps. */
   function put(): void {
     onTaken(
-      { sheet: { ...made.sheet, character: characterOf(cls, level, background, species, choices) }, notes: made.left },
+      { sheet: { ...made.sheet, character: { ...characterOf(cls, level, background, species, choices), ...(born ? { born } : {}) } }, notes: made.left },
       { name: startedFrom(cls, level, background, species), page: cls.page },
     );
   }
@@ -411,6 +419,15 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose, 
         </section>
       )}
 
+      {species && kin && BORN_KIN.includes(kin) && (
+        <section className="maker-step" data-maker-step="species">
+          <h4 className="maker-head">
+            {++step}. What being {aOr(species.name)} lets them choose
+          </h4>
+          <BornPicks {...bornProps} spells={book.spells} onChange={setBorn} />
+        </section>
+      )}
+
       {(plan.subclass || classAsks.length > 0) && (
         <section className="maker-step" data-maker-step="class">
           <h4 className="maker-head">
@@ -486,11 +503,11 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose, 
             ))}
           </ul>
         )}
-        {made.open.length > 0 ? (
+        {open.length > 0 ? (
           <div data-maker-open>
             <p className="muted">Still to choose. You can put it on the sheet as it is, and each of these stays a line to do by hand.</p>
             <ul className="maker-list">
-              {made.open.map((line) => (
+              {open.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>

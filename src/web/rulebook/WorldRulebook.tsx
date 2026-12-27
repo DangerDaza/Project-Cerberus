@@ -43,7 +43,8 @@ import {
   type Vitals,
 } from "../../shared/rulebook-full.ts";
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
-import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, startedFrom } from "../../shared/rulebook-character.ts";
+import { playedSheet } from "../../shared/rulebook-played.ts";
+import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import { CHALLENGE_RATINGS, XP_BY_RATING, XP_MOST, type Challenge } from "../../shared/rulebook-encounter.ts";
 import {
@@ -69,6 +70,7 @@ import { SheetCasting } from "./Cast.tsx";
 import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
 import { sheetWords } from "./Check.tsx";
 import { LevelUp } from "./LevelUp.tsx";
+import { BornOnSheet } from "./BornPicks.tsx";
 import { Maker, type Waiting } from "./Maker.tsx";
 import { OwnSpeciesSection } from "./Species.tsx";
 import { Credit } from "./RulebookPage.tsx";
@@ -240,7 +242,9 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
 export function SheetLines({ person, view }: { person: Person; view: RulebookWorldView }) {
   if (view.setting.mode === "off") return null;
   const full = view.setting.mode === "full";
-  const sheet = view.sheets[person.id];
+  // As it is played: with what they chose of their species worked in.
+  const kept = view.sheets[person.id];
+  const sheet = kept && playedSheet(kept, full);
   const p = person;
   return (
     <>
@@ -666,6 +670,8 @@ export function SheetForm({
   const [hitDie, setHitDie] = useState(startVitals.hitDice?.die ?? 8);
   // What they are worth as an opponent, for the book's sums on how hard a fight is. A character has none.
   const [challenge, setChallenge] = useState<Challenge | null>(start.challenge ?? null);
+  // How big they are, from their stat block: what a Goliath's blow or a push can move.
+  const [size, setSize] = useState(start.size);
   // What they attack with. Like the rest of what a fight needs, Light neither shows nor changes it.
   const [attacks, setAttacks] = useState<Attack[]>(start.attacks ?? []);
   // Their spellcasting, the same way: kept as it is in a world played Light.
@@ -739,6 +745,7 @@ export function SheetForm({
     setHitDie(v.hitDice?.die ?? 8);
     // A stat block brings its Challenge Rating. A class brings a level, and takes the rating away.
     setChallenge(sheet.challenge ?? null);
+    setSize(sheet.size);
     // A stat block brings its attacks. A class brings none, and leaves the ones already here.
     if (sheet.attacks) setAttacks(sheet.attacks);
     // A stat block or a spellcasting class brings its spellcasting; the spells already chosen stay when a class brings none.
@@ -805,6 +812,7 @@ export function SheetForm({
     if (casting) sheet.casting = casting;
     if (features.length > 0) sheet.features = features;
     if (challenge) sheet.challenge = challenge;
+    if (size) sheet.size = size;
     if (character) sheet.character = character;
     if (numberOf(experience) > 0) sheet.experience = numberOf(experience);
     return sheet;
@@ -929,6 +937,20 @@ export function SheetForm({
                 {character.choices ? "The choices of the steps are kept with it." : "It was filled in without the steps, so no choices are kept with it."}
               </p>
               <ClassGives character={character} name={madeFrom.cls?.name ?? classWord(character.cls)} numbers={typedSheet()} full={full} />
+              {madeFrom.species && (
+                <BornOnSheet
+                  key={madeFrom.species.id}
+                  name={madeFrom.species.name}
+                  kin={speciesKey(madeFrom.species)}
+                  background={character.background}
+                  has={[...skills, ...tools]}
+                  born={character.born}
+                  onChange={(born) => {
+                    const { born: _was, ...rest } = character;
+                    setCharacter(born ? { ...rest, born } : rest);
+                  }}
+                />
+              )}
             </>
           ) : (
             <>

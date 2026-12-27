@@ -4,14 +4,18 @@
 // src/shared/rulebook-picks.ts; this only draws each question with its
 // options and hands back the answers.
 
-import type { ClassPick, PickId, Picks } from "../../shared/rulebook-picks.ts";
+import type { ClassPick } from "../../shared/rulebook-picks.ts";
+
+/** Any question asked this way: a class's, or a species' (BornPicks.tsx). */
+type Question<Id extends string> = Omit<ClassPick, "id"> & { id: Id };
+type Answers<Id extends string> = Partial<Record<Id, string[]>>;
 
 /** A question with more options than this is folded once it is answered. */
 const LONG = 8;
 
-export function ClassPicks({ picks, answers, onChange }: { picks: readonly ClassPick[]; answers: Picks; onChange: (next: Picks) => void }) {
-  const set = (id: PickId, list: string[]): void => {
-    const next: Picks = { ...answers };
+export function ClassPicks<Id extends string>({ picks, answers, onChange }: { picks: readonly Question<Id>[]; answers: Answers<Id>; onChange: (next: Answers<Id>) => void }) {
+  const set = (id: Id, list: string[]): void => {
+    const next: Answers<Id> = { ...answers };
     if (list.length > 0) next[id] = list;
     else delete next[id];
     onChange(next);

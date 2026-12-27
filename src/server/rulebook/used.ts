@@ -30,6 +30,8 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
     // An Orc's Relentless Endurance is spent by the blow it answered, wherever that blow came from.
     const blows: { book?: BookEvent; stood?: Stood }[] = [d, ...(d.cast?.results ?? []), ...(d.rest?.results ?? []), ...(d.use?.results ?? [])];
     for (const b of blows) {
+      // dragonborn, Draconic Flight: "until you retract the wings (no action required) or have the Incapacitated condition".
+      if (b.book && b.stood?.before.state === "up" && b.stood.after.state !== "up") events.push({ type: "use", personId: b.book.personId, spent: [], off: "draconic-flight" });
       if (b.book?.type === "damage" && b.stood && endures(b.stood.before, b.book)) events.push({ type: "use", personId: b.book.personId, spent: [{ id: ENDURE, by: 1 }] });
     }
     if (d.rest) for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind });

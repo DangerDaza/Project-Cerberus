@@ -292,7 +292,7 @@ describe("what a species counts and uses", () => {
     expect(classStateOf({ ...plainSheet(), character: { cls: "class:fighter", level: 1, background: null, species: "species:orc", choices: null } })?.species).toBe("orc");
     expect(classStateOf({ ...plainSheet(), character: { cls: "class:fighter", level: 1, background: null, species: null, choices: null } })?.species).toBeUndefined();
     // Every species the app plays something of is one of the book's.
-    expect(Object.keys(SPECIES_PLAYED).sort()).toEqual(["dragonborn", "dwarf", "elf", "goliath", "halfling", "orc"]);
+    expect(Object.keys(SPECIES_PLAYED).sort()).toEqual(["dragonborn", "dwarf", "elf", "gnome", "goliath", "halfling", "human", "orc", "tiefling"]);
     for (const key of Object.keys(SPECIES_PLAYED)) expect(species.some((s) => s.id === `species:${key}`), key).toBe(true);
     const fighter = classes.find((c) => c.name === "Fighter") ?? fail("no Fighter");
     const orc = species.find((s) => s.name === "Orc") ?? fail("no Orc");

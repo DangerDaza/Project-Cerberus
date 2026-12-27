@@ -259,10 +259,10 @@ describe("species a world makes for itself", () => {
     expect(stone.vitals!.resist).toEqual(["Poison"]);
     expect(stone.features).toEqual(dwarf.features);
 
-    // One that plays as a Human has a Human's second Origin feat, said under its own name.
+    // One that plays as a Human has a Human's choices, said under its own name.
     const asHuman = ownSpeciesEntry(roadfolk!, speciesAll);
     expect(sheetFromClass(cls("Fighter"), 1, null, asHuman).left).toContain(
-      "A Roadfolk also has one more Origin feat. The book recommends Skilled, which gives three more skills or tools.",
+      `A Roadfolk also chooses their size and one more Origin feat. It is asked on this sheet, under "Class and level".`,
     );
 
     // One that plays as none of the book's has a speed and nothing else the rules know.
