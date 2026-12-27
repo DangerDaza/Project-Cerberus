@@ -1057,6 +1057,35 @@ What people carry, fights with company, and ending a scene (R45, R46):
     bring the target down. It uses no Bonus Action and no class feature.
 117. The end of a scene is offered at another place, or six story hours on,
     once a reply was written in it. Nothing ends by itself.
+118. A sheet's spells are chosen by hand from a list on a page of its own
+    (R47), not from a box that suggests names: all 339 by spell level,
+    cantrips first, by name within a level, each with its heading in a line
+    and the first paragraph of the book's description. The whole description
+    opens under a spell on request. The owner asked for it in so many words.
+119. What is shown of a description is the book's first paragraph, word for
+    word. Where that paragraph only leads into choices (eight spells end it
+    on a colon), the choices follow. Nothing is shortened or reworded, and
+    the credit stands under the list.
+120. A spell too high for them is shown, greyed, and cannot be chosen. With
+    a spell slot, "too high" is a level they have no slot of, Pact Magic
+    included: the book casts a spell with a slot of its level or higher.
+    The owner's own words read "you should be able to choose a lvl 9 spell
+    at level 1"; it was read as "should not", after their earlier "You
+    can't cast fireball with a level one slot", and the owner was told so.
+    Were it meant as written, `spellReach` in
+    `src/shared/rulebook-spell-list.ts` is the one place to change.
+121. At will or by the day a spell spends no slot, so the slots say nothing.
+    There the bar is the highest level of spell a caster of their "Level as
+    a caster" casts by the book's own table, half that level rounded up. It
+    lets a species' spell in at the level the book gives it (a level 2 spell
+    at level 5) and keeps a level 9 spell from a level 1 sheet. This one is
+    Claude's pick: the book has no such rule for a sheet made by hand. A
+    stat block's sheet is filled by the app from what is printed and is not
+    held to it; nor is a spell already on a sheet.
+122. Someone made as a class is shown that class's own list first. Every
+    class, any other class's list and a single spell level are each one
+    choice away, since this is the part of a sheet where a table's own
+    rulings go.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): what a weapon's mastery property does after a
@@ -1256,9 +1285,9 @@ bonus it states, and its spells under "At Will" and "2/Day Each", with the
 level a spell is cast at where the stat block says ("level 4 version"). 48
 stat blocks print one, and a test finds every spell they name in the book.
 A sheet started from a class gets that class's ability and its slots at that
-level, and which spells is left to the player. Or it is typed: a spell is
-added by its name, and the server refuses a name that is not one of the
-book's 339.
+level, and which spells is left to the player. Or it is chosen by hand, from
+a list of the book's 339 on a page of its own (R47), and the server refuses
+a name that is not one of them.
 
 **Slots.** The slots of all eight spellcasting classes are written out in
 the code and a test holds every level of every class against that class's
@@ -2193,3 +2222,42 @@ turn was one attack, the first on the sheet, so a Wizard threw a punch.
 The play screen also says your own Hit Points under the line, and "Who is
 here" says who is hurt, down or dead. A Long Rest does not move the story's
 clock by itself: the narrator writes the hours, and the tracker reads them.
+
+## R47. Choosing a sheet's spells from a list
+
+Under "Change the numbers by hand" a sheet's spells were added by typing a
+name into a box, with the browser's own list of suggestions under it. That
+list held 339 names and nothing else, and in the app's window it ran off the
+top of the screen and would not scroll. The owner sent a picture of it and
+asked for "an actual list not a drop down with the spells name and
+discription shown", sorted by spell level, on a page of its own if need be.
+
+"Choose spells" now opens that page over the sheet (`SpellChooser` in
+`src/web/rulebook/SpellList.tsx`). It sets out every spell of the book by
+spell level, and under each name its school, casting time, range, duration
+and the classes whose list it is on, then the first paragraph of the book's
+description (picks 118 and 119). "All of it" opens the rest. Above the list:
+part of a name to find, one spell level, one class's list, and how often what
+is added is cast. The page scrolls like any other, and on a wide screen
+those four stay in reach while it does.
+
+A spell too high for them is there to read and cannot be added (picks 120
+and 121). The head of its level says why, and the first lines of the page say
+what would open it: a spell slot of that level on the sheet, or a higher
+"Level as a caster" for a spell cast at will or by the day.
+
+Adding and taking off change the sheet's form at once, and the sheet's own
+Save keeps them, as with every other box of a sheet. Enter in the box that
+finds a name is not Save, and Escape closes this page and not the sheet.
+
+The words of each description come from the server
+(`GET /api/rulebook/spells`, `spellsListed` in
+`src/server/rulebook/library.ts`), worked out once from the book's sections.
+A test holds every one of the 339 against the book's own text, and holds the
+two bars against the slot tables of all eight spellcasting classes at every
+level. No AI is asked anything.
+
+Not done: the other boxes that still use the browser's own suggestions hold
+a world's own place and area names (on the World, Moves and Days pages).
+Those are a world's short lists, not hundreds of names, and are left as they
+are.

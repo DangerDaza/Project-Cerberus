@@ -1738,6 +1738,15 @@ saves, and a line above Save says beforehand what it will do. When that
 button would be refused (a choice against the book, a level that is no
 number), Save keeps nothing and says why.
 
+A sheet's spells are chosen by hand from a list. Under "Change the numbers
+by hand", "Choose spells" opens every spell of the rule book on a page of
+its own: by spell level, each with what it is and what the book says it
+does, and all of its words one press away. Part of a name finds a spell, and
+the list narrows to one level or one class's own. A spell too high for them
+is shown and cannot be chosen: with a spell slot that means a level they
+have no slot of, and at will or by the day a level no caster of their level
+casts.
+
 The narrator is told what each person is, in one line of words: their class
 and level, their subclass, species and background, what they are armed
 with, the armour they set out in, and a caster's spells. It is told so that
