@@ -1,18 +1,21 @@
-// Playing by the rule book, the Full way: the features of a class. The panel
-// on the play screen that shows what someone has left of each and uses one,
+// Playing by the rule book, the Full way: the features of a class. The screen
+// over the story that shows what someone has left of each and uses one,
 // and the line a use leaves in the story. The app counts and rolls; this only
 // asks for it, and says what pressing will do beforehand.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { countWords, type ActionView, type Ask, type UseRequest, type UsesView } from "../../shared/rulebook-classes.ts";
 import { eventNumbers } from "../../shared/rulebook-full.ts";
 import { heldWords } from "../../shared/rulebook-mend.ts";
+import { fillFeature, fillSlots, fillTarget } from "../../shared/rulebook-openings.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import { heldNumbers } from "../../shared/rulebook-spells.ts";
 import { withoutDice } from "../../shared/rulebook-short.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { Told } from "./Told.tsx";
+import { cx } from "../lib.ts";
 import { Button, Field } from "../ui.tsx";
+import { Pick } from "./Filled.tsx";
 
 interface Answers {
   target: string;
@@ -25,51 +28,79 @@ interface Answers {
   text: string;
 }
 
-const startOf = (a: ActionView): Answers => {
+type Named = { personId: number; name: string };
+
+/** Everybody one of these questions can be answered with, beside the one who uses it. */
+const othersFor = (ask: Extract<Ask, { kind: "target" }>, scene: readonly Named[], whoId: number): Named[] =>
+  ask.others ? scene.filter((p) => p.personId !== whoId && (!ask.only || ask.only.includes(p.personId))) : [];
+
+const startOf = (a: ActionView, scene: readonly Named[], whoId: number, line: string): Answers => {
   const amount = a.asks.find((x) => x.kind === "amount");
   const choice = a.asks.find((x) => x.kind === "choice");
   const other = a.asks.find((x) => x.kind === "other");
   const target = a.asks.find((x) => x.kind === "target");
+  const targets = a.asks.find((x) => x.kind === "targets");
+  const slots = a.asks.find((x) => x.kind === "slots");
+  const named = target?.kind === "target" ? (target.first ?? fillTarget(othersFor(target, scene, whoId), line, target.self)) : undefined;
+  const all = targets ? fillTarget(scene.filter((p) => p.personId !== whoId), line, true) : undefined;
   return {
-    // Who the app already knows it is about (the one just hit) is where the form starts.
-    target: target?.kind === "target" && target.first !== undefined ? String(target.first) : "",
-    targets: [],
+    // Who the app already knows it is about (the one just hit) is where the form starts, else whoever the line names.
+    target: named !== undefined ? String(named) : "",
+    targets: all !== undefined ? [all] : [],
     amount: amount?.kind === "amount" ? String(amount.start) : "",
     share: {},
     choice: choice?.kind === "choice" ? (choice.options[0]?.id ?? "") : "",
     other: other?.kind === "other" ? (other.options[0]?.id ?? "") : "",
-    slots: [],
+    slots: slots?.kind === "slots" ? fillSlots(slots) : [],
     text: "",
   };
 };
 
 const number = (v: string): number => Math.floor(Number(v)) || 0;
 
-export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onUse: (input: UseRequest) => Promise<boolean>; onClose: () => void }) {
+/** What someone's class lets them do. Over the story it opens on the feature the line names, and is gone once one is used. */
+export function FeaturesForm({
+  book,
+  over,
+  onUse,
+  onClose,
+}: {
+  book: RulebookPlay;
+  /** Set on the screen over the story, which has a way out of its own. */
+  over?: { line: string };
+  onUse: (input: UseRequest) => Promise<boolean>;
+  onClose: () => void;
+}) {
+  const line = over?.line ?? "";
   const people = book.uses ?? [];
   const [whoId, setWhoId] = useState<number>((people.find((p) => p.personId === book.fight?.turn) ?? people.find((p) => p.own) ?? people[0])?.personId ?? 0);
   const who: UsesView | undefined = people.find((p) => p.personId === whoId) ?? people[0];
-  const [open, setOpen] = useState("");
+  const [open, setOpen] = useState(() => (over ? fillFeature(who, line) : ""));
   const [answers, setAnswers] = useState<Answers | null>(null);
   const [working, setWorking] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
+  const alone = !over;
   useEffect(() => {
+    // The screen over the story sees to both itself.
+    if (!alone) return;
     ref.current?.scrollIntoView({ block: "nearest" });
     const onKey = (e: globalThis.KeyboardEvent): void => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, alone]);
 
   const scene = (book.standing ?? []).map((s) => ({ personId: s.personId, name: s.name }));
   const action = who?.actions.find((a) => a.id === open);
-  const now = answers ?? (action ? startOf(action) : null);
+  const now = answers ?? (action && who ? startOf(action, scene, who.personId, line) : null);
 
   const pick = (a: ActionView): void => {
+    // Over the story it may be open already: a press on it is a yes to it, not a no.
+    if (!alone && open === a.id) return;
     setOpen(open === a.id ? "" : a.id);
-    setAnswers(startOf(a));
+    setAnswers(null);
   };
 
   /** What is still to be said before it can be used, or nothing. */
@@ -110,6 +141,7 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
     }
     setWorking(true);
     void onUse(input).then((ok) => {
+      if (ok && over) return onClose();
       setWorking(false);
       if (ok) {
         setOpen("");
@@ -122,7 +154,7 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
     const set = (patch: Partial<Answers>): void => setAnswers({ ...v, ...patch });
     if (ask.kind === "target") {
       // Left as it is, it is the one who uses it, where that is allowed.
-      const options = ask.others ? scene.filter((p) => p.personId !== who?.personId && (!ask.only || ask.only.includes(p.personId))) : [];
+      const options = othersFor(ask, scene, who?.personId ?? 0);
       return (
         <Field label={ask.label} key={i}>
           <select value={v.target} onChange={(e) => set({ target: e.target.value })} data-use-target>
@@ -235,48 +267,36 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
     );
   };
 
+  const shell = cx("form use-form", alone && "popover");
   if (!who) {
     return (
-      <div ref={ref} className="popover form use-form" role="group" aria-label="Class features">
+      <div ref={ref} className={shell} role="group" aria-label="Class features">
         <p className="fine">Nobody in this scene has a class on their sheet. Give your character a class on their own page, under People.</p>
-        <div className="row">
-          <Button onClick={onClose}>Close</Button>
-        </div>
+        {alone && (
+          <div className="row">
+            <Button onClick={onClose}>Close</Button>
+          </div>
+        )}
       </div>
     );
   }
 
-  return (
-    <div ref={ref} className="popover form use-form" role="group" aria-label="Class features" data-uses-of={who.name}>
-      {people.length > 1 && (
-        <Field label="Whose">
-          <select
-            value={who.personId}
-            onChange={(e) => {
-              setWhoId(Number(e.target.value));
-              setOpen("");
-              setAnswers(null);
-            }}
-          >
-            {people.map((p) => (
-              <option key={p.personId} value={p.personId}>
-                {p.name}, {p.title}
-              </option>
-            ))}
-          </select>
-        </Field>
-      )}
-      <p className="use-title">
-        <b>
-          {who.name}, {who.title}
-        </b>
-        {who.on.length > 0 && <span data-use-on> On now: {who.on.map((o) => (o.note ? `${o.name} (${o.note})` : o.name)).join(", ")}.</span>}
-      </p>
-      {(book.bardic ?? []).map((d) => (
-        <p key={d.personId} className="fine" data-bardic-held={d.who}>
-          {d.who} holds a Bardic Inspiration die. {heldWords(d)} The app offers it then.
-        </p>
-      ))}
+  const useButton = (a: ActionView, v: Answers): ReactNode => (
+    <Button look="primary" onClick={() => use(a, v)} disabled={working || missing(a, v) !== ""} data-use-go>
+      Use {a.name}
+    </Button>
+  );
+  const goButton = (a: ActionView, v: Answers, lacks: string): ReactNode => (
+    <div className="row">
+      {useButton(a, v)}
+      {lacks !== "" && <span className="fine">{lacks}</span>}
+    </div>
+  );
+  // Over the story what can be used now comes first, and what cannot after it.
+  const listed = alone ? who.actions : [...who.actions].sort((a, b) => Number(a.why !== "") - Number(b.why !== ""));
+
+  const left = (
+    <>
       {who.counted.length > 0 && (
         <p className="field-label use-head" data-use-head="left">
           What is left: counted by the app, and nothing here is pressed.
@@ -295,13 +315,17 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
           ))}
         </ul>
       )}
+    </>
+  );
+  const can = (
+    <>
       {who.actions.length > 0 && (
         <p className="field-label use-head" data-use-head="use">
           What can be used: press a name to read what it will do. Nothing happens until you press Use.
         </p>
       )}
       <ul className="use-actions" aria-label="What can be used">
-        {who.actions.map((a) => {
+        {listed.map((a) => {
           const isOpen = open === a.id;
           const v = isOpen && now ? now : null;
           const lacks = v ? missing(a, v) : "";
@@ -317,14 +341,7 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
                     {a.says}
                   </p>
                   {a.why === "" && a.asks.map((ask, i) => askBox(ask, v, i))}
-                  {a.why === "" && (
-                    <div className="row">
-                      <Button look="primary" onClick={() => use(a, v)} disabled={working || lacks !== ""} data-use-go>
-                        Use {a.name}
-                      </Button>
-                      {lacks !== "" && <span className="fine">{lacks}</span>}
-                    </div>
-                  )}
+                  {alone && a.why === "" && goButton(a, v, lacks)}
                 </div>
               )}
             </li>
@@ -332,9 +349,56 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
         })}
       </ul>
       {who.actions.length === 0 && <p className="fine">Nothing of their class is used by pressing a button at this level. What it gives is on their sheet.</p>}
-      <div className="row">
-        <Button onClick={onClose}>Close</Button>
-      </div>
+    </>
+  );
+
+  return (
+    <div ref={ref} className={shell} role="group" aria-label="Class features" data-uses-of={who.name}>
+      {people.length > 1 && (
+        <Pick
+          label="Whose"
+          options={people.map((p) => ({ id: p.personId, name: p.name }))}
+          value={who.personId}
+          onPick={(id) => {
+            setWhoId(id);
+            setOpen(over ? fillFeature(people.find((p) => p.personId === id), line) : "");
+            setAnswers(null);
+          }}
+        />
+      )}
+      <p className="use-title">
+        <b>
+          {who.name}, {who.title}
+        </b>
+        {who.on.length > 0 && <span data-use-on> On now: {who.on.map((o) => (o.note ? `${o.name} (${o.note})` : o.name)).join(", ")}.</span>}
+      </p>
+      {(book.bardic ?? []).map((d) => (
+        <p key={d.personId} className="fine" data-bardic-held={d.who}>
+          {d.who} holds a Bardic Inspiration die. {heldWords(d)} The app offers it then.
+        </p>
+      ))}
+      {alone && left}
+      {can}
+      {!alone && left}
+      {alone ? (
+        <div className="row">
+          <Button onClick={onClose}>Close</Button>
+        </div>
+      ) : (
+        action &&
+        now &&
+        action.why === "" && (
+          <div className="roll-now">
+            <div className="roll-now-what">
+              <p data-use-now>
+                {who.name}: <b>{action.name}</b>
+              </p>
+              {missing(action, now) !== "" ? <p className="fine">{missing(action, now)}</p> : action.costs && <p className="fine">Takes {action.costs}.</p>}
+            </div>
+            {useButton(action, now)}
+          </div>
+        )
+      )}
     </div>
   );
 }
