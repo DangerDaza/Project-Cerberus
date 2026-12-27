@@ -10,11 +10,11 @@ import { json, openSheet, openStory } from "./helpers.ts";
 const SCORES = { str: 12, dex: 12, con: 14, int: 10, wis: 14, cha: 16 };
 const vitals = { hpMax: 14, ac: 13, speed: 30, initiative: 1, resist: [], immune: [], vulnerable: [], deathSaves: true };
 
-const person = (cls: string, level: number, picks: Record<string, string[]>, more: Record<string, unknown> = {}) => ({
+const person = (cls: string, level: number, picks: Record<string, string[]>, more: Record<string, unknown> = {}, subclass = false) => ({
   scores: SCORES,
   proficiency: 2,
   vitals,
-  character: { cls: `class:${cls}`, level, background: null, species: null, choices: { method: "own", scores: SCORES, picks } },
+  character: { cls: `class:${cls}`, level, background: null, species: null, choices: { method: "own", scores: SCORES, subclass, picks } },
   ...more,
 });
 
@@ -33,8 +33,18 @@ const refusal = async (res: { status(): number; json(): Promise<unknown> }): Pro
 };
 const picksOf = async (request: APIRequestContext, worldId: string, sam: number) =>
   (await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`))).sheets[sam]!.character!.choices!.picks;
-const longRest = async (request: APIRequestContext, worldId: string, storyId: number, sam: number) =>
-  json(await request.post(`/api/worlds/${worldId}/stories/${storyId}/book/rest`, { data: { kind: "long", people: [{ personId: sam }] } }));
+const rest = async (request: APIRequestContext, worldId: string, storyId: number, sam: number, kind: "short" | "long") =>
+  json(await request.post(`/api/worlds/${worldId}/stories/${storyId}/book/rest`, { data: { kind, people: [{ personId: sam }] } }));
+const longRest = (request: APIRequestContext, worldId: string, storyId: number, sam: number) => rest(request, worldId, storyId, sam, "long");
+
+/** The sheet with "Choices of the class" open: the class's questions as they stand between levels. */
+async function between(page: Page, worldId: string): Promise<{ sheet: Locator; fold: Locator }> {
+  const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  const fold = sheet.locator("[data-sheet-choices]");
+  await fold.locator("> summary").click();
+  await expect(fold.locator("[data-choices-says]")).toBeVisible();
+  return { sheet, fold };
+}
 
 /** The questions of the new level, with the fold of earlier answers open. */
 async function rising(page: Page, worldId: string): Promise<{ sheet: Locator; rise: Locator }> {
@@ -146,8 +156,98 @@ test("a Druid replaces one known form after a Long Rest, and that rest is used",
   );
 });
 
+test("between levels the sheet fills a place that is open, and holds what is saved", async ({ page, request }) => {
+  const { worldId, sam } = await begin(page, request, person("sorcerer", 2, { metamagic: ["careful-spell"] }));
+  const { sheet, fold } = await between(page, worldId);
+  await expect(fold.locator("[data-choices-sum]")).toHaveText("Metamagic");
+  await expect(fold.locator("[data-choices-says]")).toHaveText(
+    "A place that is still open is filled at any time. What is saved changes when the rule book lets it, as each says below. Still to choose: Metamagic: 1 more to choose.",
+  );
+  const ask = fold.locator('[data-pick="metamagic"]');
+  await expect(ask.locator("[data-pick-hold]")).toHaveText("It can be replaced when they gain a level.");
+  await expect(option(ask, "careful-spell")).toHaveAttribute("data-pick-stays");
+  await expect(tick(ask, "careful-spell")).toBeDisabled();
+  await tick(ask, "distant-spell").check();
+  await expect(fold.locator("[data-choices-says]")).not.toContainText("Still to choose");
+  // Not saved yet, it comes off again.
+  await expect(tick(ask, "distant-spell")).toBeEnabled();
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+  expect((await picksOf(request, worldId, sam)).metamagic).toEqual(["careful-spell", "distant-spell"]);
+  // Saved, both stay until the next level.
+  const again = await between(page, worldId);
+  await again.fold.locator("[data-pick-fold] > summary").click();
+  await expect(tick(again.fold, "distant-spell")).toBeDisabled();
+  await expect(again.fold.locator("[data-pick-hold]")).toHaveText("One that is saved can be replaced when they gain a level.");
+});
+
+test("a rest lets a Druid replace a form and a Hunter change their prey on the sheet, with no new level", async ({ page, request }) => {
+  const forms = ["creature:rat", "creature:riding-horse", "creature:spider", "creature:wolf"];
+  const { worldId, storyId, sam } = await begin(page, request, person("druid", 2, { forms }));
+  const before = await between(page, worldId);
+  const held = before.fold.locator('[data-pick="forms"]');
+  await expect(held.locator("[data-pick-hold]")).toHaveText("One that is saved can be replaced after a Long Rest.");
+  await held.locator("[data-pick-fold] > summary").click();
+  for (const id of forms) await expect(tick(held, id)).toBeDisabled();
+  await before.sheet.getByRole("button", { name: "Cancel" }).click();
+
+  await longRest(request, worldId, storyId, sam);
+  await page.reload();
+  const { sheet, fold } = await between(page, worldId);
+  const ask = fold.locator('[data-pick="forms"]');
+  await expect(ask.locator("[data-pick-hold]")).toHaveText("They have finished a Long Rest: one that is saved can be replaced.");
+  await ask.locator("[data-pick-fold] > summary").click();
+  await tick(ask, "creature:rat").uncheck();
+  await expect(tick(ask, "creature:wolf")).toBeDisabled();
+  await tick(ask, "creature:cat").check();
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+  expect([...(await picksOf(request, worldId, sam)).forms!].sort()).toEqual(["creature:cat", "creature:riding-horse", "creature:spider", "creature:wolf"]);
+  // That rest is used.
+  const used = await between(page, worldId);
+  await expect(used.fold.locator('[data-pick="forms"] [data-pick-hold]')).toHaveText("One that is saved can be replaced after a Long Rest.");
+  await used.sheet.getByRole("button", { name: "Cancel" }).click();
+
+  // Someone else, made anew: a Hunter, whose prey a Short Rest lets them change.
+  await json(await put(request, worldId, sam, { ...person("ranger", 3, { prey: ["colossus-slayer"] }, {}, true), remade: true }));
+  await page.reload();
+  const waits = await between(page, worldId);
+  await expect(waits.fold.locator('[data-pick="prey"] [data-pick-hold]')).toHaveText("It stays as saved until they finish a Short or a Long Rest.");
+  await expect(tick(waits.fold.locator('[data-pick="prey"]'), "horde-breaker")).toBeDisabled();
+  await waits.sheet.getByRole("button", { name: "Cancel" }).click();
+  await rest(request, worldId, storyId, sam, "short");
+  await page.reload();
+  const hunter = await between(page, worldId);
+  const prey = hunter.fold.locator('[data-pick="prey"]');
+  await expect(prey.locator("[data-pick-hold]")).toHaveText("They have finished a rest: it can be changed.");
+  await tick(prey, "horde-breaker").check();
+  await expect(tick(prey, "colossus-slayer")).not.toBeChecked();
+  await hunter.sheet.getByRole("button", { name: "Save" }).click();
+  await expect(hunter.sheet).toBeHidden();
+  expect((await picksOf(request, worldId, sam)).prey).toEqual(["horde-breaker"]);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the sheet's choices of the class fit the screen", async ({ page, request }) => {
+    const { worldId } = await begin(page, request, person("sorcerer", 2, { metamagic: ["careful-spell"] }));
+    const { fold } = await between(page, worldId);
+    await fold.locator("[data-pick-hold]").scrollIntoViewIfNeeded();
+    await expect(option(fold, "careful-spell")).toHaveAttribute("data-pick-stays");
+    const over = await fold.evaluate((el) => {
+      const side = document.documentElement.clientWidth;
+      const out: string[] = [];
+      for (const one of Array.from(el.querySelectorAll<HTMLElement>("label, span, button, li, summary, p"))) {
+        const box = one.getBoundingClientRect();
+        if (box.width === 0 && box.height === 0) continue;
+        if (box.left < -1 || box.right > side + 1) out.push(`${(one.textContent ?? "").trim().slice(0, 40)}: ${Math.round(box.left)} to ${Math.round(box.right)}`);
+      }
+      return { out, wide: document.documentElement.scrollWidth - side };
+    });
+    expect(over.out).toEqual([]);
+    expect(over.wide).toBeLessThanOrEqual(0);
+  });
 
   test("what a new level says of the choices fits the screen", async ({ page, request }) => {
     const { worldId } = await begin(page, request, person("sorcerer", 2, { metamagic: ["careful-spell", "distant-spell"] }, { experience: 900 }));

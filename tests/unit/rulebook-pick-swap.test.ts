@@ -5,10 +5,11 @@
 // sentence, then played on a sheet of a world.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RuleBlock } from "../../src/shared/rulebook.ts";
-import { readCharacter } from "../../src/shared/rulebook-levels.ts";
+import type { ArmorEntry, ClassEntry, RuleBlock, SpellEntry, WeaponEntry } from "../../src/shared/rulebook.ts";
+import { characterOf, readCharacter, withPicks } from "../../src/shared/rulebook-levels.ts";
+import { makeCharacter, makerPlan, startChoices, type MakerBook } from "../../src/shared/rulebook-maker.ts";
 import { PICK_IDS, type PickId, type Picks } from "../../src/shared/rulebook-picks.ts";
-import { PICK_GROUPS, canUntick, pickGroup, pickHold, pickSwapProblem, pickSwaps, pickTimes, pickWhen, type PickAsked, type PickSwapAsk } from "../../src/shared/rulebook-pick-swap.ts";
+import { PICK_GROUPS, askedFor, canUntick, pickGroup, pickHold, pickSwapProblem, pickSwaps, pickTimes, pickWhen, type PickAsked, type PickSwapAsk } from "../../src/shared/rulebook-pick-swap.ts";
 import { formsFor } from "../../src/shared/rulebook-shape.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { keptSheet, setSetting, setSheet, worldView } from "../../src/server/rulebook/light.ts";
@@ -206,6 +207,49 @@ describe("changing them", () => {
   });
 });
 
+describe("other answers on a sheet, between levels", () => {
+  const tables: MakerBook = { armor: book.ofKind("armor") as ArmorEntry[], weapons: book.ofKind("weapon") as WeaponEntry[], spells: book.ofKind("spell") as SpellEntry[] };
+  const cls = (name: string): ClassEntry => (book.ofKind("class") as ClassEntry[]).find((c) => c.name === name) ?? fail(`no class ${name}`);
+  /** A sheet as the steps make it, with what it was made from. */
+  const made = (name: string, level: number, picks: Picks, sub = true) => {
+    const c = cls(name);
+    const choices = { ...startChoices(makerPlan(c, level, null, null, tables)), subclass: sub, picks };
+    const sheet = { ...makeCharacter(c, level, null, null, choices, tables, { full: true }).sheet, character: characterOf(c, level, null, null, choices) };
+    return { sheet, origin: { cls: c, background: null, species: null, book: tables } };
+  };
+  const spells = (sheet: { casting?: { spells: { name: string }[] } | null }): string[] => (sheet.casting?.spells ?? []).map((s) => s.name);
+
+  it("takes off what the old answer gave and puts on what the new one gives", () => {
+    // A Land Druid's land: its spells are always prepared, so they go and come with it.
+    const druid = made("Druid", 3, { land: ["arid"] });
+    expect(spells(druid.sheet)).toEqual(expect.arrayContaining(["Blur", "Burning Hands", "Fire Bolt"]));
+    // A number changed by hand, and a spell added by hand, stay as they are.
+    const mine = { ...druid.sheet, vitals: { ...druid.sheet.vitals!, hpMax: druid.sheet.vitals!.hpMax + 5 }, casting: { ...druid.sheet.casting!, spells: [...druid.sheet.casting!.spells, { name: "Entangle", per: 0, asLevel: 0 }] } };
+    const polar = withPicks(mine, druid.origin, { land: ["polar"] }, true);
+    expect(spells(polar)).toEqual(expect.arrayContaining(["Fog Cloud", "Hold Person", "Ray of Frost", "Entangle"]));
+    for (const name of ["Blur", "Burning Hands", "Fire Bolt"]) expect(spells(polar)).not.toContain(name);
+    expect(polar.vitals!.hpMax).toBe(mine.vitals.hpMax);
+    expect(polar.character?.choices?.picks).toEqual({ land: ["polar"] });
+    expect(polar.character).toMatchObject({ cls: "class:druid", level: 3 });
+  });
+
+  it("changes only the answers where they put nothing on the sheet, and leaves a sheet made without the steps alone", () => {
+    const ranger = made("Ranger", 3, { prey: ["colossus-slayer"] });
+    const next = withPicks(ranger.sheet, ranger.origin, { prey: ["horde-breaker"] }, true);
+    expect(next.character?.choices?.picks).toEqual({ prey: ["horde-breaker"] });
+    expect({ ...next, character: null }).toEqual({ ...ranger.sheet, character: null });
+    const plain = { ...ranger.sheet, character: { ...ranger.sheet.character!, choices: null } };
+    expect(withPicks(plain, ranger.origin, { prey: ["horde-breaker"] }, true)).toBe(plain);
+  });
+
+  it("keeps an invocation ticked while another that is ticked asks for it", () => {
+    expect(askedFor("invocations", { invocations: ["pact-of-the-blade", "thirsting-blade"] }, "pact-of-the-blade")).toBe(true);
+    expect(askedFor("invocations", { invocations: ["pact-of-the-blade", "agonizing-blast"] }, "pact-of-the-blade")).toBe(false);
+    expect(askedFor("invocations", { invocations: ["pact-of-the-blade", "thirsting-blade"] }, "thirsting-blade")).toBe(false);
+    expect(askedFor("metamagic", { metamagic: ["pact-of-the-blade", "thirsting-blade"] }, "pact-of-the-blade")).toBe(false);
+  });
+});
+
 describe("a sheet that is saved", () => {
   let t: TestApp;
   const sam = (): number => personId(t.world, "Sam Calloway");
@@ -323,6 +367,23 @@ describe("a sheet that is saved", () => {
     expect(() => save("druid", 3, { land: ["polar"] }, { subclass: true })).toThrow(/^Circle of the Land Spells is chosen again when they finish a Long Rest/);
     rest(storyId, "long");
     save("druid", 3, { land: ["polar"] }, { subclass: true });
+    expect(kept().choices?.picks.land).toEqual(["polar"]);
+  });
+
+  it("lets a land's spells go and come with it, cantrip and all, beside the spells they chose", async () => {
+    const storyId = await startStory(t, ["Sarah"]);
+    const own = ["Druidcraft", "Guidance", "Cure Wounds", "Entangle", "Faerie Fire", "Thunderwave"];
+    const land = (which: string, of: string[]) => ({
+      ...sheet("druid", 3, { land: [which] }, { subclass: true, cantrips: ["Druidcraft", "Guidance"], spells: ["Cure Wounds", "Entangle", "Faerie Fire", "Thunderwave"] }),
+      casting: { ability: "wis", level: 3, slots: [4, 2], spells: [...own, ...of].map((name) => ({ name })) },
+    });
+    setSheet(t.world, sam(), land("arid", ["Blur", "Burning Hands", "Fire Bolt"]));
+    // The land waits for a Long Rest, whatever the spells do.
+    expect(() => setSheet(t.world, sam(), land("polar", ["Fog Cloud", "Hold Person", "Ray of Frost"]))).toThrow(/^Circle of the Land Spells is chosen again when they finish a Long Rest/);
+    rest(storyId, "long");
+    // After it the land changes, and its cantrip with it: Fire Bolt was the land's, not one of the cantrips they chose.
+    setSheet(t.world, sam(), land("polar", ["Fog Cloud", "Hold Person", "Ray of Frost"]));
+    expect(keptSheet(t.world, sam()).casting!.spells.map((s) => s.name)).toEqual([...own, "Fog Cloud", "Hold Person", "Ray of Frost"]);
     expect(kept().choices?.picks.land).toEqual(["polar"]);
   });
 

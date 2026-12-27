@@ -80,6 +80,7 @@ import { masteriesChosen } from "../../shared/rulebook-weapon-list.ts";
 import { Maker, type Waiting } from "./Maker.tsx";
 import { OwnSpeciesSection } from "./Species.tsx";
 import { SubclassOnSheet, SubclassesSection } from "./Subclasses.tsx";
+import { ChoicesOnSheet } from "./ChoicesOnSheet.tsx";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { Credit } from "./RulebookPage.tsx";
 
@@ -1051,6 +1052,18 @@ export function SheetForm({
                   full={full}
                   onChange={(next) => fill({ sheet: next, notes: [] }, null)}
                   onPicks={setCharacter}
+                />
+              )}
+              {madeFrom.cls && !rising && (
+                <ChoicesOnSheet
+                  key={`choices/${madeFrom.cls.id}`}
+                  sheet={typedSheet() ? sheetNow() : null}
+                  cls={madeFrom.cls}
+                  background={madeFrom.background}
+                  species={madeFrom.species}
+                  full={full}
+                  hold={picksHeld}
+                  onChange={(next) => fill({ sheet: next, notes: [] }, null)}
                 />
               )}
               {full && madeFrom.cls && (

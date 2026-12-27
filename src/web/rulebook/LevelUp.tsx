@@ -9,7 +9,7 @@ import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, Sp
 import { grownChoices, levelNews, levelUp, levelWith, takenOf, type Taken, type LevelUp as Leveled } from "../../shared/rulebook-levels.ts";
 import type { SwapRule } from "../../shared/rulebook-mastery-swap.ts";
 import { canTakeOffSpell, type SpellHold } from "../../shared/rulebook-spell-swap.ts";
-import { canUntick, type PickHold } from "../../shared/rulebook-pick-swap.ts";
+import { askedFor, canUntick, type PickHold } from "../../shared/rulebook-pick-swap.ts";
 import type { PickId, Picks } from "../../shared/rulebook-picks.ts";
 import { makeCharacter, makerPlan, type MakerBook, type MakerChoices } from "../../shared/rulebook-maker.ts";
 import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, type Sheet, type SkillId } from "../../shared/rulebook-play.ts";
@@ -142,7 +142,7 @@ function Rise({ mine, cls, background, species, full, subclasses, swap, hold, pi
   const picksKept = (answers: Picks) =>
     pickHold
       ? {
-          stays: (id: PickId, option: string): boolean => !canUntick(pickHold, "rising", answers, id, option),
+          stays: (id: PickId, option: string): boolean => !canUntick(pickHold, "rising", answers, id, option) || askedFor(id, answers, option),
           says: (id: PickId): string | undefined => pickHold.saysRising[id],
         }
       : undefined;
