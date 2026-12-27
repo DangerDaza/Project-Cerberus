@@ -1945,13 +1945,42 @@ What people carry, fights with company, and ending a scene (R45, R46):
 423. Until the sheet has a button of its own for them, a choice that goes
     by a rest (the forms of Wild Shape, Hunter's Prey, Defensive Tactics,
     a land, Spell Mastery) is changed in the questions of a new level,
-    when the rest allows it. Between levels it stays as saved.
+    when the rest allows it. Between levels it stays as saved. The button
+    came with R86 (pick 426).
 424. Not held here: the weapons whose mastery they use (R59), the
     subclass itself and what a world's own subclass has them choose (R76,
     R80), and what a species or a feat has them choose (R78).
 425. The server checks when a choice changes, not whether the new answer
     is one the class offers at that level: the steps and the questions of
     a new level do that, and refuse to go on with one that is not.
+426. The class's questions are on a saved sheet between levels too, in a
+    fold "Choices of the class" under what the class gives, for a sheet
+    that keeps the choices of the steps. They are the questions the steps
+    ask at that level, without the weapons whose mastery they use, which
+    have their own list (R59). This is the button pick 423 waited for.
+427. Other answers given there go into the boxes of the sheet and are
+    kept by Save, as going up a level is. What the old answer put on the
+    sheet comes off and what the new one gives goes on (a land's spells
+    and, from level 10, its Resistance), and a number or a spell changed
+    by hand stays as it is.
+428. A place that is still open is filled there at any time (pick 411),
+    so a question skipped in the steps no longer waits for the next level.
+429. An invocation that another ticked invocation asks for stays ticked,
+    in the fold and in the questions of a new level, so the save the
+    server would refuse (pick 420) cannot be put together on a page.
+430. Someone made anew in the same visit is not saved yet, and the fold
+    says so and holds nothing. A sheet made without the steps keeps no
+    choices and has no fold. In a world played Light only the questions
+    that are no fight's are there (an Order, a Lore Bard's skills), free.
+431. The note under Spellcasting said of five classes "The spells of the
+    day can be changed on the sheet after a Long Rest", which is a
+    Cleric's and a Druid's rule only. Each class's note now says its own
+    (R83): one prepared spell after a Long Rest for a Paladin and a
+    Ranger, one prepared spell and one cantrip with a level for a Bard, a
+    Sorcerer and a Warlock.
+432. Not in this piece: a word in the story when a rest ends that a
+    choice can now change, and changing one from the story's own page.
+    The sheet is where it is done.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -5033,6 +5062,61 @@ under each question, the tick that stays, one replaced and saved, the
 server's refusals, a Druid's form after a Long Rest, and the questions on
 a phone).
 
-Still the player's: changing a choice that goes by a rest between levels,
-which has no button on the sheet yet (pick 423); and what a species, a
-feat or a world's own subclass has them choose (pick 424).
+Still the player's: what a species, a feat or a world's own subclass has
+them choose (pick 424). Changing a choice that goes by a rest between
+levels had no button on the sheet yet (pick 423); R86 adds it.
+
+## R86. The class's choices on a saved sheet, between levels
+
+R85 held a class's choices to the book, and left one thing short: the
+only page that changed them was the questions of a new level. A Druid who
+finished a Long Rest could replace a known form by the book, and had no
+way to do it until the next level; a Hunter could not change their prey
+after a Short Rest at all. The sheet now has the questions between levels
+too (picks 426 to 432). Full worlds hold them to R85; no new table, no new
+kind of line, and nothing new on the server.
+
+**On the sheet** (`src/web/rulebook/ChoicesOnSheet.tsx`). Under what the
+class gives, a fold "Choices of the class" names the features that ask
+something ("Primal Order, Wild Shape, Circle of the Land Spells") and
+opens the same questions the steps ask at that level. Its first line
+says: "A place that is still open is filled at any time. What is saved
+changes when the rule book lets it, as each says below." Each question
+then says its own state, from what the server sends in `picksHeld`: "They
+have finished a Long Rest: one that is saved can be replaced.", "It stays
+as saved until they finish a Short or a Long Rest.", "One that is saved
+can be replaced when they gain a level.", "Chosen once: it stays as
+saved." A saved answer that cannot go stays ticked, and one ticked and
+not saved yet comes off again.
+
+**What a change does** (`withPicks` in `src/shared/rulebook-levels.ts`).
+The sheet the steps make with the old answers and the one they make with
+the new are compared, and the difference is laid over the sheet as it
+stands, exactly as going up a level does (R36): a Land Druid who chooses
+the polar land for the arid one loses Blur, Burning Hands and Fire Bolt
+and gains Fog Cloud, Hold Person and Ray of Frost, and keeps the spells
+they chose and anything changed by hand (pick 427). The change is in the
+boxes until Save, where the server checks it against R85 and moves on the
+time of a choice that goes by a rest.
+
+**An invocation another asks for** stays ticked while the other is, in
+this fold and in the questions of a new level (pick 429).
+
+**The notes that said otherwise.** Five classes' Spellcasting note said
+their spells "can be changed on the sheet after a Long Rest"; each now
+says its own class's rule from R83 (pick 431). The note of Circle of the
+Land Spells points to the fold, and Nature's Ward says its Resistance
+follows the land.
+
+Held by `tests/unit/rulebook-pick-swap.test.ts` (a land's spells going
+and coming with it beside a spell added by hand and a changed number, an
+answer that puts nothing on the sheet, a sheet made without the steps,
+an invocation another asks for, and a Land Druid's land with its cantrip
+saved after a Long Rest beside the spell rule of R83) and
+`tests/e2e/13-rulebook-pick-rest.spec.ts` (an open place filled between
+levels and held once saved, a Druid's form replaced after a Long Rest
+with no new level and that rest used, a Hunter's prey after a Short Rest,
+and the fold on a phone).
+
+Still the player's: a word in the story when a rest ends that a choice
+can change (pick 432).

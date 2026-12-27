@@ -20,7 +20,7 @@
 // questions of a new level show by it what can be unticked.
 
 import { classKeyOf } from "./rulebook-classes.ts";
-import { PICK_IDS, type PickId, type Picks } from "./rulebook-picks.ts";
+import { INVOCATIONS, PICK_IDS, type PickId, type Picks } from "./rulebook-picks.ts";
 
 /** When a choice lets what was chosen be replaced. */
 export type PickWhen = "never" | "level-one" | "rest-one" | "rest-any" | "short-any";
@@ -217,6 +217,13 @@ export function pickHold(cls: string, saved: Picks, ids: readonly PickId[], rest
   }
   return hold;
 }
+
+/**
+ * Whether another answer that is ticked asks for this one: "You can't replace an invocation if it's a prerequisite for
+ * another invocation that you have." It stays ticked while the other is.
+ */
+export const askedFor = (id: PickId, answers: Picks, option: string): boolean =>
+  id === "invocations" && INVOCATIONS.some((i) => i.needs === option && (answers.invocations ?? []).includes(i.id));
 
 /** Whether a saved answer can be unticked, with the answers as they stand. One that is not saved yet always can. */
 export function canUntick(hold: PickHold | undefined, phase: "now" | "rising", answers: Picks, id: PickId, option: string): boolean {
