@@ -1,59 +1,73 @@
-// Playing by the rule book, the Full way: resting. The panel on the play
-// screen that takes a Short Rest or a Long Rest, and the line a rest leaves in
-// the story. The app does the rolling; this only asks for it and says what a
-// rest will do beforehand.
+// Playing by the rule book, the Full way: resting. The screen over the story
+// that takes a Short Rest or a Long Rest, and the line a rest leaves in the
+// story. The app does the rolling; this only asks for it and says what a rest
+// will do beforehand.
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { fillRest } from "../../shared/rulebook-openings.ts";
 import { signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
-import { REST_NAME, restNumbers, restPlan, type RestKind, type RestRequest } from "../../shared/rulebook-rest.ts";
+import { restNumbers, restPlan, type RestKind, type RestRequest } from "../../shared/rulebook-rest.ts";
 import type { DiceRoll } from "../../shared/types.ts";
-import { Button, Field } from "../ui.tsx";
+import { Button } from "../ui.tsx";
+import { Pick } from "./Filled.tsx";
 
-export function RestForm({ book, onRest, onClose }: { book: RulebookPlay; onRest: (input: RestRequest) => Promise<boolean>; onClose: () => void }) {
+const KINDS: readonly { id: RestKind; name: string }[] = [
+  { id: "short", name: "Short Rest: an hour" },
+  { id: "long", name: "Long Rest: eight hours" },
+];
+
+const listed = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/** The Rest screen over the story. It opens with everyone who can rest, the rest the hour calls for and the dice that would make them whole. */
+export function RestForm({
+  book,
+  line,
+  storyTime,
+  onRest,
+  onClose,
+}: {
+  book: RulebookPlay;
+  line: string;
+  storyTime: string;
+  onRest: (input: RestRequest) => Promise<boolean>;
+  onClose: () => void;
+}) {
   const people = book.rest ?? [];
   const able = people.filter((p) => p.why === "");
-  const [kind, setKind] = useState<RestKind>("short");
+  const [filled] = useState(() => fillRest(people, { line, storyTime }));
+  const [kind, setKind] = useState<RestKind>(filled.kind);
   const [resting, setResting] = useState<number[]>(able.map((p) => p.personId));
-  const [dice, setDice] = useState<Record<number, string>>({});
+  const [dice, setDice] = useState<Record<number, number>>(filled.dice);
   const [working, setWorking] = useState(false);
-  const ref = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    ref.current?.scrollIntoView({ block: "nearest" });
-    const onKey = (e: globalThis.KeyboardEvent): void => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const fighting = !!book.fight;
   const taking = able.filter((p) => resting.includes(p.personId));
-  const asked = (personId: number): number => Math.max(0, Math.floor(Number(dice[personId] ?? "0")) || 0);
 
   const submit = (e: FormEvent): void => {
     e.preventDefault();
     if (working || taking.length === 0 || fighting) return;
     setWorking(true);
-    void onRest({ kind, people: taking.map((p) => ({ personId: p.personId, ...(kind === "short" && p.hitDice ? { dice: Math.min(asked(p.personId), p.hitDice.left) } : {}) })) }).then((ok) => {
-      setWorking(false);
-      if (ok) setDice({});
+    void onRest({ kind, people: taking.map((p) => ({ personId: p.personId, ...(kind === "short" && p.hitDice ? { dice: dice[p.personId] ?? 0 } : {}) })) }).then((ok) => {
+      if (ok) onClose();
+      else setWorking(false);
     });
   };
 
   return (
-    <form ref={ref} className="popover form rest-form" aria-label="Rest" onSubmit={submit}>
-      <Field label="Which rest">
-        <select value={kind} onChange={(e) => setKind(e.target.value as RestKind)}>
-          <option value="short">{REST_NAME.short}: an hour</option>
-          <option value="long">{REST_NAME.long}: eight hours</option>
-        </select>
-      </Field>
+    <form className="form rest-form" aria-label="Rest" onSubmit={submit}>
+      {!fighting && filled.why && kind === filled.kind && (
+        <p className="roll-read" data-rest-why>
+          {filled.why}
+        </p>
+      )}
+      <Pick label="Which rest" options={KINDS} value={kind} onPick={setKind} />
       <div className="rest-people" role="group" aria-label="Who rests">
         <span className="field-label">Who rests</span>
         {people.map((p) => {
           const hd = p.hitDice;
           const on = p.why === "" && resting.includes(p.personId);
+          const spend = dice[p.personId] ?? 0;
+          const change = (to: number): void => setDice({ ...dice, [p.personId]: to });
           return (
             <div className="rest-person" key={p.personId} data-rest-of={p.name}>
               <label className="check">
@@ -70,18 +84,17 @@ export function RestForm({ book, onRest, onClose }: { book: RulebookPlay; onRest
                   ? p.why
                   : `${p.hp} of ${p.max} Hit Points. ${hd ? `${hd.left} of ${hd.of} Hit Point Dice left, d${hd.die}${hd.con === 0 ? "" : signed(hd.con)} each.` : "No Hit Point Dice on their sheet."}`}
               </span>
-              {kind === "short" && hd && p.why === "" && (
-                <input
-                  type="number"
-                  className="rest-dice"
-                  aria-label={`Hit Point Dice for ${p.name}`}
-                  value={dice[p.personId] ?? "0"}
-                  onChange={(e) => setDice({ ...dice, [p.personId]: e.target.value })}
-                  min={0}
-                  max={hd.left}
-                  step={1}
-                  disabled={!on || hd.left === 0}
-                />
+              {kind === "short" && hd && hd.left > 0 && p.hp < p.max && on && (
+                <div className="rest-dice" role="group" aria-label={`Hit Point Dice for ${p.name}`}>
+                  <span className="fine">Hit Point Dice to spend</span>
+                  <button type="button" aria-label="One less" disabled={spend <= 0} onClick={() => change(spend - 1)}>
+                    {"\u2212"}
+                  </button>
+                  <output data-rest-dice>{spend}</output>
+                  <button type="button" aria-label="One more" disabled={spend >= hd.left} onClick={() => change(spend + 1)}>
+                    +
+                  </button>
+                </div>
               )}
             </div>
           );
@@ -92,20 +105,21 @@ export function RestForm({ book, onRest, onClose }: { book: RulebookPlay; onRest
           <b>A fight is on, and rolling Initiative breaks a rest. End the fight first.</b>
         ) : (
           <>
-            <b>{restPlan(kind)} </b>
+            {restPlan(kind)}{" "}
             <span className="fine">
-              {kind === "short"
-                ? "Say how many Hit Point Dice each person may spend. The rest is taken as finished: if something breaks it, do not take it."
-                : "A level of Exhaustion comes off a card by hand, and the line reminds you. The rest is taken as finished: if something breaks it, do not take it."}
+              {kind === "long" && "A level of Exhaustion comes off a card by hand, and the line reminds you. "}
+              The rest is taken as finished: if something breaks it, do not take it.
             </span>
           </>
         )}
       </p>
-      <div className="row">
+      <div className="roll-now">
+        <div className="roll-now-what">
+          <p data-rest-now>{taking.length === 0 ? "Nobody rests" : `${listed(taking.map((p) => p.name))} ${taking.length === 1 ? "rests" : "rest"} for ${kind === "short" ? "an hour" : "eight hours"}`}</p>
+        </div>
         <Button look="primary" type="submit" disabled={working || taking.length === 0 || fighting}>
           {kind === "short" ? "Take a Short Rest" : "Take a Long Rest"}
         </Button>
-        <Button onClick={onClose}>Close</Button>
       </div>
     </form>
   );
