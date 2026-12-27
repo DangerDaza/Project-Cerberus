@@ -4372,6 +4372,7 @@ p.preset-panel-body {
   overflow-wrap: anywhere;
 }
 .fight-top > a,
+.fight-top > .full-word,
 .fight-count {
   font-size: var(--small);
   color: var(--k3);
@@ -4573,6 +4574,10 @@ button.fighter[aria-pressed="true"] {
   text-align: left;
   cursor: pointer;
 }
+.fight [aria-pressed="true"],
+.fight [aria-pressed="true"] * {
+  text-decoration: none;
+}
 .fight-choice > span {
   font-size: var(--small);
   color: var(--k3);
@@ -4627,6 +4632,7 @@ button.fighter[aria-pressed="true"] {
   }
   .fight-top {
     align-items: center;
+    column-gap: 14px;
     padding-bottom: 4px;
   }
   .fight-top > h1 {
@@ -4665,6 +4671,9 @@ button.fighter[aria-pressed="true"] {
 }
 .fight-on > .fight-now {
   margin: 0;
+}
+.fought[data-age="0"] {
+  color: var(--now);
 }
 .fought > details {
   margin-top: 10px;

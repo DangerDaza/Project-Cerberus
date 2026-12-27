@@ -81,7 +81,19 @@ export const Transcript = memo(function Transcript({
   const sceneSeq = useMemo(() => new Map(state.scenes.map((s) => [s.id, s.seq])), [state.scenes]);
   const canAct = !busy && editing === null;
   // A fight that was told in short is that telling: the lines it stands for are folded away under it.
-  const fold = useMemo(() => foldFights(state.messages, (m) => ({ scene: m.kind === "scene", dice: m.dice })), [state.messages]);
+  const fold = useMemo(() => {
+    const all = foldFights(state.messages, (m) => ({ scene: m.kind === "scene", dice: m.dice }));
+    // Whoever the app brought in for a fight the narrator called came for that fight: their coming is folded away with it.
+    for (const blows of all.blows.values()) {
+      const start = blows[0];
+      if (start?.dice?.fight?.type !== "start" || start.dice.fight.called === undefined) continue;
+      for (let i = state.messages.indexOf(start) - 1; state.messages[i]?.kind === "cast"; i--) {
+        all.hidden.add(state.messages[i]!);
+        blows.unshift(state.messages[i]!);
+      }
+    }
+    return all;
+  }, [state.messages]);
   const messages = useMemo(() => (fold.hidden.size > 0 ? state.messages.filter((m) => !fold.hidden.has(m)) : state.messages), [state.messages, fold]);
   /** The replies that ended in a fight. One can be that call and not a word more. */
   const callers = useMemo(() => {

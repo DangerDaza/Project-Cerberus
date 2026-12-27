@@ -192,7 +192,10 @@ export function Play({
     if (fighting === null) return;
     const was = wasFighting.current;
     wasFighting.current = fighting;
-    if (fighting && was === false && section === null) go(href.story(worldId, storyId, "fight"));
+    if (fighting && was === false && section === null) {
+      setPart(null);
+      go(href.story(worldId, storyId, "fight"));
+    }
     // At the fight's address with none on: it is over, or there never was one.
     if (!fighting && section === "fight") go(href.story(worldId, storyId));
   }, [fighting, section, worldId, storyId]);

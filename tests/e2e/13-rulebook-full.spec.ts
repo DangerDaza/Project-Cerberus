@@ -316,6 +316,9 @@ test("a fight: Initiative sets the order, the turn passes round by round, and th
   await form.locator('[data-fight-setup="Sarah"]').getByRole("checkbox").first().check();
   await form.getByLabel("Sarah is surprised").check();
   await form.getByRole("button", { name: "Roll Initiative" }).click();
+  // It has a screen of its own (35-fight-screen.spec.ts). Everything under the line works from the story as well.
+  await page.getByRole("link", { name: "The story", exact: true }).click();
+  await fightButton.click();
 
   // The d20 falls 12 for everyone: she has 15 even with the lower of two dice, he has 13.
   const start = bookLines(page).last();

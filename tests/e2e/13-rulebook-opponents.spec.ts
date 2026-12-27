@@ -70,6 +70,9 @@ test("opponents come into a fight from the rule book, and the panel says how har
   await expect(hard.locator("[data-encounter]")).toHaveAttribute("data-encounter", "low");
 
   await form.getByRole("button", { name: "Roll Initiative" }).click();
+  // The fight has a screen of its own; the panel under the line works from the story as well.
+  await page.getByRole("link", { name: "The story", exact: true }).click();
+  await page.getByRole("button", { name: "Fight", exact: true }).click();
   await expect(page.locator(".book-line").last()).toContainText("A fight begins.");
   await expect(form.locator('[data-fighter="Bandit"]')).toHaveAttribute("data-side", "against");
   await expect(form.locator('[data-fighter="Bandit 2"]')).toHaveAttribute("data-side", "against");

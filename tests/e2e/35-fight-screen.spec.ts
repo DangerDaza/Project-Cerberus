@@ -56,7 +56,7 @@ test("the narrator calls a fight, the red leads to its screen, it is fought ther
   await expect(screen(page).getByRole("button", { name: /^Longsword/ })).toHaveAttribute("aria-pressed", "true");
   await card(page, "Goblin Warrior").click();
   await expect(card(page, "Goblin Warrior")).toContainText(/hurt/i);
-  await expect(screen(page).locator("[data-attack]").last()).toContainText("Attack roll for Sam Calloway against Goblin Warrior, with Longsword");
+  await expect(screen(page).locator("[data-attack]").last()).toContainText("Sam Calloway hits Goblin Warrior with Longsword. Rolled 12, 17 against 15. 6 Slashing damage.");
   // Taken back, the goblin is whole again.
   await button(page, "Take it back").click();
   await expect(card(page, "Goblin Warrior")).toContainText("Unhurt");

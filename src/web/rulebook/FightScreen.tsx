@@ -22,7 +22,7 @@ import { cx } from "../lib.ts";
 import { Face } from "../pictures.tsx";
 import { Button, Spinner } from "../ui.tsx";
 import { AttackForm } from "./Attack.tsx";
-import { CastForm } from "./Cast.tsx";
+import { CastForm, HeldNote } from "./Cast.tsx";
 import { FeaturesForm } from "./Features.tsx";
 import { FightForm } from "./Fight.tsx";
 
@@ -52,6 +52,31 @@ const cardWords = (s: StandingView | undefined): string => {
   const words = s.words.replace(/^(?:Bloodied|down): /, "");
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
+
+/** A turn passing with nothing more to say about it. The cards show whose turn it is. */
+const onlyPasses = (m: StoryMessage): boolean => {
+  const f = m.dice?.fight;
+  return f?.type === "turn" && !f.fresh && f.skipped.length === 0 && !f.note && !m.dice?.book;
+};
+
+/** An attack in as few words as it takes. The whole of the roll is in the story's own line, under "Blow by blow". */
+function Blow({ message: m, newest }: { message: StoryMessage; newest: boolean }) {
+  const roll = m.dice!;
+  const a = roll.attack!;
+  const die = a.mode === "advantage" ? Math.max(...a.dice) : a.mode === "disadvantage" ? Math.min(...a.dice) : (a.dice[0] ?? 0);
+  const after = roll.stood?.after;
+  const fell = after && after.state !== "up" && roll.stood?.before.state === "up" ? ` ${a.target} ${after.state === "dead" ? "is dead" : "goes down"}.` : "";
+  return (
+    <p className="beat event-line book-line" data-age={newest ? 0 : 1} data-attack={a.hit ? (a.crit ? "crit" : "hit") : "miss"}>
+      <b>{a.who}</b> {a.hit ? (a.crit ? "lands a critical hit on" : "hits") : "misses"} <b>{a.target}</b> with {a.name}.{fell}
+      <span className="fine book-numbers">
+        {" "}
+        Rolled {die}, {die + a.bonus - a.penalty} against {a.ac}.{a.hit && a.damage.length > 0 && ` ${a.damage.map((d) => `${d.total}${d.kind ? ` ${d.kind}` : ""}`).join(" and ")} damage.`}
+      </span>
+      <HeldNote roll={roll} />
+    </p>
+  );
+}
 
 /** The lines of the fight that is on: everything since it began. */
 function linesOf(messages: readonly StoryMessage[]): StoryMessage[] {
@@ -105,6 +130,7 @@ export function FightScreen({
   const over: Outcome | null = fallen("against") ? "won" : fallen("with") ? "lost" : null;
   const turnKey = `${fight.round}/${fight.turn}`;
   const lines = linesOf(state.messages);
+  const shown = lines.filter((m) => !onlyPasses(m));
   const held = busy || working !== "";
   const begun = lines[0]?.dice?.fight;
   const why = begun?.type === "start" ? (begun.why ?? "") : "";
@@ -332,7 +358,7 @@ export function FightScreen({
     if (!canMove) return <div className="fight-moves">{endTurn(true)}</div>;
     return (
       <div className="fight-moves">
-        <Button look={acted ? undefined : "primary"} disabled={held} aria-pressed={move === "attack"} onClick={pressed("attack")}>
+        <Button look={acted || (move !== null && move !== "attack") ? undefined : "primary"} disabled={held} aria-pressed={move === "attack"} onClick={pressed("attack")}>
           Attack
         </Button>
         {spells.length > 0 && (
@@ -477,9 +503,11 @@ export function FightScreen({
                 <StoryText text={before.text} worldId={worldId} people={state.people} knownNames={state.people.map((p) => p.name)} />
               </article>
             )}
-            {lines.map((m, i) =>
-              m.role === "event" ? (
-                <EventMessage key={m.id} message={m} seq={1} age={i === lines.length - 1 ? 0 : 1} />
+            {shown.map((m, i) =>
+              m.dice?.attack ? (
+                <Blow key={m.id} message={m} newest={i === shown.length - 1} />
+              ) : m.role === "event" ? (
+                <EventMessage key={m.id} message={m} seq={1} age={i === shown.length - 1 ? 0 : 1} />
               ) : (
                 <article key={m.id} className="msg msg-narrator" data-age="0">
                   <StoryText text={m.text} worldId={worldId} people={state.people} knownNames={state.people.map((p) => p.name)} />
