@@ -2880,6 +2880,8 @@ export interface UsesView {
   counted: { id: string; name: string; left: number; max: number; unit: Resource["unit"]; back: string }[];
   on: { id: string; name: string }[];
   actions: ActionView[];
+  /** What of a subclass of the world's own was used since this turn began, by tick: what is once a turn is offered once. */
+  used?: string[];
 }
 
 /** What the screen sends to use something. */

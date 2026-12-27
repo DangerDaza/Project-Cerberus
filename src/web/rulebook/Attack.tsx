@@ -14,6 +14,7 @@ import {
   PLAIN_ATTACK,
   attackFromWeapon,
   attackWords,
+  UNARMED,
   attacksOf,
   conditionsFor,
   damageNumbers,
@@ -34,6 +35,7 @@ import { bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from
 import type { WeaponEntry } from "../../shared/rulebook.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { giftsLeft, strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { hitWords } from "../../shared/rulebook-hits.ts";
 import { afterWords, didWords, strikeWords } from "../../shared/rulebook-short.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
@@ -86,10 +88,17 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
   const switchedOn = (book.uses ?? []).find((u) => u.personId === attacker?.personId)?.on.map((o) => o.id) ?? [];
   const usesOf = (book.uses ?? []).find((u) => u.personId === attacker?.personId);
   const strikeScene = { gifts: giftsLeft(usesOf), attack: attack.name, holding: (book.casting ?? []).find((c) => c.personId === attacker?.personId)?.holding ?? "" };
-  const ticks = strikeTicks(klass, switchedOn, how, strikeScene);
+  // What a subclass of the world's own lets go with it, but for what answers a miss, which is not an attack of their turn.
+  const ofOwn = ownTicks(klass, purseOf(usesOf), { how, bare: attack.name === UNARMED, used: usesOf?.used ?? [] }).filter((t) => t.when !== "riposte");
+  const ticks = [...strikeTicks(klass, switchedOn, how, strikeScene), ...ofOwn];
+  /** Whom a swing that carries on is for. */
+  const [secondId, setSecondId] = useState(0);
   const ticked = ticks
     .filter((t) => extras[`${attacker?.personId}/${t.id}`] ?? t.start)
     .map((t) => (t.kinds ? `${t.id}:${extraKinds[`${attacker?.personId}/${t.id}`] ?? t.kinds[0]}` : t.id));
+  const besides = others.filter((s) => s.personId !== target?.personId);
+  const swings = ofOwn.some((t) => t.second && ticked.includes(t.id));
+  const second = besides.find((s) => s.personId === secondId) ?? besides[0];
   const hurt = !!target && target.standing.hp < target.max;
   const strike = strikeOf(klass, switchedOn, ticked, { how, kind: attack.damage[0]?.kind ?? "", targetHurt: hurt, ...strikeScene });
   // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
@@ -133,7 +142,7 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
     e.preventDefault();
     if (!attacker || !target || !plan || plan.cannot) return;
     setWorking(true);
-    void onAttack({ personId: attacker.personId, targetId: target.personId, attack: attack.name, ...input, extras: ticked }).then(() => {
+    void onAttack({ personId: attacker.personId, targetId: target.personId, attack: attack.name, ...input, extras: ticked, ...(swings && second ? { secondId: second.personId } : {}) }).then(() => {
       setWorking(false);
       // Sneak Attack, Frenzy and Colossus Slayer are once a turn: the next attack starts without them.
       setExtras((was) => Object.fromEntries(Object.entries(was).filter(([key]) => ticks.some((t) => t.start && key.endsWith(`/${t.id}`)))));
@@ -290,6 +299,20 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
               </span>
             </label>
           ))}
+          {swings &&
+            (second ? (
+              <Field label="Who else the swing reaches">
+                <select value={second.personId} onChange={(e) => setSecondId(Number(e.target.value))} data-attack-second>
+                  {besides.map((s) => (
+                    <option key={s.personId} value={s.personId}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : (
+              <p className="muted">Nobody else is there for the swing to reach.</p>
+            ))}
         </div>
       )}
       {plan && target && (

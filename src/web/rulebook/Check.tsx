@@ -35,6 +35,8 @@ import {
 } from "../../shared/rulebook-play.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
+import { classStateOf } from "../../shared/rulebook-classes.ts";
+import { ownChecks, purseOf } from "../../shared/rulebook-subplay.ts";
 import type { Ability } from "../../shared/rulebook.ts";
 import type { DiceRoll, PlayState } from "../../shared/types.ts";
 import { href } from "../App.tsx";
@@ -50,7 +52,10 @@ export function useRulebook(): RulebookPlay | null {
 type Edge = "none" | "advantage" | "disadvantage";
 
 /** What is sent to roll: everything the form holds, or just the narrator's request and how the moment leans. */
-export type CheckRequest = Partial<CheckInput>;
+export type CheckRequest = Partial<CheckInput> & {
+  /** What of a subclass of the world's own is added to the roll, by its tick. */
+  adds?: string;
+};
 
 const sheetFor = (book: RulebookPlay, personId: number): Sheet => book.sheets[personId] ?? plainSheet();
 
@@ -101,6 +106,24 @@ function PlanWords({
   );
 }
 
+/** What a subclass of the world's own could add to this roll, one at a time. */
+function addsFor(book: RulebookPlay, personId: number, kind: CheckKind, skill: string): ReturnType<typeof ownChecks> {
+  if (book.mode !== "full" || kind !== "check" || skill === "") return [];
+  return ownChecks(classStateOf(sheetFor(book, personId)), purseOf((book.uses ?? []).find((u) => u.personId === personId)), { skill });
+}
+
+function AddTicks({ offered, adds, onAdds, disabled }: { offered: ReturnType<typeof ownChecks>; adds: string; onAdds: (id: string) => void; disabled?: boolean }) {
+  return offered.map((t) => (
+    <label className="check" key={t.id}>
+      <input type="checkbox" checked={adds === t.id} onChange={(e) => onAdds(e.target.checked ? t.id : "")} disabled={disabled} data-check-adds={t.id} />
+      <span>
+        {t.name}
+        <span className="field-hint">{t.says}</span>
+      </span>
+    </label>
+  ));
+}
+
 // ---- the form ---------------------------------------------------------------------------
 
 /** Roll a check or a saving throw for someone in the scene. It opens under the line, like the dice. */
@@ -132,6 +155,7 @@ export function CheckForm({
   const [fearOutOfSight, setFearOutOfSight] = useState(false);
   const [against, setAgainst] = useState<string[]>([]);
   const [label, setLabel] = useState("");
+  const [adds, setAdds] = useState("");
   const [rolling, setRolling] = useState(false);
   const ref = useRef<HTMLFormElement>(null);
 
@@ -163,11 +187,13 @@ export function CheckForm({
     against: edges.filter((f) => against.includes(f.key)).map((f) => f.key),
   };
 
+  const offered = addsFor(book, personId, kind, input.skill);
+
   function submit(e: FormEvent): void {
     e.preventDefault();
     if (!dcOk) return;
     setRolling(true);
-    void onRoll({ ...input, personId, dc, label, askId: null }).then((ok) => {
+    void onRoll({ ...input, personId, dc, label, askId: null, ...(offered.some((t) => t.id === adds) ? { adds } : {}) }).then((ok) => {
       if (ok) onClose();
       else setRolling(false);
     });
@@ -298,6 +324,7 @@ export function CheckForm({
           </span>
         </label>
       ))}
+      <AddTicks offered={offered} adds={adds} onAdds={setAdds} />
       <Field label="What the roll is for" hint="Optional. The narrator sees this with the result.">
         <input type="text" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={120} placeholder="Crossing the yard unseen" />
       </Field>
@@ -340,7 +367,9 @@ export function CheckAskCard({
   const [edge, setEdge] = useState<Edge>("none");
   const [fearOutOfSight, setFearOutOfSight] = useState(false);
   const [against, setAgainst] = useState<string[]>([]);
+  const [adds, setAdds] = useState("");
   const [sent, setSent] = useState(false);
+  const offered = addsFor(book, ask.personId, ask.kind, ask.skill);
   const who = state.people.find((p) => p.id === ask.personId)?.name ?? "Someone";
   const asks = asksOf(book, ask.personId);
   // What the narrator said the roll is against stands. What it left unsaid can be ticked, for someone it matters for.
@@ -367,7 +396,7 @@ export function CheckAskCard({
     });
   };
   const roll = (goOn: boolean): void =>
-    answer(() => onRoll({ askId: ask.id, advantage: input.advantage, disadvantage: input.disadvantage, fearOutOfSight: input.fearOutOfSight, ...(added.length > 0 ? { against: added } : {}) }, goOn));
+    answer(() => onRoll({ askId: ask.id, advantage: input.advantage, disadvantage: input.disadvantage, fearOutOfSight: input.fearOutOfSight, ...(added.length > 0 ? { against: added } : {}), ...(offered.some((t) => t.id === adds) ? { adds } : {}) }, goOn));
 
   return (
     <section className="quest-ask check-ask" aria-label="The narrator asks for a roll" data-check-ask={ask.id}>
@@ -411,6 +440,7 @@ export function CheckAskCard({
             </span>
           </label>
         ))}
+        <AddTicks offered={offered} adds={adds} onAdds={setAdds} disabled={sent} />
       </div>
       <div className="row">
         <Button look="primary" disabled={sent} onClick={() => roll(true)} title="Rolls, and the narrator writes what happens.">

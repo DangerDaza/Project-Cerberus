@@ -4,7 +4,8 @@
 // Everything of it that is named beside the book's own things begins with "own-", so that nothing of a file can stand
 // in for something the book has: a count called "rage" in a file is "own-rage" here.
 
-import type { ActionDef, Ask, ClassState, Resource, SaveAsk, UseEffect, UseNow, UsePerson } from "./rulebook-classes.ts";
+import type { ActionDef, Ask, ClassState, Resource, SaveAsk, UseEffect, UseNow, UsePerson, UsesView } from "./rulebook-classes.ts";
+import { SPARED } from "./rulebook-hits.ts";
 import { abilityModifier, SKILLS, type SkillId } from "./rulebook-play.ts";
 import type { DamagePart } from "./rulebook-attack.ts";
 import type { DamageType } from "./rulebook-full.ts";
@@ -97,6 +98,13 @@ export interface Purse {
   /** The free die of this turn has been had. */
   spared?: boolean;
 }
+
+/** The same, from what the play screen is told of someone's features. */
+export const purseOf = (view: Pick<UsesView, "counted" | "on" | "used"> | undefined): Purse => ({
+  left: Object.fromEntries((view?.counted ?? []).map((c) => [c.id, c.left])),
+  on: (view?.on ?? []).map((o) => o.id),
+  ...(view?.used?.includes(SPARED) ? { spared: true } : {}),
+});
 
 interface Paid {
   cost?: { id: string; by: number };

@@ -40,7 +40,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
-import { ownAnswers, ownAttacks, ownStates } from "../../shared/rulebook-subplay.ts";
+import { OWN, ownAnswers, ownAttacks, ownStates } from "../../shared/rulebook-subplay.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { attackWith, strongestAttack } from "./attack.ts";
@@ -110,6 +110,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
     // In a fight, what the turn has no room for says so before it is pressed.
     const actions = actionsOf(uses.cls, now).map((a) => (a.why !== "" || !turn ? a : { ...a, why: turnLacks(world, storyId, personId, a.id, turn, costsOf(uses.cls, a.id, a.says, turn.left)) }));
     if (actions.length === 0 && uses.resources.length === 0) continue;
+    const once = hitsOf(world, storyId).used(personId).filter((id) => id.startsWith(OWN));
     out.push({
       personId,
       name: person.name,
@@ -119,6 +120,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
       counted: uses.resources.filter((r) => !r.tally).map((r) => ({ id: r.id, name: r.name, left: now.left[r.id] ?? 0, max: r.max, unit: r.unit, back: BACK_WORDS[r.back] })),
       on: uses.state.on.map((id) => ({ id, name: stateName(id, ownStates(uses.cls)) })),
       actions,
+      ...(once.length > 0 ? { used: once } : {}),
     });
   }
   return out;

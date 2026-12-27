@@ -5,7 +5,7 @@
 // keeps everything; this only asks and shows.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { attacksOf, damageWords, howOf, type AttackRequest } from "../../shared/rulebook-attack.ts";
+import { UNARMED, attacksOf, damageWords, howOf, type AttackRequest } from "../../shared/rulebook-attack.ts";
 import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
@@ -16,6 +16,8 @@ import { attackCost, feetLeft, isLong, missing, spellCost, turnsLeft } from "../
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
 import { plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
+import { OWN, SPARE, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
+import { givenWords, lastingAmount, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
 import { giftTick, giftsLeft, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import type { UseRequest } from "../../shared/rulebook-classes.ts";
 import type { PlayState, StoryMessage } from "../../shared/types.ts";
@@ -52,6 +54,14 @@ export interface FightActions {
 type Move = "attack" | "cast" | "features" | "more" | "end" | "attack-form" | "cast-form" | null;
 
 const SIDE_HEAD: Record<Side, string> = { with: "With you", against: "Against you" };
+
+/** What lasts on somebody, in a word or two for their card. The whole sentence is its title. */
+const givenShort = (g: Given): string => {
+  if (g.what === "ac") return `Armor Class ${signed(g.amount ?? 0)}`;
+  if (g.what === "speed") return `Speed ${signed(g.amount ?? 0)}`;
+  const words: Partial<Record<Given["what"], string>> = { goaded: "goaded", open: "open to the next blow", feinted: "off guard", more: "next blow harder", hindered: "next attack worse", helped: "next attack better", "no-reaction": "no Reaction" };
+  return words[g.what] ?? g.what;
+};
 
 /** "Bloodied: badly hurt" is "Badly hurt" on a card. */
 const cardWords = (s: StandingView | undefined): string => {
@@ -100,6 +110,10 @@ export function FightScreen({
   const [swap, setSwap] = useState("");
   const [thrown, setThrown] = useState(false);
   const [extras, setExtras] = useState<Record<string, boolean>>({});
+  /** The damage type of a tick that offers some, once another than the first was pressed. */
+  const [kinds, setKinds] = useState<Record<string, string>>({});
+  /** Whom a swing that carries on is for. */
+  const [secondId, setSecondId] = useState(0);
   const [spellName, setSpellName] = useState("");
   const [slot, setSlot] = useState(0);
   const [picked, setPicked] = useState<number[]>([]);
@@ -122,6 +136,8 @@ export function FightScreen({
   const lines = linesOf(state.messages);
   const shown = lines.filter((m) => !onlyPasses(m));
   const stance = stanceOf(lines.map((m) => m.dice));
+  /** What a line of this fight left on somebody until a turn comes round. */
+  const lasting = lastingOf(lines.map((m) => m.dice));
   const held = busy || working !== "";
   const begun = lines[0]?.dice?.fight;
   const why = begun?.type === "start" ? (begun.why ?? "") : "";
@@ -147,6 +163,8 @@ export function FightScreen({
     setAttackName("");
     setThrown(false);
     setExtras({});
+    setKinds({});
+    setSecondId(0);
     setSlot(0);
   }, [turnKey]);
 
@@ -188,7 +206,7 @@ export function FightScreen({
   // What answers a blow just taken: a Stone or a Storm Goliath's Reaction. It can put someone back on their feet, so it is there when all are down.
   const reactions = (book.uses ?? [])
     .filter((u) => fight.fighters.some((f) => f.personId === u.personId && f.side === "with"))
-    .flatMap((u) => u.actions.filter((a) => (a.id === "stones-endurance" || a.id === "storms-thunder") && a.why === "" && a.asks.length === 0).map((a) => ({ ...a, personId: u.personId, who: u.name, own: u.own })));
+    .flatMap((u) => u.actions.filter((a) => (a.id === "stones-endurance" || a.id === "storms-thunder" || ownAnswers(classStateOf(book.sheets[u.personId] ?? plainSheet()), a.id)) && a.why === "" && a.asks.length === 0).map((a) => ({ ...a, personId: u.personId, who: u.name, own: u.own })));
 
   // ---- an attack ---------------------------------------------------------------------
   const sheet = book.sheets[fight.turn] ?? plainSheet();
@@ -201,7 +219,7 @@ export function FightScreen({
     fight.fighters.flatMap((f) => {
       const blow = attacksOf(book.sheets[f.personId] ?? plainSheet()).find((a) => a.reach !== "ranged");
       const at = stands(gone);
-      return f.side === "with" && past.has(f.personId) && up(f.personId) && up(gone) && blow && at && leftOf(f.personId).reaction ? [{ by: f, blow, at: { personId: gone, name: at.name }, words: "as they run" }] : [];
+      return f.side === "with" && past.has(f.personId) && up(f.personId) && up(gone) && blow && at && leftOf(f.personId).reaction ? [{ by: f, blow, at: { personId: gone, name: at.name }, words: "as they run", tick: null }] : [];
     }),
   );
   const answers = over
@@ -210,9 +228,22 @@ export function FightScreen({
         .filter((f) => f.side === "with" && up(f.personId) && retaliates(classStateOf(book.sheets[f.personId] ?? plainSheet())))
         .flatMap((f) => {
           const blow = attacksOf(book.sheets[f.personId] ?? plainSheet()).find((a) => a.reach !== "ranged");
-          return blow ? leftOf(f.personId).hurtBy.filter(up).map((at) => ({ by: f, blow, at: fight.fighters.find((x) => x.personId === at)!, words: "" })).filter((x) => x.at) : [];
+          return blow ? leftOf(f.personId).hurtBy.filter(up).map((at) => ({ by: f, blow, at: fight.fighters.find((x) => x.personId === at)!, words: "", tick: null })).filter((x) => x.at) : [];
         });
-  const openings = [...chances, ...answers];
+  /** And those a subclass of the world's own gives, at somebody whose blow just missed them. */
+  const ripostes = over
+    ? []
+    : fight.fighters
+        .filter((f) => f.side === "with" && up(f.personId))
+        .flatMap((f) => {
+          const sheet = book.sheets[f.personId] ?? plainSheet();
+          const view = (book.uses ?? []).find((u) => u.personId === f.personId);
+          const blow = attacksOf(sheet).find((a) => a.reach !== "ranged");
+          const tick = blow && ownTicks(classStateOf(sheet), purseOf(view), { how: "melee", bare: blow.name === UNARMED, used: view?.used ?? [] }).find((t) => t.when === "riposte");
+          const missed = leftOf(f.personId).missedBy.filter(up);
+          return blow && tick ? missed.map((at) => ({ by: f, blow, at: fight.fighters.find((x) => x.personId === at)!, words: "", tick })).filter((x) => x.at) : [];
+        });
+  const openings = [...chances, ...answers, ...ripostes];
   const cannot = (a: (typeof attacks)[number]): string => {
     const cost = attackCost(left, true, sheet, a);
     return "problem" in cost ? cost.problem : "";
@@ -220,14 +251,18 @@ export function FightScreen({
   const strikes = attacks.filter((a) => !cannot(a));
   const attack = strikes.find((a) => a.name === attackName) ?? strikes[0] ?? attacks[0]!;
   const spent = left.actions <= 0 && left.attacks <= 0;
-  const feet = feetLeft(left, Math.max(0, vitalsOf(sheet).speed + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) - slowedBy(stance, fight.turn)));
+  const feet = feetLeft(left, Math.max(0, vitalsOf(sheet).speed + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed") - slowedBy(stance, fight.turn)));
   /** Cleave gives one attack more, and never at who was just hit. */
   const reaches = (a: (typeof attacks)[number], target: number): boolean => !("problem" in attackCost(left, true, sheet, a, target));
   const how = howOf(attack, thrown ? "ranged" : "melee");
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
   const usesOfTurn = (book.uses ?? []).find((u) => u.personId === fight.turn);
-  const ticks = strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, holding: caster?.holding ?? "", gifts: giftsLeft(usesOfTurn) });
+  const ofOwn = ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, bare: attack.name === UNARMED, used: usesOfTurn?.used ?? [] }).filter((t) => t.when !== "riposte");
+  const ticks = [...strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, holding: caster?.holding ?? "", gifts: giftsLeft(usesOfTurn) }), ...ofOwn];
   const ticked = ticks.filter((t) => extras[t.id] ?? t.start);
+  const kindOf = (t: { id: string; kinds?: readonly string[] }): string => kinds[t.id] ?? t.kinds?.[0] ?? "";
+  const swings = ofOwn.some((t) => t.second && ticked.includes(t));
+  const besides = fight.fighters.filter((f) => f.side === "against" && up(f.personId));
   /** A Goliath's gift goes with a spell attack that hits as it does with a blow. */
   const gift = giftTick(classStateOf(sheet), giftsLeft(usesOfTurn));
   const giftOn = !!gift && (extras[gift.id] ?? gift.start);
@@ -255,6 +290,12 @@ export function FightScreen({
     });
   };
 
+  /** Whoever was chosen for the rest of a swing, or the first other enemy who stands. */
+  const secondOf = (first: number): { secondId?: number } => {
+    const second = swings ? (besides.find((f) => f.personId === secondId && f.personId !== first) ?? besides.find((f) => f.personId !== first)) : undefined;
+    return second ? { secondId: second.personId } : {};
+  };
+
   // ---- whom a press on somebody is for ---------------------------------------------------
   const dead = (id: number): boolean => stands(id)?.standing.state === "dead" || !stands(id);
   const aim = (f: Fighter): (() => void) | undefined => {
@@ -264,7 +305,7 @@ export function FightScreen({
       if (f.personId === fight.turn || dead(f.personId) || (move === "attack" && f.side === "with") || !reaches(attack, f.personId)) return undefined;
       return () =>
         void act("move", () =>
-          actions.attack({ personId: fight.turn, targetId: f.personId, attack: attack.name, how, extras: ticked.map((t) => (t.kinds ? `${t.id}:${t.kinds[0]}` : t.id)), ...(swap ? { mastery: swap } : {}) }),
+          actions.attack({ personId: fight.turn, targetId: f.personId, attack: attack.name, how, extras: ticked.map((t) => (t.kinds ? `${t.id}:${kindOf(t)}` : t.id)), ...secondOf(f.personId), ...(swap ? { mastery: swap } : {}) }),
         ).then((ok) => {
           if (ok) setMove(null);
         });
@@ -308,9 +349,16 @@ export function FightScreen({
           <span className="fighter-words">
             {cardWords(s)}
             {place && `, ${place}`}
-            {stance.prone.has(f.personId) && ", on the ground"}
+            {(stance.prone.has(f.personId) || lasting.some((g) => g.what === "prone" && g.personId === f.personId)) && ", on the ground"}
             {stance.hidden.has(f.personId) && ", hidden"}
             {f.side === "against" && up(f.personId) && beside.has(f.personId) && `, within reach${whom?.own ? "" : ` of ${whom?.name}`}`}
+            {lasting
+              .filter((g) => g.personId === f.personId && g.what !== "prone")
+              .map((g, i) => (
+                <span key={i} className="fighter-given" title={givenWords(g)}>
+                  , {givenShort(g)}
+                </span>
+              ))}
             {s && f.side === "with" && (
               <span className="fighter-hp">
                 {" "}
@@ -446,9 +494,30 @@ export function FightScreen({
           {ticks.map((t) => (
             <button key={t.id} type="button" className="fight-choice" title={t.says} aria-pressed={ticked.includes(t)} onClick={() => setExtras({ ...extras, [t.id]: !(extras[t.id] ?? t.start) })}>
               <b>{t.name}</b>
-              <span>{t.kinds ? t.kinds[0] : t.id === gift?.id ? "From the giants" : "From their class"}</span>
+              <span>{t.kinds ? kindOf(t) : t.id === gift?.id ? "From the giants" : t.id.startsWith(OWN) ? "From their subclass" : "From their class"}</span>
             </button>
           ))}
+          {ofOwn
+            .filter((t) => t.kinds && ticked.includes(t))
+            .map((t) => (
+              <select key={t.id} aria-label={`${t.name}: the damage`} value={kindOf(t)} onChange={(e) => setKinds({ ...kinds, [t.id]: e.target.value })}>
+                {t.kinds!.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            ))}
+          {swings && besides.length > 1 && (
+            <select aria-label="Who else the swing reaches" value={secondId} onChange={(e) => setSecondId(Number(e.target.value))} data-attack-second>
+              <option value={0}>Then whoever is next</option>
+              {besides.map((f) => (
+                <option key={f.personId} value={f.personId}>
+                  Then {f.name}
+                </option>
+              ))}
+            </select>
+          )}
           {canSwap(sheet) &&
             masteryOf(sheet, attack) &&
             SWAPS.map((m) => (
@@ -607,10 +676,11 @@ export function FightScreen({
         )}
         {move !== "end" && openings.length > 0 && (
           <div className="fight-moves" data-strike-back>
-            {openings.map(({ by, blow, at, words: how }) => (
-              <Button key={`${by.personId}/${at.personId}`} disabled={held} onClick={() => void act("move", () => actions.attack({ personId: by.personId, targetId: at.personId, attack: blow.name, how: "melee", back: true }))}>
+            {openings.map(({ by, blow, at, words: how, tick }) => (
+              <Button key={`${by.personId}/${at.personId}/${tick?.id ?? ""}`} disabled={held} title={tick?.says} onClick={() => void act("move", () => actions.attack({ personId: by.personId, targetId: at.personId, attack: blow.name, how: "melee", back: true, ...(tick ? { extras: [tick.id] } : {}) }))}>
                 {by.own ? (how ? "Strike" : "Strike back") : `${by.name} strikes${how ? "" : " back"}`} at {at.name}
                 {how && ` ${how}`}
+                {tick && ` (${tick.name})`}
               </Button>
             ))}
           </div>

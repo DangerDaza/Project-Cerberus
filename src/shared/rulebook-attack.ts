@@ -753,6 +753,8 @@ export interface AttackRequest extends Partial<AttackInput> {
   mastery?: string;
   /** A melee attack for a Reaction: an Opportunity Attack at an enemy who runs, or a Barbarian's Retaliation. */
   back?: boolean;
+  /** Whom a swing that carries on is for, when a tick of a subclass has one. */
+  secondId?: number;
 }
 
 const usedOf = (a: Pick<AttackRoll, "dice" | "mode">): number => (a.mode === "advantage" ? Math.max(...a.dice) : a.mode === "disadvantage" ? Math.min(...a.dice) : (a.dice[0] ?? 0));
