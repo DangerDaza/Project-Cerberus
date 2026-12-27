@@ -7,10 +7,10 @@
 // feature itself, because a rest, an attack and a casting each need to know
 // how things stand.
 
-import { RESIST, backWords, classStateOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
+import { ENDURE, RESIST, backWords, classStateOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
-import { DAMAGE_TYPES, vitalsOf, type DamageType, type Vitals } from "../../shared/rulebook-full.ts";
+import { DAMAGE_TYPES, endures, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
 import { sheetOf } from "./light.ts";
 
 /** Everything that changed what anyone has left of their class's features in a story, in the order it happened. */
@@ -25,6 +25,11 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
     const d = parseJson<DiceRoll>(m.data);
     if (!d) continue;
     if (d.use) events.push({ type: "use", personId: d.use.personId, spent: d.use.spent, ...(d.use.on ? { on: d.use.on } : {}), ...(d.use.off ? { off: d.use.off } : {}) });
+    // An Orc's Relentless Endurance is spent by the blow it answered, wherever that blow came from.
+    const blows: { book?: BookEvent; stood?: Stood }[] = [d, ...(d.cast?.results ?? []), ...(d.rest?.results ?? []), ...(d.use?.results ?? [])];
+    for (const b of blows) {
+      if (b.book?.type === "damage" && b.stood && endures(b.stood.before, b.book)) events.push({ type: "use", personId: b.book.personId, spent: [{ id: ENDURE, by: 1 }] });
+    }
     if (d.rest) for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind });
     if (d.fight && (d.fight.type === "end" || (d.fight.type === "leave" && d.fight.over))) events.push({ type: "fight-end" });
   }

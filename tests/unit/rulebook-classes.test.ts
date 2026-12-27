@@ -284,7 +284,13 @@ describe("what is counted, and which rest brings it back", () => {
     expect(usesOf([on("sacred-weapon"), { type: "scene" }], 1, none).on).toEqual([]);
     expect(usesOf([on("wild-shape"), { type: "fight-end" }, { type: "scene" }, { type: "rest", personId: 1, kind: "short" }], 1, none).on).toEqual(["wild-shape"]);
     expect(usesOf([on("wild-shape"), { type: "rest", personId: 1, kind: "long" }], 1, none).on).toEqual([]);
-    expect(Object.keys(STATES).sort()).toEqual(["dragon-wings", "holy-nimbus", "innate-sorcery", "quivering-palm", "rage", "sacred-weapon", "superior-defense", "wild-shape"]);
+    expect(Object.keys(STATES).sort()).toEqual(["draconic-flight", "dragon-wings", "holy-nimbus", "innate-sorcery", "large-form", "quivering-palm", "rage", "sacred-weapon", "superior-defense", "wild-shape"]);
+    // A Goliath's Large Form and a Dragonborn's Draconic Flight last 10 minutes: a fight does not end them, a new scene or a rest does.
+    for (const id of ["large-form", "draconic-flight"]) {
+      expect(usesOf([on(id), { type: "fight-end" }], 1, []).on, id).toEqual([id]);
+      expect(usesOf([on(id), { type: "scene" }], 1, []).on, id).toEqual([]);
+      expect(usesOf([on(id), { type: "rest", personId: 1, kind: "short" }], 1, []).on, id).toEqual([]);
+    }
   });
 });
 

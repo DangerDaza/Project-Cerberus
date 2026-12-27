@@ -371,6 +371,13 @@ export type BookEvent =
       max: number;
       fate: Fate;
       because: string[];
+      /**
+       * They are an Orc whose Relentless Endurance is unspent: "When you are
+       * reduced to 0 Hit Points but not killed outright, you can drop to 1 Hit
+       * Point instead" (character-origins/character-species/species-descriptions/orc).
+       * Left out for anyone else. Whether this blow is the one it answers is `endures`.
+       */
+      endure?: true;
     }
   | { type: "heal"; personId: number; who: string; amount: number; max: number }
   | { type: "temp"; personId: number; who: string; amount: number }
@@ -439,6 +446,20 @@ function wouldDie(s: Standing, fate: Fate): Standing {
   return fate === "spared" ? down(s, { state: "stable", spared: true }) : down(s, { state: "dead", temp: 0 });
 }
 
+/**
+ * Whether a blow is the one an Orc's Relentless Endurance answers: it would
+ * bring them from above 0 Hit Points to 0, and it does not kill them outright.
+ * Outright is Massive Damage, "the character dies if the remainder equals or
+ * exceeds their Hit Point maximum". A blow that knocks out leaves 1 Hit Point
+ * already, so they were never reduced to 0. The book says "you can": the app
+ * always does, the first time since a Long Rest, as it rolls a Halfling's 1 again.
+ */
+export function endures(s: Standing, e: BookEvent): boolean {
+  if (e.type !== "damage" || e.endure !== true || e.knockOut || s.state === "dead" || s.hp <= 0) return false;
+  const left = e.taken - Math.min(s.temp, e.taken);
+  return left >= s.hp && left - s.hp < e.max;
+}
+
 /** A Death Saving Throw's total: the die, less what Exhaustion takes off a D20 Test. */
 export function deathSaveTotal(e: { rolled: number; off?: number }): number {
   return e.rolled - (e.off ?? 0);
@@ -464,6 +485,8 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
         // "You can instead reduce the creature to 1 Hit Point. The creature then has the Unconscious condition."
         // Someone knocked out already has that 1 Hit Point, and the choice is there for the next blow too.
         if (e.knockOut) return { ...s, temp, hp: 1, state: "out" };
+        // Relentless Endurance: "you can drop to 1 Hit Point instead."
+        if (endures(s, e)) return { ...s, temp, hp: 1 };
         if (e.fate === "dies") return down({ ...s, temp }, { state: "dead", temp: 0 });
         // Massive Damage: "the character dies if the remainder equals or exceeds their Hit Point maximum".
         if (left - s.hp >= e.max) return wouldDie({ ...s, temp }, e.fate);
@@ -627,6 +650,7 @@ export function eventLine(e: BookEvent, stood: Stood): string {
         return `${e.who} takes ${what}, and it does not get through to them. ${e.who} is ${now}, no worse than before.`;
       }
       const head = `${e.who} takes ${what}: ${blowWords(e.taken, max)}${e.crit ? ", from a Critical Hit" : ""}.${e.because.length > 0 ? ` ${e.because.join(" ")}` : ""}`;
+      if (endures(before, e)) return `${head} It should have brought ${e.who} down, and it does not: Relentless Endurance holds them at the last of their strength, once until they have had a long rest. ${e.who} is now ${now}.`;
       if (after.state === "dead") return `${head} ${e.who} dies.`;
       if (after.state === "out") return `${head} ${e.who} is knocked out: unconscious, alive, and not dying.`;
       if (after.state === "stable" && after.spared) return `${head} ${e.who} is left unconscious at death's door and does not die: down, and no longer dying.`;
@@ -671,7 +695,7 @@ export function eventNumbers(e: BookEvent, stood: Stood): string {
   const left = after.state === "dead" ? "" : `${after.hp} of ${max} Hit Points${after.temp > 0 ? `, ${after.temp} temporary` : ""}`;
   const saves = after.state === "dying" ? `Death Saving Throws: ${after.successes} succeeded, ${after.failures} failed` : "";
   let did = "";
-  if (e.type === "damage") did = e.taken === e.amount ? `${e.taken} damage` : `${e.amount} dealt, ${e.taken} taken`;
+  if (e.type === "damage") did = `${e.taken === e.amount ? `${e.taken} damage` : `${e.amount} dealt, ${e.taken} taken`}${endures(stood.before, e) ? ". Relentless Endurance: 1 Hit Point instead of 0, and it is spent until a Long Rest" : ""}`;
   else if (e.type === "heal") did = `${e.amount} healed`;
   else if (e.type === "temp") did = `${e.amount} Temporary Hit Points`;
   return [did, left, saves].filter(Boolean).join(". ");

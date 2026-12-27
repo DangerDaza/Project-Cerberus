@@ -441,6 +441,28 @@ function healing(text: string): SpellDice | null {
   return flat ? { count: 0, sides: 0, plus: Number(flat[1]), kind: "", mod: false } : null;
 }
 
+const CONDITION_NAMES = "Blinded|Charmed|Deafened|Frightened|Grappled|Incapacitated|Paralyzed|Petrified|Poisoned|Prone|Restrained|Stunned|Unconscious";
+// "must succeed on a Wisdom saving throw or have the Charmed condition", "or drop whatever it is holding and have
+// the Frightened condition", "On a failed save, the target has the Charmed condition", "takes 10d10 Psychic damage
+// and has the Frightened condition". Each inside one sentence.
+const GIVEN = new RegExp(String.raw`(?:saving throw or |On a failed save,? )[^.]*?\b(?:have|has) the (${CONDITION_NAMES}) condition`, "g");
+
+/**
+ * The book's conditions a spell's saving throw is made to avoid, by key, read
+ * from its text: only the two regular forms above, where the text itself says
+ * a failed save gives the condition. So a saving throw against Fear is one "to
+ * avoid or end the Frightened condition", which a Halfling's Brave reads. A
+ * condition a spell only speaks of (Calm Emotions suppresses Charmed) is not one.
+ */
+export function spellConditions(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(GIVEN)) {
+    const key = (m[1] ?? "").toLowerCase();
+    if (key !== "" && !out.includes(key)) out.push(key);
+  }
+  return out.slice(0, 3);
+}
+
 /**
  * Reads what a spell asks of the dice from its text in the book. Only the
  * book's regular forms are read: "Make a ranged spell attack ... On a hit, the

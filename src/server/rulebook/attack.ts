@@ -25,6 +25,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
+import { endureOf } from "./full.ts";
 import { castingNow, holdCheck } from "./hold.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
@@ -144,6 +145,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
       max,
       fate: fateOf(world, storyId, target.id),
       because,
+      ...endureOf(world, storyId, target.id),
     };
     stood = { before, after: applyEvent(before, event), max };
   }
