@@ -397,8 +397,9 @@ describe("a species in a story", () => {
 
   it("takes what a roll is against from the narrator's own request", async () => {
     const storyId = await ready("species:halfling", 1, "light");
-    expect(bookPart(t.world)).toContain('add against="Frightened"');
-    expect(bookPart(t.world)).toContain("Blinded, Charmed, Deafened, Frightened, Grappled, Incapacitated, Paralyzed, Petrified, Poisoned, Prone, Restrained, Stunned, Unconscious");
+    expect(bookPart(t.world)).toContain('add against="frightened". It is one of: blinded, charmed, deafened, frightened, grappled, incapacitated, paralyzed, petrified, poisoned, prone, restrained, stunned, unconscious.');
+    // Small letters on purpose: the narrator is never taught the game's names for what is wrong with someone.
+    expect(bookPart(t.world)).not.toMatch(/Frightened|Poisoned|Charmed/);
     await say(storyId, "The thing in the cellar howls. This needs a saving throw: Wisdom, hard, against Frightened.");
     const asked = openAsk(t.world, storyId)!;
     expect(asked).toMatchObject({ kind: "save", ability: "wis", against: ["frightened"] });

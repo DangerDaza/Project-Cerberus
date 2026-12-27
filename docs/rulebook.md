@@ -2583,8 +2583,10 @@ A check or a saving throw may carry `against`, a list of at most three of the
 book's conditions (`readAgainst`, `AGAINST_FEATURES` in
 `src/shared/rulebook-play.ts`). It comes from:
 
-- the narrator, which is told to add `against="Frightened"` to its request
-  when the roll is made to avoid or end a condition;
+- the narrator, which is told to add `against="frightened"` to its request
+  when the roll is made so as not to be, or to stop being, one of thirteen
+  things. They are written in small letters, as ordinary words: the narrator
+  is still never taught the game's names for what is wrong with someone;
 - a spell, read from its own text (`spellConditions`): Fear, Charm Person,
   Hold Person, Hypnotic Pattern, Sleep, Web and the others that say the
   target "has the ... condition" on a failed saving throw;
