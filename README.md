@@ -1829,7 +1829,16 @@ level, a Wizard's after a Long Rest. The sheet says which it is and holds
 "Take off" until then, the questions of a new level let one be unticked
 where the level allows it, and a save that changes more is refused with the
 reason. A place that is still open is filled at any time, and someone made
-anew from a class starts free. A sheet keeps the
+anew from a class starts free. The class's other choices are held the same
+way: a Fighter's Fighting Style, a Metamagic option, an Eldritch
+Invocation, an arcanum spell and a spell of Magical Discoveries are
+replaced one at a time when they gain a level; a known form of Wild Shape
+and a spell of Spell Mastery one after a Long Rest; a Land Druid's land
+after a Long Rest and Hunter's Prey and Defensive Tactics after a Short or
+a Long Rest; and a choice the rule book gives no way to change, such as a
+Divine Order or a Paladin's Fighting Style, stays as chosen. The questions
+of a new level say under each what can change and keep the rest ticked,
+and a save that changes more is refused with the reason. A sheet keeps the
 armour and Shield someone wears, and the app counts what they cost: armour
 whose line in the table says so gives Disadvantage on Dexterity (Stealth)
 checks, armour worn without training gives Disadvantage on every roll made

@@ -9,6 +9,8 @@ import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, Sp
 import { grownChoices, levelNews, levelUp, levelWith, takenOf, type Taken, type LevelUp as Leveled } from "../../shared/rulebook-levels.ts";
 import type { SwapRule } from "../../shared/rulebook-mastery-swap.ts";
 import { canTakeOffSpell, type SpellHold } from "../../shared/rulebook-spell-swap.ts";
+import { canUntick, type PickHold } from "../../shared/rulebook-pick-swap.ts";
+import type { PickId, Picks } from "../../shared/rulebook-picks.ts";
 import { makeCharacter, makerPlan, type MakerBook, type MakerChoices } from "../../shared/rulebook-maker.ts";
 import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, type Sheet, type SkillId } from "../../shared/rulebook-play.ts";
 import { api, messageOf } from "../api.ts";
@@ -37,6 +39,8 @@ interface Props {
   swap?: SwapRule;
   /** What of the spells already saved may be taken off with the new level. */
   hold?: SpellHold | undefined;
+  /** And of the class's other choices. */
+  pickHold?: PickHold | undefined;
   onLeveled: (up: Leveled) => void;
   onClose: () => void;
   /** Tells the sheet that a level is open here and not on it yet, so that Save does not lose it. */
@@ -84,7 +88,7 @@ export function LevelUp(props: Props) {
   return <Rise key={`${props.cls.id}/${props.mine.character.level}`} book={book} {...props} />;
 }
 
-function Rise({ mine, cls, background, species, full, subclasses, swap, hold, book, onLeveled, onClose, onWaiting }: Props & { book: MakerBook }) {
+function Rise({ mine, cls, background, species, full, subclasses, swap, hold, pickHold, book, onLeveled, onClose, onWaiting }: Props & { book: MakerBook }) {
   const character = mine.character!;
   const to = character.level + 1;
   const before = useMemo(() => makerPlan(cls, character.level, background, species, book), [cls, character.level, background, species, book]);
@@ -134,6 +138,14 @@ function Rise({ mine, cls, background, species, full, subclasses, swap, hold, bo
       .map((p) => p.id);
   });
   const openAsks = classAsks.filter((p) => !settled.includes(p.id));
+  /** What of the saved answers stays, with the answers as they stand, and what to say under each question. */
+  const picksKept = (answers: Picks) =>
+    pickHold
+      ? {
+          stays: (id: PickId, option: string): boolean => !canUntick(pickHold, "rising", answers, id, option),
+          says: (id: PickId): string | undefined => pickHold.saysRising[id],
+        }
+      : undefined;
   const doneAsks = classAsks.filter((p) => settled.includes(p.id));
   // A subclass still to choose, or one of the world's own that asks for more at this level.
   const theirs = subclassesFor(subclasses, cls.id);
@@ -269,11 +281,11 @@ function Rise({ mine, cls, background, species, full, subclasses, swap, hold, bo
               mark="level"
             />
           )}
-          {choices && <ClassPicks picks={openAsks} answers={choices.picks} weapons={book.weapons} swap={swap} onChange={(picks) => set({ picks })} />}
+          {choices && <ClassPicks picks={openAsks} answers={choices.picks} weapons={book.weapons} swap={swap} held={picksKept(choices.picks)} onChange={(picks) => set({ picks })} />}
           {choices && doneAsks.length > 0 && (
             <details className="maker-spells" data-level-earlier>
-              <summary>Choices of the class made earlier, which can be changed</summary>
-              <ClassPicks picks={doneAsks} answers={choices.picks} weapons={book.weapons} swap={swap} onChange={(picks) => set({ picks })} />
+              <summary>{pickHold ? "Choices of the class made earlier, and what the rule book lets change now" : "Choices of the class made earlier, which can be changed"}</summary>
+              <ClassPicks picks={doneAsks} answers={choices.picks} weapons={book.weapons} swap={swap} held={picksKept(choices.picks)} onChange={(picks) => set({ picks })} />
             </details>
           )}
         </section>
