@@ -24,6 +24,7 @@
 
 import { edited } from "../edited.ts";
 import type { SceneEventData, CastEventData } from "../../shared/events.ts";
+import { foldFights } from "../../shared/rulebook-fight.ts";
 import { countsFromItsDay, formatStoryTime, isStoryDate, sameStoryDay } from "../../shared/time.ts";
 import type { DiceRoll, Person, Place, ReplyLength, Scene } from "../../shared/types.ts";
 import type { Prompt, PromptMessage, PromptPart } from "../ai/types.ts";
@@ -342,6 +343,9 @@ function renderMessage(m: MessageRow, input: PromptInput): { role: "user" | "ass
     return [{ role: "user", part: { label: "Event", text: `<event>${m.text.trim()}</event>` } }];
   }
   if (m.kind === "dice") {
+    const fight = parseJson<DiceRoll>(m.data)?.fight;
+    // A fight that was played out is told in short, and every line it stands for is left out (buildPrompt).
+    if (fight?.type === "end" && fight.summary) return [{ role: "user", part: { label: "A fight, in short", text: `<fought>${m.text.trim()}</fought>` } }];
     return [{ role: "user", part: { label: "Dice", text: `<dice>${m.text.trim()}</dice>` } }];
   }
   return [];
@@ -475,7 +479,9 @@ export function buildPrompt(input: PromptInput): Prompt {
     const spoken = input.history.filter((m) => m.scene_id === sceneId && m.role !== "event" && m.text.trim());
     for (const m of spoken.slice(-count)) kept.add(m.id);
   }
+  const { hidden } = foldFights(input.history, (m) => ({ scene: m.kind === "scene", dice: m.kind === "dice" ? parseJson<DiceRoll>(m.data) : null }));
   for (const m of input.history) {
+    if (hidden.has(m)) continue;
     const account = accounts.get(m.scene_id);
     if (account !== undefined) {
       // The account stands where the scene began; what was said in it is left out.

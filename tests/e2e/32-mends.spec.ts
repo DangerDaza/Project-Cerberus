@@ -52,6 +52,8 @@ test("someone in a fight can be put on your side, and your Hit Points are always
   await expect(page.locator("[data-own-hp]")).toContainText("Hit Points");
   await under(page, "Fight").click();
   await page.getByRole("button", { name: "Roll Initiative" }).click();
+  await page.getByRole("link", { name: "The story", exact: true }).click();
+  await under(page, "Fight").click();
   await page.getByRole("button", { name: /Now with you/ }).first().click();
   await expect(page.locator(".book-line").last()).toContainText("fights beside the player's character from here on.");
 });

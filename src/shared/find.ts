@@ -73,6 +73,8 @@ export function passagesOf(m: StoryMessage, opts: { knownNames?: readonly string
       text: plainWords(b.text),
     }));
   }
+  // How a fight went is told in words, and is read like any other.
+  if (m.dice?.fight?.type === "end" && m.dice.fight.summary) return [{ who: null, text: m.text }];
   // Something that happened. Dice and the start of a scene are drawn from what they hold, not from words, and are left out.
   if (m.kind === "dice" || m.kind === "scene") return [];
   return m.text.trim() ? [{ who: null, text: m.text }] : [];

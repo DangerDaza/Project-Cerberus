@@ -5,7 +5,8 @@
 
 import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import { SIDES, fightBecause, fightNumbers, sideGuess, type FightRequest, type FightState, type Side } from "../../shared/rulebook-fight.ts";
-import { sidedOf, type OpponentsRequest, type Sided } from "../../shared/rulebook-encounter.ts";
+import type { FightCall } from "../../shared/rulebook-call.ts";
+import { sidedOf, type OpponentsFilled, type OpponentsRequest, type Sided } from "../../shared/rulebook-encounter.ts";
 import { eventNumbers, type StandingView } from "../../shared/rulebook-full.ts";
 import type { RulebookPlay, Sheet } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -15,12 +16,46 @@ import { HowHard, Opponents } from "./Opponents.tsx";
 const SIDE_NAME: Record<Side, string> = { with: "With you", against: "Against you" };
 
 /** "Fight, round 2. Sam Calloway's turn." Shown under the line you write on for as long as a fight is on. */
-export function FightNow({ fight }: { fight: FightState }) {
+export function FightNow({ fight, to }: { fight: FightState; /** The fight's own screen. */ to: string }) {
   const now = fight.fighters.find((f) => f.personId === fight.turn);
   return (
-    <p className="fine fight-now" data-fight-now>
-      Fight, round {fight.round}. {now ? `${now.name}'s turn.` : ""}
-    </p>
+    <div className="row fight-on">
+      <p className="fine fight-now" data-fight-now>
+        Fight, round {fight.round}. {now ? `${now.name}'s turn.` : ""}
+      </p>
+      <a className="btn btn-primary" href={to}>
+        Back to the fight
+      </a>
+    </div>
+  );
+}
+
+/** The narrator called a fight that has not begun: it was taken back, or it could not begin by itself. */
+export function FightCalled({ call, onAnswer }: { call: FightCall; onAnswer: (yes: boolean) => Promise<boolean> }) {
+  const [sent, setSent] = useState(false);
+  const answer = (yes: boolean): void => {
+    setSent(true);
+    void onAnswer(yes).then((ok) => {
+      if (!ok) setSent(false);
+    });
+  };
+  return (
+    <section className="quest-ask" aria-label="It comes to blows" data-fight-call={call.id}>
+      <div className="quest-ask-head">
+        <strong>It comes to blows</strong>
+      </div>
+      <p className="quest-ask-text">
+        {call.why ? `${call.why[0]!.toUpperCase()}${call.why.slice(1)}. ` : ""}Against you: {call.against.join("; ")}.
+      </p>
+      <div className="row">
+        <Button look="primary" disabled={sent} onClick={() => answer(true)}>
+          Start the fight
+        </Button>
+        <Button disabled={sent} onClick={() => answer(false)}>
+          No fight
+        </Button>
+      </div>
+    </section>
   );
 }
 
@@ -29,12 +64,15 @@ export function FightForm({
   book,
   onDo,
   onOpponents,
+  onFillOpponents,
   onClose,
 }: {
   book: RulebookPlay;
   onDo: (input: FightRequest) => Promise<boolean>;
   /** Brings opponents in from the rule book. Left out, the panel does not offer it. */
   onOpponents?: (input: OpponentsRequest) => Promise<boolean>;
+  /** Asks an AI which of the book's stat blocks the latest of the story calls for. Left out, the panel does not offer it. */
+  onFillOpponents?: () => Promise<OpponentsFilled>;
   onClose: () => void;
 }) {
   const standing = book.standing ?? [];
@@ -66,9 +104,9 @@ export function FightForm({
     : undefined;
 
   return fight ? (
-    <FightOn ref={ref} fight={fight} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} onClose={onClose} />
+    <FightOn ref={ref} fight={fight} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={onClose} />
   ) : (
-    <FightStart ref={ref} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} onClose={onClose} />
+    <FightStart ref={ref} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={onClose} />
   );
 }
 
@@ -93,6 +131,7 @@ function FightStart({
   working,
   send,
   bring,
+  fill,
   onClose,
 }: {
   ref: Ref<HTMLFormElement>;
@@ -103,6 +142,7 @@ function FightStart({
   working: boolean;
   send: (input: FightRequest) => void;
   bring: ((input: OpponentsRequest) => Promise<boolean>) | undefined;
+  fill: (() => Promise<OpponentsFilled>) | undefined;
   onClose: () => void;
 }) {
   const alive = standing.filter((s) => s.standing.state !== "dead");
@@ -127,7 +167,7 @@ function FightStart({
         <p className="muted">
           A fight needs two people in the scene who are alive. Bring someone in from the cast first{bring ? ", or bring opponents in from the rule book" : ""}.
         </p>
-        {bring && <Opponents withYou={withYou} againstYou={againstYou} fightOn={false} working={working} onBring={bring} />}
+        {bring && <Opponents withYou={withYou} againstYou={againstYou} fightOn={false} working={working} onBring={bring} onFill={fill} />}
         <div className="row">
           <Button onClick={onClose}>Close</Button>
         </div>
@@ -172,7 +212,7 @@ function FightStart({
         <Button onClick={onClose}>Close</Button>
       </div>
       <HowHard withYou={withYou} againstYou={againstYou} />
-      {bring && <Opponents withYou={withYou} againstYou={againstYou} fightOn={false} working={working} onBring={bring} />}
+      {bring && <Opponents withYou={withYou} againstYou={againstYou} fightOn={false} working={working} onBring={bring} onFill={fill} />}
     </form>
   );
 }
@@ -187,6 +227,7 @@ function FightOn({
   working,
   send,
   bring,
+  fill,
   onClose,
 }: {
   ref: Ref<HTMLFormElement>;
@@ -197,6 +238,7 @@ function FightOn({
   working: boolean;
   send: (input: FightRequest) => void;
   bring: ((input: OpponentsRequest) => Promise<boolean>) | undefined;
+  fill: (() => Promise<OpponentsFilled>) | undefined;
   onClose: () => void;
 }) {
   const now = fight.fighters.find((f) => f.personId === fight.turn);
@@ -300,7 +342,7 @@ function FightOn({
         </details>
       )}
       <HowHard withYou={withYou} againstYou={againstYou} />
-      {bring && <Opponents withYou={withYou} againstYou={againstYou} fightOn working={working} onBring={bring} />}
+      {bring && <Opponents withYou={withYou} againstYou={againstYou} fightOn working={working} onBring={bring} onFill={fill} />}
     </form>
   );
 }

@@ -316,6 +316,9 @@ test("a fight: Initiative sets the order, the turn passes round by round, and th
   await form.locator('[data-fight-setup="Sarah"]').getByRole("checkbox").first().check();
   await form.getByLabel("Sarah is surprised").check();
   await form.getByRole("button", { name: "Roll Initiative" }).click();
+  // It has a screen of its own (35-fight-screen.spec.ts). Everything under the line works from the story as well.
+  await page.getByRole("link", { name: "The story", exact: true }).click();
+  await fightButton.click();
 
   // The d20 falls 12 for everyone: she has 15 even with the lower of two dice, he has 13.
   const start = bookLines(page).last();
@@ -570,7 +573,9 @@ test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything 
       data: { do: "start", fighters: [{ personId: id("Sam Calloway"), side: "with", surprised: false }, { personId: id("Sarah"), side: "against", surprised: false }] },
     }),
   );
-  await page.reload();
+  // The open page went to the fight's own screen when it began. A story opened afresh stays on the story.
+  await page.goto("about:blank");
+  await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);
   await restButton.click();
   await expect(form.locator("[data-rest-plan]")).toHaveText("A fight is on, and rolling Initiative breaks a rest. End the fight first.");

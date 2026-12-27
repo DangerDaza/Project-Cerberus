@@ -54,6 +54,8 @@ import { flatten, words } from "../memory/words.ts";
 import { PRETEND_RULES_LABEL } from "../pretend.ts";
 import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
 import { NEWCOMER_RULES_LABEL } from "../newcomers/newcomers.ts";
+import { FOUGHT_RULES_LABEL, TALK_RULES_LABEL } from "../rulebook/fightwords.ts";
+import { FILL_LIST_LABEL, FILL_RULES_LABEL } from "../rulebook/fromstory.ts";
 import { SEED_RULES_LABEL } from "../seeds/seeds.ts";
 import { SUGGEST_RULES_LABEL } from "../suggest.ts";
 import { DAY_PLAN_RULES_LABEL } from "../rules/dayplan.ts";
@@ -176,6 +178,12 @@ export function standinReply(req: AiRequest, salt = 0): string {
       .filter((p, i) => p.label === "Player" && i > settled)
       .map((p) => p.text)
       .join("\n");
+    // "This comes to blows: against Goblin Warrior x2, Sarah; beside Bob; surprised Bob; for an ambush at the ford." has it call that fight.
+    const blows = /This comes to blows: against ([^;.]+)(?:; beside ([^;.]+))?(?:; surprised ([^;.]+))?(?:; for ([^;.]+))?\./.exec(said);
+    if (blows && book.text.includes("Starting a fight")) {
+      const more = `${blows[2] ? ` beside="${blows[2]}"` : ""}${blows[3] ? ` surprised="${blows[3]}"` : ""}`;
+      parts.push(`<fight against="${blows[1]}"${more}>${blows[4] ?? "a fight"}</fight>`);
+    }
     const ask = /This needs (only )?a (roll|saving throw): ([A-Za-z]+)(?: \(([^)]+)\))?(?: with ([A-Za-z' -]+?))?, ([a-z ]+?)(?:, for ([^.]+))?\./.exec(said);
     if (ask && book.text.includes("Asking for a roll")) {
       const save = ask[2] === "saving throw" ? ' save="yes"' : "";
@@ -701,6 +709,28 @@ export function standinAccount(req: AiRequest): string {
   return `(Stand-in account: scripted text, no AI.) ${body}`.slice(0, 900);
 }
 
+/** The first one or two beside the player call back. "Name, take Enemy" makes that one go for them, if both are there. */
+export function standinTalk(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const part = (head: string): string => new RegExp(`# ${head}[^\\n]*\\n([\\s\\S]*?)(?=\\n\\n# |$)`).exec(text)?.[1] ?? "";
+  const names = (block: string): string[] => [...block.matchAll(/^([^:\n]+): [^\n]*\.$/gm)].map((m) => m[1] ?? "").filter((n) => !/^(Who they are|How they talk|Lines of theirs|What they will not do)$/.test(n));
+  const beside = names(part("Beside them"));
+  const against = names(part("Against them"));
+  const line = text.slice(text.lastIndexOf("calls out\n") + "calls out\n".length).trim();
+  const called = beside.filter((n) => line.toLowerCase().includes(n.toLowerCase().split(" ")[0] ?? n));
+  const target = against.filter((n) => line.toLowerCase().includes(n.toLowerCase())).sort((a, b) => b.length - a.length)[0] ?? "";
+  const who = called.length > 0 ? called.slice(0, 1) : beside.slice(0, 2);
+  return JSON.stringify({ answers: who.map((n) => ({ who: n, says: target ? `On ${target}!` : "I hear you!", target })) });
+}
+
+/** The fight told in short: how it ended, and who stands how. */
+export function standinFought(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const ended = /# How it ended\n([^\n]+)(?:\nThe player says of the end: ([^\n]+))?/.exec(text);
+  const stand = /# How everyone stands now\n([\s\S]*?)\n\n/.exec(text)?.[1]?.replace(/\n/g, " ") ?? "";
+  return `(Stand-in telling: scripted text, no AI.) ${ended?.[1] ?? ""}${ended?.[2] ? ` ${ended[2]}` : ""} ${stand}`.trim();
+}
+
 /** Counts replies since the app started, so "Another version" really gives another one. */
 let calls = 0;
 
@@ -764,6 +794,10 @@ export class StandinConnector implements Connector {
         const answer = req.model === "stand-in-unreadable-notes" ? "I have no ideas in the form you asked for." : standinIdeas(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
+      if (job === TALK_RULES_LABEL || job === FOUGHT_RULES_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "" : job === TALK_RULES_LABEL ? standinTalk(req) : standinFought(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
       if (job === DAY_PLAN_RULES_LABEL) {
         const answer = standinDays(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
@@ -771,6 +805,11 @@ export class StandinConnector implements Connector {
       if (job === PICTURE_RULES_LABEL || job === PORTRAIT_RULES_LABEL) {
         if (req.model === "stand-in-refuses") return { text: "", stopReason: "refusal", problem: "refusal", problemDetail: "The stand-in was asked to refuse.", usage: usage(0), model: req.model };
         const answer = job === PICTURE_RULES_LABEL ? "Two people stand in a small lamplit kitchen while rain runs down the window behind them." : "A weathered woman with a grey braid and a patient smile, in a blue work coat.";
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === FILL_RULES_LABEL) {
+        if (req.model === "stand-in-refuses") return { text: "", stopReason: "refusal", problem: "refusal", problemDetail: "The stand-in was asked to refuse.", usage: usage(0), model: req.model };
+        const answer = standinFill(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       if (job === SEED_RULES_LABEL) {
@@ -844,6 +883,42 @@ export class StandinConnector implements Connector {
   async listModels(): Promise<string[]> {
     return [...STANDIN_MODELS];
   }
+}
+
+const HOW_MANY: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20 };
+
+/**
+ * Opponents from the story, for the stand-in: every "three bandits" or "a
+ * giant rat" in the story it is shown, where the words after the number are
+ * one of the names on the list it was handed. A longer name is looked for
+ * first, so "a bandit captain" is not a Bandit. One model writes a name the
+ * list does not have besides, as an AI that ignored the rules would, so the
+ * reader's throwing-away is tried.
+ */
+export function standinFill(req: AiRequest): string {
+  if (req.model === "stand-in-unreadable-notes") return "I read the story, but I have nothing in the form you asked for.";
+  const list = req.prompt.system.find((p) => p.label === FILL_LIST_LABEL)?.text ?? "";
+  const names = [...list.matchAll(/^- (.+?) \(/gm)].map((m) => m[1]!).sort((a, b) => b.length - a.length);
+  const asked = req.prompt.messages.at(-1)?.parts.map((p) => p.text).join("\n") ?? "";
+  let story = asked.slice(Math.max(0, asked.indexOf("# The latest of the story")));
+  const opponents: { name: string; count: number; for: string }[] = [];
+  for (const name of names) {
+    const plain = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // "Two wolves" is two of Wolf, and "three spies" three of Spy: the plain plurals a story writes.
+    const more = /(?:f|fe)$/.test(plain) ? `|${plain.replace(/(?:f|fe)$/, "ves")}` : /[^aeiou]y$/.test(plain) ? `|${plain.replace(/y$/, "ies")}` : /man$/.test(plain) ? `|${plain.replace(/man$/, "men")}` : "";
+    const found = new RegExp(`\\b(${Object.keys(HOW_MANY).join("|")}|\\d+)\\s+(?:${plain}(?:e?s)?${more})\\b`, "gi");
+    let count = 0;
+    let first = "";
+    story = story.replace(found, (all: string, many: string) => {
+      count += HOW_MANY[many.toLowerCase()] ?? Number(many);
+      first ||= all.toLowerCase();
+      // What was read is blanked out, so a shorter name inside it is not read again.
+      return " ".repeat(all.length);
+    });
+    if (count > 0) opponents.push({ name, count, for: first });
+  }
+  if (req.model === "stand-in-one-bad-note") opponents.push({ name: "Lantern Wight", count: 2, for: "a name the rule book does not have" });
+  return "```json\n" + JSON.stringify({ opponents }) + "\n```";
 }
 
 /**

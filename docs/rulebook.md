@@ -1086,6 +1086,47 @@ What people carry, fights with company, and ending a scene (R45, R46):
     class, any other class's list and a single spell level are each one
     choice away, since this is the part of a sheet where a table's own
     rulings go.
+123. "Fill in from the story" (R49) is a button and has no switch in
+    Settings. It does nothing until it is pressed, each press is one request
+    to an AI, the words under it say so, and the story's Time and cost page
+    counts each one on a line of its own. The owner asked for "an option for
+    the AI to fill in the enemies based on the chat".
+124. The AI asked is the note-taker's (its connection and model, or the
+    narrator's when it has none of its own). Reading a passage for what it
+    says is the note-taker's work.
+125. The AI is handed the name of every stat block the book has and may use
+    no other. A name that is not one of them is left out and told to the
+    player, never guessed at: "Goblin" could be any of three stat blocks,
+    and the player is one look-up from the right one.
+126. It is told only what the player has been shown: the newest eight
+    messages of the story, the name of the player's own character, and who
+    is in the scene. Nothing sealed is sent, so nothing sealed can come
+    back.
+127. Its answer brings nobody in. It fills the panel's list, where every
+    line can be changed or left out. Asked again, the lines it filled in
+    before are replaced; a line picked by hand stays as it was set, and a
+    stat block picked by hand is not filled in a second time.
+128. It is asked for whoever the story has shown and no one else, and where
+    the story gives no number, for the fewest its words allow. It is not
+    asked to make the fight fair: the book's own reading of the fight is
+    under the list for that.
+129. A fight the narrator calls begins at once, with no question first. Undo
+    takes it back, and the call then waits on a card that can begin it again
+    or let it go.
+130. Whoever the narrator names and the world does not have is made on the
+    spot, with the stat block it gave in brackets, or the one their name is,
+    or the nearest the book has to it, and a Bandit when nothing is near.
+    Friends are never made up: only someone the world has stands beside you.
+131. Each enemy's turn plays by itself about a second after the one before,
+    and waits while something is being typed to the team.
+132. At most two of the team answer, in one short line each, and one line to
+    them holds 160 letters. Nothing in the book prices talk, so it costs
+    nothing and does not end a turn.
+133. Someone told whom to go for, who agrees, goes for them until they fall
+    or somebody else is named.
+134. The telling is two to four sentences. It stands for the fight in the
+    story and in everything an AI reads, so what it leaves out is forgotten.
+    The narrator does not write on by itself after it.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): what a weapon's mastery property does after a
@@ -2288,3 +2329,96 @@ right and are left alone.
 A box for a number the screen always holds is this one from now on. Its
 tests press keys one at a time, since filling a box in one go never showed
 the fault.
+
+## R49. Opponents filled in from the story
+
+"Opponents from the rule book" (R33) has the player look each stat block up
+by name and say how many. When the story has just said who is there, that is
+the player doing by hand what the story already settled. The owner asked for
+"an option for the AI to fill in the enemies based on the chat", and thought
+aloud of a second way, the app planning enemies whenever they are talked
+about, of which they were not sure. The first is built. The second is not.
+
+"Fill in from the story" is a button at the top of that panel. Pressed, it
+asks an AI once (picks 123 and 124). The AI is given the rules for the job,
+the name, kind and Challenge Rating of each of the book's 336 stat blocks,
+and then the latest of the story as the player has it, the name of the
+player's own character and who is in the scene (pick 126). It answers which
+stat blocks stand for whoever the character is up against, how many of each,
+and in a few words who in the story each line stands for.
+
+The answer is held against the book by code (`readFill` in
+`src/server/rulebook/fromstory.ts`). A name is matched to the book's own
+whatever its capitals, and "bandits" is a Bandit; a name that is no stat
+block is left out and said under the button (pick 125). The same stat block
+named twice is one line. The whole is held to the twelve that can be brought
+in at once, and the panel says so when some were left out.
+
+What is read becomes lines of the panel's list, each marked "From the
+story" with the AI's few words. They can be changed or left out like any
+other, the book's reading of the fight is under them, and "Bring them in" is
+the same button as ever (pick 127). Until it is pressed nobody is made and
+nothing is written into the story.
+
+The rules the AI is given can be changed in Settings like every other prompt
+("The rules for opponents from the story"). The list of stat blocks is the
+same from press to press and ends the part that is re-read at the cheap
+rate. The address is `POST .../book/opponents/fill`; it is refused outside a
+world played the Full way, while the narrator is writing, and with no AI
+set up, each in words that say what to do.
+
+Tried with the stand-in only. A real AI has never been asked this, so how
+well it picks a stand-in for something the book does not have, and whether
+it keeps to who the story has shown, is not known.
+
+Not built: planning opponents ahead when the story talks of them, as above.
+Each one brought in is still named after its stat block ("Bandit 2"), not
+after who it is in the story.
+
+## R50. A fight has a screen of its own
+
+The owner asked for it: "The narrator should decide when combat starts and it
+should give us the red swipe effect and take us to a new screen where the
+combat happens. We need intuitive controls and the ability to take with our
+team during. But conversations must be brief. All of that should then be
+summerized and added to the chat and context". ("Take with" is read as "talk
+with".) Only in a world played the Full way.
+
+**It begins.** The narrator is told to end a reply with one line when it comes
+to blows: `<fight against="Goblin Warrior x3, Sable (Spy)" beside="Nettle"
+surprised="Nettle">an ambush at the ford</fight>`. The line is read in
+`src/shared/rulebook-call.ts` and never shown. `src/server/rulebook/callfight.ts`
+finds or makes everyone in it, brings them into the scene and rolls
+Initiative, with no AI asked anything (picks 129 and 130). It is kept as an
+entry of the rules store, and the fight itself is the same dice lines as
+before, so Undo works on it like on everything else. Writing the reply again
+takes a fight that has not been touched away with it, and is refused once
+something has happened in it.
+
+**It is fought** at the story's own address with `/fight` after it
+(`src/web/rulebook/FightScreen.tsx`), and the red that crosses between any two
+pages crosses on the way in and out. Both sides, their health, and what the
+one whose turn it is can do: press a move, then press whom it is for. Pressing
+an enemy with nothing chosen is an attack with the first weapon. The team's
+turns are yours to choose or left to them; the enemies' play themselves (pick
+131). "Take it back" takes the player's last move and whatever the enemies did
+after it. The panels under the line in the story still work, and open from the
+screen for cover, range, Rituals and who is in it.
+
+**Talk.** One short line, and one or two of the team answer
+(`src/server/rulebook/fightask.ts`, `fightwords.ts`; picks 132 and 133). When
+nobody answers, nothing is kept.
+
+**It ends** when one side has nobody standing, or when the player says so, in
+their own words if they like. The narrator's AI then tells it in short (pick
+134), and the app does when no AI can. The story shows that telling with
+"Blow by blow" folded under it, and the narrator, the note-taker, a saved
+story and the search read the telling and none of the lines. Undo of the
+telling puts the fight back on.
+
+Both requests go to the narrator's connection, and are counted on "Time and
+cost". Their rules are among the prompts that can be edited.
+
+Not done: a real AI has not called, talked in or told a fight. Enemies do not
+flee or yield by themselves. The dead stay in the scene until they are taken
+out of it.

@@ -39,7 +39,7 @@ const number = (v: string): number => Math.floor(Number(v)) || 0;
 
 export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onUse: (input: UseRequest) => Promise<boolean>; onClose: () => void }) {
   const people = book.uses ?? [];
-  const [whoId, setWhoId] = useState<number>((people.find((p) => p.own) ?? people[0])?.personId ?? 0);
+  const [whoId, setWhoId] = useState<number>((people.find((p) => p.personId === book.fight?.turn) ?? people.find((p) => p.own) ?? people[0])?.personId ?? 0);
   const who: UsesView | undefined = people.find((p) => p.personId === whoId) ?? people[0];
   const [open, setOpen] = useState("");
   const [answers, setAnswers] = useState<Answers | null>(null);

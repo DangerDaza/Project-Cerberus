@@ -209,7 +209,9 @@ test("opponents who are down are worth the rule book's number, once, and a sheet
     }),
   );
   for (const b of bandits) await json(await request.post(`${path}/book/hp`, { data: { action: "damage", personId: b.personId, amount: 99 } }));
-  await page.reload();
+  // The open page went to the fight's own screen when it began. A story opened afresh stays on the story.
+  await page.goto("about:blank");
+  await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);
 
   await page.locator("[data-experience-open]").click();

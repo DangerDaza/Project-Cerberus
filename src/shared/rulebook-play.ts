@@ -10,6 +10,7 @@ import type { ConditionCard } from "./rules.ts";
 import type { Ability } from "./rulebook.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { FightState, Side } from "./rulebook-fight.ts";
+import type { FightCall } from "./rulebook-call.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
 import type { Challenge } from "./rulebook-encounter.ts";
 import type { Character, ExperienceView, OwnSpecies } from "./rulebook-levels.ts";
@@ -758,6 +759,8 @@ export interface RulebookPlay {
   ownMayDie?: boolean;
   /** In a world played the Full way: the fight that is on, or null. */
   fight?: FightState | null;
+  /** In a world played the Full way: a fight the narrator called in the latest reply that has not begun, or null. */
+  fightCall?: FightCall | null;
   /** In a world played the Full way: the side each person was last on in any fight of the world. */
   sides?: Record<number, Side>;
   /** What everyone in the scene carries, the player's own character first. */
