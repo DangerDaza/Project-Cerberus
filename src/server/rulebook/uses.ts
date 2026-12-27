@@ -56,7 +56,8 @@ import { beginRoll, d20Of, dieOf, noTape, writeRoll } from "./dice.ts";
 import { blowOn, type Blow } from "./blow.ts";
 import { heldNow as spellsHeld, holdCheck, spellEvents } from "./hold.ts";
 import { playViewLevels } from "./levels.ts";
-import { countedConditions, getSetting, sheetOf } from "./light.ts";
+import { countedConditions, getSetting, keptSheet, setSheet, sheetOf } from "./light.ts";
+import { spellNamed } from "./library.ts";
 import { bookPartRest } from "./rest.ts";
 import { feetLeft, missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
@@ -64,6 +65,7 @@ import { checkFor, evenOut } from "./throw.ts";
 import { heldNow } from "./menders.ts";
 import { castsNow } from "./casts.ts";
 import { keptDice, useEvents, usesNow, vitalsNow } from "./used.ts";
+import { wieldable } from "./wield.ts";
 import { beastNamed, shapeWords, shapedSheet } from "../../shared/rulebook-shape.ts";
 import { formOf, sheetIn, shapeNow } from "./shape.ts";
 
@@ -92,8 +94,28 @@ function lastHitOf(events: readonly BookEvent[], personId: number): number {
   return last?.type === "damage" ? last.taken : 0;
 }
 
+/**
+ * What a Wizard has to study: the level 1+ spells they chose to prepare, and the spells of their spellbook that are
+ * not prepared and of a level they have spell slots for. Read from the sheet as it is kept, since Memorize Spell
+ * changes that one; a spell their species or a feature gives them whatever they choose is not theirs to swap.
+ * A sheet from before the app kept a spellbook has the spells they prepared for its book, and so nothing to swap in.
+ */
+function studyOf(casting: Sheet["casting"]): UseNow["study"] {
+  if (!casting) return undefined;
+  const top = casting.slots.reduce((most, count, i) => (count > 0 ? i + 1 : most), 0);
+  const levelOf = (name: string): number => spellNamed(name)?.level ?? 0;
+  const chosen = casting.spells.filter((s) => s.per === 0 && !s.free && !s.ability && levelOf(s.name) >= 1);
+  const book = casting.spellbook ?? chosen.map((s) => s.name);
+  const has = new Set(casting.spells.map((s) => s.name));
+  return {
+    prepared: chosen.filter((s) => book.includes(s.name)).map((s) => ({ name: s.name, level: levelOf(s.name) })),
+    unprepared: book.filter((name) => !has.has(name) && levelOf(name) >= 1 && levelOf(name) <= top).map((name) => ({ name, level: levelOf(name) })),
+  };
+}
+
 function nowOf(world: WorldDb, storyId: number, person: { id: number; name: string }, sheet: Sheet, uses: { state: UseState; resources: Resource[] }, events: readonly BookEvent[], lines: readonly DiceRoll[]): UseNow {
   const casting = sheet.casting;
+  const study = uses.resources.some((r) => r.id === "memorize-spell") ? studyOf(keptSheet(world, person.id).casting) : undefined;
   const turn = turnLeftNow(world, storyId, person.id);
   const blow = blowOn(world, storyId, person.id);
   const newest = parseJson<DiceRoll>(world.pendingEvents(storyId).findLast((e) => e.kind === "dice")?.data ?? "");
@@ -116,6 +138,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters", mine: turn.mine, done: turnDone(lines, person.id) ?? { hits: [], used: [] } }, used: hitsOf(world, storyId).used(person.id).filter((id) => id.startsWith(OWN)) } : {}),
     casts: castsNow(world, storyId, person.id, turn !== null, lines),
     kept: keptDice(world, storyId, person.id),
+    ...(study ? { study } : {}),
   };
 }
 
@@ -191,7 +214,8 @@ const ids = (v: unknown, most: number): number[] => [...new Set((Array.isArray(v
 /** An ally strikes at once on somebody's order, for their Reaction, with what the order adds. The line of the order is written by then, and the blow is a line of its own. */
 function ordered(world: WorldDb, storyId: number, o: NonNullable<UseOutcome["orders"]>, opts: { writing: boolean }): void {
   const target = world.getPerson(o.target)!;
-  const best = strongestAttack(sheetOf(world, o.ally));
+  const sheet = sheetOf(world, o.ally);
+  const best = strongestAttack(sheet, (a) => wieldable(world, { id: o.ally, name: world.getPerson(o.ally)?.name ?? "" }, sheet, a));
   attackWith(world, storyId, { personId: o.ally, targetId: target.id, attack: best.name, how: best.reach === "ranged" ? "ranged" : "melee" }, { ...opts, chance: `${o.source}: a blow at once, on another's word.`, ordered: { dice: o.dice, source: o.source } });
 }
 
@@ -251,6 +275,7 @@ export function useFeature(
       .filter((x) => !Number.isNaN(x.personId) && x.amount > 0)
       .slice(0, 12),
     ...(typeof r.choice === "string" ? { choice: r.choice.slice(0, 40) } : {}),
+    ...(typeof r.other === "string" ? { other: r.other.slice(0, 80) } : {}),
     slots: (Array.isArray(r.slots) ? r.slots : []).map(whole).filter((x) => !Number.isNaN(x)).slice(0, 12),
     ...(typeof r.text === "string" ? { text: r.text.replace(/\s+/g, " ").trim().slice(0, 60) } : {}),
   };
@@ -504,6 +529,7 @@ export function useFeature(
     ...(out.what ? { what: out.what } : {}),
     // What lasts by the hour is counted from what the story's clock reads now.
     ...(out.on && out.hours ? { lasts: { hours: out.hours, since: scene.storyTime ?? "" } } : {}),
+    ...(out.swaps ? { swaps: out.swaps } : {}),
     ...(out.answer ? { answer: out.answer } : {}),
     ...(saves.length > 0 ? { saves } : {}),
     ...(results.length > 0 ? { results } : {}),
@@ -527,6 +553,17 @@ export function useFeature(
     const held: Held = { personId: person.id, who: person.name, spell: holding, why: "stopped", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] };
     world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: heldLine(held), data: { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, held } satisfies DiceRoll });
     notes.push(`No Concentration in a Rage: ${holding} ended as it began.`);
+  }
+  // classes/wizard/wizard-class-features/level-5-memorize-spell: the prepared spell is changed on the sheet that is kept,
+  // as a new level changes it, and before the line is written: a sheet that will not take it leaves no line behind.
+  if (out.swaps) {
+    const kept = keptSheet(world, person.id);
+    const at = kept.casting?.spells.findIndex((s) => s.name === out.swaps!.out && s.per === 0) ?? -1;
+    if (!kept.casting?.spellbook || at < 0 || !kept.casting.spellbook.includes(out.swaps.into) || kept.casting.spells.some((s) => s.name === out.swaps!.into)) {
+      throw new UserError(`${person.name}'s sheet no longer has ${out.swaps.out} prepared and ${out.swaps.into} in the spellbook and not prepared.`, 409);
+    }
+    // The feature's own change: it is no change of the list after a Long Rest, and is not held to one.
+    setSheet(world, person.id, { ...kept, casting: { ...kept.casting, spells: kept.casting.spells.map((s, i) => (i === at ? { name: out.swaps!.into, per: 0, asLevel: 0 } : s)) } }, { studied: true });
   }
   writeRoll(world, { storyId, sceneId: scene.id, text: `Class feature. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
   if (out.orders) ordered(world, storyId, out.orders, opts);

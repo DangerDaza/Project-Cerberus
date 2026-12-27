@@ -822,7 +822,7 @@ chosen without them and is one small place in the code:
 56. Spells: every class that casts is treated as picking so many cantrips
     and so many prepared spells from its own list, by the Cantrips and
     Prepared Spells columns of its Features table. A Wizard's spellbook
-    (which holds more than is prepared), a Cleric's or Druid's or Paladin's
+    (which holds more than is prepared; kept since R77), a Cleric's or Druid's or Paladin's
     always-prepared spells from a subclass, a Warlock's Eldritch Invocations
     and the spells a species or a feat adds are not there. Add them under
     Spellcasting by hand.
@@ -964,6 +964,8 @@ Fully playable classes (R38 to R42):
     book, and using them is the player's. (Since R75 the app plays the
     Beast's numbers for as long as the form lasts: picks 284 to 295.)
 90. A Wizard's spellbook is not kept: the app keeps the prepared spells.
+    (Since R77 the spellbook is kept on the sheet, and the prepared spells
+    are chosen from it: picks 306 to 319.)
 91. A casting that a feature gives without a spell slot, of a spell chosen
     at the moment (Divine Intervention, a Land Druid's Natural Recovery,
     a Wizard's Signature Spells), is a use under Features that adds one
@@ -1679,6 +1681,184 @@ What people carry, fights with company, and ending a scene (R45, R46):
     whose subclass says nothing of it is offered the same 64 as before.
 305. The spells a subclass lets a Druid cast in a form are the ones it always
     prepares and no others, below level 18. From there Beast Spells rules.
+306. The app keeps which spells are in a Wizard's spellbook, not the level
+    each went in at. It holds the whole book to what the class could have
+    put in it: no more spells than six and two for each level since, and of
+    each spell level no more than the levels since those spell slots came
+    allow. So a level 3 Wizard's book of ten holds at most two spells of
+    level 2.
+307. Evocation Savant's free spells are counted into the same book, for the
+    book's Evoker alone; a subclass of the world's own says what it gives
+    itself. "whenever you gain access to a new level of spell slots in this
+    class" is read as Wizard levels 5, 7, 9, 11, 13, 15 and 17. The free
+    spells are
+    given to the highest Evocation spells that fit, which leaves the most
+    room for the rest.
+308. A spell copied into the book in the story is added on the sheet by
+    hand, where the list takes any Wizard spell of level 1 or higher and
+    has no count. The check a Spell Scroll asks for ("the copier must
+    succeed on an Intelligence (Arcana) check with a DC equal to 10 plus the
+    spell's level") is rolled with Check, and the app does not tie the two
+    together.
+309. A book over the class's count is refused in the steps and at a new
+    level. A spell added to the book by hand stays through a new level and
+    is not counted against what the class gives.
+310. Choices and sheets from before the app kept a spellbook: the book
+    starts as the spells they prepared, and the steps say how many more the
+    class would have put in. Nothing is added by itself.
+311. A Wizard's prepared spells are offered from the book alone: in the
+    steps, at a new level, and on the sheet's own spell list, where a spell
+    cast with a spell slot that is not in the book says "Not in their
+    spellbook". A spell cast at will or so many times a day (a stat
+    block's, an item's) is not held to the book, and the server refuses no
+    sheet for it, as it refuses no sheet made by hand.
+312. A spell taken out of the book, in the steps or on the sheet, is taken
+    off the prepared spells with it.
+313. Ritual Adept: a spell of the book with the Ritual tag that is not
+    prepared is listed on Cast, marked as from the spellbook, with the
+    Ritual tick set and not to be changed. It is not among the spells of a
+    turn in a fight, since a Ritual is slow: "The Ritual version of a spell
+    takes 10 minutes longer to cast than normal." Only a Wizard reads a
+    Ritual from a book: such a list on another class's sheet gives nothing.
+314. Memorize Spell is counted as one use that the end of a Short Rest
+    fills and a Long Rest empties. It need not be used in the same breath
+    as the rest: it waits until it is used, or until a Long Rest ends. A
+    story begins with none, since no Short Rest has ended in it.
+315. Memorize Spell changes the sheet that is kept, as a new level does, so
+    the swap holds in every story of the world. Undo takes the line and the
+    use back and leaves the sheet as swapped, which the card says before it
+    is pressed.
+316. What Memorize Spell swaps out is a spell of level 1 or higher they
+    chose to prepare: not a cantrip, not a spell they always have prepared,
+    not one a species or a feat gives. What comes in is a spell of the book
+    that is not prepared and of a level they have spell slots for.
+317. Spell Mastery and Signature Spells are chosen "in your spellbook". The
+    steps offer the Wizard's list as before and refuse a choice that is not
+    in the book, in words, until it is put in.
+318. Changing the prepared spells and replacing one cantrip, each of
+    which the book gives "Whenever you finish a Long Rest", were not held
+    to the rest in this piece. They are since R83.
+319. A feature that says they study the spellbook (Arcane Recovery,
+    Memorize Spell) does not ask whether the book is at hand. A book lost
+    or destroyed is the story's to tell, and its spells are then taken off
+    the sheet by hand.
+351. A Shield takes a hand. The book has no sentence that says so in as many
+    words: the app reads it from the Animated Shield, which protects "as if
+    you were wielding it, leaving your hands free", and from a creature
+    being able to "wield only one Shield at a time". With a Shield on, an
+    attack with a Two-Handed weapon, or with a Versatile one held in two
+    hands, is refused.
+352. With a Shield on, a shot with an Ammunition weapon is refused too: the
+    two-handed ones for their two hands, and a Sling, a Hand Crossbow, a
+    Blowgun or a Pistol because "you need a free hand to load a one-handed
+    weapon" and the other hand has the Shield.
+353. The app does not take the Shield off for anyone. The refusal says where
+    it comes off, the sheet's "what they wear" (R71): the book's armour
+    table has a Shield take the Utilize action to put on or off, and what
+    is worn is kept on the sheet.
+354. A Lance is taken as two-handed. The book's table has it "Two-Handed
+    (unless mounted)", and the app does not know who rides.
+355. A weapon is known by its name on the sheet, as its mastery is: an
+    attack written by hand under another name asks nothing of the hands
+    and takes no ammunition.
+356. None of this is asked of a stat block's own attack (a sheet with a
+    Challenge Rating): the block prints the attack whole, and the book
+    gives no creature Disadvantage for a weapon its block gives it.
+357. Ammunition is counted for anyone whose belongings were ever written
+    down, the starting equipment of their class among them. Someone nothing
+    was ever written down for, as most opponents are, is taken to have what
+    their attacks need: there is nothing true to count.
+358. The ammunition is found among their belongings by the word it is
+    counted in: "20 Arrows", "Silvered Arrows" and "an arrow" are arrows; a
+    "Crossbow Bolt Case" and "a bolt of cloth" are not bolts. A Sling's
+    bullets and a firearm's are told apart when the thing names which it
+    is, as the book's own "Bullets, Sling" and "Bullets, Firearm" do, and
+    plain "Bullets" fit either.
+359. The piece a shot takes is written on the attack's own line
+    (`attack.shot`), not on a line of its own: an attack undone, answered or
+    made again gives it back or takes one piece, never two.
+360. A weapon thrown is not counted off. It is not ammunition, and picking
+    it up again is the story's.
+361. Gathering is a button, not done by itself: "you can spend 1 minute".
+    It is offered under Belongings once after each fight, to each person
+    who shot in it, for half of each kind they shot, rounded down by kind;
+    someone who left the fight before its end is offered it once the fight
+    is over.
+362. A shot outside a fight is not gathered, since the book speaks of the
+    ammunition "you used in the fight", and a new fight leaves what was
+    shot in the last one behind.
+363. A turn the app plays passes over an attack that would be refused (a
+    bow with nothing to fire, a Greatsword with a Shield on) and takes the
+    next attack on the sheet that can be made. An Opportunity Attack and a
+    blow made on another's word are chosen among what can be made, too.
+364. The line a sheet filled from a weapon carries about a Heavy weapon now
+    says that every attack with it is rolled with Disadvantage; a sheet
+    from before, which said to tick it, is read as saying the same.
+365. Not in this piece: the Loading property's one shot for each action,
+    and Grapple and Shove, which are the fight screen's (R82).
+381. A spell is "taken off" when it has left the sheet altogether. One the
+    class chose that a new level makes always prepared (a Life Domain
+    Cleric's Bless at level 3) is still on the sheet, so nothing was
+    replaced and the place it held is filled freely.
+382. Filling a place that is still open replaces nothing and is free at any
+    time, as with weapon masteries (R59): the first choice, a place a new
+    level adds, and a place left open earlier.
+383. What counts as of the class's choosing is every spell of the rule book
+    on the sheet that is cast with a spell slot (a cantrip needs none) and
+    that no feature gives them whatever they choose. A spell written as
+    cast at will or so many times a day, as a magic item's is, a species'
+    or a Human's feat's spell, and a spell the book does not have are
+    none of the class's and change freely.
+384. One time is kept for the prepared spells and one for the cantrips
+    (`spellsAt`, `cantripsAt` on what the sheet was made from), each moved
+    on when one of that list is taken off or the first are chosen. A Long
+    Rest counts when it ended later than that time, in any story of the
+    world, and a rest that was undone does not count. So one Long Rest
+    lets a Wizard change the prepared spells and one cantrip, each once.
+385. "Whenever you finish a Long Rest" is read as once for each rest: the
+    list is changed in one save, and the next change waits for the next
+    rest. A Cleric who changes two spells and thinks better of a third
+    waits until tomorrow.
+386. A new level lets a Bard, a Sorcerer and a Warlock replace one spell,
+    and every class that replaces a cantrip with a level one cantrip, in
+    the save that raises the level. Two levels gained in one save allow
+    two. A level taken down again allows none.
+387. A Paladin's and a Ranger's cantrips are their Fighting Style's
+    (Blessed Warrior, Druidic Warrior) and go by their sentence there: one
+    with each new level.
+388. The number of prepared spells is counted only for a sheet that keeps
+    the choices of the steps, and only when the list grows: a sheet that
+    already holds more is never refused for staying as it is. The room is
+    the class's own number and one more for an Acolyte or a Sage (their
+    Magic Initiate's level 1 spell), two more for a Warlock with Pact of
+    the Tome and one more with Lessons of the First Ones, since those are
+    written on the sheet by hand as spells cast with a spell slot.
+389. Cantrips are not counted. A feat's and a Book of Shadows' cantrips
+    stand beside the class's own, and a cantrip cannot be written as cast
+    at will, so a count could refuse what the book gives with no way out.
+390. Memorize Spell is the book's own way to swap a prepared spell after a
+    Short Rest: it is not held to the Long Rest, and it leaves the time of
+    the list as it was.
+391. Someone made anew from a class or a stat block starts free, as with
+    weapon masteries, and so does a sheet that changes class. In a world
+    not played the Full way nothing is held.
+392. The choices of the steps are kept in step with the sheet when it is
+    saved: a spell that left the sheet leaves them, and one on the sheet
+    joins them while the class has a place for it and the steps would
+    offer it. So the questions of the next level show what the sheet has.
+393. In the questions of a new level, a spell saved on the sheet that the
+    level does not let them replace stays ticked and cannot be unticked;
+    once one is unticked where one is allowed, the others stay.
+394. Not held in this piece: the spells of a species or a feat chosen under
+    Class and level (a High Elf's cantrip "Whenever you finish a Long
+    Rest", Magic Initiate's "Whenever you gain a new level"), since nothing
+    keeps when they were chosen; and the spells a world's own subclass has
+    someone choose, which change one at a time with a new level and are
+    held there (R80).
+395. Not in this piece either: a class's other choices the book lets
+    change only with a new level or a Long Rest (Metamagic options,
+    Eldritch Invocations, a Mystic Arcanum, Magical Discoveries, the forms
+    of Wild Shape).
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -1688,7 +1868,8 @@ whether the attacker can see an Invisible target; a Petrified creature's
 Resistance to all damage; a Heavy weapon's Disadvantage for the weak, which
 the sheet names as a note; ammunition; and the six attacks in the book that
 have no bonus of their own because they use a spell attack modifier or hit
-without a roll.
+without a roll. (Since R81 the app gives a Heavy weapon's Disadvantage
+itself and takes a piece of ammunition for each shot.)
 
 Not played by the app in a fight: positions and distance on a map (who is
 within reach is known from blows, R58), the Ready action, one roll for a group of identical creatures, and Initiative scores
@@ -2541,6 +2722,7 @@ access to all spells."
 | Hunter's Prey | Hunter | Colossus Slayer is a tick on the attack. |
 | A kind of land | Land Druid | Its spells are always prepared. |
 | Beast forms | Druid, from level 2 | As many as the Beast Shapes table gives, among the Beasts their level allows. Wild Shape offers those, and the app plays the form's stat block (R75). |
+| Spellbook | Wizard | Six level 1 spells at first and two more with each level, each of a level they had spell slots for. The prepared spells are offered from the book alone (R77). |
 
 An open choice never blocks: it is a line "still to choose", as every open
 choice of the steps is. A choice against the book does block, in words.
@@ -4375,3 +4557,216 @@ An older Cerberus refuses a file with a word it does not know, and says so.
 
 Held by `tests/unit/rulebook-subclass-joins.test.ts`, on made-up subclasses,
 and by the tests of R63 to R69.
+
+## R77. A Wizard's spellbook
+
+More of the owner's rule in R60. The app kept a Wizard's prepared spells
+and nothing else (picks 56 and 90): what the book held was for the player's
+notes, a Ritual in it was a tick with nothing behind it, and Memorize Spell
+was a line to do by hand. The spellbook is now on the sheet and the app
+plays it (picks 306 to 319). Full worlds only; no new table and no new kind
+of line.
+
+**What the class puts in it** (`src/shared/rulebook-spellbook.ts`). "The
+book contains the level 1+ spells you know. It starts with six level 1
+Wizard spells of your choice." "Whenever you gain a Wizard level after 1,
+add two Wizard spells of your choice to your spellbook. Each of these spells
+must be of a level for which you have spell slots, as shown in the Wizard
+Features table." The steps ask for the spellbook before the prepared
+spells, name the six the book recommends, and count: six at level 1, eight
+at level 2, fourteen at level 5. A book the class could not have filled is
+refused in words (pick 306). An Evoker's Evocation Savant is counted in:
+"Choose two Wizard spells from the Evocation school, each of which must be
+no higher than level 2, and add them to your spellbook for free", and
+"whenever you gain access to a new level of spell slots in this class, you
+can add one Wizard spell from the Evocation school to your spellbook for
+free" (pick 307). A new level asks for the two spells it adds and keeps
+whatever was added to the book by hand.
+
+**Prepared from the book.** "To do so, choose four spells from your
+spellbook. The chosen spells must be of a level for which you have spell
+slots." The steps, a new level and the sheet's own spell list offer a Wizard
+only the spells of their book to prepare, and a spell taken out of the book
+is no longer prepared (picks 311 and 312). The sheet has a Spellbook part
+under Spellcasting: each spell of the book with whether it is prepared,
+"Prepare", "Take out", and a list to add a spell copied in the story (pick
+308). It is kept as `casting.spellbook` on the sheet, a list of names.
+
+**Ritual Adept.** "You can cast any spell as a Ritual if that spell has the
+Ritual tag and the spell is in your spellbook. You needn't have the spell
+prepared, but you must read from the book to cast a spell in this way."
+Cast lists such a spell, marked as from the spellbook, and casts it as a
+Ritual and no other way: without the tick it is refused, and it costs no
+spell slot (pick 313).
+
+**Memorize Spell**, level 5. "Whenever you finish a Short Rest, you can
+study your spellbook and replace one of the level 1+ Wizard spells you have
+prepared for your Spellcasting feature with another level 1+ spell from the
+book." Under Features, with nothing to study until a Short Rest has ended:
+the card asks which prepared spell goes and which spell of the book takes
+its place, and the sheet is changed with the line (picks 314 to 316). The
+line keeps the two names (`swaps` on the `use`), an optional field on a
+line that exists.
+
+**Spell Mastery and Signature Spells.** "Choose a level 1 and a level 2
+spell in your spellbook that have a casting time of an action." "Choose two
+level 3 spells in your spellbook as your signature spells." A choice that
+is not in the book is refused until it is (pick 317).
+
+Held against the book by `tests/unit/rulebook-spellbook.test.ts` (every
+sentence quoted here, the count at every level against the class's table
+with and without an Evoker, books the class could and could not have
+filled, the steps, a new level, and a Ritual read from the book and
+Memorize Spell in a story) and `tests/e2e/13-rulebook-spellbook.spec.ts`
+(the book chosen in the steps and kept on the sheet, a Ritual cast from it
+on the story's page, Memorize Spell after a Short Rest, and the sheet and
+the card on a phone).
+
+Still the player's: the check a Spell Scroll asks for when a spell is copied
+from it (pick 308). Changing prepared spells and a cantrip only after a
+Long Rest (pick 318) is held since R83.
+
+## R81. What a weapon asks of whoever holds it
+
+More of the owner's rule in R60. Three of the book's weapon properties were
+the player's to remember: a Heavy weapon's Disadvantage was a note on the
+sheet that said to tick it, a Greatsword was swung with a Shield on the
+other arm, and a bow never ran out of arrows. The app now holds an attack
+to all three (picks 351 to 365). Full worlds only; no new table and no new
+kind of line.
+
+**Heavy** (`src/shared/rulebook-wield.ts`). "You have Disadvantage on attack
+rolls with a Heavy weapon if it's a Melee weapon and your Strength score
+isn't at least 13 or if it's a Ranged weapon and your Dexterity score isn't
+at least 13." The app reads the score when the attack is made and rolls
+the lower of two d20, and the dice say why: "Heavy: a Greatsword asks for a
+Strength of 13, and theirs is 12. Disadvantage." The Attack panel says the
+same before the roll. A stat block's own attack is left as printed (pick
+356).
+
+**Two hands, and a Shield.** "A Two-Handed weapon requires two hands when
+you attack with it." A Shield takes one of them (pick 351), so with a
+Shield on the sheet (R71) an attack with a Two-Handed weapon, or with a
+Versatile one held in two hands, is refused in words that say where the
+Shield comes off. A shot with a one-handed Ammunition weapon is refused the
+same way, since "you need a free hand to load a one-handed weapon" (pick
+352). The Attack panel shows the refusal in place of the roll and its
+button does nothing, and the fight's screen shows the server's words.
+
+**Ammunition.** "You can use a weapon that has the Ammunition property to
+make a ranged attack only if you have ammunition to fire from it." "Each
+attack expends one piece of ammunition." What a weapon fires is the book's
+table's: arrows for a bow, bolts for a crossbow, bullets for a Sling and a
+firearm, needles for a Blowgun. For anyone whose belongings are written
+down (pick 357), each shot takes one piece from them, the dice say "One
+arrow is spent: 19 arrows left.", and with none left the shot is refused
+before anything is rolled. The piece is kept on the attack's own line as
+`attack.shot`, an optional field on a line that exists, and
+`src/server/rulebook/goods.ts` counts it when it adds up what someone
+carries: Undo gives the piece back (pick 359).
+
+**Gathering it after a fight.** "After a fight, you can spend 1 minute to
+recover half the ammunition (round down) you used in the fight; the rest is
+lost." When a fight has ended, Belongings offers each person who shot in it
+"Gather" with what comes back, half of each kind rounded down, once (picks
+361 and 362). The line it leaves is a belongings line with `gathered` set,
+again an optional field, and Undo takes it back.
+
+**A turn the app plays** takes the first attack on the sheet that can be
+made, so an archer out of arrows draws the sword they also carry, and an
+Opportunity Attack or a blow made on another's word is chosen the same way
+(pick 363). `src/server/rulebook/wield.ts` is what the attack and the fight
+ask.
+
+Held against the book by `tests/unit/rulebook-wield.test.ts` (every
+sentence quoted here; the app's list of Heavy, Two-Handed and Ammunition
+weapons against the book's Weapons table, both ways; the reasons in words;
+and in a story the Disadvantage on the line, the refusals with a Shield on,
+a shot taking a piece and Undo giving it back, nothing counted for someone
+with no belongings written down, the gathering once after a fight, and a
+turn the app plays passing over the bow) and
+`tests/e2e/13-rulebook-wield.spec.ts` (the Attack panel's words before the
+roll, the refusal with a Shield on and with no arrows left, the gathering
+under Belongings, and both on a phone).
+
+Still the player's: the Loading property and Grapple and Shove until R82
+(pick 365), a weapon thrown and picked up again (pick 360), and who is
+mounted (pick 354).
+
+
+## R83. Prepared spells and cantrips change when the book lets them
+
+More of the owner's rule in R60, and the end of pick 318. A sheet's spells
+could be changed at any time: a Cleric short of the right spell in the
+middle of a dungeon took it from the list and went on. Each class's own
+sentence says when the spells they chose may change, and the app now holds
+a saved sheet to it (picks 381 to 395). Full worlds only; no new table and
+no new kind of line.
+
+**The prepared spells** (`src/shared/rulebook-spell-swap.ts`). A Cleric, a
+Druid and a Wizard: "Whenever you finish a Long Rest, you can change your
+list of prepared spells". A Paladin and a Ranger: "Whenever you finish a
+Long Rest, you can replace one spell on your list". A Bard, a Sorcerer and
+a Warlock: "Whenever you gain a Bard level, you can replace one spell on
+your list", and the same with their own names. So the first three change
+any number after a Long Rest, the next two change one, and the last three
+change one in the save that raises their level.
+
+**The cantrips.** "Whenever you gain a Bard level, you can replace one of
+your cantrips", and so for a Cleric, a Druid, a Sorcerer and a Warlock. A
+Wizard's go by the rest: "Whenever you finish a Long Rest, you can replace
+one of your cantrips from this feature". A Paladin's and a Ranger's are
+their Fighting Style's: "Whenever you gain a Paladin level, you can replace
+one of these cantrips" (pick 387).
+
+**On the server** (`src/server/rulebook/spellswap.ts`, asked when a sheet
+is saved in `src/server/rulebook/light.ts`). The spells of the class's
+choosing on the saved sheet (pick 383) are compared with what the new sheet
+holds. One that has left the sheet is a spell taken off (pick 381), and
+more of them than the book allows refuses the save, in words that say what
+stays and until when: "A Cleric changes the spells they have prepared when
+they finish a Long Rest, and they have finished none since the list was
+last changed. Bless stays prepared until then." A place that is open is
+filled freely (pick 382). When each list was last settled is kept with
+the sheet as `spellsAt` and `cantripsAt` (pick 384), two optional fields,
+and a Long Rest counts when it ended later, as R59 reads it for weapon
+masteries. The prepared spells are counted too when the list grows past
+what the level gives (pick 388), with the way out in the refusal: a spell
+something else gives them "is put on the sheet as cast at will or so many
+times a day".
+
+**On the sheet.** The server sends, for each person, which spells are
+saved and how many may be taken off now and with one level more
+(`holds` in the world's rule book view). Under the sheet's spells one line
+says which it is: "The spells they have prepared stay as saved until they
+finish a Long Rest. Their cantrips stay as saved until they gain a level,
+which lets one be replaced." "Take off" is held for a saved spell until
+then, on the sheet, in the list of spells and in a Wizard's spellbook,
+where a prepared spell cannot be taken out of the book either. A spell
+put on and not saved yet comes off again at any time.
+
+**At a new level** the questions say "With the new level, one prepared
+spell can be replaced." or, for a class that goes by the rest, that the
+prepared spells stay as saved. A saved spell that cannot be replaced stays
+ticked (pick 393), and once the level is in the boxes the sheet's own list
+goes by it too.
+
+**Memorize Spell** stays as R77 has it: the book's own swap after a Short
+Rest is not held to the Long Rest (pick 390). The choices of the steps
+follow the sheet (pick 392), so the next level asks about the spells the
+sheet really has.
+
+Held against the book by `tests/unit/rulebook-spell-swap.test.ts` (every
+sentence quoted here for every class, the app's two tables against the
+classes' own Prepared Spells and Cantrips columns, the reasons in words,
+the count and its room, and on a saved sheet a Cleric through two Long
+Rests, a rest undone, a Paladin's one, a Bard's one with a level, a
+Wizard's cantrip, a Life Domain Cleric's Bless at level 3, Memorize Spell,
+and someone made anew) and `tests/e2e/13-rulebook-spell-rest.spec.ts` (the
+sheet's line and its held buttons, the list of spells, the server's
+refusal, the change after a Long Rest, the questions of a new level, a
+Wizard's spellbook, and the sheet on a phone).
+
+Still the player's: the spells of a species or a feat and of a world's own
+subclass (pick 394), and a class's other choices that change with a level
+or a rest (pick 395).

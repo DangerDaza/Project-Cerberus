@@ -317,19 +317,19 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   wizard: {
     own: [
-      casting("Wizard", "Intelligence", "The app keeps the prepared spells, not the whole spellbook: what else is in the book is for your notes."),
-      n(1, "Ritual Adept", ["yours"], "A spell in their spellbook with the Ritual tag can be cast as a Ritual without being prepared. Casting as a Ritual is a tick when a spell is cast."),
+      casting("Wizard", "Intelligence", "Their spellbook is on the sheet: six level 1 spells at first and two more with each level, chosen in the steps, and their prepared spells are chosen from it. A spell copied into the book in the story is added on the sheet."),
+      n(1, "Ritual Adept", ["spells"], "A spell in their spellbook with the Ritual tag can be cast as a Ritual without being prepared: Cast lists it, marked as from the spellbook, and casts it as a Ritual and no other way."),
       n(1, "Arcane Recovery", ["counted"], "Once before a Long Rest, after a Short Rest: under Features, choose spent spell slots to get back, with levels that add up to no more than half their Wizard level, rounded up."),
       n(2, "Scholar", ["choice", "sheet"], "Expertise in Arcana, History, Investigation, Medicine, Nature or Religion, chosen in the steps."),
       subclassNote("Wizard", "Evoker"),
       improvement,
-      n(5, "Memorize Spell", ["yours"], "After a Short Rest one prepared spell can be swapped for another from the spellbook: change it on the sheet."),
+      n(5, "Memorize Spell", ["counted", "spells"], "Once after each Short Rest, under Features: one prepared spell of level 1 or higher is swapped for another spell of their spellbook, and their sheet is changed with it."),
     ],
     sub: {
       id: "subclass:evoker",
       name: "Evoker",
       features: [
-        n(3, "Evocation Savant", ["story"], "Two Evocation spells of level 2 or lower go into their spellbook for free, and one more with each new level of spell slots. The app keeps the prepared spells, not the book."),
+        n(3, "Evocation Savant", ["spells", "choice"], "Two Evocation spells of level 2 or lower go into their spellbook for free, and one more with each new level of spell slots from level 5 on: the steps count them into the spellbook."),
         n(3, "Potent Cantrip", ["roll"], "A damaging cantrip of theirs that misses, or that its target saves against, still deals half its damage. The app deals it when the cantrip is cast."),
       ],
     },
@@ -718,8 +718,11 @@ const hasSub = (s: ClassState): boolean => s.sub && s.level >= SUBCLASS_LEVEL;
  * one back and a Long Rest all ("You regain one expended use when you finish
  * a Short Rest, and you regain all expended uses when you finish a Long Rest").
  * "state" is for a subclass of the world's own: all of it when `with` begins.
+ * "after-short" is for what is done as a Short Rest ends ("Whenever you finish
+ * a Short Rest, you can study your spellbook"): there is none of it until a
+ * Short Rest fills it, and a Long Rest empties it again.
  */
-export type Back = "short" | "long" | "one-short" | "state";
+export type Back = "short" | "long" | "one-short" | "state" | "after-short";
 
 export interface Resource {
   id: string;
@@ -738,11 +741,15 @@ export interface Resource {
   empty?: true;
 }
 
+/** The level a Wizard's Memorize Spell comes at (classes/wizard/wizard-class-features/level-5-memorize-spell). */
+export const MEMORIZE_LEVEL = 5;
+
 export const BACK_WORDS: Readonly<Record<Back, string>> = {
   short: "All back with a Short or a Long Rest.",
   long: "All back with a Long Rest.",
   "one-short": "One back with a Short Rest, all with a Long Rest.",
   state: "All back the next time that begins, and with a Long Rest.",
+  "after-short": "It is there again when a Short Rest ends, until it is used or a Long Rest ends.",
 };
 
 /** What an Orc's Relentless Endurance is counted as. Nothing presses it: a blow that would bring them to 0 Hit Points spends it. */
@@ -860,6 +867,8 @@ export function resourcesOf(s: ClassState): Resource[] {
       break;
     case "wizard":
       add("arcane-recovery", "Arcane Recovery", "Arcane Recovery", 1, "use", "long");
+      // classes/wizard/wizard-class-features/level-5-memorize-spell: "Whenever you finish a Short Rest".
+      if (L >= MEMORIZE_LEVEL) add("memorize-spell", "Memorize Spell", "Memorize Spell", 1, "use", "after-short");
       // "you can't cast them in this way again until you finish a Short or Long Rest"
       if (L >= 20) {
         add("signature-spell-1", "First Signature Spell", "Signature Spells", 1, "use", "short");
@@ -944,6 +953,8 @@ export interface UseRoll {
   what?: string;
   /** How long what it switched on lasts, where the book counts that in hours: the hours, and what the story's clock read when it began. */
   lasts?: { hours: number; since: string };
+  /** A prepared spell it swapped for another of their spellbook, on the sheet that is kept. */
+  swaps?: { out: string; into: string };
   /** Saving throws it asked for. */
   saves?: UseSave[];
   /** What it did to Hit Points, person by person. `held`: what became of a spell they were concentrating on. */
@@ -988,7 +999,7 @@ export interface UseState {
 
 /** Reads what one person has spent and switched on back from everything that happened in the story. */
 export function usesOf(events: readonly UseEvent[], personId: number, resources: readonly Resource[], own: ReturnType<typeof ownStates> = {}): UseState {
-  const spent: Record<string, number> = Object.fromEntries(resources.filter((r) => r.empty).map((r) => [r.id, r.max]));
+  const spent: Record<string, number> = Object.fromEntries(resources.filter((r) => r.empty || r.back === "after-short").map((r) => [r.id, r.max]));
   let on: string[] = [];
   let fell = false;
   const ending = (what: "fight" | "scene" | "short" | "long" | "roll"): void => {
@@ -1017,7 +1028,8 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
       ending(e.kind);
       for (const r of resources) {
         const now = spent[r.id] ?? 0;
-        if (r.empty) spent[r.id] = e.kind === "long" ? r.max : now;
+        if (r.back === "after-short") spent[r.id] = e.kind === "short" ? 0 : r.max;
+        else if (r.empty) spent[r.id] = e.kind === "long" ? r.max : now;
         else if (e.kind === "long" || r.back === "short") spent[r.id] = 0;
         else if (r.back === "one-short") spent[r.id] = Math.max(0, now - 1);
       }
@@ -1046,6 +1058,11 @@ export function backWords(resources: readonly Resource[], state: UseState, kind:
   const out: string[] = [];
   for (const r of resources) {
     const spent = state.spent[r.id] ?? 0;
+    // What a Short Rest readies is said whether or not it was used before.
+    if (r.back === "after-short") {
+      if (kind === "short" && !r.tally) out.push(`${r.name}: ready, once`);
+      continue;
+    }
     if (spent <= 0 || r.tally || r.empty) continue;
     const back = kind === "long" || r.back === "short" ? spent : r.back === "one-short" ? 1 : 0;
     if (back > 0) out.push(`${r.name}: ${back >= spent ? "all" : countWords(r, back)} back`);
@@ -1110,6 +1127,11 @@ export interface UseNow {
   fight?: { moved: boolean; covered: boolean; mine: boolean; done?: TurnDone };
   /** The app holds the hit this answers, and makes the attack again with the answer in it (src/shared/rulebook-answers.ts): nothing is typed in and nothing is given back here. */
   answering?: true;
+  /**
+   * A Wizard with Memorize Spell: the level 1+ spells they chose to prepare, and the spells of their spellbook that
+   * are not prepared and of a level they have spell slots for. What Memorize Spell swaps.
+   */
+  study?: { prepared: readonly { name: string; level: number }[]; unprepared: readonly { name: string; level: number }[] };
 }
 
 /** What the form of a use asks for. */
@@ -1120,6 +1142,8 @@ export type Ask =
   | { kind: "amount"; label: string; min: number; max: number; start: number }
   | { kind: "share"; label: string; total: number }
   | { kind: "choice"; label: string; options: { id: string; name: string }[] }
+  // A second thing chosen beside the first: the spell that comes in for the one that goes.
+  | { kind: "other"; label: string; options: { id: string; name: string }[] }
   | { kind: "slots"; label: string; budget: number; levels: { level: number; spent: number }[] }
   | { kind: "text"; label: string };
 
@@ -1129,6 +1153,7 @@ export interface UseInput {
   amount?: number;
   share?: { personId: number; amount: number }[];
   choice?: string;
+  other?: string;
   slots?: number[];
   text?: string;
 }
@@ -1193,6 +1218,8 @@ export interface UseOutcome {
   what?: string;
   /** How long what it switches on lasts, where the book counts that in hours. */
   hours?: number;
+  /** A prepared spell swapped for another of their spellbook: the server changes the sheet that is kept. */
+  swaps?: { out: string; into: string };
   /** What it does to Hit Points. "back" gives back what a hit took, and is told as a hit that did less; "less" takes that much off the last blow and works out anew how it left them, on their feet or not; "harm" is damage with no roll to avoid it. */
   effects: UseEffect[];
   saves: SaveAsk[];
@@ -2115,6 +2142,35 @@ const ACTIONS: readonly ActionDef[] = [
     asks: (_s, now, L) => recoveryAsks(now, L),
     blocked: (_s, now) => recoveryBlocked(now),
     run: ({ now, input, L }) => recoveryRun(now, input, L, "Arcane Recovery", "Wizard", `Rested, ${now.who} studies their spellbook and gathers some of their magic back.`),
+  },
+  {
+    // classes/wizard/wizard-class-features/level-5-memorize-spell: "Whenever you finish a Short Rest, you can study your
+    // spellbook and replace one of the level 1+ Wizard spells you have prepared for your Spellcasting feature with another
+    // level 1+ spell from the book."
+    id: "memorize-spell",
+    name: "Memorize Spell",
+    feature: "Memorize Spell",
+    has: is("wizard", MEMORIZE_LEVEL),
+    cost: { id: "memorize-spell", by: 1 },
+    says: () => "As a Short Rest ends: they study their spellbook, and one spell of level 1 or higher they have prepared is swapped for another spell of the book. Their sheet is changed with it, and Undo does not change it back.",
+    asks: (_s, now) => [
+      { kind: "choice", label: "The prepared spell that goes", options: (now.study?.prepared ?? []).map((x) => ({ id: x.name, name: `${x.name} (level ${x.level})` })) },
+      { kind: "other", label: "The spell of the book that takes its place", options: (now.study?.unprepared ?? []).map((x) => ({ id: x.name, name: `${x.name} (level ${x.level})` })) },
+    ],
+    blocked: (_s, now) =>
+      !now.study
+        ? "Their sheet has no spells on it."
+        : now.study.prepared.length === 0
+          ? "They have no prepared spell of level 1 or higher to swap."
+          : now.study.unprepared.length === 0
+            ? "Every spell of their spellbook that they have spell slots for is prepared already."
+            : "",
+    run: ({ now, input }) => {
+      const out = now.study?.prepared.find((x) => x.name === input.choice);
+      const into = now.study?.unprepared.find((x) => x.name === input.other);
+      if (!out || !into) return { problem: "Choose the prepared spell that goes and the spell of the book that takes its place." };
+      return { what: `${into.name} for ${out.name}`, swaps: { out: out.name, into: into.name }, line: `As the rest ends ${now.who} studies their spellbook, and has ${into.name} ready in place of ${out.name}.` };
+    },
   },
   // ---- levels 6 to 20 --------------------------------------------------------------------
   // ---- Barbarian

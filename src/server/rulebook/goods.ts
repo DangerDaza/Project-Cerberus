@@ -9,6 +9,10 @@
 // - what the narrator wrote that changed hands and the player said yes to:
 //   an entry that goes with the reply it answers, and with that telling of it.
 //
+// A shot with a weapon that fires ammunition takes one piece: the attack's own
+// line says which (`attack.shot`), and counts as that change. After a fight
+// half of what was shot in it can be gathered (src/shared/rulebook-wield.ts).
+//
 // A pack is the person's and not a story's, as experience is, so every story
 // of the world counts. No AI is asked anything here.
 
@@ -35,6 +39,7 @@ import {
 } from "../../shared/rulebook-goods.ts";
 import { makerPlan } from "../../shared/rulebook-maker.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
+import { gatherLine, gatherable, type Gather, type Pack, type ShotLine } from "../../shared/rulebook-wield.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -82,9 +87,11 @@ export function startingGoods(world: WorldDb, personId: number, book: Rulebook =
 /** Every change to what people carry in any story of the world that still stands. */
 function changes(world: WorldDb): GoodsChange[] {
   const out: GoodsChange[] = [];
-  for (const m of world.db.things<{ data: string | null }>("Message", "n.kind = 'dice' AND n.undone_at IS NULL AND n.data CONTAINS '\"goods\"'")) {
-    const change = parseJson<DiceRoll>(m.data)?.goods;
-    if (change) out.push(change);
+  for (const m of world.db.things<{ data: string | null }>("Message", "n.kind = 'dice' AND n.undone_at IS NULL AND (n.data CONTAINS '\"goods\"' OR n.data CONTAINS '\"shot\"')")) {
+    const roll = parseJson<DiceRoll>(m.data);
+    if (roll?.goods) out.push(roll.goods);
+    // A shot took one piece of ammunition: the attack's line is the change.
+    if (roll?.attack?.shot) out.push({ personId: roll.attack.personId, who: roll.attack.who, things: [{ name: roll.attack.shot, count: -1 }], copper: 0 });
   }
   const offers = new Map(world.rules.open.list<OfferBody>(OFFER).map((e) => [e.id, e.body]));
   for (const a of world.rules.open.list<AnswerBody>(ANSWER)) {
@@ -121,6 +128,59 @@ export function packs(world: WorldDb): Map<number, Goods> {
     if (pack) out.set(p.id, heldGoods(pack.sum));
   }
   return out;
+}
+
+/** What someone carries now, for a weapon that fires ammunition: the things, and whether anything was ever written down for them. */
+export function packFor(world: WorldDb, personId: number, book?: Rulebook): Pack {
+  const pack = packOf(world, personId, changes(world), book);
+  return pack ? { kept: true, things: heldGoods(pack.sum).things } : { kept: false, things: [] };
+}
+
+// ---- ammunition gathered after a fight ---------------------------------------------------
+
+/** A story's fights, shots and gatherings, oldest first. A new scene ends a fight, as it does everywhere. */
+function shotLines(world: WorldDb, storyId: number): ShotLine[] {
+  const lines: ShotLine[] = [];
+  for (const m of world.listMessages(storyId)) {
+    if (m.kind === "scene") {
+      lines.push({ type: "end" });
+      continue;
+    }
+    if (m.kind !== "dice") continue;
+    const roll = parseJson<DiceRoll>(m.data);
+    if (roll?.fight?.type === "start") lines.push({ type: "start" });
+    else if (roll?.fight?.type === "end" || (roll?.fight?.type === "leave" && roll.fight.over)) lines.push({ type: "end" });
+    if (roll?.attack?.shot) lines.push({ type: "shot", personId: roll.attack.personId, thing: roll.attack.shot });
+    if (roll?.goods?.gathered) lines.push({ type: "gathered", personId: roll.goods.personId });
+  }
+  return lines;
+}
+
+/** What one person can still gather of what they shot, the kinds half of which is nothing left out. */
+const toGather = (lines: readonly ShotLine[], personId: number): Gather[] => gatherable(lines, personId).filter((g) => g.back > 0);
+
+/**
+ * Someone spends a minute after a fight gathering what they shot: half of each kind comes back, rounded down. It is a
+ * line of the story, belongs to the next reply, and comes off with Undo.
+ */
+export function gatherShots(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+  const story = world.getStory(storyId);
+  if (!story) throw new UserError("That story doesn't exist in this world.", 404);
+  if (getSetting(world).mode === "off") throw new UserError("This world is not played by the rule book. It can be switched on on the world's Rule book page.", 409);
+  if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
+  const scene = world.currentScene(storyId);
+  if (!scene) throw new UserError("That story has no scene to do it in.", 404);
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const person = typeof r.personId === "number" ? world.getPerson(r.personId) : undefined;
+  if (!person) throw new UserError("That person isn't in this world.", 404);
+  if (!sceneIds(world, storyId).includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
+  const list = toGather(shotLines(world, storyId), person.id);
+  if (list.length === 0) throw new UserError(`${person.name} has nothing to gather. After a fight, half of what they shot in it can be found again, once.`, 409);
+  const gains: Goods = { things: list.map((g) => ({ name: g.thing, count: g.back })), copper: 0 };
+  within(sumGoods([goodsOf(world, person.id), gains]));
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, goods: { personId: person.id, who: person.name, ...gains, gathered: true } };
+  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: gatherLine(person.name, list), data: roll });
+  return roll;
 }
 
 function within(goods: Goods): Goods {
@@ -276,12 +336,21 @@ export function withGoods(world: WorldDb, storyId: number, view: RulebookPlay | 
   const story = world.getStory(storyId);
   if (!view || !story) return view;
   const all = changes(world);
+  const shots = shotLines(world, storyId);
   const goods: GoodsView[] = [];
   for (const id of sceneIds(world, storyId)) {
     const person = world.getPerson(id);
     if (!person) continue;
     const pack = packOf(world, id, all);
-    goods.push({ personId: id, name: person.name, own: id === story.player_id, ...(pack ? heldGoods(pack.sum) : { things: [], copper: 0 }) });
+    const gather = toGather(shots, id);
+    goods.push({
+      personId: id,
+      name: person.name,
+      own: id === story.player_id,
+      ...(pack ? heldGoods(pack.sum) : { things: [], copper: 0 }),
+      ...(pack ? { kept: true as const } : {}),
+      ...(gather.length > 0 ? { gather } : {}),
+    });
   }
   return { ...view, goods, goodsOffers: openGoods(world, storyId) };
 }

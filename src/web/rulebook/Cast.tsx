@@ -33,6 +33,7 @@ import {
 } from "../../shared/rulebook-spells.ts";
 import { giftTick, giftsLeft } from "../../shared/rulebook-strikes.ts";
 import { perName } from "../../shared/rulebook-spell-list.ts";
+import { canTakeOffSpell, type SpellHold } from "../../shared/rulebook-spell-swap.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { api } from "../api.ts";
 import { Button, Field, NumberInput } from "../ui.tsx";
@@ -62,7 +63,9 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const [targets, setTargets] = useState<number[]>([]);
   // For darts, rays and beams: how many more than one of them somebody is to get.
   const [extra, setExtra] = useState<Record<number, number>>({});
-  const [ritual, setRitual] = useState(false);
+  const [asRitual, setRitual] = useState(false);
+  // A Ritual in a Wizard's spellbook that is not prepared is cast as a Ritual, and no other way (Ritual Adept).
+  const ritual = asRitual || spell?.bookOnly === true;
   // A spell a feature lets them cast without a spell slot is cast that way first, unless they would rather spend one.
   const [withSlot, setWithSlot] = useState(false);
   const [plain, setPlain] = useState(false);
@@ -216,6 +219,7 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
                   .map((s) => (
                     <option key={s.name} value={s.name}>
                       {s.name}
+                      {s.bookOnly ? " (spellbook, as a Ritual)" : ""}
                     </option>
                   ))}
               </optgroup>
@@ -258,7 +262,7 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
                 {again
                   ? "Cast before: nothing more is spent."
                   : ritual && spell.ritual
-                    ? "Cast as a Ritual: it takes 10 minutes longer and costs no spell slot."
+                    ? `Cast as a Ritual: it takes 10 minutes longer and costs no spell slot.${spell.bookOnly ? " It is read from the spellbook, and needs no preparing: Ritual Adept." : ""}`
                     : way?.free
                       ? "It costs no spell slot now."
                       : points
@@ -379,8 +383,8 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
             )}
             {spell.ritual && spell.how === "slot" && (
               <label className="check">
-                <input type="checkbox" checked={ritual} onChange={(e) => setRitual(e.target.checked)} disabled={again} />
-                <span>As a Ritual</span>
+                <input type="checkbox" checked={ritual} onChange={(e) => setRitual(e.target.checked)} disabled={again || spell.bookOnly} data-cast-ritual />
+                <span>As a Ritual{spell.bookOnly ? ": in the spellbook and not prepared, so it is cast no other way" : ""}</span>
               </label>
             )}
             {freeLeft > 0 && (
@@ -565,10 +569,26 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
  * `cls` is the name of the class the sheet was made as, when it has one: the
  * page spells are chosen on opens at that class's own list.
  */
-export function SheetCasting({ casting, cls, onChange }: { casting: Casting | null; cls?: string; onChange: (next: Casting | null) => void }) {
+export function SheetCasting({
+  casting,
+  cls,
+  hold,
+  up = false,
+  onChange,
+}: {
+  casting: Casting | null;
+  cls?: string;
+  /** What of the spells they chose may be taken off now (src/shared/rulebook-spell-swap.ts). Left out: nothing is held. */
+  hold?: SpellHold | undefined;
+  /** The boxes hold a level higher than the saved sheet: what a new level lets change counts. */
+  up?: boolean;
+  onChange: (next: Casting | null) => void;
+}) {
   const [all, setAll] = useState<SpellEntry[] | null>(null);
   // The page the spells are chosen on: every spell of the book as a list, over the sheet.
   const [choosing, setChoosing] = useState(false);
+  // The spell picked to go into a Wizard's spellbook.
+  const [adding, setAdding] = useState("");
 
   useEffect(() => {
     if (!casting || all) return;
@@ -601,8 +621,25 @@ export function SheetCasting({ casting, cls, onChange }: { casting: Casting | nu
   }
 
   const set = (part: Partial<Casting>): void => onChange({ ...casting, ...part });
+  const phase = up ? "rising" : "now";
+  /** A spell saved on the sheet that the book does not let them take off now. */
+  const stays = (name: string): boolean =>
+    !canTakeOffSpell(
+      hold,
+      phase,
+      casting.spells.map((s) => s.name),
+      name,
+    );
   const levelOf = (spellName: string): number | undefined => all?.find((e) => e.name.toLowerCase() === spellName.toLowerCase())?.level;
   const sorted = [...casting.spells].sort((a, b) => (levelOf(a.name) ?? 0) - (levelOf(b.name) ?? 0) || a.name.localeCompare(b.name));
+  // A Wizard's spellbook: shown for a Wizard, and for any sheet that keeps one.
+  const wizard = (cls ?? "").trim().toLowerCase() === "wizard";
+  // A sheet from before the app kept a spellbook: the book starts as the spells they prepared, as it does in the steps.
+  const book =
+    casting.spellbook ?? (wizard ? casting.spells.filter((s) => s.per === 0 && !s.free && (levelOf(s.name) ?? 0) >= 1).map((s) => s.name) : []);
+  const inBook = [...book].sort((a, b) => (levelOf(a) ?? 0) - (levelOf(b) ?? 0) || a.localeCompare(b));
+  const isPrepared = (name: string): boolean => casting.spells.some((s) => s.name.toLowerCase() === name.toLowerCase());
+  const toCopy = (all ?? []).filter((e) => e.level >= 1 && e.classes.includes("Wizard") && !book.some((b) => b.toLowerCase() === e.name.toLowerCase())).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
 
   return (
     <div className="sheet-casting" role="group" aria-label="Spellcasting" data-sheet-casting>
@@ -663,13 +700,25 @@ export function SheetCasting({ casting, cls, onChange }: { casting: Casting | nu
                 {levelOf(s.name) !== 0 ? `. ${perName(s.per)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}${s.free ? `, and ${s.free === 1 ? "once" : `${s.free} times`} before a Long Rest without one` : ""}` : ""}.
               </span>
             </span>
-            <Button small look="quiet" aria-label={`Take ${s.name} off the sheet`} onClick={() => set({ spells: casting.spells.filter((x) => x.name !== s.name) })}>
+            <Button
+              small
+              look="quiet"
+              aria-label={`Take ${s.name} off the sheet`}
+              disabled={s.per === 0 && !s.free && stays(s.name)}
+              title={s.per === 0 && !s.free && stays(s.name) ? "Saved on their sheet, and it cannot be taken off now." : undefined}
+              onClick={() => set({ spells: casting.spells.filter((x) => x.name !== s.name) })}
+            >
               Take off
             </Button>
           </li>
         ))}
         {sorted.length === 0 && <li className="muted">No spells yet.</li>}
       </ul>
+      {hold && (up ? hold.saysRising : hold.says) && (
+        <span className="field-hint" data-spell-hold>
+          {up ? hold.saysRising : hold.says} One not saved yet can still be taken off.
+        </span>
+      )}
       <span className="field-hint" data-spell-choose-hint>
         "Choose spells" opens every spell of the rule book on a page of its own: by spell level, each with what it does. One too high for them is
         shown there and cannot be chosen.
@@ -682,7 +731,69 @@ export function SheetCasting({ casting, cls, onChange }: { casting: Casting | nu
           They cast no spells
         </Button>
       </div>
-      {choosing && <SpellChooser casting={casting} cls={cls} onChange={onChange} onClose={() => setChoosing(false)} />}
+      {(wizard || book.length > 0) && (
+        <div className="sheet-book" role="group" aria-label="Spellbook" data-sheet-spellbook>
+          <span className="field-label">Spellbook</span>
+          <span className="field-hint">
+            A Wizard's book holds their spells of level 1 and higher, and they prepare spells from it. One that is in the book and not prepared can
+            still be cast as a Ritual when it has the Ritual tag. A spell copied in from a scroll or another book in the story is added here.
+          </span>
+          <ul className="sheet-spells" aria-label="Spells in the spellbook">
+            {inBook.map((name) => (
+              <li key={name} className="sheet-spell" data-book-spell={name}>
+                <span>
+                  <b>{name}</b>{" "}
+                  <span className="fine">
+                    {levelOf(name) !== undefined ? `Level ${levelOf(name)}. ` : ""}
+                    {isPrepared(name) ? "Prepared." : "In the book, not prepared."}
+                  </span>
+                </span>
+                <span className="row">
+                  {!isPrepared(name) && (
+                    <Button small look="quiet" aria-label={`Prepare ${name}`} onClick={() => set({ spells: [...casting.spells, { name, per: 0, asLevel: 0 }] })}>
+                      Prepare
+                    </Button>
+                  )}
+                  <Button
+                    small
+                    look="quiet"
+                    aria-label={`Take ${name} out of the spellbook`}
+                    disabled={isPrepared(name) && stays(name)}
+                    title={isPrepared(name) && stays(name) ? "Prepared on their saved sheet, and it cannot be taken off now." : undefined}
+                    // A Wizard prepares from the book: what leaves it is no longer prepared.
+                    onClick={() => set({ spellbook: book.filter((x) => x !== name), spells: casting.spells.filter((s) => s.name.toLowerCase() !== name.toLowerCase() || s.per !== 0 || !!s.free) })}
+                  >
+                    Take out
+                  </Button>
+                </span>
+              </li>
+            ))}
+            {inBook.length === 0 && <li className="muted">Nothing in the book yet.</li>}
+          </ul>
+          <div className="row">
+            <select aria-label="A spell to add to the spellbook" value={adding} onChange={(e) => setAdding(e.target.value)}>
+              <option value="">A Wizard spell to add...</option>
+              {toCopy.map((e) => (
+                <option key={e.id} value={e.name}>
+                  {e.name} (level {e.level})
+                </option>
+              ))}
+            </select>
+            <Button
+              small
+              disabled={!adding}
+              onClick={() => {
+                set({ spellbook: [...book, adding] });
+                setAdding("");
+              }}
+              data-book-add
+            >
+              Add to the spellbook
+            </Button>
+          </div>
+        </div>
+      )}
+      {choosing && <SpellChooser casting={casting} cls={cls} stays={stays} onChange={onChange} onClose={() => setChoosing(false)} />}
     </div>
   );
 }

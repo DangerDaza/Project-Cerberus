@@ -406,7 +406,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
       out.push({
         id,
         feature: "Spell Mastery",
-        says: `One level ${level} Wizard spell with a casting time of an action. It is always prepared, and is cast at level ${level} without a spell slot as often as they like. A Long Rest lets it be changed: change it here.`,
+        says: `One level ${level} spell of their spellbook with a casting time of an action. It is always prepared, and is cast at level ${level} without a spell slot as often as they like. A Long Rest lets it be changed: change it here.`,
         count: 1,
         options: spellOptions(book, (s) => s.level === level && s.classes.includes("Wizard") && /^Action/.test(s.castingTime)),
       });
@@ -417,7 +417,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
     out.push({
       id: "signature",
       feature: "Signature Spells",
-      says: "Two level 3 Wizard spells. They are always prepared, and each is cast once at level 3 without a spell slot before a Short or a Long Rest: under Features.",
+      says: "Two level 3 spells of their spellbook. They are always prepared, and each is cast once at level 3 without a spell slot before a Short or a Long Rest: under Features.",
       count: 2,
       options: spellOptions(book, (s) => s.level === 3 && s.classes.includes("Wizard")),
     });

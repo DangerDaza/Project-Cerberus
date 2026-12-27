@@ -168,8 +168,8 @@ describe("levels 6 to 20: what is counted, and which rest brings it back", () =>
     expect(ids(who("sorcerer", 14, { sub: true }))).toContain("dragon-wings 1 long");
     expect(words("classes/warlock/warlock-subclass-fiend-patron/level-6-dark-ones-own-luck")).toContain("a number of times equal to your Charisma modifier (minimum of once)");
     expect(ids(who("warlock", 14, { sub: true, scores: scores({ cha: 18 }) }))).toEqual(["magical-cunning 1 long", "dark-ones-own-luck 4 long", "hurl-through-hell 1 long"]);
-    expect(ids(who("wizard", 20, { sub: true }))).toEqual(["arcane-recovery 1 long", "signature-spell-1 1 short", "signature-spell-2 1 short", `overchannel ${TALLY_MOST} long tally`]);
-    expect(ids(who("wizard", 14))).toEqual(["arcane-recovery 1 long"]);
+    expect(ids(who("wizard", 20, { sub: true }))).toEqual(["arcane-recovery 1 long", "memorize-spell 1 after-short", "signature-spell-1 1 short", "signature-spell-2 1 short", `overchannel ${TALLY_MOST} long tally`]);
+    expect(ids(who("wizard", 14))).toEqual(["arcane-recovery 1 long", "memorize-spell 1 after-short"]);
   });
 
   it("only keeps count of what grows with each use, and says nothing of it after a rest", () => {

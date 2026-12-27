@@ -138,6 +138,11 @@ export interface Casting {
   /** The spell attack bonus, when it is given outright. Null: worked out. */
   attack: number | null;
   spells: SheetSpell[];
+  /**
+   * A Wizard's spellbook: the level 1+ spells in it, by name (src/shared/rulebook-spellbook.ts). Their prepared spells
+   * are among `spells`; one that is only here can be cast as a Ritual, and prepared later. Left out on a sheet that keeps none.
+   */
+  spellbook?: string[];
 }
 
 /** One spell on a sheet. */
@@ -168,6 +173,8 @@ export interface SheetSpell {
 }
 
 export const SPELLS_MOST = 60;
+/** How many spells a sheet's spellbook holds at most, the ones copied in by hand among them. */
+export const SPELLBOOK_MOST = 150;
 export const SLOTS_MOST = 9;
 export const PER_DAY_MOST = 9;
 export const SPELL_DC_LOW = 1;
@@ -261,7 +268,18 @@ export function readCasting(raw: unknown): { casting: Casting | undefined } | { 
       spells.push({ name, per, asLevel: per === 0 ? 0 : asLevel, ...(per === 0 && free > 0 ? { free } : {}) });
     }
   }
-  return { casting: { ability, level, slots, pact, dc, attack, spells } };
+  const spellbook: string[] = [];
+  if (r.spellbook !== undefined && r.spellbook !== null) {
+    if (!Array.isArray(r.spellbook)) return { problem: "A spellbook should be a list of spells." };
+    if (r.spellbook.length > SPELLBOOK_MOST) return { problem: `A spellbook on a sheet holds at most ${SPELLBOOK_MOST} spells.` };
+    for (const item of r.spellbook) {
+      const name = typeof item === "string" ? item.trim() : "";
+      if (name === "") return { problem: "Every spell in a spellbook needs its name." };
+      if (name.length > 80) return { problem: "A spell's name is at most 80 letters." };
+      if (!spellbook.some((x) => x.toLowerCase() === name.toLowerCase())) spellbook.push(name);
+    }
+  }
+  return { casting: { ability, level, slots, pact, dc, attack, spells, ...(Array.isArray(r.spellbook) ? { spellbook } : {}) } };
 }
 
 /** "Spell slots: 4 of level 1, 2 of level 2." and, for a Warlock, "Pact Magic: 2 of level 3." */
@@ -1061,6 +1079,8 @@ export interface SpellView {
   unfit?: Record<string, string>;
   /** Why this one spell is not cast now, in words: in a Beast's form, one whose Material component has a price or is used up. */
   barred?: string;
+  /** In a Wizard's spellbook and not prepared: Ritual Adept casts it as a Ritual, and no other way. */
+  bookOnly?: true;
 }
 
 /** One person's spellcasting in play. */

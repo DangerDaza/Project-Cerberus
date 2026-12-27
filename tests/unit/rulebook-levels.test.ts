@@ -486,6 +486,8 @@ describe("going up a level", () => {
     const { sheet } = madeBy(wizard, 1, (c) => {
       c.raise = { pattern: "1-1-1", two: null, one: null };
       c.cantrips = ["Light", "Mage Hand", "Fire Bolt"];
+      // A Wizard's prepared spells are chosen from their spellbook: six level 1 spells at first.
+      c.spellbook = ["Shield", "Magic Missile", "Sleep", "Detect Magic", "Mage Armor", "Thunderwave"];
       c.spells = ["Shield", "Magic Missile", "Sleep", "Detect Magic"];
     });
     expect(sheet.casting).toMatchObject({ level: 1, slots: [2, 0, 0, 0, 0, 0, 0, 0, 0] });
@@ -498,6 +500,8 @@ describe("going up a level", () => {
     expect(waiting.open.some((line) => /spell/i.test(line))).toBe(true);
     choices.spells = [...choices.spells, "Mage Armor"];
     choices.expertise = ["arcana"];
+    // The new level puts two more spells in the book.
+    choices.spellbook = [...(choices.spellbook ?? []), "Feather Fall", "Burning Hands"];
     const up = levelUp(sheet, wizard, choices, { full: true });
     expect(up.problems).toEqual([]);
     expect(up.open).toEqual([]);
