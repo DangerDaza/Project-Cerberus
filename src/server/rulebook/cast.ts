@@ -91,6 +91,8 @@ import {
 } from "../../shared/rulebook-metamagic.ts";
 import { spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
 import { pressedBy } from "./attack.ts";
+import { familiarComes, familiarForms, familiarTime, formAsked, isFamiliarSpell } from "../../shared/rulebook-familiar.ts";
+import { familiarArrives, makeFamiliar } from "./familiar.ts";
 import { hitsOf } from "./hits.ts";
 import { wildAgainst } from "../../shared/rulebook-hits.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
@@ -150,6 +152,9 @@ function heldView(entry: SpellEntry): Pick<SpellView, "keeps" | "most" | "more" 
   if (!rule) return {};
   return { held: true, ...(isMark(entry.name) ? { moves: true as const } : {}), keeps: rule.keeps, most: rule.most, ...(rule.more ? { more: true } : {}), ...(rule.other ? { named: true } : {}), ...(rule.choice ? { choice: { what: rule.choice.what, options: [...rule.choice.options] } } : {}) };
 }
+
+/** Find Familiar asks its form with the casting, as Guidance asks its skill: the forms this caster may choose (src/shared/rulebook-familiar.ts). */
+const formsView = (entry: SpellEntry, cls: ClassState | null): Pick<SpellView, "choice"> => (isFamiliarSpell(entry.name) ? { choice: { what: "form", options: familiarForms(cls).map((f) => f.name) } } : {});
 
 /**
  * The cantrip a Warlock's Agonizing Blast is for. The sheet keeps the invocation and not the cantrip chosen with it:
@@ -288,7 +293,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         name: entry.name,
         level: entry.level,
         meta: metaOf(entry),
-        castingTime: entry.castingTime,
+        castingTime: isFamiliarSpell(entry.name) ? familiarTime(cls, entry.castingTime) : entry.castingTime,
         section: entry.section,
         concentration: entry.concentration,
         freeFrom: concentrationFreeFrom(entry),
@@ -302,6 +307,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...keepsOf(entry, person.name),
         ...shotsView(entry),
         ...heldView(entry),
+        ...formsView(entry, cls),
         ...wayView(cls?.own ? wayNow(world, storyId, person, entry) : null),
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
@@ -325,6 +331,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...keepsOf(entry, person.name),
         ...shotsView(entry),
         ...heldView(entry),
+        ...formsView(entry, cls),
         ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : {}),
         bookOnly: true,
       });
@@ -428,6 +435,12 @@ export function playViewSpells(world: WorldDb, storyId: number): RulebookPlay | 
  * the next reply, and comes off with Undo like any other roll.
  */
 export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+  // Find Familiar writes more than its line: the familiar itself, its sheet and its coming into the scene. They stand or fall together.
+  const spell = raw && typeof raw === "object" ? (raw as Record<string, unknown>).spell : undefined;
+  return typeof spell === "string" && isFamiliarSpell(spell) ? world.db.transaction(() => castOnce(world, storyId, raw, opts)) : castOnce(world, storyId, raw, opts);
+}
+
+function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
   requireFull(world);
@@ -479,6 +492,12 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   if (!entry || !known) throw new UserError(`${caster.name} does not have that spell. Their spells are on their sheet, which opens from their own page under People.`);
   const notThis = r.again === true || !isOn(world, storyId, caster.id, "wild-shape") ? "" : notInForm(entry, caster.name, sheet);
   if (notThis) throw new UserError(notThis, 409);
+  // Find Familiar: "a spirit that takes an animal form you choose". The form is said with the casting, among those
+  // the caster may choose, and Pact of the Chain makes the casting a Magic action (src/shared/rulebook-familiar.ts).
+  const calls = r.again !== true && isFamiliarSpell(entry.name);
+  const form = calls ? formAsked(classStateOf(sheet), r.choice) : undefined;
+  if (calls && !form) throw new UserError(`Say which form ${caster.name}'s familiar takes.`);
+  const castTime = calls ? familiarTime(classStateOf(sheet), entry.castingTime) : entry.castingTime;
 
   // How it is paid for.
   const asked = r.slot === undefined || r.slot === null ? 0 : id(r.slot);
@@ -600,7 +619,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   // What it takes of a turn in a fight. A spell rolled again costs what its own words say it does.
   beginRoll("cast", raw);
   const paid = charge(world, storyId, caster, ({ left, mine }) => {
-    if (how === "ritual" || (how !== "again" && isLong(entry.castingTime))) return { problem: `${entry.name} takes ${how === "ritual" ? "ten minutes longer as a Ritual" : entry.castingTime} to cast, and a turn is six seconds. End the fight first.` };
+    if (how === "ritual" || (how !== "again" && isLong(castTime))) return { problem: `${entry.name} takes ${how === "ritual" ? "ten minutes longer as a Ritual" : castTime} to cast, and a turn is six seconds. End the fight first.` };
     // Quickened Spell: "change the casting time to a Bonus Action for this casting."
     if (bent("quickened-spell")) {
       const costs: Cost[] = how === "slot" || how === "pact" ? ["bonus", "slot"] : ["bonus"];
@@ -614,12 +633,12 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
       return problem ? { problem } : { costs };
     }
     // A cantrip can be one of the attacks, for a subclass of the world's own that says so.
-    const swap = how === "cantrip" && !left.quick && mine ? cantripCost(left, sheet, entry.castingTime, reckless.casts(caster.id).some((c) => spellNamed(c.spell)?.level === 0)) : null;
+    const swap = how === "cantrip" && !left.quick && mine ? cantripCost(left, sheet, castTime, reckless.casts(caster.id).some((c) => spellNamed(c.spell)?.level === 0)) : null;
     if (swap) return swap;
-    const war = !left.quick && mine && how !== "again" ? warcastCost(left, sheet, entry.castingTime, entry.level, how === "slot" || how === "pact") : null;
+    const war = !left.quick && mine && how !== "again" ? warcastCost(left, sheet, castTime, entry.level, how === "slot" || how === "pact") : null;
     // Only when no action is there for it alone, or the Attack action has begun: a spell that takes the action leaves no attack.
     if (war) return war;
-    const costs = how === "again" ? againCost(spellText(entry)) : spellCost(left, entry.castingTime, how === "slot" || how === "pact");
+    const costs = how === "again" ? againCost(spellText(entry)) : spellCost(left, castTime, how === "slot" || how === "pact");
     const problem = missing(left, mine, costs);
     return problem ? { problem } : { costs, ...(left.quick && how !== "again" ? { gives: { quick: false } } : {}) };
   });
@@ -1174,6 +1193,8 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
       : { personId: caster.id, who: caster.name, action: "metamagic", name: "Metamagic", spent: [{ id: "sorcery-points", by: metaSpent }], what: metaDone.map((d) => d.name).join(", "), notes: [] };
   }
 
+  // The familiar is made, or given its new form, before the line that tells of it; it comes into the scene after.
+  const came = form ? makeFamiliar(world, storyId, caster, form) : undefined;
   const made: CastRoll = {
     personId: caster.id,
     who: caster.name,
@@ -1189,6 +1210,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     results,
     ...(ownWhy.length > 0 ? { own: ownWhy } : {}),
     ...(choice ? { choice } : {}),
+    ...(came ? { familiar: { personId: came.id, form: came.form } } : {}),
     ...(moving ? { moves: true as const } : {}),
     ...(metaDone.length > 0 ? { meta: metaDone } : {}),
   };
@@ -1207,7 +1229,8 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     if (ownHeld) parts.push(heldLine(ownHeld));
   }
   parts.push(castHolds(made));
-  return write(parts.filter((p) => p !== "").join(" "), {
+  if (came) parts.push(familiarComes({ holder: caster.name, name: came.name, form: came.form, how: came.how }));
+  const line = write(parts.filter((p) => p !== "").join(" "), {
     label: "",
     sides: 0,
     rolled: 0,
@@ -1218,12 +1241,14 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     ...(owns.done.length > 0 ? { own: [owns] } : {}),
     ...(gives.length > 0 ? { gives } : {}),
     ...(lifts.length > 0 ? { lifts } : {}),
-    ...(ownEvent && ownStood ? { book: ownEvent, stood: ownStood } : {}),
+    ...(ownEvent && ownStood ? { book: ownEvent, stood: ownStood } : came?.book && came.stood ? { book: came.book, stood: came.stood } : {}),
     ...(ownHeld ? { held: ownHeld } : {}),
     ...(use ? { use } : {}),
     ...(gift ? { gift } : {}),
     ...(driven.size > 0 ? { away: [...driven].map((personId) => ({ personId })) } : {}),
   });
+  if (came) familiarArrives(world, storyId, caster, came, opts);
+  return line;
 }
 
 // ---- what the narrator is told ---------------------------------------------------------

@@ -269,7 +269,7 @@ export function FightScreen({
     fight.fighters.flatMap((f) => {
       const blow = attacksOf(book.sheets[f.personId] ?? plainSheet()).find((a) => a.reach !== "ranged");
       const at = stands(gone);
-      return f.side === "with" && past.has(f.personId) && up(f.personId) && up(gone) && blow && at && leftOf(f.personId).reaction ? [{ by: f, blow, at: { personId: gone, name: at.name }, words: "as they run", tick: null }] : [];
+      return f.side === "with" && !book.sheets[f.personId]?.familiar && past.has(f.personId) && up(f.personId) && up(gone) && blow && at && leftOf(f.personId).reaction ? [{ by: f, blow, at: { personId: gone, name: at.name }, words: "as they run", tick: null }] : [];
     }),
   );
   const answers = over
@@ -334,7 +334,8 @@ export function FightScreen({
       setMove(null);
       setHands("");
     });
-  const strikes = attacks.filter((a) => !cannot(a));
+  // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal."
+  const strikes = sheet.familiar ? [] : attacks.filter((a) => !cannot(a));
   const usesOfTurn = (book.uses ?? []).find((u) => u.personId === fight.turn);
   /** Who acts in this turn beside whoever has it, and why they cannot strike now, if they cannot: a strike left, or a word of their holder's that is still to be had. */
   const orders = strikeOrders(classStateOf(sheet)).flatMap((o) => usesOfTurn?.actions.filter((a) => a.id === o.action) ?? []);
@@ -585,6 +586,7 @@ export function FightScreen({
     if (spent && strikes.length === 0 && ready[0]) return `The action is used. ${ready[0].f.name} can still strike.`;
     if (spent) return strikes.length > 0 ? `The action is used. One more attack with ${attack.name} is there.` : "The action is used. End the turn, or do what is left of it.";
     if (acted) return "End the turn, or do something more with it.";
+    if (sheet.familiar) return "A familiar makes no attack. Let them decide, or end the turn.";
     return now?.own ? "What do you do?" : "Choose for them, or let them decide.";
   })();
 

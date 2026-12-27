@@ -20,6 +20,8 @@ import { spellEvents } from "./hold.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { restBrings, useEvents } from "./used.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
+import { feyHere, feyLeaves } from "./familiar.ts";
+import { familiarFades } from "../../shared/rulebook-familiar.ts";
 
 /** Every rest taken in a story as it stands, oldest first. */
 export function restEvents(world: WorldDb, storyId: number): RestRoll[] {
@@ -175,8 +177,12 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
     if (x.book && x.stood) said.push(eventLine(x.book, x.stood));
     if (x.dropped) said.push(`${x.name} is no longer concentrating on ${x.dropped}.`);
   }
+  // A familiar called with Wild Companion is gone when its Druid has finished a Long Rest (familiar.ts).
+  const fading = kind === "long" ? results.flatMap((x) => feyHere(world, storyId, x.personId) ?? []) : [];
+  for (const f of fading) said.push(familiarFades(f.name));
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, rest };
   writeRoll(world, { storyId, sceneId: scene.id, text: said.join(" "), data: roll });
+  for (const f of fading) feyLeaves(world, storyId, f);
   return roll;
 }
 

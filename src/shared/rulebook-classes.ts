@@ -33,6 +33,7 @@ import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone
 import { ownForms, ownFormSpells, type OwnSubclass } from "./rulebook-subclass.ts";
 import { OWN, ownActions, ownResources, ownStates } from "./rulebook-subplay.ts";
 import { formsKnown, shapeHours } from "./rulebook-shape.ts";
+import { FAMILIAR_FORMS } from "./rulebook-familiar.ts";
 
 export { CLASS_KEYS, type ClassKey };
 
@@ -162,7 +163,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       n(1, "Druidic", ["spells", "story"], "The secret language of Druids is for the story. Speak with Animals is always prepared: the steps put it on the sheet."),
       n(1, "Primal Order", ["choice", "sheet"], "Magician or Warden, chosen in the steps. A Magician knows one more cantrip and adds their Wisdom modifier, at least 1, to Arcana and Nature checks: the app adds it. A Warden is trained with Martial weapons and Medium armor."),
       n(2, "Wild Shape", ["choice", "counted", "roll"], "Two uses at first. The Beast forms they know are chosen in the steps. Under Features, choose one of them: they gain Temporary Hit Points equal to their level, and for as long as the form lasts the app plays the Beast's stat block, with its Strength, Dexterity and Constitution, its Armor Class, Speed and attacks, and casts no spell for them. The form ends after half their level in hours, at 0 Hit Points, or when they leave it. One use comes back with a Short Rest, all with a Long Rest."),
-      n(2, "Wild Companion", ["counted"], "Spends a use of Wild Shape under Features to cast Find Familiar. Spending a spell slot for it instead is done by casting the spell."),
+      n(2, "Wild Companion", ["counted"], "Under Features, for a use of Wild Shape or a spell slot: Find Familiar is cast, in the form chosen there. The familiar joins the scene as someone of its own, makes no attack, and is gone when they finish a Long Rest."),
       subclassNote("Druid", "Circle of the Land"),
       improvement,
       n(5, "Wild Resurgence", ["counted"], "Under Features: with no use of Wild Shape left, a spell slot buys one. And once before a Long Rest, a use of Wild Shape buys a level 1 spell slot."),
@@ -302,7 +303,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   warlock: {
     own: [
-      n(1, "Eldritch Invocations", ["choice", "roll", "yours"], "One at first, three from level 2 and five from level 5, chosen in the steps from those their level allows. What each gives is written on the sheet; a spell it lets them cast without a slot is put among their spells. Pact of the Blade asks for the pact weapon and writes its attack, Pact of the Tome asks for the cantrips and rituals of the Book of Shadows, Lessons of the First Ones asks for its Origin feat, Eldritch Mind's Advantage is given by the app, Eldritch Smite is a tick beside an attack with the pact weapon, and Repelling Blast drives back whoever its cantrip hits. Still yours to play: the familiar of Pact of the Chain."),
+      n(1, "Eldritch Invocations", ["choice", "roll", "yours"], "One at first, three from level 2 and five from level 5, chosen in the steps from those their level allows. What each gives is written on the sheet; a spell it lets them cast without a slot is put among their spells. Pact of the Blade asks for the pact weapon and writes its attack, Pact of the Tome asks for the cantrips and rituals of the Book of Shadows, Lessons of the First Ones asks for its Origin feat, Eldritch Mind's Advantage is given by the app, Eldritch Smite is a tick beside an attack with the pact weapon, and Repelling Blast drives back whoever its cantrip hits. Pact of the Chain's familiar comes with the casting of Find Familiar, in the form chosen there. Still yours to play: that familiar's attack in place of one of theirs."),
       n(1, "Pact Magic", ["spells", "choice"], "Cantrips, prepared spells and Pact Magic slots by the Warlock's table, chosen in the steps from the Warlock's own list. Charisma casts them, every slot is of one level, and they come back with a Short or a Long Rest. One prepared spell and one cantrip can be replaced when they gain a level."),
       n(2, "Magical Cunning", ["counted"], "Once before a Long Rest: under Features, half their Pact Magic slots, rounded up, come back."),
       subclassNote("Warlock", "Fiend Patron"),
@@ -1251,6 +1252,8 @@ export interface UseOutcome {
   orders?: { ally: number; target: number; dice: { count: number; sides: number; plus: number }; source: string };
   /** The companion that comes to them with it, by its id in the subclass. */
   brings?: string;
+  /** The familiar that comes to them with it, by the stat block of the form chosen: a Druid's Wild Companion (rulebook-familiar.ts). */
+  familiar?: string;
   /** What their companion does on their word. */
   order?: CompanionOrder & { strikes?: number };
   /** Whose Bardic Inspiration die it threw, which is gone. */
@@ -1638,10 +1641,35 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Wild Companion",
     has: is("druid", 2),
     cost: { id: "wild-shape", by: 1 },
-    says: () => "A Magic action: Find Familiar is cast without its Material components. The familiar is Fey, and is gone after a Long Rest.",
+    says: () => "A Magic action: Find Familiar is cast without its Material components, for a use of Wild Shape. The familiar is Fey, and is gone after a Long Rest.",
+    asks: () => [{ kind: "choice", label: "The form it takes", options: FAMILIAR_FORMS.map((f) => ({ id: f.id, name: f.name })) }],
     // classes/druid/druid-class-features/level-2-wild-shape: "You can't cast spells", until Beast Spells at level 18.
     blocked: (_s, now, L) => (now.on.includes("wild-shape") && L < 18 ? "They cast no spell in a Beast's form." : ""),
-    run: ({ now }) => ({ line: `${now.who} calls a nature spirit to them, and it takes an animal's form as their familiar.` }),
+    run: ({ now, input }) => {
+      const form = FAMILIAR_FORMS.find((f) => f.id === input.choice);
+      if (!form) return { problem: "Choose the form the familiar takes." };
+      return { what: form.name, familiar: form.id, line: `${now.who} calls a nature spirit to them.` };
+    },
+  },
+  {
+    // classes/druid/druid-class-features/level-2-wild-companion: "you can expend a spell slot or a use of Wild Shape".
+    id: "wild-companion-slot",
+    name: "Wild Companion, for a spell slot",
+    feature: "Wild Companion",
+    has: is("druid", 2),
+    says: () => "A Magic action: the same, with a spell slot spent in place of a use of Wild Shape.",
+    asks: (_s, now) => [
+      { kind: "choice", label: "The form it takes", options: FAMILIAR_FORMS.map((f) => ({ id: f.id, name: f.name })) },
+      { kind: "other", label: "The spell slot spent", options: openSlots(now) },
+    ],
+    blocked: (_s, now, L) => (now.on.includes("wild-shape") && L < 18 ? "They cast no spell in a Beast's form." : now.slots.every((x) => x.left === 0) ? "They have no spell slot left." : ""),
+    run: ({ now, input }) => {
+      const form = FAMILIAR_FORMS.find((f) => f.id === input.choice);
+      if (!form) return { problem: "Choose the form the familiar takes." };
+      const c = slotChosen(now, input.other);
+      if (!c) return { problem: "Say which spell slot is spent: one they still have." };
+      return { what: form.name, familiar: form.id, slots: [slotLine(c, 1)], line: `${now.who} calls a nature spirit to them.`, notes: [`A level ${c.level} spell slot is spent.`] };
+    },
   },
   {
     id: "wild-resurgence-shape",

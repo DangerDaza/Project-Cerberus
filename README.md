@@ -1868,7 +1868,15 @@ attack with the pact weapon while a Pact Magic slot is left: on a hit the
 app rolls 1d8 and one more for each level of the slot, spends the slot and
 holds it to once a turn, and with a second tick a target that is Huge or
 smaller is knocked down. Repelling Blast drives a Large or smaller
-creature that its cantrip hits 10 feet back by itself. A feature that a
+creature that its cantrip hits 10 feet back by itself. Find Familiar asks
+which form the familiar takes when it is cast, from the forms the spell
+names and every other Beast of Challenge Rating 0, and the app makes the
+familiar a person of the scene with that form's stat block: on the
+caster's side, with an Initiative and a turn of its own in a fight, never
+attacking, one to a caster, and gone at 0 Hit Points until the spell is
+cast again. Pact of the Chain casts it as a Magic action with no spell
+slot and adds its special forms; a Druid's Wild Companion calls one for a
+use of Wild Shape or a spell slot, gone after a Long Rest. A feature that a
 fight's turn plays (Extra Attack, Action Surge, the Unarmed Strike of
 Martial Arts, Fast Hands) is marked "In a fight's turn" on the sheet. A
 sheet keeps the

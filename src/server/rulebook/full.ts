@@ -32,7 +32,8 @@ import { UserError } from "../errors.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { holdCheck } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
-import { bookDice, bookPart, companionLinks, countedConditions, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
+import { bookDice, bookPart, companionLinks, countedConditions, familiarLinks, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
+import { familiarGone } from "../../shared/rulebook-familiar.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import { d20For } from "./throw.ts";
 import { diceShape, ownCheck, type OwnDone } from "../../shared/rulebook-subplay.ts";
@@ -94,9 +95,12 @@ export function sceneIds(world: WorldDb, storyId: number): number[] {
   const here = [...new Set([story.player_id, ...world.listCast(scene.id).filter((c) => c.present).map((c) => c.personId)])];
   // A companion is gone when whoever it belongs to dies.
   const links = companionLinks(world);
-  if (!here.some((id) => links.has(id))) return here;
+  const served = familiarLinks(world);
+  if (!here.some((id) => links.has(id) || served.has(id))) return here;
   const events = bookEvents(world, storyId);
   return here.filter((id) => {
+    // spells/spell-descriptions/find-familiar: "When the familiar drops to 0 Hit Points, it disappears."
+    if (served.has(id) && standingIn(world, storyId, id, events).standing.hp <= 0) return false;
     const of = links.get(id)?.of;
     return of === undefined || standingIn(world, storyId, of, events).standing.state !== "dead";
   });
@@ -321,8 +325,25 @@ export function hurtLines(world: WorldDb, storyId: number): string {
   const lines = standingView(world, storyId)
     .filter((s) => s.words !== "unhurt")
     .map((s) => `- ${s.name}: ${s.words}.`);
+  // A familiar that was struck down is in no scene, but the scene's own list still names it: the narrator is told it is gone.
+  lines.push(...vanished(world, storyId).map((v) => `- ${v.name}: ${familiarGone(v.holder)}.`));
   if (lines.length === 0) return "";
   return `<hurt>\nHow the people here stand now. It is settled: write it as it is.\n${lines.join("\n")}\n</hurt>`;
+}
+
+/** The familiars this scene names that are at 0 Hit Points, and so are gone until they are called again. */
+function vanished(world: WorldDb, storyId: number): { name: string; holder: string }[] {
+  const served = familiarLinks(world);
+  const scene = world.currentScene(storyId);
+  if (served.size === 0 || !scene) return [];
+  const events = bookEvents(world, storyId);
+  return world
+    .listCast(scene.id)
+    .filter((c) => c.present && served.has(c.personId) && standingIn(world, storyId, c.personId, events).standing.hp <= 0)
+    .flatMap((c) => {
+      const person = world.getPerson(c.personId);
+      return person ? [{ name: person.name, holder: world.getPerson(served.get(c.personId)!.of)?.name ?? "whoever it serves" }] : [];
+    });
 }
 
 // ---- what the play screen is told ----------------------------------------------------
