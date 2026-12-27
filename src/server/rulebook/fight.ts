@@ -12,6 +12,7 @@ import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
 import { lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { answersNow } from "./answer.ts";
 import { ragesAtTurnEnd } from "./rage.ts";
+import { restoresAtTurnEnd } from "./restore.ts";
 import { savesAtTurnEnd } from "./lasting.ts";
 import { ATTACK_EFFECTS, attacksOf, conditionsFor, type Attack, type AttackRoll, type DamagePart } from "../../shared/rulebook-attack.ts";
 import {
@@ -218,6 +219,8 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   ragesAtTurnEnd(world, storyId, sceneId, state);
   // A saving throw that is made again as a turn ends is made now (lasting.ts).
   savesAtTurnEnd(world, storyId, state);
+  // A Monk ends Charmed, Frightened or Poisoned on themself as their turn ends (restore.ts).
+  restoresAtTurnEnd(world, storyId, state);
   // A companion that was told nothing does no more than Dodge.
   const guards = [...ledBy(state, state.turn).filter((f) => noTurn(f.personId) === "led" && (turnLeftNow(world, storyId, f.personId)?.left.actions ?? 0) > 0).map((f) => ({ personId: f.personId, who: f.name })), ...also];
   write(world, storyId, sceneId, { type: "turn", ...next, note, ...(guards.length > 0 ? { guards } : {}) }, next.turn);

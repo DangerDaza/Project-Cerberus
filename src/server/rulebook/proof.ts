@@ -1,0 +1,83 @@
+// What keeps a condition off someone in a story (docs/rulebook.md R94). src/shared/rulebook-proof.ts says which
+// feature keeps what off whom; this reads who is raging, who is down and which spell is held on whom, and answers
+// the three places that ask: the conditions that count for a roll (countedConditions in light.ts), the cards the
+// narrator is told, and a card that is about to be given.
+
+import { classStateOf } from "../../shared/rulebook-classes.ts";
+import { heldProof } from "../../shared/rulebook-held.ts";
+import { bookCondition, incapacitated } from "../../shared/rulebook-play.ts";
+import type { Leaves } from "../../shared/rulebook-leaves.ts";
+import { cardName, classProof, ragesMindless, refusal, type Proof } from "../../shared/rulebook-proof.ts";
+import type { WorldDb } from "../db/worlddb.ts";
+import { standingIn } from "./full.ts";
+import { heldNow } from "./hold.ts";
+import { allConditions, getSetting, sheetOf } from "./light.ts";
+import { usesNow } from "./used.ts";
+
+/**
+ * Everything someone is proof against in a story now. `raw` is every condition on them, by its card's name, before
+ * any is left out: a Paladin who has the Incapacitated condition has no aura up.
+ */
+export function proofNow(world: WorldDb, storyId: number, personId: number, raw: readonly string[]): Proof[] {
+  if (getSetting(world).mode !== "full") return [];
+  // Heroism: "immune to the Frightened condition" for as long as it is held on them. The card waits it out.
+  const out: Proof[] = heldProof(heldNow(world, storyId), personId).map((key) => ({ key, by: "Heroism", when: "while the spell is held on them", own: false }));
+  const cls = classStateOf(sheetOf(world, personId));
+  if (!cls) return out;
+  // Asked only of those it can matter to: each reads the story's lines.
+  const on = ragesMindless(cls) ? (usesNow(world, storyId, personId)?.state.on ?? []) : [];
+  const helpless = /paladin$/i.test(cls.cls.trim()) && (incapacitated(raw) || standingIn(world, storyId, personId).standing.state !== "up");
+  return [...out, ...classProof(cls, on, helpless)];
+}
+
+/** The same, read from the story. */
+export const proofOf = (world: WorldDb, storyId: number, personId: number): Proof[] =>
+  proofNow(
+    world,
+    storyId,
+    personId,
+    allConditions(world, storyId, personId).map((c) => c.name),
+  );
+
+/**
+ * Whether a card takes hold of whoever it is on, for what the narrator is told: a raging Berserker is not played as
+ * frightened. Asked once for a request; each person is read once.
+ */
+export function takesHold(world: WorldDb, storyId: number): (c: { personId: number; name: string }) => boolean {
+  if (getSetting(world).mode !== "full") return () => true;
+  const known = new Map<number, string[]>();
+  return (c) => {
+    const key = bookCondition(c.name)?.key;
+    if (!key) return true;
+    if (!known.has(c.personId)) known.set(c.personId, proofOf(world, storyId, c.personId).map((p) => p.key));
+    return !known.get(c.personId)!.includes(key);
+  };
+}
+
+/**
+ * What a line of a fight would leave on someone, without what they are proof against as the line is written: that
+ * does not take hold of them, now or once the proof is over, and neither does what rides on it. `said` is why, a
+ * sentence for each condition kept off.
+ */
+export function heldOff(world: WorldDb, storyId: number, person: { id: number; name: string }, leaves: readonly Leaves[]): { leaves: readonly Leaves[]; said: string[] } {
+  if (leaves.length === 0 || getSetting(world).mode !== "full") return { leaves, said: [] };
+  const proof = proofOf(world, storyId, person.id);
+  const off = (key: string | undefined): Proof | undefined => (key === undefined ? undefined : proof.find((p) => p.key === key));
+  const kept = leaves.filter((l) => !off(l.what) && !off(l.with));
+  if (kept.length === leaves.length) return { leaves, said: [] };
+  return { leaves: kept, said: leaves.flatMap((l) => (off(l.what) ? [refusal(person.name, cardName(l.what), off(l.what)!)] : [])) };
+}
+
+/**
+ * Why a card is not given someone, or nothing. Only the book's "Immunity" of their own refuses a card: under a spell
+ * held on them it is given and waits. With no story, nobody is raging and nobody is down.
+ */
+export function cardRefused(world: WorldDb, storyId: number | null, personId: number, name: string): string {
+  if (getSetting(world).mode !== "full") return "";
+  const key = bookCondition(name)?.key;
+  const person = world.getPerson(personId);
+  if (!key || !person) return "";
+  const proof = storyId === null ? classProof(classStateOf(sheetOf(world, personId)), [], false) : proofOf(world, storyId, personId);
+  const found = proof.find((p) => p.own && p.key === key);
+  return found ? refusal(person.name, cardName(key), found) : "";
+}

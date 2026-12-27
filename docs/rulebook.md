@@ -2285,6 +2285,52 @@ What people carry, fights with company, and ending a scene (R45, R46):
     answered once, for the first of them it would bring down.
 499. A dead Warlock's page protects nobody: "The book disappears ... if
     you die." The names are still there if the Warlock is brought back.
+500. A condition someone has Immunity to counts for no roll of theirs, and
+    the narrator is not told it of them. That is one place in the code,
+    the list of what counts for someone (`countedConditions`), and the
+    narrator's list reads the same answer.
+501. A card that names it is not given them by hand: the app refuses, with
+    the reason, as "Sarah cannot be Frightened while they rage: Mindless
+    Rage." Only Immunity that is their own class's refuses a card. Under
+    Heroism, which another holds on them for a minute, the card is given
+    and waits, as it did before.
+502. A spell or a feature that would leave the condition on them in a
+    fight leaves nothing, then or once the Immunity is over, and neither
+    does what the spell has ride on it. The saving throw is rolled as
+    ever, and the line says why nothing took hold. This holds under
+    Heroism too.
+503. A card they carry all the same, given before the level or left by an
+    older version, stays on their list and takes hold again when what
+    keeps it off is over: the Rage ended, the aura out. The app ends no
+    card on its own account, except the two the book ends as a Rage is
+    entered.
+504. A Paladin's aura is out while they have the Incapacitated condition,
+    by a card or by a line of a fight, and while they are at 0 Hit
+    Points, where they are Unconscious. The app knows nothing of who
+    stands within 10 feet of them, so the aura's Immunity is played for
+    the Paladin and stays the player's for their allies.
+505. Self-Restoration is done by the app as the Monk's own turn ends in a
+    fight, without being asked: "you can" is read as always wanted, since
+    it costs nothing. It takes the three in the order the book names
+    them, Charmed, then Frightened, then Poisoned, one a turn.
+506. The choice is the Monk's all the same: under Features, in their own
+    turn, they end the one they pick, and the turn's end then takes no
+    second. Outside a fight there are no turns, and it is used under
+    Features with no limit.
+507. Self-Restoration takes no action, so being kept from acting does not
+    stop it: a Monk held by Hypnotic Pattern frees themself as their turn
+    ends. At 0 Hit Points it is not done.
+508. What a spell has ride on a condition goes when the condition goes.
+    Hypnotic Pattern: "While Charmed, the creature has the Incapacitated
+    condition and a Speed of 0." Anything that ends that charm on someone
+    ends the other two with it.
+509. The rest of Self-Restoration, "forgoing food and drink doesn't give
+    you levels of Exhaustion", is left to the story: the app gives nobody
+    Exhaustion for hunger.
+510. The app gives a character the player plays no card of the mind by
+    hand (an older rule of the app's own), so their Immunity to Charmed
+    and Frightened shows in a fight's lines and in what a Rage ends.
+    Poisoned is a card of the body, and is refused them by hand.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -6031,3 +6077,93 @@ Orc's own endurance kept, and whose action a name takes in a fight) and
 
 With these, no Warlock feature is marked "Yours to call" but the Epic Boon
 of level 19.
+
+## R94. What a class keeps off someone
+
+Five class notes ended in something for the player to do. Mindless Rage:
+"Take those cards off them when they rage." Nature's Ward: "They cannot be
+Poisoned: leave that card off them." Self-Restoration: "take the card off."
+Aura of Courage and Aura of Devotion: "Leave that card off them while they
+are in it." The owner: "we start with the rules as rigid as possible then
+make them lose not the other way around". Picks 500 to 510. Full worlds
+only; no new table and no new kind of line.
+
+**Who is proof against what** (`classProof` in
+`src/shared/rulebook-proof.ts`, `proofNow` in
+`src/server/rulebook/proof.ts`).
+
+- Mindless Rage, a Berserker of level 6: "You have Immunity to the Charmed
+  and Frightened conditions while your Rage is active. If you're Charmed or
+  Frightened when you enter your Rage, the condition ends on you."
+- Nature's Ward, a Land Druid of level 10: "You are immune to the Poisoned
+  condition".
+- Aura of Courage, a Paladin of level 10: "You and your allies have
+  Immunity to the Frightened condition while in your Aura of Protection."
+- Aura of Devotion, a Paladin of level 7 with the Oath of Devotion: "You
+  and your allies have Immunity to the Charmed condition while in your
+  Aura of Protection."
+- Aura of Protection: "The aura is inactive while you have the
+  Incapacitated condition."
+
+**What the app does with it.** Four things, each read from the one answer
+to "what is this person proof against now":
+
+- It counts for no roll. `countedConditions` in
+  `src/server/rulebook/light.ts` leaves out what they are proof against,
+  and every roll reads that list. `allConditions` beside it is the list
+  before anything is left out.
+- The narrator is not told it (`takesHold`, read in `src/server/play.ts`,
+  `fightask.ts` and `tell.ts`): a raging Berserker is not played as
+  frightened.
+- The card is not given by hand (`cardRefused`, asked by the card's
+  address in `src/server/app.ts`): the answer is 409 with the reason, as
+  "Sam Calloway cannot be Poisoned: Nature's Ward." The form that gives a
+  card covers the page's own notice, so it now says what was refused
+  itself, above its buttons (`said` in `src/web/play/Conditions.tsx`);
+  that goes for every refusal of a card, in any world.
+- A line of a fight does not leave it (`heldOff`, asked by `useFeature`
+  in `src/server/rulebook/uses.ts` and by `castSpell` in
+  `src/server/rulebook/cast.ts`). The saving throw is rolled, the line
+  keeps nothing for them, and it says "Sam Calloway cannot be Charmed
+  while they rage: Mindless Rage." Where that was all a failed saving
+  throw against a feature would have done, the sentence stands in place
+  of the feature's own words for failing.
+
+**Entering a Rage** (the Rage action in `src/shared/rulebook-classes.ts`).
+For a Berserker of level 6 the line that enters the Rage takes Charmed and
+Frightened off them, cards and what a fight's lines left alike, through
+the `lifts` a use already has. The line reads "Sam Calloway enters a Rage,
+and their fear is gone.", and a note says what the Rage keeps off while it
+lasts. The words name no condition, since the narrator reads them.
+
+**Self-Restoration** (`self-restoration` among the actions,
+`restoresAtTurnEnd` in `src/server/rulebook/restore.ts`, called by
+`passTurn` in `src/server/rulebook/fight.ts`). "Through sheer force of
+will, you can remove one of the following conditions from yourself at the
+end of each of your turns: Charmed, Frightened, or Poisoned." As the turn
+of a Monk of level 10 ends in a fight, the app uses it for them when one
+of the three counts for them, taking the first in the book's order. The
+line reads "Sam Calloway gathers their will and masters their fear
+(Self-Restoration)." Under Features it asks which, in their own turn, and
+then says "This turn has had it." A new flag on an action, `still`, marks
+what takes no action of any kind: being kept from acting does not stop it.
+
+**What rides on a condition** (`with` on a spell's leavings in
+`src/shared/rulebook-leaves.ts`, `ridersOf` in
+`src/shared/rulebook-spell-leaves.ts`). Hypnotic Pattern's Incapacitated
+condition and Speed of 0 are marked as riding on its charm: they are kept
+off whoever the charm is kept off, and a use that lifts the charm lifts
+them from the same spell.
+
+**The notes.** Mindless Rage is "roll". Nature's Ward is "sheet" and
+"roll". Self-Restoration is "turn" and "story". Aura of Courage and Aura
+of Devotion are "roll" and "yours": the Paladin's own is played, and their
+allies in the aura are still the player's.
+
+**Not done.** A Paladin's allies, and the bonus the aura gives their
+saving throws: the app does not know who stands in it. A Frightened
+creature fleeing from Fear and a Charmed one not attacking its charmer are
+the narrator's, as before.
+
+Tests: `tests/unit/rulebook-proof.test.ts` (24),
+`tests/e2e/13-rulebook-proof.spec.ts` (3).

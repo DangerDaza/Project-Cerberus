@@ -62,6 +62,7 @@ import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type Cla
 import { AFFINITIES } from "../../shared/rulebook-picks.ts";
 import { againCost, isLong, missing, cantripCost, spellCost, warcastCost, type Cost } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { heldOff } from "./proof.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
@@ -1134,6 +1135,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   // on: its turns and rounds are what end it.
   const gives: Given[] = [];
   const lifts: Lift[] = [];
+  const unheld: string[] = [];
   if (kept) {
     const save = effect?.save ? { ability: effect.save, dc } : undefined;
     // Held with Concentration, it lasts no longer than the spell is held.
@@ -1143,7 +1145,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     const hold = (p: { id: number; name: string }): void => {
       // A heightened spell's target makes its saving throws again with Disadvantage as well.
       const theirs = save && harder === p.id ? { ...save, worse: true as const } : save;
-      gives.push(...givenFrom(leaves, { personId: p.id, who: p.name, speed: vitalsNow(world, storyId, p.id).speed }, caster.id, entry.name, theirs, spell));
+      // What they cannot have does not take hold of them (docs/rulebook.md R94), in a fight or out of one.
+      const off = heldOff(world, storyId, p, leaves);
+      unheld.push(...off.said);
+      gives.push(...givenFrom(off.leaves, { personId: p.id, who: p.name, speed: vitalsNow(world, storyId, p.id).speed }, caster.id, entry.name, theirs, spell));
     };
     const gone = (res: CastResult): boolean => res.stood?.after.state === "dead";
     if (how === "again") {
@@ -1163,6 +1168,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       lifts.length = 0;
     }
   }
+  ownWhy.push(...unheld);
 
   // A ward that spells of one school make and mend, when a spell slot paid for this one.
   const purse = how === "slot" || how === "pact" ? purseNow(world, storyId, caster.id) : null;

@@ -47,6 +47,7 @@ import { keptOf, seedStarter, starterInfo, starterOf, STARTERS } from "./db/star
 import { Welcome } from "./welcome.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { addRulebookRoutes } from "./rulebook/routes.ts";
+import { cardRefused } from "./rulebook/proof.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
 import { deletingRoutes, lastPlayedStillThere } from "./deleting.ts";
 import { storyFileRoutes } from "./storyfile.ts";
@@ -1552,6 +1553,9 @@ export function createApp(deps: AppDeps): Hono {
     const sent = conditionInput(await body(c));
     // Given in a story the screen may see, or in none.
     const input = { ...sent, storyId: namedStory(w, sent.storyId)?.id ?? null };
+    // By the rule book, in a world played Full: a condition someone has Immunity to is not given them.
+    const immune = cardRefused(w, input.storyId, id(c, "id"), input.name);
+    if (immune) throw new UserError(immune, 409);
     giveCondition(w, input, { personId: id(c, "id"), origin: "player", since: clockOf(w, input.storyId) });
     return c.json({ conditions: listConditions(w.rules.open) });
   });

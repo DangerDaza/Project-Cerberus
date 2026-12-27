@@ -870,7 +870,7 @@ export function Play({
           <div className="page-head">
             <h1 id="page-title">Who is here</h1>
           </div>
-          <ScenePanel state={state} busy={busy} actions={sceneActions} />
+          <ScenePanel state={state} busy={busy} actions={sceneActions} said={play.notice} />
         </main>
       )}
       {section === "reply" && (

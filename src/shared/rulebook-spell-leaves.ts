@@ -6,7 +6,7 @@
 // Every entry is held against the spell's sentence in the book by tests/unit/rulebook-spell-leaves.test.ts. A spell
 // that is not here is still cast, rolled and told as before.
 
-import { givenWords } from "./rulebook-lasting.ts";
+import { givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 
 export interface SpellLeaves {
@@ -56,7 +56,7 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   "Shining Smite": { on: "target", leaves: [minute("lit")], most: 1, named: true },
   // ---- level 3
   Fear: { on: "fail", leaves: [minute("frightened")] },
-  "Hypnotic Pattern": { on: "fail", leaves: [minute("charmed", { hurt: true }), minute("incapacitated", { hurt: true }), minute("speed", { amount: "all", hurt: true })] },
+  "Hypnotic Pattern": { on: "fail", leaves: [minute("charmed", { hurt: true }), minute("incapacitated", { hurt: true, with: "charmed" }), minute("speed", { amount: "all", hurt: true, with: "charmed" })] },
   Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true })], most: 6 },
   // ---- level 5
   "Hold Monster": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
@@ -66,6 +66,9 @@ const byName = new Map(Object.entries(SPELL_LEAVES).map(([name, l]) => [name.toL
 
 /** What a spell leaves, by its name; nothing for a spell the app does not keep anything of. */
 export const spellLeaves = (name: string): SpellLeaves | undefined => byName.get(name.trim().toLowerCase());
+
+/** What a spell of this name has ride on a condition it leaves: taken off whoever that condition is taken off. */
+export const ridersOf = (name: string, what: GivenId): GivenId[] => (spellLeaves(name)?.leaves ?? []).filter((l) => l.with === what).map((l) => l.what);
 
 /** The most creatures a casting with this spell slot is for; 0 when the spell names no number. */
 export function spellMost(name: string, spellLevel: number, slot: number): number {

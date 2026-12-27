@@ -19,6 +19,7 @@ import {
   SPECIES_STATES,
   stateName,
   usableDown,
+  usableStill,
   useAction,
   useSaveLine,
   type Resource,
@@ -41,6 +42,7 @@ import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { rageAtTurnEnd } from "../../shared/rulebook-rage.ts";
 import { givenWords, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
+import { ridersOf } from "../../shared/rulebook-spell-leaves.ts";
 import { endCondition } from "../rules/conditions.ts";
 import { rageNow } from "./rage.ts";
 import { castingOf, heldLine, slotsLeft, type Held } from "../../shared/rulebook-spells.ts";
@@ -67,6 +69,7 @@ import { bookPartRest } from "./rest.ts";
 import { feetLeft, missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import { fightOf } from "../../shared/rulebook-fight.ts";
 import { charge, d4sNow, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { heldOff } from "./proof.ts";
 import { checkFor, evenOut } from "./throw.ts";
 import { heldNow } from "./menders.ts";
 import { castsNow } from "./casts.ts";
@@ -302,7 +305,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   const atZero = usableDown(typeof r.action === "string" ? r.action : "") || ((parries || rises) && own.state !== "up");
   if (own.state !== "up" && !atZero) throw new UserError(`${person.name} is down, and can do nothing until they are on their feet again.`, 409);
   // rules-glossary/rules-definitions/incapacitated: no action, Bonus Action or Reaction.
-  const stuck = atZero ? undefined : names(person.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
+  const stuck = atZero || usableStill(typeof r.action === "string" ? r.action : "") ? undefined : names(person.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);
 
   const now: UseNow = { ...nowOf(world, storyId, person, sheet, uses, events, linesNow(world, storyId)), ...(opts.answering ? { answering: true as const } : {}) };
@@ -375,7 +378,10 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   const gives: Given[] = [...(out.given ?? [])];
   const away: Apart[] = [...(out.away ?? [])];
   let unkept = false;
-  const leave = (target: { id: number; name: string }, leaves: readonly Leaves[], save?: { ability: string; dc: number }): void => {
+  const leave = (target: { id: number; name: string }, all: readonly Leaves[], save?: { ability: string; dc: number }, told = false): void => {
+    // What they cannot have does not take hold of them (docs/rulebook.md R94): a raging Berserker is not frightened.
+    const { leaves, said: why } = heldOff(world, storyId, target, all);
+    if (!told) notes.push(...why);
     if (leaves.length === 0) return;
     if (!fighting) unkept = true;
     else gives.push(...givenFrom(leaves, { personId: target.id, who: target.name, speed: vitalsNow(world, storyId, target.id).speed }, person.id, source, save));
@@ -463,7 +469,11 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       gives.push(...(ask.gives ?? []));
       away.push(...(ask.away ?? []));
     }
-    said.push(useSaveLine(save, ABILITY_NAME[ask.ability]), `${target.name} ${save.success ? ask.pass : ask.fail}.`);
+    // A failure that would leave only what they cannot have says that, in place of the feature's own words for it.
+    const left = (save.success ? ask.leaves?.pass : ask.leaves?.fail) ?? [];
+    const off = heldOff(world, storyId, target, left);
+    const spared = off.said.length > 0 && off.leaves.length === 0;
+    said.push(useSaveLine(save, ABILITY_NAME[ask.ability]), spared ? off.said.join(" ") : `${target.name} ${save.success ? ask.pass : ask.fail}.`);
     // rules: Evasion, for a Dexterity saving throw that would halve damage, and not while Incapacitated.
     const theirs = conditionsFor(names(target.id), before);
     const evades = ask.damage?.onPass === "half" && ask.ability === "dex" && hasFeature(sheetIn(world, storyId, target.id).features, "evasion") && !incapacitated(theirs);
@@ -475,7 +485,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     }
     // Hit Points a success brings: Relentless Rage sets a Barbarian at 0 to twice their level.
     if (ask.heal && ask.heal > 0 && save.success) touch(target, { type: "heal", personId: target.id, who: target.name, amount: ask.heal, max: maxOf(target.id) });
-    leave(target, (save.success ? ask.leaves?.pass : ask.leaves?.fail) ?? [], { ability: ask.ability, dc: ask.dc });
+    leave(target, left, { ability: ask.ability, dc: ask.dc }, spared);
   }
 
   for (const g of out.gives ?? []) {
@@ -490,7 +500,11 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   for (const l of out.lifts ?? []) {
     const target = world.getPerson(l.target);
     if (!target || !inScene.includes(target.id)) throw new UserError("Everyone it is used on has to be in the scene.");
-    for (const what of l.what) lifts.push({ personId: target.id, what });
+    for (const what of l.what) {
+      lifts.push({ personId: target.id, what });
+      // What a spell has ride on it goes with it: "While Charmed, the creature has the Incapacitated condition and a Speed of 0."
+      for (const g of lastingNow(world, storyId)) if (g.personId === target.id && g.what === what) for (const rider of ridersOf(g.source, what)) lifts.push({ personId: target.id, what: rider, source: g.source });
+    }
     const cards = countedConditions(world, storyId, target.id).filter((c) => c.id !== undefined && l.what.some((w) => w === bookCondition(c.name)?.key));
     for (const c of cards) if (endCondition(world.rules.open, c.id!, { reason: `${out.name}.`, quote: "", until: scene.storyTime ?? "", origin: "player" })) notes.push(`The ${c.name.trim()} card is taken off ${target.name}.`);
   }

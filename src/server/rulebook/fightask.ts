@@ -8,6 +8,7 @@
 // anything the player has not been shown.
 
 import { TALK_MOST, type FightTalk } from "../../shared/rulebook-fight.ts";
+import { takesHold } from "./proof.ts";
 import type { Prompt } from "../ai/types.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
 import { aiOptions } from "../ai/inforce.ts";
@@ -94,7 +95,8 @@ export async function talkInFight(app: AppDb, world: WorldDb, storyId: number, r
   if (beside.length === 0) throw new UserError("Nobody beside you can answer.", 409);
   const against = state.fighters.filter((f) => f.side === "against" && up(f.personId)).map((f) => ({ personId: f.personId, name: f.name, words: words(f.personId) }));
   const time = world.currentScene(storyId)?.storyTime ?? "";
-  const inForce = listConditions(world.rules.open).filter((c) => beside.some((b) => b.personId === c.personId) && countsAt(c, storyId, time));
+  const holds = takesHold(world, storyId);
+  const inForce = listConditions(world.rules.open).filter((c) => beside.some((b) => b.personId === c.personId) && countsAt(c, storyId, time) && holds(c));
   const lines = fightSoFar(world, storyId);
   const begun = lines[0]?.roll.fight;
 

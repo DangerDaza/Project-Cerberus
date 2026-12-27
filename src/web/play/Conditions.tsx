@@ -18,12 +18,14 @@ import { formatStoryTime } from "../../shared/time.ts";
 import type { Person } from "../../shared/types.ts";
 import { cx } from "../lib.ts";
 import { useRulebook } from "../rulebook/Check.tsx";
-import { Button, Field, Modal } from "../ui.tsx";
+import { Button, Field, Modal, Notice } from "../ui.tsx";
 
 export interface ConditionActions {
   give: (personId: number, input: ConditionInput) => Promise<boolean>;
   end: (conditionId: number, reason: string) => Promise<boolean>;
   remove: (conditionId: number) => Promise<boolean>;
+  /** What the page said when the last thing asked of it was refused. A dialog covers the page's own notice, so the dialog says it too. */
+  said?: string | null;
 }
 
 const OWN = "Your own";
@@ -75,7 +77,7 @@ export function ConditionChips({
       <button type="button" className="condition condition-add" disabled={busy} onClick={() => setGiving(true)} aria-label={`Give ${person.name} a condition`}>
         + Condition
       </button>
-      {giving && <GiveCondition person={person} isPlayer={isPlayer} onClose={() => setGiving(false)} onGive={actions.give} />}
+      {giving && <GiveCondition person={person} isPlayer={isPlayer} onClose={() => setGiving(false)} onGive={actions.give} said={actions.said ?? null} />}
       {open && <ConditionDetails person={person} condition={open} onClose={() => setOpen(null)} actions={actions} />}
     </div>
   );
@@ -198,11 +200,14 @@ function GiveCondition({
   isPlayer,
   onClose,
   onGive,
+  said,
 }: {
   person: Person;
   isPlayer: boolean;
   onClose: () => void;
   onGive: (personId: number, input: ConditionInput) => Promise<boolean>;
+  /** What the page said of a card that was not given: shown here once this form's own card has been refused. */
+  said: string | null;
 }) {
   // The app never decides how your own character feels: only the body.
   const cards = STARTER_CONDITIONS.filter((c) => !isPlayer || c.rank === "body");
@@ -215,6 +220,7 @@ function GiveCondition({
   const [strength, setStrength] = useState<1 | 2 | 3 | null>(null);
   const [seen, setSeen] = useState<Seen>("open");
   const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState(false);
   // In a world played by the rule book, the book's fifteen conditions are cards of their own, and they change rolls.
   const book = useRulebook();
   const bookCards = book ? BOOK_CONDITIONS.filter((c) => !isPlayer || c.rank === "body") : [];
@@ -234,9 +240,13 @@ function GiveCondition({
   function submit(e: FormEvent): void {
     e.preventDefault();
     setBusy(true);
+    setRefused(false);
     void onGive(person.id, { ...card, target, cause, how, strength: level, seen }).then((ok) => {
       if (ok) onClose();
-      else setBusy(false);
+      else {
+        setBusy(false);
+        setRefused(true);
+      }
     });
   }
 
@@ -401,6 +411,7 @@ function GiveCondition({
             or taken away from this screen. Only the story can end it.
           </p>
         )}
+        {refused && said && <Notice>{said}</Notice>}
       </form>
     </Modal>
   );
