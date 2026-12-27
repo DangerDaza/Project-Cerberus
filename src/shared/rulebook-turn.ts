@@ -11,6 +11,7 @@ import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import { masteryOf, weaponOf } from "./rulebook-mastery.ts";
 import { holds, mostWith, readMultiattack } from "./rulebook-multiattack.ts";
+import { ownAttacks, ownBonusStrike, ownCantrip, ownWarcast } from "./rulebook-subplay.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
 import type { Sheet } from "./rulebook-play.ts";
 
@@ -41,7 +42,7 @@ export interface Spends {
   /** Their Speed is 0 until the turn ends: Steady Aim. */
   still?: boolean;
   /** What it gave: an action (Action Surge), Unarmed Strikes (Flurry of Blows), an action spell for a Bonus Action (Quickened Spell), half their Speed to move (Tactical Shift). */
-  gives?: { action?: number; strikes?: number; quick?: boolean; half?: boolean };
+  gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean; half?: boolean };
 }
 
 export interface TurnLeft {
@@ -81,13 +82,17 @@ export interface TurnLeft {
   justBonus: boolean;
   /** Who hurt them from close by while their Reaction was there, for a Barbarian's Retaliation. `late`: their own turn began since. */
   hurtBy: number[];
+  /** Whose melee attack missed them while their Reaction was there: what a riposte answers. It passes as `hurtBy` does. */
+  missedBy: number[];
   late: boolean;
+  /** Their Reaction was unused when their own turn began: it can still answer a blow from right before it. */
+  kept: boolean;
 }
 
-const FRESH: TurnLeft = { actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, justBonus: false, hurtBy: [], late: false };
+const FRESH: TurnLeft = { actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, justBonus: false, hurtBy: [], missedBy: [], late: false, kept: true };
 
 function spend(left: TurnLeft, s: Spends): TurnLeft {
-  const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], late: false };
+  const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], missedBy: [], late: false };
   for (const cost of s.costs) {
     if (cost === "action" || cost === "magic") now.actions -= 1;
     if (cost === "magic") now.magic = true;
@@ -114,6 +119,7 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
   }
   if (s.gives) {
     now.actions += s.gives.action ?? 0;
+    now.attacks += s.gives.attacks ?? 0;
     now.strikes += s.gives.strikes ?? 0;
     if (s.gives.quick !== undefined) now.quick = s.gives.quick;
     if (s.gives.half) now.halves += 1;
@@ -123,7 +129,7 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
 }
 
 /** What everyone in the fight has left, by person. Someone not in it is who has done nothing yet. */
-export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number } } | null)[]): (personId: number) => TurnLeft {
+export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string } } | null)[]): (personId: number) => TurnLeft {
   const left = new Map<number, TurnLeft>();
   const down = new Set<number>();
   /** Whom each caster keeps Haste on. */
@@ -143,6 +149,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
       if (from !== undefined) left.set(from, { ...(left.get(from) ?? FRESH), hasted: false, haste: false });
     }
     if (a?.mastery?.name === "Topple" && a.mastery.save?.success === false) down.add(a.targetId!);
+    if (line?.gift?.id === "hill") down.add(line.gift.targetId);
     if (line?.spends) left.set(line.spends.personId, spend(left.get(line.spends.personId) ?? FRESH, line.spends));
     if (a?.targetId !== undefined && a.name !== undefined && line?.spends) left.set(line.spends.personId, { ...left.get(line.spends.personId)!, last: { targetId: a.targetId, name: a.name } });
     if (a?.mastery?.name === "Cleave" && line?.spends) left.set(a.personId!, { ...left.get(a.personId!)!, cleave: { targetId: a.targetId!, name: a.name! } });
@@ -150,6 +157,10 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     if (a?.how === "melee" && a.personId !== undefined && line?.book?.type === "damage" && (line.book.taken ?? 0) > 0) {
       const hurt = left.get(a.targetId!) ?? FRESH;
       if (hurt.reaction && !hurt.hurtBy.includes(a.personId)) left.set(a.targetId!, { ...hurt, hurtBy: [...hurt.hurtBy, a.personId] });
+    }
+    if (a?.how === "melee" && a.personId !== undefined && a.hit === false) {
+      const missed = left.get(a.targetId!) ?? FRESH;
+      if (missed.reaction && !missed.missedBy.includes(a.personId)) left.set(a.targetId!, { ...missed, missedBy: [...missed.missedBy, a.personId] });
     }
     const f = line?.fight;
     if (f?.type === "start" || f?.type === "end") {
@@ -159,12 +170,13 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     // A turn begins: everything is there again, a Reaction among it.
     if (f?.type === "turn" || (f?.type === "leave" && f.next !== "")) {
       // A blow that was not answered before their own turn ended is past answering.
-      for (const [who, was] of left) if (was.late) left.set(who, { ...was, hurtBy: [], late: false });
+      for (const [who, was] of left) if (was.late) left.set(who, { ...was, hurtBy: [], missedBy: [], late: false });
       // "On a turn, you can expend only one spell slot to cast a spell": a turn is anybody's, so a spell slot spent on
       // their own turn leaves them free to spend one on a Reaction in the next one's.
       for (const [who, was] of left) if (was.slot) left.set(who, { ...was, slot: false });
       const hurtBy = left.get(f.turn)?.hurtBy ?? [];
-      left.set(f.turn, { ...FRESH, gotUp: down.delete(f.turn), ...([...haste.values()].includes(f.turn) ? { hasted: true, haste: true } : {}), hurtBy, late: hurtBy.length > 0 });
+      const missedBy = left.get(f.turn)?.missedBy ?? [];
+      left.set(f.turn, { ...FRESH, kept: (left.get(f.turn) ?? FRESH).reaction, gotUp: down.delete(f.turn), ...([...haste.values()].includes(f.turn) ? { hasted: true, haste: true } : {}), hurtBy, missedBy, late: hurtBy.length + missedBy.length > 0 });
     }
   }
   return (personId) => left.get(personId) ?? FRESH;
@@ -174,7 +186,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
 
 /** How many attacks one Attack action holds for them with this attack: their class's, or a Warlock's Thirsting Blade. */
 export function attacksWith(sheet: Sheet, attack: Pick<Attack, "name">): number {
-  const own = attacksATurn(sheet.character?.cls, sheet.character?.level ?? 0);
+  const own = Math.max(attacksATurn(sheet.character?.cls, sheet.character?.level ?? 0), ownAttacks(classStateOf(sheet)));
   const has = picksOf(sheet);
   // Only the pact weapon has them, and nothing on a sheet says which that is: any weapon counts, and a bare hand does not.
   if (attack.name === UNARMED || !has.includes("thirsting-blade")) return own;
@@ -192,7 +204,12 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
   const cls = classKeyOf(sheet.character?.cls);
   const bare = attack.name === UNARMED;
   const light = weaponOf(attack)?.light === true;
-  if (bare && left.strikes > 0) return { costs: ["strike"] };
+  const own = ownBonusStrike(classStateOf(sheet), attack.name);
+  if ((bare || own) && left.strikes > 0) return { costs: ["strike"] };
+  if (own) {
+    if (own.second && left.last?.name !== own.second) return { problem: `${own.name} comes right after an attack with ${own.second}, in the same turn.` };
+    return left.bonus ? { costs: ["bonus"] } : { problem: "Their Bonus Action is used this turn." };
+  }
   const ways = readMultiattack(sheet.multiattack, sheet.attacks ?? []);
   if (left.attacks > 0 && left.multi.length > 0) {
     if (holds(ways, [...left.multi, attack.name])) return { costs: ["attack"], with: attack.name };
@@ -231,6 +248,7 @@ export function missing(left: TurnLeft, mine: boolean, costs: readonly Cost[]): 
   if (!mine && costs.some((c) => c !== "reaction" && c !== "slot")) return "It is not their turn yet.";
   if (costs.includes("reaction") && !left.reaction) return "Their Reaction is used until their next turn begins.";
   if (costs.includes("bonus") && !left.bonus) return "Their Bonus Action is used this turn.";
+  if (costs.includes("strike") && left.strikes <= 0) return "No Unarmed Strike they were given this turn is left.";
   if (costs.includes("attack") && left.attacks <= 0 && left.actions <= 0) return "There is no attack left in their turn to give up for it.";
   if ((costs.includes("action") || costs.includes("magic")) && left.actions <= 0) return "Their action is used this turn.";
   if (costs.includes("magic") && left.magic) return "Their action went on magic this turn, and a second one cannot.";
@@ -248,12 +266,29 @@ export function spellCost(left: TurnLeft, castingTime: string, slot: boolean): C
   return slot ? [base, "slot"] : [base];
 }
 
+/** A cantrip in place of one attack of the Attack action, for whoever can, once in each: or nothing, and it costs what a spell does. */
+export function cantripCost(left: TurnLeft, sheet: Sheet, castingTime: string, had: boolean): Omit<Spends, "personId"> | null {
+  if (had || !/^action/i.test(castingTime) || !ownCantrip(classStateOf(sheet)) || (left.attacks === 0 && left.actions === 0)) return null;
+  return { costs: ["attack"], ...(left.attacks > 0 ? {} : { attacks: attacksWith(sheet, { name: "" }) }) };
+}
+
+/** A spell in place of several attacks of the Attack action, for whoever can: or nothing, and it costs what a spell does. */
+export function warcastCost(left: TurnLeft, sheet: Sheet, castingTime: string, level: number, slot: boolean): Omit<Spends, "personId"> | null {
+  const war = ownWarcast(classStateOf(sheet));
+  if (!war || level < 1 || level > war.most || !/^action/i.test(castingTime) || (slot && left.slot)) return null;
+  const each = attacksWith(sheet, { name: "" });
+  const has = left.attacks > 0 ? left.attacks : left.actions > 0 ? each : 0;
+  if (has < war.attacks) return null;
+  return { costs: [...Array.from({ length: war.attacks }, () => "attack" as const), ...(slot ? (["slot"] as const) : [])], ...(left.attacks > 0 ? {} : { attacks: each }) };
+}
+
 /** What rolling a spell again on a later turn costs, from the spell's own words. Nothing when they name no action. */
 export const againCost = (text: string): Cost[] => (/\bBonus Action\b/.test(text) ? ["bonus"] : /\bMagic action\b/.test(text) ? ["magic"] : []);
 
 /** What a use of a class feature costs, read from the first words of what the panel says of it. */
 export function useCost(says: string): Cost[] {
   if (/^A Bonus Action|as a Bonus Action\.|^With Lay On Hands/.test(says)) return ["bonus"];
+  if (/^One of their Unarmed Strikes this turn/.test(says)) return ["strike"];
   if (/^One attack of the Attack action/.test(says)) return ["attack"];
   if (/^A Magic action/.test(says)) return ["magic"];
   if (/^An action/.test(says)) return ["action"];
@@ -262,13 +297,13 @@ export function useCost(says: string): Cost[] {
 }
 
 /** What a use of a class feature does to the turn besides what it costs. */
-export function useGives(action: string, level: number, what: string): Pick<Spends, "gives" | "dash" | "still"> {
+export function useGives(action: string, level: number, what: string, steady = false): Pick<Spends, "gives" | "dash" | "still"> {
   if (action === "action-surge") return { gives: { action: 1 } };
   if (action === "flurry-of-blows") return { gives: { strikes: level >= 10 ? 3 : 2 } };
   // classes/fighter/fighter-class-features/level-5-tactical-shift
   if (action === "second-wind" && level >= 5) return { gives: { half: true } };
   if (action === "step-of-the-wind" || action === "adrenaline-rush" || what === "Dash") return { dash: true };
-  if (action === "steady-aim") return { still: true };
+  if (action === "steady-aim") return steady ? {} : { still: true };
   if (what === "Quickened Spell") return { gives: { quick: true } };
   return {};
 }
@@ -280,6 +315,31 @@ export const openingCost = (left: TurnLeft): Omit<Spends, "personId"> | { proble
 export function strikeBack(left: TurnLeft, targetId: number): Omit<Spends, "personId"> | { problem: string } {
   if (!left.hurtBy.includes(targetId)) return { problem: "Retaliation answers a blow at once, and there is none of theirs to answer." };
   return { costs: left.late ? [] : ["reaction"] };
+}
+
+/** The same against somebody whose melee attack just missed: a riposte. */
+export function strikeAtMiss(left: TurnLeft, targetId: number): Omit<Spends, "personId"> | { problem: string } {
+  if (!left.missedBy.includes(targetId)) return { problem: "That answers a melee attack that missed them, and there is none of theirs to answer." };
+  return { costs: left.late ? [] : ["reaction"] };
+}
+
+/** Whose attack was the last thing that happened, whoever it was made at and however it came out. It can still be answered as the next turn begins. */
+export function lastStriker(lines: readonly ({ fight?: { type: string; turn?: number }; attack?: { personId?: number }; cast?: unknown; use?: unknown } | null)[]): { by: number; turn?: number } | null {
+  let last: { by: number; turn?: number } | null = null;
+  for (const l of lines) {
+    if (l?.attack?.personId !== undefined) last = { by: l.attack.personId };
+    else if (l?.cast || l?.fight?.type === "start" || l?.fight?.type === "end") last = null;
+    else if (l?.fight?.type === "turn") last = last !== null && last.turn === undefined && l.fight.turn !== undefined ? { by: last.by, turn: l.fight.turn } : null;
+  }
+  return last;
+}
+
+/** What answering an attack costs, whomever it was made at. */
+export function strikeAtBlow(left: TurnLeft, last: { by: number; turn?: number } | null, me: number, targetId: number, free: boolean): Omit<Spends, "personId"> | { problem: string } {
+  if (last?.by !== targetId) return { problem: "That answers an attack at once, and theirs was not the last." };
+  if (free) return { costs: [] };
+  if (last.turn === me && left.kept) return { costs: [] };
+  return left.reaction && last.turn !== me ? { costs: ["reaction"] } : { problem: "Their Reaction is used until their next turn begins." };
 }
 
 /** How many feet someone can still move this turn. */

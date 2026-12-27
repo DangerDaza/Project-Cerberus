@@ -29,6 +29,7 @@ import {
   type UseNow,
   type UseOutcome,
 } from "../../src/shared/rulebook-classes.ts";
+import { mendLabel, mendersOf } from "../../src/shared/rulebook-mend.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 
 const book = srd();
@@ -298,7 +299,8 @@ describe("using a feature", () => {
   it("offers what the class and level give, and nothing else", () => {
     const names = (s: ClassState): string[] => actionsOf(s, nowFor(s)).map((a) => a.id);
     expect(names(who("fighter", 1))).toEqual(["second-wind"]);
-    expect(names(who("fighter", 2))).toEqual(["second-wind", "tactical-mind", "action-surge"]);
+    // Tactical Mind is not among them: the app offers it the moment an ability check of theirs fails.
+    expect(names(who("fighter", 2))).toEqual(["second-wind", "action-surge"]);
     expect(names(who("monk", 1))).toEqual([]);
     expect(names(who("monk", 5))).toEqual(["flurry-of-blows", "patient-defense", "step-of-the-wind", "monk-step", "uncanny-metabolism", "deflect-attacks", "deflect-redirect", "slow-fall", "stunning-strike"]);
     expect(names(who("cleric", 3))).toEqual(["divine-spark-heal", "divine-spark-harm", "turn-undead"]);
@@ -337,17 +339,17 @@ describe("using a feature", () => {
     expect(words("classes/fighter/fighter-class-features/level-2-tactical-mind")).toContain("you roll 1d10 and add the number rolled to the ability check, potentially turning it into a success. If the check still fails, this use of Second Wind isn't expended.");
     const s = who("fighter", 2);
     expect(words("classes/fighter/fighter-class-features/level-2-tactical-mind")).toContain("When you fail an ability check, you can expend a use of your Second Wind to push yourself toward success.");
-    // The app knows the check that just failed and how far short it fell: nothing is typed in.
-    const failed = (short: number) => ({ failed: { short, what: "the Strength (Athletics) check" } });
-    const made = used(s, "tactical-mind", {}, nowFor(s, failed(4)), falls(4));
-    expect(made.spent).toEqual([{ id: "second-wind", by: 1 }]);
-    expect(made.line).toBe("Sam Calloway thinks it through again (Tactical Mind), and the Strength (Athletics) check that failed succeeds after all.");
-    const missed = used(s, "tactical-mind", {}, nowFor(s, failed(5)), falls(4));
-    expect(missed.spent).toEqual([]);
-    expect(missed.line).toContain("still fails");
-    expect(refused(s, "tactical-mind", {}, nowFor(s, { ...failed(3), left: { "second-wind": 0, "action-surge": 1 } }))).toContain("none is left");
-    expect(refused(s, "tactical-mind", {})).toContain("the last thing they rolled was no such check");
-    expect(refused(who("fighter", 1), "tactical-mind", {})).toBe("That is not something their class and level give them.");
+    // It is no button among the features any more: the app offers it the moment an ability check of theirs
+    // fails, and only then (tests/unit/rulebook-mend.test.ts plays it in a story).
+    expect(refused(s, "tactical-mind", {})).toBe("That is not something their class and level give them.");
+    const left = leftOf(resourcesOf(s), { spent: {}, on: [] });
+    const ways = mendersOf({ key: "fighter", level: 2, sub: false }, left, undefined);
+    // A d10, for an ability check alone, and the Second Wind goes only when the check then succeeds.
+    expect(ways).toEqual([{ id: "tactical-mind", name: "Tactical Mind", kinds: ["check"], die: 10, spent: { id: "second-wind", by: 1 }, ifMade: true }]);
+    expect(mendLabel(ways[0]!)).toBe("Tactical Mind: add 1d10");
+    // With no Second Wind left there is nothing to offer, and neither at level 1.
+    expect(mendersOf({ key: "fighter", level: 2, sub: false }, { ...left, "second-wind": 0 }, undefined)).toEqual([]);
+    expect(mendersOf({ key: "fighter", level: 1, sub: false }, left, undefined)).toEqual([]);
   });
 
   it("Rage is switched on and off, and not twice", () => {
@@ -490,10 +492,12 @@ describe("using a feature", () => {
     expect(given.spent).toEqual([{ id: "bardic-inspiration", by: 1 }]);
     expect(given.line).toContain("Ruth Vane");
     expect(refused(s, "bardic-inspiration", { target: 1 })).toContain("other than themself");
-    const rolled = used(s, "inspiration-die", {}, nowFor(s), falls(7));
-    expect(rolled.spent).toEqual([]);
-    expect(rolled.sides).toBe(8);
-    expect(rolled.total).toBe(7);
+    // Whoever was given it holds a d8 at level 5, and the app offers it when a roll of theirs fails.
+    expect(given.inspires).toEqual({ personId: 2, who: "Ruth Vane", sides: 8 });
+    expect(refused(s, "inspiration-die", {})).toBe("That is not something their class and level give them.");
+    // "A creature can have only one Bardic Inspiration die at a time."
+    const holding = people.map((p) => (p.personId === 2 ? { ...p, die: 6 } : p));
+    expect(refused(s, "bardic-inspiration", { target: 2 }, nowFor(s, { people: holding }))).toBe("Ruth Vane holds a Bardic Inspiration die already, and a creature can have only one at a time.");
     expect(used(s, "cutting-words", {}, nowFor(s), falls(3)).spent).toEqual([{ id: "bardic-inspiration", by: 1 }]);
     // Font of Inspiration: a spell slot for a use, only when one is spent.
     const slots = [{ level: 1, left: 1, of: 4, pact: false }];

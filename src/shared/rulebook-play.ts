@@ -10,10 +10,13 @@ import type { ConditionCard } from "./rules.ts";
 import type { Ability } from "./rulebook.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { FightState, Side } from "./rulebook-fight.ts";
+import type { InspireView } from "./rulebook-inspire.ts";
+import type { DieHeld, MendOffer } from "./rulebook-mend.ts";
 import type { FightCall } from "./rulebook-call.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
 import type { Challenge } from "./rulebook-encounter.ts";
 import type { Character, ExperienceView, OwnSpecies } from "./rulebook-levels.ts";
+import type { OwnSubclass } from "./rulebook-subclass.ts";
 import { hasFeature, withLuck, type FeatureId } from "./rulebook-features.ts";
 import type { GoodsOffer, GoodsView } from "./rulebook-goods.ts";
 import { primalFits, primalWhy } from "./rulebook-rage.ts";
@@ -181,6 +184,11 @@ export function toolFrom(text: string): ToolId | undefined {
 
 // ---- a sheet -----------------------------------------------------------------------
 
+export type CreatureSize = "tiny" | "small" | "medium" | "large" | "huge" | "gargantuan";
+export const CREATURE_SIZES: readonly CreatureSize[] = ["tiny", "small", "medium", "large", "huge", "gargantuan"];
+/** Whether someone is Large or smaller. Someone whose sheet does not say how big they are is taken to be. */
+export const largeOrSmaller = (sheet: Pick<Sheet, "size">): boolean => sheet.size !== "huge" && sheet.size !== "gargantuan";
+
 /** What the rules need to know about one person. Light keeps no class, level or hit points. */
 export interface Sheet {
   /** playing-the-game/the-six-abilities/ability-scores: from 1 to 30. */
@@ -235,6 +243,11 @@ export interface Sheet {
    * (src/shared/rulebook-encounter.ts). Left out of a character's sheet.
    */
   challenge?: Challenge;
+  /**
+   * How big they are, when the sheet was taken from a stat block: a few things
+   * work only on somebody "Large or smaller". Left out when nothing says it.
+   */
+  size?: CreatureSize;
   /**
    * What the sheet was made from by the rule book's steps: class, level,
    * background, species and each choice, kept so that they can go up a level
@@ -553,6 +566,8 @@ export interface CheckPlan {
   extra: number;
   /** Reliable Talent: the lowest the d20 counts as. 0 for no floor. */
   floor: number;
+  /** What gives it. */
+  floorName?: string;
   /** Indomitable Might: the lowest the total counts as. 0 for none. */
   least: number;
   /** Luck: a 1 on the d20 is rolled again. */
@@ -588,12 +603,12 @@ export function planCheckBest(sheet: Sheet, conditionNames: readonly string[], i
 
 /**
  * The last thing someone rolled, when that was an ability check that failed
- * with a die thrown: how far short of its DC it fell. What a Fighter's
- * Tactical Mind answers: "When you fail an ability check, you can expend a
- * use of your Second Wind to push yourself toward success"
- * (classes/fighter/fighter-class-features/level-2-tactical-mind). A saving
- * throw is no ability check, and a check that failed without a roll has no
- * die to add to.
+ * with a die thrown: how far short of its DC it fell. What a feature of a
+ * world's own subclass answers when it adds to a check that failed
+ * (src/shared/rulebook-subplay.ts). A saving throw is no ability check, and
+ * a check that failed without a roll has no die to add to. A Fighter's
+ * Tactical Mind no longer reads it: the app offers that at the roll itself
+ * (src/shared/rulebook-mend.ts).
  */
 export function failedCheck(
   lines: readonly ({ total: number; check?: CheckRoll; attack?: { personId: number }; cast?: { personId: number }; use?: { personId: number } } | null)[],
@@ -610,6 +625,15 @@ export const INCAPACITATING: ReadonlySet<string> = new Set(["incapacitated", "pa
 
 export function incapacitated(conditionNames: readonly string[]): boolean {
   return conditionNames.some((name) => INCAPACITATING.has(bookCondition(name)?.key ?? ""));
+}
+
+/** What helps a roll besides the sheet and the conditions, each with why. */
+export interface RollLean {
+  better: string[];
+  worse: string[];
+  extra: { amount: number; why: string }[];
+  /** A lower number on the die counts as this. */
+  floor?: { at: number; name: string };
 }
 
 /**
@@ -639,6 +663,8 @@ export function planCheck(
     large?: boolean;
     /** The world is played Light, which keeps nothing of what is worn: armour changes no roll there. */
     unworn?: boolean;
+    /** What else helps the roll now. */
+    lean?: RollLean;
   },
 ): CheckPlan {
   const because: string[] = [];
@@ -697,6 +723,7 @@ export function planCheck(
   let jack = false;
   let extra = 0;
   let floor = 0;
+  let floorName = "Reliable Talent";
   let least = 0;
   if (input.kind === "check") {
     // "any ability check you make that uses a skill proficiency you lack and that doesn't otherwise use your Proficiency Bonus"
@@ -758,6 +785,20 @@ export function planCheck(
     better = true;
     because.push("Large Form: Advantage on a Strength check.");
   }
+  if (input.lean) {
+    if (input.lean.better.length > 0) better = true;
+    if (input.lean.worse.length > 0) worse = true;
+    because.push(...input.lean.better, ...input.lean.worse);
+    for (const e of input.lean.extra) {
+      extra += e.amount;
+      because.push(e.why);
+    }
+    if (input.lean.floor && input.lean.floor.at > floor) {
+      floor = input.lean.floor.at;
+      floorName = input.lean.floor.name;
+      because.push(`${floorName}: a ${floor - 1} or lower on the die counts as ${floor}.`);
+    }
+  }
   // "If your total for a Strength check or Strength saving throw is less than your Strength score"
   if (has("indomitable-might") && input.ability === "str") {
     least = sheet.scores.str;
@@ -769,7 +810,7 @@ export function planCheck(
   const mode: RollMode = better && worse ? "normal" : better ? "advantage" : worse ? "disadvantage" : "normal";
   if (better && worse) because.push("Advantage and Disadvantage cancel: one die.");
   if (fails) because.push(fails);
-  return { modifier, proficiency, expert, byTool: withTool && !inSkill, penalty, mode, fails, because, jack, extra, floor, least, lucky: has("luck") };
+  return { modifier, proficiency, expert, byTool: withTool && !inSkill, penalty, mode, fails, because, jack, extra, floor, ...(floor > 0 ? { floorName } : {}), least, lucky: has("luck") };
 }
 
 /**
@@ -787,7 +828,7 @@ export function throwCheck(plan: CheckPlan, dc: number, d20: () => number): { di
   const dice = plan.mode === "normal" ? [die()] : [die(), die()];
   let used = plan.mode === "advantage" ? Math.max(...dice) : plan.mode === "disadvantage" ? Math.min(...dice) : dice[0]!;
   if (plan.floor > 0 && used < plan.floor) {
-    notes.push(`Reliable Talent: the ${used} on the die counts as ${plan.floor}.`);
+    notes.push(`${plan.floorName ?? "Reliable Talent"}: the ${used} on the die counts as ${plan.floor}.`);
     used = plan.floor;
   }
   let total = used + plan.modifier + plan.proficiency + plan.extra - plan.penalty;
@@ -920,6 +961,12 @@ export interface RulebookPlay {
   /** The player's own character's level and Experience Points, and what could be added to them now. */
   experience?: ExperienceView;
   /** In a world played the Full way: the class features of those in the scene, with what each has left and what can be used. Left out when nobody has any. */
+  /** Whose Heroic Inspiration could throw a die of the last line again. */
+  inspire?: InspireView[];
+  /** Who could mend a roll of theirs on the last line that failed, and with what: a Bardic Inspiration die, Indomitable (rulebook-mend.ts). */
+  mend?: MendOffer[];
+  /** The Bardic Inspiration dice held now. */
+  bardic?: DieHeld[];
   uses?: UsesView[];
   /** In a fight: the hit that just landed on someone of the player's side, and the Reactions that can answer it before anything else happens. Left out when there is none. */
   answer?: AnswerOffer;
@@ -931,4 +978,6 @@ export interface RulebookWorldView {
   sheets: Record<number, Sheet>;
   /** The species this world made for itself, beside the rule book's. */
   species: OwnSpecies[];
+  /** The subclasses it has beside the one the rule book prints for each class. */
+  subclasses: OwnSubclass[];
 }

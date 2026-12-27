@@ -118,6 +118,9 @@ test("a Paladin is given their class on their own page, makes the class's choice
   await expect(spells.locator('[data-maker-spell="Shield of Faith"]')).toHaveCount(0);
   for (const name of ["Bless", "Command", "Cure Wounds", "Heroism"]) await spells.locator(`[data-maker-spell="${name}"]`).check();
   await expect(spells.locator('[data-maker-spell="Detect Magic"]')).toBeDisabled();
+  // What a Human chooses: their size and an Origin feat.
+  await maker.locator('[data-pick="size"] [data-pick-option="medium"] input').check();
+  await maker.locator('[data-pick="feat"] [data-pick-option="alert"] input').check();
   await expect(maker.locator("[data-maker-open]")).toHaveCount(0);
 
   // Onto the sheet and saved: the choices are kept with the character.

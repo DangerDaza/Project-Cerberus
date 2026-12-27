@@ -1,0 +1,69 @@
+// The last blow someone took, for whatever answers one at once: a Stone or a
+// Storm Goliath's Reaction (character-origins/character-species/species-descriptions/goliath).
+//
+// "When you take damage, you can take a Reaction": so it has to be the last
+// thing that happened to them, and the story must not have moved on since. In a
+// fight a blow can still be answered through the turn of theirs that follows
+// it, because the app passes the turn before a player has had the chance.
+
+import { GIANT } from "../../shared/rulebook-classes.ts";
+import type { BookEvent, Stood } from "../../shared/rulebook-full.ts";
+import { SPELL_ANSWER } from "../../shared/rulebook-subplay.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import { parseJson, type WorldDb } from "../db/worlddb.ts";
+
+export interface Blow {
+  /** Who dealt it, or null when nothing says: damage typed in by hand. */
+  by: number | null;
+  /** Hand to hand or from a distance, when it was an attack roll. */
+  how?: "melee" | "ranged";
+  /** The attack roll it came of: the dice, and what it came to against what. */
+  roll?: { by: number; mode: string; dice: number[]; used: number; total: number; ac: number };
+  event: Extract<BookEvent, { type: "damage" }>;
+  stood: Stood;
+  /** Their own turn has begun since. */
+  late: boolean;
+}
+
+const rollOf = (by: number, a: { mode: string; dice: number[]; bonus: number; penalty: number; ac: number }): NonNullable<Blow["roll"]> => {
+  const used = a.mode === "advantage" ? Math.max(...a.dice) : a.mode === "disadvantage" ? Math.min(...a.dice) : (a.dice[0] ?? 0);
+  return { by, mode: a.mode, dice: a.dice, used, total: used + a.bonus - a.penalty, ac: a.ac };
+};
+
+/** Every change to anyone's Hit Points a line holds, in order, with who caused it. */
+function changesOf(d: DiceRoll): { by: number | null; how?: "melee" | "ranged"; roll?: Blow["roll"]; book: BookEvent; stood?: Stood }[] {
+  const out: ReturnType<typeof changesOf> = [];
+  for (const r of d.cast?.results ?? []) if (r.book) out.push({ by: d.cast!.personId, ...(r.attack ? { how: r.attack.how, roll: rollOf(d.cast!.personId, r.attack) } : {}), book: r.book, ...(r.stood ? { stood: r.stood } : {}) });
+  for (const r of d.rest?.results ?? []) if (r.book) out.push({ by: null, book: r.book });
+  for (const r of d.use?.results ?? []) out.push({ by: d.use!.personId, book: r.book, stood: r.stood });
+  // The Death Saving Throw that comes with a turn is no answer to the blow, and the app rolls it before anyone could give one.
+  if (d.book && !(d.fight && d.book.type === "death-save")) out.push({ by: d.attack?.personId ?? d.cast?.personId ?? null, ...(d.attack ? { how: d.attack.how, ...(d.attack.hit ? { roll: rollOf(d.attack.personId, d.attack) } : {}) } : {}), book: d.book, ...(d.stood ? { stood: d.stood } : {}) });
+  return out;
+}
+
+/** The blow someone can still answer now, or null. */
+export function blowOn(world: WorldDb, storyId: number, personId: number): Blow | null {
+  let blow: Blow | null = null;
+  for (const m of world.listMessages(storyId)) {
+    const d = m.kind === "dice" ? parseJson<DiceRoll>(m.data) : null;
+    if (!d) {
+      blow = null;
+      continue;
+    }
+    // One Reaction for one blow, whether it was enough or not.
+    if (d.use?.personId === personId && d.use.spent.some((s) => s.id === GIANT && s.by > 0)) blow = null;
+    if (d.own?.some((o) => o.personId === personId && o.done.some((x) => x.id === SPELL_ANSWER))) blow = null;
+    if (d.use?.answered && (d.use.answeredFor ?? d.use.personId) === personId) blow = null;
+    for (const c of changesOf(d)) {
+      if (c.book.personId !== personId) continue;
+      blow = c.book.type === "damage" && c.book.taken > 0 && c.stood?.before.state === "up" ? { by: c.by, ...(c.how ? { how: c.how } : {}), ...(c.roll ? { roll: c.roll } : {}), event: c.book, stood: c.stood, late: false } : null;
+    }
+    const f = d.fight;
+    if (blow && (f?.type === "turn" || (f?.type === "leave" && f.next !== ""))) {
+      if (blow.late) blow = null;
+      else if (f.turn === personId) blow = { ...blow, late: true };
+    }
+    if (f?.type === "end") blow = null;
+  }
+  return blow;
+}

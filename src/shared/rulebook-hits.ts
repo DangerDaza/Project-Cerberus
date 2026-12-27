@@ -153,12 +153,22 @@ export const ONCE_A_TURN: Readonly<Record<string, string>> = {
 export const RECKLESS = "reckless-attack";
 /** Why an attack roll against someone who attacked recklessly has Advantage: a weapon's, a fist's or a spell's. */
 export const wildAgainst = (name: string): string => `Reckless Attack: attack rolls against ${name} have Advantage until their next turn begins.`;
+export const SPARED = "own-spared";
+/** Before the id of something that was switched on this turn. */
+export const BEGUN = "own-begun-";
+/** Before the id of something of the class itself that was pressed this turn. */
+export const DID = "own-did-";
+/** After the id of a use that made a blow miss. */
+export const TURNED = "-turned";
 export const RAGE_DAMAGE = "rage-damage";
 
 /** A line of the story, as far as this reads it. */
 export interface HitLine {
   fight?: FightEvent;
   attack?: Pick<AttackRoll, "personId"> & { extras?: readonly string[]; feats?: readonly string[] };
+  own?: readonly { personId: number; spared?: true; done?: readonly { id: string }[] }[];
+  cast?: { personId: number; spell: string; how: string; slot?: number };
+  use?: { personId: number; action?: string; on?: string; spared?: true; turned?: true; what?: string; saves?: readonly { success: boolean }[] };
 }
 
 export interface HitsNow {
@@ -166,6 +176,8 @@ export interface HitsNow {
   fighting: boolean;
   /** What someone has used since the turn that is on began. */
   used: (personId: number) => readonly string[];
+  /** The spells someone has cast since then. */
+  casts: (personId: number) => readonly { spell: string; slot: boolean; level: number }[];
   /** Who attacked recklessly, until their own next turn begins. */
   reckless: ReadonlySet<number>;
 }
@@ -175,6 +187,7 @@ export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow
   let fighting = false;
   const used = new Map<number, string[]>();
   const reckless = new Set<number>();
+  const casts = new Map<number, { spell: string; slot: boolean; level: number }[]>();
   for (const line of lines) {
     const f = line?.fight;
     if (f?.type === "start") {
@@ -190,15 +203,33 @@ export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow
       used.clear();
       reckless.delete(f.turn);
     }
+    if (f && f.type !== "join" && f.type !== "side" && !(f.type === "leave" && f.next === "" && !f.over)) casts.clear();
+    if (fighting && line?.cast && line.cast.how !== "again") casts.set(line.cast.personId, [...(casts.get(line.cast.personId) ?? []), { spell: line.cast.spell, slot: line.cast.how === "slot" || line.cast.how === "pact", level: line.cast.slot ?? 0 }]);
     // Whoever is out of the fight is nobody's easier mark any more.
     if (f?.type === "leave") reckless.delete(f.personId);
+    // The free die a subclass of the world's own gives once a turn, whatever it was rolled for.
+    const frees = [...(line?.own ?? []), ...(line?.use ? [line.use] : [])].filter((x) => x.spared).map((x) => x.personId);
+    if (fighting) for (const free of frees) used.set(free, [...(used.get(free) ?? []), SPARED]);
+    // What such a subclass added to a spell by itself: some of it is once a turn.
+    if (fighting && line?.cast) for (const o of line.own ?? []) used.set(o.personId, [...(used.get(o.personId) ?? []), ...(o.done ?? []).map((d) => d.id)]);
+    // What of such a subclass was pressed: some of it is once a turn.
+    const pressed = line?.use;
+    if (fighting && pressed?.action?.startsWith("own-")) used.set(pressed.personId, [...(used.get(pressed.personId) ?? []), pressed.action]);
+    else if (fighting && pressed?.action) used.set(pressed.personId, [...(used.get(pressed.personId) ?? []), `${DID}${pressed.action}`]);
+    if (fighting && pressed?.action && pressed.turned) used.set(pressed.personId, [...used.get(pressed.personId)!, `${pressed.action}${TURNED}`]);
+    // Which of several it was, and whether somebody failed the saving throw it asked for.
+    if (fighting && pressed?.action && pressed.what && !pressed.action.startsWith("own-")) {
+      const which = `${DID}${pressed.action}-${pressed.what.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+      used.set(pressed.personId, [...used.get(pressed.personId)!, which, ...(pressed.saves?.some((x) => !x.success) ? [`${which}-failed`] : [])]);
+    }
+    if (fighting && pressed?.on) used.set(pressed.personId, [...(used.get(pressed.personId) ?? []), `${BEGUN}${pressed.on}`]);
     const a = line?.attack;
     if (!a || !fighting) continue;
     const mine = [...(a.extras ?? []), ...(a.feats ?? [])];
     if (mine.length > 0) used.set(a.personId, [...(used.get(a.personId) ?? []), ...mine]);
     if (a.extras?.includes(RECKLESS)) reckless.add(a.personId);
   }
-  return { fighting, used: (personId) => used.get(personId) ?? [], reckless };
+  return { fighting, used: (personId) => used.get(personId) ?? [], casts: (personId) => casts.get(personId) ?? [], reckless };
 }
 
 export interface TickScene {

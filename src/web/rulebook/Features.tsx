@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { countWords, type ActionView, type Ask, type UseRequest, type UsesView } from "../../shared/rulebook-classes.ts";
 import { eventNumbers } from "../../shared/rulebook-full.ts";
+import { heldWords } from "../../shared/rulebook-mend.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import { heldNumbers } from "../../shared/rulebook-spells.ts";
 import { withoutDice } from "../../shared/rulebook-short.ts";
@@ -116,7 +117,7 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
     const set = (patch: Partial<Answers>): void => setAnswers({ ...v, ...patch });
     if (ask.kind === "target") {
       // Left as it is, it is the one who uses it, where that is allowed.
-      const options = ask.others ? scene.filter((p) => p.personId !== who?.personId) : [];
+      const options = ask.others ? scene.filter((p) => p.personId !== who?.personId && (!ask.only || ask.only.includes(p.personId))) : [];
       return (
         <Field label={ask.label} key={i}>
           <select value={v.target} onChange={(e) => set({ target: e.target.value })} data-use-target>
@@ -252,6 +253,11 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
         </b>
         {who.on.length > 0 && <span data-use-on> On now: {who.on.map((o) => (o.note ? `${o.name} (${o.note})` : o.name)).join(", ")}.</span>}
       </p>
+      {(book.bardic ?? []).map((d) => (
+        <p key={d.personId} className="fine" data-bardic-held={d.who}>
+          {d.who} holds a Bardic Inspiration die. {heldWords(d)} The app offers it then.
+        </p>
+      ))}
       {who.counted.length > 0 && (
         <p className="field-label use-head" data-use-head="left">
           What is left: counted by the app, and nothing here is pressed.

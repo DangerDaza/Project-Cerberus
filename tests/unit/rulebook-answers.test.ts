@@ -11,6 +11,8 @@ import { missing, turnsLeft } from "../../src/shared/rulebook-turn.ts";
 import type { ConditionInput } from "../../src/shared/rules.ts";
 import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
 import { answerHit, answersNow } from "../../src/server/rulebook/answer.ts";
+import { inspired } from "../../src/server/rulebook/dice.ts";
+import { inspireView, throwAgain } from "../../src/server/rulebook/inspire.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
 import { castSpell, castingView } from "../../src/server/rulebook/cast.ts";
 import { fightDo, fightNow, linesToTakeBack } from "../../src/server/rulebook/fight.ts";
@@ -448,6 +450,44 @@ describe("in a fight", () => {
     expect(fightNow(t.world, storyId)!.turn).toBe(sam());
     expect(offer(storyId)).toBeUndefined();
     expect(refusal(() => answer(storyId, "shield", sam()))).toBe("There is no hit to answer. A Reaction to a hit is taken at once, before anything else happens.");
+  });
+
+  it("a die thrown again with Heroic Inspiration stays thrown again, and spent, when the hit is then answered", async () => {
+    const human = { ...cls("wizard", 5), species: "species:human" };
+    setSheet(t.world, sam(), { scores: plain, proficiency: 3, vitals: vitals(30, 12, 9), attacks: [fists], casting: wizard, character: human } as never);
+    setSheet(t.world, walter(), { scores: plain, vitals: vitals(40, 12, 1), attacks: [fists] } as never);
+    const storyId = await brawl();
+    // Sam holds Bless, so a hit asks them for a saving throw of their own, in the attack's line.
+    castSpell(t.world, storyId, { personId: sam(), spell: "Bless", targets: [sam()] }, { writing: false });
+    next(storyId);
+    play(storyId);
+    expect(offer(storyId)!.answers.map((x) => x.id)).toEqual(["shield"]);
+    expect(last(storyId).held).toMatchObject({ kept: true });
+    expect(inspired(t.world, storyId, sam())).toBe(true);
+    const [mine] = inspireView(t.world, storyId);
+    const d20 = mine!.dice.find((d) => d.sides === 20)!;
+    expect(d20.n).toBe(10);
+
+    // Thrown again, their saving throw fails. The attack roll is the one that was seen, and the hit still waits.
+    bookDice.d20 = () => 3;
+    throwAgain(t.world, storyId, { messageId: mine!.messageId, at: d20.at }, { writing: false });
+    expect(last(storyId)).toMatchObject({ total: 15, attack: { hit: true }, held: { kept: false }, inspired: { personId: sam(), was: 10, now: 3 } });
+    // The line made again keeps every die it was made of, the attacker's first, though none of them was thrown now but one.
+    expect(last(storyId).again!.drawn[0]).toEqual([20, 10]);
+    expect(last(storyId).again!.drawn).toContainEqual([20, 3]);
+    expect(inspired(t.world, storyId, sam())).toBe(false);
+    expect(offer(storyId)!.answers.map((x) => x.id)).toEqual(["shield"]);
+
+    // Shield: the same attack roll against the higher Armor Class. A fresh die would be a 20 and hit regardless.
+    bookDice.d20 = () => 20;
+    const again = answer(storyId, "shield", sam());
+    expect(again).toMatchObject({ total: 15, answered: "Shield", attack: { hit: false }, inspired: { personId: sam(), was: 10, now: 3 } });
+    expect(hp(storyId, sam())).toBe(30);
+    // The Heroic Inspiration is still spent and still said, and nothing of an answered attack is thrown again.
+    expect(inspired(t.world, storyId, sam())).toBe(false);
+    expect(state(storyId).messages.filter((m) => m.kind === "dice").at(-1)!.text).toContain("Heroic Inspiration: Sam Calloway threw one die again, a 10 on the d20 that became a 3.");
+    expect(again.tape).toBeUndefined();
+    expect(inspireView(t.world, storyId)).toEqual([]);
   });
 
   it("an answer nobody has is refused, and one the book refuses after all leaves the hit as it was", async () => {

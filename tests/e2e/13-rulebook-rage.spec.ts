@@ -2,8 +2,9 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from "@
 import type { WorldDetail } from "../../src/shared/types.ts";
 import { composer, finished, json, openStory } from "./helpers.ts";
 
-// The rule book: a Rage lasts as long as the book has it, Tactical Mind knows
-// the check that just failed, and Primal Knowledge takes Strength by itself.
+// The rule book: a Rage lasts as long as the book has it, Tactical Mind is
+// offered at the check that just failed, and Primal Knowledge takes Strength
+// by itself.
 //
 // The test server's d20 always comes up 12 and every other die 3.
 
@@ -67,24 +68,27 @@ test("a Rage that nothing kept up takes the Bonus Action as the turn ends, and s
   await expect(kept).toContainText("their Bonus Action went on it");
 });
 
-test("Tactical Mind asks for no number: it answers the check that just failed", async ({ page, request }) => {
+test("Tactical Mind is offered the moment a check fails, and the check itself is made again with the die", async ({ page, request }) => {
   const { worldId, storyId, sam } = await ready(page, request, "fighter", 2);
+  // It is no button among the features, and nothing is offered while no check has failed.
   await page.getByRole("button", { name: "Features", exact: true }).click();
   const before = page.getByRole("group", { name: "Class features" });
-  await expect(before.locator('[data-action="tactical-mind"]')).toContainText("It answers an ability check of theirs that has just failed");
+  await expect(before.locator("[data-action]").first()).toBeVisible();
+  await expect(before.locator('[data-action="tactical-mind"]')).toHaveCount(0);
+  await before.getByRole("button", { name: "Close" }).first().click();
+  await expect(page.locator("[data-mend]")).toHaveCount(0);
   // A 12 on the die and Strength 3 is 15: two short of 17.
   await json(await request.post(`/api/worlds/${worldId}/stories/${storyId}/check`, { data: { personId: sam, kind: "check", ability: "str", skill: "athletics", dc: 17 } }));
   await page.reload();
   await finished(page);
-  await page.getByRole("button", { name: "Features", exact: true }).click();
-  const uses = page.getByRole("group", { name: "Class features" });
-  await uses.locator('[data-action="tactical-mind"] .use-name').click();
-  await expect(uses.locator("[data-use-says]")).toBeVisible();
-  await expect(uses.locator("[data-use-amount]")).toHaveCount(0);
-  await uses.locator("[data-use-go]").click();
-  const line = bookLines(page).last();
-  await expect(line).toContainText("Sam Calloway thinks it through again (Tactical Mind), and the Strength (Athletics) check that failed succeeds after all.");
-  await expect(line).toContainText("1d10: 3, and the check was 2 short. It succeeds, and a use of Second Wind is spent.");
+  const strip = page.locator("[data-mend]");
+  await expect(strip).toContainText("Sam Calloway's Strength (Athletics) check failed by 2.");
+  await strip.getByRole("button", { name: "Tactical Mind: add 1d10" }).click();
+  await expect(strip).toHaveCount(0);
+  const line = page.locator(".check-line").last();
+  await expect(line.locator("[data-check-result]")).toHaveText("Succeeded.");
+  await expect(line).toContainText("total 18");
+  await expect(line.locator("[data-mended]")).toHaveText("Tactical Mind: Sam Calloway adds a 3 (1d10) to the Strength (Athletics) check, and it succeeds after all.");
 });
 
 test("a raging Barbarian's Stealth check is made with Strength, and the panel says so before the roll", async ({ page, request }) => {

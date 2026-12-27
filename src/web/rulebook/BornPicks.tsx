@@ -1,0 +1,85 @@
+// What a species lets its people choose: a giant's gift, a dragon, a lineage or
+// a legacy, a Human's Origin feat. Asked in the steps that make a character,
+// and on the sheet of one who is made already, where it can be chosen or
+// changed at any time. The questions are in src/shared/rulebook-born.ts.
+
+import { useEffect, useMemo, useState } from "react";
+import { bornAnswer, bornAsks, bornOpen, bornWith, type Born, type BornAsk, type BornBook } from "../../shared/rulebook-born.ts";
+import { SKILLS, TOOLS } from "../../shared/rulebook-play.ts";
+import type { SpellEntry } from "../../shared/rulebook.ts";
+import { api, messageOf } from "../api.ts";
+import { Notice } from "../ui.tsx";
+import { ClassPicks } from "./ClassPicks.tsx";
+
+const TRADES: BornBook["trades"] = [...SKILLS, ...TOOLS].map((t) => ({ id: t.id, name: t.name }));
+
+interface Props {
+  /** Which of the book's species counts for them. */
+  kin: string | undefined;
+  background: string | null;
+  /** The skills and tools they have without this. */
+  has: readonly string[];
+  born: Born | undefined;
+  onChange: (born: Born | undefined) => void;
+}
+
+/** The questions of a species, and what is asked of them with the answers so far. */
+export function bornQuestions({ kin, background, has, born }: Omit<Props, "onChange">, spells: readonly SpellEntry[]): BornAsk[] {
+  return bornAsks(kin, born, { spells, trades: TRADES, has, background });
+}
+
+export function BornPicks({ spells, onChange, ...props }: Props & { spells: readonly SpellEntry[] }) {
+  const { born } = props;
+  const asks = bornQuestions(props, spells);
+  return (
+    <ClassPicks
+      picks={asks.map((a) => ({ id: a.id, feature: a.label, says: a.hint ?? "", count: a.count, options: a.options }))}
+      answers={Object.fromEntries(asks.map((a) => [a.id, bornAnswer(born, a.id)]))}
+      onChange={(next) => {
+        // One question is answered at a time, and an answer can take another question's answers away with it.
+        const changed = asks.find((a) => (next[a.id] ?? []).join("\n") !== bornAnswer(born, a.id).join("\n"));
+        if (changed) onChange(bornWith(born, changed, next[changed.id] ?? []));
+      }}
+    />
+  );
+}
+
+/** The same on the sheet of someone who is made already: folded once everything is chosen. */
+export function BornOnSheet({ name, ...props }: Props & { name: string }) {
+  const [spells, setSpells] = useState<SpellEntry[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const asks = useMemo(() => bornQuestions(props, spells ?? []), [props, spells]);
+  const wanted = asks.some((a) => a.id === "cantrip" || a.id === "spells");
+  useEffect(() => {
+    if (!wanted || spells) return;
+    let gone = false;
+    api
+      .rulebookEntries("spell")
+      .then((list) => {
+        if (!gone) setSpells(list.filter((e): e is SpellEntry => e.kind === "spell"));
+      })
+      .catch((err: unknown) => {
+        if (!gone) setError(messageOf(err));
+      });
+    return () => {
+      gone = true;
+    };
+  }, [wanted, spells]);
+  // Open while something waits to be chosen when the sheet opens, and then as the player leaves it.
+  const [open, setOpen] = useState(() => bornOpen(asks, props.born).length > 0);
+  if (asks.length === 0) return null;
+  const still = bornOpen(asks, props.born);
+  const chosen = asks.flatMap((a) => a.options.filter((o) => bornAnswer(props.born, a.id).includes(o.id)).map((o) => o.name));
+  return (
+    <details className="sheet-gives sheet-born" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-sheet-born>
+      <summary>
+        <span className="field-label">What being {/^[aeiou]/i.test(name) ? "an" : "a"} {name} lets them choose</span>
+        <span className="fine" data-born-sum>
+          {still.length > 0 ? `Still to choose: ${still.join(", ")}` : chosen.join(", ")}
+        </span>
+      </summary>
+      {error && <Notice>{error}</Notice>}
+      {wanted && !spells && !error ? <p className="muted">Opening the rule book...</p> : <BornPicks {...props} spells={spells ?? []} />}
+    </details>
+  );
+}

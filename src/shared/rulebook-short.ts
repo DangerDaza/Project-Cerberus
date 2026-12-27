@@ -7,7 +7,8 @@
 import type { AttackRoll } from "./rulebook-attack.ts";
 import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
 import type { Given } from "./rulebook-lasting.ts";
-import { signed } from "./rulebook-play.ts";
+import { ABILITY_NAME, signed } from "./rulebook-play.ts";
+import type { Ability } from "./rulebook.ts";
 import type { CastResult } from "./rulebook-spells.ts";
 
 /** How someone stands after it: "is badly hurt", "goes down", "dies". */
@@ -29,7 +30,7 @@ export function didWords(e: BookEvent): string {
 /** What lasts on somebody, in a word or two: for their card in a fight, and for the short line that left it. */
 export function givenShort(g: Given): string {
   if (g.what === "ac") return `Armor Class ${signed(g.amount ?? 0)}`;
-  if (g.what === "speed") return `Speed ${signed(g.amount ?? 0)}`;
+  if (g.what === "speed") return (g.amount ?? 0) <= -200 ? "cannot move" : `Speed ${signed(g.amount ?? 0)}`;
   const words: Partial<Record<Given["what"], string>> = {
     goaded: "goaded",
     open: "open to the next blow",
@@ -44,6 +45,15 @@ export function givenShort(g: Given): string {
     baned: "baned, -1d4",
     lit: "outlined, easier to hit",
     blurred: "blurred, harder to hit",
+    bold: "better at attacks",
+    steeled: "better at saves",
+    exposed: "open to every attack",
+    sworn: "sworn against",
+    cursed: "next save against a spell worse",
+    awed: "worse against one enemy",
+    foretold: `next die is a ${g.amount}`,
+    evened: "next roll plain",
+    jinxed: `worse ${ABILITY_NAME[g.ability as Ability] ?? ""} saves`,
   };
   return words[g.what] ?? g.what;
 }

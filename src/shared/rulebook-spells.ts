@@ -11,6 +11,7 @@
 // Every table and number below is held against the book's data by the unit
 // tests, section by section.
 
+import type { Cost } from "./rulebook-turn.ts";
 import type { Ability, RuleStatBlock, SpellEntry } from "./rulebook.ts";
 import type { DamagePart, DamageRolled } from "./rulebook-attack.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
@@ -154,6 +155,14 @@ export interface SheetSpell {
    * expending a spell slot"). Left out for none.
    */
   free?: number;
+  /**
+   * The ability this one is cast with, when it is not the class's: a spell a
+   * species or a feat gives. `born`: it comes from there alone, and is no
+   * spell of their class. Both are worked out when a sheet is played
+   * (rulebook-played.ts) and never kept.
+   */
+  ability?: Ability;
+  born?: true;
 }
 
 export const SPELLS_MOST = 60;
@@ -749,6 +758,12 @@ export interface CastRequest {
   disadvantage?: boolean;
   /** An Evoker's Overchannel: every damage die counts as its highest number, and from the second time before a Long Rest it hurts them. */
   overchannel?: boolean;
+  /** A Goliath's Fire's Burn, Frost's Chill or Hill's Tumble goes with a spell attack of theirs that hits. */
+  gift?: boolean;
+  /** Cast for something counted in place of a spell slot, as a subclass of the world's own lets them. */
+  points?: boolean;
+  /** Its damage is of the other type a subclass of the world's own lets it be. */
+  turned?: boolean;
   /** Not a casting: they stop concentrating. */
   stop?: boolean;
 }
@@ -778,7 +793,7 @@ export function castRollLine(c: Pick<CastRoll, "who" | "spell">, r: CastResult):
   }
   if (r.save) {
     const s = r.save;
-    if (s.dice.length === 0) return `Saving throw for ${r.target}, ${ABILITY_NAME[s.ability]}, against ${c.spell}: failed without a roll.`;
+    if (s.dice.length === 0) return `Saving throw for ${r.target}, ${ABILITY_NAME[s.ability]}, against ${c.spell}: ${s.success ? "succeeded" : "failed"} without a roll.`;
     const used = usedOf(s);
     const net = s.bonus - s.penalty;
     return `Saving throw for ${r.target}, ${ABILITY_NAME[s.ability]}, against ${c.spell}: d20 rolled ${used}${twoOf(s)}${netWords(net)}, total ${used + net} against ${s.dc}. ${s.success ? "Succeeded" : "Failed"}.`;
@@ -943,6 +958,8 @@ export interface SpellView {
   free?: number;
   /** What the app rolls for it; null when it only casts it. */
   effect: SpellEffect | null;
+  /** The numbers of a spell that is not cast with the class's ability: one a species or a feat gives. Left out for the rest. */
+  own?: { ability: Ability; dc: number; bonus: number; modifier: number };
   /** What the app keeps of it on people while a fight is on, in words. Left out for a spell it keeps nothing of. */
   keeps?: string;
   /** The most creatures one casting is for at the spell's own level, where its words give a number. */
@@ -951,6 +968,10 @@ export interface SpellView {
   more?: boolean;
   /** It must be cast on somebody named: with nobody named it is not its caster's. */
   named?: boolean;
+  /** Another way a subclass of the world's own lets them cast it now, which the app takes by itself. `free`: it costs no spell slot. */
+  way?: { free: boolean; says: string; /** What it takes of the turn. Left out: what the spell always does. */ costs?: Cost[]; /** It answers what has just hurt them, whoever's turn it is. */ answers?: true };
+  /** What it can be cast for in place of a spell slot: how many, of what, and how many are left. */
+  points?: { cost: number; name: string; left: number };
 }
 
 /** One person's spellcasting in play. */
@@ -966,6 +987,8 @@ export interface CastingView {
   /** The spell they are concentrating on, or nothing. */
   holding: string;
   spells: SpellView[];
+  /** The type the damage of their spells can be instead, by a subclass of the world's own. */
+  turns?: string;
   /** An Evoker who may Overchannel: how often they have since a Long Rest. Left out for everyone else. */
   overchannel?: number;
 }

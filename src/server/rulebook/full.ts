@@ -5,6 +5,7 @@
 // read back from those lines in order (src/shared/rulebook-full.ts), so Undo
 // and a rewritten reply need nothing more than they already do.
 
+import { rollLean } from "./lean.ts";
 import {
   DAMAGE_HIGH,
   HP_ACTIONS,
@@ -31,8 +32,11 @@ import { UserError } from "../errors.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { holdCheck } from "./hold.ts";
 import { bookDice, bookPart, countedConditions, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
-import { isOn, usesNow, vitalsNow } from "./used.ts";
+import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
+import { d20For } from "./throw.ts";
+import { diceShape, ownCheck, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { ENDURE } from "../../shared/rulebook-classes.ts";
+import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 
 export function requireFull(world: WorldDb): void {
@@ -122,11 +126,12 @@ export function standingView(world: WorldDb, storyId: number): StandingView[] {
 export function rollDeathSave(world: WorldDb, storyId: number, person: { id: number; name: string }): Extract<BookEvent, { type: "death-save" }> {
   const features = sheetOf(world, person.id).features;
   let lucky = false;
+  const d20 = d20For(world, storyId, person.id, []);
   const die = (): number => {
-    const first = bookDice.d20();
+    const first = d20();
     if (first !== 1 || !hasFeature(features, "luck")) return first;
     lucky = true;
-    return bookDice.d20();
+    return d20();
   };
   // classes/fighter/fighter-subclass-champion/level-18-survivor, "Defy Death": "You have Advantage on Death Saving
   // Throws. Moreover, when you roll 18-20 on a Death Saving Throw, you gain the benefit of rolling a 20 on it."
@@ -148,7 +153,7 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
  * on them and a spell cast at them already do: a Strength or Dexterity saving
  * throw then fails without a roll.
  */
-export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; lifts?: (success: boolean) => Lift[]; gives?: (success: boolean) => Given[] }): DiceRoll {
+export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; settles?: boolean; lifts?: (success: boolean) => Lift[]; gives?: (success: boolean) => Given[] }): DiceRoll {
   const full = getSetting(world).mode === "full";
   return rollCheck(world, storyId, raw, {
     ...opts,
@@ -156,12 +161,29 @@ export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts
       ? {
           counting: (personId, names) => conditionsFor(names, standingIn(world, storyId, personId).standing),
           // A Barbarian's Rage: Advantage on Strength checks and Strength saving throws.
+          leaning: (input) => rollLean(world, storyId, input.personId, input),
           raging: (personId) => isOn(world, storyId, personId, "rage"),
           // A Goliath's Large Form: Advantage on Strength checks.
           large: (personId) => isOn(world, storyId, personId, "large-form"),
+          adding: (person, skill, id) => {
+            const add = addToRoll(world, storyId, person, { skill }, id);
+            if (!add) throw new UserError(`${person.name} has nothing like that to add to this roll.`, 409);
+            return add;
+          },
         }
       : {}),
   });
+}
+
+/** What a subclass of the world's own adds to a check with a skill or to Initiative, rolled and paid for. Null when it has nothing of the kind to give. */
+export function addToRoll(world: WorldDb, storyId: number, person: { id: number; name: string }, for_: { skill?: string; initiative?: boolean }, id: string): { extra: number; why: string; own: OwnDone } | null {
+  const now = purseNow(world, storyId, person.id);
+  const found = now && ownCheck(now.cls, now.purse, for_, id);
+  if (!found) return null;
+  const dice = Array.from({ length: found.dice.count }, () => dieOf(person.id, found.dice.sides));
+  const extra = dice.reduce((a, b) => a + b, 0) + found.dice.plus;
+  const why = `${found.name}: ${diceShape(found.dice)}, ${extra} more.`;
+  return { extra, why, own: { personId: person.id, who: person.name, spent: found.cost ? [found.cost] : [], ...(found.spared ? { spared: true as const } : {}), done: [{ id: found.id, name: found.name, says: why }] } };
 }
 
 // ---- changing Hit Points -------------------------------------------------------------
@@ -185,6 +207,7 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
   if (!scene || !person) throw new UserError("That person isn't in this world.", 404);
   if (!sceneIds(world, storyId).includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
 
+  beginRoll("hp", raw);
   // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
   const vitals = vitalsNow(world, storyId, person.id);
   const max = vitals.hpMax;
@@ -253,7 +276,7 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
   // Hurt, down or dead while concentrating on a spell: what becomes of it, in the same line.
   const held = holdCheck(world, storyId, person, event.type === "damage" ? event.taken : 0, after);
   const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: off > 0 ? -off : 0, total: rolled - off, book: event, stood, ...(held ? { held } : {}) };
-  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: `${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, data: roll });
+  writeRoll(world, { storyId, sceneId: scene.id, text: `${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, data: roll });
   return roll;
 }
 

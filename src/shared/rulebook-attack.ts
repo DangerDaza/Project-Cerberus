@@ -491,6 +491,8 @@ export interface AttackPlan {
 
 /** What else an attack's plan may be told: the attacker's always-on features, and whether it is a weapon or an Unarmed Strike. */
 export interface AttackExtras {
+  /** The feature of a subclass of the world's own by which no attack has Advantage against the target. */
+  plain?: string;
   features?: readonly string[];
   /** False for a spell's attack, which the Champion's features do not touch. */
   weapon?: boolean;
@@ -624,6 +626,11 @@ export function planAttack(attack: Attack, own: readonly string[], theirs: reado
     because.push("The target is Elusive: no attack has Advantage against them.");
   }
 
+  if (better && extras.plain) {
+    better = false;
+    because.push(`${extras.plain}: no attack has Advantage against the target.`);
+  }
+
   const cover = COVER_AC[input.cover];
   if (cover > 0) because.push(`${input.cover === "half" ? "Half" : "Three-quarters"} cover: ${cover} more Armor Class.`);
   const knockOut = input.knockOut && how === "melee";
@@ -749,12 +756,12 @@ export interface AttackRoll {
   rider: string;
   /** The weapon's mastery property, when it did something: Graze on a miss, the others on a hit. */
   mastery?: MasteryDone;
+  /** Why it was made outside what a turn holds: "An Opportunity Attack, as Sam leaves their reach." */
+  chance?: string;
   /** The class's ticks that counted in it, by id: what is once a turn is read back from here. */
   extras?: string[];
   /** The feats that changed its damage: "savage-attacker", "great-weapon-fighting". */
   feats?: string[];
-  /** Why it was made outside what a turn holds: "An Opportunity Attack, as Sam leaves their reach." */
-  chance?: string;
 }
 
 /** What an attack request looks like when it reaches the server. */
@@ -769,6 +776,8 @@ export interface AttackRequest extends Partial<AttackInput> {
   mastery?: string;
   /** A melee attack for a Reaction: an Opportunity Attack at an enemy who runs, or a Barbarian's Retaliation. */
   back?: boolean;
+  /** Whom a swing that carries on is for, when a tick of a subclass has one. */
+  secondId?: number;
 }
 
 const usedOf = (a: Pick<AttackRoll, "dice" | "mode">): number => (a.mode === "advantage" ? Math.max(...a.dice) : a.mode === "disadvantage" ? Math.min(...a.dice) : (a.dice[0] ?? 0));

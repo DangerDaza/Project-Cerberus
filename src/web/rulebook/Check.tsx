@@ -33,7 +33,11 @@ import {
   type SkillId,
   type ToolId,
 } from "../../shared/rulebook-play.ts";
+import { againWords } from "../../shared/rulebook-inspire.ts";
+import { mendWords } from "../../shared/rulebook-mend.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
+import { classStateOf } from "../../shared/rulebook-classes.ts";
+import { ownChecks, ownLeans, purseOf } from "../../shared/rulebook-subplay.ts";
 import type { Ability } from "../../shared/rulebook.ts";
 import type { DiceRoll, PlayState } from "../../shared/types.ts";
 import { href } from "../App.tsx";
@@ -49,7 +53,10 @@ export function useRulebook(): RulebookPlay | null {
 type Edge = "none" | "advantage" | "disadvantage";
 
 /** What is sent to roll: everything the form holds, or just the narrator's request and how the moment leans. */
-export type CheckRequest = Partial<CheckInput>;
+export type CheckRequest = Partial<CheckInput> & {
+  /** What of a subclass of the world's own is added to the roll, by its tick. */
+  adds?: string;
+};
 
 const sheetFor = (book: RulebookPlay, personId: number): Sheet => book.sheets[personId] ?? plainSheet();
 
@@ -81,7 +88,15 @@ function PlanWords({
   const standing = (book.standing ?? []).find((s) => s.personId === personId)?.standing;
   // What is switched on for them counts as the server counts it: a Rage, a Goliath's Large Form.
   const on = (book.uses ?? []).find((u) => u.personId === personId)?.on.map((o) => o.id) ?? [];
-  const { plan, ability } = planCheckBest(sheet, conditionsFor(book.counted[personId] ?? [], standing), { ...input, raging: on.includes("rage"), large: on.includes("large-form"), unworn: book.mode !== "full" }, dc);
+  const lean = book.mode === "full" ? ownLeans(classStateOf(sheet), purseOf((book.uses ?? []).find((u) => u.personId === personId)).on, input) : undefined;
+  const { plan, ability } = planCheckBest(
+    sheet,
+    conditionsFor(book.counted[personId] ?? [], standing),
+    { ...input, raging: on.includes("rage"), large: on.includes("large-form"), unworn: book.mode !== "full", ...(lean ? { lean } : {}) },
+    dc,
+  );
+  // Each of these says its own name among the reasons underneath.
+  const named = (lean?.extra ?? []).reduce((t, e) => t + e.amount, 0);
   const dice = plan.fails ? "No roll" : plan.mode === "advantage" ? "The higher of two d20" : plan.mode === "disadvantage" ? "The lower of two d20" : "d20";
   return (
     <p className="check-plan" data-check-plan>
@@ -92,7 +107,8 @@ function PlanWords({
           {signed(plan.modifier)} ({ABILITY_NAME[ability]} {sheet.scores[ability]})
           {plan.proficiency > 0 &&
             ` ${signed(plan.proficiency)} (${plan.jack ? "Jack of All Trades" : plan.expert ? "Expertise" : plan.byTool ? "proficient with the tool" : "proficient"})`}
-          {plan.extra > 0 && ` ${signed(plan.extra)} (Aura of Protection)`}
+          {plan.extra - named > 0 && ` ${signed(plan.extra - named)} (Aura of Protection)`}
+          {named !== 0 && ` ${signed(named)} (their subclass)`}
           {plan.penalty > 0 && ` ${signed(-plan.penalty)}`}
         </>
       )}
@@ -103,6 +119,24 @@ function PlanWords({
       {!book.sheets[personId] && <small>They have no sheet, so they roll as someone average at everything.</small>}
     </p>
   );
+}
+
+/** What a subclass of the world's own could add to this roll, one at a time. */
+function addsFor(book: RulebookPlay, personId: number, kind: CheckKind, skill: string): ReturnType<typeof ownChecks> {
+  if (book.mode !== "full" || kind !== "check" || skill === "") return [];
+  return ownChecks(classStateOf(sheetFor(book, personId)), purseOf((book.uses ?? []).find((u) => u.personId === personId)), { skill });
+}
+
+function AddTicks({ offered, adds, onAdds, disabled }: { offered: ReturnType<typeof ownChecks>; adds: string; onAdds: (id: string) => void; disabled?: boolean }) {
+  return offered.map((t) => (
+    <label className="check" key={t.id}>
+      <input type="checkbox" checked={adds === t.id} onChange={(e) => onAdds(e.target.checked ? t.id : "")} disabled={disabled} data-check-adds={t.id} />
+      <span>
+        {t.name}
+        <span className="field-hint">{t.says}</span>
+      </span>
+    </label>
+  ));
 }
 
 // ---- the form ---------------------------------------------------------------------------
@@ -136,6 +170,7 @@ export function CheckForm({
   const [fearOutOfSight, setFearOutOfSight] = useState(false);
   const [against, setAgainst] = useState<string[]>([]);
   const [label, setLabel] = useState("");
+  const [adds, setAdds] = useState("");
   const [rolling, setRolling] = useState(false);
   const ref = useRef<HTMLFormElement>(null);
 
@@ -167,11 +202,13 @@ export function CheckForm({
     against: edges.filter((f) => against.includes(f.key)).map((f) => f.key),
   };
 
+  const offered = addsFor(book, personId, kind, input.skill);
+
   function submit(e: FormEvent): void {
     e.preventDefault();
     if (!dcOk) return;
     setRolling(true);
-    void onRoll({ ...input, personId, dc, label, askId: null }).then((ok) => {
+    void onRoll({ ...input, personId, dc, label, askId: null, ...(offered.some((t) => t.id === adds) ? { adds } : {}) }).then((ok) => {
       if (ok) onClose();
       else setRolling(false);
     });
@@ -302,6 +339,7 @@ export function CheckForm({
           </span>
         </label>
       ))}
+      <AddTicks offered={offered} adds={adds} onAdds={setAdds} />
       <Field label="What the roll is for" hint="Optional. The narrator sees this with the result.">
         <input type="text" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={120} placeholder="Crossing the yard unseen" />
       </Field>
@@ -344,7 +382,9 @@ export function CheckAskCard({
   const [edge, setEdge] = useState<Edge>("none");
   const [fearOutOfSight, setFearOutOfSight] = useState(false);
   const [against, setAgainst] = useState<string[]>([]);
+  const [adds, setAdds] = useState("");
   const [sent, setSent] = useState(false);
+  const offered = addsFor(book, ask.personId, ask.kind, ask.skill);
   const who = state.people.find((p) => p.id === ask.personId)?.name ?? "Someone";
   const asks = asksOf(book, ask.personId);
   // What the narrator said the roll is against stands. What it left unsaid can be ticked, for someone it matters for.
@@ -371,7 +411,7 @@ export function CheckAskCard({
     });
   };
   const roll = (goOn: boolean): void =>
-    answer(() => onRoll({ askId: ask.id, advantage: input.advantage, disadvantage: input.disadvantage, fearOutOfSight: input.fearOutOfSight, ...(added.length > 0 ? { against: added } : {}) }, goOn));
+    answer(() => onRoll({ askId: ask.id, advantage: input.advantage, disadvantage: input.disadvantage, fearOutOfSight: input.fearOutOfSight, ...(added.length > 0 ? { against: added } : {}), ...(offered.some((t) => t.id === adds) ? { adds } : {}) }, goOn));
 
   return (
     <section className="quest-ask check-ask" aria-label="The narrator asks for a roll" data-check-ask={ask.id}>
@@ -415,6 +455,7 @@ export function CheckAskCard({
             </span>
           </label>
         ))}
+        <AddTicks offered={offered} adds={adds} onAdds={setAdds} disabled={sent} />
       </div>
       <div className="row">
         <Button look="primary" disabled={sent} onClick={() => roll(true)} title="Rolls, and the narrator writes what happens.">
@@ -458,6 +499,12 @@ export function CheckLine({ roll }: { roll: DiceRoll }) {
           {line}
         </small>
       ))}
+      {roll.inspired && <small className="check-why">{againWords(roll.inspired)}</small>}
+      {roll.mended && (
+        <small className="check-why" data-mended>
+          {mendWords(roll.mended)}
+        </small>
+      )}
     </>
   );
 }

@@ -9,6 +9,8 @@
 // equipment was taken, from which the armour they set out in is read. What
 // someone carries is told apart from this, reply by reply (server/rulebook/goods.ts).
 
+import { bloodOf, senses } from "./rulebook-born.ts";
+import { bornOf } from "./rulebook-played.ts";
 import { subclassOf, SUBCLASS_LEVEL } from "./rulebook-classes.ts";
 import type { Sheet } from "./rulebook-play.ts";
 
@@ -48,9 +50,11 @@ export function toldOf(sheet: Pick<Sheet, "character" | "attacks" | "casting">, 
   if (!c || !names.cls) return "";
   const sub = c.level >= SUBCLASS_LEVEL && c.choices?.subclass === true ? subclassOf(c.cls) : null;
   const what = [`a level ${c.level} ${names.cls}${sub ? ` (${sub.name})` : ""}`];
-  if (names.species) what.push(aOr(names.species));
+  const { kin, born } = bornOf(sheet);
+  const blood = bloodOf(kin, born);
+  if (names.species) what.push(`${aOr(names.species)}${blood ? ` (${blood})` : ""}`);
   if (names.background) what.push(`${aOr(names.background)} by background`);
-  const out = [`${what.join(", ")}.`];
+  const out = [`${what.join(", ")}.`, ...senses(kin, born)];
   if (full) {
     const weapons = [...new Set((sheet.attacks ?? []).map((a) => a.name.trim()).filter(Boolean))];
     if (weapons.length > 0) {

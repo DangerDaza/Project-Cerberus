@@ -16,6 +16,7 @@ import { changeHitPoints, rollCheckNow } from "../../src/server/rulebook/full.ts
 import { castingNow } from "../../src/server/rulebook/hold.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
+import { mendRoll, mendView } from "../../src/server/rulebook/mend.ts";
 import { isOn, vitalsNow } from "../../src/server/rulebook/used.ts";
 import { bookPartUses, useFeature, usesView } from "../../src/server/rulebook/uses.ts";
 import { giveCondition } from "../../src/server/rules/conditions.ts";
@@ -206,7 +207,7 @@ describe("Primal Knowledge", () => {
   });
 });
 
-describe("the check Tactical Mind answers", () => {
+describe("the check that just failed, for a feature of a world's own that adds to it", () => {
   const check = (more: Partial<CheckRoll>, total: number): { total: number; check: CheckRoll } => ({
     total,
     check: { personId: ME, who: "", kind: "check", ability: "str", skill: "athletics", dc: 15, dice: [8], mode: "normal", modifier: 3, proficiency: 0, penalty: 0, success: false, because: [], askId: null, ...more },
@@ -442,31 +443,36 @@ describe("in a story", () => {
     const storyId = await quiet();
     const view = () => usesView(t.world, storyId).find((u) => u.own)!;
     const left = (): number => view().counted.find((c) => c.id === "second-wind")!.left;
-    const climb = (dc: number): CheckRoll => rollCheckNow(t.world, storyId, { personId: sam(), kind: "check", ability: "str", skill: "athletics", dc }, { writing: false }).check!;
-    const mind = () => view().actions.find((a) => a.id === "tactical-mind")!;
-    // Nothing has failed yet, and nothing is asked for: the app knows the check.
-    expect(mind()).toMatchObject({ asks: [], why: "It answers an ability check of theirs that has just failed, and the last thing they rolled was no such check." });
-    expect(() => use(storyId, "tactical-mind")).toThrow(/has just failed/);
+    const climb = (dc: number): DiceRoll => rollCheckNow(t.world, storyId, { personId: sam(), kind: "check", ability: "str", skill: "athletics", dc }, { writing: false });
+    const offer = () => mendView(t.world, storyId).find((o) => o.how === "tactical-mind");
+    const mind = () => mendRoll(t.world, storyId, { messageId: offer()!.messageId, personId: sam(), how: "tactical-mind" }, { writing: false });
+    // It is no button among the features, and nothing is offered until a check fails.
+    expect(view().actions.some((a) => a.id === "tactical-mind")).toBe(false);
+    expect(offer()).toBeUndefined();
     // 10 on the die and Strength +3 is 13: four short of DC 17.
-    expect(climb(17)).toMatchObject({ success: false });
-    expect(mind().why).toBe("");
+    expect(climb(17).check).toMatchObject({ success: false });
+    expect(offer()).toMatchObject({ personId: sam(), label: "Tactical Mind: add 1d10", words: "Sam Calloway's Strength (Athletics) check failed by 4." });
     bookDice.die = () => 3;
-    const short = use(storyId, "tactical-mind");
-    expect(last(storyId).text).toBe("Class feature. Sam Calloway thinks it through again (Tactical Mind), and the Strength (Athletics) check still fails.");
-    expect(short.use).toMatchObject({ dice: [3], spent: [], notes: ["1d10: 3, and the check was 4 short. It still fails, so no use of Second Wind is spent."] });
+    mind();
+    // The check itself is made again with the die added: the line says both, and no Second Wind is spent.
+    expect(last(storyId).dice.check).toMatchObject({ success: false, dice: [10] });
+    expect(last(storyId).text).toContain("Tactical Mind: Sam Calloway adds a 3 (1d10) to the Strength (Athletics) check, and it still fails. Nothing is spent for it.");
+    expect(last(storyId).dice.mended).toMatchObject({ how: "tactical-mind", plus: 3, made: false });
+    expect(last(storyId).dice.mended!.spent).toBeUndefined();
     expect(left()).toBe(2);
     // Once for each check that failed.
-    expect(() => use(storyId, "tactical-mind")).toThrow(/has just failed/);
+    expect(offer()).toBeUndefined();
     climb(17);
     bookDice.die = () => 4;
-    const made = use(storyId, "tactical-mind");
-    expect(last(storyId).text).toBe("Class feature. Sam Calloway thinks it through again (Tactical Mind), and the Strength (Athletics) check that failed succeeds after all.");
-    expect(made.use).toMatchObject({ dice: [4], spent: [{ id: "second-wind", by: 1 }] });
+    mind();
+    expect(last(storyId).dice.check).toMatchObject({ success: true });
+    expect(last(storyId).text).toContain("Tactical Mind: Sam Calloway adds a 4 (1d10) to the Strength (Athletics) check, and it succeeds after all.");
+    expect(last(storyId).dice.mended).toMatchObject({ made: true, spent: { id: "second-wind", by: 1 } });
     expect(left()).toBe(1);
     // A check that succeeded and a saving throw that failed are not for it.
     climb(10);
-    expect(() => use(storyId, "tactical-mind")).toThrow(/has just failed/);
+    expect(offer()).toBeUndefined();
     rollCheckNow(t.world, storyId, { personId: sam(), kind: "save", ability: "wis", dc: 20 }, { writing: false });
-    expect(() => use(storyId, "tactical-mind")).toThrow(/has just failed/);
+    expect(offer()).toBeUndefined();
   });
 });

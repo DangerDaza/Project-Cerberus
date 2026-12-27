@@ -29,6 +29,7 @@ import {
   type UseOutcome,
 } from "../../src/shared/rulebook-classes.ts";
 import { DAMAGE_TYPES } from "../../src/shared/rulebook-full.ts";
+import { MEND_IDS, mendLabel, mendersOf } from "../../src/shared/rulebook-mend.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 
 const book = srd();
@@ -86,6 +87,9 @@ describe("levels 6 to 20: the notes and what belongs to them", () => {
       for (const r of resourcesOf(s)) expect(noted.has(r.feature), `${key}: ${r.id} belongs to ${r.feature}`).toBe(true);
     }
     expect(new Set(ACTION_IDS).size).toBe(ACTION_IDS.length);
+    // What mends a roll that failed is offered by the app at the roll, and is no button among the features
+    // (giving a Bardic Inspiration die still is).
+    expect(MEND_IDS.filter((id) => id !== "bardic-inspiration" && (ACTION_IDS as readonly string[]).includes(id))).toEqual([]);
   });
 
   it("offers each use from the level the book gives it, and not a level sooner", () => {
@@ -94,15 +98,12 @@ describe("levels 6 to 20: the notes and what belongs to them", () => {
       ["barbarian", 15, false, "persistent-rage"],
       ["barbarian", 14, true, "intimidating-presence"],
       ["bard", 18, false, "superior-inspiration"],
-      ["bard", 14, true, "peerless-skill"],
       ["cleric", 10, false, "divine-intervention"],
       ["druid", 6, true, "natural-recovery"],
       ["druid", 14, true, "natures-sanctuary"],
       ["druid", 20, false, "nature-magician"],
-      ["fighter", 9, false, "indomitable"],
       ["fighter", 18, true, "heroic-rally"],
       ["monk", 6, true, "wholeness-of-body"],
-      ["monk", 14, false, "disciplined-survivor"],
       ["monk", 15, false, "perfect-focus"],
       ["monk", 17, true, "quivering-palm"],
       ["monk", 18, false, "superior-defense"],
@@ -232,9 +233,9 @@ describe("levels 6 to 20: using a feature", () => {
     const third = used(s, "relentless-rage", {}, nowFor(s, { on: ["rage"], people: downed, left: leftWith(s, { "relentless-rage": 2 }) }));
     expect(third.saves[0]?.dc).toBe(20);
     expect(third.notes[0]).toBe("The DC is 20 this time and 25 the next. A Short or a Long Rest puts it back to 10.");
-    // It is the one thing used by someone who is down.
+    // Two things are used by someone who is down: this, and a Stone Goliath's answer to the blow that did it.
     expect(usableDown("relentless-rage")).toBe(true);
-    expect(ACTION_IDS.filter(usableDown)).toEqual(["relentless-rage"]);
+    expect(ACTION_IDS.filter(usableDown)).toEqual(["relentless-rage", "stones-endurance"]);
   });
 
   it("Persistent Rage brings every use of Rage back, once before a Long Rest", () => {
@@ -274,14 +275,16 @@ describe("levels 6 to 20: using a feature", () => {
     expect(refused(s, "superior-inspiration")).toBe("They have two uses or more.");
     expect(used(s, "superior-inspiration", {}, nowFor(s, { left: leftWith(s, { "bardic-inspiration": 4 }) })).spent).toEqual([{ id: "bardic-inspiration", by: -2 }]);
     expect(words("classes/bard/bard-subclass-college-of-lore/level-14-peerless-skill")).toContain("On a failure, the Bardic Inspiration isn't expended.");
-    // A d12 at level 18: a 4 makes up a shortfall of 4, and not one of 5.
-    const made = used(s, "peerless-skill", { amount: 4 }, nowFor(s), falls(4));
-    expect(made.sides).toBe(12);
-    expect(made.spent).toEqual([{ id: "bardic-inspiration", by: 1 }]);
-    const missed = used(s, "peerless-skill", { amount: 5 }, nowFor(s), falls(4));
-    expect(missed.spent).toEqual([]);
-    expect(missed.line).toContain("still fails");
-    expect(refused(s, "peerless-skill", {})).toContain("how far short");
+    // Peerless Skill is offered by the app the moment an ability check or an attack roll of theirs fails:
+    // a d12 at level 18, and the use goes only when the roll then succeeds.
+    expect(refused(s, "peerless-skill", {})).toBe("That is not something their class and level give them.");
+    const ways = mendersOf({ key: "bard", level: 18, sub: true }, leftWith(s, {}), undefined);
+    expect(ways).toEqual([{ id: "peerless-skill", name: "Peerless Skill", kinds: ["check", "attack"], die: 12, spent: { id: "bardic-inspiration", by: 1 }, ifMade: true }]);
+    expect(mendLabel(ways[0]!)).toBe("Peerless Skill: add 1d12");
+    // Not a level sooner, not without the College of Lore, and not with no use left.
+    expect(mendersOf({ key: "bard", level: 13, sub: true }, leftWith(s, {}), undefined)).toEqual([]);
+    expect(mendersOf({ key: "bard", level: 18, sub: false }, leftWith(s, {}), undefined)).toEqual([]);
+    expect(mendersOf({ key: "bard", level: 18, sub: true }, leftWith(s, { "bardic-inspiration": 4 }), undefined)).toEqual([]);
   });
 
   it("a Cleric's Divine Intervention gives a spell slot to cast with, and at level 20 a Wish", () => {
@@ -358,11 +361,15 @@ describe("levels 6 to 20: using a feature", () => {
   it("a Fighter's Indomitable makes the saving throw again with their level added", () => {
     expect(words("classes/fighter/fighter-class-features/level-9-indomitable")).toContain("If you fail a saving throw, you can reroll it with a bonus equal to your Fighter level. You must use the new roll");
     const s = who("fighter", 13);
-    const out = used(s, "indomitable", { choice: "wis", amount: 15 });
-    expect(out.spent).toEqual([{ id: "indomitable", by: 1 }]);
-    expect(out.saves).toEqual([{ target: 1, ability: "wis", dc: 15, fail: "fails it again", pass: "holds after all", plus: { amount: 13, why: "Indomitable: 13 more, their Fighter level." } }]);
-    expect(refused(s, "indomitable", { amount: 15 })).toBe("Say which saving throw failed, and its DC: a number from 1 to 40.");
-    expect(refused(s, "indomitable", { choice: "wis", amount: 0 })).toContain("its DC");
+    // The app offers it the moment a saving throw of theirs fails; nothing is typed in about the throw.
+    expect(refused(s, "indomitable", { choice: "wis", amount: 15 })).toBe("That is not something their class and level give them.");
+    const left = leftWith(s, {});
+    // Their level is added too (Tactical Mind stays theirs, for a check).
+    const again = mendersOf({ key: "fighter", level: 13, sub: false }, left, undefined).find((m) => m.id === "indomitable")!;
+    expect(again).toEqual({ id: "indomitable", name: "Indomitable", kinds: ["save"], anew: true, plus: 13, spent: { id: "indomitable", by: 1 } });
+    expect(mendLabel(again)).toBe("Indomitable: roll it again with 13 more");
+    expect(mendersOf({ key: "fighter", level: 8, sub: false }, left, undefined).map((m) => m.id)).toEqual(["tactical-mind"]);
+    expect(mendersOf({ key: "fighter", level: 13, sub: false }, { ...left, indomitable: 0 }, undefined).map((m) => m.id)).toEqual(["tactical-mind"]);
     // A Champion's Heroic Rally: "if you are Bloodied and have at least 1 Hit Point".
     expect(words("classes/fighter/fighter-subclass-champion/level-18-survivor")).toContain("you regain Hit Points equal to 5 plus your Constitution modifier if you are Bloodied and have at least 1 Hit Point");
     const champion = who("fighter", 18, { sub: true, scores: scores({ con: 16 }) });
@@ -399,9 +406,14 @@ describe("levels 6 to 20: using a feature", () => {
 
     // Disciplined Survivor, Perfect Focus, Superior Defense.
     expect(words("classes/monk/monk-class-features/level-14-disciplined-survivor")).toContain("whenever you make a saving throw and fail, you can expend 1 Focus Point to reroll it, and you must use the new roll");
-    const again = used(who("monk", 14), "disciplined-survivor", { choice: "con", amount: 16 });
-    expect(again.spent).toEqual([{ id: "focus", by: 1 }]);
-    expect(again.saves).toEqual([{ target: 1, ability: "con", dc: 16, fail: "fails it again", pass: "holds after all" }]);
+    // Offered by the app the moment a saving throw of theirs fails, for 1 Focus Point.
+    const survivor = who("monk", 14);
+    expect(refused(survivor, "disciplined-survivor", { choice: "con", amount: 16 })).toBe("That is not something their class and level give them.");
+    const again = mendersOf({ key: "monk", level: 14, sub: false }, leftWith(survivor, {}), undefined);
+    expect(again).toEqual([{ id: "disciplined-survivor", name: "Disciplined Survivor", kinds: ["save"], anew: true, spent: { id: "focus", by: 1 } }]);
+    expect(mendLabel(again[0]!)).toBe("Disciplined Survivor: roll it again");
+    expect(mendersOf({ key: "monk", level: 13, sub: false }, leftWith(survivor, {}), undefined)).toEqual([]);
+    expect(mendersOf({ key: "monk", level: 14, sub: false }, leftWith(survivor, { focus: 14 }), undefined)).toEqual([]);
     expect(words("classes/monk/monk-class-features/level-15-perfect-focus")).toContain("you regain expended Focus Points until you have 4 if you have 3 or fewer");
     const s = who("monk", 18);
     expect(refused(s, "perfect-focus")).toBe("They have 4 Focus Points or more.");
