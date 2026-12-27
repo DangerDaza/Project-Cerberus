@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, closeRoll, openRoll, openStory } from "./helpers.ts";
+import { closeOver, closeRoll, composer, finished, json, openRoll, openStory } from "./helpers.ts";
 
 // The rule book: a Rage lasts as long as the book has it, Tactical Mind is
 // offered at the check that just failed, and Primal Knowledge takes Strength
@@ -75,7 +75,7 @@ test("Tactical Mind is offered the moment a check fails, and the check itself is
   const before = page.getByRole("group", { name: "Class features" });
   await expect(before.locator("[data-action]").first()).toBeVisible();
   await expect(before.locator('[data-action="tactical-mind"]')).toHaveCount(0);
-  await before.getByRole("button", { name: "Close" }).first().click();
+  await closeOver(page);
   await expect(page.locator("[data-mend]")).toHaveCount(0);
   // A 12 on the die and Strength 3 is 15: two short of 17.
   await json(await request.post(`/api/worlds/${worldId}/stories/${storyId}/check`, { data: { personId: sam, kind: "check", ability: "str", skill: "athletics", dc: 17 } }));
@@ -103,8 +103,10 @@ test("a raging Barbarian's Stealth check is made with Strength, and the panel sa
   const uses = page.getByRole("group", { name: "Class features" });
   await uses.locator('[data-action="rage"] .use-name').click();
   await uses.locator("[data-use-go]").click();
+  await expect(uses).toHaveCount(0);
+  await page.getByRole("button", { name: "Features", exact: true }).click();
   await expect(uses.locator("[data-use-on]")).toHaveText("On now: Rage.");
-  await uses.getByRole("button", { name: "Close" }).first().click();
+  await closeOver(page);
 
   await openRoll(page);
   const form = page.getByRole("form", { name: "Roll a check" });
