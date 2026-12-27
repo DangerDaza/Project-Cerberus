@@ -44,7 +44,7 @@ import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc
 import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
 import { untakeSteps } from "./rules/knife.ts";
 import { addBlade, addCard, answerEarned, fixTension, happensFor, headsNow, listBlades, listCards, recordGiven, removeBlade, removeCard, setVerdict, shownIn, updateBlade, updateCard } from "./rules/heads.ts";
-import { formatStoryTime, hoursBetween } from "../shared/time.ts";
+import { formatStoryTime, hoursBetween, sameStoryDay } from "../shared/time.ts";
 import { containsQuote } from "../shared/quote.ts";
 import type { HeadMark, HeadVerdict, MaterialView } from "../shared/rules.ts";
 import { addRumour, heardLines, listRumours, recordHeardOffers, removeRumour, unpass, updateRumour, type HeardOffer } from "./rules/rumours.ts";
@@ -131,25 +131,57 @@ function sceneStartOf(m: MessageRow, scenes: Scene[]): SceneInput | null {
   return scene ? { place: scene.place, storyTime: scene.storyTime, weather: scene.weather } : null;
 }
 
-/** How long a scene runs on the story's clock before its end is offered. */
-const LONG_SCENE_HOURS = 6;
+/** How many hours have to have passed as well, so that midnight alone does not offer a scene's end. */
+const NEW_DAY_HOURS = 6;
+
+const stayKey = (storyId: number): string => `scene.stay.${storyId}`;
 
 /**
- * Whether the story has left where its scene began: somewhere else, or hours
- * on. Much of the world waits for a scene to end (plots far off, news, big
- * changes), so the screen offers it then. Nothing ends by itself.
+ * Whether the story has come to another day since its scene began, or since
+ * "Not yet" was last said in it. The wider world moves by days, so that is
+ * when a scene's end has something to do, and the screen offers it then.
+ * Walking down the street is no reason to ask. Nothing ends by itself, and
+ * whether anything is due is never looked at: the offer must not give it away.
  */
-function movedOn(messages: readonly StoryMessage[], scene: Scene): PlayState["moved"] {
+function movedOn(world: WorldDb, storyId: number, messages: readonly StoryMessage[], scene: Scene): PlayState["moved"] {
   const start = messages.findLast((m) => m.kind === "scene" && m.sceneId === scene.id)?.sceneStart;
   // Until something has been written in it, a scene has only been set up.
-  if (!start || !messages.some((m) => m.role === "narrator" && m.sceneId === scene.id && m.text.trim() !== "")) return null;
-  const plain = (place: string): string => place.toLowerCase().replace(/^the\s+/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const [was, now] = [plain(start.place), plain(scene.place)];
-  // "The inn" and "The inn, upstairs" are one place told more closely.
-  if (was && now && !was.includes(now) && !now.includes(was)) return { by: "place", from: start.place, to: scene.place };
-  const hours = hoursBetween(start.storyTime, scene.storyTime);
-  if (hours !== null && hours >= LONG_SCENE_HOURS) return { by: "time", from: formatStoryTime(start.storyTime), to: formatStoryTime(scene.storyTime) };
-  return null;
+  if (!start || !playedIn(messages, scene.id)) return null;
+  const stay = parseJson<{ sceneId: number; at: string }>(world.getMeta(stayKey(storyId)) || null);
+  const from = stay?.sceneId === scene.id ? stay.at : start.storyTime;
+  const hours = hoursBetween(from, scene.storyTime);
+  if (hours === null || hours < NEW_DAY_HOURS || sameStoryDay(from, scene.storyTime)) return null;
+  return { from: formatStoryTime(start.storyTime), to: formatStoryTime(scene.storyTime) };
+}
+
+/** Whether the narrator has written anything in a scene. */
+function playedIn(messages: readonly StoryMessage[], sceneId: number): boolean {
+  return messages.some((m) => m.role === "narrator" && m.sceneId === sceneId && m.text.trim() !== "");
+}
+
+/** How many lines of news are named when a scene has ended. The rest are on their page. */
+const MOST_SINCE = 3;
+
+/**
+ * What the end of the last scene did, for as long as nothing has been written
+ * in the new one. Everything here is read through the open door: that
+ * something sealed has moved is neither said nor hinted at, and what is said
+ * when nothing can be shown is the same whether or not something did.
+ */
+function sinceScene(world: WorldDb, storyId: number, messages: readonly StoryMessage[], scenes: readonly Scene[], scene: Scene): PlayState["sinceScene"] {
+  const before = scenes.findLast((s) => s.status === "ended" && s.seq < scene.seq);
+  if (!before || playedIn(messages, scene.id)) return null;
+  const began = messages.findLast((m) => m.kind === "scene" && m.sceneId === before.id)?.sceneStart?.storyTime ?? "";
+  const untold = linked(world) ? changesView(world, storyId).moved.filter((m) => !m.told) : [];
+  return {
+    hours: hoursBetween(began, scene.storyTime),
+    account: Boolean(world.memory.sceneNoteText(before.id)?.text.trim()),
+    turned: listArcs(world, world.rules.open)
+      .filter((a) => a.movedInScenes.includes(before.id))
+      .map((a) => ({ personId: a.personId, phase: a.phases[a.current]?.name ?? "" })),
+    news: untold.slice(0, MOST_SINCE).map((m) => ({ what: m.what, where: m.where, how: m.how })),
+    moreNews: Math.max(0, untold.length - MOST_SINCE),
+  };
 }
 
 function startOf(scene: Scene): SceneInput {
@@ -379,7 +411,8 @@ export class Play {
       arcs: listArcs(world, world.rules.open).map(toArc),
       covers: listCovers(world.rules.open, { includeOut: true }).map(toCover),
       quests: questsNow(world, storyId),
-      moved: movedOn(messages, scene),
+      moved: movedOn(world, storyId, messages, scene),
+      sinceScene: sinceScene(world, storyId, messages, scenes, scene),
       changes: waitingChanges(world, storyId),
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
@@ -1504,6 +1537,13 @@ export class Play {
     }
     this.notes.afterSceneEnd(world, storyId, current.id);
     this.sceneEnded?.(world, storyId);
+  }
+
+  /** "Not yet": the scene goes on, and its end is not offered again until another day has come. */
+  stayInScene(world: WorldDb, storyId: number): void {
+    this.requireStory(world, storyId);
+    const scene = world.currentScene(storyId)!;
+    world.setMeta(stayKey(storyId), JSON.stringify({ sceneId: scene.id, at: scene.storyTime }));
   }
 
   /** Called when a scene of any story has ended. The second story listens here, to keep pace. */

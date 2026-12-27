@@ -1054,8 +1054,9 @@ What people carry, fights with company, and ending a scene (R45, R46):
     an attack as many times as the class attacks, or a spell where one does
     more; a spell slot only where what is free would not be expected to
     bring the target down. It uses no Bonus Action and no class feature.
-117. The end of a scene is offered at another place, or six story hours on,
-    once a reply was written in it. Nothing ends by itself.
+117. The end of a scene is offered when the story has come to another day,
+    six hours or more after the scene began, once a reply was written in it.
+    Nothing ends by itself.
 118. A sheet's spells are chosen by hand from a list on a page of its own
     (R47), not from a box that suggests names: all 339 by spell level,
     cantrips first, by name within a level, each with its heading in a line
