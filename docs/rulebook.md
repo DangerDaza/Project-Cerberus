@@ -1174,6 +1174,13 @@ What people carry, fights with company, and ending a scene (R45, R46):
 150. Three-quarters cover is what lets someone hide. Darkness and fog count
     only when the narrator gives them as that.
 151. These uses are for a fight. Outside one a check is rolled as any other.
+152. The list of weapon masteries opens on the weapons the class can choose.
+    "Every weapon" shows the rest too, greyed, to read.
+153. A sheet filled without the steps keeps its weapons too (`masteries` on
+    what the sheet was made from).
+154. The book lets one weapon be changed after a Long Rest. The sheet lets
+    them be changed at any time, as it does everything on it: a rest belongs to
+    a story and the sheet to the world, so the sheet does not know of it.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -2666,3 +2673,23 @@ turn has no room for says so there before it is pressed.
   screen offers to strike back at whoever dealt it.
 - A feature that takes "One attack of the Attack action" takes one of the
   turn's attacks, and Adrenaline Rush is a Dash.
+
+## R57. Weapon masteries are chosen from a list
+
+The owner: "the weapon mastery section of the character sheets and level up
+needs the same treatment as spells", "and its damage and if its light and if
+its 1 or 2 handed". It was a fold of ticks with a name and a word each, and on
+a finished sheet there was nowhere to change it.
+
+"Choose weapons" opens a page of its own (`src/web/rulebook/WeaponList.tsx`)
+from the steps, from going up a level and from the sheet itself: the book's 38
+weapons by the kinds of its Weapons table, each with its damage (a Versatile
+one's in two hands beside it), the hands it takes, whether it is Light, its
+other properties, and what its mastery does. It can be narrowed by name,
+mastery and how a weapon is held. Only what the class can choose can be
+chosen, and only as many as the level gives. Under the question stand the ones
+chosen, with the same words.
+
+A choice on the sheet is written on each attack made with the weapon and taken
+off the others (`withMasteries` in `src/shared/rulebook-weapon-list.ts`), so a
+fight goes by it as soon as the sheet is saved. Full worlds only.
