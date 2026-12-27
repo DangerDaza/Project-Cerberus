@@ -1,0 +1,106 @@
+// The mastery properties of weapons (equipment/weapons/mastery-properties), which happen by themselves for whoever has them
+// (docs/rulebook.md R54). Which weapon has which is the book's Weapons table; a test holds this one against it.
+//
+// What a mastery leaves behind it, such as Advantage on the next attack, is read back from the attack's own line
+// (rulebook-tell.ts), so Undo takes it back.
+
+import type { Attack } from "./rulebook-attack.ts";
+import { classKeyOf, classStateOf, masteryCount } from "./rulebook-classes.ts";
+import { abilityModifier, type Sheet } from "./rulebook-play.ts";
+
+export type Mastery = "Cleave" | "Graze" | "Nick" | "Push" | "Sap" | "Slow" | "Topple" | "Vex";
+
+/** `with`: the ability it is attacked with; "either" for Finesse, where the better of the two is taken. */
+export const WEAPONS: readonly { name: string; mastery: Mastery; with: "str" | "dex" | "either"; light: boolean }[] = [
+  { name: "Club", mastery: "Slow", with: "str", light: true },
+  { name: "Dagger", mastery: "Nick", with: "either", light: true },
+  { name: "Greatclub", mastery: "Push", with: "str", light: false },
+  { name: "Handaxe", mastery: "Vex", with: "str", light: true },
+  { name: "Javelin", mastery: "Slow", with: "str", light: false },
+  { name: "Light Hammer", mastery: "Nick", with: "str", light: true },
+  { name: "Mace", mastery: "Sap", with: "str", light: false },
+  { name: "Quarterstaff", mastery: "Topple", with: "str", light: false },
+  { name: "Sickle", mastery: "Nick", with: "str", light: true },
+  { name: "Spear", mastery: "Sap", with: "str", light: false },
+  { name: "Dart", mastery: "Vex", with: "dex", light: false },
+  { name: "Light Crossbow", mastery: "Slow", with: "dex", light: false },
+  { name: "Shortbow", mastery: "Vex", with: "dex", light: false },
+  { name: "Sling", mastery: "Slow", with: "dex", light: false },
+  { name: "Battleaxe", mastery: "Topple", with: "str", light: false },
+  { name: "Flail", mastery: "Sap", with: "str", light: false },
+  { name: "Glaive", mastery: "Graze", with: "str", light: false },
+  { name: "Greataxe", mastery: "Cleave", with: "str", light: false },
+  { name: "Greatsword", mastery: "Graze", with: "str", light: false },
+  { name: "Halberd", mastery: "Cleave", with: "str", light: false },
+  { name: "Lance", mastery: "Topple", with: "str", light: false },
+  { name: "Longsword", mastery: "Sap", with: "str", light: false },
+  { name: "Maul", mastery: "Topple", with: "str", light: false },
+  { name: "Morningstar", mastery: "Sap", with: "str", light: false },
+  { name: "Pike", mastery: "Push", with: "str", light: false },
+  { name: "Rapier", mastery: "Vex", with: "either", light: false },
+  { name: "Scimitar", mastery: "Nick", with: "either", light: true },
+  { name: "Shortsword", mastery: "Vex", with: "either", light: true },
+  { name: "Trident", mastery: "Topple", with: "str", light: false },
+  { name: "Warhammer", mastery: "Push", with: "str", light: false },
+  { name: "War Pick", mastery: "Sap", with: "str", light: false },
+  { name: "Whip", mastery: "Slow", with: "either", light: false },
+  { name: "Blowgun", mastery: "Vex", with: "dex", light: false },
+  { name: "Hand Crossbow", mastery: "Vex", with: "dex", light: true },
+  { name: "Heavy Crossbow", mastery: "Push", with: "dex", light: false },
+  { name: "Longbow", mastery: "Slow", with: "dex", light: false },
+  { name: "Musket", mastery: "Slow", with: "dex", light: false },
+  { name: "Pistol", mastery: "Vex", with: "dex", light: false },
+];
+
+/** What a mastery did, kept with the attack. */
+export interface MasteryDone {
+  name: Mastery;
+  /** What came of it, a sentence for the player and the narrator. Empty for what only allows another attack. */
+  says: string;
+  /** Topple: the saving throw it asked for. */
+  save?: { dc: number; dice: number[]; bonus: number; success: boolean };
+}
+
+/** The book's weapon an attack is made with, by its name: "Longsword +1" is a Longsword. */
+export function weaponOf(attack: Pick<Attack, "name">): (typeof WEAPONS)[number] | undefined {
+  const name = attack.name.toLowerCase();
+  return WEAPONS.filter((w) => new RegExp(`\\b${w.name.toLowerCase()}s?\\b`).test(name)).sort((a, b) => b.name.length - a.name.length)[0];
+}
+
+const WRITTEN = /\bMastery, (Cleave|Graze|Nick|Push|Sap|Slow|Topple|Vex)\b/;
+
+/**
+ * The mastery property someone uses with an attack, or nothing.
+ *
+ * It is written on the attack by the steps that made the sheet. A sheet made
+ * another way goes by the kinds of weapon chosen for the class's Weapon
+ * Mastery, and by the first weapons on the sheet, as many as the class and
+ * level give, while none was ever chosen.
+ */
+export function masteryOf(sheet: Sheet, attack: Pick<Attack, "name" | "rider">): Mastery | undefined {
+  const written = WRITTEN.exec(attack.rider)?.[1];
+  if (written) return written as Mastery;
+  const weapon = weaponOf(attack);
+  const count = masteryCount(sheet.character?.cls ?? "", sheet.character?.level ?? 0);
+  if (!weapon || count === 0) return undefined;
+  const chosen = classStateOf(sheet)?.picks?.masteries ?? [];
+  const kinds = chosen.length > 0 ? chosen.map((id) => id.replace(/^weapon:/, "").replace(/-/g, " ")) : [...new Set((sheet.attacks ?? []).flatMap((a) => weaponOf(a)?.name.toLowerCase() ?? []))].slice(0, count);
+  return kinds.includes(weapon.name.toLowerCase()) ? weapon.mastery : undefined;
+}
+
+/** The attack's rider without the mastery, which the app sees to. */
+export const riderLeft = (rider: string): string => rider.replace(/\s*\bMastery, (?:Cleave|Graze|Nick|Push|Sap|Slow|Topple|Vex): .*$/, "").trim();
+
+/** The ability modifier an attack with a weapon is made with. */
+export function modifierWith(sheet: Sheet, attack: Pick<Attack, "name">): number {
+  const [str, dex] = [abilityModifier(sheet.scores.str), abilityModifier(sheet.scores.dex)];
+  const how = weaponOf(attack)?.with ?? "either";
+  // classes/monk/monk-class-features/level-1-martial-arts: Dexterity in place of Strength.
+  if (how === "either" || classKeyOf(sheet.character?.cls) === "monk") return Math.max(str, dex);
+  const own = how === "dex" ? dex : str;
+  return JSON.stringify(sheet.character ?? {}).includes('"pact-of-the-blade"') ? Math.max(own, abilityModifier(sheet.scores.cha)) : own;
+}
+
+/** classes/fighter/fighter-class-features/level-9-tactical-master: Push, Sap or Slow in place of the weapon's own. */
+export const canSwap = (sheet: Sheet): boolean => classKeyOf(sheet.character?.cls) === "fighter" && (sheet.character?.level ?? 0) >= 9;
+export const SWAPS: readonly Mastery[] = ["Push", "Sap", "Slow"];

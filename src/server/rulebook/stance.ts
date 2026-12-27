@@ -1,0 +1,41 @@
+// The fight that is on, read from the story's lines for whoever is about to do
+// something in it: where people stand, what their next attack gains by what
+// was told the narrator, and what is left of their turn. Apart from fight.ts
+// because an attack and a spell ask it, and a fight is made of those.
+
+import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
+import { stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
+import { turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import type { WorldDb } from "../db/worlddb.ts";
+import { UserError } from "../errors.ts";
+
+function linesNow(world: WorldDb, storyId: number): DiceRoll[] {
+  const lines: DiceRoll[] = [];
+  for (const m of world.listMessages(storyId)) {
+    // A new scene ends whatever was going on in the last one.
+    if (m.kind === "scene") lines.length = 0;
+    if (m.kind === "dice" && m.data) lines.push(JSON.parse(m.data) as DiceRoll);
+  }
+  return lines;
+}
+
+export const stanceNow = (world: WorldDb, storyId: number): Stance => stanceOf(linesNow(world, storyId));
+
+/** What someone has left in the fight that is on, or null when none is, or they are not in it: then nothing is counted. */
+export function turnLeftNow(world: WorldDb, storyId: number, personId: number): { left: TurnLeft; mine: boolean } | null {
+  const lines = linesNow(world, storyId);
+  let fight: FightState | null = null;
+  for (const l of lines) if (l.fight) fight = applyFight(fight, l.fight);
+  if (!fight || !fight.fighters.some((f) => f.personId === personId)) return null;
+  return { left: turnsLeft(lines)(personId), mine: fight.turn === personId };
+}
+
+/** What a line in a fight costs, for the line to carry. A UserError when the turn does not hold it. */
+export function charge(world: WorldDb, storyId: number, person: { id: number; name: string }, ask: (now: { left: TurnLeft; mine: boolean }) => Omit<Spends, "personId"> | { problem: string }): { spends?: Spends } {
+  const now = turnLeftNow(world, storyId, person.id);
+  if (!now) return {};
+  const cost = ask(now);
+  if ("problem" in cost) throw new UserError(`${person.name}: ${cost.problem}`, 409);
+  return { spends: { personId: person.id, ...cost } };
+}

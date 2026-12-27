@@ -328,13 +328,15 @@ export function AttackLine({ roll, text }: { roll: DiceRoll; text: string }) {
         <>
           {text}
           {numbers && <span className="book-numbers"> {numbers}.</span>}
+          {a.mastery?.save && ` Constitution saving throw ${a.mastery.save.dice.join(" and ")}, ${signed(a.mastery.save.bonus)}, against ${a.mastery.save.dc}.`}
           {a.because.length > 0 && <span className="book-because"> {a.because.join(" ")}</span>}
           <HeldNote roll={roll} />
         </>
       }
     >
-      <b>{a.who}</b> {strikeWords(a)} <b>{a.target}</b> with {a.name}.{roll.book && (roll.book.type === "damage" && roll.book.taken <= 0 ? " It does no harm." : ` ${didWords(roll.book)}.`)}
+      <b>{a.who}</b> {strikeWords(a)} <b>{a.target}</b> with {a.name}.{a.mastery?.name === "Graze" && ` ${a.mastery.says}`}{roll.book && (roll.book.type === "damage" && roll.book.taken <= 0 ? " It does no harm." : ` ${didWords(roll.book)}.`)}
       {roll.book && roll.stood && ` ${a.target} ${afterWords(roll.stood)}.`}
+      {a.mastery?.says && a.mastery.name !== "Graze" && ` ${a.mastery.says}`}
       {roll.held && ` ${heldLine(roll.held)}`}
       {a.hit && a.rider && <span className="fine book-rider"> The book adds, for you to see to: {a.rider}</span>}
     </Told>

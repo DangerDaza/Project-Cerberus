@@ -17,6 +17,7 @@ import { KEEPER_RULES } from "./rules/keeper.ts";
 import { NEWCOMER_RULES } from "./newcomers/newcomers.ts";
 import { PICTURE_RULES, PORTRAIT_RULES } from "./pictures/describe.ts";
 import { FOUGHT_RULES, TALK_RULES } from "./rulebook/fightwords.ts";
+import { TELL_RULES } from "./rulebook/tellwords.ts";
 import { FILL_RULES } from "./rulebook/fromstory.ts";
 import { SEED_RULES } from "./seeds/seeds.ts";
 import { STOCK_RULES } from "./fresh/stock.ts";
@@ -169,6 +170,13 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "What the people fighting beside you call back when you say something to them. Only in a world played the Full way.",
     leansOn: `${JSON_SHAPE} An enemy named under target is whom that person goes for from then on, when the app plays their turn.`,
     theDefault: TALK_RULES,
+  },
+  {
+    id: "fightTell",
+    name: "The rules for what you tell the narrator in a fight",
+    about: "How the narrator answers when you tell it what you do in a fight, and what the app then does by the rule book. Only in a world played the Full way.",
+    leansOn: `${JSON_SHAPE} The app does what stands under does, where, next and guard, and throws the die for roll. Any other word there is not understood, and the answer is not used.`,
+    theDefault: TELL_RULES,
   },
   {
     id: "fightTold",

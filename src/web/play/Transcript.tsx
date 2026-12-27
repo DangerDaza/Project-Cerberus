@@ -338,6 +338,35 @@ export const EventMessage = memo(function EventMessage({ message: m, seq, age, b
       </div>
     );
   }
+  if (m.kind === "dice" && m.dice?.tell) {
+    // What the player told the narrator they do in a fight, and its answer.
+    const t = m.dice.tell;
+    return (
+      <div className="beat event-line fight-said" data-age={age} data-fight-told>
+        {t.you && (
+          <p className="fight-you">
+            <b>{t.who}</b> {t.you}
+          </p>
+        )}
+        {t.says && <p>{t.says}</p>}
+        {(t.next ?? []).map((n) => (
+          <p key={n.personId} className="fine">
+            {n.who}&apos;s next attack has {n.way === "advantage" ? "Advantage" : "Disadvantage"}.
+          </p>
+        ))}
+        {(t.guard ?? []).map((g) => (
+          <p key={g.personId} className="fine">
+            {g.who} is on guard: attacks against them have Disadvantage until their next turn.
+          </p>
+        ))}
+        {(t.missed ?? []).map((line) => (
+          <p key={line} className="fine">
+            Not done: {line}
+          </p>
+        ))}
+      </div>
+    );
+  }
   if (m.kind === "dice" && m.dice?.talk) {
     // Something said in the middle of a fight, and what was called back.
     const said = [{ who: m.dice.talk.who, says: m.dice.talk.you }, ...m.dice.talk.answers];

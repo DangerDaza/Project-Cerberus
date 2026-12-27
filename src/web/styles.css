@@ -4001,6 +4001,10 @@ p.preset-panel-body {
 .fight-order {
   counter-reset: order;
 }
+.fight-order > li,
+.told-each > li {
+  margin: 0;
+}
 .fight-order > li {
   counter-increment: order;
 }
@@ -4692,14 +4696,39 @@ button.fighter[aria-pressed="true"] {
   display: grid;
   gap: 10px;
 }
+.fight-left {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-small, 0.85em);
+}
+.fight-left > li {
+  margin: 0;
+}
+.fight-left > [data-used] {
+  color: var(--k3);
+}
+.fight-left > [data-used] > span {
+  text-decoration: line-through;
+}
+.fight-you {
+  color: var(--k3);
+}
 .fight-talk {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .fight-talk > input {
   flex: 1;
   min-width: 0;
   min-height: 44px;
+}
+.pressable.pressable.pressable .fight-talk > .fight-call {
+  flex: 1 0 100%;
 }
 .fight-less {
   display: flex;
