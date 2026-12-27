@@ -203,6 +203,8 @@ test.describe("on a phone", () => {
     const { worldId, storyId } = await openStory(page, request);
     const sam = await samOf(request, worldId);
     await wizardOfFive(request, worldId, sam);
+    // A Long Rest first: the spells a Wizard has prepared change after one, and a spell that leaves the book is no longer prepared.
+    await json(await request.post(`/api/worlds/${worldId}/stories/${storyId}/book/rest`, { data: { kind: "long", people: [{ personId: sam }] } }));
     await json(await request.post(`/api/worlds/${worldId}/stories/${storyId}/book/rest`, { data: { kind: "short", people: [{ personId: sam }] } }));
 
     const sheet = await openSheet(page, worldId, "Sam Calloway");

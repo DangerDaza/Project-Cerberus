@@ -179,6 +179,12 @@ export interface Character {
   /** When those weapons were last settled. The server writes it, and only a Long Rest after it lets them be changed. */
   drilled?: string;
   /**
+   * When the spells they prepared, and when their cantrips, were last settled (src/shared/rulebook-spell-swap.ts). The
+   * server writes both, and a class that changes them after a Long Rest needs one that ended later.
+   */
+  spellsAt?: string;
+  cantripsAt?: string;
+  /**
    * The species of the rule book whose traits count for them, as its tables
    * name it: "elf". For one of the book's species that is the species itself;
    * a species a world made for itself plays as one of the book's, or as none.
@@ -278,6 +284,8 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
       choices,
       ...(masteries ? { masteries } : {}),
       ...(typeof r.drilled === "string" && WHEN.test(r.drilled) ? { drilled: r.drilled } : {}),
+      ...(typeof r.spellsAt === "string" && WHEN.test(r.spellsAt) ? { spellsAt: r.spellsAt } : {}),
+      ...(typeof r.cantripsAt === "string" && WHEN.test(r.cantripsAt) ? { cantripsAt: r.cantripsAt } : {}),
       ...(typeof r.kin === "string" && ID.test(r.kin) ? { kin: r.kin } : {}),
       ...(born ? { born } : {}),
       ...(path ? { path } : {}),

@@ -565,6 +565,7 @@ export function SpellPicks({
   always = [],
   level = 1,
   evoker = false,
+  locked,
 }: {
   spells: NonNullable<MakerPlan["spells"]>;
   choices: Pick<MakerChoices, "cantrips" | "spells" | "spellbook">;
@@ -577,6 +578,8 @@ export function SpellPicks({
   level?: number;
   /** A Wizard whose subclass is the book's Evoker: Evocation Savant adds spells to the book for free. */
   evoker?: boolean;
+  /** At a new level: whether a spell already saved on the sheet has to stay, as the book lets it change (rulebook-spell-swap.ts). */
+  locked?: (name: string) => boolean;
 }) {
   const theirs = (name: string): boolean => always.some((a) => a.name.toLowerCase() === name.toLowerCase());
   const spells = { ...asked, cantrips: cantripCount ?? asked.cantrips, list: asked.list.filter((s) => !theirs(s.name)) };
@@ -585,11 +588,20 @@ export function SpellPicks({
   /** One spell to choose: its box and name, its heading in a line, and the way to what it does. */
   const row = (s: SpellEntry, on: boolean, full: boolean, change: (on: boolean) => void, list: "spell" | "book" = "spell") => {
     const key = `${list}:${s.id}`;
+    // One saved on the sheet that cannot be taken off now. Out of the book, it would no longer be prepared either.
+    const stays = on && !!locked?.(s.name) && (list === "spell" || choices.spells.includes(s.name));
     return (
       <Fragment key={s.id}>
         <div className="spell-pick">
-          <label className="pick">
-            <input type="checkbox" checked={on} disabled={!on && full} onChange={(e) => change(e.target.checked)} {...(list === "book" ? { "data-maker-book": s.name } : { "data-maker-spell": s.name })} />
+          <label className="pick" title={stays ? "Saved on their sheet, and it cannot be taken off now." : undefined}>
+            <input
+              type="checkbox"
+              checked={on}
+              disabled={(!on && full) || stays}
+              onChange={(e) => change(e.target.checked)}
+              {...(list === "book" ? { "data-maker-book": s.name } : { "data-maker-spell": s.name })}
+              {...(stays ? { "data-spell-stays": "" } : {})}
+            />
             <span className="pick-name">{s.name}</span>
           </label>
           <div className="spell-more">

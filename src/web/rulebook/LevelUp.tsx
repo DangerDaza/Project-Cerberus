@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { grownChoices, levelNews, levelUp, levelWith, takenOf, type Taken, type LevelUp as Leveled } from "../../shared/rulebook-levels.ts";
 import type { SwapRule } from "../../shared/rulebook-mastery-swap.ts";
+import { canTakeOffSpell, type SpellHold } from "../../shared/rulebook-spell-swap.ts";
 import { makeCharacter, makerPlan, type MakerBook, type MakerChoices } from "../../shared/rulebook-maker.ts";
 import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, type Sheet, type SkillId } from "../../shared/rulebook-play.ts";
 import { api, messageOf } from "../api.ts";
@@ -34,6 +35,8 @@ interface Props {
   subclasses: OwnSubclass[];
   /** What of the weapons already saved may be changed now. */
   swap?: SwapRule;
+  /** What of the spells already saved may be taken off with the new level. */
+  hold?: SpellHold | undefined;
   onLeveled: (up: Leveled) => void;
   onClose: () => void;
   /** Tells the sheet that a level is open here and not on it yet, so that Save does not lose it. */
@@ -81,7 +84,7 @@ export function LevelUp(props: Props) {
   return <Rise key={`${props.cls.id}/${props.mine.character.level}`} book={book} {...props} />;
 }
 
-function Rise({ mine, cls, background, species, full, subclasses, swap, book, onLeveled, onClose, onWaiting }: Props & { book: MakerBook }) {
+function Rise({ mine, cls, background, species, full, subclasses, swap, hold, book, onLeveled, onClose, onWaiting }: Props & { book: MakerBook }) {
   const character = mine.character!;
   const to = character.level + 1;
   const before = useMemo(() => makerPlan(cls, character.level, background, species, book), [cls, character.level, background, species, book]);
@@ -282,9 +285,18 @@ function Rise({ mine, cls, background, species, full, subclasses, swap, book, on
             {news.cantrips > 0 || news.prepared > 0
               ? `Level ${to} gives ${[news.cantrips > 0 ? `${news.cantrips} more ${news.cantrips === 1 ? "cantrip" : "cantrips"}` : "", news.prepared > 0 ? `${news.prepared} more prepared ${news.prepared === 1 ? "spell" : "spells"}` : ""].filter(Boolean).join(" and ")}. `
               : ""}
-            The ones they have are ticked. One can be swapped for another here as well.
+            The ones they have are ticked. <span data-level-spell-hold>{hold ? hold.saysRising : "One can be swapped for another here as well."}</span>
           </p>
-          <SpellPicks spells={plan.spells} choices={choices} set={set} cantrips={made?.cantrips} always={made?.always} level={plan.level} evoker={plan.subclass !== null && choices.subclass} />
+          <SpellPicks
+            spells={plan.spells}
+            choices={choices}
+            set={set}
+            cantrips={made?.cantrips}
+            always={made?.always}
+            level={plan.level}
+            evoker={plan.subclass !== null && choices.subclass}
+            {...(hold ? { locked: (name: string) => !canTakeOffSpell(hold, "rising", (up.sheet.casting?.spells ?? []).map((s) => s.name), name) } : {})}
+          />
         </section>
       )}
 
