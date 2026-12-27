@@ -99,7 +99,7 @@ describe("how a feature is marked on the sheet", () => {
     const note = marked("warlock", 5)[0]!;
     expect(note.ways).toEqual(["choice", "roll", "yours"]);
     expect(note.does).toMatch(/Eldritch Smite is a tick beside an attack with the pact weapon, and Repelling Blast drives back whoever its cantrip hits\./);
-    expect(note.does).toMatch(/Still yours to play: that familiar's attack in place of one of theirs\.$/);
+    expect(note.does).toMatch(/Still yours to play: Lifedrinker and Gift of the Protectors, which come at level 9\.$/);
   });
 });
 

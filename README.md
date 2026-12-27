@@ -1876,7 +1876,12 @@ caster's side, with an Initiative and a turn of its own in a fight, never
 attacking, one to a caster, and gone at 0 Hit Points until the spell is
 cast again. Pact of the Chain casts it as a Magic action with no spell
 slot and adds its special forms; a Druid's Wild Companion calls one for a
-use of Wild Shape or a spell slot, gone after a Long Rest. A feature that a
+use of Wild Shape or a spell slot, gone after a Long Rest. A Chain
+Warlock's familiar is the one that attacks: in their turn, in place of one
+of their attacks and with its own Reaction, and with Investment of the
+Chain Master for their Bonus Action instead, with Necrotic or Radiant
+damage as a tick and their Reaction offered to give it Resistance when it
+is hit. A feature that a
 fight's turn plays (Extra Attack, Action Surge, the Unarmed Strike of
 Martial Arts, Fast Hands) is marked "In a fight's turn" on the sheet. A
 sheet keeps the

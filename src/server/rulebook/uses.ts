@@ -57,7 +57,7 @@ import { beginRoll, d20Of, dieOf, noTape, writeRoll } from "./dice.ts";
 import { blowOn, type Blow } from "./blow.ts";
 import { heldNow as spellsHeld, holdCheck, spellEvents } from "./hold.ts";
 import { bringCompanion, companionNow } from "./companion.ts";
-import { familiarArrives, makeFamiliar } from "./familiar.ts";
+import { familiarArrives, familiarOf, makeFamiliar } from "./familiar.ts";
 import { FAMILIAR_FORMS, familiarComes } from "../../shared/rulebook-familiar.ts";
 import { playViewLevels } from "./levels.ts";
 import { countedConditions, getSetting, keptSheet, setSheet, sheetOf } from "./light.ts";
@@ -142,10 +142,17 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     ...(turn && hitsOf(world, storyId).used(person.id).includes(SPARED) ? { spared: true } : {}),
     ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters", mine: turn.mine, done: turnDone(lines, person.id) ?? { hits: [], used: [] } }, used: hitsOf(world, storyId).used(person.id).filter((id) => id.startsWith(OWN)) } : {}),
     ...companionOf(world, storyId, person.id, events),
+    ...servedBy(world, storyId, person.id),
     casts: castsNow(world, storyId, person.id, turn !== null, lines),
     kept: keptDice(world, storyId, person.id),
     ...(study ? { study } : {}),
   };
+}
+
+/** Someone's familiar, wherever it is: what a Warlock's Investment of the Chain Master answers for. */
+function servedBy(world: WorldDb, storyId: number, holderId: number): Pick<UseNow, "familiar"> {
+  const it = familiarOf(world, holderId);
+  return it ? { familiar: { personId: it.personId, name: it.name, here: sceneIds(world, storyId).includes(it.personId), invested: it.link.invested === true } } : {};
 }
 
 /** The companion someone has with them, for what is told it: how it stands, and what it did this turn. */
