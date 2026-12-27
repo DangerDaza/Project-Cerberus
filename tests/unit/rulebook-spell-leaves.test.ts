@@ -36,6 +36,17 @@ describe("what the book says of each spell on the list", () => {
     "Ray of Frost": ["On a hit, it takes 1d8 Cold damage, and its Speed is reduced by 10 feet until the start of your next turn."],
     "Shocking Grasp": ["On a hit, the target takes 1d8 Lightning damage, and it can't make Opportunity Attacks until the start of its next turn."],
     "Vicious Mockery": ["The target must succeed on a Wisdom saving throw or take 1d6 Psychic damage and have Disadvantage on the next attack roll it makes before the end of its next turn."],
+    "Animal Friendship": ["The target must succeed on a Wisdom saving throw or have the Charmed condition for the duration.", "If you or one of your allies deals damage to the target, the spells ends."],
+    "Charm Person": [
+      "One Humanoid you can see within range makes a Wisdom saving throw. It does so with Advantage if you or your allies are fighting it.",
+      "On a failed save, the target has the Charmed condition until the spell ends or until you or your allies damage it.",
+    ],
+    "Charm Monster": [
+      "One creature you can see within range makes a Wisdom saving throw. It does so with Advantage if you or your allies are fighting it.",
+      "On a failed save, the target has the Charmed condition until the spell ends or until you or your allies damage it.",
+    ],
+    Invisibility: ["A creature you touch has the Invisible condition until the spell ends. The spell ends early immediately after the target makes an attack roll, deals damage, or casts a spell."],
+    "Greater Invisibility": ["A creature you touch has the Invisible condition until the spell ends."],
     Bane: ["Up to three creatures of your choice", "Whenever a target that fails this save makes an attack roll or a saving throw before the spell ends, the target must subtract 1d4 from the attack roll or save."],
     Bless: ["You bless up to three creatures within range. Whenever a target makes an attack roll or a saving throw before the spell ends, the target adds 1d4 to the attack roll or save."],
     "Color Spray": ["must succeed on a Constitution saving throw or have the Blinded condition until the end of your next turn."],
@@ -121,7 +132,7 @@ describe("what the book says of each spell on the list", () => {
 
   it("is for as many creatures as the spell says, with one more for each spell slot level above its own where it says so", () => {
     for (const [name, l] of Object.entries(SPELL_LEAVES)) {
-      const more = /one additional (creature|Humanoid) for each spell slot level above/.test(words(name));
+      const more = /one additional (creature|Humanoid|Beast) for each spell slot level above/.test(words(name));
       expect(!!l.more, name).toBe(more);
     }
     expect(spellMost("Bless", 1, 1)).toBe(3);

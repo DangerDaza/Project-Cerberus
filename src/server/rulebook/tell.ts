@@ -198,7 +198,9 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     const moved = mover && read.feet > 0 ? { moved: { personId: mover.personId, left: leaves, near } } : {};
     const slips = now && read.slips ? { slips: { personId: now.personId, who: name } } : {};
     const flies = other !== undefined && sheetOf(world, other.personId).companion?.flyby === true;
-    const open = mover && !flies && stepFeet(its, pace) === 0 && !read.slips && !stance.slips.has(mover.personId) && !stance.hidden.has(mover.personId) ? leaves.filter((id) => !stance.numb.has(id)) : [];
+    // "A creature that you can see": whoever is Invisible gives nobody an opening as they leave.
+    const unseen = mover !== undefined && countedConditions(world, storyId, mover.personId).some((c) => bookCondition(c.name)?.key === "invisible");
+    const open = mover && !flies && !unseen && stepFeet(its, pace) === 0 && !read.slips && !stance.slips.has(mover.personId) && !stance.hidden.has(mover.personId) ? leaves.filter((id) => !stance.numb.has(id)) : [];
 
     let firstId: number;
     let stopped = false;

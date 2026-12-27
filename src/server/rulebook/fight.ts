@@ -11,6 +11,7 @@ import { attackCost, attacksWith, oneWhy } from "../../shared/rulebook-turn.ts";
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
 import { lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { answersNow } from "./answer.ts";
+import { charmersNow, sparesWords } from "./charmed.ts";
 import { ragesAtTurnEnd } from "./rage.ts";
 import { restoresAtTurnEnd } from "./restore.ts";
 import { savesAtTurnEnd } from "./lasting.ts";
@@ -332,6 +333,14 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   const here = sceneIds(world, storyId);
   const stands = (id: number) => standingIn(world, storyId, id, bookEvents(world, storyId)).standing;
   const up = (id: number): boolean => here.includes(id) && canAct(stands(id));
+  // rules-glossary/rules-definitions/charmed-condition: "You can't attack the charmer". Whoever has them charmed is
+  // passed over when the app picks whom they strike.
+  const dear = charmersNow(world, storyId, me.personId);
+  const foe = (id: number): boolean => up(id) && !dear.includes(id);
+  const spares = (): string => {
+    const one = state.fighters.find((f) => f.side !== me.side && up(f.personId) && dear.includes(f.personId));
+    return one ? sparesWords(me.name, one.name) : "";
+  };
   // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal." Played
   // by the app it takes the one that keeps it whole, and guards itself until its next turn.
   const serves = up(me.personId) && familiarLinks(world).has(me.personId);
@@ -369,15 +378,15 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     // Held to one of the three (Abjure Foes), and it was not an action: getting up from the ground was their move.
     if (left?.one && left.one.had.length > 0 && !left.one.had.includes("action")) return `${me!.name} does nothing more. ${oneWhy(left.one)}`;
     const begun = !!left && (left.attacked || left.actions <= 0);
-    if (begun) return strike(pickTarget(state, id, up, turnsOn(world, storyId, id), toldToStrike(world, storyId, id)), true);
+    if (begun) return strike(pickTarget(state, id, foe, turnsOn(world, storyId, id), toldToStrike(world, storyId, id)), true);
     const falling = state.fighters.find((f) => f.side === me!.side && f.personId !== id && here.includes(f.personId) && stands(f.personId).state === "dying");
     const heals = falling ? castable(world, storyId, id, "heal").sort((a, b) => a.level - b.level) : [];
     if (falling && heals[0] && cast(heals[0], falling.personId)) return "";
 
     const struckBy = turnsOn(world, storyId, id);
     const told = toldToStrike(world, storyId, id);
-    const target = pickTarget(state, id, up, struckBy, told);
-    if (!target) return `${me!.name} has nobody left standing to attack.`;
+    const target = pickTarget(state, id, foe, struckBy, told);
+    if (!target) return spares() || `${me!.name} has nobody left standing to attack.`;
     const sheet = sheetIn(world, storyId, id);
     // What they cannot use as they stand (a bow with a Shield on, or with nothing left to shoot) is passed over (wield.ts).
     const attack = attacksOf(sheet).find((a) => wieldable(world, { id, name: me!.name }, sheet, a)) ?? attacksOf(sheet)[0]!;
@@ -405,7 +414,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
    */
   function strike(target: Fighter | undefined, more: boolean, planned: readonly Attack[] = []): string {
     const id = me!.personId;
-    if (!target) return more ? "" : `${me!.name} has nobody left standing to attack.`;
+    if (!target) return more ? "" : spares() || `${me!.name} has nobody left standing to attack.`;
     const sheet = sheetIn(world, storyId, id);
     const struckBy = turnsOn(world, storyId, id);
     const told = toldToStrike(world, storyId, id);
@@ -429,7 +438,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
       const weapon = able ? want : under ? fits.reduce<Attack | undefined>((best, a) => (!best || worth(a) > worth(best) ? a : best), undefined) : fits[0];
       if (!weapon) break;
       // Whoever is down is left alone: the next blow goes to the next of them.
-      const at = n === 0 ? target : pickTarget(state, id, up, struckBy, told);
+      const at = n === 0 ? target : pickTarget(state, id, foe, struckBy, told);
       if (!at) break;
       try {
         attackWith(world, storyId, { personId: id, targetId: at.personId, attack: weapon.name, how: weapon.reach === "ranged" ? "ranged" : "melee" }, opts);

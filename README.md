@@ -1772,7 +1772,7 @@ until the Monk's next turn begins, Poisoned from a Rogue's Cunning Strike
 until the saving throw the app rolls as each of the target's turns ends
 succeeds, Frightened and Incapacitated from Turn Undead until damage, and a
 Paladin's Lay On Hands takes Poisoned off. What a spell leaves is kept the
-same way for 30 spells: Hold Person's Paralyzed with its saving throw made
+same way for 35 spells: Hold Person's Paralyzed with its saving throw made
 again as each turn ends, Sleep, Entangle, Hideous Laughter, Faerie Fire and
 Guiding Bolt's Advantage, Shield and Shield of Faith in Armor Class, and the
 d4 of Bless and Bane on attack rolls and saving throws, each for as many
@@ -1789,7 +1789,16 @@ Barkskin one of 17 for an hour where it was lower, Longstrider adds its 10
 feet and Shield of Faith its 2, and every attack rolls against the number
 as it stands. A rest as long as its time, the story's clock where the
 scenes tell the hour, or the end of its scene for a spell of an hour or
-less ends it. A Reaction that answers a hit is offered the
+less ends it. Invisibility hides whoever it is cast on until they attack,
+cast a spell or deal damage, and its caster's Concentration ends when the
+last of them has shown themselves. Charm Person, Charm Monster and Animal
+Friendship leave their charm until the caster, or someone on the caster's
+side of a fight, damages whoever is charmed; the saving throw has
+Advantage when that side is already fighting them. For as long as a charm
+lasts the app refuses the charmed one's attacks on whoever charmed them,
+and a spell or a feature of theirs that would harm that one, and in its
+own turn for them it strikes at somebody else or at nobody. Nobody gets an
+Opportunity Attack on someone Invisible. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

@@ -127,6 +127,11 @@ export interface Given {
   save?: { ability: string; dc: number; worse?: true };
   /** Damage to whoever has it ends it. */
   hurt?: true;
+  /**
+   * Damage to whoever has it ends it when whoever did it dealt that damage, or someone on that one's side of the
+   * fight that is on: "until you or your allies damage it" (Charm Person).
+   */
+  allies?: true;
   /** It lasts only while whoever did it holds this spell. */
   spell?: string;
   /** It ends when whoever did it goes down or is kept from acting. */
@@ -198,7 +203,18 @@ interface Blow {
 export interface LastingLine extends Blow {
   gives?: readonly Given[];
   lifts?: readonly Lift[];
-  fight?: { type: string; turn?: number; round?: number; next?: string; over?: boolean; personId?: number; fighters?: readonly { personId: number; of?: number }[]; fighter?: { personId: number; of?: number } };
+  fight?: {
+    type: string;
+    turn?: number;
+    round?: number;
+    next?: string;
+    over?: boolean;
+    personId?: number;
+    /** The side someone is on from now on, on a line that changes it. */
+    side?: string;
+    fighters?: readonly { personId: number; of?: number; side?: string }[];
+    fighter?: { personId: number; of?: number; side?: string };
+  };
   attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean; mastery?: { name: string; save?: unknown } };
   cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; fizzled?: unknown; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
   use?: { personId?: number; action?: string; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
@@ -248,12 +264,53 @@ export const savedIn = (l: LastingLine): number[] => [
   ]),
 ];
 
-/** Whoever attacked, cast a spell or did damage in a line, and can be seen by it. */
-const shownIn = (l: LastingLine): number[] => [
+/** Whether a blow dealt damage to someone other than whoever struck it. */
+const harms = (b: Blow, by: number): boolean => b.book?.type === "damage" && b.book.personId !== by && (b.book.taken ?? 0) > 0;
+
+/**
+ * Whoever attacked, cast a spell or did damage in a line, and can be seen by it: "after the target makes an attack
+ * roll, deals damage, or casts a spell" (Invisibility). A spell rolled again is no new casting, but its damage is damage.
+ */
+export const shownIn = (l: LastingLine): number[] => [
   ...(l.attack?.personId !== undefined ? [l.attack.personId] : []),
-  ...(l.cast && l.cast.how !== "again" ? [l.cast.personId] : []),
+  ...(l.cast && (l.cast.how !== "again" || l.cast.results.some((r) => harms(r, l.cast!.personId))) ? [l.cast.personId] : []),
   ...(l.use?.personId !== undefined && l.use.results?.some((r) => r.book?.type === "damage" && r.book.personId !== l.use!.personId) ? [l.use.personId] : []),
 ];
+
+/**
+ * Everyone who has someone Charmed by a line of the story, which says who did it: "You can't attack the charmer or
+ * target the charmer with damaging abilities or magical effects" (rules-glossary/rules-definitions/charmed-condition).
+ */
+export const charmersOf = (on: readonly Given[], personId: number): number[] => [...new Set(on.filter((g) => g.what === "charmed" && g.personId === personId && g.by !== personId).map((g) => g.by))];
+
+/** The side each fighter stands on once a line of the fight has been read: a fight that begins or ends forgets the last one's. */
+function sidesAfter(sides: Map<number, string>, f: LastingLine["fight"]): void {
+  if (!f) return;
+  if (f.type === "start" || f.type === "end" || (f.type === "leave" && f.over)) sides.clear();
+  for (const x of f.type === "start" ? (f.fighters ?? []) : f.type === "join" && f.fighter ? [f.fighter] : []) if (x.side) sides.set(x.personId, x.side);
+  if (f.type === "side" && f.personId !== undefined && f.side) sides.set(f.personId, f.side);
+  if (f.type === "leave" && f.personId !== undefined) sides.delete(f.personId);
+}
+
+/** The side each fighter of the fight that is on stands on, read from the lines of its scene. Nobody, with no fight on. */
+export function sidesIn(lines: readonly (LastingLine | null | undefined)[]): Map<number, string> {
+  const sides = new Map<number, string>();
+  for (const l of lines) sidesAfter(sides, l?.fight);
+  return sides;
+}
+
+/**
+ * Whether damage this person dealt to whoever has it ends something that lasts "until you or your allies damage it":
+ * whoever did it, or someone on their side of the fight that is on. Their own damage to themselves ends nothing.
+ */
+export function brokenBy(g: Given, dealer: number, sideOf: (personId: number) => string | undefined): boolean {
+  if (!g.allies || dealer === g.personId) return false;
+  const side = sideOf(dealer);
+  return dealer === g.by || (side !== undefined && side === sideOf(g.by));
+}
+
+/** Whoever dealt the damage a line holds: the attacker, the caster, or whoever used the feature. Nobody, for damage set by hand. */
+export const dealtBy = (l: LastingLine): number | undefined => l.attack?.personId ?? l.cast?.personId ?? l.use?.personId;
 
 /** Everyone whose held spell a line ended: let go, lost to a blow, or given up for another. */
 const letGoIn = (l: LastingLine): number[] => [
@@ -295,6 +352,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
   let round = 1;
   // Without a fight there are no turns for anything to end with: what a line did there is for the story to tell.
   let fighting = false;
+  // The side each fighter of the fight that is on stands on: whose damage counts as "you or your allies".
+  const sides = new Map<number, string>();
   for (const l of lines) {
     if (!l) continue;
     if (l === "scene" || "newScene" in l) {
@@ -310,12 +369,14 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       takers = turnTakers();
       round = 1;
       fighting = false;
+      sides.clear();
       continue;
     }
     const f = l.fight;
     if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = on.filter((g) => g.minutes !== undefined);
     if (f?.type === "start") fighting = true;
     if (f?.type === "end" || (f?.type === "leave" && f.over)) fighting = false;
+    sidesAfter(sides, f);
     // A rest takes its time for everyone: what lasts no longer than the rest is over with it.
     const rest = l.rest ? (REST_MINUTES[l.rest.kind ?? ""] ?? 0) : 0;
     if (rest > 0) {
@@ -373,6 +434,10 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       const letGo = letGoIn(l);
       const down = [...downIn(l), ...(l.gives ?? []).filter((g) => NO_ACTION.has(g.what)).map((g) => g.personId)];
       on = on.filter((g) => !(g.hurt && hurt.includes(g.personId)) && !(g.spell !== undefined && letGo.includes(g.by)) && !(g.bound && down.includes(g.by)) && !(l.lifts ?? []).some((x) => lifted(g, x)));
+      // "Until you or your allies damage it": whoever did it, or someone on their side of the fight that is on.
+      // Damage nobody is named for (set by hand) ends nothing, and neither does their own.
+      const dealer = dealtBy(l);
+      if (dealer !== undefined && hurt.length > 0) on = on.filter((g) => !(hurt.includes(g.personId) && brokenBy(g, dealer, (id) => sides.get(id))));
     }
     if (on.some((g) => g.escape !== undefined)) on = on.filter((g) => g.escape === undefined || !parts(l, g.by, g.personId));
     // "When the spell ends": what follows it takes hold as it goes, and lasts by its own rule from here.
@@ -553,7 +618,7 @@ const UNTIL_WORDS: Readonly<Record<Until, string>> = {
 export function givenWords(g: Given): string {
   const condition = GIVEN_CONDITIONS.find((c) => c === g.what);
   const what = condition ? `${g.who} is ${condition[0]!.toUpperCase()}${condition.slice(1)}` : WORDS[g.what as Exclude<GivenId, GivenCondition>](g);
-  const ends = [g.shows ? "until they attack, do damage or cast a spell" : "", g.hurt ? "until they take damage" : "", g.spell ? `while ${g.spell} is held` : "", g.save ? "with a saving throw to end it as each of their turns ends" : ""].filter(Boolean);
+  const ends = [g.shows ? "until they attack, do damage or cast a spell" : "", g.hurt ? "until they take damage" : "", g.allies ? "until whoever did it or someone on their side damages them" : "", g.spell ? `while ${g.spell} is held` : "", g.save ? "with a saving throw to end it as each of their turns ends" : ""].filter(Boolean);
   if (g.escape !== undefined) return `${what} until they get free, against ${g.escape}, or are let go.`;
   const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.minutes !== undefined ? minutesWords(g.minutes) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
   return s[0]!.toUpperCase() + s.slice(1);

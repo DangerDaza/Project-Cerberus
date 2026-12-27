@@ -13,8 +13,12 @@ export interface Leaves {
   again?: true;
   /** Damage to them ends it. */
   hurt?: true;
+  /** Damage to them from whoever did it, or from someone on that one's side of a fight, ends it. */
+  allies?: true;
   /** It ends when whoever did it goes down or is kept from acting. */
   bound?: true;
+  /** An attack roll of theirs, damage they deal or a spell they cast ends it. */
+  shows?: true;
   /** When the saving throw made again fails, these take its place. */
   then?: readonly Leaves[];
   /**
@@ -45,7 +49,9 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.amount === "half" ? { amount: -Math.floor(to.speed / 2) } : l.amount === "all" ? { amount: -to.speed } : l.amount !== undefined ? { amount: l.amount } : {}),
     ...(l.again && save ? { save } : {}),
     ...(l.hurt ? { hurt: true as const } : {}),
+    ...(l.allies ? { allies: true as const } : {}),
     ...(l.bound ? { bound: true as const } : {}),
+    ...(l.shows ? { shows: true as const } : {}),
     ...(l.minutes !== undefined ? { minutes: l.minutes } : {}),
     ...(spell ? { cast: true as const, ...(spell.held ? { spell: source } : {}) } : {}),
     ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),

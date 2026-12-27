@@ -43,23 +43,33 @@ export function lastingNow(world: WorldDb, storyId: number): Given[] {
   for (const [i, m] of messages.entries()) if (m.kind === "scene") from = i;
   // Of the scenes before this one only the lines that left something by the minute matter, and the rests that wore
   // it down: the others are not read at all, so a long story costs no more than its last scene. Should one of those
-  // things be ended by what a line does (damage, an attack of theirs), every line after it is read.
+  // things be ended by what a line does (damage, an attack of theirs), every line is read for as long as it lasts.
   const lines: (DiceRoll | SceneMark)[] = [];
+  const hours = (since: string, at?: string): number | null => hoursBetween(since, at ?? clock);
   let whole = false;
   for (const [i, m] of messages.entries()) {
     if (m.kind === "scene") {
+      if (lines.length === 0) continue;
       // With the story's time as that scene began, which its own line holds.
-      if (lines.length > 0) lines.push({ newScene: parseJson<SceneEventData>(m.data)?.start?.storyTime ?? "" });
+      lines.push({ newScene: parseJson<SceneEventData>(m.data)?.start?.storyTime ?? "" });
+      // With nothing left as a scene begins, nothing before it matters any more; and every line is read on only while
+      // something a line's doings can end is still there.
+      const still = lastingOf(lines, hours);
+      if (still.length === 0) lines.length = 0;
+      whole = still.some(endsByDoing);
       continue;
     }
     if (m.kind !== "dice" || !m.data) continue;
     if (i < from && !whole && !m.data.includes('"minutes"') && !(lines.length > 0 && m.data.includes('"rest"'))) continue;
     const d = JSON.parse(m.data) as DiceRoll;
-    if (i < from && (d.gives ?? []).some((g) => g.minutes !== undefined && (g.hurt || g.shows || g.bound || g.save))) whole = true;
+    if (i < from && (d.gives ?? []).some(endsByDoing)) whole = true;
     lines.push(d);
   }
-  return lastingOf(lines, (since, at) => hoursBetween(since, at ?? clock));
+  return lastingOf(lines, hours);
 }
+
+/** Whether something that lasts by the minute can be ended by what a later line does: then no line after it may be left unread. */
+const endsByDoing = (g: Given): boolean => g.minutes !== undefined && !!(g.hurt || g.allies || g.shows || g.bound || g.save);
 
 /**
  * The d4s that something left on someone puts on an attack roll or a saving throw of theirs, rolled here: "the target
