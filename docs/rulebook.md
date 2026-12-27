@@ -522,7 +522,8 @@ In Full a sheet has a second part, "In a fight":
 - **Hit Points**, the number they have when uninjured.
 - **Armor Class**. A helper works it out from the book's armour table and
   their Dexterity ("Chain Shirt: 13 + Dex modifier (max 2)", a Shield's +2),
-  and only the number is kept.
+  and only the number is kept. (Since R71 the sheet keeps what is worn as
+  well, and the app counts what it costs.)
 - **Speed** and the **Initiative** bonus.
 - The damage types they **resist**, are **immune** to, or are **vulnerable**
   to, out of the book's thirteen.
@@ -703,7 +704,8 @@ chosen without them and is one small place in the code:
 21. One casting, one line. A spell that makes several attacks (Scorching
     Ray's three rays, Eldritch Blast's beams at higher levels) rolls one for
     each target ticked; "It is already cast: only roll it again" rolls the
-    others without spending anything.
+    others without spending anything. (Since R73 every ray and beam is
+    rolled in the one casting, shared out among those named: pick 259.)
 22. The narrator is given a spell's text from the rule book, with the lines
     about spell slots left out, for the reply after the casting and for as
     long as someone concentrates on it. It is told never to quote it.
@@ -798,7 +800,7 @@ chosen without them and is one small place in the code:
 50. An Ability Score Improvement traded for another feat is left unplaced.
     The maker knows the one feat whose effect is a number on a sheet at the
     start (Alert, through R34); every other feat stays a line to play by
-    hand. A Human's extra Origin feat stays a line too.
+    hand. A Human's extra Origin feat is chosen since R59.
 51. Starting equipment is one of the book's lettered choices for the class
     and one for the background. Buying equipment with the gold of the last
     choice is left to the player: the sheet then gets no armour and no
@@ -917,9 +919,10 @@ Fully playable classes (R38 to R42):
     undone takes back what it restored.
 78. What is switched on (Rage, Innate Sorcery, Sacred Weapon, Wild Shape)
     ends with the fight, a rest or a new scene, or when the player ends it.
-    The book's shorter clocks (a Rage that ends after a round with no
-    attack, a minute, ten minutes) are not counted: the app keeps no rounds
-    outside a fight.
+    The book's shorter clocks (a minute, ten minutes) are not counted: the
+    app keeps no rounds outside a fight. Since R61 a Rage in a fight ends by
+    the book: after a turn in which nothing kept it up. Since R75 the hours
+    of a Wild Shape are counted (pick 290).
 79. A feature that asks a saving throw of someone rolls it in the same line,
     with everything a saving throw has (their conditions, their features).
     A condition that follows (Stunned, Frightened) is said, and giving the
@@ -935,7 +938,8 @@ Fully playable classes (R38 to R42):
     happen (R54).
 83. Fighting Style: Archery and Defense are worked into the sheet's
     numbers. Great Weapon Fighting (a 1 or 2 on a damage die counts as 3)
-    and Two-Weapon Fighting are the player's to call.
+    and Two-Weapon Fighting were the player's to call, and the app plays
+    both now (R54, R60).
 84. A spell a class always has prepared is put on the sheet by the steps
     and counts against nothing. One with castings that cost no spell slot
     (Divine Smite, Find Steed, Hunter's Mark) keeps that number on the
@@ -944,11 +948,12 @@ Fully playable classes (R38 to R42):
 85. An invocation that gives a spell puts the spell on the sheet, cast
     without a slot. Every other invocation is words on the sheet. Pact of
     the Blade's weapon and Pact of the Tome's spells are added by hand.
-86. What a class adds to a hit is a tick on the Attack panel, never added
-    unasked, because each turns on something the app cannot see (Advantage
-    or an ally beside the target for Sneak Attack, a Reckless Attack for
-    Frenzy). Only the two that follow from something switched on start
-    ticked: Rage Damage for a blow by hand, and Sacred Weapon.
+86. What a class adds to a hit is a tick on the Attack panel, because each
+    turns on something the app cannot see (an ally beside the target for
+    Sneak Attack). Only the two that follow from something switched on start
+    ticked: Rage Damage for a blow by hand, and Sacred Weapon. Since R60 a
+    tick is held to what the app can see: once a turn, the right weapon, a
+    Reckless Attack before Frenzy, and Rage Damage by the weapon's ability.
 87. A tick that is sent for someone whose class does not give it is left
     out without a word, so a request cannot give anyone what their class
     does not.
@@ -956,7 +961,8 @@ Fully playable classes (R38 to R42):
     dealt from "Hit Points". It is not joined to the attack's own line.
 89. Wild Shape gives the Temporary Hit Points and tells the narrator what
     they have become. The Beast's numbers are in its stat block in the rule
-    book, and using them is the player's.
+    book, and using them is the player's. (Since R75 the app plays the
+    Beast's numbers for as long as the form lasts: picks 284 to 295.)
 90. A Wizard's spellbook is not kept: the app keeps the prepared spells.
 91. A casting that a feature gives without a spell slot, of a spell chosen
     at the moment (Divine Intervention, a Land Druid's Natural Recovery,
@@ -969,7 +975,9 @@ Fully playable classes (R38 to R42):
 93. A saving throw made again (Indomitable, a Monk's Disciplined Survivor)
     is a use that asks which saving throw failed and its DC, and rolls it
     again in the same line. The app cannot know which roll in the story it
-    replaces, so what the first failure did is undone by hand.
+    replaces, so what the first failure did is undone by hand. (Since R72
+    the app offers both at the saving throw that failed and makes that
+    very roll again, pick 250; and since R76 a world's own subclass's.)
 94. Relentless Rage is the one use open to someone at 0 Hit Points. Its DC
     is counted from its own uses in the story and is not shown as a line
     among what is left; a Short or a Long Rest clears it.
@@ -987,6 +995,9 @@ Fully playable classes (R38 to R42):
 98. Hunter's Mark's damage is a tick offered only while the Ranger is
     concentrating on Hunter's Mark. Which creature is marked is the
     player's to know: the tick says "against the creature they marked".
+    (Since R73 the app knows whom the mark is on and adds the damage by
+    itself; the tick is left only in a story whose casting was made before
+    that.)
 99. Overchannel is a tick on the Cast panel, never on by itself, and comes
     off after each casting. What it costs from the second time is rolled
     and dealt in the casting's own line, and ignores Resistance and
@@ -1183,6 +1194,30 @@ What people carry, fights with company, and ending a scene (R45, R46):
     A place still open is filled freely, so a sheet that never chose has its
     first choice whenever it likes. Making them anew from a class is a new
     start, and is free too.
+155. What a species lets someone choose can be chosen or changed on the sheet
+    at any time. The book has it chosen once, when the character is made; the
+    app cannot tell a correction from a change of mind.
+156. A sheet that never chose has nothing of it: no gift, no breath, no
+    lineage's spells. It says what is still to choose. The two exceptions are
+    a spellcasting ability (the highest of the three counts) and a High Elf's
+    cantrip (Prestidigitation, which the book gives).
+157. A gift that goes with a hit is said before the roll, with a tick, and is
+    spent only when the attack hits and does damage. The book has it chosen
+    after the hit; the app rolls the hit and its damage in one go.
+158. Stone's Endurance and Storm's Thunder can still be pressed through the
+    turn of theirs that follows the blow, because the app passes the turns
+    quickly. They cost the Reaction of the turn before, not the new one. Of
+    several blows in one turn, a Multiattack's, it is the last that is answered.
+159. Stone's Endurance reckons the blow again with that much less of it. If
+    that leaves them up, they never fell, and a Death Saving Throw rolled
+    since counts for nothing. A Concentration saving throw already failed is
+    not taken back.
+160. Heroic Inspiration is offered while the dice are the newest thing in the
+    story, which is how the app reads "immediately after rolling it". The line
+    is made again with that one die thrown anew and every other die as it
+    fell, and it stands in place of the first.
+161. The one die of someone else's (an enemy's attack against them) is never
+    offered: "you can expend it to reroll any die" is read as a die of theirs.
 165. Who is within reach of whom, with no map: a melee attack puts the two
     beside each other, both ways round, however long the weapon. They stay so
     until one moves away, is pushed, blinks away by a spell, or leaves the
@@ -1196,6 +1231,451 @@ What people carry, fights with company, and ending a scene (R45, R46):
     action is not played, so nobody can hold an attack for later.
 169. Whoever the app plays makes a Multiattack the way that does most damage on
     average; a shot counts for less with an enemy beside them.
+170. Great Weapon Fighting and Savage Attacker happen by themselves. The book
+    says "you can" of both, and as with a Halfling's Luck (pick 34) there is
+    no case in which the lower roll is the better choice, so the app does not
+    ask.
+171. Both are for the weapon's own dice: the first damage on the sheet's
+    attack. Dice a class feature, a spell or a second line of the attack adds
+    are not the weapon's, and are left as they fall. This is a reading of
+    "the weapon's damage dice" and "a damage die" of "an attack you make with
+    a Melee weapon"; no ruling on it was found, so it is the stricter of the
+    two readings.
+172. A weapon is an attack whose name holds the name of one of the book's
+    weapons ("Greatsword +1" is a Greatsword). An attack by any other name is
+    no weapon for Savage Attacker, and for a class's ticks it is the player's
+    to know.
+173. A Versatile weapon counts as held in two hands when the sheet's attack
+    deals the die in the weapon's brackets, or is named "(two hands)". A
+    Lance counts as held in two hands: the app knows nothing of mounts.
+174. Outside a fight there are no turns, so nothing is counted: every hit may
+    be a Savage Attacker's, every hit may carry a Sneak Attack, and a
+    Reckless Attack lasts for the one attack.
+175. A tick the rules do not let stand is left out with a line that says why,
+    and the attack is still made. What was asked for one blow should not cost
+    the blow.
+176. An attack is made with Strength when its weapon is (the book's table),
+    with the better of Strength and Dexterity for a Finesse weapon and for a
+    Monk, a tie going to Strength. An attack by a name the book does not have
+    is made with Strength when it is a blow by hand, for a Reckless Attack;
+    for Rage Damage it goes by the tick.
+177. With both Advantage and Disadvantage "the roll has neither of them"
+    (playing-the-game/d20-tests), so a Sneak Attack and a Brutal Strike are
+    left out or refused only when the roll is made with Disadvantage after
+    that sum.
+178. A Rage's Bonus Action is taken without being asked. The book makes
+    keeping a Rage up a choice ("you can extend the Rage"); a Bonus Action
+    nobody used is lost with the turn anyway, so when a turn ends in which
+    nothing else kept the Rage up, the app spends it and says so. Whoever
+    wants the Rage over ends it under Features.
+179. Only what is done on their own turn keeps a Rage up. The book ties the
+    three ways to "your next turn", so an Opportunity Attack struck in
+    someone else's turn keeps nothing up. An enemy is anyone not on their own
+    side of the fight, somebody outside it included.
+190. Outside a fight a Rage has no turns to end with: it ends with the scene,
+    a rest, a fight's end, 0 Hit Points, or the player. The book's ten
+    minutes are not counted.
+191. A Rage that ends because a condition card keeps its Barbarian from
+    acting ends as the next turn passes, whoever's, with a line of its own:
+    a card has no place in the order of a story's lines. What a line of the
+    fight gives, and 0 Hit Points, end it at once, and need no line.
+192. Primal Knowledge is taken without being asked whenever it gives the
+    better chance against the DC of the roll, counted over the twenty faces
+    of the die, and left alone otherwise. The book makes it a choice ("you
+    can make it as a Strength check").
+193. Relentless Rage answers the blow that ended the Rage. Being at 0 Hit
+    Points ends a Rage, and the book's "while your Rage is active" is the
+    moment of the blow, so the feature may be used until they do anything
+    else; when its saving throw holds, the Rage is on as if it had never
+    ended.
+194. Tactical Mind answers only the last thing its Fighter rolled, once for
+    each check that failed, and never a check that failed without a roll or
+    a saving throw. (Since R72 it is offered at the check itself, which is
+    then made again with the die: pick 250.)
+195. What a feature leaves on someone is kept only while a fight is on. The
+    book's durations are turns and rounds, and outside a fight the app has
+    neither: there the line says what happened and that no turns will end
+    it, and a card given by hand is the way to make it last.
+196. In a fight a feature that follows a hit is refused unless that hit was
+    landed this turn: a Stunning Strike after a Monk weapon or an Unarmed
+    Strike, a Cunning Strike's saving throw after a hit that had its tick,
+    an open hand after a strike of the Flurry. An attack by a name the
+    book's weapon table does not have is taken for the sheet's own and
+    counts as a Monk's. Outside a fight none of it is checked.
+197. A minute is ten rounds: what lasts "for 1 minute" ends as the turn of
+    whoever did it comes round in the tenth round after. Whoever has
+    something that asks a saving throw "at the end of each of its turns"
+    makes it with no button pressed, as their turn passes.
+198. Lay On Hands is refused for someone who has no Poisoned for it to end,
+    by card or by a line, so the pool is not spent for nothing. It ends the
+    card as well as what a line left; Undo brings the line back and not the
+    card. Restoring Touch takes its six conditions in the book's order, as
+    many as are asked for, and the pool pays only for those ended.
+199. Which creatures are Undead, how big a creature is (Trip) and whether a
+    Rogue carries a Poisoner's Kit (Poison) are not on a sheet, and stay the
+    player's to say. Where a push leaves someone is for the telling: the
+    app keeps no map.
+200. A world's own subclass takes the place of the one the book prints, and a
+     character has one of the two.
+201. What it lets someone choose can be changed on the sheet at any time. The
+     book's limits on swapping are left to the player.
+202. A tick that costs something is paid for only when it does something: on a
+     hit, or on a miss the die could turn. A die that could not have been
+     enough is kept.
+203. The free die of a feature such as "once per turn, without spending" is
+     taken when nothing is left to spend, or first when the player asks.
+204. What lasts "until your next turn" is kept in a fight only: outside one
+     there are no turns.
+205. Dice for Initiative are chosen beforehand, since a fight can begin at the
+     narrator's word.
+206. An ally told to strike uses the attack of theirs that does most damage on
+     average.
+210. What a spell leaves on someone is kept only while a fight is on, as in
+    pick 195: outside one there are no turns to end it with, and the spell's
+    words are for the telling, as before.
+211. The app keeps it for the 25 spells of R64, those of spell levels 0 to 5
+    whose own words leave a condition, a d4, Advantage or Disadvantage on
+    attack rolls against someone, or a change to Armor Class or Speed. Every
+    other spell is cast and told as before.
+212. A spell that names its number of creatures is held to it: "one
+    creature", "up to three creatures", "up to six creatures", and one more
+    for each spell slot level above the spell's own where its words say so.
+    More than that is refused. A spell over an area takes whoever is named:
+    the app keeps no map.
+213. Bless, Longstrider and Shield of Faith cast with nobody named are for
+    their caster alone. Shining Smite must name whom the strike hit: the app
+    does not tie the spell to the attack it follows.
+214. Blindness/Deafness leaves Blinded. Deafened, the caster's other choice,
+    changes no roll the app makes and is left for the telling.
+215. "It is already cast: only roll it again" with a saving throw ends the
+    spell on whoever succeeds, and takes hold of whoever fails and was free
+    of it. That is how a saving throw the book asks for at another moment is
+    made: Hideous Laughter's "each time it takes damage", with Advantage
+    chosen by hand.
+216. The same spell cast twice on one creature does not add up: the app
+    counts one spell once, the highest number, for Armor Class, Speed and
+    the d4 of Bless and Bane. Different spells add together.
+217. A spell that lasts longer than a minute (Longstrider's hour, Shield of
+    Faith's ten minutes) lasts the fight. A minute is ten rounds (pick 197).
+218. The d4 of Bless and Bane goes on every attack roll and saving throw the
+    app rolls for them in a fight: weapon and spell attacks, saving throws
+    against spells and features, the one that keeps Concentration, and one
+    rolled from Check. A Death Saving Throw does not take it yet.
+219. Prone from a spell that says so (Hideous Laughter: "it can't end the
+    Prone condition on itself") or that a saving throw is still owed for is
+    not got up from as their turn begins. Grease leaves Prone until their
+    turn begins, when they get up as anyone does.
+220. A tick that is there from the start costs nothing and is what a player
+     would always take. It can be taken away.
+221. Dying or down, nobody presses a Reaction for somebody else. For their own
+     blow it is held as before.
+222. Somebody who was moved is beside nobody until a melee attack or the
+     narrator's telling puts them there, and has lost their cover.
+223. Disadvantage put on a roll already made: with Advantage the first die
+     counts, with neither a second die is thrown and the lower counts. A
+     critical hit that still hits stays one.
+224. What follows a spell is held to the same turn in a fight. With no fight on
+     it has to be the last thing that happened.
+225. Dice known beforehand are shown on the line that threw them, and one of
+     them is given to someone before their roll. It waits for their next
+     d20 until the turn ends in a fight, and for as long as it takes
+     outside one.
+226. A d20 decided beforehand is one die: with Advantage or Disadvantage it
+     stands for the whole roll.
+227. A ward takes its share after Resistance, and the app never asks how
+     much: as much as the blow did, or all that is left of it.
+228. Rolls made plain (`evened`) lose what gave them Advantage as well as
+     what took it away. Whoever does it says so before the roll.
+229. Initiative does not use up what helps "the next roll".
+230. More damage on a spell once a turn goes to its first target.
+231. A hit is answered with a Reaction only in a fight, and only an enemy's
+    attack on its own turn against someone on the player's side. The
+    player's own blows are not stopped for an enemy's Reaction: the app does
+    not play enemies' Reactions yet (a mage's Shield, a captain's Parry).
+232. The app's play of an enemy's turn stops at such a hit and waits. The
+    answer is given at once or not at all: anything else done first (a word
+    to the team, a move told to the narrator, a blow struck back) leaves the
+    hit as it landed. The player chooses for everyone on their side.
+233. An Opportunity Attack is not answered: it lands in the middle of a move
+    the player told the narrator, and lines that depend on it follow at once.
+234. The same dice stand. Answered, the attack is made again with every die
+    it drew before, in the order it drew them, and only what the answer
+    changes is different. A die the first making never drew is thrown fresh.
+235. Shield is cast with the lowest spell slot they have left, or without one
+    where the sheet gives a casting that costs none. "On a turn, you can
+    expend only one spell slot" is counted turn by turn: a spell slot spent
+    on their own turn leaves one free for a Reaction in the next one's.
+236. What Uncanny Dodge and Deflect Attacks take off comes off the attack's
+    whole damage before Resistance and Vulnerability, from the first kind of
+    damage in it first.
+237. Cutting Words is offered against the attack roll that hit. Against a
+    damage roll or an ability check it stays a card pressed by hand, and its
+    60 feet is not measured: the app keeps no map.
+238. "An attacker that you can see", "a creature that you can see": Uncanny
+    Dodge and Cutting Words are not offered to someone Blinded, against an
+    attacker who is Invisible, or against one who struck from hiding.
+239. A Monk who deflects a blow down to nothing turns it on someone else by
+    hand, with the card Redirect the blow, as before. Outside a fight the
+    three feature cards and Shield are used by hand as before, with the
+    hit's damage typed in.
+240. What someone wears is said on their sheet: the armour by its name in the
+    Armor table, and whether they carry a Shield. A sheet that does not say
+    it is played as before: its Armor Class is the number in the box and
+    nothing is counted against them. Full worlds only; a world played Light
+    leaves armour to the telling.
+241. Armor training comes from the class the sheet names, with a Protector
+    Cleric's Heavy armor and a Warden Druid's Medium armor. Someone whose
+    sheet names no class of the book is trained with whatever they wear: a
+    stat block's armour is its own, and a sheet filled in by hand names no
+    class to ask. Training a world's own subclass gives is not known yet.
+242. Armor Class stays the number in the sheet's box. "Use Armor Class" works
+    it out from what is worn and fills the box, which can still be changed
+    by hand, for armour that is more than its line in the table.
+243. The 10 feet that armour costs someone too weak for it are counted when
+    the story is played and never written into the Speed box, so a Strength
+    raised later gives them back by itself.
+244. "Disadvantage on any D20 Test that involves Strength or Dexterity" is
+    counted for every ability check and saving throw made with either, for
+    Initiative, and for every attack on a sheet's list, the Unarmed Strike
+    among them: the app does not keep which of the two a listed attack was
+    worked out with, and a weapon is swung or loosed with one or the other.
+245. "and you can't cast spells" refuses every casting, a cantrip and a spell
+    a feature or a species gives among them. A spell already cast is still
+    rolled again.
+246. Mage Armor is refused on someone whose sheet says they wear armour. The
+    Armor Class it gives is still set by hand (R64).
+247. A Rage is not entered in Heavy armor. One ending early because Heavy
+    armor is put on is not played: that takes ten minutes, and a Rage lasts
+    ten at most.
+248. The Speed a Barbarian's Fast Movement, a Monk's Unarmored Movement and a
+    Ranger's Roving add is worked into the Speed box when the sheet is made
+    from the class. Armour changed afterwards does not change that box.
+249. A Monk whose sheet says they wear armour or carry a Shield has no
+    Martial Arts: their Unarmed Strike is the one everyone has, and none is
+    made as a Bonus Action. A Monk weapon on their list keeps the numbers it
+    was given: the app does not keep which ability and die those were
+    worked out with.
+250. A roll of one's own that failed is offered what can mend it at the
+    moment it fails: on the line it is on, for as long as that line is the
+    newest thing in the story, as Heroic Inspiration is. Anything else done
+    first lets the moment go. The player chooses for everyone, someone
+    against them too: the book leaves each of these to whoever plays the
+    creature, and the narrator has no hand in the dice.
+251. One mending to a line. Once a roll was mended, nothing more is offered
+    on that line: no second die on the roll, no Indomitable after a Bardic
+    Inspiration die that was not enough, and no Heroic Inspiration after.
+    Heroic Inspiration first and a mending after is allowed.
+252. Where several rolls of theirs failed on one line, a die goes to the one
+    that fell least short, and a saving throw made again to the one of
+    those it is for that fell least short.
+253. "Once within the next hour": a Bardic Inspiration die is gone with any
+    rest (a Short Rest is an hour), after more than an hour by the story's
+    clock where the scenes tell the hour, and otherwise with the scene it
+    was given in.
+254. No die is offered for a 1 on the d20 of an attack roll, which "misses
+    regardless of any modifiers", and nothing at all for a roll that
+    failed without a die thrown, such as a Paralyzed creature's Dexterity
+    saving throw.
+255. Made again, a saving throw's own d20 is thrown anew, both of them with
+    Advantage or Disadvantage, and every other die of the line stands as it
+    fell: the damage, and the d4 of Bless. "You must use the new roll", so
+    the use is spent whether it holds or not.
+256. The narrator waits. When a roll it asked for fails and can be mended,
+    "Roll" stops there, and the narrator writes what came of it once the
+    roll is mended or let stand. In a fight the app plays nobody's turn
+    until then.
+257. A mended line is the line made again: the first is taken out of the
+    story, so Take it back and what the narrator reads know only the roll
+    as it stands. What hung on the roll comes out with it: a hit deals its
+    damage, a saving throw that holds leaves no condition and keeps the
+    spell.
+258. Not offered: a roll the app settles at once inside a move told to the
+    narrator (R52); an attack already answered with a Reaction (R70); a
+    Death Saving Throw and Initiative; and anyone without a sheet, who
+    rolls nothing. A world's own subclass that adds to a failed check or
+    makes a saving throw again does so by its card, as before (R63).
+259. Darts, rays and beams go to whoever is named, once for each time they
+    are named, and what is left over goes round those named in their order.
+    More names than there are darts is refused. On the Cast panel each
+    creature ticked gets one and a pair of buttons moves the rest; on the
+    fight's screen a press on one creature sends them all there.
+260. Each dart of Magic Missile is rolled by itself: the book has damage for
+    several targets rolled once only where a saving throw is made. The
+    darts that strike one creature are one blow to its Hit Points and one
+    saving throw for its Concentration.
+261. A ray or beam meant for somebody an earlier one of the same casting
+    killed is not thrown, and the line says so.
+262. Shield lets no dart through while its +5 is up. The Reaction is not
+    offered at the moment someone is aimed at with Magic Missile: R70 offers
+    it for a hit, and a dart is no hit.
+263. A Warlock's Agonizing Blast goes to Eldritch Blast when they have it,
+    and otherwise to the first of their cantrips that deals damage. The
+    sheet keeps the invocation and not the cantrip chosen with it.
+264. A spell held with Concentration is kept by the app with whom it was
+    cast on and what was chosen with it, read back from the story's lines,
+    outside a fight as well as in one. It ends when the Concentration does.
+    Its minute or hour is not counted outside a fight: there it ends with
+    the scene, as all Concentration does (pick 20).
+265. A Hex or a Hunter's Mark moves to a new creature as "It is already
+    cast", for a Bonus Action and nothing else, only once the creature it
+    is on is at 0 Hit Points. A Hex waits for a later turn than the one
+    that creature dropped in, as its words say; a Hunter's Mark does not.
+    Outside a fight nothing is a turn, and either moves at once.
+266. "To find it": the Advantage Hunter's Mark gives on Wisdom (Perception
+    or Survival) checks stays the player's choice on the check, since only
+    the player knows what a check is looking for.
+267. Temporary Hit Points: the book lets whoever gets more choose which to
+    keep. The app keeps the higher number, and the line says so when the
+    new ones were fewer. The Hit Points panel still sets any number.
+268. Heroism outside a fight gives its Temporary Hit Points with the
+    casting, since nobody waits there for a turn to begin. In a fight the
+    line that hands someone the turn gives them, and nothing when they
+    have as many already.
+269. Resistance's d4 comes off what the damage came to behind Resistance,
+    Vulnerability and Immunity. In a fight it is once a turn, whoever's
+    turn it is; outside one every blow is eased. Damage dealt from "Hit
+    Points" is eased only when its type is said.
+270. Divine Favor and Shillelagh last a minute without Concentration, so
+    the app keeps them as it keeps Bless: while a fight is on (R64).
+    Outside a fight neither changes an attack. Letting go of the weapon is
+    not played.
+271. Shillelagh takes the spellcasting ability only when it is the better
+    one ("you can use"), and True Strike always ("the attack uses"). The
+    swap takes the modifier the weapon's numbers on the sheet were worked
+    out with to be the one the book gives that weapon.
+272. True Strike is a tick beside an attack with a weapon, for whoever has
+    the cantrip. It costs what a cantrip costs: the Magic action, or one of
+    the attacks for whoever may put a cantrip there. It is not offered for
+    an Opportunity Attack, and not in a Rage. A second tick makes its
+    damage Radiant.
+273. A Sorcerer's Metamagic is asked for with the casting: a tick for each
+    option on the Cast panel, a press on the fight's screen. The app spends
+    the Sorcery Points and does to the spell what the option says, and a
+    casting that breaks an option's rule is refused with the reason. The
+    two Features cards that only spent the points ("Metamagic" and
+    "Metamagic without points") are gone; a line an older story kept from
+    one still reads.
+274. An option is for a spell only where the app can tell. Careful Spell and
+    Heightened Spell are for a spell whose saving throws the app rolls at
+    the casting; Transmuted Spell and Empowered Spell for one whose damage
+    it rolls. With "Only cast it: roll nothing" ticked those four have
+    nothing to change and cannot be ticked.
+275. Twinned Spell is one creature more and nothing else. It is for the 20
+    spells of the book whose words for a higher spell slot add a creature;
+    the spell slot spent, the spell's level for a Counterspell and its
+    damage stay what they were.
+276. Careful Spell needs its creatures named: as many as the Charisma
+    modifier, at least one, among those the spell is cast at, and not the
+    caster ("other creatures"). A casting with it and nobody named is
+    refused.
+277. Heightened Spell is for one target: the only one, or the one named. Its
+    Disadvantage is on every saving throw against that casting, the ones
+    made again as a turn ends and the spell rolled again on a later turn
+    included ("Disadvantage on saves against the spell").
+278. Empowered Spell is asked for with the casting, and the app chooses the
+    dice a player who had seen them would: those that came out below their
+    die's average, the furthest below first, as many as the Charisma
+    modifier and at least one, on the first damage roll of the casting
+    that has such a die. Only the spell's own dice, not a Hex's. With no
+    die below its average nothing is rolled again and no Sorcery Point is
+    spent, and the line says so.
+279. Extended Spell: the app has no clock for the minutes of a spell. In a
+    fight, what the spell leaves "for a minute" lasts the fight instead,
+    and the Advantage on saving throws to keep Concentration is given
+    wherever such a saving throw is made.
+280. Distant Spell and Subtle Spell change nothing the app counts, which has
+    no map and holds no components. The points are spent, the line says
+    what the range became, and the narrator is told in a sentence that the
+    spell reaches further or was cast with no word and no gesture.
+281. Quickened Spell's rule about a spell of level 1 or higher is held for a
+    turn of a fight. Outside a fight nothing is a turn: the points are
+    spent and the line says it was cast as a Bonus Action. A cantrip is
+    still cast in a turn with a quickened spell in it, either way round.
+282. Seeking Spell is no tick. It is offered where a failed roll is mended
+    (R72), for an attack roll of a spell they cast themselves that missed,
+    for 1 Sorcery Point: the roll is made again as any mended roll is
+    (pick 250), once to a line (pick 251). It always costs its point, at
+    level 20 too.
+283. One option to a spell, with Empowered Spell besides, and two while
+    Innate Sorcery is on from level 7. Arcane Apotheosis leaves the dearest
+    option of a casting unpaid, once in each of their turns in a fight
+    while Innate Sorcery is on, and Empowered Spell is the one left unpaid
+    last, since it may come to nothing. Outside a fight, where nothing is
+    a turn, every casting has one option for nothing.
+284. The forms a Druid knows are a choice on the sheet, in the steps and at
+    a new level. A sheet that chose none knows the Rat, the Riding Horse,
+    the Spider and the Wolf, which the book recommends, so that a Druid
+    made before this piece has forms at once. One that chose fewer than
+    the table gives knows those it chose.
+285. Only the book's own stat blocks are forms, and a swarm is none: "Beast
+    stat blocks" are single Beasts, and a swarm is a crowd of them. The
+    list is the 64 Beasts of Challenge Rating 1 or lower in the bestiary.
+286. "Whenever you finish a Long Rest, you can replace one of your known
+    forms with another eligible form" is not held to the Long Rest or to
+    one form: the choice is changed on the sheet, as every other choice
+    that a rest or a level lets them change.
+287. The Beast's proficiencies are rolled with the Druid's Proficiency Bonus.
+    The stat block's own modifier counts where it is higher: for every
+    saving throw, and for the skills on its Skills line, made with the
+    skill's own ability. A skill made with another ability is worked out
+    from the scores.
+288. Initiative in a form is the Beast's Dexterity with whatever the Druid's
+    own sheet adds beyond their Dexterity (a feat such as Alert), since
+    feats are kept.
+289. Their equipment is taken as merged into the form: no armour, Shield,
+    weapon or tool of their own counts while it lasts. The book lets the
+    player choose to have the form wear it where the Game Master finds
+    that practical; that choice is not offered.
+290. The hours are counted two ways, whichever comes first: a Short Rest
+    they take in the form is an hour ("A Short Rest is a 1-hour period of
+    downtime"), and the story's clock, where a scene says the time. Words
+    for a time that give no hour count nothing. A Long Rest ends it as
+    before.
+291. Species traits that are always on in a roll are left out in the form,
+    since the stat block replaces all but what the book lists as kept.
+    What a species lets them press under Features is not held back in a
+    form, and is the player's to leave alone.
+292. A form taken before this piece, typed in by hand, plays the stat block
+    if the book has a Beast of that name and their own sheet if not. No
+    spell is cast either way.
+293. From level 18, a spell is refused in a form when the text of its
+    Material component names a price in GP, SP or CP or says it is
+    consumed. The app holds no components otherwise (R74).
+294. The Beast's size is taken with its numbers, so what goes by size (who
+    can be pushed or grappled) goes by the Beast's.
+295. An Unarmed Strike in a form goes by the Beast's Strength, as every
+    creature has one.
+296. A subclass's own use that adds a die to a roll that failed, or makes a
+    saving throw again, is offered at that roll like the book's own (R72) and
+    has no button under Features any more. It is offered beside every other
+    way they have; one of them is taken.
+297. When it can be used for somebody else's roll, in a fight only for those on
+    the same side, and only by someone on their feet who can act and, when it
+    takes a Reaction, has theirs left. Outside a fight, for anyone in the
+    scene. How near they stand is not asked: the app keeps no map.
+298. A subclass's own answer to a hit is offered at the hit (R70) with the
+    book's four. It works on the blow as it landed and the attack is not made
+    again. One whose price can be more than one is offered once for each
+    amount, as far as eight.
+299. A Bardic Inspiration die somebody holds that a Bard's subclass lets them
+    use in a fight is thrown by a press of the Bard's use. The Reaction it
+    takes is the holder's. On a hit, only right after that hit, before
+    anything else is rolled, and as the type of damage the hit did, when the
+    use allows that type.
+300. What a feature does with an ability chosen as a spell was cast goes by
+    that choice, while the spell is held, and nothing is asked a second time.
+301. A sheet that does not say what is worn is taken to have no armour and no
+    Shield, for what goes only without them, as R71 takes it.
+302. A subclass's own Armor Class without armour is without a Shield as well.
+    It counts where it is the higher, as a class's own way does.
+303. A higher Challenge Rating for a Druid's forms changes only that: how many
+    forms are known, and that what flies waits for level 8, stay the
+    class's. It goes by level and nothing else, for the forms are chosen
+    before the scores are settled.
+304. Every Beast of the book is now listed, up to Challenge Rating 8. A Druid
+    whose subclass says nothing of it is offered the same 64 as before.
+305. The spells a subclass lets a Druid cast in a form are the ones it always
+    prepares and no others, below level 18. From there Beast Spells rules.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -1217,7 +1697,9 @@ turn, a spell's lasting conditions (give them from the cast panel as any
 condition is given), counterspelling, Temporary Hit Points a spell gives,
 and a second saving throw at the end of a turn. Magic Missile, and any other
 spell that harms without an attack roll or a saving throw, is cast and its
-damage dealt from "Hit Points". Which spells a class may prepare, and how
+damage dealt from "Hit Points". (Since R73 the app deals Magic Missile's
+darts itself, and gives the Temporary Hit Points of False Life and
+Heroism.) Which spells a class may prepare, and how
 many, is checked in the steps and when going up a level (R41); the sheet's
 own boxes, for changes by hand, hold whichever spells they are given.
 
@@ -1227,11 +1709,10 @@ the story's clock, which the narrator is told to move.
 
 Not played by the app among features: what R43 lists as the player's at
 levels 6 to 20; a stat block's Pack Tactics (18 stat blocks) and Legendary
-Resistance (32), which turn on where allies stand and on a choice; a
-Dragonborn's and a Tiefling's Resistance, which follow a
-choice the sheet's notes leave to the player; and the half of Remarkable
-Athlete that moves someone after a Critical Hit. (The Halfling's Brave and the
-Elf's Fey Ancestry were on this list until R55.)
+Resistance (32), which turn on where allies stand and on a choice; and the
+half of Remarkable Athlete that moves someone after a Critical Hit. (The
+Halfling's Brave and the Elf's Fey Ancestry were on this list until R55, a
+Dragonborn's and a Tiefling's Resistance until R59.)
 
 Not played by the app among opponents: XP given for a fight won and gaining a
 level by it; the book's advice on a whole day of fights and on the ground a
@@ -1951,8 +2432,9 @@ level N Class has", newest level last:
 - **counted**: used under Features while playing, with what is left;
 - **a choice**: asked in the steps;
 - **spells**: spells the class has by itself;
-- **yours**: the player says or ticks it (Reckless Attack's Advantage,
-  a Beast's numbers);
+- **yours**: the player says or ticks it (Extra Attack's further
+  attacks). Reckless Attack's Advantage was here, and is in a roll since
+  R60; a Beast's numbers were here, and are played since R75;
 - **for the story**: nothing to roll (a Druid's secret language).
 
 **The numbers.** What a class's Features table gives level by level (Rages,
@@ -2050,11 +2532,12 @@ access to all spells."
 | Fighting Style | Fighter 1, Paladin 2, Ranger 2; a second for a Champion at 7 | Archery: 2 on attacks with Ranged weapons. Defense: 1 Armor Class in armour. Blessed Warrior and Druidic Warrior: two cantrips, asked next. The other two are the player's (pick 83). |
 | Weapon Mastery | Barbarian, Fighter, Paladin, Ranger, Rogue | As many kinds as the class's table gives, among the weapons the class may use it with. The property is written on that attack (pick 82). |
 | Divine Order, Primal Order | Cleric, Druid | Protector and Warden: Martial weapons count as trained. Thaumaturge and Magician: one more cantrip, and their Wisdom modifier on two skills, added by the app. |
-| Metamagic | Sorcerer, from level 2 | The options chosen are the ones offered under Features. |
+| Metamagic | Sorcerer, from level 2 | The options chosen are the ones offered as ticks on Cast (R74). |
 | Eldritch Invocations | Warlock | As many as the table gives. One that asks for a higher level or another invocation says so and cannot be ticked. A spell it gives is put on the sheet (pick 85). |
 | Three skills | Lore Bard | Added to their skills, before Expertise is chosen. |
 | Hunter's Prey | Hunter | Colossus Slayer is a tick on the attack. |
 | A kind of land | Land Druid | Its spells are always prepared. |
+| Beast forms | Druid, from level 2 | As many as the Beast Shapes table gives, among the Beasts their level allows. Wild Shape offers those, and the app plays the form's stat block (R75). |
 
 An open choice never blocks: it is a line "still to choose", as every open
 choice of the steps is. A choice against the book does block, in words.
@@ -2097,6 +2580,7 @@ button shows the roll with it before it is made:
 
 | Tick | Who, and when | What the app rolls |
 | --- | --- | --- |
+| Reckless Attack | A Barbarian from level 2 (R60) | Advantage, and Advantage for whoever attacks them. |
 | Made with Strength | A Barbarian while raging | Rage Damage by the table: 2, 3 or 4 more. |
 | Frenzy | A Berserker while raging | As many d6 as their Rage Damage. |
 | Sneak Attack | A Rogue | The d6s their level gives. |
@@ -2143,7 +2627,9 @@ seven words as R38. The test that holds the notes against the book's own
 lists now runs to level 20.
 
 **Used under Features.** Forty-five more buttons, each counted and brought
-back by the rest the book names:
+back by the rest the book names. (Since R72 three of them are no buttons:
+Peerless Skill, Indomitable and Disciplined Survivor are offered by the app
+at the roll that failed.)
 
 | Class | What is new under Features |
 | --- | --- |
@@ -2156,7 +2642,7 @@ back by the rest the book names:
 | Paladin | Abjure Foes, Restoring Touch, a Devotion Paladin's Holy Nimbus, its Radiant damage, and a level 5 spell slot to have it again. |
 | Ranger | Tireless, Nature's Veil, a Hunter's Superior Hunter's Prey and Superior Hunter's Defense. |
 | Rogue | The saving throw a Cunning Strike effect asks, Stroke of Luck. |
-| Sorcerer | Innate Sorcery for Sorcery Points, Metamagic without points at level 20, a Draconic Sorcerer's Dragon Wings. |
+| Sorcerer | Innate Sorcery for Sorcery Points, a Draconic Sorcerer's Dragon Wings. Metamagic without points at level 20 was a card here until R74: the casting now leaves the dearest option unpaid by itself. |
 | Warlock | A Fiend Warlock's Dark One's Own Luck, Fiendish Resilience and Hurl Through Hell; Magical Cunning brings every Pact slot back at level 20. |
 | Wizard | The two Signature Spells, each a level 3 spell slot to cast with once before a rest. |
 
@@ -2207,7 +2693,8 @@ bonus to saving throws is typed into the roll's box), a Monk's and a
 Rogue's movement, Extra Attack's further attacks (press Attack again),
 Reliable or Advantage on a roll that a feature gives only in some cases
 (tick Advantage), the Epic Boon feat at level 19 (its numbers by hand, as
-every feat but the background's), a Beast's numbers in Wild Shape, and
+every feat but the background's), a Beast's numbers in Wild Shape (played
+by the app since R75), and
 conditions a feature gives, which are given as any condition is. Each such
 feature says so in its note on the sheet.
 
@@ -2596,7 +3083,7 @@ way around". Every species trait but three was a line on the sheet for the
 player to remember. These are the ones with nothing to choose, and the app
 plays each now. Those with a choice (a Dragonborn's ancestry, a Goliath's
 gift, the spells an Elf, a Gnome or a Tiefling is born with, a Human's feat)
-come next.
+are R59.
 
 **A roll knows what it is against.** Four traits turn on which condition a
 roll is made to avoid or end:
@@ -2737,3 +3224,1145 @@ button over the moves. The cards say who is within reach.
 It also settles two things that were ticks: a shot or a spell at range with an
 enemy beside the one who makes it has Disadvantage by itself, and Cunning
 Action's Disengage now does something.
+
+## R59. What a species lets them choose
+
+The owner: "it should be all racials". R55 played the traits with nothing to
+choose. These are the ones with a choice, and every one of the nine species
+has been read against its own section for them. A Dwarf, a Halfling and an Orc
+have none.
+
+| Species | What is chosen | What the app then does |
+| --- | --- | --- |
+| Goliath | One of six gifts (Giant Ancestry) | Uses equal to the Proficiency Bonus, back with a Long Rest. |
+| Dragonborn | One of ten dragons (Draconic Ancestry) | Breath Weapon under Features, and Resistance to the dragon's damage type. |
+| Elf, Gnome | A lineage, and the ability its spells are cast with | The spells of the lineage at levels 1, 3 and 5, a Drow's farther sight, a Wood Elf's Speed. |
+| Tiefling | A legacy, an ability and a size | The legacy's spells and Resistance, and Thaumaturgy. |
+| Human | A size and an Origin feat | The feat's own questions, and Heroic Inspiration after each Long Rest. |
+
+**The six gifts.** Fire's Burn, Frost's Chill and Hill's Tumble go with an
+attack that hits and does damage, a weapon's or a spell's: a tick on "Attack"
+and on "Cast". Stone's Endurance and Storm's Thunder answer damage just taken,
+with the Reaction; on the fight's screen they are a button while there is a
+blow to answer. Cloud's Jaunt is a Bonus Action under Features.
+
+**The breath** takes one attack of the Attack action. Its shape and who is in
+it are asked, the saving throws are rolled, and its dice grow at levels 5, 11
+and 17.
+
+**Spells they are born with** are read onto the sheet each time it is read, a
+cantrip as at will and the others with a casting that takes no spell slot
+before a Long Rest. They are cast with the ability chosen for them, whatever
+the class uses. A Fighter with no spellcasting has them as well.
+
+**Heroic Inspiration** (`src/shared/rulebook-inspire.ts`). Every die the rule
+book throws goes through `src/server/rulebook/dice.ts`, so a line keeps its
+dice and whose they were while somebody could still throw one again. The
+buttons are under the story and on the fight's screen. The line made again
+carries `inspired`, which is what spends it, so Undo gives it back.
+
+**Where it is chosen.** A step of its own when a character is made, and a
+block under "Class and level" on the sheet of anyone made already, open while
+something waits to be chosen. A world's own species asks what the book's
+species it plays as asks (pick 147).
+
+**Where it is kept.** `character.born` on the sheet, and nothing on any other
+part of it: `playedSheet` in `src/shared/rulebook-played.ts` adds what it
+gives whenever a sheet is read. So a choice changed takes its spells and its
+Resistance with it, and what was typed by hand stays. No new kind of event is
+saved in a story.
+
+**Held against the book.** `tests/unit/rulebook-born.test.ts` reads each
+sentence in the species' own section and plays each in a story;
+`tests/e2e/37-species-gifts.spec.ts` does so on the screen, at desk and phone
+size.
+
+Not played by the app: Heroic Inspiration on a check made inside a line told
+to the narrator and on a potion's dice, and giving a second one to another
+player; Alert's swap of Initiative; Magic Initiate from a background (a
+Human's own is played). What follows from who can be seen and who stands where
+(Darkvision, Trance, Halfling Nimbleness, Naturally Stealthy) is told to the
+narrator in words.
+
+## R60. What happens in an attack's damage, and what a tick is held to
+
+The owner, of a rule the app had left to the player: "literally anything like
+that in the rule set needs to be fixed, we start with the rules as rigid as
+possible then make them lose not the other way around". This is the part of
+that an attack's damage holds. Full worlds only; no new table and no new kind
+of line. What was used is kept on the attack's own line (`extras`, `feats`)
+and read back from the story (`hitsNow` in `src/shared/rulebook-hits.ts`), so
+Undo gives it back with the blow.
+
+**Feats, by themselves** (picks 170 to 173). They are said on the Attack panel
+before the roll, and in the blow's dice after it.
+
+- Great Weapon Fighting: with a Melee weapon held in two hands, a 1 or a 2 on
+  the weapon's dice counts as 3. "The weapon must have the Two-Handed or
+  Versatile property".
+- Savage Attacker, which a Soldier has from their background and a Human may
+  choose: "Once per turn when you hit a target with a weapon, you can roll the
+  weapon's damage dice twice and use either roll". The better roll stands.
+  With both feats each roll is raised before the two are compared.
+
+Who has which is `featsOf`: the background's Origin feat (a table held against
+the book), the feat a species lets them choose, and the Fighting Style chosen
+for the class.
+
+**Once a turn** (picks 174 and 175). While a fight is on, Sneak Attack,
+Colossus Slayer, Divine Strike, Primal Strike, Frenzy, a Brutal Strike and
+Savage Attacker are given once in a turn, and again when the next turn
+begins, anyone's: the book's "once per turn" is not once a round, so a blow
+struck in someone else's turn may have it again. A miss uses nothing up,
+except a Brutal Strike, which is spent on the roll.
+
+**The right weapon.** Sneak Attack is offered with a Finesse or a Ranged
+weapon and with an attack the book has no name for, and not with any other of
+the book's weapons or an Unarmed Strike. It is left out of an attack rolled
+with Disadvantage (pick 177).
+
+**A Barbarian's Reckless Attack** is a tick on the Attack panel and a press
+on the fight's screen, from level 2. "When you make your first attack roll on
+your turn, you can decide to attack recklessly": in a fight it is taken only
+with the first attack of their own turn, and only for an attack made with
+Strength (pick 176). From then until their next turn begins, their attacks
+made with Strength have Advantage without a tick, and every attack against
+them has Advantage, each with a line that says why. A miss costs the same.
+Frenzy and a Brutal Strike are left out unless a Reckless Attack was made.
+
+**Rage Damage** is added to an attack the book has made with Strength whether
+it is ticked or not, a thrown Handaxe included, and left out of one made with
+Dexterity. For an attack by another name the tick decides.
+
+Held against the book by `tests/unit/rulebook-hits.test.ts` (the two tables,
+each sentence quoted here, and each rule in a story and in a fight) and
+`tests/e2e/13-rulebook-hits.spec.ts` (desk and phone).
+
+Still the player's, of what an attack's damage holds: whether an ally stands
+beside the target for a Sneak Attack, which the tick says; which creature a
+Hunter marked; whether a Lance is used from a mount; and a stat block's
+damage that comes only under a condition.
+
+## R61. A Rage as long as the book has it, and two features that know what they answer
+
+More of the owner's rule in R60. Each of these the app had left to the player
+in so many words ("that is yours to keep", "that is yours to call", "say how
+far short it fell"). Full worlds only; no new table and no new kind of line.
+
+**How long a Rage lasts** (picks 178, 179, 190 and 191). "The Rage lasts until
+the end of your next turn ... If your Rage is still active on your next turn,
+you can extend the Rage for another round by doing one of the following: Make
+an attack roll against an enemy. Force an enemy to make a saving throw. Take
+a Bonus Action to extend your Rage."
+
+- In a fight, the turn a Rage was entered on asks nothing. On each turn of
+  theirs after it, an attack roll against an enemy or a saving throw forced on
+  one keeps it up to the end of the next, and nothing is written about it.
+- A turn with neither takes their Bonus Action as it ends, in a line of its
+  own ("keeps their Rage burning"). With the Bonus Action already spent, the
+  Rage ends, in a line that says why.
+- Under Features, "On now" says how the Rage stands on such a turn before the
+  turn is passed.
+- It is read back from the fight's lines (`rageTurn` in
+  `src/shared/rulebook-rage.ts`) and written by `ragesAtTurnEnd` in
+  `src/server/rulebook/rage.ts` as a turn passes, so Undo takes it back.
+- From level 15 nothing is asked: "it now lasts for 10 minutes without you
+  needing to do anything to extend it from round to round".
+
+**What ends it early.** "It ends early if you don Heavy armor or have the
+Incapacitated condition." Whoever is brought to 0 Hit Points is Unconscious,
+and so Incapacitated: the Rage ends with that blow, read back from it, and
+healing does not bring it back. The same ends a Druid's Wild Shape, a Monk's
+Superior Defense and a Dragonborn's Draconic Flight, each by its own sentence
+(`out` in `STATES`), and what a line of the fight gives ends them as well. A
+condition card that keeps a raging Barbarian from acting ends the Rage as the
+next turn passes. From level 15, of the conditions only Unconscious does:
+"not just the Incapacitated condition". A Barbarian's Relentless Rage still
+answers the blow (pick 193).
+
+**No Concentration or Spells.** "You can't maintain Concentration, and you
+can't cast spells." Entering a Rage lets go of a spell that was held, in a
+line of its own before the Rage's; and a casting by someone raging is
+refused. Rolling again what a spell cast before the Rage still does is no
+casting, and is allowed.
+
+**Tactical Mind** (pick 194). "When you fail an ability check, you can expend
+a use of your Second Wind to push yourself toward success." The app knows the
+check that just failed and how far short it fell (`failedCheck`), so nothing
+is typed in; the feature is greyed until a check of theirs has just failed.
+A use of Second Wind is spent only when the d10 turns the check. (Since R72
+it is no card among the features: the app offers it at the check that
+failed, and the check itself is made again with the die.)
+
+**Primal Knowledge** (pick 192). "Whenever you make an ability check using one
+of the following skills, you can make it as a Strength check even if it
+normally uses a different ability: Acrobatics, Intimidation, Perception,
+Stealth, or Survival." While their Rage is on, such a check is made with
+Strength when that gives the better chance against its DC (`planCheckBest`),
+the Rage's own Advantage on Strength checks with it, and a line says so. The
+Roll panel shows the same before the roll.
+
+Held against the book by `tests/unit/rulebook-rage.test.ts` (each sentence
+quoted here, the lines read back, and each rule in a story and in a fight)
+and `tests/e2e/13-rulebook-rage.spec.ts` (desk and phone).
+
+Still the player's: Heavy armour, which no sheet keeps, so a Rage is neither
+refused nor ended for it; the ten minutes of a Rage outside a fight; and a
+companion the app plays, who never chooses to end a Rage.
+
+## R62. Conditions the app gives and ends by itself
+
+More of the owner's rule in R60. Until now a feature that left a condition on
+its target said so in its line and then asked for a card ("give it the
+Stunned card until the start of their next turn"). In a fight the app now
+keeps it and ends it. Full worlds only; no new table and no new kind of line.
+
+**How it is kept.** The line that did it carries what it left
+(`gives`, `src/shared/rulebook-lasting.ts`, the one shape for this, shared
+with the subclasses), and everything is read back from the lines, so Undo
+takes it back. This piece adds to that file what ends such a thing besides a
+turn coming round: a minute of rounds (`until: "minute"`), damage to whoever
+has it (`hurt`), whoever did it going down or being kept from acting
+(`bound`), the spell it hangs on being let go (`spell`, for the spells that
+follow), and a line that lifts it (`lifts`). A condition kept this way counts
+like one on a card: for rolls, for who can act, and in what the narrator is
+told of how people are.
+
+**Stunning Strike** (pick 196). "Once per turn when you hit a creature with a
+Monk weapon or an Unarmed Strike". In a fight it is greyed until such a hit
+is landed this turn and after it is used, and its form starts on the one
+who was just hit (so do the forms of a Cunning Strike's saving throw and of
+an open hand). "On a failed save, the target has
+the Stunned condition until the start of your next turn. On a successful
+save, the target's Speed is halved until the start of your next turn, and the
+next attack roll made against the target before then has Advantage." Both are
+kept, and the Advantage is used up by the next attack roll against the
+target, whoever makes it.
+
+**Cunning Strike** (picks 196 and 197). "The effect occurs immediately after
+the attack's damage is dealt": the saving throw under Features follows a hit
+of this turn that had the tick, once for each tick. Poison: "the target has
+the Poisoned condition for 1 minute. At the end of each of its turns, the
+Poisoned target repeats the save, ending the effect on itself on a success."
+The app rolls that saving throw as each of the target's turns passes
+(`savesAtTurnEnd` in `src/server/rulebook/lasting.ts`), in a line like any
+other saving throw, and a success lifts it. Trip leaves the target Prone
+until its own turn begins, as the app has everyone get up. Of the Devious
+Strikes, Knock Out ("Unconscious ... for 1 minute or until it takes any
+damage", with the saving throw again) and Obscure ("Blinded ... until the end
+of its next turn") are kept the same way; Daze is told in the line.
+
+**Turn Undead.** "It has the Frightened and Incapacitated conditions for 1
+minute ... This effect ends early on the creature if it takes any damage, if
+you have the Incapacitated condition, or if you die." Kept for each one that
+failed, and ended by each of those. Sear Undead's damage is dealt in the same
+line and "doesn't end the turn effect". With nobody named it is refused.
+
+**Lay On Hands and Restoring Touch** (pick 198). "Expend 5 Hit Points from
+the pool of healing power to remove the Poisoned condition from the
+creature". The app takes it off: what a line left, and a card that says the
+same.
+
+**Open Hand Technique** (pick 196). New under Features for a Warrior of the
+Open Hand. "Whenever you hit a creature with an attack granted by your Flurry
+of Blows": in a fight, once for each strike of the Flurry that hit. Addle:
+"The target can't make Opportunity Attacks until the start of its next turn",
+and the attack is refused. Topple leaves the target Prone on a failed
+Dexterity saving throw. Push rolls its Strength saving throw and tells the
+rest (pick 199).
+
+Held against the book by `tests/unit/rulebook-conditions.test.ts` (each
+sentence quoted here, what ends a thing read from lines, and each feature in
+a fight) and `tests/e2e/13-rulebook-conditions.spec.ts` (desk and phone).
+
+Still the player's: everything in pick 199; a condition a spell or a stat
+block's attack gives, which come next; Daze; and anything outside a fight
+(pick 195).
+## R63. Subclasses of a world's own
+
+The rule book prints one subclass for each class. A world can hold up to 80
+more, each brought in from a file and saved as one again. The app ships none.
+Full worlds play them; a Light world shows them on the sheet.
+
+**The file** (`src/shared/rulebook-subclass.ts`). JSON with a kind, the number
+of its form and one subclass: names, words, numbers, and the names of things
+the app knows how to do. A number may follow the level, the Proficiency Bonus
+or an ability modifier. The reader builds the subclass piece by piece from
+what it knows, refuses anything else with a sentence that says where, and
+checks that everything named in one place is there in another. Nothing in a
+file is run, and its words are shown as plain text. Bringing in several is all
+or none.
+
+**What one can hold.** For each feature, by level:
+
+- `counts`: what is spent and comes back with a Short or a Long Rest. A
+  subclass may also spend what its class counts (Rage, Focus Points).
+- `picks`: choices, as many as the level allows.
+- `uses`: things pressed under Features, with what they take of a turn. They
+  heal, give Temporary Hit Points, harm, ask for a saving throw, take back
+  part of the blow that just landed, give Armor Class or a condition until a
+  turn comes round, have an ally strike, tell a creature's defences.
+- `hits`: ticks beside an attack: dice on a hit, dice on a miss, a second
+  person caught by the swing, a blow back at whoever missed.
+- `checks`: dice on a skill or on Initiative.
+- `states`: what begins and ends, with its Resistances, Speed and Armor Class.
+- `gives`: skills, tools, Hit Points, saving throws, attacks, prepared spells.
+- `casting`: a third of a full caster's slots for a class with none.
+- `yours`: what of it the app does not do, said where the feature is read.
+
+**On a character.** The sheet keeps `character.path`, the subclass's id and
+the choices, and nothing of what they come to: the numbers are worked in when
+a sheet is played (`withPath`), so a subclass taken out of the world takes its
+numbers with it, and one brought in again gives them back. Everything of a
+file has "own-" before its id in play, so it can never stand in for something
+of the book's.
+
+**In play** (`src/shared/rulebook-subplay.ts`). No new table and no new kind
+of line. What was spent is on the line it was spent with (`own`, `use`) and
+what lasts is read back from the lines (`src/shared/rulebook-lasting.ts`), so
+Undo takes all of it back.
+
+Held by `tests/unit/rulebook-subclass.test.ts`, `rulebook-lasting.test.ts` and
+`tests/e2e/38-own-subclasses.spec.ts`, on subclasses made up for the tests.
+
+## R64. What a spell leaves on its target
+
+More of the owner's rule in R60, and the next piece after R62. Until now a
+spell that left something on whom it took hold of said so in its own words
+and no more: Hold Person rolled its saving throw, and the Paralyzed card, the
+saving throw at the end of each turn and the end of the spell were the
+player's to keep. In a fight the app now keeps and ends it, for the 25
+spells of levels 0 to 5 below (picks 210 and 211). Full worlds only; no new
+table and no new kind of line.
+
+**How it is kept.** The casting's own line carries what it left (`gives`)
+and what a saving throw made again took off (`lifts`), in the shape of R62,
+so Undo takes it back and the fight's screen shows it on each card. The list
+is `SPELL_LEAVES` in `src/shared/rulebook-spell-leaves.ts`. What ends it: a
+turn coming round, the minute (ten rounds), the spell being let go or its
+Concentration lost (for a spell that is held), damage where the spell says
+so, and the spell's saving throw made again as each of the target's turns
+ends, which the app rolls with no button pressed.
+
+**On a failed saving throw.**
+- Hold Person and Hold Monster: "The target must succeed on a Wisdom saving
+  throw or have the Paralyzed condition for the duration. At the end of each
+  of its turns, the target repeats the save, ending the spell on itself on a
+  success."
+- Sleep: "must succeed on a Wisdom saving throw or have the Incapacitated
+  condition until the end of its next turn, at which point it must repeat
+  the save. If the target fails the second save, the target has the
+  Unconscious condition for the duration." "The spell ends on a target if it
+  takes damage". The app rolls the second saving throw as that turn ends and
+  puts Unconscious in Incapacitated's place.
+- Hideous Laughter: "On a failed save, it has the Prone and Incapacitated
+  conditions for the duration." "At the end of each of its turns and each
+  time it takes damage, it makes another Wisdom saving throw." "On a
+  successful save, the spell ends." The one at the end of a turn is rolled by
+  the app; the one on damage by hand (pick 215).
+- Blindness/Deafness (pick 214), with the saving throw again as each turn
+  ends.
+- Entangle and Ensnaring Strike: "have the Restrained condition until the
+  spell ends."
+- Faerie Fire: "Attack rolls against an affected creature or object have
+  Advantage if the attacker can see it."
+- Fear: "have the Frightened condition for the duration."
+- Hypnotic Pattern: "have the Charmed condition for the duration. While
+  Charmed, the creature has the Incapacitated condition and a Speed of 0."
+  "The spell ends for an affected creature if it takes any damage".
+- Slow: "An affected target's Speed is halved, it takes a -2 penalty to AC
+  and Dexterity saving throws, and it can't take Reactions." "An affected
+  target repeats the save at the end of each of its turns, ending the spell
+  on itself on a success." Speed, Armor Class and Reactions are kept.
+- Bane: "Whenever a target that fails this save makes an attack roll or a
+  saving throw before the spell ends, the target must subtract 1d4 from the
+  attack roll or save."
+- Color Spray: "have the Blinded condition until the end of your next turn."
+- Grease: "have the Prone condition." Vicious Mockery: "have Disadvantage on
+  the next attack roll it makes before the end of its next turn."
+
+**On a hit.** Guiding Bolt: "the next attack roll made against it before the
+end of your next turn has Advantage", used up by that attack roll, whoever
+makes it. Ray of Frost: "its Speed is reduced by 10 feet until the start of
+your next turn." Ray of Sickness: "has the Poisoned condition until the end
+of your next turn." Shocking Grasp: "it can't make Opportunity Attacks until
+the start of its next turn."
+
+**On whom it is cast.** Bless: "Whenever a target makes an attack roll or a
+saving throw before the spell ends, the target adds 1d4 to the attack roll
+or save" (pick 218). Shield of Faith: "granting it a +2 bonus to AC for the
+duration." Longstrider: "The target's Speed increases by 10 feet until the
+spell ends." Shining Smite: "attack rolls against it have Advantage". On the
+caster: Shield, "Until the start of your next turn, you have a +5 bonus to
+AC", and Blur, "any creature has Disadvantage on attack rolls against you."
+
+**How many it is for** (pick 212). Bless "up to three creatures", Bane "Up
+to three creatures of your choice", Slow "up to six creatures of your
+choice", and one creature for Hold Person, Hold Monster, Hideous Laughter,
+Blindness/Deafness, Longstrider, Shield of Faith, a spell attack and Vicious
+Mockery. Where the spell says "one additional creature for each spell slot
+level above", a higher slot takes one more. The cast form says the number
+and will not cast past it, and on the fight's screen a spell for one
+creature moves to whoever is pressed.
+
+**The same spell twice** (pick 216). "The effects of different spells add
+together while their durations overlap. In contrast, the effects of the same
+spell cast multiple times don't combine. Instead, the most potent effect—such as the highest bonus—from those
+castings applies while their durations overlap."
+
+**Where it shows.** The cast form says under a spell what a fight would keep
+of it. The casting's short line says in a word what it left on each target
+("fails the save, now paralyzed"), the whole sentence is under Dice, and
+each card on the fight's screen carries it until it ends. An attack or a
+saving throw that took the d4 says so among its reasons.
+
+Held against the book by `tests/unit/rulebook-spell-leaves.test.ts` (every
+sentence quoted here against the spell's own text, the number of creatures,
+and each kind of ending in a fight) and
+`tests/e2e/13-rulebook-spells-held.spec.ts` (desk and phone).
+
+Still the player's (Shield against the very attack that set it off is R70):
+a Death Saving Throw with Bless (pick 218); the Strength (Athletics) check to break free of
+Entangle or Ensnaring Strike; what kind of creature a spell works on (Hold
+Person's Humanoid, Sleep and those that do not sleep); an area that stays
+(Web, Stinking Cloud, Spirit Guardians, Grease after its first moment);
+Slow's penalty to Dexterity saving throws and its one action a turn; Fear's
+Dash away and its saving throw out of sight; spells whose effect is a
+choice or a tale (Charm Person, Command, Haste, Invisibility, Mage Armor,
+Barkskin); and anything outside a fight (pick 210). An enemy the app plays
+never spends its action to break free.
+
+## R65. Blows changed after the roll, and what follows a spell
+
+- **A blow that hit** can be another one afterwards: a miss (`miss`), held
+  against more Armor Class (`armor`), rolled with Disadvantage (`again`), or
+  halved (`half`). The Hit Points are worked out anew from how they stood
+  before it. A 20 on the die still hits, and a second die is thrown by the app.
+- **After a spell** (`after`): only in the turn of a spell of theirs, by its
+  school, its name, or whether it took a slot.
+- **Castings without a slot** (`gives.free`): so many until a Long Rest,
+  counted as those a species gives.
+- **Attacks of its own** (`gives.strikes`): worked out for the level and put
+  with the sheet's attacks when it is played. One may wait for a state.
+- **The first round**: `aims` gives Advantage, always or against whoever has not
+  had a turn (`opening`), a tick may be for the first round only, and `leans`
+  may give Advantage on Initiative.
+- **Pools of points** (`points`): each one spent is worth so much, and no dice
+  are thrown. A count may come back with a Short Rest from a later level
+  (`short`).
+
+Held by `tests/unit/rulebook-subclass-blows.test.ts`, on a made-up subclass.
+
+## R66. What follows something else, and a cantrip among the attacks
+
+- **Only after something else** (`follows`): a use that is there once for each
+  time another one was used this turn, one of the subclass's own or one of the
+  class's. Nothing new is kept: both are counted from the turn's lines.
+- **Until a better one comes** (`below`), beside `from`.
+- **What dice come to, several times over** (`times`).
+- **A state that lasts as long as another of its own** (`with`), and not only
+  one the class begins.
+- **A tick that changes the attack's own damage type** (`as`).
+- **A cantrip in place of one attack** (`gives.cantrip`), once in each Attack
+  action. The spell is paid as an attack is.
+- **One more thing that lasts**: Disadvantage on the next saving throw against
+  a spell of whoever did it (`cursed`). It is gone after that saving throw.
+- **An attack of its own for a Bonus Action** (`strikes` with `bonus`), one that
+  only comes right after another (`second`), and a use that gives one of them,
+  or an Unarmed Strike, for nothing (`turn.strikes`).
+- **A minute, and what ends it early** (`repeats`, `hurt`, `bound` in what a
+  file `gives`): as R62 has it for the classes, with the same code. Besides, a
+  creature against whom every attack roll has Advantage (`exposed`).
+- **Whoever dealt a blow** (`foe`): a saving throw of theirs decides whether what
+  answers the blow works, or they take as much as the blow still does.
+- **A check that has just failed** (`mends`): a roll is added to it, and when a
+  file says so nothing is spent unless it succeeds by that.
+- **One of several** (`group`): a state that begins ends the last of its group.
+  `bound` ends one when its owner is Incapacitated, as R61 has it for a Rage.
+- **What dice decide** (`table`): the row they fall in says what happens, and may
+  begin a state. **Conditions ended** (`lifts`), the dead brought back
+  (`raise`), and two things paid at once (`and`).
+- **One of the Unarmed Strikes of a turn** can be what a use takes (`strike`).
+- **An Armor Class of at least so much** while something is on (`acLeast`).
+- **While something is on, others save worse** (`whiles` with `burdens`):
+  against all their owner does, or only what deals one kind of damage.
+
+Held by `tests/unit/rulebook-subclass-blows.test.ts`, on a made-up subclass.
+
+## R67. Sneak Attacks, answers to any attack, and vows
+
+- **Only with one of the class's own ticks** (`ticks`), **only with some
+  attacks** (`names`), or **only against someone they have done something to**
+  (`marks`).
+- **A failed saving throw doubles the damage of the attack** (`double`): dice and
+  what is added to them, before Resistance.
+- **A miss that hits** (`sure`), whatever was rolled, and **further attacks this
+  turn with a hit** (`attacks`).
+- **An answer to any attack** (`when: "answer"`): one attack at once against
+  whoever has just attacked, hit or miss, for a Reaction. After another use of the
+  subclass (`follows`) it is part of that Reaction, and only when the blow missed
+  for it.
+- **What goes by itself with an Opportunity Attack that hits** (`flees`).
+- **Ticks of one group that are once a turn** share that one time.
+- **One at a time** (`alone` in what a file `gives`): given to someone else, the
+  last one ends. A use that `passes` it on is there only when whoever has it is
+  down, and it lasts only for what was left of it.
+- **While they are Invisible, or in the first round of a fight** (`invisible` and
+  `opening` for `whiles`): the app sees both by itself.
+- **Hit Points divided among several** (`share`): as the player says when the
+  number is fixed, evenly when it is rolled.
+- **Damage that passes Resistance by** (`pierces`), **a spell that takes a Bonus
+  Action** (`turn.quick`), **spells in place of attacks** (`gives.warcast`) and
+  **Steady Aim that keeps the Speed** (`gives.steady`).
+- **A mastery property on an attack of its own** (`strikes` with `mastery`).
+- The spells a file names are kept as the rule book spells them.
+
+Held by `tests/unit/rulebook-subclass-answers.test.ts`, on two made-up
+subclasses.
+
+## R68. What goes with a Rage, and Reactions for somebody else
+
+More that a subclass's file can ask for, all of it read as strictly as R63.
+
+- **With something that is on.** A count can come back when something begins
+  (`back: "state"`: once in each Rage), a use can happen by itself then
+  (`auto`), or belong only to the turn that began it (`fresh`). `whiles` holds
+  Resistances, Speed and Armor Class for as long as it lasts, with nothing to
+  press. `not` keeps one of several from joining another.
+- **Paying.** `most` asks how many dice of a pool are spent at once, and `or`
+  names what is spent when the first is gone: another count, or the lowest
+  spell slot that will do.
+- **For somebody else.** A Reaction can answer a blow that hurt another
+  person: it takes damage off it, or leaves someone it brought down on their
+  feet (`stand`). The fight screen offers it beside whoever was hurt.
+- **By standing beside.** While something is on, friends have Advantage
+  against an enemy beside its owner (`allies`), or an enemy there has
+  Disadvantage against anybody else (`guards`). Beside is read from the story's
+  lines, as Opportunity Attacks read it.
+- **Moved.** `away` says who is elsewhere afterwards: whoever does it, the
+  target, or the target drawn to their side. It is kept as `away` on the dice
+  line, so Undo puts everybody back.
+- **On an attack.** `props` ties a tick to Heavy or Versatile weapons, `start`
+  has it ticked from the beginning, `mine` and `once` hold it to the first hit
+  of their own turn, and `line` says what became of whoever was hit.
+- **A failed saving throw again** (`again`), with something added.
+- **Rolls it helps.** `leans` gives Advantage, something added or a lowest
+  number on the die to the checks or saving throws it names: by ability, by
+  skill, against a condition or a spell, or to keep a spell. All of the app's
+  rolls ask one place for it (`src/server/rulebook/lean.ts`).
+- **Three more things that last**: Advantage on every attack roll (`bold`), on
+  every saving throw (`steeled`), and on attacks against one creature by
+  whoever swore it (`sworn`).
+
+Held by `tests/unit/rulebook-subclass-rage.test.ts`, on a made-up subclass.
+
+## R69. Wards, dice kept for later, and other ways to cast
+
+What the subclasses of spellcasters ask for, read as strictly as R63.
+
+- **A ward** (`gives.ward`, with a count that begins `empty`). The first spell
+  of one school cast with a slot makes it, the next ones mend it, and a use
+  whose price has `fit` lets it take a blow, for its owner or somebody else.
+- **What comes back with a use** (`back`): so many of something counted, for
+  each one spent, for each level of the slot spent, or anew. A spell slot can be
+  the whole price of a use.
+- **Dice kept until a Long Rest** (`keeps`), and what draws on them (`draws`):
+  as somebody's next d20 (`foretold`), or as the row of a table. A row can also
+  be chosen (`chooses`), when it is not one that never can (`never`).
+- **Other ways to cast** (`gives.casts`): as a Reaction to being hurt, with a
+  Bonus Action, or free right after another spell. `gives.points` pays for
+  some spells with something counted in place of a slot. The casting screen and
+  the fight screen offer all of it, a blow just taken is answered with a press,
+  and one blow has one answer. A cantrip or a spell in place of attacks is
+  offered on the fight screen too.
+- **What a spell does**: its damage can be of another type (`gives.turns`), more
+  once a turn (`gives.spellPlus`), or halved for whoever has `gives.spellproof`.
+- **A slot that comes back** after a spell (`slotBack`), always of a lower level
+  than that spell.
+- **A blow of one kind given back** (`foe.back` and `foe.kinds`), **someone down
+  brought back up** (`rouse`), and **several uses of which one goes with each
+  spell** (`group`).
+- **What lasts**: `awed` (Disadvantage against whoever did it), `jinxed`
+  (Disadvantage on the saving throws of one ability), `foretold` and `evened`.
+  The last two are used up by the holder's next d20, in a fight or not. A state
+  can end the same way (`ends: ["roll"]`), leave its owner vulnerable, or keep
+  every attack roll against them plain.
+- Every d20 the app rolls now goes through one place, `src/server/rulebook/throw.ts`.
+
+Held by `tests/unit/rulebook-subclass-winds.test.ts`, on two made-up subclasses.
+## R70. A Reaction that answers a hit
+
+More of the owner's rule in R60, and the next piece after R64. Four things
+in the first five levels are a Reaction to a hit, and until now each was
+used after the fact: Shield was cast on a turn of one's own and missed the
+attack it was for, and a Rogue, a Monk or a Bard typed in the damage of the
+hit they answered. In a fight the app now stops at the hit and offers them
+(picks 231 to 239). Full worlds only; no new table and no new kind of line.
+
+**By the book.** "A Reaction is an instant response to a trigger of some
+kind, which can occur on your turn or on someone else's." "When you take a
+Reaction, you can't take another one until the start of your next turn."
+
+- Shield, a "Reaction, which you take when you are hit by an attack roll or
+  targeted by the Magic Missile spell": "Until the start of your next turn,
+  you have a +5 bonus to AC, including against the triggering attack".
+- Uncanny Dodge: "When an attacker that you can see hits you with an attack
+  roll, you can take a Reaction to halve the attack's damage against you
+  (round down)."
+- Deflect Attacks: "When an attack roll hits you and its damage includes
+  Bludgeoning, Piercing, or Slashing damage, you can take a Reaction to
+  reduce the attack's total damage against you. The reduction equals 1d10
+  plus your Dexterity modifier and Monk level." From level 13 "against
+  attacks that deal any damage type".
+- Cutting Words: "When a creature that you can see within 60 feet of
+  yourself makes a damage roll or succeeds on an ability check or attack
+  roll, you can take a Reaction to expend one use of your Bardic
+  Inspiration; roll your Bardic Inspiration die, and subtract the number
+  rolled from the creature's roll".
+
+**How it goes.** When the app plays an enemy's turn and an attack lands on
+someone of the player's side, and anybody there has one of the four and a
+Reaction left, the turn stops (pick 232). The fight's screen says what
+landed ("15 against Armor Class 12, for 4 damage") and offers each answer
+with what it would do: Shield says whether the attack roll would still hit
+the higher Armor Class, before the spell slot is spent. "Take the hit"
+spends nothing, and the enemy's turn goes on. With an answer pressed, the
+attack's line is taken out of the story, the Reaction's own line is written
+(the casting of Shield with its spell slot, or the feature with what it
+costs, each spending the Reaction as at any other time), and the same attack
+is made again with the same dice (pick 234) and the answer in it. So a hit
+that Shield turns into a miss does no damage, breaks no Concentration and
+drops nobody, and a blow that would have ended the fight can be answered
+before it does. All of it is one step: where the Reaction is refused after
+all (no spell is cast in a Rage), nothing has changed. Take it back takes
+the Reaction and the attack off together.
+
+**The enemy's turn afterwards.** It goes on with what it has left: a second
+attack of its Attack action, or the rest of a Multiattack that was under
+way, never a second one. Each further hit that can be answered stops it
+again; with the Reaction spent, nothing is left to offer and it does not.
+
+**What the lines keep.** An attack's line keeps what was asked of it and
+the dice it drew (`again`), and one made again says what answered it
+(`answered`); a feature's line keeps what its answer did (`answer`). All
+optional fields on lines that exist.
+
+**One spell slot a turn** (pick 235). "On a turn, you can expend only one
+spell slot to cast a spell." The app counted that from one's own turn to
+the next; it now counts it for each turn of the fight, so a spell slot
+spent on their own turn leaves Shield free in an enemy's.
+
+**Order** (pick 236). "Modifiers to damage are applied in the following
+order: adjustments such as bonuses, penalties, or multipliers are applied
+first; Resistance is applied second; and Vulnerability is applied third."
+
+Held against the book by `tests/unit/rulebook-answers.test.ts` (every
+sentence quoted here, each of the four answers in a fight, the same dice,
+a Multiattack stopped and carried on, who can see whom, and a refused
+Reaction changing nothing) and `tests/e2e/13-rulebook-answers.spec.ts`
+(desk and phone).
+
+Still the player's: an Opportunity Attack against them (pick 233); enemies'
+own Reactions (pick 231); Shield against Magic Missile ("you take no damage
+from Magic Missile": since R73 a Shield that is up stops the darts, pick
+262); Cutting Words against a damage roll or a check (pick
+237); a Monk's Redirect (pick 239); a die added to one's own roll that
+failed (Bardic Inspiration, Tactical Mind in a fight, Indomitable knowing
+its saving throw), which is R72; and anything outside a fight.
+
+## R71. The armour and Shield a character wears
+
+More of the owner's rule in R60. Until now a sheet kept one number of all
+this, the Armor Class, and the helper that worked it out forgot what was
+picked. Everything else the Armor table says was left to the player. The
+sheet now keeps what is worn, and the app counts what it costs (picks 240 to
+249). Full worlds only; one optional field on a sheet (`worn`), no new
+table and no new kind of line.
+
+**By the book.** The Armor table's two columns: "If the table shows a
+Strength score in the Strength column for an armor type, that armor reduces
+the wearer's speed by 10 feet unless the wearer has a Strength score equal
+to or higher than the listed score." "If the table shows "Disadvantage" in
+the Stealth column for an armor type, the wearer has Disadvantage on
+Dexterity (Stealth) checks." Training: "A character's class and other
+features determine the character's armor training. A monster has training
+with any armor in its stat block." "If you wear Light, Medium, or Heavy
+armor and lack training with it, you have Disadvantage on any D20 Test that
+involves Strength or Dexterity, and you can't cast spells." "You gain the
+Armor Class benefit of a Shield only if you have training with it." And
+elsewhere: a Rage, "You can enter it as a Bonus Action if you aren't
+wearing Heavy armor"; Mage Armor, "You touch a willing creature who isn't
+wearing armor."
+
+**On the sheet.** "Work Armor Class out from what they wear" lists the
+table's twelve suits and a Shield. It says what the choice comes to before
+anything is kept: the Armor Class, line by line, and every cost in words.
+"Use Armor Class" fills the box and keeps what is worn on the sheet; "Do not
+keep what they wear" takes it off again. The person's line under People
+then says what they wear and what it costs. A sheet made step by step keeps
+the armour and Shield of the starting equipment chosen.
+
+**Armor Class.** In armour: its own line, with no more of the Dexterity
+modifier than the line allows, and 1 more with the Defense style ("While
+you're wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor
+Class"). In none: 10 and the Dexterity modifier, or where it is higher a
+Barbarian's Unarmored Defense ("10 plus your Dexterity and Constitution
+modifiers. You can use a Shield and still gain this benefit"), a Monk's
+("While you aren't wearing armor or wielding a Shield, your base Armor
+Class equals 10 plus your Dexterity and Wisdom modifiers") or a Draconic
+Sorcerer's Draconic Resilience ("10 plus your Dexterity and Charisma
+modifiers"). A Shield adds 2 for those trained with it and nothing for the
+rest.
+
+**What the app then counts by itself.**
+
+- A Dexterity (Stealth) check in armour whose line says so is rolled with
+  Disadvantage, from Check and when the narrator asks for the roll.
+- In armour they lack training with, every ability check and saving throw
+  made with Strength or Dexterity, their Initiative and every attack from
+  their sheet's list is rolled with Disadvantage (pick 244), each line
+  saying why, and every spell they try to cast is refused (pick 245).
+- Too weak for the armour, their Speed is 10 feet less in a fight (pick 243).
+- A Rage is refused in Heavy armor, and Mage Armor on someone in armour.
+- A Monk in armour or with a Shield has no Martial Arts ("You gain the
+  following benefits while you are unarmed or wielding only Monk weapons and
+  you aren't wearing armor or wielding a Shield"): their Unarmed Strike is
+  the one everyone has, and the turn holds none as a Bonus Action (pick 249).
+- The narrator is told what they wear now in place of what they set out in.
+
+**Training.** Each class's Armor Training line, a Protector Cleric's
+"training with Heavy armor" and a Warden Druid's "training with Medium
+armor" (pick 241).
+
+Held against the book by `tests/unit/rulebook-armor.test.ts` (every
+sentence quoted here; the table line for line against the book's own
+entries and each class's training against its Armor Training line; and in a
+story the Stealth check, each roll of an untrained wearer, the refused
+spell, Rage and Mage Armor, a Monk's bare hand with and without a Shield, a
+world played Light, and a sheet that says nothing as before) and `tests/e2e/13-rulebook-armor.spec.ts` (desk and
+phone).
+
+Still the player's: training from a world's own subclass (pick 241), which
+until then is best left unsaid on such a sheet; the Speed a class adds when
+armour changes after the sheet was made (pick 248), a Monk's Unarmored
+Movement among it; the numbers of a Monk weapon in armour (pick 249); Mage
+Armor's own Armor Class; armour that is more than its line in the
+table, by the Armor Class box; and the minutes it takes to put armour on or
+take it off, which are the telling's.
+
+## R72. A roll of one's own that failed, mended the moment it fails
+
+More of the owner's rule in R60, and the piece R70 said came next. Five
+things in the book are chosen when a roll of one's own fails, and until now
+each was a card pressed afterwards: whoever was given a Bardic Inspiration
+die rolled it by hand and worked out the rest, Tactical Mind changed a line
+of words and not the check, and Indomitable asked which saving throw had
+failed and what its DC was, and left what the failure had done to be undone
+by hand. The app now offers each at the roll itself and makes that roll
+again (picks 250 to 258). Full worlds only; no new table and no new kind of
+line.
+
+**By the book.** "D20 Tests encompass the three main d20 rolls of the game:
+ability checks, attack rolls, and saving throws."
+
+- Bardic Inspiration: "Once within the next hour when the creature fails a
+  D20 Test, the creature can roll the Bardic Inspiration die and add the
+  number rolled to the d20, potentially turning the failure into a success.
+  A Bardic Inspiration die is expended when it's rolled." "A creature can
+  have only one Bardic Inspiration die at a time." "The die becomes a d8 at
+  level 5, a d10 at level 10, and a d12 at level 15."
+- Tactical Mind: "When you fail an ability check, you can expend a use of
+  your Second Wind to push yourself toward success. Rather than regaining
+  Hit Points, you roll 1d10 and add the number rolled to the ability check,
+  potentially turning it into a success. If the check still fails, this use
+  of Second Wind isn't expended."
+- Peerless Skill: "When you make an ability check or attack roll and fail,
+  you can expend one use of Bardic Inspiration; roll the Bardic Inspiration
+  die, and add the number rolled to the d20, potentially turning a failure
+  into a success. On a failure, the Bardic Inspiration isn't expended."
+- Indomitable: "If you fail a saving throw, you can reroll it with a bonus
+  equal to your Fighter level. You must use the new roll".
+- Disciplined Survivor: "whenever you make a saving throw and fail, you can
+  expend 1 Focus Point to reroll it, and you must use the new roll."
+
+**A die that is held.** A Bard's Bardic Inspiration now gives its die to
+someone: the Bard's line keeps who holds it and how many sides it has, the
+Features panel and the fight's screen say who holds one, and a second die
+for someone who holds one is refused. It is gone when it is rolled, with
+any rest, and when its hour is over (pick 253).
+
+**How it goes.** Every attack roll, ability check and saving throw the app
+makes goes through one place (`checkFor` and `attackFor` in
+`src/server/rulebook/throw.ts`), which notes on the line whose roll it was,
+whether it failed and how far short it fell. While that line is the newest
+thing in the story, whoever failed a roll on it and has one of the five is
+offered it, with what failed in words: "Sam Calloway's attack roll missed
+by 1." Pressed, the line is taken out of the story and made again from
+what was asked and the dice it had, with the die added to that one roll or
+the saving throw's d20 thrown anew (pick 255). So everything that hung on
+the roll comes out right by itself: an attack that now hits deals its
+damage and what follows a hit, a saving throw that now holds leaves no
+condition, deals the lesser damage and keeps a spell that was being
+concentrated on, and a check the narrator asked for is read by the narrator
+as it stands. The line says what mended it. "Let it stand" spends nothing.
+
+**Waiting for the choice** (pick 256). On the story page the narrator does
+not write what came of a failed roll until it is mended or let stand. In a
+fight the choice stands in place of the moves, and the app plays no turn
+until it is made: a saving throw that failed inside an enemy's blow is
+mended before the next enemy acts, and the turn passes again as it had.
+
+**What is spent.** A Bardic Inspiration die that was given is gone when it
+is rolled, whether it was enough or not. A use of Second Wind for Tactical
+Mind and a use of Bardic Inspiration for Peerless Skill are spent only when
+the roll then succeeds. Indomitable and the Focus Point of Disciplined
+Survivor are spent whether the new roll holds or not.
+
+**With the rest.** Heroic Inspiration first and a mending after is allowed,
+and the line says both. A missed attack mended into a hit can still be
+answered with a Reaction (R70): the answer is judged on the same dice with
+the die in it. An attack that was answered already is not mended.
+
+**What the lines keep.** A line keeps the rolls made on it for as long as
+one of them could still be mended (`tests` beside the dice of R59's tape),
+a line made again says how (`mended`), and a Bard's line says who holds
+the die (`inspires`). All optional fields on lines that exist.
+
+Held against the book by `tests/unit/rulebook-mend.test.ts` (every
+sentence quoted here; which roll is mended and what is said; the hour of a
+die; and in a story a check, an attack that then hits, a saving throw
+against a spell, a saving throw inside an enemy's blow, a mended hit
+answered with Shield, Heroic Inspiration and a die on one line, and each of
+the five features with what it spends) and
+`tests/e2e/13-rulebook-mend.spec.ts` (the narrator waiting, and a fight at
+a desk and on a phone).
+
+Still the player's: a roll the app settles inside a move told to the
+narrator, a Death Saving Throw and Initiative (pick 258); a second mending
+of one roll (pick 251); and, until R76, a world's own subclass that adds to a
+failed check or makes a saving throw again.
+
+## R73. The spells of the first levels the app left to the player
+
+More of the owner's rule in R60. A dozen spells a character of level 1 to 5
+is likely to have were cast as a line of words, with their numbers left to
+the player: Magic Missile's damage was dealt from "Hit Points", Scorching
+Ray threw one ray at each creature ticked, Eldritch Blast never got its
+second beam, Hunter's Mark was a tick the player had to remember, and Hex,
+Guidance, Resistance, Heroism, False Life, Divine Favor, Shillelagh and
+True Strike did nothing the app knew of. Each is now played by the app
+(picks 259 to 272). Full worlds only; no new table and no new kind of line.
+
+**Darts, rays and beams** (`src/shared/rulebook-shots.ts`).
+
+- Magic Missile: "You create three glowing darts of magical force. Each dart
+  strikes a creature of your choice that you can see within range. A dart
+  deals 1d4 + 1 Force damage to its target." "The spell creates one more
+  dart for each spell slot level above 1." No roll is made: each dart
+  strikes. Shield: "you take no damage from Magic Missile".
+- Scorching Ray: "You hurl three fiery rays. You can hurl them at one target
+  within range or at several. Make a ranged spell attack for each ray."
+  "You create one additional ray for each spell slot level above 2."
+- Eldritch Blast: "The spell creates two beams at level 5, three beams at
+  level 11, and four beams at level 17. You can direct the beams at the
+  same target or at different ones. Make a separate attack roll for each
+  beam."
+- Agonizing Blast: "Choose one of your known Warlock cantrips that deals
+  damage. You can add your Charisma modifier to that spell's damage rolls."
+  The app adds it to each beam (pick 263).
+
+No other spell of the book makes an attack roll for each of several or
+strikes with darts; a test reads every spell to hold that.
+
+**Spells kept while they are held** (`src/shared/rulebook-held.ts`). The
+app reads back from the story's lines which spell someone holds, whom its
+casting named and what was chosen with it (pick 264).
+
+- Hex: "Until the spell ends, you deal an extra 1d6 Necrotic damage to the
+  target whenever you hit it with an attack roll. Also, choose one ability
+  when you cast the spell. The target has Disadvantage on ability checks
+  made with the chosen ability." The damage goes on every hit of an attack
+  roll, a spell attack's too, and the Disadvantage on the checks.
+- Hunter's Mark: "Until the spell ends, you deal an extra 1d6 Force damage
+  to the target whenever you hit it with an attack roll." The app knows
+  whom it is on, so the tick of pick 98 is gone; a Ranger's d10 at level 20
+  and Advantage from level 17 come with it.
+- Both: "If the target drops to 0 Hit Points before this spell ends, you
+  can take a Bonus Action" to put it on a new creature (pick 265).
+- Guidance: "You touch a willing creature and choose a skill. Until the
+  spell ends, the creature adds 1d4 to any ability check using the chosen
+  skill."
+- Resistance: "When the creature takes damage of the chosen type before the
+  spell ends, the creature reduces the total damage taken by 1d4. A
+  creature can benefit from this spell only once per turn." (pick 269)
+- Heroism: "Until the spell ends, the creature is immune to the Frightened
+  condition and gains Temporary Hit Points equal to your spellcasting
+  ability modifier at the start of each of its turns." A Frightened card
+  does not count for them while it lasts (pick 268).
+
+What a spell has its caster choose is asked for at the casting, on the Cast
+panel and on the fight's screen, and a casting without it is refused. A
+spell of touch on "a willing creature" with nobody named is on its caster;
+a Hex and a Hunter's Mark need another creature named.
+
+**Temporary Hit Points a spell gives.** False Life: "You gain 2d4 + 4
+Temporary Hit Points." "You gain 5 additional Temporary Hit Points for each
+spell slot level above 1." A Warlock's Fiendish Vigor: "you don't roll the
+die for the Temporary Hit Points; you automatically get the highest number
+on the die." "Temporary Hit Points can't be added together" (pick 267).
+
+**Spells that change a blow with a weapon**
+(`src/shared/rulebook-spell-weapons.ts`).
+
+- Divine Favor: "Until the spell ends, your attacks with weapons deal an
+  extra 1d4 Radiant damage on a hit."
+- Shillelagh: "A Club or Quarterstaff you are holding is imbued with
+  nature's power. For the duration, you can use your spellcasting ability
+  instead of Strength for the attack and damage rolls of melee attacks
+  using that weapon, and the weapon's damage die becomes a d8. If the
+  attack deals damage, it can be Force damage or the weapon's normal damage
+  type (your choice)." "The damage die changes when you reach levels 5
+  (d10), 11 (d12), and 17 (2d6)." Force is a tick (picks 270, 271).
+- True Strike: "you make one attack with the weapon used in the spell's
+  casting. The attack uses your spellcasting ability for the attack and
+  damage rolls instead of using Strength or Dexterity." And "the attack
+  deals extra Radiant damage when you reach levels 5 (1d6), 11 (2d6), and
+  17 (3d6)". A tick beside the attack (pick 272).
+
+The Attack panel says what any of these comes to before the roll, and the
+line says why afterwards.
+
+**What the lines keep.** A casting keeps what was chosen with it
+(`choice`) and whether it only moved a spell cast before (`moves`); a
+result says how many darts struck (`sure`); damage a Resistance eased says
+by how much (`eased`); and the line that hands on a turn can give Heroism's
+Temporary Hit Points. All optional fields on lines that exist.
+
+Held against the book by `tests/unit/rulebook-shots.test.ts` and
+`tests/unit/rulebook-held.test.ts` (every sentence quoted here, and each
+spell played in a story, in a fight and out of one) and
+`tests/e2e/13-rulebook-first-spells.spec.ts` (a Hex on the fight's screen
+from its casting to its move, darts shared out and a skill chosen on the
+Cast panel, True Strike beside an attack).
+
+Still the player's: Shield as a Reaction to Magic Missile (pick 262);
+Hunter's Mark's Advantage "to find it" (pick 266); Repelling Blast's push
+and anything else that needs a map; Pact of the Blade; Divine Favor and
+Shillelagh outside a fight (pick 270); and the spells of these levels that
+change the story and not a roll, which the narrator is given in their own
+words as before.
+
+## R74. A Sorcerer's Metamagic, done to the spell by the app
+
+More of the owner's rule in R60. Metamagic was a card under Features that
+spent Sorcery Points and wrote the option's name in the story; what the
+option did to the spell was left to the player. Each option is now asked
+for with the casting, and the app does it (picks 273 to 283). Full worlds
+only; no new table and no new kind of line.
+
+**The rule for all of them** (`src/shared/rulebook-metamagic.ts`). "You use
+the chosen options to temporarily modify spells you cast. To use an option,
+you must spend the number of Sorcery Points that it costs." "You can use
+only one Metamagic option on a spell when you cast it unless otherwise
+noted in one of those options." Sorcery Incarnate, level 7: "while your
+Innate Sorcery feature is active, you can use up to two of your Metamagic
+options on each spell you cast." Arcane Apotheosis, level 20: "While your
+Innate Sorcery feature is active, you can use one Metamagic option on each
+of your turns without spending Sorcery Points on it." A casting with an
+option they did not choose, one too many, or more than their Sorcery Points
+pay for is refused, and nothing is spent.
+
+**The ten options.**
+
+- Careful Spell, 1 point: "When you cast a spell that forces other
+  creatures to make a saving throw, you can protect some of those creatures
+  from the spell's full force." "A chosen creature automatically succeeds on
+  its saving throw against the spell, and it takes no damage if it would
+  normally take half damage on a successful save." Those named succeed with
+  no roll and take nothing (pick 276).
+- Distant Spell, 1 point: "When you cast a spell that has a range of at
+  least 5 feet, you can spend 1 Sorcery Point to double the spell's range.
+  Or when you cast a spell that has a range of Touch, you can spend 1
+  Sorcery Point to make the spell's range 30 feet." Refused for a range of
+  Self, Sight and the like; otherwise words (pick 280).
+- Empowered Spell, 1 point: "When you roll damage for a spell, you can spend
+  1 Sorcery Point to reroll a number of the damage dice up to your Charisma
+  modifier (minimum of one), and you must use the new rolls." "You can use
+  Empowered Spell even if you've already used a different Metamagic option
+  during the casting of the spell." (pick 278)
+- Extended Spell, 1 point: "When you cast a spell that has a duration of 1
+  minute or longer, you can spend 1 Sorcery Point to double its duration to
+  a maximum duration of 24 hours." "If the affected spell requires
+  Concentration, you have Advantage on any saving throw you make to
+  maintain that Concentration." (pick 279)
+- Heightened Spell, 2 points: "When you cast a spell that forces a creature
+  to make a saving throw, you can spend 2 Sorcery Points to give one target
+  of the spell Disadvantage on saves against the spell." (pick 277)
+- Quickened Spell, 2 points: "When you cast a spell that has a casting time
+  of an action, you can spend 2 Sorcery Points to change the casting time
+  to a Bonus Action for this casting. You can't modify a spell in this way
+  if you've already cast a level 1+ spell on the current turn, nor can you
+  cast a level 1+ spell on this turn after modifying a spell in this way."
+  In a fight the spell takes the Bonus Action and leaves the action, and
+  both halves of the second sentence are held (pick 281).
+- Seeking Spell, 1 point: "If you make an attack roll for a spell and miss,
+  you can spend 1 Sorcery Point to reroll the d20, and you must use the new
+  roll." Offered at the miss (pick 282).
+- Subtle Spell, 1 point: "When you cast a spell, you can spend 1 Sorcery
+  Point to cast it without any Verbal, Somatic, or Material components".
+  Words, and a sentence for the narrator (pick 280).
+- Transmuted Spell, 1 point: "When you cast a spell that deals a type of
+  damage from the following list, you can spend 1 Sorcery Point to change
+  that damage type to one of the other listed types: Acid, Cold, Fire,
+  Lightning, Poison, Thunder." The type is chosen at the casting, and the
+  damage is dealt as that type, so a Resistance or an Immunity is judged by
+  it.
+- Twinned Spell, 1 point: for a spell "that can be cast with a higher-level
+  spell slot to target an additional creature", "you can spend 1 Sorcery
+  Point to increase the spell's effective level by 1." A test reads every
+  spell of the book for those words and holds the list at 20 spells (pick
+  275).
+
+**On the page.** The Cast panel lists a Sorcerer's options under
+"Metamagic" with the Sorcery Points left; one that does not fit the spell
+chosen cannot be ticked and says why. Careful Spell opens ticks for who is
+kept safe, Heightened Spell a list of whom it is cast at, Transmuted Spell
+the damage types, and Twinned Spell lets one more creature be ticked. The
+panel says what the ticks cost, or what is still to choose, before "Cast
+it" can be pressed. On the fight's screen the options that ask nothing
+more are presses beside the spells, and the three that ask something lead
+to the whole panel. A casting's short line names its options and what they
+cost.
+
+**What the lines keep.** A casting keeps what each option did (`meta`), and
+the Sorcery Points go on the same line as a use, from which what is spent
+is counted as before. A mended roll says it was Seeking Spell. What a
+heightened spell leaves on its target says the saving throws made again are
+harder (`worse`). All optional fields on lines that exist.
+
+Held against the book by `tests/unit/rulebook-metamagic.test.ts` (every
+sentence quoted here, each option's rules, and each option played in a
+story, in a fight and out of one) and
+`tests/e2e/13-rulebook-metamagic.spec.ts` (Careful, Transmuted and Twinned
+Spell ticked on the Cast panel and Seeking Spell offered at a miss; a
+spell quickened on the fight's screen and the turn held to it).
+
+Still the player's: what Distant Spell's range and Subtle Spell's silence
+change in the story (pick 280); the minutes of an extended spell outside a
+fight (pick 279); "except Material components that are consumed by the
+spell or that have a cost specified in the spell", since the app holds no
+components; and replacing an option on gaining a level, which is done on
+the sheet.
+
+## R75. A Druid's Wild Shape, played with the Beast's own numbers
+
+More of the owner's rule in R60. Wild Shape gave its Temporary Hit Points
+and told the narrator what the Druid had become; the Beast's numbers were
+the player's to look up and use (pick 89). The app now plays them (picks
+284 to 295). Full worlds only; no new table and no new kind of line.
+
+**The forms they know** (`src/shared/rulebook-shape.ts`). "You know four
+Beast forms for this feature, chosen from among Beast stat blocks that have
+a maximum Challenge Rating of 1/4 and that lack a Fly Speed". The Beast
+Shapes table gives four forms up to Challenge Rating 1/4 at Druid level 2,
+six up to 1/2 at level 4, and eight up to 1 at level 8, and "starting at
+level 8, you can adopt a form that has a Fly Speed." The book's 64 Beast
+stat blocks of Challenge Rating 1 or lower are listed with what each level
+allows, and the forms are a choice in the sheet's steps and at a new level
+("Wild Shape", pick id `forms`). Under Features the card offers only the
+forms they know, and a form the level does not allow is refused (picks 284
+to 286).
+
+**While the form lasts.** "Your game statistics are replaced by the Beast's
+stat block, but you retain your creature type; Hit Points; Hit Point Dice;
+Intelligence, Wisdom, and Charisma scores; class features; languages; and
+feats." The sheet a story plays is the Druid's own with the Beast's laid
+over it (`shapedSheet`, read by `sheetIn` in
+`src/server/rulebook/shape.ts`): the Beast's Strength, Dexterity and
+Constitution, its Armor Class, Speed, size, attacks and Multiattack, its
+Resistances, Immunities and Vulnerabilities; the Druid's Hit Points, Hit
+Point Dice, the other three scores, class features and spellcasting.
+Attacks, checks, saving throws, Initiative, the Armor Class an attack is
+rolled against, the Speed a turn has and the saving throw that keeps
+Concentration all go by that sheet. "You also retain your skill and saving
+throw proficiencies and use your Proficiency Bonus for them, in addition to
+gaining the proficiencies of the creature. If a skill or saving throw
+modifier in the Beast's stat block is higher than yours, use the one in the
+stat block." Both halves are in the roll, and the line says when the stat
+block's number counts (pick 287). "When you assume a Wild Shape form, you
+gain a number of Temporary Hit Points equal to your Druid level", as
+before.
+
+**No spell in the form.** "You can't cast spells, but shape-shifting doesn't
+break your Concentration or otherwise interfere with a spell you've already
+cast." A new casting is refused, on the Cast panel and on the fight's
+screen before it is pressed; what a spell cast before still does is rolled
+all the same, and Concentration is kept. Wild Companion casts a spell, so
+it is refused in a form too. Beast Spells, level 18: "While using Wild
+Shape, you can cast spells in Beast form, except for any spell that has a
+Material component with a cost specified or that consumes its Material
+component." From level 18 only those are refused (pick 293). The Cast
+panel now also says beforehand what it used to say only at the press: no
+spell in a Rage, and none in armour worn without training.
+
+**How long.** "You stay in that form for a number of hours equal to half
+your Druid level or until you use Wild Shape again, have the Incapacitated
+condition, or die. You can also leave the form early as a Bonus Action."
+Taking another form replaces the first, 0 Hit Points and a condition that
+leaves them Incapacitated end it, and "Leave the Beast's form" is under
+Features, all as before. New: the hours are counted (pick 290), with half
+an odd level rounded down as the book rounds ("round down if you end up
+with a fraction, even if the fraction is one-half or greater").
+
+**What the lines keep.** The use that takes a form keeps how long it lasts
+and the story's time at that moment (`lasts` on the `use`). Nothing is
+saved on a sheet: the Beast's numbers are read from the rule book each time
+from the form's name on that line, and `shape` is only ever on the sheet as
+it is played. Optional fields on lines that exist.
+
+Held against the book by `tests/unit/rulebook-shape.test.ts` (every
+sentence quoted here, the table, the list of Beasts against the book's
+stat blocks both ways, the sheet laid over, and a form taken, played and
+ended in a story) and `tests/e2e/13-rulebook-shape.spec.ts` (a Wolf's form
+on the story's page and on the fight's screen, and the forms chosen in the
+sheet's steps).
+
+Still the player's: a Beast's traits and what its attacks do beyond their
+damage (a Wolf's Pack Tactics, the Prone its Bite can leave), which the
+narrator reads in the stat block; "the GM decides whether it's practical
+for the new form to wear a piece of equipment" (pick 289); and forms from
+"other sources", which the book leaves to the Game Master.
+
+## R76. A world's own subclasses, joined to R70 to R75
+
+A subclass of a world's own (R63 to R69) was made before the app answered a
+hit at the hit (R70), knew what is worn (R71), mended a roll the moment it
+fails (R72), held what a spell was cast with (R73) and played a Beast's
+numbers (R75). Its features now go by all of these (picks 296 to 305). Full
+worlds only; no new table and no new kind of line, and every file made
+before is read as it was.
+
+- **A failed roll** (`mends` and `again`). Both are offered at the roll that
+  failed, for the one who rolled or, where the use is for somebody else, by
+  whoever has it. `rolls` says which rolls a die goes on when it is not only
+  an ability check, and `skilled` that the check must have their Proficiency
+  Bonus in it. The die, what is spent, and whose Reaction it took stand on
+  the line made again (`by` and `reaction` beside `mended`).
+- **A hit** (`answers`). An enemy's turn stops at a hit that a subclass can
+  answer, with a button for each way (`ownAnswerUses`).
+- **A Bardic Inspiration die that is held** (`inspired`). A Bard's own use
+  can throw it onto the holder's Armor Class, off a blow to them, or onto the
+  damage of their hit. The die is gone afterwards (`dieOf` on the use's line).
+- **Armour** (`gives.armor`): training besides the class's.
+  `gives.unarmored` is an Armor Class of its own by what is worn, and
+  `unclad` holds a use or an attack to someone with no armour and no Shield.
+- **A Druid's forms** (`gives.shapes`): the highest Challenge Rating by level,
+  in the steps, at a new level and under Features; and `casts`, for the
+  spells the subclass prepares to be cast in a form.
+- **An ability chosen with a spell**: what a use `gives` with `holds` and an
+  `ability` of "pick" takes the one the spell was cast with.
+
+An older Cerberus refuses a file with a word it does not know, and says so.
+
+Held by `tests/unit/rulebook-subclass-joins.test.ts`, on made-up subclasses,
+and by the tests of R63 to R69.

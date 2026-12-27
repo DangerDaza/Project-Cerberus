@@ -7,15 +7,25 @@
 // feature itself, because a rest, an attack and a casting each need to know
 // how things stand.
 
-import { ENDURE, RESIST, backWords, classStateOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
+import { ENDURE, GIANT, INSPIRATION, RESIST, backWords, classStateOf, leftOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { DAMAGE_TYPES, endures, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
+import { lastingAmount, rolledIn } from "../../shared/rulebook-lasting.ts";
+import { SPARED } from "../../shared/rulebook-hits.ts";
+import { hitsOf } from "./hits.ts";
+import { OWN, ownGiven, ownStates, type Purse } from "../../shared/rulebook-subplay.ts";
+import { INCAPACITATING } from "../../shared/rulebook-play.ts";
+import { hoursBetween } from "../../shared/time.ts";
 import { sheetOf } from "./light.ts";
+import { sheetIn } from "./shape.ts";
+import { lastingNow, openingNow } from "./stance.ts";
 
 /** Everything that changed what anyone has left of their class's features in a story, in the order it happened. */
 export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
   const events: UseEvent[] = [];
+  // What lasts a number of hours, by who has it on: a Druid's Wild Shape (src/shared/rulebook-shape.ts).
+  const hours = new Map<number, { on: string; hours: number; since: string; rests: number }>();
   for (const m of world.listMessages(storyId)) {
     if (m.kind === "scene") {
       events.push({ type: "scene" });
@@ -24,16 +34,73 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
     if (m.kind !== "dice") continue;
     const d = parseJson<DiceRoll>(m.data);
     if (!d) continue;
-    if (d.use) events.push({ type: "use", personId: d.use.personId, spent: d.use.spent, ...(d.use.on ? { on: d.use.on } : {}), ...(d.use.off ? { off: d.use.off } : {}) });
+    // Whoever threw a d20 has used up what waited for their next roll.
+    for (const personId of rolledIn(d)) events.push({ type: "rolled", personId });
+    if (d.use) {
+      // classes/barbarian/barbarian-class-features/level-11-relentless-rage: "your Hit Points instead change to a number
+      // equal to twice your Barbarian level". They never lay at 0, so the Rage the blow would have ended is still on.
+      const stoodUp = d.use.action === "relentless-rage" && d.use.saves?.[0]?.success === true;
+      const on = d.use.on ?? (stoodUp ? "rage" : undefined);
+      events.push({ type: "use", personId: d.use.personId, spent: d.use.spent, ...(on ? { on } : {}), ...(d.use.off ? { off: d.use.off } : {}) });
+      if (d.use.lasts && d.use.on) hours.set(d.use.personId, { on: d.use.on, ...d.use.lasts, rests: 0 });
+    }
+    for (const o of d.own ?? []) events.push({ type: "use", personId: o.personId, spent: o.spent, ...(o.on ? { on: o.on } : {}), ...(o.off ? { off: o.off } : {}) });
+    // Heroic Inspiration, spent on a die of this line.
+    if (d.inspired) events.push({ type: "use", personId: d.inspired.personId, spent: [{ id: INSPIRATION, by: 1 }] });
+    // What mending a roll of theirs cost: a use of Indomitable, a Focus Point (rulebook-mend.ts).
+    if (d.mended?.spent) events.push({ type: "use", personId: d.mended.by ?? d.mended.personId, spent: [d.mended.spent] });
+    // A Goliath's gift that went with a hit of theirs.
+    if (d.gift) events.push({ type: "use", personId: d.gift.personId, spent: [{ id: GIANT, by: 1 }] });
     // An Orc's Relentless Endurance is spent by the blow it answered, wherever that blow came from.
     const blows: { book?: BookEvent; stood?: Stood }[] = [d, ...(d.cast?.results ?? []), ...(d.rest?.results ?? []), ...(d.use?.results ?? [])];
     for (const b of blows) {
+      // dragonborn, Draconic Flight: "until you retract the wings (no action required) or have the Incapacitated condition".
+      if (b.book && b.stood?.before.state === "up" && b.stood.after.state !== "up") events.push({ type: "use", personId: b.book.personId, spent: [], off: "draconic-flight" });
       if (b.book?.type === "damage" && b.stood && endures(b.stood.before, b.book)) events.push({ type: "use", personId: b.book.personId, spent: [{ id: ENDURE, by: 1 }] });
+      // Down at 0 Hit Points is Unconscious, and so Incapacitated: a Rage, a Beast's shape and the like end with it.
+      if (b.book && b.stood && b.stood.before.state === "up" && b.stood.after.state !== "up") events.push({ type: "out", personId: b.book.personId, unconscious: true });
     }
+    // The same of a condition a line of the fight left on someone that keeps them from acting.
+    for (const g of d.gives ?? []) if (INCAPACITATING.has(g.what)) events.push({ type: "out", personId: g.personId, unconscious: g.what === "unconscious" });
     if (d.rest) for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind });
+    // "A Short Rest is a 1-hour period of downtime" (rules-glossary/rules-definitions/short-rest): each one is an hour
+    // of what lasts by the hour, whatever the story's clock says.
+    if (d.rest?.kind === "short") {
+      for (const personId of d.rest.people) {
+        const h = hours.get(personId);
+        if (h && ++h.rests >= h.hours) {
+          events.push({ type: "use", personId, spent: [], off: h.on });
+          hours.delete(personId);
+        }
+      }
+    }
     if (d.fight && (d.fight.type === "end" || (d.fight.type === "leave" && d.fight.over))) events.push({ type: "fight-end" });
   }
+  // And by the story's clock, where it tells the hour both then and now.
+  const clock = world.currentScene(storyId)?.storyTime ?? "";
+  for (const [personId, h] of hours) {
+    const gone = hoursBetween(h.since, clock);
+    if (gone !== null && gone >= h.hours) events.push({ type: "use", personId, spent: [], off: h.on });
+  }
   return events;
+}
+
+/** The dice that uses of a subclass of the world's own kept for someone since a Long Rest, those that nothing has drawn yet, by the use. */
+export function keptDice(world: WorldDb, storyId: number, personId: number): Record<string, number[]> {
+  const kept: Record<string, number[]> = {};
+  for (const m of world.listMessages(storyId)) {
+    const d = m.kind === "dice" ? parseJson<DiceRoll>(m.data) : null;
+    if (d?.rest?.kind === "long" && d.rest.people.includes(personId)) for (const id of Object.keys(kept)) delete kept[id];
+    const use = d?.use;
+    if (use?.personId !== personId || !use.action.startsWith(OWN)) continue;
+    if (use.dice) kept[use.action.slice(OWN.length)] = [...use.dice];
+    const from = use.drew ? kept[use.drew.from] : undefined;
+    if (use.drew && from) {
+      if (use.drew.all) from.length = 0;
+      else if (from.includes(use.drew.n)) from.splice(from.indexOf(use.drew.n), 1);
+    }
+  }
+  return kept;
 }
 
 /** What one person has spent and switched on, now. Nothing for someone whose sheet names no class. */
@@ -41,7 +108,14 @@ export function usesNow(world: WorldDb, storyId: number, personId: number, event
   const cls = classStateOf(sheetOf(world, personId));
   if (!cls) return null;
   const resources = resourcesOf(cls);
-  return { state: usesOf(events, personId, resources), resources, cls };
+  return { state: usesOf(events, personId, resources, ownStates(cls)), resources, cls };
+}
+
+/** What someone has to pay with now for something of a subclass of the world's own. */
+export function purseNow(world: WorldDb, storyId: number, personId: number): { cls: ClassState; purse: Purse } | null {
+  const now = usesNow(world, storyId, personId);
+  if (!now) return null;
+  return { cls: now.cls, purse: { left: leftOf(now.resources, now.state), on: now.state.on, ...(hitsOf(world, storyId).used(personId).includes(SPARED) ? { spared: true } : {}) } };
 }
 
 /** Whether something a feature switches on is on for someone now: "rage", "innate-sorcery", "sacred-weapon", "wild-shape". */
@@ -59,10 +133,14 @@ export function isOn(world: WorldDb, storyId: number, personId: number, id: stri
  * chose (classes/warlock/warlock-subclass-fiend-patron/level-10-fiendish-resilience).
  */
 export function vitalsNow(world: WorldDb, storyId: number, personId: number, events?: UseEvent[]): Vitals {
-  const vitals = vitalsOf(sheetOf(world, personId));
-  const on = usesNow(world, storyId, personId, events)?.state.on ?? [];
-  if (on.length === 0) return vitals;
-  const more = new Set<DamageType>();
+  // In a Beast's form the Armor Class, the Speed and what is resisted are the Beast's (shape.ts).
+  const vitals = vitalsOf(sheetIn(world, storyId, personId, events));
+  const now = usesNow(world, storyId, personId, events);
+  const on = now?.state.on ?? [];
+  const given = lastingNow(world, storyId);
+  const own = ownGiven(now?.cls, openingNow(world, storyId) ? [...on, "opening"] : on);
+  const ac = Math.max(vitals.ac, own.acLeast) + own.ac + lastingAmount(given, personId, "ac");
+  const more = new Set<DamageType>(own.resist);
   if (on.includes("rage")) for (const kind of ["Bludgeoning", "Piercing", "Slashing"] as const) more.add(kind);
   if (on.includes("superior-defense")) for (const kind of DAMAGE_TYPES) if (kind !== "Force") more.add(kind);
   for (const id of on) {
@@ -71,8 +149,9 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   }
   const added = [...more].filter((kind) => !vitals.resist.includes(kind));
   // character-origins/character-species/species-descriptions/goliath, Large Form: "your Speed increases by 10 feet".
-  const speed = vitals.speed + (on.includes("large-form") ? 10 : 0);
-  return added.length > 0 || speed !== vitals.speed ? { ...vitals, speed, resist: [...vitals.resist, ...added] } : vitals;
+  const speed = vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed");
+  const weak = own.vulnerable.filter((kind) => !vitals.vulnerable.includes(kind));
+  return added.length > 0 || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac ? { ...vitals, ac, speed: Math.max(0, speed), resist: [...vitals.resist, ...added], vulnerable: [...vitals.vulnerable, ...weak] } : vitals;
 }
 
 /** What a rest brings back of someone's class features, in words for the player's screen. */

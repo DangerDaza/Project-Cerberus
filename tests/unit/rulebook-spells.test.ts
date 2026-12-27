@@ -297,14 +297,16 @@ describe("what a spell asks of the dice, read from the book's own words", () => 
   });
 
   it("rolls nothing for a spell whose words are not one of the regular forms", () => {
-    for (const name of ["Magic Missile", "Bless", "Detect Magic", "Find Steed", "Conjure Celestial", "Power Word Heal", "Wish"]) expect(fx(name), name).toBeNull();
+    for (const name of ["Bless", "Detect Magic", "Find Steed", "Conjure Celestial", "Power Word Heal", "Wish"]) expect(fx(name), name).toBeNull();
+    // Magic Missile asks for no roll, and is read for what it is: darts that strike (tests/unit/rulebook-shots.test.ts).
+    expect(fx("Magic Missile")).toMatchObject({ attack: null, save: null, heal: null, sure: true });
     // A saving throw against a number the spell fixes itself is not one against the caster's spell save DC.
     expect(spellText(spell("Contact Other Plane"))).toContain("DC 15 Intelligence saving throw");
     expect(fx("Contact Other Plane")).toBeNull();
   });
 
   it("finds every die it reads in the spell's own text, across the whole book", () => {
-    const count = { attack: 0, save: 0, saveDamage: 0, heal: 0, nothing: 0 };
+    const count = { attack: 0, save: 0, saveDamage: 0, heal: 0, sure: 0, nothing: 0 };
     for (const e of spells) {
       const effect = effectOf(e);
       const text = spellText(e);
@@ -328,11 +330,12 @@ describe("what a spell asks of the dice, read from the book's own words", () => 
         if (d.mod) expect(text, e.name).toContain("plus your spellcasting ability modifier");
       }
       if (effect.half) expect(text, e.name).toMatch(/half as much (?:of the initial )?damage|half the initial damage/);
-      // One thing at a time: an attack, or a saving throw, or healing.
-      expect([effect.attack, effect.save, effect.heal].filter((x) => x !== null), e.name).toHaveLength(1);
+      if (effect.sure) count.sure += 1;
+      // One thing at a time: an attack, or a saving throw, or healing. What strikes with no roll is none of them.
+      expect([effect.attack, effect.save, effect.heal].filter((x) => x !== null), e.name).toHaveLength(effect.sure ? 0 : 1);
     }
     expect(spells).toHaveLength(339);
-    expect(count).toEqual({ attack: 21, save: 127, saveDamage: 54, heal: 7, nothing: 184 });
+    expect(count).toEqual({ attack: 21, save: 127, saveDamage: 54, heal: 7, sure: 1, nothing: 183 });
   });
 
   it("adds what a higher spell slot and a cantrip's level add, as the book's own lines say", () => {

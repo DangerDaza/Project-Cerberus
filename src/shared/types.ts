@@ -382,7 +382,13 @@ import type { ScenePictures } from "./pictures.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent, FightTalk } from "./rulebook-fight.ts";
-import type { FightTell } from "./rulebook-tell.ts";
+import type { Again } from "./rulebook-answers.ts";
+import type { Given, Lift } from "./rulebook-lasting.ts";
+import type { OwnDone } from "./rulebook-subplay.ts";
+import type { GiftDone } from "./rulebook-born.ts";
+import type { Tape } from "./rulebook-inspire.ts";
+import type { Mended } from "./rulebook-mend.ts";
+import type { Apart, FightTell } from "./rulebook-tell.ts";
 import type { Spends } from "./rulebook-turn.ts";
 import type { RestRoll } from "./rulebook-rest.ts";
 import type { GoodsChange } from "./rulebook-goods.ts";
@@ -504,6 +510,26 @@ export interface DiceRoll {
   tell?: FightTell;
   /** In a fight: what the line cost of someone's turn. */
   spends?: Spends;
+  /** Beside an attack or a spell of a Goliath's that hit: the giant's gift that went with it. One use is read back from here. */
+  gift?: GiftDone;
+  /** What of a subclass of the world's own went with it: what that spent, and how its saving throws came out. */
+  own?: OwnDone[];
+  /** What it left on anyone until a turn comes round (src/shared/rulebook-lasting.ts). */
+  gives?: Given[];
+  /** Who was moved by it: beside nobody any more, or beside just one. */
+  away?: Apart[];
+  /** The dice the line was made of and what was asked for, while somebody could still throw one of them again by Heroic Inspiration. */
+  tape?: Tape;
+  /** Someone spent their Heroic Inspiration on it: one die was thrown again, and this is the line with the new one. */
+  inspired?: { personId: number; who: string; was: number; sides: number; now: number };
+  /** One of its rolls failed and was mended, and the line was made again with it: a Bardic Inspiration die added, a saving throw rolled anew (rulebook-mend.ts). */
+  mended?: Mended;
+  /** What it took off anyone of what earlier lines left on them. */
+  lifts?: Lift[];
+  /** On an attack's line: what was asked and the dice it drew, so the same attack can be made again when a Reaction answers it (src/shared/rulebook-answers.ts). */
+  again?: Again;
+  /** On an attack's line: the Reaction that answered it. It stands as it is, and is not answered twice. */
+  answered?: string;
 }
 
 export interface StoryMessage {

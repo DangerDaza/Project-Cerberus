@@ -15,6 +15,8 @@
 //
 //   GET    /api/worlds/:world/rulebook                 the switch and everyone's sheet
 //   PUT    /api/worlds/:world/rulebook                 turn the switch: { mode, narratorAsks }
+//   POST   /api/worlds/:world/rulebook/subclasses      brings subclass files in: { files: [{ name, text }] }
+//   DELETE /api/worlds/:world/rulebook/subclasses/:id  takes one out of the world
 //   PUT    /api/worlds/:world/rulebook/species         the species this world made for itself: { species: [{ id, name, about, like, speed, traits }] }
 //   PUT    /api/worlds/:world/people/:id/sheet         write a person's sheet
 //   DELETE /api/worlds/:world/people/:id/sheet         take it away
@@ -41,6 +43,8 @@
 //   POST   /api/worlds/:world/stories/:story/book/fight/finish       the fight is over, and is told in short: { outcome, words }
 //   POST   /api/worlds/:world/stories/:story/experience    add to the Experience Points of the player's own character: { amount, why } or { fight: true, shared }
 //   POST   /api/worlds/:world/stories/:story/book/attack   roll one attack: { personId, targetId, attack, how, close, longRange, crowded, cover, advantage, disadvantage, fearOutOfSight, onGrappler, knockOut }
+//   POST   /api/worlds/:world/stories/:story/book/answer   a Reaction answers the hit that just landed in a fight, and the attack is made again with it: { answer, personId }
+//   POST   /api/worlds/:world/stories/:story/book/mend     a roll of someone's that just failed is mended, and its line made again: { messageId, personId, how }
 
 import type { Context, Hono } from "hono";
 import type { RuleKind } from "../../shared/rulebook.ts";
@@ -49,6 +53,9 @@ import type { WorldDb } from "../db/worlddb.ts";
 import type { Worlds } from "../db/worlds.ts";
 import { UserError, type Play } from "../play.ts";
 import { RULE_KINDS, spellsListed, srd, type Rulebook } from "./library.ts";
+import { answerHit } from "./answer.ts";
+import { throwAgain } from "./inspire.ts";
+import { mendRoll } from "./mend.ts";
 import { attackWith } from "./attack.ts";
 import { castSpell } from "./cast.ts";
 import { skipFightCall } from "./callfight.ts";
@@ -64,6 +71,7 @@ import { changeHitPoints, rollCheckNow } from "./full.ts";
 import { clearSheet, setSetting, setSheet, skipAsk, worldView } from "./light.ts";
 import { addExperience } from "./levels.ts";
 import { setOwnSpecies } from "./species.ts";
+import { importSubclasses, removeSubclass } from "./subclasses.ts";
 
 /** What the addresses for playing by the book need. Left out, only the reading addresses are added. */
 export interface RulebookDeps {
@@ -159,6 +167,18 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     return c.json(worldView(w));
   });
 
+  hono.post("/api/worlds/:world/rulebook/subclasses", async (c) => {
+    const w = world(c);
+    const came = importSubclasses(w, (await body(c)).files, book());
+    return c.json({ ...worldView(w), came });
+  });
+
+  hono.delete("/api/worlds/:world/rulebook/subclasses/:id", (c) => {
+    const w = world(c);
+    removeSubclass(w, c.req.param("id"));
+    return c.json(worldView(w));
+  });
+
   hono.put("/api/worlds/:world/people/:id/sheet", async (c) => {
     const w = world(c);
     setSheet(w, id(c, "id"), await body(c));
@@ -214,10 +234,34 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     return c.json(play.getState(w, s));
   });
 
+  hono.post(`${base}/book/answer`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    answerHit(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
   hono.post(`${base}/book/cast`, async (c) => {
     const w = world(c);
     const s = story(c, w);
     castSpell(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  hono.post(`${base}/book/inspire`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    throwAgain(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  hono.post(`${base}/book/mend`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    mendRoll(w, s, await body(c), { writing: play.isWriting(w, s) });
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });

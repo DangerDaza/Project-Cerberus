@@ -7,7 +7,7 @@
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classKeyOf, classStateOf, fastHands } from "../../shared/rulebook-classes.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
-import { stanceOf, TELL_MOST, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
+import { slowedBy, stanceOf, TELL_MOST, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, missing, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { AppDb } from "../db/appdb.ts";
@@ -24,6 +24,7 @@ import { bookDice, sheetOf } from "./light.ts";
 import { turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
+import { sheetIn } from "./shape.ts";
 
 const TELL_MS = 60_000;
 const LATELY = 14;
@@ -55,7 +56,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const begun = lines[0]?.roll.fight;
   const person = (f: { personId: number; name: string; side: string }): TellPerson => {
     const mine = f.side === "with";
-    const sheet = sheetOf(world, f.personId);
+    const sheet = sheetIn(world, storyId, f.personId);
     const goods = mine ? goodsOf(world, f.personId) : null;
     return {
       personId: f.personId,
@@ -70,7 +71,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   };
   const now = state.fighters.find((f) => f.personId === state.turn);
   const mine = now?.side === "with";
-  const speed = now ? Math.max(0, vitalsNow(world, storyId, now.personId).speed - (stance.slowed.has(now.personId) ? 10 : 0)) : 0;
+  const speed = now ? Math.max(0, vitalsNow(world, storyId, now.personId).speed - slowedBy(stance, now.personId)) : 0;
   const left = turnsLeft(lines.map((l) => l.roll))(state.turn);
   // Running for a Bonus Action is a Rogue's Cunning Action and a Monk's Step of the Wind, from level 2. For everyone else it is the action.
   const theirs = now ? classStateOf(sheetOf(world, now.personId)) : null;
@@ -166,7 +167,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     if (read.roll && !stopped) {
       const r = read.roll;
       try {
-        const roll = rollCheckNow(world, storyId, { personId: r.who, kind: r.kind, ability: r.ability, skill: r.skill, dc: r.dc, label: r.why }, { writing: false });
+        const roll = rollCheckNow(world, storyId, { personId: r.who, kind: r.kind, ability: r.ability, skill: r.skill, dc: r.dc, label: r.why }, { writing: false, settles: true });
         const came = roll.check?.success ? r.yes : r.no;
         if (came.says || came.places.length > 0 || came.next.length > 0 || came.guard.length > 0) write(tellOf("", "", came));
         doAll(came.does);
@@ -184,7 +185,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
 function opening(world: WorldDb, storyId: number, by: number, at: number, name: string): boolean {
   if (!turnLeftNow(world, storyId, by)?.left.reaction || standingView(world, storyId).find((s) => s.personId === by)?.standing.state !== "up") return false;
   const sum = (a: Attack): number => a.damage.reduce((n, d) => n + (d.count * (d.sides + 1)) / 2 + d.plus, 0);
-  const blow = attacksOf(sheetOf(world, by)).filter((a) => a.reach !== "ranged").reduce<Attack | undefined>((best, a) => (best && sum(best) >= sum(a) ? best : a), undefined);
+  const blow = attacksOf(sheetIn(world, storyId, by)).filter((a) => a.reach !== "ranged").reduce<Attack | undefined>((best, a) => (best && sum(best) >= sum(a) ? best : a), undefined);
   if (!blow) return false;
   try {
     attackWith(world, storyId, { personId: by, targetId: at, attack: blow.name }, { writing: false, chance: `An Opportunity Attack, as ${name} leaves their reach.` });
@@ -205,7 +206,7 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
   }
   switch (deed.do) {
     case "attack": {
-      const attacks = attacksOf(sheetOf(world, deed.who));
+      const attacks = attacksOf(sheetIn(world, storyId, deed.who));
       const wanted = deed.with.toLowerCase();
       const attack = attacks.find((a) => a.name.toLowerCase() === wanted) ?? attacks.find((a) => wanted !== "" && (a.name.toLowerCase().includes(wanted) || wanted.includes(a.name.toLowerCase())));
       if (!attack) throw new UserError(`${nameOf(deed.who)} has no attack called "${deed.with}". Theirs are ${attacks.map((a) => a.name).join(", ")}.`);

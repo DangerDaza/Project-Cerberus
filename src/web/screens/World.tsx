@@ -743,6 +743,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
           person={sheetOf}
           existing={played.sheets[sheetOf.id]}
           own={played.species}
+          subclasses={played.subclasses}
           full={played.setting.mode === "full"}
           rested={played.rested?.[sheetOf.id]}
           onClose={() => setSheetOf(null)}

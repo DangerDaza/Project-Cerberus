@@ -14,6 +14,7 @@
 //    that to the player and does not play it.
 
 import { readMultiattack } from "./rulebook-multiattack.ts";
+import { martialArtsEnded } from "./rulebook-armor.ts";
 import type { MasteryDone } from "./rulebook-mastery.ts";
 import type { Ability, RuleStatBlock, WeaponEntry } from "./rulebook.ts";
 import { hasFeature, withLuck } from "./rulebook-features.ts";
@@ -340,10 +341,17 @@ export function unarmedStrike(sheet: Pick<Sheet, "scores" | "proficiency">): Att
   };
 }
 
-/** Everything someone can attack with: what their sheet holds, and the Unarmed Strike unless the sheet has one of its own. */
+/**
+ * Everything someone can attack with: what their sheet holds, and the Unarmed Strike unless the sheet has one of its
+ * own. A Monk's own is their Martial Arts, which they do not have in armour or with a Shield
+ * (src/shared/rulebook-armor.ts): theirs is then the one everyone has.
+ */
 export function attacksOf(sheet: Sheet): Attack[] {
   const own = sheet.attacks ?? [];
-  return own.some((a) => a.name.toLowerCase() === UNARMED.toLowerCase()) ? [...own] : [...own, unarmedStrike(sheet)];
+  const bare = (a: Attack): boolean => a.name.toLowerCase() === UNARMED.toLowerCase();
+  const ended = martialArtsEnded(sheet);
+  if (ended) return [...own.filter((a) => !bare(a)), { ...unarmedStrike(sheet), rider: `They wear ${ended}: no Martial Arts, so this is the Unarmed Strike everyone has.` }];
+  return own.some(bare) ? [...own] : [...own, unarmedStrike(sheet)];
 }
 
 // ---- what the book's conditions do to an attack -------------------------------------
@@ -483,6 +491,8 @@ export interface AttackPlan {
 
 /** What else an attack's plan may be told: the attacker's always-on features, and whether it is a weapon or an Unarmed Strike. */
 export interface AttackExtras {
+  /** The feature of a subclass of the world's own by which no attack has Advantage against the target. */
+  plain?: string;
   features?: readonly string[];
   /** False for a spell's attack, which the Champion's features do not touch. */
   weapon?: boolean;
@@ -492,6 +502,8 @@ export interface AttackExtras {
   advantage?: string;
   /** A Barbarian's Brutal Strike: any Advantage is given up, and the attack cannot be made with Disadvantage. */
   forgo?: boolean;
+  /** The attacker wears armour they lack training with, in words (src/shared/rulebook-armor.ts): Disadvantage on a weapon's attack roll. */
+  untrained?: string;
 }
 
 /** The way an attack is made, given what it can do and what was asked. */
@@ -554,6 +566,12 @@ export function planAttack(attack: Attack, own: readonly string[], theirs: reado
       because.push(`${shown}: ${off * found.level} off the roll.`);
     }
   }
+  // equipment/armor/armor-training: "Disadvantage on any D20 Test that involves Strength or Dexterity". A weapon's
+  // attack roll is made with one or the other.
+  if (extras.untrained && extras.weapon !== false) {
+    worse = true;
+    because.push(`${extras.untrained}: Disadvantage on every roll made with Strength or Dexterity.`);
+  }
 
   for (const name of theirs) {
     const found = bookCondition(name);
@@ -606,6 +624,11 @@ export function planAttack(attack: Attack, own: readonly string[], theirs: reado
   if (better && !targetHelpless && hasFeature(extras.targetFeatures, "elusive")) {
     better = false;
     because.push("The target is Elusive: no attack has Advantage against them.");
+  }
+
+  if (better && extras.plain) {
+    better = false;
+    because.push(`${extras.plain}: no attack has Advantage against the target.`);
   }
 
   const cover = COVER_AC[input.cover];
@@ -735,6 +758,10 @@ export interface AttackRoll {
   mastery?: MasteryDone;
   /** Why it was made outside what a turn holds: "An Opportunity Attack, as Sam leaves their reach." */
   chance?: string;
+  /** The class's ticks that counted in it, by id: what is once a turn is read back from here. */
+  extras?: string[];
+  /** The feats that changed its damage: "savage-attacker", "great-weapon-fighting". */
+  feats?: string[];
 }
 
 /** What an attack request looks like when it reaches the server. */
@@ -749,6 +776,8 @@ export interface AttackRequest extends Partial<AttackInput> {
   mastery?: string;
   /** A melee attack for a Reaction: an Opportunity Attack at an enemy who runs, or a Barbarian's Retaliation. */
   back?: boolean;
+  /** Whom a swing that carries on is for, when a tick of a subclass has one. */
+  secondId?: number;
 }
 
 const usedOf = (a: Pick<AttackRoll, "dice" | "mode">): number => (a.mode === "advantage" ? Math.max(...a.dice) : a.mode === "disadvantage" ? Math.min(...a.dice) : (a.dice[0] ?? 0));

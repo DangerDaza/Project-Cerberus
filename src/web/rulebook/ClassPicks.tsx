@@ -4,26 +4,35 @@
 // src/shared/rulebook-picks.ts; this only draws each question with its
 // options and hands back the answers.
 
-import type { ClassPick, PickId, Picks } from "../../shared/rulebook-picks.ts";
+import type { ClassPick } from "../../shared/rulebook-picks.ts";
 import type { SwapRule } from "../../shared/rulebook-mastery-swap.ts";
 import type { WeaponEntry } from "../../shared/rulebook.ts";
 import { WeaponPicks } from "./WeaponList.tsx";
 
+/** Any question asked this way: a class's, or a species' (BornPicks.tsx). */
+type Question<Id extends string> = Omit<ClassPick, "id"> & { id: Id; /** What each option does is said beside it, however many there are. */ told?: boolean };
+type Answers<Id extends string> = Partial<Record<Id, string[]>>;
+
 /** A question with more options than this is folded once it is answered. */
 const LONG = 8;
 
-interface Props {
-  picks: readonly ClassPick[];
-  answers: Picks;
-  weapons: readonly WeaponEntry[];
+export function ClassPicks<Id extends string>({
+  picks,
+  answers,
+  weapons = [],
+  swap,
+  onChange,
+}: {
+  picks: readonly Question<Id>[];
+  answers: Answers<Id>;
+  /** The book's weapons, for the question about their masteries. */
+  weapons?: readonly WeaponEntry[];
   /** What of the weapons already saved may be changed now. Left out while someone is being made. */
   swap?: SwapRule;
-  onChange: (next: Picks) => void;
-}
-
-export function ClassPicks({ picks, answers, weapons, swap, onChange }: Props) {
-  const set = (id: PickId, list: string[]): void => {
-    const next: Picks = { ...answers };
+  onChange: (next: Answers<Id>) => void;
+}) {
+  const set = (id: Id, list: string[]): void => {
+    const next: Answers<Id> = { ...answers };
     if (list.length > 0) next[id] = list;
     else delete next[id];
     onChange(next);
@@ -49,7 +58,7 @@ export function ClassPicks({ picks, answers, weapons, swap, onChange }: Props) {
               />
               <span className="pick-name">
                 {o.name}
-                {(on || pick.options.length <= LONG || o.why) && (o.why || o.does) && <span className="field-hint">{o.why || o.does}</span>}
+                {(on || pick.told || pick.options.length <= LONG || o.why) && (o.why || o.does) && <span className="field-hint">{o.why || o.does}</span>}
               </span>
             </label>
           );

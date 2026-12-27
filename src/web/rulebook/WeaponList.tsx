@@ -53,7 +53,7 @@ function WeaponWords({ weapon }: { weapon: WeaponEntry }) {
 }
 
 interface ChooserProps {
-  pick: ClassPick;
+  pick: Omit<ClassPick, "id"> & { id: string };
   mine: readonly string[];
   weapons: readonly WeaponEntry[];
   /** What of the weapons already saved may be changed now. Left out while nothing holds them. */

@@ -34,6 +34,11 @@ function namesFor(sheet: Sheet, classes: readonly ClassEntry[], backgrounds: rea
       if (option?.gear.shield) names.shield = true;
     });
   }
+  // A sheet that says what is worn now is believed over what they started with.
+  if (sheet.worn) {
+    names.armor = sheet.worn.armor;
+    names.shield = sheet.worn.shield;
+  }
   return names;
 }
 

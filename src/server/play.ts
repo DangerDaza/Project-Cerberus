@@ -68,7 +68,8 @@ import type { LineInput, LockInput, OwnField, SceneNow, TrackHistory, WorldNow }
 import { aiOptions } from "./ai/inforce.ts";
 import { hurtLines } from "./rulebook/full.ts";
 import { spellLines } from "./rulebook/cast.ts";
-import { bookPartUses, playViewUses } from "./rulebook/uses.ts";
+import { playViewMend } from "./rulebook/mend.ts";
+import { bookPartUses } from "./rulebook/uses.ts";
 import { fightLines } from "./rulebook/fight.ts";
 import { linesToTakeBack } from "./rulebook/fight.ts";
 import { openFightCall, startCalledFight, takeFight } from "./rulebook/callfight.ts";
@@ -417,7 +418,7 @@ export class Play {
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
       now: this.sceneNow(world, storyId),
-      rulebook: withGoods(world, storyId, playViewUses(world, storyId)),
+      rulebook: withGoods(world, storyId, playViewMend(world, storyId)),
       pictures: this.studio.view(world, storyId),
     };
   }

@@ -8,11 +8,15 @@
 // playing-the-game/damage-and-healing/critical-hits).
 
 import type { DamagePart } from "./rulebook-attack.ts";
-import { SUBCLASS_LEVEL, classKeyOf, markDie, rageDamage, sneakDice, type ClassState } from "./rulebook-classes.ts";
+import { HIT_GIFTS, giftOf } from "./rulebook-born.ts";
+import { GIANT, SUBCLASS_LEVEL, classKeyOf, markDie, rageDamage, sneakDice, type ClassState } from "./rulebook-classes.ts";
 import type { DamageType } from "./rulebook-full.ts";
+import { weaponOf } from "./rulebook-mastery.ts";
+import { isCudgel, trueStrikeDice } from "./rulebook-spell-weapons.ts";
 import { abilityModifier, signed } from "./rulebook-play.ts";
 
 export const STRIKE_IDS = [
+  "reckless-attack",
   "rage-damage",
   "frenzy",
   "brutal-strike",
@@ -30,6 +34,10 @@ export const STRIKE_IDS = [
   "divine-strike",
   "primal-strike",
   "empowered-strikes",
+  "true-strike",
+  "true-strike-radiant",
+  "shillelagh-force",
+  GIANT,
 ] as const;
 export type StrikeId = (typeof STRIKE_IDS)[number];
 
@@ -50,6 +58,16 @@ export interface StrikeScene {
   attack?: string;
   /** The spell the attacker is concentrating on: Hunter's Mark adds to a hit only while it lasts. */
   holding?: string;
+  /** What is left of a Goliath's gift before a Long Rest. */
+  gifts?: number;
+  /** The app knows whom their Hunter's Mark is on, and adds its damage by itself: no tick for it. */
+  markKnown?: boolean;
+  /** They have the cantrip True Strike. */
+  trueStrike?: boolean;
+  /** Shillelagh is on their weapon now. */
+  shillelagh?: boolean;
+  /** Their level as a caster: what a cantrip grows by. Their class's level when it is not said. */
+  casterLevel?: number;
 }
 
 const has = (s: ClassState, pick: string, option: string): boolean => (s.picks?.[pick] ?? []).includes(option);
@@ -74,6 +92,16 @@ const brutalDice = (L: number): number => (L >= 17 ? 2 : 1);
 /** A Divine Strike's or a Primal Strike's dice: "increases to 2d8" at Cleric level 14 and Druid level 15. */
 const blessedDice = (L: number, from: number): number => (L >= from ? 2 : 1);
 
+/** How many of a Goliath's gifts are left to someone, out of what the play screen is given. */
+export const giftsLeft = (uses: { counted: { id: string; left: number }[] } | undefined): number => uses?.counted.find((c) => c.id === GIANT)?.left ?? 0;
+
+/** A Goliath's gift that goes with a hit, as a tick beside an attack or a spell attack. Nothing for anyone else, or with none left. */
+export function giftTick(s: ClassState | null, left: number): StrikeTick | null {
+  const gift = s?.species === "goliath" && left > 0 ? giftOf(s.born?.gift) : undefined;
+  if (!gift || !HIT_GIFTS.includes(gift.id)) return null;
+  return { id: GIANT, name: gift.name, says: `${gift.does} Spent only if it does. ${left} left before a Long Rest.`, start: false };
+}
+
 /** The ticks an attacker is offered, for an attack made hand to hand or from a distance. */
 export function strikeTicks(s: ClassState | null, on: readonly string[], how: "melee" | "ranged", scene: StrikeScene = {}): StrikeTick[] {
   const key = classKeyOf(s?.cls);
@@ -81,9 +109,21 @@ export function strikeTicks(s: ClassState | null, on: readonly string[], how: "m
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
   const sub = s.sub && L >= SUBCLASS_LEVEL;
   const out: StrikeTick[] = [];
+  /** The book's weapon the attack is made with, when its name says. */
+  const weapon = scene.attack === undefined ? undefined : weaponOf({ name: scene.attack });
+  if (key === "barbarian" && L >= 2 && weapon?.with !== "dex") {
+    // classes/barbarian/barbarian-class-features/level-2-reckless-attack
+    out.push({
+      id: "reckless-attack",
+      name: "Reckless Attack",
+      says: "Decided with the first attack roll of their turn: Advantage on their attacks made with Strength until their next turn begins, and attack rolls against them have Advantage for as long.",
+      start: false,
+    });
+  }
   if (key === "barbarian" && on.includes("rage")) {
     // classes/barbarian/barbarian-class-features/level-1-rage, "Rage Damage".
-    out.push({ id: "rage-damage", name: "Made with Strength", says: `Rage Damage: ${rageDamage(L)} more on a hit with a weapon or an Unarmed Strike that uses Strength.`, start: how === "melee" });
+    // A weapon the book has made with Dexterity alone gets none, and one made with Strength always does, thrown or swung.
+    if (weapon?.with !== "dex") out.push({ id: "rage-damage", name: "Made with Strength", says: `Rage Damage: ${rageDamage(L)} more on a hit with a weapon or an Unarmed Strike that uses Strength.`, start: how === "melee" || weapon?.with === "str" });
     // classes/barbarian/barbarian-subclass-path-of-the-berserker/level-3-frenzy
     if (sub) out.push({ id: "frenzy", name: "Frenzy", says: `After a Reckless Attack, the first hit of their turn made with Strength deals ${rageDamage(L)}d6 more.`, start: false });
   }
@@ -96,8 +136,10 @@ export function strikeTicks(s: ClassState | null, on: readonly string[], how: "m
       start: false,
     });
   }
-  if (key === "rogue") {
-    // classes/rogue/rogue-class-features/level-1-sneak-attack
+  // classes/rogue/rogue-class-features/level-1-sneak-attack: "the attack uses a Finesse or a Ranged weapon". An attack whose
+  // name is none of the book's weapons is the player's to know.
+  const sneaks = scene.attack === undefined || (plain(scene.attack) !== "unarmed strike" && weapon?.with !== "str");
+  if (key === "rogue" && sneaks) {
     out.push({
       id: "sneak-attack",
       name: "Sneak Attack",
@@ -110,7 +152,7 @@ export function strikeTicks(s: ClassState | null, on: readonly string[], how: "m
     // classes/ranger/ranger-subclass-hunter/level-3-hunters-prey
     out.push({ id: "colossus-slayer", name: "Colossus Slayer", says: "Once a turn, a hit with a weapon deals 1d8 more to a creature that is missing any of its Hit Points.", start: false });
   }
-  if (key === "ranger" && plain(scene.holding ?? "") === "hunter's mark") {
+  if (key === "ranger" && plain(scene.holding ?? "") === "hunter's mark" && !scene.markKnown) {
     // spells/spell-descriptions/hunters-mark: "you deal an extra 1d6 Force damage to the target whenever you hit it with an attack roll".
     out.push({
       id: "hunters-mark",
@@ -145,6 +187,19 @@ export function strikeTicks(s: ClassState | null, on: readonly string[], how: "m
     // classes/monk/monk-class-features/level-6-empowered-strikes
     out.push({ id: "empowered-strikes", name: "Empowered Strikes", says: "Their Unarmed Strike deals Force damage in place of its own type.", start: false });
   }
+  // spells/spell-descriptions/true-strike: one attack with a weapon, made with the spellcasting ability; "it can be
+  // Radiant damage or the weapon's normal damage type (your choice)".
+  if (scene.trueStrike && weapon) {
+    const more = trueStrikeDice(scene.casterLevel ?? L);
+    out.push({ id: "true-strike", name: "True Strike", says: `The cantrip: this one attack is made with their spellcasting ability, and takes the Magic action.${more > 0 ? ` ${more}d6 Radiant damage more on a hit.` : ""}`, start: false });
+    out.push({ id: "true-strike-radiant", name: "True Strike: its damage is Radiant", says: "In place of the weapon's own type.", start: false });
+  }
+  // spells/spell-descriptions/shillelagh: "it can be Force damage or the weapon's normal damage type (your choice)".
+  if (scene.shillelagh && how === "melee" && scene.attack !== undefined && isCudgel({ name: scene.attack })) {
+    out.push({ id: "shillelagh-force", name: "Shillelagh: its damage is Force", says: "In place of the weapon's own type.", start: false });
+  }
+  const gift = giftTick(s, scene.gifts ?? 0);
+  if (gift) out.push(gift);
   return out;
 }
 
@@ -191,6 +246,16 @@ export function strikeOf(
   };
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
   const dice = (count: number, sides: number, kind: DamageType | "" = ctx.kind): DamagePart => ({ count, sides, plus: 0, kind });
+  if (want("reckless-attack")) out.advantage = "Reckless Attack: Advantage on an attack made with Strength.";
+  if (want("true-strike")) {
+    const more = trueStrikeDice(ctx.casterLevel ?? L);
+    if (more > 0) {
+      out.damage.push(dice(more, 6, "Radiant"));
+      out.damageWhy.push(`True Strike: ${more}d6 Radiant damage more.`);
+    }
+    if (want("true-strike-radiant")) out.kind = "Radiant";
+  }
+  if (want("shillelagh-force")) out.kind = "Force";
   if (want("rage-damage")) {
     out.damage.push({ count: 0, sides: 0, plus: rageDamage(L), kind: ctx.kind });
     out.damageWhy.push(`Rage Damage: ${rageDamage(L)} more.`);

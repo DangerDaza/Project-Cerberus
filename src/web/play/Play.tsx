@@ -25,6 +25,8 @@ import { CastForm } from "../rulebook/Cast.tsx";
 import { FightCalled, FightForm, FightNow } from "../rulebook/Fight.tsx";
 import { FightScreen, type FightActions } from "../rulebook/FightScreen.tsx";
 import { RestForm } from "../rulebook/Rest.tsx";
+import { InspireStrip } from "../rulebook/Inspire.tsx";
+import { MendStrip } from "../rulebook/Mend.tsx";
 import { FeaturesForm } from "../rulebook/Features.tsx";
 import { GoodsAsk, GoodsForm } from "../rulebook/Goods.tsx";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
@@ -113,6 +115,8 @@ export function Play({
   const [away, setAway] = useState(false);
   /** A line that was looked for on "Find in the story", and the words it was found by. The story opens at it. */
   const [sought, setSought] = useState<{ id: number; query: string } | null>(null);
+  /** The roll, by its line, that the narrator still owes a reply to: it waits while the roll can be mended. */
+  const [owed, setOwed] = useState(0);
   const soughtRef = useRef(sought);
   soughtRef.current = sought;
   const show = useMemo(() => {
@@ -214,6 +218,9 @@ export function Play({
       attack: (input) => act(() => api.bookAttack(worldId, storyId, input)),
       cast: (input) => act(() => api.bookCast(worldId, storyId, input)),
       use: (input) => act(() => api.bookUse(worldId, storyId, input)),
+      answer: (input) => act(() => api.bookAnswer(worldId, storyId, input)),
+      again: (input) => act(() => api.bookInspire(worldId, storyId, input)),
+      mend: (input) => act(() => api.bookMend(worldId, storyId, input)),
       opponents: (input) => act(() => api.bookOpponents(worldId, storyId, input)),
       talk: (text) => act(() => api.bookFightTalk(worldId, storyId, text)),
       tell: (text) => act(() => api.bookFightTell(worldId, storyId, text)),
@@ -226,6 +233,7 @@ export function Play({
   // Once the story moves on, the line that was looked for is let go, and its mark with it.
   useEffect(() => {
     if (busy) setSought(null);
+    if (busy) setOwed(0);
   }, [busy]);
 
   // Tab, from the line or from nowhere, is everything else. Any letter typed at nothing goes to the line.
@@ -456,10 +464,53 @@ export function Play({
               onRoll={async (input, goOn) => {
                 stick.current = true;
                 // The roll is kept even if the narrator cannot carry on from it.
-                const rolled = await act(() => api.check(worldId, storyId, input));
+                let after: PlayState | null = null;
+                const rolled = await act(async () => (after = await api.check(worldId, storyId, input)));
+                // A roll that failed and can still be mended waits for the choice: the narrator carries on
+                // once it is mended or let stand.
+                const offer = (after as PlayState | null)?.rulebook?.mend?.[0];
+                if (rolled && goOn && offer) {
+                  setOwed(offer.messageId);
+                  return true;
+                }
                 return rolled && goOn ? act(() => api.continueStory(worldId, storyId, "")) : rolled;
               }}
               onSkip={() => act(() => api.skipCheckAsk(worldId, storyId, book.ask!.id))}
+            />
+          )}
+          {book?.mend && canAct && (
+            <MendStrip
+              book={book}
+              disabled={busy}
+              onMend={(input) => {
+                stick.current = true;
+                const carry = owed === input.messageId;
+                void act(() => api.bookMend(worldId, storyId, input)).then((ok) => {
+                  if (!ok || !carry) return;
+                  setOwed(0);
+                  void act(() => api.continueStory(worldId, storyId, ""));
+                });
+              }}
+              {...(owed === book.mend[0]?.messageId
+                ? {
+                    onStand: () => {
+                      stick.current = true;
+                      setOwed(0);
+                      void act(() => api.continueStory(worldId, storyId, ""));
+                    },
+                  }
+                : {})}
+            />
+          )}
+          {book?.inspire && canAct && (
+            <InspireStrip
+              book={book}
+              own={state.story.playerId}
+              disabled={busy}
+              onAgain={(input) => {
+                stick.current = true;
+                void act(() => api.bookInspire(worldId, storyId, input));
+              }}
             />
           )}
           {book?.fightCall && canAct && (
