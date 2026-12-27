@@ -324,10 +324,8 @@ describe("a called fight in a story", () => {
     const fists = (who: number, at: number): unknown => attackWith(t.world, storyId, { personId: who, targetId: at, attack: "Fists" }, { writing: false });
     fists(sam(), walter());
     expect(() => fists(sam(), walter())).toThrow(/holds one attack/);
-    // Off their turn an attack is a Reaction, and there is one.
-    fists(walter(), sam());
-    expect(() => fists(walter(), sam())).toThrow(/Reaction is used/);
-    await post(storyId, "/back");
+    // Off their turn nobody strikes without an opening.
+    expect(() => fists(walter(), sam())).toThrow(/not their turn/);
     await post(storyId, "/back");
     fists(sam(), walter());
     // Outside a fight nobody counts.
@@ -431,6 +429,83 @@ describe("a called fight in a story", () => {
     strike(sam(), walter(), false);
     strike(sam(), walter(), false);
     expect(() => strike(sam(), walter(), false)).toThrow(/2 attacks/);
+  });
+
+  it("has an enemy strike at whoever leaves their reach, once a round, unless they slip away or stay close", async () => {
+    const storyId = await brawl();
+    const tell = async (text: string): Promise<StoryMessage[]> => {
+      const before = state(storyId).messages.length;
+      const { status, json } = await post(storyId, "/tell", { text });
+      expect(status).toBe(200);
+      return json.messages.slice(before);
+    };
+    const round = (): void => [1, 2, 3].forEach(() => act(storyId, { do: "next" }));
+    const hit = (by: number, at: number): unknown => attackWith(t.world, storyId, { personId: by, targetId: at, attack: "Fists" }, { writing: false });
+    const beside = (): boolean => stanceNow(t.world, storyId).near.get(sam())?.has(walter()) === true;
+    const hp = (): number => standingIn(t.world, storyId, sam()).standing.hp;
+
+    // Nobody is beside anybody yet.
+    expect(await tell("I get behind the cart")).toHaveLength(1);
+    hit(sam(), walter());
+    expect(beside()).toBe(true);
+    round();
+    expect((await tell("I stay close to Walter Brask behind the cart")).some((m) => m.dice?.attack)).toBe(false);
+    expect(beside()).toBe(true);
+    round();
+    expect((await tell("I slip away behind the barrel")).some((m) => m.dice?.attack)).toBe(false);
+    expect(beside()).toBe(false);
+
+    round();
+    hit(sam(), walter());
+    const lines = await tell("I get behind the cart");
+    expect(lines.map((m) => (m.dice?.attack ? "blow" : "told"))).toEqual(["told", "blow", "told"]);
+    expect(lines[1]!.text).toMatch(/^An Opportunity Attack, as Sam Calloway leaves their reach\. Attack roll for Walter Brask/);
+    expect(hp()).toBeLessThan(20);
+    expect(beside()).toBe(false);
+    // One press takes back the move and the blow it cost.
+    await post(storyId, "/back");
+    expect([hp(), beside()]).toEqual([20, true]);
+
+    // Brought down before they get away: they are where they were.
+    changeHitPoints(t.world, storyId, { personId: sam(), action: "damage", amount: 19 }, { writing: false });
+    const fell = await tell("I get behind the gate");
+    expect(fell.at(-1)!.text).toContain("brought down before they get away");
+    expect(stanceNow(t.world, storyId).places.get(sam())?.place).not.toBe("behind the gate");
+  });
+
+  it("offers a blow at an enemy who runs, for the Reaction", async () => {
+    const storyId = await brawl();
+    act(storyId, { do: "end" });
+    await say(storyId, "This comes to blows: against Walter Brask, Goblin Warrior; beside Sarah; for a brawl in the yard.");
+    attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists" }, { writing: false });
+    const back = (by: number) => attackWith(t.world, storyId, { personId: by, targetId: walter(), attack: "Fists", back: true }, { writing: false });
+    await post(storyId, "/tell", { text: "I scare Walter Brask" });
+    expect(fightOf(storyId)!.fighters.some((f) => f.personId === walter())).toBe(false);
+    expect(() => back(sarah())).toThrow(/no Retaliation/);
+    back(sam());
+    expect(state(storyId).messages.at(-1)!.text).toMatch(/^An Opportunity Attack, as Walter Brask turns to run/);
+    expect(() => back(sam())).toThrow(/Reaction is used/);
+  });
+
+  it("plays a Multiattack whole, and holds whoever makes one by hand to it", async () => {
+    const storyId = await brawl();
+    const claw = { name: "Claw", reach: "melee" as const, span: "", bonus: 5, damage: [{ count: 1, sides: 4, plus: 0, kind: "Slashing" as const }], rider: "" };
+    const says = "The beast makes one Bite attack and two Claw attacks.";
+    for (const who of [walter(), sam()]) setSheet(t.world, who, { ...listSheets(t.world)[who]!, attacks: [claw, { ...claw, name: "Bite" }, { ...claw, name: "Kick" }], multiattack: says });
+    const strike = (attack: string) => attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack }, { writing: false });
+    strike("Bite");
+    expect(() => strike("Bite")).toThrow(/no Bite left/);
+    strike("Claw");
+    strike("Claw");
+    expect(() => strike("Claw")).toThrow(/Multiattack is all made/);
+    act(storyId, { do: "next" });
+    act(storyId, { do: "next" });
+    const before = state(storyId).messages.length;
+    act(storyId, { do: "play" });
+    expect(state(storyId).messages.slice(before).flatMap((m) => m.dice?.attack?.name ?? []).sort()).toEqual(["Bite", "Claw", "Claw"]);
+    // What is no part of it is an action of one attack.
+    strike("Kick");
+    expect(() => strike("Claw")).toThrow(/holds one attack/);
   });
 
   it("keeps nothing when the narrator's answer cannot be read, or the telling is too long", async () => {
