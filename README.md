@@ -1912,7 +1912,10 @@ saving throw is made again with Advantage. A Berserker's Intimidating
 Presence and a Paladin's Abjure Foes leave Frightened on whoever fails,
 and a Ranger's Nature's Veil leaves them Invisible, for as long as the
 book says: in a fight the app keeps it, rolls the saving throw again as a
-turn ends where the book has one, and ends it. A feature
+turn ends where the book has one, and ends it. Someone Abjure Foes
+frightened can only move, take an action or take a Bonus Action on their
+turn: once one of the three is had the app refuses the other two and says
+why, and it plays an enemy's turn the same way. A feature
 that a
 fight's turn plays (Extra Attack, Action Surge, the Unarmed Strike of
 Martial Arts, Fast Hands) is marked "In a fight's turn" on the sheet. A

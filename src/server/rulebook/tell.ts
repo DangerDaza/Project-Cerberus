@@ -10,7 +10,7 @@ import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
 import { takesHold } from "./proof.ts";
 import { ledBy } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
-import { feetLeft, missing, stepFeet, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
+import { feetLeft, missing, oneMissing, stepFeet, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -87,7 +87,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const theirs = now ? classStateOf(sheetOf(world, now.personId)) : null;
   const quick = ["rogue", "monk"].includes(classKeyOf(theirs?.cls) ?? "") && (theirs?.level ?? 0) >= 2;
   const leftWords = (name: string): string =>
-    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${quick ? " Running, slipping away or hiding takes only their Bonus Action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}`;
+    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${quick ? " Running, slipping away or hiding takes only their Bonus Action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}`;
   // A companion moves in the same turn on feet of its own, and what it does besides is told it with a button.
   const led = mine ? ledBy(state, state.turn).filter((f) => standing.find((s) => s.personId === f.personId)?.standing.state === "up") : [];
   const speedOf = (id: number): number => Math.max(0, vitalsNow(world, storyId, id).speed - slowedBy(stance, id));
@@ -129,6 +129,9 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     const acts = costs.length > 0 || read.feet > 0 || read.does.some((d) => d.do !== "hurt" && d.do !== "leaves");
     const name = now?.name ?? "";
     if (acts && !mine) throw new UserError(`It is ${name}'s turn. That has to wait until it is over.`, 409);
+    // Held to one of the three on their turn (Abjure Foes): a move and an action told in one breath are two.
+    const two = oneMissing(its, { costs: other ? [] : costs, feet: read.feet });
+    if (two) throw new UserError(`${mover?.name ?? name}: ${two} Tell the narrator something that takes less, or end the turn.`, 409);
     const why = missing(left, true, costs);
     if (why) throw new UserError(`${name}: ${why} Tell the narrator something that takes less, or end the turn.`, 409);
     const nameOf = (id: number): string => state.fighters.find((f) => f.personId === id)?.name ?? "";

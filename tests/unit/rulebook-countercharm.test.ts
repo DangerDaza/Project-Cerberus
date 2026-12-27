@@ -128,8 +128,8 @@ describe("Countercharm, by itself", () => {
     expect(note("bard", "Countercharm").does).not.toMatch(/Roll it again under Roll/);
     expect(note("barbarian", "Intimidating Presence").ways).toEqual(["counted", "roll"]);
     expect(note("ranger", "Nature's Veil").ways).toEqual(["counted", "roll"]);
-    // Abjure Foes: the fright is the app's. What such a one can do on its turn is still the player's to hold.
-    expect(note("paladin", "Abjure Foes").ways).toEqual(["counted", "roll", "yours"]);
+    // Abjure Foes: the fright is the app's, and so is what such a one can do on its turn (R98).
+    expect(note("paladin", "Abjure Foes").ways).toEqual(["counted", "roll", "turn"]);
     for (const [cls, name] of [
       ["barbarian", "Intimidating Presence"],
       ["paladin", "Abjure Foes"],
@@ -483,7 +483,7 @@ describe("in a story", () => {
     d20s(3);
     const used = useFeature(t.world, storyId, { personId: sam(), action: "abjure-foes", targets: [walter()] }, quiet);
     expect(used.use!.saves![0]).toMatchObject({ targetId: walter(), dc: 15, success: false });
-    expect(used.gives).toEqual([{ what: "frightened", personId: walter(), who: "Walter Brask", by: sam(), source: "Abjure Foes", until: "minute", hurt: true }]);
+    expect(used.gives![0]).toEqual({ what: "frightened", personId: walter(), who: "Walter Brask", by: sam(), source: "Abjure Foes", until: "minute", hurt: true });
     expect(used.use!.notes.join(" ")).not.toMatch(/Give each/);
     expect(has(storyId, walter())).toEqual(["Frightened"]);
     // It lasts through turns, with no saving throw to end it.

@@ -6,7 +6,7 @@
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { lastingDice, lastingLean, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
 import { leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
-import { turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
+import { oneMissing, oneWhy, turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -128,6 +128,13 @@ export function charge(world: WorldDb, storyId: number, person: { id: number; na
   const now = turnLeftNow(world, storyId, person.id);
   if (!now) return {};
   const cost = ask(now);
-  if ("problem" in cost) throw new UserError(`${person.name}: ${cost.problem}`, 409);
+  // Held to one of the three on their turn (Abjure Foes): where that alone is in the way, that is the reason said.
+  const one = now.mine ? now.left.one : undefined;
+  if ("problem" in cost) {
+    const free = one && one.had.length > 0 ? ask({ ...now, left: one.plain }) : null;
+    throw new UserError(`${person.name}: ${free && !("problem" in free) ? oneWhy(one!) : cost.problem}`, 409);
+  }
+  const two = one ? oneMissing(now.left, cost) : "";
+  if (two) throw new UserError(`${person.name}: ${two}`, 409);
   return { spends: { personId: person.id, ...cost } };
 }
