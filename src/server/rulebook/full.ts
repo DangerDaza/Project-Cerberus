@@ -38,6 +38,8 @@ import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import { d20For } from "./throw.ts";
 import { diceShape, ownCheck, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { ENDURE } from "../../shared/rulebook-classes.ts";
+import { hitDiceGone, type HitDiceLine } from "../../shared/rulebook-rest.ts";
+import { PAGE, pageNames, type PageLine } from "../../shared/rulebook-page.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 
@@ -64,6 +66,17 @@ export function bookEvents(world: WorldDb, storyId: number): BookEvent[] {
   return events;
 }
 
+/** How many of someone's Hit Point Dice are spent and not yet back, read from the story's lines: its rests, and what spent one outside a rest. */
+export function hitDiceSpentIn(world: WorldDb, storyId: number, personId: number): number {
+  const lines: HitDiceLine[] = [];
+  for (const m of world.listMessages(storyId)) {
+    if (m.kind !== "dice") continue;
+    const d = parseJson<DiceRoll>(m.data);
+    if (d?.rest || d?.use?.hitDice) lines.push({ ...(d.rest ? { rest: d.rest } : {}), ...(d.use ? { use: d.use } : {}) });
+  }
+  return hitDiceGone(lines, personId);
+}
+
 /**
  * What reaching 0 Hit Points means for someone. The player's own character is
  * never killed by a die unless the world says the dice may; anyone else dies
@@ -80,11 +93,45 @@ export function fateOf(world: WorldDb, storyId: number, personId: number): Fate 
  * Rest. Spread into a damage event beside its `fate`; whether the blow is one
  * it answers is the shared rules' to say (`endures`).
  */
-export function endureOf(world: WorldDb, storyId: number, personId: number): { endure?: true } {
+export function endureOf(world: WorldDb, storyId: number, personId: number): { endure?: true; page?: { by: number; who: string } } {
+  const page = pageOver(world, storyId, personId);
   const now = usesNow(world, storyId, personId);
   // Nor in a Beast's form, which keeps no trait of a species (NOT_IN_FORM).
-  if (!now || now.state.on.includes("wild-shape") || !now.resources.some((r) => r.id === ENDURE)) return {};
-  return (now.state.spent[ENDURE] ?? 0) < 1 ? { endure: true } : {};
+  if (!now || now.state.on.includes("wild-shape") || !now.resources.some((r) => r.id === ENDURE)) return page;
+  return (now.state.spent[ENDURE] ?? 0) < 1 ? { ...page, endure: true } : page;
+}
+
+/** Who is on each Warlock's page in a story as it stands, read back from the uses that wrote and erased names (src/shared/rulebook-page.ts). */
+export function pagesNow(world: WorldDb, storyId: number): Map<number, number[]> {
+  const lines: PageLine[] = [];
+  for (const m of world.listMessages(storyId)) {
+    if (m.kind !== "dice") continue;
+    const use = parseJson<DiceRoll>(m.data)?.use;
+    if (use?.page) lines.push({ use });
+  }
+  return pageNames(lines);
+}
+
+/**
+ * The Warlock whose page holds someone's name, while its magic is unspent:
+ * "Once this magic is triggered, no creature can benefit from it until you
+ * finish a Long Rest". The Warlock has the invocation still, and is alive:
+ * "The book disappears if you conjure another book with this feature or if
+ * you die" (classes/warlock/eldritch-invocation-options/pact-of-the-tome).
+ * Spread into a damage event beside `endure`.
+ */
+function pageOver(world: WorldDb, storyId: number, personId: number): { page?: { by: number; who: string } } {
+  const pages = pagesNow(world, storyId);
+  if (pages.size === 0) return {};
+  for (const [by, names] of pages) {
+    if (!names.includes(personId)) continue;
+    const holder = world.getPerson(by);
+    const theirs = usesNow(world, storyId, by);
+    if (!holder || !theirs || !theirs.resources.some((r) => r.id === PAGE) || (theirs.state.spent[PAGE] ?? 0) >= 1) continue;
+    if (standingIn(world, storyId, by).standing.state === "dead") continue;
+    return { page: { by, who: holder.name } };
+  }
+  return {};
 }
 
 /** Everyone in the scene of a story as it stands: the player's own character and whoever is present. */

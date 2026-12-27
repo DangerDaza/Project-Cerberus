@@ -14,7 +14,7 @@
 import { rollLean } from "./lean.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, planAttack, rollDamage, type Attack, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
-import { applyEvent, eventLine, standingOf, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
+import { applyEvent, eventLine, noneEndured, onceEndured, standingOf, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
@@ -877,6 +877,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   /** No fight is on: nothing is counted by turns. */
   const fighting = turnDone(linesNow(world, storyId), caster.id) !== null;
   const results: CastResult[] = [];
+  // What answers a blow once has answered for the whole casting: a page for everyone on it, Relentless Endurance for a second beam.
+  const endured = noneEndured();
   for (const target of each) {
     const targetSheet = sheetIn(world, storyId, target.id);
     // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
@@ -1058,6 +1060,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       if (amount > before.temp && before.state !== "dead") event = { type: "temp", personId: target.id, who: target.name, amount };
     }
     if (event) {
+      event = onceEndured(endured, before, event);
       const stood: Stood = { before, after: applyEvent(before, event), max };
       result.book = event;
       result.stood = stood;
@@ -1118,6 +1121,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       const burn = Array.from({ length: (before + 1) * slot }, () => die(12));
       const amount = burn.reduce((sum, d) => sum + d, 0);
       ownEvent = { type: "damage", personId: caster.id, who: caster.name, amount, kind: "Necrotic", taken: amount, crit: false, knockOut: false, max: ownMax, fate: fateOf(world, storyId, caster.id), because: ["Overchannel: this damage ignores Resistance and Immunity."], ...endureOf(world, storyId, caster.id) };
+      ownEvent = onceEndured(endured, ownBefore, ownEvent);
       ownStood = { before: ownBefore, after: applyEvent(ownBefore, ownEvent), max: ownMax };
       ownHeld = holdCheck(world, storyId, caster, amount, ownStood.after, spellsNow);
       ownWhy.push(`Overchannel, used ${before + 1} times since a Long Rest: ${before + 1}d12 Necrotic damage for each level of the slot, ${burn.length}d12 (${burn.join(", ")}) = ${amount}.`);

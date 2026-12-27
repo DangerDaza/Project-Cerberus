@@ -390,6 +390,13 @@ export type BookEvent =
        * Left out for anyone else. Whether this blow is the one it answers is `endures`.
        */
       endure?: true;
+      /**
+       * Their name is on the page a Warlock's Gift of the Protectors puts in a Book of Shadows, and its magic is unspent:
+       * "When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature
+       * magically drops to 1 Hit Point instead" (classes/warlock/eldritch-invocation-options/gift-of-the-protectors).
+       * `by` is the Warlock, whose magic the blow spends. Whether this blow is the one it answers is `endures`.
+       */
+      page?: { by: number; who: string };
       /** What a Resistance held on them took off it, already out of `taken`: 1d4, once a turn (src/shared/rulebook-held.ts). */
       eased?: number;
     }
@@ -467,12 +474,60 @@ function wouldDie(s: Standing, fate: Fate): Standing {
  * exceeds their Hit Point maximum". A blow that knocks out leaves 1 Hit Point
  * already, so they were never reduced to 0. The book says "you can": the app
  * always does, the first time since a Long Rest, as it rolls a Halfling's 1 again.
+ * A name on a Warlock's page is answered by the same blow, in the same words
+ * of the book, and with no choice in it: "the creature magically drops to 1
+ * Hit Point instead".
  */
 export function endures(s: Standing, e: BookEvent): boolean {
-  if (e.type !== "damage" || e.endure !== true || e.knockOut || s.state === "dead" || s.hp <= 0) return false;
+  if (e.type !== "damage" || (e.endure !== true && e.page === undefined) || e.knockOut || s.state === "dead" || s.hp <= 0) return false;
   const left = e.taken - Math.min(s.temp, e.taken);
   return left >= s.hp && left - s.hp < e.max;
 }
+
+/**
+ * What a blow that leaves them at 1 Hit Point spends: the magic of the page
+ * their name is on, which is no choice of theirs, and otherwise their own
+ * Relentless Endurance, which is kept for another day when the page answered.
+ */
+export function enduredBy(s: Standing, e: BookEvent): "page" | "own" | null {
+  if (e.type !== "damage" || !endures(s, e)) return null;
+  return e.page ? "page" : "own";
+}
+
+/** What has answered inside one line so far: the Warlocks whose page did, and the people whose own Relentless Endurance did. */
+export interface Endured {
+  pages: Set<number>;
+  own: Set<number>;
+}
+export const noneEndured = (): Endured => ({ pages: new Set(), own: new Set() });
+
+/**
+ * One blow of a line that can hold several. Each answers once, and the line
+ * is not in the story yet for the next blow to read that from: a page, "Once
+ * this magic is triggered, no creature can benefit from it until you finish a
+ * Long Rest", for everyone whose name is on it; Relentless Endurance, "Once
+ * you use this trait, you can't do so again until you finish a Long Rest",
+ * for the one who has it. The blow comes back without what is spent already.
+ */
+export function onceEndured(seen: Endured, before: Standing, made: BookEvent): BookEvent {
+  if (made.type !== "damage") return made;
+  let e = made;
+  if (e.page && seen.pages.has(e.page.by)) {
+    const { page: _spent, ...plain } = e;
+    e = plain;
+  }
+  if (e.endure && seen.own.has(e.personId)) {
+    const { endure: _spent, ...plain } = e;
+    e = plain;
+  }
+  const by = enduredBy(before, e);
+  if (by === "page") seen.pages.add(e.page!.by);
+  else if (by === "own") seen.own.add(e.personId);
+  return e;
+}
+
+/** Whose Book of Shadows it is, as the line of a blow says it: their own, or a Warlock's by name. */
+const pageWords = (e: { personId: number; page?: { by: number; who: string } }): string => (e.page?.by === e.personId ? "their own Book of Shadows" : `${e.page?.who}'s Book of Shadows`);
 
 /** A Death Saving Throw's total: the die, less what Exhaustion takes off a D20 Test. */
 export function deathSaveTotal(e: { rolled: number; off?: number }): number {
@@ -660,11 +715,15 @@ export function eventLine(e: BookEvent, stood: Stood): string {
     case "damage": {
       const what = e.kind ? `${e.kind} damage` : "damage";
       if (e.taken <= 0) return `${e.who} takes ${what} and is not harmed by it at all. ${e.who} is ${now}.`;
+      const head = `${e.who} takes ${what}: ${blowWords(e.taken, max)}${e.crit ? ", from a Critical Hit" : ""}.${e.because.length > 0 ? ` ${e.because.join(" ")}` : ""}`;
+      // Asked before "no worse than before": someone held at 1 Hit Point who was at 1 already has still spent what held them.
+      if (endures(before, e) && e.page) {
+        return `${head} It should have brought ${e.who} down, and it does not: their name is written in ${pageWords(e)}, and its magic holds them at the last of their strength, once until ${e.page.by === e.personId ? "they have" : `${e.page.who} has`} had a long rest. ${e.who} is now ${now}.`;
+      }
+      if (endures(before, e)) return `${head} It should have brought ${e.who} down, and it does not: Relentless Endurance holds them at the last of their strength, once until they have had a long rest. ${e.who} is now ${now}.`;
       if (after.hp === before.hp && after.state === before.state && after.failures === before.failures && !(e.knockOut && after.state === "out")) {
         return `${e.who} takes ${what}, and it does not get through to them. ${e.who} is ${now}, no worse than before.`;
       }
-      const head = `${e.who} takes ${what}: ${blowWords(e.taken, max)}${e.crit ? ", from a Critical Hit" : ""}.${e.because.length > 0 ? ` ${e.because.join(" ")}` : ""}`;
-      if (endures(before, e)) return `${head} It should have brought ${e.who} down, and it does not: Relentless Endurance holds them at the last of their strength, once until they have had a long rest. ${e.who} is now ${now}.`;
       if (after.state === "dead") return `${head} ${e.who} dies.`;
       if (after.state === "out") return `${head} ${e.who} is knocked out: unconscious, alive, and not dying.`;
       if (after.state === "stable" && after.spared) return `${head} ${e.who} is left unconscious at death's door and does not die: down, and no longer dying.`;
@@ -709,7 +768,7 @@ export function eventNumbers(e: BookEvent, stood: Stood): string {
   const left = after.state === "dead" ? "" : `${after.hp} of ${max} Hit Points${after.temp > 0 ? `, ${after.temp} temporary` : ""}`;
   const saves = after.state === "dying" ? `Death Saving Throws: ${after.successes} succeeded, ${after.failures} failed` : "";
   let did = "";
-  if (e.type === "damage") did = `${e.taken === e.amount ? `${e.taken} damage` : `${e.amount} dealt, ${e.taken} taken`}${endures(stood.before, e) ? ". Relentless Endurance: 1 Hit Point instead of 0, and it is spent until a Long Rest" : ""}`;
+  if (e.type === "damage") did = `${e.taken === e.amount ? `${e.taken} damage` : `${e.amount} dealt, ${e.taken} taken`}${!endures(stood.before, e) ? "" : e.page ? `. Gift of the Protectors: 1 Hit Point instead of 0, and the page's magic is spent until ${e.page.who} finishes a Long Rest` : ". Relentless Endurance: 1 Hit Point instead of 0, and it is spent until a Long Rest"}`;
   else if (e.type === "heal") did = `${e.amount} healed`;
   else if (e.type === "temp") did = `${e.amount} Temporary Hit Points`;
   return [did, left, saves].filter(Boolean).join(". ");

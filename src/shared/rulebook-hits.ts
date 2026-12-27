@@ -153,6 +153,8 @@ export const ONCE_A_TURN: Readonly<Record<string, string>> = {
   "brutal-strike": "Brutal Strike",
   // classes/warlock/eldritch-invocation-options/eldritch-smite: "Once per turn when you hit a creature with your pact weapon".
   "eldritch-smite": "Eldritch Smite",
+  // classes/warlock/eldritch-invocation-options/lifedrinker: "Once per turn when you hit a creature with your pact weapon".
+  lifedrinker: "Lifedrinker",
 };
 
 export const RECKLESS = "reckless-attack";
@@ -290,8 +292,11 @@ export function heldTicks(ticked: readonly string[], scene: TickScene): { ticks:
   const why: string[] = [];
   let ticks = [...ticked];
   const drop = (name: string, because: string): void => {
-    // What only goes with it goes with it: a Cunning Strike with its Sneak Attack, the fall an Eldritch Smite can bring with the smite.
-    ticks = ticks.filter((t) => id(t) !== name && !(name === "sneak-attack" && id(t).startsWith("cunning-")) && !(name === "eldritch-smite" && id(t).startsWith("eldritch-smite-")));
+    // What only goes with it goes with it: a Cunning Strike with its Sneak Attack, the fall an Eldritch Smite can bring with the smite,
+    // the Hit Point Die that Lifedrinker's damage lets them spend.
+    ticks = ticks.filter(
+      (t) => id(t) !== name && !(name === "sneak-attack" && id(t).startsWith("cunning-")) && !(name === "eldritch-smite" && id(t).startsWith("eldritch-smite-")) && !(name === "lifedrinker" && id(t).startsWith("lifedrinker-")),
+    );
     why.push(because);
   };
   const has = (name: string): boolean => ticks.some((t) => id(t) === name);

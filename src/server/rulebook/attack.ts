@@ -32,7 +32,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { Sheet } from "../../shared/rulebook-play.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
+import { bookEvents, fateOf, hitDiceSpentIn, requireFull, sceneIds } from "./full.ts";
 import { endureOf } from "./full.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { beginRoll, diceSoFar, dieOf, noTape, withMend, writeRoll } from "./dice.ts";
@@ -45,14 +45,15 @@ import { askedOf, lessWhy, lessened, type Drawn, type HitAnswer } from "../../sh
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine, slotsLeft } from "../../shared/rulebook-spells.ts";
 import { handsWhy, heldBy, holding, riderDone, sizesOver, type RiderDone } from "../../shared/rulebook-grapple.ts";
-import { SMITE, strikeOf } from "../../shared/rulebook-strikes.ts";
+import { LIFEDRINKER, LIFEDRINKER_HEAL, SMITE, strikeOf } from "../../shared/rulebook-strikes.ts";
+import { hitDieHeals } from "../../shared/rulebook-rest.ts";
 import { QUICK_ATTACK, chainCost, chainForgone, chainFree, chainKind, chainQuick, chainTurned, chainTurns, castAgain, hasChain, hasInvestment, isChainTick, isInvested, noAttack } from "../../shared/rulebook-familiar.ts";
-import { bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
+import { abilityModifier, bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
 import { DIVINE_FAVOR, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
-import { GIANT, classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
+import { GIANT, classKeyOf, classStateOf, retaliates, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { attackCost, attacksWith, ledCost, barelyWhy, cantripCost, critStep, loadingWhy, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack, type Spends } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
@@ -315,7 +316,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const spellsNow = castingNow(world, storyId, attacker.id);
   // A Pact Magic slot that is left: what an Eldritch Smite is paid with (docs/rulebook.md R89).
   const pactSlot = sheet.casting ? slotsLeft(sheet.casting, spellsNow).find((x) => x.pact && x.left > 0)?.level : undefined;
-  const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, ...(pactSlot !== undefined ? { pactSlot } : {}), holding: spellsNow.holding, markKnown: markOf(heldAll, attacker.id) !== undefined, trueStrike: knowsTrue, shillelagh, casterLevel: sheet.casting?.level } as const;
+  // Their Hit Point Dice that are left: what Lifedrinker's healing is paid with (docs/rulebook.md R93).
+  const hitPointDice = vitalsOf(sheetOf(world, attacker.id)).hitDice;
+  const hitDice = hitPointDice ? Math.max(0, hitPointDice.count - hitDiceSpentIn(world, storyId, attacker.id)) : 0;
+  const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, hitDice, ...(pactSlot !== undefined ? { pactSlot } : {}), holding: spellsNow.holding, markKnown: markOf(heldAll, attacker.id) !== undefined, trueStrike: knowsTrue, shillelagh, casterLevel: sheet.casting?.level } as const;
   // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
   // equipment/weapons/properties/light and mastery-properties/cleave: "don't add your ability modifier to that damage unless that modifier is negative".
   const barely = paid.spends ? barelyWhy(paid.spends, JSON.stringify(sheet.character ?? {}).includes('"two-weapon-fighting"')) : "";
@@ -639,6 +643,27 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const gives: Given[] = [];
   // classes/warlock/eldritch-invocation-options/eldritch-smite: "and you can give the target the Prone condition if it is Huge or smaller".
   const smote = thrown.hit && strike.smite && counted.includes(SMITE) ? strike.smite : undefined;
+  // classes/warlock/eldritch-invocation-options/lifedrinker: "and you can expend one of your Hit Point Dice to roll it and regain a
+  // number of Hit Points equal to the roll plus your Constitution modifier (minimum of 1 Hit Point)". The die is spent on the
+  // hit's own line, as a use of theirs beside the attack, so what it gave back is read from the story like any other healing.
+  let drank: UseRoll | undefined;
+  let drankSays = "";
+  if (thrown.hit && strike.drink && hitPointDice && counted.includes(LIFEDRINKER) && counted.includes(LIFEDRINKER_HEAL)) {
+    const ownMax = vitalsNow(world, storyId, attacker.id).hpMax;
+    const own = standingOf(bookEvents(world, storyId), attacker.id, ownMax);
+    if (own.hp >= ownMax) made.because.push(`Lifedrinker: ${attacker.name} is at their Hit Point maximum, and no Hit Point Die is spent.`);
+    else {
+      const con = abilityModifier(sheetOf(world, attacker.id).scores.con);
+      const die = dieOf(attacker.id, hitPointDice.die);
+      const amount = hitDieHeals(die, con);
+      const healed: BookEvent = { type: "heal", personId: attacker.id, who: attacker.name, amount, max: ownMax };
+      const healedStood: Stood = { before: own, after: applyEvent(own, healed), max: ownMax };
+      const note = `Lifedrinker: a Hit Point Die is spent. 1d${hitPointDice.die}: ${die}${con === 0 ? "" : con > 0 ? ` + ${con}` : ` \u2212 ${Math.abs(con)}`}${amount !== die ? ` = ${amount}` : ""} Hit Points regained. ${hitDice - 1} of ${hitPointDice.count} Hit Point Dice left.`;
+      made.because.push(note);
+      drank = { personId: attacker.id, who: attacker.name, action: LIFEDRINKER, name: "Lifedrinker", spent: [], hitDice: 1, dice: [die], sides: hitPointDice.die, plus: con, total: amount, results: [{ book: healed, stood: healedStood }], notes: [note] };
+      drankSays = `${attacker.name} draws strength out of the blow. ${eventLine(healed, healedStood)}`;
+    }
+  }
   // In a fight the fall is kept like any other the app lays on someone; outside one it is told, as a Topple is.
   const fell = !smote?.prone ? "" : turn ? layOn({ what: "prone", size: "huge" }) : stands && sizesOver(sizedSheet(world, storyId, target.id), { size: "huge" }) <= 0 ? `${target.name} is knocked to the ground.` : "";
   const riderSays = [laid ? layOn(laid.does) : "", fell].filter((x) => x !== "").join(" ");
@@ -714,7 +739,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
 
   // Hurt while concentrating on a spell: a saving throw to keep it, in the same line.
   const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after) : undefined;
-  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${made.step ? ` ${made.step}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${drankSays ? ` ${drankSays}` : ""}${made.step ? ` ${made.step}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,
@@ -727,6 +752,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     ...(event && stood ? { book: event, stood } : {}),
     ...(gift ? { gift } : {}),
     ...(own_.length > 0 ? { own: own_ } : {}),
+    ...(drank ? { use: drank } : {}),
     ...(gives.length > 0 ? { gives } : {}),
     ...(away.length > 0 ? { away } : {}),
     ...(held ? { held } : {}),

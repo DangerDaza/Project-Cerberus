@@ -39,6 +39,8 @@ export const STRIKE_IDS = [
   "shillelagh-force",
   "eldritch-smite",
   "eldritch-smite-prone",
+  "lifedrinker",
+  "lifedrinker-heal",
   GIANT,
 ] as const;
 export type StrikeId = (typeof STRIKE_IDS)[number];
@@ -72,12 +74,26 @@ export interface StrikeScene {
   casterLevel?: number;
   /** The level of a Pact Magic slot they have left, which is what an Eldritch Smite is paid with. Left out with none left. */
   pactSlot?: number;
+  /** How many Hit Point Dice they have left, which is what Lifedrinker's healing is paid with. Left out where it is not known. */
+  hitDice?: number;
 }
 
 /** An Eldritch Smite, as its tick and the hit's line name it. A Pact Magic slot is read back as spent from the line of a hit that kept it. */
 export const SMITE = "eldritch-smite";
 /** How many d8 an Eldritch Smite rolls for a Pact Magic slot of a level: "an extra 1d8 Force damage to the target, plus another 1d8 per level of the spell slot". */
 export const smiteDice = (slot: number): number => 1 + Math.max(1, Math.trunc(slot));
+
+/** A Warlock's Lifedrinker, as its tick and the hit's line name it; and the Hit Point Die that can be spent with it. */
+export const LIFEDRINKER = "lifedrinker";
+export const LIFEDRINKER_HEAL = "lifedrinker-heal";
+/** "an extra 1d6 Necrotic, Psychic, or Radiant damage (your choice)". */
+export const LIFEDRINKER_KINDS: readonly DamageType[] = ["Necrotic", "Psychic", "Radiant"];
+
+/** How many Hit Point Dice someone has left, out of what the play screen is given for a rest. Nothing where it does not say. */
+export const hitDiceOf = (book: { rest?: readonly { personId: number; hitDice: { left: number } | null }[] }, personId: number): { hitDice?: number } => {
+  const mine = book.rest?.find((p) => p.personId === personId);
+  return mine ? { hitDice: mine.hitDice?.left ?? 0 } : {};
+};
 
 const has = (s: ClassState, pick: string, option: string): boolean => (s.picks?.[pick] ?? []).includes(option);
 const plain = (text: string): string => text.replace(/\u2019/g, "'").trim().toLowerCase();
@@ -219,6 +235,21 @@ export function strikeTicks(s: ClassState | null, on: readonly string[], how: "m
     });
     out.push({ id: "eldritch-smite-prone", name: "Eldritch Smite: knock them down", says: "With the smite, a target that is Huge or smaller has the Prone condition.", start: false });
   }
+  // classes/warlock/eldritch-invocation-options/lifedrinker: "Prerequisite: Level 9+ Warlock, Pact of the Blade Invocation".
+  // "Once per turn when you hit a creature with your pact weapon". The damage costs nothing, so its tick starts ticked.
+  const drinks = key === "warlock" && L >= 9 && has(s, "invocations", LIFEDRINKER) && has(s, "invocations", "pact-of-the-blade");
+  if (drinks && scene.attack !== undefined && pactWeaponOf(s.picks, { name: scene.attack })) {
+    out.push({ id: LIFEDRINKER, name: "Lifedrinker", says: "Once a turn, on a hit with the pact weapon: 1d6 more Necrotic, Psychic or Radiant damage.", start: true, kinds: LIFEDRINKER_KINDS });
+    // "and you can expend one of your Hit Point Dice": with none left it is not offered.
+    if (scene.hitDice !== 0) {
+      out.push({
+        id: LIFEDRINKER_HEAL,
+        name: "Lifedrinker: spend a Hit Point Die",
+        says: `With Lifedrinker's damage, on a hit: one of their Hit Point Dice is rolled, and they regain that many Hit Points and their Constitution modifier, at least 1. Nothing is spent on a miss, or at their Hit Point maximum.${scene.hitDice === undefined ? "" : ` ${scene.hitDice} left.`}`,
+        start: false,
+      });
+    }
+  }
   const gift = giftTick(s, scene.gifts ?? 0);
   if (gift) out.push(gift);
   return out;
@@ -241,6 +272,8 @@ export interface Strike {
   forgo?: true;
   /** On a hit a Pact Magic slot is spent: an Eldritch Smite. `prone` when it also knocks down a target that is Huge or smaller. */
   smite?: { slot: number; prone: boolean };
+  /** On a hit one of their Hit Point Dice is spent and heals them: Lifedrinker. */
+  drink?: true;
 }
 
 /** A tick as a request names it: "sneak-attack", or "primal-strike:Fire" for one with a damage type to choose. */
@@ -343,6 +376,12 @@ export function strikeOf(
     out.damage.push(dice(count, 8, "Force"));
     out.damageWhy.push(`Eldritch Smite: ${count}d8 Force damage more, for a Pact Magic slot of level ${ctx.pactSlot}.`);
     out.smite = { slot: ctx.pactSlot!, prone: want("eldritch-smite-prone") };
+  }
+  if (want(LIFEDRINKER)) {
+    const kind = kindOf(LIFEDRINKER);
+    out.damage.push(dice(1, 6, kind));
+    out.damageWhy.push(`Lifedrinker: 1d6 ${kind} damage more.`);
+    if (want(LIFEDRINKER_HEAL)) out.drink = true;
   }
   if (want("radiant-strikes")) {
     out.damage.push(dice(1, 8, "Radiant"));

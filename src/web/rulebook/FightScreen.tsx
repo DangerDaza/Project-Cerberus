@@ -21,7 +21,7 @@ import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-
 import { OWN, SPARE, commandsQuick, strikeOrders, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { SPEED_ZERO, givenWords, lastingAmount, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
-import { giftTick, giftsLeft, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { giftTick, giftsLeft, hitDiceOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { casterScene } from "../../shared/rulebook-spell-weapons.ts";
 import { droppedThisTurn, plainName } from "../../shared/rulebook-held.ts";
 import { NO_META, metaAsked } from "../../shared/rulebook-metamagic.ts";
@@ -365,7 +365,7 @@ export function FightScreen({
   // What goes with a familiar's attack is the Warlock's to tick, and nothing of their class's own goes with it.
   const ofOwn = pet?.chain ? [] : ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [], opening: fight.round === 1, held: caster?.holding ?? "", ...(pet ? { companion: true } : {}) }).filter((t) => !isAnswer(t.when));
   const ofChain = pet?.chain ? chainTicks(classStateOf(sheet), pet.sheet.familiar, { fighting: true, bonus: left.bonus, attack: (left.attacks > 0 || left.actions > 0) && pet.left.reaction, kinds: attack.damage.map((d) => d.kind) }) : [];
-  const ticks = [...(pet ? [] : strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, ...casterScene(caster), gifts: giftsLeft(usesOfTurn) })), ...ofOwn, ...ofChain];
+  const ticks = [...(pet ? [] : strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, ...casterScene(caster), gifts: giftsLeft(usesOfTurn), ...hitDiceOf(book, fight.turn) })), ...ofOwn, ...ofChain];
   const ticked = ticks.filter((t) => extras[t.id] ?? t.start);
   const kindOf = (t: { id: string; kinds?: readonly string[] }): string => kinds[t.id] ?? t.kinds?.[0] ?? "";
   const swings = ofOwn.some((t) => t.second && ticked.includes(t));
