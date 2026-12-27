@@ -799,7 +799,7 @@ chosen without them and is one small place in the code:
 50. An Ability Score Improvement traded for another feat is left unplaced.
     The maker knows the one feat whose effect is a number on a sheet at the
     start (Alert, through R34); every other feat stays a line to play by
-    hand. A Human's extra Origin feat stays a line too.
+    hand. A Human's extra Origin feat is chosen since R59.
 51. Starting equipment is one of the book's lettered choices for the class
     and one for the background. Buying equipment with the gold of the last
     choice is left to the player: the sheet then gets no armour and no
@@ -1183,6 +1183,30 @@ What people carry, fights with company, and ending a scene (R45, R46):
 154. The book lets one weapon be changed after a Long Rest. The sheet lets
     them be changed at any time, as it does everything on it: a rest belongs to
     a story and the sheet to the world, so the sheet does not know of it.
+155. What a species lets someone choose can be chosen or changed on the sheet
+    at any time. The book has it chosen once, when the character is made; the
+    app cannot tell a correction from a change of mind.
+156. A sheet that never chose has nothing of it: no gift, no breath, no
+    lineage's spells. It says what is still to choose. The two exceptions are
+    a spellcasting ability (the highest of the three counts) and a High Elf's
+    cantrip (Prestidigitation, which the book gives).
+157. A gift that goes with a hit is said before the roll, with a tick, and is
+    spent only when the attack hits and does damage. The book has it chosen
+    after the hit; the app rolls the hit and its damage in one go.
+158. Stone's Endurance and Storm's Thunder can still be pressed through the
+    turn of theirs that follows the blow, because the app passes the turns
+    quickly. They cost the Reaction of the turn before, not the new one. Of
+    several blows in one turn, a Multiattack's, it is the last that is answered.
+159. Stone's Endurance reckons the blow again with that much less of it. If
+    that leaves them up, they never fell, and a Death Saving Throw rolled
+    since counts for nothing. A Concentration saving throw already failed is
+    not taken back.
+160. Heroic Inspiration is offered while the dice are the newest thing in the
+    story, which is how the app reads "immediately after rolling it". The line
+    is made again with that one die thrown anew and every other die as it
+    fell, and it stands in place of the first.
+161. The one die of someone else's (an enemy's attack against them) is never
+    offered: "you can expend it to reroll any die" is read as a die of theirs.
 165. Who is within reach of whom, with no map: a melee attack puts the two
     beside each other, both ways round, however long the weapon. They stay so
     until one moves away, is pushed, blinks away by a spell, or leaves the
@@ -1279,6 +1303,21 @@ What people carry, fights with company, and ending a scene (R45, R46):
     Rogue carries a Poisoner's Kit (Poison) are not on a sheet, and stay the
     player's to say. Where a push leaves someone is for the telling: the
     app keeps no map.
+200. A world's own subclass takes the place of the one the book prints, and a
+     character has one of the two.
+201. What it lets someone choose can be changed on the sheet at any time. The
+     book's limits on swapping are left to the player.
+202. A tick that costs something is paid for only when it does something: on a
+     hit, or on a miss the die could turn. A die that could not have been
+     enough is kept.
+203. The free die of a feature such as "once per turn, without spending" is
+     taken when nothing is left to spend, or first when the player asks.
+204. What lasts "until your next turn" is kept in a fight only: outside one
+     there are no turns.
+205. Dice for Initiative are chosen beforehand, since a fight can begin at the
+     narrator's word.
+206. An ally told to strike uses the attack of theirs that does most damage on
+     average.
 210. What a spell leaves on someone is kept only while a fight is on, as in
     pick 195: outside one there are no turns to end it with, and the spell's
     words are for the telling, as before.
@@ -1314,6 +1353,29 @@ What people carry, fights with company, and ending a scene (R45, R46):
     Prone condition on itself") or that a saving throw is still owed for is
     not got up from as their turn begins. Grease leaves Prone until their
     turn begins, when they get up as anyone does.
+220. A tick that is there from the start costs nothing and is what a player
+     would always take. It can be taken away.
+221. Dying or down, nobody presses a Reaction for somebody else. For their own
+     blow it is held as before.
+222. Somebody who was moved is beside nobody until a melee attack or the
+     narrator's telling puts them there, and has lost their cover.
+223. Disadvantage put on a roll already made: with Advantage the first die
+     counts, with neither a second die is thrown and the lower counts. A
+     critical hit that still hits stays one.
+224. What follows a spell is held to the same turn in a fight. With no fight on
+     it has to be the last thing that happened.
+225. Dice known beforehand are shown on the line that threw them, and one of
+     them is given to someone before their roll. It waits for their next
+     d20 until the turn ends in a fight, and for as long as it takes
+     outside one.
+226. A d20 decided beforehand is one die: with Advantage or Disadvantage it
+     stands for the whole roll.
+227. A ward takes its share after Resistance, and the app never asks how
+     much: as much as the blow did, or all that is left of it.
+228. Rolls made plain (`evened`) lose what gave them Advantage as well as
+     what took it away. Whoever does it says so before the roll.
+229. Initiative does not use up what helps "the next roll".
+230. More damage on a spell once a turn goes to its first target.
 231. A hit is answered with a Reaction only in a fight, and only an enemy's
     attack on its own turn against someone on the player's side. The
     player's own blows are not stopped for an enemy's Reaction: the app does
@@ -1412,11 +1474,10 @@ the story's clock, which the narrator is told to move.
 
 Not played by the app among features: what R43 lists as the player's at
 levels 6 to 20; a stat block's Pack Tactics (18 stat blocks) and Legendary
-Resistance (32), which turn on where allies stand and on a choice; a
-Dragonborn's and a Tiefling's Resistance, which follow a
-choice the sheet's notes leave to the player; and the half of Remarkable
-Athlete that moves someone after a Critical Hit. (The Halfling's Brave and the
-Elf's Fey Ancestry were on this list until R55.)
+Resistance (32), which turn on where allies stand and on a choice; and the
+half of Remarkable Athlete that moves someone after a Critical Hit. (The
+Halfling's Brave and the Elf's Fey Ancestry were on this list until R55, a
+Dragonborn's and a Tiefling's Resistance until R59.)
 
 Not played by the app among opponents: XP given for a fight won and gaining a
 level by it; the book's advice on a whole day of fights and on the ground a
@@ -2782,7 +2843,7 @@ way around". Every species trait but three was a line on the sheet for the
 player to remember. These are the ones with nothing to choose, and the app
 plays each now. Those with a choice (a Dragonborn's ancestry, a Goliath's
 gift, the spells an Elf, a Gnome or a Tiefling is born with, a Human's feat)
-come next.
+are R59.
 
 **A roll knows what it is against.** Four traits turn on which condition a
 roll is made to avoid or end:
@@ -2916,6 +2977,65 @@ button over the moves. The cards say who is within reach.
 It also settles two things that were ticks: a shot or a spell at range with an
 enemy beside the one who makes it has Disadvantage by itself, and Cunning
 Action's Disengage now does something.
+
+## R59. What a species lets them choose
+
+The owner: "it should be all racials". R55 played the traits with nothing to
+choose. These are the ones with a choice, and every one of the nine species
+has been read against its own section for them. A Dwarf, a Halfling and an Orc
+have none.
+
+| Species | What is chosen | What the app then does |
+| --- | --- | --- |
+| Goliath | One of six gifts (Giant Ancestry) | Uses equal to the Proficiency Bonus, back with a Long Rest. |
+| Dragonborn | One of ten dragons (Draconic Ancestry) | Breath Weapon under Features, and Resistance to the dragon's damage type. |
+| Elf, Gnome | A lineage, and the ability its spells are cast with | The spells of the lineage at levels 1, 3 and 5, a Drow's farther sight, a Wood Elf's Speed. |
+| Tiefling | A legacy, an ability and a size | The legacy's spells and Resistance, and Thaumaturgy. |
+| Human | A size and an Origin feat | The feat's own questions, and Heroic Inspiration after each Long Rest. |
+
+**The six gifts.** Fire's Burn, Frost's Chill and Hill's Tumble go with an
+attack that hits and does damage, a weapon's or a spell's: a tick on "Attack"
+and on "Cast". Stone's Endurance and Storm's Thunder answer damage just taken,
+with the Reaction; on the fight's screen they are a button while there is a
+blow to answer. Cloud's Jaunt is a Bonus Action under Features.
+
+**The breath** takes one attack of the Attack action. Its shape and who is in
+it are asked, the saving throws are rolled, and its dice grow at levels 5, 11
+and 17.
+
+**Spells they are born with** are read onto the sheet each time it is read, a
+cantrip as at will and the others with a casting that takes no spell slot
+before a Long Rest. They are cast with the ability chosen for them, whatever
+the class uses. A Fighter with no spellcasting has them as well.
+
+**Heroic Inspiration** (`src/shared/rulebook-inspire.ts`). Every die the rule
+book throws goes through `src/server/rulebook/dice.ts`, so a line keeps its
+dice and whose they were while somebody could still throw one again. The
+buttons are under the story and on the fight's screen. The line made again
+carries `inspired`, which is what spends it, so Undo gives it back.
+
+**Where it is chosen.** A step of its own when a character is made, and a
+block under "Class and level" on the sheet of anyone made already, open while
+something waits to be chosen. A world's own species asks what the book's
+species it plays as asks (pick 147).
+
+**Where it is kept.** `character.born` on the sheet, and nothing on any other
+part of it: `playedSheet` in `src/shared/rulebook-played.ts` adds what it
+gives whenever a sheet is read. So a choice changed takes its spells and its
+Resistance with it, and what was typed by hand stays. No new kind of event is
+saved in a story.
+
+**Held against the book.** `tests/unit/rulebook-born.test.ts` reads each
+sentence in the species' own section and plays each in a story;
+`tests/e2e/37-species-gifts.spec.ts` does so on the screen, at desk and phone
+size.
+
+Not played by the app: Heroic Inspiration on a check made inside a line told
+to the narrator and on a potion's dice, and giving a second one to another
+player; Alert's swap of Initiative; Magic Initiate from a background (a
+Human's own is played). What follows from who can be seen and who stands where
+(Darkvision, Trance, Halfling Nimbleness, Naturally Stealthy) is told to the
+narrator in words.
 
 ## R60. What happens in an attack's damage, and what a tick is held to
 
@@ -3109,6 +3229,52 @@ a fight) and `tests/e2e/13-rulebook-conditions.spec.ts` (desk and phone).
 Still the player's: everything in pick 199; a condition a spell or a stat
 block's attack gives, which come next; Daze; and anything outside a fight
 (pick 195).
+## R63. Subclasses of a world's own
+
+The rule book prints one subclass for each class. A world can hold up to 80
+more, each brought in from a file and saved as one again. The app ships none.
+Full worlds play them; a Light world shows them on the sheet.
+
+**The file** (`src/shared/rulebook-subclass.ts`). JSON with a kind, the number
+of its form and one subclass: names, words, numbers, and the names of things
+the app knows how to do. A number may follow the level, the Proficiency Bonus
+or an ability modifier. The reader builds the subclass piece by piece from
+what it knows, refuses anything else with a sentence that says where, and
+checks that everything named in one place is there in another. Nothing in a
+file is run, and its words are shown as plain text. Bringing in several is all
+or none.
+
+**What one can hold.** For each feature, by level:
+
+- `counts`: what is spent and comes back with a Short or a Long Rest. A
+  subclass may also spend what its class counts (Rage, Focus Points).
+- `picks`: choices, as many as the level allows.
+- `uses`: things pressed under Features, with what they take of a turn. They
+  heal, give Temporary Hit Points, harm, ask for a saving throw, take back
+  part of the blow that just landed, give Armor Class or a condition until a
+  turn comes round, have an ally strike, tell a creature's defences.
+- `hits`: ticks beside an attack: dice on a hit, dice on a miss, a second
+  person caught by the swing, a blow back at whoever missed.
+- `checks`: dice on a skill or on Initiative.
+- `states`: what begins and ends, with its Resistances, Speed and Armor Class.
+- `gives`: skills, tools, Hit Points, saving throws, attacks, prepared spells.
+- `casting`: a third of a full caster's slots for a class with none.
+- `yours`: what of it the app does not do, said where the feature is read.
+
+**On a character.** The sheet keeps `character.path`, the subclass's id and
+the choices, and nothing of what they come to: the numbers are worked in when
+a sheet is played (`withPath`), so a subclass taken out of the world takes its
+numbers with it, and one brought in again gives them back. Everything of a
+file has "own-" before its id in play, so it can never stand in for something
+of the book's.
+
+**In play** (`src/shared/rulebook-subplay.ts`). No new table and no new kind
+of line. What was spent is on the line it was spent with (`own`, `use`) and
+what lasts is read back from the lines (`src/shared/rulebook-lasting.ts`), so
+Undo takes all of it back.
+
+Held by `tests/unit/rulebook-subclass.test.ts`, `rulebook-lasting.test.ts` and
+`tests/e2e/38-own-subclasses.spec.ts`, on subclasses made up for the tests.
 
 ## R64. What a spell leaves on its target
 
@@ -3217,6 +3383,164 @@ choice or a tale (Charm Person, Command, Haste, Invisibility, Mage Armor,
 Barkskin); and anything outside a fight (pick 210). An enemy the app plays
 never spends its action to break free.
 
+## R65. Blows changed after the roll, and what follows a spell
+
+- **A blow that hit** can be another one afterwards: a miss (`miss`), held
+  against more Armor Class (`armor`), rolled with Disadvantage (`again`), or
+  halved (`half`). The Hit Points are worked out anew from how they stood
+  before it. A 20 on the die still hits, and a second die is thrown by the app.
+- **After a spell** (`after`): only in the turn of a spell of theirs, by its
+  school, its name, or whether it took a slot.
+- **Castings without a slot** (`gives.free`): so many until a Long Rest,
+  counted as those a species gives.
+- **Attacks of its own** (`gives.strikes`): worked out for the level and put
+  with the sheet's attacks when it is played. One may wait for a state.
+- **The first round**: `aims` gives Advantage, always or against whoever has not
+  had a turn (`opening`), a tick may be for the first round only, and `leans`
+  may give Advantage on Initiative.
+- **Pools of points** (`points`): each one spent is worth so much, and no dice
+  are thrown. A count may come back with a Short Rest from a later level
+  (`short`).
+
+Held by `tests/unit/rulebook-subclass-blows.test.ts`, on a made-up subclass.
+
+## R66. What follows something else, and a cantrip among the attacks
+
+- **Only after something else** (`follows`): a use that is there once for each
+  time another one was used this turn, one of the subclass's own or one of the
+  class's. Nothing new is kept: both are counted from the turn's lines.
+- **Until a better one comes** (`below`), beside `from`.
+- **What dice come to, several times over** (`times`).
+- **A state that lasts as long as another of its own** (`with`), and not only
+  one the class begins.
+- **A tick that changes the attack's own damage type** (`as`).
+- **A cantrip in place of one attack** (`gives.cantrip`), once in each Attack
+  action. The spell is paid as an attack is.
+- **One more thing that lasts**: Disadvantage on the next saving throw against
+  a spell of whoever did it (`cursed`). It is gone after that saving throw.
+- **An attack of its own for a Bonus Action** (`strikes` with `bonus`), one that
+  only comes right after another (`second`), and a use that gives one of them,
+  or an Unarmed Strike, for nothing (`turn.strikes`).
+- **A minute, and what ends it early** (`repeats`, `hurt`, `bound` in what a
+  file `gives`): as R62 has it for the classes, with the same code. Besides, a
+  creature against whom every attack roll has Advantage (`exposed`).
+- **Whoever dealt a blow** (`foe`): a saving throw of theirs decides whether what
+  answers the blow works, or they take as much as the blow still does.
+- **A check that has just failed** (`mends`): a roll is added to it, and when a
+  file says so nothing is spent unless it succeeds by that.
+- **One of several** (`group`): a state that begins ends the last of its group.
+  `bound` ends one when its owner is Incapacitated, as R61 has it for a Rage.
+- **What dice decide** (`table`): the row they fall in says what happens, and may
+  begin a state. **Conditions ended** (`lifts`), the dead brought back
+  (`raise`), and two things paid at once (`and`).
+- **One of the Unarmed Strikes of a turn** can be what a use takes (`strike`).
+- **An Armor Class of at least so much** while something is on (`acLeast`).
+- **While something is on, others save worse** (`whiles` with `burdens`):
+  against all their owner does, or only what deals one kind of damage.
+
+Held by `tests/unit/rulebook-subclass-blows.test.ts`, on a made-up subclass.
+
+## R67. Sneak Attacks, answers to any attack, and vows
+
+- **Only with one of the class's own ticks** (`ticks`), **only with some
+  attacks** (`names`), or **only against someone they have done something to**
+  (`marks`).
+- **A failed saving throw doubles the damage of the attack** (`double`): dice and
+  what is added to them, before Resistance.
+- **A miss that hits** (`sure`), whatever was rolled, and **further attacks this
+  turn with a hit** (`attacks`).
+- **An answer to any attack** (`when: "answer"`): one attack at once against
+  whoever has just attacked, hit or miss, for a Reaction. After another use of the
+  subclass (`follows`) it is part of that Reaction, and only when the blow missed
+  for it.
+- **What goes by itself with an Opportunity Attack that hits** (`flees`).
+- **Ticks of one group that are once a turn** share that one time.
+- **One at a time** (`alone` in what a file `gives`): given to someone else, the
+  last one ends. A use that `passes` it on is there only when whoever has it is
+  down, and it lasts only for what was left of it.
+- **While they are Invisible, or in the first round of a fight** (`invisible` and
+  `opening` for `whiles`): the app sees both by itself.
+- **Hit Points divided among several** (`share`): as the player says when the
+  number is fixed, evenly when it is rolled.
+- **Damage that passes Resistance by** (`pierces`), **a spell that takes a Bonus
+  Action** (`turn.quick`), **spells in place of attacks** (`gives.warcast`) and
+  **Steady Aim that keeps the Speed** (`gives.steady`).
+- **A mastery property on an attack of its own** (`strikes` with `mastery`).
+- The spells a file names are kept as the rule book spells them.
+
+Held by `tests/unit/rulebook-subclass-answers.test.ts`, on two made-up
+subclasses.
+
+## R68. What goes with a Rage, and Reactions for somebody else
+
+More that a subclass's file can ask for, all of it read as strictly as R63.
+
+- **With something that is on.** A count can come back when something begins
+  (`back: "state"`: once in each Rage), a use can happen by itself then
+  (`auto`), or belong only to the turn that began it (`fresh`). `whiles` holds
+  Resistances, Speed and Armor Class for as long as it lasts, with nothing to
+  press. `not` keeps one of several from joining another.
+- **Paying.** `most` asks how many dice of a pool are spent at once, and `or`
+  names what is spent when the first is gone: another count, or the lowest
+  spell slot that will do.
+- **For somebody else.** A Reaction can answer a blow that hurt another
+  person: it takes damage off it, or leaves someone it brought down on their
+  feet (`stand`). The fight screen offers it beside whoever was hurt.
+- **By standing beside.** While something is on, friends have Advantage
+  against an enemy beside its owner (`allies`), or an enemy there has
+  Disadvantage against anybody else (`guards`). Beside is read from the story's
+  lines, as Opportunity Attacks read it.
+- **Moved.** `away` says who is elsewhere afterwards: whoever does it, the
+  target, or the target drawn to their side. It is kept as `away` on the dice
+  line, so Undo puts everybody back.
+- **On an attack.** `props` ties a tick to Heavy or Versatile weapons, `start`
+  has it ticked from the beginning, `mine` and `once` hold it to the first hit
+  of their own turn, and `line` says what became of whoever was hit.
+- **A failed saving throw again** (`again`), with something added.
+- **Rolls it helps.** `leans` gives Advantage, something added or a lowest
+  number on the die to the checks or saving throws it names: by ability, by
+  skill, against a condition or a spell, or to keep a spell. All of the app's
+  rolls ask one place for it (`src/server/rulebook/lean.ts`).
+- **Three more things that last**: Advantage on every attack roll (`bold`), on
+  every saving throw (`steeled`), and on attacks against one creature by
+  whoever swore it (`sworn`).
+
+Held by `tests/unit/rulebook-subclass-rage.test.ts`, on a made-up subclass.
+
+## R69. Wards, dice kept for later, and other ways to cast
+
+What the subclasses of spellcasters ask for, read as strictly as R63.
+
+- **A ward** (`gives.ward`, with a count that begins `empty`). The first spell
+  of one school cast with a slot makes it, the next ones mend it, and a use
+  whose price has `fit` lets it take a blow, for its owner or somebody else.
+- **What comes back with a use** (`back`): so many of something counted, for
+  each one spent, for each level of the slot spent, or anew. A spell slot can be
+  the whole price of a use.
+- **Dice kept until a Long Rest** (`keeps`), and what draws on them (`draws`):
+  as somebody's next d20 (`foretold`), or as the row of a table. A row can also
+  be chosen (`chooses`), when it is not one that never can (`never`).
+- **Other ways to cast** (`gives.casts`): as a Reaction to being hurt, with a
+  Bonus Action, or free right after another spell. `gives.points` pays for
+  some spells with something counted in place of a slot. The casting screen and
+  the fight screen offer all of it, a blow just taken is answered with a press,
+  and one blow has one answer. A cantrip or a spell in place of attacks is
+  offered on the fight screen too.
+- **What a spell does**: its damage can be of another type (`gives.turns`), more
+  once a turn (`gives.spellPlus`), or halved for whoever has `gives.spellproof`.
+- **A slot that comes back** after a spell (`slotBack`), always of a lower level
+  than that spell.
+- **A blow of one kind given back** (`foe.back` and `foe.kinds`), **someone down
+  brought back up** (`rouse`), and **several uses of which one goes with each
+  spell** (`group`).
+- **What lasts**: `awed` (Disadvantage against whoever did it), `jinxed`
+  (Disadvantage on the saving throws of one ability), `foretold` and `evened`.
+  The last two are used up by the holder's next d20, in a fight or not. A state
+  can end the same way (`ends: ["roll"]`), leave its owner vulnerable, or keep
+  every attack roll against them plain.
+- Every d20 the app rolls now goes through one place, `src/server/rulebook/throw.ts`.
+
+Held by `tests/unit/rulebook-subclass-winds.test.ts`, on two made-up subclasses.
 ## R70. A Reaction that answers a hit
 
 More of the owner's rule in R60, and the next piece after R64. Four things

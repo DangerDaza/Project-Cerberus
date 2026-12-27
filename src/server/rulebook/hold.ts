@@ -7,6 +7,7 @@
 // any quarter (an attack, the Hit Points panel, another spell) can break
 // someone's Concentration.
 
+import { rollLean } from "./lean.ts";
 import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Standing } from "../../shared/rulebook-full.ts";
 import { planCheck, throwCheck } from "../../shared/rulebook-play.ts";
@@ -14,6 +15,8 @@ import { castingOf, concentrationDc, type CastingState, type Held, type SpellEve
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
+import { dieOf } from "./dice.ts";
+import { d20For, evenOut } from "./throw.ts";
 import { d4sNow } from "./stance.ts";
 
 /** Everything that changed anyone's spellcasting in a story, in the order it happened. A new scene ends all Concentration. */
@@ -74,16 +77,17 @@ export function holdCheck(
   const plan = planCheck(
     sheetOf(world, person.id),
     countedConditions(world, storyId, person.id).map((c) => c.name),
-    { kind: "save", ability: "con", skill: "", advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
+    { kind: "save", ability: "con", skill: "", lean: rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
   );
   const dc = concentrationDc(taken);
   // It is a saving throw: Bless adds its d4, and Bane takes one off.
   if (!plan.fails) {
-    const d4 = d4sNow(world, storyId, person.id, (sides) => bookDice.die(sides));
+    const d4 = d4sNow(world, storyId, person.id, (sides) => dieOf(person.id, sides));
     plan.extra += d4.plus;
     plan.because.push(...d4.because);
   }
-  const thrown = throwCheck(plan, dc, () => bookDice.d20());
+  evenOut(world, storyId, person.id, plan);
+  const thrown = throwCheck(plan, dc, d20For(world, storyId, person.id, plan.because));
   return {
     ...base,
     why: "damage",

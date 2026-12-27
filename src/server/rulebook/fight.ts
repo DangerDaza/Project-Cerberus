@@ -6,7 +6,8 @@
 // reply written again need nothing more. A new scene ends whatever fight was
 // on.
 
-import { attackCost } from "../../shared/rulebook-turn.ts";
+import { rollLean } from "./lean.ts";
+import { attackCost, attacksWith } from "../../shared/rulebook-turn.ts";
 import { stanceNow, turnLeftNow } from "./stance.ts";
 import { answersNow } from "./answer.ts";
 import { ragesAtTurnEnd } from "./rage.ts";
@@ -44,7 +45,7 @@ import { UserError } from "../errors.ts";
 import { bestOf, readMultiattack } from "../../shared/rulebook-multiattack.ts";
 import { attackWith, pressedBy } from "./attack.ts";
 import { bookEvents, bookPartFull, playViewFull, requireFull, rollDeathSave, sceneIds, standingIn } from "./full.ts";
-import { actsTwice, attacksATurn, classStateOf } from "../../shared/rulebook-classes.ts";
+import { actsTwice, classStateOf } from "../../shared/rulebook-classes.ts";
 import { castingOf, effectDice, pickSlot } from "../../shared/rulebook-spells.ts";
 // cast.ts reads this file as well. Neither calls the other while it is being loaded.
 import { castSpell, castingView } from "./cast.ts";
@@ -54,6 +55,11 @@ import { spellNamed } from "./library.ts";
 import { openFightCall } from "./callfight.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { hindersOf } from "../../shared/rulebook-armor.ts";
+import { beginRoll, writeRoll } from "./dice.ts";
+import { READY, readied, type OwnDone } from "../../shared/rulebook-subplay.ts";
+import { addToRoll } from "./full.ts";
+import { d20For } from "./throw.ts";
+import { usesNow } from "./used.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
 export function fightEvents(world: WorldDb, storyId: number): FightEvent[] {
@@ -113,13 +119,27 @@ function readFighter(world: WorldDb, storyId: number, raw: unknown): FighterInpu
 }
 
 /** One person's Initiative, rolled by the app. */
-function rollInitiative(world: WorldDb, storyId: number, input: FighterInput & { name: string }): Fighter {
+function rollInitiative(world: WorldDb, storyId: number, input: FighterInput & { name: string }, owns: OwnDone[] = []): Fighter {
   const story = world.getStory(storyId);
   const { standing } = standingIn(world, storyId, input.personId);
   const names = countedConditions(world, storyId, input.personId).map((c) => c.name);
   const sheet = sheetOf(world, input.personId);
-  const plan = planInitiative(vitalsOf(sheet).initiative, conditionsFor(names, standing), { surprised: input.surprised, features: sheet.features, untrained: hindersOf(sheet).untrained });
-  const thrown = throwInitiative(plan, () => bookDice.d20());
+  const plan = planInitiative(vitalsOf(sheet).initiative, conditionsFor(names, standing), {
+    surprised: input.surprised,
+    features: sheet.features,
+    better: rollLean(world, storyId, input.personId, { kind: "initiative", ability: "dex" }).better,
+    untrained: hindersOf(sheet).untrained,
+  });
+  // What a subclass of the world's own adds to Initiative, for whoever keeps it ready.
+  const on = usesNow(world, storyId, input.personId)?.state.on ?? [];
+  const ready = readied(on);
+  const added = ready ? addToRoll(world, storyId, { id: input.personId, name: input.name }, { initiative: true }, ready) : null;
+  if (added) {
+    plan.bonus += added.extra;
+    plan.because.push(added.why);
+    owns.push({ ...added.own, off: on.find((x) => x.startsWith(READY))! });
+  }
+  const thrown = throwInitiative(plan, d20For(world, storyId, input.personId, plan.because));
   return {
     personId: input.personId,
     name: input.name,
@@ -141,7 +161,7 @@ function rollInitiative(world: WorldDb, storyId: number, input: FighterInput & {
  * who is dying, their Death Saving Throw is rolled with it, as the book has
  * it at the start of their turn, and the one line carries both.
  */
-function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEvent, turnTo: number | null): DiceRoll {
+function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEvent, turnTo: number | null, owns: OwnDone[] = []): DiceRoll {
   let book: ReturnType<typeof rollDeathSave> | undefined;
   let stood: Stood | undefined;
   if (turnTo !== null) {
@@ -160,14 +180,17 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
     total: book ? deathSaveTotal(book) : 0,
     fight,
     ...(book && stood ? { book, stood } : {}),
+    ...(owns.length > 0 ? { own: owns } : {}),
   };
-  world.addMessage({ storyId, sceneId, turnId: null, role: "event", kind: "dice", text, data: roll });
+  writeRoll(world, { storyId, sceneId, text, data: roll });
   return roll;
 }
 
 /** The turn passes to the next in the order who can take one. */
 function passTurn(world: WorldDb, storyId: number, sceneId: number, state: FightState, note: string): void {
   const from = state.fighters.findIndex((f) => f.personId === state.turn);
+  // Passing it is a line of its own, whatever the turn held.
+  beginRoll("fight", { do: "next" });
   const next = nextUp(state.fighters, from, state.round, noTurnIn(world, storyId), state.again);
   if (!next) throw new UserError("Nobody left in the fight can take a turn. End the fight.", 409);
   // A Rage that nothing kept up this turn takes the Bonus Action, or ends, before the next turn begins (rage.ts).
@@ -303,7 +326,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     const ofName = (name: string): Attack => attacksOf(sheet).find((a) => a.name === name)!;
     // A stat block's Multiattack, the way of making it that is worth most. Everyone else attacks as often as their class gives them.
     const multi = bestOf(readMultiattack(sheet.multiattack, sheet.attacks ?? []), (name) => worth(ofName(name))).map(ofName);
-    const planned: Attack[] = multi.length > 0 ? multi : Array.from({ length: attacksATurn(sheet.character?.cls, sheet.character?.level ?? 0) }, () => attack);
+    const planned: Attack[] = multi.length > 0 ? multi : Array.from({ length: attacksWith(sheet, attack) }, () => attack);
     const blows = planned.reduce((sum, a) => sum + worth(a), 0);
     const spells = castable(world, storyId, id, "harm");
     const plain = strongest(spells.filter((s) => !s.costs || s.free));
@@ -378,6 +401,9 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
   if (!scene) throw new UserError("That story has no scene to fight in.", 404);
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const state = fightNow(world, storyId);
+  // The narrator's call it begins at is kept with what was asked, should the line be made again.
+  const called = opts.called ?? (r.called as typeof opts.called);
+  beginRoll("fight", called ? { ...r, called } : raw);
 
   if (r.do === "start") {
     if (state) throw new UserError("A fight is already on. End it before another begins.", 409);
@@ -385,10 +411,11 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
     if (new Set(list.map((f) => f.personId)).size !== list.length) throw new UserError("Someone is named for the fight twice.");
     if (list.length < 2) throw new UserError("A fight needs at least two people in it.");
     if (list.length > FIGHTERS_MOST) throw new UserError(`A fight holds ${FIGHTERS_MOST} people at most.`);
-    const fighters = orderFighters(list.map((f) => rollInitiative(world, storyId, f)));
+    const owns: OwnDone[] = [];
+    const fighters = orderFighters(list.map((f) => rollInitiative(world, storyId, f, owns)));
     const first = nextUp(fighters, -1, 1, noTurnIn(world, storyId));
     if (!first) throw new UserError("Nobody named for the fight can take a turn.", 409);
-    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(opts.called ? { called: opts.called.id, why: opts.called.why } : {}) }, first.turn);
+    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(called ? { called: called.id, why: called.why } : {}) }, first.turn, owns);
     return;
   }
 
@@ -406,7 +433,9 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
       const input = readFighter(world, storyId, r.fighter);
       if (state.fighters.some((f) => f.personId === input.personId)) throw new UserError(`${input.name} is in the fight already.`, 409);
       if (state.fighters.length >= FIGHTERS_MOST) throw new UserError(`A fight holds ${FIGHTERS_MOST} people at most.`);
-      write(world, storyId, scene.id, { type: "join", fighter: rollInitiative(world, storyId, input) }, null);
+      const owns: OwnDone[] = [];
+      const fighter = rollInitiative(world, storyId, input, owns);
+      write(world, storyId, scene.id, { type: "join", fighter }, null, owns);
       return;
     }
     case "leave": {

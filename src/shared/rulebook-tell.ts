@@ -3,6 +3,7 @@
 // attack gains or loses by it, is read back from those lines, so Undo takes it back with them.
 
 import type { AttackRoll, Cover } from "./rulebook-attack.ts";
+import type { GiftDone } from "./rulebook-born.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
 
 /** The most letters one telling may have. Longer than a call to the team, still a move and not a chapter. */
@@ -14,6 +15,12 @@ export interface Place {
   who: string;
   place: string;
   cover: Exclude<Cover, "total">;
+}
+
+/** Someone who was moved: beside nobody any more, or beside just one. */
+export interface Apart {
+  personId: number;
+  near?: number;
 }
 
 /** What the next attack roll someone makes is made with. */
@@ -65,6 +72,8 @@ export interface Stance {
   /** Sap: whose next attack roll has Disadvantage, and Slow: whose Speed is 10 feet less, each until the turn of who did it. */
   sapped: Map<number, number>;
   slowed: Map<number, number>;
+  /** The same for a Frost Goliath's Frost's Chill, which is no mastery and counts beside one. */
+  chilled: Map<number, number>;
   /** Topple: who is on the ground, until they get up as their own turn begins. */
   prone: Set<number>;
   /** Hide: who is out of sight until they attack or cast, and Steady Aim: whose next attack this turn has Advantage. */
@@ -80,7 +89,7 @@ export interface Stance {
   ran: Map<number, Set<number>>;
 }
 
-const none = (): Stance => ({ places: new Map(), next: new Map(), guard: new Set(), vex: new Map(), sapped: new Map(), slowed: new Map(), prone: new Set(), hidden: new Set(), aim: new Set(), near: new Map(), slips: new Set(), numb: new Set(), ran: new Map() });
+const none = (): Stance => ({ places: new Map(), next: new Map(), guard: new Set(), vex: new Map(), sapped: new Map(), slowed: new Map(), chilled: new Map(), prone: new Set(), hidden: new Set(), aim: new Set(), near: new Map(), slips: new Set(), numb: new Set(), ran: new Map() });
 
 /** Spells that take someone away without crossing what lies between: nobody gets an opening. */
 const BLINKS = new Set(["Misty Step", "Dimension Door", "Teleport", "Plane Shift", "Word of Recall", "Tree Stride"]);
@@ -91,11 +100,15 @@ export interface StanceLine {
   attack?: Pick<AttackRoll, "personId"> & Partial<Pick<AttackRoll, "targetId" | "mastery" | "how">>;
   cast?: { personId: number; spell?: string; results: readonly { targetId: number; attack?: unknown }[] };
   tell?: FightTell;
+  gift?: Pick<GiftDone, "personId" | "targetId" | "id">;
   use?: { personId: number; action: string; what?: string; saves?: readonly { success: boolean }[] };
+  away?: readonly Apart[];
 }
 
 /** What an attack's line says when it was made from hiding: its target did not see the attacker. */
 export const FROM_HIDING = "Hidden: Advantage.";
+/** How many feet slower someone is for now. */
+export const slowedBy = (s: Stance, personId: number): number => (s.slowed.has(personId) ? 10 : 0) + (s.chilled.has(personId) ? 10 : 0);
 
 /** What of it an attack roll against someone gains or loses, each with why. */
 export function leanOf(s: Stance, by: number, target: number, targetName: string): { better: string[]; worse: string[] } {
@@ -141,6 +154,7 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       s.prone.delete(turn);
       until(s.sapped, turn);
       until(s.slowed, turn);
+      until(s.chilled, turn);
       for (const [who, v] of s.vex) {
         if (who === turn) v.turn = true;
         else if (v.turn) s.vex.delete(who);
@@ -178,6 +192,18 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
         s.places.delete(target);
         s.hidden.delete(target);
       }
+    }
+    if (roll.gift?.id === "frost") s.chilled.set(roll.gift.targetId, roll.gift.personId);
+    if (roll.gift?.id === "hill") s.prone.add(roll.gift.targetId);
+    // Somewhere else in a blink: no longer beside, or behind, what they were.
+    if (roll.use?.action === "clouds-jaunt") {
+      s.places.delete(roll.use.personId);
+      part(roll.use.personId);
+    }
+    for (const a of roll.away ?? []) {
+      s.places.delete(a.personId);
+      part(a.personId);
+      if (a.near !== undefined) link(a.near, a.personId);
     }
     if (roll.use?.action === "patient-defense") s.guard.add(roll.use.personId);
     if (roll.use && (roll.use.what === "Disengage" || roll.use.action === "patient-defense" || roll.use.action === "step-of-the-wind")) s.slips.add(roll.use.personId);

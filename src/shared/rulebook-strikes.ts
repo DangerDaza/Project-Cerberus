@@ -8,7 +8,8 @@
 // playing-the-game/damage-and-healing/critical-hits).
 
 import type { DamagePart } from "./rulebook-attack.ts";
-import { SUBCLASS_LEVEL, classKeyOf, markDie, rageDamage, sneakDice, type ClassState } from "./rulebook-classes.ts";
+import { HIT_GIFTS, giftOf } from "./rulebook-born.ts";
+import { GIANT, SUBCLASS_LEVEL, classKeyOf, markDie, rageDamage, sneakDice, type ClassState } from "./rulebook-classes.ts";
 import type { DamageType } from "./rulebook-full.ts";
 import { weaponOf } from "./rulebook-mastery.ts";
 import { abilityModifier, signed } from "./rulebook-play.ts";
@@ -32,6 +33,7 @@ export const STRIKE_IDS = [
   "divine-strike",
   "primal-strike",
   "empowered-strikes",
+  GIANT,
 ] as const;
 export type StrikeId = (typeof STRIKE_IDS)[number];
 
@@ -52,6 +54,8 @@ export interface StrikeScene {
   attack?: string;
   /** The spell the attacker is concentrating on: Hunter's Mark adds to a hit only while it lasts. */
   holding?: string;
+  /** What is left of a Goliath's gift before a Long Rest. */
+  gifts?: number;
 }
 
 const has = (s: ClassState, pick: string, option: string): boolean => (s.picks?.[pick] ?? []).includes(option);
@@ -75,6 +79,16 @@ const CUNNING: readonly { id: StrikeId; name: string; cost: number; from: number
 const brutalDice = (L: number): number => (L >= 17 ? 2 : 1);
 /** A Divine Strike's or a Primal Strike's dice: "increases to 2d8" at Cleric level 14 and Druid level 15. */
 const blessedDice = (L: number, from: number): number => (L >= from ? 2 : 1);
+
+/** How many of a Goliath's gifts are left to someone, out of what the play screen is given. */
+export const giftsLeft = (uses: { counted: { id: string; left: number }[] } | undefined): number => uses?.counted.find((c) => c.id === GIANT)?.left ?? 0;
+
+/** A Goliath's gift that goes with a hit, as a tick beside an attack or a spell attack. Nothing for anyone else, or with none left. */
+export function giftTick(s: ClassState | null, left: number): StrikeTick | null {
+  const gift = s?.species === "goliath" && left > 0 ? giftOf(s.born?.gift) : undefined;
+  if (!gift || !HIT_GIFTS.includes(gift.id)) return null;
+  return { id: GIANT, name: gift.name, says: `${gift.does} Spent only if it does. ${left} left before a Long Rest.`, start: false };
+}
 
 /** The ticks an attacker is offered, for an attack made hand to hand or from a distance. */
 export function strikeTicks(s: ClassState | null, on: readonly string[], how: "melee" | "ranged", scene: StrikeScene = {}): StrikeTick[] {
@@ -161,6 +175,8 @@ export function strikeTicks(s: ClassState | null, on: readonly string[], how: "m
     // classes/monk/monk-class-features/level-6-empowered-strikes
     out.push({ id: "empowered-strikes", name: "Empowered Strikes", says: "Their Unarmed Strike deals Force damage in place of its own type.", start: false });
   }
+  const gift = giftTick(s, scene.gifts ?? 0);
+  if (gift) out.push(gift);
   return out;
 }
 

@@ -1646,11 +1646,19 @@ stat block ticks its own.
 
 What a species gives is played as well. An Orc who would fall to 0 Hit Points
 is left at 1, once before each Long Rest. An Orc's Adrenaline Rush, a Dwarf's
-Stonecunning, a Goliath's Large Form and a Dragonborn's Draconic Flight are
-under "Features" with what is left of each. A Halfling, an Elf and a Dwarf
-have Advantage on a saving throw against being Frightened, Charmed or
+Stonecunning, a Goliath's Large Form, a Dragonborn's Breath Weapon and
+Draconic Flight are under "Features" with what is left of each. A Halfling, an
+Elf and a Dwarf have Advantage on a saving throw against being Frightened, Charmed or
 Poisoned: the narrator says what a roll is against when it asks for one, a
 spell says it by itself, and "Check" has a tick for it.
+
+Some species let a character choose: a Goliath one of six giants' gifts, a
+Dragonborn their dragon, an Elf or a Gnome a lineage, a Tiefling a legacy, a
+Human their size and one more feat. It is asked in the steps that make a
+character, and on the sheet of anyone made earlier. The app then plays it: the
+gift's damage and its count, the breath's saving throws, the spells they are
+born with, and a Human's Heroic Inspiration, one die thrown again after each
+Long Rest.
 
 The Fight panel can also bring opponents in straight from the rule book.
 Under "Opponents from the rule book" you look a stat block up by name, say
@@ -1817,6 +1825,14 @@ it writes a Fighter as a Fighter and hands nobody a spell they do not have.
 It is told no number of the sheet but the level, and is told never to write
 that number or a word of the game. Only the stand-in narrator has been
 asked with it so far.
+
+A world can have subclasses of its own beside the one the rule book prints for
+each class. On the world's **Rule book** page, "Bring in files" reads them from
+files, one subclass to a file and several at once, and each can be saved as a
+file again. From level 3 they are offered where a character is made, goes up a
+level or has a sheet, and in a world played the Full way the app plays what
+they do: what is counted and spent, dice on a hit or a check, saving throws,
+Reactions. A file is numbers and words and nothing in it is ever run.
 
 A world can have species of its own beside the rule book's nine. On the
 world's Rule book page, "Species of this world" gives each a name, your own

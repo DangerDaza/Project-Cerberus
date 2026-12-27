@@ -14,6 +14,7 @@ import {
   PLAIN_ATTACK,
   attackFromWeapon,
   attackWords,
+  UNARMED,
   attacksOf,
   conditionsFor,
   damageNumbers,
@@ -28,12 +29,15 @@ import {
   type AttackRequest,
   type Cover,
 } from "../../shared/rulebook-attack.ts";
+import { againWords } from "../../shared/rulebook-inspire.ts";
 import { DAMAGE_TYPES, eventNumbers, vitalsOf, type DamageType } from "../../shared/rulebook-full.ts";
 import { hindersOf } from "../../shared/rulebook-armor.ts";
-import { bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
-import type { WeaponEntry } from "../../shared/rulebook.ts";
+import { ABILITY_NAME, bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
+import type { Ability, WeaponEntry } from "../../shared/rulebook.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
-import { strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { giftsLeft, strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { propertiesOf } from "../../shared/rulebook-mastery.ts";
+import { isAnswer, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { hitWords } from "../../shared/rulebook-hits.ts";
 import { afterWords, didWords, strikeWords } from "../../shared/rulebook-short.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
@@ -84,11 +88,19 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
   const [extraKinds, setExtraKinds] = useState<Record<string, string>>({});
   const klass = attacker ? classStateOf(sheetOf(attacker.personId)) : null;
   const switchedOn = (book.uses ?? []).find((u) => u.personId === attacker?.personId)?.on.map((o) => o.id) ?? [];
-  const strikeScene = { attack: attack.name, holding: (book.casting ?? []).find((c) => c.personId === attacker?.personId)?.holding ?? "" };
-  const ticks = strikeTicks(klass, switchedOn, how, strikeScene);
+  const usesOf = (book.uses ?? []).find((u) => u.personId === attacker?.personId);
+  const strikeScene = { gifts: giftsLeft(usesOf), attack: attack.name, holding: (book.casting ?? []).find((c) => c.personId === attacker?.personId)?.holding ?? "" };
+  // What a subclass of the world's own lets go with it, but for what answers a miss, which is not an attack of their turn.
+  const ofOwn = ownTicks(klass, purseOf(usesOf), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), ...(book.fight ? { mine: book.fight.turn === attacker?.personId, opening: book.fight.round === 1 } : {}), used: usesOf?.used ?? [] }).filter((t) => !isAnswer(t.when));
+  const ticks = [...strikeTicks(klass, switchedOn, how, strikeScene), ...ofOwn];
+  /** Whom a swing that carries on is for. */
+  const [secondId, setSecondId] = useState(0);
   const ticked = ticks
     .filter((t) => extras[`${attacker?.personId}/${t.id}`] ?? t.start)
     .map((t) => (t.kinds ? `${t.id}:${extraKinds[`${attacker?.personId}/${t.id}`] ?? t.kinds[0]}` : t.id));
+  const besides = others.filter((s) => s.personId !== target?.personId);
+  const swings = ofOwn.some((t) => t.second && ticked.includes(t.id));
+  const second = besides.find((s) => s.personId === secondId) ?? besides[0];
   const hurt = !!target && target.standing.hp < target.max;
   const strike = strikeOf(klass, switchedOn, ticked, { how, kind: attack.damage[0]?.kind ?? "", targetHurt: hurt, ...strikeScene });
   // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
@@ -133,7 +145,7 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
     e.preventDefault();
     if (!attacker || !target || !plan || plan.cannot) return;
     setWorking(true);
-    void onAttack({ personId: attacker.personId, targetId: target.personId, attack: attack.name, ...input, extras: ticked }).then(() => {
+    void onAttack({ personId: attacker.personId, targetId: target.personId, attack: attack.name, ...input, extras: ticked, ...(swings && second ? { secondId: second.personId } : {}) }).then(() => {
       setWorking(false);
       // Sneak Attack, Frenzy and Colossus Slayer are once a turn: the next attack starts without them.
       setExtras((was) => Object.fromEntries(Object.entries(was).filter(([key]) => ticks.some((t) => t.start && key.endsWith(`/${t.id}`)))));
@@ -260,8 +272,8 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
         )}
       </div>
       {ticks.length > 0 && (
-        <div className="attack-extras" role="group" aria-label="From their class" data-attack-extras>
-          <span className="field-label">From their class</span>
+        <div className="attack-extras" role="group" aria-label="From their class and species" data-attack-extras>
+          <span className="field-label">From their class and species</span>
           {ticks.map((t) => (
             <label className="check" key={t.id}>
               <input
@@ -290,6 +302,20 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
               </span>
             </label>
           ))}
+          {swings &&
+            (second ? (
+              <Field label="Who else the swing reaches">
+                <select value={second.personId} onChange={(e) => setSecondId(Number(e.target.value))} data-attack-second>
+                  {besides.map((s) => (
+                    <option key={s.personId} value={s.personId}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : (
+              <p className="muted">Nobody else is there for the swing to reach.</p>
+            ))}
         </div>
       )}
       {plan && target && (
@@ -332,6 +358,7 @@ export function AttackLine({ roll, text }: { roll: DiceRoll; text: string }) {
           {text}
           {numbers && <span className="book-numbers"> {numbers}.</span>}
           {a.mastery?.save && ` Constitution saving throw ${a.mastery.save.dice.join(" and ")}, ${signed(a.mastery.save.bonus)}, against ${a.mastery.save.dc}.`}
+          {(roll.own ?? []).flatMap((o) => o.done).map((d) => d.save && ` ${d.name}: ${ABILITY_NAME[d.save.ability as Ability] ?? d.save.ability} saving throw ${d.save.dice.length > 0 ? d.save.dice.join(" and ") : "without a roll"}, ${signed(d.save.bonus)}, against ${d.save.dc}.`)}
           {a.because.length > 0 && <span className="book-because"> {a.because.join(" ")}</span>}
           <HeldNote roll={roll} />
         </>
@@ -341,7 +368,9 @@ export function AttackLine({ roll, text }: { roll: DiceRoll; text: string }) {
       <b>{a.who}</b> {strikeWords(a)} <b>{a.target}</b> with {a.name}.{roll.answered && ` ${roll.answered} answered it.`}{a.mastery?.name === "Graze" && ` ${a.mastery.says}`}{roll.book && (roll.book.type === "damage" && roll.book.taken <= 0 ? " It does no harm." : ` ${didWords(roll.book)}.`)}
       {roll.book && roll.stood && ` ${a.target} ${afterWords(roll.stood)}.`}
       {a.mastery?.says && a.mastery.name !== "Graze" && ` ${a.mastery.says}`}
+      {(roll.own ?? []).flatMap((o) => o.done).map((d) => d.says && ` ${d.name}: ${d.says}`)}
       {roll.held && ` ${heldLine(roll.held)}`}
+      {roll.inspired && ` ${againWords(roll.inspired)}`}
       {a.hit && a.rider && <span className="fine book-rider"> The book adds, for you to see to: {a.rider}</span>}
     </Told>
   );

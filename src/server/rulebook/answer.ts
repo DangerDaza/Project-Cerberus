@@ -158,6 +158,7 @@ export function answerHit(world: WorldDb, storyId: number, raw: unknown, opts: {
       const used = useFeature(world, storyId, { personId: chosen.personId, action: chosen.id }, { ...opts, answering: true });
       answer = { name: chosen.name, ...(used.use?.answer ?? {}) };
     }
-    return attackWith(world, storyId, hit.roll.again!.asked, { ...opts, again: { drawn: hit.roll.again!.drawn, answer } });
+    // A die of it that somebody threw again with Heroic Inspiration stays thrown again, and stays spent.
+    return attackWith(world, storyId, hit.roll.again!.asked, { ...opts, again: { drawn: hit.roll.again!.drawn, answer, ...(hit.roll.inspired ? { inspired: hit.roll.inspired } : {}) } });
   });
 }

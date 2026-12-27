@@ -17,6 +17,7 @@
 // comes from, and the unit tests hold every one of them against the book.
 
 import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry } from "./rulebook.ts";
+import { BORN_KIN } from "./rulebook-born.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import { featureOf, featuresFor, type FeatureId } from "./rulebook-features.ts";
 import { armorNamed, hindersOf } from "./rulebook-armor.ts";
@@ -166,12 +167,25 @@ export function classKey(cls: Pick<ClassEntry, "id">): string {
  * Only a world played the Full way has Hit Points and Features to play them with.
  */
 export const SPECIES_PLAYED: Readonly<Record<string, string>> = {
-  dragonborn: "from level 5, Draconic Flight is under Features while playing.",
+  dragonborn: "Breath Weapon and their Resistance follow the dragon chosen for them, and from level 5 Draconic Flight is under Features while playing.",
   dwarf: "Stonecunning is under Features while playing, and Dwarven Resilience gives Advantage on a saving throw against the Poisoned condition.",
-  elf: "Fey Ancestry gives Advantage on a saving throw against the Charmed condition.",
-  goliath: "Powerful Build gives Advantage on a check to end the Grappled condition, and from level 5 Large Form is under Features while playing.",
+  elf: "Fey Ancestry gives Advantage on a saving throw against the Charmed condition, magic never puts them to sleep, and the spells of the lineage chosen for them are under Cast.",
+  gnome: "the spells of the lineage chosen for them are under Cast, and a Rock Gnome's clockwork is under Features.",
+  goliath: "the giant's gift chosen for them is beside an attack or under Features, Powerful Build gives Advantage on a check to end the Grappled condition, and from level 5 Large Form is under Features while playing.",
+  human: "Heroic Inspiration comes with each Long Rest, and what the Origin feat chosen for them gives is counted by itself.",
   halfling: "Brave gives Advantage on a saving throw against the Frightened condition.",
   orc: "Adrenaline Rush is under Features while playing. Relentless Endurance happens by itself: once before each Long Rest, a blow that would bring them to 0 Hit Points leaves them at 1.",
+  tiefling: "their Resistance and the spells of the legacy chosen for them come by themselves, and the spells are under Cast.",
+};
+
+/** What each species that offers a choice lets its people choose, for the line that says it is still open. */
+const BORN_WORDS: Readonly<Record<string, string>> = {
+  dragonborn: "the kind of dragon they come from",
+  elf: "an Elven Lineage",
+  gnome: "a Gnomish Lineage",
+  goliath: "one gift of the giants",
+  human: "their size and one more Origin feat",
+  tiefling: "their size and a Fiendish Legacy",
 };
 
 /**
@@ -414,7 +428,7 @@ export function sheetFromClass(
   // What the app plays of a species by itself, so that nobody looks for a box to tick.
   const plays = species && opts.full ? SPECIES_PLAYED[speciesKey(species)] : undefined;
   if (species && plays) left.push(`${a(species.name)}: ${plays}`);
-  if (species && speciesKey(species) === "human") left.push(`${a(species.name)} also has one more Origin feat. The book recommends Skilled, which gives three more skills or tools.`);
+  if (species && BORN_KIN.includes(speciesKey(species)) && made.picks === undefined) left.push(`${a(species.name)} also chooses ${BORN_WORDS[speciesKey(species)]}. It is asked on this sheet, under "Class and level".`);
   // A species the world made for itself: which of the book's it plays as, and its traits in the world's own words.
   if (species?.like && species.likeName) {
     left.push(`${a(species.name)} plays by the rule book's traits of ${an(species.likeName)}${species.traits.length > 0 ? `: ${listed(species.traits, "and")}` : ""}.`);

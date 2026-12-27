@@ -17,6 +17,9 @@
 //
 // The notes and the numbers both run to level 20.
 
+import { bornMissing, dragonOf, giftOf, type Born, type GiantGift } from "./rulebook-born.ts";
+import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
+import type { Apart } from "./rulebook-tell.ts";
 import type { Ability } from "./rulebook.ts";
 import { ABILITIES, ABILITY_NAME, SKILLS, abilityModifier } from "./rulebook-play.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
@@ -24,11 +27,12 @@ import type { Sheet, SkillId } from "./rulebook-play.ts";
 import type { Held } from "./rulebook-spells.ts";
 import type { HitAnswer } from "./rulebook-answers.ts";
 import { hindersOf } from "./rulebook-armor.ts";
-import type { GivenId } from "./rulebook-lasting.ts";
+import type { Given, GivenId } from "./rulebook-lasting.ts";
 import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone } from "./rulebook-leaves.ts";
+import type { OwnSubclass } from "./rulebook-subclass.ts";
+import { OWN, ownActions, ownResources, ownStates } from "./rulebook-subplay.ts";
 
-export const CLASS_KEYS = ["barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin", "ranger", "rogue", "sorcerer", "warlock", "wizard"] as const;
-export type ClassKey = (typeof CLASS_KEYS)[number];
+export { CLASS_KEYS, type ClassKey };
 
 /** "class:rogue" or "Rogue" gives "rogue"; anything that is no class of the book gives nothing. */
 export function classKeyOf(id: string | null | undefined): ClassKey | null {
@@ -523,13 +527,26 @@ export const CLASS_NOTES: Readonly<Record<ClassKey, ClassNotes>> = Object.fromEn
 ) as Record<ClassKey, ClassNotes>;
 
 /** What a class gives up to a level, in the order the levels bring it. With `sub`, the features of the book's subclass too. */
-export function featuresAt(cls: string, level: number, sub: boolean): FeatureNote[] {
+export function featuresAt(cls: string, level: number, sub: boolean, mine?: OwnSubclass): FeatureNote[] {
   const key = classKeyOf(cls);
   if (!key) return [];
   const notes = CLASS_NOTES[key];
   const own = notes.own.filter((f) => f.level <= level);
-  const more = sub ? notes.sub.features.filter((f) => f.level <= level) : [];
+  const more = mine?.cls === key ? mine.features.filter((f) => f.level <= level).map(ownNote) : sub ? notes.sub.features.filter((f) => f.level <= level) : [];
   return [...own, ...more].sort((a, b) => a.level - b.level);
+}
+
+/** A feature of a subclass a world made for itself, as a note beside the book's. */
+function ownNote(f: OwnSubclass["features"][number]): FeatureNote {
+  const ways: Way[] = [
+    ...(f.gives ? (["sheet"] as const) : []),
+    ...(f.hits || f.checks || f.uses ? (["roll"] as const) : []),
+    ...(f.counts ? (["counted"] as const) : []),
+    ...(f.picks || f.gives?.skills || f.gives?.tools ? (["choice"] as const) : []),
+    ...(f.gives?.spells ? (["spells"] as const) : []),
+    ...(f.yours ? (["yours"] as const) : []),
+  ];
+  return { level: f.level, name: f.name, ways: ways.length > 0 ? ways : ["story"], does: f.yours ? `${f.does} Left to you: ${f.yours}` : f.does };
 }
 
 /** The subclass the rule book prints for a class. A class takes it at level 3. */
@@ -630,6 +647,10 @@ export interface ClassState {
   picks?: Readonly<Record<string, readonly string[] | undefined>>;
   /** The species of the rule book whose traits count for them, as its table names it: "orc". Left out for none. */
   species?: string;
+  /** What they chose of what that species offers. */
+  born?: Born;
+  /** The subclass their world made for itself, when they took one in place of the book's. */
+  own?: OwnSubclass;
   /** The Heavy armor they wear, by its name (src/shared/rulebook-armor.ts). Left out for none, or for a sheet that does not say what is worn. */
   heavy?: string;
 }
@@ -648,10 +669,24 @@ export function kinOf(c: { species: string | null; kin?: string }): string | und
 export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "proficiency" | "worn">): ClassState | null {
   const c = sheet.character;
   if (!c || !classKeyOf(c.cls)) return null;
-  const picks = c.choices?.picks ?? (c.masteries ? { masteries: c.masteries } : {});
+  const picks: Record<string, readonly string[] | undefined> = { ...(c.choices?.picks ?? (c.masteries ? { masteries: c.masteries } : {})) };
+  // What a subclass of their world lets them choose stands beside the class's own choices under names that cannot be theirs.
+  if (c.own) for (const [id, list] of Object.entries(c.path?.picks ?? {})) picks[`${OWN}${id}`] = list;
   const species = kinOf(c);
   const heavy = hindersOf(sheet).heavy;
-  return { cls: c.cls, level: c.level, sub: c.choices?.subclass === true, scores: sheet.scores, proficiency: sheet.proficiency, metamagic: picks.metamagic ?? [], picks, ...(species ? { species } : {}), ...(heavy ? { heavy } : {}) };
+  return {
+    cls: c.cls,
+    level: c.level,
+    sub: c.choices?.subclass === true && !c.own,
+    scores: sheet.scores,
+    proficiency: sheet.proficiency,
+    metamagic: picks.metamagic ?? [],
+    picks,
+    ...(species ? { species } : {}),
+    ...(c.born ? { born: c.born } : {}),
+    ...(c.own ? { own: c.own } : {}),
+    ...(heavy ? { heavy } : {}),
+  };
 }
 
 /**
@@ -677,8 +712,9 @@ const hasSub = (s: ClassState): boolean => s.sub && s.level >= SUBCLASS_LEVEL;
  * of it back; "long" only a Long Rest does; "one-short" a Short Rest brings
  * one back and a Long Rest all ("You regain one expended use when you finish
  * a Short Rest, and you regain all expended uses when you finish a Long Rest").
+ * "state" is for a subclass of the world's own: all of it when `with` begins.
  */
-export type Back = "short" | "long" | "one-short";
+export type Back = "short" | "long" | "one-short" | "state";
 
 export interface Resource {
   id: string;
@@ -687,16 +723,21 @@ export interface Resource {
   feature: string;
   max: number;
   /** Counted in uses, or in points that are spent several at a time. */
-  unit: "use" | "point";
+  unit: "use" | "point" | "die";
   back: Back;
+  /** What brings it back when it begins, for "state": "rage". */
+  with?: string;
   /** Only kept count of, never run out of: how often Relentless Rage was used since a rest. The screen does not list it. */
   tally?: true;
+  /** There is none of it until something fills it, and a Long Rest empties it: a ward. */
+  empty?: true;
 }
 
 export const BACK_WORDS: Readonly<Record<Back, string>> = {
   short: "All back with a Short or a Long Rest.",
   long: "All back with a Long Rest.",
   "one-short": "One back with a Short Rest, all with a Long Rest.",
+  state: "All back the next time that begins, and with a Long Rest.",
 };
 
 /** What an Orc's Relentless Endurance is counted as. Nothing presses it: a blow that would bring them to 0 Hit Points spends it. */
@@ -713,6 +754,11 @@ export const ENDURE = "relentless-endurance";
  * Flight, both from character level 5: "Once you use this trait, you can't
  * use it again until you finish a Long Rest."
  */
+/** What a Goliath's Giant Ancestry is counted as, whichever gift it is. */
+export const GIANT = "giant-ancestry";
+/** What a Human regains with each Long Rest, and spends to roll a die again. */
+export const INSPIRATION = "heroic-inspiration";
+
 function speciesResources(s: ClassState, L: number): Resource[] {
   const one = (id: string, name: string, max: number, back: Back): Resource => ({ id, name, feature: name, max, unit: "use", back });
   switch (s.species) {
@@ -720,10 +766,18 @@ function speciesResources(s: ClassState, L: number): Resource[] {
       return [one("adrenaline-rush", "Adrenaline Rush", s.proficiency, "short"), one(ENDURE, "Relentless Endurance", 1, "long")];
     case "dwarf":
       return [one("stonecunning", "Stonecunning", s.proficiency, "long")];
-    case "goliath":
-      return L >= 5 ? [one("large-form", "Large Form", 1, "long")] : [];
+    case "goliath": {
+      const gift = giftOf(s.born?.gift);
+      return [...(gift ? [one(GIANT, gift.name, s.proficiency, "long")] : []), ...(L >= 5 ? [one("large-form", "Large Form", 1, "long")] : [])];
+    }
     case "dragonborn":
-      return L >= 5 ? [one("draconic-flight", "Draconic Flight", 1, "long")] : [];
+      return [...(dragonOf(s.born?.ancestry) ? [one("breath-weapon", "Breath Weapon", s.proficiency, "long")] : []), ...(L >= 5 ? [one("draconic-flight", "Draconic Flight", 1, "long")] : [])];
+    case "gnome":
+      // "You can have three such devices in existence at a time, and each falls apart 8 hours after its creation": no longer than a Long Rest.
+      return s.born?.lineage === "rock" ? [one("clockwork", "Clockwork devices", 3, "long")] : [];
+    case "human":
+      // "You gain Heroic Inspiration whenever you finish a Long Rest."
+      return [one(INSPIRATION, "Heroic Inspiration", 1, "long")];
     default:
       return [];
   }
@@ -812,13 +866,13 @@ export function resourcesOf(s: ClassState): Resource[] {
     default:
       break;
   }
-  out.push(...speciesResources(s, L));
+  out.push(...ownResources(s), ...speciesResources(s, L));
   return out;
 }
 
 /** "2 uses", "1 use", "15 points". */
 export function countWords(r: Pick<Resource, "unit">, count: number): string {
-  return `${count} ${r.unit}${count === 1 ? "" : "s"}`;
+  return r.unit === "die" ? `${count} ${count === 1 ? "die" : "dice"}` : `${count} ${r.unit}${count === 1 ? "" : "s"}`;
 }
 
 // ---- what lasts for a while ------------------------------------------------------------------
@@ -889,6 +943,14 @@ export interface UseRoll {
   results?: { book: BookEvent; stood: Stood; held?: Held }[];
   /** What it did to the hit it answered, which the attack made again carries out. */
   answer?: Pick<HitAnswer, "halve" | "less" | "off">;
+  /** It answered the last blow they took: one Reaction for one blow. */
+  answered?: true;
+  /** Whose blow it answered, when it was somebody else's. */
+  answeredFor?: number;
+  /** It rolled the free die a subclass gives once a turn. */
+  spared?: true;
+  /** Its number is one of the dice another use kept: which use, and the number. `all`: the others are gone with it. */
+  drew?: { from: string; n: number; all?: true };
   /** The numbers and what is left to do, for the player's screen only. */
   notes: string[];
 }
@@ -899,6 +961,8 @@ export type UseEvent =
   | { type: "rest"; personId: number; kind: "short" | "long" }
   /** They can no longer act: dropped to 0 Hit Points, or under a condition that leaves them Incapacitated. `unconscious`: it is that one, or 0 Hit Points, which gives it. */
   | { type: "out"; personId: number; unconscious: boolean }
+  /** They threw a d20 for an attack roll, a check or a saving throw. */
+  | { type: "rolled"; personId: number }
   | { type: "scene" }
   | { type: "fight-end" };
 
@@ -912,12 +976,17 @@ export interface UseState {
 }
 
 /** Reads what one person has spent and switched on back from everything that happened in the story. */
-export function usesOf(events: readonly UseEvent[], personId: number, resources: readonly Resource[]): UseState {
-  const spent: Record<string, number> = {};
+export function usesOf(events: readonly UseEvent[], personId: number, resources: readonly Resource[], own: ReturnType<typeof ownStates> = {}): UseState {
+  const spent: Record<string, number> = Object.fromEntries(resources.filter((r) => r.empty).map((r) => [r.id, r.max]));
   let on: string[] = [];
   let fell = false;
-  const ending = (what: "fight" | "scene" | "short" | "long"): void => {
-    on = on.filter((id) => !STATES[id]?.ends.includes(what));
+  const ending = (what: "fight" | "scene" | "short" | "long" | "roll"): void => {
+    on = on.filter((id) => !((STATES[id] ?? own[id])?.ends as readonly string[] | undefined)?.includes(what));
+    together();
+  };
+  /** What lasts only as long as something else does. */
+  const together = (): void => {
+    on = on.filter((id) => !own[id]?.with || on.includes(own[id].with));
   };
   for (const e of events) {
     if (e.type === "scene") {
@@ -925,24 +994,32 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
       fell = false;
     } else if (e.type === "fight-end") ending("fight");
     else if (e.personId !== personId) continue;
+    else if (e.type === "rolled") ending("roll");
     else if (e.type === "out") {
       // Persistent Rage, from level 15: "Your Rage ends early if you have the Unconscious condition (not just the Incapacitated condition)".
       const rageHolds = !e.unconscious && resources.some((r) => r.id === "persistent-rage");
       fell ||= on.includes("rage") && !rageHolds;
-      on = on.filter((id) => !STATES[id]?.out || (id === "rage" && rageHolds));
+      on = on.filter((id) => !(STATES[id] ?? own[id])?.out || (id === "rage" && rageHolds));
+      together();
     } else if (e.type === "rest") {
       fell = false;
       ending(e.kind);
       for (const r of resources) {
         const now = spent[r.id] ?? 0;
-        if (e.kind === "long" || r.back === "short") spent[r.id] = 0;
+        if (r.empty) spent[r.id] = e.kind === "long" ? r.max : now;
+        else if (e.kind === "long" || r.back === "short") spent[r.id] = 0;
         else if (r.back === "one-short") spent[r.id] = Math.max(0, now - 1);
       }
     } else {
       fell = false;
       for (const s of e.spent) spent[s.id] = Math.max(0, (spent[s.id] ?? 0) + s.by);
       if (e.off) on = on.filter((id) => id !== e.off);
-      if (e.on && !on.includes(e.on)) on = [...on, e.on];
+      if (e.on && !on.includes(e.on)) {
+        const group = own[e.on]?.group;
+        on = [...on.filter((id) => group === undefined || own[id]?.group !== group), e.on];
+        for (const r of resources) if (r.back === "state" && r.with === e.on) spent[r.id] = 0;
+      }
+      together();
     }
   }
   return { spent, on, ...(fell ? { fell: true as const } : {}) };
@@ -958,7 +1035,7 @@ export function backWords(resources: readonly Resource[], state: UseState, kind:
   const out: string[] = [];
   for (const r of resources) {
     const spent = state.spent[r.id] ?? 0;
-    if (spent <= 0 || r.tally) continue;
+    if (spent <= 0 || r.tally || r.empty) continue;
     const back = kind === "long" || r.back === "short" ? spent : r.back === "one-short" ? 1 : 0;
     if (back > 0) out.push(`${r.name}: ${back >= spent ? "all" : countWords(r, back)} back`);
   }
@@ -976,8 +1053,14 @@ export interface UsePerson {
   /** Dead, or down at 0 Hit Points. */
   down: boolean;
   dead: boolean;
+  /** What has just hurt them, when it is still the last thing that happened to them: how it came. */
+  blow?: { how?: "melee" | "ranged"; taken?: number };
+  /** What damage does less, nothing or twice as much to them, for a feature that reads it. */
+  defences?: { resist: readonly DamageType[]; immune: readonly DamageType[]; vulnerable: readonly DamageType[] };
   /** The book's conditions they have, by key: what a card says and what a line of the fight left on them. */
   conditions?: readonly string[];
+  /** The last roll of theirs was an ability check that failed, as `failed` of UseNow has it. */
+  failed?: { short: number; what: string };
 }
 
 /** How things stand when a feature is about to be used. */
@@ -993,12 +1076,24 @@ export interface UseNow {
   people: readonly UsePerson[];
   /** The damage of the last thing that hurt them, when nothing has happened to their Hit Points since. */
   lastHit: number;
+  /** That blow, when it is still the last thing that happened to them and the story has not moved on: who dealt it, and what it was taken for. */
+  blow?: { by: number | null; byName: string; how?: "melee" | "ranged"; taken?: number; kind?: string };
+  /** The free die a subclass of their world gives once a turn has been had. */
+  spared?: boolean;
+  /** What of a subclass of the world's own they used since this turn began. */
+  used?: readonly string[];
+  /** What they have done to others that still lasts. */
+  did?: readonly { personId: number; what: string }[];
+  /** The spells they have cast since this turn began. */
+  casts?: readonly { spell: string; school: string; slot: boolean; level?: number; action?: boolean }[];
+  /** The dice a use of the subclass kept since a Long Rest that nothing has drawn yet, by its id. */
+  kept?: Readonly<Record<string, readonly number[]>>;
   /** The last roll of theirs was an ability check that failed with a die thrown: how far short of its DC it fell, and what it was, as "the Strength (Athletics) check". */
   failed?: { short: number; what: string };
   /** Their Rage ended with the blow that brought them down, and they have done nothing since. */
   fell?: boolean;
   /** Set while they are in a fight: whether they have moved this turn, whether they are behind enough to hide, and what they have done since the turn that is on began. */
-  fight?: { moved: boolean; covered: boolean; done?: TurnDone };
+  fight?: { moved: boolean; covered: boolean; mine: boolean; done?: TurnDone };
   /** The app holds the hit this answers, and makes the attack again with the answer in it (src/shared/rulebook-answers.ts): nothing is typed in and nothing is given back here. */
   answering?: true;
 }
@@ -1006,7 +1101,7 @@ export interface UseNow {
 /** What the form of a use asks for. */
 export type Ask =
   // `first` is who the app already knows it is about (the one just hit, in a fight): the form starts on them.
-  | { kind: "target"; label: string; self: boolean; others: boolean; first?: number }
+  | { kind: "target"; label: string; self: boolean; others: boolean; /** Nobody but these. */ only?: number[]; first?: number }
   | { kind: "targets"; label: string }
   | { kind: "amount"; label: string; min: number; max: number; start: number }
   | { kind: "share"; label: string; total: number }
@@ -1056,11 +1151,16 @@ export interface SaveAsk {
   against?: readonly string[];
   /** It is a check with this skill, and no saving throw: Hide is a Dexterity (Stealth) check. */
   skill?: SkillId;
+  /** What a failure leaves on them until a turn comes round. */
+  gives?: Given[];
+  /** Who is somewhere else after a failure. */
+  away?: Apart[];
   /** What a failure, and a success, leaves on them while a fight is on. The app keeps it and ends it (src/shared/rulebook-lasting.ts). */
   leaves?: { fail?: readonly Leaves[]; pass?: readonly Leaves[] };
 }
 
-export type UseEffect = { type: "heal" | "temp" | "back"; target: number; amount: number } | { type: "harm"; target: number; amount: number; kind: DamageType | "" };
+/** "turn": the last blow is another one now. A miss, held against more Armor Class, rolled with Disadvantage, or half of it. */
+export type UseEffect = { type: "turn"; target: number; amount: number; how: "miss" | "armor" | "again" | "half" } | { type: "heal" | "temp" | "back" | "less" | "stand"; target: number; amount: number } | { type: "harm"; target: number; amount: number; /** Resistance does nothing against it. */ pierces?: true; kind: DamageType | "" };
 
 /** What using something comes to, before the server gives it to the story. */
 export interface UseOutcome {
@@ -1077,9 +1177,27 @@ export interface UseOutcome {
   plus?: number;
   total?: number;
   what?: string;
-  /** What it does to Hit Points. "back" gives back what a hit took, and is told as a hit that did less; "harm" is damage with no roll to avoid it. */
+  /** What it does to Hit Points. "back" gives back what a hit took, and is told as a hit that did less; "less" takes that much off the last blow and works out anew how it left them, on their feet or not; "harm" is damage with no roll to avoid it. */
   effects: UseEffect[];
   saves: SaveAsk[];
+  /** What it leaves on anyone until a turn comes round. */
+  given?: Given[];
+  /** What becomes of whoever dealt the blow it answers: a saving throw first, when there is one. `guards`: their success keeps the blow as it was. `back`: they take what the blow still does. */
+  foe?: { target: number; save?: SaveAsk; guards?: true; back?: DamageType };
+  /** It answered the last blow they took, and nothing else does. */
+  answered?: true;
+  /** Whose blow it answered, when it was somebody else's. */
+  answeredFor?: number;
+  /** Who is somewhere else after it. */
+  away?: Apart[];
+  /** The free die of the turn was the one rolled. */
+  spared?: true;
+  /** It drew one of the dice another use kept. */
+  drew?: { from: string; n: number; all?: true };
+  /** What it does to the turn besides what it costs. */
+  turn?: { dash?: true; feet?: number; gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean } };
+  /** Somebody else makes one attack at once, with these dice on its damage. */
+  orders?: { ally: number; target: number; dice: { count: number; sides: number; plus: number }; source: string };
   /** What it leaves on someone with no roll to avoid it, while a fight is on. */
   gives?: { target: number; leaves: readonly Leaves[] }[];
   /** The conditions it takes off someone: what a line of the fight left, and a card that says the same. */
@@ -1094,7 +1212,7 @@ export interface UseOutcome {
 type Run = { s: ClassState; now: UseNow; input: UseInput; roll: (sides: number) => number; L: number };
 type Ran = Partial<Omit<UseOutcome, "action" | "name" | "says">> & { line: string };
 
-interface ActionDef {
+export interface ActionDef {
   id: string;
   name: string;
   feature: string;
@@ -1105,7 +1223,7 @@ interface ActionDef {
   asks?: (s: ClassState, now: UseNow, L: number) => Ask[];
   /** Why it cannot be used now, beyond what it costs. */
   blocked?: (s: ClassState, now: UseNow, L: number) => string;
-  /** It is used at 0 Hit Points: Relentless Rage. Everything else needs them on their feet. */
+  /** It is used at 0 Hit Points: Relentless Rage, and Stone's Endurance against the blow that brought them there. Everything else needs them on their feet. */
   down?: true;
   run: (r: Run) => Ran | { problem: string };
 }
@@ -1154,6 +1272,13 @@ const quickMove = (now: UseNow, choice: string | undefined): Ran | { problem: st
 const is = (key: ClassKey, from = 1) => (s: ClassState, L: number): boolean => classKeyOf(s.cls) === key && L >= from;
 /** Of a species of the rule book, or of one a world made that plays as it. The level is the character's. */
 const kin = (species: string, from = 1) => (s: ClassState, L: number): boolean => s.species === species && L >= from;
+/** A Goliath with one giant's gift. */
+const gift = (id: GiantGift) => (s: ClassState): boolean => s.species === "goliath" && s.born?.gift === id;
+const rockGnome = (s: ClassState): boolean => s.species === "gnome" && s.born?.lineage === "rock";
+/** dragonborn, Breath Weapon: "1d10 ... This damage increases by 1d10 when you reach character levels 5 (2d10), 11 (3d10), and 17 (4d10)." */
+const breathDice = (level: number): number => (level >= 17 ? 4 : level >= 11 ? 3 : level >= 5 ? 2 : 1);
+/** What a dragon's breath is, by its damage type, for the narrator. */
+const BREATH: Readonly<Partial<Record<DamageType | "", string>>> = { Acid: "a spray of acid", Lightning: "crackling lightning", Fire: "a roar of fire", Poison: "a cloud of poison", Cold: "a freezing blast" };
 const subOf = (key: ClassKey, from = SUBCLASS_LEVEL) => (s: ClassState, L: number): boolean => classKeyOf(s.cls) === key && hasSub(s) && L >= from;
 
 /** A reaction that takes some of a hit back: Deflect Attacks, Slow Fall, Uncanny Dodge. */
@@ -1183,8 +1308,8 @@ export const markDie = (level: number): number => (level >= 20 ? 10 : 6);
 export const RESIST = "resist:";
 
 /** What the screen calls something that is switched on. */
-export function stateName(id: string): string {
-  return STATES[id]?.name ?? (id.startsWith(RESIST) ? `Resistance to ${id.slice(RESIST.length)} damage` : id);
+export function stateName(id: string, own: ReturnType<typeof ownStates> = {}): string {
+  return (STATES[id] ?? own[id])?.name ?? (id.startsWith(RESIST) ? `Resistance to ${id.slice(RESIST.length)} damage` : id);
 }
 
 // Arcane Recovery and Natural Recovery: "The spell slots can have a combined level equal to no more than half your
@@ -1208,17 +1333,17 @@ function recoveryRun(now: UseNow, input: UseInput, L: number, name: string, cls:
 }
 
 // A saving throw of their own made again: a Fighter's Indomitable and a Monk's Disciplined Survivor.
-const rerollAsks = (): Ask[] => [
+export const rerollAsks = (): Ask[] => [
   { kind: "choice", label: "The saving throw that failed", options: ABILITIES.map((a) => ({ id: a, name: ABILITY_NAME[a] })) },
   { kind: "amount", label: "Its DC", min: 1, max: 40, start: 10 },
 ];
-const rerollOf = (input: UseInput): { ability: Ability; dc: number } | null => {
+export const rerollOf = (input: UseInput): { ability: Ability; dc: number } | null => {
   const ability = ABILITIES.find((a) => a === input.choice);
   const dc = input.amount ?? 0;
   return ability && dc >= 1 && dc <= 40 ? { ability, dc } : null;
 };
 const REROLL_PROBLEM = "Say which saving throw failed, and its DC: a number from 1 to 40.";
-const AFTER_REROLL = "If it holds now, what the failure did is yours to undo: give damage back under Hit Points, or take a card off.";
+export const AFTER_REROLL = "If it holds now, what the failure did is yours to undo: give damage back under Hit Points, or take a card off.";
 
 /**
  * The Cunning Strike effects that ask a saving throw of the target
@@ -2714,6 +2839,129 @@ const ACTIONS: readonly ActionDef[] = [
   },
   // ---- what a species gives (character-origins/character-species/species-descriptions)
   {
+    // Nothing of a choice that was not made is guessed at: it is said where it would be used.
+    id: "born-choice",
+    name: "What their species lets them choose",
+    feature: "Species",
+    has: (s) => bornMissing(s.species, s.born) !== "",
+    says: (s) => `${bornMissing(s.species, s.born)}: it is not chosen yet, so none of what it gives is theirs.`,
+    blocked: (s) => `${bornMissing(s.species, s.born)} is not chosen yet. It is on their sheet, which opens from their own page under People.`,
+    run: () => ({ problem: "It is chosen on their sheet." }),
+  },
+  {
+    id: "clouds-jaunt",
+    name: "Cloud's Jaunt",
+    feature: "Giant Ancestry",
+    has: gift("cloud"),
+    cost: { id: GIANT, by: 1 },
+    says: () => "A Bonus Action: they teleport up to 30 feet to an empty space they can see. It takes none of their movement, and nobody gets an Opportunity Attack for it.",
+    run: ({ now }) => ({ line: `${now.who} vanishes, and stands somewhere else they could see, no more than 30 feet away.` }),
+  },
+  {
+    id: "stones-endurance",
+    name: "Stone's Endurance",
+    feature: "Giant Ancestry",
+    has: gift("stone"),
+    cost: { id: GIANT, by: 1 },
+    says: (s) => `A Reaction to the damage they just took: 1d12 ${signed(mod(s, "con"))} of it does not reach them. If it had brought them down, it may leave them standing.`,
+    blocked: (_s, now) => (now.blow && now.lastHit > 0 ? "" : "It answers damage at once, and nothing has just hurt them."),
+    down: true,
+    run: ({ s, now, roll }) => {
+      const d = roll(12);
+      const plus = mod(s, "con");
+      const off = Math.min(now.lastHit, Math.max(0, d + plus));
+      return {
+        dice: [d],
+        sides: 12,
+        plus,
+        total: d + plus,
+        effects: off > 0 ? [{ type: "less", target: now.personId, amount: off }] : [],
+        line: `${now.who} takes the blow like stone${off >= now.lastHit ? ", and it does them no harm at all" : ", and it does less harm than it seemed"}.`,
+        notes: [diceWords([d], 12, plus), `The damage was ${now.lastHit}, and is ${now.lastHit - off}.`],
+      };
+    },
+  },
+  {
+    id: "storms-thunder",
+    name: "Storm's Thunder",
+    feature: "Giant Ancestry",
+    has: gift("storm"),
+    cost: { id: GIANT, by: 1 },
+    says: () => "A Reaction to damage from someone within 60 feet: 1d8 Thunder damage to whoever did it.",
+    asks: (_s, now) => (now.blow && now.blow.by === null ? [{ kind: "target", label: "Who hurt them", self: false, others: true }] : []),
+    blocked: (_s, now) => (!now.blow || now.lastHit <= 0 ? "It answers damage at once, and nothing has just hurt them." : now.blow.by === now.personId ? "They hurt themself." : ""),
+    run: ({ now, input, roll }) => {
+      const p = personOf(now, now.blow?.by ?? input.target);
+      if (!p || p.personId === now.personId || p.dead) return { problem: "Say who hurt them: someone else in the scene, and alive." };
+      const d = roll(8);
+      return { dice: [d], sides: 8, total: d, effects: [{ type: "harm", target: p.personId, amount: d, kind: "Thunder" }], line: `Thunder answers for ${now.who}, and rolls over ${p.name}.`, notes: [`Thunder damage, ${diceWords([d], 8)}.`] };
+    },
+  },
+  {
+    id: "breath-weapon",
+    name: "Breath Weapon",
+    feature: "Breath Weapon",
+    has: (s) => s.species === "dragonborn" && dragonOf(s.born?.ancestry) !== undefined,
+    cost: { id: "breath-weapon", by: 1 },
+    says: (s, L) => `One attack of the Attack action: ${breathDice(L)}d10 ${dragonOf(s.born?.ancestry)?.kind} damage to everyone in a 15-foot Cone, or in a Line 30 feet long and 5 feet wide. A Dexterity saving throw against DC ${saveDc(s, "con")} takes half.`,
+    asks: () => [
+      { kind: "choice", label: "Its shape", options: [{ id: "cone", name: "A 15-foot Cone" }, { id: "line", name: "A Line, 30 feet long and 5 feet wide" }] },
+      { kind: "targets", label: "Who is in it" },
+    ],
+    run: ({ s, now, input, roll, L }) => {
+      const kind = dragonOf(s.born?.ancestry)?.kind ?? "";
+      const caught = othersOf(now, input.targets);
+      if (caught.length === 0) return { problem: "Say who is in it: someone else in the scene, and alive." };
+      const dice = rollMany(roll, breathDice(L), 10);
+      const line = input.choice === "line";
+      return {
+        dice,
+        sides: 10,
+        total: sumOf(dice),
+        saves: caught.map((p) => ({ target: p.personId, ability: "dex" as const, dc: saveDc(s, "con"), fail: "is caught in the full force of it", pass: "is out of the worst of it", damage: { amount: sumOf(dice), kind, onPass: "half" as const } })),
+        line: `${now.who} breathes out ${BREATH[kind] ?? "a dragon's breath"} in ${line ? "a line 30 feet long" : "a cone 15 feet long"}.`,
+        notes: [`${kind} damage, ${diceWords(dice, 10)}.`],
+      };
+    },
+  },
+  {
+    id: "clockwork-make",
+    name: "Make a clockwork device",
+    feature: "Gnomish Lineage",
+    has: rockGnome,
+    cost: { id: "clockwork", by: 1 },
+    says: () => "Ten minutes, casting Prestidigitation: a Tiny clockwork toy, fire starter or music box, with Armor Class 5 and 1 Hit Point. It does one effect of Prestidigitation when it is set going, and falls apart after 8 hours. Three at a time at most.",
+    asks: () => [{ kind: "text", label: "What it is, and which effect it does" }],
+    blocked: (_s, now) => (now.fight ? "It takes ten minutes, and a turn is six seconds." : ""),
+    run: ({ now, input }) => {
+      const what = (input.text ?? "").trim();
+      if (!what) return { problem: "Say what the device is, and which effect of Prestidigitation it does." };
+      return { what, line: `Over ten minutes ${now.who} puts together a tiny clockwork device: ${what}. It will hold together for eight hours.` };
+    },
+  },
+  {
+    id: "clockwork-start",
+    name: "Set a device going",
+    feature: "Gnomish Lineage",
+    has: rockGnome,
+    says: () => "A Bonus Action, by touch, for them or anyone else: a device of theirs does its effect.",
+    asks: () => [{ kind: "text", label: "Which device" }],
+    blocked: (_s, now) => ((now.left.clockwork ?? 3) >= 3 ? "They have no device." : ""),
+    run: ({ now, input }) => {
+      const what = (input.text ?? "").trim();
+      return what ? { what, line: `${now.who} touches a tiny clockwork device and sets it going: ${what}.` } : { problem: "Say which device." };
+    },
+  },
+  {
+    id: "clockwork-dismantle",
+    name: "Take a device apart",
+    feature: "Gnomish Lineage",
+    has: rockGnome,
+    says: () => "An action, Utilize, by touch: a device of theirs is taken apart, and another can be made in its place.",
+    blocked: (_s, now) => ((now.left.clockwork ?? 3) >= 3 ? "They have no device." : ""),
+    run: ({ now }) => ({ spent: [{ id: "clockwork", by: -1 }], line: `${now.who} takes one of their tiny clockwork devices apart.` }),
+  },
+  {
     id: "adrenaline-rush",
     name: "Adrenaline Rush",
     feature: "Adrenaline Rush",
@@ -2807,25 +3055,25 @@ const costWords = (resources: readonly Resource[], cost: { id: string; by: numbe
   if (!cost) return "";
   const r = resources.find((x) => x.id === cost.id);
   if (!r) return "";
-  return r.unit === "point" ? `${cost.by} of their ${r.name}` : `${cost.by === 1 ? "1 use" : `${cost.by} uses`} of ${r.name}`;
+  return r.unit !== "use" ? `${cost.by} of their ${r.name}` : `${cost.by === 1 ? "1 use" : `${cost.by} uses`} of ${r.name}`;
 };
 
 /** Everything a character can use now, with why not where they cannot. */
 export function actionsOf(s: ClassState, now: UseNow): ActionView[] {
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
   const resources = resourcesOf(s);
-  return ACTIONS.filter((a) => a.has(s, L)).map((a) => {
+  return [...ACTIONS.filter((a) => a.has(s, L)), ...ownActions(s, now)].map((a) => {
     const short = a.cost && (now.left[a.cost.id] ?? 0) < a.cost.by;
     const r = a.cost ? resources.find((x) => x.id === a.cost?.id) : undefined;
-    const why = short && r ? `${r.unit === "point" ? `Not enough ${r.name}` : `No use of ${r.name}`} left. ${BACK_WORDS[r.back]}` : (a.blocked?.(s, now, L) ?? "");
+    const why = short && r ? `${r.unit !== "use" ? `Not enough ${r.name}` : `No use of ${r.name}`} left. ${BACK_WORDS[r.back]}` : (a.blocked?.(s, now, L) ?? "");
     return { id: a.id, name: a.name, feature: a.feature, says: a.says(s, L), costs: costWords(resources, a.cost), asks: a.asks?.(s, now, L) ?? [], why };
   });
 }
 
 /** Uses one. Nothing is changed here: what comes back is for the server to give to the story. */
-export function useAction(s: ClassState, now: UseNow, id: string, input: UseInput, roll: (sides: number) => number): UseOutcome | { problem: string } {
+export function useAction(s: ClassState, now: UseNow, id: string, input: UseInput, roll: (sides: number) => number, /** It happens by itself, because something else began. */ auto = false): UseOutcome | { problem: string } {
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
-  const a = ACTIONS.find((x) => x.id === id && x.has(s, L));
+  const a = ACTIONS.find((x) => x.id === id && x.has(s, L)) ?? ownActions(s, now, auto).find((x) => x.id === id);
   if (!a) return { problem: "That is not something their class and level give them." };
   const view = actionsOf(s, now).find((x) => x.id === id);
   if (view?.why) return { problem: view.why };
@@ -2862,6 +3110,8 @@ export interface UsesView {
   /** `note`: what the screen says beside it, as how a Rage stands this turn. */
   on: { id: string; name: string; note?: string }[];
   actions: ActionView[];
+  /** What of a subclass of the world's own was used since this turn began, by tick: what is once a turn is offered once. */
+  used?: string[];
 }
 
 /** What the screen sends to use something. */

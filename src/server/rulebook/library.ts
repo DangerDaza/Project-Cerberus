@@ -380,7 +380,8 @@ export function srd(): Rulebook {
 }
 
 let spellsByName: Map<string, SpellEntry> | undefined;
-const spellKey = (name: string): string => name.trim().toLowerCase().replace(/[\u2018\u2019]/g, "'");
+/** A spell's name for comparing: no capitals, and one kind of apostrophe. */
+export const spellKey = (name: string): string => name.trim().toLowerCase().replace(/[\u2018\u2019]/g, "'");
 
 /** One of the rule book's spells by its name, however it is capitalised and whichever apostrophe it is typed with. */
 export function spellNamed(name: string): SpellEntry | undefined {

@@ -4653,6 +4653,16 @@ button.fighter[aria-pressed="true"] {
   font-size: var(--size);
   margin-right: 6px;
 }
+/* Heroic Inspiration: a die just thrown, offered again. */
+.inspire {
+  display: grid;
+  gap: 6px;
+  margin-block: 8px;
+}
+.inspire .row {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
 .fight-moves {
   display: flex;
   flex-wrap: wrap;
