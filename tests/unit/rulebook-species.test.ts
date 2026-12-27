@@ -360,7 +360,7 @@ describe("a species in a story", () => {
     expect(heldSheet(plainSheet(), () => [], true)).toEqual(plainSheet());
     // A feature of a fight is not put on a sheet of a world played Light.
     const barbarian: Sheet = { ...plainSheet(), character: { cls: "class:barbarian", level: 7, background: null, species: null, choices: null } };
-    expect(heldSheet(barbarian, () => [], true).features).toEqual(["danger-sense", "feral-instinct"]);
+    expect(heldSheet(barbarian, () => [], true).features).toEqual(["danger-sense", "primal-knowledge", "feral-instinct"]);
     expect(heldSheet(barbarian, () => [], false).features).toEqual(["danger-sense"]);
   });
 

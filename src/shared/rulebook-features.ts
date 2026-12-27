@@ -55,6 +55,15 @@ export const FEATURES = [
     does: "Advantage on Dexterity saving throws, unless Incapacitated.",
   },
   {
+    id: "primal-knowledge",
+    name: "Primal Knowledge",
+    from: "Barbarian, level 3",
+    cls: { id: "barbarian", level: 3 },
+    section: "classes/barbarian/barbarian-class-features/level-3-primal-knowledge",
+    does: "While their Rage is on, an Acrobatics, Intimidation, Perception, Stealth or Survival check is made with Strength when that gives the better chance.",
+    full: true,
+  },
+  {
     id: "feral-instinct",
     name: "Feral Instinct",
     from: "Barbarian, level 7",

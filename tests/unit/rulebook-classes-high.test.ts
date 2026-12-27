@@ -222,7 +222,9 @@ describe("levels 6 to 20: using a feature", () => {
     expect(text).toContain("Each time you use this feature after the first, the DC increases by 5. When you finish a Short or Long Rest, the DC resets to 10.");
     const s = who("barbarian", 11);
     const downed = people.map((p) => (p.personId === 1 ? { ...p, hp: 0, down: true } : p));
-    expect(refused(s, "relentless-rage", {}, nowFor(s, { people: downed }))).toBe("They are not raging.");
+    expect(refused(s, "relentless-rage", {}, nowFor(s, { people: downed }))).toBe("They were not raging when they went down.");
+    // The blow that brought them down ended the Rage: that is the moment the book means by "while your Rage is active".
+    expect(used(s, "relentless-rage", {}, nowFor(s, { fell: true, people: downed })).saves).toHaveLength(1);
     expect(refused(s, "relentless-rage", {}, nowFor(s, { on: ["rage"] }))).toBe("They are not at 0 Hit Points.");
     const first = used(s, "relentless-rage", {}, nowFor(s, { on: ["rage"], people: downed }));
     expect(first.spent).toEqual([{ id: "relentless-rage", by: 1 }]);

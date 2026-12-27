@@ -12,6 +12,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { DAMAGE_TYPES, endures, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
 import { lastingAmount } from "../../shared/rulebook-lasting.ts";
+import { INCAPACITATING } from "../../shared/rulebook-play.ts";
 import { sheetOf } from "./light.ts";
 import { lastingNow } from "./stance.ts";
 
@@ -26,12 +27,22 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
     if (m.kind !== "dice") continue;
     const d = parseJson<DiceRoll>(m.data);
     if (!d) continue;
-    if (d.use) events.push({ type: "use", personId: d.use.personId, spent: d.use.spent, ...(d.use.on ? { on: d.use.on } : {}), ...(d.use.off ? { off: d.use.off } : {}) });
+    if (d.use) {
+      // classes/barbarian/barbarian-class-features/level-11-relentless-rage: "your Hit Points instead change to a number
+      // equal to twice your Barbarian level". They never lay at 0, so the Rage the blow would have ended is still on.
+      const stoodUp = d.use.action === "relentless-rage" && d.use.saves?.[0]?.success === true;
+      const on = d.use.on ?? (stoodUp ? "rage" : undefined);
+      events.push({ type: "use", personId: d.use.personId, spent: d.use.spent, ...(on ? { on } : {}), ...(d.use.off ? { off: d.use.off } : {}) });
+    }
     // An Orc's Relentless Endurance is spent by the blow it answered, wherever that blow came from.
     const blows: { book?: BookEvent; stood?: Stood }[] = [d, ...(d.cast?.results ?? []), ...(d.rest?.results ?? []), ...(d.use?.results ?? [])];
     for (const b of blows) {
       if (b.book?.type === "damage" && b.stood && endures(b.stood.before, b.book)) events.push({ type: "use", personId: b.book.personId, spent: [{ id: ENDURE, by: 1 }] });
+      // Down at 0 Hit Points is Unconscious, and so Incapacitated: a Rage, a Beast's shape and the like end with it.
+      if (b.book && b.stood && b.stood.before.state === "up" && b.stood.after.state !== "up") events.push({ type: "out", personId: b.book.personId, unconscious: true });
     }
+    // The same of a condition a line of the fight left on someone that keeps them from acting.
+    for (const g of d.gives ?? []) if (INCAPACITATING.has(g.what)) events.push({ type: "out", personId: g.personId, unconscious: g.what === "unconscious" });
     if (d.rest) for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind });
     if (d.fight && (d.fight.type === "end" || (d.fight.type === "leave" && d.fight.over))) events.push({ type: "fight-end" });
   }

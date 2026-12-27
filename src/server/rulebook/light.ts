@@ -38,7 +38,7 @@ import {
   checkName,
   difficultyWords,
   plainSheet,
-  planCheck,
+  planCheckBest,
   readAgainst,
   readCheckTag,
   skillOf,
@@ -425,14 +425,15 @@ export function rollCheck(
 
   const sheet = sheetOf(world, person.id);
   const names = countedConditions(world, storyId, person.id).map((c) => c.name);
-  const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false });
+  // A raging Barbarian's Primal Knowledge makes some checks with Strength when that is the better chance.
+  const { plan, ability } = planCheckBest(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false }, input.dc);
   // The app rolls, never the AI and never the browser.
   const thrown = throwCheck(plan, input.dc, () => bookDice.d20());
   const check: CheckRoll = {
     personId: person.id,
     who: person.name,
     kind: input.kind,
-    ability: input.ability,
+    ability,
     skill: input.skill,
     tool: input.tool ?? "",
     dc: input.dc,

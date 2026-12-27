@@ -89,13 +89,13 @@ const epicBoon = n(19, "Epic Boon", ["yours"], "An Epic Boon feat, or another fe
 const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   barbarian: {
     own: [
-      n(1, "Rage", ["counted", "roll"], "Enter it under Features while playing, and end it there. While it lasts the app halves the Bludgeoning, Piercing and Slashing damage they take, adds Rage Damage to a hit made with Strength, and gives Advantage on Strength checks and saving throws. It ends with the fight, a rest or a new scene. No spells and no Concentration while it lasts: that is yours to keep."),
+      n(1, "Rage", ["counted", "roll"], "Enter it under Features while playing, and end it there. While it lasts the app halves the Bludgeoning, Piercing and Slashing damage they take, adds Rage Damage to a hit made with Strength, and gives Advantage on Strength checks and saving throws. Entering it lets go of a spell they were concentrating on, and no spell is cast while it lasts. In a fight it lasts to the end of their next turn, and each turn in which they attack an enemy or make one roll a saving throw keeps it up for another; a turn with neither takes their Bonus Action for it, and with that spent the Rage ends. It also ends when they are knocked out or cannot act, with the fight, a rest or a new scene."),
       n(1, "Unarmored Defense", ["sheet"], "With no armour, their Armor Class is 10 plus their Dexterity and Constitution modifiers. The steps work it out."),
       mastery("two"),
       n(2, "Danger Sense", ["roll"], "Advantage on Dexterity saving throws, in every roll the app makes for them."),
       n(2, "Reckless Attack", ["roll"], "A tick on the first attack of their turn. In a fight the app then gives Advantage to their attacks made with Strength, and to every attack made against them, until their next turn begins."),
       subclassNote("Barbarian", "Path of the Berserker"),
-      n(3, "Primal Knowledge", ["choice", "yours"], "One more skill from the Barbarian's list, chosen in the steps. While raging, an Acrobatics, Intimidation, Perception, Stealth or Survival check can be made with Strength: choose Strength when you roll it."),
+      n(3, "Primal Knowledge", ["choice", "roll"], "One more skill from the Barbarian's list, chosen in the steps. While raging, an Acrobatics, Intimidation, Perception, Stealth or Survival check is made with Strength whenever that gives the better chance: the app works out both and says which it took."),
       improvement,
       extraAttack,
       n(5, "Fast Movement", ["sheet"], "Their Speed is 10 feet more while they wear no Heavy armor. The steps add it."),
@@ -170,7 +170,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       n(1, "Second Wind", ["counted"], "Under Features: they regain 1d10 plus their Fighter level in Hit Points. Two uses at first; one comes back with a Short Rest, all with a Long Rest."),
       mastery("three"),
       n(2, "Action Surge", ["counted", "yours"], "One more action on their turn: press it under Features, then act again. It comes back with a Short or a Long Rest."),
-      n(2, "Tactical Mind", ["counted"], "After a check that failed, under Features: say how far short it fell, and the app rolls 1d10 for it. A use of Second Wind is spent only if that turns the check into a success."),
+      n(2, "Tactical Mind", ["counted"], "Right after an ability check of theirs fails, under Features: the app knows the check, rolls 1d10 and adds it. A use of Second Wind is spent only if that turns the check into a success."),
       subclassNote("Fighter", "Champion"),
       improvement,
       extraAttack,
@@ -333,9 +333,9 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
       n(7, "Feral Instinct", ["roll"], "Advantage on Initiative rolls, in every Initiative roll the app makes for them."),
       n(7, "Instinctive Pounce", ["yours"], "As they enter a Rage they can move up to half their Speed. Say it in what you write."),
       n(9, "Brutal Strike", ["roll", "yours"], "After a Reckless Attack, one attack made with Strength gives up its Advantage and deals 1d10 more on a hit: a tick on the attack, with Advantage left unticked. Its effect, a Forceful Blow or a Hamstring Blow, is yours to say."),
-      n(11, "Relentless Rage", ["counted"], "Dropped to 0 Hit Points while raging: under Features the app rolls their Constitution saving throw against DC 10, and on a success sets their Hit Points to twice their Barbarian level. The DC is 5 higher each time, until a Short or a Long Rest."),
+      n(11, "Relentless Rage", ["counted"], "Dropped to 0 Hit Points while raging: under Features the app rolls their Constitution saving throw against DC 10, and on a success sets their Hit Points to twice their Barbarian level, with the Rage still on. The DC is 5 higher each time, until a Short or a Long Rest."),
       n(13, "Improved Brutal Strike", ["yours"], "A Staggering Blow and a Sundering Blow join the effects of a Brutal Strike. Which one happens is yours to say."),
-      n(15, "Persistent Rage", ["counted"], "Once before a Long Rest, when Initiative is rolled: under Features every spent use of Rage comes back. A Rage now lasts ten minutes with nothing needed to keep it going; the app ends it with the fight, a rest or a new scene, as before."),
+      n(15, "Persistent Rage", ["counted"], "Once before a Long Rest, when Initiative is rolled: under Features every spent use of Rage comes back. A Rage now lasts ten minutes with nothing needed to keep it going: no turn takes their Bonus Action for it, and of the conditions only being Unconscious ends it. It still ends with the fight, a rest or a new scene."),
       n(17, "Improved Brutal Strike", ["roll", "yours"], "The Brutal Strike tick rolls 2d10, and two different effects go with it. Which two is yours to say."),
       n(18, "Indomitable Might", ["roll"], "A Strength check or Strength saving throw that totals less than their Strength score counts as the score, in every roll the app makes for them."),
       epicBoon,
@@ -817,17 +817,21 @@ export function countWords(r: Pick<Resource, "unit">, count: number): string {
 // ---- what lasts for a while ------------------------------------------------------------------
 
 /** Something a feature switches on, and what ends it besides the player. */
-export const STATES: Readonly<Record<string, { name: string; ends: readonly ("fight" | "scene" | "short" | "long")[] }>> = {
-  rage: { name: "Rage", ends: ["fight", "scene", "short", "long"] },
+export const STATES: Readonly<Record<string, { name: string; ends: readonly ("fight" | "scene" | "short" | "long")[]; /** It also ends when they have the Incapacitated condition, as someone at 0 Hit Points has. */ out?: true }>> = {
+  // classes/barbarian/barbarian-class-features/level-1-rage: "it ends early if you don Heavy armor or have the Incapacitated condition".
+  rage: { name: "Rage", ends: ["fight", "scene", "short", "long"], out: true },
   "innate-sorcery": { name: "Innate Sorcery", ends: ["fight", "scene", "short", "long"] },
   "sacred-weapon": { name: "Sacred Weapon", ends: ["scene", "short", "long"] },
-  "wild-shape": { name: "Wild Shape", ends: ["long"] },
-  "superior-defense": { name: "Superior Defense", ends: ["fight", "scene", "short", "long"] },
+  // classes/druid/druid-class-features/level-2-wild-shape: "or until you use Wild Shape again, have the Incapacitated condition, or die".
+  "wild-shape": { name: "Wild Shape", ends: ["long"], out: true },
+  // classes/monk/monk-class-features/level-18-superior-defense: "for 1 minute or until you have the Incapacitated condition".
+  "superior-defense": { name: "Superior Defense", ends: ["fight", "scene", "short", "long"], out: true },
   "holy-nimbus": { name: "Holy Nimbus", ends: ["scene", "short", "long"] },
   "dragon-wings": { name: "Dragon Wings", ends: ["short", "long"] },
   // A Goliath's Large Form and a Dragonborn's Draconic Flight: "lasts for 10 minutes", "last for 10 minutes".
   "large-form": { name: "Large Form", ends: ["scene", "short", "long"] },
-  "draconic-flight": { name: "Draconic Flight", ends: ["scene", "short", "long"] },
+  // Draconic Flight besides: "or until you retract the wings (no action required) or have the Incapacitated condition".
+  "draconic-flight": { name: "Draconic Flight", ends: ["scene", "short", "long"], out: true },
   // "which last for a number of days equal to your Monk level": nothing but the Monk ends it.
   "quivering-palm": { name: "Quivering Palm's vibrations", ends: [] },
 };
@@ -884,6 +888,8 @@ export interface UseRoll {
 export type UseEvent =
   | { type: "use"; personId: number; spent: readonly { id: string; by: number }[]; on?: string; off?: string }
   | { type: "rest"; personId: number; kind: "short" | "long" }
+  /** They can no longer act: dropped to 0 Hit Points, or under a condition that leaves them Incapacitated. `unconscious`: it is that one, or 0 Hit Points, which gives it. */
+  | { type: "out"; personId: number; unconscious: boolean }
   | { type: "scene" }
   | { type: "fight-end" };
 
@@ -892,20 +898,31 @@ export interface UseState {
   spent: Record<string, number>;
   /** What is switched on now: keys of STATES. */
   on: string[];
+  /** Their Rage ended with the blow that brought them down, and they have done nothing since: what Relentless Rage answers. */
+  fell?: true;
 }
 
 /** Reads what one person has spent and switched on back from everything that happened in the story. */
 export function usesOf(events: readonly UseEvent[], personId: number, resources: readonly Resource[]): UseState {
   const spent: Record<string, number> = {};
   let on: string[] = [];
+  let fell = false;
   const ending = (what: "fight" | "scene" | "short" | "long"): void => {
     on = on.filter((id) => !STATES[id]?.ends.includes(what));
   };
   for (const e of events) {
-    if (e.type === "scene") ending("scene");
-    else if (e.type === "fight-end") ending("fight");
+    if (e.type === "scene") {
+      ending("scene");
+      fell = false;
+    } else if (e.type === "fight-end") ending("fight");
     else if (e.personId !== personId) continue;
-    else if (e.type === "rest") {
+    else if (e.type === "out") {
+      // Persistent Rage, from level 15: "Your Rage ends early if you have the Unconscious condition (not just the Incapacitated condition)".
+      const rageHolds = !e.unconscious && resources.some((r) => r.id === "persistent-rage");
+      fell ||= on.includes("rage") && !rageHolds;
+      on = on.filter((id) => !STATES[id]?.out || (id === "rage" && rageHolds));
+    } else if (e.type === "rest") {
+      fell = false;
       ending(e.kind);
       for (const r of resources) {
         const now = spent[r.id] ?? 0;
@@ -913,12 +930,13 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
         else if (r.back === "one-short") spent[r.id] = Math.max(0, now - 1);
       }
     } else {
+      fell = false;
       for (const s of e.spent) spent[s.id] = Math.max(0, (spent[s.id] ?? 0) + s.by);
       if (e.off) on = on.filter((id) => id !== e.off);
       if (e.on && !on.includes(e.on)) on = [...on, e.on];
     }
   }
-  return { spent, on };
+  return { spent, on, ...(fell ? { fell: true as const } : {}) };
 }
 
 /** What is left of each counted thing. */
@@ -964,6 +982,10 @@ export interface UseNow {
   people: readonly UsePerson[];
   /** The damage of the last thing that hurt them, when nothing has happened to their Hit Points since. */
   lastHit: number;
+  /** The last roll of theirs was an ability check that failed with a die thrown: how far short of its DC it fell, and what it was, as "the Strength (Athletics) check". */
+  failed?: { short: number; what: string };
+  /** Their Rage ended with the blow that brought them down, and they have done nothing since. */
+  fell?: boolean;
   /** Set while they are in a fight: whether they have moved this turn, and whether they are behind enough to hide. */
   fight?: { moved: boolean; covered: boolean };
 }
@@ -1192,7 +1214,11 @@ const ACTIONS: readonly ActionDef[] = [
     cost: { id: "rage", by: 1 },
     says: (_s, L) => `A Bonus Action, with no Heavy armor on. Until it ends: half damage from Bludgeoning, Piercing and Slashing, ${signed(rageDamage(L)).replace(" ", "")} damage on a hit made with Strength, and Advantage on Strength checks and saving throws. No spells, and no Concentration.`,
     blocked: (_s, now) => (now.on.includes("rage") ? "They are raging already." : ""),
-    run: ({ now }) => ({ on: "rage", line: `${now.who} enters a Rage.`, notes: ["It ends with the fight, a rest or a new scene, or when you end it. The book ends it sooner if a round goes by in which they neither attack, force a saving throw nor spend a Bonus Action on it: that is yours to call."] }),
+    run: ({ now }) => ({
+      on: "rage",
+      line: `${now.who} enters a Rage.`,
+      notes: ["In a fight it lasts to the end of their next turn. Each turn in which they attack an enemy or make one roll a saving throw keeps it up for another; a turn with neither takes their Bonus Action for it, and with that spent the Rage ends. It also ends when they are knocked out or cannot act, with the fight, a rest or a new scene, or when you end it."],
+    }),
   },
   {
     id: "rage-end",
@@ -1463,21 +1489,21 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Tactical Mind",
     feature: "Tactical Mind",
     has: is("fighter", 2),
-    says: () => "After an ability check of theirs fails: 1d10 is added to it. A use of Second Wind is spent only if that makes the check succeed.",
-    asks: () => [{ kind: "amount", label: "How far short the check fell", min: 1, max: 30, start: 1 }],
-    blocked: (_s, now) => ((now.left["second-wind"] ?? 0) < 1 ? "It takes a use of Second Wind, and none is left." : ""),
-    run: ({ now, input, roll }) => {
-      const short = input.amount ?? 0;
-      if (!(short >= 1 && short <= 30)) return { problem: "Say how far short of its DC the check fell: a number from 1 to 30." };
+    says: () => "Right after an ability check of theirs fails: 1d10 is added to it. A use of Second Wind is spent only if that makes the check succeed.",
+    // "When you fail an ability check": the app knows the check, and nothing is typed in.
+    blocked: (_s, now) => ((now.left["second-wind"] ?? 0) < 1 ? "It takes a use of Second Wind, and none is left." : now.failed ? "" : "It answers an ability check of theirs that has just failed, and the last thing they rolled was no such check."),
+    run: ({ now, roll }) => {
+      const failed = now.failed;
+      if (!failed) return { problem: "It answers an ability check of theirs that has just failed, and the last thing they rolled was no such check." };
       const d = roll(10);
-      const made = d >= short;
+      const made = d >= failed.short;
       return {
         dice: [d],
         sides: 10,
         total: d,
         spent: made ? [{ id: "second-wind", by: 1 }] : [],
-        line: made ? `${now.who} thinks it through again (Tactical Mind), and the check that failed succeeds after all.` : `${now.who} thinks it through again (Tactical Mind), and the check still fails.`,
-        notes: [`1d10: ${d}, and the check was ${short} short. ${made ? "It succeeds, and a use of Second Wind is spent." : "It still fails, so no use of Second Wind is spent."}`],
+        line: made ? `${now.who} thinks it through again (Tactical Mind), and ${failed.what} that failed succeeds after all.` : `${now.who} thinks it through again (Tactical Mind), and ${failed.what} still fails.`,
+        notes: [`1d10: ${d}, and the check was ${failed.short} short. ${made ? "It succeeds, and a use of Second Wind is spent." : "It still fails, so no use of Second Wind is spent."}`],
       };
     },
   },
@@ -1880,7 +1906,8 @@ const ACTIONS: readonly ActionDef[] = [
     says: (_s, L) => `Dropped to 0 Hit Points while raging, and not killed outright: a Constitution saving throw against DC 10, and 5 more for each time since a rest. On a success their Hit Points are ${2 * L}.`,
     blocked: (_s, now) => {
       const me = personOf(now, now.personId);
-      return !now.on.includes("rage") ? "They are not raging." : me?.down && !me.dead ? "" : "They are not at 0 Hit Points.";
+      // The blow that brought them down ended the Rage, as being Incapacitated does: "while your Rage is active" is the moment of the blow.
+      return !(now.on.includes("rage") || now.fell) ? "They were not raging when they went down." : me?.down && !me.dead ? "" : "They are not at 0 Hit Points.";
     },
     run: ({ now, L }) => {
       const dc = 10 + 5 * tallyOf(now, "relentless-rage");
@@ -2686,7 +2713,8 @@ export interface UsesView {
   /** "Level 3 Fighter". */
   title: string;
   counted: { id: string; name: string; left: number; max: number; unit: Resource["unit"]; back: string }[];
-  on: { id: string; name: string }[];
+  /** `note`: what the screen says beside it, as how a Rage stands this turn. */
+  on: { id: string; name: string; note?: string }[];
   actions: ActionView[];
 }
 

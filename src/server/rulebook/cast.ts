@@ -191,6 +191,9 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   // rules-glossary/rules-definitions/incapacitated: no action, Bonus Action or Reaction, so no spell either.
   const stuck = names(caster.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck) throw new UserError(`${stuck.trim()}: ${caster.name} cannot cast a spell.`, 409);
+  // classes/barbarian/barbarian-class-features/level-1-rage: "You can't maintain Concentration, and you can't cast spells."
+  // Rolling again what a spell cast before the Rage still does is no casting.
+  if (r.again !== true && isOn(world, storyId, caster.id, "rage")) throw new UserError(`${caster.name} is raging, and no spell is cast in a Rage. End the Rage under Features first.`, 409);
 
   const wanted = typeof r.spell === "string" ? r.spell : "";
   const entry = spellNamed(wanted);
