@@ -4,7 +4,8 @@
 // Everything of it that is named beside the book's own things begins with "own-", so that nothing of a file can stand
 // in for something the book has: a count called "rage" in a file is "own-rage" here.
 
-import { AFTER_REROLL, rerollAsks, rerollOf, type ActionDef, type Ask, type ClassState, type Resource, type SaveAsk, type UseEffect, type UseInput, type UseNow, type UsePerson, type UsesView } from "./rulebook-classes.ts";
+import type { Mender } from "./rulebook-mend.ts";
+import { type ActionDef, type Ask, type ClassState, type Resource, type SaveAsk, type UseEffect, type UseInput, type UseNow, type UsePerson, type UsesView } from "./rulebook-classes.ts";
 import { BEGUN, DID, SPARED, TURNED } from "./rulebook-hits.ts";
 import type { Ability } from "./rulebook.ts";
 import { ABILITIES, ABILITY_NAME, abilityModifier, SKILLS, type RollLean, type SkillId } from "./rulebook-play.ts";
@@ -20,7 +21,7 @@ export const SPARE = "own-spare";
 /** Before the id of something that is to be added to the next Initiative: a fight can begin at the narrator's word, with no moment to ask. */
 export const READY = "own-ready-";
 
-type Of = Pick<ClassState, "cls" | "level" | "own" | "scores" | "proficiency" | "picks">;
+type Of = Pick<ClassState, "cls" | "level" | "own" | "scores" | "proficiency" | "picks" | "clad">;
 
 const levelOf = (s: Pick<ClassState, "level">): number => Math.min(20, Math.max(1, Math.trunc(s.level)));
 
@@ -219,10 +220,11 @@ function spareOf(s: Of): { id: string; sides: number; name: string } | null {
 }
 
 /** Whether something is theirs now: chosen, begun, and not for a later level. */
-function there(s: Of, on: readonly string[], x: { pick?: string; on?: string; not?: readonly string[]; from?: number; below?: number }): boolean {
+function there(s: Of, on: readonly string[], x: { pick?: string; on?: string; not?: readonly string[]; from?: number; below?: number; unclad?: boolean }): boolean {
   const own = ownOf(s)!;
   if (x.from !== undefined && levelOf(s) < x.from) return false;
   if (x.below !== undefined && levelOf(s) >= x.below) return false;
+  if (x.unclad && s.clad) return false;
   if (x.on && !on.includes(stateId(own, x.on))) return false;
   if ((x.not ?? []).some((id) => on.includes(stateId(own, id)))) return false;
   if (x.pick) {
@@ -308,12 +310,42 @@ const TAKES_WORDS: Readonly<Record<Takes, string>> = {
 
 const named = (text: string, who: string, target: string): string => text.replaceAll("{who}", who).replaceAll("{target}", target);
 
+/**
+ * What the subclass has for a roll that has just failed (rulebook-mend.ts): a die for an ability check, or a saving
+ * throw made again. `self`: the roll is their own. Without it, what they can do for somebody else's.
+ */
+export function ownMenders(s: ClassState, purse: Purse, self: boolean): Mender[] {
+  if (!ownOf(s)) return [];
+  const n = numbersOf(s);
+  return gather(s, (f) => f.uses).flatMap(({ x }): Mender[] => {
+    if ((!x.mends && x.again === undefined) || !there(s, purse.on, x) || !(self ? x.who !== "other" : x.who === "any" || x.who === "other")) return [];
+    const { cost } = payFor(s, purse, x.cost, false);
+    if (x.cost && (!cost || (purse.left[cost.id] ?? 0) < cost.by)) return [];
+    const plus = x.mends ? numOf(x.roll!.plus, n) : numOf(x.again, n);
+    return [
+      {
+        id: `${OWN}${x.id}`,
+        name: x.name,
+        kinds: x.mends ? (x.rolls ?? ["check"]) : ["save"],
+        ...(x.mends ? { die: numOf(x.roll!.sides, n) } : { anew: true as const }),
+        ...(plus !== 0 ? { plus } : {}),
+        ...(cost ? { spent: cost } : {}),
+        ...(x.mends === "kept" ? { ifMade: true as const } : {}),
+        ...(x.takes === "reaction" ? { reaction: true as const } : {}),
+        ...(x.skilled ? { skilled: true as const } : {}),
+      },
+    ];
+  });
+}
+
 /** Everything the subclass lets someone use, in the shape the class's own uses have. */
 export function ownActions(s: ClassState, now: UseNow, auto = false): ActionDef[] {
   const own = ownOf(s);
   if (!own) return [];
   const out: ActionDef[] = [];
   for (const { x, feature } of gather(s, (f) => f.uses)) {
+    // What mends a roll that failed is offered at that roll and is no button (ownMenders).
+    if (x.mends || x.again !== undefined) continue;
     if ((x.auto !== undefined) !== auto || !there(s, now.on, x)) continue;
     const paid = payFor(s, now, x.cost, x.roll !== undefined);
     const slot = paid.slot === undefined ? undefined : slotFrom(now.slots, paid.slot);
@@ -324,7 +356,7 @@ export function ownActions(s: ClassState, now: UseNow, auto = false): ActionDef[
       has: () => true,
       ...(paid.cost ? { cost: paid.cost } : {}),
       says: () => `${TAKES_WORDS[x.takes]}: ${x.says}${paid.spared ? ` ${spareOf(s)!.name}: a d${paid.sides}, and nothing is spent.` : slot ? ` It takes a level ${slot.level} spell slot now.` : x.cost?.or && paid.cost && paid.cost.id !== countId(own, x.cost.id) ? ` It takes ${paid.cost.by} ${countName(s, paid.cost.id)} now.` : ""}`,
-      asks: () => [...asksOf(s, x, now), ...(x.cost?.most !== undefined && !x.cost.fit && paid.cost ? [{ kind: "amount" as const, label: "How many are spent", min: paid.cost.by, max: mostOf(s, now, x.cost, paid.cost), start: paid.cost.by }] : []), ...(x.again === undefined ? [] : rerollAsks())],
+      asks: () => [...asksOf(s, x, now), ...(x.cost?.most !== undefined && !x.cost.fit && paid.cost ? [{ kind: "amount" as const, label: "How many are spent", min: paid.cost.by, max: mostOf(s, now, x.cost, paid.cost), start: paid.cost.by }] : [])],
       blocked: () => (paid.slot !== undefined && !slot ? `Nothing is left to pay for it, and no spell slot of level ${paid.slot} or higher.` : blockedBy(s, own, x, now)),
       run: ({ input, roll }) => runUse(s, own, x, now, paid, input, roll),
     });
@@ -383,33 +415,45 @@ function asksOf(s: Of, x: SubUse, now: UseNow): Ask[] {
     // Only whoever that blow hurt.
     const hurt = now.people.filter((p) => answered(x, p, now)).map((p) => p.personId);
     asks.push({ kind: "target", label: "Who it is used on", self: hurt.includes(now.personId), others: true, only: hurt });
+  } else if (x.inspired) {
+    const at = struckBy(now)?.at.personId;
+    asks.push({ kind: "target", label: "Who was hit", self: false, others: true, only: at === undefined ? [] : [at] });
   } else if (who !== "self") asks.push({ kind: "target", label: x.orders ? "Who strikes" : "Who it is used on", self: who === "any", others: true });
   if (x.orders) asks.push({ kind: "choice", label: "Whom they strike", options: now.people.filter((p) => p.personId !== now.personId && !p.down).map((p) => ({ id: String(p.personId), name: p.name })) });
   else if (x.lifts && !x.lifts.all) asks.push({ kind: "choice", label: "What it ends", options: [{ id: "none", name: "Nothing" }, ...x.lifts.what.map((k) => ({ id: k, name: k[0]!.toUpperCase() + k.slice(1) }))] });
   else if (x.draws) asks.push({ kind: "choice", label: "Which die", options: (now.kept?.[x.draws.from] ?? []).map((n, i) => ({ id: `${n}-${i}`, name: rowOf(x, n) ? `${n}: ${rowOf(x, n)!.says}` : String(n) })) });
   else if (x.chooses) asks.push({ kind: "choice", label: "What happens", options: x.table!.filter((t) => !t.never).map((t) => ({ id: String(t.to), name: t.says })) });
   else if (x.slotBack !== undefined) asks.push({ kind: "choice", label: "The spell slot that comes back", options: slotsBack(x, now).map((y) => ({ id: slotId(y), name: `Level ${y.level}` })) });
-  else if (x.gives?.some((g) => g.ability === "pick")) asks.push({ kind: "choice", label: "Which saving throws", options: ABILITIES.map((a) => ({ id: a, name: ABILITY_NAME[a] })) });
-  else if (x.kinds && x.kinds.length > 1) asks.push({ kind: "choice", label: "The damage type", options: x.kinds.map((k) => ({ id: k, name: k })) });
+  else if (x.gives?.some((g) => g.ability === "pick") && !chosenWith(x, now)) asks.push({ kind: "choice", label: "Which saving throws", options: ABILITIES.map((a) => ({ id: a, name: ABILITY_NAME[a] })) });
+  else if (x.kinds && x.kinds.length > 1 && !x.inspired) asks.push({ kind: "choice", label: "The damage type", options: x.kinds.map((k) => ({ id: k, name: k })) });
   return asks;
 }
+
+/** The ability that was chosen with the spell it lasts as long as, when that spell asks for one: Hex. */
+const chosenWith = (x: SubUse, now: UseNow): Ability | undefined => {
+  const spell = x.gives?.find((g) => g.ability === "pick" && g.holds)?.holds?.toLowerCase();
+  const chosen = now.holds && now.holds.spell.toLowerCase() === spell ? now.holds.choice.toLowerCase() : "";
+  return ABILITIES.find((a) => ABILITY_NAME[a].toLowerCase() === chosen);
+};
+
+/** Who holds a Bardic Inspiration die of theirs and has just landed a hit, and on whom. */
+const struckBy = (now: UseNow): { holder: UsePerson; at: UsePerson; kind: string } | undefined => {
+  const holder = now.people.find((p) => p.personId === now.struck?.by && p.dieBy === now.personId);
+  const at = now.people.find((p) => p.personId === now.struck?.at);
+  return holder && at ? { holder, at, kind: now.struck!.kind } : undefined;
+};
 
 /** Whether someone has just been hurt in the way a use answers, and may be the one it is used on. */
 function answered(x: SubUse, p: UsePerson, now: UseNow): boolean {
   const who = x.who ?? "self";
   const self = p.personId === now.personId;
   if (who === "self" ? !self : who !== "any" && self) return false;
+  if (x.inspired && p.dieBy !== now.personId) return false;
   const blow = self ? (now.blow ?? p.blow) : p.blow;
   if (x.foe?.kinds && !x.foe.kinds.some((k) => k === now.blow?.kind)) return false;
   const rolled = x.does === "miss" || x.does === "armor" || x.does === "again";
   return !!blow && (!rolled || blow.how !== undefined) && (x.answers !== "melee" || blow.how === "melee") && (x.does !== "stand" || p.down);
 }
-
-/** Whether a check of theirs has just failed, and a use that adds to it can be used on them. */
-const mendable = (x: SubUse, p: UsePerson, now: UseNow): boolean => {
-  const self = p.personId === now.personId;
-  return ((x.who ?? "self") === "self" ? self : x.who === "any" || !self) && !!(p.failed ?? (self ? now.failed : undefined));
-};
 
 /** Who is elsewhere after something, as the line keeps it. */
 export const awayOf = (a: Away, by: number, target: number): Apart[] => (a === "self" ? [{ personId: by }] : [{ personId: target, ...(a === "drawn" ? { near: by } : {}) }]);
@@ -426,7 +470,7 @@ function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): str
     if ((x.who ?? "self") !== "self") return "Nobody it could be used on has just been hurt that way.";
     return now.blow ? (x.foe?.kinds ? "What hurt them did no damage of that kind." : "What hurt them was no melee attack.") : "Nothing has just hurt them.";
   }
-  if (x.mends && !now.people.some((p) => mendable(x, p, now))) return "It answers an ability check that has just failed, and the last thing rolled was no such check.";
+  if (x.inspired && !x.answers && !struckBy(now)) return "It goes with a hit that has just landed, by somebody who holds a Bardic Inspiration die of theirs.";
   if (x.cost?.and && (now.left[countId(own, x.cost.and.id)] ?? 0) < numOf(x.cost.and.by, numbersOf(s))) return `Nothing is left of ${countName(s, countId(own, x.cost.and.id))}.`;
   if (x.foe && now.blow?.by === null) return "Nobody is named who dealt that blow.";
   if (x.mine && now.fight && !now.fight.mine) return "It is only for their own turn.";
@@ -479,15 +523,17 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   if (x.answers && !targets.every((t) => answered(x, t, now))) return { problem: `Nothing of that kind has just hurt ${targets[0]!.name}.` };
   if ((x.does === "raise") !== targets[0]!.dead && (x.does === "raise" || !x.answers)) return { problem: x.does === "raise" ? `${targets[0]!.name} is not dead.` : `${targets[0]!.name} is dead.` };
   if (who === "other" && targets[0]!.personId === now.personId) return { problem: "It is used on somebody else." };
+  // The die somebody was given: thrown now, and gone.
+  const struck = x.inspired && !x.answers ? struckBy(now) : undefined;
+  const holder = !x.inspired ? undefined : x.answers ? targets[0]! : struck?.holder;
+  if (x.inspired && (!holder?.die || (struck && struck.at !== targets[0]))) return { problem: "Nobody who holds a Bardic Inspiration die of theirs has just done that." };
   // Of a pool that several can be spent of at once, each one spent throws the dice again.
   const blow = targets[0] === self ? (now.blow ?? targets[0]!.blow) : targets[0]!.blow;
   const times = x.cost?.most !== undefined && paid.cost ? (x.cost.fit ? Math.max(paid.cost.by, Math.min(blow?.taken ?? 0, mostOf(s, now, x.cost, paid.cost))) : (input.amount ?? paid.cost.by)) : 1;
   if (x.does === "rouse" && !targets.every((t) => t.down)) return { problem: `${targets[0]!.name} is not down.` };
   if (x.cost?.most !== undefined && paid.cost && (!Number.isInteger(times) || times < paid.cost.by || times > mostOf(s, now, x.cost, paid.cost))) return { problem: `Say how many are spent: from ${paid.cost.by} to ${mostOf(s, now, x.cost, paid.cost)}.` };
-  const one = x.roll ? partOf(s, x.roll, paid.sides) : undefined;
+  const one = x.roll ? partOf(s, x.roll, holder?.die ?? paid.sides) : undefined;
   const part = one && { ...one, count: one.count * times, ...(x.cost?.points ? { plus: one.plus * times } : {}) };
-  const again = x.again === undefined ? null : rerollOf(input);
-  if (x.again !== undefined && !again) return { problem: "Say which saving throw failed, and its DC: a number from 1 to 40." };
   // Dice that wait for an attack are thrown with its damage.
   const waits = x.orders === true || (x.gives ?? []).some((g) => g.dice);
   const dice = part && !waits ? Array.from({ length: part.count }, () => roll(part.sides)) : [];
@@ -497,10 +543,10 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   if (x.draws && drawn === undefined) return { problem: "Say which of the dice that were kept it is." };
   const chosen = x.chooses ? x.table!.find((t) => !t.never && String(t.to) === input.choice) : undefined;
   if (x.chooses && !chosen) return { problem: "Say what is to happen." };
-  const picked = x.gives?.some((g) => g.ability === "pick") ? ABILITIES.find((a) => a === input.choice) : undefined;
+  const picked = x.gives?.some((g) => g.ability === "pick") ? (chosenWith(x, now) ?? ABILITIES.find((a) => a === input.choice)) : undefined;
   if (!picked && x.gives?.some((g) => g.ability === "pick")) return { problem: "Say which saving throws." };
   const total = drawn !== undefined ? drawn : part && !waits ? Math.max(0, sum(dice) + part.plus) * (x.roll!.times ?? 1) : 0;
-  const kind = x.kinds ? (x.kinds.find((k) => k === input.choice) ?? x.kinds[0]!) : "";
+  const kind = x.kinds ? (x.kinds.find((k) => k === (struck ? struck.kind : input.choice)) ?? x.kinds[0]!) : "";
   const effects: UseEffect[] = [];
   const saves: SaveAsk[] = [];
   const gives: Given[] = [];
@@ -538,10 +584,6 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
       gives.push(given(g, t));
     }
   }
-  if (again) {
-    const plus = numOf(x.again, n);
-    saves.push({ target: now.personId, ability: again.ability, dc: again.dc, fail: "fails it again", pass: "holds after all", ...(plus > 0 ? { plus: { amount: plus, why: `${x.name}: ${plus} more.` } } : {}) });
-  }
   let orders: { ally: number; target: number; dice: { count: number; sides: number; plus: number }; source: string } | undefined;
   let line = named(x.line, now.who, targets.map((t) => (t === self ? "themself" : t.name)).join(", "));
   if (x.orders) {
@@ -553,22 +595,6 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   const slot = paid.slot === undefined ? undefined : slotFrom(now.slots, paid.slot);
   const returned = x.slotBack === undefined ? undefined : slotsBack(x, now).find((y) => slotId(y) === input.choice);
   if (x.slotBack !== undefined && !returned) return { problem: "Say which spent spell slot comes back." };
-  if (x.mends) {
-    const failed = targets[0]!.failed ?? (targets[0] === self ? now.failed : undefined);
-    if (!failed) return { problem: `No check of ${targets[0]!.name}'s has just failed.` };
-    const made = total >= failed.short;
-    const pays = made || x.mends === "spent";
-    return {
-      line: `${line} ${made ? `So ${failed.what} that failed succeeds after all.` : `Still, ${failed.what} fails.`}`,
-      spent: pays && paid.cost ? [paid.cost] : [],
-      ...(slot && pays ? { slots: [{ level: slot.level, by: 1, ...(slot.pact ? { pact: true as const } : {}) }] } : {}),
-      dice,
-      sides: part!.sides,
-      plus: part!.plus,
-      total,
-      notes: [`${x.name}: ${shape(part!)} = ${total}, and the check was ${failed.short} short.${pays ? "" : " Nothing is spent."}`],
-    };
-  }
   const row = chosen ?? (x.table ? rowOf(x, total)! : null);
   if (row) line = `${line} ${named(row.says, now.who, targets[0]!.name)}`;
   const lifts = x.lifts ? (x.lifts.all ? x.lifts.what : x.lifts.what.filter((w) => w === input.choice)) : [];
@@ -581,6 +607,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
     ...(slots.length > 0 ? { slots } : {}),
     ...(drawn !== undefined ? { drew: { from: x.draws!.from, n: drawn, ...(x.draws!.all ? { all: true as const } : {}) } } : {}),
     ...(paid.spared ? { spared: true as const } : {}),
+    ...(holder ? { dieOf: holder.personId, ...(x.answers ? { reacts: holder.personId } : {}) } : {}),
     ...(x.answers ? { answered: true as const, ...(targets[0] === self ? {} : { answeredFor: targets[0]!.personId }) } : {}),
     ...(x.starts || row?.starts ? { on: stateId(own, x.starts ?? row!.starts!) } : {}),
     ...(lifts.length > 0 ? { lifts: targets.map((t) => ({ target: t.personId, what: [...lifts] })) } : {}),
@@ -594,7 +621,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
     ...(foe ? { foe: { target: foe.target, ...(x.foe!.back ? { back: x.foe!.back } : {}), ...(x.foe!.save ? { save: { target: foe.target, ability: x.foe!.save.ability, dc: dcOf(s, x.foe!.save), fail: x.foe!.save.fail, pass: x.foe!.save.pass } } : {}), ...(x.foe!.save && !x.foe!.back ? { guards: true as const } : {}) } } : {}),
     effects,
     saves,
-    notes: again ? [AFTER_REROLL] : x.tells ? targets.map(defenceWords) : dice.length > 0 ? [`${x.name}: ${shape(part!)}, ${dice.join(" + ")}${part!.plus ? ` ${part!.plus < 0 ? "\u2212" : "+"} ${Math.abs(part!.plus)}` : ""}${x.roll!.times ? `, ${x.roll!.times} times over` : ""} = ${total}.`] : [],
+    notes: x.tells ? targets.map(defenceWords) : dice.length > 0 ? [`${x.name}: ${shape(part!)}, ${dice.join(" + ")}${part!.plus ? ` ${part!.plus < 0 ? "\u2212" : "+"} ${Math.abs(part!.plus)}` : ""}${x.roll!.times ? `, ${x.roll!.times} times over` : ""} = ${total}.`] : [],
   };
 }
 
@@ -796,6 +823,10 @@ export interface OwnDone {
 }
 
 export const skillName = (id: string): string => SKILLS.find((x) => x.id === id)?.name ?? id;
+
+/** The uses of theirs that answer a blow, by id, and whether each takes a Reaction of theirs. */
+export const ownAnswerUses = (s: Of | null | undefined): { id: string; reaction: boolean }[] =>
+  s && ownOf(s) ? gather(s, (f) => f.uses).flatMap(({ x }) => (x.answers ? [{ id: `${OWN}${x.id}`, reaction: x.takes === "reaction" }] : [])) : [];
 
 /** Whether a use of the subclass answers the blow that has just landed: it can be pressed by whoever that blow brought down, as the damage is not yet taken when it is used. */
 export const ownAnswers = (s: Of | null | undefined, action: string): boolean => !!s && !!ownOf(s) && gather(s, (f) => f.uses).some(({ x }) => `${OWN}${x.id}` === action && x.answers !== undefined);

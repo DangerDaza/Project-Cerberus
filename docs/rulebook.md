@@ -977,8 +977,7 @@ Fully playable classes (R38 to R42):
     again in the same line. The app cannot know which roll in the story it
     replaces, so what the first failure did is undone by hand. (Since R72
     the app offers both at the saving throw that failed and makes that
-    very roll again, pick 250; a world's own subclass still does it this
-    way.)
+    very roll again, pick 250; and since R76 a world's own subclass's.)
 94. Relentless Rage is the one use open to someone at 0 Hit Points. Its DC
     is counted from its own uses in the story and is not shown as a line
     among what is left; a Short or a Long Rest clears it.
@@ -1643,6 +1642,37 @@ What people carry, fights with company, and ending a scene (R45, R46):
     can be pushed or grappled) goes by the Beast's.
 295. An Unarmed Strike in a form goes by the Beast's Strength, as every
     creature has one.
+296. A subclass's own use that adds a die to a roll that failed, or makes a
+    saving throw again, is offered at that roll like the book's own (R72) and
+    has no button under Features any more. It is offered beside every other
+    way they have; one of them is taken.
+297. When it can be used for somebody else's roll, in a fight only for those on
+    the same side, and only by someone on their feet who can act and, when it
+    takes a Reaction, has theirs left. Outside a fight, for anyone in the
+    scene. How near they stand is not asked: the app keeps no map.
+298. A subclass's own answer to a hit is offered at the hit (R70) with the
+    book's four. It works on the blow as it landed and the attack is not made
+    again. One whose price can be more than one is offered once for each
+    amount, as far as eight.
+299. A Bardic Inspiration die somebody holds that a Bard's subclass lets them
+    use in a fight is thrown by a press of the Bard's use. The Reaction it
+    takes is the holder's. On a hit, only right after that hit, before
+    anything else is rolled, and as the type of damage the hit did, when the
+    use allows that type.
+300. What a feature does with an ability chosen as a spell was cast goes by
+    that choice, while the spell is held, and nothing is asked a second time.
+301. A sheet that does not say what is worn is taken to have no armour and no
+    Shield, for what goes only without them, as R71 takes it.
+302. A subclass's own Armor Class without armour is without a Shield as well.
+    It counts where it is the higher, as a class's own way does.
+303. A higher Challenge Rating for a Druid's forms changes only that: how many
+    forms are known, and that what flies waits for level 8, stay the
+    class's. It goes by level and nothing else, for the forms are chosen
+    before the scores are settled.
+304. Every Beast of the book is now listed, up to Challenge Rating 8. A Druid
+    whose subclass says nothing of it is offered the same 64 as before.
+305. The spells a subclass lets a Druid cast in a form are the ones it always
+    prepares and no others, below level 18. From there Beast Spells rules.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -3999,8 +4029,8 @@ a desk and on a phone).
 
 Still the player's: a roll the app settles inside a move told to the
 narrator, a Death Saving Throw and Initiative (pick 258); a second mending
-of one roll (pick 251); and a world's own subclass that adds to a failed
-check or makes a saving throw again, which still does so by its card.
+of one roll (pick 251); and, until R76, a world's own subclass that adds to a
+failed check or makes a saving throw again.
 
 ## R73. The spells of the first levels the app left to the player
 
@@ -4292,3 +4322,37 @@ damage (a Wolf's Pack Tactics, the Prone its Bite can leave), which the
 narrator reads in the stat block; "the GM decides whether it's practical
 for the new form to wear a piece of equipment" (pick 289); and forms from
 "other sources", which the book leaves to the Game Master.
+
+## R76. A world's own subclasses, joined to R70 to R75
+
+A subclass of a world's own (R63 to R69) was made before the app answered a
+hit at the hit (R70), knew what is worn (R71), mended a roll the moment it
+fails (R72), held what a spell was cast with (R73) and played a Beast's
+numbers (R75). Its features now go by all of these (picks 296 to 305). Full
+worlds only; no new table and no new kind of line, and every file made
+before is read as it was.
+
+- **A failed roll** (`mends` and `again`). Both are offered at the roll that
+  failed, for the one who rolled or, where the use is for somebody else, by
+  whoever has it. `rolls` says which rolls a die goes on when it is not only
+  an ability check, and `skilled` that the check must have their Proficiency
+  Bonus in it. The die, what is spent, and whose Reaction it took stand on
+  the line made again (`by` and `reaction` beside `mended`).
+- **A hit** (`answers`). An enemy's turn stops at a hit that a subclass can
+  answer, with a button for each way (`ownAnswerUses`).
+- **A Bardic Inspiration die that is held** (`inspired`). A Bard's own use
+  can throw it onto the holder's Armor Class, off a blow to them, or onto the
+  damage of their hit. The die is gone afterwards (`dieOf` on the use's line).
+- **Armour** (`gives.armor`): training besides the class's.
+  `gives.unarmored` is an Armor Class of its own by what is worn, and
+  `unclad` holds a use or an attack to someone with no armour and no Shield.
+- **A Druid's forms** (`gives.shapes`): the highest Challenge Rating by level,
+  in the steps, at a new level and under Features; and `casts`, for the
+  spells the subclass prepares to be cast in a form.
+- **An ability chosen with a spell**: what a use `gives` with `holds` and an
+  `ability` of "pick" takes the one the spell was cast with.
+
+An older Cerberus refuses a file with a word it does not know, and says so.
+
+Held by `tests/unit/rulebook-subclass-joins.test.ts`, on made-up subclasses,
+and by the tests of R63 to R69.

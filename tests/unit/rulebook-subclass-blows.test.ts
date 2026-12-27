@@ -11,9 +11,10 @@ import { fightDo, fightNow } from "../../src/server/rulebook/fight.ts";
 import { rollCheckNow, standingIn } from "../../src/server/rulebook/full.ts";
 import { bookDice, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
 import { importSubclasses } from "../../src/server/rulebook/subclasses.ts";
-import { lastingNow } from "../../src/server/rulebook/stance.ts";
+import { mendRoll, mendView } from "../../src/server/rulebook/mend.ts";
+import { lastingNow, turnLeftNow } from "../../src/server/rulebook/stance.ts";
 import { usesNow, vitalsNow } from "../../src/server/rulebook/used.ts";
-import { useFeature } from "../../src/server/rulebook/uses.ts";
+import { useFeature, usesView } from "../../src/server/rulebook/uses.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 import { bellRinger } from "../helpers/subclass.ts";
 
@@ -280,18 +281,24 @@ describe("in a story", () => {
     expect(foe - standing(storyId, walter()).hp).toBe(Math.floor(hurt / 2));
   });
 
-  it("adds a roll to a check that has just failed, and spends nothing when it is not enough", async () => {
+  it("offers a die for a check the moment it fails, and spends nothing when it is not enough", async () => {
     ringer();
     const storyId = await brawl();
-    expect(() => use(storyId, "own-recall")).toThrow("just failed");
+    const ids = (): string[] => usesView(t.world, storyId).flatMap((u) => u.actions).map((a) => a.id);
+    expect(ids()).not.toContain("own-recall");
+    expect(() => use(storyId, "own-recall")).toThrow("not something their class");
     const check = (dc: number) => rollCheckNow(t.world, storyId, { personId: sam(), kind: "check", ability: "str", skill: "", dc }, { writing: false });
+    const mend = (): void => mendRoll(t.world, storyId, { ...mendView(t.world, storyId).find((o) => o.how === "own-recall")! }, { writing: false });
     bookDice.d20 = () => 5;
     check(25);
-    use(storyId, "own-recall");
+    expect(mendView(t.world, storyId).map((o) => [o.how, o.label, o.by])).toEqual([["own-help", "Help Along: add 1d6", undefined], ["own-recall", "Recall: add 1d8", undefined]]);
+    mend();
     expect(spent(storyId, "own-echo")).toBe(0);
     check(10);
-    expect(use(storyId, "own-recall").use!.spent).toHaveLength(1);
+    mend();
+    expect(said(storyId)).toContain("Recall");
     expect(spent(storyId, "own-echo")).toBe(1);
+    expect(mendView(t.world, storyId)).toEqual([]);
   });
 
   it("reads what dice came to from a table, keeps one of a group on, and ends it when they cannot act", async () => {
@@ -316,10 +323,21 @@ describe("in a story", () => {
     ringer();
     const storyId = await brawl();
     bookDice.d20 = () => 2;
-    const check = rollCheckNow(t.world, storyId, { personId: sarah(), kind: "check", ability: "str", skill: "", dc: 4 }, { writing: false });
-    expect(check.check!.success).toBe(false);
-    use(storyId, "own-help", { target: sarah() });
+    const check = (who: number): boolean => rollCheckNow(t.world, storyId, { personId: who, kind: "check", ability: "str", skill: "", dc: 4 }, { writing: false }).check!.success;
+    // Nobody helps the other side of a fight.
+    expect(check(walter())).toBe(false);
+    expect(mendView(t.world, storyId)).toEqual([]);
+    expect(check(sarah())).toBe(false);
+    const offers = mendView(t.world, storyId);
+    expect(offers).toMatchObject([{ personId: sarah(), how: "own-help", by: sam(), label: "Help Along: add 1d6, from Sam Calloway" }]);
+    expect(() => mendRoll(t.world, storyId, { ...offers[0]!, by: walter() }, { writing: false })).toThrow("failed just now");
+    mendRoll(t.world, storyId, { ...offers[0]! }, { writing: false });
     expect(said(storyId)).toContain("succeeds after all");
+    expect(turnLeftNow(t.world, storyId, sam())!.left.reaction).toBe(false);
+    expect(turnLeftNow(t.world, storyId, sarah())?.left.reaction ?? true).toBe(true);
+    // One Reaction a round.
+    expect(check(sarah())).toBe(false);
+    expect(mendView(t.world, storyId)).toEqual([]);
     use(storyId, "own-daze", { target: walter() });
     next(storyId, 3);
     use(storyId, "own-clear", { target: walter(), choice: "frightened" });

@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { STATES, usesOf, type UseEvent } from "../../src/shared/rulebook-classes.ts";
 import type { FightEvent } from "../../src/shared/rulebook-fight.ts";
-import { BOOK_CONDITIONS, chanceOf, failedCheck, planCheck, planCheckBest, plainSheet, type CheckRoll, type Sheet } from "../../src/shared/rulebook-play.ts";
+import { BOOK_CONDITIONS, chanceOf, planCheck, planCheckBest, plainSheet, type CheckRoll, type Sheet } from "../../src/shared/rulebook-play.ts";
 import { PERSISTENT_FROM, PRIMAL_SKILLS, RAGE_END, RAGE_KEEP, primalFits, rageAtTurnEnd, rageTurn, type RageLine } from "../../src/shared/rulebook-rage.ts";
 import type { ConditionInput } from "../../src/shared/rules.ts";
 import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
@@ -204,28 +204,6 @@ describe("Primal Knowledge", () => {
     const kept = planCheckBest(weak, [], { ...PLAIN, ability: "wis", skill: "perception", raging: true, advantage: true }, 15);
     expect(kept.ability).toBe("wis");
     expect(kept.plan.because.join(" ")).not.toContain("Primal Knowledge");
-  });
-});
-
-describe("the check that just failed, for a feature of a world's own that adds to it", () => {
-  const check = (more: Partial<CheckRoll>, total: number): { total: number; check: CheckRoll } => ({
-    total,
-    check: { personId: ME, who: "", kind: "check", ability: "str", skill: "athletics", dc: 15, dice: [8], mode: "normal", modifier: 3, proficiency: 0, penalty: 0, success: false, because: [], askId: null, ...more },
-  });
-
-  it("is the last thing they rolled, when that was an ability check that failed", () => {
-    expect(failedCheck([check({}, 11)], ME)).toEqual({ short: 4, what: "the Strength (Athletics) check" });
-    // Somebody else's roll in between changes nothing.
-    expect(failedCheck([check({}, 11), { total: 0, attack: { personId: FOE } }], ME)).toMatchObject({ short: 4 });
-    expect(failedCheck([check({}, 11), { total: 0, attack: { personId: ME } }], ME)).toBeUndefined();
-    expect(failedCheck([check({}, 11), { total: 0, use: { personId: ME } }], ME)).toBeUndefined();
-  });
-
-  it("is no saving throw, no check that succeeded, and no check that failed without a roll", () => {
-    expect(failedCheck([check({ kind: "save" }, 11)], ME)).toBeUndefined();
-    expect(failedCheck([check({ success: true }, 17)], ME)).toBeUndefined();
-    expect(failedCheck([check({ dice: [] }, 0)], ME)).toBeUndefined();
-    expect(failedCheck([], ME)).toBeUndefined();
   });
 });
 

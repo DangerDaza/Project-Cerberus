@@ -35,7 +35,7 @@ import {
 import { applyEvent, damageAgainst, endures, eventLine, standingOf, standingWords, vitalsOf, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
 import { classWord } from "../../shared/rulebook-levels.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
-import { ABILITY_NAME, bookCondition, failedCheck, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
+import { ABILITY_NAME, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { rageAtTurnEnd } from "../../shared/rulebook-rage.ts";
 import { givenWords, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
@@ -45,7 +45,7 @@ import { rageNow } from "./rage.ts";
 import { castingOf, heldLine, slotsLeft, type Held } from "../../shared/rulebook-spells.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
-import type { WorldDb } from "../db/worlddb.ts";
+import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
 import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownStates, ownSteady } from "../../shared/rulebook-subplay.ts";
@@ -54,7 +54,7 @@ import { attackWith, strongestAttack } from "./attack.ts";
 import { hitsOf } from "./hits.ts";
 import { beginRoll, d20Of, dieOf, noTape, writeRoll } from "./dice.ts";
 import { blowOn, type Blow } from "./blow.ts";
-import { holdCheck, spellEvents } from "./hold.ts";
+import { heldNow as spellsHeld, holdCheck, spellEvents } from "./hold.ts";
 import { playViewLevels } from "./levels.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { bookPartRest } from "./rest.ts";
@@ -79,9 +79,9 @@ function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[],
     const { resist, immune, vulnerable } = vitalsNow(world, storyId, personId);
     const standing = standingOf(events, personId, max);
     const blow = blowOn(world, storyId, personId);
-    const failed = failedCheck(lines, personId);
+    const die = dice.find((d) => d.personId === personId);
     const conditions = [...new Set(countedConditions(world, storyId, personId).flatMap((c) => bookCondition(c.name)?.key ?? []))];
-    out.push({ personId, name: person.name, ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(failed ? { failed } : {}), ...(dice.some((d) => d.personId === personId) ? { die: dice.find((d) => d.personId === personId)!.sides } : {}) });
+    out.push({ personId, name: person.name, ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(die ? { die: die.sides, dieBy: die.by } : {}) });
   }
   return out;
 }
@@ -96,9 +96,12 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
   const casting = sheet.casting;
   const turn = turnLeftNow(world, storyId, person.id);
   const blow = blowOn(world, storyId, person.id);
-  const failed = failedCheck(lines, person.id);
+  const newest = parseJson<DiceRoll>(world.pendingEvents(storyId).findLast((e) => e.kind === "dice")?.data ?? "");
+  const hit = world.pendingEvents(storyId).at(-1)?.kind === "dice" && newest?.attack?.hit && newest.book?.type === "damage" ? newest : null;
+  const holds = spellsHeld(world, storyId).find((h) => h.by === person.id);
   return {
-    ...(failed ? { failed } : {}),
+    ...(hit ? { struck: { by: hit.attack!.personId, at: hit.attack!.targetId, kind: hit.attack!.damage[0]?.kind ?? "" } } : {}),
+    ...(holds ? { holds: { spell: holds.spell, choice: holds.choice } } : {}),
     ...(uses.state.fell ? { fell: true } : {}),
     who: person.name,
     personId: person.id,
@@ -263,6 +266,18 @@ export function useFeature(
     const problem = (out.action === "action-surge" || feet > 0) && !mine ? "It is not their turn yet." : feet > 0 && feetLeft(left, vitalsNow(world, storyId, person.id).speed) < feet ? `That takes ${feet} feet of movement, and they have less left.` : turnLacks(world, storyId, person.id, out.action, { left, mine }, costs);
     return problem ? { problem } : { costs, ...(costs.includes("attack") ? { attacks: Math.max(attacksATurn(uses.cls.cls, uses.cls.level), ownAttacks(uses.cls)) } : {}), ...useGives(out.action, uses.cls.level, out.what ?? "", ownSteady(uses.cls)), ...(out.turn ?? {}) };
   });
+
+  // The Reaction of whoever holds the die that is thrown, in place of anything of a turn of theirs.
+  if (out.reacts !== undefined) {
+    const holder = world.getPerson(out.reacts)!;
+    Object.assign(
+      paid,
+      charge(world, storyId, holder, ({ left }) => {
+        const late = blowOn(world, storyId, holder.id)?.late === true;
+        return late ? (left.kept ? { costs: [] } : { problem: "Their Reaction was used before their turn began." }) : left.reaction ? { costs: ["reaction"] } : { problem: "Their Reaction is used until their next turn." };
+      }),
+    );
+  }
 
   const said: string[] = [out.line];
   const notes = [...out.notes];
@@ -494,6 +509,7 @@ export function useFeature(
     ...(results.length > 0 ? { results } : {}),
     ...(out.spared ? { spared: out.spared } : {}),
     ...(out.drew ? { drew: out.drew } : {}),
+    ...(out.dieOf === undefined ? {} : { dieOf: out.dieOf }),
     // Who holds the Bardic Inspiration die now, and what the story's clock read: the hour it lasts is counted from there.
     ...(out.inspires ? { inspires: { ...out.inspires, since: scene.storyTime ?? "" } } : {}),
     ...(missed ? { turned: true as const } : {}),

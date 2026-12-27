@@ -568,8 +568,11 @@ export function FightScreen({
       return (
         <div className="fight-choices" role="group" aria-label="Answer the hit" data-fight-answer>
           {offer.answers.map((a) => (
-            <button key={`${a.id}/${a.personId}`} type="button" className="fight-choice" disabled={held} onClick={() => void act("move", () => actions.answer({ answer: a.id, personId: a.personId }))} data-answer={a.id}>
-              <b>{a.personId === own?.personId ? a.name : `${a.who}: ${a.name}`}</b>
+            <button key={`${a.id}/${a.personId}/${a.amount ?? ""}`} type="button" className="fight-choice" disabled={held} onClick={() => void act("move", () => actions.answer({ answer: a.id, personId: a.personId, ...(a.amount === undefined ? {} : { amount: a.amount }) }))} data-answer={a.id}>
+              <b>
+                {a.personId === own?.personId ? a.name : `${a.who}: ${a.name}`}
+                {a.amount === undefined ? "" : ` (${a.amount})`}
+              </b>
               <span>{a.would}</span>
             </button>
           ))}
@@ -585,7 +588,7 @@ export function FightScreen({
         <div className="fight-choices" role="group" aria-label="A roll that failed" data-fight-mend>
           {mendRows(mends).flatMap((r) =>
             r.ways.map((o) => (
-              <button key={`${o.personId}/${o.how}/${r.words}`} type="button" className="fight-choice" disabled={held} onClick={() => void act("move", () => actions.mend(mendRequest(o)))} data-mend-how={o.how}>
+              <button key={`${o.personId}/${o.how}/${o.by ?? ""}/${r.words}`} type="button" className="fight-choice" disabled={held} onClick={() => void act("move", () => actions.mend(mendRequest(o)))} data-mend-how={o.how}>
                 <b>{o.label}</b>
                 <span>{r.words}</span>
               </button>

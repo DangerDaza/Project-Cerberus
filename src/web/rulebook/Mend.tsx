@@ -18,7 +18,7 @@ export const mendRows = (offers: readonly MendOffer[]): { words: string; ways: M
   return rows;
 };
 
-export const mendRequest = (o: MendOffer): MendRequest => ({ messageId: o.messageId, personId: o.personId, how: o.how });
+export const mendRequest = (o: MendOffer): MendRequest => ({ messageId: o.messageId, personId: o.personId, how: o.how, ...(o.by === undefined ? {} : { by: o.by }) });
 
 /**
  * On the story page. `onStand` is there when the narrator waits for the
@@ -33,7 +33,7 @@ export function MendStrip({ book, disabled, onMend, onStand }: { book: RulebookP
         <div key={`${r.ways[0]!.personId}/${r.words}`} className="row">
           <span className="fine">{r.words}</span>
           {r.ways.map((o) => (
-            <Button key={o.how} small disabled={disabled} onClick={() => onMend(mendRequest(o))} data-mend-how={o.how}>
+            <Button key={`${o.how}/${o.by ?? ""}`} small disabled={disabled} onClick={() => onMend(mendRequest(o))} data-mend-how={o.how}>
               {o.label}
             </Button>
           ))}

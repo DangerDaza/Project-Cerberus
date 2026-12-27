@@ -2,6 +2,7 @@
 // played. Like what a species gives (rulebook-played.ts), none of it is written into the sheet that is kept, so taking
 // another subclass, or none, leaves nothing of the first behind.
 
+import { clad } from "./rulebook-armor.ts";
 import { ATTACKS_MOST, type Attack } from "./rulebook-attack.ts";
 import { INITIATIVE_HIGH, HP_HIGH, SPEED_HIGH, vitalsOf } from "./rulebook-full.ts";
 import { ABILITIES, SKILLS, TOOLS, abilityModifier, type Sheet, type SkillId } from "./rulebook-play.ts";
@@ -91,7 +92,8 @@ export function withPath(sheet: Sheet, full: boolean): Sheet {
 
   const v = vitalsOf(sheet);
   const add = (get: (g: (typeof gives)[number]) => number): number => gives.reduce((t, g) => t + get(g), 0);
-  const bare = Math.max(0, ...gives.map((g) => (g.unarmored ? 10 + g.unarmored.reduce((t, a) => t + abilityModifier(sheet.scores[a]), 0) : 0)));
+  const covered = clad(sheet);
+  const bare = Math.max(0, ...gives.map((g) => (g.unarmored && !covered ? 10 + g.unarmored.reduce((t, a) => t + abilityModifier(sheet.scores[a]), 0) : 0)));
   out.vitals = {
     ...v,
     ac: Math.max(v.ac, bare),
@@ -101,7 +103,7 @@ export function withPath(sheet: Sheet, full: boolean): Sheet {
     resist: [...new Set([...v.resist, ...gives.flatMap((g) => g.resist ?? [])])],
   };
 
-  const strikes = gives.flatMap((g) => g.strikes ?? []).map((x): Attack => {
+  const strikes = gives.flatMap((g) => g.strikes ?? []).filter((x) => !(x.unclad && covered)).map((x): Attack => {
     const mod = Math.max(...x.mod.map((a) => abilityModifier(sheet.scores[a])));
     return { name: x.name, reach: x.reach, span: x.span, bonus: mod + sheet.proficiency, damage: [{ count: numOf(x.dice.count, n), sides: numOf(x.dice.sides, n), plus: numOf(x.dice.plus, n) + (x.bare ? 0 : mod), kind: x.kind }], rider: [x.says ?? "", x.mastery ? `Mastery, ${x.mastery}: ${MASTERY_WORDS[x.mastery] ?? ""}`.trim() : ""].filter(Boolean).join(" ") };
   });

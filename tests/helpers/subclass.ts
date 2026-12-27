@@ -314,3 +314,61 @@ export const weatherVane: OwnSubclass = {
     },
   ],
 };
+
+/** A Druid of the old wood: bigger Beasts, spells in a Beast's form, and armour the class does not wear. */
+export const mossWarden: OwnSubclass = {
+  id: "moss-warden",
+  name: "Moss Warden",
+  cls: "druid",
+  about: "",
+  features: [
+    {
+      level: 3,
+      name: "Old Growth",
+      does: "Bigger beasts.",
+      gives: { shapes: { most: { steps: [[3, 1], [6, 2]] }, casts: true }, armor: ["medium"], spells: [[3, ["Cure Wounds"]], [5, ["Moonbeam"]]] },
+      uses: [{ id: "sap", name: "Sap", takes: "free", mends: "kept", rolls: ["save", "attack"], who: "any", roll: { count: 1, sides: 4, plus: 1 }, says: "A little more.", line: "The wood helps {target}." }],
+    },
+  ],
+};
+
+/** A Bard at the head of the column: a die somebody holds goes on Armor Class or on a hit, and they fight bare or in mail. */
+export const drumMajor: OwnSubclass = {
+  id: "drum-major",
+  name: "Drum Major",
+  cls: "bard",
+  about: "",
+  features: [
+    {
+      level: 3,
+      name: "Marching Beat",
+      does: "The drum helps in a fight.",
+      gives: { armor: ["medium", "shield"], unarmored: ["dex", "cha"], strikes: [{ name: "Drumstick", reach: "melee", span: "reach 5 ft.", mod: ["dex"], dice: { count: 1, sides: 6 }, kind: "Bludgeoning", unclad: true }] },
+      uses: [
+        { id: "guard", name: "Roll Off", takes: "free", who: "other", answers: "any", inspired: true, roll: { count: 1, sides: 6 }, does: "armor", says: "The die goes on their Armor Class.", line: "{target} steps in time." },
+        { id: "beat", name: "Down Beat", takes: "free", who: "other", inspired: true, roll: { count: 1, sides: 6 }, does: "harm", kinds: ["Bludgeoning", "Piercing", "Slashing"], says: "The die goes on the damage.", line: "{target} feels the beat." },
+        { id: "spin", name: "Spin", takes: "bonus", unclad: true, turn: { disengage: true }, says: "Only with no armour on.", line: "{who} spins away." },
+      ],
+    },
+  ],
+};
+
+/** A Warlock whose own feature goes by the ability that was chosen with a spell. */
+export const inkWitness: OwnSubclass = {
+  id: "ink-witness",
+  name: "Ink Witness",
+  cls: "warlock",
+  about: "",
+  features: [
+    {
+      level: 3,
+      name: "Written Down",
+      does: "The hex goes deeper.",
+      counts: [{ id: "ink", name: "Ink", max: 3, unit: "point", back: "long" }],
+      uses: [
+        { id: "deeper", name: "Deeper", takes: "free", who: "other", gives: [{ what: "jinxed", to: "target", until: "fight", ability: "pick", alone: true, holds: "Hex" }], says: "Saving throws with that ability are harder.", line: "It is written of {target}." },
+        { id: "blot", name: "Blot", takes: "reaction", answers: "any", cost: { id: "ink", by: 1, most: 3, points: true }, roll: { count: 0, sides: 6, plus: 2 }, does: "less", says: "Two off the damage for each point.", line: "{who} blots it out." },
+      ],
+    },
+  ],
+};

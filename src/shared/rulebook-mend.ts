@@ -55,7 +55,8 @@ export interface Tested {
 }
 
 export const MEND_IDS = ["bardic-inspiration", "tactical-mind", "peerless-skill", "indomitable", "disciplined-survivor", "seeking-spell"] as const;
-export type MendId = (typeof MEND_IDS)[number];
+/** One of the book's, or one of a subclass of the world's own, by "own-" and its id (rulebook-subplay.ts). */
+export type MendId = (typeof MEND_IDS)[number] | `own-${string}`;
 
 /** One way somebody has now to mend a roll of theirs. */
 export interface Mender {
@@ -77,6 +78,12 @@ export interface Mender {
   ifMade?: true;
   /** Only for a roll of a spell they cast: a Sorcerer's Seeking Spell. */
   spell?: true;
+  /** Whose it is and who pays for it, when that is not the one who rolled. */
+  by?: number;
+  /** It takes a Reaction of theirs. */
+  reaction?: true;
+  /** Only for a check with their Proficiency Bonus in it. */
+  skilled?: true;
 }
 
 /** What a line made again keeps of how it was mended. */
@@ -95,6 +102,10 @@ export interface Mended {
   from?: string;
   anew?: true;
   spent?: { id: string; by: number };
+  /** Who paid for it, when that was not the one who rolled. */
+  by?: number;
+  /** It took a Reaction. */
+  reaction?: true;
   /** Whether the roll succeeded after all. */
   made: boolean;
 }
@@ -105,6 +116,8 @@ export interface MendOffer {
   personId: number;
   name: string;
   how: MendId;
+  /** Whose way of mending it is, when it is not the one who rolled. */
+  by?: number;
   /** "Add the Bardic Inspiration die (1d6)". */
   label: string;
   /** "Sam Calloway's attack roll missed by 2." */
@@ -116,6 +129,7 @@ export interface MendRequest {
   messageId: number;
   personId: number;
   how: MendId;
+  by?: number;
 }
 
 /** Whether a roll is one this way can still change. */
@@ -143,7 +157,7 @@ export const failedWords = (name: string, t: Pick<Tested, "kind" | "what" | "sho
 /** What the button says. */
 export function mendLabel(m: Mender): string {
   if (m.id === "bardic-inspiration") return `Add the Bardic Inspiration die (1d${m.die})`;
-  if (m.die) return `${m.name}: add 1d${m.die}`;
+  if (m.die) return `${m.name}: add 1d${m.die}${m.plus ? ` + ${m.plus}` : ""}${m.by !== undefined && m.from ? `, from ${m.from}` : ""}`;
   return `${m.name}: roll it again${m.plus ? ` with ${m.plus} more` : ""}${m.spell && m.spent ? `, for ${m.spent.by} Sorcery Point` : ""}`;
 }
 
@@ -152,9 +166,9 @@ export function mendWords(m: Mended): string {
   if (m.anew && m.kind === "attack") return `${m.name}: ${m.who} makes ${m.what} again, and ${m.made ? "it hits after all" : "it misses again"}.`;
   if (m.anew) return `${m.name}: ${m.who} makes ${m.what} again${m.plus ? ` with ${m.plus} more` : ""}, and ${m.made ? "holds after all" : "fails it again"}.`;
   const end = m.kind === "attack" ? (m.made ? "it hits after all" : "it still misses") : m.made ? "it succeeds after all" : "it still fails";
-  const die = m.die ? `a ${m.die.n} (1d${m.die.sides}${m.from ? `, given by ${m.from}` : ""})` : `${m.plus}`;
+  const die = m.die ? `a ${m.die.n} (1d${m.die.sides}${m.plus > m.die.n ? ` + ${m.plus - m.die.n}` : ""}${m.from ? `, given by ${m.from}` : ""})` : `${m.plus}`;
   // What is paid only for a success is not paid for a failure. A Bardic Inspiration die that was given is gone either way.
-  return `${m.name}: ${m.who} adds ${die} to ${m.what}, and ${end}.${!m.made && !m.spent && m.how !== "bardic-inspiration" ? " Nothing is spent for it." : ""}`;
+  return `${m.name}: ${m.who} adds ${die} to ${m.what}, and ${end}.${!m.made && !m.spent && !m.reaction && m.how !== "bardic-inspiration" ? " Nothing is spent for it." : ""}`;
 }
 
 // ---- a Bardic Inspiration die that is held ---------------------------------------------------
@@ -178,7 +192,7 @@ export interface Inspires {
 }
 
 interface DieLine {
-  use?: { personId: number; who: string; inspires?: Inspires };
+  use?: { personId: number; who: string; inspires?: Inspires; /** Whose die it threw. */ dieOf?: number };
   mended?: { personId: number; how: string };
   rest?: unknown;
 }
@@ -203,6 +217,7 @@ export function diceHeld(lines: readonly (DieLine | "scene" | null)[], hours: (s
     if (l.rest) held = [];
     const rolled = l.mended;
     if (rolled?.how === "bardic-inspiration") held = held.filter((h) => h.personId !== rolled.personId);
+    if (l.use?.dieOf !== undefined) held = held.filter((h) => h.personId !== l.use!.dieOf);
     const g = l.use?.inspires;
     if (g) held = [...held.filter((h) => h.personId !== g.personId), { personId: g.personId, who: g.who, sides: g.sides, since: g.since, by: l.use!.personId, from: l.use!.who, left: false }];
   }

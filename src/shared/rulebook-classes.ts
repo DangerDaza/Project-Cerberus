@@ -27,10 +27,10 @@ import type { Sheet, SkillId } from "./rulebook-play.ts";
 import type { Held } from "./rulebook-spells.ts";
 import type { HitAnswer } from "./rulebook-answers.ts";
 import type { Inspires } from "./rulebook-mend.ts";
-import { hindersOf } from "./rulebook-armor.ts";
+import { clad, hindersOf } from "./rulebook-armor.ts";
 import type { Given, GivenId } from "./rulebook-lasting.ts";
 import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone } from "./rulebook-leaves.ts";
-import type { OwnSubclass } from "./rulebook-subclass.ts";
+import { ownForms, ownFormSpells, type OwnSubclass } from "./rulebook-subclass.ts";
 import { OWN, ownActions, ownResources, ownStates } from "./rulebook-subplay.ts";
 import { formsKnown, shapeHours } from "./rulebook-shape.ts";
 
@@ -655,6 +655,8 @@ export interface ClassState {
   own?: OwnSubclass;
   /** The Heavy armor they wear, by its name (src/shared/rulebook-armor.ts). Left out for none, or for a sheet that does not say what is worn. */
   heavy?: string;
+  /** Their sheet says they wear armour or carry a Shield. */
+  clad?: true;
 }
 
 /**
@@ -688,6 +690,7 @@ export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "profic
     ...(c.born ? { born: c.born } : {}),
     ...(c.own ? { own: c.own } : {}),
     ...(heavy ? { heavy } : {}),
+    ...(clad(sheet) ? { clad: true as const } : {}),
   };
 }
 
@@ -955,6 +958,8 @@ export interface UseRoll {
   spared?: true;
   /** Its number is one of the dice another use kept: which use, and the number. `all`: the others are gone with it. */
   drew?: { from: string; n: number; all?: true };
+  /** It threw the Bardic Inspiration die this person held, which is gone (rulebook-mend.ts). */
+  dieOf?: number;
   /** A Bard's inspiring: who holds the Bardic Inspiration die now, and what the story's clock read (rulebook-mend.ts). */
   inspires?: Inspires;
   /** The numbers and what is left to do, for the player's screen only. */
@@ -1065,10 +1070,9 @@ export interface UsePerson {
   defences?: { resist: readonly DamageType[]; immune: readonly DamageType[]; vulnerable: readonly DamageType[] };
   /** The book's conditions they have, by key: what a card says and what a line of the fight left on them. */
   conditions?: readonly string[];
-  /** The last roll of theirs was an ability check that failed, as `failed` of UseNow has it. */
-  failed?: { short: number; what: string };
-  /** They hold a Bardic Inspiration die of this many sides (rulebook-mend.ts). */
+  /** They hold a Bardic Inspiration die of this many sides (rulebook-mend.ts), and who gave it. */
   die?: number;
+  dieBy?: number;
 }
 
 /** How things stand when a feature is about to be used. */
@@ -1096,8 +1100,10 @@ export interface UseNow {
   casts?: readonly { spell: string; school: string; slot: boolean; level?: number; action?: boolean }[];
   /** The dice a use of the subclass kept since a Long Rest that nothing has drawn yet, by its id. */
   kept?: Readonly<Record<string, readonly number[]>>;
-  /** The last roll of theirs was an ability check that failed with a die thrown: how far short of its DC it fell, and what it was, as "the Strength (Athletics) check". */
-  failed?: { short: number; what: string };
+  /** The newest line is an attack that hit and did damage: whose, at whom, and of what type. */
+  struck?: { by: number; at: number; kind: string };
+  /** The spell they concentrate on, with what was chosen as it was cast. */
+  holds?: { spell: string; choice: string };
   /** Their Rage ended with the blow that brought them down, and they have done nothing since. */
   fell?: boolean;
   /** Set while they are in a fight: whether they have moved this turn, whether they are behind enough to hide, and what they have done since the turn that is on began. */
@@ -1210,6 +1216,10 @@ export interface UseOutcome {
   turn?: { dash?: true; feet?: number; gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean } };
   /** Somebody else makes one attack at once, with these dice on its damage. */
   orders?: { ally: number; target: number; dice: { count: number; sides: number; plus: number }; source: string };
+  /** Whose Bardic Inspiration die it threw, which is gone. */
+  dieOf?: number;
+  /** Whose Reaction it takes, when that is not the one who uses it. */
+  reacts?: number;
   /** What it leaves on someone with no roll to avoid it, while a fight is on. */
   gives?: { target: number; leaves: readonly Leaves[] }[];
   /** The conditions it takes off someone: what a line of the fight left, and a card that says the same. */
@@ -1343,20 +1353,6 @@ function recoveryRun(now: UseNow, input: UseInput, L: number, name: string, cls:
   const sorted = [...byLevel].sort((a, b) => a[0] - b[0]);
   return { slots: sorted.map(([level, count]) => ({ level, by: -count })), line, notes: [`Back: ${sorted.map(([level, count]) => `${count} of level ${level}`).join(", ")}.`] };
 }
-
-// A saving throw made again by a feature of a world's own subclass (src/shared/rulebook-subplay.ts). The rule
-// book's own, a Fighter's Indomitable and a Monk's Disciplined Survivor, are offered by the app the moment the
-// saving throw fails (src/shared/rulebook-mend.ts).
-export const rerollAsks = (): Ask[] => [
-  { kind: "choice", label: "The saving throw that failed", options: ABILITIES.map((a) => ({ id: a, name: ABILITY_NAME[a] })) },
-  { kind: "amount", label: "Its DC", min: 1, max: 40, start: 10 },
-];
-export const rerollOf = (input: UseInput): { ability: Ability; dc: number } | null => {
-  const ability = ABILITIES.find((a) => a === input.choice);
-  const dc = input.amount ?? 0;
-  return ability && dc >= 1 && dc <= 40 ? { ability, dc } : null;
-};
-export const AFTER_REROLL = "If it holds now, what the failure did is yours to undo: give damage back under Hit Points, or take a card off.";
 
 /**
  * The Cunning Strike effects that ask a saving throw of the target
@@ -1581,11 +1577,11 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Wild Shape",
     has: is("druid", 2),
     cost: { id: "wild-shape", by: 1 },
-    says: (_s, L) =>
-      `A Bonus Action: they take the form of a Beast they know, for up to ${shapeHours(L)} ${shapeHours(L) > 1 ? "hours" : "hour"}, and gain ${L} Temporary Hit Points. While the form lasts the app plays the Beast's stat block: its Strength, Dexterity and Constitution, its Armor Class, Speed and attacks. They keep their own Hit Points, ${L >= 18 ? "and cast spells in the form but for one whose Material component has a price or is used up" : "and cast no spell in the form"}.`,
-    asks: (s, _now, L) => [{ kind: "choice", label: "The Beast", options: formsKnown(L, s.picks?.forms).map((b) => ({ id: b.id, name: `${b.name} (CR ${b.cr})` })) }],
+    says: (s, L) =>
+      `A Bonus Action: they take the form of a Beast they know, for up to ${shapeHours(L)} ${shapeHours(L) > 1 ? "hours" : "hour"}, and gain ${L} Temporary Hit Points. While the form lasts the app plays the Beast's stat block: its Strength, Dexterity and Constitution, its Armor Class, Speed and attacks. They keep their own Hit Points, ${L >= 18 ? "and cast spells in the form but for one whose Material component has a price or is used up" : ownFormSpells(s.own, L).length > 0 ? "and cast no spell in the form but the ones their subclass prepares" : "and cast no spell in the form"}.`,
+    asks: (s, _now, L) => [{ kind: "choice", label: "The Beast", options: formsKnown(L, s.picks?.forms, ownForms(s.own, L)).map((b) => ({ id: b.id, name: `${b.name} (CR ${b.cr})` })) }],
     run: ({ s, now, input, L }) => {
-      const beast = formsKnown(L, s.picks?.forms).find((b) => b.id === input.choice);
+      const beast = formsKnown(L, s.picks?.forms, ownForms(s.own, L)).find((b) => b.id === input.choice);
       if (!beast) return { problem: "Choose one of the Beast forms they know. Which forms those are is chosen on their sheet." };
       return { on: "wild-shape", what: beast.name, hours: shapeHours(L), effects: [{ type: "temp", target: now.personId, amount: L }], line: `${now.who} takes the shape of a Beast: ${beast.name}.` };
     },

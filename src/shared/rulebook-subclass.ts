@@ -162,6 +162,8 @@ export interface SubStrike {
   bonus?: boolean;
   /** Only right after this other attack, in the same turn. */
   second?: string;
+  /** Only with no armour on and no Shield. */
+  unclad?: boolean;
   /** The mastery property it has, for whoever makes it. */
   mastery?: Mastery;
   says?: string;
@@ -275,6 +277,8 @@ interface Needs {
   not?: string[];
   /** Only in their own turn, while a fight is on. */
   mine?: boolean;
+  /** Only with no armour on and no Shield. A sheet that does not say what is worn is taken to have none. */
+  unclad?: boolean;
   /** Only in the turn that began what it waits for: what comes with a Rage as it begins. */
   fresh?: boolean;
   /** From this level, when it comes later than the feature it belongs to. */
@@ -313,7 +317,7 @@ export interface SubUse extends Needs {
   slotBack?: number;
   /** It happens by itself when this begins, and is never pressed. */
   auto?: string;
-  /** A saving throw of theirs that failed is made again with this much more, and the new roll stands. */
+  /** A saving throw of theirs is made again with this much more, offered the moment it fails, and the new roll stands. */
   again?: Num;
   /** Only after something else they used this turn, once for each time: one of the subclass's own uses, or one of the class's ("flurry-of-blows"). */
   follows?: string;
@@ -332,8 +336,14 @@ export interface SubUse extends Needs {
   lifts?: { what: GivenCondition[]; all?: boolean };
   /** What the dice came to says what happens: the first row that is no lower. A row can begin something of the subclass's own. */
   table?: { to: number; says: string; starts?: string; /** Not one that can be chosen. */ never?: boolean }[];
-  /** Of the last ability check of whoever it is used on, one that failed: the roll is added to it. "kept": what it costs is only spent when the check succeeds by it. */
+  /** An ability check of whoever it is used on, offered the moment it fails: the roll is added to it. "kept": what it costs is only spent when the check succeeds by it. */
   mends?: "spent" | "kept";
+  /** Which rolls that failed it is offered for, when it is not only an ability check. An attack roll fails when it misses. */
+  rolls?: ("check" | "save" | "attack")[];
+  /** Only for a check with their Proficiency Bonus in it. */
+  skilled?: boolean;
+  /** It throws a Bardic Inspiration die of theirs that somebody holds, and that die is gone. With `answers`, for the Reaction of whoever holds it, against a blow to them. Without, on top of a hit the holder has just landed. */
+  inspired?: boolean;
   /** What becomes of whoever dealt the blow it answers. With a saving throw, a success keeps the blow as it was, or keeps the damage from them. */
   foe?: { save?: SubSave; /** They take as much damage as the blow still does, of this type. */ back?: DamageType; /** Only when the blow did one of these. */ kinds?: DamageType[] };
   save?: SubSave;
@@ -438,7 +448,7 @@ export interface SubGift {
   features?: string[];
   /** Attacks in one Attack action. */
   attacks?: Num;
-  /** Armor Class with no armour on: 10 and these modifiers. */
+  /** Armor Class with no armour on and no Shield: 10 and these modifiers. */
   unarmored?: Ability[];
   /** Spells always prepared, by the level that brings them. */
   spells?: [level: number, names: string[]][];
@@ -462,7 +472,13 @@ export interface SubGift {
   /** They take half of the damage of spells. */
   spellproof?: boolean;
   ward?: SubWard;
+  /** For a Druid's Wild Shape: the highest Challenge Rating of the forms they can know, by level, when it is above the class's own; and that the spells the subclass prepares can be cast in a form. */
+  shapes?: { most?: Num; casts?: boolean };
+  /** Armour and Shields they are trained with besides their class's. */
+  armor?: ArmorTraining[];
 }
+export const ARMOR_TRAINING = ["light", "medium", "heavy", "shield"] as const;
+export type ArmorTraining = (typeof ARMOR_TRAINING)[number];
 
 export interface SubFeature {
   level: number;
@@ -494,6 +510,19 @@ export interface OwnSubclass {
   /** One of what is counted can be left unspent once a turn, for this die in its place. */
   spare?: { id: string; name: string; from: number; sides: number };
   features: SubFeature[];
+}
+
+/** What the subclass gives at a level, feature by feature. */
+const giftsAt = (own: OwnSubclass | undefined, cls: ClassKey, level: number): SubGift[] => (own?.cls === cls && level >= 3 ? own.features.flatMap((f) => (f.gives && f.level <= level ? [f.gives] : [])) : []);
+
+/** The highest Challenge Rating a Druid's own subclass allows their forms, or 0 for no word on it. */
+export const ownForms = (own: OwnSubclass | undefined, level: number): number =>
+  Math.max(0, ...giftsAt(own, "druid", level).map((g) => numOf(g.shapes?.most, { level, proficiency: 0, scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } })));
+
+/** The spells a Druid's own subclass lets them cast in a Beast's form: the ones it prepares. By name. */
+export function ownFormSpells(own: OwnSubclass | undefined, level: number): string[] {
+  const gives = giftsAt(own, "druid", level);
+  return gives.some((g) => g.shapes?.casts) ? gives.flatMap((g) => (g.spells ?? []).filter(([from]) => from <= level).flatMap(([, names]) => names)) : [];
 }
 
 export interface SubclassFile {
@@ -625,8 +654,9 @@ const needs = {
   fresh: yes,
   from: (raw: unknown, where: string): number => whole(raw, where, 3, 20),
   below: (raw: unknown, where: string): number => whole(raw, where, 4, 20),
+  unclad: yes,
 };
-const NEEDS = ["pick", "on", "not", "mine", "fresh", "from", "below"];
+const NEEDS = ["pick", "on", "not", "mine", "fresh", "from", "below", "unclad"];
 const AWAY = ["self", "target", "drawn"] as const;
 const awayAt = (raw: unknown, where: string): Away => oneOf(raw, AWAY, where);
 const BESIDE = ["allies", "guards"] as const;
@@ -682,7 +712,7 @@ const pickAt = (raw: unknown, where: string): SubPick => {
   return options.length > 0 ? { id: idAt(r.id, where), says: words(r.says, where, 300), count: numAt(r.count, where), options } : bad(where, "a choice needs something to choose from.");
 };
 const useAt = (raw: unknown, where: string): SubUse => {
-  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "group", "keeps", "draws", "chooses", "slotBack", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share"]);
+  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "group", "keeps", "draws", "chooses", "slotBack", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share", "inspired", "rolls", "skilled"]);
   const out: SubUse = {
     id: idAt(r.id, where),
     name: words(r.name, where, 60),
@@ -717,6 +747,7 @@ const useAt = (raw: unknown, where: string): SubUse => {
           return { to: whole(t.to, v, 1, 100), says: words(t.says, v, 400), ...(t.starts === undefined ? {} : { starts: idAt(t.starts, v) }), ...(t.never === undefined ? {} : { never: yes(t.never, v) }) };
         }),
       mends: (x, w) => oneOf(x, ["spent", "kept"], w),
+      rolls: (x, w) => several(x, ["check", "save", "attack"] as const, w),
       foe: (x, w) => maybe(known(objectAt(x, w), w, ["save", "back", "kinds"]), w, { save: saveAt, kinds: kindsAt, back: (y, v) => oneOf(y, DAMAGE_TYPES, v) }),
       who: (x, w) => oneOf(x, ["self", "other", "any", "many"], w),
       roll: diceAt,
@@ -733,6 +764,8 @@ const useAt = (raw: unknown, where: string): SubUse => {
       orders: yes,
       pierces: yes,
       share: yes,
+      inspired: yes,
+      skilled: yes,
       away: awayAt,
       tells: yes,
       back: (x, w) => {
@@ -760,7 +793,11 @@ const useAt = (raw: unknown, where: string): SubUse => {
   if (out.does === "raise" && (out.who ?? "self") !== "other") return bad(where, "somebody else is brought back to life.");
   if (out.pierces && out.does !== "harm") return bad(where, "only damage passes Resistance by.");
   if (out.share && (out.who !== "many" || (out.does !== "heal" && out.does !== "temp"))) return bad(where, "only Hit Points for several are divided.");
-  if (out.mends && (!out.roll || out.does || out.save || out.who === "many" || out.cost?.most !== undefined)) return bad(where, "it adds a roll to a check, and does nothing else.");
+  if (out.mends && (!out.roll || out.does || out.save || out.who === "many" || out.cost?.most !== undefined)) return bad(where, "it adds a roll to one that failed, and does nothing else.");
+  if (out.skilled && (!out.mends || out.rolls)) return bad(where, "only a check that failed can have their Proficiency Bonus in it.");
+  if (out.rolls && !out.mends) return bad(where, "it says which rolls it is added to, and is added to none.");
+  if (out.mends && out.roll?.count !== 1) return bad(where, "one die is added to a roll that failed.");
+  if (out.inspired && (out.who !== "other" || !out.roll || out.takes !== "free" || out.save || (out.answers ? out.does !== "armor" && out.does !== "less" : out.does !== "harm"))) return bad(where, "a Bardic Inspiration die somebody holds goes on their Armor Class, off a blow to them, or on the damage of a hit of theirs.");
   if (turns && out.roll) return bad(where, "it changes the blow itself, and rolls nothing.");
   if (out.does === "harm" && !out.kinds) return bad(where, "damage needs a type.");
   if (out.auto && ((out.who ?? "self") !== "self" || out.again !== undefined || (out.kinds?.length ?? 0) > 1 || out.cost?.most !== undefined)) return bad(where, "what happens by itself has nothing to ask, and is their own.");
@@ -832,7 +869,7 @@ const checkAt = (raw: unknown, where: string): SubCheck => {
 const MASTERIES: readonly Mastery[] = ["Cleave", "Graze", "Nick", "Push", "Sap", "Slow", "Topple", "Vex"];
 
 const strikeAt = (raw: unknown, where: string): SubStrike => {
-  const r = known(objectAt(raw, where), where, ["name", "reach", "span", "mod", "dice", "kind", "bare", "bonus", "second", "on", "mastery", "says"]);
+  const r = known(objectAt(raw, where), where, ["name", "reach", "span", "mod", "dice", "kind", "bare", "bonus", "second", "on", "mastery", "says", "unclad"]);
   return {
     name: words(r.name, where, 60),
     reach: oneOf(r.reach, ["melee", "ranged", "either"], where),
@@ -840,11 +877,11 @@ const strikeAt = (raw: unknown, where: string): SubStrike => {
     mod: several(r.mod, ABILITIES, where),
     dice: diceAt(r.dice, where),
     kind: oneOf(r.kind, DAMAGE_TYPES, where),
-    ...maybe<SubStrike>(r, where, { bare: yes, on: idAt, bonus: yes, second: (x, w) => words(x, w, 60), mastery: (x, w) => oneOf(x, MASTERIES, w), says: (x, w) => words(x, w, 600) }),
+    ...maybe<SubStrike>(r, where, { bare: yes, on: idAt, bonus: yes, unclad: yes, second: (x, w) => words(x, w, 60), mastery: (x, w) => oneOf(x, MASTERIES, w), says: (x, w) => words(x, w, 600) }),
   };
 };
 const giftAt = (raw: unknown, where: string): SubGift => {
-  const r = known(objectAt(raw, where), where, ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "attacks", "unarmored", "spells", "free", "strikes", "cantrip", "warcast", "steady", "casts", "points", "turns", "spellPlus", "spellproof", "ward"]);
+  const r = known(objectAt(raw, where), where, ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "attacks", "unarmored", "spells", "free", "strikes", "cantrip", "warcast", "steady", "casts", "points", "turns", "spellPlus", "spellproof", "ward", "shapes", "armor"]);
   return maybe<SubGift>(r, where, {
     casts: (x, w) =>
       listAt(x, w, 6, (y, v) => {
@@ -866,6 +903,14 @@ const giftAt = (raw: unknown, where: string): SubGift => {
       const d = known(objectAt(x, w), w, ["count", "state", "school", "each"]);
       return { count: idAt(d.count, w), state: idAt(d.state, w), school: oneOf(d.school, SCHOOLS, w), each: whole(d.each, w, 1, 10) };
     },
+    shapes: (x, w) => {
+      const p = known(objectAt(x, w), w, ["most", "casts"]);
+      const most = p.most === undefined ? undefined : numAt(p.most, w);
+      // The forms are chosen on the sheet before their scores are settled, so only the level decides.
+      if (most !== undefined && typeof most !== "number" && !("steps" in most)) return bad(w, "the highest Challenge Rating goes by level: a number, or steps.");
+      return { ...(most === undefined ? {} : { most }), ...(p.casts === undefined ? {} : { casts: yes(p.casts, w) }) };
+    },
+    armor: (x, w) => several(x, ARMOR_TRAINING, w),
     skills: (x, w) => {
       const s = known(objectAt(x, w), w, ["count", "from"]);
       return { count: whole(s.count, w, 1, 6), ...(s.from === undefined ? {} : { from: several(s.from, skillIds, w) }) };

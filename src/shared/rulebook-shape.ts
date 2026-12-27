@@ -2,9 +2,9 @@
 //
 // Pure rules, with no server and no screen in them. Three things are here:
 //
-// - Which Beasts there are to become. The rule book's stat blocks of
-//   Challenge Rating 1 or lower whose creature type is Beast are listed by
-//   name, with the Challenge Rating, size and Speed each prints, so that the
+// - Which Beasts there are to become. The rule book's stat blocks whose
+//   creature type is Beast are listed by name, with the Challenge Rating,
+//   size and Speed each prints, so that the
 //   steps and the Features panel can offer them without opening the book. A
 //   test holds the list against the book's stat blocks, both ways.
 // - Which of them a Druid knows: as many as the Beast Shapes table gives
@@ -42,11 +42,11 @@ export interface Beast {
 const valueOf = (cr: string): number => (cr.includes("/") ? 1 / Number(cr.split("/")[1]) : Number(cr));
 
 /**
- * Every stat block of the rule book's bestiary whose creature type is Beast
- * and whose Challenge Rating is 1 or lower, which is as far as the Beast
- * Shapes table goes. A swarm is not among them: the book prints a swarm as a
- * "Swarm of Tiny Beasts", many creatures in one stat block, and Wild Shape
- * gives the form of one.
+ * Every stat block of the rule book's bestiary whose creature type is Beast.
+ * The Beast Shapes table goes as far as Challenge Rating 1; those above it
+ * are for a subclass of a world's own that allows them. A swarm is not among
+ * them: the book prints a swarm as a "Swarm of Tiny Beasts", many creatures
+ * in one stat block, and Wild Shape gives the form of one.
  */
 export const BEASTS: readonly Beast[] = (
   [
@@ -114,6 +114,26 @@ export const BEASTS: readonly Beast[] = (
     ["creature:warhorse", "Warhorse", "1/2", "Large", "60 ft."],
     ["creature:weasel", "Weasel", "0", "Tiny", "30 ft., Climb 30 ft."],
     ["creature:wolf", "Wolf", "1/4", "Medium", "40 ft."],
+    ["creature:allosaurus", "Allosaurus", "2", "Large", "60 ft."],
+    ["creature:ankylosaurus", "Ankylosaurus", "3", "Huge", "30 ft."],
+    ["creature:archelon", "Archelon", "4", "Huge", "20 ft., Swim 80 ft."],
+    ["creature:elephant", "Elephant", "4", "Huge", "40 ft."],
+    ["creature:giant-ape", "Giant Ape", "7", "Huge", "40 ft., Climb 40 ft."],
+    ["creature:giant-boar", "Giant Boar", "2", "Large", "40 ft."],
+    ["creature:giant-constrictor-snake", "Giant Constrictor Snake", "2", "Huge", "30 ft., Swim 30 ft."],
+    ["creature:giant-crocodile", "Giant Crocodile", "5", "Huge", "30 ft., Swim 50 ft."],
+    ["creature:giant-scorpion", "Giant Scorpion", "3", "Large", "40 ft."],
+    ["creature:giant-shark", "Giant Shark", "5", "Huge", "5 ft., Swim 60 ft."],
+    ["creature:hippopotamus", "Hippopotamus", "4", "Large", "30 ft., Swim 30 ft."],
+    ["creature:hunter-shark", "Hunter Shark", "2", "Large", "5 ft., Swim 40 ft."],
+    ["creature:killer-whale", "Killer Whale", "3", "Huge", "5 ft., Swim 60 ft."],
+    ["creature:mammoth", "Mammoth", "6", "Huge", "50 ft."],
+    ["creature:plesiosaurus", "Plesiosaurus", "2", "Large", "20 ft., Swim 40 ft."],
+    ["creature:polar-bear", "Polar Bear", "2", "Large", "40 ft., Swim 40 ft."],
+    ["creature:rhinoceros", "Rhinoceros", "2", "Large", "40 ft."],
+    ["creature:saber-toothed-tiger", "Saber-Toothed Tiger", "2", "Large", "40 ft."],
+    ["creature:triceratops", "Triceratops", "5", "Huge", "50 ft."],
+    ["creature:tyrannosaurus-rex", "Tyrannosaurus Rex", "8", "Huge", "50 ft."],
   ] as const
 ).map(([id, name, cr, size, speed]) => ({ id, name, cr, value: valueOf(cr), size, speed, fly: /\bFly\b/.test(speed) }));
 
@@ -142,10 +162,14 @@ export function shapesAt(level: number): { forms: number; cr: string; fly: boole
   return row ? { forms: row.forms, cr: row.cr, fly: row.fly } : null;
 }
 
-/** The Beasts a Druid of a level can know: "Beast stat blocks that have a maximum Challenge Rating of 1/4 and that lack a Fly Speed" at first. */
-export function formsFor(level: number): Beast[] {
+/**
+ * The Beasts a Druid of a level can know: "Beast stat blocks that have a maximum Challenge Rating of 1/4 and that lack a
+ * Fly Speed" at first. `most`: a higher Challenge Rating that a subclass of a world's own allows. What flies still waits
+ * for the level the table gives it.
+ */
+export function formsFor(level: number, most = 0): Beast[] {
   const row = shapesAt(level);
-  return row ? BEASTS.filter((b) => b.value <= valueOf(row.cr) && (row.fly || !b.fly)) : [];
+  return row ? BEASTS.filter((b) => b.value <= Math.max(most, valueOf(row.cr)) && (row.fly || !b.fly)) : [];
 }
 
 /** "The Rat, Riding Horse, Spider, and Wolf are recommended." */
@@ -157,10 +181,10 @@ export const RECOMMENDED: readonly string[] = ["creature:rat", "creature:riding-
  * knows the four the book recommends, so that a Druid made before there was
  * anything to choose can still take a form.
  */
-export function formsKnown(level: number, chosen: readonly string[] | undefined): Beast[] {
+export function formsKnown(level: number, chosen: readonly string[] | undefined, most = 0): Beast[] {
   const row = shapesAt(level);
   if (!row) return [];
-  const may = formsFor(level);
+  const may = formsFor(level, most);
   const mine = may.filter((b) => (chosen ?? []).includes(b.id));
   return mine.length > 0 ? mine.slice(0, row.forms) : may.filter((b) => RECOMMENDED.includes(b.id));
 }

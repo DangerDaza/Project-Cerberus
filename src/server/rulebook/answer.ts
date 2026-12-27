@@ -13,7 +13,9 @@
 
 import { ANSWER_IDS, deflects, shieldWould, type AnswerChoice, type AnswerId, type AnswerOffer, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { bardicDie, classKeyOf } from "../../shared/rulebook-classes.ts";
+import { standingOf, vitalsOf } from "../../shared/rulebook-full.ts";
+import { OWN, ownAnswerUses } from "../../shared/rulebook-subplay.ts";
+import { bardicDie, classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
 import { abilityModifier, bookCondition, signed } from "../../shared/rulebook-play.ts";
 import { FROM_HIDING } from "../../shared/rulebook-tell.ts";
 import { missing, spellCost } from "../../shared/rulebook-turn.ts";
@@ -24,7 +26,7 @@ import { UserError } from "../errors.ts";
 import { attackWith } from "./attack.ts";
 import { castSpell, castingView } from "./cast.ts";
 import { fightNow } from "./fight.ts";
-import { requireFull } from "./full.ts";
+import { bookEvents, requireFull } from "./full.ts";
 import { countedConditions, sheetOf } from "./light.ts";
 import { turnLeftNow } from "./stance.ts";
 import { playViewUses, useFeature, usesView } from "./uses.ts";
@@ -101,6 +103,24 @@ export function answersNow(world: WorldDb, storyId: number): AnswerOffer | null 
     const level = sheetOf(world, f.personId).character?.level ?? 1;
     answers.push({ id: "cutting-words", personId: f.personId, who: f.name, name: "Cutting Words", would: `A d${bardicDie(level)} would come off the attack roll of ${hit.roll.total}, which needs ${a.ac}.` });
   }
+  // What a subclass of the world's own has for a blow like this one: whatever its use says can be used now, on the one who was hit.
+  for (const f of fight.fighters) {
+    if (f.side !== target.side) continue;
+    const theirs = ownAnswerUses(classStateOf(sheetOf(world, f.personId)));
+    const actions = theirs.length > 0 ? (uses.find((u) => u.personId === f.personId)?.actions ?? []) : [];
+    for (const { id, reaction } of theirs) {
+      const use = actions.find((x) => x.id === id && x.why === "");
+      // On the feet it takes to do anything for somebody else, and with a Reaction left when it takes one.
+      const standing = f.personId === target.personId ? true : usable(world, storyId, f.personId);
+      if (!use || !standing || (reaction && !free(f.personId))) continue;
+      const who = use.asks.find((q) => q.kind === "target");
+      if (who ? !(who.kind === "target" && who.only?.includes(target.personId)) : f.personId !== target.personId) continue;
+      const many = use.asks.find((q) => q.kind === "amount");
+      if (use.asks.some((q) => q !== who && q !== many)) continue;
+      const amounts = many?.kind === "amount" ? Array.from({ length: Math.min(8, many.max - many.min + 1) }, (_, i) => many.min + i) : [undefined];
+      for (const amount of amounts) answers.push({ id: id as AnswerId, personId: f.personId, who: f.name, name: use.name, would: use.says, ...(amount === undefined ? {} : { amount }) });
+    }
+  }
   if (answers.length === 0) return null;
   const words = `${a.who} hits ${a.target} with ${a.name}: ${hit.roll.total} against Armor Class ${a.ac}${dealt > 0 ? `, for ${dealt} damage` : ""}.`;
   return { messageId: hit.id, attackerId: a.personId, attacker: a.who, targetId: a.targetId, target: a.target, words, answers };
@@ -123,7 +143,10 @@ function shieldWay(slots: readonly { level: number; left: number }[], shield: { 
   return lowest ? { slot: lowest.level, free: false } : null;
 }
 
-const isAnswer = (v: unknown): v is AnswerId => (ANSWER_IDS as readonly unknown[]).includes(v);
+const isAnswer = (v: unknown): v is AnswerId => (ANSWER_IDS as readonly unknown[]).includes(v) || (typeof v === "string" && v.startsWith(OWN));
+
+/** Whether someone is on their feet. */
+const usable = (world: WorldDb, storyId: number, personId: number): boolean => standingOf(bookEvents(world, storyId), personId, vitalsOf(sheetOf(world, personId)).hpMax).state === "up";
 
 /**
  * Answer the hit that waits: the attack's line comes off, the Reaction's line
@@ -139,8 +162,11 @@ export function answerHit(world: WorldDb, storyId: number, raw: unknown, opts: {
   const offer = answersNow(world, storyId);
   const hit = newestHit(world, storyId);
   if (!offer || !hit) throw new UserError("There is no hit to answer. A Reaction to a hit is taken at once, before anything else happens.", 409);
-  const chosen = offer.answers.find((x) => x.id === r.answer && x.personId === r.personId);
+  const chosen = offer.answers.find((x) => x.id === r.answer && x.personId === r.personId && x.amount === (typeof r.amount === "number" ? r.amount : undefined));
   if (!isAnswer(r.answer) || !chosen) throw new UserError("That is not an answer anybody has to this hit.", 409);
+
+  // One of a subclass of the world's own works on the blow as it landed: its line says what is left of it (uses.ts).
+  if (chosen.id.startsWith(OWN)) return useFeature(world, storyId, { personId: chosen.personId, action: chosen.id, ...(chosen.personId === offer.targetId ? {} : { target: offer.targetId }), ...(chosen.amount === undefined ? {} : { amount: chosen.amount }) }, opts);
 
   return world.db.transaction(() => {
     // The attack never landed as it was: the Reaction comes before it, and it is made again after.

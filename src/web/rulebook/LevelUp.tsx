@@ -95,7 +95,7 @@ function Rise({ mine, cls, background, species, full, subclasses, book, onLevele
   const [path, setPath] = useState<Omit<Taken, "printed">>(() => ({ ...(character.path ? { path: character.path } : {}), ...(character.own ? { own: character.own } : {}) }));
   const taken: Taken = path.path ? { printed: false, ...path } : { printed: choices?.subclass === true };
   const up = useMemo(() => {
-    const plain = levelUp(mine, { cls, background, species, book }, choices, { full, rolled: face });
+    const plain = levelUp(mine, { cls, background, species, book }, choices, { full, rolled: face, ...(path.own ? { own: path.own } : {}) });
     const t: Taken = path.path ? { printed: false, ...path } : { printed: choices?.subclass === true };
     const raised = levelWith(plain, t, []);
     return levelWith(plain, t, path.own ? pathOpen(path.own, raised.sheet) : []);
@@ -115,7 +115,7 @@ function Rise({ mine, cls, background, species, full, subclasses, book, onLevele
     });
   }, [stops, onWaiting, to]);
   // The skills the steps come to at the new level: Expertise goes only to one of these.
-  const made = useMemo(() => (choices ? makeCharacter(cls, to, background, species, choices, book, { full }) : null), [choices, cls, to, background, species, book, full]);
+  const made = useMemo(() => (choices ? makeCharacter(cls, to, background, species, choices, book, { full, ...(path.own ? { own: path.own } : {}) }) : null), [choices, cls, to, background, species, book, full, path.own]);
   const proficient = made?.sheet.skills ?? [];
   // The class's own choices: the ones with an answer still to give are asked, and the others can be changed under a fold.
   const classAsks = (made?.picks ?? []).filter((p) => full || p.id === "order" || p.id === "lore-skills");
@@ -123,7 +123,7 @@ function Rise({ mine, cls, background, species, full, subclasses, book, onLevele
   const [settled] = useState<string[]>(() => {
     const start = character.choices ? grownChoices(character.choices, plan) : null;
     if (!start) return [];
-    return makeCharacter(cls, to, background, species, start, book, { full })
+    return makeCharacter(cls, to, background, species, start, book, { full, ...(character.own ? { own: character.own } : {}) })
       .picks.filter((p) => (start.picks[p.id] ?? []).length >= p.count)
       .map((p) => p.id);
   });

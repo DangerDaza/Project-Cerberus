@@ -619,25 +619,6 @@ export function planCheckBest(sheet: Sheet, conditionNames: readonly string[], i
   return { plan: { ...strong, because: [...strong.because, primalWhy(ABILITY_NAME[input.ability])] }, ability: "str" };
 }
 
-/**
- * The last thing someone rolled, when that was an ability check that failed
- * with a die thrown: how far short of its DC it fell. What a feature of a
- * world's own subclass answers when it adds to a check that failed
- * (src/shared/rulebook-subplay.ts). A saving throw is no ability check, and
- * a check that failed without a roll has no die to add to. A Fighter's
- * Tactical Mind no longer reads it: the app offers that at the roll itself
- * (src/shared/rulebook-mend.ts).
- */
-export function failedCheck(
-  lines: readonly ({ total: number; check?: CheckRoll; attack?: { personId: number }; cast?: { personId: number }; use?: { personId: number } } | null)[],
-  personId: number,
-): { short: number; what: string } | undefined {
-  const last = [...lines].reverse().find((l) => l && (l.check ?? l.attack ?? l.cast ?? l.use)?.personId === personId);
-  const c = last?.check;
-  if (!last || !c || c.kind !== "check" || c.success || c.dice.length === 0 || last.total >= c.dc) return undefined;
-  return { short: c.dc - last.total, what: `the ${checkName(c.ability, c.skill, c.tool ?? "")} check` };
-}
-
 /** Incapacitated itself, and the conditions whose own text says "You have the Incapacitated condition". */
 export const INCAPACITATING: ReadonlySet<string> = new Set(["incapacitated", "paralyzed", "petrified", "stunned", "unconscious"]);
 
