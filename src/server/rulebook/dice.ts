@@ -31,6 +31,11 @@ let again: { dice: Rolled[]; by?: { personId: number; who: string; was: number; 
 let carried: DiceRoll["inspired"];
 /** Whether what a mending costs is taken only when the roll succeeds after all. */
 let ifMade = false;
+/**
+ * While the roll a mending makes again with Advantage is thrown: whose it is. Every d20 of that roll is thrown now,
+ * since it may take more of them than it did, or fewer, and none of the line's other dice may slip into their place.
+ */
+let anew: number | null = null;
 
 /** A line of dice begins: what was asked for, as it was asked. */
 export function beginRoll(did: Tape["did"], request: unknown): void {
@@ -48,7 +53,7 @@ export const diceSoFar = (): readonly Rolled[] => open?.dice ?? [];
 
 function thrown(who: number, sides: number, fresh: () => number): number {
   // Made again, a line takes the dice it had, each to whoever threw it. One it did not have before is thrown now.
-  const at = again ? again.dice.findIndex((d) => d.who === who && d.sides === sides) : -1;
+  const at = again && !(anew === who && sides === 20) ? again.dice.findIndex((d) => d.who === who && d.sides === sides) : -1;
   const n = at >= 0 ? again!.dice.splice(at, 1)[0]!.n : fresh();
   open?.dice.push({ who, sides, n });
   return n;
@@ -62,16 +67,21 @@ export const dieOf = (who: number, sides: number): number => thrown(who, sides, 
  * An attack roll, a check or a saving throw of someone's begins. Answers what
  * is added to it because the line is made again to mend it, or nothing.
  */
-export function rollBegins(who: number): { plus: number; why: string } | null {
+export function rollBegins(who: number): { plus: number; why: string; /** The new roll has Advantage. */ better?: true } | null {
   const at = rolls++;
   if (!mending || mending.test !== at || mending.personId !== who) return null;
   const m = mending;
+  if (m.better) {
+    anew = who;
+    return { plus: m.plus, why: `${m.name}: the roll is made again, and the new roll has Advantage.`, better: true };
+  }
   return { plus: m.plus, why: m.die ? `${m.name}: ${m.die.n} more, a d${m.die.sides}${m.from ? ` given by ${m.from}` : ""}.` : m.plus ? `${m.name}: ${m.plus} more, and the roll is made again.` : `${m.name}: the roll is made again.` };
 }
 
 /** How that roll came out. `from`: how many dice the line had before it. */
 export function rollEnds(t: Omit<Tested, "at" | "count">, from: number): void {
   if (mending && mending.test === rolls - 1 && mending.personId === t.who) mending.made = t.ok;
+  anew = null;
   open?.tests.push({ ...t, at: from, count: open.dice.length - from });
 }
 
@@ -139,6 +149,7 @@ export function withMend<T>(m: Omit<Mended, "made">, opts: { dice?: Rolled[]; in
     mending = null;
     carried = undefined;
     ifMade = false;
+    anew = null;
     if (opts.dice) again = null;
     open = null;
   }

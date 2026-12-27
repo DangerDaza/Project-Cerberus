@@ -102,9 +102,17 @@ export const openingNow = (world: WorldDb, storyId: number): boolean => fightOf(
 
 export const stanceNow = (world: WorldDb, storyId: number): Stance => stanceOf(linesNow(world, storyId));
 
-/** What someone has left in the fight that is on, or null when none is, or they are not in it: then nothing is counted. */
-export function turnLeftNow(world: WorldDb, storyId: number, personId: number): { left: TurnLeft; mine: boolean; /** Whose turn it is that they act in, for a companion. */ holder?: { id: number; name: string } } | null {
-  const lines = linesNow(world, storyId);
+/**
+ * What someone has left in the fight that is on, or null when none is, or they are not in it: then nothing is counted.
+ * `before`: as it stood before that many of the newest lines, for a roll that is mended after the turn passed (menders.ts).
+ */
+export function turnLeftNow(
+  world: WorldDb,
+  storyId: number,
+  personId: number,
+  before = 0,
+): { left: TurnLeft; mine: boolean; /** Whose turn it is that they act in, for a companion. */ holder?: { id: number; name: string } } | null {
+  const lines = before > 0 ? linesNow(world, storyId).slice(0, -before) : linesNow(world, storyId);
   const fight = fightOf(lines);
   const me = fight?.fighters.find((f) => f.personId === personId);
   if (!fight || !me) return null;

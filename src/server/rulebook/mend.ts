@@ -26,7 +26,7 @@ export function mendView(world: WorldDb, storyId: number): MendOffer[] {
     // Someone who ended their own turn has let the moment go.
     if (last.passed && who === actor) continue;
     const name = world.getPerson(who)?.name ?? "";
-    for (const m of mendersNow(world, storyId, who)) {
+    for (const m of mendersNow(world, storyId, who, { passed: last.passed !== null })) {
       // Seeking Spell is for "an attack roll for a spell": a roll of the line of their own casting.
       if (m.spell && last.roll.cast?.personId !== who) continue;
       if (m.skilled && !((last.roll.check?.proficiency ?? 0) > 0)) continue;
@@ -53,7 +53,7 @@ export function mendRoll(world: WorldDb, storyId: number, raw: unknown, opts: { 
   const last = lastRoll(world, storyId);
   const offer = mendView(world, storyId).find((o) => o.messageId === r.messageId && o.personId === r.personId && o.how === r.how && o.by === (typeof r.by === "number" ? r.by : undefined));
   if (!last || !offer) throw new UserError("That is for a roll of theirs that failed just now.", 409);
-  const m = mendersNow(world, storyId, offer.personId).find((x) => x.id === offer.how && x.by === offer.by)!;
+  const m = mendersNow(world, storyId, offer.personId, { passed: last.passed !== null }).find((x) => x.id === offer.how && x.by === offer.by)!;
   const { did, request, dice, tests = [] } = last.roll.tape;
   const test = testFor(tests, offer.personId, m);
   const t = tests[test]!;
@@ -61,8 +61,10 @@ export function mendRoll(world: WorldDb, storyId: number, raw: unknown, opts: { 
     if (last.passed) world.deleteMessage(last.passed.id);
     world.deleteMessage(last.line.id);
     const die = m.die ? { sides: m.die, n: bookDice.die(m.die) } : undefined;
-    // Made again, the roll's own d20s are thrown anew. Every other die of the line is the one it was.
-    const changed = dice.map((d, at) => (m.anew && at >= t.at && at < t.at + t.count ? { ...d, n: bookDice.d20() } : { ...d }));
+    // Made again, the roll's own d20s are thrown anew. Every other die of the line is the one it was. A new roll with
+    // Advantage may take more d20s than the first, or fewer: its own are left out here and all thrown as it is made (dice.ts).
+    const own = (at: number): boolean => at >= t.at && at < t.at + t.count;
+    const changed = dice.filter((_d, at) => !(m.better && own(at))).map((d, at) => (m.anew && !m.better && own(at) ? { ...d, n: bookDice.d20() } : { ...d }));
     const mended: Omit<Mended, "made"> = {
       personId: offer.personId,
       who: offer.name,
@@ -78,8 +80,9 @@ export function mendRoll(world: WorldDb, storyId: number, raw: unknown, opts: { 
       ...(m.spent ? { spent: m.spent } : {}),
       ...(m.by === undefined ? {} : { by: m.by }),
       ...(m.reaction ? { reaction: true as const } : {}),
+      ...(m.better ? { better: true as const } : {}),
     };
-    withMend(mended, { dice: changed, ...(last.roll.inspired ? { inspired: last.roll.inspired } : {}), ifMade: m.ifMade === true }, () => REMAKE[did](world, storyId, request, opts));
+    withMend(mended, { dice: changed, ...(last.roll.inspired ? { inspired: last.roll.inspired } : {}), ifMade: m.ifMade === true }, () => REMAKE[did](world, storyId, request, opts, last.roll));
     // Should the line come out without that roll in it, nothing is changed at all: the transaction is taken back.
     // (A line written in place of the newest one can be given the number that one had.)
     const landed = world.pendingEvents(storyId).some((e) => e.id >= last.line.id && e.kind === "dice" && parseJson<DiceRoll>(e.data)?.mended !== undefined);

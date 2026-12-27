@@ -13,7 +13,8 @@ import { grab } from "./grapple.ts";
 import { bookDice } from "./light.ts";
 import { inspired, withDice } from "./dice.ts";
 import { fightDo } from "./fight.ts";
-import { changeHitPoints, rollCheckNow } from "./full.ts";
+import { changeHitPoints } from "./full.ts";
+import { checkAgain } from "./lasting.ts";
 import { takeRest } from "./rest.ts";
 import { playViewAnswer } from "./answer.ts";
 import { useFeature } from "./uses.ts";
@@ -43,7 +44,17 @@ export function lastRoll(world: WorldDb, storyId: number): Last | null {
 }
 
 /** What makes a line again from what was asked for, by the part of the app that made it. */
-export const REMAKE: Record<Tape["did"], (world: WorldDb, storyId: number, request: unknown, opts: { writing: boolean }) => unknown> = { check: rollCheckNow, hp: changeHitPoints, attack: attackWith, grab, cast: castSpell, use: useFeature, rest: takeRest, fight: fightDo };
+export const REMAKE: Record<Tape["did"], (world: WorldDb, storyId: number, request: unknown, opts: { writing: boolean }, was?: DiceRoll) => unknown> = {
+  // A saving throw of a turn's end is made again as that one, with what it lifts (lasting.ts).
+  check: checkAgain,
+  hp: changeHitPoints,
+  attack: attackWith,
+  grab,
+  cast: castSpell,
+  use: useFeature,
+  rest: takeRest,
+  fight: fightDo,
+};
 
 /** Who could throw which die again now. Usually nobody. */
 export function inspireView(world: WorldDb, storyId: number): InspireView[] {
@@ -79,7 +90,7 @@ export function throwAgain(world: WorldDb, storyId: number, raw: unknown, opts: 
     world.deleteMessage(last.line.id);
     const now = die.sides === 20 ? bookDice.d20() : bookDice.die(die.sides);
     const changed = dice.map((d, at) => (at === die.at ? { ...d, n: now } : d));
-    withDice(changed, { personId: view.personId, who: view.name, was: die.n, sides: die.sides, now }, () => REMAKE[did](world, storyId, request, opts));
+    withDice(changed, { personId: view.personId, who: view.name, was: die.n, sides: die.sides, now }, () => REMAKE[did](world, storyId, request, opts, last.roll));
     if (last.passed) fightDo(world, storyId, { do: "next" }, opts);
   });
 }
