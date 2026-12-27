@@ -7,6 +7,7 @@ import { fightBlock } from "../../src/shared/rulebook-fight.ts";
 import { readSubclass, readSubclassFile, subclassFile, type OwnSubclass } from "../../src/shared/rulebook-subclass.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
+import { experienceView } from "../../src/server/rulebook/levels.ts";
 import { castSpell } from "../../src/server/rulebook/cast.ts";
 import { fightDo, fightNow } from "../../src/server/rulebook/fight.ts";
 import { changeHitPoints, sceneIds, standingIn } from "../../src/server/rulebook/full.ts";
@@ -220,6 +221,12 @@ describe("in a story", () => {
     expect(hp(s, hound())).toBe(24);
     expect(why(s, "wake")).toContain("has not fallen");
     expect(usesNow(t.world, s, sam())).toBeTruthy();
+  });
+
+  it("takes no share of the Experience Points", async () => {
+    const s = await brawl(5);
+    expect(fightNow(t.world, s)!.fighters).toHaveLength(4);
+    expect(experienceView(t.world, s)!.sharers).toBe(2);
   });
 
   it("goes with its holder when they leave, and is no side of its own", async () => {

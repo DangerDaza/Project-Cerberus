@@ -1700,6 +1700,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
 341. It rolls no Initiative and is never picked for a fight by itself while
     its holder is in it. It is on their side, and goes when they go.
 342. Its attacks are those of the subclass and no Unarmed Strike.
+343. It takes no share of the Experience Points and is not counted when a
+     fight is weighed.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -4404,7 +4406,7 @@ A subclass can hold somebody who fights beside its holder. In a file it is
 Points, Armor Class, Speed and attacks, each a number that can go by its
 holder's level and scores, whether it is `trained` (their Proficiency Bonus on
 every check and saving throw) and whether it gives no opening when it leaves
-(`flyby`). Three kinds of use go with it (picks 335 to 342):
+(`flyby`). Three kinds of use go with it (picks 335 to 343):
 
 - `brings` calls one of them into the scene, and any other of theirs leaves.
 - `wakes` stands the fallen one up with all of its Hit Points.

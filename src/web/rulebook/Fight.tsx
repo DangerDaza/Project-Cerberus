@@ -113,9 +113,9 @@ export function FightForm({
   );
 }
 
-/** The people on each side, as the book's sums need them. */
+/** The people on each side, as the book's sums need them. A companion is part of whoever it belongs to. */
 function sides(people: readonly { personId: number; name: string; side: Side }[], sheets: Record<number, Sheet>): { withYou: Sided[]; againstYou: Sided[] } {
-  const of = (side: Side): Sided[] => people.filter((p) => p.side === side).map((p) => sidedOf(p.name, sheets[p.personId]));
+  const of = (side: Side): Sided[] => people.filter((p) => p.side === side && !sheets[p.personId]?.companion).map((p) => sidedOf(p.name, sheets[p.personId]));
   return { withYou: of("with"), againstYou: of("against") };
 }
 

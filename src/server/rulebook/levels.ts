@@ -26,7 +26,7 @@ import { UserError } from "../errors.ts";
 import { fightEvents } from "./fight.ts";
 import { bookEvents, sceneIds, standingIn } from "./full.ts";
 import { srd, type Rulebook } from "./library.ts";
-import { getSetting, hasSheet, keptSheet, setSheet, sheetOf } from "./light.ts";
+import { companionLinks, getSetting, hasSheet, keptSheet, setSheet, sheetOf } from "./light.ts";
 import { playViewRest } from "./rest.ts";
 
 const AWARD = "book_xp";
@@ -45,6 +45,7 @@ interface AwardBody {
 function sidesOf(world: WorldDb, storyId: number): { against: Set<number>; beside: Set<number>; sharers: number } {
   const against = new Set<number>();
   const beside = new Set<number>();
+  const links = companionLinks(world);
   let latest = new Set<number>();
   for (const e of fightEvents(world, storyId)) {
     if (e.type === "start") latest = new Set();
@@ -53,7 +54,7 @@ function sidesOf(world: WorldDb, storyId: number): { against: Set<number>; besid
       (e.side === "against" ? beside : against).delete(e.personId);
       (e.side === "against" ? against : beside).add(e.personId);
       if (e.side === "against") latest.delete(e.personId);
-      else latest.add(e.personId);
+      else if (!links.has(e.personId)) latest.add(e.personId);
     }
     const joined = e.type === "start" ? e.fighters : e.type === "join" ? [e.fighter] : [];
     for (const f of joined) {
@@ -61,7 +62,8 @@ function sidesOf(world: WorldDb, storyId: number): { against: Set<number>; besid
         against.add(f.personId);
       } else {
         beside.add(f.personId);
-        latest.add(f.personId);
+        // A companion fights for whoever it belongs to, and takes no share of its own.
+        if (!links.has(f.personId)) latest.add(f.personId);
       }
     }
   }
