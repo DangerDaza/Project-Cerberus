@@ -1193,7 +1193,7 @@ What people carry, fights with company, and ending a scene (R45, R46):
     action is not played, so nobody can hold an attack for later.
 169. Whoever the app plays makes a Multiattack the way that does most damage on
     average; a shot counts for less with an enemy beside them.
-170. The step a Champion takes after a Critical Hit is lost with the next thing
+207. The step a Champion takes after a Critical Hit is lost with the next thing
     they do that is not a move. If they move farther than it, the step comes
     first, so the whole move gives nobody an opening.
 
