@@ -27,7 +27,7 @@ export const GIVEN_IDS = [
   "no-reaction",
   /** All their attack rolls have Advantage, and all their saving throws. */
   "bold",
-  "blessed",
+  "steeled",
   /** All attack rolls against them by whoever did it have Advantage. */
   "sworn",
   /** All attack rolls against them have Advantage. */
@@ -226,7 +226,7 @@ export function lastingLean(on: readonly Given[], by: number, target: number, ta
 
 /** What of it helps or hinders someone's saving throws, each with why. `caster`: whose spell it is against, when it is one. */
 export const lastingSaves = (on: readonly Given[], personId: number, caster?: number): { better: string[]; worse: string[] } => ({
-  better: on.filter((g) => g.what === "blessed" && g.personId === personId).map((g) => `${g.source}: Advantage.`),
+  better: on.filter((g) => g.what === "steeled" && g.personId === personId).map((g) => `${g.source}: Advantage.`),
   worse: on.filter((g) => g.what === "cursed" && g.personId === personId && g.by === caster).map((g) => `${g.source}: Disadvantage.`),
 });
 
@@ -248,7 +248,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   helped: (g) => `${g.who}'s next attack has Advantage`,
   "no-reaction": (g) => `${g.who} can take no Reaction`,
   bold: (g) => `${g.who} has Advantage on attacks`,
-  blessed: (g) => `${g.who} has Advantage on saving throws`,
+  steeled: (g) => `${g.who} has Advantage on saving throws`,
   exposed: (g) => `attacks against ${g.who} have Advantage`,
   cursed: (g) => `${g.who}'s next saving throw against a spell of whoever did it has Disadvantage`,
   sworn: (g) => `whoever swore it has Advantage on attacks against ${g.who}`,

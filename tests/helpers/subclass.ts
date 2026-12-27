@@ -110,7 +110,7 @@ export const stormHerder: OwnSubclass = {
         { id: "hold-up", name: "Hold Up", takes: "reaction", who: "other", answers: "any", from: 6, roll: { count: 0, sides: 6, plus: { level: 1 } }, does: "stand", says: "Somebody else does not fall.", line: "{who} holds {target} up." },
         { id: "leap", name: "Leap", takes: "free", on: "rage", fresh: true, once: true, away: "self", says: "Somewhere else as the Rage begins.", line: "{who} is gone with the lightning." },
         { id: "snatch", name: "Snatch", takes: "reaction", on: "rage", who: "other", save: { ability: "str", dc: ["str"], fail: "is dragged over", pass: "holds on" }, away: "drawn", says: "The wind brings somebody to them.", line: "The wind takes hold of {target}." },
-        { id: "rally", name: "Rally", takes: "bonus", who: "many", gives: [{ what: "bold", to: "target", until: "start" }, { what: "blessed", to: "target", until: "start" }, { what: "sworn", to: "target", until: "fight" }], says: "Everybody named fights better.", line: "{who} calls out to {target}." },
+        { id: "rally", name: "Rally", takes: "bonus", who: "many", gives: [{ what: "bold", to: "target", until: "start" }, { what: "steeled", to: "target", until: "start" }, { what: "sworn", to: "target", until: "fight" }], says: "Everybody named fights better.", line: "{who} calls out to {target}." },
       ],
       hits: [
         { id: "thunder", name: "Thunder", on: "rage", when: "hit", mine: true, once: true, start: true, kinds: ["Thunder", "Cold"], roll: { count: 1, sides: 6, plus: { level: 0.5 } }, says: "The first hit of a turn." },

@@ -1317,16 +1317,16 @@ What people carry, fights with company, and ending a scene (R45, R46):
      narrator's word.
 206. An ally told to strike uses the attack of theirs that does most damage on
      average.
-207. A tick that is there from the start costs nothing and is what a player
+220. A tick that is there from the start costs nothing and is what a player
      would always take. It can be taken away.
-208. Dying or down, nobody presses a Reaction for somebody else. For their own
+221. Dying or down, nobody presses a Reaction for somebody else. For their own
      blow it is held as before.
-209. Somebody who was moved is beside nobody until a melee attack or the
+222. Somebody who was moved is beside nobody until a melee attack or the
      narrator's telling puts them there, and has lost their cover.
-210. Disadvantage put on a roll already made: with Advantage the first die
+223. Disadvantage put on a roll already made: with Advantage the first die
      counts, with neither a second die is thrown and the lower counts. A
      critical hit that still hits stays one.
-211. What follows a spell is held to the same turn in a fight only.
+224. What follows a spell is held to the same turn in a fight only.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -3160,42 +3160,6 @@ Undo takes all of it back.
 Held by `tests/unit/rulebook-subclass.test.ts`, `rulebook-lasting.test.ts` and
 `tests/e2e/38-own-subclasses.spec.ts`, on subclasses made up for the tests.
 
-## R64. What goes with a Rage, and Reactions for somebody else
-
-More that a subclass's file can ask for, all of it read as strictly as R63.
-
-- **With something that is on.** A count can come back when something begins
-  (`back: "state"`: once in each Rage), a use can happen by itself then
-  (`auto`), or belong only to the turn that began it (`fresh`). `whiles` holds
-  Resistances, Speed and Armor Class for as long as it lasts, with nothing to
-  press. `not` keeps one of several from joining another.
-- **Paying.** `most` asks how many dice of a pool are spent at once, and `or`
-  names what is spent when the first is gone: another count, or the lowest
-  spell slot that will do.
-- **For somebody else.** A Reaction can answer a blow that hurt another
-  person: it takes damage off it, or leaves someone it brought down on their
-  feet (`stand`). The fight screen offers it beside whoever was hurt.
-- **By standing beside.** While something is on, friends have Advantage
-  against an enemy beside its owner (`allies`), or an enemy there has
-  Disadvantage against anybody else (`guards`). Beside is read from the story's
-  lines, as Opportunity Attacks read it.
-- **Moved.** `away` says who is elsewhere afterwards: whoever does it, the
-  target, or the target drawn to their side. It is kept as `away` on the dice
-  line, so Undo puts everybody back.
-- **On an attack.** `props` ties a tick to Heavy or Versatile weapons, `start`
-  has it ticked from the beginning, `mine` and `once` hold it to the first hit
-  of their own turn, and `line` says what became of whoever was hit.
-- **A failed saving throw again** (`again`), with something added.
-- **Rolls it helps.** `leans` gives Advantage, something added or a lowest
-  number on the die to the checks or saving throws it names: by ability, by
-  skill, against a condition or a spell, or to keep a spell. All of the app's
-  rolls ask one place for it (`src/server/rulebook/lean.ts`).
-- **Three more things that last**: Advantage on every attack roll (`bold`), on
-  every saving throw (`blessed`), and on attacks against one creature by
-  whoever swore it (`sworn`).
-
-Held by `tests/unit/rulebook-subclass-rage.test.ts`, on a made-up subclass.
-
 ## R65. Blows changed after the roll, and what follows a spell
 
 - **A blow that hit** can be another one afterwards: a miss (`miss`), held
@@ -3283,3 +3247,39 @@ Held by `tests/unit/rulebook-subclass-blows.test.ts`, on a made-up subclass.
 
 Held by `tests/unit/rulebook-subclass-answers.test.ts`, on two made-up
 subclasses.
+
+## R68. What goes with a Rage, and Reactions for somebody else
+
+More that a subclass's file can ask for, all of it read as strictly as R63.
+
+- **With something that is on.** A count can come back when something begins
+  (`back: "state"`: once in each Rage), a use can happen by itself then
+  (`auto`), or belong only to the turn that began it (`fresh`). `whiles` holds
+  Resistances, Speed and Armor Class for as long as it lasts, with nothing to
+  press. `not` keeps one of several from joining another.
+- **Paying.** `most` asks how many dice of a pool are spent at once, and `or`
+  names what is spent when the first is gone: another count, or the lowest
+  spell slot that will do.
+- **For somebody else.** A Reaction can answer a blow that hurt another
+  person: it takes damage off it, or leaves someone it brought down on their
+  feet (`stand`). The fight screen offers it beside whoever was hurt.
+- **By standing beside.** While something is on, friends have Advantage
+  against an enemy beside its owner (`allies`), or an enemy there has
+  Disadvantage against anybody else (`guards`). Beside is read from the story's
+  lines, as Opportunity Attacks read it.
+- **Moved.** `away` says who is elsewhere afterwards: whoever does it, the
+  target, or the target drawn to their side. It is kept as `away` on the dice
+  line, so Undo puts everybody back.
+- **On an attack.** `props` ties a tick to Heavy or Versatile weapons, `start`
+  has it ticked from the beginning, `mine` and `once` hold it to the first hit
+  of their own turn, and `line` says what became of whoever was hit.
+- **A failed saving throw again** (`again`), with something added.
+- **Rolls it helps.** `leans` gives Advantage, something added or a lowest
+  number on the die to the checks or saving throws it names: by ability, by
+  skill, against a condition or a spell, or to keep a spell. All of the app's
+  rolls ask one place for it (`src/server/rulebook/lean.ts`).
+- **Three more things that last**: Advantage on every attack roll (`bold`), on
+  every saving throw (`steeled`), and on attacks against one creature by
+  whoever swore it (`sworn`).
+
+Held by `tests/unit/rulebook-subclass-rage.test.ts`, on a made-up subclass.

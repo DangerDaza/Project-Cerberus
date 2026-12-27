@@ -1,5 +1,5 @@
 // What a world's own subclass does with something its class switches on, for somebody else, and with a pool spent
-// several at a time (docs/rulebook.md R64). The subclass here is made up.
+// several at a time (docs/rulebook.md R68). The subclass here is made up.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AttackRoll } from "../../src/shared/rulebook-attack.ts";
