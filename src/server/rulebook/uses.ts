@@ -40,7 +40,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
-import { ownAnswers, ownStates } from "../../shared/rulebook-subplay.ts";
+import { ownAnswers, ownAttacks, ownStates } from "../../shared/rulebook-subplay.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { attackWith, strongestAttack } from "./attack.ts";
@@ -220,7 +220,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     const late = isLate(world, storyId, person.id, out.action);
     const costs = late ? [] : costsOf(uses.cls, out.action, out.says, left, out.what);
     const problem = out.action === "action-surge" && !mine ? "It is not their turn yet." : turnLacks(world, storyId, person.id, out.action, { left, mine }, costs);
-    return problem ? { problem } : { costs, ...(costs.includes("attack") ? { attacks: attacksATurn(uses.cls.cls, uses.cls.level) } : {}), ...useGives(out.action, uses.cls.level, out.what ?? ""), ...(out.turn ?? {}) };
+    return problem ? { problem } : { costs, ...(costs.includes("attack") ? { attacks: Math.max(attacksATurn(uses.cls.cls, uses.cls.level), ownAttacks(uses.cls)) } : {}), ...useGives(out.action, uses.cls.level, out.what ?? ""), ...(out.turn ?? {}) };
   });
 
   const said: string[] = [out.line];

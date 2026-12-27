@@ -195,6 +195,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   // What of a subclass of the world's own goes with it. Something for a miss is thrown only when it could still turn the miss into a hit.
   const riders: Rider[] = riposte ? [riposte] : [];
   const ownWhy: string[] = [];
+  let helped = 0;
   if (purse && !thrown.hit && thrown.used !== 1) {
     const { riders: helps, why } = ridersOf(purse.cls, purse.purse, scene_, ticks, ["miss"]);
     ownWhy.push(...why);
@@ -208,6 +209,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
       const dice = Array.from({ length: h.dice!.count }, () => dieOf(attacker.id, h.dice!.sides));
       const more = dice.reduce((a, b) => a + b, 0) + h.dice!.plus;
       thrown.total += more;
+      helped += more;
       thrown.hit = thrown.total >= plan.ac;
       riders.push(h);
       ownWhy.push(`${h.name}: ${diceShape(h.dice!)}, ${more} more on the roll, ${thrown.total} against ${plan.ac}.`);
@@ -277,7 +279,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     how: plan.how,
     mode: plan.mode,
     dice: thrown.dice,
-    bonus: plan.bonus,
+    bonus: plan.bonus + helped,
     penalty: plan.penalty,
     ac: plan.ac,
     hit: thrown.hit,

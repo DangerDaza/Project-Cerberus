@@ -77,9 +77,9 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
       turn = f.turn;
       on = on.filter((g) => {
         const whose = g.until === "their-start" || g.until === "their-end" ? g.personId : g.by;
-        if (g.until === "fight") return true;
         // Whoever is Prone gets up as their own turn begins, as the app has everyone do.
         if (g.what === "prone" && g.personId === turn) return false;
+        if (g.until === "fight") return true;
         if (g.until === "turn") return false;
         if (g.until === "start" || g.until === "their-start") return whose !== turn;
         if (g.begun) return false;

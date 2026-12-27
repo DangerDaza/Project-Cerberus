@@ -372,7 +372,7 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
     const fighters = orderFighters(list.map((f) => rollInitiative(world, storyId, f, owns)));
     const first = nextUp(fighters, -1, 1, noTurnIn(world, storyId));
     if (!first) throw new UserError("Nobody named for the fight can take a turn.", 409);
-    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(called ? { called: called.id, why: called.why } : {}) }, first.turn);
+    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(called ? { called: called.id, why: called.why } : {}) }, first.turn, owns);
     return;
   }
 
