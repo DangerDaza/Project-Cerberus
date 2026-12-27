@@ -293,7 +293,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
     out.push({
       id: "masteries",
       feature: "Weapon Mastery",
-      says: `They use the mastery property of ${times(kinds, "kind", "kinds")} of weapon. A Long Rest lets one be changed: change it here.`,
+      says: `They use the mastery property of ${times(kinds, "kind", "kinds")} of weapon. A Long Rest lets one be changed.`,
       count: kinds,
       options: book.weapons.filter(mayUse).map((w) => ({ id: w.id, name: `${w.name} (${w.mastery})`, does: MASTERY_WORDS[w.mastery] ?? "" })),
     });
@@ -323,7 +323,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
     out.push({
       id: "forms",
       feature: "Wild Shape",
-      says: `${times(shapes.forms, "Beast form", "Beast forms")} they know, of Challenge Rating ${mostCr >= 1 ? mostCr : shapes.cr} or lower${shapes.fly ? "" : " and without a Fly Speed"}. Until one is chosen they know the Rat, the Riding Horse, the Spider and the Wolf, which the book recommends. A Long Rest lets one be changed: change it here.`,
+      says: `${times(shapes.forms, "Beast form", "Beast forms")} they know, of Challenge Rating ${mostCr >= 1 ? mostCr : shapes.cr} or lower${shapes.fly ? "" : " and without a Fly Speed"}. Until one is chosen they know the Rat, the Riding Horse, the Spider and the Wolf, which the book recommends. A Long Rest lets one be changed.`,
       count: shapes.forms,
       options: formsFor(L, mostCr).map((b) => ({ id: b.id, name: `${b.name} (CR ${b.cr})`, does: `${b.size}. Speed ${b.speed}` })),
     });
@@ -345,7 +345,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
     out.push({
       id: "invocations",
       feature: "Eldritch Invocations",
-      says: `${times(count, "invocation", "invocations")}. Each new Warlock level lets one be changed: change it here.`,
+      says: `${times(count, "invocation", "invocations")}. Each new Warlock level lets one be changed.`,
       count,
       options: INVOCATIONS.map((i) => {
         const needs = i.needs ? INVOCATIONS.find((x) => x.id === i.needs) : undefined;
@@ -364,8 +364,8 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
       options: SKILLS.filter((s) => !input.skills.includes(s.id)).map((s) => ({ id: s.id, name: s.name, does: "" })),
     });
   }
-  if (key === "ranger" && sub) out.push({ id: "prey", feature: "Hunter's Prey", says: "One of the two. A Short or a Long Rest lets it be changed: change it here.", count: 1, options: [...PREY] });
-  if (key === "ranger" && sub && L >= 7) out.push({ id: "tactics", feature: "Defensive Tactics", says: "One of the two. A Short or a Long Rest lets it be changed: change it here.", count: 1, options: [...TACTICS] });
+  if (key === "ranger" && sub) out.push({ id: "prey", feature: "Hunter's Prey", says: "One of the two. A Short or a Long Rest lets it be changed.", count: 1, options: [...PREY] });
+  if (key === "ranger" && sub && L >= 7) out.push({ id: "tactics", feature: "Defensive Tactics", says: "One of the two. A Short or a Long Rest lets it be changed.", count: 1, options: [...TACTICS] });
   if (key === "cleric" && L >= 7) out.push({ id: "blessed-strikes", feature: "Blessed Strikes", says: "One of the two.", count: 1, options: [...BLESSED_STRIKES] });
   if (key === "druid" && L >= 7) out.push({ id: "elemental-fury", feature: "Elemental Fury", says: "One of the two.", count: 1, options: [...ELEMENTAL_FURY] });
   if (key === "sorcerer" && sub && L >= 6) {
@@ -382,7 +382,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
     out.push({
       id: "discoveries",
       feature: "Magical Discoveries",
-      says: "Two spells from the Cleric's, the Druid's or the Wizard's list: cantrips, or spells of a level they have spell slots for. They are always prepared. A new Bard level lets one be changed: change it here.",
+      says: "Two spells from the Cleric's, the Druid's or the Wizard's list: cantrips, or spells of a level they have spell slots for. They are always prepared. A new Bard level lets one be changed.",
       count: 2,
       options: spellOptions(book, (s) => s.level <= bardSlotLevel(L) && SECRET_LISTS.some((c) => s.classes.includes(c)), { levels: true }),
     });
@@ -394,7 +394,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
       out.push({
         id: a.id,
         feature: "Mystic Arcanum",
-        says: `One Warlock spell of level ${a.spell}. It is cast once before a Long Rest, without a spell slot. A new Warlock level lets it be changed: change it here.`,
+        says: `One Warlock spell of level ${a.spell}. It is cast once before a Long Rest, without a spell slot. A new Warlock level lets it be changed.`,
         count: 1,
         options: spellOptions(book, (s) => s.level === a.spell && s.classes.includes("Warlock")),
       });
@@ -406,7 +406,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
       out.push({
         id,
         feature: "Spell Mastery",
-        says: `One level ${level} spell of their spellbook with a casting time of an action. It is always prepared, and is cast at level ${level} without a spell slot as often as they like. A Long Rest lets it be changed: change it here.`,
+        says: `One level ${level} spell of their spellbook with a casting time of an action. It is always prepared, and is cast at level ${level} without a spell slot as often as they like. A Long Rest lets it be changed.`,
         count: 1,
         options: spellOptions(book, (s) => s.level === level && s.classes.includes("Wizard") && /^Action/.test(s.castingTime)),
       });
@@ -426,7 +426,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
     out.push({
       id: "land",
       feature: "Circle of the Land Spells",
-      says: "One kind of land. Its spells are always prepared. A Long Rest lets it be changed: change it here.",
+      says: "One kind of land. Its spells are always prepared. A Long Rest lets it be changed.",
       count: 1,
       options: LANDS.map((l) => ({ id: l.id, name: l.name, does: `${listed(l.spells.filter(([from]) => from <= L).flatMap(([, names]) => [...names]))}.` })),
     });

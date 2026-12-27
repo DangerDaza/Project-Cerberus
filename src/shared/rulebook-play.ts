@@ -26,6 +26,7 @@ import type { UsesView } from "./rulebook-classes.ts";
 import type { RestView } from "./rulebook-rest.ts";
 import type { Casting, CastingView } from "./rulebook-spells.ts";
 import type { SpellHold } from "./rulebook-spell-swap.ts";
+import type { PickHold } from "./rulebook-pick-swap.ts";
 
 // ---- the switch -------------------------------------------------------------------
 
@@ -991,4 +992,6 @@ export interface RulebookWorldView {
   rested?: Record<number, string>;
   /** And what of each person's chosen spells may be taken off now, by person id (src/shared/rulebook-spell-swap.ts). */
   holds?: Record<number, SpellHold>;
+  /** The same for the class's other choices (src/shared/rulebook-pick-swap.ts). Full worlds only. */
+  picksHeld?: Record<number, PickHold>;
 }

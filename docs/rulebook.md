@@ -1858,7 +1858,67 @@ What people carry, fights with company, and ending a scene (R45, R46):
 395. Not in this piece either: a class's other choices the book lets
     change only with a new level or a Long Rest (Metamagic options,
     Eldritch Invocations, a Mystic Arcanum, Magical Discoveries, the forms
-    of Wild Shape).
+    of Wild Shape). They are held since R85 (picks 411 to 425).
+411. A choice of the class is "taken off" when an answer saved on the sheet
+    is no longer among the answers sent. Filling a place that is still
+    open replaces nothing and is free at any time: the first answer, and a
+    place a new level adds (a Sorcerer's two more Metamagic options at
+    level 10, a Druid's two more forms at level 4).
+412. Only the questions the sheet is still asked are held. A saved answer
+    to a question that went away (the damage type of a subclass they no
+    longer have) was not replaced.
+413. A choice whose feature has no sentence that changes it is chosen once
+    and stays: a Divine Order, a Primal Order, a Lore Bard's three skills,
+    Blessed Strikes, Elemental Fury, the damage type of Elemental Affinity
+    and a Wizard's Signature Spells. So is a Paladin's and a Ranger's
+    Fighting Style: their sentence replaces the cantrips of Blessed
+    Warrior and Druidic Warrior and says nothing of the feat, where a
+    Fighter's replaces the feat. The way out is to make them anew.
+414. "Whenever you gain a level, you can replace one" is one for each level
+    gained, in the save that raises the level. Two levels in one save
+    allow two; between levels none; a level taken down again none.
+415. A Warlock's arcanum spells share one replacement for each level ("one
+    of your arcanum spells"), though the app asks about each spell level
+    by itself. The two spells of Spell Mastery share one for each Long
+    Rest ("one of those spells").
+416. A choice that goes by a rest keeps the time it last changed
+    (`pickedAt` on what the sheet was made from, by the name of the
+    choice), set when the first answers are given and moved on when one is
+    taken off; adding to an open place leaves it. A rest counts when it
+    ended later than that time, in any story of the world, and a rest that
+    was undone does not count: once for each rest, as pick 385 reads it
+    for spells.
+417. A Short Rest counts only where the book says so: Hunter's Prey and
+    Defensive Tactics ("Whenever you finish a Short or Long Rest"). The
+    forms of Wild Shape, a land and Spell Mastery wait for a Long Rest.
+418. A new level does not stand in for a rest: a Druid who gains a level
+    with no Long Rest behind them keeps the forms they know, and fills the
+    places the level adds.
+419. A land is "chosen again" rather than replaced: the book has them
+    choose one after every Long Rest, so the one answer may change once
+    for each Long Rest.
+420. An invocation that another one asks for stays while the other does
+    ("You can't replace an invocation if it's a prerequisite for another
+    invocation that you have"), new level or not. The server refuses it;
+    the questions already refused the one left without its prerequisite.
+421. Someone made anew from a class or a stat block starts free, and so
+    does a sheet that changes class. In a world not played the Full way
+    nothing is held. As pick 391.
+422. The questions of a new level are the one screen that changes the
+    class choices of a saved sheet. A saved answer the book does not let
+    them replace stays ticked and cannot be unticked; once one is unticked
+    where one is allowed, the others stay. Each question says in a line
+    what can change.
+423. Until the sheet has a button of its own for them, a choice that goes
+    by a rest (the forms of Wild Shape, Hunter's Prey, Defensive Tactics,
+    a land, Spell Mastery) is changed in the questions of a new level,
+    when the rest allows it. Between levels it stays as saved.
+424. Not held here: the weapons whose mastery they use (R59), the
+    subclass itself and what a world's own subclass has them choose (R76,
+    R80), and what a species or a feat has them choose (R78).
+425. The server checks when a choice changes, not whether the new answer
+    is one the class offers at that level: the steps and the questions of
+    a new level do that, and refuse to go on with one that is not.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -4768,5 +4828,96 @@ refusal, the change after a Long Rest, the questions of a new level, a
 Wizard's spellbook, and the sheet on a phone).
 
 Still the player's: the spells of a species or a feat and of a world's own
-subclass (pick 394), and a class's other choices that change with a level
-or a rest (pick 395).
+subclass (pick 394). A class's other choices that change with a level or a
+rest (pick 395) are held since R85.
+
+## R85. A class's other choices change when the book lets them
+
+The same rule as R83, for everything else a class has someone choose. The
+questions of a new level said of each earlier answer that it "can be
+changed", and a sheet sent to the server could change any of them at any
+time: a Cleric could be a Protector in a fight and a Thaumaturge after it.
+The book says of each choice when it changes, or says nothing, and the app
+now holds a saved sheet to that (picks 411 to 425). Full worlds only; no
+new table and no new kind of line.
+
+**With a new level, one.** A Fighter's Fighting Style: "Whenever you gain
+a Fighter level, you can replace the feat you chose with a different
+Fighting Style feat." Metamagic: "Whenever you gain a Sorcerer level, you
+can replace one of your Metamagic options with one you don’t know."
+Eldritch Invocations: "Whenever you gain a Warlock level, you can replace
+one of your invocations with another one for which you qualify. You can’t
+replace an invocation if it’s a prerequisite for another invocation that
+you have." Mystic Arcanum: "Whenever you gain a Warlock level, you can
+replace one of your arcanum spells with another Warlock spell of the same
+level." Magical Discoveries: "whenever you gain a Bard level, you can
+replace one of the spells with another spell that meets these
+requirements." The cantrips of Blessed Warrior and Druidic Warrior:
+"Whenever you gain a Paladin level, you can replace one of these cantrips
+with another Cleric cantrip."
+
+**After a rest.** The forms of Wild Shape: "Whenever you finish a Long
+Rest, you can replace one of your known forms with another eligible form."
+Spell Mastery: "Whenever you finish a Long Rest, you can study your
+spellbook and replace one of those spells with an eligible spell of the
+same level from the book." A Land Druid's land: "Whenever you finish a
+Long Rest, choose one type of land: arid, polar, temperate, or tropical."
+Hunter's Prey and Defensive Tactics: "Whenever you finish a Short or Long
+Rest, you can replace the chosen option with the other one."
+
+**Never.** The features of the other choices have no such sentence, so
+what was chosen stays (pick 413): a Divine Order, a Primal Order, a
+Paladin's and a Ranger's Fighting Style, a Lore Bard's Bonus
+Proficiencies, Blessed Strikes, Elemental Fury, Elemental Affinity and
+Signature Spells.
+
+**The rule** (`src/shared/rulebook-pick-swap.ts`). `pickWhen` names for
+every question which of the five it is: never, one with a level, one after
+a Long Rest, chosen again after a Long Rest, chosen again after a Short or
+a Long Rest. The weapons whose mastery they use keep their own rule (R59).
+The arcanum spells count as one choice, and so do the two spells of Spell
+Mastery (pick 415).
+
+**On the server** (`src/server/rulebook/pickswap.ts`, asked when a sheet
+is saved in `src/server/rulebook/light.ts`). The answers saved are
+compared with the answers sent, for the questions the sheet is still asked
+(pick 412). An answer that is gone was taken off (pick 411), and more of
+them than the book allows refuses the save, in words that say what stays
+and until when: "Metamagic: one choice is replaced when they gain a level,
+and not between levels. Distant Spell (1 point) stays until then."; "Divine
+Order is chosen once, and the rule book has no way to change it. Protector
+stays."; "Wild Shape: one choice is replaced when they finish a Long Rest,
+and they have finished none since the last one was replaced. Wolf (CR 1/4)
+stays until then." A choice that goes by a rest keeps when it last changed
+in `pickedAt` (pick 416), an optional field beside `spellsAt`, and
+`lastRests` in `src/server/rulebook/longrest.ts` reads each person's last
+Long Rest and last rest of either kind from the rest lines, as R59 does.
+
+**In the questions of a new level.** The server sends, for each person,
+what is saved and how many answers of each choice may go now and with one
+level more (`picksHeld` in the world's rule book view). Under each earlier
+question one line says which it is: "With the new level, one that is
+saved can be replaced.", "One that is saved can be replaced after a Long
+Rest.", "Chosen once: it stays as saved." A saved answer that cannot go
+stays ticked and cannot be unticked (pick 422). The fold that holds them
+is now called "Choices of the class made earlier, and what the rule book
+lets change now", and the questions no longer say "change it here".
+
+Held against the book by `tests/unit/rulebook-pick-swap.test.ts` (every
+sentence quoted here, that the features chosen once hold no sentence that
+changes them, a rule for every question but the weapons, the count for
+each rule, the reasons in words, the arcanum spells as one, an invocation
+another asks for, the times kept, what the questions are told, and on a
+saved sheet a Sorcerer's Metamagic between levels and with one, a
+Warlock's invocations, a Fighter's and a Paladin's Fighting Style, a
+Divine Order through a Long Rest and a level, a Druid's forms through a
+Short Rest, a level and two Long Rests, Hunter's Prey after a Short Rest,
+a land after a Long Rest, someone made anew, another class and a world
+played Light) and `tests/e2e/13-rulebook-pick-rest.spec.ts` (the line
+under each question, the tick that stays, one replaced and saved, the
+server's refusals, a Druid's form after a Long Rest, and the questions on
+a phone).
+
+Still the player's: changing a choice that goes by a rest between levels,
+which has no button on the sheet yet (pick 423); and what a species, a
+feat or a world's own subclass has them choose (pick 424).

@@ -140,7 +140,7 @@ describe("Wild Shape, by the book", () => {
     expect(at2.options.map((o) => o.id)).toEqual(formsFor(2).map((b) => b.id));
     expect(at2.options.find((o) => o.id === "creature:wolf")).toEqual({ id: "creature:wolf", name: "Wolf (CR 1/4)", does: "Medium. Speed 40 ft." });
     expect(at2.says).toBe(
-      "4 Beast forms they know, of Challenge Rating 1/4 or lower and without a Fly Speed. Until one is chosen they know the Rat, the Riding Horse, the Spider and the Wolf, which the book recommends. A Long Rest lets one be changed: change it here.",
+      "4 Beast forms they know, of Challenge Rating 1/4 or lower and without a Fly Speed. Until one is chosen they know the Rat, the Riding Horse, the Spider and the Wolf, which the book recommends. A Long Rest lets one be changed.",
     );
     expect(ask("class:druid", 4)!.count).toBe(6);
     expect(ask("class:druid", 8)!.count).toBe(8);

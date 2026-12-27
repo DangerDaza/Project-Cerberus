@@ -23,6 +23,7 @@ import { featureOf } from "./rulebook-features.ts";
 import { SPELLBOOK_MOST, slotWords } from "./rulebook-spells.ts";
 import { masteryCount } from "./rulebook-classes.ts";
 import { readPicks } from "./rulebook-picks.ts";
+import { PICK_GROUPS } from "./rulebook-pick-swap.ts";
 
 // ---- experience ----------------------------------------------------------------------------
 
@@ -185,6 +186,11 @@ export interface Character {
   spellsAt?: string;
   cantripsAt?: string;
   /**
+   * When each of the class's choices that goes by a rest last changed, by group (src/shared/rulebook-pick-swap.ts):
+   * the forms of Wild Shape, a land, Hunter's Prey. The server writes it.
+   */
+  pickedAt?: Record<string, string>;
+  /**
    * The species of the rule book whose traits count for them, as its tables
    * name it: "elf". For one of the book's species that is the species itself;
    * a species a world made for itself plays as one of the book's, or as none.
@@ -205,6 +211,12 @@ export interface Character {
 }
 
 const WHEN = /^\d{4}-\d\d-\d\dT[\d:.]{8,12}Z$/;
+/** The times a sheet keeps for its class choices: only for a group there is, and only a time. */
+const pickedOf = (raw: unknown): { pickedAt?: Record<string, string> } => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const kept = Object.entries(raw as Record<string, unknown>).filter((e): e is [string, string] => PICK_GROUPS.includes(e[0]) && typeof e[1] === "string" && WHEN.test(e[1]));
+  return kept.length > 0 ? { pickedAt: Object.fromEntries(kept) } : {};
+};
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const idOf = (raw: unknown, prefixes: readonly string[]): string | null => {
   if (typeof raw !== "string") return null;
@@ -286,6 +298,7 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
       ...(typeof r.drilled === "string" && WHEN.test(r.drilled) ? { drilled: r.drilled } : {}),
       ...(typeof r.spellsAt === "string" && WHEN.test(r.spellsAt) ? { spellsAt: r.spellsAt } : {}),
       ...(typeof r.cantripsAt === "string" && WHEN.test(r.cantripsAt) ? { cantripsAt: r.cantripsAt } : {}),
+      ...pickedOf(r.pickedAt),
       ...(typeof r.kin === "string" && ID.test(r.kin) ? { kin: r.kin } : {}),
       ...(born ? { born } : {}),
       ...(path ? { path } : {}),
