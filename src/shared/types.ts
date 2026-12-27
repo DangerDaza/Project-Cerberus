@@ -382,6 +382,7 @@ import type { ScenePictures } from "./pictures.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent, FightTalk } from "./rulebook-fight.ts";
+import type { Again } from "./rulebook-answers.ts";
 import type { Given, Lift } from "./rulebook-lasting.ts";
 import type { FightTell } from "./rulebook-tell.ts";
 import type { Spends } from "./rulebook-turn.ts";
@@ -509,6 +510,10 @@ export interface DiceRoll {
   gives?: Given[];
   /** What it took off anyone of what earlier lines left on them. */
   lifts?: Lift[];
+  /** On an attack's line: what was asked and the dice it drew, so the same attack can be made again when a Reaction answers it (src/shared/rulebook-answers.ts). */
+  again?: Again;
+  /** On an attack's line: the Reaction that answered it. It stands as it is, and is not answered twice. */
+  answered?: string;
 }
 
 export interface StoryMessage {

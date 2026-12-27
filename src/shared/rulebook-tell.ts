@@ -94,12 +94,15 @@ export interface StanceLine {
   use?: { personId: number; action: string; what?: string; saves?: readonly { success: boolean }[] };
 }
 
+/** What an attack's line says when it was made from hiding: its target did not see the attacker. */
+export const FROM_HIDING = "Hidden: Advantage.";
+
 /** What of it an attack roll against someone gains or loses, each with why. */
 export function leanOf(s: Stance, by: number, target: number, targetName: string): { better: string[]; worse: string[] } {
   const next = s.next.get(by);
   return {
     better: [
-      ...(s.hidden.has(by) ? ["Hidden: Advantage."] : []),
+      ...(s.hidden.has(by) ? [FROM_HIDING] : []),
       ...(s.aim.has(by) ? ["Steady Aim: Advantage."] : []),
       ...(next === "advantage" ? ["What was done before it: Advantage."] : []), ...(s.vex.get(by)?.targetId === target ? ["Vex: Advantage on the next attack against them."] : [])],
     worse: [

@@ -159,6 +159,9 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     if (f?.type === "turn" || (f?.type === "leave" && f.next !== "")) {
       // A blow that was not answered before their own turn ended is past answering.
       for (const [who, was] of left) if (was.late) left.set(who, { ...was, hurtBy: [], late: false });
+      // "On a turn, you can expend only one spell slot to cast a spell": a turn is anybody's, so a spell slot spent on
+      // their own turn leaves them free to spend one on a Reaction in the next one's.
+      for (const [who, was] of left) if (was.slot) left.set(who, { ...was, slot: false });
       const hurtBy = left.get(f.turn)?.hurtBy ?? [];
       left.set(f.turn, { ...FRESH, gotUp: down.delete(f.turn), ...([...haste.values()].includes(f.turn) ? { hasted: true, haste: true } : {}), hurtBy, late: hurtBy.length > 0 });
     }

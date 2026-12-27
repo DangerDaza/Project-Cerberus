@@ -1,0 +1,108 @@
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import type { WorldDetail } from "../../src/shared/types.ts";
+import { composer, finished, json, openStory } from "./helpers.ts";
+
+// The rule book: a Reaction that answers a hit is offered the moment an
+// enemy's attack lands, and the enemy's turn waits for it (docs/rulebook.md
+// R65). Shield on the fight's own screen, at a desk and on a phone, and a hit
+// that is taken.
+//
+// The test server's d20 always comes up 12 and every other die 3.
+
+const screen = (page: Page) => page.locator("[data-fight-screen]");
+const button = (page: Page, name: string) => screen(page).getByRole("button", { name, exact: true });
+const card = (page: Page, name: string) => page.locator(`[data-fighter-card="${name}"]`);
+const turn = (page: Page) => page.locator("[data-fight-turn]");
+const offer = (page: Page) => screen(page).locator("[data-fight-answer]");
+
+const vitals = { speed: 30, resist: [], immune: [], vulnerable: [], deathSaves: false };
+
+/** Sam has Shield, three level 1 spell slots and an Armor Class of 12, and acts before the bandit. */
+async function ready(page: Page, request: APIRequestContext): Promise<{ worldId: string; storyId: number }> {
+  const at = await openStory(page, request);
+  const world = await json<WorldDetail>(await request.get(`/api/worlds/${at.worldId}`));
+  const id = (name: string): number => world.people.find((p) => p.name === name)!.id;
+  await json(await request.put(`/api/worlds/${at.worldId}/rulebook`, { data: { mode: "full" } }));
+  await json(
+    await request.put(`/api/worlds/${at.worldId}/people/${id("Sam Calloway")}/sheet`, {
+      data: {
+        scores: { str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 10 },
+        proficiency: 3,
+        vitals: { ...vitals, hpMax: 30, ac: 12, initiative: 9 },
+        casting: { ability: "int", level: 5, slots: [3, 0, 0], spells: [{ name: "Shield" }] },
+      },
+    }),
+  );
+  await page.reload();
+  await finished(page);
+  return at;
+}
+
+/** The whole of it, pressed with a mouse or a thumb. */
+async function answers(page: Page, press: (at: ReturnType<Page["locator"]>) => Promise<void>): Promise<void> {
+  await composer(page).fill("I step into the yard. This comes to blows: against Bandit; for a brawl in the yard.");
+  await composer(page).press("Enter");
+  await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await expect(turn(page)).toHaveText("Your turn");
+  await expect(card(page, "Sam Calloway")).toContainText("30 of 30");
+
+  // The bandit's attack is a 12 on the die and 3 more: 15 against Armor Class 12, for 3 and 1 more.
+  await press(button(page, "End turn"));
+  await expect(offer(page)).toBeVisible({ timeout: 15_000 });
+  await expect(turn(page)).toHaveText("Bandit's turn");
+  await expect(screen(page).locator(".fight-turn")).toContainText(/Bandit hits Sam Calloway with [A-Z][a-z ]+: 15 against Armor Class 12, for 4 damage\. A Reaction can answer it\./);
+  await expect(card(page, "Sam Calloway")).toContainText("26 of 30");
+  const shield = offer(page).locator('[data-answer="shield"]');
+  await expect(shield).toHaveText("ShieldIt would miss: 15 against Armor Class 17.");
+  await expect(offer(page).locator('[data-answer="none"]')).toHaveText("Take the hitNo Reaction is spent.");
+
+  // The enemy's turn waits for as long as it takes.
+  await page.waitForTimeout(2_500);
+  await expect(turn(page)).toHaveText("Bandit's turn");
+  await expect(offer(page)).toBeVisible();
+
+  // Shield: the same 15 is a miss against 17, the harm is undone, and the bandit's turn ends.
+  await press(shield);
+  await expect(offer(page)).toHaveCount(0);
+  await expect(card(page, "Sam Calloway")).toHaveAttribute("data-turn", "true", { timeout: 15_000 });
+  await expect(card(page, "Sam Calloway")).toContainText("30 of 30");
+  const blows = screen(page).locator("[data-attack]");
+  await expect(blows).toHaveCount(1);
+  await expect(blows.last()).toContainText(/Bandit misses Sam Calloway with [A-Z][a-z ]+\. Shield answered it\./);
+  await expect(screen(page).locator("[data-cast]").last()).toContainText("Sam Calloway casts Shield");
+  await press(blows.last().getByRole("button", { name: "Dice" }));
+  await expect(blows.last()).toContainText("total 15 against Armor Class 17");
+
+  // The next time round the Reaction is back. The hit is taken, and the fight goes on.
+  await press(button(page, "End turn"));
+  await expect(offer(page)).toBeVisible({ timeout: 15_000 });
+  await press(offer(page).locator('[data-answer="none"]'));
+  await expect(offer(page)).toHaveCount(0);
+  await expect(card(page, "Sam Calloway")).toHaveAttribute("data-turn", "true", { timeout: 15_000 });
+  await expect(card(page, "Sam Calloway")).toContainText("26 of 30");
+  await expect(blows).toHaveCount(2);
+  await expect(blows.last()).toContainText(/Bandit hits Sam Calloway with [A-Z][a-z ]+\./);
+  await expect(blows.last()).not.toContainText("answered it");
+}
+
+test("an enemy's hit waits for Shield, which turns the same attack roll into a miss, and a hit that is taken stands", async ({ page, request }) => {
+  await ready(page, request);
+  await answers(page, (at) => at.click());
+});
+
+test("on a phone the answer is pressed with a thumb, is big enough for one, and nothing runs over the side", async ({ browser, request }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await ready(page, request);
+  await answers(page, async (at) => {
+    if ((await at.getAttribute("data-answer")) !== null) {
+      const box = (await at.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
+    await at.tap();
+  });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await context.close();
+});

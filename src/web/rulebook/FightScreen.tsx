@@ -19,6 +19,7 @@ import { givenWords, lastingOf } from "../../shared/rulebook-lasting.ts";
 import { givenShort } from "../../shared/rulebook-short.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
 import type { UseRequest } from "../../shared/rulebook-classes.ts";
+import type { AnswerRequest } from "../../shared/rulebook-answers.ts";
 import type { PlayState, StoryMessage } from "../../shared/types.ts";
 import { EventMessage } from "../play/Transcript.tsx";
 import { StoryText } from "../play/StoryText.tsx";
@@ -41,6 +42,8 @@ export interface FightActions {
   attack: (input: AttackRequest) => Promise<boolean>;
   cast: (input: CastRequest) => Promise<boolean>;
   use: (input: UseRequest) => Promise<boolean>;
+  /** A Reaction that answers the hit that just landed. */
+  answer: (input: AnswerRequest) => Promise<boolean>;
   opponents: (input: OpponentsRequest) => Promise<boolean>;
   talk: (text: string) => Promise<boolean>;
   tell: (text: string) => Promise<boolean>;
@@ -105,6 +108,8 @@ export function FightScreen({
   const [words, setWords] = useState("");
   /** The turn the app could not play, so that it is not tried over and over. */
   const [stuck, setStuck] = useState("");
+  /** The hit the player chose to take, by its line: the enemy's turn goes on. */
+  const [taken, setTaken] = useState(0);
   const log = useRef<HTMLDivElement>(null);
   const first = useRef(true);
 
@@ -116,7 +121,11 @@ export function FightScreen({
   const mine = now?.side === "with";
   const canMove = mine && up(fight.turn);
   const fallen = (side: Side): boolean => !fight.fighters.some((f) => f.side === side && up(f.personId));
-  const over: Outcome | null = fallen("against") ? "won" : fallen("with") ? "lost" : null;
+  // A hit that a Reaction can still answer waits for the player, and nothing is over until it is answered or taken:
+  // Shield may turn the very blow that would have ended the fight.
+  const offer = book.answer;
+  const waits = !!offer && taken !== offer.messageId;
+  const over: Outcome | null = waits ? null : fallen("against") ? "won" : fallen("with") ? "lost" : null;
   const turnKey = `${fight.round}/${fight.turn}${fight.again ? "/again" : ""}`;
   const lines = linesOf(state.messages);
   const shown = lines.filter((m) => !onlyPasses(m));
@@ -154,7 +163,7 @@ export function FightScreen({
   // The enemies' turns. They wait while something is being said or written.
   const typing = line.trim() !== "";
   const { fight: ask } = actions;
-  const plays = !!now && !mine && !over && !held && !typing && move === null && stuck !== turnKey;
+  const plays = !!now && !mine && !over && !waits && !held && !typing && move === null && stuck !== turnKey;
   useEffect(() => {
     if (!plays) return;
     const timer = window.setTimeout(
@@ -357,6 +366,7 @@ export function FightScreen({
     if (working === "finish") return "The fight is being told in short.";
     if (over === "won") return "Nobody against you is still standing.";
     if (over === "lost") return "Nobody on your side is still standing.";
+    if (waits && offer) return `${offer.words} A Reaction can answer it.`;
     if (!mine) return typing ? "They wait until you have said it." : stuck === turnKey ? "The app could not play this turn." : "They make their move.";
     if (!canMove) return now?.own ? "You are down. End your turn." : "They are down.";
     if (move === "attack") return "Press whom to attack.";
@@ -391,6 +401,22 @@ export function FightScreen({
           <Button disabled={held} onClick={pressed("end")} aria-pressed={move === "end"}>
             Say how it ended
           </Button>
+        </div>
+      );
+    }
+    if (waits && offer) {
+      return (
+        <div className="fight-choices" role="group" aria-label="Answer the hit" data-fight-answer>
+          {offer.answers.map((a) => (
+            <button key={`${a.id}/${a.personId}`} type="button" className="fight-choice" disabled={held} onClick={() => void act("move", () => actions.answer({ answer: a.id, personId: a.personId }))} data-answer={a.id}>
+              <b>{a.personId === own?.personId ? a.name : `${a.who}: ${a.name}`}</b>
+              <span>{a.would}</span>
+            </button>
+          ))}
+          <button type="button" className="fight-choice" disabled={held} onClick={() => setTaken(offer.messageId)} data-answer="none">
+            <b>Take the hit</b>
+            <span>No Reaction is spent.</span>
+          </button>
         </div>
       );
     }

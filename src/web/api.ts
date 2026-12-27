@@ -73,6 +73,7 @@ import type { FightRequest, Outcome } from "../shared/rulebook-fight.ts";
 import type { OpponentsFilled, OpponentsRequest } from "../shared/rulebook-encounter.ts";
 import type { RestRequest } from "../shared/rulebook-rest.ts";
 import type { UseRequest } from "../shared/rulebook-classes.ts";
+import type { AnswerRequest } from "../shared/rulebook-answers.ts";
 import type { ExperienceRequest, OwnSpeciesInput } from "../shared/rulebook-levels.ts";
 import type { CastRequest } from "../shared/rulebook-spells.ts";
 import type { SpellListed } from "../shared/rulebook-spell-list.ts";
@@ -402,6 +403,8 @@ export const api = {
   /** A Short Rest or a Long Rest is taken by some of the people in the scene. */
   bookRest: (worldId: string, storyId: number, input: RestRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/rest`, input),
   bookUse: (worldId: string, storyId: number, input: UseRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/use`, input),
+  /** A Reaction that answers the hit that just landed: the same attack is made again with it. */
+  bookAnswer: (worldId: string, storyId: number, input: AnswerRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/answer`, input),
   /** What a person carries, on their own page. */
   goods: (worldId: string, personId: number) => call<Goods>("GET", `${worldPath(worldId)}/people/${personId}/goods`),
   setGoods: (worldId: string, personId: number, text: string) => call<Goods>("PUT", `${worldPath(worldId)}/people/${personId}/goods`, { text }),
