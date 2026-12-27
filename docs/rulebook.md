@@ -5003,7 +5003,7 @@ knew, it still counts itself: the sheet's numbers, conditions, armour.
 
 Tested by `tests/unit/rulebook-whichroll.test.ts` (what is asked, how an
 answer is read, that nobody outside the scene is named to it, the refusals
-and the count) and `tests/e2e/39-roll-screen.spec.ts` (filled in and rolled
+and the count) and `tests/e2e/40-roll-screen.spec.ts` (filled in and rolled
 with one press, another skill, no roll called for, nothing readable, and on a
 phone scrolling to the end and staying there, with everything big enough for
 a finger).
