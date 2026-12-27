@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState } from "../../src/shared/types.ts";
 import type { StoryUsage } from "../../src/shared/usage.ts";
-import { composer, finished, json, openStory, setNarratorModel } from "./helpers.ts";
+import { closeOver, composer, finished, json, openStory, setNarratorModel } from "./helpers.ts";
 
 // A roll is made on a screen of its own. In a world played by the rule book it
 // is filled in from the story and from the line that has been begun.
@@ -122,9 +122,10 @@ test.describe("on a phone", () => {
     expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
 
-  test("a form left open under the line no longer pulls the story back to itself", async ({ page, request }) => {
+  test("once a screen is shut nothing pulls the story back down", async ({ page, request }) => {
     await bookStory(page, request);
     await page.getByRole("button", { name: "Fight", exact: true }).click();
+    await closeOver(page);
     const story = page.locator(".story");
     await story.evaluate((el) => {
       el.scrollTop = 0;

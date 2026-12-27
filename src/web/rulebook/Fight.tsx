@@ -10,9 +10,11 @@ import { SIDES, fightBecause, fightNumbers, initiativeNumbers, sideGuess, skippe
 import type { FightCall } from "../../shared/rulebook-call.ts";
 import { sidedOf, type OpponentsFilled, type OpponentsRequest, type Sided } from "../../shared/rulebook-encounter.ts";
 import { eventNumbers, type StandingView } from "../../shared/rulebook-full.ts";
+import { fillAgainst } from "../../shared/rulebook-openings.ts";
 import type { RulebookPlay, Sheet } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { Told } from "./Told.tsx";
+import { cx } from "../lib.ts";
 import { Button, Field } from "../ui.tsx";
 import { HowHard, Opponents } from "./Opponents.tsx";
 
@@ -62,15 +64,18 @@ export function FightCalled({ call, onAnswer }: { call: FightCall; onAnswer: (ye
   );
 }
 
-/** The Fight panel under the line you write on. */
+/** Who is in a fight and how it goes: on a screen over the story, and as one part of the fight's own. */
 export function FightForm({
   book,
+  over,
   onDo,
   onOpponents,
   onFillOpponents,
   onClose,
 }: {
   book: RulebookPlay;
+  /** Set on the screen over the story, which has a way out of its own. */
+  over?: { line: string };
   onDo: (input: FightRequest) => Promise<boolean>;
   /** Brings opponents in from the rule book. Left out, the panel does not offer it. */
   onOpponents?: (input: OpponentsRequest) => Promise<boolean>;
@@ -83,18 +88,25 @@ export function FightForm({
   const [working, setWorking] = useState(false);
   const ref = useRef<HTMLFormElement>(null);
 
+  const alone = !over;
   useEffect(() => {
+    // The screen over the story sees to both itself.
+    if (!alone) return;
     ref.current?.scrollIntoView({ block: "nearest" });
     const onKey = (e: globalThis.KeyboardEvent): void => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, alone]);
 
   const send = (input: FightRequest): void => {
     setWorking(true);
-    void onDo(input).then(() => setWorking(false));
+    void onDo(input).then((ok) => {
+      // What moves the fight on is a line in the story, and the story is where it is read.
+      if (ok && over && ["start", "next", "play", "end"].includes(input.do)) onClose();
+      else setWorking(false);
+    });
   };
   const bring = onOpponents
     ? (input: OpponentsRequest): Promise<boolean> => {
@@ -107,9 +119,9 @@ export function FightForm({
     : undefined;
 
   return fight ? (
-    <FightOn ref={ref} fight={fight} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={onClose} />
+    <FightOn ref={ref} fight={fight} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={alone ? onClose : undefined} />
   ) : (
-    <FightStart ref={ref} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={onClose} />
+    <FightStart ref={ref} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={alone ? onClose : undefined} line={over?.line ?? ""} />
   );
 }
 
@@ -136,6 +148,7 @@ function FightStart({
   bring,
   fill,
   onClose,
+  line,
 }: {
   ref: Ref<HTMLFormElement>;
   /** The side each person was last on. */
@@ -146,7 +159,10 @@ function FightStart({
   send: (input: FightRequest) => void;
   bring: ((input: OpponentsRequest) => Promise<boolean>) | undefined;
   fill: (() => Promise<OpponentsFilled>) | undefined;
-  onClose: () => void;
+  /** Left out where the screen has a way out of its own. */
+  onClose: (() => void) | undefined;
+  /** The line the player has begun. */
+  line: string;
 }) {
   const living = standing.filter((s) => s.standing.state !== "dead");
   /** Whose companion somebody is, when that person is here as well: they act in that one's turn, and come with them. */
@@ -154,8 +170,9 @@ function FightStart({
   /** Whose familiar somebody is, when that person is here as well: it comes with them, on their side, and rolls for itself. */
   const servedBy = (s: StandingView): StandingView | undefined => living.find((x) => x.personId === sheets[s.personId]?.familiar?.of);
   const alive = living.filter((s) => !holderOf(s) && !servedBy(s));
+  const [against] = useState(() => fillAgainst(living, line));
   const [chosen, setChosen] = useState<Record<number, Chosen>>({});
-  const of = (s: StandingView): Chosen => chosen[s.personId] ?? { inIt: true, side: s.own ? "with" : sideGuess(sheets[s.personId], last[s.personId]), surprised: false };
+  const of = (s: StandingView): Chosen => chosen[s.personId] ?? { inIt: true, side: s.own ? "with" : against.includes(s.personId) ? "against" : sideGuess(sheets[s.personId], last[s.personId]), surprised: false };
   const set = (s: StandingView, change: Partial<Chosen>): void => setChosen((c) => ({ ...c, [s.personId]: { ...of(s), ...change } }));
   const fighters = alive.filter((s) => of(s).inIt);
   const { withYou, againstYou } = sides(
@@ -171,24 +188,39 @@ function FightStart({
 
   if (alive.length < 2) {
     return (
-      <form ref={ref} className="popover form fight-form" aria-label="Fight" onSubmit={(e) => e.preventDefault()}>
+      <form ref={ref} className={cx("form fight-form", onClose && "popover")} aria-label="Fight" onSubmit={(e) => e.preventDefault()}>
         <p className="muted">
           A fight needs two people in the scene who are alive. Bring someone in from the cast first{bring ? ", or bring opponents in from the rule book" : ""}.
         </p>
         {bring && <Opponents withYou={withYou} againstYou={againstYou} fightOn={false} working={working} onBring={bring} onFill={fill} />}
-        <div className="row">
-          <Button onClick={onClose}>Close</Button>
-        </div>
+        {onClose && (
+          <div className="row">
+            <Button onClick={onClose}>Close</Button>
+          </div>
+        )}
       </form>
     );
   }
 
+  const how = (
+    <p className="muted">
+      Everyone in a fight rolls Initiative, a Dexterity check with the bonus on their sheet, and acts in that order, one turn each in a round. The app rolls for
+      everyone. Someone caught unawares rolls two dice and keeps the lower.
+    </p>
+  );
+  const begin = (
+    <Button look="primary" type="submit" disabled={working || fighters.length < 2}>
+      Roll Initiative
+    </Button>
+  );
+  const namesOf = (side: Side): string => {
+    const list = fighters.filter((s) => of(s).side === side).map((s) => s.name);
+    return list.length < 2 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
+  };
+
   return (
-    <form ref={ref} className="popover form fight-form" aria-label="Fight" onSubmit={submit}>
-      <p className="muted">
-        Everyone in a fight rolls Initiative, a Dexterity check with the bonus on their sheet, and acts in that order, one turn each in a round. The app rolls for
-        everyone. Someone caught unawares rolls two dice and keeps the lower.
-      </p>
+    <form ref={ref} className={cx("form fight-form", onClose && "popover")} aria-label="Fight" onSubmit={submit}>
+      {onClose && how}
       <div className="fight-setup" role="group" aria-label="Who is in the fight">
         {alive.map((s) => {
           const c = of(s);
@@ -229,14 +261,23 @@ function FightStart({
           )
         );
       })}
-      <div className="row">
-        <Button look="primary" type="submit" disabled={working || fighters.length < 2}>
-          Roll Initiative
-        </Button>
-        <Button onClick={onClose}>Close</Button>
-      </div>
+      {onClose && (
+        <div className="row">
+          {begin}
+          <Button onClick={onClose}>Close</Button>
+        </div>
+      )}
       <HowHard withYou={withYou} againstYou={againstYou} />
       {bring && <Opponents withYou={withYou} againstYou={againstYou} fightOn={false} working={working} onBring={bring} onFill={fill} />}
+      {!onClose && how}
+      {!onClose && (
+        <div className="roll-now">
+          <div className="roll-now-what">
+            <p data-fight-setup-now>{fighters.length < 2 ? "A fight needs two people in it" : `${namesOf("with") || "Nobody"} against ${namesOf("against") || "nobody"}`}</p>
+          </div>
+          {begin}
+        </div>
+      )}
     </form>
   );
 }
@@ -263,7 +304,8 @@ function FightOn({
   send: (input: FightRequest) => void;
   bring: ((input: OpponentsRequest) => Promise<boolean>) | undefined;
   fill: (() => Promise<OpponentsFilled>) | undefined;
-  onClose: () => void;
+  /** Left out where the screen has a way out of its own. */
+  onClose: (() => void) | undefined;
 }) {
   const now = fight.fighters.find((f) => f.personId === fight.turn);
   const stands = (personId: number): StandingView | undefined => standing.find((s) => s.personId === personId);
@@ -279,7 +321,7 @@ function FightOn({
   const { withYou, againstYou } = sides(fight.fighters, sheets);
 
   return (
-    <form ref={ref} className="popover form fight-form" aria-label="Fight" onSubmit={(e) => e.preventDefault()}>
+    <form ref={ref} className={cx("form fight-form", onClose && "popover")} aria-label="Fight" onSubmit={(e) => e.preventDefault()}>
       <p className="fight-round" data-fight-round>
         Round {fight.round}
       </p>
@@ -326,7 +368,7 @@ function FightOn({
         <Button disabled={working} onClick={() => send({ do: "end" })}>
           End the fight
         </Button>
-        <Button onClick={onClose}>Close</Button>
+        {onClose && <Button onClick={onClose}>Close</Button>}
       </div>
       {joiner && (
         <details className="fight-join" data-fight-join>

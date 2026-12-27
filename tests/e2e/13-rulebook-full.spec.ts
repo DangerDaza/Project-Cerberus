@@ -337,7 +337,6 @@ test("a fight: Initiative sets the order, the turn passes round by round, and th
   await form.getByRole("button", { name: "Roll Initiative" }).click();
   // It has a screen of its own (35-fight-screen.spec.ts). Everything under the line works from the story as well.
   await page.getByRole("link", { name: "The story", exact: true }).click();
-  await fightButton.click();
 
   // The d20 falls 12 for everyone: she has 15 even with the lower of two dice, he has 13.
   const start = bookLines(page).last();
@@ -351,6 +350,7 @@ test("a fight: Initiative sets the order, the turn passes round by round, and th
   await expect(start.locator(".book-numbers")).toHaveText("Sarah: d20 12 (the lower of 12 and 12) + 3 = 15 Sam Calloway: d20 12 + 1 = 13");
   await expect(start.locator(".book-because")).toHaveText("Sarah: Surprised: Disadvantage.");
   await expect(page.locator("[data-fight-now]")).toHaveText("Fight, round 1. Sarah's turn.");
+  await fightButton.click();
   await expect(form.locator("[data-fight-round]")).toHaveText("Round 1");
   await expect(form.locator('[data-fighter="Sarah"]')).toHaveAttribute("data-turn", "true");
   await expect(form.locator('[data-fighter="Sarah"]')).toContainText("Against you. Initiative 15. Unhurt.");
@@ -358,15 +358,18 @@ test("a fight: Initiative sets the order, the turn passes round by round, and th
 
   // The app plays her turn: her first attack at him, and the turn passes.
   await form.getByRole("button", { name: "Play their turn" }).click();
+  await expect(form).toHaveCount(0);
   await expect(bookLines(page).last()).toHaveText("It is Sam Calloway's turn.");
   await expect(bookLines(page).nth(-2)).toContainText(
     "Attack roll for Sarah against Sam Calloway, with Shortsword: d20 rolled 12, plus 5, total 17 against Armor Class 15. It hits. Sam Calloway takes Piercing damage: a hard hurt. Sam Calloway is now hurt.",
   );
   await expect(page.locator("[data-fight-now]")).toHaveText("Fight, round 1. Sam Calloway's turn.");
+  await fightButton.click();
   await expect(form.locator('[data-fighter="Sam Calloway"]')).toHaveAttribute("data-turn", "true");
   await expect(form.locator('[data-fighter="Sam Calloway"]')).toContainText("With you. Initiative 13. Hurt.");
   // Your own character is never played for you.
   await expect(form.getByRole("button", { name: "Play their turn" })).toHaveCount(0);
+  await closeOver(page);
 
   // Your turn: the Attack panel opens on you, aimed at her.
   await page.getByRole("button", { name: "Attack", exact: true }).click();
@@ -375,10 +378,11 @@ test("a fight: Initiative sets the order, the turn passes round by round, and th
   await expect(chosen(attack, "Whom")).toHaveText("Sarah");
   await attack.getByRole("button", { name: "Roll the attack" }).click();
   await expect(bookLines(page).last()).toContainText("It hits. Sarah takes Slashing damage: a hard hurt. Sarah is now hurt.");
+  await fightButton.click();
   await expect(form.locator('[data-fighter="Sarah"]')).toContainText("Against you. Initiative 15. Hurt.");
   await form.getByRole("button", { name: "End your turn" }).click();
   await expect(bookLines(page).last()).toHaveText("Round 2 begins. It is Sarah's turn.");
-  await expect(form.locator("[data-fight-round]")).toHaveText("Round 2");
+  await expect(page.locator("[data-fight-now]")).toHaveText("Fight, round 2. Sarah's turn.");
 
   // The narrator is told the round, the order and whose turn it is, and no roll or Hit Point.
   await say(page, "I back toward the door.");
@@ -389,6 +393,7 @@ test("a fight: Initiative sets the order, the turn passes round by round, and th
   expect(sent).not.toMatch(/\d+ of \d+|\d+ Hit Points|Hit Points \d+|Initiative/);
 
   // She yields. With two in it, that ends the fight, and another can begin.
+  await fightButton.click();
   await form.getByRole("button", { name: "Sarah is out of the fight" }).click();
   await expect(bookLines(page).last()).toHaveText("Sarah is out of the fight. The fight is over.");
   await expect(page.locator("[data-fight-now]")).toHaveCount(0);

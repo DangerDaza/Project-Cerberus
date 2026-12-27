@@ -1,5 +1,5 @@
 // Playing by the rule book, the Full way: opponents from the book, and how
-// hard the fight is by the book's own sums. Both live inside the Fight panel.
+// hard the fight is by the book's own sums. Both live inside the Fight screen.
 //
 // The reading is worked out here from the sheets the play screen already
 // has. It is shown to the player and never sent to the narrator.
@@ -204,7 +204,15 @@ export function Opponents({
           fightOn ? "joins the fight against you" : "can be put in the fight below"
         }.`}
       >
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="A name from the rule book" autoComplete="off" />
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          // It stands in the form that starts a fight, and Enter in a search is not that.
+          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+          placeholder="A name from the rule book"
+          autoComplete="off"
+        />
       </Field>
       {error && <Notice>{error}</Notice>}
       {hits && hits.length === 0 && <p className="muted">The rule book has no stat block by that name.</p>}
