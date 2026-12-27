@@ -746,6 +746,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
           subclasses={played.subclasses}
           full={played.setting.mode === "full"}
           rested={played.rested?.[sheetOf.id]}
+          hold={played.holds?.[sheetOf.id]}
           onClose={() => setSheetOf(null)}
           onSaved={(next) => {
             setBook(next);

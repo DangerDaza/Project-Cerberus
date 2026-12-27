@@ -1,12 +1,13 @@
 // Heroic Inspiration on the play screen and in a fight: a die of theirs that
 // was just thrown, thrown again. It is there only while the line is the newest
-// thing in the story (src/shared/rulebook-inspire.ts).
+// thing in the story (src/shared/rulebook-inspire.ts). `onStand`: the narrator
+// waits for the choice, and carries on once it is made.
 
 import { dieWords, type InspireRequest } from "../../shared/rulebook-inspire.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import { Button } from "../ui.tsx";
 
-export function InspireStrip({ book, own, disabled, onAgain }: { book: RulebookPlay; own: number | null; disabled: boolean; onAgain: (input: InspireRequest) => void }) {
+export function InspireStrip({ book, own, disabled, onAgain, onStand }: { book: RulebookPlay; own: number | null; disabled: boolean; onAgain: (input: InspireRequest) => void; onStand?: () => void }) {
   const offers = book.inspire ?? [];
   if (offers.length === 0) return null;
   return (
@@ -21,6 +22,13 @@ export function InspireStrip({ book, own, disabled, onAgain }: { book: RulebookP
           ))}
         </div>
       ))}
+      {onStand && (
+        <div className="row">
+          <Button small disabled={disabled} onClick={onStand} title="The narrator carries on from the roll as it is." data-inspire-stand>
+            Let it stand
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { GRAPPLE, TWO_HANDED_SHOTS, dragCost, grabDc, grabWhy, handsWhy, heldBy, riderDone, type Grab } from "../../src/shared/rulebook-grapple.ts";
+import { GRAPPLE, dragCost, grabDc, grabWhy, handsWhy, heldBy, riderDone, type Grab } from "../../src/shared/rulebook-grapple.ts";
 import { lastingOf, type Given, type LastingLine } from "../../src/shared/rulebook-lasting.ts";
 import { LOADING } from "../../src/shared/rulebook-mastery.ts";
 import { plainSheet, type Sheet } from "../../src/shared/rulebook-play.ts";
@@ -29,9 +29,9 @@ describe("the book's words", () => {
     return (Array.isArray(raw) ? raw : raw.entries) as { name: string; properties: string[] }[];
   })();
   const having = (p: string): string[] => weapons.filter((w) => w.properties.some((x) => x.startsWith(p))).map((w) => w.name);
-  it("are the Weapons table's for Loading, and for a bow or a crossbow in two hands", () => {
+  it("are the Weapons table's for Loading, and no Ammunition weapon is shot with one hand while the other holds somebody", () => {
     expect([...LOADING].sort()).toEqual(having("Loading").sort());
-    expect([...TWO_HANDED_SHOTS].sort()).toEqual(having("Two-Handed").filter((n) => having("Ammunition").includes(n)).sort());
+    for (const name of having("Ammunition")) expect(handsWhy(sheet(), [grip()], ann, weapon(name), "ranged"), name).toMatch(/two hands/);
   });
 
   it("set the number to beat: Strength, or a Monk's Dexterity while they have Martial Arts", () => {

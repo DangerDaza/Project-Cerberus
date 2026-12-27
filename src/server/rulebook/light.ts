@@ -63,6 +63,8 @@ import { readVitals } from "../../shared/rulebook-full.ts";
 import { readChallenge } from "../../shared/rulebook-encounter.ts";
 import { readCharacter, readExperience, type Character, type OwnSpecies } from "../../shared/rulebook-levels.ts";
 import { drilledAt, swapProblem } from "../../shared/rulebook-mastery-swap.ts";
+import { settledAt, spellSwapProblem } from "../../shared/rulebook-spell-swap.ts";
+import { chosenOf, mostPrepared, spellHolds, syncChoices } from "./spellswap.ts";
 import { FEATURES, featuresFor, readFeatures } from "../../shared/rulebook-features.ts";
 import { classKeyOf } from "../../shared/rulebook-classes.ts";
 import type { Drawn } from "../../shared/rulebook-answers.ts";
@@ -198,6 +200,15 @@ export function checkSheet(raw: unknown): Sheet {
         if (!entry) throw new UserError(`"${spell.name}" is not a spell of the rule book.`);
         spell.name = entry.name;
       }
+      // classes/wizard/wizard-class-features/level-1-spellcasting: "The book contains the level 1+ spells you know."
+      if (read.casting.spellbook) {
+        read.casting.spellbook = read.casting.spellbook.map((name) => {
+          const entry = spellNamed(name);
+          if (!entry) throw new UserError(`"${name}" is not a spell of the rule book.`);
+          if (entry.level < 1) throw new UserError(`${entry.name} is a cantrip, and a spellbook holds spells of level 1 or higher.`);
+          return entry.name;
+        });
+      }
       sheet.casting = read.casting;
     }
   }
@@ -312,23 +323,44 @@ export function keptSheet(world: WorldDb, personId: number): Sheet {
 
 /**
  * Keeps a person's sheet. In a world played the Full way the weapons they have
- * the mastery of change only as the book lets them, unless the sheet was made
- * anew from a class (`remade`). When they were last settled is written here,
- * whatever the sheet that came says.
+ * the mastery of, the spells they prepared and their cantrips change only as
+ * the book lets them, unless the sheet was made anew from a class (`remade`).
+ * When each was last settled is written here, whatever the sheet that came
+ * says. `studied`: a feature of theirs makes the change (a Wizard's Memorize
+ * Spell), which is no change of the list after a rest and is asked nothing.
  */
-export function setSheet(world: WorldDb, personId: number, raw: unknown): Sheet {
+export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: { studied?: boolean } = {}): Sheet {
   if (!world.getPerson(personId)) throw new UserError("That person isn't in this world.", 404);
   const sheet = checkSheet(raw);
   if (sheet.character) {
     const remade = (raw as { remade?: unknown }).remade === true;
-    const saved = remade ? undefined : keptSheet(world, personId).character;
-    if (saved && getSetting(world).mode === "full") {
-      const problem = swapProblem(saved, sheet.character, longRests(world)[personId]);
+    const kept = remade ? undefined : keptSheet(world, personId);
+    const saved = kept?.character;
+    const full = getSetting(world).mode === "full";
+    // The spells of their own choosing, before and now. Another class is another list: nothing of it is held.
+    const was = kept && saved && saved.cls === sheet.character.cls ? chosenOf(kept) : undefined;
+    const is = chosenOf(sheet);
+    const held = (sheet.casting?.spells ?? []).map((s) => s.name);
+    if (saved && full) {
+      const rested = longRests(world)[personId];
+      const problem =
+        swapProblem(saved, sheet.character, rested) ||
+        (was && !opts.studied
+          ? spellSwapProblem({ cls: saved.cls, from: saved.level, to: sheet.character.level, saved: was, next: is, held, rested, spellsAt: saved.spellsAt, cantripsAt: saved.cantripsAt, ...(mostPrepared(sheet.character) === undefined ? {} : { most: mostPrepared(sheet.character)! }) })
+          : "");
       if (problem) throw new UserError(problem, 409);
     }
     const drilled = drilledAt(saved, sheet.character, now());
     if (drilled) sheet.character.drilled = drilled;
     else delete sheet.character.drilled;
+    const at = opts.studied
+      ? { spells: saved?.spellsAt, cantrips: saved?.cantripsAt }
+      : { spells: settledAt(was?.spells, is.spells, held, was ? saved?.spellsAt : undefined, now()), cantrips: settledAt(was?.cantrips, is.cantrips, held, was ? saved?.cantripsAt : undefined, now()) };
+    if (at.spells) sheet.character.spellsAt = at.spells;
+    else delete sheet.character.spellsAt;
+    if (at.cantrips) sheet.character.cantripsAt = at.cantrips;
+    else delete sheet.character.cantripsAt;
+    if (was) syncChoices(sheet.character, was, is, held);
   }
   world.db.transaction(() => {
     const entries = world.rules.open.list<Sheet>(SHEET, { personId });
@@ -363,7 +395,10 @@ export function clearSheet(world: WorldDb, personId: number): void {
 
 export function worldView(world: WorldDb): RulebookWorldView {
   const setting = getSetting(world);
-  return { setting, sheets: keptSheets(world), species: ownSpecies(world), subclasses: ownSubclasses(world), ...(setting.mode === "full" ? { rested: longRests(world) } : {}) };
+  if (setting.mode !== "full") return { setting, sheets: keptSheets(world), species: ownSpecies(world), subclasses: ownSubclasses(world) };
+  const sheets = keptSheets(world);
+  const rested = longRests(world);
+  return { setting, sheets, species: ownSpecies(world), subclasses: ownSubclasses(world), rested, holds: spellHolds(sheets, rested) };
 }
 
 // ---- the die ----------------------------------------------------------------------

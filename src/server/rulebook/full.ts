@@ -81,7 +81,8 @@ export function fateOf(world: WorldDb, storyId: number, personId: number): Fate 
  */
 export function endureOf(world: WorldDb, storyId: number, personId: number): { endure?: true } {
   const now = usesNow(world, storyId, personId);
-  if (!now || !now.resources.some((r) => r.id === ENDURE)) return {};
+  // Nor in a Beast's form, which keeps no trait of a species (NOT_IN_FORM).
+  if (!now || now.state.on.includes("wild-shape") || !now.resources.some((r) => r.id === ENDURE)) return {};
   return (now.state.spent[ENDURE] ?? 0) < 1 ? { endure: true } : {};
 }
 

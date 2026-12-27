@@ -8,6 +8,7 @@
 // Who holds whom is read back from the lines like everything else a fight leaves on somebody (rulebook-lasting.ts):
 // `escape` on what was given says that it is a grip, and what getting out of it is rolled against.
 
+import { firesOf } from "./rulebook-wield.ts";
 import { martialArtsEnded, type Worn } from "./rulebook-armor.ts";
 import { weaponOf } from "./rulebook-mastery.ts";
 import { classKeyOf } from "./rulebook-classes.ts";
@@ -59,9 +60,6 @@ export const holding = (on: readonly Given[], personId: number): Given[] => on.f
 
 // ---- hands ---------------------------------------------------------------------------------------
 
-/** equipment/weapons: the Ranged weapons with the Two-Handed property. The Melee ones are rulebook-hits.ts's. */
-export const TWO_HANDED_SHOTS: readonly string[] = ["Light Crossbow", "Shortbow", "Heavy Crossbow", "Longbow", "Musket"];
-
 const freeHands = (worn: Worn | undefined, on: readonly Given[], personId: number): number => 2 - (worn?.shield ? 1 : 0) - holding(on, personId).filter((g) => g.source === GRAPPLE).length;
 
 /** Why somebody has no hand for a weapon while they hold somebody, or nothing. A blow with the body needs none. */
@@ -69,7 +67,8 @@ export function handsWhy(sheet: Pick<Sheet, "worn">, on: readonly Given[], perso
   const held = holding(on, personId).filter((g) => g.source === GRAPPLE);
   const weapon = weaponOf(attack);
   if (held.length === 0 || !weapon) return "";
-  const needs = twoHands(attack, how) || TWO_HANDED_SHOTS.includes(weapon.name) ? 2 : 1;
+  // A shot takes both: "you need a free hand to load a one-handed weapon" (R81).
+  const needs = twoHands(attack, how) || firesOf(attack, how) ? 2 : 1;
   const free = freeHands(sheet.worn, on, personId);
   if (needs <= free) return "";
   return `${attack.name} takes ${needs === 2 ? "two hands" : "a hand"}, and ${free <= 0 ? "none is" : "only one is"} free while they hold ${held.map((g) => g.who).join(" and ")}. Let go first, or use something else.`;

@@ -16,7 +16,7 @@ import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, planAttack, rollDamage, type Attack, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { applyEvent, eventLine, standingOf, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
-import { sleepless } from "../../shared/rulebook-played.ts";
+import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { abilityModifier, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import {
@@ -42,8 +42,10 @@ import {
   type Held,
   type SpellEffect,
   type SpellEvent,
+  type SheetSpell,
   type SpellView,
 } from "../../shared/rulebook-spells.ts";
+import { BOOK_CLASS } from "../../shared/rulebook-spellbook.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -216,10 +218,32 @@ function noCasting(world: WorldDb, storyId: number, caster: { id: number; name: 
  */
 function notInForm(entry: SpellEntry, caster: string, sheet: Sheet): string {
   const level = sheet.character?.level ?? 0;
+  // The form keeps class features and feats, and no trait of a species: nor the spells one gives.
+  const spell = sheet.casting?.spells.find((s) => s.name.toLowerCase() === entry.name.toLowerCase());
+  if (spell && spellOfSpecies(sheet, spell).only) return `${entry.name} comes from ${caster}'s species, and a Beast's form keeps nothing of that. Leave the form under Features first.`;
   if (ownFormSpells(sheet.character?.own, level).some((n) => n.toLowerCase() === entry.name.toLowerCase())) return "";
   if (level < 18) return `${caster} is in a Beast's form, and casts only the spells of their subclass in it. Leave the form under Features first.`;
   if (!entry.components.material || !/\b[GSC]P\b|consume/i.test(entry.components.materials ?? "")) return "";
   return `${entry.name} has a Material component with a price or one it uses up, and Beast Spells casts no such spell in a Beast's form. Leave the form under Features first.`;
+}
+
+/** How often a spell is cast without a spell slot: in a Beast's form, not as often as their species adds. */
+const freeOf = (sheet: Sheet, spell: NonNullable<Sheet["casting"]>["spells"][number], shaped: boolean): number => Math.max(0, (spell.free ?? 0) - (shaped ? spellOfSpecies(sheet, spell).free : 0));
+
+/**
+ * Ritual Adept (classes/wizard/wizard-class-features/level-1-ritual-adept): "You can cast any spell as a Ritual if that
+ * spell has the Ritual tag and the spell is in your spellbook. You needn't have the spell prepared, but you must read
+ * from the book to cast a spell in this way." These are the spells of the book it is for: the ones not prepared.
+ */
+function ritualsOfBook(sheet: Sheet): SpellEntry[] {
+  const casting = sheet.casting;
+  if (!casting?.spellbook || classKeyOf(sheet.character?.cls) !== BOOK_CLASS) return [];
+  const out: SpellEntry[] = [];
+  for (const name of casting.spellbook) {
+    const entry = spellNamed(name);
+    if (entry && entry.ritual && entry.level >= 1 && !casting.spells.some((s) => s.name.toLowerCase() === entry.name.toLowerCase())) out.push(entry);
+  }
+  return out;
 }
 
 export function castingView(world: WorldDb, storyId: number): CastingView[] {
@@ -257,7 +281,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         how,
         left: how === "day" ? Math.max(0, s.per - (state.used[entry.name.toLowerCase()] ?? 0)) : 0,
         asLevel: how === "will" || how === "day" ? s.asLevel || entry.level : 0,
-        ...(how === "slot" && (s.free ?? 0) > 0 ? { free: Math.max(0, (s.free ?? 0) - (state.used[entry.name.toLowerCase()] ?? 0)) } : {}),
+        ...(how === "slot" && freeOf(sheet, s, shaped) > 0 ? { free: Math.max(0, freeOf(sheet, s, shaped) - (state.used[entry.name.toLowerCase()] ?? 0)) } : {}),
         effect: effectOf(entry),
         ...(s.ability ? { own: ownNumbers(sheet, s.ability) } : {}),
         ...keepsOf(entry, person.name),
@@ -267,6 +291,27 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
         ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : {}),
+      });
+    }
+    for (const entry of ritualsOfBook(sheet)) {
+      spells.push({
+        name: entry.name,
+        level: entry.level,
+        meta: metaOf(entry),
+        castingTime: entry.castingTime,
+        section: entry.section,
+        concentration: entry.concentration,
+        freeFrom: concentrationFreeFrom(entry),
+        ritual: true,
+        how: "slot",
+        left: 0,
+        asLevel: 0,
+        effect: effectOf(entry),
+        ...keepsOf(entry, person.name),
+        ...shotsView(entry),
+        ...heldView(entry),
+        ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : {}),
+        bookOnly: true,
       });
     }
     spells.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
@@ -409,7 +454,13 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
 
   const wanted = typeof r.spell === "string" ? r.spell : "";
   const entry = spellNamed(wanted);
-  const known = entry ? casting.spells.find((s) => s.name.toLowerCase() === entry.name.toLowerCase()) : undefined;
+  const prepared = entry ? casting.spells.find((s) => s.name.toLowerCase() === entry.name.toLowerCase()) : undefined;
+  // Ritual Adept: a Ritual in a Wizard's spellbook needs no preparing, and is cast no other way while it is not prepared.
+  const fromBook = !!entry && !prepared && ritualsOfBook(sheet).some((e) => e.name === entry.name);
+  if (fromBook && r.again !== true && (r.ritual !== true || r.points === true || r.free === true)) {
+    throw new UserError(`${entry.name} is in ${caster.name}'s spellbook and not prepared. Ritual Adept casts it as a Ritual, straight from the book; any other way it has to be prepared first.`, 409);
+  }
+  const known: SheetSpell | undefined = prepared ?? (fromBook ? { name: entry.name, per: 0, asLevel: 0 } : undefined);
   if (!entry || !known) throw new UserError(`${caster.name} does not have that spell. Their spells are on their sheet, which opens from their own page under People.`);
   const notThis = r.again === true || !isOn(world, storyId, caster.id, "wild-shape") ? "" : notInForm(entry, caster.name, sheet);
   if (notThis) throw new UserError(notThis, 409);
@@ -461,7 +512,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     owns.done.push({ id: "own-points", name: by.feature, says: `${by.feature}: ${entry.level} spent, and no spell slot.` });
   } else if (r.free === true) {
     // "You can cast it without expending a spell slot, but you must finish a Long Rest before you can cast it in this way again."
-    const free = known.free ?? 0;
+    const free = freeOf(sheet, known, isOn(world, storyId, caster.id, "wild-shape"));
     if (free <= 0) throw new UserError(`${caster.name} has no way to cast ${entry.name} without a spell slot.`);
     if ((state.used[entry.name.toLowerCase()] ?? 0) >= free) {
       throw new UserError(`${caster.name} has cast ${entry.name} without a spell slot ${free === 1 ? "once" : `${free} times`} already. That comes back with a Long Rest; a spell slot still casts it.`, 409);

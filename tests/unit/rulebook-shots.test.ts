@@ -241,7 +241,8 @@ describe("darts, rays and beams in a story", () => {
     const touch = cast(storyId, { spell: "Chill Touch", targets: [walter()] });
     expect(touch.cast!.own).toBeUndefined();
     // Without the invocation, and below level 2, nothing is added.
-    setSheet(t.world, sam(), { scores: SCORES, proficiency: 3, vitals: vitals(40), attacks: [sword], casting: casting("cha", 5, ["Eldritch Blast"]), character: { cls: "class:warlock", level: 5, background: null, species: null, choices: { method: "own", scores: SCORES, picks: {} } } });
+    // Another Warlock, made anew: a cantrip is replaced only with a new level (rulebook-spell-swap.ts).
+    setSheet(t.world, sam(), { remade: true, scores: SCORES, proficiency: 3, vitals: vitals(40), attacks: [sword], casting: casting("cha", 5, ["Eldritch Blast"]), character: { cls: "class:warlock", level: 5, background: null, species: null, choices: { method: "own", scores: SCORES, picks: {} } } });
     expect(cast(storyId, { spell: "Eldritch Blast", targets: [sarah()] }).cast!.own).toEqual(["Two beams: 2 at Sarah."]);
     expect(hp(storyId, sarah())).toBe(188 - 6);
   });

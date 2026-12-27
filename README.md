@@ -1658,7 +1658,7 @@ Human their size and one more feat. It is asked in the steps that make a
 character, and on the sheet of anyone made earlier. The app then plays it: the
 gift's damage and its count, the breath's saving throws, the spells they are
 born with, and a Human's Heroic Inspiration, one die thrown again after each
-Long Rest.
+Long Rest. When a roll the narrator asked for fails, it waits for that choice.
 
 The Fight panel can also bring opponents in straight from the rule book.
 Under "Opponents from the rule book" you look a stat block up by name, say
@@ -1702,6 +1702,16 @@ someone has and their coins, and changes it; "Belongings" beside a person
 under People is the same list, to write by hand. The narrator is told what is
 carried. When it writes that something changed hands, you are asked, and
 nothing moves until you say yes.
+
+A weapon is held to what the rule book asks of whoever holds it. A Heavy
+weapon in hands too weak for it, a Strength or for a bow a Dexterity under
+13, is rolled with Disadvantage, and "Attack" says so before the roll.
+Nothing that takes two hands is used with a Shield on, and nothing is
+loaded: the attack is refused, and the Shield comes off on the sheet, where
+it says what they wear. Each shot takes an arrow, a bolt, a bullet or a
+needle from what they carry, for anyone whose belongings are written down,
+and with none left there is no shot. After a fight, "Belongings" offers to
+gather half of what was shot, rounded down; the rest is lost.
 
 A character's class is given on their own page. In a world played by the
 rule book, a person's page under People has "Class and level" with "Give them
@@ -1759,9 +1769,10 @@ Guiding Bolt's Advantage, Shield and Shield of Faith in Armor Class, and the
 d4 of Bless and Bane on attack rolls and saving throws, each for as many
 creatures as the spell says. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
-a Rogue's Uncanny Dodge, a Monk's Deflect Attacks and a Bard's Cutting
-Words. The same attack roll is then judged again with the answer in it, so
-a hit that Shield turns into a miss does no harm at all. A roll of one's own
+a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
+and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll
+is then judged again with the answer in it, so a hit that Shield turns into a
+miss does no harm at all. A roll of one's own
 that fails is offered what can still mend it, at that moment: a Bardic
 Inspiration die held by whoever a Bard gave it to, a Fighter's Tactical Mind
 and Indomitable, a Lore Bard's Peerless Skill and a Monk's Disciplined
@@ -1797,12 +1808,28 @@ chosen they know the Rat, the Riding Horse, the Spider and the Wolf. Under
 "Features" they take one, and for as long as it lasts the app plays the
 Beast's stat block: its Strength, Dexterity and Constitution, its Armor
 Class and Speed, and its attacks in place of their own, with their own Hit
-Points, their other three scores and their class features kept. No spell is
+Points, their other three scores and their class features kept, and nothing
+of what their species gives. No spell is
 cast in the form before level 18, and "Cast" says so before it is pressed;
 a spell cast before goes on, and Concentration is kept with the Beast's
 Constitution. The form ends after half their Druid level in hours, counted
 by the story's clock and by a Short Rest as an hour, at 0 Hit Points, with
-a Long Rest, or when they leave it. A sheet keeps the
+a Long Rest, or when they leave it. A Wizard's spellbook is on their sheet:
+six level 1 spells at first and two more with each level, chosen in the
+steps before the prepared spells, which are offered from the book alone. A
+spell of the book with the Ritual tag is listed on "Cast" without being
+prepared and is cast as a Ritual, and from level 5 Memorize Spell under
+"Features" swaps one prepared spell for another of the book once after each
+Short Rest. Once a sheet is saved, the spells chosen for the class change
+only when the rule book lets them: a Cleric, a Druid and a Wizard change
+the spells they have prepared after a Long Rest, a Paladin and a Ranger
+replace one after a Long Rest, and a Bard, a Sorcerer and a Warlock replace
+one when they gain a level. A cantrip is replaced one at a time with a new
+level, a Wizard's after a Long Rest. The sheet says which it is and holds
+"Take off" until then, the questions of a new level let one be unticked
+where the level allows it, and a save that changes more is refused with the
+reason. A place that is still open is filled at any time, and someone made
+anew from a class starts free. A sheet keeps the
 armour and Shield someone wears, and the app counts what they cost: armour
 whose line in the table says so gives Disadvantage on Dexterity (Stealth)
 checks, armour worn without training gives Disadvantage on every roll made

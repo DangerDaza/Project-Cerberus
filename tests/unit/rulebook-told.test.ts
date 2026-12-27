@@ -44,6 +44,8 @@ function made(className: string, level: number, more: { background?: string; spe
     spells: more.spells ?? [],
     cantrips: more.cantrips ?? [],
   };
+  // A Wizard prepares spells from their spellbook: what is prepared here is in it.
+  if (choices.spellbook) choices.spellbook = [...choices.spells];
   const sheet = makeCharacter(c, level, b, s, choices, tables, { full: true }).sheet;
   return { ...sheet, character: characterOf(c, level, b, s, choices) };
 }

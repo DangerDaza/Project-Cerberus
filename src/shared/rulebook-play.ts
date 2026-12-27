@@ -25,6 +25,7 @@ import { hindersOf, strOrDex, type Worn } from "./rulebook-armor.ts";
 import type { UsesView } from "./rulebook-classes.ts";
 import type { RestView } from "./rulebook-rest.ts";
 import type { Casting, CastingView } from "./rulebook-spells.ts";
+import type { SpellHold } from "./rulebook-spell-swap.ts";
 
 // ---- the switch -------------------------------------------------------------------
 
@@ -1002,4 +1003,6 @@ export interface RulebookWorldView {
   subclasses: OwnSubclass[];
   /** In a world played the Full way: when each person last finished a Long Rest, by person id. */
   rested?: Record<number, string>;
+  /** And what of each person's chosen spells may be taken off now, by person id (src/shared/rulebook-spell-swap.ts). */
+  holds?: Record<number, SpellHold>;
 }

@@ -115,7 +115,7 @@ export function Play({
   const [away, setAway] = useState(false);
   /** A line that was looked for on "Find in the story", and the words it was found by. The story opens at it. */
   const [sought, setSought] = useState<{ id: number; query: string } | null>(null);
-  /** The roll, by its line, that the narrator still owes a reply to: it waits while the roll can be mended. */
+  /** The roll, by its line, that the narrator still owes a reply to: it waits while the roll can be mended or a die of it thrown again. */
   const [owed, setOwed] = useState(0);
   const soughtRef = useRef(sought);
   soughtRef.current = sought;
@@ -236,6 +236,17 @@ export function Play({
     if (busy) setSought(null);
     if (busy) setOwed(0);
   }, [busy]);
+
+  /**
+   * After a roll the narrator asked for: it writes on, or waits while the roll failed and something can still be done
+   * about it at once (a die added, a die of it thrown again).
+   */
+  const carryOn = (after: PlayState | null): Promise<boolean> => {
+    const failed = after?.messages.at(-1)?.dice?.check?.success === false;
+    const waits = after?.rulebook?.mend?.[0]?.messageId ?? (failed ? after?.rulebook?.inspire?.[0]?.messageId : undefined);
+    setOwed(waits ?? 0);
+    return waits === undefined ? act(() => api.continueStory(worldId, storyId, "")) : Promise.resolve(true);
+  };
 
   // Tab, from the line or from nowhere, is everything else. Any letter typed at nothing goes to the line.
   const ready = state !== null;
@@ -467,14 +478,9 @@ export function Play({
                 // The roll is kept even if the narrator cannot carry on from it.
                 let after: PlayState | null = null;
                 const rolled = await act(async () => (after = await api.check(worldId, storyId, input)));
-                // A roll that failed and can still be mended waits for the choice: the narrator carries on
-                // once it is mended or let stand.
-                const offer = (after as PlayState | null)?.rulebook?.mend?.[0];
-                if (rolled && goOn && offer) {
-                  setOwed(offer.messageId);
-                  return true;
-                }
-                return rolled && goOn ? act(() => api.continueStory(worldId, storyId, "")) : rolled;
+                // A roll that failed and can still be helped waits for the choice: the narrator carries on
+                // once it is mended, thrown again or let stand.
+                return rolled && goOn ? carryOn(after) : rolled;
               }}
               onSkip={() => act(() => api.skipCheckAsk(worldId, storyId, book.ask!.id))}
             />
@@ -486,10 +492,9 @@ export function Play({
               onMend={(input) => {
                 stick.current = true;
                 const carry = owed === input.messageId;
-                void act(() => api.bookMend(worldId, storyId, input)).then((ok) => {
-                  if (!ok || !carry) return;
-                  setOwed(0);
-                  void act(() => api.continueStory(worldId, storyId, ""));
+                let after: PlayState | null = null;
+                void act(async () => (after = await api.bookMend(worldId, storyId, input))).then((ok) => {
+                  if (ok && carry) void carryOn(after);
                 });
               }}
               {...(owed === book.mend[0]?.messageId
@@ -510,8 +515,21 @@ export function Play({
               disabled={busy}
               onAgain={(input) => {
                 stick.current = true;
-                void act(() => api.bookInspire(worldId, storyId, input));
+                const carry = owed === input.messageId;
+                let after: PlayState | null = null;
+                void act(async () => (after = await api.bookInspire(worldId, storyId, input))).then((ok) => {
+                  if (ok && carry) void carryOn(after);
+                });
               }}
+              {...(owed === book.inspire[0]?.messageId && !book.mend
+                ? {
+                    onStand: () => {
+                      stick.current = true;
+                      setOwed(0);
+                      void act(() => api.continueStory(worldId, storyId, ""));
+                    },
+                  }
+                : {})}
             />
           )}
           {book?.fightCall && canAct && (
@@ -663,6 +681,10 @@ export function Play({
               onChange={(input) => {
                 stick.current = true;
                 return act(() => api.changeGoods(worldId, storyId, input));
+              }}
+              onGather={(personId) => {
+                stick.current = true;
+                return act(() => api.gatherShots(worldId, storyId, personId));
               }}
             />
           )}

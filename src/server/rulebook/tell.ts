@@ -17,7 +17,7 @@ import { UserError } from "../errors.ts";
 import { conditionLines, countsAt, listConditions } from "../rules/conditions.ts";
 import { attackWith } from "./attack.ts";
 import { grab, sizedSheet } from "./grapple.ts";
-import { dragCost, heldBy, holding } from "../../shared/rulebook-grapple.ts";
+import { dragCost, handsWhy, heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import { SPEED_ZERO } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { castSpell } from "./cast.ts";
@@ -30,6 +30,7 @@ import { lastingNow, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
 import { sheetIn } from "./shape.ts";
+import { wieldable } from "./wield.ts";
 
 const TELL_MS = 60_000;
 const LATELY = 14;
@@ -220,7 +221,12 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
 function opening(world: WorldDb, storyId: number, by: number, at: number, name: string): boolean {
   if (!turnLeftNow(world, storyId, by)?.left.reaction || standingView(world, storyId).find((s) => s.personId === by)?.standing.state !== "up") return false;
   const sum = (a: Attack): number => a.damage.reduce((n, d) => n + (d.count * (d.sides + 1)) / 2 + d.plus, 0);
-  const blow = attacksOf(sheetIn(world, storyId, by)).filter((a) => a.reach !== "ranged").reduce<Attack | undefined>((best, a) => (best && sum(best) >= sum(a) ? best : a), undefined);
+  const sheet = sheetIn(world, storyId, by);
+  // Not with what their hands cannot use now (R81, R82): a Greatsword with a Shield on, or with somebody held.
+  const on = lastingNow(world, storyId);
+  const blow = attacksOf(sheet)
+    .filter((a) => a.reach !== "ranged" && !handsWhy(sheet, on, by, a, "melee") && wieldable(world, { id: by, name: world.getPerson(by)?.name ?? "" }, sheet, a))
+    .reduce<Attack | undefined>((best, a) => (best && sum(best) >= sum(a) ? best : a), undefined);
   if (!blow) return false;
   try {
     attackWith(world, storyId, { personId: by, targetId: at, attack: blow.name }, { writing: false, chance: `An Opportunity Attack, as ${name} leaves their reach.` });

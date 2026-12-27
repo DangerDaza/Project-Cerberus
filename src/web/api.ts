@@ -421,6 +421,7 @@ export const api = {
   setGoods: (worldId: string, personId: number, text: string) => call<Goods>("PUT", `${worldPath(worldId)}/people/${personId}/goods`, { text }),
   /** Something changes hands in a story. */
   changeGoods: (worldId: string, storyId: number, input: GoodsRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/goods`, input),
+  gatherShots: (worldId: string, storyId: number, personId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/goods/gather`, { personId }),
   answerGoods: (worldId: string, storyId: number, offerId: number, yes: boolean) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/goods/offers/${offerId}`, { yes }),
   /** One thing in a fight: it begins, the turn passes, the app plays a turn, someone joins or leaves, it ends. */
   bookFight: (worldId: string, storyId: number, input: FightRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight`, input),

@@ -238,7 +238,7 @@ export function FightScreen({
   // What answers a blow just taken: a Stone or a Storm Goliath's Reaction. It can put someone back on their feet, so it is there when all are down.
   const reactions = (book.uses ?? [])
     .filter((u) => fight.fighters.some((f) => f.personId === u.personId && f.side === "with"))
-    .flatMap((u) => u.actions.filter((a) => (a.id === "stones-endurance" || a.id === "storms-thunder" || ownAnswers(classStateOf(book.sheets[u.personId] ?? plainSheet()), a.id)) && a.why === "")
+    .flatMap((u) => u.actions.filter((a) => (a.id === "stones-endurance" || a.id === "storms-thunder" || ownAnswers(classStateOf(book.sheets[u.personId] ?? plainSheet()), a.id)) && a.why === "" && !book.answer?.answers.some((x) => x.id === a.id && x.personId === u.personId))
         // One button for each of those it could be used on, and none when it asks for something else.
         .flatMap((a) => {
           const [ask, ...more] = a.asks;
@@ -364,7 +364,8 @@ export function FightScreen({
   const giftOn = !!gift && (extras[gift.id] ?? gift.start);
 
   // ---- a spell -----------------------------------------------------------------------
-  const spells = caster?.spells ?? [];
+  // A Ritual read from a Wizard's spellbook takes ten minutes longer than a turn has, so it is not offered here.
+  const spells = (caster?.spells ?? []).filter((s) => !s.bookOnly);
   const spell = spells.find((s) => s.name === spellName);
   const slotsFor = (s: SpellView): number[] => [...new Set((caster?.slots ?? []).filter((x) => x.left > 0 && x.level >= s.level).map((x) => x.level))].sort((a, b) => a - b);
   /** What it is cast for in place of a spell slot: pressed, or because no slot is there for it now. */

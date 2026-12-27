@@ -326,6 +326,8 @@ export interface Made {
   attacks?: Attack[];
   /** The spells they have. */
   spells?: SheetSpell[];
+  /** A Wizard's spellbook: the level 1+ spells in it. */
+  spellbook?: string[];
   /** Their subclass is the one the rule book prints for the class. Left out: not said, and the sheet says where it is chosen. */
   subclass?: boolean;
   /** The class's own choices as answered in the steps, and what they give. Left out: not asked, and the sheet says what the steps ask. */
@@ -602,7 +604,7 @@ export function sheetFromClass(
       ...(made.spells ?? []).filter((x) => !always.some((y) => y.name.toLowerCase() === x.name.toLowerCase())),
       ...always.map((x): SheetSpell => ({ name: x.name, per: x.per, asLevel: 0, ...(x.free > 0 ? { free: x.free } : {}) })),
     ];
-    sheet.casting = { ...spellcasting, dc: null, attack: null, spells };
+    sheet.casting = { ...spellcasting, dc: null, attack: null, spells, ...(made.spellbook ? { spellbook: [...made.spellbook] } : {}) };
     left.push(
       made.spells
         ? `They cast spells with ${ABILITY_NAME[spellcasting.ability]}. ${slotWords(spellcasting)} The spells chosen are under Spellcasting.`

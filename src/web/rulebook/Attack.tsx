@@ -42,6 +42,7 @@ import { markStrike } from "../../shared/rulebook-held.ts";
 import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { isAnswer, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { hitWords } from "../../shared/rulebook-hits.ts";
+import { takesWhy, wielding } from "../../shared/rulebook-wield.ts";
 import { afterWords, didWords, strikeWords } from "../../shared/rulebook-short.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -147,11 +148,15 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
     onGrappler: under("grappled") && onGrappler,
     knockOut: how === "melee" && knockOut,
   };
+  // What the weapon asks of whoever holds it, said before the roll as the app will hold them to it (src/shared/rulebook-wield.ts).
+  const carried = (book.goods ?? []).find((g) => g.personId === attacker?.personId);
+  const wield = attacker ? wielding(sheetOf(attacker.personId), attack, how, attacker.name, { kept: carried?.kept === true, things: carried?.things ?? [] }) : null;
   const plan = target
     ? planAttack(made, own, theirs, vitalsOf(sheetOf(target.personId)).ac, input, {
         features: attacker ? sheetOf(attacker.personId).features : undefined,
         targetFeatures: sheetOf(target.personId).features,
         untrained: attacker ? hindersOf(sheetOf(attacker.personId)).untrained : "",
+        ...(wield?.heavy ? { heavy: wield.heavy } : {}),
         ...(strike.advantage ? { advantage: strike.advantage } : {}),
         ...(strike.forgo ? { forgo: true } : {}),
       })
@@ -159,7 +164,7 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
 
   function submit(e: FormEvent): void {
     e.preventDefault();
-    if (!attacker || !target || !plan || plan.cannot) return;
+    if (!attacker || !target || !plan || plan.cannot || wield?.cannot) return;
     setWorking(true);
     void onAttack({ personId: attacker.personId, targetId: target.personId, attack: attack.name, ...input, extras: ticked, ...(swings && second ? { secondId: second.personId } : {}) }).then(() => {
       setWorking(false);
@@ -336,8 +341,8 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
       )}
       {plan && target && (
         <p className="check-plan" data-attack-plan>
-          {plan.cannot ? (
-            <b>No attack. </b>
+          {plan.cannot || wield?.cannot ? (
+            <b data-attack-cannot>No attack. {wield?.cannot} </b>
           ) : (
             <>
               <b>{dice}</b> {signed(plan.bonus + strike.toHit - plan.penalty)} against Armor Class {plan.ac}. A hit deals {damageWords([...ownDamage, ...strike.damage, ...spellDamage])}.{" "}
@@ -348,12 +353,17 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
               {line}{" "}
             </span>
           ))}
+          {wield?.shot && !wield.cannot && (
+            <span className="fine" data-attack-shot>
+              {takesWhy(wield.shot)}{" "}
+            </span>
+          )}
           {attack.span && <span className="fine">{attack.span[0]!.toUpperCase() + attack.span.slice(1)} </span>}
           {attack.rider && <span className="fine">The book adds, for you to see to: {attack.rider}</span>}
         </p>
       )}
       <div className="row">
-        <Button look="primary" type="submit" disabled={working || !plan || !!plan.cannot}>
+        <Button look="primary" type="submit" disabled={working || !plan || !!plan.cannot || !!wield?.cannot}>
           Roll the attack
         </Button>
         <Button onClick={onClose}>Close</Button>
