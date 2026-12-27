@@ -1972,6 +1972,12 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(play.getState(w, id(c, "story")));
   });
 
+  hono.post(`${base}/scene/stay`, (c) => {
+    const w = world(c);
+    play.stayInScene(w, id(c, "story"));
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
   hono.post(`${base}/notes/retry`, (c) => {
     const w = world(c);
     play.retryNotes(w, id(c, "story"));
