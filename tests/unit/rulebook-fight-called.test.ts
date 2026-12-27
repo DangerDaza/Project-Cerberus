@@ -16,6 +16,7 @@ import { changeHitPoints, standingIn } from "../../src/server/rulebook/full.ts";
 import { changeGoods, goodsOf } from "../../src/server/rulebook/goods.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, listSheets, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
+import { useFeature } from "../../src/server/rulebook/uses.ts";
 import { stanceNow } from "../../src/server/rulebook/stance.ts";
 import { readTell } from "../../src/server/rulebook/tellwords.ts";
 import { stanceOf } from "../../src/shared/rulebook-tell.ts";
@@ -376,6 +377,60 @@ describe("a called fight in a story", () => {
     expect(last().dice!.attack!.mode).toBe("advantage");
     act(storyId, { do: "next" });
     expect(stanceNow(t.world, storyId).prone.size).toBe(0);
+  });
+
+  const classed = (who: number, cls: string, level: number): void => {
+    const sheet = listSheets(t.world)[who]!;
+    setSheet(t.world, who, { ...sheet, character: { cls: `class:${cls}`, level, species: null, background: null, choices: { method: "own", scores: sheet.scores, subclass: level >= 3 } } as never });
+  };
+
+  it("lets a Rogue hide, run or take aim for the Bonus Action, and only where the book lets them", async () => {
+    const storyId = await brawl();
+    classed(sam(), "rogue", 3);
+    const use = (action: string, choice?: string) => useFeature(t.world, storyId, { personId: sam(), action, choice }, { writing: false });
+    const round = (): void => [1, 2, 3].forEach(() => act(storyId, { do: "next" }));
+    const why = (id: string): string => state(storyId).rulebook!.uses!.find((u) => u.personId === sam())!.actions.find((a) => a.id === id)!.why;
+
+    expect(() => use("cunning-action", "Hide")).toThrow(/nothing to hide behind/);
+    use("steady-aim");
+    expect(why("cunning-action")).toMatch(/Bonus Action is used/);
+    expect(() => use("cunning-action", "Dash")).toThrow(/Bonus Action is used/);
+    attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists" }, { writing: false });
+    expect(state(storyId).messages.at(-1)!.dice!.attack).toMatchObject({ mode: "advantage" });
+
+    round();
+    use("cunning-action", "Dash");
+    round();
+    const place = { who: "Sam Calloway", you: "", says: "", places: [{ personId: sam(), who: "Sam Calloway", place: "behind the oven", cover: "three-quarters" as const }] };
+    t.world.addMessage({ storyId, sceneId: t.world.currentScene(storyId)!.id, turnId: null, role: "event", kind: "dice", text: "x", data: { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell: place, spends: { personId: sam(), costs: [], feet: 10 } } });
+    expect(why("steady-aim")).toMatch(/have moved/);
+    bookDice.d20 = () => 19;
+    use("cunning-action", "Hide");
+    expect(state(storyId).messages.at(-1)!.text).toContain("Check for Sam Calloway, Dexterity (Stealth): d20 rolled 19");
+    expect(stanceNow(t.world, storyId).hidden.has(sam())).toBe(true);
+    attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists" }, { writing: false });
+    expect(state(storyId).messages.at(-1)!.dice!.attack!.because).toContain("Hidden: Advantage.");
+    expect(stanceNow(t.world, storyId).hidden.size).toBe(0);
+    act(storyId, { do: "end" });
+    expect(() => use("cunning-action", "Dash")).toThrow(/Only in a fight/);
+  });
+
+  it("lets a Berserker strike back at who hurt them, once, outside what the turn holds", async () => {
+    const storyId = await brawl();
+    const strike = (by: number, at: number, back: boolean) => attackWith(t.world, storyId, { personId: by, targetId: at, attack: "Fists", back }, { writing: false });
+    act(storyId, { do: "next" });
+    act(storyId, { do: "next" });
+    strike(walter(), sam(), false);
+    expect(() => strike(sam(), walter(), true)).toThrow(/no Retaliation/);
+    classed(sam(), "barbarian", 10);
+    act(storyId, { do: "next" });
+    strike(sam(), walter(), true);
+    expect(linesToTakeBack(t.world, storyId)).toBe(1);
+    // It cost nothing of the turn that has begun since: both attacks of the action are still there.
+    expect(() => strike(sam(), walter(), true)).toThrow(/answers a blow at once/);
+    strike(sam(), walter(), false);
+    strike(sam(), walter(), false);
+    expect(() => strike(sam(), walter(), false)).toThrow(/2 attacks/);
   });
 
   it("keeps nothing when the narrator's answer cannot be read, or the telling is too long", async () => {

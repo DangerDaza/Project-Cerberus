@@ -62,9 +62,12 @@ export interface Stance {
   slowed: Map<number, number>;
   /** Topple: who is on the ground, until they get up as their own turn begins. */
   prone: Set<number>;
+  /** Hide: who is out of sight until they attack or cast, and Steady Aim: whose next attack this turn has Advantage. */
+  hidden: Set<number>;
+  aim: Set<number>;
 }
 
-const none = (): Stance => ({ places: new Map(), next: new Map(), guard: new Set(), vex: new Map(), sapped: new Map(), slowed: new Map(), prone: new Set() });
+const none = (): Stance => ({ places: new Map(), next: new Map(), guard: new Set(), vex: new Map(), sapped: new Map(), slowed: new Map(), prone: new Set(), hidden: new Set(), aim: new Set() });
 
 /** What one line of a fight says that this is read from. */
 export interface StanceLine {
@@ -72,17 +75,22 @@ export interface StanceLine {
   attack?: Pick<AttackRoll, "personId"> & Partial<Pick<AttackRoll, "targetId" | "mastery">>;
   cast?: { personId: number; results: readonly { targetId: number; attack?: unknown }[] };
   tell?: FightTell;
+  use?: { personId: number; action: string; what?: string; saves?: readonly { success: boolean }[] };
 }
 
 /** What of it an attack roll against someone gains or loses, each with why. */
 export function leanOf(s: Stance, by: number, target: number, targetName: string): { better: string[]; worse: string[] } {
   const next = s.next.get(by);
   return {
-    better: [...(next === "advantage" ? ["What was done before it: Advantage."] : []), ...(s.vex.get(by)?.targetId === target ? ["Vex: Advantage on the next attack against them."] : [])],
+    better: [
+      ...(s.hidden.has(by) ? ["Hidden: Advantage."] : []),
+      ...(s.aim.has(by) ? ["Steady Aim: Advantage."] : []),
+      ...(next === "advantage" ? ["What was done before it: Advantage."] : []), ...(s.vex.get(by)?.targetId === target ? ["Vex: Advantage on the next attack against them."] : [])],
     worse: [
       ...(next === "disadvantage" ? ["What was done before it: Disadvantage."] : []),
       ...(s.sapped.has(by) ? ["Sap: Disadvantage on their next attack."] : []),
       ...(s.guard.has(target) ? [`${targetName} guards themselves: Disadvantage.`] : []),
+      ...(s.hidden.has(target) ? [`${targetName} is hidden: Disadvantage.`] : []),
     ],
   };
 }
@@ -98,6 +106,7 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
     if (roll.fight?.type === "turn" || (roll.fight?.type === "leave" && roll.fight.next !== "")) {
       const turn = roll.fight.turn;
       s.guard.delete(turn);
+      s.aim.clear();
       s.prone.delete(turn);
       until(s.sapped, turn);
       until(s.slowed, turn);
@@ -109,7 +118,10 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
     // An attack roll uses up what was waiting for it, a spell's as well.
     const struck = roll.attack ? [roll.attack.targetId] : (roll.cast?.results ?? []).filter((r) => r.attack).map((r) => r.targetId);
     const by = roll.attack?.personId ?? roll.cast?.personId;
+    // rules-glossary/rules-definitions/hide-action: hidden until "you make an attack roll, or you cast a spell".
+    if (by !== undefined) s.hidden.delete(by);
     if (by !== undefined && struck.length > 0) {
+      s.aim.delete(by);
       s.next.delete(by);
       s.sapped.delete(by);
       if (struck.includes(s.vex.get(by)?.targetId)) s.vex.delete(by);
@@ -122,9 +134,17 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       if (did?.name === "Slow") s.slowed.set(target, by);
       if (did?.name === "Topple" && did.save && !did.save.success) s.prone.add(target);
       // Pushed away, they are no longer behind what they stood behind.
-      if (did?.name === "Push") s.places.delete(target);
+      if (did?.name === "Push") {
+        s.places.delete(target);
+        s.hidden.delete(target);
+      }
     }
+    if (roll.use?.action === "patient-defense") s.guard.add(roll.use.personId);
+    if (roll.use?.action === "steady-aim") s.aim.add(roll.use.personId);
+    if (roll.use?.what === "Hide" && roll.use.saves?.[0]?.success) s.hidden.add(roll.use.personId);
     for (const p of roll.tell?.places ?? []) {
+      // Out from behind what hid them, they are seen.
+      if (p.cover !== "three-quarters") s.hidden.delete(p.personId);
       if (p.place) s.places.set(p.personId, p);
       else s.places.delete(p.personId);
     }

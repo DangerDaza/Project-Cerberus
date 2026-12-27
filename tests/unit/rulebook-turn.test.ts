@@ -6,7 +6,7 @@ import type { FightEvent } from "../../src/shared/rulebook-fight.ts";
 import { plainSheet, type Sheet } from "../../src/shared/rulebook-play.ts";
 import { WEAPONS, masteryOf } from "../../src/shared/rulebook-mastery.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
-import { attackCost, feetLeft, missing, spellCost, turnsLeft, useCost, useGives, type Cost, type Spends } from "../../src/shared/rulebook-turn.ts";
+import { attackCost, feetLeft, missing, spellCost, strikeBack, turnsLeft, useCost, useGives, type Cost, type Spends } from "../../src/shared/rulebook-turn.ts";
 
 const as = (cls: string, level: number, picks: Record<string, string[]> = {}): Sheet => ({ ...plainSheet(), character: { cls, level, choices: { picks } } }) as unknown as Sheet;
 const weapon = (name: string, rider = ""): Pick<Attack, "name" | "rider"> => ({ name, rider });
@@ -25,6 +25,30 @@ function strike(sheet: Sheet, attacks: Pick<Attack, "name" | "rider">[], before:
   }
   return out;
 }
+describe("what a class makes of a turn", () => {
+  const blow = (by: number, at: number) => ({ attack: { personId: by, targetId: at, how: "melee" as const, name: "Claw" }, book: { type: "damage", taken: 3 } });
+  const turn = (id: number): { fight: FightEvent } => ({ fight: { type: "turn", turn: id, who: "", round: 1, fresh: false, skipped: [], note: "" } });
+  it("moves farther with Dash and Tactical Shift, and not at all after Steady Aim", () => {
+    const after = (...uses: [string, number, string][]): number => feetLeft(turnsLeft(uses.map(([id, level, what]) => ({ spends: { personId: 1, costs: ["bonus" as const], ...useGives(id, level, what) } })))(1), 30);
+    expect([after(["cunning-action", 2, "Dash"]), after(["cunning-action", 2, "Disengage"]), after(["second-wind", 5, ""]), after(["second-wind", 4, ""]), after(["adrenaline-rush", 1, ""]), after(["steady-aim", 3, ""])]).toEqual([60, 30, 45, 30, 60, 0]);
+  });
+  it("gives up one attack for a breath weapon", () => {
+    expect(useCost("One attack of the Attack action: a cone of fire.")).toEqual(["attack"]);
+    const one = [{ spends: { personId: 1, costs: ["attack" as const], attacks: 2 } }];
+    expect(missing(turnsLeft(one)(1), true, ["attack"])).toBe("");
+    expect(missing(turnsLeft([...one, ...one])(1), true, ["attack"])).toMatch(/no attack left/);
+  });
+  it("lets a blow be answered with the Reaction, or before anything else once their own turn has begun", () => {
+    const answer = (lines: Parameters<typeof turnsLeft>[0], at = 9) => strikeBack(turnsLeft(lines)(1), at);
+    expect(answer([turn(9), blow(9, 1)])).toEqual({ costs: ["reaction"] });
+    expect(answer([turn(9), blow(9, 1), turn(1)])).toEqual({ costs: [] });
+    expect(answer([turn(9), blow(9, 1)], 8)).toHaveProperty("problem");
+    expect(answer([turn(9), blow(9, 1), turn(1), turn(9)])).toHaveProperty("problem");
+    expect(answer([turn(9), blow(9, 1), turn(1), { spends: { personId: 1, costs: ["attack"], attacks: 1 } }])).toHaveProperty("problem");
+    expect(answer([turn(9), { spends: { personId: 1, costs: ["reaction"] } }, blow(9, 1)])).toHaveProperty("problem");
+  });
+});
+
 const many = (a: Pick<Attack, "name" | "rider">): Pick<Attack, "name" | "rider">[] => Array.from({ length: 12 }, () => a);
 
 describe("attacks in a turn", () => {
@@ -45,7 +69,7 @@ describe("attacks in a turn", () => {
   });
   it("have a Monk's Unarmed Strike as a Bonus Action, and those of Flurry of Blows", () => {
     expect(strike(as("Monk", 1), many(fist))).toEqual([["attack"], ["bonus"]]);
-    expect(strike(as("Monk", 5), many(fist), [{ personId: 1, costs: ["bonus"], gives: useGives("flurry-of-blows", 5, "")! }])).toHaveLength(4);
+    expect(strike(as("Monk", 5), many(fist), [{ personId: 1, costs: ["bonus"], ...useGives("flurry-of-blows", 5, "") }])).toHaveLength(4);
     expect(strike(as("Monk", 1), many(sword))).toHaveLength(1);
   });
   it("have a Hunter's Horde Breaker, and a Warlock's Thirsting Blade", () => {
