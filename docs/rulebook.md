@@ -6439,8 +6439,16 @@ bonus from the aura is in the roll and in its reasons. Smite of
 Protection (Half Cover in the aura) and Holy Nimbus are still the
 player's.
 
+**The foot of a screen.** This use's name is long, and on a phone it
+showed a fault in the foot every rule book screen shares (R90): a long
+button pressed the words beside it into a column one letter wide, and the
+foot grew over the whole screen. The foot now wraps: a button that does
+not fit beside its words stands under them. On a wide screen nothing looks
+different.
+
 Tests: `tests/unit/rulebook-aura.test.ts` (30),
-`tests/e2e/13-rulebook-aura.spec.ts` (3).
+`tests/e2e/13-rulebook-aura.spec.ts` (3; the one on a phone measures the
+foot).
 
 ## R96. A Barbarian's Brutal Strike effects, and Instinctive Pounce
 
