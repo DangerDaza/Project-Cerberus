@@ -75,6 +75,28 @@ for (const [device, size] of Object.entries({ desk: { width: 1280, height: 800 }
   });
 }
 
+test("a companion that is held gets free at a word", async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { worldId } = await fighting(page, request);
+  const ogre = (await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`))).people.find((p) => p.name === "Ogre")!.id;
+  const claw = { name: "Claw", reach: "melee", span: "reach 5 ft.", bonus: 9, damage: [{ count: 1, sides: 4, plus: 1, kind: "Slashing" }], rider: "The target has the Grappled condition (escape DC 13)." };
+  await json(await request.put(`/api/worlds/${worldId}/people/${ogre}/sheet`, { data: { vitals: { hpMax: 90, ac: 11, speed: 40, initiative: -1, resist: [], immune: [], vulnerable: [], deathSaves: false }, attacks: [claw] } }));
+  await page.reload();
+  await button(page, "Attack").click();
+  await screen(page).locator(`[data-companion-attack="${HOUND}"]`).click();
+  await card(page, "Ogre").click();
+  await expect(screen(page)).toContainText(`${HOUND} hits Ogre with Jaws`);
+  // The Ogre goes for who struck it last, and its claw holds on.
+  await button(page, "End turn").click();
+  await expect(screen(page)).toContainText("Round 2");
+  const free = button(page, `${HOUND}: get free of Ogre`);
+  await expect(free).toBeEnabled();
+  await page.screenshot({ path: info.outputPath("held.png") });
+  await free.click();
+  await expect(screen(page)).toContainText(`${HOUND} is free.`);
+  await expect(free).toHaveCount(0);
+});
+
 test("its sheet has nothing to fill in", async ({ page, request }) => {
   const { worldId } = await fighting(page, request);
   await page.goto(`/#/world/${worldId}/people`);
