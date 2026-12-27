@@ -76,6 +76,7 @@ import type { InspireRequest } from "../shared/rulebook-inspire.ts";
 import type { MendRequest } from "../shared/rulebook-mend.ts";
 import type { RestRequest } from "../shared/rulebook-rest.ts";
 import type { UseRequest } from "../shared/rulebook-classes.ts";
+import type { GrabRequest } from "../shared/rulebook-grapple.ts";
 import type { AnswerRequest } from "../shared/rulebook-answers.ts";
 import type { ExperienceRequest, OwnSpeciesInput } from "../shared/rulebook-levels.ts";
 import type { CastRequest } from "../shared/rulebook-spells.ts";
@@ -425,6 +426,7 @@ export const api = {
   /** Heroic Inspiration: one die of the last line is thrown again. */
   bookInspire: (worldId: string, storyId: number, input: InspireRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/inspire`, input),
   bookMend: (worldId: string, storyId: number, input: MendRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/mend`, input),
+  bookGrab: (worldId: string, storyId: number, input: GrabRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/grab`, input),
   bookUse: (worldId: string, storyId: number, input: UseRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/use`, input),
   /** A Reaction that answers the hit that just landed: the same attack is made again with it. */
   bookAnswer: (worldId: string, storyId: number, input: AnswerRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/answer`, input),

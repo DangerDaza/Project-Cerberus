@@ -7,6 +7,7 @@
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classKeyOf, classStateOf, fastHands } from "../../shared/rulebook-classes.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
+import { ledBy } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, missing, stepFeet, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -15,13 +16,17 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { conditionLines, countsAt, listConditions } from "../rules/conditions.ts";
 import { attackWith } from "./attack.ts";
+import { grab, sizedSheet } from "./grapple.ts";
+import { dragCost, handsWhy, heldBy, holding } from "../../shared/rulebook-grapple.ts";
+import { SPEED_ZERO } from "../../shared/rulebook-lasting.ts";
+import { bookCondition } from "../../shared/rulebook-play.ts";
 import { castSpell } from "./cast.ts";
 import { fightDo, fightNow, fightSoFar, markTell } from "./fight.ts";
 import { alone, ask, fightOn, inPlainWords, newestLine } from "./fightask.ts";
 import { changeHitPoints, rollCheckNow, standingView } from "./full.ts";
 import { changeGoods, goodsOf } from "./goods.ts";
-import { bookDice, sheetOf } from "./light.ts";
-import { turnLeftNow } from "./stance.ts";
+import { bookDice, countedConditions, sheetOf } from "./light.ts";
+import { lastingNow, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
 import { sheetIn } from "./shape.ts";
@@ -54,6 +59,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const standing = standingView(world, storyId);
   const lines = fightSoFar(world, storyId);
   const stance = stanceOf(lines.map((l) => l.roll));
+  const lasting = lastingNow(world, storyId);
   const begun = lines[0]?.roll.fight;
   const person = (f: { personId: number; name: string; side: string }): TellPerson => {
     const mine = f.side === "with";
@@ -67,6 +73,8 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       attacks: mine ? attacksOf(sheet).map((a) => a.name) : [],
       spells: mine ? (sheet.casting?.spells.map((s) => s.name) ?? []) : [],
       near: [...(stance.near.get(f.personId) ?? [])].flatMap((id) => state.fighters.find((x) => x.personId === id && x.side !== f.side)?.name ?? []),
+      held: heldBy(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
+      holds: holding(lasting, f.personId).map((g) => g.who),
       carries: goods && !noGoods(goods) ? goodsWords(goods) : "",
     };
   };
@@ -79,6 +87,10 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const quick = ["rogue", "monk"].includes(classKeyOf(theirs?.cls) ?? "") && (theirs?.level ?? 0) >= 2;
   const leftWords = (name: string): string =>
     `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${quick ? " Running, slipping away or hiding takes only their Bonus Action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}`;
+  // A companion moves in the same turn on feet of its own, and what it does besides is told it with a button.
+  const led = mine ? ledBy(state, state.turn).filter((f) => standing.find((s) => s.personId === f.personId)?.standing.state === "up") : [];
+  const speedOf = (id: number): number => Math.max(0, vitalsNow(world, storyId, id).speed - slowedBy(stance, id));
+  const ledWords = led.map((f) => ` ${f.name} acts in the same turn, and has ${feetLeft(turnsLeft(lines.map((l) => l.roll))(f.personId), speedOf(f.personId))} feet of moving of its own. When it is ${f.name} who moves, write "mover": "${f.name}", with "feet" and "near" for them and "uses" "none". What else ${f.name} does is told it under "Features", or is an attack.`).join("");
   const time = world.currentScene(storyId)?.storyTime ?? "";
   const inForce = listConditions(world.rules.open).filter((c) => state.fighters.some((f) => f.personId === c.personId) && countsAt(c, storyId, time));
   const all = world.listMessages(storyId);
@@ -87,7 +99,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     name: own,
     line,
     turn: { name: now?.name ?? "Nobody", mine },
-    left: mine && now ? leftWords(now.name) : "",
+    left: mine && now ? `${leftWords(now.name)}${ledWords}` : "",
     why: begun?.type === "start" ? (begun.why ?? "") : "",
     before: (all.slice(0, Math.max(0, from)).filter((m) => m.role === "narrator").at(-1)?.text ?? "").slice(-1500),
     beside: state.fighters.filter((f) => f.side === "with").map(person),
@@ -104,6 +116,12 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     if (!read) throw new UserError("The narrator's answer could not be read, so nothing has happened. Tell it again, perhaps in other words.", 502);
     if (newestLine(world, storyId) !== mark || !fightNow(world, storyId)) throw new UserError("The fight moved on before the narrator could answer. Tell it again if you still want to.", 409);
 
+    const other = led.find((f) => f.personId === read.mover);
+    if (other && (read.uses !== "none" || read.dash || read.slips || read.guard.length > 0)) throw new UserError(`${other.name} moves by itself. What else it does is told it under "Features".`, 409);
+    // Whoever moves does it with what is left of their own Speed.
+    const mover = other ?? now;
+    const its = other ? turnsLeft(lines.map((l) => l.roll))(other.personId) : left;
+    const pace = other ? speedOf(other.personId) : speed;
     // What it takes is asked of the turn before a word of it is kept: half a move would be a story the dice do not know.
     const costs: Cost[] = read.uses === "none" ? [] : [(read.dash || read.slips) && !quick ? "action" : read.uses];
     const acts = costs.length > 0 || read.feet > 0 || read.does.some((d) => d.do !== "hurt" && d.do !== "leaves");
@@ -111,14 +129,28 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     if (acts && !mine) throw new UserError(`It is ${name}'s turn. That has to wait until it is over.`, 409);
     const why = missing(left, true, costs);
     if (why) throw new UserError(`${name}: ${why} Tell the narrator something that takes less, or end the turn.`, 409);
-    if (read.feet > feetLeft(read.dash ? { ...left, dashes: left.dashes + 1 } : left, speed)) {
-      throw new UserError(`${name} can move ${feetLeft(left, speed)} more feet this turn, and that is ${read.feet}. Running with the action goes farther, or it waits for the next turn.`, 409);
+    const nameOf = (id: number): string => state.fighters.find((f) => f.personId === id)?.name ?? "";
+    const goes = mover?.name ?? "";
+    // "Your Speed is 0 and can't increase": whoever is held goes nowhere, and says whose hand it is.
+    const stuck = mover && read.feet > 0 ? countedConditions(world, storyId, mover.personId).find((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? "")) : undefined;
+    if (stuck) {
+      const by = heldBy(lasting, mover!.personId).flatMap((g) => nameOf(g.by) || []);
+      throw new UserError(by.length > 0 ? `${goes} is held by ${by.join(" and ")}, and moves nowhere until they are free. Getting free takes ${other ? "a word for a Bonus Action" : "the action"}.` : `${stuck.name.trim()}: ${goes} cannot move now.`, 409);
+    }
+    // Whoever they hold comes with them, and every foot costs another one.
+    const drags = mover && read.feet > 0 ? holding(lasting, mover.personId) : [];
+    const each = mover && drags.length > 0 ? dragCost(sizedSheet(world, storyId, mover.personId), drags.map((g) => sizedSheet(world, storyId, g.personId))) : 1;
+    const reach = feetLeft(read.dash ? { ...its, dashes: its.dashes + 1 } : its, pace);
+    if (each > 1 && read.feet * each > reach) {
+      throw new UserError(`${goes} drags ${drags.map((g) => g.who).join(" and ")} along, so ${read.feet} feet cost ${read.feet * each}, and ${feetLeft(its, pace)} are left. Let go first, or go less far.`, 409);
+    }
+    if (read.feet > reach) {
+      throw new UserError(`${goes} can move ${feetLeft(its, pace)} more feet this turn, and that is ${read.feet}. Running with the action goes farther, or it waits for the next turn.`, 409);
     }
     // A Champion's step after a Critical Hit is walked first, and is none of the turn's own feet.
-    const walked = Math.max(0, read.feet - stepFeet(left, speed));
-    const spends: Spends | undefined = now && acts ? { personId: now.personId, costs, ...(walked > 0 ? { feet: walked } : {}), ...(read.dash ? { dash: true } : {}) } : undefined;
+    const walked = Math.max(0, read.feet * each - stepFeet(its, pace));
+    const spends: Spends | undefined = mover && acts ? { personId: mover.personId, costs, ...(walked > 0 ? { feet: walked } : {}), ...(read.dash ? { dash: true } : {}) } : undefined;
 
-    const nameOf = (id: number): string => state.fighters.find((f) => f.personId === id)?.name ?? "";
     const write = (tell: FightTell, spent?: Spends): number => {
       const scene = world.currentScene(storyId)!;
       const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...(spent ? { spends: spent } : {}) };
@@ -150,21 +182,22 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     // playing-the-game/combat/opportunity-attacks: "You can make an Opportunity Attack when a creature that you can see
     // leaves your reach", and it comes "right before the creature leaves your reach".
     const foes = (id: number): boolean => state.fighters.some((f) => f.personId === id && f.side === "against");
-    const beside = [...(now ? (stance.near.get(now.personId) ?? []) : [])].filter(foes);
-    const near = (read.near ?? []).filter(foes);
+    const beside = [...(mover ? (stance.near.get(mover.personId) ?? []) : [])].filter(foes);
+    const near = [...new Set([...(read.near ?? []), ...drags.map((g) => g.personId)])].filter(foes);
     // A single step with nothing said of who is near is a step beside them.
-    const leaves = now && read.feet > 0 && !(read.near === null && read.feet <= 5) ? beside.filter((id) => !near.includes(id)) : [];
-    const moved = now && read.feet > 0 ? { moved: { personId: now.personId, left: leaves, near } } : {};
+    const leaves = mover && read.feet > 0 && !(read.near === null && read.feet <= 5) ? beside.filter((id) => !near.includes(id)) : [];
+    const moved = mover && read.feet > 0 ? { moved: { personId: mover.personId, left: leaves, near } } : {};
     const slips = now && read.slips ? { slips: { personId: now.personId, who: name } } : {};
-    const open = now && stepFeet(left, speed) === 0 && !read.slips && !stance.slips.has(now.personId) && !stance.hidden.has(now.personId) ? leaves.filter((id) => !stance.numb.has(id)) : [];
+    const flies = other !== undefined && sheetOf(world, other.personId).companion?.flyby === true;
+    const open = mover && !flies && stepFeet(its, pace) === 0 && !read.slips && !stance.slips.has(mover.personId) && !stance.hidden.has(mover.personId) ? leaves.filter((id) => !stance.numb.has(id)) : [];
 
     let firstId: number;
     let stopped = false;
     if (open.length === 0) firstId = write({ ...tellOf(own, line, read), ...moved, ...slips }, spends);
     else {
       firstId = write({ who: own, you: line, says: "" }, spends);
-      for (const id of open) if (!stopped) stopped = opening(world, storyId, id, now!.personId, name);
-      write(stopped ? { who: "", you: "", says: `${name} is brought down before they get away.` } : { ...tellOf("", "", read), ...moved });
+      for (const id of open) if (!stopped) stopped = opening(world, storyId, id, mover!.personId, mover!.name);
+      write(stopped ? { who: "", you: "", says: `${mover!.name} is brought down before they get away.` } : { ...tellOf("", "", read), ...moved });
     }
     if (!stopped) doAll(read.does);
     if (read.roll && !stopped) {
@@ -189,9 +222,10 @@ function opening(world: WorldDb, storyId: number, by: number, at: number, name: 
   if (!turnLeftNow(world, storyId, by)?.left.reaction || standingView(world, storyId).find((s) => s.personId === by)?.standing.state !== "up") return false;
   const sum = (a: Attack): number => a.damage.reduce((n, d) => n + (d.count * (d.sides + 1)) / 2 + d.plus, 0);
   const sheet = sheetIn(world, storyId, by);
-  // Not with what their hands cannot use now (R81): a Greatsword with a Shield on.
+  // Not with what their hands cannot use now (R81, R82): a Greatsword with a Shield on, or with somebody held.
+  const on = lastingNow(world, storyId);
   const blow = attacksOf(sheet)
-    .filter((a) => a.reach !== "ranged" && wieldable(world, { id: by, name: world.getPerson(by)?.name ?? "" }, sheet, a))
+    .filter((a) => a.reach !== "ranged" && !handsWhy(sheet, on, by, a, "melee") && wieldable(world, { id: by, name: world.getPerson(by)?.name ?? "" }, sheet, a))
     .reduce<Attack | undefined>((best, a) => (best && sum(best) >= sum(a) ? best : a), undefined);
   if (!blow) return false;
   try {
@@ -208,8 +242,8 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
   const opts = { writing: false };
   const state = fightNow(world, storyId);
   if (!state) throw new UserError("The fight is over.", 409);
-  if (deed.do === "attack" || deed.do === "cast") {
-    if (deed.who !== state.turn || state.fighters.find((f) => f.personId === deed.who)?.side !== "with") throw new UserError(`It is not ${nameOf(deed.who)}'s turn.`, 409);
+  if (deed.do === "attack" || deed.do === "cast" || deed.do === "grab") {
+    if ((deed.who !== state.turn && !((deed.do === "attack" || deed.do === "grab") && ledBy(state, state.turn).some((f) => f.personId === deed.who))) || state.fighters.find((f) => f.personId === deed.who)?.side !== "with") throw new UserError(`It is not ${nameOf(deed.who)}'s turn.`, 409);
   }
   switch (deed.do) {
     case "attack": {
@@ -220,6 +254,9 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
       attackWith(world, storyId, { personId: deed.who, targetId: deed.target, attack: attack.name, how: attack.reach === "ranged" ? "ranged" : "melee" }, opts);
       return;
     }
+    case "grab":
+      grab(world, storyId, { personId: deed.who, targetId: deed.target, does: deed.does }, opts);
+      return;
     case "cast":
       castSpell(world, storyId, { personId: deed.who, spell: deed.spell, targets: deed.at }, opts);
       return;
@@ -242,6 +279,8 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
     case "leaves": {
       const f = state.fighters.find((x) => x.personId === deed.who);
       if (f?.side !== "against") throw new UserError(`${nameOf(deed.who)} stays in the fight. "Who is in it" takes someone out of it.`);
+      const holder = heldBy(lastingNow(world, storyId), deed.who)[0];
+      if (holder) throw new UserError(`${nameOf(deed.who)} is held by ${nameOf(holder.by)}, and gets away from nobody.`);
       // The last of them leaving would end it with nothing told: ending it is the player's press.
       if (state.fighters.filter((x) => x.side === "against").length === 1) throw new UserError(`Nobody else is left against you. Press "End the fight" and say how it ended.`);
       fightDo(world, storyId, { do: "leave", personId: deed.who }, { ...opts, ran: true });

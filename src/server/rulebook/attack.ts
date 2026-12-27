@@ -44,6 +44,7 @@ import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { askedOf, lessWhy, lessened, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
+import { handsWhy, heldBy, holding, riderDone, sizesOver, type RiderDone } from "../../shared/rulebook-grapple.ts";
 import { strikeOf } from "../../shared/rulebook-strikes.ts";
 import { bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
 import { DIVINE_FAVOR, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
@@ -51,7 +52,7 @@ import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type 
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
-import { attackCost, barelyWhy, cantripCost, critStep, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack } from "../../shared/rulebook-turn.ts";
+import { attackCost, ledCost, barelyWhy, cantripCost, critStep, loadingWhy, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
@@ -60,8 +61,10 @@ import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
-import { OWN, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
+import { OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
+import { useFeature } from "./uses.ts";
+import { sizedSheet } from "./grapple.ts";
 import { shotWhy } from "../../shared/rulebook-wield.ts";
 import { wieldingNow } from "./wield.ts";
 
@@ -86,9 +89,34 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   // A roll of it that was mended before a Reaction answered it is mended the same way as it is made again
   // (src/shared/rulebook-mend.ts): the die that was added is the one it was, and what it cost stays paid.
   const mended = opts.again?.mended;
-  if (!mended) return attackOnce(world, storyId, raw, opts);
+  if (!mended)
+    return world.db.transaction(() => {
+      if (!opts.again && !opts.chance) tellToStrike(world, storyId, raw, opts);
+      return attackOnce(world, storyId, raw, opts);
+    });
   const { made: _made, ...mend } = mended;
   return withMend(mend, {}, () => attackOnce(world, storyId, raw, opts));
+}
+
+/**
+ * A companion strikes when whoever it belongs to tells it to. An attack chosen for it is that word: when no strike is
+ * left, the first use of its holder's that has it strike is made before the blow, and costs them what it costs.
+ */
+function tellToStrike(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): void {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const turn = r.back === true ? null : turnLeftNow(world, storyId, id(r.personId));
+  if (!turn?.holder || turn.left.strikes > 0) return;
+  let why: UserError | undefined;
+  for (const order of strikeOrders(usesNow(world, storyId, turn.holder.id)?.cls)) {
+    try {
+      useFeature(world, storyId, { personId: turn.holder.id, ...order }, { writing: opts.writing });
+      return;
+    } catch (err) {
+      if (!(err instanceof UserError)) throw err;
+      why ??= err;
+    }
+  }
+  if (why) throw why;
 }
 
 function attackOnce(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): DiceRoll {
@@ -141,6 +169,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (!onSheet) throw new UserError(`${attacker.name} has no attack by that name. Their attacks are on their sheet, which opens from their own page under People.`);
 
   const has = usesNow(world, storyId, attacker.id);
+  const lastingHere = lastingNow(world, storyId);
+  const grips = heldBy(lastingHere, attacker.id);
+  const hands = handsWhy(sheet, lastingHere, attacker.id, onSheet, howOf(onSheet, r.how === "ranged" ? "ranged" : "melee"));
+  if (hands) throw new UserError(hands, 409);
   const waits = strikeWaits(has?.cls, has?.state.on ?? [], onSheet.name);
   if (waits) throw new UserError(`${onSheet.name} is only there while ${waits} is on.`, 409);
 
@@ -160,14 +192,17 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const runs = stance.ran.get(target.id)?.has(attacker.id) === true;
   const chance = opts.chance ?? (r.back !== true ? "" : runs ? `An Opportunity Attack, as ${target.name} turns to run.` : `${attacker.name} strikes back at once.`);
   const back = chance !== "";
+  // What goes with a companion's attack is its holder's: they have it, pay for it, and have it once a turn.
+  const keeper = (sheet.companion && world.getPerson(sheet.companion.of)) || attacker;
+  const led = keeper !== attacker;
+  const purse = purseNow(world, storyId, keeper.id);
   // What the weapon asks of whoever holds it (docs/rulebook.md R81): both hands or a free one, which a Shield takes;
   // a piece of ammunition for every shot; and strength enough for a Heavy one, or the roll has Disadvantage.
   const madeHow = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
   const wield = wieldingNow(world, attacker, sheet, onSheet, madeHow);
   if (wield.cannot) throw new UserError(wield.cannot, 409);
-  const purse = purseNow(world, storyId, attacker.id);
   const ticks = Array.isArray(r.extras) ? r.extras.filter((x): x is string => typeof x === "string") : [];
-  const scene_ = { how: howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee"), bare: onSheet.name === UNARMED, props: propertiesOf(onSheet), mine: !back && (turn?.mine ?? true), used: hitsOf(world, storyId).used(attacker.id), opening: openingNow(world, storyId), name: onSheet.name, marks: lastingNow(world, storyId).filter((g) => g.by === attacker.id && g.personId === target.id).map((g) => g.what as string), flees: !!opts.chance || (back && runs) };
+  const scene_ = { how: howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee"), bare: onSheet.name === UNARMED, props: propertiesOf(onSheet), mine: !back && (turn?.mine ?? true), used: hitsOf(world, storyId).used(keeper.id), ...(led ? { companion: true } : {}), held: heldNow(world, storyId).find((h) => h.by === keeper.id && h.on.includes(target.id))?.spell ?? "", opening: openingNow(world, storyId), name: onSheet.name, marks: lastingNow(world, storyId).filter((g) => g.by === keeper.id && g.personId === target.id).map((g) => g.what as string), flees: !!opts.chance || (back && runs) };
   // A blow against somebody who just missed them, by something of a subclass of the world's own.
   const riposte = back && !opts.chance && !runs && purse ? ridersOf(purse.cls, purse.purse, scene_, ticks, ["riposte", "answer"]).riders[0] : undefined;
   if (back && !opts.chance && !runs && !riposte && !retaliates(classStateOf(sheet))) throw new UserError(`${attacker.name} has no Retaliation to strike back with.`, 409);
@@ -190,12 +225,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const asCantrip = ({ left, mine }: { left: Parameters<typeof spellCost>[0]; mine: boolean }) => {
     const had = scene_.used.includes("true-strike") || hitsOf(world, storyId).casts(attacker.id).some((c) => c.level === 0);
     const swap = !left.quick && mine ? cantripCost(left, sheet, "Action", had) : null;
-    if (swap) return swap;
+    if (swap) return left.attacks > 0 && left.shot.includes(onSheet.name) ? { problem: loadingWhy(onSheet.name) } : swap;
     const costs = spellCost(left, "Action", false);
     const problem = missing(left, mine, costs);
     return problem ? { problem } : { costs, ...(left.quick ? { gives: { quick: false } } : {}) };
   };
-  const paid = charge(world, storyId, attacker, ({ left, mine }) => opts.chance || (back && runs) ? openingCost(left) : riposte?.x.when === "answer" ? strikeAtBlow(left, lastStriker(linesNow(world, storyId)), attacker.id, target.id, riposte.x.follows !== undefined) : riposte ? strikeAtMiss(left, target.id) : back ? strikeBack(left, target.id) : trueStrike ? asCantrip({ left, mine }) : attackCost(left, mine, sheet, onSheet, target.id));
+  const paid = charge(world, storyId, attacker, ({ left, mine, holder }) => opts.chance || (back && runs) ? openingCost(left) : riposte?.x.when === "answer" ? strikeAtBlow(left, lastStriker(linesNow(world, storyId)), attacker.id, target.id, riposte.x.follows !== undefined) : riposte ? strikeAtMiss(left, target.id) : back ? strikeBack(left, target.id) : holder ? ledCost(left, holder.name) : trueStrike ? asCantrip({ left, mine }) : attackCost(left, mine, sheet, onSheet, target.id));
 
   const how = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
   // What was used this turn already, and who attacks recklessly (docs/rulebook.md R60).
@@ -259,7 +294,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     advantage: r.advantage === true || lean.better.length > 0 || wild.length > 0,
     disadvantage: r.disadvantage === true || lean.worse.length > 0,
     fearOutOfSight: r.fearOutOfSight === true,
-    onGrappler: r.onGrappler === true,
+    // Whoever holds them is known when a line of the fight says so; a card alone does not say who it is.
+    onGrappler: grips.length > 0 ? grips.every((g) => g.by === target.id) : r.onGrappler === true,
     knockOut: r.knockOut === true,
   };
   const names = (personId: number): string[] => countedConditions(world, storyId, personId).map((c) => c.name);
@@ -400,6 +436,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const offered = strikeTicks(theirs?.cls ?? null, theirs?.state.on ?? [], how, strikeScene).map((t) => t.id as string);
   const counted = [...new Set(ticked.map((t) => t.split(":")[0] ?? "").filter((t) => offered.includes(t)))].filter((t) => thrown.hit || t === RECKLESS || t === "brutal-strike" || t === "true-strike");
   counted.push(...riders.map((x) => x.id));
+  // A stat block's own words that the app sees to: "it has the Grappled condition (escape DC 13)", "it has the Prone condition".
+  const laid = thrown.hit && turn ? riderDone(riderLeft(attack.rider)) : null;
   const made: AttackRoll = {
     personId: attacker.id,
     who: attacker.name,
@@ -434,7 +472,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     ...(counted.length > 0 ? { extras: counted } : {}),
     ...(featsDone.length > 0 ? { feats: featsDone } : {}),
     damage: rolled,
-    rider: thrown.hit ? riderLeft(attack.rider) : "",
+    rider: thrown.hit ? (laid?.left ?? riderLeft(attack.rider)) : "",
     ...(chance ? { chance } : {}),
     ...(wield.shot ? { shot: wield.shot.thing } : {}),
   };
@@ -542,6 +580,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
 
   // What a subclass of the world's own does to whoever was hit: a saving throw, and what follows from it.
   const gives: Given[] = [];
+  const riderSays = laid ? layOn(laid.does) : "";
+  if (riderSays) made.lays = riderSays;
   const done: OwnDone["done"] = [];
   const away: Apart[] = [];
   for (const x of riders) {
@@ -563,6 +603,23 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       gives.push(givenBy(purse.cls, attacker.id, x.name, g, g.to === "self" ? { personId: attacker.id, name: attacker.name } : { personId: target.id, name: target.name }, 0, x.dice, x.x.save));
     }
     done.push({ id: x.id, name: x.name, says: says.join(" "), ...(save ? { save } : {}) });
+  }
+  /** Does to whoever was hit what the attack's own words say, and answers with the sentence for it. */
+  function layOn(does: RiderDone): string {
+    if (!stands) return "";
+    if (does.size && sizesOver(sizedSheet(world, storyId, target!.id), { size: does.size }) > 0) return "";
+    const base = { personId: target!.id, who: target!.name, by: attacker!.id, source: onSheet!.name, until: "fight" as const };
+    if (does.what === "prone") {
+      if ([...names(target!.id), ...down(target!.id)].some((n) => bookCondition(n)?.key === "prone")) return "";
+      gives.push({ ...base, what: "prone" });
+      return `${target!.name} is knocked to the ground.`;
+    }
+    const mine = holding(lastingHere, attacker!.id).filter((g) => g.source === onSheet!.name);
+    if (mine.some((g) => g.personId === target!.id)) return `${attacker!.name} still holds ${target!.name}.`;
+    if (does.most !== undefined && mine.length >= does.most) return "";
+    gives.push({ ...base, what: "grappled", bound: true, escape: does.escape! });
+    if (does.restrained) gives.push({ ...base, what: "restrained", bound: true, escape: does.escape! });
+    return `${attacker!.name} has hold of ${target!.name}, who cannot move away.`;
   }
   /** The saving throw one of them asks of whoever was hit. */
   function savedAgainst(x: Rider, at: Standing): Saved | null {
@@ -591,12 +648,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const further = riders.reduce((n, x) => n + (thrown.hit ? (x.x.attacks ?? 0) : 0), 0);
   if (further > 0 && paid.spends) paid.spends = { ...paid.spends, gives: { ...paid.spends.gives, attacks: (paid.spends.gives?.attacks ?? 0) + further } };
   const spent = riders.flatMap((x) => (x.cost ? [x.cost] : []));
-  const own_: OwnDone[] = riders.length > 0 ? [{ personId: attacker.id, who: attacker.name, spent, ...(riders.some((x) => x.spared) ? { spared: true as const } : {}), done }] : [];
+  const own_: OwnDone[] = riders.length > 0 ? [{ personId: keeper.id, who: keeper.name, spent, ...(riders.some((x) => x.spared) ? { spared: true as const } : {}), done }] : [];
   const ownSays = done.map((d) => d.says).filter((x) => x !== "").join(" ");
 
   // Hurt while concentrating on a spell: a saving throw to keep it, in the same line.
   const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after) : undefined;
-  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${ownSays ? ` ${ownSays}` : ""}${made.step ? ` ${made.step}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${made.step ? ` ${made.step}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,

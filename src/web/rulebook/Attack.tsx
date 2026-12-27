@@ -96,7 +96,11 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
   const caster = (book.casting ?? []).find((c) => c.personId === attacker?.personId);
   const strikeScene = { gifts: giftsLeft(usesOf), attack: attack.name, ...casterScene(caster) };
   // What a subclass of the world's own lets go with it, but for what answers a miss, which is not an attack of their turn.
-  const ofOwn = ownTicks(klass, purseOf(usesOf), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), ...(book.fight ? { mine: book.fight.turn === attacker?.personId, opening: book.fight.round === 1 } : {}), used: usesOf?.used ?? [] }).filter((t) => !isAnswer(t.when));
+  // What goes with a companion's attack is its holder's, in its holder's turn.
+  const keeperId = sheetOf(attacker?.personId).companion?.of ?? attacker?.personId;
+  const led = keeperId !== attacker?.personId;
+  const keepers = led ? (book.uses ?? []).find((u) => u.personId === keeperId) : usesOf;
+  const ofOwn = ownTicks(led ? classStateOf(sheetOf(keeperId)) : klass, purseOf(keepers), { ...(led ? { companion: true } : {}), held: (book.casting ?? []).find((c) => c.personId === keeperId)?.holding ?? "", how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), ...(book.fight ? { mine: book.fight.turn === attacker?.personId || book.fight.turn === keeperId, opening: book.fight.round === 1 } : {}), used: keepers?.used ?? [] }).filter((t) => !isAnswer(t.when));
   const ticks = [...strikeTicks(klass, switchedOn, how, strikeScene), ...ofOwn];
   /** Whom a swing that carries on is for. */
   const [secondId, setSecondId] = useState(0);
@@ -390,6 +394,7 @@ export function AttackLine({ roll, text }: { roll: DiceRoll; text: string }) {
       <b>{a.who}</b> {strikeWords(a)} <b>{a.target}</b> with {a.name}.{roll.answered && ` ${roll.answered} answered it.`}{a.mastery?.name === "Graze" && ` ${a.mastery.says}`}{roll.book && (roll.book.type === "damage" && roll.book.taken <= 0 ? " It does no harm." : ` ${didWords(roll.book)}.`)}
       {roll.book && roll.stood && ` ${a.target} ${afterWords(roll.stood)}.`}
       {a.mastery?.says && a.mastery.name !== "Graze" && ` ${a.mastery.says}`}
+      {a.lays && ` ${a.lays}`}
       {a.step && ` ${a.step}`}
       {(roll.own ?? []).flatMap((o) => o.done).map((d) => d.says && ` ${d.name}: ${d.says}`)}
       {roll.held && ` ${heldLine(roll.held)}`}

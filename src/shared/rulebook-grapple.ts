@@ -1,0 +1,125 @@
+// The Grapple and Shove options of an Unarmed Strike, and getting out of a grip (docs/rulebook.md R82).
+//
+// rules-glossary/rules-definitions/unarmed-strike: "The target must succeed on a Strength or Dexterity saving throw (it
+// chooses which), or it has the Grappled condition. The DC for the saving throw and any escape attempts equals 8 plus
+// your Strength modifier and Proficiency Bonus. This grapple is possible only if the target is no more than one size
+// larger than you and if you have a hand free to grab it."
+//
+// Who holds whom is read back from the lines like everything else a fight leaves on somebody (rulebook-lasting.ts):
+// `escape` on what was given says that it is a grip, and what getting out of it is rolled against.
+
+import { firesOf } from "./rulebook-wield.ts";
+import { martialArtsEnded, type Worn } from "./rulebook-armor.ts";
+import { weaponOf } from "./rulebook-mastery.ts";
+import { classKeyOf } from "./rulebook-classes.ts";
+import { twoHands } from "./rulebook-hits.ts";
+import type { Attack } from "./rulebook-attack.ts";
+import type { Given } from "./rulebook-lasting.ts";
+import { CREATURE_SIZES, abilityModifier, type CreatureSize, type Sheet } from "./rulebook-play.ts";
+
+/** What can be asked for: the three ways an Unarmed Strike does something other than harm, getting out of a grip, and letting go. */
+export const GRABS = [
+  { id: "grapple", name: "Grapple", does: "They are held: their Speed is 0, and they fight worse against anyone but whoever holds them" },
+  { id: "prone", name: "Shove down", does: "They are on the ground" },
+  { id: "push", name: "Shove back", does: "They are pushed 5 feet away" },
+  { id: "escape", name: "Get free", does: "An action: Athletics or Acrobatics against the grip" },
+  { id: "release", name: "Let go", does: "It takes no action" },
+] as const;
+export type Grab = (typeof GRABS)[number]["id"];
+
+export interface GrabRequest {
+  personId: number;
+  /** Whom it is done to; for "escape", whose grip it is. */
+  targetId: number;
+  does: Grab;
+}
+
+/** The name an Unarmed Strike's own grip goes by. A grip by any other name is a stat block's: a claw, a tentacle, a jaw. */
+export const GRAPPLE = "Grapple";
+
+const sizeAt = (size: CreatureSize | undefined): number => CREATURE_SIZES.indexOf(size ?? "medium");
+/** How many sizes larger the first is than the second. A sheet that does not say is taken to be Medium. */
+export const sizesOver = (a: Pick<Sheet, "size">, b: Pick<Sheet, "size">): number => sizeAt(a.size) - sizeAt(b.size);
+
+/**
+ * What the saving throw and every try at getting free are rolled against. classes/monk/monk-class-features/
+ * level-1-martial-arts: "when you use the Grapple or Shove option of your Unarmed Strike, you can use your Dexterity
+ * modifier instead of your Strength modifier to determine the save DC".
+ */
+export function grabDc(sheet: Pick<Sheet, "scores" | "proficiency" | "character" | "worn">): number {
+  const str = abilityModifier(sheet.scores.str);
+  const dex = classKeyOf(sheet.character?.cls) === "monk" && !martialArtsEnded(sheet) ? abilityModifier(sheet.scores.dex) : str;
+  return 8 + Math.max(str, dex) + sheet.proficiency;
+}
+
+// ---- who holds whom ----------------------------------------------------------------------------
+
+/** The grips somebody is in, and those they have on others. */
+export const heldBy = (on: readonly Given[], personId: number): Given[] => on.filter((g) => g.what === "grappled" && g.escape !== undefined && g.personId === personId);
+export const holding = (on: readonly Given[], personId: number): Given[] => on.filter((g) => g.what === "grappled" && g.escape !== undefined && g.by === personId);
+
+// ---- hands ---------------------------------------------------------------------------------------
+
+const freeHands = (worn: Worn | undefined, on: readonly Given[], personId: number): number => 2 - (worn?.shield ? 1 : 0) - holding(on, personId).filter((g) => g.source === GRAPPLE).length;
+
+/** Why somebody has no hand for a weapon while they hold somebody, or nothing. A blow with the body needs none. */
+export function handsWhy(sheet: Pick<Sheet, "worn">, on: readonly Given[], personId: number, attack: Pick<Attack, "name" | "damage">, how: "melee" | "ranged"): string {
+  const held = holding(on, personId).filter((g) => g.source === GRAPPLE);
+  const weapon = weaponOf(attack);
+  if (held.length === 0 || !weapon) return "";
+  // A shot takes both: "you need a free hand to load a one-handed weapon" (R81).
+  const needs = twoHands(attack, how) || firesOf(attack, how) ? 2 : 1;
+  const free = freeHands(sheet.worn, on, personId);
+  if (needs <= free) return "";
+  return `${attack.name} takes ${needs === 2 ? "two hands" : "a hand"}, and ${free <= 0 ? "none is" : "only one is"} free while they hold ${held.map((g) => g.who).join(" and ")}. Let go first, or use something else.`;
+}
+
+/** Why a Grapple or a Shove cannot be tried on somebody, or nothing. */
+export function grabWhy(does: "grapple" | "prone" | "push", by: Pick<Sheet, "size" | "worn">, target: { sheet: Pick<Sheet, "size">; name: string; personId: number; prone: boolean }, on: readonly Given[], personId: number): string {
+  // "possible only if the target is no more than one size larger than you", of both options.
+  if (sizesOver(target.sheet, by) > 1) return `${target.name} is too large for it: one size larger is the most.`;
+  if (does === "prone" && target.prone) return `${target.name} is on the ground already.`;
+  if (does !== "grapple") return "";
+  if (holding(on, personId).some((g) => g.personId === target.personId)) return `They hold ${target.name} already.`;
+  return freeHands(by.worn, on, personId) > 0 ? "" : "They have no hand free to grab with.";
+}
+
+// ---- dragging --------------------------------------------------------------------------------------
+
+/**
+ * How many feet of moving one foot costs somebody who drags whom they hold (grappled-condition): "every foot of movement
+ * costs it 1 extra foot unless you are Tiny or two or more sizes smaller than it".
+ */
+export const dragCost = (by: Pick<Sheet, "size">, held: readonly Pick<Sheet, "size">[]): 1 | 2 => (held.some((h) => h.size !== "tiny" && sizesOver(by, h) < 2) ? 2 : 1);
+
+// ---- what a stat block's own attack does ------------------------------------------------------------
+
+/** What an attack's own words do to whoever it hits, that the app can do by itself. */
+export interface RiderDone {
+  what: "grappled" | "prone";
+  /** The largest it does it to. */
+  size?: CreatureSize;
+  escape?: number;
+  /** "and it has the Restrained condition until the grapple ends". */
+  restrained?: true;
+  /** How many it can hold so at once: "from one of two claws". */
+  most?: number;
+}
+
+const HOLDS = /(?:If the target is an? (\w+) or smaller creature, it|The target) has the (?:Grappled condition \(escape DC (\d+)\)(, and it has the Restrained condition until the grapple ends)?(?: from (one of|both|all)\b[^.]*?(two|four|eight)?[^.]*)?|Prone condition)\./;
+const NUMBERS: Readonly<Record<string, number>> = { two: 2, four: 4, eight: 8 };
+
+/** Reads one of the two from an attack's rider, and what of the rider is left to the player. Nothing when it says neither plainly. */
+export function riderDone(rider: string): { does: RiderDone; left: string } | null {
+  const m = HOLDS.exec(rider);
+  if (!m) return null;
+  const size = CREATURE_SIZES.find((s) => s === m[1]?.toLowerCase());
+  // A size the app does not know, or a condition before it ("moved 20+ feet straight toward it"), stays with the player.
+  if (m[1] && !size) return null;
+  const grip = m[2] !== undefined;
+  const count = NUMBERS[/\b(two|four|eight)\b/.exec(m[0].split(" from ")[1] ?? "")?.[1] ?? ""];
+  return {
+    does: { what: grip ? "grappled" : "prone", ...(size ? { size } : {}), ...(grip ? { escape: Number(m[2]) } : {}), ...(m[3] ? { restrained: true as const } : {}), ...(m[4] ? { most: m[4] === "one of" ? (count ?? 1) : 1 } : {}) },
+    left: `${rider.slice(0, m.index)}${rider.slice(m.index + m[0].length)}`.replace(/\s+/g, " ").trim(),
+  };
+}

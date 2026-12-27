@@ -267,3 +267,45 @@ test("the cards say who is within reach, and walking away from them costs a blow
   await expect(turn(page)).toHaveText("Your turn", { timeout: 15_000 });
   await expect(screen(page).getByText(/^Bandit Captain (hits|misses|lands)/)).toHaveCount(blowsBefore + 2);
 });
+
+test("somebody is grabbed, shoved to the ground and let go, and a crab's grip is got out of", async ({ page, request }) => {
+  const { worldId } = await ready(page, request);
+  const people = (await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`))).people;
+  const sam = people.find((p) => p.name === "Sam Calloway")!.id;
+  const scores = { str: 20, dex: 14, con: 14, int: 10, wis: 10, cha: 10 };
+  const greatsword = { ...longsword, name: "Greatsword" };
+  const character = { cls: "class:fighter", level: 5, species: null, background: null, choices: { method: "own", scores, subclass: true } };
+  await json(await request.put(`/api/worlds/${worldId}/people/${sam}/sheet`, { data: { scores, proficiency: 3, vitals: { ...vitals, hpMax: 90, ac: 10, initiative: 9 }, attacks: [longsword, greatsword], character } }));
+  await page.reload();
+  await finished(page);
+  await blows(page, "against Giant Crab; for a brawl on the shore");
+
+  await button(page, "Attack").click();
+  await screen(page).locator('[data-grab="grapple"]').click();
+  await expect(screen(page)).toContainText("Press whom to grab.");
+  await card(page, "Giant Crab").click();
+  await expect(card(page, "Giant Crab")).toContainText("held by Sam Calloway");
+  await expect(screen(page)).toContainText("Giant Crab is held, and cannot move away.");
+  await expect(page.locator('[data-left="Action"]')).toContainText("1 attack left");
+
+  // One hand is on the crab: a sword for two is not to be had, and the shove takes the attack that was left.
+  await button(page, "Attack").click();
+  await expect(screen(page).getByRole("button", { name: /^Greatsword/ })).toBeDisabled();
+  await expect(screen(page).getByRole("button", { name: /^Longsword/ })).toBeEnabled();
+  await screen(page).locator('[data-grab="prone"]').click();
+  await card(page, "Giant Crab").click();
+  await expect(card(page, "Giant Crab")).toContainText("on the ground");
+  await expect(page.locator('[data-left="Action"]')).toContainText("used");
+
+  await button(page, "Let go of Giant Crab").click();
+  await expect(card(page, "Giant Crab")).not.toContainText("held");
+
+  // The crab's claw takes hold by itself, and getting out of it takes the action.
+  await button(page, "End turn").click();
+  await expect(turn(page)).toHaveText("Your turn", { timeout: 15_000 });
+  await expect(card(page, "Sam Calloway")).toContainText("held by Giant Crab");
+  await expect(page.locator('[data-left="Move"]')).toContainText("used");
+  await button(page, "Get free of Giant Crab").click();
+  await expect(card(page, "Sam Calloway")).not.toContainText("held");
+  await expect(page.locator('[data-left="Action"]')).toContainText("used");
+});

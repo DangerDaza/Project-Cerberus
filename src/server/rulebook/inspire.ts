@@ -9,6 +9,7 @@ import { parseJson, type MessageRow, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { attackWith } from "./attack.ts";
 import { castSpell } from "./cast.ts";
+import { grab } from "./grapple.ts";
 import { bookDice } from "./light.ts";
 import { inspired, withDice } from "./dice.ts";
 import { fightDo } from "./fight.ts";
@@ -42,7 +43,7 @@ export function lastRoll(world: WorldDb, storyId: number): Last | null {
 }
 
 /** What makes a line again from what was asked for, by the part of the app that made it. */
-export const REMAKE: Record<Tape["did"], (world: WorldDb, storyId: number, request: unknown, opts: { writing: boolean }) => unknown> = { check: rollCheckNow, hp: changeHitPoints, attack: attackWith, cast: castSpell, use: useFeature, rest: takeRest, fight: fightDo };
+export const REMAKE: Record<Tape["did"], (world: WorldDb, storyId: number, request: unknown, opts: { writing: boolean }) => unknown> = { check: rollCheckNow, hp: changeHitPoints, attack: attackWith, grab, cast: castSpell, use: useFeature, rest: takeRest, fight: fightDo };
 
 /** Who could throw which die again now. Usually nobody. */
 export function inspireView(world: WorldDb, storyId: number): InspireView[] {

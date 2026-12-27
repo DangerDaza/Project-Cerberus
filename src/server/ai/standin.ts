@@ -732,7 +732,9 @@ export function standinTalk(req: AiRequest): string {
  * few words: "behind the cart" moves the one whose turn it is into half cover,
  * "first aid" to NAME asks for Medicine, "potion" gives NAME one the player's
  * character carries, "strike NAME" attacks with their first attack, "help NAME"
- * makes NAME's next blow easier, "guard" guards. Anything else is only seen.
+ * makes NAME's next blow easier, "guard" guards, "I send" has a companion move,
+ * and "grab", "shove down", "break free" and "let go" do that with NAME.
+ * Anything else is only seen.
  */
 export function standinTell(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
@@ -752,6 +754,7 @@ export function standinTell(req: AiRequest): string {
     answer.says = says(`${turn} kneels beside ${named}.`);
     answer.roll = { who: turn, kind: "check", ability: "Wisdom", skill: "Medicine", difficulty: "easy", for: `keeping ${named} alive`, yes: { says: `The bleeding stops. Only healing would wake ${named}.`, does: [{ do: "first aid", who: named }] }, no: { says: "It does not stop." } };
   } else if (said.includes("potion") && named) answer.does = [{ do: "potion", who: named, from: own, with: "Potion of Healing" }];
+  else if (/grab|shove down|break free|let go/.test(said) && named) answer.does = [{ do: /grab|shove down|break free|let go/.exec(said)![0], who: turn, target: named }];
   else if (said.includes("scare") && named) answer.does = [{ do: "leaves", who: named }];
   else if (said.includes("strike") && named) answer.does = [{ do: "attack", who: turn, target: named, with: new RegExp(`^${turn}[^\\n]*\\nAttacks: ([^,.\\n]+)`, "m").exec(text)?.[1] ?? "" }];
   else if (said.includes("help") && named) {
@@ -759,7 +762,9 @@ export function standinTell(req: AiRequest): string {
     answer.uses = "action";
   }
   else if (said.includes("guard")) answer.guard = [turn];
-  return JSON.stringify(answer);
+  // Whoever acts in the same turn is the one who moves when they are sent.
+  const sent = said.startsWith("i send ") ? /write "mover": "([^"]+)"/.exec(text)?.[1] : undefined;
+  return JSON.stringify(sent ? { ...answer, mover: sent, where: where.map((w) => ({ ...w, who: sent })) } : answer);
 }
 
 /** The fight told in short: how it ended, and who stands how. */

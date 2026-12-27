@@ -32,7 +32,7 @@ import { UserError } from "../errors.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { holdCheck } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
-import { bookDice, bookPart, countedConditions, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
+import { bookDice, bookPart, companionLinks, countedConditions, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import { d20For } from "./throw.ts";
 import { diceShape, ownCheck, type OwnDone } from "../../shared/rulebook-subplay.ts";
@@ -91,7 +91,15 @@ export function sceneIds(world: WorldDb, storyId: number): number[] {
   const story = world.getStory(storyId);
   const scene = world.currentScene(storyId);
   if (!story || !scene) return [];
-  return [...new Set([story.player_id, ...world.listCast(scene.id).filter((c) => c.present).map((c) => c.personId)])];
+  const here = [...new Set([story.player_id, ...world.listCast(scene.id).filter((c) => c.present).map((c) => c.personId)])];
+  // A companion is gone when whoever it belongs to dies.
+  const links = companionLinks(world);
+  if (!here.some((id) => links.has(id))) return here;
+  const events = bookEvents(world, storyId);
+  return here.filter((id) => {
+    const of = links.get(id)?.of;
+    return of === undefined || standingIn(world, storyId, of, events).standing.state !== "dead";
+  });
 }
 
 /** How one person stands in a story. */

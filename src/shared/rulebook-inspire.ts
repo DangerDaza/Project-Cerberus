@@ -16,7 +16,7 @@ export interface Rolled {
 }
 export interface Tape {
   /** Which part of the app made the line. */
-  did: "check" | "hp" | "attack" | "cast" | "use" | "rest" | "fight";
+  did: "check" | "hp" | "attack" | "grab" | "cast" | "use" | "rest" | "fight";
   request: unknown;
   dice: Rolled[];
   /** Its attack rolls, checks and saving throws, in the order they were thrown (rulebook-mend.ts). */

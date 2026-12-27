@@ -474,6 +474,28 @@ describe("a called fight in a story", () => {
     expect(stanceNow(t.world, storyId).places.get(sam())?.place).not.toBe("behind the gate");
   });
 
+  it("does a hold the player tells it: whoever is held stays where they are, and nobody is held by a word alone", async () => {
+    const storyId = await brawl();
+    const kept = bookDice.d20;
+    bookDice.d20 = () => 2;
+    try {
+      const tell = (text: string) => post(storyId, "/tell", { text });
+      const { status, json } = await tell("I grab Walter Brask");
+      expect(status).toBe(200);
+      expect(json.messages.some((m) => m.dice?.use?.action === "grapple" && m.dice.spends?.costs[0] === "attack")).toBe(true);
+      expect(stanceNow(t.world, storyId).near.get(sam())?.has(walter())).toBe(true);
+      for (let n = 0; n < 4 && fightOf(storyId)!.turn !== walter(); n++) act(storyId, { do: "next" });
+      // Held, he gets behind nothing.
+      await tell("Walter Brask gets behind the cart");
+      expect(stanceNow(t.world, storyId).places.get(walter())?.place ?? "").not.toBe("behind the cart");
+      for (let n = 0; n < 4 && fightOf(storyId)!.turn !== sam(); n++) act(storyId, { do: "next" });
+      const free = await tell("I let go of Walter Brask");
+      expect(free.json.messages.some((m) => m.dice?.lifts?.some((l) => l.personId === walter()))).toBe(true);
+    } finally {
+      bookDice.d20 = kept;
+    }
+  });
+
   it("lets a Champion move half their Speed after a Critical Hit, with no opening for anyone, and only at once", async () => {
     const storyId = await brawl();
     setSheet(t.world, sam(), { ...listSheets(t.world)[sam()]!, features: ["remarkable-athlete"] });
