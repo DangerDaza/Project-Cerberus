@@ -136,12 +136,11 @@ export const GUIDE: GuideGroup[] = [
           { h: "The worlds that come with Cerberus" },
           {
             list: [
-              "*Tallow Row.* Present day. One street, five people and a quiet first night. The smallest of the three, and the one to try things out in.",
               "*Greywether.* Low fantasy. A toll town under a mountain pass, in the last weeks before the snow closes it.",
               "*Halfway.* Science fiction. The station at the midpoint of a cable to orbit, a mystery in its dock, and an argument about who owns it.",
             ],
           },
-          { p: "The two larger worlds come with plots that have already begun, things their people hide, and talk whose truth is written down. When you make one, *Keep its secrets from me* puts all of that in sealed: the story uses it and no page shows it, so you find out by playing. Untick it and everything is on the world's pages, to read and to change." },
+          { p: "Both come with plots that have already begun, things their people hide, and talk whose truth is written down. When you make one, *Keep its secrets from me* puts all of that in sealed: the story uses it and no page shows it, so you find out by playing. Untick it and everything is on the world's pages, to read and to change." },
           { h: "A world of your own" },
           { p: "*New world* on the Worlds page starts an empty one. Give it a name and say what it is: the place, the time, the tone, what is and is not possible. The narrator reads that before every reply. Then add its people and its places, each on a page of its own." },
           { p: "*Material to start from* is a page every world has. Write a line or two about the world and press *Suggest*: one request to the note-taker's AI comes back with people, places, Knives, chance cards and, if you give the first day, plots. Only what you tick is added. It is there because a story in an empty world tends to go the same way every time." },
@@ -281,7 +280,7 @@ export const GUIDE: GuideGroup[] = [
           { p: "A chance card is one thing that can simply happen in this world, marked as good luck or bad: a bridge is out, a letter arrives a week late, a stranger pays for the round. Chaos works from these, and from pairs of things the story has already shown that have nothing to do with each other." },
           { h: "Earned in play" },
           { p: "A debt left unpaid for three scenes, or a promise that was broken, is offered to Evil as a Knife. It is not used until you say yes." },
-          { p: "The three worlds that come with Cerberus have theirs written already, and they are always in the open, whether or not the world keeps its secrets: they are yours to read, change and add to." },
+          { p: "The two worlds that come with Cerberus have theirs written already, and they are always in the open, whether or not the world keeps its secrets: they are yours to read, change and add to." },
           { where: "A world's *Knives and chance* page." },
         ],
       },

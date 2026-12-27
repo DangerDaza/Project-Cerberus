@@ -3,8 +3,8 @@
 //
 // It is only ever shown on a PC that has never had a world (the server
 // decides: see welcome.ts there). Every step can be left for later, any step
-// can be gone to from any other, and "Skip all of this" leaves the PC as a
-// fresh copy always was.
+// can be gone to from any other, and "Skip all of this" goes straight
+// to the list of worlds.
 
 import { useRef, useState, type ReactNode } from "react";
 import { THEMES, themeOf } from "../../shared/theme-list.ts";

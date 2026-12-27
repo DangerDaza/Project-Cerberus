@@ -12,10 +12,10 @@ test("a message, a letter and a sign in a reply are each set apart, with a few w
     .fill(
       [
         "The phone buzzes on the table.",
-        "[text from Nine Coins]\nRunning late. Start without me.",
+        "[text from Sarah]\nRunning late. Start without me.",
         "[letter from Hanne Lund]\nPiet,\nThe keys are under the blue pot.\nHanne",
         "[sign]\nNo entry <b>after</b> dark",
-        '[Nine Coins] "Did you get it?"',
+        '[Sarah] "Did you get it?"',
       ].join("\n\n"),
     );
   await page.getByRole("button", { name: "Save" }).click();
@@ -25,7 +25,7 @@ test("a message, a letter and a sign in a reply are each set apart, with a few w
   await expect(drawn).toHaveCount(3);
 
   const message = reply.locator('[data-drawn="text"]');
-  await expect(message.locator(".drawn-label")).toHaveText("Message from Nine Coins");
+  await expect(message.locator(".drawn-label")).toHaveText("Message from Sarah");
   await expect(message.locator(".drawn-words")).toHaveText("Running late. Start without me.");
   // The mark itself is never shown.
   await expect(reply).not.toContainText("[text from");
@@ -42,7 +42,7 @@ test("a message, a letter and a sign in a reply are each set apart, with a few w
   await expect(sign.locator(".drawn-words")).toContainText("<b>after</b>");
 
   // Nobody is taken for a speaker because of it, and speech after it is still speech.
-  await expect(reply.locator(".speech-name")).toHaveText(["Nine Coins"]);
+  await expect(reply.locator(".speech-name")).toHaveText(["Sarah"]);
   await expect(reply.getByRole("button", { name: /New face/ })).toHaveCount(0);
 
   // No wider than the column on a phone.

@@ -139,7 +139,7 @@ test("Listen reads from that line to the end of the reply, a row at a time, and 
   await voicesOn(request);
   const sent = watchSpeak(page);
   await openStory(page, request);
-  await rewrite(page, 'The kettle clicks off.\n\n[Nine Coins] "You\'re late."\n\n[Nine Coins] "Sit down."\n\nShe does not turn round.');
+  await rewrite(page, 'The kettle clicks off.\n\n[Sarah] "You\'re late."\n\n[Sarah] "Sit down."\n\nShe does not turn round.');
   await expect(rows(page)).toHaveCount(3);
   const seen = await watchRows(page);
 
@@ -164,7 +164,7 @@ test("Stop ends the reading, Listen on another line moves it there, and leaving 
   await openStory(page, request);
   // A first row long enough to still be going when the next press comes.
   const long = Array.from({ length: 14 }, (_, i) => `Paragraph ${i + 1} of the rain on the roof.`).join("\n\n");
-  await rewrite(page, `${long}\n\n[Nine Coins] "Sit down."\n\n${long}`);
+  await rewrite(page, `${long}\n\n[Sarah] "Sit down."\n\n${long}`);
   await expect(rows(page)).toHaveCount(3);
 
   await press(rows(page).nth(0), "Listen from here");
@@ -239,8 +239,8 @@ test("a person is given a voice of their own on their page", async ({ page, requ
   const service = await voicesOn(request);
   const story = await openStory(page, request);
   await page.goto(`/#/world/${story.worldId}/people`);
-  await page.getByRole("button", { name: /Nine Coins/ }).click();
-  const person = page.getByRole("dialog", { name: "Nine Coins", exact: true });
+  await page.getByRole("button", { name: /Sarah/ }).click();
+  const person = page.getByRole("dialog", { name: "Sarah", exact: true });
   const voice = person.getByRole("group", { name: "Voice when read aloud" });
   await expect(voice.getByLabel("Read by")).toHaveValue("");
   await expect(voice.getByLabel("Read by").locator("option").first()).toHaveText("The Narrator's voice");
@@ -250,9 +250,9 @@ test("a person is given a voice of their own on their page", async ({ page, requ
 
   // Saved as soon as it is picked, with the world.
   const world = await json<WorldDetail>(await request.get(`/api/worlds/${story.worldId}`));
-  const nine = world.people.find((p) => p.name === "Nine Coins")!.id;
+  const sarah = world.people.find((p) => p.name === "Sarah")!.id;
   const saved = async (): Promise<PersonVoices> => (await json<{ voices: PersonVoices }>(await request.get(`/api/worlds/${story.worldId}/voices`))).voices;
-  await expect.poll(saved).toEqual({ [String(nine)]: { service, voice: "high", label: "High hum" } });
+  await expect.poll(saved).toEqual({ [String(sarah)]: { service, voice: "high", label: "High hum" } });
 
   // Back to the Narrator's voice again.
   await voice.getByLabel("Read by").selectOption({ label: "The Narrator's voice" });
@@ -265,7 +265,7 @@ test.describe("on a phone", () => {
   test("every row has its button without a tap first, with room for a finger, and a tap on it reads", async ({ page, request }) => {
     await voicesOn(request);
     await openStory(page, request);
-    await rewrite(page, 'The kettle clicks off.\n\n[Nine Coins] "You\'re late."\n\nShe does not turn round.');
+    await rewrite(page, 'The kettle clicks off.\n\n[Sarah] "You\'re late."\n\nShe does not turn round.');
     const word = rows(page).nth(1).getByRole("button", { name: "Listen from here" });
     await expect(word).toBeVisible();
     const box = (await word.boundingBox())!;

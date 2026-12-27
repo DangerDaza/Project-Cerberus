@@ -224,7 +224,7 @@ describe("the narrator's request for a roll", () => {
   it("is read from the tag", () => {
     const text = 'She waits.\n\n<check ability="Dexterity" skill="Stealth" difficulty="hard">crossing the yard unseen</check>';
     expect(readCheckTag(text)).toEqual({ who: "", kind: "check", ability: "dex", skill: "stealth", tool: "", dc: 20, needsSight: false, needsHearing: false, why: "crossing the yard unseen" });
-    expect(readCheckTag('<check ability="con" save="yes" difficulty="15" who="Nine Coins" needs="sight">the fumes</check>')).toMatchObject({ who: "Nine Coins", kind: "save", ability: "con", skill: "", dc: 15, needsSight: true });
+    expect(readCheckTag('<check ability="con" save="yes" difficulty="15" who="Sarah" needs="sight">the fumes</check>')).toMatchObject({ who: "Sarah", kind: "save", ability: "con", skill: "", dc: 15, needsSight: true });
     expect(readCheckTag('<check ability="wis" skill="perception" dc="12"/>')).toMatchObject({ ability: "wis", skill: "perception", dc: 12, why: "" });
   });
 
@@ -305,7 +305,7 @@ describe("a world played by the rule book", () => {
     await t.play.settled(t.world, storyId);
   };
   const sam = (): number => personId(t.world, "Sam Calloway");
-  const nine = (): number => personId(t.world, "Nine Coins");
+  const sarah = (): number => personId(t.world, "Sarah");
   const check = (more: Record<string, unknown> = {}) => ({ personId: sam(), kind: "check", ability: "dex", skill: "stealth", dc: 15, ...more });
   const give = (who: number, name: string, more: Partial<ConditionInput> = {}) => {
     const card = BOOK_CONDITIONS.find((c) => c.name === name.replace(/ \d$/, ""))!;
@@ -343,7 +343,7 @@ describe("a world played by the rule book", () => {
     // The world is played by the book for a while: a sheet, a roll taken back, the narrator allowed to ask. Then it is switched off.
     setSetting(t.world, { mode: "light" });
     setSheet(t.world, sam(), { scores: { dex: 18 }, skills: ["stealth"] });
-    setSheet(t.world, nine(), { scores: { cha: 16 }, saves: ["wis"] });
+    setSheet(t.world, sarah(), { scores: { cha: 16 }, saves: ["wis"] });
     rollCheck(t.world, storyId, check(), { writing: false });
     t.play.undo(t.world, storyId);
     setSetting(t.world, { mode: "off" });
@@ -423,21 +423,21 @@ describe("a world played by the rule book", () => {
   it("lets the book's conditions change the roll, and never names one to the narrator", async () => {
     const storyId = await startStory(t);
     setSetting(t.world, { mode: "light" });
-    give(nine(), "Poisoned");
+    give(sarah(), "Poisoned");
     bookDice.d20 = dieOf(18, 3);
-    const roll = rollCheck(t.world, storyId, check({ personId: nine(), skill: "", ability: "str", dc: 10 }), { writing: false });
+    const roll = rollCheck(t.world, storyId, check({ personId: sarah(), skill: "", ability: "str", dc: 10 }), { writing: false });
     expect(roll.check).toMatchObject({ dice: [18, 3], mode: "disadvantage", success: false });
     expect(roll.rolled).toBe(3);
     expect(roll.check!.because.join(" ")).toContain("Poisoned");
     const line = checkLine(roll);
-    expect(line).toBe("Check for Nine Coins, Strength. Difficulty: easy (10). d20 rolled 3 (the lower of 18 and 3), total 3. Failed.");
+    expect(line).toBe("Check for Sarah, Strength. Difficulty: easy (10). d20 rolled 3 (the lower of 18 and 3), total 3. Failed.");
     expect(line).not.toContain("Poisoned");
 
-    give(nine(), "Exhaustion 2");
+    give(sarah(), "Exhaustion 2");
     bookDice.d20 = dieOf(12);
-    const save = rollCheck(t.world, storyId, check({ personId: nine(), kind: "save", ability: "con", dc: 10, label: "the cold" }), { writing: false });
+    const save = rollCheck(t.world, storyId, check({ personId: sarah(), kind: "save", ability: "con", dc: 10, label: "the cold" }), { writing: false });
     expect(save).toMatchObject({ rolled: 12, bonus: -4, total: 8 });
-    expect(checkLine(save)).toBe("Saving throw for Nine Coins, Constitution, against: the cold. Difficulty: easy (10). d20 rolled 12, minus 4, total 8. Failed.");
+    expect(checkLine(save)).toBe("Saving throw for Sarah, Constitution, against: the cold. Difficulty: easy (10). d20 rolled 12, minus 4, total 8. Failed.");
   });
 
   it("says so when a roll fails without the die", async () => {
@@ -458,9 +458,9 @@ describe("a world played by the rule book", () => {
   it("never lets a sealed condition move a die the player can see", async () => {
     const storyId = await startStory(t);
     setSetting(t.world, { mode: "light" });
-    give(nine(), "Poisoned", { seen: "sealed" });
+    give(sarah(), "Poisoned", { seen: "sealed" });
     bookDice.d20 = dieOf(11, 2);
-    const roll = rollCheck(t.world, storyId, check({ personId: nine(), dc: 10 }), { writing: false });
+    const roll = rollCheck(t.world, storyId, check({ personId: sarah(), dc: 10 }), { writing: false });
     expect(roll.check).toMatchObject({ dice: [11], mode: "normal", because: [], success: true });
     expect(JSON.stringify(t.play.getState(t.world, storyId))).not.toContain("Poisoned");
   });
@@ -586,8 +586,8 @@ describe("a world played by the rule book", () => {
   it("asks for someone else's roll by name, and drops a request for someone who is not there", async () => {
     const storyId = await startStory(t);
     setSetting(t.world, { mode: "light" });
-    await say(storyId, "I throw the pan. This needs a saving throw: Dexterity, easy, for Nine Coins.");
-    expect(openAsk(t.world, storyId)).toMatchObject({ personId: nine(), kind: "save", ability: "dex", skill: "", dc: 10 });
+    await say(storyId, "I throw the pan. This needs a saving throw: Dexterity, easy, for Sarah.");
+    expect(openAsk(t.world, storyId)).toMatchObject({ personId: sarah(), kind: "save", ability: "dex", skill: "", dc: 10 });
     await say(storyId, "I shout down the street. This needs a roll: Wisdom (Perception), easy, for Walter Brask.");
     expect(lastReply(storyId).text).not.toContain("<check");
     expect(openAsk(t.world, storyId)).toBeNull();

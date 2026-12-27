@@ -21,7 +21,7 @@ describe("replies the tracker has not read", () => {
     t = makeTestApp();
     t.connect({});
     standinHeard.length = 0;
-    a = await startStory(t, ["Nine Coins", "Walter Brask"]);
+    a = await startStory(t, ["Sarah", "Walter Brask"]);
   });
   afterEach(() => t.cleanup());
 

@@ -157,10 +157,10 @@ test("a sheet with numbers and no class: a class that would fill it anew is aske
   const { worldId } = await openStory(page, request);
   const id = await people(request, worldId);
   const sam = id("Sam Calloway");
-  const nine = id("Nine Coins");
+  const sarah = id("Sarah");
   // Played Light: a sheet is scores and proficiencies.
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "light" } }));
-  for (const who of [sam, nine]) await json(await request.put(`/api/worlds/${worldId}/people/${who}/sheet`, { data: { scores: SCORES, proficiency: 3, skills: ["stealth"] } }));
+  for (const who of [sam, sarah]) await json(await request.put(`/api/worlds/${worldId}/people/${who}/sheet`, { data: { scores: SCORES, proficiency: 3, skills: ["stealth"] } }));
 
   // A class chosen where it fills the sheet: the first Save keeps nothing and says what the second would do.
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
@@ -178,13 +178,13 @@ test("a sheet with numbers and no class: a class that would fill it anew is aske
   expect(saved.saves).toEqual(["int", "wis"]);
 
   // Only said to be a class and a level, with its own button never pressed: Save keeps that, and every number stays.
-  const other = await openSheet(page, worldId, "Nine Coins", { folded: true });
+  const other = await openSheet(page, worldId, "Sarah", { folded: true });
   await other.locator("[data-what-class]").selectOption({ label: "Rogue" });
   await other.locator("[data-what-level]").fill("4");
   await expect(other.locator("[data-sheet-waiting]")).toHaveText("Save keeps them as a level 4 Rogue. Nothing else on the sheet changes.");
   await save(other).click();
   await expect(other).toHaveCount(0);
-  const kept = (await sheetsOf(request, worldId))[nine]!;
+  const kept = (await sheetsOf(request, worldId))[sarah]!;
   expect(kept.character).toMatchObject({ cls: "class:rogue", level: 4, choices: null });
   expect(kept).toMatchObject({ scores: SCORES, proficiency: 3, skills: ["stealth"] });
 });

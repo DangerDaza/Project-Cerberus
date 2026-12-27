@@ -119,32 +119,32 @@ describe("deleting a person", () => {
 
   it("takes them out of the lists and out of the scene, and puts them back where they were", async () => {
     const storyId = await startStory(t);
-    const nine = personId(t.world, "Nine Coins");
+    const sarah = personId(t.world, "Sarah");
     const story = async (): Promise<PlayState> => (await call<PlayState>("GET", `${at()}/stories/${storyId}`)).json;
-    expect((await story()).cast.some((c) => c.personId === nine && c.present)).toBe(true);
+    expect((await story()).cast.some((c) => c.personId === sarah && c.present)).toBe(true);
 
-    const gone = await call<WorldDetail>("DELETE", `${at()}/people/${nine}`);
+    const gone = await call<WorldDetail>("DELETE", `${at()}/people/${sarah}`);
     expect(gone.status).toBe(200);
-    expect(gone.json.people.some((p) => p.id === nine)).toBe(false);
-    expect(gone.json.deleted.people).toMatchObject([{ id: nine, name: "Nine Coins" }]);
+    expect(gone.json.people.some((p) => p.id === sarah)).toBe(false);
+    expect(gone.json.deleted.people).toMatchObject([{ id: sarah, name: "Sarah" }]);
     const without = await story();
-    expect(without.people.some((p) => p.id === nine)).toBe(false);
-    expect(without.cast.some((c) => c.personId === nine)).toBe(false);
+    expect(without.people.some((p) => p.id === sarah)).toBe(false);
+    expect(without.cast.some((c) => c.personId === sarah)).toBe(false);
 
     // To everything that asks, they are not there: they can't be changed, brought into a scene, or cast in a new story.
-    expect((await call("PUT", `${at()}/people/${nine}`, { name: "Somebody else", role: "cast" })).status).toBe(404);
-    expect((await call("POST", `${at()}/stories/${storyId}/scene/cast`, { personId: nine, present: true, state: "" })).status).toBe(404);
-    expect((await call("DELETE", `${at()}/people/${nine}`)).status).toBe(404);
+    expect((await call("PUT", `${at()}/people/${sarah}`, { name: "Somebody else", role: "cast" })).status).toBe(404);
+    expect((await call("POST", `${at()}/stories/${storyId}/scene/cast`, { personId: sarah, present: true, state: "" })).status).toBe(404);
+    expect((await call("DELETE", `${at()}/people/${sarah}`)).status).toBe(404);
     // The story still plays without them.
     t.play.send(t.world, storyId, { text: "Sam sits down alone.", note: "" });
     await t.play.settled(t.world, storyId);
     expect((await story()).messages.at(-1)?.variant?.status).toBe("done");
 
-    const back = await call<WorldDetail>("POST", `${at()}/people/${nine}/restore`);
+    const back = await call<WorldDetail>("POST", `${at()}/people/${sarah}/restore`);
     // Nothing that was tried while they were gone changed them.
-    expect(back.json.people.find((p) => p.id === nine)?.name).toBe("Nine Coins");
+    expect(back.json.people.find((p) => p.id === sarah)?.name).toBe("Sarah");
     expect(back.json.deleted.people).toHaveLength(0);
-    expect((await story()).cast.some((c) => c.personId === nine && c.present)).toBe(true);
+    expect((await story()).cast.some((c) => c.personId === sarah && c.present)).toBe(true);
   });
 
   it("can be deleted once the story they were played in is deleted, and comes back with that story", async () => {

@@ -161,7 +161,7 @@ describe("which words are said", () => {
   });
 
   it("reads from the line that was pressed to the end of the reply, skipping lines with nothing to say", () => {
-    const blocks = parseBlocks('Rain.\n\n[Nine Coins] "You slept."\n\n***\n\nShe turns away.');
+    const blocks = parseBlocks('Rain.\n\n[Sarah] "You slept."\n\n***\n\nShe turns away.');
     expect(readFrom(blocks, 0)).toEqual([0, 1, 3]);
     expect(readFrom(blocks, 1)).toEqual([1, 3]);
     expect(readFrom(blocks, 2)).toEqual([3]);
@@ -546,7 +546,7 @@ describe("reading new replies by themselves, and reading on into the next reply"
   });
 
   it("count what a reply sends in letters as they are said, and keep to the limit", () => {
-    const blocks = parseBlocks('The **kettle** clicks off.\n\n***\n\n[Nine Coins] "Sit down."', { knownNames: ["Nine Coins"] });
+    const blocks = parseBlocks('The **kettle** clicks off.\n\n***\n\n[Sarah] "Sit down."', { knownNames: ["Sarah"] });
     const which = readFrom(blocks, 0);
     // The marks for emphasis are not said, a line of marks alone is not read, and a name over a line is not said.
     expect(lettersOf(blocks, which)).toBe("The kettle clicks off.".length + '"Sit down."'.length);
@@ -560,14 +560,14 @@ describe("reading new replies by themselves, and reading on into the next reply"
   });
 
   it("go on to the next thing the narrator wrote, passing over what was typed, a roll, and anything unfinished", () => {
-    const names = ["Nine Coins"];
+    const names = ["Sarah"];
     const lines = [
       line(1, "narrator", "The opening.\n\nIt rains."),
       line(2, "player", "I knock.", null),
       line(3, "event", "A roll of the dice.", null),
       line(4, "narrator", "", "failed"),
       line(5, "narrator", "***"),
-      line(6, "narrator", '[Nine Coins] "Sit down."\n\n***\n\nShe pours.'),
+      line(6, "narrator", '[Sarah] "Sit down."\n\n***\n\nShe pours.'),
       line(7, "player", "I sit.", null),
       line(8, "narrator", "She waits", "writing"),
     ];
@@ -632,10 +632,10 @@ describe("only the words a narrator's reply shows are sent to a voice service", 
     await setUp();
     await switchOn();
     const s = await story();
-    const nine = personId(t.world, "Nine Coins");
+    const sarah = personId(t.world, "Sarah");
     const serviceId = listVoiceServices(t.app)[0]!.id;
-    expect((await call("PUT", `/api/worlds/${t.world.id}/people/${nine}/voice`, { pick: { service: serviceId, voice: "voice-nine", label: "Hers" } })).status).toBe(200);
-    await rewrite(s, 'Rain *ticks* against the window.\n\n[Nine Coins] "You slept through the **night**."\n\n[Somebody New] "Did I?"');
+    expect((await call("PUT", `/api/worlds/${t.world.id}/people/${sarah}/voice`, { pick: { service: serviceId, voice: "voice-sarah", label: "Hers" } })).status).toBe(200);
+    await rewrite(s, 'Rain *ticks* against the window.\n\n[Sarah] "You slept through the **night**."\n\n[Somebody New] "Did I?"');
 
     const first = await call("POST", `${s.base}/speak`, { message: s.reply.id, block: 0 });
     expect(first.status).toBe(200);
@@ -647,20 +647,20 @@ describe("only the words a narrator's reply shows are sent to a voice service", 
     await call("POST", `${s.base}/speak`, { message: s.reply.id, block: 2 });
 
     expect(voice!.texts()).toEqual(["Rain ticks against the window.", '"You slept through the night."', '"Did I?"']);
-    // Nine Coins in her own voice. Narration, and someone with no voice, in the Narrator's.
-    expect(voice!.spoken().map((r) => r.url.split("?")[0])).toEqual(["/v1/text-to-speech/voice-narrator", "/v1/text-to-speech/voice-nine", "/v1/text-to-speech/voice-narrator"]);
+    // Sarah in her own voice. Narration, and someone with no voice, in the Narrator's.
+    expect(voice!.spoken().map((r) => r.url.split("?")[0])).toEqual(["/v1/text-to-speech/voice-narrator", "/v1/text-to-speech/voice-sarah", "/v1/text-to-speech/voice-narrator"]);
   });
 
   it("reads a message or a letter in the Narrator's voice, under the words that say what it is", async () => {
     await setUp();
     await switchOn();
     const s = await story();
-    const nine = personId(t.world, "Nine Coins");
+    const sarah = personId(t.world, "Sarah");
     const serviceId = listVoiceServices(t.app)[0]!.id;
-    await call("PUT", `/api/worlds/${t.world.id}/people/${nine}/voice`, { pick: { service: serviceId, voice: "voice-nine", label: "Hers" } });
-    await rewrite(s, "Sam's phone lights up on the table.\n\n[text from Nine Coins]\nWhere are you?\nI made dinner.");
+    await call("PUT", `/api/worlds/${t.world.id}/people/${sarah}/voice`, { pick: { service: serviceId, voice: "voice-sarah", label: "Hers" } });
+    await rewrite(s, "Sam's phone lights up on the table.\n\n[text from Sarah]\nWhere are you?\nI made dinner.");
     expect((await call("POST", `${s.base}/speak`, { message: s.reply.id, block: 1 })).status).toBe(200);
-    expect(voice!.texts()).toEqual(["Message from Nine Coins. Where are you? I made dinner."]);
+    expect(voice!.texts()).toEqual(["Message from Sarah. Where are you? I made dinner."]);
     // She wrote it, but nobody is speaking: it is read by the Narrator.
     expect(voice!.spoken()[0]!.url).toContain("/v1/text-to-speech/voice-narrator");
   });
@@ -819,9 +819,9 @@ describe("only the words a narrator's reply shows are sent to a voice service", 
     await switchOn();
     const other = (await call<VoicesView>("POST", "/api/voices/services", { name: "Other", kind: "openai", baseUrl: voice!.url, apiKey: KEY, model: "" })).json.services.at(-1)!.id;
     const s = await story();
-    const nine = personId(t.world, "Nine Coins");
-    await call("PUT", `/api/worlds/${t.world.id}/people/${nine}/voice`, { pick: { service: other, voice: "af_bella", label: "Bella" } });
-    await rewrite(s, '[Nine Coins] "You slept."');
+    const sarah = personId(t.world, "Sarah");
+    await call("PUT", `/api/worlds/${t.world.id}/people/${sarah}/voice`, { pick: { service: other, voice: "af_bella", label: "Bella" } });
+    await rewrite(s, '[Sarah] "You slept."');
     await call("POST", `${s.base}/speak`, { message: s.reply.id, block: 0 });
     expect(voice!.spoken().at(-1)!.url).toBe("/v1/audio/speech");
     expect((await call("DELETE", `/api/voices/services/${other}`)).status).toBe(200);
@@ -960,8 +960,8 @@ describe("from another device than the PC", () => {
     await rewrite(s, "Rain ticks against the window.");
     expect((await phone<VoicesView>("PUT", "/api/voices", { enabled: true })).json.ready).toBe(true);
     expect((await phone<{ voices: VoiceOption[] }>("GET", "/api/voices/services/1/voices")).json.voices).toEqual([{ id: "v1", name: "One", about: "" }]);
-    const nine = personId(t.world, "Nine Coins");
-    expect((await phone("PUT", `/api/worlds/${t.world.id}/people/${nine}/voice`, { pick: { service: 1, voice: "v1", label: "One" } })).status).toBe(200);
+    const sarah = personId(t.world, "Sarah");
+    expect((await phone("PUT", `/api/worlds/${t.world.id}/people/${sarah}/voice`, { pick: { service: 1, voice: "v1", label: "One" } })).status).toBe(200);
     expect((await phone("POST", "/api/voices/sample", { service: 1, voice: "v1", label: "One" })).status).toBe(200);
     const res = await phone("POST", `${s.base}/speak`, { message: s.reply.id, block: 0 });
     expect(res.status).toBe(200);
@@ -1002,22 +1002,22 @@ describe("from another device than the PC", () => {
 describe("a person's own voice", () => {
   it("is kept with their world, picked and taken away again", async () => {
     const id = await setUp("pretend", "low");
-    const nine = personId(t.world, "Nine Coins");
-    const path = `/api/worlds/${t.world.id}/people/${nine}/voice`;
+    const sarah = personId(t.world, "Sarah");
+    const path = `/api/worlds/${t.world.id}/people/${sarah}/voice`;
     expect((await call<{ voices: PersonVoices }>("GET", `/api/worlds/${t.world.id}/voices`)).json.voices).toEqual({});
     const set = await call<{ voices: PersonVoices }>("PUT", path, { pick: { service: id, voice: "high", label: "High hum" } });
-    expect(set.json.voices).toEqual({ [nine]: { service: id, voice: "high", label: "High hum" } });
+    expect(set.json.voices).toEqual({ [sarah]: { service: id, voice: "high", label: "High hum" } });
     // It is in the world's own file, so it comes along when the world is backed up or moved.
-    expect(JSON.parse(t.world.getMeta("voices"))).toEqual({ [nine]: { service: id, voice: "high", label: "High hum" } });
+    expect(JSON.parse(t.world.getMeta("voices"))).toEqual({ [sarah]: { service: id, voice: "high", label: "High hum" } });
     expect((await call<{ voices: PersonVoices }>("PUT", path, { pick: null })).json.voices).toEqual({});
   });
 
   it("is turned away for someone who is not in the world, a voice that is not one, or a service that is gone", async () => {
     const id = await setUp("pretend", "low");
-    const nine = personId(t.world, "Nine Coins");
+    const sarah = personId(t.world, "Sarah");
     expect((await call("PUT", `/api/worlds/${t.world.id}/people/99999/voice`, { pick: { service: id, voice: "high", label: "x" } })).status).toBe(404);
-    expect((await call("PUT", `/api/worlds/${t.world.id}/people/${nine}/voice`, { pick: { service: id, voice: "" } })).status).toBe(400);
-    expect((await call("PUT", `/api/worlds/${t.world.id}/people/${nine}/voice`, { pick: { service: 999, voice: "high", label: "x" } })).status).toBe(404);
+    expect((await call("PUT", `/api/worlds/${t.world.id}/people/${sarah}/voice`, { pick: { service: id, voice: "" } })).status).toBe(400);
+    expect((await call("PUT", `/api/worlds/${t.world.id}/people/${sarah}/voice`, { pick: { service: 999, voice: "high", label: "x" } })).status).toBe(404);
     expect(personVoices(t.world)).toEqual({});
   });
 

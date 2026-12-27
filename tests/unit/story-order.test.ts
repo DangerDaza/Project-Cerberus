@@ -117,7 +117,7 @@ describe("stories of one world that touch the same person", () => {
       await nextScene(a, HOME, "2026-03-10T08:00");
       expect(page(a).waiting[0]!.touches).toEqual(["A quiet night", "Another story in this world"]);
       // One in plain sight for that story too is named, as before.
-      const near = await another("Nine Coins", ROW, "2026-03-03T10:00", { sealed: true });
+      const near = await another("Sarah", ROW, "2026-03-03T10:00", { sealed: true });
       await say(near, "For all to see, and it is a big change: The low wall was destroyed.");
       await nextScene(a, HOME, "2026-03-11T08:00");
       expect(page(a).waiting.find((w) => w.what.includes("low wall"))!.touches).toContain("Dawn's morning");

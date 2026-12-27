@@ -124,7 +124,7 @@ describe("fresh material in a story", () => {
         .messages.flatMap((m) => m.parts)
         .some((p) => p.label === "Fresh material"),
     ).toBe(false);
-    expect(stockOf(t.world, personId(t.world, "Nine Coins"))).toBeNull();
+    expect(stockOf(t.world, personId(t.world, "Sarah"))).toBeNull();
   });
 
   it("cuts what the narrator has worn out from the copy it rereads, and leaves the story as it was written", async () => {
@@ -139,28 +139,28 @@ describe("fresh material in a story", () => {
     const shown = t.play.getState(t.world, storyId).messages.filter((m) => m.role === "narrator");
     expect(shown.every((m) => m.text.includes("Stand-in narrator: scripted text, no AI."))).toBe(true);
     // What someone said is never cut.
-    expect(told(storyId)).toContain("[Nine Coins]");
+    expect(told(storyId)).toContain("[Sarah]");
   });
 
   it("has a person's ways written after a reply, deals them before the next, and puts a used one to the back", async () => {
     setFresh(t.app, { stock: true });
     const storyId = await startStory(t);
-    const nine = personId(t.world, "Nine Coins");
+    const sarah = personId(t.world, "Sarah");
     await t.play.freshWork;
-    expect(stockOf(t.world, nine)!.uneasy).toHaveLength(WAYS_EACH);
+    expect(stockOf(t.world, sarah)!.uneasy).toHaveLength(WAYS_EACH);
     // The player's own character never gets ways.
     expect(stockOf(t.world, personId(t.world, "Sam Calloway"))).toBeNull();
 
-    const first = nextWay(stockOf(t.world, nine)!.uneasy)!.text;
+    const first = nextWay(stockOf(t.world, sarah)!.uneasy)!.text;
     await say(storyId, "Show how they are.");
     const fresh = lastPrompt(storyId)
       .messages.flatMap((m) => m.parts)
       .find((p) => p.label === "Fresh material")!;
-    expect(fresh.text).toContain(`Nine Coins\n- uneasy or on edge: ${first}`);
+    expect(fresh.text).toContain(`Sarah\n- uneasy or on edge: ${first}`);
     // It was used in the reply, so another is dealt next.
-    expect(nextWay(stockOf(t.world, nine)!.uneasy)!.text).not.toBe(first);
+    expect(nextWay(stockOf(t.world, sarah)!.uneasy)!.text).not.toBe(first);
     // The other kinds were dealt and passed over: still first in line, counted once.
-    expect(stockOf(t.world, nine)!.angry[0]!.offered).toBe(1);
+    expect(stockOf(t.world, sarah)!.angry[0]!.offered).toBe(1);
   });
 
   it("carries on without ways when the AI's answer cannot be read, and stops asking after three tries", async () => {
@@ -168,9 +168,9 @@ describe("fresh material in a story", () => {
     t.app.setNoteTaker({ ...t.app.getNoteTaker(), model: "stand-in-unreadable-notes" });
     const storyId = await startStory(t);
     for (const line of ["One.", "Two.", "Three.", "Four."]) await say(storyId, line);
-    const nine = personId(t.world, "Nine Coins");
-    expect(stockOf(t.world, nine)).toBeNull();
-    expect(t.world.getMeta(`fresh.tries.${nine}`)).toBe("3");
+    const sarah = personId(t.world, "Sarah");
+    expect(stockOf(t.world, sarah)).toBeNull();
+    expect(t.world.getMeta(`fresh.tries.${sarah}`)).toBe("3");
     expect(t.play.getState(t.world, storyId).messages.filter((m) => m.role === "narrator")).toHaveLength(5);
   });
 });

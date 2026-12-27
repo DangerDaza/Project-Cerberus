@@ -14,7 +14,7 @@
 
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { STARTER_WORLD } from "../../src/server/db/starter.ts";
+import { STARTERS } from "../../src/server/db/starter.ts";
 import { seated, type Decided, type Judge } from "../../src/server/tools/judges.ts";
 import {
   lorePlumbing,
@@ -111,8 +111,8 @@ describe("the lorebook story, as written", () => {
   it("is about nobody from a shipped world or another test story", () => {
     const names = script.people.map((p) => p.name);
     expect(names).toEqual(["Wren Abbot", "Marit Vos", "Tobias Crane", "Aldous Finch"]);
-    const shipped = JSON.stringify(STARTER_WORLD);
-    for (const name of [...names, "Dunmarrow"]) expect(shipped, `${name} in the starter world`).not.toContain(name);
+    const shipped = JSON.stringify(STARTERS);
+    for (const name of [...names, "Dunmarrow"]) expect(shipped, `${name} in a starter world`).not.toContain(name);
     for (const other of ["book", "liar", "knife", "heads", "memory", "playthrough", "world", "tracker", "preset"]) {
       const text = readFileSync(new URL(`../fixtures/${other}-story.json`, import.meta.url), "utf8");
       for (const name of [...names, "Dunmarrow"]) expect(text, `${name} in the ${other} story`).not.toContain(name);

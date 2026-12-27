@@ -26,7 +26,7 @@ async function say(storyId: number, text: string, note = ""): Promise<void> {
   await t.play.settled(t.world, storyId);
 }
 
-async function nextScene(storyId: number, place: string, storyTime: string, cast: string[] = ["Nine Coins"]): Promise<void> {
+async function nextScene(storyId: number, place: string, storyTime: string, cast: string[] = ["Sarah"]): Promise<void> {
   t.play.endScene(t.world, storyId, {
     scene: { place, storyTime, weather: "" },
     castIds: cast.map((n) => personId(t.world, n)),
@@ -72,7 +72,7 @@ describe("taking notes after a reply", () => {
     expect(key.since).toBe("2026-03-03T19:40");
     // About the people it names, and known to everyone who was in the room.
     expect(key.aboutIds).toEqual([personId(t.world, "Walter Brask")]);
-    expect(key.knowerIds.sort()).toEqual([personId(t.world, "Sam Calloway"), personId(t.world, "Nine Coins")].sort());
+    expect(key.knowerIds.sort()).toEqual([personId(t.world, "Sam Calloway"), personId(t.world, "Sarah")].sort());
   });
 
   it("keeps the words a note is also found by, and a change by hand leaves them alone unless it gives new ones", async () => {
@@ -93,25 +93,25 @@ describe("taking notes after a reply", () => {
 
   it("marks a note that rests on one person's word, and leaves what the story showed unmarked", async () => {
     const storyId = await startStory(t);
-    await say(storyId, "Nine Coins says that Walter Brask owes her forty pounds. The kettle is on the stove.");
+    await say(storyId, "Sarah says that Walter Brask owes her forty pounds. The kettle is on the stove.");
     const [claim, shown] = facts();
-    expect(claim!.text).toBe("Nine Coins says that Walter Brask owes her forty pounds.");
-    expect(claim!.saidById).toBe(personId(t.world, "Nine Coins"));
+    expect(claim!.text).toBe("Sarah says that Walter Brask owes her forty pounds.");
+    expect(claim!.saidById).toBe(personId(t.world, "Sarah"));
     expect(shown!.saidById).toBeNull();
     // It is found and handed over like any other note: that she said it is certain.
     await nextScene(storyId, "The yard", "2026-03-04T08:00");
     await nextScene(storyId, "The street", "2026-03-04T12:00");
     await say(storyId, "I wonder what Walter owes.");
     const block = memoryBlock(storyId);
-    const line = block.split("\n").find((l) => l.startsWith("- Nine Coins says that Walter Brask owes her forty pounds."))!;
-    expect(line).toContain("Nine Coins's word, not something the story has shown.");
+    const line = block.split("\n").find((l) => l.startsWith("- Sarah says that Walter Brask owes her forty pounds."))!;
+    expect(line).toContain("Sarah's word, not something the story has shown.");
     // What the story showed carries no such mark.
     expect(block.split("\n").filter((l) => l.includes("'s word, not something")).length).toBe(1);
 
     // By hand it can be given to someone else, or to nobody. Left out, it stays.
     const same = { text: claim!.text, about: claim!.about, aboutIds: claim!.aboutIds, knowerIds: claim!.knowerIds, since: claim!.since, pinned: false };
     t.world.memory.updateFact(claim!.id, same);
-    expect(t.world.memory.getFact(claim!.id)!.saidById).toBe(personId(t.world, "Nine Coins"));
+    expect(t.world.memory.getFact(claim!.id)!.saidById).toBe(personId(t.world, "Sarah"));
     t.world.memory.updateFact(claim!.id, { ...same, saidById: null });
     expect(t.world.memory.getFact(claim!.id)!.saidById).toBeNull();
   });
@@ -141,7 +141,7 @@ describe("taking notes after a reply", () => {
   it("every note on record quotes words that are in the message it points to", async () => {
     const storyId = await startStory(t);
     await say(storyId, "Dawn Reyes owes the corner shop forty pounds. Callum Reyes broke the gate last Friday.");
-    await say(storyId, "“The gate,” I say, “was fine on Thursday.” Nine Coins has a sister called Mara.");
+    await say(storyId, "“The gate,” I say, “was fine on Thursday.” Sarah has a sister called Mara.");
     expect(facts().length).toBeGreaterThanOrEqual(3);
     for (const f of facts()) {
       const message = t.world.getMessage(f.source!.messageId!)!;
@@ -447,7 +447,7 @@ describe("what the narrator is reminded of", () => {
     const storyId = await startStory(t);
     await say(storyId, "The combination of the shed padlock is 4471.");
     await nextScene(storyId, "The end of the row", "2026-03-04T08:00");
-    t.world.memory.setSceneNote(t.play.getState(t.world, storyId).scenes[0]!.id, "Sam and Nine Coins talked in the kitchen.", {
+    t.world.memory.setSceneNote(t.play.getState(t.world, storyId).scenes[0]!.id, "Sam and Sarah talked in the kitchen.", {
       runId: null,
       edited: true,
     });
@@ -492,8 +492,8 @@ describe("what the narrator is reminded of", () => {
     t.app.setNarrator({ ...t.app.getNarrator(), fullScenes: "current" });
     const storyId = await startStory(t, []);
     await say(storyId, "The savings tin is hidden behind the boiler.");
-    // Nine Coins was not there when it was said. She is in the next scene.
-    await nextScene(storyId, "The kitchen at home", "2026-03-04T08:00", ["Nine Coins"]);
+    // Sarah was not there when it was said. She is in the next scene.
+    await nextScene(storyId, "The kitchen at home", "2026-03-04T08:00", ["Sarah"]);
     await say(storyId, "I think about the savings tin.");
     expect(memoryBlock(storyId)).toContain("The savings tin is hidden behind the boiler. (Since Tuesday 3 March 2026, 7:40 pm. Here, only Sam Calloway knows this.)");
   });

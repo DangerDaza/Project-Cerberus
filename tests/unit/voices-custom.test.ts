@@ -401,7 +401,7 @@ describe("reading in a custom voice", () => {
     const id = await startStory(t);
     const state = t.play.getState(t.world, id);
     const s = { base: `/api/worlds/${t.world.id}/stories/${id}`, reply: state.messages.find((m) => m.role === "narrator")! };
-    expect((await call("PUT", `${s.base}/messages/${s.reply.id}`, { text: 'Rain ticks against the window.\n\n[Nine Coins] "You slept through the night."' })).status).toBe(200);
+    expect((await call("PUT", `${s.base}/messages/${s.reply.id}`, { text: 'Rain ticks against the window.\n\n[Sarah] "You slept through the night."' })).status).toBe(200);
     return s;
   }
   const voiceAsked = (): unknown[] => google!.spoken().map((r) => (r.body.generation_config as { speech_config: { voice: string }[] }).speech_config[0]!.voice);
@@ -411,8 +411,8 @@ describe("reading in a custom voice", () => {
     const id = await setUp();
     await call("PUT", "/api/voices", { enabled: true, narrator: { service: id, voice: "Kore", label: "Kore" } });
     const s = await story();
-    const nine = personId(t.world, "Nine Coins");
-    expect((await call("PUT", `/api/worlds/${t.world.id}/people/${nine}/voice`, { pick: { service: id, voice: "voice_mara01", label: "Mara, low and dry" } })).status).toBe(200);
+    const sarah = personId(t.world, "Sarah");
+    expect((await call("PUT", `/api/worlds/${t.world.id}/people/${sarah}/voice`, { pick: { service: id, voice: "voice_mara01", label: "Mara, low and dry" } })).status).toBe(200);
     expect((await call("POST", `${s.base}/speak`, { message: s.reply.id, block: 0 })).status).toBe(200);
     expect((await call("POST", `${s.base}/speak`, { message: s.reply.id, block: 1 })).status).toBe(200);
     expect(voiceAsked()).toEqual(["Kore", "voice_mara01"]);
@@ -423,8 +423,8 @@ describe("reading in a custom voice", () => {
     const id = await setUp();
     await call("PUT", "/api/voices", { enabled: true, narrator: { service: id, voice: "Kore", label: "Kore" } });
     const s = await story();
-    const nine = personId(t.world, "Nine Coins");
-    await call("PUT", `/api/worlds/${t.world.id}/people/${nine}/voice`, { pick: { service: id, voice: "voice_gone77", label: "A voice that ran out" } });
+    const sarah = personId(t.world, "Sarah");
+    await call("PUT", `/api/worlds/${t.world.id}/people/${sarah}/voice`, { pick: { service: id, voice: "voice_gone77", label: "A voice that ran out" } });
     const line = await call("POST", `${s.base}/speak`, { message: s.reply.id, block: 1 });
     expect(line.status).toBe(200);
     expect(line.headers.get("content-type")).toBe("audio/wav");
@@ -438,8 +438,8 @@ describe("reading in a custom voice", () => {
     const id = await setUp();
     await call("PUT", "/api/voices", { enabled: true, narrator: { service: id, voice: "Kore", label: "Kore" } });
     const s = await story();
-    const nine = personId(t.world, "Nine Coins");
-    await call("PUT", `/api/worlds/${t.world.id}/people/${nine}/voice`, { pick: { service: id, voice: "voice_mara01", label: "Mara" } });
+    const sarah = personId(t.world, "Sarah");
+    await call("PUT", `/api/worlds/${t.world.id}/people/${sarah}/voice`, { pick: { service: id, voice: "voice_mara01", label: "Mara" } });
     // Google's limit is reached: that is not a voice that is gone, and no second request is made for the line.
     google.failNext(429, JSON.stringify({ error: { message: "Quota exceeded." } }));
     const limited = await call<{ error: string }>("POST", `${s.base}/speak`, { message: s.reply.id, block: 1 });
@@ -453,7 +453,7 @@ describe("reading in a custom voice", () => {
     expect(narration.status).toBe(424);
     expect(narration.json.error).toMatch(/doesn't know that voice or that model/);
     // And a person read in that same voice is not asked for twice.
-    await call("PUT", `/api/worlds/${t.world.id}/people/${nine}/voice`, { pick: { service: id, voice: "voice_gone77", label: "Gone" } });
+    await call("PUT", `/api/worlds/${t.world.id}/people/${sarah}/voice`, { pick: { service: id, voice: "voice_gone77", label: "Gone" } });
     const before = google.spoken().length;
     expect((await call("POST", `${s.base}/speak`, { message: s.reply.id, block: 1 })).status).toBe(424);
     expect(google.spoken().length).toBe(before + 1);

@@ -276,10 +276,10 @@ test("an entry is switched off from its line, moved to another book, and deleted
   // The box, and not the list of worlds to copy into, whose label says "matched by name".
   await own.getByRole("textbox", { name: /^Name/ }).fill("Renamed book");
   await own.getByRole("checkbox", { name: /^The whole world/ }).uncheck();
-  await own.getByRole("checkbox", { name: /^Nine Coins/ }).check();
+  await own.getByRole("checkbox", { name: /^Sarah/ }).check();
   await own.getByRole("button", { name: "Save" }).click();
   await expect(book(page).getByRole("heading", { name: "Renamed book" })).toBeVisible();
-  await expect(book(page).getByText("In use for Nine Coins.")).toBeVisible();
+  await expect(book(page).getByText("In use for Sarah.")).toBeVisible();
 });
 
 test("switched on, an entry keeps up with the story: a line by hand and a note from memory are told with it, and can be taken away", async ({ page, request }) => {
@@ -387,28 +387,28 @@ test("a person who is deleted keeps their book and their entries, unseen, and ha
   await ensureConnected(request);
   const story = await newStory(request);
   const view = await json<LoreView>(await request.get(at(story.worldId)));
-  const nine = view.people.find((p) => p.name === "Nine Coins")!.id;
-  const hers = await makeBook(request, story.worldId, "Her kitchen", [{ kind: "person", id: nine }], [
-    { title: "The drawer", keys: ["drawer"], content: "The good knives are kept in the left drawer.", known: "some", knowerIds: [nine] },
+  const sarah = view.people.find((p) => p.name === "Sarah")!.id;
+  const hers = await makeBook(request, story.worldId, "Her kitchen", [{ kind: "person", id: sarah }], [
+    { title: "The drawer", keys: ["drawer"], content: "The good knives are kept in the left drawer.", known: "some", knowerIds: [sarah] },
   ]);
 
-  await json(await request.delete(`/api/worlds/${story.worldId}/people/${nine}`));
+  await json(await request.delete(`/api/worlds/${story.worldId}/people/${sarah}`));
   await page.goto(`/#/world/${story.worldId}/lore/${hers.id}/${hers.entries[0]!.id}`);
 
   // Nothing in it can be told while she is gone, and the page says whose it still is.
   await expect(books(page).locator('[data-folder="shelf"]')).toContainText("Her kitchen");
-  await expect(book(page)).toContainText("Still kept for Nine Coins, deleted for now");
-  await expect(entry(page).locator("[data-gone]")).toContainText("Also Nine Coins, deleted for now.");
+  await expect(book(page)).toContainText("Still kept for Sarah, deleted for now");
+  await expect(entry(page).locator("[data-gone]")).toContainText("Also Sarah, deleted for now.");
 
   // Changing the entry meanwhile does not cut her out of it.
   await entry(page).getByLabel("What it says").fill("The good knives are kept in the left drawer, under the tea towels.");
   await expect(saved(page)).toHaveAttribute("data-save", "saved");
 
-  await json(await request.post(`/api/worlds/${story.worldId}/people/${nine}/restore`));
+  await json(await request.post(`/api/worlds/${story.worldId}/people/${sarah}/restore`));
   await page.reload();
-  await expect(books(page).locator(`[data-folder="person-${nine}"]`)).toContainText("Her kitchen");
-  await expect(book(page).getByText("In use for Nine Coins.")).toBeVisible();
-  await expect(entry(page).getByRole("checkbox", { name: /^Nine Coins/ })).toBeChecked();
+  await expect(books(page).locator(`[data-folder="person-${sarah}"]`)).toContainText("Her kitchen");
+  await expect(book(page).getByText("In use for Sarah.")).toBeVisible();
+  await expect(entry(page).getByRole("checkbox", { name: /^Sarah/ })).toBeChecked();
   await expect(entry(page).locator("[data-gone]")).toHaveCount(0);
 });
 

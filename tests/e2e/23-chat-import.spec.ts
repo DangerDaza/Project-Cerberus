@@ -2,7 +2,7 @@
 
 import { expect, test } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, ensureConnected, finished, json, replies } from "./helpers.ts";
+import { composer, ensureConnected, finished, json, newStreet, replies } from "./helpers.ts";
 
 const line = (name: string, isUser: boolean, mes: string, more: Record<string, unknown> = {}): string =>
   JSON.stringify({ name, is_user: isUser, is_system: false, send_date: "November 2, 2026 7:41pm", mes, extra: {}, ...more });
@@ -23,7 +23,7 @@ const chatFile = { name: "Marit Vos - the lamp room.jsonl", mimeType: "applicati
 
 test("a chat comes in as a story to carry on, and its old lines are read into memory only when asked", async ({ page, request }) => {
   await ensureConnected(request);
-  const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
+  const world = await newStreet(request);
   await page.goto(`/#/world/${world.id}`);
 
   // What the chat holds is shown before anything is brought in.
@@ -94,7 +94,7 @@ test("a chat comes in as a story to carry on, and its old lines are read into me
 
 test("a file that is no chat is refused in plain words, and nothing is brought in", async ({ page, request }) => {
   await ensureConnected(request);
-  const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
+  const world = await newStreet(request);
   await page.goto(`/#/world/${world.id}`);
   await page.getByLabel("A SillyTavern chat file").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("These are only some words.") });
   await expect(page.getByRole("alert")).toContainText("not a SillyTavern chat");
@@ -105,7 +105,7 @@ test("a file that is no chat is refused in plain words, and nothing is brought i
 
 test("a chat with several writers says what stays behind, and its hidden lines come along when they are asked for", async ({ page, request }) => {
   await ensureConnected(request);
-  const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
+  const world = await newStreet(request);
   await page.goto(`/#/world/${world.id}`);
   await page.getByLabel("A SillyTavern chat file").setInputFiles("tests/fixtures/sillytavern/Mira Holt - chat.jsonl");
   const form = page.getByRole("dialog", { name: "Bring in a chat" });

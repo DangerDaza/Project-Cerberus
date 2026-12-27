@@ -3,7 +3,7 @@
 //
 //   Rain ticks against the window.
 //
-//   [Nine Coins] "You slept through the night."
+//   [Sarah] "You slept through the night."
 //
 // A paragraph that starts with one of four words in square brackets is
 // something written inside the story, shown as the thing it is: a message on
@@ -83,7 +83,7 @@ function fallbackSpeaker(paragraph: string, knownNames: readonly string[]): { sp
 /**
  * Split narrator text into narration and speech.
  * With `streaming` set, an unfinished speaker tag at the very end is held back
- * so a half-written "[Nine Co" never flashes on screen as narration.
+ * so a half-written "[Sar" never flashes on screen as narration.
  */
 export function parseBlocks(
   text: string,

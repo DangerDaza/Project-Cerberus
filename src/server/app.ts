@@ -1175,8 +1175,8 @@ export function createApp(deps: AppDeps): Hono {
   hono.get("/api/starters", (c) => c.json({ starters: STARTERS.map(starterInfo) }));
 
   /**
-   * A new world: one of the starters (`starter` is its id, or true for the
-   * first), or an empty one with a name. `kept` puts a starter's plots, hidden
+   * A new world: one of the starters (`starter` is its id), or an empty
+   * one with a name. `kept` puts a starter's plots, hidden
    * things and talk in sealed, so the story can surprise whoever plays it.
    */
   hono.post("/api/worlds", async (c) => {
@@ -1194,7 +1194,7 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(fullWorld(w));
   });
 
-  /** "Skip all of this" on the first launch: the PC is left as a fresh copy always was. */
+  /** "Skip all of this" on the first launch: the player goes straight to the list of worlds. */
   hono.post("/api/welcome/skip", (c) => {
     if (outside) throw new UserError(PC_ONLY, 403);
     welcome.skip();

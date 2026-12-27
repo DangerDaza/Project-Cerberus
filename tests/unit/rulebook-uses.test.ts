@@ -50,10 +50,10 @@ describe("class features in a story", () => {
     await t.play.settled(t.world, storyId);
   };
   const sam = (): number => personId(t.world, "Sam Calloway");
-  const nine = (): number => personId(t.world, "Nine Coins");
+  const sarah = (): number => personId(t.world, "Sarah");
   const vitals = (hpMax: number, more: Record<string, unknown> = {}) => ({ hpMax, ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: true, ...more });
   const character = (cls: string, level: number, choices: Record<string, unknown> | null = null) => ({ cls: `class:${cls}`, level, background: null, species: null, choices });
-  /** Sam is of a class and a level, with 30 Hit Points. Nine Coins has 40 and no class. */
+  /** Sam is of a class and a level, with 30 Hit Points. Sarah has 40 and no class. */
   const ready = async (cls: string, level: number, more: Record<string, unknown> = {}): Promise<number> => {
     setSetting(t.world, { mode: "full" });
     setSheet(t.world, sam(), {
@@ -63,8 +63,8 @@ describe("class features in a story", () => {
       character: character(cls, level),
       ...more,
     });
-    setSheet(t.world, nine(), { vitals: vitals(40) });
-    return startStory(t, ["Nine Coins", "Walter Brask"]);
+    setSheet(t.world, sarah(), { vitals: vitals(40) });
+    return startStory(t, ["Sarah", "Walter Brask"]);
   };
   const use = (storyId: number, action: string, more: Record<string, unknown> = {}): UseRoll => useFeature(t.world, storyId, { personId: sam(), action, ...more }, { writing: false }).use!;
   const hurt = (storyId: number, who: number, amount: number): DiceRoll => changeHitPoints(t.world, storyId, { action: "damage", personId: who, amount }, { writing: false });
@@ -83,12 +83,12 @@ describe("class features in a story", () => {
   }
 
   it("is used only in a world played the Full way, by someone in the scene whose sheet names a class", async () => {
-    const plain = await startStory(t, ["Nine Coins"]);
+    const plain = await startStory(t, ["Sarah"]);
     expect(() => use(plain, "second-wind")).toThrow(/Full way/);
     const storyId = await ready("fighter", 2);
     expect(() => useFeature(t.world, storyId, { personId: sam(), action: "second-wind" }, { writing: true })).toThrow(/still writing/);
     expect(() => useFeature(t.world, storyId, { personId: personId(t.world, "Dawn Reyes"), action: "second-wind" }, { writing: false })).toThrow(/Dawn Reyes is not in the scene/);
-    expect(() => useFeature(t.world, storyId, { personId: nine(), action: "second-wind" }, { writing: false })).toThrow(/does not say which class they are/);
+    expect(() => useFeature(t.world, storyId, { personId: sarah(), action: "second-wind" }, { writing: false })).toThrow(/does not say which class they are/);
     expect(() => use(storyId, "rage")).toThrow(/not something their class and level give them/);
     expect(() => use(storyId, "nonsense")).toThrow(/not something their class and level give them/);
     // Nobody without a class is listed, and Sam is, as the person played.
@@ -154,7 +154,7 @@ describe("class features in a story", () => {
   it("a Barbarian's Rage is switched on, is counted, and ends with the fight", async () => {
     const storyId = await ready("barbarian", 1);
     expect(view(storyId).counted.map((c) => [c.name, c.left, c.max])).toEqual([["Rage", 2, 2]]);
-    fightDo(t.world, storyId, { do: "start", fighters: [{ personId: sam(), side: "with" }, { personId: nine(), side: "against" }] }, { writing: false });
+    fightDo(t.world, storyId, { do: "start", fighters: [{ personId: sam(), side: "with" }, { personId: sarah(), side: "against" }] }, { writing: false });
     const rage = use(storyId, "rage");
     expect(rage).toMatchObject({ on: "rage", spent: [{ id: "rage", by: 1 }] });
     expect(last(storyId)).toMatch(/^Class feature\. Sam Calloway enters a Rage\./);
@@ -176,16 +176,16 @@ describe("class features in a story", () => {
   it("a Monk's Stunning Strike has the one who was hit roll the save, in the same line", async () => {
     const storyId = await ready("monk", 5);
     expect(left(storyId, "focus")).toBe(5);
-    // DC 8 + Wisdom +3 + Proficiency Bonus 3 = 14. Nine Coins rolls a 10 with no bonus: failed.
-    const strike = use(storyId, "stunning-strike", { target: nine() });
+    // DC 8 + Wisdom +3 + Proficiency Bonus 3 = 14. Sarah rolls a 10 with no bonus: failed.
+    const strike = use(storyId, "stunning-strike", { target: sarah() });
     expect(strike.saves).toHaveLength(1);
-    expect(strike.saves![0]).toMatchObject({ target: "Nine Coins", ability: "con", dc: 14, dice: [10], success: false });
-    expect(last(storyId)).toBe("Class feature. Sam Calloway follows the hit on Nine Coins with a Stunning Strike. Saving throw for Nine Coins, Constitution: d20 rolled 10, total 10 against 14. Failed. Nine Coins is Stunned until the start of Sam Calloway's next turn.");
+    expect(strike.saves![0]).toMatchObject({ target: "Sarah", ability: "con", dc: 14, dice: [10], success: false });
+    expect(last(storyId)).toBe("Class feature. Sam Calloway follows the hit on Sarah with a Stunning Strike. Saving throw for Sarah, Constitution: d20 rolled 10, total 10 against 14. Failed. Sarah is Stunned until the start of Sam Calloway's next turn.");
     expect(left(storyId, "focus")).toBe(4);
     bookDice.d20 = falls(19);
-    const second = use(storyId, "stunning-strike", { target: nine() });
+    const second = use(storyId, "stunning-strike", { target: sarah() });
     expect(second.saves![0]!.success).toBe(true);
-    expect(last(storyId)).toMatch(/Nine Coins keeps its feet/);
+    expect(last(storyId)).toMatch(/Sarah keeps its feet/);
     expect(() => use(storyId, "stunning-strike", { target: sam() })).toThrow(/someone else in the scene/);
     // "you regain all expended points when you finish a Short or Long Rest."
     takeRest(t.world, storyId, { kind: "short", people: [{ personId: sam() }] }, { writing: false });
@@ -196,25 +196,25 @@ describe("class features in a story", () => {
     const storyId = await ready("cleric", 2);
     expect(left(storyId, "channel-divinity")).toBe(2);
     // 1d8 (a 4) + Wisdom +3 = 7 on a failed Constitution save against DC 13.
-    const spark = use(storyId, "divine-spark-harm", { target: nine(), choice: "radiant" });
+    const spark = use(storyId, "divine-spark-harm", { target: sarah(), choice: "radiant" });
     expect(spark.saves![0]).toMatchObject({ ability: "con", dc: 13, success: false });
-    expect(hp(storyId, nine())).toBe(33);
+    expect(hp(storyId, sarah())).toBe(33);
     expect(spark.results).toHaveLength(1);
     bookDice.d20 = falls(20);
-    use(storyId, "divine-spark-harm", { target: nine(), choice: "necrotic" });
+    use(storyId, "divine-spark-harm", { target: sarah(), choice: "necrotic" });
     // Half of 7, rounded down.
-    expect(hp(storyId, nine())).toBe(30);
+    expect(hp(storyId, sarah())).toBe(30);
     expect(left(storyId, "channel-divinity")).toBe(0);
-    const healed = () => use(storyId, "divine-spark-heal", { target: nine() });
+    const healed = () => use(storyId, "divine-spark-heal", { target: sarah() });
     expect(healed).toThrow();
 
     setSheet(t.world, sam(), { scores: { str: 16, dex: 10, con: 14, int: 10, wis: 10, cha: 16 }, proficiency: 2, vitals: vitals(30), character: character("paladin", 2) });
     // The pool is five times the Paladin's level.
     expect(view(storyId).counted.find((c) => c.id === "lay-on-hands")).toMatchObject({ left: 10, max: 10 });
-    use(storyId, "lay-on-hands", { target: nine(), amount: 7 });
-    expect(hp(storyId, nine())).toBe(37);
+    use(storyId, "lay-on-hands", { target: sarah(), amount: 7 });
+    expect(hp(storyId, sarah())).toBe(37);
     expect(left(storyId, "lay-on-hands")).toBe(3);
-    expect(() => use(storyId, "lay-on-hands", { target: nine(), amount: 4 })).toThrow();
+    expect(() => use(storyId, "lay-on-hands", { target: sarah(), amount: 4 })).toThrow();
     takeRest(t.world, storyId, { kind: "long", people: [{ personId: sam() }] }, { writing: false });
     expect(left(storyId, "lay-on-hands")).toBe(10);
   });

@@ -136,7 +136,7 @@ describe("reading what a sorter and a blank page wrote", () => {
 
   it("uses no person from a shipped world or a test story in the sorter's rules", () => {
     for (const p of script.people) expect(SORT_RULES).not.toContain(p.name);
-    expect(SORT_RULES).not.toMatch(/Nine Coins|Tallow Row|Greywater/);
+    expect(SORT_RULES).not.toMatch(/Sarah|Tallow Row|Greywater/);
   });
 });
 

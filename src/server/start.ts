@@ -51,7 +51,7 @@ export interface StartOptions {
   /**
    * Whether a PC that has never had a world is met by the first launch.
    * Left out: on, unless CERBERUS_WELCOME is "off", which makes a fresh copy
-   * start as it used to, with the small starter world already there.
+   * open on an empty list of worlds.
    */
   welcome?: boolean;
   /**

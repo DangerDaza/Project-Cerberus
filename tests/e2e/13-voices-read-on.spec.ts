@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
 import type { VoicesView } from "../../src/shared/voice.ts";
-import { composer, ensureConnected, finished, json, openStory, replies, say, setNarratorModel } from "./helpers.ts";
+import { composer, ensureConnected, finished, json, newStreet, openStory, replies, say, setNarratorModel } from "./helpers.ts";
 
 // Reading a new reply by itself, and reading on from one reply into the next,
 // as a player meets them. Both are off until switched on. The voice is the
@@ -177,7 +177,7 @@ test("the opening of a story begun on this screen is read by itself", async ({ p
   await ensureConnected(request);
   await voicesOn(request, { auto: true });
   const sent = watchSpeak(page);
-  const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
+  const world = await newStreet(request);
   await page.goto(`/#/world/${world.id}`);
   await page.getByRole("button", { name: "Start the first story" }).click();
   await page.getByRole("button", { name: "Begin" }).click();
