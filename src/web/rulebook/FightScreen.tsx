@@ -20,6 +20,7 @@ import { OWN, SPARE, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from ".
 import { givenWords, lastingAmount, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { giftTick, giftsLeft, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { casterScene } from "../../shared/rulebook-spell-weapons.ts";
 import { givenShort } from "../../shared/rulebook-short.ts";
 import type { UseRequest } from "../../shared/rulebook-classes.ts";
 import type { AnswerRequest } from "../../shared/rulebook-answers.ts";
@@ -307,7 +308,7 @@ export function FightScreen({
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
   const usesOfTurn = (book.uses ?? []).find((u) => u.personId === fight.turn);
   const ofOwn = ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [], opening: fight.round === 1 }).filter((t) => !isAnswer(t.when));
-  const ticks = [...strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, holding: caster?.holding ?? "", gifts: giftsLeft(usesOfTurn) }), ...ofOwn];
+  const ticks = [...strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, ...casterScene(caster), gifts: giftsLeft(usesOfTurn) }), ...ofOwn];
   const ticked = ticks.filter((t) => extras[t.id] ?? t.start);
   const kindOf = (t: { id: string; kinds?: readonly string[] }): string => kinds[t.id] ?? t.kinds?.[0] ?? "";
   const swings = ofOwn.some((t) => t.second && ticked.includes(t));

@@ -295,8 +295,12 @@ describe("levels 6 to 20 in a story: attacks", () => {
     expect(marked.mode).toBe("advantage");
     expect(marked.because).toContain("Precise Hunter: Advantage against the creature they marked.");
     expect(marked.because).toContain("Hunter's Mark: 1d6 Force damage more.");
-    // Against someone else, with the tick off, nothing of it.
-    expect(strike(storyId).mode).toBe("normal");
+    // The app knows whom the mark is on: the tick is not needed, and against anyone else there is nothing of it.
+    expect(kinds(strike(storyId))).toEqual(["7 Slashing", "4 Force"]);
+    expect(strike(storyId).mode).toBe("advantage");
+    const other = strike(storyId, { targetId: personId(t.world, "Walter Brask"), extras: ["hunters-mark"] });
+    expect(kinds(other)).toEqual(["7 Slashing"]);
+    expect(other.mode).toBe("normal");
     // Hurt, they make no saving throw to keep it.
     expect(hurt(storyId, sam(), 30).held).toBeUndefined();
     expect(kinds(strike(storyId, { extras: ["hunters-mark"] }))).toEqual(["7 Slashing", "4 Force"]);

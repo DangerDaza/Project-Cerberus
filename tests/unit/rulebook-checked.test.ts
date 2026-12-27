@@ -342,9 +342,11 @@ describe("in a story", () => {
     expect(cast(storyId, { spell: "Flaming Sphere", targets: [sarah()], again: true }).cast).toMatchObject({ how: "again", slot: 2 });
     cast(storyId, { spell: "Bless" });
     expect(() => cast(storyId, { spell: "Flaming Sphere", targets: [sarah()], again: true })).toThrow("Sam Calloway is no longer concentrating on Flaming Sphere, so it has ended. It has to be cast again.");
-    // A spell that needs no Concentration can still be rolled again.
-    cast(storyId, { spell: "Scorching Ray", targets: [sarah()] });
-    expect(cast(storyId, { spell: "Scorching Ray", targets: [sarah()], again: true }).cast!.how).toBe("again");
+    // A spell that needs no Concentration can still be rolled again. Its three rays go at somebody sturdier.
+    const walter = personId(t.world, "Walter Brask");
+    setSheet(t.world, walter, { vitals: vitals(200) });
+    cast(storyId, { spell: "Scorching Ray", targets: [walter] });
+    expect(cast(storyId, { spell: "Scorching Ray", targets: [walter], again: true }).cast!.how).toBe("again");
     // "When the spell ends, the bead explodes": its saving throw is made then.
     cast(storyId, { spell: "Delayed Blast Fireball" });
     cast(storyId, { stop: true });

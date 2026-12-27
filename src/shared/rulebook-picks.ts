@@ -203,7 +203,7 @@ export interface Invocation {
 
 /** classes/warlock/eldritch-invocation-options. */
 export const INVOCATIONS: readonly Invocation[] = [
-  { id: "agonizing-blast", name: "Agonizing Blast", from: 2, does: "One of their Warlock cantrips that deals damage adds their Charisma modifier to its damage. Add it by hand when it hits." },
+  { id: "agonizing-blast", name: "Agonizing Blast", from: 2, does: "One of their Warlock cantrips that deals damage adds their Charisma modifier to its damage rolls. The app adds it to Eldritch Blast, or to their first cantrip that deals damage when they have no Eldritch Blast." },
   { id: "armor-of-shadows", name: "Armor of Shadows", from: 1, does: "Mage Armor on themselves without a spell slot.", spell: { name: "Mage Armor", per: -1 } },
   { id: "ascendant-step", name: "Ascendant Step", from: 5, does: "Levitate on themselves without a spell slot.", spell: { name: "Levitate", per: -1 } },
   { id: "devils-sight", name: "Devil's Sight", from: 2, does: "They see normally in Dim Light and Darkness, magical or not, within 120 feet." },

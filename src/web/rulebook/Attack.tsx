@@ -37,6 +37,7 @@ import { ABILITY_NAME, bookCondition, plainSheet, signed, type RulebookPlay, typ
 import type { Ability, WeaponEntry } from "../../shared/rulebook.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { giftsLeft, strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { casterScene } from "../../shared/rulebook-spell-weapons.ts";
 import { propertiesOf } from "../../shared/rulebook-mastery.ts";
 import { isAnswer, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { hitWords } from "../../shared/rulebook-hits.ts";
@@ -90,7 +91,7 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
   const klass = attacker ? classStateOf(sheetOf(attacker.personId)) : null;
   const switchedOn = (book.uses ?? []).find((u) => u.personId === attacker?.personId)?.on.map((o) => o.id) ?? [];
   const usesOf = (book.uses ?? []).find((u) => u.personId === attacker?.personId);
-  const strikeScene = { gifts: giftsLeft(usesOf), attack: attack.name, holding: (book.casting ?? []).find((c) => c.personId === attacker?.personId)?.holding ?? "" };
+  const strikeScene = { gifts: giftsLeft(usesOf), attack: attack.name, ...casterScene((book.casting ?? []).find((c) => c.personId === attacker?.personId)) };
   // What a subclass of the world's own lets go with it, but for what answers a miss, which is not an attack of their turn.
   const ofOwn = ownTicks(klass, purseOf(usesOf), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), ...(book.fight ? { mine: book.fight.turn === attacker?.personId, opening: book.fight.round === 1 } : {}), used: usesOf?.used ?? [] }).filter((t) => !isAnswer(t.when));
   const ticks = [...strikeTicks(klass, switchedOn, how, strikeScene), ...ofOwn];

@@ -744,6 +744,8 @@ export interface CastRoll {
   own?: string[];
   /** What was chosen with the casting, where the spell's words ask for a choice: Guidance's skill, Resistance's damage type, Hex's ability. */
   choice?: string;
+  /** No casting and no roll: the spell, held already, is put on another creature (Hex, Hunter's Mark). */
+  moves?: true;
 }
 
 /** What the screen sends to cast a spell. */
@@ -784,11 +786,12 @@ const netWords = (net: number): string => (net === 0 ? "" : net > 0 ? `, plus ${
 const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /** The first sentence of a casting's line: "Spell. Mara casts Fireball at Sam Calloway and Sarah." */
-export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how">): string {
+export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" | "choice" | "moves">): string {
   // Someone several rays were thrown at is named once.
   const at = c.results.length > 0 ? ` at ${list([...new Set(c.results.map((r) => r.target))])}` : "";
+  if (c.moves) return `Spell. ${c.who}'s ${c.spell}, cast before, is now on ${list([...new Set(c.results.map((r) => r.target))])}.`;
   if (c.how === "again") return `Spell. ${c.who}'s ${c.spell}, cast before, works again${at}.`;
-  return `Spell. ${c.who} casts ${c.spell}${at}${c.how === "ritual" ? ", as a ritual" : ""}.`;
+  return `Spell. ${c.who} casts ${c.spell}${at}${c.choice ? `, for ${c.choice}` : ""}${c.how === "ritual" ? ", as a ritual" : ""}.`;
 }
 
 /** The roll one target met: the spell attack against their Armor Class, or their saving throw. Empty when neither was rolled. */
@@ -848,7 +851,7 @@ export function castCost(c: Pick<CastRoll, "how" | "slot" | "level">): string {
 
 /** What changes someone's spellcasting part way through a story, in the order it happened. */
 export type SpellEvent =
-  | { type: "cast"; personId: number; spell: string; how: CastHow; slot: number; concentration: boolean }
+  | { type: "cast"; personId: number; spell: string; how: CastHow; slot: number; concentration: boolean; /** Whom the casting named. */ on?: readonly number[]; /** What was chosen with it. */ choice?: string }
   /** Their Concentration ended: a failed saving throw, falling, or letting it go. */
   | { type: "lost"; personId: number }
   /** A rest: a Long Rest brings back spell slots and the day's castings, a Short Rest only Pact Magic. */
@@ -907,6 +910,36 @@ export function castingOf(events: readonly SpellEvent[], personId: number): Cast
     }
   }
   return s;
+}
+
+/** A spell somebody is concentrating on, with whom its casting named and what was chosen with it. */
+export interface HeldSpell {
+  by: number;
+  spell: string;
+  on: readonly number[];
+  choice: string;
+  /** The level it was cast at. */
+  slot: number;
+}
+
+/**
+ * Every spell held with Concentration now, read back the way `castingOf` reads who holds what. `moves` are the spells
+ * whose words let them be put on another creature without a new casting: rolled "again" at someone, they are on them.
+ */
+export function heldSpells(events: readonly SpellEvent[], moves: (spell: string) => boolean = () => false): HeldSpell[] {
+  const held = new Map<number, HeldSpell>();
+  for (const e of events) {
+    if (e.type === "scene") held.clear();
+    else if (e.type === "lost" || (e.type === "rest" && e.kind === "long")) held.delete(e.personId);
+    else if (e.type === "cast") {
+      if (e.concentration && e.how !== "again") held.set(e.personId, { by: e.personId, spell: e.spell, on: e.on ?? [], choice: e.choice ?? "", slot: e.slot });
+      else if (e.how === "again" && (e.on?.length ?? 0) > 0 && moves(e.spell)) {
+        const mine = held.get(e.personId);
+        if (mine?.spell === e.spell) held.set(e.personId, { ...mine, on: e.on! });
+      }
+    }
+  }
+  return [...held.values()];
 }
 
 /** Spell slots still to spend, by level: `left` of `of`. Pact Magic's slots are a row of their own. */
@@ -988,6 +1021,10 @@ export interface SpellView {
   shots?: Shots;
   /** What its words have the caster choose with the casting, and what there is to choose from. */
   choice?: { what: string; options: string[] };
+  /** The app keeps it for as long as it is held, in a fight or out of one (src/shared/rulebook-held.ts). */
+  held?: true;
+  /** Held, and put on a new creature when the one it is on drops to 0 Hit Points: a Hex, a Hunter's Mark. */
+  moves?: true;
   /** Another way a subclass of the world's own lets them cast it now, which the app takes by itself. `free`: it costs no spell slot. */
   way?: { free: boolean; says: string; /** What it takes of the turn. Left out: what the spell always does. */ costs?: Cost[]; /** It answers what has just hurt them, whoever's turn it is. */ answers?: true };
   /** What it can be cast for in place of a spell slot: how many, of what, and how many are left. */
@@ -1006,6 +1043,10 @@ export interface CastingView {
   slots: SlotLeft[];
   /** The spell they are concentrating on, or nothing. */
   holding: string;
+  /** Whom that spell is on, where the app keeps it: a Hex, a Hunter's Mark, Guidance and the like. */
+  on?: number[];
+  /** Shillelagh is on the Club or Quarterstaff they hold. */
+  cudgel?: true;
   spells: SpellView[];
   /** The type the damage of their spells can be instead, by a subclass of the world's own. */
   turns?: string;

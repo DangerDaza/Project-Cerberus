@@ -36,7 +36,8 @@ export function lastRoll(world: WorldDb, storyId: number): Last | null {
   // The app plays an enemy's turn and passes the turn in one go, so a blow of theirs is followed by a line of its own.
   const before = pending.at(-2);
   const blow = read(before);
-  if (before && roll?.fight?.type === "turn" && !roll.book && blow?.tape && !blow.fight) return { line: before, roll: blow as Last["roll"], passed: end };
+  // Temporary Hit Points a held Heroism gave as the turn began are given again when the turn passes again.
+  if (before && roll?.fight?.type === "turn" && (!roll.book || roll.book.type === "temp") && blow?.tape && !blow.fight) return { line: before, roll: blow as Last["roll"], passed: end };
   return null;
 }
 
