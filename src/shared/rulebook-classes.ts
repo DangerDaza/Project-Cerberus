@@ -18,14 +18,14 @@
 // The notes and the numbers both run to level 20.
 
 import { bornMissing, dragonOf, giftOf, type Born, type GiantGift } from "./rulebook-born.ts";
+import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
 import type { Ability } from "./rulebook.ts";
 import { ABILITIES, ABILITY_NAME, SKILLS, abilityModifier } from "./rulebook-play.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import type { Sheet, SkillId } from "./rulebook-play.ts";
 import type { Held } from "./rulebook-spells.ts";
 
-export const CLASS_KEYS = ["barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin", "ranger", "rogue", "sorcerer", "warlock", "wizard"] as const;
-export type ClassKey = (typeof CLASS_KEYS)[number];
+export { CLASS_KEYS, type ClassKey };
 
 /** "class:rogue" or "Rogue" gives "rogue"; anything that is no class of the book gives nothing. */
 export function classKeyOf(id: string | null | undefined): ClassKey | null {

@@ -1,0 +1,582 @@
+// The subclasses a world makes for itself, beside the one the rule book prints for each class.
+//
+// A subclass is data and nothing else: numbers, names, words and references to things the app knows how to do. A file
+// that is brought in is read here, piece by piece, into exactly the shape below. Whatever is not in that shape is
+// refused with a sentence saying where, and nothing in a file is ever run.
+//
+// What the app can do with one is written once, in rulebook-subplay.ts (what is counted, used and added to a hit) and
+// rulebook-lasting.ts (what lasts until a turn). The app ships no subclass of this kind.
+
+import { ABILITIES, SKILLS, type SkillId } from "./rulebook-play.ts";
+import { DAMAGE_TYPES, type DamageType } from "./rulebook-full.ts";
+import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
+import { GIVEN_IDS, UNTILS, type GivenId, type Until } from "./rulebook-lasting.ts";
+import type { Ability } from "./rulebook.ts";
+
+/** What a file says it is, and the version of the shape. A later version is refused by name. */
+export const SUBCLASS_FILE = "cerberus-subclass";
+export const SUBCLASS_FORMAT = 1;
+export const SUBCLASSES_MOST = 80;
+/** The most a file may weigh, in letters. */
+export const SUBCLASS_FILE_MOST = 200_000;
+
+// ---- a number that a level or a score decides -------------------------------------------------------
+
+/**
+ * A number, or how it is worked out:
+ * - steps: from this level on, this much. Nothing below the first.
+ * - mod: an ability modifier, the best of them when there are several, and never less than `least`.
+ * - level, proficiency: the class level or the Proficiency Bonus, times this, rounded down.
+ * - sum: all of them together.
+ */
+export type Num = number | { steps: [level: number, value: number][] } | { mod: Ability[]; least?: number } | { level: number } | { proficiency: number } | { sum: Num[] };
+
+export interface NumState {
+  level: number;
+  proficiency: number;
+  scores: Record<Ability, number>;
+}
+
+export function numOf(n: Num | undefined, s: NumState): number {
+  if (n === undefined) return 0;
+  if (typeof n === "number") return n;
+  if ("steps" in n) return n.steps.filter(([from]) => from <= s.level).at(-1)?.[1] ?? 0;
+  if ("mod" in n) return Math.max(n.least ?? -20, ...n.mod.map((a) => Math.floor((s.scores[a] - 10) / 2)));
+  if ("level" in n) return Math.floor(s.level * n.level);
+  if ("proficiency" in n) return Math.floor(s.proficiency * n.proficiency);
+  return n.sum.reduce<number>((t, x) => t + numOf(x, s), 0);
+}
+
+// ---- the shape ------------------------------------------------------------------------------------
+
+export interface Dice {
+  count: Num;
+  sides: Num;
+  plus?: Num;
+}
+
+/** What something costs of what is counted: one of the subclass's own by its id, or one the class counts already ("focus"). */
+export interface Price {
+  id: string;
+  by: Num;
+}
+
+export interface SubSave {
+  ability: Ability;
+  /** The DC is 8, the Proficiency Bonus and the best of these modifiers. */
+  dc: Ability[];
+  /** What follows a failure and a success, after the name: "is knocked off their feet". */
+  fail: string;
+  pass: string;
+  /** A success takes half of the damage and not none of it. */
+  half?: boolean;
+}
+
+/** Something that lasts for a while, given by a line. */
+export interface SubGives {
+  what: GivenId;
+  to: "self" | "target";
+  until: Until;
+  /** How much, for Armor Class and Speed. "roll" is what the dice of the same line came to. */
+  amount?: Num | "roll";
+  /** Given whatever the saving throw came to. Otherwise only a failure gives it. */
+  always?: boolean;
+}
+
+export interface SubCount {
+  id: string;
+  name: string;
+  max: Num;
+  unit: "use" | "point" | "die";
+  back: "short" | "long" | "one-short";
+}
+
+export interface SubState {
+  id: string;
+  name: string;
+  ends: ("fight" | "scene" | "short" | "long")[];
+  /** What it gives while it lasts. */
+  resist?: DamageType[];
+  speed?: Num;
+  ac?: Num;
+}
+
+export interface SubOption {
+  id: string;
+  name: string;
+  does: string;
+}
+
+/** A choice the subclass asks for: maneuvers, a totem, a kind of armour. */
+export interface SubPick {
+  id: string;
+  says: string;
+  count: Num;
+  options: SubOption[];
+}
+
+/** When something is there to be used at all. `pick`: "maneuver:parry", only for whoever chose it. `on`: only while that lasts. */
+interface Needs {
+  pick?: string;
+  on?: string;
+  /** From this level, when it comes later than the feature it belongs to. */
+  from?: number;
+}
+
+export type Takes = "action" | "magic" | "bonus" | "reaction" | "attack" | "free";
+
+/** Something used by pressing it under Features. */
+export interface SubUse extends Needs {
+  id: string;
+  name: string;
+  takes: Takes;
+  /** What it does, for the player. The app puts what it costs of a turn before it. */
+  says: string;
+  /** What happens, for the story. {who} and {target} are names. */
+  line: string;
+  cost?: Price;
+  /** Only against a blow that has just hurt them: "melee" by hand, "any" however it came. */
+  answers?: "melee" | "any";
+  who?: "self" | "other" | "any" | "many";
+  roll?: Dice;
+  /** What the roll does to whom it is used on. "less" takes it off the blow that has just hurt them. */
+  does?: "heal" | "temp" | "harm" | "less";
+  kinds?: DamageType[];
+  save?: SubSave;
+  gives?: SubGives[];
+  /** Something of the subclass's own that begins or ends with it. */
+  starts?: string;
+  stops?: string;
+  /** What it does to the turn besides what it costs. */
+  turn?: { dash?: boolean; disengage?: boolean; action?: number };
+  /** An ally makes one attack at once with their Reaction, and what is rolled goes on its damage: how a commander's order is played. */
+  orders?: boolean;
+  /** What is counted that comes back with it. */
+  back?: Price;
+}
+
+/** Something that goes with an attack: a tick beside it. */
+export interface SubHit extends Needs {
+  id: string;
+  name: string;
+  says: string;
+  cost?: Price;
+  /** hit: with a hit. miss: added to an attack roll that missed. riposte: an attack at once against someone who just missed them, for their Reaction. */
+  when: "hit" | "miss" | "riposte";
+  reach?: "melee" | "ranged";
+  /** Only with a weapon or an Unarmed Strike of this kind. */
+  with?: "weapon" | "unarmed";
+  /** Once in a turn of theirs. */
+  once?: boolean;
+  roll?: Dice;
+  /** The damage types it may be. Left out: the attack's own. */
+  kinds?: DamageType[];
+  save?: SubSave;
+  /** Its saving throw and what it gives are for a Large or smaller target. */
+  large?: boolean;
+  gives?: SubGives[];
+  /** What is rolled goes on someone else beside the target, when the same attack roll would have hit them. */
+  second?: boolean;
+  /** Only one of this group goes with an attack. */
+  group?: string;
+}
+
+/** Something added to a check or to Initiative. */
+export interface SubCheck extends Needs {
+  id: string;
+  name: string;
+  says: string;
+  cost?: Price;
+  /** The skills it may go with. */
+  skills: SkillId[];
+  initiative?: boolean;
+  roll: Dice;
+}
+
+/** What is simply theirs, put on the sheet. */
+export interface SubGift {
+  /** Skills to choose, from these or from any. */
+  skills?: { count: number; from?: SkillId[] };
+  hp?: Num;
+  speed?: Num;
+  initiative?: Num;
+  saves?: Ability[];
+  resist?: DamageType[];
+  /** The lowest d20 that makes an attack a Critical Hit is one of the app's own ticks: these are their ids. */
+  features?: string[];
+  /** Spells always prepared, by the level that brings them. */
+  spells?: [level: number, names: string[]][];
+}
+
+export interface SubFeature {
+  level: number;
+  name: string;
+  /** What it gives, in the maker's own words. */
+  does: string;
+  /** What of it the app does not do, so that nobody waits for it. */
+  yours?: string;
+  counts?: SubCount[];
+  states?: SubState[];
+  picks?: SubPick[];
+  uses?: SubUse[];
+  hits?: SubHit[];
+  checks?: SubCheck[];
+  gives?: SubGift;
+}
+
+export interface OwnSubclass {
+  /** "battle-of-reeds": small letters, digits and dashes. The sheet names it by this. */
+  id: string;
+  name: string;
+  cls: ClassKey;
+  about: string;
+  /** Spells of another class's list, cast by a class that has none: a third of a full caster's slots. */
+  casting?: { list: string; ability: Ability };
+  /** One of what is counted can be left unspent once a turn, for this die in its place. */
+  spare?: { id: string; from: number; sides: number };
+  features: SubFeature[];
+}
+
+export interface SubclassFile {
+  kind: typeof SUBCLASS_FILE;
+  format: number;
+  subclass: OwnSubclass;
+}
+
+// ---- reading one from outside ----------------------------------------------------------------------
+
+const ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
+class Bad extends Error {}
+const bad = (where: string, what: string): never => {
+  throw new Bad(`${where}: ${what}`);
+};
+type Raw = Record<string, unknown>;
+const objectAt = (raw: unknown, where: string): Raw => (raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Raw) : bad(where, "this should be a group of named values."));
+const known = (r: Raw, where: string, keys: readonly string[]): Raw => {
+  const extra = Object.keys(r).find((k) => !keys.includes(k));
+  return extra === undefined ? r : bad(where, `"${extra.slice(0, 40)}" is not something the app knows.`);
+};
+/** Plain words: no line breaks and no letters that cannot be seen. */
+const words = (raw: unknown, where: string, most: number, empty = false): string => {
+  if (typeof raw !== "string") return bad(where, "words are missing here.");
+  const text = raw.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim();
+  if (text === "" && !empty) return bad(where, "words are missing here.");
+  return text.length > most ? bad(where, `that is longer than ${most} letters.`) : text;
+};
+const idAt = (raw: unknown, where: string): string => (typeof raw === "string" && ID.test(raw) ? raw : bad(where, "an id is small letters, digits and dashes."));
+const oneOf = <T extends string>(raw: unknown, list: readonly T[], where: string): T => list.find((x) => x === raw) ?? bad(where, `"${String(raw).slice(0, 40)}" should be one of ${list.join(", ")}.`);
+const whole = (raw: unknown, where: string, low: number, high: number): number =>
+  typeof raw === "number" && Number.isInteger(raw) && raw >= low && raw <= high ? raw : bad(where, `a whole number from ${low} to ${high} is needed.`);
+const listAt = <T>(raw: unknown, where: string, most: number, read: (x: unknown, where: string) => T): T[] => {
+  if (!Array.isArray(raw)) return bad(where, "this should be a list.");
+  if (raw.length > most) return bad(where, `no more than ${most} go here.`);
+  return raw.map((x, i) => read(x, `${where}, number ${i + 1}`));
+};
+const several = <T extends string>(raw: unknown, list: readonly T[], where: string): T[] => {
+  const out = [...new Set(listAt(raw, where, list.length, (x, w) => oneOf(x, list, w)))];
+  return out.length > 0 ? out : bad(where, "at least one is needed.");
+};
+const LEVELS = [1, 20] as const;
+
+function numAt(raw: unknown, where: string, deep = 0): Num {
+  if (typeof raw === "number") return whole(raw, where, -20, 200);
+  const r = objectAt(raw, where);
+  const key = Object.keys(r)[0];
+  if ("steps" in r) {
+    known(r, where, ["steps"]);
+    const steps = listAt(r.steps, where, 20, (x, w): [number, number] => (Array.isArray(x) && x.length === 2 ? [whole(x[0], w, ...LEVELS), whole(x[1], w, -20, 200)] : bad(w, "a level and a number are needed.")));
+    return steps.length > 0 && steps.every(([l], i) => i === 0 || l > steps[i - 1]![0]) ? { steps } : bad(where, "the levels should go up.");
+  }
+  if ("mod" in r) {
+    known(r, where, ["mod", "least"]);
+    return { mod: several(r.mod, ABILITIES, where), ...(r.least === undefined ? {} : { least: whole(r.least, where, 0, 20) }) };
+  }
+  if (key === "level" || key === "proficiency") {
+    known(r, where, [key]);
+    const by = r[key];
+    if (typeof by !== "number" || !Number.isFinite(by) || by <= 0 || by > 10) return bad(where, "a number above 0 and up to 10 is needed.");
+    return key === "level" ? { level: by } : { proficiency: by };
+  }
+  if ("sum" in r && deep === 0) {
+    known(r, where, ["sum"]);
+    return { sum: listAt(r.sum, where, 5, (x, w) => numAt(x, w, 1)) };
+  }
+  return bad(where, "a number was not understood.");
+}
+
+/** Reads the parts of an object that may be left out: only what is there comes back. */
+function maybe<T extends object>(r: Raw, where: string, parts: { [K in keyof T]?: (raw: unknown, where: string) => T[K] }): Partial<T> {
+  const out: Partial<T> = {};
+  for (const key of Object.keys(parts) as (keyof T & string)[]) {
+    if (r[key] === undefined) continue;
+    out[key] = parts[key]!(r[key], `${where}, ${key}`);
+  }
+  return out;
+}
+const yes = (raw: unknown, where: string): boolean => (typeof raw === "boolean" ? raw : bad(where, "yes or no (true or false) is needed."));
+
+const SIDES = [4, 6, 8, 10, 12, 20];
+const NUMBER_HOLDERS = (n: Num): number[] => (typeof n === "number" ? [n] : "steps" in n ? n.steps.map(([, v]) => v) : []);
+const diceAt = (raw: unknown, where: string): Dice => {
+  const r = known(objectAt(raw, where), where, ["count", "sides", "plus"]);
+  const sides = numAt(r.sides, `${where}, sides`);
+  const faces = NUMBER_HOLDERS(sides);
+  if (faces.length === 0 || faces.some((f) => !SIDES.includes(f))) return bad(where, "a die has 4, 6, 8, 10, 12 or 20 sides.");
+  const count = numAt(r.count, `${where}, count`);
+  if (NUMBER_HOLDERS(count).some((c) => c < 0 || c > 20)) return bad(where, "no more than 20 dice are thrown at once.");
+  return { count, sides, ...maybe<Dice>(r, where, { plus: numAt }) };
+};
+const priceAt = (raw: unknown, where: string): Price => {
+  const r = known(objectAt(raw, where), where, ["id", "by"]);
+  return { id: idAt(r.id, where), by: numAt(r.by ?? 1, where) };
+};
+const saveAt = (raw: unknown, where: string): SubSave => {
+  const r = known(objectAt(raw, where), where, ["ability", "dc", "fail", "pass", "half"]);
+  return { ability: oneOf(r.ability, ABILITIES, where), dc: several(r.dc, ABILITIES, where), fail: words(r.fail, where, 200), pass: words(r.pass, where, 200), ...maybe<SubSave>(r, where, { half: yes }) };
+};
+const givesAt = (raw: unknown, where: string): SubGives => {
+  const r = known(objectAt(raw, where), where, ["what", "to", "until", "amount", "always"]);
+  const what = oneOf(r.what, GIVEN_IDS, where);
+  const amount = r.amount === undefined ? undefined : r.amount === "roll" ? ("roll" as const) : numAt(r.amount, where);
+  if ((what === "ac" || what === "speed") !== (amount !== undefined)) return bad(where, "Armor Class and Speed say how much, and nothing else does.");
+  return { what, to: oneOf(r.to, ["self", "target"], where), until: oneOf(r.until, UNTILS, where), ...(amount === undefined ? {} : { amount }), ...maybe<SubGives>(r, where, { always: yes }) };
+};
+const kindsAt = (raw: unknown, where: string): DamageType[] => several(raw, DAMAGE_TYPES, where);
+const skillIds = SKILLS.map((s) => s.id);
+const needs = {
+  pick: (raw: unknown, where: string): string => (typeof raw === "string" && /^[a-z0-9-]+:[a-z0-9-]+$/.test(raw) ? raw : bad(where, 'a choice is named as "choice:answer".')),
+  on: idAt,
+  from: (raw: unknown, where: string): number => whole(raw, where, 3, 20),
+};
+const NEEDS = ["pick", "on", "from"];
+const TAKES = ["action", "magic", "bonus", "reaction", "attack", "free"] as const;
+const ENDS = ["fight", "scene", "short", "long"] as const;
+
+const countAt = (raw: unknown, where: string): SubCount => {
+  const r = known(objectAt(raw, where), where, ["id", "name", "max", "unit", "back"]);
+  return { id: idAt(r.id, where), name: words(r.name, where, 60), max: numAt(r.max, where), unit: oneOf(r.unit, ["use", "point", "die"], where), back: oneOf(r.back, ["short", "long", "one-short"], where) };
+};
+const stateAt = (raw: unknown, where: string): SubState => {
+  const r = known(objectAt(raw, where), where, ["id", "name", "ends", "resist", "speed", "ac"]);
+  return { id: idAt(r.id, where), name: words(r.name, where, 60), ends: several(r.ends, ENDS, where), ...maybe<SubState>(r, where, { resist: kindsAt, speed: numAt, ac: numAt }) };
+};
+const pickAt = (raw: unknown, where: string): SubPick => {
+  const r = known(objectAt(raw, where), where, ["id", "says", "count", "options"]);
+  const options = listAt(r.options, where, 40, (x, w): SubOption => {
+    const o = known(objectAt(x, w), w, ["id", "name", "does"]);
+    return { id: idAt(o.id, w), name: words(o.name, w, 60), does: words(o.does, w, 600) };
+  });
+  return options.length > 0 ? { id: idAt(r.id, where), says: words(r.says, where, 300), count: numAt(r.count, where), options } : bad(where, "a choice needs something to choose from.");
+};
+const useAt = (raw: unknown, where: string): SubUse => {
+  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "cost", "answers", "who", "roll", "does", "kinds", "save", "gives", "starts", "stops", "turn", "orders", "back"]);
+  const out: SubUse = {
+    id: idAt(r.id, where),
+    name: words(r.name, where, 60),
+    takes: oneOf(r.takes, TAKES, where),
+    says: words(r.says, where, 700),
+    line: words(r.line, where, 400),
+    ...maybe<SubUse>(r, where, {
+      ...needs,
+      cost: priceAt,
+      answers: (x, w) => oneOf(x, ["melee", "any"], w),
+      who: (x, w) => oneOf(x, ["self", "other", "any", "many"], w),
+      roll: diceAt,
+      does: (x, w) => oneOf(x, ["heal", "temp", "harm", "less"], w),
+      kinds: kindsAt,
+      save: saveAt,
+      gives: (x, w) => listAt(x, w, 6, givesAt),
+      starts: idAt,
+      stops: idAt,
+      turn: (x, w) => {
+        const t = known(objectAt(x, w), w, ["dash", "disengage", "action"]);
+        return maybe<NonNullable<SubUse["turn"]>>(t, w, { dash: yes, disengage: yes, action: (y, v) => whole(y, v, 1, 1) });
+      },
+      orders: yes,
+      back: priceAt,
+    }),
+  };
+  if (out.does && !out.roll) return bad(where, "it does something with a roll, and has none.");
+  if (out.does === "harm" && !out.kinds) return bad(where, "damage needs a type.");
+  if (out.does === "less" && !out.answers) return bad(where, "only a blow that has just landed can be made less.");
+  if ((out.save || out.does === "harm" || out.orders) && (out.who ?? "self") === "self") return bad(where, "it is used on somebody else, and does not say so.");
+  return out;
+};
+const hitAt = (raw: unknown, where: string): SubHit => {
+  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "says", "cost", "when", "reach", "with", "once", "roll", "kinds", "save", "large", "gives", "second", "group"]);
+  return {
+    id: idAt(r.id, where),
+    name: words(r.name, where, 60),
+    says: words(r.says, where, 700),
+    when: oneOf(r.when, ["hit", "miss", "riposte"], where),
+    ...maybe<SubHit>(r, where, {
+      ...needs,
+      cost: priceAt,
+      reach: (x, w) => oneOf(x, ["melee", "ranged"], w),
+      with: (x, w) => oneOf(x, ["weapon", "unarmed"], w),
+      once: yes,
+      roll: diceAt,
+      kinds: kindsAt,
+      save: saveAt,
+      large: yes,
+      gives: (x, w) => listAt(x, w, 6, givesAt),
+      second: yes,
+      group: idAt,
+    }),
+  };
+};
+const checkAt = (raw: unknown, where: string): SubCheck => {
+  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "says", "cost", "skills", "initiative", "roll"]);
+  return {
+    id: idAt(r.id, where),
+    name: words(r.name, where, 60),
+    says: words(r.says, where, 400),
+    skills: listAt(r.skills, where, skillIds.length, (x, w) => oneOf(x, skillIds, w)),
+    roll: diceAt(r.roll, where),
+    ...maybe<SubCheck>(r, where, { ...needs, cost: priceAt, initiative: yes }),
+  };
+};
+const giftAt = (raw: unknown, where: string): SubGift => {
+  const r = known(objectAt(raw, where), where, ["skills", "hp", "speed", "initiative", "saves", "resist", "features", "spells"]);
+  return maybe<SubGift>(r, where, {
+    skills: (x, w) => {
+      const s = known(objectAt(x, w), w, ["count", "from"]);
+      return { count: whole(s.count, w, 1, 6), ...(s.from === undefined ? {} : { from: several(s.from, skillIds, w) }) };
+    },
+    hp: numAt,
+    speed: numAt,
+    initiative: numAt,
+    saves: (x, w) => several(x, ABILITIES, w),
+    resist: kindsAt,
+    features: (x, w) => listAt(x, w, 10, idAt),
+    spells: (x, w) => listAt(x, w, 10, (y, v): [number, string[]] => (Array.isArray(y) && y.length === 2 ? [whole(y[0], v, 3, 20), listAt(y[1], v, 12, (z, u) => words(z, u, 60))] : bad(v, "a level and a list of spells are needed."))),
+  });
+};
+const featureAt = (raw: unknown, _where: string): SubFeature => {
+  const r = known(objectAt(raw, "A feature"), "A feature", ["level", "name", "does", "yours", "counts", "states", "picks", "uses", "hits", "checks", "gives"]);
+  const name = words(r.name, "A feature's name", 80);
+  const where = `"${name}"`;
+  return {
+    level: whole(r.level, where, 3, 20),
+    name,
+    does: words(r.does, where, 1500),
+    ...maybe<SubFeature>(r, where, {
+      yours: (x, w) => words(x, w, 600),
+      counts: (x, w) => listAt(x, w, 6, countAt),
+      states: (x, w) => listAt(x, w, 6, stateAt),
+      picks: (x, w) => listAt(x, w, 4, pickAt),
+      uses: (x, w) => listAt(x, w, 24, useAt),
+      hits: (x, w) => listAt(x, w, 24, hitAt),
+      checks: (x, w) => listAt(x, w, 12, checkAt),
+      gives: giftAt,
+    }),
+  };
+};
+
+/** What each class counts already, which a subclass may spend. */
+export const CLASS_COUNTS: Readonly<Partial<Record<ClassKey, readonly string[]>>> = {
+  barbarian: ["rage"],
+  bard: ["bardic-inspiration"],
+  cleric: ["channel-divinity"],
+  druid: ["wild-shape"],
+  fighter: ["second-wind", "action-surge"],
+  monk: ["focus"],
+  paladin: ["channel-divinity", "lay-on-hands"],
+  sorcerer: ["sorcery-points", "innate-sorcery"],
+};
+/** What a class switches on, which something of a subclass may wait for. */
+export const CLASS_STATES: Readonly<Partial<Record<ClassKey, readonly string[]>>> = { barbarian: ["rage"], druid: ["wild-shape"], sorcerer: ["innate-sorcery"] };
+
+const doubled = (ids: readonly string[]): string | undefined => ids.find((x, i) => ids.indexOf(x) !== i);
+
+/** Everything named in one place is there in another. */
+function whole_(s: OwnSubclass): void {
+  const all = <T>(get: (f: SubFeature) => T[] | undefined): T[] => s.features.flatMap((f) => get(f) ?? []);
+  const uses = all((f) => f.uses);
+  const hits = all((f) => f.hits);
+  const checks = all((f) => f.checks);
+  const counts = all((f) => f.counts).map((c) => c.id);
+  const states = all((f) => f.states).map((x) => x.id);
+  const picks = all((f) => f.picks);
+  for (const [what, ids] of [["things to use", [...uses, ...hits, ...checks].map((x) => x.id)], ["things that are counted", counts], ["things that last", states], ["choices", picks.map((p) => p.id)]] as const) {
+    const twice = doubled(ids);
+    if (twice) bad(s.name, `two ${what} have the id "${twice}".`);
+  }
+  const mayPay = [...counts, ...(CLASS_COUNTS[s.cls] ?? [])];
+  const mayWait = [...states, ...(CLASS_STATES[s.cls] ?? [])];
+  const answers = picks.flatMap((p) => p.options.map((o) => `${p.id}:${o.id}`));
+  for (const x of [...uses, ...hits, ...checks]) {
+    const where = `"${x.name}"`;
+    const back = "back" in x ? x.back : undefined;
+    for (const price of [x.cost, back]) if (price && !mayPay.includes(price.id)) bad(where, `nothing called "${price.id}" is counted for this class.`);
+    if (x.on && !mayWait.includes(x.on)) bad(where, `it waits for "${x.on}", and nothing begins that.`);
+    if (x.pick && !answers.includes(x.pick)) bad(where, `it belongs to the choice "${x.pick}", and there is none.`);
+    if ("starts" in x && x.starts && !states.includes(x.starts)) bad(where, `it begins "${x.starts}", and that is not described.`);
+    if ("stops" in x && x.stops && !states.includes(x.stops)) bad(where, `it ends "${x.stops}", and that is not described.`);
+  }
+  if (s.spare && !counts.includes(s.spare.id)) bad(s.name, `"${s.spare.id}" is not counted.`);
+}
+
+/** Reads one subclass. Says in plain words what is wrong with it, and where. */
+export function readSubclass(raw: unknown): { subclass?: OwnSubclass; error?: string } {
+  try {
+    const r = known(objectAt(raw, "The subclass"), "The subclass", ["id", "name", "cls", "about", "casting", "spare", "features"]);
+    const name = words(r.name, "The subclass's name", 80);
+    const subclass: OwnSubclass = {
+      id: idAt(r.id, name),
+      name,
+      cls: oneOf(r.cls, CLASS_KEYS, name),
+      about: words(r.about ?? "", name, 600, true),
+      ...maybe<OwnSubclass>(r, name, {
+        casting: (x, w) => {
+          const c = known(objectAt(x, w), w, ["list", "ability"]);
+          return { list: words(c.list, w, 20), ability: oneOf(c.ability, ABILITIES, w) };
+        },
+        spare: (x, w) => {
+          const c = known(objectAt(x, w), w, ["id", "from", "sides"]);
+          return { id: idAt(c.id, w), from: whole(c.from, w, 3, 20), sides: SIDES.includes(c.sides as number) ? (c.sides as number) : bad(w, "a die has 4, 6, 8, 10, 12 or 20 sides.") };
+        },
+      }),
+      features: listAt(r.features, name, 40, featureAt).sort((a, b) => a.level - b.level),
+    };
+    if (subclass.features.length === 0) bad(name, "it has no features.");
+    whole_(subclass);
+    return { subclass };
+  } catch (e) {
+    if (e instanceof Bad) return { error: e.message };
+    throw e;
+  }
+}
+
+/** Reads the text of a file. */
+export function readSubclassFile(text: string): { subclass?: OwnSubclass; error?: string } {
+  if (text.length > SUBCLASS_FILE_MOST) return { error: "That file is too large to be a subclass." };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text.replace(/^\uFEFF/, ""));
+  } catch {
+    return { error: "That file could not be read. A subclass file is made by Cerberus, with \"Save as a file\"." };
+  }
+  const r = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Raw) : {};
+  if (r.kind !== SUBCLASS_FILE) return { error: "That file is not a Cerberus subclass." };
+  if (typeof r.format !== "number" || r.format < 1) return { error: "That file does not say which form it has." };
+  if (r.format > SUBCLASS_FORMAT) return { error: "That file was made by a newer Cerberus. Update this one, then bring it in again." };
+  return readSubclass(r.subclass);
+}
+
+export const subclassFile = (subclass: OwnSubclass): string => `${JSON.stringify({ kind: SUBCLASS_FILE, format: SUBCLASS_FORMAT, subclass } satisfies SubclassFile, null, 2)}\n`;
+export const subclassFileName = (subclass: Pick<OwnSubclass, "id">): string => `${subclass.id}.cerberus-subclass.json`;
+
+/** Reads a world's whole list. */
+export function readOwnSubclasses(raw: unknown): { subclasses: OwnSubclass[]; error?: string } {
+  if (!Array.isArray(raw)) return { subclasses: [], error: "The subclasses should come as a list." };
+  if (raw.length > SUBCLASSES_MOST) return { subclasses: [], error: `A world holds up to ${SUBCLASSES_MOST} subclasses of its own.` };
+  const subclasses: OwnSubclass[] = [];
+  for (const x of raw) {
+    const read = readSubclass(x);
+    if (!read.subclass) return { subclasses: [], error: read.error ?? "A subclass was not understood." };
+    if (subclasses.some((s) => s.id === read.subclass!.id)) return { subclasses: [], error: `Two subclasses have the id "${read.subclass.id}".` };
+    subclasses.push(read.subclass);
+  }
+  return { subclasses };
+}
