@@ -74,6 +74,7 @@ import { LevelUp } from "./LevelUp.tsx";
 import { BornOnSheet } from "./BornPicks.tsx";
 import { SheetMasteries } from "./WeaponList.tsx";
 import { swapRule } from "../../shared/rulebook-mastery-swap.ts";
+import type { SpellHold } from "../../shared/rulebook-spell-swap.ts";
 import { masteriesChosen } from "../../shared/rulebook-weapon-list.ts";
 import { Maker, type Waiting } from "./Maker.tsx";
 import { OwnSpeciesSection } from "./Species.tsx";
@@ -645,6 +646,7 @@ export function SheetForm({
   subclasses,
   full,
   rested,
+  hold,
   onSaved,
   onClose,
 }: {
@@ -659,6 +661,8 @@ export function SheetForm({
   full: boolean;
   /** When they last finished a Long Rest, in any story of this world. */
   rested: string | undefined;
+  /** What of the spells they chose may be taken off now, as the server worked it out for the saved sheet. */
+  hold?: SpellHold | undefined;
   onSaved: (view: RulebookWorldView) => void;
   onClose: () => void;
 }) {
@@ -942,6 +946,8 @@ export function SheetForm({
   const raising = rising ? sheetToRaise() : null;
   // The weapons already saved are held to the book: only a Long Rest lets them be changed.
   const swap = full && !remade && existing?.character && existing.character.cls === character?.cls ? swapRule(existing.character, rested) : undefined;
+  // The same for the spells they chose: held to the saved sheet while it is the same character of the same class.
+  const spellsHeld = full && !remade && existing?.character && existing.character.cls === character?.cls ? hold : undefined;
 
   function remove(): void {
     setBusy(true);
@@ -1089,7 +1095,7 @@ export function SheetForm({
               {madeFrom.lostSpecies && (
                 <p className="muted">The species this sheet was made as is no longer among this world's own. The level is worked out without it.</p>
               )}
-              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} subclasses={subclasses} swap={swap} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
+              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} subclasses={subclasses} swap={swap} hold={spellsHeld} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
             </>
           )}
         </div>
@@ -1336,7 +1342,14 @@ export function SheetForm({
                 Multiattack: {multiattack}
               </p>
             )}
-            <SheetCasting casting={casting} cls={madeFrom.cls?.name} onChange={setCasting} />
+            <SheetCasting
+              casting={casting}
+              cls={madeFrom.cls?.name}
+              hold={spellsHeld}
+              // A level put on and not saved yet: what the new level lets change counts on the sheet's own list too.
+              up={!!character && !!existing?.character && character.level > existing.character.level}
+              onChange={setCasting}
+            />
             <details className="sheet-damage" data-sheet-damage>
               <summary>
                 <span className="field-label">Damage they shrug off, or that hurts them more</span>

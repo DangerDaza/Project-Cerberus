@@ -63,6 +63,7 @@ import { addToRoll } from "./full.ts";
 import { d20For } from "./throw.ts";
 import { usesNow } from "./used.ts";
 import { sheetIn } from "./shape.ts";
+import { wieldable } from "./wield.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
 export function fightEvents(world: WorldDb, storyId: number): FightEvent[] {
@@ -262,7 +263,8 @@ function castable(world: WorldDb, storyId: number, personId: number, kind: "harm
   const out: Castable[] = [];
   for (const s of view.spells) {
     const effect = s.effect;
-    if (s.barred) continue;
+    // A Ritual read from a Wizard's spellbook takes ten minutes longer, which no turn has.
+    if (s.barred || s.bookOnly) continue;
     // Only what is rolled at the casting, and only what takes an action: no Reaction, and nothing that takes a minute.
     if (!effect || effect.when !== "cast" || spellNamed(s.name)?.castingTime !== "Action") continue;
     if (kind === "harm" ? effect.damage.length === 0 : !effect.heal) continue;
@@ -331,7 +333,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     const target = pickTarget(state, id, up, struckBy, told);
     if (!target) return `${me!.name} has nobody left standing to attack.`;
     const sheet = sheetIn(world, storyId, id);
-    const attack = attacksOf(sheet)[0]!;
+    // What they cannot use as they stand (a bow with a Shield on, or with nothing left to shoot) is passed over (wield.ts).
+    const attack = attacksOf(sheet).find((a) => wieldable(world, { id, name: me!.name }, sheet, a)) ?? attacksOf(sheet)[0]!;
     // With somebody at arm's length a shot has Disadvantage, and is worth less.
     const pressed = pressedBy(world, storyId, stanceNow(world, storyId), id);
     const worth = (a: Attack): number => average(a.damage) * (pressed && a.reach === "ranged" ? LANDS * LANDS : LANDS);
@@ -370,7 +373,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
         const cost = now ? attackCost(now.left, true, sheet, a) : null;
         // Who has shot a crossbow does not run in to use up the rest of their attacks: only another shot follows it.
         const reloads = (now?.left.shot.length ?? 0) > 0 && a.reach !== "ranged";
-        return cost && !("problem" in cost) && !cost.costs.includes("cleave") && !cost.costs.includes("horde") && !(reloads && cost.costs.includes("attack"));
+        return cost && !("problem" in cost) && !cost.costs.includes("cleave") && !cost.costs.includes("horde") && !(reloads && cost.costs.includes("attack")) && wieldable(world, { id, name: me!.name }, sheet, a);
       });
       // A Multiattack that was stopped at a hit goes on with what it still holds, never a second one: of that, what is worth most.
       const under = (now?.left.multi.length ?? 0) > 0;

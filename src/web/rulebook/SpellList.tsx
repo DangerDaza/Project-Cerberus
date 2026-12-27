@@ -52,7 +52,20 @@ export function SpellWords({ spell, onClose }: { spell: SpellEntry; onClose: () 
  * The page a sheet's spells are chosen on. `cls` is the name of the class the
  * sheet was made as, when it has one: its own list is what is shown first.
  */
-export function SpellChooser({ casting, cls = "", onChange, onClose }: { casting: Casting; cls?: string; onChange: (next: Casting) => void; onClose: () => void }) {
+export function SpellChooser({
+  casting,
+  cls = "",
+  stays,
+  onChange,
+  onClose,
+}: {
+  casting: Casting;
+  cls?: string;
+  /** Whether a spell on the sheet has to stay: one saved there that the book does not let them take off now. */
+  stays?: (name: string) => boolean;
+  onChange: (next: Casting) => void;
+  onClose: () => void;
+}) {
   const [all, setAll] = useState<SpellListed[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [find, setFind] = useState("");
@@ -85,9 +98,12 @@ export function SpellChooser({ casting, cls = "", onChange, onClose }: { casting
   const reach = spellReach(casting, per);
   const full = casting.spells.length >= SPELLS_MOST;
   const onSheet = (name: string): SheetSpell | undefined => casting.spells.find((s) => spellKey(s.name) === spellKey(name));
+  // A sheet that keeps a Wizard's spellbook: a spell cast with a spell slot is prepared from the book, and from nowhere else.
+  const book = casting.spellbook;
+  const outside = (spell: SpellListed): boolean => !!book && per === 0 && spell.level > 0 && !book.some((b) => spellKey(b) === spellKey(spell.name));
 
   function add(spell: SpellListed): void {
-    if (full || onSheet(spell.name)) return;
+    if (full || onSheet(spell.name) || outside(spell)) return;
     onChange({ ...casting, spells: [...casting.spells, { name: spell.name, per: spell.level === 0 ? 0 : per, asLevel: 0 }] });
   }
   function takeOff(spell: SpellListed): void {
@@ -108,6 +124,7 @@ export function SpellChooser({ casting, cls = "", onChange, onClose }: { casting
       <div className="spell-chooser" data-spell-chooser>
         <p className="muted" data-spell-reach>
           {reachWords(casting, per)} What is chosen goes onto the sheet's form at once, and the sheet's own Save keeps it.
+          {book ? " This sheet keeps a spellbook: a spell cast with a spell slot is prepared from the book, so a spell that is not in it is put in the book first, on the sheet." : ""}
         </p>
         <div className="spell-tools form-two" role="group" aria-label="Which spells are shown">
           <Field label="Find by name">
@@ -197,13 +214,23 @@ export function SpellChooser({ casting, cls = "", onChange, onClose }: { casting
                             <span className="badge" data-spell-on>
                               On the sheet{s.level > 0 ? `: ${perName(theirs.per).toLowerCase()}` : ""}
                             </span>
-                            <Button small aria-label={`Take ${s.name} off the sheet`} onClick={() => takeOff(s)}>
+                            <Button
+                              small
+                              aria-label={`Take ${s.name} off the sheet`}
+                              disabled={theirs.per === 0 && !theirs.free && !!stays?.(s.name)}
+                              title={theirs.per === 0 && !theirs.free && stays?.(s.name) ? "Saved on their sheet, and it cannot be taken off now." : undefined}
+                              onClick={() => takeOff(s)}
+                            >
                               Take off
                             </Button>
                           </>
                         ) : locked ? (
                           <span className="badge" data-spell-high>
                             Too high for them
+                          </span>
+                        ) : outside(s) ? (
+                          <span className="badge" data-spell-outside>
+                            Not in their spellbook
                           </span>
                         ) : (
                           <Button small aria-label={`Add ${s.name}`} disabled={full} onClick={() => add(s)} data-spell-add={s.name}>

@@ -40,6 +40,7 @@ import { ABILITIES, ABILITY_NAME, SKILLS, TOOLS, abilityFrom, abilityModifier, s
 import { slotsFor, type SheetSpell } from "./rulebook-spells.ts";
 import { SUBCLASS_LEVEL, subclassOf } from "./rulebook-classes.ts";
 import type { OwnSubclass } from "./rulebook-subclass.ts";
+import { BOOK_CLASS, bookNames, bookOpen, bookProblem, inBook } from "./rulebook-spellbook.ts";
 import { MASTERY_WORDS, SECRET_LISTS, alwaysPrepared, classPicks, giftsOf, keptPicks, pickState, type AlwaysSpell, type ClassPick, type Picks } from "./rulebook-picks.ts";
 
 // ---- a Monk's Martial Arts --------------------------------------------------------------
@@ -294,7 +295,7 @@ export interface MakerPlan {
   tools: ToolChoice[];
   equipment: EquipmentChoice[];
   /** A class that casts: how many cantrips and prepared spells, up to which level, and its list. */
-  spells: { ability: Ability; cantrips: number; prepared: number; maxLevel: number; list: SpellEntry[] } | null;
+  spells: { ability: Ability; cantrips: number; prepared: number; maxLevel: number; list: SpellEntry[]; /** A Wizard: their prepared spells are chosen from a spellbook, which is chosen first. */ spellbook?: true } | null;
   /** From level 3 a class has a subclass. The rule book prints one for each class, and this is it. Null below level 3. */
   subclass: { id: string; name: string } | null;
   /** The feat the background gives, by name ("Alert", "Magic Initiate (Cleric)"). Empty with no background. */
@@ -352,6 +353,7 @@ export function makerPlan(cls: ClassEntry, level: number, background: Background
           list: book.spells
             .filter((s) => s.level <= maxLevel && (s.classes.includes(cls.name) || (key === "bard" && lvl >= 10 && s.level >= 1 && SECRET_LISTS.some((c) => s.classes.includes(c)))))
             .sort((x, y) => x.level - y.level || x.name.localeCompare(y.name)),
+          ...(key === BOOK_CLASS ? { spellbook: true as const } : {}),
         }
       : null;
 
@@ -391,6 +393,11 @@ export interface MakerChoices {
   /** Cantrips and spells, by their names in the rule book. */
   cantrips: string[];
   spells: string[];
+  /**
+   * A Wizard's spellbook: the level 1+ spells in it, by name. Their prepared spells (`spells`) are chosen from it.
+   * Left out by choices made before the app kept a spellbook: the book then starts as the spells they prepared.
+   */
+  spellbook?: string[];
   /** Their subclass is the one the rule book prints for the class. It gives nothing before level 3. */
   subclass: boolean;
   /** The class's own choices: Fighting Style, Weapon Mastery, an Order, Metamagic, Eldritch Invocations and the like. */
@@ -411,6 +418,7 @@ export function startChoices(plan: MakerPlan): MakerChoices {
     equipment: plan.equipment.map(() => null),
     cantrips: [],
     spells: [],
+    ...(plan.spells?.spellbook ? { spellbook: [] } : {}),
     subclass: false,
     picks: {},
   };
@@ -660,17 +668,46 @@ export function makeCharacter(
     const theirs = (name: string): boolean => always.some((a) => same(a.name, name));
     const small = unique(choices.cantrips).filter((n) => !theirs(n));
     const big = unique(choices.spells).filter((n) => !theirs(n));
+    // classes/wizard/wizard-class-features/level-1-spellcasting, "Spellbook" and "Prepared Spells of Level 1+":
+    // what the class has put in the book by this level, and "choose four spells from your spellbook".
+    // Choices made before the app kept a spellbook have none: it starts as the spells they prepared.
+    const evoker = sub === true;
+    const inIt = plan.spells.spellbook ? bookNames(choices.spellbook ?? big) : [];
+    const spellbookProblem = (): string => {
+      const not = inIt.filter((n) => !((find(n)?.level ?? 0) >= 1));
+      if (not.length > 0) return `${listed(not)} ${not.length === 1 ? "is" : "are"} in the spellbook and not on the Wizard's spell list at a level they can cast (level 1 to ${maxLevel}).`;
+      const wrongBook = bookProblem(
+        inIt.map((n) => find(n)!),
+        plan.level,
+        evoker,
+      );
+      if (wrongBook) return wrongBook;
+      // classes/wizard/wizard-class-features/level-18-spell-mastery and level-20-signature-spells: both are chosen "in your spellbook".
+      const mastered = always.filter((a) => (a.from === "Spell Mastery" || a.from === "Signature Spells") && !inBook(inIt, a.name));
+      if (mastered.length > 0) {
+        const names = mastered.map((a) => a.name);
+        return `${listed(names)} ${names.length === 1 ? "is" : "are"} chosen for ${listed(unique(mastered.map((a) => a.from)))} and not in the spellbook. The rule book has ${names.length === 1 ? "it" : "them"} chosen from the spellbook: add ${names.length === 1 ? "it" : "them"} to the book first.`;
+      }
+      const out = big.filter((n) => !inBook(inIt, n));
+      return out.length > 0 ? `${listed(out)} ${out.length === 1 ? "is" : "are"} ticked as prepared and not in the spellbook. A Wizard prepares spells from their spellbook: add ${out.length === 1 ? "it" : "them"} to the book first.` : "";
+    };
     const bad = [...small.filter((n) => find(n)?.level !== 0), ...big.filter((n) => !((find(n)?.level ?? 0) >= 1))];
     if (bad.length > 0) problems.push(`${listed(bad)} ${bad.length === 1 ? "is" : "are"} not on ${an(cls.name)}'s spell list at a level they can cast (up to level ${maxLevel}).`);
     else if (small.length > cantrips) problems.push(`${an(cls.name).replace(/^a/, "A")} of level ${plan.level} knows ${times(cantrips, "cantrip", "cantrips")}, and ${small.length} are ticked.`);
     else if (big.length > prepared) problems.push(`${an(cls.name).replace(/^a/, "A")} of level ${plan.level} has ${times(prepared, "prepared spell", "prepared spells")}, and ${big.length} are ticked.`);
+    else if (plan.spells.spellbook && spellbookProblem()) problems.push(spellbookProblem());
     else {
       // Blessed Warrior and Druidic Warrior: cantrips of another class's list, which count as theirs.
       const other = gifts.cantrips.flatMap((n) => book.spells.filter((s) => same(s.name, n) && !small.some((x) => same(x, n))));
       const names = [...small.map((n) => find(n)!), ...other, ...big.map((n) => find(n)!)].sort((x, y) => x.level - y.level || x.name.localeCompare(y.name));
       made.spells = names.map((s): SheetSpell => ({ name: s.name, per: 0, asLevel: 0 }));
       if (small.length < cantrips) open.push(`Spells: ${times(cantrips - small.length, "more cantrip", "more cantrips")}.`);
-      if (big.length < prepared) open.push(`Spells: ${times(prepared - big.length, "more spell", "more spells")} of level 1${maxLevel > 1 ? ` to ${maxLevel}` : ""}.`);
+      if (big.length < prepared) open.push(`Spells: ${times(prepared - big.length, "more spell", "more spells")} of level 1${maxLevel > 1 ? ` to ${maxLevel}` : ""}${plan.spells.spellbook ? " from the spellbook" : ""}.`);
+      if (plan.spells.spellbook) {
+        made.spellbook = inIt.map((n) => find(n)!.name);
+        const more = bookOpen(inIt.length, plan.level, evoker);
+        if (more > 0) open.unshift(`Spellbook: ${times(more, "more spell", "more spells")} of level 1${maxLevel > 1 ? ` to ${maxLevel}` : ""}.`);
+      }
     }
   }
 

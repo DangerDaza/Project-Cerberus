@@ -287,6 +287,8 @@ describe("a character made step by step", () => {
       c.expertise = ["arcana"];
       c.equipment = ["A", "B"];
       c.cantrips = ["Fire Bolt", "Light", "Mage Hand"];
+      // The spellbook of an Evoker of level 3: ten spells from the class, two of them of level 2, and two Evocation spells for free.
+      c.spellbook = ["Magic Missile", "Shield", "Mage Armor", "Detect Magic", "Sleep", "Feather Fall", "Identify", "Thunderwave", "Misty Step", "Web", "Scorching Ray", "Shatter"];
       c.spells = ["Magic Missile", "Shield", "Mage Armor", "Detect Magic", "Misty Step", "Scorching Ray"];
       c.subclass = true;
     });

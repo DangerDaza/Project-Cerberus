@@ -4104,7 +4104,8 @@ p.preset-panel-body {
   display: grid;
   gap: 8px;
 }
-.sheet-slots {
+.sheet-slots,
+.sheet-book {
   display: grid;
   gap: 6px;
 }
@@ -6499,6 +6500,15 @@ button.track-value:hover {
   margin-top: 0;
   padding: 0;
   background-color: transparent;
+}
+
+/* After a fight: what was shot in it, and the button that gathers half of it. */
+.goods-gather {
+  display: grid;
+  gap: 6px;
+}
+.goods-gather > p {
+  margin: 0;
 }
 
 /* What someone carries: a thing to a line, and a word to take it off. */

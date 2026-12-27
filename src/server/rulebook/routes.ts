@@ -23,6 +23,7 @@
 //   GET    /api/worlds/:world/people/:id/goods         what a person carries: { things: [{ name, count }], copper }
 //   PUT    /api/worlds/:world/people/:id/goods         write down everything they carry: { text }, one thing to a line
 //   POST   /api/worlds/:world/stories/:story/goods     something changes hands in a story: { personId, gains, loses }
+//   POST   /api/worlds/:world/stories/:story/goods/gather   after a fight, half of what someone shot in it comes back: { personId }
 //   POST   /api/worlds/:world/stories/:story/goods/offers/:id   whether what the narrator says changed hands did: { yes }
 //   POST   /api/worlds/:world/stories/:story/check     roll a check or a saving throw
 //   POST   /api/worlds/:world/stories/:story/check/asks/:id/skip   wave away a roll the narrator asked for
@@ -65,7 +66,7 @@ import { fightDo } from "./fight.ts";
 import { finishFight, talkInFight } from "./fightask.ts";
 import { tellInFight } from "./tell.ts";
 import { fillOpponents } from "./filling.ts";
-import { answerGoods, changeGoods, goodsOf, setGoods } from "./goods.ts";
+import { answerGoods, changeGoods, gatherShots, goodsOf, setGoods } from "./goods.ts";
 import { bringOpponents } from "./opponents.ts";
 import { takeRest } from "./rest.ts";
 import { useFeature } from "./uses.ts";
@@ -297,6 +298,14 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     changeGoods(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  hono.post(`${base}/goods/gather`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    gatherShots(w, s, await body(c), { writing: play.isWriting(w, s) });
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });

@@ -20,6 +20,7 @@ interface Answers {
   amount: string;
   share: Record<number, string>;
   choice: string;
+  other: string;
   slots: number[];
   text: string;
 }
@@ -27,6 +28,7 @@ interface Answers {
 const startOf = (a: ActionView): Answers => {
   const amount = a.asks.find((x) => x.kind === "amount");
   const choice = a.asks.find((x) => x.kind === "choice");
+  const other = a.asks.find((x) => x.kind === "other");
   const target = a.asks.find((x) => x.kind === "target");
   return {
     // Who the app already knows it is about (the one just hit) is where the form starts.
@@ -35,6 +37,7 @@ const startOf = (a: ActionView): Answers => {
     amount: amount?.kind === "amount" ? String(amount.start) : "",
     share: {},
     choice: choice?.kind === "choice" ? (choice.options[0]?.id ?? "") : "",
+    other: other?.kind === "other" ? (other.options[0]?.id ?? "") : "",
     slots: [],
     text: "",
   };
@@ -81,6 +84,7 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
         if (sum > ask.total) return `That is ${sum}, and there are ${ask.total} to give.`;
       }
       if (ask.kind === "choice" && v.choice === "") return ask.options.length === 0 ? "There is nothing to choose from now." : "Choose one.";
+      if (ask.kind === "other" && v.other === "") return ask.options.length === 0 ? "There is nothing to choose from now." : "Choose one.";
       if (ask.kind === "slots") {
         const sum = v.slots.reduce((n, x) => n + x, 0);
         if (sum < 1) return "Tick at least one spell slot.";
@@ -100,6 +104,7 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
       if (ask.kind === "amount") input.amount = number(v.amount);
       if (ask.kind === "share") input.share = Object.entries(v.share).map(([id, x]) => ({ personId: Number(id), amount: Math.max(0, number(x)) })).filter((x) => x.amount > 0);
       if (ask.kind === "choice") input.choice = v.choice;
+      if (ask.kind === "other") input.other = v.other;
       if (ask.kind === "slots") input.slots = v.slots;
       if (ask.kind === "text") input.text = v.text.trim();
     }
@@ -172,6 +177,20 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
       return (
         <Field label={ask.label} key={i}>
           <select value={v.choice} onChange={(e) => set({ choice: e.target.value })} data-use-choice>
+            {ask.options.length === 0 && <option value="">Nothing to choose from</option>}
+            {ask.options.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      );
+    }
+    if (ask.kind === "other") {
+      return (
+        <Field label={ask.label} key={i}>
+          <select value={v.other} onChange={(e) => set({ other: e.target.value })} data-use-other>
             {ask.options.length === 0 && <option value="">Nothing to choose from</option>}
             {ask.options.map((o) => (
               <option key={o.id} value={o.id}>

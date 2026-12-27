@@ -42,8 +42,10 @@ import {
   type Held,
   type SpellEffect,
   type SpellEvent,
+  type SheetSpell,
   type SpellView,
 } from "../../shared/rulebook-spells.ts";
+import { BOOK_CLASS } from "../../shared/rulebook-spellbook.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -222,6 +224,22 @@ function notInForm(entry: SpellEntry, caster: string, sheet: Sheet): string {
   return `${entry.name} has a Material component with a price or one it uses up, and Beast Spells casts no such spell in a Beast's form. Leave the form under Features first.`;
 }
 
+/**
+ * Ritual Adept (classes/wizard/wizard-class-features/level-1-ritual-adept): "You can cast any spell as a Ritual if that
+ * spell has the Ritual tag and the spell is in your spellbook. You needn't have the spell prepared, but you must read
+ * from the book to cast a spell in this way." These are the spells of the book it is for: the ones not prepared.
+ */
+function ritualsOfBook(sheet: Sheet): SpellEntry[] {
+  const casting = sheet.casting;
+  if (!casting?.spellbook || classKeyOf(sheet.character?.cls) !== BOOK_CLASS) return [];
+  const out: SpellEntry[] = [];
+  for (const name of casting.spellbook) {
+    const entry = spellNamed(name);
+    if (entry && entry.ritual && entry.level >= 1 && !casting.spells.some((s) => s.name.toLowerCase() === entry.name.toLowerCase())) out.push(entry);
+  }
+  return out;
+}
+
 export function castingView(world: WorldDb, storyId: number): CastingView[] {
   const events = spellEvents(world, storyId);
   const held = heldNow(world, storyId, events);
@@ -267,6 +285,27 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
         ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : {}),
+      });
+    }
+    for (const entry of ritualsOfBook(sheet)) {
+      spells.push({
+        name: entry.name,
+        level: entry.level,
+        meta: metaOf(entry),
+        castingTime: entry.castingTime,
+        section: entry.section,
+        concentration: entry.concentration,
+        freeFrom: concentrationFreeFrom(entry),
+        ritual: true,
+        how: "slot",
+        left: 0,
+        asLevel: 0,
+        effect: effectOf(entry),
+        ...keepsOf(entry, person.name),
+        ...shotsView(entry),
+        ...heldView(entry),
+        ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : {}),
+        bookOnly: true,
       });
     }
     spells.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
@@ -409,7 +448,13 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
 
   const wanted = typeof r.spell === "string" ? r.spell : "";
   const entry = spellNamed(wanted);
-  const known = entry ? casting.spells.find((s) => s.name.toLowerCase() === entry.name.toLowerCase()) : undefined;
+  const prepared = entry ? casting.spells.find((s) => s.name.toLowerCase() === entry.name.toLowerCase()) : undefined;
+  // Ritual Adept: a Ritual in a Wizard's spellbook needs no preparing, and is cast no other way while it is not prepared.
+  const fromBook = !!entry && !prepared && ritualsOfBook(sheet).some((e) => e.name === entry.name);
+  if (fromBook && r.again !== true && (r.ritual !== true || r.points === true || r.free === true)) {
+    throw new UserError(`${entry.name} is in ${caster.name}'s spellbook and not prepared. Ritual Adept casts it as a Ritual, straight from the book; any other way it has to be prepared first.`, 409);
+  }
+  const known: SheetSpell | undefined = prepared ?? (fromBook ? { name: entry.name, per: 0, asLevel: 0 } : undefined);
   if (!entry || !known) throw new UserError(`${caster.name} does not have that spell. Their spells are on their sheet, which opens from their own page under People.`);
   const notThis = r.again === true || !isOn(world, storyId, caster.id, "wild-shape") ? "" : notInForm(entry, caster.name, sheet);
   if (notThis) throw new UserError(notThis, 409);
