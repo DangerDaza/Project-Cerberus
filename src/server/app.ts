@@ -523,7 +523,7 @@ export function createApp(deps: AppDeps): Hono {
 
   // the rule book: reading it, and playing by it in a world that has it switched on. Kept in its own file.
 
-  addRulebookRoutes(hono, { worlds, play });
+  addRulebookRoutes(hono, { app: appDb, worlds, play });
 
   hono.get("/api/state", (c) => c.json(state()));
 

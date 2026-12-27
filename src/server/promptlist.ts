@@ -16,6 +16,7 @@ import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
 import { NEWCOMER_RULES } from "./newcomers/newcomers.ts";
 import { PICTURE_RULES, PORTRAIT_RULES } from "./pictures/describe.ts";
+import { FOUGHT_RULES, TALK_RULES } from "./rulebook/fightwords.ts";
 import { SEED_RULES } from "./seeds/seeds.ts";
 import { STOCK_RULES } from "./fresh/stock.ts";
 import { TRACKER_RULES } from "./rules/tracker-reader.ts";
@@ -153,6 +154,20 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How the app writes three things your character could do, when you ask for ideas. Off until switched on in Settings.",
     leansOn: "The answer must be one JSON object with a list called moves, each a line of text or an object with the line under move. Anything else is read as no ideas.",
     theDefault: SUGGEST_RULES,
+  },
+  {
+    id: "fightTalk",
+    name: "The rules for talk in a fight",
+    about: "What the people fighting beside you call back when you say something to them. Only in a world played the Full way.",
+    leansOn: `${JSON_SHAPE} An enemy named under target is whom that person goes for from then on, when the app plays their turn.`,
+    theDefault: TALK_RULES,
+  },
+  {
+    id: "fightTold",
+    name: "The rules for telling a fight in short",
+    about: "How a finished fight becomes the few sentences that stand for it in the story. Only in a world played the Full way.",
+    leansOn: "The answer goes into the story as it is written, and the narrator is given it in place of every roll. What it leaves out is forgotten.",
+    theDefault: FOUGHT_RULES,
   },
   {
     id: "word",

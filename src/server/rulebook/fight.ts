@@ -10,6 +10,7 @@ import { attacksOf, conditionsFor, type AttackRoll, type DamagePart } from "../.
 import {
   FIGHTERS_MOST,
   SIDES,
+  applyFight,
   fightBlock,
   fightLine,
   fightOf,
@@ -19,12 +20,16 @@ import {
   planInitiative,
   throwInitiative,
   sidesTaken,
+  talkLine,
   type FightEvent,
   type FightState,
+  type FightTalk,
   type Fighter,
   type FighterInput,
   type NoTurn,
   type Side,
+  OUTCOMES,
+  type Outcome,
 } from "../../shared/rulebook-fight.ts";
 import { applyEvent, canAct, deathSaveTotal, eventLine, vitalsOf, type Stood } from "../../shared/rulebook-full.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
@@ -39,6 +44,8 @@ import { castingOf, effectDice, pickSlot } from "../../shared/rulebook-spells.ts
 import { castSpell, castingView } from "./cast.ts";
 import { spellEvents } from "./hold.ts";
 import { spellNamed } from "./library.ts";
+// callfight.ts reads this file as well. Neither calls the other while it is being loaded.
+import { openFightCall } from "./callfight.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
@@ -57,7 +64,7 @@ export function fightEvents(world: WorldDb, storyId: number): FightEvent[] {
 }
 
 /** The side each person of the world was last on in any fight, for the panel that begins the next one. */
-function sidesBefore(world: WorldDb): Record<number, Side> {
+export function sidesBefore(world: WorldDb): Record<number, Side> {
   const events: FightEvent[] = [];
   for (const m of world.db.all<{ data: string | null }>("SELECT data FROM messages WHERE kind = 'dice' AND undone_at IS NULL AND instr(data, '\"fight\"') > 0 ORDER BY id")) {
     const fight = parseJson<DiceRoll>(m.data)?.fight;
@@ -171,6 +178,19 @@ function lastStruckBy(world: WorldDb, storyId: number, personId: number): number
   return last;
 }
 
+/** Whom someone agreed to go for when the player told them to, since the fight began. The newest word counts. */
+function toldToStrike(world: WorldDb, storyId: number, personId: number): number | null {
+  let told: number | null = null;
+  for (const m of world.listMessages(storyId)) {
+    if (m.kind !== "dice") continue;
+    const roll = parseJson<DiceRoll>(m.data);
+    if (roll?.fight?.type === "start") told = null;
+    const answer = roll?.talk?.answers.find((a) => a.personId === personId && a.targetId !== undefined);
+    if (answer) told = answer.targetId ?? null;
+  }
+  return told;
+}
+
 /** The middle of what some dice come to. */
 const average = (parts: readonly DamagePart[]): number => parts.reduce((sum, p) => sum + (p.count * (p.sides + 1)) / 2 + p.plus, 0);
 /** How often a blow is taken to land when two of them are weighed. The same guess for all, so only which is stronger counts. */
@@ -226,8 +246,8 @@ const strongest = (list: readonly Castable[]): Castable | undefined => list.redu
  *
  * - Someone on their side is dying and they have a healing spell to cast:
  *   they cast the cheapest at the first of them.
- * - Otherwise they go for whoever on the other side struck at them last, or
- *   else the first of that side still standing: with the first attack on
+ * - Otherwise they go for whoever they agreed to when the player told them
+ *   to, or whoever on the other side struck at them last, or else the first of that side still standing: with the first attack on
  *   their sheet, as many times as their class attacks in a turn, or with a
  *   spell when one of theirs would do more. What costs nothing comes first;
  *   a spell slot is spent only when that would not be expected to bring the
@@ -250,7 +270,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     if (falling && heals[0] && cast(heals[0], falling.personId)) return "";
 
     const struckBy = lastStruckBy(world, storyId, id);
-    const target = pickTarget(state, id, up, struckBy);
+    const told = toldToStrike(world, storyId, id);
+    const target = pickTarget(state, id, up, struckBy, told);
     if (!target) return `${me!.name} has nobody left standing to attack.`;
     const sheet = sheetOf(world, id);
     const attack = attacksOf(sheet)[0]!;
@@ -265,7 +286,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
 
     for (let n = 0; n < times; n++) {
       // Whoever is down is left alone: the next blow goes to the next of them.
-      const at = n === 0 ? target : pickTarget(state, id, up, struckBy);
+      const at = n === 0 ? target : pickTarget(state, id, up, struckBy, told);
       if (!at) break;
       try {
         attackWith(world, storyId, { personId: id, targetId: at.personId, attack: attack.name, how: attack.reach === "ranged" ? "ranged" : "melee" }, opts);
@@ -295,7 +316,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
  * a turn, let someone join or leave, end it. Each goes into the story as a
  * dice line, belongs to the next reply, and comes off with Undo.
  */
-export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): void {
+export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; /** The narrator's call this begins, when it is one. */ called?: { id: number; why: string } }): void {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
   requireFull(world);
@@ -314,11 +335,13 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
     const fighters = orderFighters(list.map((f) => rollInitiative(world, storyId, f)));
     const first = nextUp(fighters, -1, 1, noTurnIn(world, storyId));
     if (!first) throw new UserError("Nobody named for the fight can take a turn.", 409);
-    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped }, first.turn);
+    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(opts.called ? { called: opts.called.id, why: opts.called.why } : {}) }, first.turn);
     return;
   }
 
   if (!state) throw new UserError("No fight is on in this story.", 409);
+  // Two screens may each ask for the same turn. The second finds it passed, and nobody loses theirs.
+  if ((r.do === "next" || r.do === "play") && r.personId !== undefined && r.personId !== state.turn) throw new UserError("That turn has passed already.", 409);
   switch (r.do) {
     case "next":
       passTurn(world, storyId, scene.id, state, "");
@@ -374,10 +397,90 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
   }
 }
 
+// ---- what is said in it, and how it ended ---------------------------------------------
+
+/** The dice lines of the fight that is on, oldest first: its beginning and everything since. */
+export function fightSoFar(world: WorldDb, storyId: number): { text: string; roll: DiceRoll }[] {
+  let lines: { text: string; roll: DiceRoll }[] = [];
+  for (const m of world.listMessages(storyId)) {
+    if (m.kind === "scene") lines = [];
+    if (m.kind !== "dice") continue;
+    const roll = parseJson<DiceRoll>(m.data);
+    if (!roll) continue;
+    if (roll.fight?.type === "start") lines = [];
+    lines.push({ text: m.text, roll });
+  }
+  return lines;
+}
+
+/** Puts what was said in a fight into the story. */
+export function writeTalk(world: WorldDb, storyId: number, talk: FightTalk): void {
+  const scene = world.currentScene(storyId);
+  if (!scene) return;
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, talk };
+  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: talkLine(talk), data: roll });
+}
+
+/** Ends the fight with how it came out and the short telling that stands for it from now on. */
+export function writeEnd(world: WorldDb, storyId: number, outcome: Outcome, summary: string): void {
+  const scene = world.currentScene(storyId);
+  if (!scene) return;
+  write(world, storyId, scene.id, { type: "end", outcome, summary }, null);
+}
+
+export const outcomeOf = (raw: unknown): Outcome | undefined => OUTCOMES.find((o) => o.id === raw)?.id;
+
+/**
+ * How many of the newest lines "Take it back" takes off: up to and with the
+ * last thing the player did or decided. What the enemies did after it goes
+ * with it, because the app would only play it again. 0 when the player has
+ * done nothing yet, and the beginning of the fight is never taken off so.
+ */
+export function linesToTakeBack(world: WorldDb, storyId: number): number {
+  const pending = world.pendingEvents(storyId);
+  const from = pending.findLastIndex((m) => m.kind === "dice" && parseJson<DiceRoll>(m.data)?.fight?.type === "start");
+  // A fight that was already on before the latest reply has its beginning further back.
+  let state = from < 0 ? fightBefore(world, storyId, pending[0]?.id ?? 0) : null;
+  let last = -1;
+  pending.forEach((m, i) => {
+    if (i < from || m.kind !== "dice") return;
+    const roll = parseJson<DiceRoll>(m.data);
+    const turn = state?.fighters.find((f) => f.personId === state!.turn);
+    if (roll?.fight?.type !== "start" && (roll?.talk || turn?.side === "with")) last = i;
+    if (roll?.fight) state = applyFight(state, roll.fight);
+  });
+  return last < 0 ? 0 : pending.length - last;
+}
+
+/** The fight as it stood before one line of the story. */
+function fightBefore(world: WorldDb, storyId: number, messageId: number): FightState | null {
+  let state: FightState | null = null;
+  for (const m of world.listMessages(storyId)) {
+    if (m.id >= messageId) break;
+    if (m.kind === "scene") state = null;
+    const fight = m.kind === "dice" ? parseJson<DiceRoll>(m.data)?.fight : undefined;
+    if (fight) state = applyFight(state, fight);
+  }
+  return state;
+}
+
 // ---- what the narrator is told -------------------------------------------------------
 
 /** The standing passage on fights. */
-const FIGHT = `A fight
+const FIGHT = `Starting a fight
+You decide when it comes to blows. When someone in the scene attacks, or is about to, and the player's character is in it, end your reply with one line of exactly this form, on its own:
+<fight against="Goblin Warrior x3, Sable (Spy)" beside="Nettle" surprised="Nettle">an ambush at the ford</fight>
+- against: everyone who fights the player's character. Someone the story has named goes by their name. Others go by what they are, with how many.
+- After a name, in round brackets, you may give the creature of the D&D rule book whose numbers fit: Bandit, Guard, Tough, Spy, Scout, Cultist, Wolf, Goblin Warrior. Choose what this group could meet and live through, unless the story has made it plain that they are facing worse.
+- beside: who fights on the player's side. surprised: who is caught unawares. Leave out either when it is nobody.
+- Between the marks: what it is, in under eight words.
+Write up to the moment before the first blow lands and stop there. Never write the blow, or what comes of it: the player goes to the fight, and the app rolls every turn of it.
+Only a real fight gets the line. A threat, a shove or a drawn knife that somebody could still talk down does not. Neither does a fight the player's character only watches. Never write the line while a fight is on, and never beside a request for a roll.
+
+After a fight
+A line marked <fought> tells in short how a fight went that was played out since. It is what happened, all of it, and it is over. Carry on from the moment it ends. Do not tell the fight again, undo any of it, or add a blow to it.
+
+A fight
 When a fight is on, a block named <fight> before your reply gives the round, the order people act in and whose turn it is. A round is about six seconds, and everyone in the fight has one turn in it. The dice lines since your last reply say what each turn came to.
 - Write those turns, in the order their lines stand, and nothing past them. Whoever's turn it is now has not acted yet: do not write their move for them.
 - Nobody acts out of turn, and nobody acts twice in a round.
@@ -400,5 +503,5 @@ export function bookPartFight(world: WorldDb): string {
 export function playViewFight(world: WorldDb, storyId: number): RulebookPlay | null {
   const view = playViewFull(world, storyId);
   if (!view || view.mode !== "full") return view;
-  return { ...view, fight: fightNow(world, storyId), sides: sidesBefore(world) };
+  return { ...view, fight: fightNow(world, storyId), fightCall: openFightCall(world, storyId), sides: sidesBefore(world) };
 }

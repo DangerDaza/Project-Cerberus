@@ -381,7 +381,7 @@ export type { SceneEventData, CastEventData } from "./events.ts";
 import type { ScenePictures } from "./pictures.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
-import type { FightEvent } from "./rulebook-fight.ts";
+import type { FightEvent, FightTalk } from "./rulebook-fight.ts";
 import type { RestRoll } from "./rulebook-rest.ts";
 import type { GoodsChange } from "./rulebook-goods.ts";
 import type { UseRoll } from "./rulebook-classes.ts";
@@ -496,6 +496,8 @@ export interface DiceRoll {
   use?: UseRoll;
   /** Set when someone came to have something or gave it up, by the player's own word. What they carry is read back from these. */
   goods?: GoodsChange;
+  /** Set when this is something said in the middle of a fight. No die was thrown. */
+  talk?: FightTalk;
 }
 
 export interface StoryMessage {

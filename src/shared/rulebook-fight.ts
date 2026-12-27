@@ -165,7 +165,16 @@ export interface Skipped {
 /** One thing that happened in a fight, kept with the dice line that says it. */
 export type FightEvent =
   /** It begins: everyone has rolled, and the first turn is `turn`'s. */
-  | { type: "start"; fighters: Fighter[]; turn: number; skipped: Skipped[] }
+  | {
+      type: "start";
+      fighters: Fighter[];
+      turn: number;
+      skipped: Skipped[];
+      /** Set when the narrator called it: the number of the call it answers. */
+      called?: number;
+      /** What the narrator said it is: "an ambush at the ford". */
+      why?: string;
+    }
   /** The turn passes to `turn`. `fresh` when that began a new round. `note` says why the one before did nothing, when the app played them. */
   | { type: "turn"; turn: number; who: string; round: number; fresh: boolean; skipped: Skipped[]; note: string }
   /** Someone joins a fight that is on, with their own roll. */
@@ -174,7 +183,37 @@ export type FightEvent =
   | { type: "leave"; personId: number; who: string; turn: number; round: number; fresh: boolean; next: string; skipped: Skipped[]; over: boolean }
   /** Someone in it is on the other side from now on: they were set down wrong, or they turned. */
   | { type: "side"; personId: number; who: string; side: Side }
-  | { type: "end" };
+  /** It is over. `summary` stands for the whole fight from then on: the narrator is given it in place of every line since the start. */
+  | { type: "end"; outcome?: Outcome; summary?: string };
+
+/** How a fight came out, seen from the player's side. */
+export type Outcome = "won" | "lost" | "fled" | "talked" | "stopped";
+
+export const OUTCOMES: readonly { id: Outcome; label: string }[] = [
+  { id: "won", label: "We won" },
+  { id: "lost", label: "We lost" },
+  { id: "fled", label: "We got away" },
+  { id: "talked", label: "We talked it down" },
+  { id: "stopped", label: "It just stopped" },
+];
+
+/** Something said in the middle of a fight: the player's one line, and what those beside them answered. */
+export interface FightTalk {
+  who: string;
+  you: string;
+  answers: FightAnswer[];
+}
+
+export interface FightAnswer {
+  personId: number;
+  who: string;
+  says: string;
+  /** Whom they will go for from now on, because they were told to and agreed. */
+  targetId?: number;
+}
+
+/** The most letters one line of the player's may have in a fight. */
+export const TALK_MOST = 160;
 
 /** A fight as it stands. */
 export interface FightState {
@@ -268,17 +307,18 @@ export function nextUp(
 }
 
 /**
- * Whom someone the app plays goes for: whoever on the other side struck at
+ * Whom someone the app plays goes for: whoever they agreed to go for when the
+ * player told them to (`told`), else whoever on the other side struck at
  * them last, if that one is still standing, and otherwise the first of the
  * other side in the order who is. Undefined when nobody on the other side
  * stands. A simple rule on purpose: it is the same every time and can be
  * said in a sentence, and the player can always make the attack themselves.
  */
-export function pickTarget(state: FightState, personId: number, standing: (personId: number) => boolean, lastStruckBy: number | null): Fighter | undefined {
+export function pickTarget(state: FightState, personId: number, standing: (personId: number) => boolean, lastStruckBy: number | null, told: number | null = null): Fighter | undefined {
   const me = state.fighters.find((f) => f.personId === personId);
   if (!me) return undefined;
   const others = state.fighters.filter((f) => f.side !== me.side && standing(f.personId));
-  return others.find((f) => f.personId === lastStruckBy) ?? others[0];
+  return others.find((f) => f.personId === told) ?? others.find((f) => f.personId === lastStruckBy) ?? others[0];
 }
 
 // ---- in words ------------------------------------------------------------------------------
@@ -316,7 +356,7 @@ export function fightLine(e: FightEvent): string {
     case "side":
       return e.side === "with" ? `${e.who} fights beside the player's character from here on.` : `${e.who} fights against the player's character from here on.`;
     case "end":
-      return "The fight is over.";
+      return e.summary?.trim() || "The fight is over.";
   }
 }
 
@@ -370,12 +410,55 @@ export interface FighterInput {
 
 export type FightRequest =
   | { do: "start"; fighters: FighterInput[] }
-  /** The turn passes to the next in the order. */
-  | { do: "next" }
+  /** The turn passes to the next in the order. `personId`, here and in "play", is whose turn the screen takes it to be: refused when it has moved on since. */
+  | { do: "next"; personId?: number }
   /** The app plays the turn of whoever has it (never the player's own character), then passes it on. */
-  | { do: "play" }
+  | { do: "play"; personId?: number }
   | { do: "join"; fighter: FighterInput }
   | { do: "leave"; personId: number }
   /** Someone in the fight is on the other side from now on. */
   | { do: "side"; personId: number; side: Side }
   | { do: "end" };
+
+// ---- a fight that has been told in short ---------------------------------------------------
+
+/** One line of a story, as far as folding a fight needs it. */
+export interface FightLineOf {
+  /** A new scene begins here. */
+  scene: boolean;
+  /** Null for anything but a dice line. */
+  dice: { fight?: FightEvent } | null;
+}
+
+/**
+ * The fights in a story that ended with a summary. From then on the summary
+ * stands for the fight: `hidden` holds every dice line it stands for, and
+ * `blows` the same lines by the line the summary is on, for whoever wants to
+ * read them. A fight that is still on, or that ended without one, hides nothing.
+ */
+export function foldFights<T>(lines: readonly T[], read: (line: T) => FightLineOf): { hidden: Set<T>; blows: Map<T, T[]> } {
+  const hidden = new Set<T>();
+  const blows = new Map<T, T[]>();
+  let open: T[] | null = null;
+  for (const line of lines) {
+    const { scene, dice } = read(line);
+    if (scene) open = null;
+    const fight = dice?.fight;
+    if (fight?.type === "start") open = [];
+    if (!dice || !open) continue;
+    if (fight?.type === "end") {
+      if (fight.summary) {
+        for (const l of open) hidden.add(l);
+        blows.set(line, open);
+      }
+      open = null;
+      continue;
+    }
+    open.push(line);
+    if (fight?.type === "leave" && fight.over) open = null;
+  }
+  return { hidden, blows };
+}
+
+/** What was said in a fight, as one line of the story. */
+export const talkLine = (t: FightTalk): string => [`${t.who}: "${t.you}"`, ...t.answers.map((a) => `${a.who}: "${a.says}"`)].join(" ");

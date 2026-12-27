@@ -8,6 +8,7 @@
 // matter), which notes apps read as the file's properties.
 
 import { drawnLabel, parseBlocks, type Block } from "./blocks.ts";
+import { foldFights } from "./rulebook-fight.ts";
 import { formatStoryTime } from "./time.ts";
 import type { DiceRoll, PlayState, SceneInput, StoryMessage } from "./types.ts";
 
@@ -153,7 +154,10 @@ export function storyAsMarkdown(state: StoryForFile, opts: StoryFileOptions = {}
   const parts: string[] = [top.join("\n"), `# ${plainMarkdown(title)}`, intro];
 
   let seq = 0;
+  // A fight that was told in short is saved as it was told, without its rolls.
+  const { hidden } = foldFights(state.messages, (m) => ({ scene: m.kind === "scene", dice: m.dice }));
   for (const m of state.messages) {
+    if (hidden.has(m)) continue;
     if (m.role === "event") {
       if (m.kind === "scene") {
         seq += 1;

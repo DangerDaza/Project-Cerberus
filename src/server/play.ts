@@ -70,6 +70,9 @@ import { hurtLines } from "./rulebook/full.ts";
 import { spellLines } from "./rulebook/cast.ts";
 import { bookPartUses, playViewUses } from "./rulebook/uses.ts";
 import { fightLines } from "./rulebook/fight.ts";
+import { linesToTakeBack } from "./rulebook/fight.ts";
+import { openFightCall, startCalledFight, takeFight } from "./rulebook/callfight.ts";
+import { srd } from "./rulebook/library.ts";
 import { bookPartGoods, goodsLines, takeGoods, withGoods } from "./rulebook/goods.ts";
 import { sheetLines } from "./rulebook/told.ts";
 import { takeAsk } from "./rulebook/light.ts";
@@ -790,6 +793,7 @@ export class Play {
         // In a world played by the rule book, what the narrator says changed hands and a roll it asked for come out of its words here.
         const reply = { turnId: turn.id, messageId: message.id, variantId: variant.id, status: f.status };
         live.text = takeGoods(world, storyId, { ...reply, text: live.text });
+        live.text = takeFight(world, storyId, { ...reply, text: live.text });
         live.text = takeAsk(world, storyId, { ...reply, text: live.text });
         world.finishVariant(variant.id, {
           text: live.text,
@@ -818,6 +822,8 @@ export class Play {
             if (kept.length > 0) this.tell(world, storyId, { type: "notes" });
           });
       }
+      // It came to blows: the fight is set up at once, so that the screen has it when it hears the reply is over.
+      if (f.status === "done" && world.getMessage(message.id)?.active_variant_id === variant.id) this.beginCalled(world, storyId);
       if (f.status === "done") this.freshAfter(world, storyId, live.text);
       // A picture of it, when pictures are set to be drawn by themselves and enough replies have gone by.
       if (f.status === "done" && world.getMessage(message.id)?.active_variant_id === variant.id) this.studio.afterReply(world, storyId, message.id);
@@ -870,6 +876,56 @@ export class Play {
         }
       }
     })();
+  }
+
+  /**
+   * Begins the fight the newest reply called, if it called one. When it cannot
+   * be begun (nobody it names can fight), the call goes on waiting and the
+   * story page says so.
+   */
+  private beginCalled(world: WorldDb, storyId: number): void {
+    const call = openFightCall(world, storyId);
+    if (!call) return;
+    try {
+      this.startCalled(world, storyId, call.id);
+    } catch (err) {
+      if (!(err instanceof UserError)) console.error("A fight the narrator called could not be begun.", err);
+    }
+  }
+
+  startCalled(world: WorldDb, storyId: number, callId: number): void {
+    startCalledFight(world, storyId, callId, { writing: this.isWriting(world, storyId) }, { book: srd(), setCast: (input) => this.setCast(world, storyId, input) });
+  }
+
+  /**
+   * A reply is about to be written again, or left for another version of it. A
+   * fight it called that has only just been set up goes with it. One in which
+   * something has happened is part of the story, and then the reply stands.
+   */
+  private leaveCalledFight(world: WorldDb, storyId: number): void {
+    const pending = world.pendingEvents(storyId);
+    const at = pending.findLastIndex((m) => {
+      const fight = m.kind === "dice" ? parseJson<DiceRoll>(m.data)?.fight : undefined;
+      return fight?.type === "start" && fight.called !== undefined;
+    });
+    if (at < 0) return;
+    if (at < pending.length - 1) throw new UserError("The fight this reply began has been played. Take it back with Undo first, or go on from here.", 409);
+    const started = parseJson<DiceRoll>(pending[at]!.data)?.fight;
+    const inIt = new Set(started?.type === "start" ? started.fighters.map((f) => f.personId) : []);
+    for (const m of pending.slice(0, at + 1).reverse()) {
+      const came = m.kind === "cast" ? parseJson<CastEventData>(m.data) : null;
+      if (m.id !== pending[at]!.id && !(came?.present && inIt.has(came.personId))) break;
+      this.takeOff(world, storyId);
+    }
+  }
+
+  /** "Take it back" in a fight: the player's last move, and whatever the enemies did after it. */
+  takeBackInFight(world: WorldDb, storyId: number): void {
+    this.requireStory(world, storyId);
+    this.requireIdle(world, storyId);
+    const count = linesToTakeBack(world, storyId);
+    if (count === 0) throw new UserError("You have done nothing in this fight yet that could be taken back.", 409);
+    for (let i = 0; i < count; i++) this.undo(world, storyId);
   }
 
   private turnHasPlayerText(world: WorldDb, turnId: number): boolean {
@@ -1058,7 +1114,10 @@ export class Play {
     const turn = message?.turn_id ? world.getTurn(message.turn_id) : undefined;
     if (!message || !turn) throw new UserError("There is no reply to write another version of yet.");
     this.requireSameScene(world, storyId, message);
-    world.db.transaction(() => this.startReply(world, storyId, message, turn));
+    world.db.transaction(() => {
+      this.leaveCalledFight(world, storyId);
+      this.startReply(world, storyId, message, turn);
+    });
   }
 
   chooseVariant(world: WorldDb, storyId: number, messageId: number, index: number): void {
@@ -1071,6 +1130,7 @@ export class Play {
     const variant = world.listVariants(messageId)[index];
     if (!variant) throw new UserError("That version doesn't exist.", 404);
     world.db.transaction(() => {
+      this.leaveCalledFight(world, storyId);
       if (last.turn_id !== null) this.revertAutoCast(world, last.turn_id);
       world.activateVariant(messageId, variant.id);
       if (last.turn_id !== null) this.applyAutoCast(world, storyId, last.turn_id, variant.text);
