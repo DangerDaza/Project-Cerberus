@@ -1148,13 +1148,13 @@ What people carry, fights with company, and ending a scene (R45, R46):
     first weapons on it, as many kinds as the level gives.
 142. Someone Topple laid down gets up as their own turn begins, for half their
     Speed.
-143. Retaliation can still be pressed once the Barbarian's own turn has begun,
+149. Retaliation can still be pressed once the Barbarian's own turn has begun,
     until they do anything else, because the enemies' turns pass quickly. It
     costs nothing of the new turn. Only a melee attack is taken to come from
     within 5 feet, and the answer is the first melee attack on their sheet.
-144. Three-quarters cover is what lets someone hide. Darkness and fog count
+150. Three-quarters cover is what lets someone hide. Darkness and fog count
     only when the narrator gives them as that.
-145. These uses are for a fight. Outside one a check is rolled as any other.
+151. These uses are for a fight. Outside one a check is rolled as any other.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -2547,7 +2547,7 @@ the player. Now they happen (`src/shared/rulebook-mastery.ts`, `attackWith`):
 
 This replaces what pick 82 left to the player.
 
-## R55. What a class makes of its turn
+## R56. What a class makes of its turn
 
 The features that change what a turn holds, played by the app and no longer a
 note on the sheet. Those that are pressed are under "Features", and what the
