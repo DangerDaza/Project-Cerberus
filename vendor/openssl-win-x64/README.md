@@ -7,5 +7,5 @@ with them. Nothing else uses them, and other systems never touch them.
 
 OpenSSL is under the Apache License 2.0, in `LICENSE.txt`.
 
-To move to a newer version: change the tag and the commit in that workflow,
-run it, and put the three files it hands out here.
+To move to a newer version, change the tag and the commit in that workflow. It
+puts what it makes here by itself.

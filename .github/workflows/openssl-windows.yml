@@ -1,8 +1,8 @@
 # Makes the two OpenSSL libraries in vendor/openssl-win-x64, from OpenSSL's own
 # source, on a Windows machine of GitHub's. The database's Windows file needs
-# them and Windows does not come with them. What is made here is downloaded
-# from the run and put in that folder by hand, so this is only needed when
-# OpenSSL has a newer version worth having.
+# them and Windows does not come with them. It puts what it made in that folder
+# on the branch it ran for, so this is only needed when OpenSSL has a newer
+# version worth having: change the tag and the commit below.
 
 name: OpenSSL for Windows
 
@@ -14,8 +14,9 @@ on:
     paths:
       - ".github/workflows/openssl-windows.yml"
 
+# To put the libraries on the branch, and nothing else.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -26,6 +27,7 @@ jobs:
       # What that name stood for on 2026-12-27. Anything else is not built.
       OPENSSL_COMMIT: 938b2b47eb2a7c2d12fd0f23aa14b560249883ca
     steps:
+      - uses: actions/checkout@v7
       - name: The source
         shell: pwsh
         run: |
@@ -43,10 +45,13 @@ jobs:
       - name: What came out
         shell: pwsh
         run: |
-          New-Item -ItemType Directory out | Out-Null
-          Copy-Item ossl\libssl-3-x64.dll, ossl\libcrypto-3-x64.dll, ossl\LICENSE.txt out
-          Get-FileHash out\* -Algorithm SHA256 | Format-List
-      - uses: actions/upload-artifact@v4
-        with:
-          name: openssl-win-x64
-          path: out
+          $to = "vendor\openssl-win-x64"
+          Copy-Item ossl\libssl-3-x64.dll, ossl\libcrypto-3-x64.dll, ossl\LICENSE.txt $to
+          Get-FileHash $to\*.dll -Algorithm SHA256 | Format-List
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $to
+          git commit -m "OpenSSL's libraries for Windows, made from $env:OPENSSL_TAG by run $env:GITHUB_RUN_ID"
+          git pull --rebase
+          git push
+          if ($LASTEXITCODE -ne 0) { throw "They could not be put on the branch." }
