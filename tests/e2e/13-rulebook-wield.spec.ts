@@ -93,7 +93,7 @@ test("the Attack panel says what a weapon asks before the roll, and a shot takes
   await under(page, "Belongings").click();
   const panel = page.getByRole("form", { name: "Belongings" });
   await expect(panel.locator('[data-thing="Arrows"]')).toContainText("2 Arrows");
-  await panel.getByRole("button", { name: "Close" }).click();
+  await closeOver(page);
 
   // With a Shield on, nothing is used with two hands: the panel says so, and nothing can be rolled.
   await json(
@@ -134,7 +134,7 @@ test("the last arrow gone, the bow is refused before the roll, and after a fight
   await expect(gather).toHaveCount(0);
   await expect(panel.locator('[data-thing="Arrows"]')).toContainText("2 Arrows");
   await expect(bookLines(page).last()).toContainText("Sam Calloway spends a minute gathering what was shot in the fight: of 5 Arrows, 2 Arrows can be used again. The rest is lost.");
-  await panel.getByRole("button", { name: "Close" }).click();
+  await closeOver(page);
 
   // The bow shoots again.
   await expect((await openAttack(page)).locator("[data-attack-plan]")).toContainText("It takes one arrow: they have 2.");

@@ -94,7 +94,8 @@ test("on a phone a Druid calls a Wild Companion from under Features, and nothing
   await expect(page.locator('[data-action="wild-companion-slot"]')).toContainText("Wild Companion, for a spell slot");
   await companion.locator("[data-use-choice]").selectOption({ label: "Cat" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await companion.locator("[data-use-go]").tap();
+  // Over the story the button that uses it is at the foot of the screen, and the screen is gone once it is pressed.
+  await page.getByRole("group", { name: "Class features" }).locator("[data-use-go]").tap();
   await expect(page.getByText("A spirit answers Sam Calloway and takes the form of a cat: Sam Calloway's familiar.").first()).toBeVisible();
   expect(await inScene(request, at)).toContain(FAMILIAR);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

@@ -389,7 +389,7 @@ test.describe("on a small touch screen", () => {
     const xp = page.getByRole("form", { name: "Experience" });
     await expect(xp.locator("[data-experience-ready]")).toContainText("Enough for level 4.");
     const inPlay = await measure(xp);
-    expect(inPlay.pressed).toBeGreaterThanOrEqual(5);
+    expect(inPlay.pressed).toBeGreaterThanOrEqual(4);
     expect(inPlay.short).toEqual([]);
     expect(inPlay.over).toEqual([]);
     expect(inPlay.wide).toBeLessThanOrEqual(0);

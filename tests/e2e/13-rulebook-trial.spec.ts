@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openRoll, openSheet, openStory } from "./helpers.ts";
+import { closeOver, finished, json, openRoll, openSheet, openStory } from "./helpers.ts";
 
 // The rule book: what playing the classes by hand found wanting.
 //
@@ -246,7 +246,7 @@ test("under Features a name to press is underlined and what only counts is not, 
   const line = (part: Locator): Promise<string> => part.evaluate((el) => getComputedStyle(el).textDecorationLine);
   expect(await line(uses.locator('[data-action="second-wind"] .use-name > span').first())).toBe("underline");
   expect(await line(uses.locator('[data-counted="second-wind"] > span').first())).toBe("none");
-  await uses.getByRole("button", { name: "Close" }).click();
+  await closeOver(page);
 
   // The Check panel sends you to the People page for a sheet, where sheets are now.
   await openRoll(page);

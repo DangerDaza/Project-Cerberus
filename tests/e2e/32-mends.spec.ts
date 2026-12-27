@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory, say } from "./helpers.ts";
+import { closeOver, composer, finished, json, openStory, say } from "./helpers.ts";
 
 // What people carry, who stands with whom in a fight, ending a scene from the
 // story screen, and a new world that says what it is missing.
@@ -28,10 +28,12 @@ test("belongings are written down, change in the story, and are asked about when
   await expect(panel.locator("[data-goods-coins]")).toHaveText("Sam Calloway has 10 GP.");
   await panel.getByLabel(/What changes hands/).fill("3 GP");
   await panel.getByRole("button", { name: "They give or use it" }).click();
+  await expect(panel).toHaveCount(0);
+  await under(page, "Belongings").click();
   await expect(panel.locator("[data-goods-coins]")).toHaveText("Sam Calloway has 7 GP.");
   await panel.locator('[data-thing="torches"]').getByRole("button").click();
   await expect(panel.locator('[data-thing="torches"]')).not.toContainText("2");
-  await panel.getByRole("button", { name: "Close" }).click();
+  await closeOver(page);
 
   await say(page, "This changes hands: Sam Calloway gets a silver key.");
   await finished(page);
