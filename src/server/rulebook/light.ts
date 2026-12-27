@@ -70,6 +70,7 @@ import { countsAt, listConditions } from "../rules/conditions.ts";
 import { spellNamed } from "./library.ts";
 import { ownSpecies } from "./species.ts";
 import { linked } from "../rules/happenings.ts";
+import { beginRoll, d20Of, noTape, writeRoll } from "./dice.ts";
 
 const MODE_KEY = "rulebook";
 const ASKS_KEY = "rulebook_asks";
@@ -407,6 +408,8 @@ export function rollCheck(
     raging?: (personId: number) => boolean;
     /** Whether a Goliath's Large Form is on, which only a world played the Full way knows. */
     large?: (personId: number) => boolean;
+    /** Something else is done at once by what comes of it, so its die is not thrown again. */
+    settles?: boolean;
   },
 ): DiceRoll {
   const story = world.getStory(storyId);
@@ -434,8 +437,10 @@ export function rollCheck(
   const sheet = sheetOf(world, person.id);
   const names = countedConditions(world, storyId, person.id).map((c) => c.name);
   const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false });
+  if (opts.settles) noTape();
+  else beginRoll("check", raw);
   // The app rolls, never the AI and never the browser.
-  const thrown = throwCheck(plan, input.dc, () => bookDice.d20());
+  const thrown = throwCheck(plan, input.dc, () => d20Of(person.id));
   const check: CheckRoll = {
     personId: person.id,
     who: person.name,
@@ -462,7 +467,7 @@ export function rollCheck(
     total: thrown.total,
     check,
   };
-  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: checkLine(roll), data: roll });
+  writeRoll(world, { storyId, sceneId: scene.id, text: checkLine(roll), data: roll });
   return roll;
 }
 

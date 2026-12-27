@@ -146,7 +146,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     if (read.roll) {
       const r = read.roll;
       try {
-        const roll = rollCheckNow(world, storyId, { personId: r.who, kind: r.kind, ability: r.ability, skill: r.skill, dc: r.dc, label: r.why }, { writing: false });
+        const roll = rollCheckNow(world, storyId, { personId: r.who, kind: r.kind, ability: r.ability, skill: r.skill, dc: r.dc, label: r.why }, { writing: false, settles: true });
         const came = roll.check?.success ? r.yes : r.no;
         if (came.says || came.places.length > 0 || came.next.length > 0 || came.guard.length > 0) write(tellOf("", "", came));
         doAll(came.does);

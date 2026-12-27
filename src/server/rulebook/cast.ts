@@ -47,10 +47,11 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookPartFight, playViewFight } from "./fight.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
+import { beginRoll, d20Of, dieOf, writeRoll } from "./dice.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { holdCheck, spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
-import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
+import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, type ClassState, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES } from "../../shared/rulebook-picks.ts";
 import { againCost, isLong, missing, spellCost } from "../../shared/rulebook-turn.ts";
@@ -185,7 +186,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   const state = castingOf(spellsSoFar, caster.id);
   const own = standingOf(events, caster.id, vitalsOf(sheet).hpMax);
   const write = (text: string, roll: DiceRoll): DiceRoll => {
-    world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text, data: roll });
+    writeRoll(world, { storyId, sceneId: scene.id, text, data: roll });
     return roll;
   };
 
@@ -261,6 +262,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
 
   const stance = stanceNow(world, storyId);
   // What it takes of a turn in a fight. A spell rolled again costs what its own words say it does.
+  beginRoll("cast", raw);
   const paid = charge(world, storyId, caster, ({ left, mine }) => {
     if (how === "ritual" || (how !== "again" && isLong(entry.castingTime))) return { problem: `${entry.name} takes ${how === "ritual" ? "ten minutes longer as a Ritual" : entry.castingTime} to cast, and a turn is six seconds. End the fight first.` };
     const costs = how === "again" ? againCost(spellText(entry)) : spellCost(left, entry.castingTime, how === "slot" || how === "pact");
@@ -302,7 +304,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   const dc = spellSaveDc(sheet, by) + (innate ? 1 : 0);
   const bonus = spellAttackBonus(sheet, by);
   const dice = effect ? effectDice(effect, { above: entry.level > 0 ? slot - entry.level : 0, casterLevel: casting.level, modifier }) : { damage: [], heal: null };
-  const die = (sides: number): number => bookDice.die(sides);
+  const die = (sides: number): number => dieOf(caster.id, sides);
   const level = theirs?.level ?? 0;
   const chose = (pick: string, option: string): boolean => (theirs?.picks?.[pick] ?? []).includes(option);
   /** What the caster's class did to this casting, a line each, for the player's screen. */
@@ -394,7 +396,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
       if (innate && r.advantage !== true) plan.because.unshift("Innate Sorcery: Advantage.");
       plan.because.unshift(...lean.better, ...lean.worse);
       if (plan.cannot) throw new UserError(plan.cannot, 409);
-      const thrown = throwAttack(plan, () => bookDice.d20());
+      const thrown = throwAttack(plan, () => d20Of(caster.id));
       crit = thrown.crit;
       result.attack = {
         how: plan.how,
@@ -434,7 +436,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
       // spells/spell-descriptions/sleep: "Creatures that don't sleep, such as elves ... automatically succeed on saves against this spell."
       const awake = entry.name === "Sleep" && sleepless(targetSheet);
       if (awake) plan.because.push("They do not sleep: no magic can make them.");
-      const thrown = awake ? { dice: [], used: 0, total: 0, success: true, notes: [] } : throwCheck(plan, dc, () => bookDice.d20());
+      const thrown = awake ? { dice: [], used: 0, total: 0, success: true, notes: [] } : throwCheck(plan, dc, () => d20Of(target.id));
       const because = [...plan.because, ...thrown.notes];
       // Evasion: "subjected to an effect that allows you to make a Dexterity saving throw to take only half damage,
       // you instead take no damage if you succeed on the saving throw and only half damage if you fail", and not while Incapacitated.

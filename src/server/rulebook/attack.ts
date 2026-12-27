@@ -28,8 +28,9 @@ import { UserError } from "../errors.ts";
 import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
 import { endureOf } from "./full.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
+import { beginRoll, d20Of, dieOf, writeRoll } from "./dice.ts";
 import { castingNow, holdCheck } from "./hold.ts";
-import { bookDice, countedConditions, sheetOf } from "./light.ts";
+import { countedConditions, sheetOf } from "./light.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { strikeOf } from "../../shared/rulebook-strikes.ts";
 import { bookCondition, largeOrSmaller, planCheck, throwCheck } from "../../shared/rulebook-play.ts";
@@ -80,6 +81,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const back = r.back === true;
   if (back && !retaliates(classStateOf(sheet))) throw new UserError(`${attacker.name} has no Retaliation to strike back with.`, 409);
   if (back && onSheet.reach === "ranged") throw new UserError("Retaliation is a melee attack.", 409);
+  beginRoll("attack", raw);
   const paid = charge(world, storyId, attacker, ({ left, mine }) => back ? strikeBack(left, target.id) : attackCost(left, mine, sheet, onSheet, target.id));
 
   const how = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
@@ -130,8 +132,8 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   });
   if (plan.cannot) throw new UserError(plan.cannot, 409);
 
-  const thrown = throwAttack(plan, () => bookDice.d20());
-  const rolled = thrown.hit ? rollDamage(attack.damage, thrown.crit, (sides) => bookDice.die(sides)) : [];
+  const thrown = throwAttack(plan, () => d20Of(attacker.id));
+  const rolled = thrown.hit ? rollDamage(attack.damage, thrown.crit, (sides) => dieOf(attacker.id, sides)) : [];
   const made: AttackRoll = {
     personId: attacker.id,
     who: attacker.name,
@@ -190,7 +192,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     if (idle) made.because.push(idle);
     else {
       gift = giftDone(wants, attacker, target);
-      const more = giftDamage(wants, thrown.crit, (sides) => bookDice.die(sides));
+      const more = giftDamage(wants, thrown.crit, (sides) => dieOf(attacker.id, sides));
       if (more.length > 0) {
         rolled.push(...more);
         ({ event, stood } = struck(rolled));
@@ -225,7 +227,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
         needsHearing: false,
         fearOutOfSight: false,
       });
-      const fell = throwCheck(check, dc, () => bookDice.d20());
+      const fell = throwCheck(check, dc, () => d20Of(target!.id));
       const save = { dc, dice: fell.dice, bonus: check.modifier + check.proficiency + check.extra - check.penalty, success: fell.success };
       return { name, save, says: fell.success ? `Topple: ${target!.name} keeps their feet.` : `Topple: ${target!.name} is knocked to the ground.` };
     }
@@ -249,6 +251,6 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     ...(gift ? { gift } : {}),
     ...(held ? { held } : {}),
   };
-  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text, data: roll });
+  writeRoll(world, { storyId, sceneId: scene.id, text, data: roll });
   return roll;
 }

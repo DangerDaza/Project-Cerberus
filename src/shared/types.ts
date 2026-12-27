@@ -383,6 +383,7 @@ import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent, FightTalk } from "./rulebook-fight.ts";
 import type { GiftDone } from "./rulebook-born.ts";
+import type { Tape } from "./rulebook-inspire.ts";
 import type { FightTell } from "./rulebook-tell.ts";
 import type { Spends } from "./rulebook-turn.ts";
 import type { RestRoll } from "./rulebook-rest.ts";
@@ -507,6 +508,10 @@ export interface DiceRoll {
   spends?: Spends;
   /** Beside an attack or a spell of a Goliath's that hit: the giant's gift that went with it. One use is read back from here. */
   gift?: GiftDone;
+  /** The dice the line was made of and what was asked for, while somebody could still throw one of them again by Heroic Inspiration. */
+  tape?: Tape;
+  /** Someone spent their Heroic Inspiration on it: one die was thrown again, and this is the line with the new one. */
+  inspired?: { personId: number; who: string; was: number; sides: number; now: number };
 }
 
 export interface StoryMessage {

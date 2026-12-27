@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { attacksOf, damageWords, howOf, type AttackRequest } from "../../shared/rulebook-attack.ts";
 import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
+import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
 import { OUTCOMES, TALK_MOST, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
@@ -26,6 +27,7 @@ import { Face } from "../pictures.tsx";
 import { Button, Spinner } from "../ui.tsx";
 import { AttackForm } from "./Attack.tsx";
 import { CastForm } from "./Cast.tsx";
+import { InspireStrip } from "./Inspire.tsx";
 import { FeaturesForm } from "./Features.tsx";
 import { FightForm } from "./Fight.tsx";
 
@@ -39,6 +41,7 @@ export interface FightActions {
   attack: (input: AttackRequest) => Promise<boolean>;
   cast: (input: CastRequest) => Promise<boolean>;
   use: (input: UseRequest) => Promise<boolean>;
+  again: (input: InspireRequest) => Promise<boolean>;
   opponents: (input: OpponentsRequest) => Promise<boolean>;
   talk: (text: string) => Promise<boolean>;
   tell: (text: string) => Promise<boolean>;
@@ -181,6 +184,11 @@ export function FightScreen({
     return () => document.removeEventListener("keydown", onKey);
   }, []);
   const close = useCallback(() => setMove(null), []);
+
+  // What answers a blow just taken: a Stone or a Storm Goliath's Reaction. It can put someone back on their feet, so it is there when all are down.
+  const reactions = (book.uses ?? [])
+    .filter((u) => fight.fighters.some((f) => f.personId === u.personId && f.side === "with"))
+    .flatMap((u) => u.actions.filter((a) => (a.id === "stones-endurance" || a.id === "storms-thunder") && a.why === "" && a.asks.length === 0).map((a) => ({ ...a, personId: u.personId, who: u.name, own: u.own })));
 
   // ---- an attack ---------------------------------------------------------------------
   const sheet = book.sheets[fight.turn] ?? plainSheet();
@@ -575,6 +583,16 @@ export function FightScreen({
           </ul>
         )}
         {choices}
+        <InspireStrip book={book} own={own?.personId ?? null} disabled={held} onAgain={(input) => void act("move", () => actions.again(input))} />
+        {move !== "end" && reactions.length > 0 && (
+          <div className="fight-moves" data-fight-reactions>
+            {reactions.map((a) => (
+              <Button key={`${a.personId}/${a.id}`} disabled={held} title={a.says} onClick={() => void act("move", () => actions.use({ personId: a.personId, action: a.id }))}>
+                {a.own ? a.name : `${a.who}: ${a.name}`}
+              </Button>
+            ))}
+          </div>
+        )}
         {move !== "end" && answers.length > 0 && (
           <div className="fight-moves" data-strike-back>
             {answers.map(({ by, blow, at }) => (

@@ -49,6 +49,7 @@ import type { WorldDb } from "../db/worlddb.ts";
 import type { Worlds } from "../db/worlds.ts";
 import { UserError, type Play } from "../play.ts";
 import { RULE_KINDS, spellsListed, srd, type Rulebook } from "./library.ts";
+import { throwAgain } from "./inspire.ts";
 import { attackWith } from "./attack.ts";
 import { castSpell } from "./cast.ts";
 import { skipFightCall } from "./callfight.ts";
@@ -218,6 +219,14 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     castSpell(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  hono.post(`${base}/book/inspire`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    throwAgain(w, s, await body(c), { writing: play.isWriting(w, s) });
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });

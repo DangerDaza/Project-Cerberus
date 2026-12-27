@@ -49,6 +49,7 @@ import { spellNamed } from "./library.ts";
 // callfight.ts reads this file as well. Neither calls the other while it is being loaded.
 import { openFightCall } from "./callfight.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
+import { beginRoll, d20Of, writeRoll } from "./dice.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
 export function fightEvents(world: WorldDb, storyId: number): FightEvent[] {
@@ -114,7 +115,7 @@ function rollInitiative(world: WorldDb, storyId: number, input: FighterInput & {
   const names = countedConditions(world, storyId, input.personId).map((c) => c.name);
   const sheet = sheetOf(world, input.personId);
   const plan = planInitiative(vitalsOf(sheet).initiative, conditionsFor(names, standing), { surprised: input.surprised, features: sheet.features });
-  const thrown = throwInitiative(plan, () => bookDice.d20());
+  const thrown = throwInitiative(plan, () => d20Of(input.personId));
   return {
     personId: input.personId,
     name: input.name,
@@ -156,13 +157,15 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
     fight,
     ...(book && stood ? { book, stood } : {}),
   };
-  world.addMessage({ storyId, sceneId, turnId: null, role: "event", kind: "dice", text, data: roll });
+  writeRoll(world, { storyId, sceneId, text, data: roll });
   return roll;
 }
 
 /** The turn passes to the next in the order who can take one. */
 function passTurn(world: WorldDb, storyId: number, sceneId: number, state: FightState, note: string): void {
   const from = state.fighters.findIndex((f) => f.personId === state.turn);
+  // Passing it is a line of its own, whatever the turn held.
+  beginRoll("fight", { do: "next" });
   const next = nextUp(state.fighters, from, state.round, noTurnIn(world, storyId), state.again);
   if (!next) throw new UserError("Nobody left in the fight can take a turn. End the fight.", 409);
   write(world, storyId, sceneId, { type: "turn", ...next, note }, next.turn);
@@ -335,6 +338,9 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
   if (!scene) throw new UserError("That story has no scene to fight in.", 404);
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const state = fightNow(world, storyId);
+  // The narrator's call it begins at is kept with what was asked, should the line be made again.
+  const called = opts.called ?? (r.called as typeof opts.called);
+  beginRoll("fight", called ? { ...r, called } : raw);
 
   if (r.do === "start") {
     if (state) throw new UserError("A fight is already on. End it before another begins.", 409);
@@ -345,7 +351,7 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
     const fighters = orderFighters(list.map((f) => rollInitiative(world, storyId, f)));
     const first = nextUp(fighters, -1, 1, noTurnIn(world, storyId));
     if (!first) throw new UserError("Nobody named for the fight can take a turn.", 409);
-    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(opts.called ? { called: opts.called.id, why: opts.called.why } : {}) }, first.turn);
+    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(called ? { called: called.id, why: called.why } : {}) }, first.turn);
     return;
   }
 

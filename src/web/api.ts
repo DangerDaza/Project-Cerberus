@@ -71,6 +71,7 @@ import type { AttackRequest } from "../shared/rulebook-attack.ts";
 import type { Goods, GoodsRequest } from "../shared/rulebook-goods.ts";
 import type { FightRequest, Outcome } from "../shared/rulebook-fight.ts";
 import type { OpponentsFilled, OpponentsRequest } from "../shared/rulebook-encounter.ts";
+import type { InspireRequest } from "../shared/rulebook-inspire.ts";
 import type { RestRequest } from "../shared/rulebook-rest.ts";
 import type { UseRequest } from "../shared/rulebook-classes.ts";
 import type { ExperienceRequest, OwnSpeciesInput } from "../shared/rulebook-levels.ts";
@@ -400,6 +401,8 @@ export const api = {
   bookCast: (worldId: string, storyId: number, input: CastRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/cast`, input),
   /** A Short Rest or a Long Rest is taken by some of the people in the scene. */
   bookRest: (worldId: string, storyId: number, input: RestRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/rest`, input),
+  /** Heroic Inspiration: one die of the last line is thrown again. */
+  bookInspire: (worldId: string, storyId: number, input: InspireRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/inspire`, input),
   bookUse: (worldId: string, storyId: number, input: UseRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/use`, input),
   /** What a person carries, on their own page. */
   goods: (worldId: string, personId: number) => call<Goods>("GET", `${worldPath(worldId)}/people/${personId}/goods`),

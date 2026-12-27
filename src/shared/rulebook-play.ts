@@ -10,6 +10,7 @@ import type { ConditionCard } from "./rules.ts";
 import type { Ability } from "./rulebook.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { FightState, Side } from "./rulebook-fight.ts";
+import type { InspireView } from "./rulebook-inspire.ts";
 import type { FightCall } from "./rulebook-call.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
 import type { Challenge } from "./rulebook-encounter.ts";
@@ -859,6 +860,8 @@ export interface RulebookPlay {
   /** The player's own character's level and Experience Points, and what could be added to them now. */
   experience?: ExperienceView;
   /** In a world played the Full way: the class features of those in the scene, with what each has left and what can be used. Left out when nobody has any. */
+  /** Whose Heroic Inspiration could throw a die of the last line again. */
+  inspire?: InspireView[];
   uses?: UsesView[];
 }
 

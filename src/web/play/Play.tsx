@@ -24,6 +24,7 @@ import { CastForm } from "../rulebook/Cast.tsx";
 import { FightCalled, FightForm, FightNow } from "../rulebook/Fight.tsx";
 import { FightScreen, type FightActions } from "../rulebook/FightScreen.tsx";
 import { RestForm } from "../rulebook/Rest.tsx";
+import { InspireStrip } from "../rulebook/Inspire.tsx";
 import { FeaturesForm } from "../rulebook/Features.tsx";
 import { GoodsAsk, GoodsForm } from "../rulebook/Goods.tsx";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
@@ -213,6 +214,7 @@ export function Play({
       attack: (input) => act(() => api.bookAttack(worldId, storyId, input)),
       cast: (input) => act(() => api.bookCast(worldId, storyId, input)),
       use: (input) => act(() => api.bookUse(worldId, storyId, input)),
+      again: (input) => act(() => api.bookInspire(worldId, storyId, input)),
       opponents: (input) => act(() => api.bookOpponents(worldId, storyId, input)),
       talk: (text) => act(() => api.bookFightTalk(worldId, storyId, text)),
       tell: (text) => act(() => api.bookFightTell(worldId, storyId, text)),
@@ -459,6 +461,17 @@ export function Play({
                 return rolled && goOn ? act(() => api.continueStory(worldId, storyId, "")) : rolled;
               }}
               onSkip={() => act(() => api.skipCheckAsk(worldId, storyId, book.ask!.id))}
+            />
+          )}
+          {book?.inspire && canAct && (
+            <InspireStrip
+              book={book}
+              own={state.story.playerId}
+              disabled={busy}
+              onAgain={(input) => {
+                stick.current = true;
+                void act(() => api.bookInspire(worldId, storyId, input));
+              }}
             />
           )}
           {book?.fightCall && canAct && (

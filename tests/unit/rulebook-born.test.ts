@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Attack } from "../../src/shared/rulebook-attack.ts";
 import { DRAGONS, GIANT_GIFTS, LINEAGES, ORIGIN_FEATS, bornAsks, bornOpen, bornResists, bornSpells, bornWith, readBorn, type Born, type BornBook } from "../../src/shared/rulebook-born.ts";
-import { GIANT, classStateOf, type UsesView } from "../../src/shared/rulebook-classes.ts";
+import { GIANT, INSPIRATION, classStateOf, type UsesView } from "../../src/shared/rulebook-classes.ts";
 import type { BookEvent, Standing } from "../../src/shared/rulebook-full.ts";
 import { bornAbility, playedSheet } from "../../src/shared/rulebook-played.ts";
 import { SKILLS, TOOLS, plainSheet, type Sheet } from "../../src/shared/rulebook-play.ts";
@@ -16,7 +16,8 @@ import type { DiceRoll } from "../../src/shared/types.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
 import { castSpell, castingView } from "../../src/server/rulebook/cast.ts";
 import { fightDo } from "../../src/server/rulebook/fight.ts";
-import { changeHitPoints, standingIn } from "../../src/server/rulebook/full.ts";
+import { changeHitPoints, rollCheckNow, standingIn } from "../../src/server/rulebook/full.ts";
+import { inspireView, throwAgain } from "../../src/server/rulebook/inspire.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, keptSheet, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
 import { takeRest } from "../../src/server/rulebook/rest.ts";
@@ -35,6 +36,7 @@ const blocks = (id: string) => {
 };
 const words = (id: string): string => JSON.stringify(blocks(id)).replace(/\u2019/g, "'");
 const table = (id: string): string[][] => (blocks(id).find((b) => b.type === "table") as unknown as { rows: string[][] }).rows;
+const INSPIRED = words("rules-glossary/rules-definitions/heroic-inspiration");
 const spells = book.ofKind("spell") as SpellEntry[];
 const trades = [...SKILLS.map((s) => ({ id: s.id as string, name: s.name })), ...TOOLS.map((s) => ({ id: s.id as string, name: s.name }))];
 const asBook = (more: Partial<BornBook> = {}): BornBook => ({ spells, trades, has: [], ...more });
@@ -337,6 +339,19 @@ describe("a choice in a story", () => {
     expect(last(id)).toContain("It is not enough");
   });
 
+  it("still answers the blow that felled them when their own turn, and its Death Saving Throw, came right after", async () => {
+    const id = await ready("species:goliath", { gift: "stone" });
+    begin(id);
+    while (turnLeftNow(t.world, id, sarah())?.mine !== true) next(id);
+    hurt(id, sam(), 22);
+    bookDice.d20 = () => 5;
+    next(id);
+    expect(standing(id, sam())).toMatchObject({ state: "dying", failures: 1 });
+    use(id, "stones-endurance");
+    // 22, less 4 and 2: 16 of their 20.
+    expect(standing(id, sam())).toMatchObject({ state: "up", hp: 4 });
+  });
+
   it("answers a blow with a Storm Goliath's thunder, at whoever dealt it, for the Reaction", async () => {
     const id = await ready("species:goliath", { gift: "storm" });
     begin(id);
@@ -449,5 +464,73 @@ describe("a choice in a story", () => {
     const was = keptSheet(t.world, sam());
     setSheet(t.world, sam(), { ...was, character: { ...was.character!, species: stonekin!.id, born: { gift: "fire" } } });
     expect(strike(id).gift).toMatchObject({ id: "fire" });
+  });
+
+  it("throws one die again by a Human's Heroic Inspiration, and the whole line follows from it", async () => {
+    expect(INSPIRED).toContain("you can expend it to reroll any die immediately after rolling it, and you must use the new roll.");
+    const id = await ready("species:human");
+    expect(left(id, INSPIRATION)).toBe(1);
+    expect(inspireView(t.world, id)).toEqual([]);
+    bookDice.d20 = () => 3;
+    expect(strike(id, []).attack!.hit).toBe(false);
+    const [offer] = inspireView(t.world, id);
+    expect(offer).toMatchObject({ personId: sam(), name: "Sam Calloway", dice: [{ sides: 20, n: 3 }] });
+    bookDice.d20 = () => 17;
+    const before = t.world.listMessages(id).length;
+    throwAgain(t.world, id, { messageId: offer!.messageId, at: offer!.dice[0]!.at }, quiet);
+    // One line in place of the other: it hits now, and does its damage.
+    expect(t.world.listMessages(id).length).toBe(before);
+    expect(standing(id, sarah()).hp).toBe(33);
+    expect(last(id)).toContain("Heroic Inspiration: Sam Calloway threw one die again, a 3 on the d20 that became a 17.");
+    expect(left(id, INSPIRATION)).toBe(0);
+    expect(inspireView(t.world, id)).toEqual([]);
+    strike(id, []);
+    expect(inspireView(t.world, id)).toEqual([]);
+    takeRest(t.world, id, { kind: "long", people: [{ personId: sam() }] }, quiet);
+    expect(left(id, INSPIRATION)).toBe(1);
+  });
+
+  it("must use the new roll, keeps every other die, and offers a damage die beside the d20", async () => {
+    const id = await ready("species:human");
+    bookDice.die = () => 1;
+    strike(id, []);
+    const [offer] = inspireView(t.world, id);
+    expect(offer!.dice.map((d) => [d.sides, d.n])).toEqual([[20, 15], [8, 1]]);
+    bookDice.die = () => 7;
+    bookDice.d20 = () => 1;
+    throwAgain(t.world, id, { messageId: offer!.messageId, at: offer!.dice[1]!.at }, quiet);
+    // The d20 is the 15 it was, not the 1 the die would give now.
+    expect(standing(id, sarah()).hp).toBe(30);
+    expect(() => throwAgain(t.world, id, { messageId: offer!.messageId, at: 0 }, quiet)).toThrow(/thrown just now/);
+  });
+
+  it("is for a die of their own, and only at once", async () => {
+    const id = await ready("species:human");
+    struck(id);
+    // Sarah's dice are Sarah's.
+    expect(inspireView(t.world, id)).toEqual([]);
+    rollCheckNow(t.world, id, { personId: sam(), kind: "check", ability: "str", skill: "athletics", dc: 25 }, quiet);
+    expect(inspireView(t.world, id)).toHaveLength(1);
+    hurt(id, sarah(), 1);
+    expect(inspireView(t.world, id)).toEqual([]);
+    // Someone who is no Human has none.
+    const other = await ready("species:dwarf");
+    strike(other, []);
+    expect(inspireView(t.world, other)).toEqual([]);
+  });
+
+  it("saves a Death Saving Throw as well, made as the turn came to them", async () => {
+    const id = await ready("species:human");
+    begin(id);
+    while (turnLeftNow(t.world, id, sarah())?.mine !== true) next(id);
+    hurt(id, sam(), 20);
+    bookDice.d20 = () => 2;
+    next(id);
+    expect(standing(id, sam())).toMatchObject({ state: "dying", failures: 1 });
+    const [offer] = inspireView(t.world, id);
+    bookDice.d20 = () => 20;
+    throwAgain(t.world, id, { messageId: offer!.messageId, at: offer!.dice[0]!.at }, quiet);
+    expect(standing(id, sam())).toMatchObject({ state: "up", hp: 1 });
+    expect(turnLeftNow(t.world, id, sam())!.mine).toBe(true);
   });
 });

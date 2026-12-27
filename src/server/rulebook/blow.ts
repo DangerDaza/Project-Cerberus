@@ -26,7 +26,8 @@ function changesOf(d: DiceRoll): { by: number | null; book: BookEvent; stood?: S
   for (const r of d.cast?.results ?? []) if (r.book) out.push({ by: d.cast!.personId, book: r.book, ...(r.stood ? { stood: r.stood } : {}) });
   for (const r of d.rest?.results ?? []) if (r.book) out.push({ by: null, book: r.book });
   for (const r of d.use?.results ?? []) out.push({ by: d.use!.personId, book: r.book, stood: r.stood });
-  if (d.book) out.push({ by: d.attack?.personId ?? d.cast?.personId ?? null, book: d.book, ...(d.stood ? { stood: d.stood } : {}) });
+  // The Death Saving Throw that comes with a turn is no answer to the blow, and the app rolls it before anyone could give one.
+  if (d.book && !(d.fight && d.book.type === "death-save")) out.push({ by: d.attack?.personId ?? d.cast?.personId ?? null, book: d.book, ...(d.stood ? { stood: d.stood } : {}) });
   return out;
 }
 

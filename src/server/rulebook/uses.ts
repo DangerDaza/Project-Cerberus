@@ -39,10 +39,11 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
+import { beginRoll, d20Of, dieOf, writeRoll } from "./dice.ts";
 import { blowOn } from "./blow.ts";
 import { holdCheck, spellEvents } from "./hold.ts";
 import { playViewLevels } from "./levels.ts";
-import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
+import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { bookPartRest } from "./rest.ts";
 import { missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import { charge, stanceNow, turnLeftNow } from "./stance.ts";
@@ -79,7 +80,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     on: uses.state.on,
     slots: casting ? slotsLeft(casting, castingOf(spellEvents(world, storyId), person.id)) : [],
     people: peopleOf(world, storyId, events),
-    lastHit: lastHitOf(events, person.id),
+    lastHit: blow?.event.taken ?? lastHitOf(events, person.id),
     ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? "") } } : {}),
     ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters" } } : {}),
   };
@@ -197,7 +198,8 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     ...(typeof r.text === "string" ? { text: r.text.replace(/\s+/g, " ").trim().slice(0, 60) } : {}),
   };
   // The app rolls, never the AI and never the browser.
-  const out = useAction(uses.cls, now, typeof r.action === "string" ? r.action : "", input, (sides) => bookDice.die(sides));
+  beginRoll("use", raw);
+  const out = useAction(uses.cls, now, typeof r.action === "string" ? r.action : "", input, (sides) => dieOf(person.id, sides));
   if ("problem" in out) throw new UserError(out.problem, 409);
   const paid = charge(world, storyId, person, ({ left, mine }) => {
     const late = isLate(world, storyId, person.id, out.action);
@@ -255,7 +257,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
       plan.extra += ask.plus.amount;
       plan.because.push(ask.plus.why);
     }
-    const thrown = throwCheck(plan, ask.dc, () => bookDice.d20());
+    const thrown = throwCheck(plan, ask.dc, () => d20Of(target.id));
     const save: UseSave = {
       targetId: target.id,
       target: target.name,
@@ -340,7 +342,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     notes,
   };
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid };
-  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: `Class feature. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
+  writeRoll(world, { storyId, sceneId: scene.id, text: `Class feature. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
   return roll;
 }
 

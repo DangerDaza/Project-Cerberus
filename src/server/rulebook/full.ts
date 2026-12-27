@@ -33,6 +33,7 @@ import { holdCheck } from "./hold.ts";
 import { bookDice, bookPart, countedConditions, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
 import { isOn, usesNow, vitalsNow } from "./used.ts";
 import { ENDURE } from "../../shared/rulebook-classes.ts";
+import { beginRoll, d20Of, writeRoll } from "./dice.ts";
 
 export function requireFull(world: WorldDb): void {
   if (getSetting(world).mode !== "full") {
@@ -122,10 +123,10 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
   const features = sheetOf(world, person.id).features;
   let lucky = false;
   const die = (): number => {
-    const first = bookDice.d20();
+    const first = d20Of(person.id);
     if (first !== 1 || !hasFeature(features, "luck")) return first;
     lucky = true;
-    return bookDice.d20();
+    return d20Of(person.id);
   };
   // classes/fighter/fighter-subclass-champion/level-18-survivor, "Defy Death": "You have Advantage on Death Saving
   // Throws. Moreover, when you roll 18-20 on a Death Saving Throw, you gain the benefit of rolling a 20 on it."
@@ -147,7 +148,7 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
  * on them and a spell cast at them already do: a Strength or Dexterity saving
  * throw then fails without a roll.
  */
-export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; settles?: boolean }): DiceRoll {
   const full = getSetting(world).mode === "full";
   return rollCheck(world, storyId, raw, {
     ...opts,
@@ -184,6 +185,7 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
   if (!scene || !person) throw new UserError("That person isn't in this world.", 404);
   if (!sceneIds(world, storyId).includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
 
+  beginRoll("hp", raw);
   // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
   const vitals = vitalsNow(world, storyId, person.id);
   const max = vitals.hpMax;
@@ -252,7 +254,7 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
   // Hurt, down or dead while concentrating on a spell: what becomes of it, in the same line.
   const held = holdCheck(world, storyId, person, event.type === "damage" ? event.taken : 0, after);
   const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: off > 0 ? -off : 0, total: rolled - off, book: event, stood, ...(held ? { held } : {}) };
-  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: `${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, data: roll });
+  writeRoll(world, { storyId, sceneId: scene.id, text: `${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, data: roll });
   return roll;
 }
 
