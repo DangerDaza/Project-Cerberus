@@ -76,6 +76,7 @@ import { SheetMasteries } from "./WeaponList.tsx";
 import { swapRule } from "../../shared/rulebook-mastery-swap.ts";
 import type { SpellHold } from "../../shared/rulebook-spell-swap.ts";
 import type { PickHold } from "../../shared/rulebook-pick-swap.ts";
+import type { PathHold } from "../../shared/rulebook-path-swap.ts";
 import { masteriesChosen } from "../../shared/rulebook-weapon-list.ts";
 import { Maker, type Waiting } from "./Maker.tsx";
 import { OwnSpeciesSection } from "./Species.tsx";
@@ -650,6 +651,7 @@ export function SheetForm({
   rested,
   hold,
   pickHold,
+  pathHold,
   onSaved,
   onClose,
 }: {
@@ -668,6 +670,8 @@ export function SheetForm({
   hold?: SpellHold | undefined;
   /** And of the class's other choices. */
   pickHold?: PickHold | undefined;
+  /** And of a subclass of the world's own. */
+  pathHold?: PathHold | undefined;
   onSaved: (view: RulebookWorldView) => void;
   onClose: () => void;
 }) {
@@ -954,6 +958,7 @@ export function SheetForm({
   // The same for the spells they chose: held to the saved sheet while it is the same character of the same class.
   const spellsHeld = full && !remade && existing?.character && existing.character.cls === character?.cls ? hold : undefined;
   const picksHeld = full && !remade && existing?.character && existing.character.cls === character?.cls ? pickHold : undefined;
+  const pathHeld = full && !remade && existing?.character && existing.character.cls === character?.cls ? pathHold : undefined;
 
   function remove(): void {
     setBusy(true);
@@ -1050,6 +1055,7 @@ export function SheetForm({
                   background={madeFrom.background}
                   species={madeFrom.species}
                   full={full}
+                  held={pathHeld && { hold: pathHeld, phase: character.level > existing!.character!.level ? "rising" : "now" }}
                   onChange={(next) => fill({ sheet: next, notes: [] }, null)}
                   onPicks={setCharacter}
                 />
@@ -1139,7 +1145,7 @@ export function SheetForm({
               {madeFrom.lostSpecies && (
                 <p className="muted">The species this sheet was made as is no longer among this world's own. The level is worked out without it.</p>
               )}
-              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} subclasses={subclasses} swap={swap} hold={spellsHeld} pickHold={picksHeld} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
+              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} subclasses={subclasses} swap={swap} hold={spellsHeld} pickHold={picksHeld} pathHold={pathHeld} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
             </>
           )}
         </div>

@@ -15,6 +15,7 @@
 // one prepared spell after a Short Rest).
 
 import { SPELLBOOK_MOST, slotsFor } from "./rulebook-spells.ts";
+import type { OwnSubclass } from "./rulebook-subclass.ts";
 
 /** The class that keeps one, as the tables name it. */
 export const BOOK_CLASS = "wizard";
@@ -38,6 +39,23 @@ export const SAVANT_LEVEL = 3;
 /** "Choose two Wizard spells from the Evocation school, each of which must be no higher than level 2". */
 export const SAVANT_FIRST = { count: 2, top: 2 } as const;
 
+/** A feature that writes spells of one school into the book for free, as the Evoker's does. */
+export interface Savant {
+  school: string;
+  /** What the feature is called. */
+  name: string;
+}
+/** Who has one: true for the book's Evoker, or the feature of a subclass of the world's own (docs/rulebook.md R80). */
+export type HasSavant = boolean | Savant;
+const savantAs = (has: HasSavant): Savant | null => (has === true ? { school: SAVANT_SCHOOL, name: `${SAVANT_SCHOOL} Savant` } : has || null);
+
+/** Whose free spells count for someone: those of the world's own subclass they took, or else the book's Evoker's. */
+export function savantOf(printed: boolean, own: Pick<OwnSubclass, "features"> | undefined): HasSavant {
+  if (!own) return printed;
+  const f = own.features.find((x) => x.gives?.scribes);
+  return f ? { school: f.gives!.scribes!, name: f.name } : false;
+}
+
 const LEVELS = 20;
 const whole = (level: number): number => Math.min(LEVELS, Math.max(1, Math.round(level) || 1));
 
@@ -60,29 +78,30 @@ export interface BookGrant {
 
 /**
  * Everything the class has put in the book by this level, and an Evoker's
- * Evocation Savant beside it: "whenever you gain access to a new level of
+ * Evocation Savant beside it, or the like of it for another school: "whenever you gain access to a new level of
  * spell slots in this class, you can add one Wizard spell from the Evocation
  * school to your spellbook for free. The chosen spell must be of a level for
  * which you have spell slots." The level 2 slots come at the level the feature
  * does, with its two spells "no higher than level 2"; the one spell more is
  * counted from the next new level of slots on.
  */
-export function bookGrants(level: number, evoker = false): BookGrant[] {
+export function bookGrants(level: number, savant: HasSavant = false): BookGrant[] {
   const L = whole(level);
+  const free = savantAs(savant);
   const out: BookGrant[] = [{ at: 1, count: BOOK_START, top: 1, from: "class" }];
   for (let at = 2; at <= L; at++) out.push({ at, count: BOOK_EACH_LEVEL, top: topSlot(at), from: "class" });
-  if (evoker && L >= SAVANT_LEVEL) {
-    out.push({ at: SAVANT_LEVEL, count: SAVANT_FIRST.count, top: SAVANT_FIRST.top, school: SAVANT_SCHOOL, from: "savant" });
+  if (free && L >= SAVANT_LEVEL) {
+    out.push({ at: SAVANT_LEVEL, count: SAVANT_FIRST.count, top: SAVANT_FIRST.top, school: free.school, from: "savant" });
     for (let at = SAVANT_LEVEL + 1; at <= L; at++) {
-      if (topSlot(at) > topSlot(at - 1)) out.push({ at, count: 1, top: topSlot(at), school: SAVANT_SCHOOL, from: "savant" });
+      if (topSlot(at) > topSlot(at - 1)) out.push({ at, count: 1, top: topSlot(at), school: free.school, from: "savant" });
     }
   }
   return out;
 }
 
 /** How many spells the class, and Evocation Savant, have put in the book by this level. */
-export function bookSize(level: number, evoker = false): number {
-  return bookGrants(level, evoker).reduce((n, g) => n + g.count, 0);
+export function bookSize(level: number, savant: HasSavant = false): number {
+  return bookGrants(level, savant).reduce((n, g) => n + g.count, 0);
 }
 
 /** A spell of the book, with what the numbers go by. */
@@ -94,19 +113,25 @@ export interface BookSpell {
 
 const times = (n: number, one: string, many: string): string => `${n === 1 ? "one" : n} ${n === 1 ? one : many}`;
 
+/** "Evocation Savant adds 2 Evocation spells for free", for whichever feature and school it is. */
+function freeWords(has: HasSavant, count: number): string {
+  const { name, school } = savantAs(has)!;
+  return `${name} adds ${times(count, `${school} spell`, `${school} spells`)} for free`;
+}
+
 /**
  * Whether a book as chosen could have been filled by the class: "" when it
- * could, and otherwise the reason in a sentence. Evocation Savant's free
- * spells are given to the Evocation spells of the highest level first, since
+ * could, and otherwise the reason in a sentence. A savant's free spells are
+ * given to the spells of their school of the highest level first, since
  * that leaves the most room for the rest.
  */
-export function bookProblem(spells: readonly BookSpell[], level: number, evoker = false): string {
+export function bookProblem(spells: readonly BookSpell[], level: number, savant: HasSavant = false): string {
   const L = whole(level);
-  const grants = bookGrants(L, evoker);
+  const grants = bookGrants(L, savant);
   const left = [...spells];
-  // Evocation Savant's spells first: each takes the highest Evocation spell it can.
-  const savant = grants.filter((g) => g.from === "savant").sort((x, y) => x.top - y.top);
-  for (const g of savant) {
+  // The savant's spells first: each takes the highest spell of its school it can.
+  const gifts = grants.filter((g) => g.from === "savant").sort((x, y) => x.top - y.top);
+  for (const g of gifts) {
     for (let n = 0; n < g.count; n++) {
       let best = -1;
       for (let i = 0; i < left.length; i++) {
@@ -119,8 +144,8 @@ export function bookProblem(spells: readonly BookSpell[], level: number, evoker 
     }
   }
   const cls = grants.filter((g) => g.from === "class");
-  const free = savant.reduce((n, g) => n + g.count, 0);
-  const also = free > 0 ? `, and Evocation Savant adds ${times(free, "Evocation spell", "Evocation spells")} for free` : "";
+  const free = gifts.reduce((n, g) => n + g.count, 0);
+  const also = free > 0 ? `, and ${freeWords(savant, free)}` : "";
   const top = topSlot(L);
   const high = spells.find((s) => s.level > top);
   if (high) return `${high.name} is a level ${high.level} spell, and a level ${L} Wizard has no spell slots of that level: "Each of these spells must be of a level for which you have spell slots."`;
@@ -138,18 +163,18 @@ export function bookProblem(spells: readonly BookSpell[], level: number, evoker 
 }
 
 /** How many more spells the class would still put in the book as chosen. */
-export function bookOpen(chosen: number, level: number, evoker = false): number {
-  return Math.max(0, bookSize(level, evoker) - chosen);
+export function bookOpen(chosen: number, level: number, savant: HasSavant = false): number {
+  return Math.max(0, bookSize(level, savant) - chosen);
 }
 
 /** What the book holds from the class by this level, in words, for the head of the list. */
-export function bookWords(level: number, evoker = false): string {
+export function bookWords(level: number, savant: HasSavant = false): string {
   const L = whole(level);
-  const grants = bookGrants(L, evoker);
+  const grants = bookGrants(L, savant);
   const free = grants.filter((g) => g.from === "savant").reduce((n, g) => n + g.count, 0);
   const cls = bookSize(L, false);
   const top = topSlot(L);
-  return `${times(cls, "spell", "spells")}: six of level 1 from the start${L > 1 ? `, and two more for each level since, each of a level they had spell slots for when it went in (level ${top} at most now)` : ""}.${free > 0 ? ` Evocation Savant adds ${times(free, "Evocation spell", "Evocation spells")} for free.` : ""}`;
+  return `${times(cls, "spell", "spells")}: six of level 1 from the start${L > 1 ? `, and two more for each level since, each of a level they had spell slots for when it went in (level ${top} at most now)` : ""}.${free > 0 ? ` ${freeWords(savant, free)}.` : ""}`;
 }
 
 const same = (x: string, y: string): boolean => x.trim().toLowerCase() === y.trim().toLowerCase();

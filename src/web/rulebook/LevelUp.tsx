@@ -18,6 +18,8 @@ import { Button, Field, Notice } from "../ui.tsx";
 import { SpellPicks, type Waiting } from "./Maker.tsx";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { pathOpen } from "../../shared/rulebook-subpath.ts";
+import type { PathHold } from "../../shared/rulebook-path-swap.ts";
+import { savantOf } from "../../shared/rulebook-spellbook.ts";
 import { subclassesFor, SubclassPicks } from "./Subclasses.tsx";
 import { ClassPicks } from "./ClassPicks.tsx";
 
@@ -41,6 +43,8 @@ interface Props {
   hold?: SpellHold | undefined;
   /** And of the class's other choices. */
   pickHold?: PickHold | undefined;
+  /** And of a subclass of the world's own. */
+  pathHold?: PathHold | undefined;
   onLeveled: (up: Leveled) => void;
   onClose: () => void;
   /** Tells the sheet that a level is open here and not on it yet, so that Save does not lose it. */
@@ -88,7 +92,7 @@ export function LevelUp(props: Props) {
   return <Rise key={`${props.cls.id}/${props.mine.character.level}`} book={book} {...props} />;
 }
 
-function Rise({ mine, cls, background, species, full, subclasses, swap, hold, pickHold, book, onLeveled, onClose, onWaiting }: Props & { book: MakerBook }) {
+function Rise({ mine, cls, background, species, full, subclasses, swap, hold, pickHold, pathHold, book, onLeveled, onClose, onWaiting }: Props & { book: MakerBook }) {
   const character = mine.character!;
   const to = character.level + 1;
   const before = useMemo(() => makerPlan(cls, character.level, background, species, book), [cls, character.level, background, species, book]);
@@ -278,6 +282,7 @@ function Rise({ mine, cls, background, species, full, subclasses, swap, hold, pi
                 set({ subclass: t.printed });
                 setPath({ ...(t.path ? { path: t.path } : {}), ...(t.own ? { own: t.own } : {}) });
               }}
+              held={pathHold && { hold: pathHold, phase: "rising" }}
               mark="level"
             />
           )}
@@ -306,7 +311,7 @@ function Rise({ mine, cls, background, species, full, subclasses, swap, hold, pi
             cantrips={made?.cantrips}
             always={made?.always}
             level={plan.level}
-            evoker={plan.subclass !== null && choices.subclass}
+            savant={savantOf(plan.subclass !== null && choices.subclass, path.own)}
             {...(hold ? { locked: (name: string) => !canTakeOffSpell(hold, "rising", (up.sheet.casting?.spells ?? []).map((s) => s.name), name) } : {})}
           />
         </section>
