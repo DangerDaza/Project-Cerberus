@@ -163,6 +163,7 @@ export interface HitLine {
   fight?: FightEvent;
   attack?: Pick<AttackRoll, "personId"> & { extras?: readonly string[]; feats?: readonly string[] };
   own?: readonly { personId: number; spared?: true }[];
+  cast?: { personId: number; spell: string; how: string };
   use?: { personId: number; action?: string; on?: string; spared?: true };
 }
 
@@ -171,6 +172,8 @@ export interface HitsNow {
   fighting: boolean;
   /** What someone has used since the turn that is on began. */
   used: (personId: number) => readonly string[];
+  /** The spells someone has cast since then. */
+  casts: (personId: number) => readonly { spell: string; slot: boolean }[];
   /** Who attacked recklessly, until their own next turn begins. */
   reckless: ReadonlySet<number>;
 }
@@ -180,6 +183,7 @@ export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow
   let fighting = false;
   const used = new Map<number, string[]>();
   const reckless = new Set<number>();
+  const casts = new Map<number, { spell: string; slot: boolean }[]>();
   for (const line of lines) {
     const f = line?.fight;
     if (f?.type === "start") {
@@ -195,6 +199,8 @@ export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow
       used.clear();
       reckless.delete(f.turn);
     }
+    if (f && f.type !== "join" && f.type !== "side" && !(f.type === "leave" && f.next === "" && !f.over)) casts.clear();
+    if (fighting && line?.cast && line.cast.how !== "again") casts.set(line.cast.personId, [...(casts.get(line.cast.personId) ?? []), { spell: line.cast.spell, slot: line.cast.how === "slot" || line.cast.how === "pact" }]);
     // Whoever is out of the fight is nobody's easier mark any more.
     if (f?.type === "leave") reckless.delete(f.personId);
     // The free die a subclass of the world's own gives once a turn, whatever it was rolled for.
@@ -210,7 +216,7 @@ export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow
     if (mine.length > 0) used.set(a.personId, [...(used.get(a.personId) ?? []), ...mine]);
     if (a.extras?.includes(RECKLESS)) reckless.add(a.personId);
   }
-  return { fighting, used: (personId) => used.get(personId) ?? [], reckless };
+  return { fighting, used: (personId) => used.get(personId) ?? [], casts: (personId) => casts.get(personId) ?? [], reckless };
 }
 
 export interface TickScene {

@@ -263,7 +263,7 @@ export function FightScreen({
   const how = howOf(attack, thrown ? "ranged" : "melee");
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
   const usesOfTurn = (book.uses ?? []).find((u) => u.personId === fight.turn);
-  const ofOwn = ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [] }).filter((t) => t.when !== "riposte");
+  const ofOwn = ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [], opening: fight.round === 1 }).filter((t) => t.when !== "riposte");
   const ticks = [...strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, holding: caster?.holding ?? "", gifts: giftsLeft(usesOfTurn) }), ...ofOwn];
   const ticked = ticks.filter((t) => extras[t.id] ?? t.start);
   const kindOf = (t: { id: string; kinds?: readonly string[] }): string => kinds[t.id] ?? t.kinds?.[0] ?? "";

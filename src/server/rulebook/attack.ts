@@ -47,14 +47,14 @@ import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import { attackCost, barelyWhy, openingCost, strikeAtMiss, strikeBack } from "../../shared/rulebook-turn.ts";
-import { charge, lastingNow, leanNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { charge, lastingNow, leanNow, openingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { purseNow, usesNow, vitalsNow } from "./used.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
-import { OWN, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
+import { OWN, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
 
 const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -93,6 +93,10 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const onSheet = attacksOf(sheet).find((a) => a.name.toLowerCase() === wanted);
   if (!onSheet) throw new UserError(`${attacker.name} has no attack by that name. Their attacks are on their sheet, which opens from their own page under People.`);
 
+  const has = usesNow(world, storyId, attacker.id);
+  const waits = strikeWaits(has?.cls, has?.state.on ?? [], onSheet.name);
+  if (waits) throw new UserError(`${onSheet.name} is only there while ${waits} is on.`, 409);
+
   const events = bookEvents(world, storyId);
   // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
   const targetVitals = vitalsNow(world, storyId, target.id);
@@ -111,7 +115,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const back = chance !== "";
   const purse = purseNow(world, storyId, attacker.id);
   const ticks = Array.isArray(r.extras) ? r.extras.filter((x): x is string => typeof x === "string") : [];
-  const scene_ = { how: howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee"), bare: onSheet.name === UNARMED, props: propertiesOf(onSheet), mine: !back && (turn?.mine ?? true), used: hitsOf(world, storyId).used(attacker.id) };
+  const scene_ = { how: howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee"), bare: onSheet.name === UNARMED, props: propertiesOf(onSheet), mine: !back && (turn?.mine ?? true), used: hitsOf(world, storyId).used(attacker.id), opening: openingNow(world, storyId) };
   // A blow against somebody who just missed them, by something of a subclass of the world's own.
   const riposte = back && !opts.chance && !runs && purse ? ridersOf(purse.cls, purse.purse, scene_, ticks, ["riposte"]).riders[0] : undefined;
   if (back && !opts.chance && !runs && !riposte && !retaliates(classStateOf(sheet))) throw new UserError(`${attacker.name} has no Retaliation to strike back with.`, 409);

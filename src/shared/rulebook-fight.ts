@@ -82,9 +82,9 @@ export interface InitiativePlan {
  *   taken to be in sight when a fight starts), and Exhaustion's 2 off the
  *   roll for each level.
  */
-export function planInitiative(bonus: number, conditionNames: readonly string[], opts: { surprised: boolean; features?: readonly string[] }): InitiativePlan {
-  const because: string[] = [];
-  let better = false;
+export function planInitiative(bonus: number, conditionNames: readonly string[], opts: { surprised: boolean; features?: readonly string[]; /** What else gives it Advantage, each with why. */ better?: readonly string[] }): InitiativePlan {
+  const because: string[] = [...(opts.better ?? [])];
+  let better = because.length > 0;
   // "you have Advantage on Initiative rolls": the Barbarian's Feral Instinct and the Champion's Remarkable Athlete.
   for (const id of ["feral-instinct", "remarkable-athlete"] as const) {
     if (!hasFeature(opts.features, id)) continue;

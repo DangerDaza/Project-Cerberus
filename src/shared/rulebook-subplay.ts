@@ -44,7 +44,7 @@ const stateId = (own: OwnSubclass, id: string): string => (own.features.some((f)
 export function ownResources(s: Of): Resource[] {
   const n = numbersOf(s);
   return gather(s, (f) => f.counts)
-    .map(({ x, feature }): Resource => ({ id: `${OWN}${x.id}`, name: x.name, feature, max: numOf(x.max, n), unit: x.unit, back: x.back, ...(x.with ? { with: stateId(ownOf(s)!, x.with) } : {}) }))
+    .map(({ x, feature }): Resource => ({ id: `${OWN}${x.id}`, name: x.name, feature, max: numOf(x.max, n), unit: x.unit, back: x.short !== undefined && n.level >= x.short ? ("short" as const) : x.back, ...(x.with ? { with: stateId(ownOf(s)!, x.with) } : {}) }))
     .filter((r) => r.max > 0);
 }
 
@@ -80,7 +80,7 @@ export function ownGiven(s: Of | null | undefined, on: readonly string[]): { res
 
 /** One roll, as what may help it has to know it. */
 export interface LeanAt {
-  kind: "check" | "save";
+  kind: "check" | "save" | "initiative";
   ability: Ability;
   skill?: SkillId | "";
   /** The conditions a saving throw is to avoid or end, by key. */
@@ -107,6 +107,18 @@ export function ownLeans(s: Of | null | undefined, on: readonly string[], at: Le
     if (x.floor !== undefined && x.floor > (out.floor?.at ?? 0)) out.floor = { at: x.floor, name: feature };
   }
   return out;
+}
+
+/** What of the subclass gives an attack roll of theirs Advantage. `opening`: the first round is on, and the target has not had a turn. */
+export const ownAims = (s: Of | null | undefined, on: readonly string[], at: { opening: boolean }): string[] =>
+  s && ownOf(s) ? gather(s, (f) => f.aims).flatMap(({ x, feature }) => (there(s, on, x) && (!x.opening || at.opening) ? [`${feature}: Advantage.`] : [])) : [];
+
+/** An attack the subclass gives that waits for something that is not on, with what it waits for, or nothing. */
+export function strikeWaits(s: Of | null | undefined, on: readonly string[], attack: string): string {
+  const own = ownOf(s);
+  if (!s || !own) return "";
+  const x = gather(s, (f) => f.gives?.strikes).find((g) => g.x.name.toLowerCase() === attack.toLowerCase())?.x;
+  return x?.on && !on.includes(stateId(own, x.on)) ? (own.features.flatMap((f) => f.states ?? []).find((st) => st.id === x.on)?.name ?? x.on) : "";
 }
 
 /** What someone does now to the attacks of others in a fight, by standing beside whoever attacks or is attacked, each with its name. */
@@ -282,7 +294,8 @@ function answered(x: SubUse, p: UsePerson, now: UseNow): boolean {
   const self = p.personId === now.personId;
   if (who === "self" ? !self : who !== "any" && self) return false;
   const blow = self ? (now.blow ?? p.blow) : p.blow;
-  return !!blow && (x.answers !== "melee" || blow.how === "melee") && (x.does !== "stand" || p.down);
+  const rolled = x.does === "miss" || x.does === "armor" || x.does === "again";
+  return !!blow && (!rolled || blow.how !== undefined) && (x.answers !== "melee" || blow.how === "melee") && (x.does !== "stand" || p.down);
 }
 
 /** Who is elsewhere after something, as the line keeps it. */
@@ -295,6 +308,7 @@ function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): str
   }
   if (x.mine && now.fight && !now.fight.mine) return "It is only for their own turn.";
   if (x.fresh && now.fight && !now.used?.includes(`${BEGUN}${stateId(own, x.on!)}`)) return "It goes with the turn that began it, and that is over.";
+  if (x.after && now.fight && !now.casts?.some((c) => (!x.after!.slot || c.slot) && (!x.after!.schools || x.after!.schools.includes(c.school)) && (!x.after!.spells || x.after!.spells.some((n) => n.toLowerCase() === c.spell.toLowerCase())))) return "It follows a spell of theirs in the same turn, and none that will do has been cast.";
   if (x.once && now.used?.includes(`${OWN}${x.id}`)) return "It is once a turn, and this turn has had it.";
   if (x.starts && now.on.includes(stateId(own, x.starts))) return "It is on already.";
   if (x.stops && !now.on.includes(stateId(own, x.stops))) return "It is not on.";
@@ -327,7 +341,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   const times = x.cost?.most !== undefined && paid.cost ? (input.amount ?? paid.cost.by) : 1;
   if (x.cost?.most !== undefined && paid.cost && (!Number.isInteger(times) || times < paid.cost.by || times > mostOf(s, now, x.cost, paid.cost))) return { problem: `Say how many are spent: from ${paid.cost.by} to ${mostOf(s, now, x.cost, paid.cost)}.` };
   const one = x.roll ? partOf(s, x.roll, paid.sides) : undefined;
-  const part = one && { ...one, count: one.count * times };
+  const part = one && { ...one, count: one.count * times, ...(x.cost?.points ? { plus: one.plus * times } : {}) };
   const again = x.again === undefined ? null : rerollOf(input);
   if (x.again !== undefined && !again) return { problem: "Say which saving throw failed, and its DC: a number from 1 to 40." };
   // Dice that wait for an attack are thrown with its damage.
@@ -344,6 +358,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
     if (x.does === "heal" || x.does === "temp") effects.push({ type: x.does, target: t.personId, amount: total });
     if (x.does === "stand") effects.push({ type: "stand", target: t.personId, amount: Math.max(1, total) });
     if (x.does === "less") effects.push({ type: "less", target: t.personId, amount: total });
+    if (x.does === "miss" || x.does === "armor" || x.does === "again" || x.does === "half") effects.push({ type: "turn", target: t.personId, how: x.does, amount: total });
     if (x.does === "harm" && !x.save) effects.push({ type: "harm", target: t.personId, amount: total, kind });
     if (x.away && !x.save) away.push(...awayOf(x.away, now.personId, t.personId));
     if (x.save) {
@@ -422,10 +437,12 @@ export interface OwnScene {
   mine?: boolean;
   /** What was used since this turn began, by tick. */
   used?: readonly string[];
+  /** The first round of a fight is on. */
+  opening?: boolean;
 }
 
 const fits = (s: Of, purse: Purse, x: SubHit, scene: OwnScene): boolean =>
-  there(s, purse.on, x) && (!x.reach || x.reach === scene.how) && (!x.with || (x.with === "unarmed") === scene.bare) && (!x.props || x.props.some((p) => scene.props?.includes(p))) && !(x.mine && scene.mine === false) && !(x.once && scene.used?.includes(`${OWN}${x.id}`));
+  there(s, purse.on, x) && (!x.reach || x.reach === scene.how) && (!x.with || (x.with === "unarmed") === scene.bare) && (!x.props || x.props.some((p) => scene.props?.includes(p))) && (!x.opening || scene.opening === true) && !(x.mine && scene.mine === false) && !(x.once && scene.used?.includes(`${OWN}${x.id}`));
 
 /** Whether something can be paid for now. */
 const pays = (purse: Purse, paid: Paid): boolean => !paid.cost || (purse.left[paid.cost.id] ?? 0) >= paid.cost.by;

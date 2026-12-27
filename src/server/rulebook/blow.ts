@@ -16,20 +16,27 @@ export interface Blow {
   by: number | null;
   /** Hand to hand or from a distance, when it was an attack roll. */
   how?: "melee" | "ranged";
+  /** The attack roll it came of: the dice, and what it came to against what. */
+  roll?: { by: number; mode: string; dice: number[]; used: number; total: number; ac: number };
   event: Extract<BookEvent, { type: "damage" }>;
   stood: Stood;
   /** Their own turn has begun since. */
   late: boolean;
 }
 
+const rollOf = (by: number, a: { mode: string; dice: number[]; bonus: number; penalty: number; ac: number }): NonNullable<Blow["roll"]> => {
+  const used = a.mode === "advantage" ? Math.max(...a.dice) : a.mode === "disadvantage" ? Math.min(...a.dice) : (a.dice[0] ?? 0);
+  return { by, mode: a.mode, dice: a.dice, used, total: used + a.bonus - a.penalty, ac: a.ac };
+};
+
 /** Every change to anyone's Hit Points a line holds, in order, with who caused it. */
-function changesOf(d: DiceRoll): { by: number | null; how?: "melee" | "ranged"; book: BookEvent; stood?: Stood }[] {
+function changesOf(d: DiceRoll): { by: number | null; how?: "melee" | "ranged"; roll?: Blow["roll"]; book: BookEvent; stood?: Stood }[] {
   const out: ReturnType<typeof changesOf> = [];
-  for (const r of d.cast?.results ?? []) if (r.book) out.push({ by: d.cast!.personId, ...(r.attack ? { how: r.attack.how } : {}), book: r.book, ...(r.stood ? { stood: r.stood } : {}) });
+  for (const r of d.cast?.results ?? []) if (r.book) out.push({ by: d.cast!.personId, ...(r.attack ? { how: r.attack.how, roll: rollOf(d.cast!.personId, r.attack) } : {}), book: r.book, ...(r.stood ? { stood: r.stood } : {}) });
   for (const r of d.rest?.results ?? []) if (r.book) out.push({ by: null, book: r.book });
   for (const r of d.use?.results ?? []) out.push({ by: d.use!.personId, book: r.book, stood: r.stood });
   // The Death Saving Throw that comes with a turn is no answer to the blow, and the app rolls it before anyone could give one.
-  if (d.book && !(d.fight && d.book.type === "death-save")) out.push({ by: d.attack?.personId ?? d.cast?.personId ?? null, ...(d.attack ? { how: d.attack.how } : {}), book: d.book, ...(d.stood ? { stood: d.stood } : {}) });
+  if (d.book && !(d.fight && d.book.type === "death-save")) out.push({ by: d.attack?.personId ?? d.cast?.personId ?? null, ...(d.attack ? { how: d.attack.how, ...(d.attack.hit ? { roll: rollOf(d.attack.personId, d.attack) } : {}) } : {}), book: d.book, ...(d.stood ? { stood: d.stood } : {}) });
   return out;
 }
 
@@ -47,7 +54,7 @@ export function blowOn(world: WorldDb, storyId: number, personId: number): Blow 
     if (d.use?.answered && (d.use.answeredFor ?? d.use.personId) === personId) blow = null;
     for (const c of changesOf(d)) {
       if (c.book.personId !== personId) continue;
-      blow = c.book.type === "damage" && c.book.taken > 0 && c.stood?.before.state === "up" ? { by: c.by, ...(c.how ? { how: c.how } : {}), event: c.book, stood: c.stood, late: false } : null;
+      blow = c.book.type === "damage" && c.book.taken > 0 && c.stood?.before.state === "up" ? { by: c.by, ...(c.how ? { how: c.how } : {}), ...(c.roll ? { roll: c.roll } : {}), event: c.book, stood: c.stood, late: false } : null;
     }
     const f = d.fight;
     if (blow && (f?.type === "turn" || (f?.type === "leave" && f.next !== ""))) {

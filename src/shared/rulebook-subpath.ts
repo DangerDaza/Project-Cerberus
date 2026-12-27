@@ -2,6 +2,7 @@
 // played. Like what a species gives (rulebook-played.ts), none of it is written into the sheet that is kept, so taking
 // another subclass, or none, leaves nothing of the first behind.
 
+import { ATTACKS_MOST, type Attack } from "./rulebook-attack.ts";
 import { INITIATIVE_HIGH, HP_HIGH, SPEED_HIGH, vitalsOf } from "./rulebook-full.ts";
 import { ABILITIES, SKILLS, TOOLS, abilityModifier, type Sheet, type SkillId } from "./rulebook-play.ts";
 import { FEATURES, type FeatureId } from "./rulebook-features.ts";
@@ -99,6 +100,12 @@ export function withPath(sheet: Sheet, full: boolean): Sheet {
     resist: [...new Set([...v.resist, ...gives.flatMap((g) => g.resist ?? [])])],
   };
 
+  const strikes = gives.flatMap((g) => g.strikes ?? []).map((x): Attack => {
+    const mod = Math.max(...x.mod.map((a) => abilityModifier(sheet.scores[a])));
+    return { name: x.name, reach: x.reach, span: x.span, bonus: mod + sheet.proficiency, damage: [{ count: numOf(x.dice.count, n), sides: numOf(x.dice.sides, n), plus: numOf(x.dice.plus, n) + (x.bare ? 0 : mod), kind: x.kind }], rider: x.says ?? "" };
+  });
+  if (strikes.length > 0) out.attacks = [...(sheet.attacks ?? []).filter((a) => !strikes.some((s) => s.name.toLowerCase() === a.name.toLowerCase())), ...strikes].slice(-ATTACKS_MOST);
+
   const always = gives.flatMap((g) => (g.spells ?? []).filter(([from]) => from <= c.level).flatMap(([, names]) => names));
   const cast = own.casting;
   const mine = cast ? [...(cast.with ?? []), ...(picks.cantrips ?? []), ...(picks.spells ?? [])] : [];
@@ -108,7 +115,8 @@ export function withPath(sheet: Sheet, full: boolean): Sheet {
       const base: Casting = sheet.casting ?? { ability, level: c.level, slots: cast ? thirdSlots(c.level) : Array.from({ length: 9 }, () => 0), pact: null, dc: null, attack: null, spells: [] };
       const spells: SheetSpell[] = [...base.spells];
       for (const name of [...always, ...mine]) if (!spells.some((s) => s.name.toLowerCase() === name.toLowerCase())) spells.push({ name, per: 0, asLevel: 0 });
-      out.casting = { ...base, spells };
+      const free = gives.flatMap((g) => g.free ?? []);
+      out.casting = { ...base, spells: spells.map((s) => ({ ...s, ...(s.per === 0 && free.some((f) => f.spell.toLowerCase() === s.name.toLowerCase()) ? { free: Math.max(s.free ?? 0, ...free.filter((f) => f.spell.toLowerCase() === s.name.toLowerCase()).map((f) => numOf(f.times, n))) } : {}) })) };
     }
   }
   return out;

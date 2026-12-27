@@ -9,6 +9,7 @@
 // The rules are in src/shared/rulebook-classes.ts. This file gives them the
 // story: who is in the scene, how they stand, and what the dice roll.
 
+import { spellNamed } from "./library.ts";
 import { rollLean } from "./lean.ts";
 import { ATTACK_EFFECTS, conditionsFor } from "../../shared/rulebook-attack.ts";
 import {
@@ -48,7 +49,7 @@ import type { Given } from "../../shared/rulebook-lasting.ts";
 import { attackWith, strongestAttack } from "./attack.ts";
 import { hitsOf } from "./hits.ts";
 import { beginRoll, d20Of, dieOf, noTape, writeRoll } from "./dice.ts";
-import { blowOn } from "./blow.ts";
+import { blowOn, type Blow } from "./blow.ts";
 import { holdCheck, spellEvents } from "./hold.ts";
 import { playViewLevels } from "./levels.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
@@ -93,7 +94,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     lastHit: blow?.event.taken ?? lastHitOf(events, person.id),
     ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), ...(blow.how ? { how: blow.how } : {}) } } : {}),
     ...(turn && hitsOf(world, storyId).used(person.id).includes(SPARED) ? { spared: true } : {}),
-    ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters", mine: turn.mine }, used: hitsOf(world, storyId).used(person.id).filter((id) => id.startsWith(OWN)) } : {}),
+    ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters", mine: turn.mine }, used: hitsOf(world, storyId).used(person.id).filter((id) => id.startsWith(OWN)), casts: hitsOf(world, storyId).casts(person.id).map((c) => ({ ...c, school: spellNamed(c.spell)?.school ?? "" })) } : {}),
   };
 }
 
@@ -316,11 +317,39 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     if (ask.heal && ask.heal > 0 && save.success) touch(target, { type: "heal", personId: target.id, who: target.name, amount: ask.heal, max: maxOf(target.id) });
   }
 
+  /** How much of a blow is gone once it is another one: all of it when it misses now. */
+  const turned = (blow: Blow, effect: { how: "miss" | "armor" | "again" | "half"; amount: number }): number => {
+    const { roll, event } = blow;
+    if (effect.how === "half") return event.taken - Math.floor(event.taken / 2);
+    if (effect.how === "miss") {
+      said.push("The attack misses.");
+      return event.taken;
+    }
+    if (!roll) throw new UserError("What hurt them was no attack roll.", 409);
+    let used = roll.used;
+    let ac = roll.ac;
+    if (effect.how === "armor") {
+      ac += effect.amount;
+      notes.push(`The attack's ${roll.total} against Armor Class ${ac} now.`);
+    } else if (roll.mode === "disadvantage") notes.push("The attack had Disadvantage already: it stands as it was.");
+    else {
+      // Advantage and Disadvantage cancel, which leaves the first die. With neither, another is thrown and the lower counts.
+      used = roll.mode === "advantage" ? roll.dice[0]! : Math.min(roll.used, d20Of(roll.by));
+      notes.push(`With Disadvantage the die is a ${used}, and was a ${roll.used}: ${roll.total - roll.used + used} against ${ac}.`);
+    }
+    // A 20 on the die hits whatever the Armor Class, and a 1 never does.
+    if (used === 20 || (used !== 1 && roll.total - roll.used + used >= ac)) {
+      said.push("The attack hits all the same.");
+      return 0;
+    }
+    said.push("The attack misses.");
+    return event.taken;
+  };
   for (const effect of out.effects) {
     const target = world.getPerson(effect.target);
     if (!target || !inScene.includes(target.id)) throw new UserError("Everyone it is used on has to be in the scene.");
     const before = stands(target.id);
-    if (before.state === "dead" && effect.type !== "less" && effect.type !== "stand") throw new UserError(`${target.name} is dead. Nothing more happens to their Hit Points unless they are brought back to life.`, 409);
+    if (before.state === "dead" && effect.type !== "less" && effect.type !== "turn" && effect.type !== "stand") throw new UserError(`${target.name} is dead. Nothing more happens to their Hit Points unless they are brought back to life.`, 409);
     if (effect.type === "temp") {
       // "you decide whether to keep the ones you have or to gain the new ones": the app keeps whichever is more.
       if (before.temp >= effect.amount) notes.push(`${target.name} keeps the ${before.temp} Temporary Hit Points they have: the ${effect.amount} this gives are no more.`);
@@ -336,12 +365,13 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
       const max = maxOf(target.id);
       const hp = Math.min(max, effect.amount);
       touch(target, { type: before.state === "dead" ? "revive" : "set", personId: target.id, who: target.name, hp, max }, (after, most) => `${target.name} is now ${standingWords(after, most)}.`);
-    } else if (effect.type === "less") {
+    } else if (effect.type === "less" || effect.type === "turn") {
       // The blow is reckoned again with that much less of it, from how they stood before it: it may not have brought them down at all.
       const blow = blowOn(world, storyId, target.id);
       if (!blow) throw new UserError("Nothing has just hurt them.", 409);
       const { endure: _endure, ...plain } = blow.event;
-      const less = Math.max(0, blow.event.taken - effect.amount);
+      const off = effect.type === "turn" ? turned(blow, effect) : effect.amount;
+      const less = Math.max(0, blow.event.taken - off);
       const should = applyEvent(blow.stood.before, { ...(endures(blow.stood.before, blow.event) ? blow.event : plain), taken: less });
       const max = maxOf(target.id);
       const said_ = (after: Standing, most: number): string => `${target.name} is now ${standingWords(after, most)}.`;

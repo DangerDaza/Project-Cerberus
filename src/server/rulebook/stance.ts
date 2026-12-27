@@ -10,7 +10,7 @@ import { turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-tur
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { ownBeside } from "../../shared/rulebook-subplay.ts";
+import { ownAims, ownBeside } from "../../shared/rulebook-subplay.ts";
 import { usesNow } from "./used.ts";
 
 function linesNow(world: WorldDb, storyId: number): DiceRoll[] {
@@ -38,7 +38,11 @@ export function leanNow(world: WorldDb, storyId: number, by: number, target: num
   const told = leanOf(stance, by, target, targetName);
   const given = lastingLean(lastingNow(world, storyId), by, target, targetName);
   const beside = besideLean(world, storyId, by, target, targetName, stance);
-  return { better: [...told.better, ...given.better, ...beside.better], worse: [...told.worse, ...given.worse, ...beside.worse] };
+  const fight = fightOf(linesNow(world, storyId));
+  const place = (id: number): number => fight?.fighters.findIndex((f) => f.personId === id) ?? -1;
+  const uses = usesNow(world, storyId, by);
+  const aims = uses ? ownAims(uses.cls, uses.state.on, { opening: fight?.round === 1 && !fight.again && place(target) > place(fight.turn) }) : [];
+  return { better: [...told.better, ...given.better, ...beside.better, ...aims], worse: [...told.worse, ...given.worse, ...beside.worse] };
 }
 
 /** What a subclass of the world's own does to the attacks of others by where its holder stands: friends helped against an enemy beside them, an enemy beside them kept to them. */
@@ -64,6 +68,9 @@ function besideLean(world: WorldDb, storyId: number, by: number, target: number,
   }
   return out;
 }
+
+/** Whether the first round of a fight is on. */
+export const openingNow = (world: WorldDb, storyId: number): boolean => fightOf(linesNow(world, storyId))?.round === 1;
 
 export const stanceNow = (world: WorldDb, storyId: number): Stance => stanceOf(linesNow(world, storyId));
 

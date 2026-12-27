@@ -1,0 +1,195 @@
+// What a world's own subclass does to a blow after it was rolled, what follows a spell, castings without a slot, and
+// attacks of its own (docs/rulebook.md R65). The subclass here is made up.
+
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { AttackRoll } from "../../src/shared/rulebook-attack.ts";
+import { readSubclass, readSubclassFile, subclassFile, type OwnSubclass } from "../../src/shared/rulebook-subclass.ts";
+import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
+import { attackWith } from "../../src/server/rulebook/attack.ts";
+import { castSpell, castingView } from "../../src/server/rulebook/cast.ts";
+import { fightDo, fightNow } from "../../src/server/rulebook/fight.ts";
+import { standingIn } from "../../src/server/rulebook/full.ts";
+import { bookDice, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
+import { importSubclasses } from "../../src/server/rulebook/subclasses.ts";
+import { usesNow } from "../../src/server/rulebook/used.ts";
+import { useFeature } from "../../src/server/rulebook/uses.ts";
+import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+import { bellRinger } from "../helpers/subclass.ts";
+
+const wrong = (change: (s: OwnSubclass) => void): string => {
+  const s = structuredClone(bellRinger);
+  change(s);
+  return readSubclass(s).error ?? "nothing was said";
+};
+
+it("comes back from a file as it went in, and is refused when it does not hold together", () => {
+  expect(readSubclassFile(subclassFile(bellRinger))).toEqual({ subclass: bellRinger });
+  const use = (s: OwnSubclass, id: string) => s.features[0]!.uses!.find((u) => u.id === id)!;
+  expect(wrong((s) => (use(s, "dodge").roll = { count: 1, sides: 6 }))).toContain("rolls nothing");
+  expect(wrong((s) => delete use(s, "rim").answers)).toContain("blow that has just landed");
+  expect(wrong((s) => delete use(s, "soak").cost!.most)).toContain("a pool of points");
+  expect(wrong((s) => (use(s, "ring-on").after!.schools = ["Bells"]))).toContain("should be one of Abjuration");
+  expect(wrong((s) => (s.features[0]!.gives!.strikes![0]!.on = "sun"))).toContain("nothing begins that");
+  expect(wrong((s) => (s.features[0]!.leans![0]!.floor = 10))).toContain("Initiative can only have Advantage");
+});
+
+describe("in a story", () => {
+  let t: TestApp;
+  const kept = { ...bookDice };
+  beforeEach(() => {
+    t = makeTestApp();
+    t.connect({});
+    bookDice.d20 = () => 10;
+    bookDice.die = () => 4;
+    setSetting(t.world, { mode: "full" });
+    importSubclasses(t.world, [{ name: "a", text: subclassFile(bellRinger) }]);
+  });
+  afterEach(() => {
+    Object.assign(bookDice, kept);
+    t.cleanup();
+  });
+
+  const sam = (): number => personId(t.world, "Sam Calloway");
+  const sarah = (): number => personId(t.world, "Sarah");
+  const walter = (): number => personId(t.world, "Walter Brask");
+  const scores = { str: 16, dex: 12, con: 14, int: 10, wis: 16, cha: 10 };
+  const vitals = (hpMax: number, initiative: number, ac = 10) => ({ hpMax, ac, speed: 30, initiative, resist: [], immune: [], vulnerable: [], deathSaves: true });
+  const blow = (name: string, sides: number) => ({ name, reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides, plus: 3, kind: "Slashing" }], rider: "" });
+  const ringer = (level = 3, foe = 1): void => {
+    const casting = { ability: "wis", level, slots: [4, 2], pact: null, dc: null, attack: null, spells: [] };
+    setSheet(t.world, sam(), { scores, proficiency: 2, vitals: vitals(40, 9, 12), attacks: [blow("Mace", 6)], casting, character: { cls: "class:cleric", level, species: null, background: null, choices: null, path: { id: "bell-ringer", picks: {} } } } as never);
+    setSheet(t.world, sarah(), { vitals: vitals(30, 5, 12), attacks: [blow("Staff", 6)] } as never);
+    setSheet(t.world, walter(), { vitals: vitals(200, foe), attacks: [blow("Fists", 4)] } as never);
+  };
+  const state = (storyId: number): PlayState => t.play.getState(t.world, storyId);
+  const said = (storyId: number, back = 1): string => state(storyId).messages.at(-back)!.text;
+  const brawl = async (): Promise<number> => {
+    const storyId = await startStory(t, ["Sarah", "Walter Brask"]);
+    t.play.send(t.world, storyId, { text: "This comes to blows: against Walter Brask; beside Sarah; for a brawl in the kitchen.", note: "" });
+    await t.play.settled(t.world, storyId);
+    return storyId;
+  };
+  const next = (storyId: number, times = 1): void => {
+    for (let i = 0; i < times; i++) fightDo(t.world, storyId, { do: "next" }, { writing: false });
+  };
+  const hit = (storyId: number, by: number, at: number, attack: string, extras: string[] = []): AttackRoll => attackWith(t.world, storyId, { personId: by, targetId: at, attack, extras }, { writing: false }).attack!;
+  const use = (storyId: number, action: string, more: Record<string, unknown> = {}): DiceRoll => useFeature(t.world, storyId, { personId: sam(), action, ...more }, { writing: false });
+  const standing = (storyId: number, who: number) => standingIn(t.world, storyId, who).standing;
+  const spent = (storyId: number, id: string): number => usesNow(t.world, storyId, sam())!.state.spent[id] ?? 0;
+
+  const cast = (storyId: number, more: Record<string, unknown> = {}): DiceRoll => castSpell(t.world, storyId, { personId: sam(), spell: "Guiding Bolt", targets: [walter()], ...more }, { writing: false });
+  /** Walter's turn, and his fists at somebody. */
+  const struck = async (at: () => number, d20 = 15): Promise<number> => {
+    ringer();
+    const storyId = await brawl();
+    next(storyId, 2);
+    bookDice.d20 = () => d20;
+    hit(storyId, walter(), at(), "Fists");
+    return storyId;
+  };
+
+  it("has a blow rolled again with Disadvantage, for somebody else too", async () => {
+    // 15 + 5 against 12, and then a 4: 9 is a miss.
+    const storyId = await struck(sarah);
+    expect(standing(storyId, sarah()).hp).toBe(23);
+    bookDice.d20 = () => 4;
+    use(storyId, "own-clang", { target: sarah() });
+    expect(standing(storyId, sarah()).hp).toBe(30);
+    expect(said(storyId)).toContain("The attack misses.");
+    expect(spent(storyId, "own-toll")).toBe(1);
+  });
+
+  it("leaves a blow as it was when the second die is no lower, or it had Disadvantage already", async () => {
+    const storyId = await struck(sam);
+    bookDice.d20 = () => 19;
+    use(storyId, "own-clang", { target: sam() });
+    expect(standing(storyId, sam()).hp).toBe(33);
+    expect(said(storyId)).toContain("The attack hits all the same.");
+    expect(() => use(storyId, "own-dodge")).toThrow();
+  });
+
+  it("holds a blow against more Armor Class", async () => {
+    // 10 + 5 is 15: under 12 + 4. 15 + 5 is not.
+    const under = await struck(sam, 10);
+    use(under, "own-rim");
+    expect(standing(under, sam()).hp).toBe(40);
+  });
+
+  it("does not turn a 20", async () => {
+    const storyId = await struck(sam, 20);
+    const hp = standing(storyId, sam()).hp;
+    use(storyId, "own-rim");
+    expect(standing(storyId, sam()).hp).toBe(hp);
+  });
+
+  it("makes a hit a miss, or halves it", async () => {
+    let storyId = await struck(sam);
+    use(storyId, "own-dodge");
+    expect(standing(storyId, sam()).hp).toBe(40);
+    storyId = await struck(sam);
+    use(storyId, "own-dull");
+    expect(standing(storyId, sam()).hp).toBe(37);
+  });
+
+  it("spends points of a pool, each worth what it says", async () => {
+    const storyId = await struck(sarah);
+    next(storyId);
+    expect(use(storyId, "own-soak", { target: sarah(), amount: 5 }).use!.dice).toBeUndefined();
+    expect(standing(storyId, sarah()).hp).toBe(28);
+    expect(spent(storyId, "own-echo")).toBe(5);
+  });
+
+  it("follows a spell of its school that took a slot, in the same turn", async () => {
+    ringer();
+    const storyId = await brawl();
+    expect(() => use(storyId, "own-ring-on", { target: sarah() })).toThrow("follows a spell of theirs");
+    cast(storyId, { free: true });
+    expect(() => use(storyId, "own-ring-on", { target: sarah() })).toThrow("follows a spell of theirs");
+    next(storyId, 3);
+    cast(storyId);
+    use(storyId, "own-ring-on", { target: sarah() });
+    expect(standing(storyId, sarah()).temp).toBe(5);
+    next(storyId, 3);
+    expect(() => use(storyId, "own-ring-on", { target: sarah() })).toThrow("follows a spell of theirs");
+  });
+
+  it("casts a spell without a slot as often as it says", async () => {
+    ringer();
+    const storyId = await startStory(t, ["Sarah", "Walter Brask"]);
+    const bolt = () => castingView(t.world, storyId)[0]!.spells.find((s) => s.name === "Guiding Bolt")!;
+    expect(bolt().free).toBe(2);
+    cast(storyId, { free: true });
+    cast(storyId, { free: true });
+    expect(bolt().free).toBe(0);
+    expect(() => cast(storyId, { free: true })).toThrow("without a spell slot 2 times already");
+  });
+
+  it("has an attack of its own, with the numbers of the level, while what it waits for is on", async () => {
+    ringer(10);
+    expect(sheetOf(t.world, sam()).attacks!.at(-1)).toMatchObject({ name: "Bell Note", bonus: 5, damage: [{ count: 2, sides: 8, plus: 3, kind: "Thunder" }] });
+    const storyId = await brawl();
+    expect(() => hit(storyId, sam(), walter(), "Bell Note")).toThrow("only there while Peal is on");
+    use(storyId, "own-peal");
+    expect(hit(storyId, sam(), walter(), "Bell Note").damage[0]).toMatchObject({ kind: "Thunder", total: 11 });
+  });
+
+  it("is better in the first round, against whoever has not had a turn, and first to act", async () => {
+    ringer(3, 1);
+    const storyId = await brawl();
+    expect(fightNow(t.world, storyId)!.fighters[0]!).toMatchObject({ name: "Sam Calloway", mode: "advantage" });
+    const first = hit(storyId, sam(), walter(), "Mace", ["own-first"]);
+    expect(first.mode).toBe("advantage");
+    expect(first.damage).toHaveLength(2);
+    next(storyId, 3);
+    const later = hit(storyId, sam(), walter(), "Mace", ["own-first"]);
+    expect(later.mode).toBe("normal");
+    expect(later.damage).toHaveLength(1);
+  });
+
+  it("has back with a Short Rest what a later level says", () => {
+    ringer(3);
+    expect(usesNow(t.world, 0, sam())!.resources.find((r) => r.id === "own-toll")!.back).toBe("long");
+    ringer(6);
+    expect(usesNow(t.world, 0, sam())!.resources.find((r) => r.id === "own-toll")!.back).toBe("short");
+  });
+});

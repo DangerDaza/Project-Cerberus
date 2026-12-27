@@ -1272,6 +1272,10 @@ What people carry, fights with company, and ending a scene (R45, R46):
      blow it is held as before.
 209. Somebody who was moved is beside nobody until a melee attack or the
      narrator's telling puts them there, and has lost their cover.
+210. Disadvantage put on a roll already made: with Advantage the first die
+     counts, with neither a second die is thrown and the lower counts. A
+     critical hit that still hits stays one.
+211. What follows a spell is held to the same turn in a fight only.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -3007,3 +3011,24 @@ More that a subclass's file can ask for, all of it read as strictly as R63.
   whoever swore it (`sworn`).
 
 Held by `tests/unit/rulebook-subclass-rage.test.ts`, on a made-up subclass.
+
+## R65. Blows changed after the roll, and what follows a spell
+
+- **A blow that hit** can be another one afterwards: a miss (`miss`), held
+  against more Armor Class (`armor`), rolled with Disadvantage (`again`), or
+  halved (`half`). The Hit Points are worked out anew from how they stood
+  before it. A 20 on the die still hits, and a second die is thrown by the app.
+- **After a spell** (`after`): only in the turn of a spell of theirs, by its
+  school, its name, or whether it took a slot.
+- **Castings without a slot** (`gives.free`): so many until a Long Rest,
+  counted as those a species gives.
+- **Attacks of its own** (`gives.strikes`): worked out for the level and put
+  with the sheet's attacks when it is played. One may wait for a state.
+- **The first round**: `aims` gives Advantage, always or against whoever has not
+  had a turn (`opening`), a tick may be for the first round only, and `leans`
+  may give Advantage on Initiative.
+- **Pools of points** (`points`): each one spent is worth so much, and no dice
+  are thrown. A count may come back with a Short Rest from a later level
+  (`short`).
+
+Held by `tests/unit/rulebook-subclass-blows.test.ts`, on a made-up subclass.

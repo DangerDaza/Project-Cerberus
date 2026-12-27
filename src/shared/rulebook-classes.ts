@@ -1032,6 +1032,8 @@ export interface UseNow {
   fight?: { moved: boolean; covered: boolean; mine: boolean };
   /** What of a subclass of the world's own they used since this turn began. */
   used?: readonly string[];
+  /** The spells they have cast since this turn began. */
+  casts?: readonly { spell: string; school: string; slot: boolean }[];
 }
 
 /** What the form of a use asks for. */
@@ -1092,7 +1094,8 @@ export interface SaveAsk {
   away?: Apart[];
 }
 
-export type UseEffect = { type: "heal" | "temp" | "back" | "less" | "stand"; target: number; amount: number } | { type: "harm"; target: number; amount: number; kind: DamageType | "" };
+/** "turn": the last blow is another one now. A miss, held against more Armor Class, rolled with Disadvantage, or half of it. */
+export type UseEffect = { type: "turn"; target: number; amount: number; how: "miss" | "armor" | "again" | "half" } | { type: "heal" | "temp" | "back" | "less" | "stand"; target: number; amount: number } | { type: "harm"; target: number; amount: number; kind: DamageType | "" };
 
 /** What using something comes to, before the server gives it to the story. */
 export interface UseOutcome {

@@ -6,6 +6,7 @@
 // reply written again need nothing more. A new scene ends whatever fight was
 // on.
 
+import { rollLean } from "./lean.ts";
 import { attackCost, attacksWith } from "../../shared/rulebook-turn.ts";
 import { stanceNow, turnLeftNow } from "./stance.ts";
 import { attacksOf, conditionsFor, type Attack, type AttackRoll, type DamagePart } from "../../shared/rulebook-attack.ts";
@@ -118,7 +119,7 @@ function rollInitiative(world: WorldDb, storyId: number, input: FighterInput & {
   const { standing } = standingIn(world, storyId, input.personId);
   const names = countedConditions(world, storyId, input.personId).map((c) => c.name);
   const sheet = sheetOf(world, input.personId);
-  const plan = planInitiative(vitalsOf(sheet).initiative, conditionsFor(names, standing), { surprised: input.surprised, features: sheet.features });
+  const plan = planInitiative(vitalsOf(sheet).initiative, conditionsFor(names, standing), { surprised: input.surprised, features: sheet.features, better: rollLean(world, storyId, input.personId, { kind: "initiative", ability: "dex" }).better });
   // What a subclass of the world's own adds to Initiative, for whoever keeps it ready.
   const on = usesNow(world, storyId, input.personId)?.state.on ?? [];
   const ready = readied(on);

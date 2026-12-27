@@ -120,3 +120,40 @@ export const stormHerder: OwnSubclass = {
     },
   ],
 };
+
+/** One for a class that casts: what follows a spell, castings without a slot, attacks of its own, and blows changed after the roll. */
+export const bellRinger: OwnSubclass = {
+  id: "bell-ringer",
+  name: "Bell Ringer",
+  cls: "cleric",
+  about: "",
+  features: [
+    {
+      level: 3,
+      name: "Tolling",
+      does: "The bell answers.",
+      counts: [
+        { id: "toll", name: "Toll", max: { mod: ["wis"], least: 1 }, unit: "use", back: "long", short: 6 },
+        { id: "echo", name: "Echo", max: { level: 2 }, unit: "point", back: "long" },
+      ],
+      states: [{ id: "peal", name: "Peal", ends: ["fight"] }],
+      leans: [{ kind: "initiative", better: true }],
+      aims: [{ opening: true }],
+      gives: {
+        spells: [[3, ["Bless", "Guiding Bolt"]]],
+        free: [{ spell: "Guiding Bolt", times: 2 }],
+        strikes: [{ name: "Bell Note", reach: "ranged", span: "range 60 ft.", mod: ["wis"], dice: { count: { steps: [[3, 1], [10, 2]] }, sides: 8 }, kind: "Thunder", on: "peal" }],
+      },
+      uses: [
+        { id: "peal", name: "Peal", takes: "free", starts: "peal", says: "The bell rings on.", line: "{who} sets the bell ringing." },
+        { id: "clang", name: "Clang", takes: "reaction", cost: { id: "toll", by: 1 }, answers: "any", who: "any", does: "again", says: "Disadvantage on the attack.", line: "{who} strikes the bell for {target}." },
+        { id: "rim", name: "Rim", takes: "reaction", answers: "any", roll: { count: 0, sides: 6, plus: 4 }, does: "armor", says: "Four more Armor Class against it.", line: "{who} hides behind the bell." },
+        { id: "dodge", name: "Dodge the Bell", takes: "reaction", answers: "any", does: "miss", says: "It misses.", line: "{who} is not where they were." },
+        { id: "dull", name: "Dull", takes: "reaction", answers: "any", does: "half", says: "Half of it.", line: "The bell takes some of it for {who}." },
+        { id: "soak", name: "Soak", takes: "bonus", cost: { id: "echo", by: 1, most: { level: 2 }, points: true }, who: "any", roll: { count: 0, sides: 6, plus: 1 }, does: "heal", says: "A Hit Point for each point.", line: "{who} rings softly for {target}." },
+        { id: "ring-on", name: "Ring On", takes: "free", once: true, after: { schools: ["Evocation"], slot: true }, who: "any", roll: { count: 0, sides: 6, plus: 5 }, does: "temp", says: "After an Evocation spell with a slot.", line: "The spell rings on for {target}." },
+      ],
+      hits: [{ id: "first", name: "First Stroke", when: "hit", opening: true, once: true, roll: { count: 0, sides: 6, plus: { level: 1 } }, says: "In the first round." }],
+    },
+  ],
+};

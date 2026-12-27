@@ -36,7 +36,7 @@ import {
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
-import { ownChecks, purseOf } from "../../shared/rulebook-subplay.ts";
+import { ownChecks, ownLeans, purseOf } from "../../shared/rulebook-subplay.ts";
 import type { Ability } from "../../shared/rulebook.ts";
 import type { DiceRoll, PlayState } from "../../shared/types.ts";
 import { href } from "../App.tsx";
@@ -82,7 +82,10 @@ function PlanWords({
   const sheet = sheetFor(book, personId);
   // Someone who is down counts as Unconscious, as the server counts them.
   const standing = (book.standing ?? []).find((s) => s.personId === personId)?.standing;
-  const plan = planCheck(sheet, conditionsFor(book.counted[personId] ?? [], standing), input);
+  const lean = book.mode === "full" ? ownLeans(classStateOf(sheet), purseOf((book.uses ?? []).find((u) => u.personId === personId)).on, input) : undefined;
+  const plan = planCheck(sheet, conditionsFor(book.counted[personId] ?? [], standing), { ...input, ...(lean ? { lean } : {}) });
+  // Each of these says its own name among the reasons underneath.
+  const named = (lean?.extra ?? []).reduce((t, e) => t + e.amount, 0);
   const dice = plan.fails ? "No roll" : plan.mode === "advantage" ? "The higher of two d20" : plan.mode === "disadvantage" ? "The lower of two d20" : "d20";
   return (
     <p className="check-plan" data-check-plan>
@@ -93,7 +96,8 @@ function PlanWords({
           {signed(plan.modifier)} ({ABILITY_NAME[input.ability]} {sheet.scores[input.ability]})
           {plan.proficiency > 0 &&
             ` ${signed(plan.proficiency)} (${plan.jack ? "Jack of All Trades" : plan.expert ? "Expertise" : plan.byTool ? "proficient with the tool" : "proficient"})`}
-          {plan.extra > 0 && ` ${signed(plan.extra)} (Aura of Protection)`}
+          {plan.extra - named > 0 && ` ${signed(plan.extra - named)} (Aura of Protection)`}
+          {named !== 0 && ` ${signed(named)} (their subclass)`}
           {plan.penalty > 0 && ` ${signed(-plan.penalty)}`}
         </>
       )}
