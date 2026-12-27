@@ -87,8 +87,12 @@ export interface Given {
   amount?: number;
   /** Dice the attack it waits for deals besides on a hit, thrown when it hits. */
   dice?: { count: number; sides: number; plus: number };
-  /** Whoever has it makes this saving throw again as each turn of theirs ends, and a success ends it. The app rolls it as the turn passes. */
-  save?: { ability: string; dc: number };
+  /**
+   * Whoever has it makes this saving throw again as each turn of theirs ends, and a success ends it. The app rolls it
+   * as the turn passes. `worse`: with Disadvantage, as a Sorcerer's Heightened Spell has it ("Disadvantage on saves
+   * against the spell").
+   */
+  save?: { ability: string; dc: number; worse?: true };
   /** Damage to whoever has it ends it. */
   hurt?: true;
   /** It lasts only while whoever did it holds this spell. */
@@ -252,6 +256,7 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
 export interface SaveDue {
   ability: string;
   dc: number;
+  worse?: true;
   by: number;
   source: string;
   what: GivenId[];

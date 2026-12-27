@@ -117,7 +117,6 @@ describe("levels 6 to 20: the notes and what belongs to them", () => {
       ["rogue", 5, false, "cunning-strike-save"],
       ["rogue", 20, false, "stroke-of-luck"],
       ["sorcerer", 7, false, "innate-sorcery-points"],
-      ["sorcerer", 20, false, "metamagic-free"],
       ["sorcerer", 14, true, "dragon-wings"],
       ["warlock", 6, true, "dark-ones-own-luck"],
       ["warlock", 10, true, "fiendish-resilience"],
@@ -526,18 +525,15 @@ describe("levels 6 to 20: using a feature", () => {
     expect(used(who("rogue", 20), "stroke-of-luck").spent).toEqual([{ id: "stroke-of-luck", by: 1 }]);
   });
 
-  it("a Sorcerer switches Innate Sorcery on with points, uses Metamagic for nothing at level 20, and grows wings", () => {
+  it("a Sorcerer switches Innate Sorcery on with points, and grows wings", () => {
     expect(words("classes/sorcerer/sorcerer-class-features/level-7-sorcery-incarnate")).toContain("If you have no uses of Innate Sorcery left, you can use it if you spend 2 Sorcery Points");
     const s = who("sorcerer", 20, { sub: true });
     expect(refused(s, "innate-sorcery-points")).toBe("They still have a use of Innate Sorcery.");
     const on = used(s, "innate-sorcery-points", {}, nowFor(s, { left: leftWith(s, { "innate-sorcery": 2 }) }));
     expect(on.on).toBe("innate-sorcery");
     expect(on.spent).toEqual([{ id: "sorcery-points", by: 2 }]);
-    expect(words("classes/sorcerer/sorcerer-class-features/level-20-arcane-apotheosis")).toContain("you can use one Metamagic option on each of your turns without spending Sorcery Points on it");
-    expect(refused(s, "metamagic-free", { choice: "quickened-spell" })).toBe("Innate Sorcery is not on.");
-    const free = used(s, "metamagic-free", { choice: "quickened-spell" }, nowFor(s, { on: ["innate-sorcery"] }));
-    expect(free.spent).toEqual([]);
-    expect(free.what).toBe("Quickened Spell");
+    // Arcane Apotheosis is no card of its own: the casting leaves the dearest option unpaid (tests/unit/rulebook-metamagic.test.ts).
+    expect(refused(s, "metamagic-free", { choice: "quickened-spell" })).toBe("That is not something their class and level give them.");
     const text = words("classes/sorcerer/sorcerer-subclass-draconic-sorcery/level-14-dragon-wings");
     expect(text).toContain("unless you spend 3 Sorcery Points (no action required) to restore your use of it");
     expect(used(s, "dragon-wings").on).toBe("dragon-wings");

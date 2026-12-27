@@ -11,6 +11,7 @@
 // Every table and number below is held against the book's data by the unit
 // tests, section by section.
 
+import type { MetaDone, MetaView } from "./rulebook-metamagic.ts";
 import type { Shots } from "./rulebook-shots.ts";
 import type { Cost } from "./rulebook-turn.ts";
 import type { Ability, RuleStatBlock, SpellEntry } from "./rulebook.ts";
@@ -746,6 +747,8 @@ export interface CastRoll {
   choice?: string;
   /** No casting and no roll: the spell, held already, is put on another creature (Hex, Hunter's Mark). */
   moves?: true;
+  /** A Sorcerer's Metamagic on this casting, an option each (src/shared/rulebook-metamagic.ts). */
+  meta?: MetaDone[];
 }
 
 /** What the screen sends to cast a spell. */
@@ -776,6 +779,14 @@ export interface CastRequest {
   turned?: boolean;
   /** What the spell's words have its caster choose: a skill, a damage type, an ability. */
   choice?: string;
+  /** A Sorcerer's Metamagic options for this casting, by id (src/shared/rulebook-metamagic.ts). */
+  meta?: string[];
+  /** Careful Spell: whom of those it is cast at it keeps safe. */
+  careful?: number[];
+  /** Heightened Spell: whose saving throw has Disadvantage. Left out with one target: theirs. */
+  heightened?: number;
+  /** Transmuted Spell: the damage type it becomes. */
+  transmuted?: string;
   /** Not a casting: they stop concentrating. */
   stop?: boolean;
 }
@@ -851,7 +862,22 @@ export function castCost(c: Pick<CastRoll, "how" | "slot" | "level">): string {
 
 /** What changes someone's spellcasting part way through a story, in the order it happened. */
 export type SpellEvent =
-  | { type: "cast"; personId: number; spell: string; how: CastHow; slot: number; concentration: boolean; /** Whom the casting named. */ on?: readonly number[]; /** What was chosen with it. */ choice?: string }
+  | {
+      type: "cast";
+      personId: number;
+      spell: string;
+      how: CastHow;
+      slot: number;
+      concentration: boolean;
+      /** Whom the casting named. */
+      on?: readonly number[];
+      /** What was chosen with it. */
+      choice?: string;
+      /** Extended Spell was used on it: Advantage on saving throws to keep it. */
+      extended?: true;
+      /** Heightened Spell was used on it: whose saving throws against it have Disadvantage. */
+      heightened?: number;
+    }
   /** Their Concentration ended: a failed saving throw, falling, or letting it go. */
   | { type: "lost"; personId: number }
   /** A rest: a Long Rest brings back spell slots and the day's castings, a Short Rest only Pact Magic. */
@@ -920,6 +946,8 @@ export interface HeldSpell {
   choice: string;
   /** The level it was cast at. */
   slot: number;
+  /** Extended Spell was used on its casting. */
+  extended?: true;
 }
 
 /**
@@ -932,7 +960,7 @@ export function heldSpells(events: readonly SpellEvent[], moves: (spell: string)
     if (e.type === "scene") held.clear();
     else if (e.type === "lost" || (e.type === "rest" && e.kind === "long")) held.delete(e.personId);
     else if (e.type === "cast") {
-      if (e.concentration && e.how !== "again") held.set(e.personId, { by: e.personId, spell: e.spell, on: e.on ?? [], choice: e.choice ?? "", slot: e.slot });
+      if (e.concentration && e.how !== "again") held.set(e.personId, { by: e.personId, spell: e.spell, on: e.on ?? [], choice: e.choice ?? "", slot: e.slot, ...(e.extended ? { extended: true as const } : {}) });
       else if (e.how === "again" && (e.on?.length ?? 0) > 0 && moves(e.spell)) {
         const mine = held.get(e.personId);
         if (mine?.spell === e.spell) held.set(e.personId, { ...mine, on: e.on! });
@@ -1029,6 +1057,8 @@ export interface SpellView {
   way?: { free: boolean; says: string; /** What it takes of the turn. Left out: what the spell always does. */ costs?: Cost[]; /** It answers what has just hurt them, whoever's turn it is. */ answers?: true };
   /** What it can be cast for in place of a spell slot: how many, of what, and how many are left. */
   points?: { cost: number; name: string; left: number };
+  /** For a caster with Metamagic: why an option of theirs cannot change this spell, by the option's id. An option not named here can. */
+  unfit?: Record<string, string>;
 }
 
 /** One person's spellcasting in play. */
@@ -1054,4 +1084,6 @@ export interface CastingView {
   turns?: string;
   /** An Evoker who may Overchannel: how often they have since a Long Rest. Left out for everyone else. */
   overchannel?: number;
+  /** A Sorcerer's Metamagic: their options and what they have to pay with. Left out for everyone else. */
+  meta?: MetaView;
 }

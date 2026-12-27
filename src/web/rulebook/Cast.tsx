@@ -12,6 +12,8 @@ import { givenWords } from "../../shared/rulebook-lasting.ts";
 import { shareShots, shotCount, shotsWords } from "../../shared/rulebook-shots.ts";
 import { afterWords, castResultWords, didWords, givenShort } from "../../shared/rulebook-short.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
+import type { DamageType } from "../../shared/rulebook-full.ts";
+import { NO_META, TRANSMUTE_TYPES, metaAsked, metaShort, type MetaAsk } from "../../shared/rulebook-metamagic.ts";
 import { ABILITIES, ABILITY_NAME, plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import {
@@ -35,6 +37,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { api } from "../api.ts";
 import { Button, Field, NumberInput } from "../ui.tsx";
 import { SpellChooser } from "./SpellList.tsx";
+import { MetaTicks } from "./Metamagic.tsx";
 import { HeldNote, Told } from "./Told.tsx";
 
 // ---- the Cast panel under the line you write on --------------------------------------
@@ -70,6 +73,8 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const [gifted, setGifted] = useState(false);
   const [byPoints, setByPoints] = useState(false);
   const [turned, setTurned] = useState(false);
+  // A Sorcerer's Metamagic for this casting: the options ticked, and what some of them ask besides.
+  const [metaAsk, setMetaAsk] = useState<MetaAsk>(NO_META);
   const [edge, setEdge] = useState<"none" | "advantage" | "disadvantage">("none");
   const [working, setWorking] = useState(false);
   const ref = useRef<HTMLFormElement>(null);
@@ -111,7 +116,6 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const dice = effect && spell ? effectDice(effect, { above: spell.level > 0 ? Math.max(0, slotLevel - spell.level) : 0, casterLevel: caster.level, modifier: (spell.own ?? caster).modifier }) : { damage: [], heal: null };
   // A subclass of the world's own can turn the damage of their spells into another type.
   const turns = caster.turns && dice.damage.length > 0 && !spell?.own ? caster.turns : undefined;
-  const will = effectWords(effect, dice, { dc: (spell?.own ?? caster).dc, bonus: (spell?.own ?? caster).bonus });
   // A spell the app keeps for as long as it is held (src/shared/rulebook-held.ts): a Hex or a Hunter's Mark is for
   // another creature, and is put on a new one when that one has dropped.
   const onOther = !!spell?.held && !!spell.named && !plain;
@@ -121,8 +125,17 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const aimed = targets.filter((t) => people.some((p) => p.personId === t) && !((effect?.attack || onOther) && t === caster.personId));
   const spent = bySlot && levels.length === 0;
   const noneLeft = !!spell && spell.how === "day" && spell.left <= 0 && !again;
-  // The number of creatures the spell's own words give it, with one more for each spell slot level above its own.
-  const most = spell?.most && !again && !plain ? spell.most + (spell.more && spell.level > 0 ? Math.max(0, slotLevel - spell.level) : 0) : 0;
+  // Metamagic changes a spell as it is cast: there is none for one cast before.
+  const metaView = !again ? caster.meta : undefined;
+  const others = aimed.filter((t) => t !== caster.personId);
+  const meta = metaView && spell ? metaAsked(metaView, metaAsk, { ...(spell.unfit ? { unfit: spell.unfit } : {}), rolls: !!effect, aimed: others, kinds: dice.damage.map((p) => p.kind) }) : null;
+  // What will be rolled, in words: with the damage type Transmuted Spell makes it.
+  const becomes = meta?.request.transmuted as DamageType | undefined;
+  const shown = becomes ? { ...dice, damage: dice.damage.map((p) => ((TRANSMUTE_TYPES as readonly string[]).includes(p.kind) ? { ...p, kind: becomes } : p)) } : dice;
+  const will = effectWords(effect, shown, { dc: (spell?.own ?? caster).dc, bonus: (spell?.own ?? caster).bonus });
+  // The number of creatures the spell's own words give it, with one more for each spell slot level above its own, and
+  // one more again for Twinned Spell.
+  const most = spell?.most && !again && !plain ? spell.most + (spell.more && spell.level > 0 ? Math.max(0, slotLevel - spell.level) + (meta?.ids.includes("twinned-spell") ? 1 : 0) : 0) : 0;
   // Darts, rays and beams: one for each creature ticked, the rest where the player puts them; what they leave goes
   // round those ticked in their order, as the app shares them out (src/shared/rulebook-shots.ts).
   const shots = spell?.shots && effect ? spell.shots : undefined;
@@ -132,7 +145,7 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const shared = shots && aimed.length > 0 ? shareShots(shotTotal, named) : null;
   const sharedOut = shared && "to" in shared ? shared.to : null;
   const tooMany = (most > 0 && aimed.length > most) || (!!shots && aimed.length > shotTotal);
-  const ready = !!spell && !spent && !noneLeft && (!effect || aimed.length > 0) && !tooMany && (!needsChoice || chosen !== "") && (!onOther || (moving ? aimed.length === 1 : aimed.length > 0));
+  const ready = !!spell && !spent && !noneLeft && (!effect || aimed.length > 0) && !tooMany && (!needsChoice || chosen !== "") && (!onOther || (moving ? aimed.length === 1 : aimed.length > 0)) && !meta?.problem;
   // An Evoker's Overchannel, from Wizard level 14: for a spell that deals damage, cast with a spell slot of level 1 to 5.
   const mayOver = caster.overchannel !== undefined && bySlot && slotLevel >= 1 && slotLevel <= 5 && dice.damage.length > 0;
   const overNow = mayOver && over;
@@ -159,12 +172,15 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
       ...(turns && turned ? { turned: true } : {}),
       ...(overNow ? { overchannel: true } : {}),
       ...(gift && gifted ? { gift: true } : {}),
+      ...(meta?.request ?? {}),
     }).then((ok) => {
       setWorking(false);
       if (ok) {
         setAgain(false);
         setOver(false);
         setGifted(false);
+        // The points are spent: the next casting asks for its own.
+        setMetaAsk(NO_META);
       }
     });
   }
@@ -331,6 +347,16 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
             <p className="fine" data-cast-way>
               {way.says}
             </p>
+          )}
+          {metaView && meta && (
+            <MetaTicks
+              view={metaView}
+              asked={meta}
+              ask={metaAsk}
+              onAsk={setMetaAsk}
+              aimed={people.filter((p) => others.includes(p.personId)).map((p) => ({ personId: p.personId, name: p.name }))}
+              seeking={metaView.options.some((o) => o.id === "seeking-spell")}
+            />
           )}
           <div className="row hp-ticks">
             {mayPoints && (
@@ -515,6 +541,7 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
       {roll.book && roll.stood && <p>{`${c.who}: ${didWords(roll.book)}, ${afterWords(roll.stood)}.${roll.held ? ` ${heldLine(roll.held)}` : ""}`}</p>}
       {own && <p data-cast-own>{`${c.who}: now ${own}.`}</p>}
       {holds && <p>{holds}</p>}
+      {c.meta && c.meta.length > 0 && <p data-metamagic-done>{metaShort(c.meta)}</p>}
       {roll.inspired && <p>{againWords(roll.inspired)}</p>}
       {roll.mended && <p data-mended>{mendWords(roll.mended)}</p>}
     </Told>

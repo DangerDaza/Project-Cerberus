@@ -25,7 +25,7 @@ export interface FromSpell {
 }
 
 /** What is left on one person by one use, as the line keeps it. */
-export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who: string; speed: number }, by: number, source: string, save?: { ability: string; dc: number }, spell?: FromSpell): Given[] {
+export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who: string; speed: number }, by: number, source: string, save?: { ability: string; dc: number; worse?: true }, spell?: FromSpell): Given[] {
   return leaves.map((l) => ({
     what: l.what,
     personId: to.personId,

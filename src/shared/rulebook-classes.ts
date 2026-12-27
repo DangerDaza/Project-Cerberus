@@ -283,7 +283,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       casting("Sorcerer", "Charisma", "A spell is swapped for another when they gain a level."),
       n(1, "Innate Sorcery", ["counted", "roll"], "Twice before a Long Rest, for a minute: switch it on under Features. While it is on the app raises the spell save DC of their spells by 1 and gives Advantage on their spell attacks. It ends with the fight, a rest or a new scene."),
       n(2, "Font of Magic", ["counted"], "As many Sorcery Points as their Sorcerer level, back with a Long Rest. Under Features a spell slot is turned into points, or points into a spell slot, at the book's prices."),
-      n(2, "Metamagic", ["choice", "counted"], "Two options, chosen in the steps. Using one under Features spends its Sorcery Points and tells the narrator; what it changes about the spell is yours to apply."),
+      n(2, "Metamagic", ["choice", "counted", "roll"], "Two options, chosen in the steps. Each is a tick on Cast: the app spends its Sorcery Points and does what it says to the spell. Seeking Spell is offered when a spell's attack roll misses."),
       subclassNote("Sorcerer", "Draconic Sorcery"),
       improvement,
       n(5, "Sorcerous Restoration", ["counted"], "Once before a Long Rest, after a Short Rest: under Features, up to half their Sorcerer level in Sorcery Points come back."),
@@ -485,9 +485,9 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
   },
   sorcerer: {
     own: [
-      n(7, "Sorcery Incarnate", ["counted", "yours"], "With no use of Innate Sorcery left, 2 Sorcery Points switch it on under Features. While it is on, two Metamagic options can change one spell: use Metamagic twice."),
+      n(7, "Sorcery Incarnate", ["counted"], "With no use of Innate Sorcery left, 2 Sorcery Points switch it on under Features. While it is on, Cast takes two Metamagic options for one spell."),
       epicBoon,
-      n(20, "Arcane Apotheosis", ["counted"], "While Innate Sorcery is on, one Metamagic option on each of their turns costs no Sorcery Points: under Features."),
+      n(20, "Arcane Apotheosis", ["counted"], "While Innate Sorcery is on, one Metamagic option on each of their turns costs no Sorcery Points: the app leaves the dearest one on a casting unpaid."),
     ],
     sub: [
       n(6, "Elemental Affinity", ["choice", "sheet", "roll"], "Acid, Cold, Fire, Lightning or Poison, chosen in the steps. Resistance to it is put on the sheet, and the app adds their Charisma modifier to one damage roll of a spell that deals it."),
@@ -2056,21 +2056,6 @@ const ACTIONS: readonly ActionDef[] = [
     },
   },
   {
-    id: "metamagic",
-    name: "Metamagic",
-    feature: "Metamagic",
-    has: is("sorcerer", 2),
-    says: () => "As a spell is cast: one of their options changes it, for its price in Sorcery Points. Use it here, then cast the spell.",
-    asks: (s, now) => [{ kind: "choice", label: "The option", options: metamagicOf(s).filter((m) => m.cost <= (now.left["sorcery-points"] ?? 0)).map((m) => ({ id: m.id, name: `${m.name}, ${m.cost} ${m.cost === 1 ? "point" : "points"}` })) }],
-    blocked: (_s, now) => ((now.left["sorcery-points"] ?? 0) < 1 ? "They have no Sorcery Points left." : ""),
-    run: ({ s, now, input }) => {
-      const m = metamagicOf(s).find((x) => x.id === input.choice);
-      if (!m) return { problem: "Say which Metamagic option is used: one of those they have." };
-      if (m.cost > (now.left["sorcery-points"] ?? 0)) return { problem: `${m.name} costs ${m.cost} Sorcery Points, and they have ${now.left["sorcery-points"] ?? 0}.` };
-      return { spent: [{ id: "sorcery-points", by: m.cost }], what: m.name, line: `${now.who} bends the spell they are casting (Metamagic, ${m.name}).`, notes: [m.does, "Now cast the spell under Cast, and apply the change yourself."] };
-    },
-  },
-  {
     id: "sorcerous-restoration",
     name: "Sorcerous Restoration",
     feature: "Sorcerous Restoration",
@@ -2641,20 +2626,6 @@ const ACTIONS: readonly ActionDef[] = [
     run: ({ now }) => ({ on: "innate-sorcery", line: `${now.who} lets the magic in their blood loose (Innate Sorcery).`, notes: ["It lasts a minute: the app ends it with the fight, a rest or a new scene, or when you end it."] }),
   },
   {
-    id: "metamagic-free",
-    name: "Metamagic, without Sorcery Points",
-    feature: "Arcane Apotheosis",
-    has: is("sorcerer", 20),
-    says: () => "While Innate Sorcery is on: one Metamagic option on each of their turns costs no Sorcery Points.",
-    asks: (s) => [{ kind: "choice", label: "The option", options: metamagicOf(s).map((m) => ({ id: m.id, name: m.name })) }],
-    blocked: (_s, now) => (now.on.includes("innate-sorcery") ? "" : "Innate Sorcery is not on."),
-    run: ({ s, now, input }) => {
-      const m = metamagicOf(s).find((x) => x.id === input.choice);
-      if (!m) return { problem: "Say which Metamagic option is used: one of those they have." };
-      return { what: m.name, line: `${now.who} bends the spell they are casting (Metamagic, ${m.name}).`, notes: [m.does, "No Sorcery Points are spent: once on each of their turns. Now cast the spell under Cast, and apply the change yourself."] };
-    },
-  },
-  {
     id: "dragon-wings",
     name: "Dragon Wings",
     feature: "Dragon Wings",
@@ -2971,7 +2942,7 @@ const ACTIONS: readonly ActionDef[] = [
 ];
 
 /** The Metamagic options someone may name: the ones chosen in the steps, or all of them when none was. */
-function metamagicOf(s: ClassState): readonly { id: string; name: string; cost: number; does: string }[] {
+export function metamagicOf(s: Pick<ClassState, "metamagic">): readonly { id: string; name: string; cost: number; does: string }[] {
   const chosen = METAMAGIC.filter((m) => s.metamagic?.includes(m.id));
   return chosen.length > 0 ? chosen : METAMAGIC;
 }

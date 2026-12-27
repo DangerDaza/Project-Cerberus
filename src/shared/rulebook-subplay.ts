@@ -94,6 +94,8 @@ export interface LeanAt {
   holds?: boolean;
   /** What it would deal. */
   kinds?: readonly string[];
+  /** What the roll is for, in a few words: the name of what left a saving throw to be made again. */
+  label?: string;
 }
 
 /** Why others have Disadvantage on a saving throw against what someone does, one that deals these. */

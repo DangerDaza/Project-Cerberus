@@ -27,6 +27,8 @@ export function mendView(world: WorldDb, storyId: number): MendOffer[] {
     if (last.passed && who === actor) continue;
     const name = world.getPerson(who)?.name ?? "";
     for (const m of mendersNow(world, storyId, who)) {
+      // Seeking Spell is for "an attack roll for a spell": a roll of the line of their own casting.
+      if (m.spell && last.roll.cast?.personId !== who) continue;
       const at = testFor(tests, who, m);
       if (at >= 0) out.push({ messageId: last.line.id, personId: who, name, how: m.id, label: mendLabel(m), words: failedWords(name, tests[at]!) });
     }

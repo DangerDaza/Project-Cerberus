@@ -316,7 +316,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
     out.push({
       id: "metamagic",
       feature: "Metamagic",
-      says: `${times(metamagicCount(L), "option", "options")}. Each is used under Features while playing, for Sorcery Points.`,
+      says: `${times(metamagicCount(L), "option", "options")}. Each is a tick on Cast while playing, for Sorcery Points.`,
       count: metamagicCount(L),
       options: METAMAGIC.map((m) => ({ id: m.id, name: `${m.name} (${times(m.cost, "point", "points")})`, does: m.does })),
     });
@@ -518,7 +518,7 @@ export function giftsOf(input: Pick<PickInput, "cls" | "level" | "sub" | "picks"
 
   if (key === "sorcerer" && metamagicCount(L) > 0) {
     const mine = METAMAGIC.filter((m) => has(p, "metamagic", m.id));
-    if (mine.length > 0) out.lines.push(`Metamagic: ${listed(mine.map((m) => m.name))}. Use one under Features while playing; what it changes about the spell is yours to apply.`);
+    if (mine.length > 0) out.lines.push(`Metamagic: ${listed(mine.map((m) => m.name))}. Each is a tick on Cast while playing, and the app does what it says to the spell.`);
   }
   if (key === "warlock") {
     for (const i of INVOCATIONS.filter((x) => has(p, "invocations", x.id))) out.lines.push(`Eldritch Invocation, ${i.name}: ${i.does}`);

@@ -20,6 +20,8 @@
 //   equal to your Fighter level. You must use the new roll".
 //   Disciplined Survivor: "whenever you make a saving throw and fail, you can
 //   expend 1 Focus Point to reroll it, and you must use the new roll."
+//   Seeking Spell: "If you make an attack roll for a spell and miss, you can
+//   spend 1 Sorcery Point to reroll the d20, and you must use the new roll."
 //
 // So the app offers it while the line with the failed roll is the newest thing
 // in the story. With it chosen the app takes that line back and makes it again
@@ -52,7 +54,7 @@ export interface Tested {
   flat?: true;
 }
 
-export const MEND_IDS = ["bardic-inspiration", "tactical-mind", "peerless-skill", "indomitable", "disciplined-survivor"] as const;
+export const MEND_IDS = ["bardic-inspiration", "tactical-mind", "peerless-skill", "indomitable", "disciplined-survivor", "seeking-spell"] as const;
 export type MendId = (typeof MEND_IDS)[number];
 
 /** One way somebody has now to mend a roll of theirs. */
@@ -73,6 +75,8 @@ export interface Mender {
   spent?: { id: string; by: number };
   /** It is spent only when the roll succeeds after all. */
   ifMade?: true;
+  /** Only for a roll of a spell they cast: a Sorcerer's Seeking Spell. */
+  spell?: true;
 }
 
 /** What a line made again keeps of how it was mended. */
@@ -140,11 +144,12 @@ export const failedWords = (name: string, t: Pick<Tested, "kind" | "what" | "sho
 export function mendLabel(m: Mender): string {
   if (m.id === "bardic-inspiration") return `Add the Bardic Inspiration die (1d${m.die})`;
   if (m.die) return `${m.name}: add 1d${m.die}`;
-  return `${m.name}: roll it again${m.plus ? ` with ${m.plus} more` : ""}`;
+  return `${m.name}: roll it again${m.plus ? ` with ${m.plus} more` : ""}${m.spell && m.spent ? `, for ${m.spent.by} Sorcery Point` : ""}`;
 }
 
 /** What a line says once one of its rolls was mended. */
 export function mendWords(m: Mended): string {
+  if (m.anew && m.kind === "attack") return `${m.name}: ${m.who} makes ${m.what} again, and ${m.made ? "it hits after all" : "it misses again"}.`;
   if (m.anew) return `${m.name}: ${m.who} makes ${m.what} again${m.plus ? ` with ${m.plus} more` : ""}, and ${m.made ? "holds after all" : "fails it again"}.`;
   const end = m.kind === "attack" ? (m.made ? "it hits after all" : "it still misses") : m.made ? "it succeeds after all" : "it still fails";
   const die = m.die ? `a ${m.die.n} (1d${m.die.sides}${m.from ? `, given by ${m.from}` : ""})` : `${m.plus}`;
@@ -216,7 +221,7 @@ export const bardicSides = (level: number): number => (level >= 15 ? 12 : level 
  * The ways someone has to mend a roll: a Bardic Inspiration die they hold, and what their class gives at their level
  * while there is something left to pay for it. `sub`: they have the subclass the rule book gives the class.
  */
-export function mendersOf(cls: { key: string | null; level: number; sub: boolean } | null, left: Readonly<Record<string, number>>, die: DieHeld | undefined): Mender[] {
+export function mendersOf(cls: { key: string | null; level: number; sub: boolean; /** The Metamagic options they have, by id. */ meta?: readonly string[] } | null, left: Readonly<Record<string, number>>, die: DieHeld | undefined): Mender[] {
   const out: Mender[] = [];
   if (die) out.push({ id: "bardic-inspiration", name: "Bardic Inspiration", kinds: ["attack", "check", "save"], die: die.sides, from: die.from });
   if (!cls) return out;
@@ -225,6 +230,7 @@ export function mendersOf(cls: { key: string | null; level: number; sub: boolean
   if (cls.key === "bard" && cls.sub && cls.level >= 14 && has("bardic-inspiration")) out.push({ id: "peerless-skill", name: "Peerless Skill", kinds: ["check", "attack"], die: bardicSides(cls.level), spent: { id: "bardic-inspiration", by: 1 }, ifMade: true });
   if (cls.key === "fighter" && cls.level >= 9 && has("indomitable")) out.push({ id: "indomitable", name: "Indomitable", kinds: ["save"], anew: true, plus: cls.level, spent: { id: "indomitable", by: 1 } });
   if (cls.key === "monk" && cls.level >= 14 && has("focus")) out.push({ id: "disciplined-survivor", name: "Disciplined Survivor", kinds: ["save"], anew: true, spent: { id: "focus", by: 1 } });
+  if (cls.key === "sorcerer" && cls.level >= 2 && cls.meta?.includes("seeking-spell") && has("sorcery-points")) out.push({ id: "seeking-spell", name: "Seeking Spell", kinds: ["attack"], anew: true, spent: { id: "sorcery-points", by: 1 }, spell: true });
   return out;
 }
 

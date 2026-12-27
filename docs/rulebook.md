@@ -1544,6 +1544,60 @@ What people carry, fights with company, and ending a scene (R45, R46):
     the attacks for whoever may put a cantrip there. It is not offered for
     an Opportunity Attack, and not in a Rage. A second tick makes its
     damage Radiant.
+273. A Sorcerer's Metamagic is asked for with the casting: a tick for each
+    option on the Cast panel, a press on the fight's screen. The app spends
+    the Sorcery Points and does to the spell what the option says, and a
+    casting that breaks an option's rule is refused with the reason. The
+    two Features cards that only spent the points ("Metamagic" and
+    "Metamagic without points") are gone; a line an older story kept from
+    one still reads.
+274. An option is for a spell only where the app can tell. Careful Spell and
+    Heightened Spell are for a spell whose saving throws the app rolls at
+    the casting; Transmuted Spell and Empowered Spell for one whose damage
+    it rolls. With "Only cast it: roll nothing" ticked those four have
+    nothing to change and cannot be ticked.
+275. Twinned Spell is one creature more and nothing else. It is for the 20
+    spells of the book whose words for a higher spell slot add a creature;
+    the spell slot spent, the spell's level for a Counterspell and its
+    damage stay what they were.
+276. Careful Spell needs its creatures named: as many as the Charisma
+    modifier, at least one, among those the spell is cast at, and not the
+    caster ("other creatures"). A casting with it and nobody named is
+    refused.
+277. Heightened Spell is for one target: the only one, or the one named. Its
+    Disadvantage is on every saving throw against that casting, the ones
+    made again as a turn ends and the spell rolled again on a later turn
+    included ("Disadvantage on saves against the spell").
+278. Empowered Spell is asked for with the casting, and the app chooses the
+    dice a player who had seen them would: those that came out below their
+    die's average, the furthest below first, as many as the Charisma
+    modifier and at least one, on the first damage roll of the casting
+    that has such a die. Only the spell's own dice, not a Hex's. With no
+    die below its average nothing is rolled again and no Sorcery Point is
+    spent, and the line says so.
+279. Extended Spell: the app has no clock for the minutes of a spell. In a
+    fight, what the spell leaves "for a minute" lasts the fight instead,
+    and the Advantage on saving throws to keep Concentration is given
+    wherever such a saving throw is made.
+280. Distant Spell and Subtle Spell change nothing the app counts, which has
+    no map and holds no components. The points are spent, the line says
+    what the range became, and the narrator is told in a sentence that the
+    spell reaches further or was cast with no word and no gesture.
+281. Quickened Spell's rule about a spell of level 1 or higher is held for a
+    turn of a fight. Outside a fight nothing is a turn: the points are
+    spent and the line says it was cast as a Bonus Action. A cantrip is
+    still cast in a turn with a quickened spell in it, either way round.
+282. Seeking Spell is no tick. It is offered where a failed roll is mended
+    (R72), for an attack roll of a spell they cast themselves that missed,
+    for 1 Sorcery Point: the roll is made again as any mended roll is
+    (pick 250), once to a line (pick 251). It always costs its point, at
+    level 20 too.
+283. One option to a spell, with Empowered Spell besides, and two while
+    Innate Sorcery is on from level 7. Arcane Apotheosis leaves the dearest
+    option of a casting unpaid, once in each of their turns in a fight
+    while Innate Sorcery is on, and Empowered Spell is the one left unpaid
+    last, since it may come to nothing. Outside a fight, where nothing is
+    a turn, every casting has one option for nothing.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -2399,7 +2453,7 @@ access to all spells."
 | Fighting Style | Fighter 1, Paladin 2, Ranger 2; a second for a Champion at 7 | Archery: 2 on attacks with Ranged weapons. Defense: 1 Armor Class in armour. Blessed Warrior and Druidic Warrior: two cantrips, asked next. The other two are the player's (pick 83). |
 | Weapon Mastery | Barbarian, Fighter, Paladin, Ranger, Rogue | As many kinds as the class's table gives, among the weapons the class may use it with. The property is written on that attack (pick 82). |
 | Divine Order, Primal Order | Cleric, Druid | Protector and Warden: Martial weapons count as trained. Thaumaturge and Magician: one more cantrip, and their Wisdom modifier on two skills, added by the app. |
-| Metamagic | Sorcerer, from level 2 | The options chosen are the ones offered under Features. |
+| Metamagic | Sorcerer, from level 2 | The options chosen are the ones offered as ticks on Cast (R74). |
 | Eldritch Invocations | Warlock | As many as the table gives. One that asks for a higher level or another invocation says so and cannot be ticked. A spell it gives is put on the sheet (pick 85). |
 | Three skills | Lore Bard | Added to their skills, before Expertise is chosen. |
 | Hunter's Prey | Hunter | Colossus Slayer is a tick on the attack. |
@@ -2508,7 +2562,7 @@ at the roll that failed.)
 | Paladin | Abjure Foes, Restoring Touch, a Devotion Paladin's Holy Nimbus, its Radiant damage, and a level 5 spell slot to have it again. |
 | Ranger | Tireless, Nature's Veil, a Hunter's Superior Hunter's Prey and Superior Hunter's Defense. |
 | Rogue | The saving throw a Cunning Strike effect asks, Stroke of Luck. |
-| Sorcerer | Innate Sorcery for Sorcery Points, Metamagic without points at level 20, a Draconic Sorcerer's Dragon Wings. |
+| Sorcerer | Innate Sorcery for Sorcery Points, a Draconic Sorcerer's Dragon Wings. Metamagic without points at level 20 was a card here until R74: the casting now leaves the dearest option unpaid by itself. |
 | Warlock | A Fiend Warlock's Dark One's Own Luck, Fiendish Resilience and Hurl Through Hell; Magical Cunning brings every Pact slot back at level 20. |
 | Wizard | The two Signature Spells, each a level 3 spell slot to cast with once before a rest. |
 
@@ -4009,3 +4063,105 @@ and anything else that needs a map; Pact of the Blade; Divine Favor and
 Shillelagh outside a fight (pick 270); and the spells of these levels that
 change the story and not a roll, which the narrator is given in their own
 words as before.
+
+## R74. A Sorcerer's Metamagic, done to the spell by the app
+
+More of the owner's rule in R60. Metamagic was a card under Features that
+spent Sorcery Points and wrote the option's name in the story; what the
+option did to the spell was left to the player. Each option is now asked
+for with the casting, and the app does it (picks 273 to 283). Full worlds
+only; no new table and no new kind of line.
+
+**The rule for all of them** (`src/shared/rulebook-metamagic.ts`). "You use
+the chosen options to temporarily modify spells you cast. To use an option,
+you must spend the number of Sorcery Points that it costs." "You can use
+only one Metamagic option on a spell when you cast it unless otherwise
+noted in one of those options." Sorcery Incarnate, level 7: "while your
+Innate Sorcery feature is active, you can use up to two of your Metamagic
+options on each spell you cast." Arcane Apotheosis, level 20: "While your
+Innate Sorcery feature is active, you can use one Metamagic option on each
+of your turns without spending Sorcery Points on it." A casting with an
+option they did not choose, one too many, or more than their Sorcery Points
+pay for is refused, and nothing is spent.
+
+**The ten options.**
+
+- Careful Spell, 1 point: "When you cast a spell that forces other
+  creatures to make a saving throw, you can protect some of those creatures
+  from the spell's full force." "A chosen creature automatically succeeds on
+  its saving throw against the spell, and it takes no damage if it would
+  normally take half damage on a successful save." Those named succeed with
+  no roll and take nothing (pick 276).
+- Distant Spell, 1 point: "When you cast a spell that has a range of at
+  least 5 feet, you can spend 1 Sorcery Point to double the spell's range.
+  Or when you cast a spell that has a range of Touch, you can spend 1
+  Sorcery Point to make the spell's range 30 feet." Refused for a range of
+  Self, Sight and the like; otherwise words (pick 280).
+- Empowered Spell, 1 point: "When you roll damage for a spell, you can spend
+  1 Sorcery Point to reroll a number of the damage dice up to your Charisma
+  modifier (minimum of one), and you must use the new rolls." "You can use
+  Empowered Spell even if you've already used a different Metamagic option
+  during the casting of the spell." (pick 278)
+- Extended Spell, 1 point: "When you cast a spell that has a duration of 1
+  minute or longer, you can spend 1 Sorcery Point to double its duration to
+  a maximum duration of 24 hours." "If the affected spell requires
+  Concentration, you have Advantage on any saving throw you make to
+  maintain that Concentration." (pick 279)
+- Heightened Spell, 2 points: "When you cast a spell that forces a creature
+  to make a saving throw, you can spend 2 Sorcery Points to give one target
+  of the spell Disadvantage on saves against the spell." (pick 277)
+- Quickened Spell, 2 points: "When you cast a spell that has a casting time
+  of an action, you can spend 2 Sorcery Points to change the casting time
+  to a Bonus Action for this casting. You can't modify a spell in this way
+  if you've already cast a level 1+ spell on the current turn, nor can you
+  cast a level 1+ spell on this turn after modifying a spell in this way."
+  In a fight the spell takes the Bonus Action and leaves the action, and
+  both halves of the second sentence are held (pick 281).
+- Seeking Spell, 1 point: "If you make an attack roll for a spell and miss,
+  you can spend 1 Sorcery Point to reroll the d20, and you must use the new
+  roll." Offered at the miss (pick 282).
+- Subtle Spell, 1 point: "When you cast a spell, you can spend 1 Sorcery
+  Point to cast it without any Verbal, Somatic, or Material components".
+  Words, and a sentence for the narrator (pick 280).
+- Transmuted Spell, 1 point: "When you cast a spell that deals a type of
+  damage from the following list, you can spend 1 Sorcery Point to change
+  that damage type to one of the other listed types: Acid, Cold, Fire,
+  Lightning, Poison, Thunder." The type is chosen at the casting, and the
+  damage is dealt as that type, so a Resistance or an Immunity is judged by
+  it.
+- Twinned Spell, 1 point: for a spell "that can be cast with a higher-level
+  spell slot to target an additional creature", "you can spend 1 Sorcery
+  Point to increase the spell's effective level by 1." A test reads every
+  spell of the book for those words and holds the list at 20 spells (pick
+  275).
+
+**On the page.** The Cast panel lists a Sorcerer's options under
+"Metamagic" with the Sorcery Points left; one that does not fit the spell
+chosen cannot be ticked and says why. Careful Spell opens ticks for who is
+kept safe, Heightened Spell a list of whom it is cast at, Transmuted Spell
+the damage types, and Twinned Spell lets one more creature be ticked. The
+panel says what the ticks cost, or what is still to choose, before "Cast
+it" can be pressed. On the fight's screen the options that ask nothing
+more are presses beside the spells, and the three that ask something lead
+to the whole panel. A casting's short line names its options and what they
+cost.
+
+**What the lines keep.** A casting keeps what each option did (`meta`), and
+the Sorcery Points go on the same line as a use, from which what is spent
+is counted as before. A mended roll says it was Seeking Spell. What a
+heightened spell leaves on its target says the saving throws made again are
+harder (`worse`). All optional fields on lines that exist.
+
+Held against the book by `tests/unit/rulebook-metamagic.test.ts` (every
+sentence quoted here, each option's rules, and each option played in a
+story, in a fight and out of one) and
+`tests/e2e/13-rulebook-metamagic.spec.ts` (Careful, Transmuted and Twinned
+Spell ticked on the Cast panel and Seeking Spell offered at a miss; a
+spell quickened on the fight's screen and the turn held to it).
+
+Still the player's: what Distant Spell's range and Subtle Spell's silence
+change in the story (pick 280); the minutes of an extended spell outside a
+fight (pick 279); "except Material components that are consumed by the
+spell or that have a cost specified in the spell", since the app holds no
+components; and replacing an option on gaining a level, which is done on
+the sheet.
