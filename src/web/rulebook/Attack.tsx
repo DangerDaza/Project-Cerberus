@@ -32,7 +32,7 @@ import { DAMAGE_TYPES, eventNumbers, vitalsOf, type DamageType } from "../../sha
 import { bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import type { WeaponEntry } from "../../shared/rulebook.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
-import { strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { giftsLeft, strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { afterWords, didWords, strikeWords } from "../../shared/rulebook-short.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -82,7 +82,8 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
   const [extraKinds, setExtraKinds] = useState<Record<string, string>>({});
   const klass = attacker ? classStateOf(sheetOf(attacker.personId)) : null;
   const switchedOn = (book.uses ?? []).find((u) => u.personId === attacker?.personId)?.on.map((o) => o.id) ?? [];
-  const strikeScene = { attack: attack.name, holding: (book.casting ?? []).find((c) => c.personId === attacker?.personId)?.holding ?? "" };
+  const usesOf = (book.uses ?? []).find((u) => u.personId === attacker?.personId);
+  const strikeScene = { gifts: giftsLeft(usesOf), attack: attack.name, holding: (book.casting ?? []).find((c) => c.personId === attacker?.personId)?.holding ?? "" };
   const ticks = strikeTicks(klass, switchedOn, how, strikeScene);
   const ticked = ticks
     .filter((t) => extras[`${attacker?.personId}/${t.id}`] ?? t.start)
@@ -257,8 +258,8 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
         )}
       </div>
       {ticks.length > 0 && (
-        <div className="attack-extras" role="group" aria-label="From their class" data-attack-extras>
-          <span className="field-label">From their class</span>
+        <div className="attack-extras" role="group" aria-label="From their class and species" data-attack-extras>
+          <span className="field-label">From their class and species</span>
           {ticks.map((t) => (
             <label className="check" key={t.id}>
               <input

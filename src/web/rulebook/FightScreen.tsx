@@ -15,7 +15,7 @@ import { attackCost, feetLeft, isLong, missing, spellCost, turnsLeft } from "../
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
 import { plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
-import { strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { giftTick, giftsLeft, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import type { UseRequest } from "../../shared/rulebook-classes.ts";
 import type { PlayState, StoryMessage } from "../../shared/types.ts";
 import { EventMessage } from "../play/Transcript.tsx";
@@ -210,8 +210,11 @@ export function FightScreen({
   const how = howOf(attack, thrown ? "ranged" : "melee");
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
   const usesOfTurn = (book.uses ?? []).find((u) => u.personId === fight.turn);
-  const ticks = strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, holding: caster?.holding ?? "" });
+  const ticks = strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, holding: caster?.holding ?? "", gifts: giftsLeft(usesOfTurn) });
   const ticked = ticks.filter((t) => extras[t.id] ?? t.start);
+  /** A Goliath's gift goes with a spell attack that hits as it does with a blow. */
+  const gift = giftTick(classStateOf(sheet), giftsLeft(usesOfTurn));
+  const giftOn = !!gift && (extras[gift.id] ?? gift.start);
 
   // ---- a spell -----------------------------------------------------------------------
   const spells = caster?.spells ?? [];
@@ -230,7 +233,7 @@ export function FightScreen({
 
   const castAt = (targets: number[]): void => {
     if (!spell) return;
-    void act("move", () => actions.cast({ personId: fight.turn, spell: spell.name, slot: bySlot ? slotNow : 0, targets, free })).then((ok) => {
+    void act("move", () => actions.cast({ personId: fight.turn, spell: spell.name, slot: bySlot ? slotNow : 0, targets, free, ...(atOnce && giftOn ? { gift: true } : {}) })).then((ok) => {
       if (ok) setMove(null);
       setPicked([]);
     });
@@ -423,7 +426,7 @@ export function FightScreen({
           {ticks.map((t) => (
             <button key={t.id} type="button" className="fight-choice" title={t.says} aria-pressed={ticked.includes(t)} onClick={() => setExtras({ ...extras, [t.id]: !(extras[t.id] ?? t.start) })}>
               <b>{t.name}</b>
-              <span>{t.kinds ? t.kinds[0] : "From their class"}</span>
+              <span>{t.kinds ? t.kinds[0] : t.id === gift?.id ? "From the giants" : "From their class"}</span>
             </button>
           ))}
           {canSwap(sheet) &&
@@ -463,6 +466,12 @@ export function FightScreen({
           <button type="button" className="fight-choice fight-choice-more" onClick={() => setMove("cast-form")}>
             Rituals and the rest
           </button>
+          {atOnce && gift && (
+            <button type="button" className="fight-choice" title={gift.says} aria-pressed={giftOn} onClick={() => setExtras({ ...extras, [gift.id]: !giftOn })}>
+              <b>{gift.name}</b>
+              <span>From the giants</span>
+            </button>
+          )}
           {spell && (levels.length > 1 || !atOnce) && (
             <div className="fight-cast">
               {levels.length > 1 && (

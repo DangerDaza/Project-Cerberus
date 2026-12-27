@@ -78,6 +78,9 @@ const brutalDice = (L: number): number => (L >= 17 ? 2 : 1);
 /** A Divine Strike's or a Primal Strike's dice: "increases to 2d8" at Cleric level 14 and Druid level 15. */
 const blessedDice = (L: number, from: number): number => (L >= from ? 2 : 1);
 
+/** How many of a Goliath's gifts are left to someone, out of what the play screen is given. */
+export const giftsLeft = (uses: { counted: { id: string; left: number }[] } | undefined): number => uses?.counted.find((c) => c.id === GIANT)?.left ?? 0;
+
 /** A Goliath's gift that goes with a hit, as a tick beside an attack or a spell attack. Nothing for anyone else, or with none left. */
 export function giftTick(s: ClassState | null, left: number): StrikeTick | null {
   const gift = s?.species === "goliath" && left > 0 ? giftOf(s.born?.gift) : undefined;
