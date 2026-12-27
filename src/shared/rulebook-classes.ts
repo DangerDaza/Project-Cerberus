@@ -624,6 +624,18 @@ export interface ClassState {
   metamagic?: readonly string[];
   /** The class's own choices as the steps kept them, by pick: "prey", "style" and the rest. */
   picks?: Readonly<Record<string, readonly string[] | undefined>>;
+  /** The species of the rule book whose traits count for them, as its table names it: "orc". Left out for none. */
+  species?: string;
+}
+
+/**
+ * Which of the book's species counts for a character: the one the sheet
+ * names, or for a species a world made for itself the one it plays as, which
+ * the server works out each time it reads a sheet and keeps in `kin`.
+ */
+export function kinOf(c: { species: string | null; kin?: string }): string | undefined {
+  if (c.kin) return c.kin;
+  return c.species?.startsWith("species:") ? c.species.slice("species:".length) : undefined;
 }
 
 /** What a sheet says its character is, or nothing for a sheet that names no class of the book. */
@@ -631,7 +643,8 @@ export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "profic
   const c = sheet.character;
   if (!c || !classKeyOf(c.cls)) return null;
   const picks = c.choices?.picks ?? {};
-  return { cls: c.cls, level: c.level, sub: c.choices?.subclass === true, scores: sheet.scores, proficiency: sheet.proficiency, metamagic: picks.metamagic ?? [], picks };
+  const species = kinOf(c);
+  return { cls: c.cls, level: c.level, sub: c.choices?.subclass === true, scores: sheet.scores, proficiency: sheet.proficiency, metamagic: picks.metamagic ?? [], picks, ...(species ? { species } : {}) };
 }
 
 /**
@@ -679,7 +692,37 @@ export const BACK_WORDS: Readonly<Record<Back, string>> = {
   "one-short": "One back with a Short Rest, all with a Long Rest.",
 };
 
-/** Everything a character of this class and level counts. */
+/** What an Orc's Relentless Endurance is counted as. Nothing presses it: a blow that would bring them to 0 Hit Points spends it. */
+export const ENDURE = "relentless-endurance";
+
+/**
+ * What a species gives that is counted (character-origins/character-species/species-descriptions).
+ * An Orc's Adrenaline Rush: "a number of times equal to your Proficiency
+ * Bonus, and you regain all expended uses when you finish a Short or Long
+ * Rest". Relentless Endurance: "Once you use this trait, you can't do so
+ * again until you finish a Long Rest." A Dwarf's Stonecunning: "a number of
+ * times equal to your Proficiency Bonus, and you regain all expended uses when
+ * you finish a Long Rest." A Goliath's Large Form and a Dragonborn's Draconic
+ * Flight, both from character level 5: "Once you use this trait, you can't
+ * use it again until you finish a Long Rest."
+ */
+function speciesResources(s: ClassState, L: number): Resource[] {
+  const one = (id: string, name: string, max: number, back: Back): Resource => ({ id, name, feature: name, max, unit: "use", back });
+  switch (s.species) {
+    case "orc":
+      return [one("adrenaline-rush", "Adrenaline Rush", s.proficiency, "short"), one(ENDURE, "Relentless Endurance", 1, "long")];
+    case "dwarf":
+      return [one("stonecunning", "Stonecunning", s.proficiency, "long")];
+    case "goliath":
+      return L >= 5 ? [one("large-form", "Large Form", 1, "long")] : [];
+    case "dragonborn":
+      return L >= 5 ? [one("draconic-flight", "Draconic Flight", 1, "long")] : [];
+    default:
+      return [];
+  }
+}
+
+/** Everything a character of this class, level and species counts. */
 export function resourcesOf(s: ClassState): Resource[] {
   const key = classKeyOf(s.cls);
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
@@ -762,6 +805,7 @@ export function resourcesOf(s: ClassState): Resource[] {
     default:
       break;
   }
+  out.push(...speciesResources(s, L));
   return out;
 }
 
@@ -781,6 +825,9 @@ export const STATES: Readonly<Record<string, { name: string; ends: readonly ("fi
   "superior-defense": { name: "Superior Defense", ends: ["fight", "scene", "short", "long"] },
   "holy-nimbus": { name: "Holy Nimbus", ends: ["scene", "short", "long"] },
   "dragon-wings": { name: "Dragon Wings", ends: ["short", "long"] },
+  // A Goliath's Large Form and a Dragonborn's Draconic Flight: "lasts for 10 minutes", "last for 10 minutes".
+  "large-form": { name: "Large Form", ends: ["scene", "short", "long"] },
+  "draconic-flight": { name: "Draconic Flight", ends: ["scene", "short", "long"] },
   // "which last for a number of days equal to your Monk level": nothing but the Monk ends it.
   "quivering-palm": { name: "Quivering Palm's vibrations", ends: [] },
 };
@@ -969,6 +1016,8 @@ export interface SaveAsk {
   plus?: { amount: number; why: string };
   /** Hit Points they regain on a success: Relentless Rage brings a Barbarian at 0 back to twice their level. */
   heal?: number;
+  /** The book's conditions a failure gives, by key, so that whoever is good at avoiding one is (a Halfling's Brave against Frightened). */
+  against?: readonly string[];
   /** It is a check with this skill, and no saving throw: Hide is a Dexterity (Stealth) check. */
   skill?: SkillId;
 }
@@ -1052,6 +1101,8 @@ const quickMove = (now: UseNow, choice: string | undefined): Ran | { problem: st
 };
 
 const is = (key: ClassKey, from = 1) => (s: ClassState, L: number): boolean => classKeyOf(s.cls) === key && L >= from;
+/** Of a species of the rule book, or of one a world made that plays as it. The level is the character's. */
+const kin = (species: string, from = 1) => (s: ClassState, L: number): boolean => s.species === species && L >= from;
 const subOf = (key: ClassKey, from = SUBCLASS_LEVEL) => (s: ClassState, L: number): boolean => classKeyOf(s.cls) === key && hasSub(s) && L >= from;
 
 /** A reaction that takes some of a hit back: Deflect Attacks, Slow Fall, Uncanny Dodge. */
@@ -1123,12 +1174,12 @@ const AFTER_REROLL = "If it holds now, what the failure did is yours to undo: gi
  * (classes/rogue/rogue-class-features/level-5-cunning-strike and level-14-devious-strikes):
  * "the DC equals 8 plus your Dexterity modifier and Proficiency Bonus".
  */
-const CUNNING: readonly { id: string; name: string; from: number; ability: Ability; fail: string; pass: string; after: string }[] = [
-  { id: "poison", name: "Poison", from: 5, ability: "con", fail: "is Poisoned for a minute", pass: "shrugs the toxin off", after: "If it failed, give it the Poisoned card. It makes the saving throw again at the end of each of its turns: press this again, and take the card off on a success." },
-  { id: "trip", name: "Trip", from: 5, ability: "dex", fail: "is knocked Prone", pass: "keeps its feet", after: "If it failed, give it the Prone card. Trip works on a Large or smaller creature." },
+const CUNNING: readonly { id: string; name: string; from: number; ability: Ability; fail: string; pass: string; after: string; gives?: string }[] = [
+  { id: "poison", name: "Poison", from: 5, ability: "con", gives: "poisoned", fail: "is Poisoned for a minute", pass: "shrugs the toxin off", after: "If it failed, give it the Poisoned card. It makes the saving throw again at the end of each of its turns: press this again, and take the card off on a success." },
+  { id: "trip", name: "Trip", from: 5, ability: "dex", gives: "prone", fail: "is knocked Prone", pass: "keeps its feet", after: "If it failed, give it the Prone card. Trip works on a Large or smaller creature." },
   { id: "daze", name: "Daze", from: 14, ability: "con", fail: "is dazed: on its next turn it can only move, take an action or take a Bonus Action", pass: "keeps its wits", after: "If it failed, hold it to one of the three on its next turn." },
-  { id: "knock-out", name: "Knock Out", from: 14, ability: "con", fail: "is Unconscious for a minute or until it takes damage", pass: "stays awake", after: "If it failed, give it the Unconscious card. It makes the saving throw again at the end of each of its turns, and damage wakes it." },
-  { id: "obscure", name: "Obscure", from: 14, ability: "dex", fail: "is Blinded until the end of its next turn", pass: "keeps its eyes clear", after: "If it failed, give it the Blinded card until the end of its next turn." },
+  { id: "knock-out", name: "Knock Out", from: 14, ability: "con", gives: "unconscious", fail: "is Unconscious for a minute or until it takes damage", pass: "stays awake", after: "If it failed, give it the Unconscious card. It makes the saving throw again at the end of each of its turns, and damage wakes it." },
+  { id: "obscure", name: "Obscure", from: 14, ability: "dex", gives: "blinded", fail: "is Blinded until the end of its next turn", pass: "keeps its eyes clear", after: "If it failed, give it the Blinded card until the end of its next turn." },
 ];
 
 const ACTIONS: readonly ActionDef[] = [
@@ -1268,7 +1319,7 @@ const ACTIONS: readonly ActionDef[] = [
       const fail = "is turned: Frightened and Incapacitated for a minute, fleeing as far as it can, until it takes damage";
       return {
         ...(sear.length > 0 ? { dice: sear, sides: 8, total: sumOf(sear) } : {}),
-        saves: targets.map((p) => ({ target: p.personId, ability: "wis" as const, dc: saveDc(s, "wis"), fail, pass: "stands its ground", ...(sear.length > 0 ? { damage: { amount: sumOf(sear), kind: "Radiant" as const, onPass: "none" as const } } : {}) })),
+        saves: targets.map((p) => ({ target: p.personId, ability: "wis" as const, dc: saveDc(s, "wis"), fail, pass: "stands its ground", against: ["frightened", "incapacitated"], ...(sear.length > 0 ? { damage: { amount: sumOf(sear), kind: "Radiant" as const, onPass: "none" as const } } : {}) })),
         line: `${now.who} presents their Holy Symbol and censures the Undead.`,
         notes: [
           ...(sear.length > 0 ? [`Sear Undead, ${diceWords(sear, 8)} Radiant damage to each that fails.`] : []),
@@ -1611,7 +1662,7 @@ const ACTIONS: readonly ActionDef[] = [
       const p = personOf(now, input.target);
       if (!p || p.personId === now.personId || p.dead) return { problem: "Say who was hit: someone else in the scene." };
       return {
-        saves: [{ target: p.personId, ability: "con", dc: saveDc(s, "wis"), fail: `is Stunned until the start of ${now.who}'s next turn`, pass: `keeps its feet, but its Speed is halved until the start of ${now.who}'s next turn, and the next attack against it before then has Advantage` }],
+        saves: [{ target: p.personId, ability: "con", dc: saveDc(s, "wis"), fail: `is Stunned until the start of ${now.who}'s next turn`, pass: `keeps its feet, but its Speed is halved until the start of ${now.who}'s next turn, and the next attack against it before then has Advantage`, against: ["stunned"] }],
         line: `${now.who} follows the hit on ${p.name} with a Stunning Strike.`,
         notes: ["If it failed, give it the Stunned card until the start of their next turn. If it succeeded, tick Advantage on the next attack against it."],
       };
@@ -1874,7 +1925,7 @@ const ACTIONS: readonly ActionDef[] = [
       if (targets.length === 0) return { problem: "Say who is to be frightened: someone else in the scene." };
       const dc = 8 + mod(s, "str") + s.proficiency;
       return {
-        saves: targets.map((p) => ({ target: p.personId, ability: "wis" as const, dc, fail: "is Frightened for a minute", pass: "is not cowed" })),
+        saves: targets.map((p) => ({ target: p.personId, ability: "wis" as const, dc, fail: "is Frightened for a minute", pass: "is not cowed", against: ["frightened"] })),
         line: `${now.who} lets their menace loose on those around them (Intimidating Presence).`,
         notes: ["Give each one that failed the Frightened card. It makes the saving throw again at the end of each of its turns: roll it under Roll, and take the card off on a success."],
       };
@@ -2204,7 +2255,7 @@ const ACTIONS: readonly ActionDef[] = [
       if (targets.length === 0) return { problem: "Say which foes: someone else in the scene." };
       if (targets.length > most) return { problem: `Abjure Foes reaches ${most} ${most === 1 ? "creature" : "creatures"} at most: their Charisma modifier.` };
       return {
-        saves: targets.map((p) => ({ target: p.personId, ability: "wis" as const, dc: saveDc(s, "cha"), fail: "is Frightened for a minute or until it takes damage, and on its turn can only move, take an action or take a Bonus Action", pass: "is not overawed" })),
+        saves: targets.map((p) => ({ target: p.personId, ability: "wis" as const, dc: saveDc(s, "cha"), fail: "is Frightened for a minute or until it takes damage, and on its turn can only move, take an action or take a Bonus Action", pass: "is not overawed", against: ["frightened"] })),
         line: `${now.who} presents their Holy Symbol and overwhelms their foes with awe (Abjure Foes).`,
         notes: ["Give each one that failed the Frightened card. Damage ends it for that one."],
       };
@@ -2343,7 +2394,7 @@ const ACTIONS: readonly ActionDef[] = [
       if (!p || p.personId === now.personId || p.dead) return { problem: "Say who was hit: someone else in the scene." };
       const c = CUNNING.find((x) => x.id === input.choice && x.from <= L);
       if (!c) return { problem: "Say which effect: one their level gives." };
-      return { saves: [{ target: p.personId, ability: c.ability, dc: 8 + mod(s, "dex") + s.proficiency, fail: c.fail, pass: c.pass }], what: c.name, line: `${now.who}'s strike on ${p.name} had more than a blade's edge to it (Cunning Strike, ${c.name}).`, notes: [c.after] };
+      return { saves: [{ target: p.personId, ability: c.ability, dc: 8 + mod(s, "dex") + s.proficiency, fail: c.fail, pass: c.pass, ...(c.gives ? { against: [c.gives] } : {}) }], what: c.name, line: `${now.who}'s strike on ${p.name} had more than a blade's edge to it (Cunning Strike, ${c.name}).`, notes: [c.after] };
     },
   },
   {
@@ -2487,6 +2538,77 @@ const ACTIONS: readonly ActionDef[] = [
       if (!pact) return { problem: "They have no Pact Magic slot left." };
       return { spent: [{ id: "hurl-through-hell", by: -1 }], slots: [{ level: pact.level, by: 1, pact: true }], line: `${now.who} gives up a spell to their patron for another such cast.`, notes: ["A Pact Magic slot is spent, and Hurl Through Hell is back."] };
     },
+  },
+  // ---- what a species gives (character-origins/character-species/species-descriptions)
+  {
+    id: "adrenaline-rush",
+    name: "Adrenaline Rush",
+    feature: "Adrenaline Rush",
+    has: kin("orc"),
+    cost: { id: "adrenaline-rush", by: 1 },
+    says: (s) => `A Bonus Action: they take the Dash action, and gain ${s.proficiency} Temporary Hit Points, their Proficiency Bonus.`,
+    run: ({ s, now }) => ({
+      effects: [{ type: "temp", target: now.personId, amount: s.proficiency }],
+      line: `${now.who} takes the Dash action on a rush of adrenaline: this turn they can cover twice the ground.`,
+      notes: [`Temporary Hit Points: ${s.proficiency}, their Proficiency Bonus.`],
+    }),
+  },
+  {
+    id: "stonecunning",
+    name: "Stonecunning",
+    feature: "Stonecunning",
+    has: kin("dwarf"),
+    cost: { id: "stonecunning", by: 1 },
+    says: () => "A Bonus Action, on a stone surface or touching one: Tremorsense out to 60 feet for 10 minutes. They pinpoint creatures and moving things in contact with the same surface. It finds nothing in the air, and it is not sight.",
+    run: ({ now }) => ({
+      line: `${now.who} feels through the stone: for ten minutes, while they stand on stone or touch it, they can pinpoint every creature and moving thing within 60 feet that is in contact with the same surface. Nothing in the air is felt, and it is not sight.`,
+    }),
+  },
+  {
+    id: "large-form",
+    name: "Large Form",
+    feature: "Large Form",
+    has: kin("goliath", 5),
+    cost: { id: "large-form", by: 1 },
+    says: () => "A Bonus Action, in a big enough space: they are Large for 10 minutes or until they end it. Advantage on Strength checks and 10 feet more Speed, both of which the app gives.",
+    blocked: (_s, now) => (now.on.includes("large-form") ? "They are Large already." : ""),
+    run: ({ now }) => ({
+      on: "large-form",
+      line: `${now.who} grows to a Large size for ten minutes or until they end it: stronger in every test of Strength, and 10 feet faster.`,
+      notes: ["Advantage on their Strength checks is given by the app while it lasts. It ends with a rest or a new scene, or when you end it."],
+    }),
+  },
+  {
+    id: "large-form-end",
+    name: "End Large Form",
+    feature: "Large Form",
+    has: kin("goliath", 5),
+    says: () => "No action: they go back to their own size now.",
+    blocked: (_s, now) => (now.on.includes("large-form") ? "" : "They are their own size."),
+    run: ({ now }) => ({ off: "large-form", line: `${now.who} goes back to their own size.` }),
+  },
+  {
+    id: "draconic-flight",
+    name: "Draconic Flight",
+    feature: "Draconic Flight",
+    has: kin("dragonborn", 5),
+    cost: { id: "draconic-flight", by: 1 },
+    says: () => "A Bonus Action: spectral wings for 10 minutes, or until they retract them or are Incapacitated. A Fly Speed equal to their Speed.",
+    blocked: (_s, now) => (now.on.includes("draconic-flight") ? "Their wings are out already." : ""),
+    run: ({ now }) => ({
+      on: "draconic-flight",
+      line: `${now.who} sprouts spectral wings on their back: for ten minutes, or until they retract them or cannot act, they can fly as fast as they walk.`,
+      notes: ["It ends with a rest or a new scene, or when you end it. The book also ends it if they have the Incapacitated condition: end it then."],
+    }),
+  },
+  {
+    id: "draconic-flight-end",
+    name: "Retract the wings",
+    feature: "Draconic Flight",
+    has: kin("dragonborn", 5),
+    says: () => "No action: the spectral wings are gone now.",
+    blocked: (_s, now) => (now.on.includes("draconic-flight") ? "" : "Their wings are not out."),
+    run: ({ now }) => ({ off: "draconic-flight", line: `${now.who}'s spectral wings fade.` }),
   },
   // ---- Wizard
   ...([1, 2] as const).map(

@@ -1640,9 +1640,17 @@ a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
 neither is taken while a fight is on. A sheet can also list the features of a
 class, a species or a stat block that are always on and change a roll, such
 as Reliable Talent, Danger Sense, Evasion, Improved Critical or a Halfling's
-Luck. There are seventeen, each applied by the app wherever the book says it
+Luck. There are twenty-one, each applied by the app wherever the book says it
 applies and named in the roll's own line; a sheet started from a class or a
 stat block ticks its own.
+
+What a species gives is played as well. An Orc who would fall to 0 Hit Points
+is left at 1, once before each Long Rest. An Orc's Adrenaline Rush, a Dwarf's
+Stonecunning, a Goliath's Large Form and a Dragonborn's Draconic Flight are
+under "Features" with what is left of each. A Halfling, an Elf and a Dwarf
+have Advantage on a saving throw against being Frightened, Charmed or
+Poisoned: the narrator says what a roll is against when it asks for one, a
+spell says it by itself, and "Check" has a tick for it.
 
 The Fight panel can also bring opponents in straight from the rule book.
 Under "Opponents from the rule book" you look a stat block up by name, say

@@ -171,6 +171,14 @@ export interface Character {
   species: string | null;
   /** Each choice made in the steps. Null when the sheet was filled from the four boxes and the choices left to do by hand. */
   choices: MakerChoices | null;
+  /**
+   * The species of the rule book whose traits count for them, as its tables
+   * name it: "elf". For one of the book's species that is the species itself;
+   * a species a world made for itself plays as one of the book's, or as none.
+   * The server works it out each time it reads a sheet, so what is kept here
+   * is never trusted. Left out when none counts.
+   */
+  kin?: string;
 }
 
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
@@ -245,6 +253,7 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
       background: idOf(r.background, ["background"]),
       species: idOf(r.species, ["species", OWN]),
       choices: readChoices(r.choices),
+      ...(typeof r.kin === "string" && ID.test(r.kin) ? { kin: r.kin } : {}),
     },
   };
 }

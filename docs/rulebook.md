@@ -747,7 +747,7 @@ chosen without them and is one small place in the code:
 36. A Dwarf's sheet started from a class gets Resistance to Poison and one
     more Hit Point for each level. The other half of Dwarven Resilience,
     Advantage on saving throws against the Poisoned condition, depends on
-    what a saving throw is against and is left to "How the moment leans".
+    what a saving throw is against: since R55 the app knows that.
 37. Full's test for a real narrator (R32) is one short fight and not a long
     story: twelve turns, 13 replies. Its story, its bars for a pass, and that
     a narrator's own request for a roll is turned down during it, are first
@@ -1149,6 +1149,24 @@ What people carry, fights with company, and ending a scene (R45, R46):
     first weapons on it, as many kinds as the level gives.
 142. Someone Topple laid down gets up as their own turn begins, for half their
     Speed.
+143. Relentless Endurance happens by itself. The book says "you can drop to 1
+    Hit Point instead", and as with a Halfling's Luck (pick 34) there is no
+    case in which falling is the better choice, so the app does not ask.
+144. What a class and a species give for certain is read onto every sheet each
+    time it is read, and is never taken off one: a sheet made before the app
+    knew a trait has it without being opened. What was ticked by hand stays.
+145. What a roll is made to avoid or end is known four ways and never guessed:
+    the narrator says so when it asks for the roll, a spell's own sentence
+    says so, the class feature that asks the saving throw says so, or the
+    player ticks it. The tick is shown only to someone whose sheet has a
+    trait it matters for.
+146. A spell is read as giving a condition only where its text says the
+    target has it on a failed saving throw. A spell that words it another way
+    (Hideous Laughter, Banishment) gives no edge, and the tick is there.
+147. A world's own species plays, for these rules, as the book's species it is
+    set to play as.
+148. Large Form and Draconic Flight last 10 minutes: the app ends them with
+    the scene or a rest, and has a line to end them sooner.
 149. Retaliation can still be pressed once the Barbarian's own turn has begun,
     until they do anything else, because the enemies' turns pass quickly. It
     costs nothing of the new turn. Only a melee attack is taken to come from
@@ -1188,11 +1206,11 @@ the story's clock, which the narrator is told to move.
 
 Not played by the app among features: what R43 lists as the player's at
 levels 6 to 20; a stat block's Pack Tactics (18 stat blocks) and Legendary
-Resistance (32), which turn on where allies stand and on a choice; the
-Halfling's Brave and the Elf's Fey Ancestry, which turn on what a saving
-throw is against; a Dragonborn's and a Tiefling's Resistance, which follow a
+Resistance (32), which turn on where allies stand and on a choice; a
+Dragonborn's and a Tiefling's Resistance, which follow a
 choice the sheet's notes leave to the player; and the half of Remarkable
-Athlete that moves someone after a Critical Hit.
+Athlete that moves someone after a Critical Hit. (The Halfling's Brave and the
+Elf's Fey Ancestry were on this list until R55.)
 
 Not played by the app among opponents: XP given for a fight won and gaining a
 level by it; the book's advice on a whole day of fights and on the ground a
@@ -1494,6 +1512,7 @@ where anyone stands or what was chosen.
 | Superior Critical | Fighter (Champion), level 15 | The same, from 18. |
 | Gnomish Cunning | Gnome | Advantage on Intelligence, Wisdom and Charisma saving throws. |
 | Luck | Halfling | A 1 on the d20 of a check, a saving throw, an attack roll, Initiative or a Death Saving Throw is rolled again, once, and the new roll stands. |
+| Brave, Fey Ancestry, Dwarven Resilience, Powerful Build | Halfling, Elf, Dwarf, Goliath | Advantage on a roll made to avoid or end one condition, when the roll says which (R55). |
 | Magic Resistance | 34 stat blocks | Advantage on the saving throw against a spell cast at them. |
 
 **Held against the book.** A test reads each feature's sentence in the
@@ -1507,8 +1526,8 @@ features that class gives for certain at that level, and a Gnome's or a
 Halfling's own. A sheet taken from a stat block gets Magic Resistance or
 Evasion when its traits name one. Or they are ticked: the sheet's form has
 "Features that change a roll", each with where it comes from and what it
-does. A world played the Light way shows the eight that change a check or a
-saving throw; Full shows all thirteen.
+does. A world played the Light way shows the fourteen that change a check or a
+saving throw; Full shows all twenty-one.
 
 **Only a 20 hits whatever the Armor Class.** With Improved Critical a 19 is
 a Critical Hit when it hits. A 19 that does not reach the Armor Class is a
@@ -2547,6 +2566,80 @@ the player. Now they happen (`src/shared/rulebook-mastery.ts`, `attackWith`):
 - A Fighter's Tactical Master (level 9) presses Push, Sap or Slow instead.
 
 This replaces what pick 82 left to the player.
+
+## R55. What a species gives is held
+
+The owner: "literally anything like that in the rule set needs to be fixed, we
+start with the rules as rigid as possible then make them lose not the other
+way around". Every species trait but three was a line on the sheet for the
+player to remember. These are the ones with nothing to choose, and the app
+plays each now. Those with a choice (a Dragonborn's ancestry, a Goliath's
+gift, the spells an Elf, a Gnome or a Tiefling is born with, a Human's feat)
+come next.
+
+**A roll knows what it is against.** Four traits turn on which condition a
+roll is made to avoid or end:
+
+| Trait | Species | What the app does |
+| --- | --- | --- |
+| Brave | Halfling | Advantage on a saving throw to avoid or end the Frightened condition. |
+| Fey Ancestry | Elf | Advantage on a saving throw to avoid or end the Charmed condition. |
+| Dwarven Resilience | Dwarf | Advantage on a saving throw to avoid or end the Poisoned condition. |
+| Powerful Build | Goliath | Advantage on an ability check to end the Grappled condition. |
+
+A check or a saving throw may carry `against`, a list of at most three of the
+book's conditions (`readAgainst`, `AGAINST_FEATURES` in
+`src/shared/rulebook-play.ts`). It comes from:
+
+- the narrator, which is told to add `against="frightened"` to its request
+  when the roll is made so as not to be, or to stop being, one of thirteen
+  things. They are written in small letters, as ordinary words: the narrator
+  is still never taught the game's names for what is wrong with someone;
+- a spell, read from its own text (`spellConditions`): Fear, Charm Person,
+  Hold Person, Hypnotic Pattern, Sleep, Web and the others that say the
+  target "has the ... condition" on a failed saving throw;
+- a class feature that asks a saving throw: Turn Undead, Stunning Strike,
+  Intimidating Presence, Abjure Foes and four effects of Cunning Strike;
+- a tick on the Check panel and on the narrator's request card.
+
+The roll's line names the trait, as it names every other reason. It is an
+optional field on the roll that was already kept; no new kind of line.
+
+**Relentless Endurance.** A blow that would bring an Orc to 0 Hit Points and
+does not kill them outright leaves them at 1, once before each Long Rest. The
+damage carries `endure` when they have it unspent, `endures` in
+`src/shared/rulebook-full.ts` says whether it held, and the count is read
+back from the story's own lines, so Undo gives it back. It holds against an
+attack, a spell, a class feature and damage dealt from "Hit Points" alike.
+Massive Damage still kills, and a blow meant to knock out still does.
+
+**Under Features.** Counted and brought back as the book says:
+
+| Trait | Species | Uses | Back |
+| --- | --- | --- | --- |
+| Adrenaline Rush | Orc | Proficiency Bonus | Short or Long Rest |
+| Stonecunning | Dwarf | Proficiency Bonus | Long Rest |
+| Large Form | Goliath, level 5 | 1 | Long Rest |
+| Draconic Flight | Dragonborn, level 5 | 1 | Long Rest |
+
+Adrenaline Rush gives Temporary Hit Points equal to their Proficiency Bonus.
+Large Form gives Advantage on Strength checks and 10 feet more Speed while it
+is on. Each begins "A Bonus Action", which is what a turn in a fight reads
+(R53).
+
+**Every sheet has it.** `heldSheet` in `src/server/rulebook/light.ts` is what
+every reading of a sheet goes through (picks 144 and 147).
+
+**Held against the book.** `tests/unit/rulebook-species.test.ts` reads each
+trait's sentence in the species' own section and plays each in a story;
+`tests/e2e/13-rulebook-species.spec.ts` does so on the screen, at desk and
+phone size.
+
+Still the player's, of what a species has with nothing to choose: Darkvision
+and a Gnome's or Halfling's size, which need to know what can be seen and who
+stands where; Naturally Stealthy and Trance, which the narrator is told as
+part of what the person is; and Draconic Flight ending when they are
+Incapacitated.
 
 ## R56. What a class makes of its turn
 
