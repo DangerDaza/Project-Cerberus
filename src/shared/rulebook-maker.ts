@@ -16,7 +16,7 @@
 // out below, and the unit tests hold each against the book's table.
 
 import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "./rulebook.ts";
-import { attackFromWeapon, type Attack } from "./rulebook-attack.ts";
+import { attackFromWeapon, pactAttack, type Attack } from "./rulebook-attack.ts";
 import {
   CLASS_EXTRAS,
   LEVEL_MAX,
@@ -40,7 +40,7 @@ import { ABILITIES, ABILITY_NAME, SKILLS, TOOLS, abilityFrom, abilityModifier, s
 import { slotsFor, type SheetSpell } from "./rulebook-spells.ts";
 import { SUBCLASS_LEVEL, subclassOf } from "./rulebook-classes.ts";
 import type { OwnSubclass } from "./rulebook-subclass.ts";
-import { BOOK_CLASS, bookNames, bookOpen, bookProblem, inBook } from "./rulebook-spellbook.ts";
+import { BOOK_CLASS, bookNames, bookOpen, bookProblem, inBook, savantOf } from "./rulebook-spellbook.ts";
 import { MASTERY_WORDS, SECRET_LISTS, alwaysPrepared, classPicks, giftsOf, keptPicks, pickState, type AlwaysSpell, type ClassPick, type Picks } from "./rulebook-picks.ts";
 
 // ---- a Monk's Martial Arts --------------------------------------------------------------
@@ -659,6 +659,18 @@ export function makeCharacter(
   // A Monk's own Unarmed Strike (Martial Arts), which the one everyone has does not know.
   if (monk && opts.full) made.attacks = [...(made.attacks ?? []), unarmedStrike(final, plan.level)];
 
+  // classes/warlock/eldritch-invocation-options/pact-of-the-blade: "you have proficiency with the weapon", "you can use
+  // your Charisma modifier for the attack and damage rolls instead of using Strength or Dexterity; and you can cause
+  // the weapon to deal Necrotic, Psychic, or Radiant damage or its normal damage type".
+  const pact = opts.full && gifts.pact ? book.weapons.find((w) => w.id === gifts.pact!.weapon) : undefined;
+  if (pact) {
+    const attack = pactAttack(pact, { scores: final, proficiency: proficiencyAtLevel(plan.level) }, gifts.pact!.kind);
+    const mastery = gifts.masteries[pact.id];
+    if (mastery) attack.rider = `${attack.rider} Mastery, ${mastery}: ${MASTERY_WORDS[mastery] ?? ""}`.trim();
+    const others = (made.attacks ?? []).filter((a) => a.name !== attack.name);
+    made.attacks = [attack, ...others];
+  }
+
   // Spells, which Light does not keep either.
   if (opts.full && plan.spells) {
     const { prepared, maxLevel, list } = plan.spells;
@@ -671,7 +683,7 @@ export function makeCharacter(
     // classes/wizard/wizard-class-features/level-1-spellcasting, "Spellbook" and "Prepared Spells of Level 1+":
     // what the class has put in the book by this level, and "choose four spells from your spellbook".
     // Choices made before the app kept a spellbook have none: it starts as the spells they prepared.
-    const evoker = sub === true;
+    const savant = savantOf(sub === true, opts.own);
     const inIt = plan.spells.spellbook ? bookNames(choices.spellbook ?? big) : [];
     const spellbookProblem = (): string => {
       const not = inIt.filter((n) => !((find(n)?.level ?? 0) >= 1));
@@ -679,7 +691,7 @@ export function makeCharacter(
       const wrongBook = bookProblem(
         inIt.map((n) => find(n)!),
         plan.level,
-        evoker,
+        savant,
       );
       if (wrongBook) return wrongBook;
       // classes/wizard/wizard-class-features/level-18-spell-mastery and level-20-signature-spells: both are chosen "in your spellbook".
@@ -705,7 +717,7 @@ export function makeCharacter(
       if (big.length < prepared) open.push(`Spells: ${times(prepared - big.length, "more spell", "more spells")} of level 1${maxLevel > 1 ? ` to ${maxLevel}` : ""}${plan.spells.spellbook ? " from the spellbook" : ""}.`);
       if (plan.spells.spellbook) {
         made.spellbook = inIt.map((n) => find(n)!.name);
-        const more = bookOpen(inIt.length, plan.level, evoker);
+        const more = bookOpen(inIt.length, plan.level, savant);
         if (more > 0) open.unshift(`Spellbook: ${times(more, "more spell", "more spells")} of level 1${maxLevel > 1 ? ` to ${maxLevel}` : ""}.`);
       }
     }

@@ -10,6 +10,7 @@ import { takeSubclass, takenOf, type Character, type Taken } from "../../shared/
 import type { MakerBook } from "../../shared/rulebook-maker.ts";
 import type { RulebookWorldView, Sheet } from "../../shared/rulebook-play.ts";
 import { SUBCLASSES_MOST, subclassFile, subclassFileName, type OwnSubclass } from "../../shared/rulebook-subclass.ts";
+import { canUntickPath, type PathHold } from "../../shared/rulebook-path-swap.ts";
 import { pathAsks, pathOpen } from "../../shared/rulebook-subpath.ts";
 import { api, messageOf } from "../api.ts";
 import { ConfirmDelete } from "../deleting.tsx";
@@ -186,6 +187,7 @@ export function SubclassPicks({
   sheet,
   spells,
   onChange,
+  held,
   mark,
 }: {
   cls: Pick<ClassEntry, "id" | "name">;
@@ -196,6 +198,8 @@ export function SubclassPicks({
   sheet: Pick<Sheet, "scores" | "proficiency" | "character">;
   spells: readonly SpellEntry[];
   onChange: (next: Taken) => void;
+  /** For someone whose subclass is saved: what of it stays, now or with the level they are going up to. Left out while someone is being made. */
+  held?: { hold: PathHold; phase: "now" | "rising" } | undefined;
   /** Where the question stands: "maker", "level" or "sheet". */
   mark: string;
 }) {
@@ -215,13 +219,17 @@ export function SubclassPicks({
     );
   }
   const lost = path && !own;
+  // The subclass itself is chosen once. One this world no longer has holds nobody.
+  const kept = held && own && own.id === held.hold.id ? held : undefined;
+  const heldOf = (id: string) => kept?.hold.picks[id.slice("own-".length)];
   return (
     <div className="field" role="group" aria-label="Subclass" data-subclass-picks={mark}>
       <Field
         label="Their subclass"
-        hint={own?.about || (taken.printed ? "The one the rule book prints for the class." : "Its features come with each level, and what it lets them use is under Features while playing.")}
+        hint={`${own?.about ? `${own.about} ` : ""}${kept ? "Chosen once: it stays as saved, unless they are made anew from their class." : ""}`.trim() || (taken.printed ? "The one the rule book prints for the class." : "Its features come with each level, and what it lets them use is under Features while playing.")}
       >
         <select
+          disabled={!!kept}
           value={path ? path.id : taken.printed ? "printed" : ""}
           onChange={(e) => {
             const next = list.find((s) => s.id === e.target.value);
@@ -244,6 +252,12 @@ export function SubclassPicks({
         <ClassPicks
           picks={asks.map((a) => ({ ...a, id: `own-${a.id}`, told: a.id !== "cantrips" && a.id !== "spells" }))}
           answers={Object.fromEntries(asks.map((a) => [`own-${a.id}`, path.picks[a.id] ?? []]))}
+          held={
+            kept && {
+              stays: (id, option) => !canUntickPath(heldOf(id), kept.phase, path.picks[id.slice("own-".length)] ?? [], option),
+              says: (id) => heldOf(id)?.[kept.phase === "now" ? "says" : "saysRising"],
+            }
+          }
           onChange={(next) => onChange({ printed: false, own, path: { id: path.id, picks: { ...path.picks, ...Object.fromEntries(asks.map((a) => [a.id, next[`own-${a.id}`] ?? []])) } } })}
         />
       )}
@@ -259,6 +273,7 @@ export function SubclassOnSheet({
   background,
   species,
   full,
+  held,
   onChange,
   onPicks,
 }: {
@@ -269,6 +284,8 @@ export function SubclassOnSheet({
   background: BackgroundEntry | null;
   species: SpeciesEntry | null;
   full: boolean;
+  /** What of the subclass they saved stays. */
+  held?: { hold: PathHold; phase: "now" | "rising" } | undefined;
   /** Another subclass: the whole sheet, as the book's one may leave it. */
   onChange: (sheet: Sheet) => void;
   /** Only what it lets them choose. */
@@ -329,6 +346,7 @@ export function SubclassOnSheet({
             if (next.path && next.path.id === taken.path?.id) onPicks(after.character!);
             else onChange(after);
           }}
+          held={held}
           mark="sheet"
         />
       )}

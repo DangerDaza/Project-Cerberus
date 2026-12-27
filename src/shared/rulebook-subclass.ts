@@ -261,12 +261,15 @@ export interface SubOption {
   does: string;
 }
 
+export const SWAPS = ["level", "grows", "long", "short"] as const;
 /** A choice the subclass asks for: maneuvers, a totem, a kind of armour. */
 export interface SubPick {
   id: string;
   says: string;
   count: Num;
   options: SubOption[];
+  /** When what was chosen may change: one with a new level, one when a level adds to the count, or anew after a rest. Left out, it is chosen once. */
+  swaps?: (typeof SWAPS)[number];
 }
 
 /** When something is there to be used at all. `pick`: "maneuver:parry", only for whoever chose it. `on`: only while that lasts. */
@@ -512,6 +515,8 @@ export interface SubGift {
   shapes?: { most?: Num; casts?: boolean };
   /** Armour and Shields they are trained with besides their class's. */
   armor?: ArmorTraining[];
+  /** For a Wizard: spells of this school are written into their spellbook for free, two at level 3 and one with each new level of spell slots. */
+  scribes?: (typeof SCHOOLS)[number];
 }
 export const ARMOR_TRAINING = ["light", "medium", "heavy", "shield"] as const;
 export type ArmorTraining = (typeof ARMOR_TRAINING)[number];
@@ -741,12 +746,12 @@ const leanAt = (raw: unknown, where: string): SubLean => {
   return out;
 };
 const pickAt = (raw: unknown, where: string): SubPick => {
-  const r = known(objectAt(raw, where), where, ["id", "says", "count", "options"]);
+  const r = known(objectAt(raw, where), where, ["id", "says", "count", "options", "swaps"]);
   const options = listAt(r.options, where, 40, (x, w): SubOption => {
     const o = known(objectAt(x, w), w, ["id", "name", "does"]);
     return { id: idAt(o.id, w), name: words(o.name, w, 60), does: words(o.does, w, 600) };
   });
-  return options.length > 0 ? { id: idAt(r.id, where), says: words(r.says, where, 300), count: numAt(r.count, where), options } : bad(where, "a choice needs something to choose from.");
+  return options.length > 0 ? { id: idAt(r.id, where), says: words(r.says, where, 300), count: numAt(r.count, where), options, ...(r.swaps === undefined ? {} : { swaps: oneOf(r.swaps, SWAPS, where) }) } : bad(where, "a choice needs something to choose from.");
 };
 const useAt = (raw: unknown, where: string): SubUse => {
   const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "group", "keeps", "draws", "chooses", "slotBack", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share", "inspired", "rolls", "skilled", "brings", "wakes", "commands"]);
@@ -930,7 +935,7 @@ const strikeAt = (raw: unknown, where: string): SubStrike => {
   };
 };
 const giftAt = (raw: unknown, where: string): SubGift => {
-  const r = known(objectAt(raw, where), where, ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "attacks", "unarmored", "spells", "free", "strikes", "cantrip", "warcast", "steady", "casts", "points", "turns", "spellPlus", "spellproof", "ward", "shapes", "armor"]);
+  const r = known(objectAt(raw, where), where, ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "attacks", "unarmored", "spells", "free", "strikes", "cantrip", "warcast", "steady", "casts", "points", "turns", "spellPlus", "spellproof", "ward", "shapes", "armor", "scribes"]);
   return maybe<SubGift>(r, where, {
     casts: (x, w) =>
       listAt(x, w, 6, (y, v) => {
@@ -960,6 +965,7 @@ const giftAt = (raw: unknown, where: string): SubGift => {
       return { ...(most === undefined ? {} : { most }), ...(p.casts === undefined ? {} : { casts: yes(p.casts, w) }) };
     },
     armor: (x, w) => several(x, ARMOR_TRAINING, w),
+    scribes: (x, w) => oneOf(x, SCHOOLS, w),
     skills: (x, w) => {
       const s = known(objectAt(x, w), w, ["count", "from"]);
       return { count: whole(s.count, w, 1, 6), ...(s.from === undefined ? {} : { from: several(s.from, skillIds, w) }) };
@@ -1109,6 +1115,8 @@ function joined(s: OwnSubclass): void {
   }
   for (const x of uses) if (x.draws && !uses.some((y) => y.id === x.draws!.from && y.keeps)) bad(`"${x.name}"`, `it draws on "${x.draws.from}", and that keeps no dice.`);
   for (const x of all((f) => f.gives?.casts)) for (const id of [...(x.on ? [x.on] : []), ...(x.not ?? [])]) known_(id, `"${x.spell}"`);
+  const scribes = s.features.filter((f) => f.gives?.scribes);
+  if (scribes.length > 0 && (s.cls !== "wizard" || scribes.length > 1 || scribes[0]!.level !== 3)) bad(`"${scribes[0]!.name}"`, "free spells for a spellbook are a Wizard's, from one feature of level 3.");
   for (const f of s.features) {
     if (f.gives?.points && !mayPay.includes(f.gives.points.id)) bad(`"${f.name}"`, `nothing called "${f.gives.points.id}" is counted for this class.`);
     const ward = f.gives?.ward;
