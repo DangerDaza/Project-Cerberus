@@ -34,6 +34,10 @@ export interface FightTell {
   next?: NextAttack[];
   /** Who does nothing but guard themselves: attacks against them have Disadvantage until their next turn. */
   guard?: { personId: number; who: string }[];
+  /** Who moved: whose reach they left, and beside whom they stand now. */
+  moved?: { personId: number; left: number[]; near: number[] };
+  /** Who took the Disengage action: their moving gives nobody an opening this turn. */
+  slips?: { personId: number; who: string };
   /** What the app could not do of it, each a sentence for the player. */
   missed?: string[];
 }
@@ -45,6 +49,7 @@ export const tellLine = (t: FightTell): string =>
     t.says,
     ...(t.next ?? []).map((n) => `${n.who}'s next attack roll has ${n.way === "advantage" ? "Advantage" : "Disadvantage"}.`),
     ...(t.guard ?? []).map((g) => `${g.who} guards themselves until their next turn.`),
+    ...(t.slips ? [`${t.slips.who} moves with care, and gives nobody an opening.`] : []),
     ...(t.missed ?? []).map((m) => `That did not happen: ${m}`),
   ]
     .filter((x) => x !== "")
@@ -65,15 +70,26 @@ export interface Stance {
   /** Hide: who is out of sight until they attack or cast, and Steady Aim: whose next attack this turn has Advantage. */
   hidden: Set<number>;
   aim: Set<number>;
+  /** Who stands within reach of whom, both ways round: a blow by hand puts two people there, until one moves away, is pushed or leaves. */
+  near: Map<number, Set<number>>;
+  /** Disengage: whose moving gives nobody an opening until the turn passes. */
+  slips: Set<number>;
+  /** Shocking Grasp: who can make no Opportunity Attack until their own turn begins. */
+  numb: Set<number>;
+  /** Who ran from the fight in this turn, and past whom. */
+  ran: Map<number, Set<number>>;
 }
 
-const none = (): Stance => ({ places: new Map(), next: new Map(), guard: new Set(), vex: new Map(), sapped: new Map(), slowed: new Map(), prone: new Set(), hidden: new Set(), aim: new Set() });
+const none = (): Stance => ({ places: new Map(), next: new Map(), guard: new Set(), vex: new Map(), sapped: new Map(), slowed: new Map(), prone: new Set(), hidden: new Set(), aim: new Set(), near: new Map(), slips: new Set(), numb: new Set(), ran: new Map() });
+
+/** Spells that take someone away without crossing what lies between: nobody gets an opening. */
+const BLINKS = new Set(["Misty Step", "Dimension Door", "Teleport", "Plane Shift", "Word of Recall", "Tree Stride"]);
 
 /** What one line of a fight says that this is read from. */
 export interface StanceLine {
   fight?: FightEvent;
-  attack?: Pick<AttackRoll, "personId"> & Partial<Pick<AttackRoll, "targetId" | "mastery">>;
-  cast?: { personId: number; results: readonly { targetId: number; attack?: unknown }[] };
+  attack?: Pick<AttackRoll, "personId"> & Partial<Pick<AttackRoll, "targetId" | "mastery" | "how">>;
+  cast?: { personId: number; spell?: string; results: readonly { targetId: number; attack?: unknown }[] };
   tell?: FightTell;
   use?: { personId: number; action: string; what?: string; saves?: readonly { success: boolean }[] };
 }
@@ -100,6 +116,15 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
   const until = (map: Map<number, number>, turn: number): void => {
     for (const [who, by] of map) if (by === turn) map.delete(who);
   };
+  const link = (a: number, b: number): void => {
+    for (const [x, y] of [[a, b], [b, a]] as const) s.near.set(x, new Set([...(s.near.get(x) ?? []), y]));
+  };
+  const part = (a: number, from: Iterable<number> = [...(s.near.get(a) ?? [])]): void => {
+    for (const b of from) {
+      s.near.get(a)?.delete(b);
+      s.near.get(b)?.delete(a);
+    }
+  };
   for (const roll of lines) {
     if (!roll) continue;
     if (roll.fight?.type === "start" || roll.fight?.type === "end") s = none();
@@ -107,6 +132,9 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       const turn = roll.fight.turn;
       s.guard.delete(turn);
       s.aim.clear();
+      s.slips.clear();
+      s.ran.clear();
+      s.numb.delete(turn);
       s.prone.delete(turn);
       until(s.sapped, turn);
       until(s.slowed, turn);
@@ -114,6 +142,10 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
         if (who === turn) v.turn = true;
         else if (v.turn) s.vex.delete(who);
       }
+    }
+    if (roll.fight?.type === "leave") {
+      if (roll.fight.ran) s.ran.set(roll.fight.personId, new Set(s.near.get(roll.fight.personId)));
+      part(roll.fight.personId);
     }
     // An attack roll uses up what was waiting for it, a spell's as well.
     const struck = roll.attack ? [roll.attack.targetId] : (roll.cast?.results ?? []).filter((r) => r.attack).map((r) => r.targetId);
@@ -127,7 +159,11 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       if (struck.includes(s.vex.get(by)?.targetId)) s.vex.delete(by);
     }
     const target = roll.attack?.targetId;
+    if (roll.cast && BLINKS.has(roll.cast.spell ?? "")) part(roll.cast.personId);
+    if (roll.cast?.spell === "Shocking Grasp") for (const r of roll.cast.results) if ((r.attack as { hit?: boolean } | undefined)?.hit) s.numb.add(r.targetId);
     if (by !== undefined && target !== undefined) {
+      // One who ran is struck at from behind, and nobody stands beside them after it.
+      if (roll.attack?.how === "melee" && !s.ran.has(target)) link(by, target);
       const did = roll.attack?.mastery;
       if (did?.name === "Vex") s.vex.set(by, { targetId: target, turn: false });
       if (did?.name === "Sap") s.sapped.set(target, by);
@@ -135,11 +171,18 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       if (did?.name === "Topple" && did.save && !did.save.success) s.prone.add(target);
       // Pushed away, they are no longer behind what they stood behind.
       if (did?.name === "Push") {
+        part(target);
         s.places.delete(target);
         s.hidden.delete(target);
       }
     }
     if (roll.use?.action === "patient-defense") s.guard.add(roll.use.personId);
+    if (roll.use && (roll.use.what === "Disengage" || roll.use.action === "patient-defense" || roll.use.action === "step-of-the-wind")) s.slips.add(roll.use.personId);
+    if (roll.tell?.slips) s.slips.add(roll.tell.slips.personId);
+    if (roll.tell?.moved) {
+      part(roll.tell.moved.personId, roll.tell.moved.left);
+      for (const n of roll.tell.moved.near) link(roll.tell.moved.personId, n);
+    }
     if (roll.use?.action === "steady-aim") s.aim.add(roll.use.personId);
     if (roll.use?.what === "Hide" && roll.use.saves?.[0]?.success) s.hidden.add(roll.use.personId);
     for (const p of roll.tell?.places ?? []) {

@@ -240,3 +240,30 @@ test("a Berserker is offered a blow back at whoever hurt them", async ({ page, r
   await expect(back).toHaveCount(0);
   await expect(card(page, "Goblin Warrior")).not.toContainText(/unhurt/i);
 });
+
+test("the cards say who is within reach, and walking away from them costs a blow", async ({ page, request }) => {
+  const { worldId } = await ready(page, request);
+  const people = (await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`))).people;
+  // Enough hit points that nobody can fall before the end of it.
+  for (const name of ["Sam Calloway", "Sarah"]) {
+    const id = people.find((p) => p.name === name)!.id;
+    await json(await request.put(`/api/worlds/${worldId}/people/${id}/sheet`, { data: { vitals: { ...vitals, hpMax: 90, ac: 14, initiative: name === "Sarah" ? 8 : 9, deathSaves: true }, attacks: [longsword] } }));
+  }
+  await blows(page, "against Bandit Captain; beside Sarah; for an ambush in the yard");
+  await button(page, "Attack").click();
+  await card(page, "Bandit Captain").click();
+  await expect(card(page, "Bandit Captain")).toContainText("within reach");
+  const tell = screen(page).getByLabel("Tell the narrator what you do");
+  await tell.fill("I get behind the cart");
+  await tell.press("Enter");
+  await expect(screen(page).getByText("An Opportunity Attack, as Sam Calloway leaves their reach.").first()).toBeVisible();
+  await expect(card(page, "Bandit Captain")).not.toContainText("within reach");
+  await expect(card(page, "Sam Calloway")).toContainText("behind the cart");
+  // Two attacks on its own turn: a Bandit Captain's Multiattack.
+  await button(page, "End turn").click();
+  await expect(turn(page)).toHaveText("Sarah's turn");
+  const blowsBefore = await screen(page).getByText(/^Bandit Captain (hits|misses|lands)/).count();
+  await button(page, "End turn").click();
+  await expect(turn(page)).toHaveText("Your turn", { timeout: 15_000 });
+  await expect(screen(page).getByText(/^Bandit Captain (hits|misses|lands)/)).toHaveCount(blowsBefore + 2);
+});
