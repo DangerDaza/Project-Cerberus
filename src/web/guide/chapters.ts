@@ -677,7 +677,7 @@ export const GUIDE: GuideGroup[] = [
           { p: "*Another branch* lists every branch there is. *Switch* asks first, then moves Cerberus to that branch at its newest version." },
           { p: "Your worlds are not part of an update. Before a new version opens them for the first time, a copy of them as they were is kept beside them in the folder *kept-before-update*, the last three, so there is a way back." },
           { p: "An update never writes over a file of Cerberus's own that was changed on this PC. It says which file and stops." },
-          { p: "A phone or another computer that has signed in can look and update as well. It asks first, because Cerberus starting over cuts it off for about a minute. The tunnel's address stays the same, and the page comes back by itself. Switching to another branch is done at the PC." },
+          { p: "A phone or another computer that has signed in can look, update and switch to another branch as well. It asks first, because Cerberus starting over cuts it off for about a minute. The tunnel's address stays the same, and the page comes back by itself. Before it switches, it looks at the other branch: if the version there could not switch branches from another device, it says so, since the way back would then be at the PC only." },
           { where: "*Settings*, under *Update*." },
         ],
       },

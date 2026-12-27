@@ -1,5 +1,18 @@
 // Updating Cerberus from its Settings page, as the screen is told about it.
 
+/**
+ * The mark of a Cerberus whose branch can be switched from a device that signed in. Before a phone moves
+ * Cerberus to another branch, the server reads this file as that branch has it and looks for this name:
+ * a branch without it could not be left again from the phone.
+ */
+export const SWITCH_FROM_AWAY = 1;
+
+/** What is known of a branch before switching to it. */
+export interface BranchCheck {
+  /** True when that branch's Cerberus can itself switch branches from a device that signed in. */
+  back: boolean;
+}
+
 export interface UpdateView {
   /** False when this copy cannot update itself. `why` then says so in a sentence. */
   can: boolean;

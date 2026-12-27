@@ -1,4 +1,4 @@
-import { devices, expect, test } from "@playwright/test";
+import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import type { UpdateView } from "../../src/shared/update.ts";
 import { ensureConnected, json } from "./helpers.ts";
 
@@ -7,7 +7,9 @@ const PASSWORD = "gravel-otter-seventeen-lamps";
 
 // The Update part of Settings. The server these tests run against was pointed
 // at two throwaway git folders (scripts/e2e-server.mjs): the copy "on the PC"
-// is one change behind, and there is one other branch. One test, start to
+// is one change behind, and there are two other branches: "phone-branch", whose
+// code can switch branches from a signed-in device, and "another-branch",
+// whose code cannot. One test, start to
 // end, because each step leaves that copy somewhere else than it found it.
 
 test("Settings looks for a newer version, fetches it, and switches to another branch after asking", async ({ page, request, browser }) => {
@@ -16,32 +18,33 @@ test("Settings looks for a newer version, fetches it, and switches to another br
   test.skip(!first.can, "this machine has no git");
   expect(first).toMatchObject({ branch: "main", behind: null, waiting: false, canRestart: false });
 
-  // A phone that signed in has the part too, without the choice of branch. It looks, and is told what waits.
-  await json(await request.put("/api/remote/password", { data: { password: PASSWORD } }));
-  await json(await request.post("/api/remote/on", { data: {} }));
-  try {
-    const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL: OUTSIDE });
-    const away = await phone.newPage();
-    await away.goto("/");
-    await away.getByLabel("Password").fill(PASSWORD);
-    await away.getByRole("button", { name: "Sign in" }).click();
-    await away.getByRole("heading", { name: "Worlds" }).first().waitFor();
-    await away.goto("/#/settings/update");
-    const there = away.locator("section", { has: away.getByRole("heading", { name: "Update", exact: true }) });
+  /** A phone that signed in at the door for other devices, on the Update part of Settings. */
+  const onAPhone = async (work: (away: Page, there: Locator) => Promise<void>): Promise<void> => {
+    await json(await request.put("/api/remote/password", { data: { password: PASSWORD } }));
+    await json(await request.post("/api/remote/on", { data: {} }));
+    try {
+      const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL: OUTSIDE });
+      const away = await phone.newPage();
+      await away.goto("/");
+      await away.getByLabel("Password").fill(PASSWORD);
+      await away.getByRole("button", { name: "Sign in" }).click();
+      await away.getByRole("heading", { name: "Worlds" }).first().waitFor();
+      await away.goto("/#/settings/update");
+      await work(away, away.locator("section", { has: away.getByRole("heading", { name: "Update", exact: true }) }));
+      expect(await away.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      await phone.close();
+    } finally {
+      await request.post("/api/remote/off", { data: {} });
+    }
+  };
+
+  // A phone that signed in has the part too. It looks, and is told what waits.
+  await onAPhone(async (_away, there) => {
     await expect(there.locator('[data-update="in-use"]')).toContainText("Cerberus is on main");
-    await expect(there.getByRole("combobox")).toHaveCount(0);
-    await expect(there).toContainText("Switching to another branch is done at the PC.");
     await there.getByRole("button", { name: "Look for updates" }).click();
     await expect(there.locator('[data-update="status"]')).toHaveText("1 change is waiting.");
     await expect(there.locator('[data-update="news"]')).toContainText("A door that creaks");
-    // The branch is the PC's to choose, whatever a device asks for.
-    const refused = await away.request.post("/api/update/switch", { data: { branch: "another-branch" }, headers: { origin: OUTSIDE } });
-    expect(refused.status()).toBe(403);
-    expect(await away.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-    await phone.close();
-  } finally {
-    await request.post("/api/remote/off", { data: {} });
-  }
+  });
 
   await page.goto("/#/settings/update");
   const section = page.locator("section", { has: page.getByRole("heading", { name: "Update", exact: true }) });
@@ -73,6 +76,28 @@ test("Settings looks for a newer version, fetches it, and switches to another br
   await expect(section.locator('[data-update="status"]')).toHaveText("Switched to another-branch.");
   await expect(section.locator('[data-update="in-use"]')).toContainText("Cerberus is on another-branch");
   await expect(section.getByRole("combobox")).toHaveValue("main");
+
+  // The phone switches branch too. It is warned off a branch it could not leave again, and not off one it could.
+  await onAPhone(async (away, there) => {
+    await expect(there.locator('[data-update="in-use"]')).toContainText("Cerberus is on another-branch");
+    await there.getByRole("combobox").selectOption("phone-branch");
+    await there.getByRole("button", { name: "Switch", exact: true }).click();
+    await expect(there.locator('[data-update="asking"]')).toContainText("Switch Cerberus to phone-branch?");
+    await expect(there.locator('[data-update="no-way-back"]')).toHaveCount(0);
+    await there.getByRole("button", { name: "Yes, switch" }).click();
+    await expect(there.locator('[data-update="status"]')).toHaveText("Switched to phone-branch.");
+    await expect(there.locator('[data-update="in-use"]')).toContainText("Cerberus is on phone-branch");
+
+    await there.getByRole("combobox").selectOption("another-branch");
+    await there.getByRole("button", { name: "Switch", exact: true }).click();
+    await expect(there.locator('[data-update="no-way-back"]')).toContainText("the way back to phone-branch is at the PC only");
+    await expect(there.getByRole("button", { name: "Switch anyway" })).toBeVisible();
+    await there.getByRole("button", { name: "No", exact: true }).click();
+    // Asked for behind the page's back, it is refused in the same words.
+    const refused = await away.request.post("/api/update/switch", { data: { branch: "another-branch" }, headers: { origin: OUTSIDE } });
+    expect(refused.status()).toBe(409);
+    expect((await json<UpdateView>(await request.get("/api/update"))).branch).toBe("phone-branch");
+  });
 });
 
 test("the Update part fits a phone-sized window without running off the side", async ({ page, request }) => {

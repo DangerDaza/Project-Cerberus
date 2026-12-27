@@ -84,7 +84,7 @@ import { WINDOW_DEFAULTS, type ServicesView, type ShellKind, type WindowChoices 
 import type { Services } from "./services.ts";
 import { BuiltinVoice } from "./voice/builtin.ts";
 import type { Updater } from "./update.ts";
-import type { UpdateView } from "../shared/update.ts";
+import type { BranchCheck, UpdateView } from "../shared/update.ts";
 import { pictureRoutes } from "./pictures/routes.ts";
 import { voiceRoutes } from "./voice/routes.ts";
 
@@ -675,23 +675,34 @@ export function createApp(deps: AppDeps): Hono {
     canRestart: false,
   };
   // Looking, updating and starting over are open to a device that signed in: whoever plays from a phone can
-  // bring Cerberus up to date from there. Nothing reaches these from outside without signing in. Which branch
-  // Cerberus follows stays the PC's alone.
+  // bring Cerberus up to date from there, and move it to another branch. Nothing reaches these from outside
+  // without signing in. A branch whose Cerberus could not be left again from outside is refused there
+  // until the device says it means it.
   hono.get("/api/update", async (c) => c.json(deps.update ? await deps.update.view() : NO_UPDATE));
   hono.post("/api/update/look", async (c) => c.json(deps.update ? await deps.update.look() : NO_UPDATE));
   hono.post("/api/update", async (c) => {
     if (!deps.update) throw new UserError(NO_UPDATE.why, 409);
     return c.json(await deps.update.update());
   });
-  hono.post(
-    "/api/update/switch",
-    atPc(async (c) => {
-      if (!deps.update) throw new UserError(NO_UPDATE.why, 409);
-      const b = await body(c);
-      if (typeof b.branch !== "string" || !b.branch) throw new UserError('"branch" should be the name of a branch.');
-      return c.json(await deps.update.switchTo(b.branch));
-    }),
-  );
+  hono.post("/api/update/branch", async (c) => {
+    if (!deps.update) throw new UserError(NO_UPDATE.why, 409);
+    const b = await body(c);
+    if (typeof b.branch !== "string" || !b.branch) throw new UserError('"branch" should be the name of a branch.');
+    const check: BranchCheck = { back: await deps.update.wayBack(b.branch) };
+    return c.json(check);
+  });
+  hono.post("/api/update/switch", async (c) => {
+    if (!deps.update) throw new UserError(NO_UPDATE.why, 409);
+    const b = await body(c);
+    if (typeof b.branch !== "string" || !b.branch) throw new UserError('"branch" should be the name of a branch.');
+    if (outside && b.anyway !== true && !(await deps.update.wayBack(b.branch))) {
+      throw new UserError(
+        `The version on "${b.branch}" cannot switch branches from another device. Once Cerberus is there, the way back to this branch is at the PC only. Nothing was changed.`,
+        409,
+      );
+    }
+    return c.json(await deps.update.switchTo(b.branch));
+  });
   hono.post("/api/update/restart", (c) => {
     const restart = deps.restart;
     if (!restart) throw new UserError("This Cerberus cannot start itself over. Close it and start it again at the PC.", 409);
