@@ -44,7 +44,6 @@ import {
   readAgainst,
   readCheckTag,
   skillOf,
-  throwCheck,
   toolOf,
   withoutCheckTag,
   type CheckAsk,
@@ -73,7 +72,7 @@ import { ownSubclasses } from "./subclasses.ts";
 import { lastingConditions, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import type { SpellEntry } from "../../shared/rulebook.ts";
 import { d4sNow, lastingNow } from "./stance.ts";
-import { d20For, evenOut } from "./throw.ts";
+import { checkFor, evenOut } from "./throw.ts";
 import { srd } from "./library.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -532,7 +531,7 @@ export function rollCheck(
     plan.because.push(added.why);
   }
   evenOut(world, storyId, person.id, plan);
-  const thrown = throwCheck(plan, input.dc, d20For(world, storyId, person.id, plan.because));
+  const thrown = checkFor(world, storyId, person.id, plan, input.dc, { kind: input.kind, ability, skill: input.skill, tool: input.tool ?? "" });
   const check: CheckRoll = {
     personId: person.id,
     who: person.name,

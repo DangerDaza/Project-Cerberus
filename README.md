@@ -1745,9 +1745,9 @@ Strength. In a fight the Rage lasts as the book has it: a turn in which they
 attack an enemy keeps it up, a turn in which they do not takes their Bonus
 Action for it, and with that spent the Rage ends. It ends when they are
 knocked out, no spell is cast in it, and a spell they were concentrating on
-ends as it begins. A Fighter's Tactical Mind knows the check that just
-failed, and a raging Barbarian's Primal Knowledge makes a check with Strength
-when that is the better chance. What a feature leaves on its target in a
+ends as it begins. A Fighter's Tactical Mind is offered the moment an
+ability check of theirs fails, and a raging Barbarian's Primal Knowledge makes
+a check with Strength when that is the better chance. What a feature leaves on its target in a
 fight is kept and ended by the app: Stunned from a Monk's Stunning Strike
 until the Monk's next turn begins, Poisoned from a Rogue's Cunning Strike
 until the saving throw the app rolls as each of the target's turns ends
@@ -1761,7 +1761,14 @@ creatures as the spell says. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks and a Bard's Cutting
 Words. The same attack roll is then judged again with the answer in it, so
-a hit that Shield turns into a miss does no harm at all. A sheet keeps the
+a hit that Shield turns into a miss does no harm at all. A roll of one's own
+that fails is offered what can still mend it, at that moment: a Bardic
+Inspiration die held by whoever a Bard gave it to, a Fighter's Tactical Mind
+and Indomitable, a Lore Bard's Peerless Skill and a Monk's Disciplined
+Survivor. The roll itself is made again with the die added or the saving
+throw thrown anew, so a miss that becomes a hit deals its damage and a saving
+throw that holds leaves nothing behind; the narrator waits for the choice,
+and in a fight so does the next enemy. A sheet keeps the
 armour and Shield someone wears, and the app counts what they cost: armour
 whose line in the table says so gives Disadvantage on Dexterity (Stealth)
 checks, armour worn without training gives Disadvantage on every roll made
@@ -1775,7 +1782,7 @@ Smite, a Ranger's Hunter's Mark) is counted for that.
 This is built for all twenty levels of all twelve classes and the one
 subclass the rule book prints for each. The later levels bring more of the
 same: a Fighter's Indomitable makes a failed saving throw again with their
-level added, a Barbarian's Relentless Rage is used at 0 Hit Points, a Cleric's
+level added, offered at the saving throw itself, a Barbarian's Relentless Rage is used at 0 Hit Points, a Cleric's
 Divine Intervention and a Wizard's Signature Spells give a spell slot to cast
 with, a Monk's Superior Defense and a Fiend Warlock's chosen damage type
 halve what they take. An attack gains ticks for a Brutal Strike, the later

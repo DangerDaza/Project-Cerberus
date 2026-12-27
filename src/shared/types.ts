@@ -387,6 +387,7 @@ import type { Given, Lift } from "./rulebook-lasting.ts";
 import type { OwnDone } from "./rulebook-subplay.ts";
 import type { GiftDone } from "./rulebook-born.ts";
 import type { Tape } from "./rulebook-inspire.ts";
+import type { Mended } from "./rulebook-mend.ts";
 import type { Apart, FightTell } from "./rulebook-tell.ts";
 import type { Spends } from "./rulebook-turn.ts";
 import type { RestRoll } from "./rulebook-rest.ts";
@@ -521,6 +522,8 @@ export interface DiceRoll {
   tape?: Tape;
   /** Someone spent their Heroic Inspiration on it: one die was thrown again, and this is the line with the new one. */
   inspired?: { personId: number; who: string; was: number; sides: number; now: number };
+  /** One of its rolls failed and was mended, and the line was made again with it: a Bardic Inspiration die added, a saving throw rolled anew (rulebook-mend.ts). */
+  mended?: Mended;
   /** What it took off anyone of what earlier lines left on them. */
   lifts?: Lift[];
   /** On an attack's line: what was asked and the dice it drew, so the same attack can be made again when a Reaction answers it (src/shared/rulebook-answers.ts). */

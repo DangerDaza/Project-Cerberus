@@ -6,6 +6,8 @@
 // asked for. The line is then made again from the same request with one die
 // thrown anew, so everything that hung on it comes out as it now must.
 
+import type { Tested } from "./rulebook-mend.ts";
+
 /** One die: whose it was, how many sides, and what came up. */
 export interface Rolled {
   who: number;
@@ -17,6 +19,8 @@ export interface Tape {
   did: "check" | "hp" | "attack" | "cast" | "use" | "rest" | "fight";
   request: unknown;
   dice: Rolled[];
+  /** Its attack rolls, checks and saving throws, in the order they were thrown (rulebook-mend.ts). */
+  tests?: Tested[];
 }
 
 /** A die that can be thrown again, by where it stands on the tape. */

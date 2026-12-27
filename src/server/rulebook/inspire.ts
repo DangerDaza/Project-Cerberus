@@ -17,7 +17,7 @@ import { takeRest } from "./rest.ts";
 import { playViewAnswer } from "./answer.ts";
 import { useFeature } from "./uses.ts";
 
-interface Last {
+export interface Last {
   line: MessageRow;
   roll: DiceRoll & { tape: Tape };
   /** The turn passed right after it, by the app's own hand: it goes with the line, and passes again. */
@@ -25,7 +25,7 @@ interface Last {
 }
 
 /** The line whose dice were thrown just now, or null: "immediately after rolling it" is before anything else happens. */
-function lastRoll(world: WorldDb, storyId: number): Last | null {
+export function lastRoll(world: WorldDb, storyId: number): Last | null {
   const pending = world.pendingEvents(storyId);
   const newest = world.listMessages(storyId).at(-1);
   const read = (m: MessageRow | undefined): DiceRoll | null => (m?.kind === "dice" ? parseJson<DiceRoll>(m.data) : null);
@@ -39,6 +39,9 @@ function lastRoll(world: WorldDb, storyId: number): Last | null {
   if (before && roll?.fight?.type === "turn" && !roll.book && blow?.tape && !blow.fight) return { line: before, roll: blow as Last["roll"], passed: end };
   return null;
 }
+
+/** What makes a line again from what was asked for, by the part of the app that made it. */
+export const REMAKE: Record<Tape["did"], (world: WorldDb, storyId: number, request: unknown, opts: { writing: boolean }) => unknown> = { check: rollCheckNow, hp: changeHitPoints, attack: attackWith, cast: castSpell, use: useFeature, rest: takeRest, fight: fightDo };
 
 /** Who could throw which die again now. Usually nobody. */
 export function inspireView(world: WorldDb, storyId: number): InspireView[] {
@@ -74,8 +77,7 @@ export function throwAgain(world: WorldDb, storyId: number, raw: unknown, opts: 
     world.deleteMessage(last.line.id);
     const now = die.sides === 20 ? bookDice.d20() : bookDice.die(die.sides);
     const changed = dice.map((d, at) => (at === die.at ? { ...d, n: now } : d));
-    const remake = { check: rollCheckNow, hp: changeHitPoints, attack: attackWith, cast: castSpell, use: useFeature, rest: takeRest, fight: fightDo }[did];
-    withDice(changed, { personId: view.personId, who: view.name, was: die.n, sides: die.sides, now }, () => remake(world, storyId, request, opts));
+    withDice(changed, { personId: view.personId, who: view.name, was: die.n, sides: die.sides, now }, () => REMAKE[did](world, storyId, request, opts));
     if (last.passed) fightDo(world, storyId, { do: "next" }, opts);
   });
 }

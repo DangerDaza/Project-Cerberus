@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import { againWords } from "../../shared/rulebook-inspire.ts";
+import { mendWords } from "../../shared/rulebook-mend.ts";
 import { SIDES, fightBecause, fightNumbers, initiativeNumbers, sideGuess, skippedWords, turnOf, type FightRequest, type FightState, type Side } from "../../shared/rulebook-fight.ts";
 import type { FightCall } from "../../shared/rulebook-call.ts";
 import { sidedOf, type OpponentsFilled, type OpponentsRequest, type Sided } from "../../shared/rulebook-encounter.ts";
@@ -380,6 +381,7 @@ export function FightLine({ roll, text }: { roll: DiceRoll; text: string }) {
         </ol>
         {fight.skipped.length > 0 && <p>{skippedWords(fight.skipped)}</p>}
         {roll.inspired && <p>{againWords(roll.inspired)}</p>}
+        {roll.mended && <p data-mended>{mendWords(roll.mended)}</p>}
       </Told>
     );
   }

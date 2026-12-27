@@ -20,7 +20,6 @@ import {
   howOf,
   planAttack,
   rollDamage,
-  throwAttack,
   type Attack,
   type AttackInput,
   type DamagePart,
@@ -36,7 +35,7 @@ import { UserError } from "../errors.ts";
 import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
 import { endureOf } from "./full.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
-import { beginRoll, diceSoFar, dieOf, noTape, writeRoll } from "./dice.ts";
+import { beginRoll, diceSoFar, dieOf, noTape, withMend, writeRoll } from "./dice.ts";
 import { castingNow, holdCheck } from "./hold.ts";
 import { countedConditions, sheetOf, withDice } from "./light.ts";
 import { hindersOf } from "../../shared/rulebook-armor.ts";
@@ -44,7 +43,7 @@ import { askedOf, lessWhy, lessened, type Drawn, type HitAnswer } from "../../sh
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { strikeOf } from "../../shared/rulebook-strikes.ts";
-import { bookCondition, largeOrSmaller, planCheck, throwCheck } from "../../shared/rulebook-play.ts";
+import { bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
@@ -55,7 +54,7 @@ import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
-import { d20For, evenOut } from "./throw.ts";
+import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { purseNow, usesNow, vitalsNow } from "./used.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { OWN, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
@@ -78,6 +77,15 @@ export function pressedBy(world: WorldDb, storyId: number, stance: Stance, perso
  * comes off with Undo like any other roll.
  */
 export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): DiceRoll {
+  // A roll of it that was mended before a Reaction answered it is mended the same way as it is made again
+  // (src/shared/rulebook-mend.ts): the die that was added is the one it was, and what it cost stays paid.
+  const mended = opts.again?.mended;
+  if (!mended) return attackOnce(world, storyId, raw, opts);
+  const { made: _made, ...mend } = mended;
+  return withMend(mend, {}, () => attackOnce(world, storyId, raw, opts));
+}
+
+function attackOnce(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): DiceRoll {
   // Answered by a Reaction, the same attack is made again with the dice it drew before
   // (src/shared/rulebook-answers.ts): its line keeps every die it was made of, in order, and what was asked.
   const { out } = withDice(() => makeAttack(world, storyId, raw, opts), opts.again?.drawn);
@@ -86,9 +94,10 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   // An answered attack stands as it is: the moment right after its dice fell has passed, so none of them is thrown
   // again (dice.ts). A die that was thrown again before the answer stays spent, and stays said.
   if (opts.again) noTape();
-  writeRoll(world, { storyId, sceneId: out.sceneId, text: by ? `${out.text} ${againWords(by)}` : out.text, data: roll });
+  const line = writeRoll(world, { storyId, sceneId: out.sceneId, text: by ? `${out.text} ${againWords(by)}` : out.text, data: roll });
   out.then?.();
-  return roll;
+  // What the line holds: the attack, and what the writing put with it (how a roll of it was mended).
+  return (line.data ? (JSON.parse(line.data) as DiceRoll) : null) ?? roll;
 }
 
 export interface AttackOpts {
@@ -101,7 +110,7 @@ export interface AttackOpts {
    * The attack is made again as it was, with a Reaction's answer in it: the dice it drew the first time, what the
    * answer does, and who had thrown one of those dice again with Heroic Inspiration.
    */
-  again?: { drawn: Drawn; answer: HitAnswer; inspired?: NonNullable<DiceRoll["inspired"]> };
+  again?: { drawn: Drawn; answer: HitAnswer; inspired?: NonNullable<DiceRoll["inspired"]>; mended?: NonNullable<DiceRoll["mended"]> };
 }
 
 /** The attack itself, up to its line: what the line holds, the dice it was made of, and what follows once it is written. */
@@ -251,7 +260,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     plan.because.push(`${answer.name}: ${answer.off} comes off the attack roll.`);
   }
 
-  const thrown = throwAttack(plan, d20For(world, storyId, attacker.id, plan.because, true));
+  const thrown = attackFor(world, storyId, attacker.id, plan);
   // What of a subclass of the world's own goes with it. Something for a miss is thrown only when it could still turn the miss into a hit.
   const riders: Rider[] = riposte ? [riposte] : [];
   const ownWhy: string[] = [];
@@ -467,7 +476,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       });
       if (!check.fails) check.extra += d4sNow(world, storyId, target!.id, (sides) => dieOf(target!.id, sides)).plus;
       evenOut(world, storyId, target!.id, check);
-      const fell = throwCheck(check, dc, d20For(world, storyId, target!.id, check.because));
+      const fell = checkFor(world, storyId, target!.id, check, dc, { kind: "save", ability: "con" });
       const save = { dc, dice: fell.dice, bonus: check.modifier + check.proficiency + check.extra - check.penalty, success: fell.success };
       return { name, save, says: fell.success ? `Topple: ${target!.name} keeps their feet.` : `Topple: ${target!.name} is knocked to the ground.` };
     }
@@ -519,7 +528,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       fearOutOfSight: false,
     });
     evenOut(world, storyId, target!.id, check);
-    const fell = throwCheck(check, dc, d20For(world, storyId, target!.id, check.because));
+    const fell = checkFor(world, storyId, target!.id, check, dc, { kind: "save", ability: x.x.save.ability });
     return { ability: x.x.save.ability, dc, dice: fell.dice, bonus: check.modifier + check.proficiency + check.extra - check.penalty, success: fell.success };
   }
 

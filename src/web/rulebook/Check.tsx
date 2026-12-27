@@ -34,6 +34,7 @@ import {
   type ToolId,
 } from "../../shared/rulebook-play.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
+import { mendWords } from "../../shared/rulebook-mend.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { ownChecks, ownLeans, purseOf } from "../../shared/rulebook-subplay.ts";
@@ -499,6 +500,11 @@ export function CheckLine({ roll }: { roll: DiceRoll }) {
         </small>
       ))}
       {roll.inspired && <small className="check-why">{againWords(roll.inspired)}</small>}
+      {roll.mended && (
+        <small className="check-why" data-mended>
+          {mendWords(roll.mended)}
+        </small>
+      )}
     </>
   );
 }

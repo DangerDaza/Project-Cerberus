@@ -72,6 +72,7 @@ import type { Goods, GoodsRequest } from "../shared/rulebook-goods.ts";
 import type { FightRequest, Outcome } from "../shared/rulebook-fight.ts";
 import type { OpponentsFilled, OpponentsRequest } from "../shared/rulebook-encounter.ts";
 import type { InspireRequest } from "../shared/rulebook-inspire.ts";
+import type { MendRequest } from "../shared/rulebook-mend.ts";
 import type { RestRequest } from "../shared/rulebook-rest.ts";
 import type { UseRequest } from "../shared/rulebook-classes.ts";
 import type { AnswerRequest } from "../shared/rulebook-answers.ts";
@@ -408,6 +409,7 @@ export const api = {
   bookRest: (worldId: string, storyId: number, input: RestRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/rest`, input),
   /** Heroic Inspiration: one die of the last line is thrown again. */
   bookInspire: (worldId: string, storyId: number, input: InspireRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/inspire`, input),
+  bookMend: (worldId: string, storyId: number, input: MendRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/mend`, input),
   bookUse: (worldId: string, storyId: number, input: UseRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/use`, input),
   /** A Reaction that answers the hit that just landed: the same attack is made again with it. */
   bookAnswer: (worldId: string, storyId: number, input: AnswerRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/answer`, input),

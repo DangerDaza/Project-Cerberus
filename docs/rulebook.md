@@ -972,7 +972,10 @@ Fully playable classes (R38 to R42):
 93. A saving throw made again (Indomitable, a Monk's Disciplined Survivor)
     is a use that asks which saving throw failed and its DC, and rolls it
     again in the same line. The app cannot know which roll in the story it
-    replaces, so what the first failure did is undone by hand.
+    replaces, so what the first failure did is undone by hand. (Since R72
+    the app offers both at the saving throw that failed and makes that
+    very roll again, pick 250; a world's own subclass still does it this
+    way.)
 94. Relentless Rage is the one use open to someone at 0 Hit Points. Its DC
     is counted from its own uses in the story and is not shown as a line
     among what is left; a Short or a Long Rest clears it.
@@ -1279,7 +1282,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     ended.
 194. Tactical Mind answers only the last thing its Fighter rolled, once for
     each check that failed, and never a check that failed without a roll or
-    a saving throw.
+    a saving throw. (Since R72 it is offered at the check itself, which is
+    then made again with the die: pick 250.)
 195. What a feature leaves on someone is kept only while a fight is on. The
     book's durations are turns and rounds, and outside a fight the app has
     neither: there the line says what happened and that no turns will end
@@ -1443,6 +1447,45 @@ What people carry, fights with company, and ending a scene (R45, R46):
     made as a Bonus Action. A Monk weapon on their list keeps the numbers it
     was given: the app does not keep which ability and die those were
     worked out with.
+250. A roll of one's own that failed is offered what can mend it at the
+    moment it fails: on the line it is on, for as long as that line is the
+    newest thing in the story, as Heroic Inspiration is. Anything else done
+    first lets the moment go. The player chooses for everyone, someone
+    against them too: the book leaves each of these to whoever plays the
+    creature, and the narrator has no hand in the dice.
+251. One mending to a line. Once a roll was mended, nothing more is offered
+    on that line: no second die on the roll, no Indomitable after a Bardic
+    Inspiration die that was not enough, and no Heroic Inspiration after.
+    Heroic Inspiration first and a mending after is allowed.
+252. Where several rolls of theirs failed on one line, a die goes to the one
+    that fell least short, and a saving throw made again to the one of
+    those it is for that fell least short.
+253. "Once within the next hour": a Bardic Inspiration die is gone with any
+    rest (a Short Rest is an hour), after more than an hour by the story's
+    clock where the scenes tell the hour, and otherwise with the scene it
+    was given in.
+254. No die is offered for a 1 on the d20 of an attack roll, which "misses
+    regardless of any modifiers", and nothing at all for a roll that
+    failed without a die thrown, such as a Paralyzed creature's Dexterity
+    saving throw.
+255. Made again, a saving throw's own d20 is thrown anew, both of them with
+    Advantage or Disadvantage, and every other die of the line stands as it
+    fell: the damage, and the d4 of Bless. "You must use the new roll", so
+    the use is spent whether it holds or not.
+256. The narrator waits. When a roll it asked for fails and can be mended,
+    "Roll" stops there, and the narrator writes what came of it once the
+    roll is mended or let stand. In a fight the app plays nobody's turn
+    until then.
+257. A mended line is the line made again: the first is taken out of the
+    story, so Take it back and what the narrator reads know only the roll
+    as it stands. What hung on the roll comes out with it: a hit deals its
+    damage, a saving throw that holds leaves no condition and keeps the
+    spell.
+258. Not offered: a roll the app settles at once inside a move told to the
+    narrator (R52); an attack already answered with a Reaction (R70); a
+    Death Saving Throw and Initiative; and anyone without a sheet, who
+    rolls nothing. A world's own subclass that adds to a failed check or
+    makes a saving throw again does so by its card, as before (R63).
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -2390,7 +2433,9 @@ seven words as R38. The test that holds the notes against the book's own
 lists now runs to level 20.
 
 **Used under Features.** Forty-five more buttons, each counted and brought
-back by the rest the book names:
+back by the rest the book names. (Since R72 three of them are no buttons:
+Peerless Skill, Indomitable and Disciplined Survivor are offered by the app
+at the roll that failed.)
 
 | Class | What is new under Features |
 | --- | --- |
@@ -3143,7 +3188,9 @@ casting, and is allowed.
 a use of your Second Wind to push yourself toward success." The app knows the
 check that just failed and how far short it fell (`failedCheck`), so nothing
 is typed in; the feature is greyed until a check of theirs has just failed.
-A use of Second Wind is spent only when the d10 turns the check.
+A use of Second Wind is spent only when the d10 turns the check. (Since R72
+it is no card among the features: the app offers it at the check that
+failed, and the check itself is made again with the die.)
 
 **Primal Knowledge** (pick 192). "Whenever you make an ability check using one
 of the following skills, you can make it as a Strength check even if it
@@ -3618,7 +3665,7 @@ own Reactions (pick 231); Shield against Magic Missile ("you take no damage
 from Magic Missile"); Cutting Words against a damage roll or a check (pick
 237); a Monk's Redirect (pick 239); a die added to one's own roll that
 failed (Bardic Inspiration, Tactical Mind in a fight, Indomitable knowing
-its saving throw), which comes next; and anything outside a fight.
+its saving throw), which is R72; and anything outside a fight.
 
 ## R71. The armour and Shield a character wears
 
@@ -3699,3 +3746,95 @@ Movement among it; the numbers of a Monk weapon in armour (pick 249); Mage
 Armor's own Armor Class; armour that is more than its line in the
 table, by the Armor Class box; and the minutes it takes to put armour on or
 take it off, which are the telling's.
+
+## R72. A roll of one's own that failed, mended the moment it fails
+
+More of the owner's rule in R60, and the piece R70 said came next. Five
+things in the book are chosen when a roll of one's own fails, and until now
+each was a card pressed afterwards: whoever was given a Bardic Inspiration
+die rolled it by hand and worked out the rest, Tactical Mind changed a line
+of words and not the check, and Indomitable asked which saving throw had
+failed and what its DC was, and left what the failure had done to be undone
+by hand. The app now offers each at the roll itself and makes that roll
+again (picks 250 to 258). Full worlds only; no new table and no new kind of
+line.
+
+**By the book.** "D20 Tests encompass the three main d20 rolls of the game:
+ability checks, attack rolls, and saving throws."
+
+- Bardic Inspiration: "Once within the next hour when the creature fails a
+  D20 Test, the creature can roll the Bardic Inspiration die and add the
+  number rolled to the d20, potentially turning the failure into a success.
+  A Bardic Inspiration die is expended when it's rolled." "A creature can
+  have only one Bardic Inspiration die at a time." "The die becomes a d8 at
+  level 5, a d10 at level 10, and a d12 at level 15."
+- Tactical Mind: "When you fail an ability check, you can expend a use of
+  your Second Wind to push yourself toward success. Rather than regaining
+  Hit Points, you roll 1d10 and add the number rolled to the ability check,
+  potentially turning it into a success. If the check still fails, this use
+  of Second Wind isn't expended."
+- Peerless Skill: "When you make an ability check or attack roll and fail,
+  you can expend one use of Bardic Inspiration; roll the Bardic Inspiration
+  die, and add the number rolled to the d20, potentially turning a failure
+  into a success. On a failure, the Bardic Inspiration isn't expended."
+- Indomitable: "If you fail a saving throw, you can reroll it with a bonus
+  equal to your Fighter level. You must use the new roll".
+- Disciplined Survivor: "whenever you make a saving throw and fail, you can
+  expend 1 Focus Point to reroll it, and you must use the new roll."
+
+**A die that is held.** A Bard's Bardic Inspiration now gives its die to
+someone: the Bard's line keeps who holds it and how many sides it has, the
+Features panel and the fight's screen say who holds one, and a second die
+for someone who holds one is refused. It is gone when it is rolled, with
+any rest, and when its hour is over (pick 253).
+
+**How it goes.** Every attack roll, ability check and saving throw the app
+makes goes through one place (`checkFor` and `attackFor` in
+`src/server/rulebook/throw.ts`), which notes on the line whose roll it was,
+whether it failed and how far short it fell. While that line is the newest
+thing in the story, whoever failed a roll on it and has one of the five is
+offered it, with what failed in words: "Sam Calloway's attack roll missed
+by 1." Pressed, the line is taken out of the story and made again from
+what was asked and the dice it had, with the die added to that one roll or
+the saving throw's d20 thrown anew (pick 255). So everything that hung on
+the roll comes out right by itself: an attack that now hits deals its
+damage and what follows a hit, a saving throw that now holds leaves no
+condition, deals the lesser damage and keeps a spell that was being
+concentrated on, and a check the narrator asked for is read by the narrator
+as it stands. The line says what mended it. "Let it stand" spends nothing.
+
+**Waiting for the choice** (pick 256). On the story page the narrator does
+not write what came of a failed roll until it is mended or let stand. In a
+fight the choice stands in place of the moves, and the app plays no turn
+until it is made: a saving throw that failed inside an enemy's blow is
+mended before the next enemy acts, and the turn passes again as it had.
+
+**What is spent.** A Bardic Inspiration die that was given is gone when it
+is rolled, whether it was enough or not. A use of Second Wind for Tactical
+Mind and a use of Bardic Inspiration for Peerless Skill are spent only when
+the roll then succeeds. Indomitable and the Focus Point of Disciplined
+Survivor are spent whether the new roll holds or not.
+
+**With the rest.** Heroic Inspiration first and a mending after is allowed,
+and the line says both. A missed attack mended into a hit can still be
+answered with a Reaction (R70): the answer is judged on the same dice with
+the die in it. An attack that was answered already is not mended.
+
+**What the lines keep.** A line keeps the rolls made on it for as long as
+one of them could still be mended (`tests` beside the dice of R59's tape),
+a line made again says how (`mended`), and a Bard's line says who holds
+the die (`inspires`). All optional fields on lines that exist.
+
+Held against the book by `tests/unit/rulebook-mend.test.ts` (every
+sentence quoted here; which roll is mended and what is said; the hour of a
+die; and in a story a check, an attack that then hits, a saving throw
+against a spell, a saving throw inside an enemy's blow, a mended hit
+answered with Shield, Heroic Inspiration and a die on one line, and each of
+the five features with what it spends) and
+`tests/e2e/13-rulebook-mend.spec.ts` (the narrator waiting, and a fight at
+a desk and on a phone).
+
+Still the player's: a roll the app settles inside a move told to the
+narrator, a Death Saving Throw and Initiative (pick 258); a second mending
+of one roll (pick 251); and a world's own subclass that adds to a failed
+check or makes a saving throw again, which still does so by its card.

@@ -35,7 +35,7 @@ import {
 import { applyEvent, damageAgainst, endures, eventLine, standingOf, standingWords, vitalsOf, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
 import { classWord } from "../../shared/rulebook-levels.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
-import { ABILITY_NAME, bookCondition, failedCheck, incapacitated, planCheck, throwCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
+import { ABILITY_NAME, bookCondition, failedCheck, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { rageAtTurnEnd } from "../../shared/rulebook-rage.ts";
 import { givenWords, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
@@ -60,7 +60,8 @@ import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { bookPartRest } from "./rest.ts";
 import { feetLeft, missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
-import { d20For, evenOut } from "./throw.ts";
+import { checkFor, evenOut } from "./throw.ts";
+import { heldNow } from "./menders.ts";
 import { castsNow } from "./casts.ts";
 import { keptDice, useEvents, usesNow, vitalsNow } from "./used.ts";
 
@@ -68,6 +69,7 @@ import { keptDice, useEvents, usesNow, vitalsNow } from "./used.ts";
 
 function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[], lines: readonly DiceRoll[]): UsePerson[] {
   const out: UsePerson[] = [];
+  const dice = heldNow(world, storyId);
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
     if (!person) continue;
@@ -77,7 +79,7 @@ function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[],
     const blow = blowOn(world, storyId, personId);
     const failed = failedCheck(lines, personId);
     const conditions = [...new Set(countedConditions(world, storyId, personId).flatMap((c) => bookCondition(c.name)?.key ?? []))];
-    out.push({ personId, name: person.name, ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(failed ? { failed } : {}) });
+    out.push({ personId, name: person.name, ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(failed ? { failed } : {}), ...(dice.some((d) => d.personId === personId) ? { die: dice.find((d) => d.personId === personId)!.sides } : {}) });
   }
   return out;
 }
@@ -327,7 +329,7 @@ export function useFeature(
       plan.because.push(...d4.because);
     }
     evenOut(world, storyId, target.id, plan);
-    const thrown = throwCheck(plan, ask.dc, d20For(world, storyId, target.id, plan.because));
+    const thrown = checkFor(world, storyId, target.id, plan, ask.dc, { kind: ask.skill ? "check" : "save", ability: ask.ability, skill: ask.skill ?? "" });
     const save: UseSave = {
       targetId: target.id,
       target: target.name,
@@ -483,6 +485,8 @@ export function useFeature(
     ...(results.length > 0 ? { results } : {}),
     ...(out.spared ? { spared: out.spared } : {}),
     ...(out.drew ? { drew: out.drew } : {}),
+    // Who holds the Bardic Inspiration die now, and what the story's clock read: the hour it lasts is counted from there.
+    ...(out.inspires ? { inspires: { ...out.inspires, since: scene.storyTime ?? "" } } : {}),
     ...(missed ? { turned: true as const } : {}),
     ...(out.answered ? { answered: out.answered } : {}),
     ...(out.answeredFor ? { answeredFor: out.answeredFor } : {}),

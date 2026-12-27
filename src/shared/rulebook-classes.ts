@@ -26,6 +26,7 @@ import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rul
 import type { Sheet, SkillId } from "./rulebook-play.ts";
 import type { Held } from "./rulebook-spells.ts";
 import type { HitAnswer } from "./rulebook-answers.ts";
+import type { Inspires } from "./rulebook-mend.ts";
 import { hindersOf } from "./rulebook-armor.ts";
 import type { Given, GivenId } from "./rulebook-lasting.ts";
 import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone } from "./rulebook-leaves.ts";
@@ -116,7 +117,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   bard: {
     own: [
-      n(1, "Bardic Inspiration", ["counted"], "As many uses as their Charisma modifier, at least one. Give a die to someone under Features; within the hour they roll it there when a d20 of theirs fails. The uses come back with a Long Rest."),
+      n(1, "Bardic Inspiration", ["counted"], "As many uses as their Charisma modifier, at least one. Give a die to someone under Features. The app keeps who holds it, and offers it the moment an attack roll, a check or a saving throw of theirs fails within the hour. The uses come back with a Long Rest."),
       casting("Bard", "Charisma", "The spells of the day can be changed on the sheet after a Long Rest."),
       n(2, "Expertise", ["choice", "sheet"], "The Proficiency Bonus counts twice in two of their skills, chosen in the steps."),
       n(2, "Jack of All Trades", ["roll"], "Half the Proficiency Bonus on a check with a skill they are not proficient in, in every roll the app makes for them."),
@@ -178,7 +179,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       n(1, "Second Wind", ["counted"], "Under Features: they regain 1d10 plus their Fighter level in Hit Points. Two uses at first; one comes back with a Short Rest, all with a Long Rest."),
       mastery("three"),
       n(2, "Action Surge", ["counted", "yours"], "One more action on their turn: press it under Features, then act again. It comes back with a Short or a Long Rest."),
-      n(2, "Tactical Mind", ["counted"], "Right after an ability check of theirs fails, under Features: the app knows the check, rolls 1d10 and adds it. A use of Second Wind is spent only if that turns the check into a success."),
+      n(2, "Tactical Mind", ["counted"], "The moment an ability check of theirs fails, the app offers it: 1d10 is rolled and added to the check. A use of Second Wind is spent only if that turns the check into a success."),
       subclassNote("Fighter", "Champion"),
       improvement,
       extraAttack,
@@ -365,7 +366,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
     ],
     sub: [
       n(6, "Magical Discoveries", ["choice", "spells"], "Two spells from the Cleric's, the Druid's or the Wizard's list, cantrips or of a level they have slots for, chosen in the steps. They are always prepared, and a new Bard level lets one be changed."),
-      n(14, "Peerless Skill", ["counted"], "After an ability check or an attack roll of theirs fails: under Features a Bardic Inspiration die is rolled and added. The use is spent only if that makes the roll succeed."),
+      n(14, "Peerless Skill", ["counted"], "The moment an ability check or an attack roll of theirs fails, the app offers it: a Bardic Inspiration die is rolled and added. The use is spent only if that makes the roll succeed."),
     ],
   },
   cleric: {
@@ -397,7 +398,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
   },
   fighter: {
     own: [
-      n(9, "Indomitable", ["counted"], "After a saving throw of theirs fails: under Features the app rolls it again with their Fighter level added, and the new roll stands. Once before a Long Rest, twice from level 13 and three times from level 17."),
+      n(9, "Indomitable", ["counted"], "The moment a saving throw of theirs fails, the app offers it: the saving throw is rolled again with their Fighter level added, and the new roll stands with all that hangs on it. Once before a Long Rest, twice from level 13 and three times from level 17."),
       n(9, "Tactical Master", ["roll"], "An attack with a weapon whose mastery property they use can use Push, Sap or Slow in its place: pressed on the fight screen, under Attack."),
       n(11, "Two Extra Attacks", ["yours"], "Three attacks with one Attack action. In a fight the app counts them."),
       n(13, "Studied Attacks", ["yours"], "After an attack of theirs misses a creature, their next attack against it before the end of their next turn has Advantage: tick Advantage on it."),
@@ -419,7 +420,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
       n(10, "Heightened Focus", ["counted"], "Flurry of Blows makes three Unarmed Strikes, Patient Defense also gives Temporary Hit Points of two rolls of their Martial Arts die, which the app rolls, and Step of the Wind can carry a willing creature along."),
       n(10, "Self-Restoration", ["yours"], "At the end of each of their turns they can end Charmed, Frightened or Poisoned on themself: take the card off. Going without food and drink gives them no Exhaustion."),
       n(13, "Deflect Energy", ["counted"], "Deflect Attacks now works against a hit of any damage type, and a blow turned on someone else keeps that type."),
-      n(14, "Disciplined Survivor", ["sheet", "counted"], "Proficient in every saving throw: the steps put it on the sheet. After a saving throw of theirs fails, a Focus Point under Features rolls it again, and the new roll stands."),
+      n(14, "Disciplined Survivor", ["sheet", "counted"], "Proficient in every saving throw: the steps put it on the sheet. The moment a saving throw of theirs fails, the app offers to roll it again for a Focus Point, and the new roll stands."),
       n(15, "Perfect Focus", ["counted"], "When Initiative is rolled and Uncanny Metabolism is not used, with 3 Focus Points or fewer left: under Features they are back to 4."),
       n(18, "Superior Defense", ["counted", "roll"], "3 Focus Points under Features, for a minute: the app halves all damage they take except Force. It ends with the fight, a rest or a new scene, or when you end it."),
       epicBoon,
@@ -951,6 +952,8 @@ export interface UseRoll {
   spared?: true;
   /** Its number is one of the dice another use kept: which use, and the number. `all`: the others are gone with it. */
   drew?: { from: string; n: number; all?: true };
+  /** A Bard's inspiring: who holds the Bardic Inspiration die now, and what the story's clock read (rulebook-mend.ts). */
+  inspires?: Inspires;
   /** The numbers and what is left to do, for the player's screen only. */
   notes: string[];
 }
@@ -1061,6 +1064,8 @@ export interface UsePerson {
   conditions?: readonly string[];
   /** The last roll of theirs was an ability check that failed, as `failed` of UseNow has it. */
   failed?: { short: number; what: string };
+  /** They hold a Bardic Inspiration die of this many sides (rulebook-mend.ts). */
+  die?: number;
 }
 
 /** How things stand when a feature is about to be used. */
@@ -1194,6 +1199,8 @@ export interface UseOutcome {
   spared?: true;
   /** It drew one of the dice another use kept. */
   drew?: { from: string; n: number; all?: true };
+  /** It gave someone a Bardic Inspiration die of this many sides, which the app keeps for them (rulebook-mend.ts). */
+  inspires?: { personId: number; who: string; sides: number };
   /** What it does to the turn besides what it costs. */
   turn?: { dash?: true; feet?: number; gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean } };
   /** Somebody else makes one attack at once, with these dice on its damage. */
@@ -1332,7 +1339,9 @@ function recoveryRun(now: UseNow, input: UseInput, L: number, name: string, cls:
   return { slots: sorted.map(([level, count]) => ({ level, by: -count })), line, notes: [`Back: ${sorted.map(([level, count]) => `${count} of level ${level}`).join(", ")}.`] };
 }
 
-// A saving throw of their own made again: a Fighter's Indomitable and a Monk's Disciplined Survivor.
+// A saving throw made again by a feature of a world's own subclass (src/shared/rulebook-subplay.ts). The rule
+// book's own, a Fighter's Indomitable and a Monk's Disciplined Survivor, are offered by the app the moment the
+// saving throw fails (src/shared/rulebook-mend.ts).
 export const rerollAsks = (): Ask[] => [
   { kind: "choice", label: "The saving throw that failed", options: ABILITIES.map((a) => ({ id: a, name: ABILITY_NAME[a] })) },
   { kind: "amount", label: "Its DC", min: 1, max: 40, start: 10 },
@@ -1342,7 +1351,6 @@ export const rerollOf = (input: UseInput): { ability: Ability; dc: number } | nu
   const dc = input.amount ?? 0;
   return ability && dc >= 1 && dc <= 40 ? { ability, dc } : null;
 };
-const REROLL_PROBLEM = "Say which saving throw failed, and its DC: a number from 1 to 40.";
 export const AFTER_REROLL = "If it holds now, what the failure did is yours to undo: give damage back under Hit Points, or take a card off.";
 
 /**
@@ -1413,23 +1421,18 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Bardic Inspiration",
     has: is("bard"),
     cost: { id: "bardic-inspiration", by: 1 },
-    says: (_s, L) => `A Bonus Action: another creature within 60 feet who can see or hear them gains a Bardic Inspiration die, a d${bardicDie(L)}. Within the hour they can add it to one d20 roll of theirs that failed. A creature holds only one at a time.`,
+    says: (_s, L) => `A Bonus Action: another creature within 60 feet who can see or hear them gains a Bardic Inspiration die, a d${bardicDie(L)}. The app keeps it for them, and offers it the moment an attack roll, a check or a saving throw of theirs fails within the hour. A creature holds only one at a time.`,
     asks: () => [{ kind: "target", label: "Who is inspired", self: false, others: true }],
     run: ({ now, input, L }) => {
       const p = personOf(now, input.target);
       if (!p || p.personId === now.personId) return { problem: "Say who is inspired: someone other than themself." };
-      return { line: `${now.who} inspires ${p.name}: for the next hour ${p.name} can add a Bardic Inspiration die to one d20 roll of theirs that fails.`, notes: [`${p.name} holds a d${bardicDie(L)}. Roll it here, with "Roll a Bardic Inspiration die", when they use it.`] };
-    },
-  },
-  {
-    id: "inspiration-die",
-    name: "Roll a Bardic Inspiration die",
-    feature: "Bardic Inspiration",
-    has: is("bard"),
-    says: (_s, L) => `Whoever holds a die of theirs rolls the d${bardicDie(L)} and adds it to the d20 roll that failed. It costs nothing more: the use was spent when the die was given.`,
-    run: ({ now, roll, L }) => {
-      const d = roll(bardicDie(L));
-      return { dice: [d], sides: bardicDie(L), total: d, line: `A Bardic Inspiration die given by ${now.who} is rolled: ${d} is added to the roll that failed.`, notes: [`1d${bardicDie(L)}: ${d}. If that reaches the number the roll needed, it succeeds after all.`] };
+      // "A creature can have only one Bardic Inspiration die at a time."
+      if (p.die) return { problem: `${p.name} holds a Bardic Inspiration die already, and a creature can have only one at a time.` };
+      return {
+        inspires: { personId: p.personId, who: p.name, sides: bardicDie(L) },
+        line: `${now.who} inspires ${p.name}: for the next hour ${p.name} can add a Bardic Inspiration die to one d20 roll of theirs that fails.`,
+        notes: [`${p.name} holds a d${bardicDie(L)}. The app offers it the moment an attack roll, a check or a saving throw of theirs fails.`],
+      };
     },
   },
   {
@@ -1670,29 +1673,6 @@ const ACTIONS: readonly ActionDef[] = [
     run: ({ now, roll, L }) => {
       const d = roll(10);
       return { dice: [d], sides: 10, plus: L, total: d + L, effects: [{ type: "heal", target: now.personId, amount: d + L }], line: `${now.who} draws on a Second Wind.${L >= 5 ? ` ${now.who} can move up to half their Speed as they do, without provoking Opportunity Attacks.` : ""}`, notes: [diceWords([d], 10, L)] };
-    },
-  },
-  {
-    id: "tactical-mind",
-    name: "Tactical Mind",
-    feature: "Tactical Mind",
-    has: is("fighter", 2),
-    says: () => "Right after an ability check of theirs fails: 1d10 is added to it. A use of Second Wind is spent only if that makes the check succeed.",
-    // "When you fail an ability check": the app knows the check, and nothing is typed in.
-    blocked: (_s, now) => ((now.left["second-wind"] ?? 0) < 1 ? "It takes a use of Second Wind, and none is left." : now.failed ? "" : "It answers an ability check of theirs that has just failed, and the last thing they rolled was no such check."),
-    run: ({ now, roll }) => {
-      const failed = now.failed;
-      if (!failed) return { problem: "It answers an ability check of theirs that has just failed, and the last thing they rolled was no such check." };
-      const d = roll(10);
-      const made = d >= failed.short;
-      return {
-        dice: [d],
-        sides: 10,
-        total: d,
-        spent: made ? [{ id: "second-wind", by: 1 }] : [],
-        line: made ? `${now.who} thinks it through again (Tactical Mind), and ${failed.what} that failed succeeds after all.` : `${now.who} thinks it through again (Tactical Mind), and ${failed.what} still fails.`,
-        notes: [`1d10: ${d}, and the check was ${failed.short} short. ${made ? "It succeeds, and a use of Second Wind is spent." : "It still fails, so no use of Second Wind is spent."}`],
-      };
     },
   },
   {
@@ -2239,29 +2219,6 @@ const ACTIONS: readonly ActionDef[] = [
       return { spent: [{ id: "bardic-inspiration", by: -back }], line: `As the fight begins, ${now.who} finds fresh inspiration (Superior Inspiration).`, notes: [`${back} ${back === 1 ? "use of Bardic Inspiration is" : "uses of Bardic Inspiration are"} back: they have two.`] };
     },
   },
-  {
-    id: "peerless-skill",
-    name: "Peerless Skill",
-    feature: "Peerless Skill",
-    has: subOf("bard", 14),
-    says: (_s, L) => `After an ability check or an attack roll of theirs fails: a d${bardicDie(L)} is added to it. A use of Bardic Inspiration is spent only if that makes the roll succeed.`,
-    asks: () => [{ kind: "amount", label: "How far short the roll fell", min: 1, max: 30, start: 1 }],
-    blocked: (_s, now) => ((now.left["bardic-inspiration"] ?? 0) < 1 ? "It takes a use of Bardic Inspiration, and none is left." : ""),
-    run: ({ now, input, roll, L }) => {
-      const short = input.amount ?? 0;
-      if (!(short >= 1 && short <= 30)) return { problem: "Say how far short of what it needed the roll fell: a number from 1 to 30." };
-      const d = roll(bardicDie(L));
-      const made = d >= short;
-      return {
-        dice: [d],
-        sides: bardicDie(L),
-        total: d,
-        spent: made ? [{ id: "bardic-inspiration", by: 1 }] : [],
-        line: made ? `${now.who} finds the knack after all (Peerless Skill): the roll that failed succeeds.` : `${now.who} reaches for the knack (Peerless Skill), and the roll still fails.`,
-        notes: [`1d${bardicDie(L)}: ${d}, and the roll was ${short} short. ${made ? "It succeeds, and a use of Bardic Inspiration is spent. If it was an attack, it hits: deal its damage under Hit Points." : "It still fails, so no use is spent."}`],
-      };
-    },
-  },
   // ---- Cleric
   {
     id: "divine-intervention",
@@ -2389,24 +2346,6 @@ const ACTIONS: readonly ActionDef[] = [
   },
   // ---- Fighter
   {
-    id: "indomitable",
-    name: "Indomitable",
-    feature: "Indomitable",
-    has: is("fighter", 9),
-    cost: { id: "indomitable", by: 1 },
-    says: (_s, L) => `After a saving throw of theirs fails: it is rolled again with their Fighter level, ${L}, added, and the new roll stands.`,
-    asks: () => rerollAsks(),
-    run: ({ now, input, L }) => {
-      const again = rerollOf(input);
-      if (!again) return { problem: REROLL_PROBLEM };
-      return {
-        saves: [{ target: now.personId, ability: again.ability, dc: again.dc, fail: "fails it again", pass: "holds after all", plus: { amount: L, why: `Indomitable: ${L} more, their Fighter level.` } }],
-        line: `${now.who} refuses to give in (Indomitable), and the saving throw is made again.`,
-        notes: [AFTER_REROLL],
-      };
-    },
-  },
-  {
     id: "heroic-rally",
     name: "Heroic Rally",
     feature: "Survivor",
@@ -2430,20 +2369,6 @@ const ACTIONS: readonly ActionDef[] = [
       const d = roll(martialDie(L));
       const total = Math.max(1, d + mod(s, "wis"));
       return { dice: [d], sides: martialDie(L), plus: mod(s, "wis"), total, effects: [{ type: "heal", target: now.personId, amount: total }], line: `${now.who} stills themself and mends their own hurts (Wholeness of Body).`, notes: [diceWords([d], martialDie(L), mod(s, "wis"))] };
-    },
-  },
-  {
-    id: "disciplined-survivor",
-    name: "Disciplined Survivor",
-    feature: "Disciplined Survivor",
-    has: is("monk", 14),
-    cost: { id: "focus", by: 1 },
-    says: () => "After a saving throw of theirs fails: it is rolled again, and the new roll stands.",
-    asks: () => rerollAsks(),
-    run: ({ now, input }) => {
-      const again = rerollOf(input);
-      if (!again) return { problem: REROLL_PROBLEM };
-      return { saves: [{ target: now.personId, ability: again.ability, dc: again.dc, fail: "fails it again", pass: "holds after all" }], line: `${now.who} gathers their focus (Disciplined Survivor), and the saving throw is made again.`, notes: [AFTER_REROLL] };
     },
   },
   {

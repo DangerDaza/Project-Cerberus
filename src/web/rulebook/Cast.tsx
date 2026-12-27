@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { againWords } from "../../shared/rulebook-inspire.ts";
+import { mendWords } from "../../shared/rulebook-mend.ts";
 import { damageNumbers } from "../../shared/rulebook-attack.ts";
 import { eventNumbers } from "../../shared/rulebook-full.ts";
 import { givenWords } from "../../shared/rulebook-lasting.ts";
@@ -440,6 +441,7 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
       {own && <p data-cast-own>{`${c.who}: now ${own}.`}</p>}
       {holds && <p>{holds}</p>}
       {roll.inspired && <p>{againWords(roll.inspired)}</p>}
+      {roll.mended && <p data-mended>{mendWords(roll.mended)}</p>}
     </Told>
   );
 }

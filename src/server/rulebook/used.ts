@@ -42,6 +42,8 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
     for (const o of d.own ?? []) events.push({ type: "use", personId: o.personId, spent: o.spent, ...(o.on ? { on: o.on } : {}), ...(o.off ? { off: o.off } : {}) });
     // Heroic Inspiration, spent on a die of this line.
     if (d.inspired) events.push({ type: "use", personId: d.inspired.personId, spent: [{ id: INSPIRATION, by: 1 }] });
+    // What mending a roll of theirs cost: a use of Indomitable, a Focus Point (rulebook-mend.ts).
+    if (d.mended?.spent) events.push({ type: "use", personId: d.mended.personId, spent: [d.mended.spent] });
     // A Goliath's gift that went with a hit of theirs.
     if (d.gift) events.push({ type: "use", personId: d.gift.personId, spent: [{ id: GIANT, by: 1 }] });
     // An Orc's Relentless Endurance is spent by the blow it answered, wherever that blow came from.

@@ -18,6 +18,7 @@ import { plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-pla
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
 import { OWN, SPARE, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { givenWords, lastingAmount, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
+import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { giftTick, giftsLeft, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { givenShort } from "../../shared/rulebook-short.ts";
 import type { UseRequest } from "../../shared/rulebook-classes.ts";
@@ -32,6 +33,7 @@ import { Button, Spinner } from "../ui.tsx";
 import { AttackForm } from "./Attack.tsx";
 import { CastForm } from "./Cast.tsx";
 import { InspireStrip } from "./Inspire.tsx";
+import { mendRequest, mendRows } from "./Mend.tsx";
 import { FeaturesForm } from "./Features.tsx";
 import { FightForm } from "./Fight.tsx";
 
@@ -48,6 +50,8 @@ export interface FightActions {
   /** A Reaction that answers the hit that just landed. */
   answer: (input: AnswerRequest) => Promise<boolean>;
   again: (input: InspireRequest) => Promise<boolean>;
+  /** A roll that just failed is mended: a Bardic Inspiration die added, or the saving throw made again. */
+  mend: (input: MendRequest) => Promise<boolean>;
   opponents: (input: OpponentsRequest) => Promise<boolean>;
   talk: (text: string) => Promise<boolean>;
   tell: (text: string) => Promise<boolean>;
@@ -120,6 +124,8 @@ export function FightScreen({
   const [stuck, setStuck] = useState("");
   /** The hit the player chose to take, by its line: the enemy's turn goes on. */
   const [taken, setTaken] = useState(0);
+  /** The failed roll the player chose to let stand, by its line. */
+  const [stood, setStood] = useState(0);
   const log = useRef<HTMLDivElement>(null);
   const first = useRef(true);
 
@@ -135,7 +141,10 @@ export function FightScreen({
   // Shield may turn the very blow that would have ended the fight.
   const offer = book.answer;
   const waits = !!offer && taken !== offer.messageId;
-  const over: Outcome | null = waits ? null : fallen("against") ? "won" : fallen("with") ? "lost" : null;
+  // So does a roll that failed and can still be mended: the saving throw made again may be the one that keeps them standing.
+  const mends = book.mend ?? [];
+  const mending = !waits && mends.length > 0 && stood !== mends[0]!.messageId;
+  const over: Outcome | null = waits || mending ? null : fallen("against") ? "won" : fallen("with") ? "lost" : null;
   const turnKey = `${fight.round}/${fight.turn}${fight.again ? "/again" : ""}`;
   const lines = linesOf(state.messages);
   const shown = lines.filter((m) => !onlyPasses(m));
@@ -175,7 +184,7 @@ export function FightScreen({
   // The enemies' turns. They wait while something is being said or written.
   const typing = line.trim() !== "";
   const { fight: ask } = actions;
-  const plays = !!now && !mine && !over && !waits && !held && !typing && move === null && stuck !== turnKey;
+  const plays = !!now && !mine && !over && !waits && !mending && !held && !typing && move === null && stuck !== turnKey;
   useEffect(() => {
     if (!plays) return;
     const timer = window.setTimeout(
@@ -411,6 +420,13 @@ export function FightScreen({
             {(stance.prone.has(f.personId) || lasting.some((g) => g.what === "prone" && g.personId === f.personId)) && ", on the ground"}
             {stance.hidden.has(f.personId) && ", hidden"}
             {f.side === "against" && up(f.personId) && beside.has(f.personId) && `, within reach${whom?.own ? "" : ` of ${whom?.name}`}`}
+            {(book.bardic ?? [])
+              .filter((d) => d.personId === f.personId)
+              .map((d) => (
+                <span key="bardic" className="fighter-given" title={heldWords(d)} data-bardic-die={d.sides}>
+                  , holds a d{d.sides}
+                </span>
+              ))}
             {lasting
               .filter((g) => g.personId === f.personId && g.what !== "prone")
               .map((g, i) => (
@@ -511,6 +527,24 @@ export function FightScreen({
           <button type="button" className="fight-choice" disabled={held} onClick={() => setTaken(offer.messageId)} data-answer="none">
             <b>Take the hit</b>
             <span>No Reaction is spent.</span>
+          </button>
+        </div>
+      );
+    }
+    if (mending) {
+      return (
+        <div className="fight-choices" role="group" aria-label="A roll that failed" data-fight-mend>
+          {mendRows(mends).flatMap((r) =>
+            r.ways.map((o) => (
+              <button key={`${o.personId}/${o.how}/${r.words}`} type="button" className="fight-choice" disabled={held} onClick={() => void act("move", () => actions.mend(mendRequest(o)))} data-mend-how={o.how}>
+                <b>{o.label}</b>
+                <span>{r.words}</span>
+              </button>
+            )),
+          )}
+          <button type="button" className="fight-choice" disabled={held} onClick={() => setStood(mends[0]!.messageId)} data-mend-how="none">
+            <b>Let it stand</b>
+            <span>Nothing is spent.</span>
           </button>
         </div>
       );

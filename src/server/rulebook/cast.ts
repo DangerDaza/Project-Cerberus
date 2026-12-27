@@ -13,12 +13,12 @@
 
 import { rollLean } from "./lean.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
-import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, planAttack, rollDamage, throwAttack, type Attack, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
+import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, planAttack, rollDamage, type Attack, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { applyEvent, eventLine, standingOf, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
-import { abilityModifier, bookCondition, incapacitated, planCheck, throwCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
+import { abilityModifier, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import {
   castHead,
   castHolds,
@@ -64,7 +64,7 @@ import { spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-
 import { pressedBy } from "./attack.ts";
 import { hitsOf } from "./hits.ts";
 import { wildAgainst } from "../../shared/rulebook-hits.ts";
-import { d20For, evenOut } from "./throw.ts";
+import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import { blowOn } from "./blow.ts";
 import { castsNow } from "./casts.ts";
@@ -517,7 +517,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
       const d4 = d4sNow(world, storyId, caster.id, (sides) => dieOf(caster.id, sides));
       plan.bonus += d4.plus;
       plan.because.push(...d4.because);
-      const thrown = throwAttack(plan, d20For(world, storyId, caster.id, plan.because, true));
+      const thrown = attackFor(world, storyId, caster.id, plan);
       crit = thrown.crit;
       result.attack = {
         how: plan.how,
@@ -563,7 +563,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         plan.extra += d4.plus;
         plan.because.push(...d4.because);
       }
-      const thrown = awake ? { dice: [], used: 0, total: 0, success: true, notes: [] } : (evenOut(world, storyId, target.id, plan), throwCheck(plan, dc, d20For(world, storyId, target.id, plan.because)));
+      const thrown = awake ? { dice: [], used: 0, total: 0, success: true, notes: [] } : (evenOut(world, storyId, target.id, plan), checkFor(world, storyId, target.id, plan, dc, { kind: "save", ability: effect.save }));
       const because = [...plan.because, ...thrown.notes];
       // Evasion: "subjected to an effect that allows you to make a Dexterity saving throw to take only half damage,
       // you instead take no damage if you succeed on the saving throw and only half damage if you fail", and not while Incapacitated.

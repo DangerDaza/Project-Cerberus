@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { againWords } from "../../shared/rulebook-inspire.ts";
+import { mendWords } from "../../shared/rulebook-mend.ts";
 import { DAMAGE_HIGH, DAMAGE_TYPES, HP_ACTIONS, eventNumbers, type DamageType, type HpAction, type HpRequest, type StandingView } from "../../shared/rulebook-full.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import { afterWords, didWords } from "../../shared/rulebook-short.ts";
@@ -197,7 +198,7 @@ export function BookLine({ roll, text }: { roll: DiceRoll; text: string }) {
           </>
         }
       >
-        <b>{e.who}</b> {e.type === "heal" ? `is healed by ${e.amount}` : `takes ${didWords(e)}`}. {e.who} {afterWords(roll.stood)}.{roll.held && ` ${heldLine(roll.held)}`}{roll.inspired && ` ${againWords(roll.inspired)}`}
+        <b>{e.who}</b> {e.type === "heal" ? `is healed by ${e.amount}` : `takes ${didWords(e)}`}. {e.who} {afterWords(roll.stood)}.{roll.held && ` ${heldLine(roll.held)}`}{roll.inspired && ` ${againWords(roll.inspired)}`}{roll.mended && ` ${mendWords(roll.mended)}`}
       </Told>
     );
   }

@@ -10,13 +10,13 @@
 import { rollLean } from "./lean.ts";
 import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Standing } from "../../shared/rulebook-full.ts";
-import { planCheck, throwCheck } from "../../shared/rulebook-play.ts";
+import { planCheck } from "../../shared/rulebook-play.ts";
 import { castingOf, concentrationDc, type CastingState, type Held, type SpellEvent } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
 import { dieOf } from "./dice.ts";
-import { d20For, evenOut } from "./throw.ts";
+import { checkFor, evenOut } from "./throw.ts";
 import { d4sNow } from "./stance.ts";
 
 /** Everything that changed anyone's spellcasting in a story, in the order it happened. A new scene ends all Concentration. */
@@ -87,7 +87,7 @@ export function holdCheck(
     plan.because.push(...d4.because);
   }
   evenOut(world, storyId, person.id, plan);
-  const thrown = throwCheck(plan, dc, d20For(world, storyId, person.id, plan.because));
+  const thrown = checkFor(world, storyId, person.id, plan, dc, { kind: "save", ability: "con" });
   return {
     ...base,
     why: "damage",

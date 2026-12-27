@@ -6,21 +6,36 @@
 //
 // A line is made in one go, from beginRoll to writeRoll, and nothing waits in
 // between, so one tape is all that is ever open.
+//
+// The tape also keeps each attack roll, check and saving throw of the line and
+// how it came out, so that one that failed can be mended: a Bardic Inspiration
+// die added to it, or the saving throw made again (src/shared/rulebook-mend.ts).
 
 import { INSPIRATION } from "../../shared/rulebook-classes.ts";
 import { againWords, type Rolled, type Tape } from "../../shared/rulebook-inspire.ts";
+import { mendWords, type Mended, type Tested } from "../../shared/rulebook-mend.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { MessageRow, WorldDb } from "../db/worlddb.ts";
 import { bookDice } from "./light.ts";
+import { mendersNow } from "./menders.ts";
 import { usesNow } from "./used.ts";
 
-let open: { did: Tape["did"]; request: unknown; dice: Rolled[] } | null = null;
-/** While a line is made again: the dice it had, one of them thrown anew, and who spent their Heroic Inspiration on it. */
-let again: { dice: Rolled[]; by: { personId: number; who: string; was: number; sides: number; now: number } } | null = null;
+let open: { did: Tape["did"]; request: unknown; dice: Rolled[]; tests: Tested[] } | null = null;
+/** How many attack rolls, checks and saving throws the line being made has thrown so far, tape or none. */
+let rolls = 0;
+/** While a line is made again with one of its rolls mended: which, and with what. `made` is known once that roll is thrown. */
+let mending: (Omit<Mended, "made"> & { made?: boolean }) | null = null;
+/** While a line is made again: the dice it had, and who spent their Heroic Inspiration on it to throw one of them anew. */
+let again: { dice: Rolled[]; by?: { personId: number; who: string; was: number; sides: number; now: number } } | null = null;
+/** The Heroic Inspiration spent on a line before it was mended, which the line made again still says. */
+let carried: DiceRoll["inspired"];
+/** Whether what a mending costs is taken only when the roll succeeds after all. */
+let ifMade = false;
 
 /** A line of dice begins: what was asked for, as it was asked. */
 export function beginRoll(did: Tape["did"], request: unknown): void {
-  open = { did, request, dice: [] };
+  open = { did, request, dice: [], tests: [] };
+  rolls = 0;
 }
 
 /** A line that is made once and stays as it is. */
@@ -43,18 +58,49 @@ export const d20Of = (who: number): number => thrown(who, 20, () => bookDice.d20
 /** Any other die of theirs. */
 export const dieOf = (who: number, sides: number): number => thrown(who, sides, () => bookDice.die(sides));
 
-/** Writes the line into the story, with its dice when somebody could still throw one of them again. */
+/**
+ * An attack roll, a check or a saving throw of someone's begins. Answers what
+ * is added to it because the line is made again to mend it, or nothing.
+ */
+export function rollBegins(who: number): { plus: number; why: string } | null {
+  const at = rolls++;
+  if (!mending || mending.test !== at || mending.personId !== who) return null;
+  const m = mending;
+  return { plus: m.plus, why: m.die ? `${m.name}: ${m.die.n} more, a d${m.die.sides}${m.from ? ` given by ${m.from}` : ""}.` : m.plus ? `${m.name}: ${m.plus} more, and the roll is made again.` : `${m.name}: the roll is made again.` };
+}
+
+/** How that roll came out. `from`: how many dice the line had before it. */
+export function rollEnds(t: Omit<Tested, "at" | "count">, from: number): void {
+  if (mending && mending.test === rolls - 1 && mending.personId === t.who) mending.made = t.ok;
+  open?.tests.push({ ...t, at: from, count: open.dice.length - from });
+}
+
+/** Writes the line into the story, with its dice when somebody could still throw one of them again or mend a roll of theirs that failed. */
 export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: number; text: string; data: DiceRoll }): MessageRow {
   const made = open;
   open = null;
-  const by = again?.by;
-  const could = [...new Set((made?.dice ?? []).map((d) => d.who))].some((who) => who !== by?.personId && inspired(world, line.storyId, who));
+  const by = again?.by ?? carried;
+  // The line a mending is for is the first one made again. A roll that was mended stands as it is now: the moment
+  // right after its dice fell has passed, so nothing of the line is thrown again or mended twice.
+  const was = mending;
+  mending = null;
+  let mended: Mended | null = null;
+  if (was && was.made !== undefined) {
+    const { spent, made: ok, ...rest } = was;
+    mended = { ...rest, made: ok, ...(spent && (ok || !ifMade) ? { spent } : {}) };
+  }
+  const could =
+    !mended &&
+    !!made &&
+    ([...new Set(made.dice.map((d) => d.who))].some((who) => who !== by?.personId && inspired(world, line.storyId, who)) ||
+      [...new Set(made.tests.filter((t) => !t.ok && t.count > 0).map((t) => t.who))].some((who) => mendersNow(world, line.storyId, who).length > 0));
   const data: DiceRoll = {
     ...line.data,
     ...(by ? { inspired: by } : {}),
-    ...(made && could ? { tape: { did: made.did, request: made.request, dice: made.dice } } : {}),
+    ...(mended ? { mended } : {}),
+    ...(made && could ? { tape: { did: made.did, request: made.request, dice: made.dice, ...(made.tests.length > 0 ? { tests: made.tests } : {}) } } : {}),
   };
-  const text = by ? `${line.text} ${againWords(by)}` : line.text;
+  const text = [line.text, ...(by ? [againWords(by)] : []), ...(mended ? [mendWords(mended)] : [])].join(" ");
   return world.addMessage({ storyId: line.storyId, sceneId: line.sceneId, turnId: null, role: "event", kind: "dice", text, data });
 }
 
@@ -72,6 +118,28 @@ export function withDice<T>(dice: Rolled[], by: NonNullable<typeof again>["by"],
     return make();
   } finally {
     again = null;
+    open = null;
+  }
+}
+
+/**
+ * Makes a line again with one of its rolls mended. The line is written with how
+ * it was mended, and with the Heroic Inspiration that was spent on it before.
+ * `ifMade`: what it costs is taken only when the roll succeeds after all.
+ */
+export function withMend<T>(m: Omit<Mended, "made">, opts: { dice?: Rolled[]; inspired?: DiceRoll["inspired"]; ifMade?: boolean }, make: () => T): T {
+  mending = { ...m };
+  ifMade = opts.ifMade === true;
+  carried = opts.inspired;
+  if (opts.dice) again = { dice: opts.dice };
+  rolls = 0;
+  try {
+    return make();
+  } finally {
+    mending = null;
+    carried = undefined;
+    ifMade = false;
+    if (opts.dice) again = null;
     open = null;
   }
 }

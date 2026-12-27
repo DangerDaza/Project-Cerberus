@@ -44,6 +44,7 @@
 //   POST   /api/worlds/:world/stories/:story/experience    add to the Experience Points of the player's own character: { amount, why } or { fight: true, shared }
 //   POST   /api/worlds/:world/stories/:story/book/attack   roll one attack: { personId, targetId, attack, how, close, longRange, crowded, cover, advantage, disadvantage, fearOutOfSight, onGrappler, knockOut }
 //   POST   /api/worlds/:world/stories/:story/book/answer   a Reaction answers the hit that just landed in a fight, and the attack is made again with it: { answer, personId }
+//   POST   /api/worlds/:world/stories/:story/book/mend     a roll of someone's that just failed is mended, and its line made again: { messageId, personId, how }
 
 import type { Context, Hono } from "hono";
 import type { RuleKind } from "../../shared/rulebook.ts";
@@ -54,6 +55,7 @@ import { UserError, type Play } from "../play.ts";
 import { RULE_KINDS, spellsListed, srd, type Rulebook } from "./library.ts";
 import { answerHit } from "./answer.ts";
 import { throwAgain } from "./inspire.ts";
+import { mendRoll } from "./mend.ts";
 import { attackWith } from "./attack.ts";
 import { castSpell } from "./cast.ts";
 import { skipFightCall } from "./callfight.ts";
@@ -252,6 +254,14 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     throwAgain(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  hono.post(`${base}/book/mend`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    mendRoll(w, s, await body(c), { writing: play.isWriting(w, s) });
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });

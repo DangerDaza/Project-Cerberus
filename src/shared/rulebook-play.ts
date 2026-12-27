@@ -11,6 +11,7 @@ import type { Ability } from "./rulebook.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { FightState, Side } from "./rulebook-fight.ts";
 import type { InspireView } from "./rulebook-inspire.ts";
+import type { DieHeld, MendOffer } from "./rulebook-mend.ts";
 import type { FightCall } from "./rulebook-call.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
 import type { Challenge } from "./rulebook-encounter.ts";
@@ -602,12 +603,12 @@ export function planCheckBest(sheet: Sheet, conditionNames: readonly string[], i
 
 /**
  * The last thing someone rolled, when that was an ability check that failed
- * with a die thrown: how far short of its DC it fell. What a Fighter's
- * Tactical Mind answers: "When you fail an ability check, you can expend a
- * use of your Second Wind to push yourself toward success"
- * (classes/fighter/fighter-class-features/level-2-tactical-mind). A saving
- * throw is no ability check, and a check that failed without a roll has no
- * die to add to.
+ * with a die thrown: how far short of its DC it fell. What a feature of a
+ * world's own subclass answers when it adds to a check that failed
+ * (src/shared/rulebook-subplay.ts). A saving throw is no ability check, and
+ * a check that failed without a roll has no die to add to. A Fighter's
+ * Tactical Mind no longer reads it: the app offers that at the roll itself
+ * (src/shared/rulebook-mend.ts).
  */
 export function failedCheck(
   lines: readonly ({ total: number; check?: CheckRoll; attack?: { personId: number }; cast?: { personId: number }; use?: { personId: number } } | null)[],
@@ -962,6 +963,10 @@ export interface RulebookPlay {
   /** In a world played the Full way: the class features of those in the scene, with what each has left and what can be used. Left out when nobody has any. */
   /** Whose Heroic Inspiration could throw a die of the last line again. */
   inspire?: InspireView[];
+  /** Who could mend a roll of theirs on the last line that failed, and with what: a Bardic Inspiration die, Indomitable (rulebook-mend.ts). */
+  mend?: MendOffer[];
+  /** The Bardic Inspiration dice held now. */
+  bardic?: DieHeld[];
   uses?: UsesView[];
   /** In a fight: the hit that just landed on someone of the player's side, and the Reactions that can answer it before anything else happens. Left out when there is none. */
   answer?: AnswerOffer;

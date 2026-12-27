@@ -30,6 +30,7 @@ import {
   type Cover,
 } from "../../shared/rulebook-attack.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
+import { mendWords } from "../../shared/rulebook-mend.ts";
 import { DAMAGE_TYPES, eventNumbers, vitalsOf, type DamageType } from "../../shared/rulebook-full.ts";
 import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { ABILITY_NAME, bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
@@ -371,6 +372,7 @@ export function AttackLine({ roll, text }: { roll: DiceRoll; text: string }) {
       {(roll.own ?? []).flatMap((o) => o.done).map((d) => d.says && ` ${d.name}: ${d.says}`)}
       {roll.held && ` ${heldLine(roll.held)}`}
       {roll.inspired && ` ${againWords(roll.inspired)}`}
+      {roll.mended && <span data-mended> {mendWords(roll.mended)}</span>}
       {a.hit && a.rider && <span className="fine book-rider"> The book adds, for you to see to: {a.rider}</span>}
     </Told>
   );

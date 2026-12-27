@@ -159,6 +159,6 @@ export function answerHit(world: WorldDb, storyId: number, raw: unknown, opts: {
       answer = { name: chosen.name, ...(used.use?.answer ?? {}) };
     }
     // A die of it that somebody threw again with Heroic Inspiration stays thrown again, and stays spent.
-    return attackWith(world, storyId, hit.roll.again!.asked, { ...opts, again: { drawn: hit.roll.again!.drawn, answer, ...(hit.roll.inspired ? { inspired: hit.roll.inspired } : {}) } });
+    return attackWith(world, storyId, hit.roll.again!.asked, { ...opts, again: { drawn: hit.roll.again!.drawn, answer, ...(hit.roll.inspired ? { inspired: hit.roll.inspired } : {}), ...(hit.roll.mended ? { mended: hit.roll.mended } : {}) } });
   });
 }
