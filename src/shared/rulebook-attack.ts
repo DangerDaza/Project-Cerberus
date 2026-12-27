@@ -284,8 +284,8 @@ export function weaponAbility(w: WeaponLike, sheet: Pick<Sheet, "scores">): Abil
  * - Held in two hands, a Versatile weapon deals the damage in its brackets
  *   (equipment/weapons/properties/versatile).
  * - A Heavy weapon in hands too weak for it is rolled with Disadvantage
- *   (equipment/weapons/properties/heavy). The attack keeps no memory of that,
- *   so the words shown with it say to tick Disadvantage.
+ *   (equipment/weapons/properties/heavy). The app gives it when the attack is
+ *   made (src/shared/rulebook-wield.ts); the words shown with it say so.
  */
 export function attackFromWeapon(w: WeaponLike, sheet: Pick<Sheet, "scores" | "proficiency">, opts: { proficient: boolean; twoHands?: boolean }): Attack {
   const ranged = /ranged/i.test(w.category);
@@ -307,7 +307,7 @@ export function attackFromWeapon(w: WeaponLike, sheet: Pick<Sheet, "scores" | "p
   if (w.properties.length > 0) said.push(`${w.properties.join(", ")}.`);
   if (versatile) said.push(two ? "Held in two hands." : `In two hands it deals ${versatile}.`);
   if (has(w, "Heavy") && sheet.scores[ranged ? "dex" : "str"] < 13) {
-    said.push(`Heavy, and their ${ABILITY_NAME[ranged ? "dex" : "str"]} is under 13: tick Disadvantage on every attack with it.`);
+    said.push(`Heavy, and their ${ABILITY_NAME[ranged ? "dex" : "str"]} is under 13${HEAVY_BY_APP}`);
   }
   if (!opts.proficient) said.push("Not proficient with it: no Proficiency Bonus on the roll.");
   return {
@@ -321,6 +321,9 @@ export function attackFromWeapon(w: WeaponLike, sheet: Pick<Sheet, "scores" | "p
 }
 
 export const UNARMED = "Unarmed Strike";
+
+const HEAVY_BY_HAND = ": tick Disadvantage on every attack with it.";
+const HEAVY_BY_APP = ": every attack with it is rolled with Disadvantage.";
 
 /**
  * The blow anyone can make with their body
@@ -347,7 +350,8 @@ export function unarmedStrike(sheet: Pick<Sheet, "scores" | "proficiency">): Att
  * (src/shared/rulebook-armor.ts): theirs is then the one everyone has.
  */
 export function attacksOf(sheet: Sheet): Attack[] {
-  const own = sheet.attacks ?? [];
+  // A sheet from before the app gave a Heavy weapon's Disadvantage itself still says to tick it.
+  const own = (sheet.attacks ?? []).map((a) => (a.rider.includes(HEAVY_BY_HAND) ? { ...a, rider: a.rider.replace(HEAVY_BY_HAND, HEAVY_BY_APP) } : a));
   const bare = (a: Attack): boolean => a.name.toLowerCase() === UNARMED.toLowerCase();
   const ended = martialArtsEnded(sheet);
   if (ended) return [...own.filter((a) => !bare(a)), { ...unarmedStrike(sheet), rider: `They wear ${ended}: no Martial Arts, so this is the Unarmed Strike everyone has.` }];
@@ -504,6 +508,8 @@ export interface AttackExtras {
   forgo?: boolean;
   /** The attacker wears armour they lack training with, in words (src/shared/rulebook-armor.ts): Disadvantage on a weapon's attack roll. */
   untrained?: string;
+  /** The weapon is Heavy and they are too weak for it, in words (src/shared/rulebook-wield.ts): Disadvantage on its attack roll. */
+  heavy?: string;
 }
 
 /** The way an attack is made, given what it can do and what was asked. */
@@ -571,6 +577,12 @@ export function planAttack(attack: Attack, own: readonly string[], theirs: reado
   if (extras.untrained && extras.weapon !== false) {
     worse = true;
     because.push(`${extras.untrained}: Disadvantage on every roll made with Strength or Dexterity.`);
+  }
+  // equipment/weapons/properties/heavy: "You have Disadvantage on attack rolls with a Heavy weapon if it's a Melee
+  // weapon and your Strength score isn't at least 13 or if it's a Ranged weapon and your Dexterity score isn't at least 13."
+  if (extras.heavy) {
+    worse = true;
+    because.push(extras.heavy);
   }
 
   for (const name of theirs) {
@@ -764,6 +776,8 @@ export interface AttackRoll {
   feats?: string[];
   /** What a Champion's Critical Hit lets them do at once. */
   step?: string;
+  /** The piece of ammunition the shot took, as their belongings name it ("Arrows"). What they carry is one less for every line that has it (docs/rulebook.md R81). */
+  shot?: string;
 }
 
 /** What an attack request looks like when it reaches the server. */

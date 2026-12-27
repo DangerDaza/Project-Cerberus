@@ -6502,6 +6502,15 @@ button.track-value:hover {
   background-color: transparent;
 }
 
+/* After a fight: what was shot in it, and the button that gathers half of it. */
+.goods-gather {
+  display: grid;
+  gap: 6px;
+}
+.goods-gather > p {
+  margin: 0;
+}
+
 /* What someone carries: a thing to a line, and a word to take it off. */
 .goods-list {
   display: grid;

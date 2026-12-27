@@ -4,12 +4,24 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { coinWords, goodsWords, noGoods, thingWords, type Goods, type GoodsOffer, type GoodsRequest, type GoodsView } from "../../shared/rulebook-goods.ts";
+import { backWords, shotWords } from "../../shared/rulebook-wield.ts";
 import type { Person } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
 /** The Belongings panel under the line you write on. */
-export function GoodsForm({ goods, onChange, onClose }: { goods: GoodsView[]; onChange: (input: GoodsRequest) => Promise<boolean>; onClose: () => void }) {
+export function GoodsForm({
+  goods,
+  onChange,
+  onGather,
+  onClose,
+}: {
+  goods: GoodsView[];
+  onChange: (input: GoodsRequest) => Promise<boolean>;
+  /** After a fight, half of what someone shot in it comes back. */
+  onGather?: (personId: number) => Promise<boolean>;
+  onClose: () => void;
+}) {
   const [personId, setPersonId] = useState(goods[0]?.personId ?? 0);
   const [what, setWhat] = useState("");
   const [working, setWorking] = useState(false);
@@ -72,6 +84,27 @@ export function GoodsForm({ goods, onChange, onClose }: { goods: GoodsView[]; on
             </li>
           ))}
         </ul>
+      )}
+      {who.gather && onGather && (
+        <div className="goods-gather" role="group" aria-label="Ammunition shot in the fight" data-goods-gather>
+          <p className="fine">
+            In the fight that just ended {who.name} shot {shotWords(who.gather)}. A minute spent looking finds half again, rounded down, and the rest is lost.
+          </p>
+          <div className="row">
+            <Button
+              small
+              disabled={working}
+              onClick={() => {
+                if (working) return;
+                setWorking(true);
+                void onGather(who.personId).then(() => setWorking(false));
+              }}
+              data-goods-gather-go
+            >
+              Gather {backWords(who.gather)}
+            </Button>
+          </div>
+        </div>
       )}
       <Field label="What changes hands" hint="A comma between things. Money as 12 GP, 5 SP or 3 CP.">
         <input type="text" value={what} onChange={(e) => setWhat(e.target.value)} maxLength={1000} placeholder="a silver key, 3 torches, 12 GP" />

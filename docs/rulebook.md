@@ -1742,6 +1742,60 @@ What people carry, fights with company, and ending a scene (R45, R46):
     Memorize Spell) does not ask whether the book is at hand. A book lost
     or destroyed is the story's to tell, and its spells are then taken off
     the sheet by hand.
+351. A Shield takes a hand. The book has no sentence that says so in as many
+    words: the app reads it from the Animated Shield, which protects "as if
+    you were wielding it, leaving your hands free", and from a creature
+    being able to "wield only one Shield at a time". With a Shield on, an
+    attack with a Two-Handed weapon, or with a Versatile one held in two
+    hands, is refused.
+352. With a Shield on, a shot with an Ammunition weapon is refused too: the
+    two-handed ones for their two hands, and a Sling, a Hand Crossbow, a
+    Blowgun or a Pistol because "you need a free hand to load a one-handed
+    weapon" and the other hand has the Shield.
+353. The app does not take the Shield off for anyone. The refusal says where
+    it comes off, the sheet's "what they wear" (R71): the book's armour
+    table has a Shield take the Utilize action to put on or off, and what
+    is worn is kept on the sheet.
+354. A Lance is taken as two-handed. The book's table has it "Two-Handed
+    (unless mounted)", and the app does not know who rides.
+355. A weapon is known by its name on the sheet, as its mastery is: an
+    attack written by hand under another name asks nothing of the hands
+    and takes no ammunition.
+356. None of this is asked of a stat block's own attack (a sheet with a
+    Challenge Rating): the block prints the attack whole, and the book
+    gives no creature Disadvantage for a weapon its block gives it.
+357. Ammunition is counted for anyone whose belongings were ever written
+    down, the starting equipment of their class among them. Someone nothing
+    was ever written down for, as most opponents are, is taken to have what
+    their attacks need: there is nothing true to count.
+358. The ammunition is found among their belongings by the word it is
+    counted in: "20 Arrows", "Silvered Arrows" and "an arrow" are arrows; a
+    "Crossbow Bolt Case" and "a bolt of cloth" are not bolts. A Sling's
+    bullets and a firearm's are told apart when the thing names which it
+    is, as the book's own "Bullets, Sling" and "Bullets, Firearm" do, and
+    plain "Bullets" fit either.
+359. The piece a shot takes is written on the attack's own line
+    (`attack.shot`), not on a line of its own: an attack undone, answered or
+    made again gives it back or takes one piece, never two.
+360. A weapon thrown is not counted off. It is not ammunition, and picking
+    it up again is the story's.
+361. Gathering is a button, not done by itself: "you can spend 1 minute".
+    It is offered under Belongings once after each fight, to each person
+    who shot in it, for half of each kind they shot, rounded down by kind;
+    someone who left the fight before its end is offered it once the fight
+    is over.
+362. A shot outside a fight is not gathered, since the book speaks of the
+    ammunition "you used in the fight", and a new fight leaves what was
+    shot in the last one behind.
+363. A turn the app plays passes over an attack that would be refused (a
+    bow with nothing to fire, a Greatsword with a Shield on) and takes the
+    next attack on the sheet that can be made. An Opportunity Attack and a
+    blow made on another's word are chosen among what can be made, too.
+364. The line a sheet filled from a weapon carries about a Heavy weapon now
+    says that every attack with it is rolled with Disadvantage; a sheet
+    from before, which said to tick it, is read as saying the same.
+365. Not in this piece: the Loading property's one shot for each action,
+    and Grapple and Shove, which are the fight screen's (R82).
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -1751,7 +1805,8 @@ whether the attacker can see an Invisible target; a Petrified creature's
 Resistance to all damage; a Heavy weapon's Disadvantage for the weak, which
 the sheet names as a note; ammunition; and the six attacks in the book that
 have no bonus of their own because they use a spell attack modifier or hit
-without a roll.
+without a roll. (Since R81 the app gives a Heavy weapon's Disadvantage
+itself and takes a piece of ammunition for each shot.)
 
 Not played by the app in a fight: positions and distance on a map (who is
 within reach is known from blows, R58), the Ready action, one roll for a group of identical creatures, and Initiative scores
@@ -4507,3 +4562,70 @@ the card on a phone).
 Still the player's: the check a Spell Scroll asks for when a spell is copied
 from it (pick 308), and changing prepared spells and a cantrip only after a
 Long Rest (pick 318).
+
+## R81. What a weapon asks of whoever holds it
+
+More of the owner's rule in R60. Three of the book's weapon properties were
+the player's to remember: a Heavy weapon's Disadvantage was a note on the
+sheet that said to tick it, a Greatsword was swung with a Shield on the
+other arm, and a bow never ran out of arrows. The app now holds an attack
+to all three (picks 351 to 365). Full worlds only; no new table and no new
+kind of line.
+
+**Heavy** (`src/shared/rulebook-wield.ts`). "You have Disadvantage on attack
+rolls with a Heavy weapon if it's a Melee weapon and your Strength score
+isn't at least 13 or if it's a Ranged weapon and your Dexterity score isn't
+at least 13." The app reads the score when the attack is made and rolls
+the lower of two d20, and the dice say why: "Heavy: a Greatsword asks for a
+Strength of 13, and theirs is 12. Disadvantage." The Attack panel says the
+same before the roll. A stat block's own attack is left as printed (pick
+356).
+
+**Two hands, and a Shield.** "A Two-Handed weapon requires two hands when
+you attack with it." A Shield takes one of them (pick 351), so with a
+Shield on the sheet (R71) an attack with a Two-Handed weapon, or with a
+Versatile one held in two hands, is refused in words that say where the
+Shield comes off. A shot with a one-handed Ammunition weapon is refused the
+same way, since "you need a free hand to load a one-handed weapon" (pick
+352). The Attack panel shows the refusal in place of the roll and its
+button does nothing, and the fight's screen shows the server's words.
+
+**Ammunition.** "You can use a weapon that has the Ammunition property to
+make a ranged attack only if you have ammunition to fire from it." "Each
+attack expends one piece of ammunition." What a weapon fires is the book's
+table's: arrows for a bow, bolts for a crossbow, bullets for a Sling and a
+firearm, needles for a Blowgun. For anyone whose belongings are written
+down (pick 357), each shot takes one piece from them, the dice say "One
+arrow is spent: 19 arrows left.", and with none left the shot is refused
+before anything is rolled. The piece is kept on the attack's own line as
+`attack.shot`, an optional field on a line that exists, and
+`src/server/rulebook/goods.ts` counts it when it adds up what someone
+carries: Undo gives the piece back (pick 359).
+
+**Gathering it after a fight.** "After a fight, you can spend 1 minute to
+recover half the ammunition (round down) you used in the fight; the rest is
+lost." When a fight has ended, Belongings offers each person who shot in it
+"Gather" with what comes back, half of each kind rounded down, once (picks
+361 and 362). The line it leaves is a belongings line with `gathered` set,
+again an optional field, and Undo takes it back.
+
+**A turn the app plays** takes the first attack on the sheet that can be
+made, so an archer out of arrows draws the sword they also carry, and an
+Opportunity Attack or a blow made on another's word is chosen the same way
+(pick 363). `src/server/rulebook/wield.ts` is what the attack and the fight
+ask.
+
+Held against the book by `tests/unit/rulebook-wield.test.ts` (every
+sentence quoted here; the app's list of Heavy, Two-Handed and Ammunition
+weapons against the book's Weapons table, both ways; the reasons in words;
+and in a story the Disadvantage on the line, the refusals with a Shield on,
+a shot taking a piece and Undo giving it back, nothing counted for someone
+with no belongings written down, the gathering once after a fight, and a
+turn the app plays passing over the bow) and
+`tests/e2e/13-rulebook-wield.spec.ts` (the Attack panel's words before the
+roll, the refusal with a Shield on and with no arrows left, the gathering
+under Belongings, and both on a phone).
+
+Still the player's: the Loading property and Grapple and Shove until R82
+(pick 365), a weapon thrown and picked up again (pick 360), and who is
+mounted (pick 354).

@@ -663,6 +663,10 @@ export function Play({
                 stick.current = true;
                 return act(() => api.changeGoods(worldId, storyId, input));
               }}
+              onGather={(personId) => {
+                stick.current = true;
+                return act(() => api.gatherShots(worldId, storyId, personId));
+              }}
             />
           )}
           {book?.experience && part === "experience" && (
