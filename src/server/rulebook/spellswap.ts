@@ -26,15 +26,18 @@ const INITIATES: readonly string[] = ["background:acolyte", "background:sage"];
 
 /**
  * How many prepared spells of level 1 and higher the sheet of this character may come to: the class's own number, and
- * room for what a feature has them add by hand (a background's Magic Initiate, a Warlock's Pact of the Tome and
- * Lessons of the First Ones). Nothing for a sheet that keeps no choices of the steps: what else is theirs is not known.
+ * room for what a feature has them add by hand (a background's Magic Initiate, a Warlock's Lessons of the First Ones,
+ * and the two rituals of a Book of Shadows until the steps were asked for them: once chosen there they are always
+ * prepared, and count against nothing). Nothing for a sheet that keeps no choices of the steps: what else is theirs is
+ * not known.
  */
 export function mostPrepared(c: Character): number | undefined {
   if (!c.choices) return undefined;
   const own = PREPARED[classKeyOf(c.cls) ?? ""]?.[c.level - 1];
   if (!own) return undefined;
   const took = (id: string): boolean => (c.choices?.picks.invocations ?? []).includes(id);
-  return own + (INITIATES.includes(c.background ?? "") ? 1 : 0) + (took("pact-of-the-tome") ? 2 : 0) + (took("lessons-of-the-first-ones") ? 1 : 0);
+  const byHand = took("pact-of-the-tome") && (c.choices.picks["tome-rituals"] ?? []).length === 0;
+  return own + (INITIATES.includes(c.background ?? "") ? 1 : 0) + (byHand ? 2 : 0) + (took("lessons-of-the-first-ones") ? 1 : 0);
 }
 
 /**

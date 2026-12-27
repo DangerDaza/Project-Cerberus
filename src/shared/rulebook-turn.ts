@@ -9,11 +9,11 @@ import { martialArtsEnded } from "./rulebook-armor.ts";
 import { attacksATurn, classKeyOf, classStateOf } from "./rulebook-classes.ts";
 import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
-import { loads, masteryOf, weaponOf } from "./rulebook-mastery.ts";
+import { loads, masteryOf, pactWeaponIs, weaponOf } from "./rulebook-mastery.ts";
 import { holds, mostWith, readMultiattack } from "./rulebook-multiattack.ts";
 import { lastingOf, pinned, type LastingLine } from "./rulebook-lasting.ts";
 import { ownAttacks, ownBonusStrike, ownCantrip, ownWarcast } from "./rulebook-subplay.ts";
-import type { FightEvent } from "./rulebook-fight.ts";
+import { turnTakers, type FightEvent } from "./rulebook-fight.ts";
 import type { Sheet } from "./rulebook-play.ts";
 
 /**
@@ -47,6 +47,8 @@ export interface Spends {
   /** What it gave: an action (Action Surge), Unarmed Strikes (Flurry of Blows), an action spell for a Bonus Action (Quickened Spell), half their Speed to move (Tactical Shift), and
    * the same at once and with no opening for anyone (`step`: Remarkable Athlete). */
   gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean; half?: boolean; step?: boolean };
+  /** What it had a companion do in this turn: strike so often, run, or something else, with its action or with its own Bonus Action. */
+  to?: { personId: number; strikes?: number; dash?: true; bonus?: true };
 }
 
 export interface TurnLeft {
@@ -143,6 +145,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
   const down = new Set<number>();
   /** Whom each caster keeps Haste on. */
   const haste = new Map<number, number>();
+  const takers = turnTakers();
   for (const [at, line] of lines.entries()) {
     const a = line?.attack;
     const c = line?.cast;
@@ -162,6 +165,8 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     for (const g of (line as LastingLine | null)?.gives ?? []) if (g.what === "prone" && !g.spell && !g.save) down.add(g.personId);
     for (const x of (line as LastingLine | null)?.lifts ?? []) if (x.what === "prone") down.delete(x.personId);
     if (line?.spends) left.set(line.spends.personId, spend(left.get(line.spends.personId) ?? FRESH, line.spends));
+    const to = line?.spends?.to;
+    if (to) left.set(to.personId, spend(left.get(to.personId) ?? FRESH, { personId: to.personId, costs: [to.bonus ? "bonus" : "action"], ...(to.dash ? { dash: true } : {}), ...(to.strikes ? { gives: { strikes: to.strikes } } : {}) }));
     // A Reaction that mended a roll of somebody's goes with the line of that roll (rulebook-mend.ts).
     if (line?.mended?.reaction) {
       const who = line.mended.by ?? line.mended.personId;
@@ -180,6 +185,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
       if (missed.reaction && !missed.missedBy.includes(a.personId)) left.set(a.targetId!, { ...missed, missedBy: [...missed.missedBy, a.personId] });
     }
     const f = line?.fight;
+    const begins = takers(f);
     if (f?.type === "start" || f?.type === "end") {
       left.clear();
       down.clear();
@@ -191,11 +197,13 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
       // "On a turn, you can expend only one spell slot to cast a spell": a turn is anybody's, so a spell slot spent on
       // their own turn leaves them free to spend one on a Reaction in the next one's.
       for (const [who, was] of left) if (was.slot) left.set(who, { ...was, slot: false });
-      const hurtBy = left.get(f.turn)?.hurtBy ?? [];
-      const missedBy = left.get(f.turn)?.missedBy ?? [];
-      // Someone held stays where they are, on the ground: "If your Speed is 0, you can't right yourself."
-      const rises = down.has(f.turn) && !pinned(lastingOf(lines.slice(0, at + 1) as (LastingLine | null)[]), f.turn) && down.delete(f.turn);
-      left.set(f.turn, { ...FRESH, kept: (left.get(f.turn) ?? FRESH).reaction, gotUp: rises, ...([...haste.values()].includes(f.turn) ? { hasted: true, haste: true } : {}), hurtBy, missedBy, late: hurtBy.length + missedBy.length > 0 });
+      for (const who of begins) {
+        const hurtBy = left.get(who)?.hurtBy ?? [];
+        const missedBy = left.get(who)?.missedBy ?? [];
+        // Someone held stays where they are, on the ground: "If your Speed is 0, you can't right yourself."
+        const rises = down.has(who) && !pinned(lastingOf(lines.slice(0, at + 1) as (LastingLine | null)[]), who) && down.delete(who);
+        left.set(who, { ...FRESH, kept: (left.get(who) ?? FRESH).reaction, gotUp: rises, ...([...haste.values()].includes(who) ? { hasted: true, haste: true } : {}), hurtBy, missedBy, late: hurtBy.length + missedBy.length > 0 });
+      }
     }
   }
   return (personId) => left.get(personId) ?? FRESH;
@@ -207,8 +215,8 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
 export function attacksWith(sheet: Sheet, attack: Pick<Attack, "name">): number {
   const own = Math.max(attacksATurn(sheet.character?.cls, sheet.character?.level ?? 0), ownAttacks(classStateOf(sheet)));
   const has = picksOf(sheet);
-  // Only the pact weapon has them, and nothing on a sheet says which that is: any weapon counts, and a bare hand does not.
-  if (attack.name === UNARMED || !has.includes("thirsting-blade")) return own;
+  // Only the pact weapon has them: the one chosen in the steps, or any Melee weapon for a sheet that names none.
+  if (attack.name === UNARMED || !has.includes("thirsting-blade") || !pactWeaponIs(sheet, attack)) return own;
   return Math.max(own, has.includes("devouring-blade") ? 3 : 2);
 }
 
@@ -259,6 +267,13 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
   const each = attacksWith(sheet, attack);
   return { problem: left.attacked ? `Their Attack action holds ${each === 1 ? "one attack" : `${each} attacks`}, and the turn has had ${each === 1 ? "it" : "them"}. End the turn.` : "Their action is used this turn, so there is no attack left in it. End the turn." };
 }
+
+/**
+ * What an attack costs a companion who acts in somebody else's turn: one of the strikes it was told to make, and with
+ * none left there is nothing it does by itself but guard.
+ */
+export const ledCost = (left: TurnLeft, holder: string): Omit<Spends, "personId"> | { problem: string } =>
+  left.strikes > 0 ? { costs: ["strike"] } : { problem: `It strikes only when ${holder} tells it to, and nothing is left this turn to tell it with.` };
 
 /** Why a Loading weapon shoots no more in the same action. */
 export const loadingWhy = (name: string): string => `${name} has to be loaded again, and shoots once in an action. Attack with something else, or end the turn.`;

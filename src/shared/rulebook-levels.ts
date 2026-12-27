@@ -22,7 +22,8 @@ import { ABILITIES, ABILITY_NAME, PROFICIENCY_MAX, PROFICIENCY_MIN, SCORE_MAX, S
 import { featureOf } from "./rulebook-features.ts";
 import { SPELLBOOK_MOST, slotWords } from "./rulebook-spells.ts";
 import { masteryCount } from "./rulebook-classes.ts";
-import { readPicks } from "./rulebook-picks.ts";
+import { readPicks, type Picks } from "./rulebook-picks.ts";
+import { PICK_GROUPS } from "./rulebook-pick-swap.ts";
 
 // ---- experience ----------------------------------------------------------------------------
 
@@ -187,6 +188,11 @@ export interface Character {
   /** When a High Elf's Wizard cantrip was last settled (src/shared/rulebook-born-swap.ts). The server writes it. */
   bornAt?: string;
   /**
+   * When each of the class's choices that goes by a rest last changed, by group (src/shared/rulebook-pick-swap.ts):
+   * the forms of Wild Shape, a land, Hunter's Prey. The server writes it.
+   */
+  pickedAt?: Record<string, string>;
+  /**
    * The species of the rule book whose traits count for them, as its tables
    * name it: "elf". For one of the book's species that is the species itself;
    * a species a world made for itself plays as one of the book's, or as none.
@@ -207,6 +213,12 @@ export interface Character {
 }
 
 const WHEN = /^\d{4}-\d\d-\d\dT[\d:.]{8,12}Z$/;
+/** The times a sheet keeps for its class choices: only for a group there is, and only a time. */
+const pickedOf = (raw: unknown): { pickedAt?: Record<string, string> } => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const kept = Object.entries(raw as Record<string, unknown>).filter((e): e is [string, string] => PICK_GROUPS.includes(e[0]) && typeof e[1] === "string" && WHEN.test(e[1]));
+  return kept.length > 0 ? { pickedAt: Object.fromEntries(kept) } : {};
+};
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const idOf = (raw: unknown, prefixes: readonly string[]): string | null => {
   if (typeof raw !== "string") return null;
@@ -289,6 +301,7 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
       ...(typeof r.spellsAt === "string" && WHEN.test(r.spellsAt) ? { spellsAt: r.spellsAt } : {}),
       ...(typeof r.cantripsAt === "string" && WHEN.test(r.cantripsAt) ? { cantripsAt: r.cantripsAt } : {}),
       ...(typeof r.bornAt === "string" && WHEN.test(r.bornAt) ? { bornAt: r.bornAt } : {}),
+      ...pickedOf(r.pickedAt),
       ...(typeof r.kin === "string" && ID.test(r.kin) ? { kin: r.kin } : {}),
       ...(born ? { born } : {}),
       ...(path ? { path } : {}),
@@ -659,6 +672,21 @@ export function takeSubclass(mine: Sheet, origin: Origin, t: Taken, full: boolea
   const to = { ...from, subclass: t.printed };
   const make = (choices: MakerChoices, own: OwnSubclass | undefined): Sheet => makeCharacter(cls, c.level, background, species, choices, book, { full, ...(own ? { own } : {}) }).sheet;
   return { ...sheetAfterLevel(mine, make(from, c.own), make(to, t.own)).sheet, character: withTaken({ ...c, choices: to }, t) };
+}
+
+/**
+ * The sheet with other answers to the class's own questions, at the level it has. What the old answers put into the
+ * sheet comes off and what the new ones give goes on, worked out as going up a level is, so a number changed by hand
+ * keeps its change. A sheet that does not keep the choices of the steps is handed back as it is.
+ */
+export function withPicks(mine: Sheet, origin: Origin, picks: Picks, full: boolean): Sheet {
+  const c = mine.character;
+  if (!c?.choices) return mine;
+  const { cls, background, species, book } = origin;
+  const from = grownChoices(c.choices, makerPlan(cls, c.level, background, species, book));
+  const to = { ...from, picks };
+  const make = (choices: MakerChoices): Sheet => makeCharacter(cls, c.level, background, species, choices, book, { full, ...(c.own ? { own: c.own } : {}) }).sheet;
+  return { ...sheetAfterLevel(mine, make(from), make(to)).sheet, character: { ...c, choices: to } };
 }
 
 /** A level gone up with a subclass of the world's own taken, or kept from before. */

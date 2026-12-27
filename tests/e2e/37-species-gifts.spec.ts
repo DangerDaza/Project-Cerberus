@@ -204,10 +204,10 @@ test("what was chosen stays once it is saved, and a new level lets one spell of 
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
   const gifts = sheet.locator("[data-sheet-born]");
   await gifts.locator("summary").first().click();
-  await expect(gifts.locator('[data-pick="feat"] [data-pick-count]')).toContainText("Chosen once, with the species, and it stays.");
+  await expect(gifts.locator('[data-pick="feat"] [data-pick-hold]')).toHaveText("Chosen once, with the species, and it stays.");
   await expect(pick(gifts, "feat", "magic-initiate")).toBeDisabled();
   await expect(pick(gifts, "feat", "alert")).toBeDisabled();
-  await expect(gifts.locator('[data-pick="spells"] [data-pick-count]')).toContainText("Those saved stay until they gain a level");
+  await expect(gifts.locator('[data-pick="spells"] [data-pick-hold]')).toContainText("Those saved stay until they gain a level");
   await expect(pick(gifts, "spells", "Light")).toBeDisabled();
   // The ability was never chosen, so it still can be.
   await expect(pick(gifts, "ability", "int")).toBeEnabled();
@@ -219,6 +219,17 @@ test("what was chosen stays once it is saved, and a new level lets one spell of 
   expect(refused.status()).toBe(409);
   expect(await refused.text()).toContain("Mending stays theirs until then.");
   expect((await save(2, ["Light", "Fire Bolt"])).ok()).toBe(true);
+});
+
+test("a High Elf's own cantrip is shown as theirs, and stays until a Long Rest", async ({ page, request }) => {
+  const { worldId } = await made(page, request, "elf", { born: { lineage: "high" } });
+  const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  const gifts = sheet.locator("[data-sheet-born]");
+  await gifts.locator("summary").first().click();
+  await expect(gifts.locator('[data-pick="cantrip"] [data-pick-hold]')).toHaveText("Prestidigitation stays until they finish a Long Rest.");
+  await expect(pick(gifts, "cantrip", "Prestidigitation")).toBeChecked();
+  await expect(pick(gifts, "cantrip", "Prestidigitation")).toBeDisabled();
+  await expect(pick(gifts, "cantrip", "Light")).toBeDisabled();
 });
 
 test.describe("on a small touch screen", () => {

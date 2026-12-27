@@ -36,7 +36,7 @@ const gone = (saved: readonly string[], next: readonly string[]): string[] => sa
 const listed = (items: readonly string[]): string => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
 /** The Wizard cantrip a High Elf knows: the book's own until another took its place. Nothing for anyone else. */
-const elfCantrip = (born: Born | undefined): string | undefined => (born?.lineage === "high" ? (born.cantrip ?? "Prestidigitation") : undefined);
+export const elfCantrip = (born: Born | undefined): string | undefined => (born?.lineage === "high" ? (born.cantrip ?? "Prestidigitation") : undefined);
 const rests = (rested: string | undefined, at: string | undefined): boolean => rested !== undefined && rested > (at ?? "");
 const swapped = (saved: Born, next: Born | undefined): string[] => INITIATE.flatMap((id) => gone(bornAnswer(saved, id), bornAnswer(next, id)));
 

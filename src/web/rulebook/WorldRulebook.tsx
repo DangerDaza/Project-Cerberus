@@ -42,7 +42,7 @@ import {
   type DamageType,
   type Vitals,
 } from "../../shared/rulebook-full.ts";
-import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
+import { attackWords, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { ARMOR, SHIELD_BONUS, armorClassOf, columnWords, costWords, wornWords, type Wearer, type Worn } from "../../shared/rulebook-armor.ts";
 import { playedSheet } from "../../shared/rulebook-played.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
@@ -76,10 +76,12 @@ import { SheetMasteries } from "./WeaponList.tsx";
 import { bornKeeps } from "../../shared/rulebook-born-swap.ts";
 import { swapRule } from "../../shared/rulebook-mastery-swap.ts";
 import type { SpellHold } from "../../shared/rulebook-spell-swap.ts";
+import type { PickHold } from "../../shared/rulebook-pick-swap.ts";
 import { masteriesChosen } from "../../shared/rulebook-weapon-list.ts";
 import { Maker, type Waiting } from "./Maker.tsx";
 import { OwnSpeciesSection } from "./Species.tsx";
 import { SubclassOnSheet, SubclassesSection } from "./Subclasses.tsx";
+import { ChoicesOnSheet } from "./ChoicesOnSheet.tsx";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { Credit } from "./RulebookPage.tsx";
 
@@ -648,6 +650,7 @@ export function SheetForm({
   full,
   rested,
   hold,
+  pickHold,
   onSaved,
   onClose,
 }: {
@@ -664,6 +667,8 @@ export function SheetForm({
   rested: string | undefined;
   /** What of the spells they chose may be taken off now, as the server worked it out for the saved sheet. */
   hold?: SpellHold | undefined;
+  /** And of the class's other choices. */
+  pickHold?: PickHold | undefined;
   onSaved: (view: RulebookWorldView) => void;
   onClose: () => void;
 }) {
@@ -950,6 +955,7 @@ export function SheetForm({
   const swap = full && !remade && existing?.character && existing.character.cls === character?.cls ? swapRule(existing.character, rested) : undefined;
   // The same for the spells they chose: held to the saved sheet while it is the same character of the same class.
   const spellsHeld = full && !remade && existing?.character && existing.character.cls === character?.cls ? hold : undefined;
+  const picksHeld = full && !remade && existing?.character && existing.character.cls === character?.cls ? pickHold : undefined;
 
   // And for what they chose of their species, whatever their class.
   const bornHeld = full && !remade && existing?.character && character ? bornKeeps(existing.character, character, rested) : undefined;
@@ -963,6 +969,32 @@ export function SheetForm({
         setError(messageOf(err));
         setBusy(false);
       });
+  }
+
+  // A companion's numbers are worked out from its holder's level and scores, so there is nothing of its own to write.
+  if (existing?.companion) {
+    return (
+      <Modal
+        title={`${person.name}'s sheet`}
+        onClose={onClose}
+        footer={
+          <>
+            <Button onClick={onClose}>Close</Button>
+            <Button onClick={remove} disabled={busy}>
+              Take the sheet away
+            </Button>
+          </>
+        }
+      >
+        <div data-companion-sheet={person.name}>
+          <p>Its numbers come from the subclass of whoever it belongs to, and grow with them. There is nothing to fill in here.</p>
+          <p>{sheetWords(existing)}</p>
+          {full && <p>{vitalsWords(vitalsOf(existing))}</p>}
+          {full && attacksOf(existing).map((a) => <p key={a.name}>{attackWords(a)}</p>)}
+        </div>
+        {error && <Notice kind="error">{error}</Notice>}
+      </Modal>
+    );
   }
 
   return (
@@ -1026,6 +1058,18 @@ export function SheetForm({
                   full={full}
                   onChange={(next) => fill({ sheet: next, notes: [] }, null)}
                   onPicks={setCharacter}
+                />
+              )}
+              {madeFrom.cls && !rising && (
+                <ChoicesOnSheet
+                  key={`choices/${madeFrom.cls.id}`}
+                  sheet={typedSheet() ? sheetNow() : null}
+                  cls={madeFrom.cls}
+                  background={madeFrom.background}
+                  species={madeFrom.species}
+                  full={full}
+                  hold={picksHeld}
+                  onChange={(next) => fill({ sheet: next, notes: [] }, null)}
                 />
               )}
               {full && madeFrom.cls && (
@@ -1101,7 +1145,7 @@ export function SheetForm({
               {madeFrom.lostSpecies && (
                 <p className="muted">The species this sheet was made as is no longer among this world's own. The level is worked out without it.</p>
               )}
-              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} subclasses={subclasses} swap={swap} hold={spellsHeld} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
+              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} subclasses={subclasses} swap={swap} hold={spellsHeld} pickHold={picksHeld} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
             </>
           )}
         </div>

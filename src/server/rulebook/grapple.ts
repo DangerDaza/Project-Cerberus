@@ -4,14 +4,15 @@
 // it can be mended, and a Rage is kept up by it, with nothing more to do here.
 
 import { UNARMED, ATTACK_EFFECTS, attacksOf, conditionsFor, PLAIN_ATTACK, planAttack } from "../../shared/rulebook-attack.ts";
-import { useSaveLine, type UseRoll, type UseSave } from "../../shared/rulebook-classes.ts";
+import { classStateOf, useSaveLine, type UseRoll, type UseSave } from "../../shared/rulebook-classes.ts";
 import { standingOf } from "../../shared/rulebook-full.ts";
 import { GRABS, GRAPPLE, grabDc, grabWhy, heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, chanceOf, planCheckBest, type SkillId, type Sheet } from "../../shared/rulebook-play.ts";
 import type { Ability } from "../../shared/rulebook.ts";
+import { commandsQuick } from "../../shared/rulebook-subplay.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
-import { attackCost, missing } from "../../shared/rulebook-turn.ts";
+import { attackCost, missing, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -21,7 +22,7 @@ import { bookEvents, requireFull, sceneIds } from "./full.ts";
 import { rollLean } from "./lean.ts";
 import { countedConditions } from "./light.ts";
 import { sheetIn } from "./shape.ts";
-import { charge, d4sNow, lastingNow, stanceNow } from "./stance.ts";
+import { charge, d4sNow, lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { checkFor, evenOut } from "./throw.ts";
 import { isOn, vitalsNow } from "./used.ts";
 
@@ -103,11 +104,15 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   const stuck = names(person.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);
 
+  // A companion does only what it is told in its holder's turn: it takes hold of nobody, and one word of theirs has it pull free.
+  const holder = turnLeftNow(world, storyId, person.id)?.holder;
+  if (holder && way.id !== "escape") throw new UserError(`${person.name} does only what ${holder.name} can tell it to, and this is none of it.`, 409);
+
   if (way.id === "escape") {
     const grip = heldBy(on, person.id).find((g) => g.by === target.id);
     if (!grip) throw new UserError(`${target.name} is not holding ${person.name}.`, 409);
     beginRoll("grab", raw);
-    const paid = charge(world, storyId, person, ({ left, mine }) => {
+    const paid = holder ? toldToFree(world, storyId, holder, person) : charge(world, storyId, person, ({ left, mine }) => {
       const problem = missing(left, mine, ["action"]);
       return problem ? { problem } : { costs: ["action"] };
     });
@@ -146,6 +151,16 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
     if (way.id === "push") away.push({ personId: target.id });
   }
   return write(`${said[0]} ${useSaveLine(save, ABILITY_NAME[save.ability])} ${save.success ? said[2] : said[1]}`, { saves: [save] }, { ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}) });
+}
+
+/** What it takes to have a companion try to get free: its holder's Bonus Action, and its own action (docs/rulebook.md R79). */
+function toldToFree(world: WorldDb, storyId: number, holder: { id: number; name: string }, person: { id: number; name: string }): { spends?: Spends } {
+  if (!commandsQuick(classStateOf(sheetIn(world, storyId, holder.id)))) throw new UserError(`${holder.name} has no word that tells it to.`, 409);
+  if ((turnLeftNow(world, storyId, person.id)?.left.actions ?? 0) <= 0) throw new UserError(`${person.name} has done what it was told this turn.`, 409);
+  return charge(world, storyId, holder, ({ left, mine }) => {
+    const problem = missing(left, mine, ["bonus"]);
+    return problem ? { problem } : { costs: ["bonus"], to: { personId: person.id } };
+  });
 }
 
 /** What ends with a grip: the hold itself, and whatever else was theirs "until the grapple ends". */

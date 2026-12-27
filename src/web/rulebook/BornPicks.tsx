@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { bornAnswer, bornAsks, bornOpen, bornWith, type Born, type BornAsk, type BornBook } from "../../shared/rulebook-born.ts";
-import type { BornKeep } from "../../shared/rulebook-born-swap.ts";
+import { elfCantrip, type BornKeep } from "../../shared/rulebook-born-swap.ts";
 import { SKILLS, TOOLS } from "../../shared/rulebook-play.ts";
 import type { SpellEntry } from "../../shared/rulebook.ts";
 import { api, messageOf } from "../api.ts";
@@ -35,13 +35,16 @@ export function bornQuestions({ kin, background, has, born }: Omit<Props, "onCha
 export function BornPicks({ spells, keeps, onChange, ...props }: Props & { spells: readonly SpellEntry[] }) {
   const { born } = props;
   const asks = bornQuestions(props, spells);
+  // A High Elf who chose no cantrip has the book's own, and it is shown as theirs.
+  const shown = (id: keyof Born): string[] => (id === "cantrip" ? [elfCantrip(born) ?? ""].filter(Boolean) : bornAnswer(born, id));
   return (
     <ClassPicks
-      picks={asks.map((a) => ({ id: a.id, feature: a.label, says: [a.hint, keeps?.[a.id]?.says].filter(Boolean).join(" "), count: a.count, options: a.options, keep: keeps?.[a.id]?.keep }))}
-      answers={Object.fromEntries(asks.map((a) => [a.id, bornAnswer(born, a.id)]))}
+      picks={asks.map((a) => ({ id: a.id, feature: a.label, says: a.hint ?? "", count: a.count, options: a.options }))}
+      answers={Object.fromEntries(asks.map((a) => [a.id, shown(a.id)]))}
+      held={keeps && { stays: (id: string, option) => keeps[id as keyof Born]?.keep.some((x) => x.toLowerCase() === option.toLowerCase()) ?? false, says: (id: string) => keeps[id as keyof Born]?.says }}
       onChange={(next) => {
         // One question is answered at a time, and an answer can take another question's answers away with it.
-        const changed = asks.find((a) => (next[a.id] ?? []).join("\n") !== bornAnswer(born, a.id).join("\n"));
+        const changed = asks.find((a) => (next[a.id] ?? []).join("\n") !== shown(a.id).join("\n"));
         if (changed) onChange(bornWith(born, changed, next[changed.id] ?? []));
       }}
     />

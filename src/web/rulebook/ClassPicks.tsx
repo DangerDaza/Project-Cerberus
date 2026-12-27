@@ -10,7 +10,7 @@ import type { WeaponEntry } from "../../shared/rulebook.ts";
 import { WeaponPicks } from "./WeaponList.tsx";
 
 /** Any question asked this way: a class's, or a species' (BornPicks.tsx). */
-type Question<Id extends string> = Omit<ClassPick, "id"> & { id: Id; /** What each option does is said beside it, however many there are. */ told?: boolean; /** Answers already saved that cannot be changed now. */ keep?: readonly string[] };
+type Question<Id extends string> = Omit<ClassPick, "id"> & { id: Id; /** What each option does is said beside it, however many there are. */ told?: boolean };
 type Answers<Id extends string> = Partial<Record<Id, string[]>>;
 
 /** A question with more options than this is folded once it is answered. */
@@ -21,6 +21,7 @@ export function ClassPicks<Id extends string>({
   answers,
   weapons = [],
   swap,
+  held,
   onChange,
 }: {
   picks: readonly Question<Id>[];
@@ -29,6 +30,11 @@ export function ClassPicks<Id extends string>({
   weapons?: readonly WeaponEntry[];
   /** What of the weapons already saved may be changed now. Left out while someone is being made. */
   swap?: SwapRule;
+  /**
+   * For someone whose sheet is saved: which of the saved answers has to stay, as the rule book lets a choice change
+   * (src/shared/rulebook-pick-swap.ts), and what to say of it under the question. Left out while someone is being made.
+   */
+  held?: { stays: (pick: Id, option: string) => boolean; says: (pick: Id) => string | undefined } | undefined;
   onChange: (next: Answers<Id>) => void;
 }) {
   const set = (id: Id, list: string[]): void => {
@@ -44,13 +50,16 @@ export function ClassPicks<Id extends string>({
         // Weapons have a list of their own, with what each is and does.
         if (pick.id === "masteries") return <WeaponPicks key={pick.id} pick={pick} mine={mine} weapons={weapons} swap={swap} onChange={(list) => set(pick.id, list)} />;
         const full = mine.length >= pick.count;
-        const kept = pick.keep ?? [];
+        // The saved answers that cannot be taken off now.
+        const stuck = held ? mine.filter((x) => held.stays(pick.id, x)) : [];
+        const said = held?.says(pick.id);
         const options = pick.options.map((o) => {
           const on = mine.includes(o.id);
-          // A question with one answer swaps it for another; one with several stops taking more when it is full.
-          const blocked = on ? kept.includes(o.id) : !!o.why || (pick.count > 1 ? full : kept.length > 0);
+          // A question with one answer swaps it for another; one with several stops taking more when it is full. Ticking
+          // another would take off an answer that has to stay.
+          const blocked = on ? stuck.includes(o.id) : !!o.why || (pick.count > 1 && full) || (pick.count === 1 && stuck.length > 0);
           return (
-            <label key={o.id} className="pick class-pick" data-pick-option={o.id}>
+            <label key={o.id} className="pick class-pick" data-pick-option={o.id} {...(on && stuck.includes(o.id) ? { "data-pick-stays": "", title: "Saved on their sheet, and it cannot be changed now." } : {})}>
               <input
                 type="checkbox"
                 checked={on}
@@ -71,6 +80,11 @@ export function ClassPicks<Id extends string>({
             <span className="field-hint" data-pick-count>
               {pick.says} {mine.length} of {pick.count} chosen{named.length > 0 ? `: ${named.join(", ")}` : ""}.
             </span>
+            {said && (
+              <span className="field-hint" data-pick-hold>
+                {said}
+              </span>
+            )}
             {pick.options.length > LONG ? (
               <details className="maker-spells" open={!full} data-pick-fold>
                 <summary>

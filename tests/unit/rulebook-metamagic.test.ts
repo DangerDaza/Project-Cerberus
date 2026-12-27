@@ -308,7 +308,8 @@ describe("Metamagic, in a story", () => {
   });
   const ready = async (level = 5, metamagic: string[] = [], more: { sarah?: Record<string, unknown> } = {}): Promise<number> => {
     setSetting(t.world, { mode: "full" });
-    setSheet(t.world, sam(), samSheet(level, metamagic));
+    // Made anew: a test that gets ready twice plays another Sorcerer, and Metamagic options are not swapped between levels.
+    setSheet(t.world, sam(), { ...samSheet(level, metamagic), remade: true });
     setSheet(t.world, sarah(), { scores: PLAIN, proficiency: 2, vitals: vitals(200, more.sarah ?? {}), attacks: [sword] });
     setSheet(t.world, walter(), { scores: PLAIN, proficiency: 2, vitals: vitals(200), attacks: [sword] });
     return startStory(t, ["Sarah", "Walter Brask"]);

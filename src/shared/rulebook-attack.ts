@@ -320,6 +320,28 @@ export function attackFromWeapon(w: WeaponLike, sheet: Pick<Sheet, "scores" | "p
   };
 }
 
+/** What an attack with a Warlock's pact weapon says of itself on the sheet. */
+export const PACT_WORDS = "Pact weapon";
+
+/**
+ * A Warlock's pact weapon as an attack on a sheet (classes/warlock/eldritch-invocation-options/pact-of-the-blade):
+ * "you have proficiency with the weapon", and "you can use your Charisma modifier for the attack and damage rolls
+ * instead of using Strength or Dexterity; and you can cause the weapon to deal Necrotic, Psychic, or Radiant damage or
+ * its normal damage type". Charisma is used where it is the better of the two; `kind` is the type chosen in place of
+ * the weapon's own.
+ */
+export function pactAttack(w: WeaponLike, sheet: Pick<Sheet, "scores" | "proficiency">, kind?: DamageType): Attack {
+  const plain = attackFromWeapon(w, sheet, { proficient: true });
+  const by = Math.max(0, abilityModifier(sheet.scores.cha) - abilityModifier(sheet.scores[weaponAbility(w, sheet)]));
+  const said = `${PACT_WORDS}${by > 0 ? ", made with their Charisma" : ""}${kind ? `, dealing ${kind} damage` : ""}.`;
+  return {
+    ...plain,
+    bonus: plain.bonus + by,
+    damage: plain.damage.map((d, i) => (i === 0 ? { ...d, plus: d.plus + by, ...(kind ? { kind } : {}) } : d)),
+    rider: [plain.rider, said].filter(Boolean).join(" "),
+  };
+}
+
 export const UNARMED = "Unarmed Strike";
 
 const HEAVY_BY_HAND = ": tick Disadvantage on every attack with it.";
@@ -352,6 +374,8 @@ export function unarmedStrike(sheet: Pick<Sheet, "scores" | "proficiency">): Att
 export function attacksOf(sheet: Sheet): Attack[] {
   // A sheet from before the app gave a Heavy weapon's Disadvantage itself still says to tick it.
   const own = (sheet.attacks ?? []).map((a) => (a.rider.includes(HEAVY_BY_HAND) ? { ...a, rider: a.rider.replace(HEAVY_BY_HAND, HEAVY_BY_APP) } : a));
+  // A companion is told to use the attacks its subclass gives it, and has no other.
+  if (sheet.companion && own.length > 0) return [...own];
   const bare = (a: Attack): boolean => a.name.toLowerCase() === UNARMED.toLowerCase();
   const ended = martialArtsEnded(sheet);
   if (ended) return [...own.filter((a) => !bare(a)), { ...unarmedStrike(sheet), rider: `They wear ${ended}: no Martial Arts, so this is the Unarmed Strike everyone has.` }];
