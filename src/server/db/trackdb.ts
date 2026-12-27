@@ -558,6 +558,24 @@ export class TrackDb {
     return out;
   }
 
+  /** The places a scene has been in, the newest first, down to the one it began in. */
+  placesOf(storyId: number, sceneId: number, row: SceneFacts): string[] {
+    const out: string[] = [];
+    let locked = false;
+    let first = row.place;
+    let found = false;
+    for (const e of this.load(storyId).changes.get(sceneId) ?? []) {
+      if (e.body.field !== "place") continue;
+      if (e.body.origin === "hand") {
+        locked = e.body.lock === "on";
+        // A change by hand wrote over the row. The first of them says what the scene began as.
+        if (!found && e.body.rowWas !== undefined) [first, found] = [e.body.rowWas, true];
+      } else if (locked) continue;
+      out.push(e.body.value);
+    }
+    return [...out.reverse(), row.place, first];
+  }
+
   /** Every change one reading made, as it was written down. */
   changesOf(storyId: number, runId: number): { changes: Entry<TrackBody>[]; here: Entry<HereBody>[] } {
     const t = this.load(storyId);

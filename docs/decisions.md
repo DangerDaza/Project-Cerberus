@@ -6144,10 +6144,32 @@ there are many. The story itself, the line you write on and the lists of pages
 stay only words.
 
 **Se5. Ending a scene from the story.** 2026-12-26. "End the scene" stands
-under the line, beside Send, and not only on "Who is here". It is also offered
-when the story has gone to another place or six hours have passed in it, since
-plots, news and big changes wait for a scene to end. "Not yet" puts the offer
-away until the next place. The owner did not pick the six hours.
+under the line, beside Send, and not only on "Who is here". It was also offered
+when the story had gone to another place or six hours had passed in it.
+Changed by Se7.
+
+**Se7. The end of a scene is offered once a story day, and says what it did.**
+2026-12-27. The owner, of the offer: "this happens way way too often. and when
+I actually did it last time nothing really seemed to happen". It had asked on
+a walk down one street, because each new wording of a place was a new place.
+Plots move by days, so an end the same morning had nothing to move, and the
+app did not say so.
+
+- Offered when the story has come to another day, six hours or more after the
+  scene began. Going somewhere is no longer a reason. "Not yet" is kept with
+  the story, not the page, and holds until another day has come.
+- The offer never looks at whether anything is due, because that would give a
+  sealed plot away.
+- After a scene ends, and until the next reply, a few lines over the line you
+  write on say how much story time it took, who moved on to another phase,
+  what news is on its way and where its account is. All of it is read through
+  the open door. When nothing can be shown the words are the same whether or
+  not something sealed has moved.
+- The part of the world a story is in is now also read from the places its
+  scene came through. A street that is on no list, in a story's first scene,
+  used to be nowhere, and the talk of its own city never arrived.
+
+One story day and the six hours are my choice.
 
 **Se6. A search in Settings.** 2026-12-26. The owner asked to "go into
 settings and just search what you're looking for and it'll come up", and was

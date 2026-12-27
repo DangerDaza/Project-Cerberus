@@ -132,7 +132,7 @@ export const GUIDE: GuideGroup[] = [
         line: "A world is one file. Stories in it share its people and places.",
         body: [
           { p: "A *world* holds people, places, and everything that has happened. It is saved as one file on this PC. A *story* is set in a world and follows one person, the one you play. Several stories can be set in the same world, and what one of them shows can become news in another." },
-          { p: "A story is made of *scenes*. A scene ends when you say so, with *End the scene* under the line you write on, or on the page *Who is here*. It is offered when the story has gone somewhere else or many hours have passed. That is the moment the app catches up: a short account of the scene is written for memory, talk passes from one person to the next, and the wider world moves on." },
+          { p: "A story is made of *scenes*. A scene ends when you say so, with *End the scene* under the line you write on, or on the page *Who is here*. It is offered when the story has come to another day. That is the moment the app catches up: a short account of the scene is written for memory, talk passes from one person to the next, and the wider world moves on." },
           { h: "The worlds that come with Cerberus" },
           {
             list: [

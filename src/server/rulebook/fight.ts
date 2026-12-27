@@ -40,7 +40,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { attackWith } from "./attack.ts";
 import { bookEvents, bookPartFull, playViewFull, requireFull, rollDeathSave, sceneIds, standingIn } from "./full.ts";
-import { attacksATurn } from "../../shared/rulebook-classes.ts";
+import { actsTwice, attacksATurn, classStateOf } from "../../shared/rulebook-classes.ts";
 import { castingOf, effectDice, pickSlot } from "../../shared/rulebook-spells.ts";
 // cast.ts reads this file as well. Neither calls the other while it is being loaded.
 import { castSpell, castingView } from "./cast.ts";
@@ -126,6 +126,7 @@ function rollInitiative(world: WorldDb, storyId: number, input: FighterInput & {
     penalty: plan.penalty,
     total: thrown.total,
     surprised: input.surprised,
+    ...(actsTwice(classStateOf(sheet)) ? { twice: true as const } : {}),
     because: [...plan.because, ...thrown.notes],
   };
 }
@@ -162,7 +163,7 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
 /** The turn passes to the next in the order who can take one. */
 function passTurn(world: WorldDb, storyId: number, sceneId: number, state: FightState, note: string): void {
   const from = state.fighters.findIndex((f) => f.personId === state.turn);
-  const next = nextUp(state.fighters, from, state.round, noTurnIn(world, storyId));
+  const next = nextUp(state.fighters, from, state.round, noTurnIn(world, storyId), state.again);
   if (!next) throw new UserError("Nobody left in the fight can take a turn. End the fight.", 409);
   write(world, storyId, sceneId, { type: "turn", ...next, note }, next.turn);
 }
@@ -375,18 +376,18 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
         return;
       }
       if (state.turn !== leaver.personId) {
-        write(world, storyId, scene.id, { type: "leave", ...gone, turn: state.turn, round: state.round, fresh: false, next: "", skipped: [], over: false }, null);
+        write(world, storyId, scene.id, { type: "leave", ...gone, turn: state.turn, round: state.round, fresh: false, next: "", skipped: [], over: false, ...(state.again ? { again: true as const } : {}) }, null);
         return;
       }
       // It was their turn: it passes on as it would have at its end.
       const noTurn = noTurnIn(world, storyId);
-      const next = nextUp(state.fighters, at, state.round, (id) => (id === leaver.personId ? "gone" : noTurn(id)));
+      const next = nextUp(state.fighters, at, state.round, (id) => (id === leaver.personId ? "gone" : noTurn(id)), state.again);
       if (!next) {
         write(world, storyId, scene.id, { type: "leave", ...gone, turn: state.turn, round: state.round, fresh: false, next: "", skipped: [], over: true }, null);
         return;
       }
       const skipped = next.skipped.filter((s) => s.personId !== leaver.personId);
-      write(world, storyId, scene.id, { type: "leave", ...gone, turn: next.turn, round: next.round, fresh: next.fresh, next: next.who, skipped, over: false }, next.turn);
+      write(world, storyId, scene.id, { type: "leave", ...gone, turn: next.turn, round: next.round, fresh: next.fresh, next: next.who, skipped, over: false, ...(next.again ? { again: true as const } : {}) }, next.turn);
       return;
     }
     case "side": {
@@ -466,7 +467,9 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
     if (i < from || m.kind !== "dice") return;
     const roll = parseJson<DiceRoll>(m.data);
     const turn = state?.fighters.find((f) => f.personId === state!.turn);
-    if (roll?.fight?.type !== "start" && i > within && (roll?.talk || roll?.tell || turn?.side === "with")) last = i;
+    // A blow struck back in an enemy's turn is the player's doing too.
+    const back = roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with";
+    if (roll?.fight?.type !== "start" && i > within && (roll?.talk || roll?.tell || back || turn?.side === "with")) last = i;
     if (roll?.tell?.you) within = i + linesOfTell(world, storyId, m.id) - 1;
     if (roll?.fight) state = applyFight(state, roll.fight);
   });
