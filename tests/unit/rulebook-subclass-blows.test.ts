@@ -11,7 +11,7 @@ import { fightDo, fightNow } from "../../src/server/rulebook/fight.ts";
 import { standingIn } from "../../src/server/rulebook/full.ts";
 import { bookDice, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
 import { importSubclasses } from "../../src/server/rulebook/subclasses.ts";
-import { usesNow } from "../../src/server/rulebook/used.ts";
+import { usesNow, vitalsNow } from "../../src/server/rulebook/used.ts";
 import { useFeature } from "../../src/server/rulebook/uses.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 import { bellRinger } from "../helpers/subclass.ts";
@@ -56,7 +56,7 @@ describe("in a story", () => {
   const vitals = (hpMax: number, initiative: number, ac = 10) => ({ hpMax, ac, speed: 30, initiative, resist: [], immune: [], vulnerable: [], deathSaves: true });
   const blow = (name: string, sides: number) => ({ name, reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides, plus: 3, kind: "Slashing" }], rider: "" });
   const ringer = (level = 3, foe = 1): void => {
-    const casting = { ability: "wis", level, slots: [4, 2], pact: null, dc: null, attack: null, spells: [] };
+    const casting = { ability: "wis", level, slots: [4, 2], pact: null, dc: null, attack: null, spells: [{ name: "Sacred Flame", per: 0, asLevel: 0 }] };
     setSheet(t.world, sam(), { scores, proficiency: 2, vitals: vitals(40, 9, 12), attacks: [blow("Mace", 6)], casting, character: { cls: "class:cleric", level, species: null, background: null, choices: null, path: { id: "bell-ringer", picks: {} } } } as never);
     setSheet(t.world, sarah(), { vitals: vitals(30, 5, 12), attacks: [blow("Staff", 6)] } as never);
     setSheet(t.world, walter(), { vitals: vitals(200, foe), attacks: [blow("Fists", 4)] } as never);
@@ -191,5 +191,49 @@ describe("in a story", () => {
     expect(usesNow(t.world, 0, sam())!.resources.find((r) => r.id === "own-toll")!.back).toBe("long");
     ringer(6);
     expect(usesNow(t.world, 0, sam())!.resources.find((r) => r.id === "own-toll")!.back).toBe("short");
+  });
+
+  it("goes with something else used in the same turn, once for each time", async () => {
+    const storyId = await struck(sarah);
+    expect(() => use(storyId, "own-after-toll", { target: sarah() })).toThrow("goes with something else");
+    use(storyId, "own-clang", { target: sarah() });
+    use(storyId, "own-after-toll", { target: sarah() });
+    // A 4, twice over.
+    expect(standing(storyId, sarah()).temp).toBe(8);
+    expect(() => use(storyId, "own-after-toll", { target: sarah() })).toThrow("goes with something else");
+  });
+
+  it("ends what lasts only as long as another thing of its own, and drops what a later level replaces", async () => {
+    ringer(3);
+    const storyId = await brawl();
+    use(storyId, "own-low");
+    use(storyId, "own-peal");
+    use(storyId, "own-chime");
+    expect(vitalsNow(t.world, storyId, sam()).ac).toBe(13);
+    use(storyId, "own-peal-end");
+    expect(usesNow(t.world, storyId, sam())!.state.on).toEqual([]);
+    ringer(6);
+    expect(() => use(storyId, "own-low")).toThrow("not something their class");
+  });
+
+  it("changes the type of an attack's own damage, and hinders the next saving throw against a spell of theirs", async () => {
+    ringer();
+    const storyId = await brawl();
+    expect(hit(storyId, sam(), walter(), "Mace", ["own-ringing:Radiant"]).damage.map((d) => d.kind)).toEqual(["Radiant"]);
+    const saved = (): string => cast(storyId, { spell: "Sacred Flame" }).cast!.results[0]!.save!.mode;
+    expect(saved()).toBe("disadvantage");
+    next(storyId, 3);
+    expect(saved()).toBe("normal");
+  });
+
+  it("lets one cantrip take the place of an attack", async () => {
+    ringer();
+    const storyId = await brawl();
+    cast(storyId, { spell: "Sacred Flame" });
+    hit(storyId, sam(), walter(), "Mace");
+    expect(() => hit(storyId, sam(), walter(), "Mace")).toThrow("Attack action holds 2 attacks");
+    next(storyId, 3);
+    cast(storyId, { spell: "Sacred Flame" });
+    expect(() => cast(storyId, { spell: "Sacred Flame" })).toThrow();
   });
 });

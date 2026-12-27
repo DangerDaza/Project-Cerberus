@@ -248,7 +248,9 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
       ownWhy.push(`${opts.ordered.source}: ${diceShape(opts.ordered.dice)} more damage.`);
     }
   }
-  let rolled = thrown.hit ? rollDamage([...attack.damage, ...ownDice], thrown.crit, (sides) => dieOf(attacker.id, sides)) : [];
+  const turnsTo = thrown.hit ? riders.find((x) => x.x.as && x.kind)?.kind : undefined;
+  const plain = turnsTo ? attack.damage.map((d, i) => (i < ownDamage.length ? { ...d, kind: turnsTo } : d)) : attack.damage;
+  let rolled = thrown.hit ? rollDamage([...plain, ...ownDice], thrown.crit, (sides) => dieOf(attacker.id, sides)) : [];
   // What a feat does to the weapon's own dice, the first on the sheet's attack: Savage Attacker rolls them twice, once a turn, and
   // Great Weapon Fighting counts a 1 or a 2 as 3. A die that a class feature or a spell adds is not the weapon's.
   const feats = featsOf(sheet);

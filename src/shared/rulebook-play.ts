@@ -574,6 +574,7 @@ export function incapacitated(conditionNames: readonly string[]): boolean {
 /** What helps a roll besides the sheet and the conditions, each with why. */
 export interface RollLean {
   better: string[];
+  worse: string[];
   extra: { amount: number; why: string }[];
   /** A lower number on the die counts as this. */
   floor?: { at: number; name: string };
@@ -716,7 +717,8 @@ export function planCheck(
   }
   if (input.lean) {
     if (input.lean.better.length > 0) better = true;
-    because.push(...input.lean.better);
+    if (input.lean.worse.length > 0) worse = true;
+    because.push(...input.lean.better, ...input.lean.worse);
     for (const e of input.lean.extra) {
       extra += e.amount;
       because.push(e.why);

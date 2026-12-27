@@ -3032,3 +3032,20 @@ Held by `tests/unit/rulebook-subclass-rage.test.ts`, on a made-up subclass.
   (`short`).
 
 Held by `tests/unit/rulebook-subclass-blows.test.ts`, on a made-up subclass.
+
+## R66. What follows something else, and a cantrip among the attacks
+
+- **Only after something else** (`follows`): a use that is there once for each
+  time another one was used this turn, one of the subclass's own or one of the
+  class's. Nothing new is kept: both are counted from the turn's lines.
+- **Until a better one comes** (`below`), beside `from`.
+- **What dice come to, several times over** (`times`).
+- **A state that lasts as long as another of its own** (`with`), and not only
+  one the class begins.
+- **A tick that changes the attack's own damage type** (`as`).
+- **A cantrip in place of one attack** (`gives.cantrip`), once in each Attack
+  action. The spell is paid as an attack is.
+- **One more thing that lasts**: Disadvantage on the next saving throw against
+  a spell of whoever did it (`cursed`). It is gone after that saving throw.
+
+Held by `tests/unit/rulebook-subclass-blows.test.ts`, on a made-up subclass.

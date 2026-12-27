@@ -26,6 +26,8 @@ export const GIVEN_IDS = [
   "blessed",
   /** All attack rolls against them by whoever did it have Advantage. */
   "sworn",
+  /** Their next saving throw against a spell of whoever did it has Disadvantage. */
+  "cursed",
 ] as const;
 export type GivenId = (typeof GIVEN_IDS)[number];
 export type GivenCondition = (typeof GIVEN_CONDITIONS)[number];
@@ -63,7 +65,7 @@ export interface LastingLine {
   gives?: readonly Given[];
   fight?: { type: string; turn?: number; next?: string; over?: boolean };
   attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean };
-  cast?: { personId: number; results: readonly { targetId: number; attack?: unknown }[] };
+  cast?: { personId: number; results: readonly { targetId: number; attack?: unknown; save?: unknown }[] };
 }
 
 /** Everything given in a fight that still lasts, the oldest first. */
@@ -104,6 +106,7 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
         return true;
       });
     }
+    if (l.cast) on = on.filter((g) => !(g.what === "cursed" && g.by === l.cast!.personId && l.cast!.results.some((r) => r.targetId === g.personId && r.save)));
     // The same thing given again by the same person takes the place of the first.
     if (fighting) for (const g of l.gives ?? []) on = [...on.filter((x) => !(x.what === g.what && x.personId === g.personId && x.by === g.by)), { ...g, begun: false }];
   }
@@ -126,8 +129,11 @@ export function lastingLean(on: readonly Given[], by: number, target: number, ta
   return { better, worse };
 }
 
-/** What of it helps someone's saving throws, each with why. */
-export const lastingSaves = (on: readonly Given[], personId: number): { better: string[] } => ({ better: on.filter((g) => g.what === "blessed" && g.personId === personId).map((g) => `${g.source}: Advantage.`) });
+/** What of it helps or hinders someone's saving throws, each with why. `caster`: whose spell it is against, when it is one. */
+export const lastingSaves = (on: readonly Given[], personId: number, caster?: number): { better: string[]; worse: string[] } => ({
+  better: on.filter((g) => g.what === "blessed" && g.personId === personId).map((g) => `${g.source}: Advantage.`),
+  worse: on.filter((g) => g.what === "cursed" && g.personId === personId && g.by === caster).map((g) => `${g.source}: Disadvantage.`),
+});
 
 /** The conditions someone has from it. */
 export const lastingConditions = (on: readonly Given[], personId: number): GivenCondition[] => [
@@ -148,6 +154,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   "no-reaction": (g) => `${g.who} can take no Reaction`,
   bold: (g) => `${g.who} has Advantage on attacks`,
   blessed: (g) => `${g.who} has Advantage on saving throws`,
+  cursed: (g) => `${g.who}'s next saving throw against a spell of whoever did it has Disadvantage`,
   sworn: (g) => `whoever swore it has Advantage on attacks against ${g.who}`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {

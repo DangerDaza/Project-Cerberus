@@ -156,6 +156,8 @@ export const wildAgainst = (name: string): string => `Reckless Attack: attack ro
 export const SPARED = "own-spared";
 /** Before the id of something that was switched on this turn. */
 export const BEGUN = "own-begun-";
+/** Before the id of something of the class itself that was pressed this turn. */
+export const DID = "own-did-";
 export const RAGE_DAMAGE = "rage-damage";
 
 /** A line of the story, as far as this reads it. */
@@ -209,6 +211,7 @@ export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow
     // What of such a subclass was pressed: some of it is once a turn.
     const pressed = line?.use;
     if (fighting && pressed?.action?.startsWith("own-")) used.set(pressed.personId, [...(used.get(pressed.personId) ?? []), pressed.action]);
+    else if (fighting && pressed?.action) used.set(pressed.personId, [...(used.get(pressed.personId) ?? []), `${DID}${pressed.action}`]);
     if (fighting && pressed?.on) used.set(pressed.personId, [...(used.get(pressed.personId) ?? []), `${BEGUN}${pressed.on}`]);
     const a = line?.attack;
     if (!a || !fighting) continue;

@@ -5,7 +5,7 @@
 // in for something the book has: a count called "rage" in a file is "own-rage" here.
 
 import { AFTER_REROLL, rerollAsks, rerollOf, type ActionDef, type Ask, type ClassState, type Resource, type SaveAsk, type UseEffect, type UseInput, type UseNow, type UsePerson, type UsesView } from "./rulebook-classes.ts";
-import { BEGUN, SPARED } from "./rulebook-hits.ts";
+import { BEGUN, DID, SPARED } from "./rulebook-hits.ts";
 import type { Ability } from "./rulebook.ts";
 import { abilityModifier, SKILLS, type RollLean, type SkillId } from "./rulebook-play.ts";
 import type { DamagePart } from "./rulebook-attack.ts";
@@ -52,7 +52,7 @@ export function ownResources(s: Of): Resource[] {
 export function ownStates(s: Of | null | undefined): Record<string, { name: string; ends: SubState["ends"]; with?: string }> {
   const own = ownOf(s);
   if (!s || !own) return {};
-  const out: ReturnType<typeof ownStates> = Object.fromEntries(gather(s, (f) => f.states).map(({ x }) => [`${OWN}${x.id}`, { name: x.name, ends: x.ends, ...(x.with ? { with: x.with } : {}) }]));
+  const out: ReturnType<typeof ownStates> = Object.fromEntries(gather(s, (f) => f.states).map(({ x }) => [`${OWN}${x.id}`, { name: x.name, ends: x.ends, ...(x.with ? { with: stateId(own, x.with) } : {}) }]));
   for (const { x } of gather(s, (f) => f.checks)) if (x.initiative) out[`${READY}${x.id}`] = { name: `${x.name}, ready for the next fight`, ends: [] };
   if (spareOf(s)) out[SPARE] = { name: `${own.spare!.name} first`, ends: [] };
   return out;
@@ -85,6 +85,8 @@ export interface LeanAt {
   skill?: SkillId | "";
   /** The conditions a saving throw is to avoid or end, by key. */
   against?: readonly string[];
+  /** Whoever cast the spell it is against. */
+  by?: number;
   /** Against a spell, or to keep one they concentrate on. */
   spell?: boolean;
   holds?: boolean;
@@ -92,7 +94,7 @@ export interface LeanAt {
 
 /** What the subclass does for one roll, each with the name of its feature. */
 export function ownLeans(s: Of | null | undefined, on: readonly string[], at: LeanAt): RollLean {
-  const out: RollLean = { better: [], extra: [] };
+  const out: RollLean = { better: [], worse: [], extra: [] };
   if (!s || !ownOf(s)) return out;
   const n = numbersOf(s);
   for (const { x, feature } of gather(s, (f) => f.leans)) {
@@ -130,6 +132,9 @@ export function ownBeside(s: Of | null | undefined, on: readonly string[]): { be
   ];
 }
 
+/** Whether the subclass lets a cantrip take the place of one attack. */
+export const ownCantrip = (s: Of | null | undefined): boolean => !!s && !!ownOf(s) && ownFeatures(s).some((f) => f.gives?.cantrip);
+
 /** How many attacks the subclass gives with one Attack action, when it says. */
 export const ownAttacks = (s: Of | null | undefined): number => (s && ownOf(s) ? Math.max(1, ...ownFeatures(s).map((f) => numOf(f.gives?.attacks, numbersOf(s)))) : 1);
 
@@ -140,9 +145,10 @@ function spareOf(s: Of): { id: string; sides: number; name: string } | null {
 }
 
 /** Whether something is theirs now: chosen, begun, and not for a later level. */
-function there(s: Of, on: readonly string[], x: { pick?: string; on?: string; not?: readonly string[]; from?: number }): boolean {
+function there(s: Of, on: readonly string[], x: { pick?: string; on?: string; not?: readonly string[]; from?: number; below?: number }): boolean {
   const own = ownOf(s)!;
   if (x.from !== undefined && levelOf(s) < x.from) return false;
+  if (x.below !== undefined && levelOf(s) >= x.below) return false;
   if (x.on && !on.includes(stateId(own, x.on))) return false;
   if ((x.not ?? []).some((id) => on.includes(stateId(own, id)))) return false;
   if (x.pick) {
@@ -308,6 +314,11 @@ function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): str
   }
   if (x.mine && now.fight && !now.fight.mine) return "It is only for their own turn.";
   if (x.fresh && now.fight && !now.used?.includes(`${BEGUN}${stateId(own, x.on!)}`)) return "It goes with the turn that began it, and that is over.";
+  if (x.follows && now.fight) {
+    const first = own.features.some((f) => f.uses?.some((u) => u.id === x.follows)) ? `${OWN}${x.follows}` : `${DID}${x.follows}`;
+    const times = (id: string): number => (now.used ?? []).filter((u) => u === id).length;
+    if (times(first) <= times(`${OWN}${x.id}`)) return "It goes with something else they use in the same turn, and that has not been used.";
+  }
   if (x.after && now.fight && !now.casts?.some((c) => (!x.after!.slot || c.slot) && (!x.after!.schools || x.after!.schools.includes(c.school)) && (!x.after!.spells || x.after!.spells.some((n) => n.toLowerCase() === c.spell.toLowerCase())))) return "It follows a spell of theirs in the same turn, and none that will do has been cast.";
   if (x.once && now.used?.includes(`${OWN}${x.id}`)) return "It is once a turn, and this turn has had it.";
   if (x.starts && now.on.includes(stateId(own, x.starts))) return "It is on already.";
@@ -347,7 +358,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   // Dice that wait for an attack are thrown with its damage.
   const waits = x.orders === true || (x.gives ?? []).some((g) => g.dice);
   const dice = part && !waits ? Array.from({ length: part.count }, () => roll(part.sides)) : [];
-  const total = part && !waits ? Math.max(0, sum(dice) + part.plus) : 0;
+  const total = part && !waits ? Math.max(0, sum(dice) + part.plus) * (x.roll!.times ?? 1) : 0;
   const kind = x.kinds ? (x.kinds.find((k) => k === input.choice) ?? x.kinds[0]!) : "";
   const effects: UseEffect[] = [];
   const saves: SaveAsk[] = [];
@@ -409,7 +420,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
     ...(orders ? { orders } : {}),
     effects,
     saves,
-    notes: again ? [AFTER_REROLL] : x.tells ? targets.map(defenceWords) : dice.length > 0 ? [`${x.name}: ${shape(part!)}, ${dice.join(" + ")}${part!.plus ? ` ${part!.plus < 0 ? "\u2212" : "+"} ${Math.abs(part!.plus)}` : ""} = ${total}.`] : [],
+    notes: again ? [AFTER_REROLL] : x.tells ? targets.map(defenceWords) : dice.length > 0 ? [`${x.name}: ${shape(part!)}, ${dice.join(" + ")}${part!.plus ? ` ${part!.plus < 0 ? "\u2212" : "+"} ${Math.abs(part!.plus)}` : ""}${x.roll!.times ? `, ${x.roll!.times} times over` : ""} = ${total}.`] : [],
   };
 }
 

@@ -55,7 +55,7 @@ import { spellNamed, spellText } from "./library.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, type ClassState, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES } from "../../shared/rulebook-picks.ts";
-import { againCost, isLong, missing, spellCost } from "../../shared/rulebook-turn.ts";
+import { againCost, isLong, missing, cantripCost, spellCost } from "../../shared/rulebook-turn.ts";
 import { charge, leanNow, stanceNow } from "./stance.ts";
 import { pressedBy } from "./attack.ts";
 import { hitsOf } from "./hits.ts";
@@ -269,6 +269,9 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   beginRoll("cast", raw);
   const paid = charge(world, storyId, caster, ({ left, mine }) => {
     if (how === "ritual" || (how !== "again" && isLong(entry.castingTime))) return { problem: `${entry.name} takes ${how === "ritual" ? "ten minutes longer as a Ritual" : entry.castingTime} to cast, and a turn is six seconds. End the fight first.` };
+    // A cantrip can be one of the attacks, for a subclass of the world's own that says so.
+    const swap = how === "cantrip" && !left.quick && mine ? cantripCost(left, sheet, entry.castingTime, reckless.casts(caster.id).some((c) => spellNamed(c.spell)?.level === 0)) : null;
+    if (swap) return swap;
     const costs = how === "again" ? againCost(spellText(entry)) : spellCost(left, entry.castingTime, how === "slot" || how === "pact");
     const problem = missing(left, mine, costs);
     return problem ? { problem } : { costs, ...(left.quick && how !== "again" ? { gives: { quick: false } } : {}) };
@@ -434,7 +437,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         raging: isOn(world, storyId, target.id, "rage"),
         ability: effect.save,
         skill: "",
-        lean: rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true }),
+        lean: rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true, by: caster.id }),
         advantage: r.advantage === true,
         disadvantage: r.disadvantage === true,
         needsSight: false,

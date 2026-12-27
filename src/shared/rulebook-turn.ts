@@ -10,7 +10,7 @@ import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import { masteryOf, weaponOf } from "./rulebook-mastery.ts";
 import { holds, mostWith, readMultiattack } from "./rulebook-multiattack.ts";
-import { ownAttacks } from "./rulebook-subplay.ts";
+import { ownAttacks, ownCantrip } from "./rulebook-subplay.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
 import type { Sheet } from "./rulebook-play.ts";
 
@@ -250,6 +250,12 @@ export const isLong = (castingTime: string): boolean => /\b(?:minutes?|hours?)\b
 export function spellCost(left: TurnLeft, castingTime: string, slot: boolean): Cost[] {
   const base: Cost = /^bonus action/i.test(castingTime) || (left.quick && /^action/i.test(castingTime)) ? "bonus" : /^reaction/i.test(castingTime) ? "reaction" : "magic";
   return slot ? [base, "slot"] : [base];
+}
+
+/** A cantrip in place of one attack of the Attack action, for whoever can, once in each: or nothing, and it costs what a spell does. */
+export function cantripCost(left: TurnLeft, sheet: Sheet, castingTime: string, had: boolean): Omit<Spends, "personId"> | null {
+  if (had || !/^action/i.test(castingTime) || !ownCantrip(classStateOf(sheet)) || (left.attacks === 0 && left.actions === 0)) return null;
+  return { costs: ["attack"], ...(left.attacks > 0 ? {} : { attacks: attacksWith(sheet, { name: "" }) }) };
 }
 
 /** What rolling a spell again on a later turn costs, from the spell's own words. Nothing when they name no action. */
