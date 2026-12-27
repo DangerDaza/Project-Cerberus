@@ -15,13 +15,13 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { sheetOf } from "./light.ts";
 import { usesNow } from "./used.ts";
 
-/** The gift someone can put behind a hit now, or null: not a Goliath, another gift, or none left before a Long Rest. */
+/** The gift someone can put behind a hit now, or null: not a Goliath, another gift, none left before a Long Rest, or in a Beast's form. */
 export function giftReady(world: WorldDb, storyId: number, personId: number): GiantGift | null {
   const { kin, born } = bornOf(sheetOf(world, personId));
   const id = kin === "goliath" ? HIT_GIFTS.find((g) => g === born?.gift) : undefined;
   const now = id ? usesNow(world, storyId, personId) : null;
   const max = now?.resources.find((r) => r.id === GIANT)?.max ?? 0;
-  return id && now && (now.state.spent[GIANT] ?? 0) < max ? id : null;
+  return id && now && !now.state.on.includes("wild-shape") && (now.state.spent[GIANT] ?? 0) < max ? id : null;
 }
 
 /** The damage a gift adds. A Critical Hit rolls its dice twice, as it does every other die of the attack. */

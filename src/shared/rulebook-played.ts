@@ -76,5 +76,17 @@ export function playedSheet(kept: Sheet, full: boolean): Sheet {
   return out;
 }
 
-/** elf, Trance: "You don't need to sleep, and magic can't put you to sleep." */
-export const sleepless = (sheet: Pick<Sheet, "character">): boolean => bornOf(sheet).kin === "elf";
+/** elf, Trance: "You don't need to sleep, and magic can't put you to sleep." Not in a Beast's form, which keeps no trait of a species. */
+export const sleepless = (sheet: Pick<Sheet, "character" | "shape">): boolean => !sheet.shape && bornOf(sheet).kin === "elf";
+
+/**
+ * What of a spell on a sheet as it is played comes of the species alone, for a
+ * Druid who casts in a Beast's form: `only`, the whole of it, or the castings
+ * it gives without a spell slot. A Human's come of a feat, which the form keeps.
+ */
+export function spellOfSpecies(sheet: Sheet, spell: SheetSpell): { only: boolean; free: number } {
+  const { kin, born } = bornOf(sheet);
+  if (!kin || kin === "human") return { only: false, free: 0 };
+  const given = bornSpells(kin, born, sheet.character?.level ?? 0, sheet.proficiency).find((g) => g.name.toLowerCase() === spell.name.toLowerCase());
+  return { only: spell.born === true, free: given?.free ?? 0 };
+}

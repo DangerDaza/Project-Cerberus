@@ -1039,7 +1039,7 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
       if (e.off) on = on.filter((id) => id !== e.off);
       if (e.on && !on.includes(e.on)) {
         const group = own[e.on]?.group;
-        on = [...on.filter((id) => group === undefined || own[id]?.group !== group), e.on];
+        on = [...on.filter((id) => (group === undefined || own[id]?.group !== group) && !(e.on === "wild-shape" && SPECIES_STATES.includes(id))), e.on];
         for (const r of resources) if (r.back === "state" && r.with === e.on) spent[r.id] = 0;
       }
       together();
@@ -1106,7 +1106,7 @@ export interface UseNow {
   /** The damage of the last thing that hurt them, when nothing has happened to their Hit Points since. */
   lastHit: number;
   /** That blow, when it is still the last thing that happened to them and the story has not moved on: who dealt it, and what it was taken for. */
-  blow?: { by: number | null; byName: string; how?: "melee" | "ranged"; taken?: number; kind?: string };
+  blow?: { by: number | null; byName: string; how?: "melee" | "ranged"; taken?: number; kind?: string; /** An attack of a fight, and something has followed it: a Goliath's gift is too late for it. */ past?: true };
   /** The free die a subclass of their world gives once a turn has been had. */
   spared?: boolean;
   /** What of a subclass of the world's own they used since this turn began. */
@@ -2820,11 +2820,13 @@ const ACTIONS: readonly ActionDef[] = [
     has: gift("stone"),
     cost: { id: GIANT, by: 1 },
     says: (s) => `A Reaction to the damage they just took: 1d12 ${signed(mod(s, "con"))} of it does not reach them. If it had brought them down, it may leave them standing.`,
-    blocked: (_s, now) => (now.blow && now.lastHit > 0 ? "" : "It answers damage at once, and nothing has just hurt them."),
+    blocked: (_s, now) => (now.answering || (now.blow && !now.blow.past && now.lastHit > 0) ? "" : "It answers damage at once, and nothing has just hurt them."),
     down: true,
     run: ({ s, now, roll }) => {
       const d = roll(12);
       const plus = mod(s, "con");
+      // The hit has not landed yet: what comes off it comes off the attack as it is made again.
+      if (now.answering) return { dice: [d], sides: 12, plus, total: d + plus, answer: { less: Math.max(0, d + plus) }, line: `${now.who} takes the blow like stone.`, notes: [diceWords([d], 12, plus), "That much comes off the attack's damage."] };
       const off = Math.min(now.lastHit, Math.max(0, d + plus));
       return {
         dice: [d],
@@ -2845,7 +2847,7 @@ const ACTIONS: readonly ActionDef[] = [
     cost: { id: GIANT, by: 1 },
     says: () => "A Reaction to damage from someone within 60 feet: 1d8 Thunder damage to whoever did it.",
     asks: (_s, now) => (now.blow && now.blow.by === null ? [{ kind: "target", label: "Who hurt them", self: false, others: true }] : []),
-    blocked: (_s, now) => (!now.blow || now.lastHit <= 0 ? "It answers damage at once, and nothing has just hurt them." : now.blow.by === now.personId ? "They hurt themself." : ""),
+    blocked: (_s, now) => (!now.blow || now.blow.past || now.lastHit <= 0 ? "It answers damage at once, and nothing has just hurt them." : now.blow.by === now.personId ? "They hurt themself." : ""),
     run: ({ now, input, roll }) => {
       const p = personOf(now, now.blow?.by ?? input.target);
       if (!p || p.personId === now.personId || p.dead) return { problem: "Say who hurt them: someone else in the scene, and alive." };
@@ -3014,6 +3016,18 @@ const costWords = (resources: readonly Resource[], cost: { id: string; by: numbe
   return r.unit !== "use" ? `${cost.by} of their ${r.name}` : `${cost.by === 1 ? "1 use" : `${cost.by} uses`} of ${r.name}`;
 };
 
+/** The features here that a species gives, and no class. */
+const OF_SPECIES: ReadonlySet<string> = new Set(["Giant Ancestry", "Large Form", "Breath Weapon", "Draconic Flight", "Gnomish Lineage", "Adrenaline Rush", "Stonecunning"]);
+/** What a species switches on. Neither outlasts the shape it belongs to. */
+export const SPECIES_STATES: readonly string[] = ["large-form", "draconic-flight"];
+
+/**
+ * classes/druid/druid-class-features/level-2-wild-shape: "Your game statistics are replaced by the Beast's stat block,
+ * but you retain your creature type; Hit Points; Hit Point Dice; Intelligence, Wisdom, and Charisma scores; class
+ * features; languages; and feats." The traits of a species are not among them.
+ */
+export const NOT_IN_FORM = "They are in a Beast's form, which keeps nothing of what their species gives.";
+
 /** Everything a character can use now, with why not where they cannot. */
 export function actionsOf(s: ClassState, now: UseNow): ActionView[] {
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
@@ -3021,7 +3035,7 @@ export function actionsOf(s: ClassState, now: UseNow): ActionView[] {
   return [...ACTIONS.filter((a) => a.has(s, L)), ...ownActions(s, now)].map((a) => {
     const short = a.cost && (now.left[a.cost.id] ?? 0) < a.cost.by;
     const r = a.cost ? resources.find((x) => x.id === a.cost?.id) : undefined;
-    const why = short && r ? `${r.unit !== "use" ? `Not enough ${r.name}` : `No use of ${r.name}`} left. ${BACK_WORDS[r.back]}` : (a.blocked?.(s, now, L) ?? "");
+    const why = OF_SPECIES.has(a.feature) && now.on.includes("wild-shape") ? NOT_IN_FORM : short && r ? `${r.unit !== "use" ? `Not enough ${r.name}` : `No use of ${r.name}`} left. ${BACK_WORDS[r.back]}` : (a.blocked?.(s, now, L) ?? "");
     return { id: a.id, name: a.name, feature: a.feature, says: a.says(s, L), costs: costWords(resources, a.cost), asks: a.asks?.(s, now, L) ?? [], why };
   });
 }
