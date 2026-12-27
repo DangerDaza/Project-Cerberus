@@ -80,7 +80,8 @@ test("a Paladin's player ticks who stands in the aura, and the app adds it to th
   await expect(bookLines(page).last()).toContainText("Sarah stands within 10 feet of Sam Calloway, in their Aura of Protection.");
   await expect(bookLines(page).last()).toContainText("They add + 3 to every saving throw the app rolls for them, a Death Saving Throw among them");
 
-  // Where the Features say how things stand, it says who stands in it.
+  // Where the Features say how things stand, it says who stands in it. The screen is gone once something is used, so it is opened again.
+  await page.getByRole("button", { name: "Features", exact: true }).click();
   await expect(uses(page).locator("[data-use-on]").first()).toContainText("Aura of Protection (Sarah stands in it)");
 
   // The same saving throw now has the aura's 3: 15 against 14, and the line says where it came from.
@@ -140,10 +141,13 @@ test("on a phone the aura's ticks are pressed with a thumb, and nothing runs off
   await name.tap();
   await expect(uses(page).locator("[data-use-says]")).toContainText("tick the allies who stand within 30 feet of them");
   const tick = ticks(page).locator("label", { hasText: "Sarah" });
-  await tick.scrollIntoViewIfNeeded();
+  // Brought to the middle of the screen, clear of the foot that holds the Use button.
+  await tick.evaluate((el) => el.scrollIntoView({ block: "center" }));
   expect((await tick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await tick.tap();
+  // The button's name is long: it stands under the words beside it, and the foot of the screen stays a foot.
+  expect((await uses(page).locator(".roll-now").boundingBox())!.height).toBeLessThan(230);
   await uses(page).locator("[data-use-go]").tap();
   await expect(bookLines(page).last()).toContainText("Sarah stands within 30 feet of Sam Calloway, in their Aura of Protection.");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
