@@ -2372,6 +2372,67 @@ What people carry, fights with company, and ending a scene (R45, R46):
     ticked before the fight began has nothing of the aura while they
     fight against the Paladin. The dead are not ticked, and whoever
     leaves the scene is out of the aura without a word.
+519. A Brutal Strike's effects are ticks of their own beside the attack,
+    under the Brutal Strike's tick, and count only with it: "you can cause
+    one Brutal Strike effect of your choice". "can": a Brutal Strike with
+    no effect ticked is its damage and nothing more. Ticked over what
+    their level lets go with one blow (one, or "two different Brutal
+    Strike effects" from level 17), the first in the book's order go and
+    the others are left out with a line, and the blow is still made. This
+    takes the place of what R43 left to the player.
+520. On a miss nothing of it happens, and nothing is done to somebody the
+    blow took from their feet. Outside a fight the line tells what the
+    effect did and nothing is kept, as with everything a blow leaves:
+    there are no turns for it to end with.
+521. Forceful Blow: "The target is pushed 15 feet straight away from
+    you." The app keeps no map, so pushed means beside nobody: not the
+    Barbarian, nor anyone else they stood beside, and a grip on them
+    ends. The book names no size for it, so there is none.
+522. "You can then move up to half your Speed straight toward the target
+    without provoking Opportunity Attacks." "can": a tick of its own,
+    "Follow the Forceful Blow". After a blow made hand to hand, with half
+    their Speed of 15 feet or more, they stand beside the target again
+    and beside nobody else, and nobody they left gets an Opportunity
+    Attack. With less, or after a thrown weapon (the app does not know
+    how far apart they stood), they are on their way and beside nobody.
+    With a Speed of 0 nobody follows. The move takes nothing from what
+    the turn has left to move with.
+523. Hamstring Blow: "A target can be affected by only one Hamstring Blow
+    at a time—the most recent one." A new one takes the place of an
+    older one on the same target whoever dealt it, and ends with the turn
+    of whoever dealt the newer. Anything else that slows them adds up
+    with it.
+524. Staggering Blow: "The target has Disadvantage on the next saving
+    throw it makes, and it can't make Opportunity Attacks until the start
+    of your next turn." The app reads the turn's end as belonging to the
+    Opportunity Attacks alone, as the Sundering Blow beside it puts its
+    own time first ("Before the start of your next turn, ..."): the
+    Disadvantage waits for the next saving throw for as long as the fight
+    lasts.
+525. The next saving throw is the next one of any kind the app rolls for
+    them: one asked for under Roll, a spell's, a feature's, a Topple's,
+    the one to hold on to a spell, one made again as a turn ends. One
+    that fails without a roll uses it up as well. A check is none, and a
+    Death Saving Throw is rolled as before and leaves it waiting.
+526. A saving throw the blow itself brings is that next one: the hit and
+    its effect come together, and "If two or more things happen at the
+    same time on a turn, the person at the game table—player or
+    GM—whose turn it is decides the order in which those things
+    happen." It is the Barbarian's turn and the Barbarian's effect, so
+    the app puts the effect first. Where the blow brings more than one,
+    the first the app rolls has it: a Topple's, then a subclass's own,
+    then the one to hold on to a spell.
+527. Sundering Blow: "the next attack roll made by another creature
+    against the target gains a +5 bonus to the roll." A spell's attack
+    roll is one. The Barbarian's own attack is not, and leaves it
+    waiting. "An attack roll can gain only one Sundering Blow bonus":
+    with two Barbarians' blows on one target the roll gains 5, and both
+    are used up by it.
+528. Instinctive Pounce: "As part of the Bonus Action you take to enter
+    your Rage, you can move up to half your Speed." In a fight the app
+    adds half their Speed to what the turn has left to move with, as it
+    does for a Fighter's Tactical Shift. It is an ordinary move: leaving
+    someone's reach with it brings their Opportunity Attack.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -3385,7 +3446,8 @@ Sorcerer's Summon Dragon. From level 10 a Bard is offered the Cleric's,
 Druid's and Wizard's spells beside their own.
 
 **Still the player's.** What turns on where people stand, on whose turn it
-is, or on a judgment of the story, as before: a Brutal Strike's and a
+is, or on a judgment of the story, as before: a Brutal Strike's (the app
+carries them out since R96) and a
 Cunning Strike's own effects after the roll, the auras of a Paladin (their
 bonus to saving throws is typed into the roll's box), a Monk's and a
 Rogue's movement, Extra Attack's further attacks (press Attack again),
@@ -6289,3 +6351,107 @@ player's.
 
 Tests: `tests/unit/rulebook-aura.test.ts` (30),
 `tests/e2e/13-rulebook-aura.spec.ts` (3).
+
+## R96. A Barbarian's Brutal Strike effects, and Instinctive Pounce
+
+Four class notes of the Barbarian still ended in something for the player
+to say. Brutal Strike: "Its effect, a Forceful Blow or a Hamstring Blow,
+is yours to say." Improved Brutal Strike: "Which one happens is yours to
+say." and "Which two is yours to say." Instinctive Pounce: "Say it in
+what you write." The owner: "we start with the rules as rigid as possible
+then make them lose not the other way around". Picks 519 to 528. Full
+worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Brutal Strike, level 9: "If the chosen attack roll hits, the target
+  takes an extra 1d10 damage of the same type dealt by the weapon or
+  Unarmed Strike, and you can cause one Brutal Strike effect of your
+  choice."
+- "***Forceful Blow.*** The target is pushed 15 feet straight away from
+  you. You can then move up to half your Speed straight toward the target
+  without provoking Opportunity Attacks."
+- "***Hamstring Blow.*** The target’s Speed is reduced by 15 feet until
+  the start of your next turn. A target can be affected by only one
+  Hamstring Blow at a time—the most recent one."
+- Improved Brutal Strike, level 13: "***Staggering Blow.*** The target
+  has Disadvantage on the next saving throw it makes, and it can’t make
+  Opportunity Attacks until the start of your next turn."
+- "***Sundering Blow.*** Before the start of your next turn, the next
+  attack roll made by another creature against the target gains a +5
+  bonus to the roll. An attack roll can gain only one Sundering Blow
+  bonus."
+- Level 17: "you can use two different Brutal Strike effects whenever you
+  use your Brutal Strike feature."
+- Instinctive Pounce, level 7: "As part of the Bonus Action you take to
+  enter your Rage, you can move up to half your Speed."
+
+**The ticks** (`BRUTAL_EFFECTS` and `brutalAsk` in
+`src/shared/rulebook-brutal.ts`; `strikeTicks` and `strikeOf` in
+`src/shared/rulebook-strikes.ts`; `heldTicks` in
+`src/shared/rulebook-hits.ts`). Under "Brutal Strike" the attack now
+lists "Forceful Blow", "Follow the Forceful Blow" and "Hamstring Blow",
+and from level 13 "Staggering Blow" and "Sundering Blow". They count only
+with the Brutal Strike: ticked without it, or with one the rules left out
+(no Reckless Attack, a second one in the turn), they are dropped with it.
+The reason beside the damage reads "Brutal Strike: 1d10 more, with a
+Forceful Blow."; one effect too many reads "Hamstring Blow was left out:
+one effect goes with a Brutal Strike." An effect ticked with no Brutal
+Strike reads "A Brutal Strike's effect was left out: it goes with a
+Brutal Strike, and that was not ticked." The ticks that counted are kept
+with the attack, as every tick is.
+
+**What each comes to** (`brutalDone`, called by
+`src/server/rulebook/attack.ts` once the damage is dealt and the target
+still stands). A Forceful Blow puts the target on the line's `away`, the
+field a push by a subclass already uses, and whoever follows on it too,
+beside the target. The sentence for each effect is put with what the
+blow laid on its target (`lays` on the attack), so the fight's screen and
+the story's line both tell it. A Hamstring Blow, a Staggering Blow and a
+Sundering Blow are things given on the line's `gives`, read back by
+`src/shared/rulebook-lasting.ts`:
+
+- Hamstring Blow: Speed, −15, until the Barbarian's next turn begins,
+  with a new flag `single`, by which a newer one takes the place of an
+  older one whoever dealt it. Speed already goes by what is given, on the
+  server and on the fight's screen.
+- Staggering Blow: a new thing given, `staggered`, while the fight lasts,
+  and `addled` (no Opportunity Attack, which an Open Hand Monk's Addle
+  already gives) until the Barbarian's next turn begins.
+- Sundering Blow: a new thing given, `sundered`, with the amount 5, until
+  the Barbarian's next turn begins.
+
+**The next saving throw** (`lastingSaves`, `savedIn`). `rollLean` in
+`src/server/rulebook/lean.ts`, which every saving throw the app rolls
+goes through, already asks `lastingSaves`: a `staggered` there is
+"Staggering Blow: Disadvantage on their next saving throw." `savedIn`
+names everyone who made a saving throw in a line, in each of the six ways
+a line keeps one, and such a line uses the `staggered` up. A saving throw
+the blow itself brings has the Disadvantage at once and nothing is kept
+for later: the Topple's, a subclass's own, and the one to hold on to a
+spell (`holdCheck` in `src/server/rulebook/hold.ts` takes the reason as a
+new argument). The line then reads "Staggering Blow: Sarah makes no
+Opportunity Attack until Sam Calloway's next turn."
+
+**The next attack roll** (`lastingPlus`). An attack with a weapon
+(`attack.ts`) and a spell's attack roll (`cast.ts`) ask it beside Bless
+and Bane: the roll gains 5 and says "Sundering Blow: +5 on the next
+attack roll against Sarah." Any attack roll at the target by somebody
+other than the Barbarian uses it up, hit or miss. A spell with several
+attack rolls at one target has it on the first.
+
+**Instinctive Pounce** (`useGives` in `src/shared/rulebook-turn.ts`).
+Entering a Rage at level 7 or more gives the turn half their Speed, the
+way Second Wind does for a Fighter of level 5, and the Rage's note says
+so.
+
+**The notes.** Instinctive Pounce is "turn"; Brutal Strike and both
+Improved Brutal Strikes are "roll". None of the four is "yours" any more.
+
+**Not done.** A Death Saving Throw neither has nor uses up a Staggering
+Blow's Disadvantage. The Roll screen's line of what a saving throw will
+add, shown before it is rolled, does not know of it; the roll and its
+reasons do. A push does not know of walls or edges: there is no map.
+
+Tests: `tests/unit/rulebook-brutal.test.ts` (21),
+`tests/e2e/13-rulebook-brutal.spec.ts` (3).

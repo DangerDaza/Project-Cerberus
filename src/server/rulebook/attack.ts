@@ -29,7 +29,7 @@ import {
 import { applyEvent, damageAgainst, eventLine, standingOf, vitalsOf, type BookEvent, type Stood, type Standing } from "../../shared/rulebook-full.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
-import type { Sheet } from "../../shared/rulebook-play.ts";
+import type { RollLean, Sheet } from "../../shared/rulebook-play.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookEvents, fateOf, hitDiceSpentIn, requireFull, sceneIds } from "./full.ts";
@@ -62,7 +62,9 @@ import { strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
-import type { Given } from "../../shared/rulebook-lasting.ts";
+import { lastingPlus, type Given } from "../../shared/rulebook-lasting.ts";
+import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
+import { slowedBy } from "../../shared/rulebook-tell.ts";
 import { OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
 import { useFeature } from "./uses.ts";
@@ -378,6 +380,13 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const d4 = d4sNow(world, storyId, attacker.id, (sides) => dieOf(attacker.id, sides));
   plan.bonus += d4.plus;
   plan.because.push(...d4.because);
+  // classes/barbarian/barbarian-class-features/level-13-improved-brutal-strike, Sundering Blow, left on whoever is
+  // attacked: "the next attack roll made by another creature against the target gains a +5 bonus to the roll".
+  const sundered = lastingPlus(lastingHere, attacker.id, target.id, target.name);
+  if (sundered) {
+    plan.bonus += sundered.amount;
+    plan.because.push(sundered.why);
+  }
   // A Bard's Cutting Words: "subtract the number rolled from the creature's roll".
   const answer = opts.again?.answer;
   if (answer?.off) {
@@ -479,6 +488,14 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     }
     rolled = [kept.rolled, ...rolled.slice(1)];
   }
+  // A Staggering Blow's Disadvantage is on the first saving throw the blow itself brings, once the blow has landed
+  // on somebody who still stands: its Topple's, a subclass's, or the one to hold on to a spell (docs/rulebook.md R96).
+  let staggerWaits = false;
+  const withStagger = (lean: RollLean): RollLean => {
+    if (!staggerWaits) return lean;
+    staggerWaits = false;
+    return { ...lean, worse: [...lean.worse, STAGGERED_WHY] };
+  };
   // A saving throw that decides whether the whole blow is doubled comes before what it does is reckoned.
   const early = new Map<string, Saved>();
   for (const x of thrown.hit ? riders : []) {
@@ -491,7 +508,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   }
   // The ticks that counted, kept with the line: what is once a turn is read back from them.
   const offered = strikeTicks(theirs?.cls ?? null, theirs?.state.on ?? [], how, strikeScene).map((t) => t.id as string);
-  const counted = [...new Set(ticked.map((t) => t.split(":")[0] ?? "").filter((t) => offered.includes(t)))].filter((t) => thrown.hit || t === RECKLESS || t === "brutal-strike" || t === "true-strike");
+  const counted = [...new Set(ticked.map((t) => t.split(":")[0] ?? "").filter((t) => offered.includes(t)))]
+    .filter((t) => thrown.hit || t === RECKLESS || t === "brutal-strike" || t === "true-strike")
+    // Of a Brutal Strike's effects, the ones that go with it: one, or two from level 17.
+    .filter((t) => !isBrutalTick(t) || (t === FOLLOW ? strike.brutal?.follow === true : strike.brutal?.effects.includes(t as BrutalId) === true));
   counted.push(...riders.map((x) => x.id));
   // A stat block's own words that the app sees to: "it has the Grappled condition (escape DC 13)", "it has the Prone condition".
   const laid = thrown.hit && turn ? riderDone(riderOpen(attack.rider)) : null;
@@ -602,6 +622,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
 
   const dealtAny = event?.type === "damage" && event.taken > 0;
   const stands = (stood?.after ?? before).state === "up";
+  // classes/barbarian/barbarian-class-features/level-9-brutal-strike: "and you can cause one Brutal Strike effect of
+  // your choice". Nothing of it is done to somebody the blow took from their feet.
+  const brutal = thrown.hit && stands ? strike.brutal : undefined;
+  staggerWaits = brutal?.effects.includes(STAGGERING) === true;
   const did = mastery ? masteryDone(mastery, { hit: thrown.hit, how, dealt: dealtAny, stands, grazed: grazed.length > 0 }) : undefined;
   if (did) made.mastery = did;
 
@@ -621,7 +645,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
         raging: usesNow(world, storyId, target!.id)?.state.on.includes("rage") ?? false,
         ability: "con",
         skill: "",
-        lean: rollLean(world, storyId, target!.id, { kind: "save", ability: "con", against: ["prone"] }),
+        lean: withStagger(rollLean(world, storyId, target!.id, { kind: "save", ability: "con", against: ["prone"] })),
         advantage: false,
         disadvantage: false,
         needsSight: false,
@@ -718,7 +742,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       against,
       ability: x.x.save.ability,
       skill: "",
-      lean: rollLean(world, storyId, target!.id, { kind: "save", ability: x.x.save.ability, against }),
+      lean: withStagger(rollLean(world, storyId, target!.id, { kind: "save", ability: x.x.save.ability, against })),
       advantage: false,
       disadvantage: false,
       needsSight: false,
@@ -738,8 +762,26 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const ownSays = done.map((d) => d.says).filter((x) => x !== "").join(" ");
 
   // Hurt while concentrating on a spell: a saving throw to keep it, in the same line.
-  const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after) : undefined;
-  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${drankSays ? ` ${drankSays}` : ""}${made.step ? ` ${made.step}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after, undefined, staggerWaits ? [STAGGERED_WHY] : []) : undefined;
+  if (held && held.dice.length > 0) staggerWaits = false;
+  // What the Brutal Strike's effects come to: who was pushed and who followed, and what lasts on whoever was hit.
+  const brutalDid = brutal
+    ? brutalDone(brutal.effects, attacker, target, {
+        fighting: turn !== null,
+        melee: how === "melee",
+        speed: Math.max(0, vitalsNow(world, storyId, attacker.id).speed - slowedBy(stance, attacker.id)),
+        follow: brutal.follow,
+        staggered: brutal.effects.includes(STAGGERING) && !staggerWaits,
+      })
+    : undefined;
+  if (brutalDid) {
+    gives.push(...brutalDid.gives);
+    away.push(...brutalDid.away);
+  }
+  const brutalSays = brutalDid?.says.join(" ") ?? "";
+  // Told with what the blow laid on whoever it hit, so every screen that shows the one shows the other.
+  if (brutalSays) made.lays = made.lays ? `${made.lays} ${brutalSays}` : brutalSays;
+  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${brutalSays ? ` ${brutalSays}` : ""}${drankSays ? ` ${drankSays}` : ""}${made.step ? ` ${made.step}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,

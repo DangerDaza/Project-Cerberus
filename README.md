@@ -1897,7 +1897,15 @@ Paladin's aura reaches their allies: under Features the player ticks who
 stands in it, and from then on the app adds the Paladin's Charisma
 modifier to every saving throw it rolls for them, a Death Saving Throw
 among them, and their fear (and a charm, with the Oath of Devotion) does
-not count while they stand there. A feature
+not count while they stand there. A Barbarian's Brutal Strike has its
+effects as ticks beside the attack, and the app carries out the one that
+is ticked: a Forceful Blow pushes the target away from everyone (and one
+more tick has the Barbarian follow, with no Opportunity Attack), a
+Hamstring Blow takes 15 feet off their Speed, a Staggering Blow has their
+next saving throw rolled with Disadvantage and keeps their Opportunity
+Attacks off, and a Sundering Blow adds 5 to the next attack roll somebody
+else makes against them. From level 7, entering a Rage adds half their
+Speed to how far they can move that turn. A feature
 that a
 fight's turn plays (Extra Attack, Action Surge, the Unarmed Strike of
 Martial Arts, Fast Hands) is marked "In a fight's turn" on the sheet. A

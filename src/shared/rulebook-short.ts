@@ -42,6 +42,8 @@ export function givenShort(g: Given): string {
     "no-reaction": "no Reaction",
     marked: "open to the next attack",
     addled: "no Opportunity Attack",
+    staggered: "next saving throw worse",
+    sundered: "next attack against them +5",
     blessed: "blessed, +1d4",
     baned: "baned, -1d4",
     lit: "outlined, easier to hit",

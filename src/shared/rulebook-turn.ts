@@ -349,6 +349,9 @@ export function useGives(action: string, level: number, what: string, steady = f
   if (action === "flurry-of-blows") return { gives: { strikes: level >= 10 ? 3 : 2 } };
   // classes/fighter/fighter-class-features/level-5-tactical-shift
   if (action === "second-wind" && level >= 5) return { gives: { half: true } };
+  // classes/barbarian/barbarian-class-features/level-7-instinctive-pounce: "As part of the Bonus Action you take to
+  // enter your Rage, you can move up to half your Speed."
+  if (action === "rage" && level >= 7) return { gives: { half: true } };
   if (action === "step-of-the-wind" || action === "adrenaline-rush" || what === "Dash") return { dash: true };
   if (action === "steady-aim") return steady ? {} : { still: true };
   if (what === "Quickened Spell") return { gives: { quick: true } };

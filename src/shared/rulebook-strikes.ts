@@ -9,6 +9,7 @@
 
 import type { DamagePart } from "./rulebook-attack.ts";
 import { HIT_GIFTS, giftOf } from "./rulebook-born.ts";
+import { BRUTAL_EFFECTS, BRUTAL_LEVEL, FOLLOW, FOLLOW_NAME, FOLLOW_SAYS, brutalAsk, brutalDice, brutalMost, brutalNames, type BrutalId } from "./rulebook-brutal.ts";
 import { GIANT, SUBCLASS_LEVEL, classKeyOf, markDie, rageDamage, sneakDice, type ClassState } from "./rulebook-classes.ts";
 import type { DamageType } from "./rulebook-full.ts";
 import { pactWeaponOf, weaponOf } from "./rulebook-mastery.ts";
@@ -20,6 +21,11 @@ export const STRIKE_IDS = [
   "rage-damage",
   "frenzy",
   "brutal-strike",
+  "brutal-forceful",
+  "brutal-follow",
+  "brutal-hamstring",
+  "brutal-staggering",
+  "brutal-sundering",
   "sneak-attack",
   "cunning-strike",
   "cunning-strike-2",
@@ -112,8 +118,6 @@ const CUNNING: readonly { id: StrikeId; name: string; cost: number; from: number
   { id: "cunning-obscure", name: "Obscure", cost: 3, from: 14, says: "For three dice: a Dexterity saving throw, rolled under Features, or the target is Blinded until the end of its next turn." },
 ];
 
-/** How many dice a Brutal Strike adds: classes/barbarian/barbarian-class-features/level-17-improved-brutal-strike, "increases to 2d10". */
-const brutalDice = (L: number): number => (L >= 17 ? 2 : 1);
 /** A Divine Strike's or a Primal Strike's dice: "increases to 2d8" at Cleric level 14 and Druid level 15. */
 const blessedDice = (L: number, from: number): number => (L >= from ? 2 : 1);
 
@@ -152,14 +156,19 @@ export function strikeTicks(s: ClassState | null, on: readonly string[], how: "m
     // classes/barbarian/barbarian-subclass-path-of-the-berserker/level-3-frenzy
     if (sub) out.push({ id: "frenzy", name: "Frenzy", says: `After a Reckless Attack, the first hit of their turn made with Strength deals ${rageDamage(L)}d6 more.`, start: false });
   }
-  if (key === "barbarian" && L >= 9) {
+  if (key === "barbarian" && L >= BRUTAL_LEVEL) {
     // classes/barbarian/barbarian-class-features/level-9-brutal-strike
     out.push({
       id: "brutal-strike",
       name: "Brutal Strike",
-      says: `After a Reckless Attack, one attack made with Strength gives up its Advantage and deals ${brutalDice(L)}d10 more on a hit. It cannot be made with Disadvantage. ${L >= 17 ? "Two different effects go" : "One effect goes"} with it, yours to say.`,
+      says: `After a Reckless Attack, one attack made with Strength gives up its Advantage and deals ${brutalDice(L)}d10 more on a hit. It cannot be made with Disadvantage. ${brutalMost(L) === 2 ? "Two different effects can go" : "One effect can go"} with it: tick ${brutalMost(L) === 2 ? "them" : "it"} below.`,
       start: false,
     });
+    // Its effects, each a tick of its own (src/shared/rulebook-brutal.ts): the two of level 9, and the two more of level 13.
+    for (const e of BRUTAL_EFFECTS) {
+      if (L >= e.from) out.push({ id: e.id, name: e.name, says: e.says, start: false });
+      if (e.id === "brutal-forceful") out.push({ id: FOLLOW, name: FOLLOW_NAME, says: FOLLOW_SAYS, start: false });
+    }
   }
   // classes/rogue/rogue-class-features/level-1-sneak-attack: "the attack uses a Finesse or a Ranged weapon". An attack whose
   // name is none of the book's weapons is the player's to know.
@@ -270,6 +279,8 @@ export interface Strike {
   advantage?: string;
   /** Any Advantage is given up, and the attack cannot be made with Disadvantage: a Brutal Strike. */
   forgo?: true;
+  /** The effects that go with a Brutal Strike that hits, and whether they follow a Forceful Blow. */
+  brutal?: { effects: BrutalId[]; follow: boolean };
   /** On a hit a Pact Magic slot is spent: an Eldritch Smite. `prone` when it also knocks down a target that is Huge or smaller. */
   smite?: { slot: number; prone: boolean };
   /** On a hit one of their Hit Point Dice is spent and heals them: Lifedrinker. */
@@ -323,7 +334,13 @@ export function strikeOf(
   if (want("brutal-strike")) {
     out.forgo = true;
     out.damage.push(dice(brutalDice(L), 10));
-    out.damageWhy.push(`Brutal Strike: ${brutalDice(L)}d10 more, and ${L >= 17 ? "two of its effects, yours to say" : "one of its effects, yours to say"}.`);
+    // "and you can cause one Brutal Strike effect of your choice": the ones ticked with it, as many as their level lets go with one blow.
+    const asked = brutalAsk(
+      L,
+      offered.filter((t) => t.id.startsWith("brutal-") && want(t.id)).map((t) => t.id),
+    );
+    out.damageWhy.push(`Brutal Strike: ${brutalDice(L)}d10 more${asked.effects.length > 0 ? `, with ${brutalNames(asked.effects)}` : ", and none of its effects: none was ticked"}.`, ...asked.why);
+    if (asked.effects.length > 0) out.brutal = { effects: asked.effects, follow: asked.follow };
   }
   if (want("sneak-attack")) {
     // "Each effect has a die cost, which is the number of Sneak Attack damage dice you must forgo to add the effect."

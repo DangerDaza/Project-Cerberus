@@ -9,6 +9,7 @@
 // What was used is read back from the attacks' own lines, so Undo gives it back with the line.
 
 import type { Attack, AttackRoll, DamageRolled } from "./rulebook-attack.ts";
+import { isBrutalTick } from "./rulebook-brutal.ts";
 import { classKeyOf, classStateOf } from "./rulebook-classes.ts";
 import { featFrom } from "./rulebook-feats.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
@@ -293,9 +294,14 @@ export function heldTicks(ticked: readonly string[], scene: TickScene): { ticks:
   let ticks = [...ticked];
   const drop = (name: string, because: string): void => {
     // What only goes with it goes with it: a Cunning Strike with its Sneak Attack, the fall an Eldritch Smite can bring with the smite,
-    // the Hit Point Die that Lifedrinker's damage lets them spend.
+    // the Hit Point Die that Lifedrinker's damage lets them spend, a Brutal Strike's effects.
     ticks = ticks.filter(
-      (t) => id(t) !== name && !(name === "sneak-attack" && id(t).startsWith("cunning-")) && !(name === "eldritch-smite" && id(t).startsWith("eldritch-smite-")) && !(name === "lifedrinker" && id(t).startsWith("lifedrinker-")),
+      (t) =>
+        id(t) !== name &&
+        !(name === "sneak-attack" && id(t).startsWith("cunning-")) &&
+        !(name === "eldritch-smite" && id(t).startsWith("eldritch-smite-")) &&
+        !(name === "lifedrinker" && id(t).startsWith("lifedrinker-")) &&
+        !(name === "brutal-strike" && isBrutalTick(id(t))),
     );
     why.push(because);
   };
@@ -311,6 +317,13 @@ export function heldTicks(ticked: readonly string[], scene: TickScene): { ticks:
   // .../barbarian-subclass-path-of-the-berserker/level-3-frenzy: "If you use Reckless Attack while your Rage is active"; level-9-brutal-strike: "If you use Reckless Attack".
   for (const name of ["frenzy", "brutal-strike"]) {
     if (has(name) && !reckless) drop(name, `${ONCE_A_TURN[name]} was left out: it follows a Reckless Attack made with Strength.`);
+  }
+  // .../level-9-brutal-strike: "you can cause one Brutal Strike effect of your choice". An effect ticked without the Brutal Strike is
+  // nothing, and says so. (One whose Brutal Strike was left out above went with it, under that reason.)
+  const lone = has("brutal-strike") ? [] : ticks.filter((t) => isBrutalTick(id(t)));
+  if (lone.length > 0) {
+    ticks = ticks.filter((t) => !lone.includes(t));
+    why.push(`${lone.length === 1 ? "A Brutal Strike's effect was left out: it goes" : "A Brutal Strike's effects were left out: they go"} with a Brutal Strike, and that was not ticked.`);
   }
   // classes/barbarian/barbarian-class-features/level-1-rage, "Rage Damage": "When you make an attack using Strength ... you gain a bonus to the damage".
   // Where the weapon says which ability it is made with, the app adds it or leaves it out; an attack by another name goes by the tick.

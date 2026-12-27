@@ -58,6 +58,10 @@ export const GIVEN_IDS = [
   "favored",
   /** Their Club or Quarterstaff strikes with their spellcasting ability, for a bigger die (Shillelagh). */
   "cudgel",
+  /** Their next saving throw has Disadvantage, whatever it is against (a Barbarian's Staggering Blow). */
+  "staggered",
+  /** The next attack roll against them by anyone but whoever did it gains `amount` (a Barbarian's Sundering Blow). */
+  "sundered",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -107,6 +111,8 @@ export interface Given {
   ability?: string;
   /** Only one at a time: given to someone else by the same person, the last one ends. */
   alone?: true;
+  /** Only one of this name on someone at a time, whoever gave it: the newest takes the place of the others (a Hamstring Blow). */
+  single?: true;
   /** It is the last one passed on, and has only as long as that had left. */
   passed?: true;
   /** When the saving throw it asks for fails, these take its place (Sleep: "If the target fails the second save"). */
@@ -146,10 +152,12 @@ export interface LastingLine extends Blow {
   gives?: readonly Given[];
   lifts?: readonly Lift[];
   fight?: { type: string; turn?: number; round?: number; next?: string; over?: boolean; personId?: number; fighters?: readonly { personId: number; of?: number }[]; fighter?: { personId: number; of?: number } };
-  attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean; mastery?: { name: string } };
+  attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean; mastery?: { name: string; save?: unknown } };
   cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
-  use?: { personId?: number; action?: string; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[] }[] };
-  check?: { personId: number; dice?: readonly number[] };
+  use?: { personId?: number; action?: string; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
+  check?: { personId: number; dice?: readonly number[]; kind?: string };
+  /** What a subclass of the world's own did with an attack, and the saving throws it asked of whoever was hit. */
+  own?: readonly { done: readonly { save?: unknown }[] }[];
   rest?: { results?: readonly Blow[] };
   /** Who was moved, and beside whom they are now. */
   away?: readonly { personId: number; near?: number }[];
@@ -174,6 +182,21 @@ export const rolledIn = (l: LastingLine): number[] => [
     ...blowsOf(l).flatMap((b) => (b.book?.type === "death-save" && b.book.personId !== undefined ? [b.book.personId] : [])),
     ...(l.cast?.results ?? []).flatMap((r) => [...(r.attack ? [l.cast!.personId] : []), ...(r.save ? [r.targetId] : [])]),
     ...(l.use?.saves ?? []).flatMap((x) => (x.dice?.length === 0 ? [] : [x.targetId])),
+    ...blowsOf(l).flatMap((b) => (b.held?.dice && b.held.dice.length > 0 ? [b.held.personId] : [])),
+  ]),
+];
+
+/**
+ * Everyone who made a saving throw in a line, however it came out: one asked of them, one that a spell, a blow or a
+ * class feature brought, and the one to hold on to a spell. A Death Saving Throw is not among them: the app rolls
+ * it by itself, and nothing a blow left waiting is on it.
+ */
+export const savedIn = (l: LastingLine): number[] => [
+  ...new Set([
+    ...(l.check?.kind === "save" ? [l.check.personId] : []),
+    ...(l.cast?.results ?? []).flatMap((r) => (r.save ? [r.targetId] : [])),
+    ...(l.use?.saves ?? []).flatMap((x) => (x.skill ? [] : [x.targetId])),
+    ...(l.attack?.targetId !== undefined && (l.attack.mastery?.save || (l.own ?? []).some((o) => o.done.some((d) => d.save))) ? [l.attack.targetId] : []),
     ...blowsOf(l).flatMap((b) => (b.held?.dice && b.held.dice.length > 0 ? [b.held.personId] : [])),
   ]),
 ];
@@ -253,10 +276,15 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
         if (g.what === "hindered" || g.what === "helped") return g.personId !== by;
         if (g.what === "more") return !(g.personId === by && l.attack?.how === "melee" && l.attack.hit);
         if (g.what === "feinted") return !(g.by === by && struck.includes(g.personId));
-        if (g.what === "open") return !(g.by !== by && struck.includes(g.personId));
+        if (g.what === "open" || g.what === "sundered") return !(g.by !== by && struck.includes(g.personId));
         if (g.what === "marked") return !struck.includes(g.personId);
         return true;
       });
+    }
+    // A saving throw uses up what was waiting for the next one.
+    if (on.some((g) => g.what === "staggered")) {
+      const saved = savedIn(l);
+      on = on.filter((g) => !(g.what === "staggered" && saved.includes(g.personId)));
     }
     if (on.length > 0) {
       const rolled = rolledIn(l);
@@ -276,7 +304,11 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
     {
       for (const g of l.gives ?? []) {
         if (!fighting && !FOR_A_ROLL.has(g.what)) continue;
-        const last = on.filter((x) => x.what === g.what && x.by === g.by && ((x.personId === g.personId && x.source === g.source) || (g.alone === true && x.alone === true)));
+        const last = on.filter(
+          (x) =>
+            x.what === g.what &&
+            ((x.by === g.by && ((x.personId === g.personId && x.source === g.source) || (g.alone === true && x.alone === true))) || (g.single === true && x.single === true && x.personId === g.personId && x.source === g.source)),
+        );
         on = [...on.filter((x) => !last.includes(x)), { ...g, begun: false, round: (g.passed ? last.at(-1)?.round : undefined) ?? round }];
       }
     }
@@ -330,10 +362,22 @@ export function lastingLean(on: readonly Given[], by: number, target: number, ta
   return { better, worse };
 }
 
+/**
+ * What a blow left on someone for the next attack roll against them by somebody else: the number that roll gains, and
+ * why. One at most: "An attack roll can gain only one Sundering Blow bonus"
+ * (classes/barbarian/barbarian-class-features/level-13-improved-brutal-strike).
+ */
+export function lastingPlus(on: readonly Given[], by: number, target: number, targetName: string): { amount: number; why: string } | null {
+  const g = on.find((x) => x.what === "sundered" && x.personId === target && x.by !== by);
+  return g ? { amount: g.amount ?? 0, why: `${g.source}: +${g.amount ?? 0} on the next attack roll against ${targetName}.` } : null;
+}
+
 /** What of it helps or hinders someone's saving throws, each with why. `caster`: whose spell it is against, when it is one. */
 export const lastingSaves = (on: readonly Given[], personId: number, caster?: number, ability?: string): { better: string[]; worse: string[] } => ({
   better: on.filter((g) => g.what === "steeled" && g.personId === personId).map((g) => `${g.source}: Advantage.`),
-  worse: on.filter((g) => g.personId === personId && ((g.what === "cursed" && g.by === caster) || (g.what === "jinxed" && g.ability === ability))).map((g) => `${g.source}: Disadvantage.`),
+  worse: on
+    .filter((g) => g.personId === personId && ((g.what === "cursed" && g.by === caster) || (g.what === "jinxed" && g.ability === ability) || g.what === "staggered"))
+    .map((g) => (g.what === "staggered" ? `${g.source}: Disadvantage on their next saving throw.` : `${g.source}: Disadvantage.`)),
 });
 /** The d4s someone adds to an attack roll or a saving throw, and those they take off, each by the name of what gave it. */
 export function lastingDice(on: readonly Given[], personId: number): { adds: string[]; takes: string[] } {
@@ -387,6 +431,8 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   evened: (g) => `${g.who}'s next roll has neither Advantage nor Disadvantage`,
   favored: (g) => `${g.who}'s attacks with weapons deal 1d4 Radiant damage more`,
   cudgel: (g) => `${g.who}'s Club or Quarterstaff strikes with their spellcasting ability, for a bigger die`,
+  staggered: (g) => `${g.who}'s next saving throw has Disadvantage`,
+  sundered: (g) => `the next attack roll by somebody else against ${g.who} gains +${g.amount ?? 0}`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
   turn: "until this turn ends",

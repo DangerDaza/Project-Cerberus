@@ -63,7 +63,7 @@ import { AFFINITIES } from "../../shared/rulebook-picks.ts";
 import { againCost, isLong, missing, cantripCost, spellCost, warcastCost, type Cost } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { heldOff } from "./proof.ts";
-import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
+import { lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
 import { shareShots, shotCount, shotsWords, spellShots } from "../../shared/rulebook-shots.ts";
@@ -878,6 +878,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   /** No fight is on: nothing is counted by turns. */
   const fighting = turnDone(linesNow(world, storyId), caster.id) !== null;
   const results: CastResult[] = [];
+  // Whoever a Sundering Blow's +5 was already used against in this casting: it is for one attack roll, the next.
+  const sunderedAt = new Set<number>();
   // What answers a blow once has answered for the whole casting: a page for everyone on it, Relentless Endurance for a second beam.
   const endured = noneEndured();
   for (const target of each) {
@@ -923,6 +925,14 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       const d4 = d4sNow(world, storyId, caster.id, (sides) => dieOf(caster.id, sides));
       plan.bonus += d4.plus;
       plan.because.push(...d4.because);
+      // A Barbarian's Sundering Blow on the target: "the next attack roll made by another creature against the target
+      // gains a +5 bonus to the roll", and a spell's attack roll is one.
+      const sundered = sunderedAt.has(target.id) ? null : lastingPlus(lastingNow(world, storyId), caster.id, target.id, target.name);
+      if (sundered) {
+        sunderedAt.add(target.id);
+        plan.bonus += sundered.amount;
+        plan.because.push(sundered.why);
+      }
       const thrown = attackFor(world, storyId, caster.id, plan);
       crit = thrown.crit;
       result.attack = {

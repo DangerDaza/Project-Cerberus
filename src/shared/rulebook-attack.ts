@@ -796,7 +796,7 @@ export interface AttackRoll {
   chance?: string;
   /** The class's ticks that counted in it, by id: what is once a turn is read back from here. */
   extras?: string[];
-  /** What the attack's own words did to whoever it hit, done by the app: held, or on the ground. */
+  /** What the attack's own words did to whoever it hit, done by the app: held, or on the ground. What a Barbarian's Brutal Strike effect did is told here too. */
   lays?: string;
   /** The feats that changed its damage: "savage-attacker", "great-weapon-fighting". */
   feats?: string[];
