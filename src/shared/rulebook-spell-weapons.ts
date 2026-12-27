@@ -66,9 +66,14 @@ export function spelledAttack(sheet: Pick<Sheet, "scores" | "casting" | "charact
  * What the ticks beside an attack need to know of the attacker as a caster, read from what the play screen is given:
  * the spell they hold and whether the app knows whom it is on, the cantrip True Strike, and Shillelagh on their weapon.
  */
-export function casterScene(caster: Pick<CastingView, "holding" | "on" | "cudgel" | "level" | "spells"> | undefined): { holding: string; markKnown: boolean; trueStrike: boolean; shillelagh: boolean; casterLevel?: number } {
+export function casterScene(
+  caster: (Pick<CastingView, "holding" | "on" | "cudgel" | "level" | "spells"> & Partial<Pick<CastingView, "slots">>) | undefined,
+): { holding: string; markKnown: boolean; trueStrike: boolean; shillelagh: boolean; casterLevel?: number; pactSlot?: number } {
   if (!caster) return { holding: "", markKnown: false, trueStrike: false, shillelagh: false };
+  // A Pact Magic slot that is left: what an Eldritch Smite is paid with.
+  const pact = caster.slots?.find((x) => x.pact && x.left > 0)?.level;
   return {
+    ...(pact !== undefined ? { pactSlot: pact } : {}),
     holding: caster.holding,
     markKnown: isMark(caster.holding) && (caster.on?.length ?? 0) > 0,
     trueStrike: caster.spells.some((s) => s.name === "True Strike"),

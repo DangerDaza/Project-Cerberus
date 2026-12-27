@@ -18,7 +18,7 @@ import { applyEvent, eventLine, standingOf, vitalsOf, DAMAGE_TYPES, type BookEve
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
-import { abilityModifier, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
+import { abilityModifier, bookCondition, incapacitated, largeOrSmaller, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import {
   castHead,
   castHolds,
@@ -162,6 +162,21 @@ export function agonized(casting: Pick<Casting, "spells">): string {
   });
   return cantrips.find((name) => name === "Eldritch Blast") ?? cantrips[0] ?? "";
 }
+
+/**
+ * The cantrip a Warlock's Repelling Blast is for, by the same reading: Eldritch Blast when they have it, otherwise the
+ * first of their cantrips that deals damage with an attack roll.
+ */
+export function repelled(casting: Pick<Casting, "spells">): string {
+  const cantrips = casting.spells.filter((s) => s.born !== true).flatMap((s) => {
+    const entry = spellNamed(s.name);
+    const effect = entry ? effectOf(entry) : null;
+    return entry && entry.level === 0 && effect?.attack && effect.damage.length > 0 ? [entry.name] : [];
+  });
+  return cantrips.find((name) => name === "Eldritch Blast") ?? cantrips[0] ?? "";
+}
+/** What a line says of someone a Repelling Blast drove back, as a weapon's Push says it. */
+export const REPELLING = "Repelling Blast";
 
 const metaOf = (e: SpellEntry): string =>
   `${e.level === 0 ? `${e.school} cantrip` : `Level ${e.level} ${e.school}`}. ${e.castingTime}. ${e.range}. ${e.duration}.`;
@@ -801,6 +816,11 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   // damage. You can add your Charisma modifier to that spell's damage rolls."
   const agonizing =
     classKey === "warlock" && ofClass && entry.level === 0 && how !== "again" && level >= 2 && chose("invocations", "agonizing-blast") && agonized(casting) === entry.name ? Math.max(0, abilityModifier(sheet.scores.cha)) : 0;
+  // classes/warlock/eldritch-invocation-options/repelling-blast: "Choose one of your known Warlock cantrips that requires an
+  // attack roll. When you hit a Large or smaller creature with that cantrip, you can push the creature up to 10 feet straight away from you."
+  const repels = classKey === "warlock" && ofClass && entry.level === 0 && how !== "again" && level >= 2 && chose("invocations", "repelling-blast") && repelled(casting) === entry.name;
+  /** Whom it drove back: they stand beside nobody after it, as after a weapon's Push. */
+  const driven = new Set<number>();
   const everyRoll = plusOn(dice.damage, everyTime + agonizing);
   const firstRoll = plusOn(plusOn(everyRoll, empowered), affinity, kin);
   let first = true;
@@ -1028,6 +1048,11 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
       // Someone named twice is not; but the next target must see what this one's blow did to the story so far.
       events.push(event);
     }
+    // Nobody who is down is pushed, and nobody is pushed twice by one casting.
+    if (repels && result.attack?.hit && !driven.has(target.id) && (result.stood?.after ?? before).state === "up" && largeOrSmaller(targetSheet)) {
+      driven.add(target.id);
+      result.more = `${REPELLING}: ${target.name} is driven 10 feet back.`;
+    }
     results.push(result);
   }
 
@@ -1173,6 +1198,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     if (res.book && res.stood) parts.push(eventLine(res.book, res.stood));
     else if (res.attack?.hit) parts.push("It does no damage of its own.");
     if (gift?.targetId === res.targetId) parts.push(gift.says);
+    if (res.more?.startsWith(`${REPELLING}:`)) parts.push(res.more);
     if (res.held) parts.push(heldLine(res.held));
   }
   if (ownEvent && ownStood) {
@@ -1196,6 +1222,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     ...(ownHeld ? { held: ownHeld } : {}),
     ...(use ? { use } : {}),
     ...(gift ? { gift } : {}),
+    ...(driven.size > 0 ? { away: [...driven].map((personId) => ({ personId })) } : {}),
   });
 }
 
