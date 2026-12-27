@@ -34,9 +34,13 @@ import { strikeOf } from "../../shared/rulebook-strikes.ts";
 import { bookCondition, planCheck, throwCheck } from "../../shared/rulebook-play.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import { leanOf, type Stance } from "../../shared/rulebook-tell.ts";
-import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
+import { classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import { attackCost, barelyWhy, openingCost, strikeBack } from "../../shared/rulebook-turn.ts";
-import { charge, stanceNow } from "./stance.ts";
+import { charge, stanceNow, turnLeftNow } from "./stance.ts";
+import { hitsOf } from "./hits.ts";
+import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
+import { strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { weaponOf } from "../../shared/rulebook-mastery.ts";
 import { usesNow, vitalsNow } from "./used.ts";
 
 const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -84,6 +88,8 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const own = standingOf(events, attacker.id, vitalsOf(sheet).hpMax);
   if (own.state === "dead") throw new UserError(`${attacker.name} is dead, and attacks nobody.`, 409);
   if (before.state === "dead") throw new UserError(`${target.name} is dead already.`, 409);
+  // What is left of their turn before this attack, when a fight is on and they are in it.
+  const turn = turnLeftNow(world, storyId, attacker.id);
   // What the player told the narrator in this fight: who is behind something, whose next blow is easier, who guards themselves.
   const stance = stanceNow(world, storyId);
   // A blow outside what the turn holds: an Opportunity Attack, or a Berserker's Retaliation.
@@ -95,26 +101,43 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const paid = charge(world, storyId, attacker, ({ left, mine }) => opts.chance || (back && runs) ? openingCost(left) : back ? strikeBack(left, target.id) : attackCost(left, mine, sheet, onSheet, target.id));
 
   const how = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
+  // What was used this turn already, and who attacks recklessly (docs/rulebook.md R60).
+  const hits = hitsOf(world, storyId);
+  const strength = withStrength(sheet, onSheet, how);
+  const wild: string[] = [];
+  if (turn && hits.reckless.has(attacker.id) && strength) wild.push("Reckless Attack: Advantage on their attacks made with Strength until their next turn begins.");
+  if (hits.fighting && hits.reckless.has(target.id)) wild.push(wildAgainst(target.name));
   const behind = how === "ranged" ? stance.places.get(target.id)?.cover : undefined;
   const cover = COVERS.find((c) => c.id === r.cover)?.id ?? behind ?? "none";
   const lean = leanOf(stance, attacker.id, target.id, target.name);
   // What their class adds: Rage Damage, Sneak Attack and the like, each a tick of the panel.
   const theirs = usesNow(world, storyId, attacker.id);
-  const ticked = Array.isArray(r.extras) ? r.extras.filter((x): x is string => typeof x === "string") : [];
-  const strike = strikeOf(theirs?.cls ?? null, theirs?.state.on ?? [], ticked, {
-    how,
-    kind: onSheet.damage[0]?.kind ?? "",
-    targetHurt: before.hp < max,
-    attack: onSheet.name,
-    holding: castingNow(world, storyId, attacker.id).holding,
+  const asked = Array.isArray(r.extras) ? r.extras.filter((x): x is string => typeof x === "string") : [];
+  // What is once a turn stays once a turn, and a Reckless Attack is decided with the first attack of a turn.
+  const allowed = heldTicks(asked, {
+    fighting: !!turn,
+    // A blow struck back, or at someone who turns to run, is no attack of their own turn, so nothing is decided with it.
+    mine: back ? false : (turn?.mine ?? true),
+    attacked: turn?.left.attacked ?? false,
+    used: turn ? hits.used(attacker.id) : [],
+    reckless: !!turn && hits.reckless.has(attacker.id),
+    strength,
+    raging: classKeyOf(theirs?.cls?.cls) === "barbarian" && (theirs?.state.on ?? []).includes("rage"),
+    known: strengthKnown(sheet, onSheet),
   });
+  const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, holding: castingNow(world, storyId, attacker.id).holding } as const;
   // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
   // equipment/weapons/properties/light and mastery-properties/cleave: "don't add your ability modifier to that damage unless that modifier is negative".
   const modifier = modifierWith(sheet, onSheet);
   const barely = paid.spends ? barelyWhy(paid.spends, JSON.stringify(sheet.character ?? {}).includes('"two-weapon-fighting"')) : "";
   const dealtBy = barely ? onSheet.damage.map((d, i) => (i === 0 ? { ...d, plus: d.plus - Math.max(0, Math.min(d.plus, modifier)) } : d)) : onSheet.damage;
-  const ownDamage = strike.kind ? dealtBy.map((d) => ({ ...d, kind: strike.kind! })) : dealtBy;
-  const attack = { ...onSheet, bonus: onSheet.bonus + strike.toHit, damage: [...ownDamage, ...strike.damage] };
+  const withTicks = (ticks: readonly string[]) => {
+    const strike = strikeOf(theirs?.cls ?? null, theirs?.state.on ?? [], ticks, strikeScene);
+    const ownDamage = strike.kind ? dealtBy.map((d) => ({ ...d, kind: strike.kind! })) : dealtBy;
+    return { strike, ownDamage, attack: { ...onSheet, bonus: onSheet.bonus + strike.toHit, damage: [...ownDamage, ...strike.damage] } };
+  };
+  let ticked = allowed.ticks;
+  let { strike, ownDamage, attack } = withTicks(ticked);
   const input: AttackInput = {
     ...PLAIN_ATTACK,
     how,
@@ -123,7 +146,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     longRange: r.longRange === true,
     crowded: r.crowded === true || (how === "ranged" && pressedBy(world, storyId, stance, attacker.id)),
     cover,
-    advantage: r.advantage === true || lean.better.length > 0,
+    advantage: r.advantage === true || lean.better.length > 0 || wild.length > 0,
     disadvantage: r.disadvantage === true || lean.worse.length > 0,
     fearOutOfSight: r.fearOutOfSight === true,
     onGrappler: r.onGrappler === true,
@@ -132,16 +155,51 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const names = (personId: number): string[] => countedConditions(world, storyId, personId).map((c) => c.name);
   /** Laid down by Topple, until their own turn begins. */
   const down = (personId: number): string[] => (stance.prone.has(personId) && !names(personId).some((n) => /^prone$/i.test(n.trim())) ? ["Prone"] : []);
-  const plan = planAttack(attack, conditionsFor([...names(attacker.id), ...down(attacker.id)], own), conditionsFor([...names(target.id), ...down(target.id)], before), targetVitals.ac, input, {
-    features: sheet.features,
-    targetFeatures: sheetOf(world, target.id).features,
-    ...(strike.advantage ? { advantage: strike.advantage } : {}),
-    ...(strike.forgo ? { forgo: true } : {}),
-  });
+  const planned = () =>
+    planAttack(attack, conditionsFor([...names(attacker.id), ...down(attacker.id)], own), conditionsFor([...names(target.id), ...down(target.id)], before), targetVitals.ac, input, {
+      features: sheet.features,
+      targetFeatures: sheetOf(world, target.id).features,
+      ...(strike.advantage ? { advantage: strike.advantage } : {}),
+      ...(strike.forgo ? { forgo: true } : {}),
+    });
+  let plan = planned();
+  // classes/rogue/rogue-class-features/level-1-sneak-attack: with an ally beside the target it needs no Advantage, as long as "you don't have Disadvantage on the attack roll".
+  if (plan.mode === "disadvantage" && ticked.some((t) => t === "sneak-attack")) {
+    ticked = ticked.filter((t) => t !== "sneak-attack" && !t.startsWith("cunning-"));
+    allowed.why.push("Sneak Attack was left out: the attack is rolled with Disadvantage.");
+    ({ strike, ownDamage, attack } = withTicks(ticked));
+    plan = planned();
+  }
   if (plan.cannot) throw new UserError(plan.cannot, 409);
 
   const thrown = throwAttack(plan, () => bookDice.d20());
-  const rolled = thrown.hit ? rollDamage(attack.damage, thrown.crit, (sides) => bookDice.die(sides)) : [];
+  let rolled = thrown.hit ? rollDamage(attack.damage, thrown.crit, (sides) => bookDice.die(sides)) : [];
+  // What a feat does to the weapon's own dice, the first on the sheet's attack: Savage Attacker rolls them twice, once a turn, and
+  // Great Weapon Fighting counts a 1 or a 2 as 3. A die that a class feature or a spell adds is not the weapon's.
+  const feats = featsOf(sheet);
+  const featsDone: string[] = [];
+  const featWhy: string[] = [];
+  const first = onSheet.damage.length > 0 ? rolled[0] : undefined;
+  if (first && first.dice.length > 0) {
+    const great = feats.includes(GREAT) && twoHands(onSheet, how);
+    const raise = (r: (typeof rolled)[number]) => (great ? greatWeapon(r) : { rolled: r, raised: 0 });
+    let kept = raise(first);
+    if (feats.includes(SAVAGE) && weaponOf(onSheet) && !(turn && hits.used(attacker.id).includes(SAVAGE))) {
+      const again = raise(rollDamage([attack.damage[0]!], thrown.crit, (sides) => bookDice.die(sides))[0]!);
+      const better = savage(kept.rolled, again.rolled);
+      if (better.rolled === again.rolled) kept = again;
+      featWhy.push(better.why);
+      featsDone.push(SAVAGE);
+    }
+    if (kept.raised > 0) {
+      featWhy.push(greatWhy(kept.raised));
+      featsDone.push(GREAT);
+    }
+    rolled = [kept.rolled, ...rolled.slice(1)];
+  }
+  // The ticks that counted, kept with the line: what is once a turn is read back from them.
+  const offered = strikeTicks(theirs?.cls ?? null, theirs?.state.on ?? [], how, strikeScene).map((t) => t.id as string);
+  const counted = [...new Set(ticked.map((t) => t.split(":")[0] ?? "").filter((t) => offered.includes(t)))].filter((t) => thrown.hit || t === RECKLESS || t === "brutal-strike");
   const made: AttackRoll = {
     personId: attacker.id,
     who: attacker.name,
@@ -156,7 +214,20 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     ac: plan.ac,
     hit: thrown.hit,
     crit: thrown.crit,
-    because: [...lean.better, ...lean.worse, ...plan.because.filter((b) => !(b === "Advantage, as asked." && r.advantage !== true) && !(b === "Disadvantage, as asked." && r.disadvantage !== true)), ...(barely ? [barely] : []), ...strike.hitWhy, ...thrown.notes, ...(thrown.hit ? strike.damageWhy : [])],
+    because: [
+      ...lean.better,
+      ...wild,
+      ...lean.worse,
+      ...plan.because.filter((b) => !(b === "Advantage, as asked." && r.advantage !== true) && !(b === "Disadvantage, as asked." && r.disadvantage !== true)),
+      ...(barely ? [barely] : []),
+      ...strike.hitWhy,
+      ...thrown.notes,
+      ...(thrown.hit ? strike.damageWhy : []),
+      ...featWhy,
+      ...allowed.why,
+    ],
+    ...(counted.length > 0 ? { extras: counted } : {}),
+    ...(featsDone.length > 0 ? { feats: featsDone } : {}),
     damage: rolled,
     rider: thrown.hit ? riderLeft(attack.rider) : "",
     ...(chance ? { chance } : {}),
