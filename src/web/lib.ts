@@ -64,3 +64,16 @@ export function ago(iso: string | null): string {
 export function isPickerTime(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value);
 }
+
+/**
+ * Makes a box as tall as its words. To be measured it is folded to nothing for
+ * a moment, which would pull whatever scrolls around it up: that is put back
+ * where it was, so typing never moves the page.
+ */
+export function fitHeight(box: HTMLTextAreaElement, extra = 0): void {
+  const held: [HTMLElement, number][] = [];
+  for (let el = box.parentElement; el; el = el.parentElement) if (el.scrollTop > 0) held.push([el, el.scrollTop]);
+  box.style.height = "auto";
+  box.style.height = `${box.scrollHeight + extra}px`;
+  for (const [el, top] of held) if (el.scrollTop !== top) el.scrollTop = top;
+}

@@ -132,28 +132,6 @@ export function ReadingScope({
     });
   }, [asked, known, messages, busy, auto, limit, names, worldId, storyId, speed]);
 
-  // The page follows the reading down the story, a row at a time, for as long
-  // as the row read before was in view. Someone who has scrolled away to read
-  // something else is left where they are.
-  useEffect(() => {
-    let at: string | null = null;
-    return reader.subscribe(() => {
-      const r = reader.now();
-      const next = r.what === "story" ? `${r.messageId}:${r.block}` : null;
-      if (next === at) return;
-      const started = at === null;
-      at = next;
-      // Looked at now, before the page is drawn again: this is still the row read until this moment.
-      const old = document.querySelector<HTMLElement>(".beat[data-speaking]");
-      if (next === null || started || !old || !inView(old)) return;
-      requestAnimationFrame(() => {
-        const row = document.querySelector<HTMLElement>(".beat[data-speaking]");
-        if (!row || row === old || wholeInView(row)) return;
-        row.scrollIntoView({ block: "nearest", behavior: lessMotionNow() ? "auto" : "smooth" });
-      });
-    });
-  }, []);
-
   useEffect(
     () => () => {
       if (reader.now().what === "story") reader.stop();
@@ -167,18 +145,6 @@ export function ReadingScope({
   }, [busy, ready]);
 
   return <ReadingContext.Provider value={scope}>{children}</ReadingContext.Provider>;
-}
-
-/** True when any of it is on the screen. */
-function inView(el: HTMLElement): boolean {
-  const box = el.getBoundingClientRect();
-  return box.bottom > 0 && box.top < window.innerHeight;
-}
-
-/** True when all of it is on the screen, or it fills the screen. */
-function wholeInView(el: HTMLElement): boolean {
-  const box = el.getBoundingClientRect();
-  return (box.top >= 0 && box.bottom <= window.innerHeight) || (box.top <= 0 && box.bottom >= window.innerHeight);
 }
 
 /** True while a reply of the story on screen is being read aloud. */

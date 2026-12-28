@@ -17,7 +17,7 @@ import type { LiveInfo, Person, PlayState, SceneInput, StoryMessage } from "../.
 import { useSettingsHref } from "../App.tsx";
 import { api } from "../api.ts";
 import { FailureView } from "../forms.tsx";
-import { count, cx } from "../lib.ts";
+import { count, cx, fitHeight } from "../lib.ts";
 import { Face } from "../pictures.tsx";
 import { CheckLine, useRulebook } from "../rulebook/Check.tsx";
 import { AttackLine } from "../rulebook/Attack.tsx";
@@ -531,22 +531,18 @@ function EditBox({
 }) {
   const [text, setText] = useState(initial);
   const [saving, setSaving] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   // The box is as tall as its words, however they wrap, so the end of a long
   // reply is never hidden below its edge. It grows as more is written.
   useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight + 2}px`;
+    if (box.current) fitHeight(box.current, 2);
   }, [text]);
-  // The box is taller than the text it replaces, so bring Save and Cancel into view.
+  // The box opens where its words were. It takes the keyboard, and the page stays where it is.
   useEffect(() => {
-    wrap.current?.scrollIntoView({ block: "nearest" });
+    box.current?.focus({ preventScroll: true });
   }, []);
   return (
-    <div className="edit-box" ref={wrap}>
+    <div className="edit-box">
       <textarea
         ref={box}
         value={text}
@@ -555,7 +551,6 @@ function EditBox({
           if (e.key === "Escape") onCancel();
         }}
         aria-label="Edit the text"
-        autoFocus
         rows={3}
       />
       {hint && <p className="fine">{hint}</p>}

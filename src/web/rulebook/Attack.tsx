@@ -159,7 +159,6 @@ export function AttackForm({
   useEffect(() => {
     // The screen over the story sees to both itself.
     if (!alone) return;
-    ref.current?.scrollIntoView({ block: "nearest" });
     const onKey = (e: globalThis.KeyboardEvent): void => {
       if (e.key === "Escape") onClose();
     };
