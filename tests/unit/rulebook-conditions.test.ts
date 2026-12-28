@@ -379,6 +379,8 @@ describe("in a story", () => {
 
   it("Turn Undead leaves those who fail Frightened and Incapacitated, until damage to them or the Cleric going down", async () => {
     people("cleric", 5);
+    // Turn Undead turns the Undead and nobody else (docs/rulebook.md R129).
+    setSheet(t.world, walter(), { vitals: vitals(200, 1), attacks: [fists], kind: "Undead" });
     const storyId = await brawl();
     expect(refusal(storyId, "turn-undead", {})).toBe("Say which Undead are turned: each of them in the scene they choose.");
     // Sear Undead's damage is dealt in the same line and does not end it.

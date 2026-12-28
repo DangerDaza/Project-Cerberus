@@ -112,6 +112,36 @@ export function wrongKind(spell: string, rule: KindRule, who: string, kind: Crea
   return "";
 }
 
+/** A saving throw against a spell that goes by the kind of creature that makes it. */
+export interface KindSave {
+  kinds: readonly CreatureKind[];
+  /** `worse`: it is made with Disadvantage. `fails`: no roll, it fails. */
+  how: "worse" | "fails";
+  /** What is said beside the roll. */
+  why: string;
+}
+
+/** Each is held against its sentence in the book by tests/unit/rulebook-kinds-asked.test.ts. */
+export const KIND_SAVES: Readonly<Record<string, KindSave>> = {
+  // spells/spell-descriptions/shatter: "A Construct has Disadvantage on the save."
+  Shatter: { kinds: ["Construct"], how: "worse", why: "Shatter: Disadvantage for a Construct." },
+  // spells/spell-descriptions/blight: "A Plant creature automatically fails the save."
+  Blight: { kinds: ["Plant"], how: "fails", why: "Blight: a Plant fails without a roll." },
+};
+
+/** What a spell's words make of the saving throw of a creature of this kind, if anything. One whose kind is not known is held to nothing. */
+export function kindSave(spell: string, kind: CreatureKind | undefined): KindSave | undefined {
+  const rule = KIND_SAVES[spell];
+  return rule && kind && rule.kinds.includes(kind) ? rule : undefined;
+}
+
+/** Turn Undead: "Each Undead of your choice within 30 feet of you must make a Wisdom saving throw." */
+export const TURNED: KindRule = { only: ["Undead"] };
+/** What the form of Turn Undead says where nobody can be ticked. */
+export const NONE_TURNED = `Nobody here is an Undead by their sheet: "${KIND_FIELD}" on a sheet says what somebody is.`;
+/** Divine Sense: "you can open your awareness to detect Celestials, Fiends, and Undead". */
+export const SENSED: readonly CreatureKind[] = ["Celestial", "Fiend", "Undead"];
+
 /** What the form of such a spell says before it is cast. */
 export function kindKeeps(rule: KindRule): string {
   if (rule.only) return `It is for ${kindsWords(rule.only, rule.tiny)}: not cast at any other kind of creature.`;

@@ -42,7 +42,8 @@ const startOf = (a: ActionView, scene: readonly Named[], whoId: number, line: st
   const targets = a.asks.find((x) => x.kind === "targets");
   const slots = a.asks.find((x) => x.kind === "slots");
   const named = target?.kind === "target" ? (target.first ?? fillTarget(othersFor(target, scene, whoId), line, target.self)) : undefined;
-  const all = targets ? fillTarget(scene.filter((p) => p.personId !== whoId), line, true) : undefined;
+  const only = targets?.kind === "targets" ? targets.only : undefined;
+  const all = targets ? fillTarget(scene.filter((p) => p.personId !== whoId && (!only || only.includes(p.personId))), line, true) : undefined;
   return {
     // Who the app already knows it is about (the one just hit) is where the form starts, else whoever the line names.
     target: named !== undefined ? String(named) : "",
@@ -106,7 +107,7 @@ export function FeaturesForm({
   const missing = (a: ActionView, v: Answers): string => {
     for (const ask of a.asks) {
       if (ask.kind === "target" && v.target === "" && !ask.self) return "Say who.";
-      if (ask.kind === "targets" && v.targets.length === 0) return "Tick at least one person.";
+      if (ask.kind === "targets" && v.targets.length === 0) return ask.only?.length === 0 ? (ask.none ?? "Nobody here can be chosen.") : "Tick at least one person.";
       if (ask.kind === "amount" && !(number(v.amount) >= ask.min && number(v.amount) <= ask.max)) return `A number from ${ask.min} to ${ask.max}.`;
       if (ask.kind === "share") {
         const sum = Object.values(v.share).reduce((n, x) => n + Math.max(0, number(x)), 0);
@@ -172,7 +173,7 @@ export function FeaturesForm({
         <div className="use-ticks" role="group" aria-label={ask.label} key={i}>
           <span className="field-label">{ask.label}</span>
           {scene
-            .filter((p) => p.personId !== who?.personId)
+            .filter((p) => p.personId !== who?.personId && (!ask.only || ask.only.includes(p.personId)))
             .map((p) => (
               <label className="check" key={p.personId}>
                 <input type="checkbox" checked={v.targets.includes(p.personId)} onChange={(e) => set({ targets: e.target.checked ? [...v.targets, p.personId] : v.targets.filter((id) => id !== p.personId) })} />

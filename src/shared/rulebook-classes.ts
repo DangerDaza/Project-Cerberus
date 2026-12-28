@@ -38,6 +38,7 @@ import { CHAIN_RESISTANCE, FAMILIAR_FORMS, castAgain, chainGuards, hasInvestment
 import { PAGE, PAGE_ERASE, PAGE_WRITE, cannotWrite, hasPage, pageErased, pageGuards, pageRoom, pageWrote, type PageChange } from "./rulebook-page.ts";
 import { AURA_OF_COURAGE_LEVEL, AURA_OF_DEVOTION_LEVEL, RESTORES, SELF_RESTORATION, SELF_RESTORATION_LEVEL, cardName, ragesMindless, restorable, type Restored } from "./rulebook-proof.ts";
 import { AURA, AURA_CLEAR, AURA_LEVEL, auraBonus, auraFeet, listed } from "./rulebook-aura.ts";
+import { NONE_TURNED, SENSED, TURNED, aKind, wrongKind, type CreatureKind } from "./rulebook-kind.ts";
 
 export { CLASS_KEYS, type ClassKey };
 
@@ -146,7 +147,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
     own: [
       casting("Cleric", "Wisdom", "The prepared spells can be changed on the sheet after a Long Rest, and one cantrip when they gain a level."),
       n(1, "Divine Order", ["choice", "sheet"], "Protector or Thaumaturge, chosen in the steps. A Protector is trained with Martial weapons and Heavy armor. A Thaumaturge knows one more cantrip and adds their Wisdom modifier, at least 1, to Arcana and Religion checks: the app adds it."),
-      n(2, "Channel Divinity", ["counted"], "Two uses at first. Under Features, Divine Spark rolls d8s plus their Wisdom modifier and heals who you choose, or harms them after a Constitution saving throw the app rolls. Turn Undead rolls a Wisdom saving throw for each Undead you choose, and in a fight the app keeps each one that failed Frightened and Incapacitated for a minute, until it takes damage or the Cleric goes down. One use comes back with a Short Rest, all with a Long Rest."),
+      n(2, "Channel Divinity", ["counted"], "Two uses at first. Under Features, Divine Spark rolls d8s plus their Wisdom modifier and heals who you choose, or harms them after a Constitution saving throw the app rolls. Turn Undead rolls a Wisdom saving throw for each Undead you choose, and only someone who is an Undead by their sheet can be chosen. In a fight the app keeps each one that failed Frightened and Incapacitated for a minute, until it takes damage or the Cleric goes down. One use comes back with a Short Rest, all with a Long Rest."),
       subclassNote("Cleric", "Life Domain"),
       improvement,
       n(5, "Sear Undead", ["counted"], "Turn Undead also rolls d8s, as many as their Wisdom modifier: each Undead that fails takes that much Radiant damage, and the app deals it."),
@@ -229,7 +230,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       mastery("two"),
       n(2, "Fighting Style", ["choice", "sheet"], "One of the book's four, or Blessed Warrior for two Cleric cantrips, chosen in the steps. Archery adds 2 to their attacks with Ranged weapons and Defense adds 1 to their Armor Class in armour: both are put on the sheet. The app plays the other two in an attack's damage."),
       n(2, "Paladin's Smite", ["spells", "counted"], "Divine Smite is always prepared, and once before a Long Rest it is cast without a spell slot. The steps put it on the sheet, and the app counts the free casting when it is cast."),
-      n(3, "Channel Divinity", ["counted"], "Two uses. Under Features, Divine Sense tells the narrator they know where Celestials, Fiends and Undead are. One use comes back with a Short Rest, all with a Long Rest."),
+      n(3, "Channel Divinity", ["counted"], "Two uses. Under Features, Divine Sense tells the narrator they know where Celestials, Fiends and Undead are, and says who in the scene is one by their sheet. One use comes back with a Short Rest, all with a Long Rest."),
       subclassNote("Paladin", "Oath of Devotion"),
       improvement,
       extraAttack,
@@ -538,7 +539,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
     sub: [
       n(6, "Dark One's Own Luck", ["counted"], "As many times before a Long Rest as their Charisma modifier, at least once: under Features 1d10 is added to an ability check or a saving throw of theirs just rolled."),
       n(10, "Fiendish Resilience", ["counted", "roll"], "After a Short or a Long Rest, one damage type other than Force is chosen under Features, and the app halves that damage until another is chosen."),
-      n(14, "Hurl Through Hell", ["counted"], "Once before a Long Rest, or again for a Pact Magic slot, after a hit: under Features the target makes a Charisma saving throw against their spell save DC, rolled by the app. Failed, it takes 8d10 Psychic damage unless it is a Fiend, and is gone and Incapacitated until the end of their next turn."),
+      n(14, "Hurl Through Hell", ["counted"], "Once before a Long Rest, or again for a Pact Magic slot, after a hit: under Features the target makes a Charisma saving throw against their spell save DC, rolled by the app. Failed, it takes 8d10 Psychic damage unless it is a Fiend by its sheet, and is gone and Incapacitated until the end of their next turn."),
     ],
   },
   wizard: {
@@ -1154,6 +1155,10 @@ export interface UsePerson {
   dieBy?: number;
   /** Their Hit Point Dice: the size of one, and how many are left. Left out with none on the sheet. */
   hitDice?: { die: number; left: number };
+  /** What kind of creature they are by their sheet (src/shared/rulebook-kind.ts). Left out where the app does not know: such a one is held to nothing. */
+  kind?: CreatureKind;
+  /** Their sheet says that kind itself. Without this they are only taken as one. */
+  kindSaid?: boolean;
 }
 
 /** How things stand when a feature is about to be used. */
@@ -1216,7 +1221,8 @@ export interface UseNow {
 export type Ask =
   // `first` is who the app already knows it is about (the one just hit, in a fight): the form starts on them.
   | { kind: "target"; label: string; self: boolean; others: boolean; /** Nobody but these. */ only?: number[]; first?: number }
-  | { kind: "targets"; label: string }
+  // `only`: nobody but these can be ticked. `none`: what the form says where that leaves nobody.
+  | { kind: "targets"; label: string; only?: number[]; none?: string }
   | { kind: "amount"; label: string; min: number; max: number; start: number }
   | { kind: "share"; label: string; total: number }
   | { kind: "choice"; label: string; options: { id: string; name: string }[] }
@@ -1670,12 +1676,17 @@ const ACTIONS: readonly ActionDef[] = [
     cost: { id: "channel-divinity", by: 1 },
     says: (s, L) =>
       `A Magic action: each Undead they choose within 30 feet makes a Wisdom saving throw against DC ${saveDc(s, "wis")}. One that fails is Frightened and Incapacitated for a minute and flees, until it takes damage.${L >= 5 ? ` Sear Undead: each that fails also takes ${Math.max(1, mod(s, "wis"))}d8 Radiant damage.` : ""}`,
-    asks: () => [{ kind: "targets", label: "The Undead turned" }],
+    // Whoever is an Undead by their sheet, and whoever has a sheet that says no kind at all.
+    asks: (_s, now) => [{ kind: "targets", label: "The Undead turned", only: now.people.filter((p) => p.personId !== now.personId && !p.dead && (p.kind === undefined || p.kind === "Undead")).map((p) => p.personId), none: NONE_TURNED }],
     run: ({ s, now, input, roll, L }) => {
       const targets = (input.targets ?? []).map((id) => personOf(now, id)).filter((p): p is UsePerson => !!p && p.personId !== now.personId && !p.dead);
+      if (targets.length === 0) return { problem: "Say which Undead are turned: each of them in the scene they choose." };
+      // "Each Undead of your choice": nobody else is turned, and nothing is spent on them.
+      const wrong = targets.map((p) => wrongKind("Turn Undead", TURNED, p.name, p.kind, p.kindSaid === true)).find((why) => why !== "");
+      if (wrong) return { problem: wrong };
+      const unsaid = targets.filter((p) => p.kind === undefined).map((p) => p.name);
       const sear = L >= 5 ? rollMany(roll, Math.max(1, mod(s, "wis")), 8) : [];
       const fail = "is turned: Frightened and Incapacitated for a minute, fleeing as far as it can, until it takes damage";
-      if (targets.length === 0) return { problem: "Say which Undead are turned: each of them in the scene they choose." };
       // "This effect ends early on the creature if it takes any damage, if you have the Incapacitated condition, or if you die."
       const turned: Leaves[] = (["frightened", "incapacitated"] as const).map((what) => ({ what, until: "minute", hurt: true, bound: true }));
       return {
@@ -1691,7 +1702,10 @@ const ACTIONS: readonly ActionDef[] = [
           ...(sear.length > 0 ? { damage: { amount: sumOf(sear), kind: "Radiant" as const, onPass: "none" as const } } : {}),
         })),
         line: `${now.who} presents their Holy Symbol and censures the Undead.`,
-        notes: [...(sear.length > 0 ? [`Sear Undead, ${diceWords(sear, 8)} Radiant damage to each that fails. That damage does not end the turning.`] : []), "Which creatures are Undead is theirs to say: a sheet does not keep it."],
+        notes: [
+          ...(sear.length > 0 ? [`Sear Undead, ${diceWords(sear, 8)} Radiant damage to each that fails. That damage does not end the turning.`] : []),
+          ...(unsaid.length > 0 ? [`${listed(unsaid)}: no kind of creature is on ${unsaid.length === 1 ? "that sheet" : "those sheets"}, so that ${unsaid.length === 1 ? "it is" : "they are"} Undead is taken on their word.`] : []),
+        ],
       };
     },
   },
@@ -2170,7 +2184,18 @@ const ACTIONS: readonly ActionDef[] = [
     has: is("paladin", 3),
     cost: { id: "channel-divinity", by: 1 },
     says: () => "A Bonus Action: for 10 minutes they know where every Celestial, Fiend and Undead within 60 feet is, and what kind it is, and whether a place or a thing there is consecrated or desecrated.",
-    run: ({ now }) => ({ line: `${now.who} opens their awareness (Divine Sense): for the next 10 minutes they know where any Celestial, Fiend or Undead within 60 feet is and what kind of creature it is, and sense any place or object there that is consecrated or desecrated. Tell them what they sense.` }),
+    run: ({ now }) => {
+      // "you know the location of any creature of those types within 60 feet of yourself, and you know its creature type"
+      const others = now.people.filter((p) => p.personId !== now.personId && !p.dead);
+      const sensed = others.filter((p) => p.kind !== undefined && SENSED.includes(p.kind));
+      const unsaid = others.filter((p) => p.kind === undefined).map((p) => p.name);
+      // Said in the line itself, which the narrator reads: what the sheets settle, and what is left to tell.
+      const bySheet = sensed.length > 0 ? `By their sheets, ${listed(sensed.map((p) => `${p.name} is ${aKind(p.kind!)}`))}.` : "By their sheets, nobody else in the scene is a Celestial, a Fiend or an Undead.";
+      const open = unsaid.length > 0 ? ` No kind of creature is on the ${unsaid.length === 1 ? "sheet" : "sheets"} of ${listed(unsaid)}: what ${unsaid.length === 1 ? "it is" : "they are"} is the narrator's to tell.` : "";
+      return {
+        line: `${now.who} opens their awareness (Divine Sense): for the next 10 minutes they know where any Celestial, Fiend or Undead within 60 feet is and what kind of creature it is, and sense any place or object there that is consecrated or desecrated. ${bySheet}${open} Tell them what they sense.`,
+      };
+    },
   },
   {
     id: "sacred-weapon",
@@ -3044,12 +3069,14 @@ const ACTIONS: readonly ActionDef[] = [
     says: (s) => `Once a turn, after a hit with an attack roll: the target makes a Charisma saving throw against DC ${saveDc(s, "cha")}. Failed, it takes 8d10 Psychic damage unless it is a Fiend, and is gone and Incapacitated until the end of their next turn.`,
     asks: () => [
       { kind: "target", label: "Who was hit", self: false, others: true },
-      { kind: "choice", label: "The target", options: [{ id: "other", name: "Is no Fiend" }, { id: "fiend", name: "Is a Fiend: no damage" }] },
+      { kind: "choice", label: "If their sheet says no kind of creature", options: [{ id: "other", name: "Is no Fiend" }, { id: "fiend", name: "Is a Fiend: no damage" }] },
     ],
     run: ({ s, now, input, roll }) => {
       const p = personOf(now, input.target);
       if (!p || p.personId === now.personId || p.dead) return { problem: "Say who was hit: someone else in the scene." };
-      const fiend = input.choice === "fiend";
+      // "The target takes 8d10 Psychic damage if it isn't a Fiend": their sheet says it, and the choice only where it says no kind.
+      const fiend = p.kind !== undefined ? p.kind === "Fiend" : input.choice === "fiend";
+      const bySheet = p.kind !== undefined && fiend !== (input.choice === "fiend") ? [`By their sheet ${p.name} is ${aKind(p.kind)}${fiend ? ": no damage" : ", and no Fiend"}.`] : [];
       const dice = fiend ? [] : rollMany(roll, 8, 10);
       return {
         ...(fiend ? {} : { dice, sides: 10, total: sumOf(dice) }),
@@ -3064,7 +3091,7 @@ const ACTIONS: readonly ActionDef[] = [
           },
         ],
         line: `${now.who} tries to hurl ${p.name} through the Lower Planes (Hurl Through Hell).`,
-        notes: [...(fiend ? [] : [`Psychic damage, ${diceWords(dice, 10)}.`]), "If it failed, it is gone until the end of their next turn: give it the Incapacitated card until then."],
+        notes: [...bySheet, ...(fiend ? [] : [`Psychic damage, ${diceWords(dice, 10)}.`]), "If it failed, it is gone until the end of their next turn: give it the Incapacitated card until then."],
       };
     },
   },

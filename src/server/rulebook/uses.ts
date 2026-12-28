@@ -83,6 +83,7 @@ import { keptDice, useEvents, usesNow, vitalsNow } from "./used.ts";
 import { wieldable } from "./wield.ts";
 import { beastNamed, shapeWords, shapedSheet } from "../../shared/rulebook-shape.ts";
 import { formOf, sheetIn, shapeNow } from "./shape.ts";
+import { kindOf, kindSaid } from "../../shared/rulebook-kind.ts";
 
 // ---- what the play screen is told ----------------------------------------------------
 
@@ -98,7 +99,10 @@ function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[],
     const blow = blowOn(world, storyId, personId);
     const die = dice.find((d) => d.personId === personId);
     const conditions = [...new Set(countedConditions(world, storyId, personId).flatMap((c) => bookCondition(c.name)?.key ?? []))];
-    out.push({ personId, name: person.name, ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(die ? { die: die.sides, dieBy: die.by } : {}), ...(hitDice && hd ? { hitDice: { die: hd.die, left: Math.max(0, hd.count - hitDiceSpentIn(world, storyId, personId)) } } : {}) });
+    // What kind of creature they are, as the story plays them: a Beast's form changes no kind.
+    const theirs = sheetIn(world, storyId, personId);
+    const kind = kindOf(theirs);
+    out.push({ personId, name: person.name, ...(kind ? { kind, ...(kindSaid(theirs) ? { kindSaid: true } : {}) } : {}), ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(die ? { die: die.sides, dieBy: die.by } : {}), ...(hitDice && hd ? { hitDice: { die: hd.die, left: Math.max(0, hd.count - hitDiceSpentIn(world, storyId, personId)) } } : {}) });
   }
   return out;
 }
