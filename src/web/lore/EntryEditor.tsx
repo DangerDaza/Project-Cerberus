@@ -105,7 +105,6 @@ export function EntryEditor({
   const [since, setSince] = useState<LoreSince[]>([]);
   const [sinceError, setSinceError] = useState<string | null>(null);
   const [newLine, setNewLine] = useState("");
-  const [newDate, setNewDate] = useState("");
   const keepsUp = view.settings.sinceThen;
   const sinceCall = (call: Promise<{ since: LoreSince[] }>, then?: () => void): void => {
     setSinceError(null);
@@ -130,7 +129,6 @@ export function EntryEditor({
     setSince([]);
     setSinceError(null);
     setNewLine("");
-    setNewDate("");
     loreApi
       .touches(worldId, entry.id)
       .then((r) => {
@@ -508,17 +506,13 @@ export function EntryEditor({
             <Field label="What has changed" hint="One plain sentence, as it stands now. A note from the stories can be put here with its own button, below.">
               <input type="text" value={newLine} maxLength={LORE_SINCE_LIMITS.text} onChange={(e) => setNewLine(e.target.value)} />
             </Field>
-            <Field label="Since when, by the story's clock" hint="Like 1811-05-14T08:20, or words. Empty for whenever a story is set.">
-              <input type="text" value={newDate} maxLength={LORE_SINCE_LIMITS.since} onChange={(e) => setNewDate(e.target.value)} />
-            </Field>
             <div className="row lore-words">
               <Button
                 small
                 disabled={!newLine.trim()}
                 onClick={() =>
-                  sinceCall(loreApi.addSince(worldId, entry.id, { text: newLine, since: newDate }), () => {
+                  sinceCall(loreApi.addSince(worldId, entry.id, { text: newLine, since: "" }), () => {
                     setNewLine("");
-                    setNewDate("");
                   })
                 }
               >

@@ -327,6 +327,10 @@ export interface SuggestedStory {
 /** A world with everything its own page shows. */
 export interface WorldDetail extends World {
   suggestedStory: SuggestedStory | null;
+  /** When a new story here starts, worked out by the app. Nobody is asked for a date. */
+  startsAt: string;
+  /** Where the world stands: the clock of the story played last. What is written by hand is dated from it. */
+  now: string;
   /** For a world made from a starter with its secrets kept: how many things it keeps out of sight. */
   kept: KeptCount | null;
 }
@@ -774,6 +778,8 @@ export interface PlayState {
   story: { id: number; title: string; playerId: number; opening: string };
   scenes: Scene[];
   scene: Scene;
+  /** When the next scene would open, worked out by the app. */
+  nextSceneAt: string;
   cast: CastMember[];
   people: Person[];
   places: Place[];

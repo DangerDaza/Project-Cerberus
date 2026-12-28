@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { DaysView } from "../../src/shared/days.ts";
 import type { Person } from "../../src/shared/types.ts";
-import { elseList, elseWord, finished, json, openElse, openStory, say } from "./helpers.ts";
+import { backToStory, elseList, elseWord, finished, json, openElse, openStory, say, throwAway } from "./helpers.ts";
 
 // Days of their own: where people usually are at an hour. Off until switched on in Settings.
 
@@ -70,19 +70,28 @@ test("a day written by hand is what the story's page, the narrator and the next 
   expect(sent).toContain("Old Ferris is not in the scene, and their day has them here: playing cards with the family, until 11:00 pm.");
 
   // The next scene, at his shop by day: he is offered, and nobody is ticked unasked.
-  await openElse(page, "Who is here");
-  await page.getByRole("button", { name: "End the scene" }).click();
   const dialog = page.locator("dialog[open]");
-  await dialog.getByLabel("Where").fill("Hollin's corner shop");
-  await dialog.locator("input[type=datetime-local]").fill("2026-03-04T10:00");
+  const nextSceneAfter = async (line: string, time: string): Promise<void> => {
+    await backToStory(page);
+    await say(page, line);
+    await expect.poll(async () => (await json<{ scene: { storyTime: string } }>(await request.get(`/api/worlds/${worldId}/stories/${storyId}`))).scene.storyTime).toBe(time);
+    await openElse(page, "Who is here");
+    await page.getByRole("button", { name: "End the scene" }).click();
+    await dialog.getByLabel("Where").fill("Hollin's corner shop");
+    await expect(dialog.locator("input[type=datetime-local]")).toHaveCount(0);
+  };
+  await nextSceneAfter("It is 10:00, 1 days on.", "2026-03-04T10:00");
   await expect(dialog.locator("[data-would]")).toContainText("Their day has Old Ferris here at this hour.");
   await expect(dialog.getByRole("checkbox", { name: "Old Ferris" })).not.toBeChecked();
   await dialog.getByRole("button", { name: "Tick Old Ferris" }).click();
   await expect(dialog.getByRole("checkbox", { name: "Old Ferris" })).toBeChecked();
   await expect(dialog.getByRole("button", { name: "Tick Old Ferris" })).toHaveCount(0);
   // At night the shop is nobody's, and the line under the list goes.
-  await dialog.locator("input[type=datetime-local]").fill("2026-03-04T03:00");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await throwAway(page);
+  await nextSceneAfter("It is 03:00, 1 days on.", "2026-03-05T03:00");
   await expect(dialog.locator("[data-would]")).toHaveCount(0);
+  await dialog.getByRole("checkbox", { name: "Old Ferris" }).check();
   await dialog.getByRole("button", { name: /Begin scene/ }).click();
   await expect(dialog).toHaveCount(0);
   await openElse(page, "At this hour");

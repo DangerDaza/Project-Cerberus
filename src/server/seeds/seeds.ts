@@ -18,6 +18,7 @@
 // This file is pure: what is asked, and how the answer is read. The switch,
 // the request and the keeping are in seeding.ts.
 
+import { formatStoryTime } from "../../shared/time.ts";
 import { SEED_LIMITS, type SeedCard, type SeedKnife, type SeedPerson, type SeedPlace, type SeedPlot, type SeedSuggestions } from "../../shared/seeds.ts";
 import type { Prompt } from "../ai/types.ts";
 import { edited } from "../edited.ts";
@@ -77,7 +78,7 @@ export function buildSeedPrompt(ask: SeedAsk): Prompt {
     `# People the world already has\n${ask.people.length > 0 ? ask.people.join(", ") : "Nobody yet."}`,
     `# Places the world already has\n${ask.places.length > 0 ? ask.places.join(", ") : "None yet."}`,
     `# How much to write\n${ask.letters.length} people, whose names start with: ${ask.letters.join(", ")}. ${SEED_LIMITS.places} places. ${SEED_LIMITS.knives} Knives. ${SEED_LIMITS.cards} chance cards. ${
-      ask.starts ? `${SEED_LIMITS.plots} plots, counted from the world's first day, ${ask.starts}.` : "No plots: write an empty list for them."
+      ask.starts ? `${SEED_LIMITS.plots} plots, counted from the world's first day, ${formatStoryTime(ask.starts)}.` : "No plots: write an empty list for them."
     }`,
     "Write the material.",
   ].join("\n\n");

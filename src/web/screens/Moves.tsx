@@ -20,10 +20,9 @@ import {
   type WorldMoves,
 } from "../../shared/world.ts";
 import type { WorldDetail } from "../../shared/types.ts";
-import { formatStoryTime } from "../../shared/time.ts";
+import { addHours, formatStoryTime } from "../../shared/time.ts";
 import { api, messageOf, type SecondInput } from "../api.ts";
 import { go, href, useApp } from "../App.tsx";
-import { isPickerTime } from "../lib.ts";
 import { KeptLine } from "../starters.tsx";
 import { Button, Field, Loading, Modal, Notice, NumberInput, ToldPick } from "../ui.tsx";
 import { TakeAway } from "../deleting.tsx";
@@ -147,7 +146,8 @@ function HappeningForm({ world, existing, onSaved, onClose }: { world: WorldDeta
     what: existing?.what ?? "",
     who: existing?.who ?? "",
     where: existing?.where ?? "",
-    when: existing?.when ?? "",
+    // Dated the day before where the world stands, so it has already happened.
+    when: existing?.when ?? addHours(world.now, -24),
     size: existing?.size ?? "small",
     seen: existing?.seen ?? "open",
     wide: existing?.wide ?? false,
@@ -172,7 +172,7 @@ function HappeningForm({ world, existing, onSaved, onClose }: { world: WorldDeta
     void run(() => (existing ? api.changeHappening(world.id, existing.id, input) : api.addHappening(world.id, input)));
   }
 
-  const ready = input.what.trim() && input.who.trim() && input.where.trim() && isPickerTime(input.when) && (input.size === "small" || input.cause.trim());
+  const ready = input.what.trim() && input.who.trim() && input.where.trim() && (input.size === "small" || input.cause.trim());
 
   return (
     <Modal
@@ -206,9 +206,6 @@ function HappeningForm({ world, existing, onSaved, onClose }: { world: WorldDeta
           </Field>
         </div>
         <PlaceNames world={world} id="happening-places" />
-        <Field label="When" hint="A story whose clock is earlier than this is told nothing about it.">
-          <input type="datetime-local" value={isPickerTime(input.when) ? input.when.slice(0, 16) : ""} onChange={(e) => setInput({ ...input, when: e.target.value })} required />
-        </Field>
         <Field label="Who could come to know">
           <select value={input.seen} onChange={(e) => setInput({ ...input, seen: e.target.value === "witnessed" ? "witnessed" : "open" })}>
             <option value="open">Anyone, once word has had time to travel</option>
@@ -329,7 +326,7 @@ function PlotForm({ world, existing, onSaved, onClose }: { world: WorldDetail; e
     who: existing?.who ?? "",
     wants: existing?.wants ?? "",
     where: existing?.where ?? "",
-    starts: existing?.starts ?? "",
+    starts: existing?.starts ?? world.now,
     steps: existing?.steps.map((s) => ({ ...s })) ?? [{ ...NEW_STEP }],
   });
   const [busy, setBusy] = useState(false);
@@ -353,7 +350,7 @@ function PlotForm({ world, existing, onSaved, onClose }: { world: WorldDetail; e
   }
 
   const setStep = (i: number, change: Partial<PlotStep>): void => setInput({ ...input, steps: input.steps.map((s, at) => (at === i ? { ...s, ...change } : s)) });
-  const ready = input.title.trim() && input.who.trim() && input.wants.trim() && isPickerTime(input.starts) && input.steps.length > 0 && input.steps.every((s) => s.what.trim());
+  const ready = input.title.trim() && input.who.trim() && input.wants.trim() && input.steps.length > 0 && input.steps.every((s) => s.what.trim());
 
   return (
     <Modal
@@ -395,9 +392,6 @@ function PlotForm({ world, existing, onSaved, onClose }: { world: WorldDetail; e
         <Field label="What they want">
           <textarea value={input.wants} onChange={(e) => setInput({ ...input, wants: e.target.value })} rows={2} maxLength={PLOT_LIMITS.text} required />
         </Field>
-        <Field label="The day it starts" hint="The first step is counted from here, in story time.">
-          <input type="datetime-local" value={isPickerTime(input.starts) ? input.starts.slice(0, 16) : ""} onChange={(e) => setInput({ ...input, starts: e.target.value })} required />
-        </Field>
 
         <div className="section-head">
           <h3>Steps</h3>
@@ -417,7 +411,7 @@ function PlotForm({ world, existing, onSaved, onClose }: { world: WorldDetail; e
                 <textarea value={s.what} onChange={(e) => setStep(i, { what: e.target.value })} rows={2} maxLength={PLOT_LIMITS.text} required />
               </Field>
               <div className="form-two">
-                <Field label="Days after the step before" hint={i === 0 ? "Counted from the day the plot starts." : undefined}>
+                <Field label="Days after the step before" hint={i === 0 ? "Counted from where the world stands today." : undefined}>
                   <NumberInput min={0} max={PLOT_LIMITS.afterDays} value={s.afterDays} onChange={(afterDays) => setStep(i, { afterDays })} required />
                 </Field>
                 <Field label="Where, if somewhere else">
