@@ -113,9 +113,9 @@ export const GIVEN_IDS = [
    */
   "enfeebled",
   /**
-   * They stand in the area of a spell that stays where it was cast (Web; src/shared/rulebook-area.ts). `enters` is the
-   * saving throw each of their turns begins with there and what a failure leaves on them, and `out` the feet of
-   * movement that take them out of it. It is no condition and changes no roll: it says where they are.
+   * They stand in the area of a spell that stays where it was cast (Web, Grease; src/shared/rulebook-area.ts).
+   * `enters` is the saving throw each of their turns begins or ends with there and what a failure leaves on them, and
+   * `out` the feet of movement that take them out of it. It is no condition and changes no roll: it says where they are.
    */
   "within",
 ] as const;
@@ -211,9 +211,11 @@ export interface Given {
   /**
    * For "within": the saving throw they make as each of their turns begins there, against the spell save DC of whoever
    * did it, and what a failure leaves on them (Web: "starts its turn there, it must succeed on a Dexterity saving
-   * throw or have the Restrained condition while in the webs or until it breaks free").
+   * throw or have the Restrained condition while in the webs or until it breaks free"). With `when: "end"` it is made
+   * as each of their turns ends there instead (Grease: "A creature that enters the area or ends its turn there must
+   * also succeed on that save or fall Prone").
    */
-  enters?: { ability: string; dc: number; then: readonly Given[] };
+  enters?: { ability: string; dc: number; then: readonly Given[]; when?: "end" };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
 }
@@ -703,10 +705,10 @@ export function givenWords(g: Given): string {
   // Where they stand, and what standing there asks of them.
   if (g.what === "within") {
     const asks = [
-      g.enters ? `${g.enters.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.enters.ability] ?? ""} saving throw against ${g.enters.dc || "the caster's spell save DC"} as each of their turns begins there` : "",
+      g.enters ? `${g.enters.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.enters.ability] ?? ""} saving throw against ${g.enters.dc || "the caster's spell save DC"} as each of their turns ${g.enters.when === "end" ? "ends" : "begins"} there` : "",
       g.out !== undefined ? `${g.out} feet of movement to get out` : "",
     ].filter(Boolean);
-    return `${what}${g.spell ? ` while ${g.spell} is held` : ""}${asks.length > 0 ? `: ${asks.join(", and ")}` : ""}.`;
+    return `${what}${g.spell ? ` while ${g.spell} is held` : g.until === "minute" ? " for a minute" : ""}${asks.length > 0 ? `: ${asks.join(", and ")}` : ""}.`;
   }
   const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.minutes !== undefined ? minutesWords(g.minutes) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
   return s[0]!.toUpperCase() + s.slice(1);
