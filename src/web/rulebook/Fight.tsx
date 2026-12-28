@@ -15,7 +15,9 @@ import type { RulebookPlay, Sheet } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { Told } from "./Told.tsx";
 import { cx } from "../lib.ts";
-import { Button, Field } from "../ui.tsx";
+import { Button, Field, Fold } from "../ui.tsx";
+import type { OwnGround } from "../../shared/rulebook-own-ground.ts";
+import { GroundPick, groundName } from "./FightMap.tsx";
 import { HowHard, Opponents } from "./Opponents.tsx";
 
 const SIDE_NAME: Record<Side, string> = { with: "With you", against: "Against you" };
@@ -120,7 +122,7 @@ export function FightForm({
   return fight ? (
     <FightOn ref={ref} fight={fight} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={alone ? onClose : undefined} />
   ) : (
-    <FightStart ref={ref} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={alone ? onClose : undefined} line={over?.line ?? ""} />
+    <FightStart ref={ref} ground={book.lastGround || "none"} grounds={book.grounds ?? []} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={alone ? onClose : undefined} line={over?.line ?? ""} />
   );
 }
 
@@ -149,7 +151,11 @@ function FightStart({
   fill,
   onClose,
   line,
+  ground: before,
+  grounds,
 }: {
+  /** The maps the world has of its own. */
+  grounds: readonly OwnGround[];
   ref: Ref<HTMLFormElement>;
   /** The side each person was last on. */
   last: Record<number, Side>;
@@ -163,7 +169,10 @@ function FightStart({
   onClose: (() => void) | undefined;
   /** The line the player has begun. */
   line: string;
+  /** The map the world's last fight was on, or "none". */
+  ground: string;
 }) {
+  const [ground, setGround] = useState(before);
   const living = standing.filter((s) => s.standing.state !== "dead");
   /** Whose companion somebody is, when that person is here as well: they act in that one's turn, and come with them. */
   const holderOf = (s: StandingView): StandingView | undefined => living.find((x) => x.personId === sheets[s.personId]?.companion?.of);
@@ -195,7 +204,7 @@ function FightStart({
   function submit(e: FormEvent): void {
     e.preventDefault();
     if (!ready) return;
-    send({ do: "start", fighters: fighters.map((s) => ({ personId: s.personId, side: of(s).side!, surprised: of(s).surprised })) });
+    send({ do: "start", fighters: fighters.map((s) => ({ personId: s.personId, side: of(s).side!, surprised: of(s).surprised })), ground });
   }
 
   if (alive.length < 2) {
@@ -278,6 +287,10 @@ function FightStart({
           )
         );
       })}
+      <Fold startsOpen={false} className="roll-fold" data-fight-ground>
+        <summary>Where it is fought: {groundName(ground, grounds)}</summary>
+        <GroundPick own={grounds} value={ground} onPick={setGround} disabled={working} />
+      </Fold>
       {onClose && (
         <div className="row">
           {begin}
