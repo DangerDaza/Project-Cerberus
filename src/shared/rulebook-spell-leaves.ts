@@ -11,7 +11,7 @@
 // that is not here is still cast, rolled and told as before.
 
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
-import { areaKeeps } from "./rulebook-area.ts";
+import { areaKeeps, standsKeeps } from "./rulebook-area.ts";
 import { givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 
@@ -49,6 +49,13 @@ export interface SpellLeaves {
    * each of their turns begins there. Outside a fight the saving throw is made at the casting, and nothing is kept.
    */
   area?: true;
+  /**
+   * What everyone it is cast around has on them in a fight whatever their saving throw came to: where they stand
+   * (src/shared/rulebook-area.ts). Grease: "When the grease appears, each creature standing in its area must succeed
+   * on a Dexterity saving throw", and then "A creature that enters the area or ends its turn there must also succeed
+   * on that save or fall Prone".
+   */
+  stands?: readonly Leaves[];
 }
 
 const minute = (what: Leaves["what"], more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
@@ -81,7 +88,14 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   "Ensnaring Strike": { on: "fail", leaves: [minute("restrained", { breaks: true, starts: { count: 1, sides: 6, kind: "Piercing", more: 1 } })], most: 1, endsSaved: true },
   Entangle: { on: "fail", leaves: [minute("restrained", { breaks: true })] },
   "Faerie Fire": { on: "fail", leaves: [minute("lit")] },
-  Grease: { on: "fail", leaves: [{ what: "prone", until: "their-start" }] },
+  // "Nonflammable grease covers the ground in a 10-foot square centered on a point within range and turns it into
+  // Difficult Terrain for the duration." From its middle it is 5 feet to the edge, and every foot costs 1 extra: 10
+  // feet of movement take somebody out.
+  Grease: {
+    on: "fail",
+    leaves: [{ what: "prone", until: "their-start" }],
+    stands: [{ what: "within", until: "minute", out: 10, enters: { ability: "dex", when: "end", leaves: [{ what: "prone", until: "their-start" }] } }],
+  },
   "Guiding Bolt": { on: "hit", leaves: [{ what: "marked", until: "end" }], most: 1 },
   "Hideous Laughter": { on: "fail", leaves: [minute("prone", { again: true }), minute("incapacitated", { again: true })], most: 1, more: true },
   Longstrider: { on: "target", leaves: [long("speed", 60, { amount: 10 })], most: 1, more: true },
@@ -161,5 +175,7 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
   });
   const then = l.leaves.flatMap((leave) => leave.then ?? []).map((t) => givenWords(givenFrom([t], { personId: 0, who, speed: 0 }, 0, name, undefined, { held })[0]!));
   const saved = (l.saved ?? []).map((s) => givenWords(givenFrom([s], { personId: 0, who, speed: 0 }, 0, name, undefined, { held: false })[0]!));
-  return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}${saved.length > 0 ? ` On a successful one: ${saved.join(" ")}` : ""}${l.endsSaved ? ` On a successful one ${name} ends.` : ""}`;
+  const stands = l.stands?.find((s) => s.what === "within" && s.enters);
+  const stays = stands?.enters ? ` ${standsKeeps(name, ABILITY_WORDS[stands.enters.ability] ?? "", stands.out ?? 0, held)}` : "";
+  return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}${saved.length > 0 ? ` On a successful one: ${saved.join(" ")}` : ""}${l.endsSaved ? ` On a successful one ${name} ends.` : ""}${stays}`;
 }
