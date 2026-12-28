@@ -4,7 +4,7 @@ import { subclassFile, type OwnSubclass } from "../../src/shared/rulebook-subcla
 import type { WorldDetail } from "../../src/shared/types.ts";
 import { readFile } from "node:fs/promises";
 import { inkThief, inkWitness, reedCaptain, tideClerk, weatherVane } from "../helpers/subclass.ts";
-import { composer, finished, json, openRoll, openSheet, openStory } from "./helpers.ts";
+import { composer, finished, json, openRoll, openSheet, openStory, told } from "./helpers.ts";
 
 // A world's own subclasses: brought in as files, saved as files, chosen on a
 // sheet, and played in a fight and on a check.
@@ -73,8 +73,8 @@ test("files bring subclasses into a world, one is saved as a file again, and one
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
   const box = sheet.locator("[data-sheet-subclass]");
   await expect(box.locator("[data-subclass-sum]")).toHaveText("Not chosen yet");
-  await expect(box.locator("[data-subclass-choose] option")).toHaveText(["Not chosen yet", "Reed Captain"]);
-  await box.locator("[data-subclass-choose]").selectOption({ label: "Reed Captain" });
+  await expect(box.locator("[data-subclass-choose]").getByRole("radio")).toHaveCount(2);
+  await told(box, "Their subclass", "reed-captain").check();
   await expect(box.locator('[data-pick="own-knack"]')).toContainText("Pulls someone down.");
   await pick(box, "own-knack", "hook").check();
   await pick(box, "own-knack", "wake").check();
@@ -86,7 +86,7 @@ test("files bring subclasses into a world, one is saved as a file again, and one
 
   // Saved, it stays: the subclass is chosen once, and so is what its file gives no way to change.
   const again = await openSheet(page, worldId, "Sam Calloway", { folded: true });
-  await expect(again.locator("[data-sheet-subclass] [data-subclass-choose]")).toBeDisabled();
+  await expect(again.locator("[data-sheet-subclass] [data-subclass-choose] input")).toBeDisabled();
   await expect(again.locator('[data-pick="own-knack"] [data-pick-hold]')).toHaveText("Chosen once: it stays as saved.");
   await expect(pick(again, "own-knack", "hook")).toBeDisabled();
   await again.locator("[data-sheet-subclass]").screenshot({ path: test.info().outputPath("held.png") });
@@ -111,7 +111,7 @@ test("a new level lets one knack be replaced, and holds the others", async ({ pa
   await expect(pick(box, "own-knack", "hook")).toBeDisabled();
   await box.locator("[data-level-open]").click();
   const rise = box.locator("[data-level-up]");
-  await expect(rise.locator("[data-subclass-choose]")).toBeDisabled();
+  await expect(rise.locator("[data-subclass-choose] input")).toBeDisabled();
   await expect(rise.locator('[data-pick="own-knack"] [data-pick-hold]')).toHaveText("With the new level, one that is saved can be replaced.");
   await pick(rise, "own-knack", "hook").uncheck();
   await expect(pick(rise, "own-knack", "wake")).toBeDisabled();

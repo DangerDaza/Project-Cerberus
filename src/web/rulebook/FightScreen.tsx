@@ -38,13 +38,15 @@ import { FullWord } from "../full.tsx";
 import { cx } from "../lib.ts";
 import { follows, spotOf, type Spot } from "../play/away.ts";
 import { Face } from "../pictures.tsx";
-import { Button, Spinner } from "../ui.tsx";
+import { Button, Fold, Spinner } from "../ui.tsx";
 import { AttackForm } from "./Attack.tsx";
 import { CastForm } from "./Cast.tsx";
 import { InspireStrip } from "./Inspire.tsx";
 import { mendRequest, mendRows } from "./Mend.tsx";
 import { FeaturesForm } from "./Features.tsx";
 import { FightForm } from "./Fight.tsx";
+import { useSpellWords } from "./spellWords.ts";
+import { MASTERY_WORDS } from "../../shared/rulebook-picks.ts";
 
 /** The Metamagic options that ask something besides (who is kept safe, whose saving throw, which damage type): they are on the whole Cast form. */
 const SAID: readonly string[] = ["careful-spell", "heightened-spell", "transmuted-spell"];
@@ -96,6 +98,24 @@ const onlyPasses = (m: StoryMessage): boolean => {
 function linesOf(messages: readonly StoryMessage[]): StoryMessage[] {
   const from = messages.findLastIndex((m) => m.dice?.fight?.type === "start");
   return from < 0 ? [] : messages.slice(from);
+}
+
+/** What each of the choices on the screen does, to read before one is pressed. Named once, however many of them there are. */
+function WhatEachDoes({ words }: { words: readonly (readonly [name: string, does: string])[] }) {
+  const each = [...new Map(words.filter(([, does]) => does.trim() !== ""))];
+  if (each.length === 0) return null;
+  return (
+    <Fold startsOpen={false} className="roll-fold fight-told" data-fight-told>
+      <summary>What {each.length === 1 ? each[0]![0] : "each one"} does</summary>
+      <ul className="told-words">
+        {each.map(([name, does]) => (
+          <li key={name}>
+            <b>{name}.</b> {does}
+          </li>
+        ))}
+      </ul>
+    </Fold>
+  );
 }
 
 export function FightScreen({
@@ -404,6 +424,7 @@ export function FightScreen({
   const feetRunning = left.actions > 0 ? feetLeft({ ...left, dashes: left.dashes + 1 }, pace) : feet;
   /** Cleave gives one attack more, and never at who was just hit. */
   const reaches = (a: (typeof attacks)[number], target: number): boolean => !!pet || !("problem" in attackCost(left, true, sheet, a, target));
+  const spellWords = useSpellWords();
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
   // What goes with a familiar's attack is the Warlock's to tick, and nothing of their class's own goes with it.
   const ofOwn = pet?.chain ? [] : ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [], opening: fight.round === 1, held: caster?.holding ?? "", ...(pet ? { companion: true } : {}) }).filter((t) => !isAnswer(t.when));
@@ -885,6 +906,13 @@ export function FightScreen({
           <button type="button" className="fight-choice fight-choice-more" onClick={() => setMove("attack-form")}>
             Cover, range and the rest
           </button>
+          <WhatEachDoes
+            words={[
+              ...[...new Set([...attacks.map((a) => masteryOf(sheet, a)), ...(canSwap(blowSheet) && masteryOf(blowSheet, attack) ? SWAPS : [])])].flatMap((m) => (m ? [[m, MASTERY_WORDS[m] ?? ""] as const] : [])),
+              ...grabs.map((g) => [g.name, g.does] as const),
+              ...ticks.map((t) => [t.name, t.says] as const),
+            ]}
+          />
         </div>
       );
     }
@@ -994,6 +1022,13 @@ export function FightScreen({
               {spell.way.says}
             </p>
           )}
+          <WhatEachDoes
+            words={[
+              ...spells.map((s) => [s.name, `${s.meta} ${spellWords.get(s.name) ?? ""}`] as const),
+              ...(atOnce && gift ? [[gift.name, gift.says] as const] : []),
+              ...metaQuick.map((o) => [o.name, o.does] as const),
+            ]}
+          />
           {spell?.keeps && (
             <p className="fine fight-keeps" data-cast-keeps>
               {spell.keeps}
@@ -1135,6 +1170,15 @@ export function FightScreen({
               </Button>
             ))}
           </div>
+        )}
+        {move !== "end" && (
+          <WhatEachDoes
+            words={[
+              ...fled.map(({ spell: s }) => [s.name, s.way!.says] as const),
+              ...reactions.map((a) => [a.name, a.says] as const),
+              ...openings.flatMap(({ tick }) => (tick ? [[tick.name, tick.says] as const] : [])),
+            ]}
+          />
         )}
         {move !== "end" && moves}
         <form

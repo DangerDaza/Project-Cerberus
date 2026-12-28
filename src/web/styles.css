@@ -6984,3 +6984,73 @@ button.track-value:hover {
   padding: 8px 0;
   background: var(--ground);
 }
+
+/* A choice with what each option does written beside it, to be read before any is picked. */
+.told-pick {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.told-options {
+  display: grid;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.told-under {
+  margin-top: 10px;
+}
+
+.told-option .field-hint,
+.told-line {
+  display: block;
+}
+
+.told-line {
+  margin-top: 4px;
+}
+
+.told-pick:disabled .told-option {
+  cursor: default;
+}
+
+.told-words {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--k2);
+  font-size: var(--small);
+}
+
+.roll-told .fine {
+  margin: 4px 0 10px;
+}
+
+.roll-told .roll-choice {
+  width: 100%;
+}
+
+/* What can be read of each is as wide as the choices with nothing to say of them are two or three together. */
+.roll-choices:has(.roll-told),
+.attack-choices:has(.roll-told) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(300px * var(--text-scale))), 1fr));
+}
+
+.fight-told {
+  flex: 1 0 100%;
+}
+
+/* Opened to be read, it is given room to be read in. */
+.fight-choices:has(> .fight-told[open]) {
+  max-height: 50dvh;
+}
+
+@media (pointer: coarse) {
+  .told-option {
+    min-height: 44px;
+  }
+}

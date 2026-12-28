@@ -124,7 +124,6 @@ export function Changes({
                           key={choice}
                           small
                           look={choice === "let" ? "primary" : "default"}
-                          title={ANSWER_HINT[choice]}
                           disabled={busy}
                           onClick={() => (choice === "change" ? setRewriting(a) : void answer(a, choice))}
                         >
@@ -132,6 +131,15 @@ export function Changes({
                         </Button>
                       ))}
                   </div>
+                  <ul className="told-words" aria-label="What each answer does">
+                    {(["let", "change", "not_now", "never"] as const)
+                      .filter((choice) => choice !== "change" || a.canChange)
+                      .map((choice) => (
+                        <li key={choice}>
+                          <b>{CHANGE_LABEL[choice]}.</b> {ANSWER_HINT[choice]}
+                        </li>
+                      ))}
+                  </ul>
                   {!a.canChange && <p className="fine">Another story has already shown this happen, so its words cannot be rewritten here.</p>}
                 </li>
               ))}

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
 import type { ChangesPage, WorldMoves } from "../../src/shared/world.ts";
-import { backToStory, elseWord, finished, json, openElse, openStory, replies, say, who } from "./helpers.ts";
+import { backToStory, elseWord, finished, json, openElse, openStory, replies, say, who, told } from "./helpers.ts";
 
 // The world beyond the scene: plots that move by the story's clock, big
 // changes that ask when a scene ends, the dated list of what has happened,
@@ -160,7 +160,7 @@ test("the app plays a second story that nobody can read until it is opened", asy
   await section.getByRole("button", { name: "Start one" }).click();
   const form = page.getByRole("dialog", { name: "A story the app plays" });
   await form.getByRole("combobox", { name: "Who the app plays" }).selectOption({ label: "Callum Reyes" });
-  await form.getByRole("combobox", { name: "How it plays" }).selectOption({ label: "The liar" });
+  await told(form, "How it plays", "liar").check();
   await form.getByRole("textbox", { name: "What that person wants" }).fill("to get his deposit back from the landlord");
   await form.getByRole("textbox", { name: /Where its scenes happen/ }).fill("The end of the row\nHollin's corner shop");
   await form.getByRole("spinbutton", { name: /Messages the pretend player writes/ }).fill("2");

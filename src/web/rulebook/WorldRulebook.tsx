@@ -18,6 +18,7 @@ import {
   abilityModifier,
   plainSheet,
   signed,
+  type RulebookMode,
   type RulebookWorldView,
   type Sheet,
   type SkillId,
@@ -66,7 +67,7 @@ import { BACK_WORDS, WAY_WORDS, classStateOf, countWords, featuresAt, resourcesO
 import type { Person, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href } from "../App.tsx";
-import { Button, Field, Loading, Modal, Notice, NumberInput } from "../ui.tsx";
+import { Button, Field, Loading, Modal, Notice, NumberInput, ToldPick, type ToldOption } from "../ui.tsx";
 import { SheetAttacks } from "./Attack.tsx";
 import { SheetCasting } from "./Cast.tsx";
 import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
@@ -102,6 +103,23 @@ function featuresShown(features: readonly FeatureId[] | undefined, full: boolean
 
 /** Where the play screen leaves the id of the person whose sheet this page should open. */
 export const SHEET_TO_OPEN = "cerberus.sheet-to-open";
+
+/** The ways a world can be played, each with all of what it brings. */
+const MODES: readonly ToldOption<RulebookMode>[] = [
+  { id: "off", name: "Without the rule book", about: "Story only. The app keeps no sheets and rolls nothing by the book's rules." },
+  {
+    id: "light",
+    name: "By the rule book: Light",
+    about:
+      "Ability scores, proficiencies, checks and saving throws against the book's difficulties, Advantage and Disadvantage, and the book's fifteen conditions. It keeps no Hit Points and runs no fights: those belong to Full.",
+  },
+  {
+    id: "full",
+    name: "By the rule book: Full",
+    about:
+      "Everything Light is, and Hit Points as well: each sheet says how many someone has, their Armor Class and what damage they shrug off, and the app keeps count through a story, with falling at 0, Death Saving Throws and dying as the book has them. The narrator is told who is hurt, down or dead, never a number.",
+  },
+];
 
 /** "Level 2 Fighter. 450 Experience Points." for a list of sheets. Nothing for a sheet that keeps neither. */
 function levelWords(sheet: Sheet | undefined): string {
@@ -158,34 +176,9 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
         </p>
         {error && <Notice>{error}</Notice>}
         <div className="form">
-          <Field label="How this world is played">
-            <select
-              value={view.setting.mode}
-              disabled={busy}
-              onChange={(e) =>
-                change(() => api.setWorldRulebook(world.id, { mode: e.target.value === "light" ? "light" : e.target.value === "full" ? "full" : "off" }))
-              }
-            >
-              <option value="off">Without the rule book</option>
-              <option value="light">By the rule book: Light</option>
-              <option value="full">By the rule book: Full</option>
-            </select>
-          </Field>
+          <ToldPick label="How this world is played" options={MODES} value={view.setting.mode} disabled={busy} onPick={(mode) => change(() => api.setWorldRulebook(world.id, { mode }))} />
           {on && (
             <>
-              {!full && (
-                <p className="muted">
-                  Light is ability scores, proficiencies, checks and saving throws against the book's difficulties, Advantage and Disadvantage, and
-                  the book's fifteen conditions. It keeps no Hit Points and runs no fights: those belong to Full.
-                </p>
-              )}
-              {full && (
-                <p className="muted" data-full-words>
-                  Full is everything Light is, and Hit Points as well: each sheet says how many someone has, their Armor Class and what damage they
-                  shrug off, and the app keeps count through a story, with falling at 0, Death Saving Throws and dying as the book has them. The
-                  narrator is told who is hurt, down or dead, never a number.
-                </p>
-              )}
               <label className="check">
                 <input
                   type="checkbox"

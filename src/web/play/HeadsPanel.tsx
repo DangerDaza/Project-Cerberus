@@ -135,19 +135,27 @@ function EventCard({ event, open, onVerdict }: { event: HeadEvent; open: boolean
           )}
           {event.note && (
             <div className="head-verdicts" role="group" aria-label={`What you made of it: ${title}`}>
-              {VERDICTS.map(([verdict, label, hint]) => (
+              {VERDICTS.map(([verdict, label]) => (
                 <button
                   key={verdict}
                   type="button"
                   className="btn btn-small"
                   aria-pressed={event.verdict === verdict}
-                  title={hint}
                   onClick={() => onVerdict(event.verdict === verdict ? null : verdict)}
                 >
                   {label}
                 </button>
               ))}
             </div>
+          )}
+          {event.note && (
+            <ul className="told-words" aria-label="What each answer does">
+              {VERDICTS.map(([verdict, label, hint]) => (
+                <li key={verdict}>
+                  <b>{label}.</b> {hint}
+                </li>
+              ))}
+            </ul>
           )}
         </>
       )}

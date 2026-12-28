@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { byHand, chooseMasteries, finished, json, makeFrom, makerPage, openSheet, openStory } from "./helpers.ts";
+import { byHand, chooseMasteries, finished, json, makeFrom, makerPage, openSheet, openStory, told } from "./helpers.ts";
 
 // The rule book: a world lists species of its own beside the book's nine, a
 // character made as one keeps what it was made from, experience is added
@@ -34,20 +34,11 @@ test("a world's own species, a character made as one, experience from jobs, and 
   const form = page.getByRole("dialog", { name: "A species of this world" });
   await field(form, "What they are called").fill("Mossling");
   await field(form, "What they are like").fill("Small folk of the deep woods.");
-  await expect(form.locator("[data-own-species-like] option")).toHaveText([
-    "None of the rule book's species",
-    "Dragonborn",
-    "Dwarf",
-    "Elf",
-    "Gnome",
-    "Goliath",
-    "Halfling",
-    "Human",
-    "Orc",
-    "Tiefling",
-  ]);
-  await form.locator("[data-own-species-like]").selectOption({ label: "Elf" });
-  await expect(form).toContainText("A character of this species has what the rule book gives an Elf:");
+  await expect(form.locator("[data-own-species-like] input")).toHaveCount(10);
+  // What each gives can be read before one is picked.
+  await expect(form.locator('[data-told="species:orc"]')).toContainText("a speed of 30 feet.");
+  await told(form, "For the rules, they play as", "species:elf").check();
+  await expect(told(form, "For the rules, they play as", "species:elf")).toBeChecked();
   await field(form, "Traits of their own").fill("Skin that greens in the sun\nA tail");
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form).toHaveCount(0);
@@ -426,7 +417,7 @@ test.describe("on a small touch screen", () => {
     expect(listed.over).toEqual([]);
     await own.locator('[data-own-species-of="Mossling"]').click();
     const form = page.getByRole("dialog", { name: "Mossling" });
-    await expect(form.locator("[data-own-species-like]")).toHaveValue("species:elf");
+    await expect(told(form, "For the rules, they play as", "species:elf")).toBeChecked();
     const inForm = await measure(form);
     expect(inForm.short).toEqual([]);
     expect(inForm.over).toEqual([]);

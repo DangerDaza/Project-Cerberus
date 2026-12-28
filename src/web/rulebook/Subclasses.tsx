@@ -2,7 +2,7 @@
 // that brings them in and saves them as files, and the question that takes one, in the steps that make a character, in
 // going up a level and on a sheet. The app ships none.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { SUBCLASS_LEVEL, classKeyOf, subclassOf } from "../../shared/rulebook-classes.ts";
 import { CLASS_KEYS } from "../../shared/rulebook-classkeys.ts";
@@ -14,7 +14,7 @@ import { canUntickPath, type PathHold } from "../../shared/rulebook-path-swap.ts
 import { pathAsks, pathOpen } from "../../shared/rulebook-subpath.ts";
 import { api, messageOf } from "../api.ts";
 import { ConfirmDelete } from "../deleting.tsx";
-import { Button, Field, Modal, Notice } from "../ui.tsx";
+import { Button, Field, Modal, Notice, ToldPick } from "../ui.tsx";
 import { ClassPicks } from "./ClassPicks.tsx";
 
 const upper = (word: string): string => `${word[0]!.toUpperCase()}${word.slice(1)}`;
@@ -175,6 +175,21 @@ export function SubclassFeatures({ own }: { own: OwnSubclass }) {
   );
 }
 
+/** What a subclass is and what it gives, level by level: said beside its name, before it is taken. */
+const subclassWords = (s: OwnSubclass): ReactNode => (
+  <>
+    {s.about}
+    {s.features.map((f) => (
+      <span className="told-line" key={`${f.level}/${f.name}`}>
+        <b>
+          Level {f.level}, {f.name}.
+        </b>{" "}
+        {f.does}
+      </span>
+    ))}
+  </>
+);
+
 /**
  * Which subclass they have, and what it lets them choose. Where the world has none of its own for the class it is the
  * one tick the book leaves. `printed` is the name of the book's, or null where it cannot be taken by itself.
@@ -224,29 +239,24 @@ export function SubclassPicks({
   const heldOf = (id: string) => kept?.hold.picks[id.slice("own-".length)];
   return (
     <div className="field" role="group" aria-label="Subclass" data-subclass-picks={mark}>
-      <Field
+      <ToldPick
         label="Their subclass"
-        hint={`${own?.about ? `${own.about} ` : ""}${kept ? "Chosen once: it stays as saved, unless they are made anew from their class." : ""}`.trim() || (taken.printed ? "The one the rule book prints for the class." : "Its features come with each level, and what it lets them use is under Features while playing.")}
-      >
-        <select
-          disabled={!!kept}
-          value={path ? path.id : taken.printed ? "printed" : ""}
-          onChange={(e) => {
-            const next = list.find((s) => s.id === e.target.value);
-            onChange(next ? { printed: false, own: next, path: { id: next.id, picks: next.id === path?.id ? path.picks : {} } } : { printed: e.target.value === "printed" });
-          }}
-          data-subclass-choose
-        >
-          <option value="">Not chosen yet</option>
-          {printed !== null && <option value="printed">{printed}</option>}
-          {lost && <option value={path.id}>One this world no longer has</option>}
-          {list.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </Field>
+        hint={kept ? "Chosen once: it stays as saved, unless they are made anew from their class." : "Its features come with each level, and what it lets them use is under Features while playing."}
+        disabled={!!kept}
+        // Chosen for good, the others are not there to be read past.
+        options={[
+          { id: "", name: "Not chosen yet" },
+          ...(printed !== null ? [{ id: "printed", name: printed, about: "The one the rule book prints for the class." }] : []),
+          ...(lost ? [{ id: path.id, name: "One this world no longer has" }] : []),
+          ...list.map((s) => ({ id: s.id, name: s.name, about: subclassWords(s) })),
+        ].filter((o) => !kept || o.id === path?.id)}
+        value={path ? path.id : taken.printed ? "printed" : ""}
+        onPick={(id) => {
+          const next = list.find((s) => s.id === id);
+          onChange(next ? { printed: false, own: next, path: { id: next.id, picks: next.id === path?.id ? path.picks : {} } } : { printed: id === "printed" });
+        }}
+        data-subclass-choose=""
+      />
       {lost && <p className="muted">This world no longer has the subclass they took. Its features come back when its file is brought in again, on the world's Rule book page.</p>}
       {own && path && (
         <ClassPicks

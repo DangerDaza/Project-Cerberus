@@ -2819,6 +2819,27 @@ long story is not drawn again for nothing) a story in which nothing changed
 draws nothing, and nothing moved the page. It is now moved as the story's
 page comes back, before it is painted.
 
+**P27. What an option does can be read before it is picked.** 2026-12-28.
+The owner's words: "only showing a discription of something after its been
+selected" is baffling. So:
+- Where the name of an option does not say all of what it does, the choice is a
+  list with the words written beside every option (`ToldPick`,
+  `src/web/ui.tsx`), not a drop-down with a line under it that changes. It is
+  used for conditions and who knows of them, a person's subclass, the species a
+  world's own species plays as, how a world is played, the preset of a world,
+  where a panel of a preset and a lorebook entry are read, the model that
+  searches by meaning, and how a story the app plays is played.
+- The Cast screen says the book's first paragraph under every spell, the
+  Attack screen what a weapon's mastery does, and Metamagic what each option
+  does.
+- A fight's screen has no room for that beside each button. "What each one
+  does" opens it for everything that can be pressed, without pressing any of it.
+- Words that only a mouse held still over a button could show are not enough:
+  a phone has no such thing. The answers to a big change and to what a head
+  did now stand under their buttons.
+- A drop-down stays where its options are plain names or numbers.
+- Not here: the pages a character is made on, which are being built anew.
+
 **P26. Nothing pulls the page to itself, and no list shuts by itself.** 2026-12-28.
 The owner's words: "find all instances of elements that snap the window to
 them and remove them", and of the Eldritch Invocations, "when you choose your

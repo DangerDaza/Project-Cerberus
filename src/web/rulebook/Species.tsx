@@ -19,7 +19,7 @@ import {
 } from "../../shared/rulebook-levels.ts";
 import type { RulebookWorldView } from "../../shared/rulebook-play.ts";
 import { api, messageOf } from "../api.ts";
-import { Button, Field, Modal, Notice } from "../ui.tsx";
+import { Button, Field, Modal, Notice, ToldPick } from "../ui.tsx";
 
 /** "a Fighter", "an Elf". */
 const aOr = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
@@ -175,23 +175,17 @@ function SpeciesForm({
         <Field label="What they are like" hint="In your own words, for you to read when a character is made. It is not sent to the narrator: what the narrator should know belongs in the world's lore.">
           <textarea value={about} onChange={(e) => setAbout(e.target.value)} maxLength={OWN_ABOUT_MOST} rows={3} />
         </Field>
-        <Field
+        <ToldPick
           label="For the rules, they play as"
-          hint={
-            base
-              ? `A character of this species has what the rule book gives ${aOr(base.name)}: ${base.traits.join(", ")}, a speed of ${base.speed}.`
-              : "None of the book's species: a speed, and nothing else the rules know. Everything else about them is yours to play."
-          }
-        >
-          <select value={like} onChange={(e) => setLike(e.target.value)} data-own-species-like>
-            <option value="">None of the rule book's species</option>
-            {book.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </Field>
+          hint="A character of this species has what the rule book gives the one picked here."
+          options={[
+            { id: "", name: "None of the rule book's species", about: "A speed, and nothing else the rules know. Everything else about them is yours to play." },
+            ...book.map((s) => ({ id: s.id, name: s.name, about: `${s.traits.join(", ")}, a speed of ${s.speed}.` })),
+          ]}
+          value={like}
+          onPick={setLike}
+          data-own-species-like=""
+        />
         <Field label="Speed, in feet" hint={`Left empty: ${base ? `${base.speed}, as ${aOr(base.name)}` : "30 feet"}.`}>
           <input inputMode="numeric" value={speed} onChange={(e) => setSpeed(e.target.value)} autoComplete="off" />
         </Field>

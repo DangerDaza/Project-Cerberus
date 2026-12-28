@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { AppState, PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { ensureConnected, json, newStory } from "./helpers.ts";
+import { ensureConnected, json, newStory, told } from "./helpers.ts";
 
 // A preset as a list of panels: each has a switch, opens to show what is
 // inside, and can be moved to another position, by its arrows and by
@@ -55,7 +55,7 @@ test("every part of a preset is a panel with a switch, opens, and moves; the nar
   await expect(dialog(page).locator("[data-order-note]")).toContainText("You have moved panels.");
 
   // Past the edge of a place, a panel steps into the next one. A standard switch can be read last.
-  await echo.getByLabel("Where the narrator reads it").selectOption("last");
+  await told(echo, "Where the narrator reads it", "last").check();
   expect(await idsIn(page, "last")).toEqual(["sw:noEcho"]);
   await expect(echo).toContainText("Moved");
   await expect(echo.locator("[data-panel-moved]")).toContainText("Read at the full price with every reply.");
@@ -76,7 +76,7 @@ test("every part of a preset is a panel with a switch, opens, and moves; the nar
 
   // Moved again and saved, the order is kept, and it is the order the narrator gets.
   await panel(page, "tone").getByRole("button", { name: "Move up" }).click();
-  await echo.getByLabel("Where the narrator reads it").selectOption("last");
+  await told(echo, "Where the narrator reads it", "last").check();
   await dialog(page).getByRole("button", { name: "Save preset" }).click();
   await expect(section(page).locator('[data-preset="Shuffled"]')).toBeVisible();
   await section(page).locator('[data-preset="Shuffled"]').getByRole("button", { name: "Edit" }).click();

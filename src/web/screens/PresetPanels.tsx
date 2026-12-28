@@ -14,7 +14,7 @@ import { useState, type DragEvent, type ReactNode } from "react";
 import { PRESET_LIMITS, SWITCHES, type Patch, type PresetInput } from "../../shared/presets.ts";
 import { canNudge, isStandardOrder, movePanel, nudgePanel, panelsOf, PLACE_WORDS, PLACES, standardOrder, togglePanel, type Panel, type Place } from "../../shared/presetpanels.ts";
 import { clashOf } from "../../shared/stpreset.ts";
-import { Button, Field, Notice } from "../ui.tsx";
+import { Button, Field, Notice, ToldPick } from "../ui.tsx";
 
 type Change = (next: (was: PresetInput) => PresetInput) => void;
 
@@ -258,13 +258,12 @@ export function PanelList({ p, change }: { p: PresetInput; change: Change }) {
           <div className="preset-panel-body form">
             {panel.hint && <p className="muted">{panel.hint}</p>}
             {editor(panel)}
-            <Field label="Where the narrator reads it">
-              <select value={panel.place} onChange={(e) => change((was) => movePanel(was, panel.id, e.target.value as Place, Number.MAX_SAFE_INTEGER))}>
-                <option value="style">With the lasting notes on how to write</option>
-                <option value="people">With the rules for the people here</option>
-                <option value="last">Last, right before each reply</option>
-              </select>
-            </Field>
+            <ToldPick
+              label="Where the narrator reads it"
+              options={PLACES.map((place) => ({ id: place, name: PLACE_WORDS[place].name, about: `${PLACE_WORDS[place].about} ${PLACE_WORDS[place].cost}`.trim() }))}
+              value={panel.place}
+              onPick={(place) => change((was) => movePanel(was, panel.id, place, Number.MAX_SAFE_INTEGER))}
+            />
             {moved && (
               <p className="fine" data-panel-moved>
                 Its standard place is "{PLACE_WORDS[panel.home].name}". {PLACE_WORDS[panel.place].cost || "Here it is read early, and weighs less by the time the narrator writes."}

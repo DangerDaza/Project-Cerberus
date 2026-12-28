@@ -45,7 +45,7 @@ const withoutId = (p: Preset): PresetInput => {
   return rest;
 };
 
-function summary(p: Preset): string {
+export function presetSummary(p: Preset): string {
   const bits: string[] = [];
   if (p.panel === "direct") {
     const on = p.patches.filter((x) => x.on).length;
@@ -190,7 +190,7 @@ export function PresetsSection() {
                     <span className="badge">Came with Cerberus</span>
                   )}
                 </div>
-                <div className="conn-detail">{p.about || summary(p)}</div>
+                <div className="conn-detail">{p.about || presetSummary(p)}</div>
               </div>
               <div className="row">
                 {p.builtin ? (

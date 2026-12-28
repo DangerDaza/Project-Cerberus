@@ -12,7 +12,7 @@ import { LORE_LIMITS, LORE_SINCE_LIMITS, aboutTokens, entryName, isPattern, keys
 import { formatStoryTime } from "../../shared/time.ts";
 import { messageOf } from "../api.ts";
 import { count } from "../lib.ts";
-import { Button, Field } from "../ui.tsx";
+import { Button, Field, ToldPick } from "../ui.tsx";
 import { loreApi } from "./api.ts";
 import { Check, NumberBox, PeoplePick, WorldOr, href } from "./pieces.tsx";
 
@@ -39,6 +39,9 @@ const PLACE_WORDS: Record<LorePlace, string> = {
   last: "Last of all, just before the narrator writes",
   world: "With the world's own description",
 };
+
+const WORLD_PLACE =
+  "It is re-read at the cheaper price while nothing in it changes. Only an entry that is told with every reply, to everyone, with nothing left to chance or timing, in a book that is not for one person only, stays there. Any other, or one whose text changes from reply to reply, is told with the notes for the reply instead.";
 
 const KNOWN_WORDS: Record<LoreKnown, string> = {
   all: "Anyone might know it",
@@ -296,24 +299,13 @@ export function EntryEditor({
           <textarea className="lore-content" value={d.content} maxLength={LORE_LIMITS.content} rows={9} onChange={(e) => set({ content: e.target.value })} />
         </Field>
 
-        <Field
+        <ToldPick
           label="Where it is told"
-          hint={
-            d.place === "world"
-              ? staysWithWorld
-                ? "It stays with the world's description, which is re-read at the cheaper price while nothing in it changes. Text that changes from reply to reply, such as a dice roll written into it, is told with the notes for the reply instead."
-                : "Only an entry that is told with every reply, to everyone, with nothing left to chance or timing, in a book that is not for one person only, stays there. This one is told with the notes for the reply instead."
-              : undefined
-          }
-        >
-          <select value={d.place} onChange={(e) => set({ place: e.target.value as LorePlace })}>
-            {(Object.keys(PLACE_WORDS) as LorePlace[]).map((place) => (
-              <option key={place} value={place}>
-                {PLACE_WORDS[place]}
-              </option>
-            ))}
-          </select>
-        </Field>
+          options={(Object.keys(PLACE_WORDS) as LorePlace[]).map((place) => ({ id: place, name: PLACE_WORDS[place], ...(place === "world" ? { about: WORLD_PLACE } : {}) }))}
+          value={d.place}
+          onPick={(place) => set({ place })}
+        />
+        {d.place === "world" && !staysWithWorld && <p className="fine">As it is set now, this one is told with the notes for the reply instead.</p>}
 
         <div className="form-two">
           <NumberBox
@@ -327,7 +319,7 @@ export function EntryEditor({
           <NumberBox label="Chance out of 100" value={d.chance} min={0} max={100} onChange={(chance) => chance !== null && set({ chance })} hint="How often it is told when it would be." />
         </div>
 
-        <Field label="Who knows it" hint={d.known === "all" ? undefined : "The narrator is told who knows it, so that nobody else speaks of it."}>
+        <Field label="Who knows it" hint="Unless anyone might know it, the narrator is told who does, so that nobody else speaks of it.">
           <select value={d.known} onChange={(e) => set({ known: e.target.value as LoreKnown })}>
             {(Object.keys(KNOWN_WORDS) as LoreKnown[]).map((known) => (
               <option key={known} value={known}>
