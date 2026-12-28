@@ -13,7 +13,7 @@ import type { Character } from "../../shared/rulebook-levels.ts";
 import type { SpellEntry } from "../../shared/rulebook.ts";
 import { api, messageOf } from "../api.ts";
 import { Notice } from "../ui.tsx";
-import { ClassPicks } from "./ClassPicks.tsx";
+import { ClassPicks, type PickReading } from "./ClassPicks.tsx";
 
 const TRADES: BornBook["trades"] = [...SKILLS, ...TOOLS].map((t) => ({ id: t.id, name: t.name }));
 
@@ -39,7 +39,7 @@ export function bornQuestions({ kin, background, has, born, feat, taken }: Omit<
   return bornAsks(kin, born, { spells, trades: TRADES, has, background, ...(taken ? { taken } : {}) });
 }
 
-export function BornPicks({ spells, keeps, onChange, ...props }: Props & { spells: readonly SpellEntry[] }) {
+export function BornPicks({ spells, keeps, reading, onChange, ...props }: Props & { spells: readonly SpellEntry[]; reading?: PickReading }) {
   const { born } = props;
   const asks = bornQuestions(props, spells);
   // A High Elf who chose no cantrip has the book's own, and it is shown as theirs.
@@ -49,6 +49,7 @@ export function BornPicks({ spells, keeps, onChange, ...props }: Props & { spell
       picks={asks.map((a) => ({ id: a.id, feature: a.label, says: a.hint ?? "", count: a.count, options: a.options }))}
       answers={Object.fromEntries(asks.map((a) => [a.id, shown(a.id)]))}
       held={keeps && { stays: (id: string, option) => keeps[id as keyof Born]?.keep.some((x) => x.toLowerCase() === option.toLowerCase()) ?? false, says: (id: string) => keeps[id as keyof Born]?.says }}
+      reading={reading}
       onChange={(next) => {
         // One question is answered at a time, and an answer can take another question's answers away with it.
         const changed = asks.find((a) => (next[a.id] ?? []).join("\n") !== shown(a.id).join("\n"));

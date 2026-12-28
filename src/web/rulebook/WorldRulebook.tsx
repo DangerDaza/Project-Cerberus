@@ -45,6 +45,7 @@ import {
 import { attackWords, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { ARMOR, SHIELD_BONUS, armorClassOf, columnWords, costWords, wornWords, type Wearer, type Worn } from "../../shared/rulebook-armor.ts";
 import { playedSheet } from "../../shared/rulebook-played.ts";
+import { newDraft } from "../../shared/rulebook-creation.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import { CHALLENGE_RATINGS, XP_BY_RATING, XP_MOST, type Challenge } from "../../shared/rulebook-encounter.ts";
@@ -80,7 +81,8 @@ import type { SpellHold } from "../../shared/rulebook-spell-swap.ts";
 import type { PickHold } from "../../shared/rulebook-pick-swap.ts";
 import type { PathHold } from "../../shared/rulebook-path-swap.ts";
 import { masteriesChosen } from "../../shared/rulebook-weapon-list.ts";
-import { Maker, type Waiting } from "./Maker.tsx";
+import { CreateCharacter, type Creating } from "./CreateCharacter.tsx";
+import type { Waiting } from "./waiting.ts";
 import { OwnSpeciesSection } from "./Species.tsx";
 import { SubclassOnSheet, SubclassesSection } from "./Subclasses.tsx";
 import { ChoicesOnSheet } from "./ChoicesOnSheet.tsx";
@@ -395,6 +397,12 @@ interface Origins {
   species: SpeciesEntry[];
 }
 
+const startCreating = (): Creating => ({ draft: newDraft(), page: "race" });
+/** What the pages hold, in a few words. Empty when nothing is chosen. */
+function begunWords({ draft: { cls, level, background, species } }: Creating): string {
+  return cls ? startedFrom(cls, level, background, species) : (species?.name ?? "");
+}
+
 /**
  * Starts a sheet the way the book makes a character: a class, a level, and if
  * wanted a background and a species. What those give for certain fills the
@@ -405,13 +413,19 @@ function FromClass({
   full,
   origins,
   error,
-  subclasses,
+  begun,
+  onPages,
+  onAnew,
   onTaken,
   onWaiting,
 }: {
   full: boolean;
-  /** The subclasses this world has of its own. */
-  subclasses: OwnSubclass[];
+  /** What the pages that make a character hold so far, in a few words. Empty when nothing is begun. */
+  begun: string;
+  /** Opens those pages. */
+  onPages: () => void;
+  /** Forgets what they hold and opens them at the first. */
+  onAnew: () => void;
   /** The book's classes, backgrounds and species, with the world's own species after the book's. Null until they are asked for. */
   origins: Origins | null;
   error: string | null;
@@ -423,8 +437,6 @@ function FromClass({
   const [level, setLevel] = useState("1");
   const [backgroundId, setBackgroundId] = useState("");
   const [speciesId, setSpeciesId] = useState("");
-  // The steps that make the book's choices one by one, under the four boxes.
-  const [making, setMaking] = useState(false);
 
   const cls = origins?.classes.find((c) => c.id === classId);
   const lvl = /^\d+$/.test(level.trim()) ? Number(level.trim()) : Number.NaN;
@@ -439,13 +451,12 @@ function FromClass({
     onTaken({ sheet: { ...sheet, character: characterOf(cls, lvl, background, species, null) }, notes: left }, { name: startedFrom(cls, lvl, background, species), page: cls.page });
   }
 
-  // A class chosen here is not on the sheet until one of the two buttons is pressed. Save does the plain one itself
-  // rather than lose the class without a word; with the steps open, the steps say what waits instead.
+  // A class chosen here is not on the sheet until "Fill the sheet" is pressed. Save does it itself rather than lose
+  // the class without a word.
   const startRef = useRef(start);
   startRef.current = start;
   const clsName = cls?.name ?? "";
   useEffect(() => {
-    if (making && clsName !== "" && levelOk) return;
     if (clsName === "") {
       onWaiting(null);
       return;
@@ -453,24 +464,43 @@ function FromClass({
     const words = levelOk ? `a level ${lvl} ${clsName}` : clsName;
     onWaiting({
       words,
-      does: `Save fills the sheet as ${words} with the rule book's suggestions, and keeps it. To make each choice yourself first, use the steps.`,
+      does: `Save fills the sheet as ${words} with the rule book's suggestions, and keeps it. To make each choice yourself first, use the pages.`,
       problems: levelOk ? [] : [`Their level should be a whole number from ${LEVEL_MIN} to ${LEVEL_MAX}.`],
       take: () => startRef.current(),
     });
-  }, [making, clsName, levelOk, lvl, onWaiting]);
+  }, [clsName, levelOk, lvl, onWaiting]);
   useEffect(() => () => onWaiting(null), [onWaiting]);
 
   return (
     <div className="sheet-from-class" data-sheet-from-class>
       <span className="field-hint">
-        Choose their class and level and, if they have them, a background and a species. Everything a character of that class and level has comes
-        with it: Hit Points, saving throws, skills, the class's features, spells and spell slots. The steps ask each choice the rule book gives. Filling
-        the sheet takes the book's suggestions and leaves each choice as a line to do. Nothing is saved until you press Save.
+        One page at a time: their race, class, background, scores, skills, the choices of their class{full ? ", spells and equipment" : ""}. Every option says what it does before you choose it. Nothing is
+        saved until the end.
       </span>
       {error && <Notice>{error}</Notice>}
       {!origins && !error && <p className="muted">Opening the rule book...</p>}
       {origins && (
         <>
+          {begun && (
+            <p className="muted" data-maker-begun>
+              Begun: {begun}. It is not on the sheet yet.
+            </p>
+          )}
+          <div className="row">
+            <Button look="primary" onClick={onPages} data-maker-open-steps>
+              {begun ? "Carry on" : "Make the choices step by step"}
+            </Button>
+            {begun && (
+              <Button look="quiet" onClick={onAnew} data-maker-anew>
+                Start again
+              </Button>
+            )}
+          </div>
+          <details className="quick-start" data-quick-start>
+            <summary>Fill it in quickly instead</summary>
+          <p className="field-hint">
+            Everything a character of that class and level has comes with it, with the book's suggestions. Each choice is left as a line to do.
+          </p>
           <div className="form-two">
             <Field label="Class">
               <select value={classId} onChange={(e) => setClassId(e.target.value)}>
@@ -504,26 +534,11 @@ function FromClass({
             </Field>
           </div>
           <div className="row">
-            <Button small look="primary" disabled={!cls || !levelOk} onClick={() => setMaking(true)} data-maker-open-steps>
-              Make the choices step by step
-            </Button>
             <Button small disabled={!cls || !levelOk} onClick={start}>
               Fill the sheet
             </Button>
           </div>
-          {making && cls && levelOk && (
-            <Maker
-              cls={cls}
-              level={lvl}
-              background={origins.backgrounds.find((b) => b.id === backgroundId) ?? null}
-              species={origins.species.find((x) => x.id === speciesId) ?? null}
-              full={full}
-              subclasses={subclasses}
-              onTaken={onTaken}
-              onClose={() => setMaking(false)}
-              onWaiting={onWaiting}
-            />
-          )}
+          </details>
         </>
       )}
     </div>
@@ -654,6 +669,7 @@ export function SheetForm({
   hold,
   pickHold,
   pathHold,
+  make,
   onSaved,
   onClose,
 }: {
@@ -674,6 +690,8 @@ export function SheetForm({
   pickHold?: PickHold | undefined;
   /** And of a subclass of the world's own. */
   pathHold?: PathHold | undefined;
+  /** Someone without a sheet starts on the pages that make a character. */
+  make?: boolean | undefined;
   onSaved: (view: RulebookWorldView) => void;
   onClose: () => void;
 }) {
@@ -738,12 +756,16 @@ export function SheetForm({
   const takenRef = useRef<HTMLDivElement>(null);
   // What is chosen above and not in the boxes yet: a class, the steps' answers, what they are, a new level. Save
   // puts it on the sheet before it saves, so that pressing Save never loses it without a word.
-  const [waiting, setWaiting] = useState<{ cls: Waiting | null; what: Waiting | null; level: Waiting | null }>({ cls: null, what: null, level: null });
+  const [waiting, setWaiting] = useState<{ pages: Waiting | null; cls: Waiting | null; what: Waiting | null; level: Waiting | null }>({ pages: null, cls: null, what: null, level: null });
+  const waitPages = useCallback((w: Waiting | null) => setWaiting((x) => ({ ...x, pages: w })), []);
   const waitClass = useCallback((w: Waiting | null) => setWaiting((x) => ({ ...x, cls: w })), []);
   const waitWhat = useCallback((w: Waiting | null) => setWaiting((x) => ({ ...x, what: w })), []);
   const waitLevel = useCallback((w: Waiting | null) => setWaiting((x) => ({ ...x, level: w })), []);
-  /** The one Save acts on: a level, else a class chosen to fill the sheet from, else what they were only said to be. */
-  const pending = waiting.level ?? waiting.cls ?? waiting.what;
+  /** The one Save acts on: a level, else who the pages make, else a class chosen to fill the sheet from, else what they were only said to be. */
+  const pending = waiting.level ?? waiting.pages ?? waiting.cls ?? waiting.what;
+  /** The pages that make a character: whether they are open, and what they hold. Closing them keeps the answers. */
+  const [making, setMaking] = useState(make === true && existing === undefined);
+  const [creating, setCreating] = useState<Creating>(startCreating);
   /** A sheet with numbers and no class is filled anew by a class: Save asks once, and this is what it asked about. */
   const [agreed, setAgreed] = useState("");
   /** What waited is in the boxes now: the sheet is sent as soon as they hold it. */
@@ -822,6 +844,9 @@ export function SheetForm({
   /** Filled from a class or a stat block: someone made anew, and not the same one a level on. */
   function fillAnew(from: SheetFromBook, entry: { name: string; page: number }): void {
     setRemade(true);
+    setMaking(false);
+    setCreating(startCreating());
+    waitPages(null);
     fill(from, entry);
   }
 
@@ -906,10 +931,10 @@ export function SheetForm({
         return;
       }
       // Only a class that fills the sheet replaces numbers someone typed: that is asked about once.
-      if (pending === waiting.cls && existing && !existing.character && agreed !== pending.words) {
+      if ((pending === waiting.cls || pending === waiting.pages) && existing && !existing.character && agreed !== pending.words) {
         setAgreed(pending.words);
         setError(
-          `Nothing is saved yet. You chose ${pending.words} above, and saving fills this sheet anew from the class: the numbers it has now are replaced. Press Save again to do that. To keep the numbers, set Class back to "Choose a class", or only say what they are in the boxes under it.`,
+          `Nothing is saved yet. You chose ${pending.words} above, and saving fills this sheet anew from the class: the numbers it has now are replaced. Press Save again to do that. To keep the numbers, ${pending === waiting.pages ? 'press "Start again"' : 'set Class back to "Choose a class"'}, or only say what they are in the boxes under it.`,
         );
         return;
       }
@@ -1115,7 +1140,20 @@ export function SheetForm({
             </>
           ) : (
             <>
-              <FromClass full={full} subclasses={subclasses} origins={origins} error={originsError} onTaken={fillAnew} onWaiting={waitClass} />
+              <FromClass
+                full={full}
+                origins={origins}
+                error={originsError}
+                begun={begunWords(creating)}
+                onPages={() => setMaking(true)}
+                onAnew={() => {
+                  setCreating(startCreating());
+                  waitPages(null);
+                  setMaking(true);
+                }}
+                onTaken={fillAnew}
+                onWaiting={waitClass}
+              />
               {existing && (
                 <>
                   <p className="muted" data-sheet-no-character>
@@ -1487,6 +1525,27 @@ export function SheetForm({
           </div>
         )}
       </form>
+      {/* Beside the form and not in it: a key pressed on a page never sends the sheet. */}
+      {making && !character && origins && (
+        <CreateCharacter
+          name={person.name}
+          classes={origins.classes}
+          backgrounds={origins.backgrounds}
+          species={origins.species}
+          ownSpecies={own}
+          subclasses={subclasses}
+          full={full}
+          replaces={existing !== undefined}
+          at={creating}
+          onAt={setCreating}
+          onTaken={(from, entry, keep) => {
+            fillAnew(from, entry);
+            if (keep) setSaveNext(true);
+          }}
+          onClose={() => setMaking(false)}
+          onWaiting={waitPages}
+        />
+      )}
     </Modal>
   );
 }

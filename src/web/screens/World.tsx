@@ -570,6 +570,16 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
   // In a world played by the rule book, a person's class, level and sheet are on their own page here.
   const [book, setBook] = useState<RulebookWorldView | null>(null);
   const [sheetOf, setSheetOf] = useState<Person | null>(null);
+  /** Their sheet opens on the pages that make a character: they are to be given a class. */
+  const [making, setMaking] = useState(false);
+  const openSheetOf = (person: Person): void => {
+    setMaking(false);
+    setSheetOf(person);
+  };
+  const giveClass = (person: Person): void => {
+    setMaking(true);
+    setSheetOf(person);
+  };
   const [goodsOf, setGoodsOf] = useState<Person | null>(null);
   useEffect(() => {
     let gone = false;
@@ -591,7 +601,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
     if (!wanted) return;
     window.sessionStorage.removeItem(SHEET_TO_OPEN);
     const person = world.people.find((p) => p.id === wanted);
-    if (person) setSheetOf(person);
+    if (person) openSheetOf(person);
   }, [played, world.people]);
   const classPart = (person: Person | "new"): ReactNode =>
     !played ? undefined : (
@@ -604,7 +614,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
             <span className="muted" data-person-class-words>
               {classLine(played.sheets[person.id]) || (played.sheets[person.id] ? "A sheet with no class." : "No class yet.")}
             </span>
-            <Button onClick={() => setSheetOf(person)} data-person-class-open>
+            <Button onClick={() => giveClass(person)} data-person-class-open>
               {classLine(played.sheets[person.id]) ? "Class and sheet" : "Give them a class"}
             </Button>
           </div>
@@ -699,7 +709,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
               <div key={p.id} className="person-row" data-person-row={p.name}>
                 {row}
                 <div className="person-row-words">
-                  <Button small onClick={() => setSheetOf(p)} data-sheet-of={p.name}>
+                  <Button small onClick={() => openSheetOf(p)} data-sheet-of={p.name}>
                     Class and sheet
                   </Button>
                   <Button small onClick={() => setGoodsOf(p)} data-goods-of={p.name}>
@@ -724,7 +734,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
             const next = editing === "new" && played && person.role === "player" ? person : null;
             setEditing(null);
             onChange();
-            if (next) setSheetOf(next);
+            if (next) giveClass(next);
           }}
           onDelete={
             editing === "new"
@@ -749,6 +759,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
           hold={played.holds?.[sheetOf.id]}
           pickHold={played.picksHeld?.[sheetOf.id]}
           pathHold={played.pathsHeld?.[sheetOf.id]}
+          make={making}
           onClose={() => setSheetOf(null)}
           onSaved={(next) => {
             setBook(next);
