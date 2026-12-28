@@ -729,7 +729,8 @@ describe("in a story", () => {
     });
 
     it("Animal Friendship charms for a day, with no Advantage for a fight", async () => {
-      const storyId = await ready();
+      // The spell is for a Beast (docs/rulebook.md R128), so his sheet says he is one.
+      const storyId = await ready({ kind: "Beast" });
       fight(storyId);
       until(storyId, sam());
       const made = cast(storyId, "Animal Friendship", [walter()]);
@@ -745,7 +746,7 @@ describe("in a story", () => {
     });
 
     it("damage from the caster ends Animal Friendship too", async () => {
-      const storyId = await ready();
+      const storyId = await ready({ kind: "Beast" });
       cast(storyId, "Animal Friendship", [walter()]);
       // A 10 and 6 to hit: the bolt lands.
       const bolt = cast(storyId, "Fire Bolt", [walter()]);

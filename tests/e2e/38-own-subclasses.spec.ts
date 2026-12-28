@@ -199,13 +199,14 @@ test("in a fight a spell can be cast for something counted, and its damage turne
 });
 
 test("in a fight a spell can be cast at once after another, and to answer a blow", async ({ page, request }) => {
-  await casting(page, request, tideClerk, "int", ["Hold Person"]);
+  // An Enchantment that takes hold of an Ogre: Hold Person is for a Humanoid, and an Ogre is a Giant (docs/rulebook.md R128).
+  await casting(page, request, tideClerk, "int", ["Hideous Laughter"]);
   await button(page, "Cast").click();
-  await spell(page, "Hold Person").click();
+  await spell(page, "Hideous Laughter").click();
   await card(page, "Ogre").click();
-  await button(page, "Cast Hold Person").click();
+  await button(page, "Cast Hideous Laughter").click();
   await button(page, "Cast").click();
-  await expect(spell(page, "Hold Person")).toBeDisabled();
+  await expect(spell(page, "Hideous Laughter")).toBeDisabled();
   await spell(page, "Misty Step").click();
   await expect(screen(page).locator("[data-cast-way]")).toContainText("it takes no action and no spell slot");
   await button(page, "Cast Misty Step").click();

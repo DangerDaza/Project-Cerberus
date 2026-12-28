@@ -72,6 +72,7 @@ import { classKeyOf } from "../../shared/rulebook-classes.ts";
 import type { Drawn } from "../../shared/rulebook-answers.ts";
 import { companionSheet, readCompanion } from "../../shared/rulebook-companion.ts";
 import { readFamiliar } from "../../shared/rulebook-familiar.ts";
+import { readKind } from "../../shared/rulebook-kind.ts";
 import { playedSheet } from "../../shared/rulebook-played.ts";
 import type { OwnDone } from "../../shared/rulebook-subplay.ts";
 import { pathSaved, pathTimes } from "../../shared/rulebook-path-swap.ts";
@@ -237,6 +238,8 @@ export function checkSheet(raw: unknown): Sheet {
   if (character.character) sheet.character = character.character;
   const size = CREATURE_SIZES.find((x) => x === r.size);
   if (size) sheet.size = size;
+  const kind = readKind(r.kind);
+  if (kind) sheet.kind = kind;
   const companion = readCompanion(r.companion);
   if (companion) sheet.companion = companion;
   const familiar = readFamiliar(r.familiar);

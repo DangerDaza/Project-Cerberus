@@ -7,6 +7,7 @@
 
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { familiarName, familiarSummary, hasInvestment, type FamiliarForm } from "../../shared/rulebook-familiar.ts";
+import { spiritKind } from "../../shared/rulebook-kind.ts";
 import { applyEvent, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
 import type { FamiliarOf } from "../../shared/rulebook-play.ts";
 import { sheetFromStatBlock } from "../../shared/rulebook-sheet.ts";
@@ -52,6 +53,9 @@ export function makeFamiliar(world: WorldDb, storyId: number, holder: { id: numb
   if (!view || view.entry.kind !== "creature") throw new UserError(`The rule book has no stat block for ${form.name}.`, 404);
   const numbers = sheetFromStatBlock(view.entry, view.statBlock).sheet;
   const had = familiarOf(world, holder.id);
+  // "it is a Celestial, Fey, or Fiend (your choice) instead of a Beast": the one its sheet's page says, in whatever
+  // form it comes, and a Fey where nothing says. A Druid's Wild Companion "is Fey".
+  const kind = opts.fey ? "Fey" : ((had && spiritKind(sheetOf(world, had.personId).kind)) ?? "Fey");
   // Struck down it is in no scene (full.ts), so one look says whether it was with them.
   const here = !!had && sceneIds(world, storyId).includes(had.personId);
   const summary = familiarSummary(form.name, holder.name);
@@ -80,7 +84,7 @@ export function makeFamiliar(world: WorldDb, storyId: number, holder: { id: numb
   // classes/warlock/eldritch-invocation-options/investment-of-the-chain-master: "When you cast Find Familiar, you
   // infuse the summoned familiar with a measure of your eldritch power". So the sheet says whether this casting did.
   const invested = hasInvestment(classStateOf(sheetOf(world, holder.id)));
-  setSheet(world, person.id, { ...numbers, familiar: { of: holder.id, form: form.id, ...(opts.fey ? { fey: true } : {}), ...(invested ? { invested: true } : {}) } });
+  setSheet(world, person.id, { ...numbers, kind, familiar: { of: holder.id, form: form.id, ...(opts.fey ? { fey: true } : {}), ...(invested ? { invested: true } : {}) } });
   // It comes at the Hit Points of its form, however it was when it was last here.
   const { standing: before, max } = standingIn(world, storyId, person.id);
   const whole = before.state === "up" && before.hp === max && before.temp === 0;

@@ -1946,7 +1946,13 @@ cannot see: at whoever is Invisible, hidden or in fog to them, or by a
 caster who is Blinded, unless Blindsight or Truesight sees them all the
 same. Nothing is spent, and the refusal says why: "Hold Person is for
 somebody its caster can see, and Sam Calloway cannot see Walter Brask in
-the fog." Sleet Storm is such an area too, and Difficult Terrain: a
+the fog." A sheet also says what kind of creature somebody is, a
+Humanoid, a Beast, an Undead and so on: a stat block brings its own,
+anyone else is taken as a Humanoid, and "Kind of creature" on the
+sheet's page says otherwise. A spell the book has for one kind only is
+not cast at another, so Hold Person and Charm Person are refused at a
+Skeleton and Animal Friendship at a person, with nothing spent.
+Sleet Storm is such an area too, and Difficult Terrain: a
 Dexterity saving throw as each turn begins in it, and for whoever goes
 in after somebody, or they fall Prone and the spell they are
 concentrating on ends. Getting out takes 40 feet of movement. Spike

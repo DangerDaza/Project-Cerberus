@@ -53,6 +53,7 @@ import { newDraft, type Draft } from "../../shared/rulebook-creation.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import { CHALLENGE_RATINGS, XP_BY_RATING, XP_MOST, type Challenge } from "../../shared/rulebook-encounter.ts";
+import { CREATURE_KINDS, KIND_FIELD, KIND_HINT, readKind } from "../../shared/rulebook-kind.ts";
 import {
   ADVANCEMENT_PAGE,
   EXPERIENCE_MOST,
@@ -743,6 +744,8 @@ export function SheetForm({
   const [challenge, setChallenge] = useState<Challenge | null>(start.challenge ?? null);
   // How big they are, from their stat block: what a Goliath's blow or a push can move.
   const [size, setSize] = useState(start.size);
+  // What kind of creature they are, from their stat block or said here: what a spell for one kind only goes by.
+  const [kind, setKind] = useState(start.kind);
   // What they attack with. Like the rest of what a fight needs, Light neither shows nor changes it.
   const [attacks, setAttacks] = useState<Attack[]>(start.attacks ?? []);
   // How many of them one Multiattack is, as a stat block says it.
@@ -831,6 +834,8 @@ export function SheetForm({
     // A stat block brings its Challenge Rating. A class brings a level, and takes the rating away.
     setChallenge(sheet.challenge ?? null);
     setSize(sheet.size);
+    // A stat block brings its kind. A class brings none, and leaves what is said here.
+    if (sheet.kind || sheet.challenge) setKind(sheet.kind);
     // A stat block brings its attacks. A class brings none, and leaves the ones already here.
     if (sheet.attacks) {
       setAttacks(sheet.attacks);
@@ -934,6 +939,7 @@ export function SheetForm({
     if (features.length > 0) sheet.features = features;
     if (challenge) sheet.challenge = challenge;
     if (size) sheet.size = size;
+    if (kind) sheet.kind = kind;
     if (character) sheet.character = character;
     if (numberOf(experience) > 0) sheet.experience = numberOf(experience);
     return sheet;
@@ -1490,6 +1496,18 @@ export function SheetForm({
                   <NumberInput value={challenge.xp} min={0} max={XP_MOST} onChange={(xp) => setChallenge({ rating: challenge.rating, xp })} />
                 </Field>
               )}
+              <div className="sheet-kind">
+                <Field label={KIND_FIELD} hint={KIND_HINT}>
+                  <select value={kind ?? ""} onChange={(e) => setKind(readKind(e.target.value))} data-sheet-kind>
+                    <option value="">Not said</option>
+                    {CREATURE_KINDS.map((k) => (
+                      <option key={k} value={k}>
+                        {k}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
             </div>
             <FromArmor
               who={{ scores: { str: numberOf(scores.str), dex: numberOf(scores.dex), con: numberOf(scores.con), wis: numberOf(scores.wis), cha: numberOf(scores.cha) }, character }}

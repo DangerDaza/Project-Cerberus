@@ -9715,6 +9715,109 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R128. What kind of creature somebody is, and the spells for one kind only
+
+The app kept no kind of creature at all. Hold Person and Charm Person
+took hold of a Skeleton or a Wolf, Animal Friendship of a person, and
+nothing said otherwise. The owner: "we start with the rules as rigid
+as possible then make them lose not the other way around". Picks 899
+to 908. Full worlds only, since only they cast spells; one optional
+word on a sheet is new, and nothing else is kept.
+
+**The book.**
+
+- Creature Type: "Every creature, including every player character,
+  has a tag in the rules that identifies the type of creature it is.
+  Most player characters are of the Humanoid type."
+- The same: "The types don’t have rules themselves, but some rules in
+  the game affect creatures of certain types in different ways."
+- A species: "Every species in “Character Origins” is Humanoid;
+  playable non-Humanoid species appear in other books."
+- Hold Person: "Choose a Humanoid that you can see within range."
+- Charm Person: "One Humanoid you can see within range makes a Wisdom
+  saving throw."
+- Animal Friendship: "Target a Beast that you can see within range."
+- Wild Shape: "Your game statistics are replaced by the Beast’s stat
+  block, but you retain your creature type"
+- Find Familiar: "though it is a Celestial, Fey, or Fiend (your
+  choice) instead of a Beast."
+- Wild Companion: "When you cast the spell in this way, the familiar
+  is Fey and disappears when you finish a Long Rest."
+
+**A sheet says what kind of creature they are** (pick 899; `kind` on a
+sheet, `src/shared/rulebook-kind.ts`). One of the book's fourteen
+words, or nothing. A sheet taken from a stat block brings the type its
+heading names (`kindFrom`, `sheetFromStatBlock`): "Undead" for a
+Skeleton, "Fiend" of "Fiend (Devil)", "Beast" of "Swarm of Tiny
+Beasts". Where the book leaves a choice between kinds the first is
+taken. That holds for an opponent brought in from the rule book and
+for one a fight calls in.
+
+**Not said, a person is a Humanoid** (pick 900; `kindOf`). A character,
+somebody with no sheet, and a sheet written by hand with no Challenge
+Rating are taken as Humanoid: the people of a world are people. A
+sheet with a Challenge Rating and no kind was taken from a stat block
+before sheets kept one, and a subclass's companion has a file that
+says none: of those the app does not know, and it holds nobody to
+what it does not know.
+
+**The sheet's page says it by hand** (pick 901;
+`src/web/rulebook/WorldRulebook.tsx`). "Kind of creature" beside the
+Challenge Rating: "Not said" or one of the fourteen. What the page
+says is what they are, whatever their stat block said.
+
+**A Beast's form changes no kind** (pick 902; `shapedSheet`). A Druid
+in a Wolf's form is held by Hold Person and is no Beast for Animal
+Friendship.
+
+**A familiar is a spirit** (pick 903; `src/server/rulebook/familiar.ts`).
+Its sheet says Fey when it is called, in whatever form; a Druid's
+Wild Companion is Fey by the book. When its page says Celestial or
+Fiend it stays that through every later form. It is never a Beast.
+
+**A spell for one kind is not cast at another** (pick 904; `KIND_SPELLS`,
+`castSpell` in `src/server/rulebook/cast.ts`). Charm Person, Hold
+Person, Calm Emotions, Dominate Person and Reincarnate are for a
+Humanoid; Animal Friendship, Animal Messenger and Dominate Beast for
+a Beast; Planar Binding for a Celestial, an Elemental, a Fey or a
+Fiend; Raise Dead and Resurrection are not for an Undead. The casting
+is refused before anything is spent: no spell slot, no action, no
+line. With a higher slot every one chosen has to be of the kind. A
+spell already cast that is only rolled again chooses nobody anew.
+
+**A Tiny Beast** (pick 905). Animal Messenger is also refused at a
+Beast whose sheet says a bigger size; a sheet that says no size is
+let through.
+
+**The refusal says both kinds** (pick 906; `wrongKind`). "Hold Person
+is for a Humanoid, and Walter Brask is an Undead." So a refusal tells
+the player what somebody is. When they are a Humanoid only because
+their sheet says nothing, it goes on: "Their sheet does not say what
+they are, and anyone it does not say of is taken as a Humanoid: "Kind
+of creature" on their sheet changes it."
+
+**The form says it first** (pick 907; `kindKeeps`). Under such a
+spell, on the Cast screen and the fight's screen: "It is for a
+Humanoid: not cast at any other kind of creature."
+
+**The fighters the app plays** (pick 908) cast only spells that harm
+or heal, none of these; a refusal there would be caught and the turn
+would go on with something else, as with any other.
+
+**The narrator** is told nothing new, and no kind by name.
+
+**Not done.** Turn Undead still asks which of them are Undead, and
+Divine Smite's extra die against a Fiend or an Undead, Shatter's
+Disadvantage for a Construct and Protection from Evil and Good are
+still the player's to say: each can now ask the sheet. A sheet taken
+from a stat block before this says no kind until it is taken again or
+its page says one. A world's own species is taken as Humanoid like the
+book's. Calm Emotions is held to the kind of whoever is chosen, not
+to where they stand.
+
+Tests: `tests/unit/rulebook-kind.test.ts` (23),
+`tests/e2e/13-rulebook-kind.spec.ts`.
+
 ## R127. The fight's screen names a condition card on a fighter
 
 A fighter's card on the fight's screen named what a line of the fight
