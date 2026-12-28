@@ -84,6 +84,7 @@ import type { GrabRequest } from "../shared/rulebook-grapple.ts";
 import type { AnswerRequest } from "../shared/rulebook-answers.ts";
 import type { ExperienceRequest, OwnSpeciesInput } from "../shared/rulebook-levels.ts";
 import type { CastRequest } from "../shared/rulebook-spells.ts";
+import type { Intro, IntroInput } from "../shared/stintro.ts";
 import type { SpellListed } from "../shared/rulebook-spell-list.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
@@ -338,6 +339,10 @@ export const api = {
   setAccount: (worldId: string, sceneId: number, text: string) =>
     call<MemoryView>("PUT", `${worldPath(worldId)}/scenes/${sceneId}/account`, { text }),
 
+  /** Intros that came together, from one file or one form. One that is there already is not added twice. */
+  addIntros: (worldId: string, intros: readonly IntroInput[]) => request<{ added: Intro[]; had: Intro[]; world: WorldDetail }>("POST", `/api/worlds/${worldId}/intros`, { intros }),
+  changeIntro: (worldId: string, id: number, intro: { title: string; text: string }) => request<WorldDetail>("PUT", `/api/worlds/${worldId}/intros/${id}`, intro),
+  deleteIntro: (worldId: string, id: number) => request<WorldDetail>("DELETE", `/api/worlds/${worldId}/intros/${id}`),
   createStory: (worldId: string, input: NewStoryInput) =>
     call<{ storyId: number }>("POST", `${worldPath(worldId)}/stories`, input),
   story: (worldId: string, storyId: number) => call<PlayState>("GET", storyPath(worldId, storyId)),

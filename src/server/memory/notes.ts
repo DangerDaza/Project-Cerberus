@@ -38,6 +38,7 @@ import {
 import { recallForNotes } from "./recall.ts";
 import { isUnreadScene, unreadSteps, type OldStep } from "./unread.ts";
 import { UserError } from "../errors.ts";
+import { openedWithIntro } from "../intros.ts";
 import { STARTER_CONDITIONS, type HeadName, type Luck } from "../../shared/rules.ts";
 import { askedOf, buildHeadPrompt, drawIdea, drawMaterial, momentOf, readIdeas, recordEvent, recordResult, recordTension, refreshEarned, whoActs, type HeadAsk } from "../rules/heads.ts";
 import { countsAt, endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
@@ -93,9 +94,11 @@ function passageOf(world: WorldDb, storyId: number, messages: readonly MessageRo
   const diceOf = (m: MessageRow): DiceRoll | null => (m.kind === "dice" ? parseJson<DiceRoll>(m.data) : null);
   const { hidden } = foldFights(world.listMessages(storyId), (m) => ({ scene: m.kind === "scene", dice: diceOf(m) }));
   const gone = new Set([...hidden].map((m) => m.id));
+  // A story that opened with an intro has those words in its first reply already.
+  const begins = openedWithIntro(world, storyId) ? "" : opening;
   return messages
     .filter((m) => !gone.has(m.id))
-    .map((m) => pieceOf(m, opening))
+    .map((m) => pieceOf(m, begins))
     .filter((p): p is PassagePiece => p !== null);
 }
 

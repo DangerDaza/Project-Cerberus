@@ -4,6 +4,7 @@
 import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
 import type { Preset } from "./presets.ts";
 import type { DoorKind } from "./remote.ts";
+import type { Intro } from "./stintro.ts";
 import type { LookState } from "./themes.ts";
 
 export type ConnectionKind = "anthropic" | "openai" | "standin";
@@ -327,6 +328,8 @@ export interface SuggestedStory {
 /** A world with everything its own page shows. */
 export interface WorldDetail extends World {
   suggestedStory: SuggestedStory | null;
+  /** Ready-written beginnings its stories can open with. */
+  intros: Intro[];
   /** When a new story here starts, worked out by the app. Nobody is asked for a date. */
   startsAt: string;
   /** Where the world stands: the clock of the story played last. What is written by hand is dated from it. */
@@ -426,6 +429,10 @@ export interface NewStoryInput {
   scene: SceneInput;
   castIds: number[];
   opening: string;
+  /** An intro of the world's that the story opens with, word for word. No AI is asked for the opening then. */
+  introId?: number;
+  /** Lorebooks to set to the story, besides those in use for the whole world. */
+  bookIds?: number[];
 }
 
 export type MessageRole = "player" | "narrator" | "event";

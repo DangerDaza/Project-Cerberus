@@ -2848,7 +2848,7 @@ select.tension-mark-fixed {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 4px var(--words);
 }
 
