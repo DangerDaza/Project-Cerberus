@@ -19,6 +19,7 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { leaveArea } from "./area.ts";
 import { breakFree } from "./breakfree.ts";
+import { helpOut } from "./help.ts";
 import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull, sceneIds } from "./full.ts";
@@ -85,6 +86,8 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   if (r.does === "break") return breakFree(world, storyId, raw, opts);
   // So is walking out of a spell's area (area.ts): a move, with no die in it.
   if (r.does === "leave") return leaveArea(world, storyId, raw, opts);
+  // And the Help action against an enemy (help.ts): an action, with no die in it.
+  if (r.does === "help") return helpOut(world, storyId, raw, opts);
   const way = GRABS.find((g) => g.id === r.does);
   const scene = world.currentScene(storyId);
   const person = world.getPerson(whole(r.personId));

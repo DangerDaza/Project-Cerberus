@@ -302,10 +302,13 @@ describe("a called fight in a story", () => {
     expect(told.json.messages.at(-1)!.dice!.attack).toMatchObject({ personId: sam() });
     expect(standingIn(t.world, storyId, walter()).standing.hp).toBeLessThan(20);
 
-    expect((await post(storyId, "/tell", { text: "I help Sarah" })).status).toBe(409);
+    // The Help action takes the action the blow took: it is said, and nothing is left on Walter.
+    const spent = await post(storyId, "/tell", { text: "I help Sarah against Walter Brask" });
+    expect(spent.json.messages.at(-1)!.dice!.tell!.missed?.[0]).toMatch(/Sam Calloway: .*action is used/);
+    expect(lastingNow(t.world, storyId).filter((g) => g.what === "distracted")).toHaveLength(0);
     const all = (): void => [1, 2, 3].forEach(() => act(storyId, { do: "next" }));
     all();
-    await post(storyId, "/tell", { text: "I help Sarah" });
+    await post(storyId, "/tell", { text: "I help Sarah against Walter Brask" });
     act(storyId, { do: "next" });
     attackWith(t.world, storyId, { personId: sarah(), targetId: walter(), attack: "Fists" }, { writing: false });
     expect(state(storyId).messages.at(-1)!.text).toContain("the higher of");

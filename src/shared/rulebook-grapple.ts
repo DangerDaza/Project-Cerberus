@@ -34,8 +34,9 @@ export interface GrabRequest {
   /**
    * "break": a Strength (Athletics) check against what a spell holds someone with (src/shared/rulebook-breakfree.ts).
    * "leave": they walk out of a spell's area they stand in (src/shared/rulebook-area.ts), which rolls nothing.
+   * "help": the Help action against an enemy within 5 feet (src/shared/rulebook-help.ts), which rolls nothing.
    */
-  does: Grab | "break" | "leave";
+  does: Grab | "break" | "leave" | "help";
   /** For "break" and "leave": whose spell it is, and which. */
   by?: number;
   source?: string;

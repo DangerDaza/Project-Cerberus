@@ -15,6 +15,7 @@ import { castWhy, hurtsSays, lastMoved, spellFeet, strikePlan, waysOf, wayTo, ty
 import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
+import { HELP, HELP_DOES } from "../../shared/rulebook-help.ts";
 import { areaOf, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
@@ -179,7 +180,7 @@ export function FightScreen({
   /** The companion whose attack was pressed, or 0 for whoever has the turn. */
   const [petId, setPetId] = useState(0);
   /** What an Unarmed Strike is to do in place of harm, once pressed. */
-  const [hands, setHands] = useState<"grapple" | "prone" | "push" | "">("");
+  const [hands, setHands] = useState<"grapple" | "prone" | "push" | "help" | "">("");
   /** Push, Sap or Slow in place of the weapon's own mastery: a Fighter's Tactical Master. */
   const [swap, setSwap] = useState("");
   const [thrown, setThrown] = useState(false);
@@ -436,15 +437,17 @@ export function FightScreen({
   const barehanded = attackCost(left, true, sheet, { name: UNARMED, rider: "" });
   const noHands = "problem" in barehanded ? barehanded.problem : "";
   const grabs = GRABS.filter((g): g is (typeof GRABS)[number] & { id: "grapple" | "prone" | "push" } => g.id === "grapple" || g.id === "prone" || g.id === "push");
-  const grabbing = noHands ? "" : hands;
+  /** The Help action against an enemy is no blow: it takes their action, and no hand (docs/rulebook.md R142). */
+  const noHelp = missing(left, true, ["action"]);
+  const grabbing = hands === "help" ? (noHelp ? "" : hands) : noHands ? "" : hands;
   const sized = (id: number) => ({ ...(book.sheets[id] ?? plainSheet()), ...((book.uses ?? []).some((u) => u.personId === id && u.on.some((o) => o.id === "large-form")) ? { size: "large" as const } : {}) });
   const grounded = (id: number): boolean => stance.prone.has(id) || lasting.some((g) => g.what === "prone" && g.personId === id);
-  const canGrab = (f: Fighter): boolean => !!grabbing && !grabWhy(grabbing, sized(fight.turn), { sheet: sized(f.personId), name: f.name, personId: f.personId, prone: grounded(f.personId) }, lasting, fight.turn);
+  const canGrab = (f: Fighter): boolean => !!grabbing && (grabbing === "help" || !grabWhy(grabbing, sized(fight.turn), { sheet: sized(f.personId), name: f.name, personId: f.personId, prone: grounded(f.personId) }, lasting, fight.turn));
   const nameOf = (id: number): string => fight.fighters.find((f) => f.personId === id)?.name ?? "";
   /** Whose grip the one whose turn it is could try to get out of, and whom anyone on the player's side holds and could let go of at any time. */
   const grips = heldBy(lasting, fight.turn);
   const grasped = fight.fighters.filter((f) => f.side === "with").flatMap((f) => holding(lasting, f.personId).map((g) => ({ by: f, g })));
-  const grab = (personId: number, targetId: number, does: Grab): void =>
+  const grab = (personId: number, targetId: number, does: Grab | "help"): void =>
     void act("move", () => actions.grab({ personId, targetId, does })).then((ok) => {
       if (!ok) return;
       setMove(null);
@@ -899,7 +902,7 @@ export function FightScreen({
     if (left.told) return commandHint(left.told.word, now?.name ?? "", now?.own === true, obeyed);
     // spells/spell-descriptions/stinking-cloud: "the creature can't take an action or a Bonus Action."
     if (left.none) return `No action this turn. ${now?.own ? "You" : "They"} can still move.`;
-    if (move === "attack" && grabbing) return mark ? "" : grabbing === "grapple" ? "Press whom to grab." : "Press whom to shove.";
+    if (move === "attack" && grabbing) return mark ? "" : grabbing === "help" ? "Press the enemy to distract." : grabbing === "grapple" ? "Press whom to grab." : "Press whom to shove.";
     if (move === "attack") return mark ? "" : "Press whom to attack.";
     if (area) return "";
     if (castStops) return castStops;
@@ -1121,6 +1124,10 @@ export function FightScreen({
               <span>{g.id === "grapple" ? "They cannot move away" : g.id === "prone" ? "To the ground" : "5 feet away"}</span>
             </button>
           ))}
+          <button type="button" className="fight-choice" disabled={noHelp !== ""} title={noHelp || HELP_DOES} aria-pressed={grabbing === "help"} onClick={() => setHands(grabbing === "help" ? "" : "help")} data-grab="help">
+            <b>{HELP}</b>
+            <span>An ally's next attack on them</span>
+          </button>
           {!grabbing && attack.reach === "either" && (
             <button type="button" className="fight-choice" aria-pressed={thrown} onClick={() => setThrown(!thrown)}>
               <b>From a distance</b>
@@ -1169,6 +1176,7 @@ export function FightScreen({
             words={[
               ...[...new Set([...attacks.map((a) => masteryOf(sheet, a)), ...(canSwap(blowSheet) && masteryOf(blowSheet, attack) ? SWAPS : [])])].flatMap((m) => (m ? [[m, MASTERY_WORDS[m] ?? ""] as const] : [])),
               ...grabs.map((g) => [g.name, g.does] as const),
+              [HELP, HELP_DOES] as const,
               ...ticks.map((t) => [t.name, t.says] as const),
             ]}
           />
@@ -1477,7 +1485,7 @@ export function FightScreen({
       );
     }
     if (striking) {
-      const verb = grabbing ? (grabbing === "grapple" ? "grab" : "shove") : "attack";
+      const verb = grabbing ? (grabbing === "help" ? "distract" : grabbing === "grapple" ? "grab" : "shove") : "attack";
       return (
         <div className="fight-offer" role="group" aria-label={`Attack ${striking.name}`} data-map-strike>
           <p aria-live="polite">
