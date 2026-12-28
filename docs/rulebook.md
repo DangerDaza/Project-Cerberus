@@ -9604,9 +9604,11 @@ area whose way out is longer than their move.
 spell leaves from ending with the spell. `drops` on an area's `enters`
 (on the spell's line and on the `within` it leaves) ends the
 Concentration of whoever fails: the saving throw's line carries `held`
-with `kept: false`, as a line of damage does. On a map Sleet Storm needs
-its line in `SPELL_AREAS`: a Cylinder with a radius of 20 feet. Nothing
-of `gives` or `lifts` changed shape.
+with `kept: false`, as a line of damage does. On a map (R132) the storm
+lies on its squares, a Cylinder with a radius of 20 feet in `SPELL_AREAS`:
+whoever walks or is put into them makes the saving throw there, and
+whoever begins their turn in them makes it then. Nothing of `gives` or
+`lifts` changed shape.
 
 **Not done.** Exposed flames doused. Crawling: somebody on the ground
 moves as if they stood, and pays for getting up as their next turn
@@ -10807,7 +10809,7 @@ Gravity, Daylight, Plant Growth. Somebody made to walk by *Command* meets
 only the areas on the square they end on. Two areas of one spell by one
 caster are kept as one.
 
-Tests: `tests/unit/rulebook-zones.test.ts` (19), and the areas in
+Tests: `tests/unit/rulebook-zones.test.ts` (21), and the areas in
 `tests/unit/rulebook-map.test.ts` and `tests/e2e/47-battle-map.spec.ts`.
 
 ## R133. Grounds from the story's words, and a world's own
