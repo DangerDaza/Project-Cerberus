@@ -7031,6 +7031,41 @@ shapes written as SVG, and the grain is noise made by a small script. No image
 model made any of it. The button and the words at the foot are set in League
 Gothic (SIL Open Font Licence 1.1), which travels with the app.
 
+## The clock is the app's to keep
+
+**Ck1. Nobody is asked for a date.** 2026-12-28. The owner asked why a story
+lets you give a time and date, called it strange, asked for it to be taken out,
+and then: "How would I know what happened in what time to be able to select a
+date correctly?" The dates themselves stay, because they are what puts the
+stories of a world in order. Every box for one is gone: a new story, the next
+scene, changing a scene, bringing in a chat, a plot, something that happened,
+material to start from, a note in memory and a line under a lorebook entry.
+`src/server/rules/worldclock.ts` works them out.
+
+**Ck2. Where the clock starts.** 2026-12-28. My choices. A new story starts
+where the readable story that has come furthest stands, so everything that has
+happened has happened. A world with no story yet goes by its ready-made story,
+then the day after the last thing on its record, then the day its first plot
+starts. An opening that names its hour starts the story at that hour. A sealed
+story's clock is never used, since it would show how far that story has come.
+
+**Ck3. "Day 1".** 2026-12-28. A world with no date anywhere counts its days. A
+made-up year would be told to the narrator, who would write it into the story.
+The count is kept as dates from the year 1, so everything that adds and
+compares dates works as before. A date in the years 0 to 9 reads as a count.
+
+**Ck4. The next scene goes on from the clock.** 2026-12-28. The tracker reads
+time passing from the story, the player's own line included, so that is how
+time is moved. With the tracker off the clock would never move and no plot
+with it, so there each new scene opens the next morning at eight.
+
+**Ck5. What is written by hand.** 2026-12-28. A plot starts where the story
+played last stands. Something that happened is dated the day before, so word of
+it is already on its way. A date that was set before is kept through a change.
+What this gives up: a wrong clock can no longer be typed over. Undo or another
+version of the reply that moved it puts it right, and the clock can still be
+fixed in place. The server's own routes still take a date.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

@@ -37,7 +37,6 @@ export function Start({ world, onChange }: { world: WorldDetail; onChange: (w: W
   const { app } = useApp();
   const settings = useSettingsHref();
   const [line, setLine] = useState(world.premise.trim().slice(0, SEED_LIMITS.line));
-  const [starts, setStarts] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [got, setGot] = useState<SeedSuggestions | null>(null);
@@ -61,7 +60,7 @@ export function Start({ world, onChange }: { world: WorldDetail; onChange: (w: W
     setError(null);
     setKept(null);
     try {
-      const answer = await api.suggestSeeds(world.id, line, starts);
+      const answer = await api.suggestSeeds(world.id, line, world.now);
       setGot(answer.suggestions);
       setTicked(new Set());
     } catch (err) {
@@ -90,7 +89,7 @@ export function Start({ world, onChange }: { world: WorldDetail; onChange: (w: W
     setError(null);
     try {
       const pick = <K extends Kind>(kind: K): SeedSuggestions[K] => got[kind].filter((_, i) => ticked.has(key(kind, i))) as SeedSuggestions[K];
-      const answer = await api.keepSeeds(world.id, { people: pick("people"), places: pick("places"), knives: pick("knives"), cards: pick("cards"), plots: pick("plots"), starts });
+      const answer = await api.keepSeeds(world.id, { people: pick("people"), places: pick("places"), knives: pick("knives"), cards: pick("cards"), plots: pick("plots"), starts: world.now });
       setKept(answer.kept);
       onChange(answer.world);
       // What was kept leaves the list. What was not stays, in case it is wanted after all, and so does what
@@ -134,9 +133,6 @@ export function Start({ world, onChange }: { world: WorldDetail; onChange: (w: W
       <form className="form" onSubmit={(e) => void suggest(e)}>
         <Field label="A line or two about this world" hint="Where and when it is, what people do there, what is wrong.">
           <textarea rows={3} maxLength={SEED_LIMITS.line} value={line} onChange={(e) => setLine(e.target.value)} />
-        </Field>
-        <Field label="The world's first day (only needed for plots)" hint="A date, such as 1953-11-02. Leave it empty and no plots are suggested.">
-          <input type="text" value={starts} onChange={(e) => setStarts(e.target.value)} />
         </Field>
         <div>
           <Button type="submit" disabled={busy || !line.trim()}>
