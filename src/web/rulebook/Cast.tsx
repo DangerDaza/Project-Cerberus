@@ -40,6 +40,7 @@ import { api } from "../api.ts";
 import { Button, Field, NumberInput } from "../ui.tsx";
 import { cx } from "../lib.ts";
 import { Choice, Pick, ReadLine, leaning, pressedChoice, useFilled } from "./Filled.tsx";
+import { SEEN_KEEPS } from "../../shared/rulebook-sight.ts";
 import { SpellChooser } from "./SpellList.tsx";
 import { useSpellWords } from "./spellWords.ts";
 import { MetaTicks } from "./Metamagic.tsx";
@@ -508,6 +509,11 @@ export function CastForm({
             <span className="fine" data-cast-keeps>
               {spell.held ? "" : "In a fight the app keeps what it leaves and ends it by itself. "}
               {spell.keeps}{" "}
+            </span>
+          )}
+          {spell.sees && (
+            <span className="fine" data-cast-sees>
+              {SEEN_KEEPS}{" "}
             </span>
           )}
           {spell.concentration && !again && !(spell.freeFrom > 0 && slotLevel >= spell.freeFrom) && (

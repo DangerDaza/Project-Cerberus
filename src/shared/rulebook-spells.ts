@@ -1095,6 +1095,8 @@ export interface SpellView {
   own?: { ability: Ability; dc: number; bonus: number; modifier: number };
   /** What the app keeps of it on people while a fight is on, in words. Left out for a spell it keeps nothing of. */
   keeps?: string;
+  /** It is cast at "a creature you can see": the app refuses it at somebody its caster cannot see (src/shared/rulebook-sight.ts). */
+  sees?: true;
   /** The most creatures one casting is for at the spell's own level, where its words give a number. */
   most?: number;
   /** One more creature for each spell slot level above its own. */

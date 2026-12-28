@@ -9366,9 +9366,8 @@ somebody, whoever wrote it, so an area laid on a map counts the same. A
 new Heavily Obscured spell is a line in `OBSCURED`. `outMore` is on a
 spell's `Leaves` only; nothing of `gives` or `lifts` changed shape.
 
-**Not done.** A spell that asks for "a creature you can see" is still
-cast at somebody its caster cannot see; that is next. Hiding in the fog,
-and an ability check that needs sight. Faerie Fire's Advantage, which is
+**Not done.** Hiding in the fog, and an ability check that needs sight.
+(A spell that asks for "a creature you can see" is R117.) Faerie Fire's Advantage, which is
 for an attacker who can see the target, and Blur's and an Invisible
 creature's against Blindsight. A cloud that lies between two people who
 both stand outside it. A strong wind that disperses the fog. Darkness
@@ -9385,6 +9384,141 @@ Tests: `tests/unit/rulebook-obscured.test.ts` (47),
 `tests/unit/rulebook-image.test.ts`,
 `tests/unit/rulebook-spell-leaves.test.ts` (the new sentences and
 features), `tests/e2e/13-rulebook-fog.spec.ts` (3).
+
+## R117. A spell for "a creature you can see" is not cast at somebody its caster cannot see
+
+After R116 the fog leaned every attack roll, and a spell without one
+went through it as if it were not there: Hold Person took hold of
+somebody in the fog, Healing Word mended a friend its caster could not
+see, and a Blinded caster chose their targets as before. The owner: "we
+start with the rules as rigid as possible then make them lose not the
+other way around". Picks 796 to 799. Full worlds only; no new table, no
+new kind of line, and nothing new in what a line carries.
+
+**The book.**
+
+- Hold Person: "Choose a Humanoid that you can see within range."
+- Healing Word: "A creature of your choice that you can see within
+  range".
+- Command: "You speak a one-word command to a creature you can see
+  within range."
+- Magic Missile: "Each dart strikes a creature of your choice that you
+  can see within range."
+- Blinded: "You can't see and automatically fail any ability check that
+  requires sight."
+- Invisible, Concealed: "You aren't affected by any effect that requires
+  its target to be seen unless the effect's creator can somehow see
+  you."
+- Hide: "On a successful check, you have the Invisible condition while
+  hidden."
+- Heavily Obscured: "You have the Blinded condition while trying to see
+  something in a Heavily Obscured space."
+- Blindsight: "Within that range, you can see anything that isn't behind
+  Total Cover even if you have the Blinded condition or are in Darkness.
+  Moreover, in that range, you can see something that has the Invisible
+  condition."
+- Truesight: "You see creatures and objects that have the Invisible
+  condition."
+
+**Which spells** (pick 796; `SEEN_SPELLS` and `needsSight` in
+`src/shared/rulebook-sight.ts`). 93 of the book's 339 spells say "you
+can see". 56 say it of the creature or creatures they are cast at, and
+those are held to it:
+
+- Cantrip: Sacred Flame.
+- Level 1: Animal Friendship, Bane, Charm Person, Command, Dissonant
+  Whispers, Healing Word, Hellish Rebuke, Hex, Hideous Laughter,
+  Hunter's Mark, Magic Missile.
+- Level 2: Animal Messenger, Blindness/Deafness, Enlarge/Reduce,
+  Enthrall, Hold Person, Levitate, Mind Spike, Phantasmal Force,
+  Suggestion.
+- Level 3: Haste, Mass Healing Word.
+- Level 4: Banishment, Blight, Charm Monster, Compulsion, Dominate
+  Beast, Phantasmal Killer, Polymorph.
+- Level 5: Dominate Person, Geas, Hold Monster, Modify Memory, Seeming,
+  Telekinesis.
+- Level 6: Chain Lightning, Disintegrate, Eyebite, Flesh to Stone, Harm,
+  Heal, Irresistible Dance, Mass Suggestion.
+- Level 7: Finger of Death, Teleport.
+- Level 8: Animal Shapes, Befuddlement, Dominate Monster, Maze, Power
+  Word Stun.
+- Level 9: Imprisonment, Mass Heal, Power Word Heal, Power Word Kill,
+  True Polymorph.
+
+The other 37 say it of a point, a space, an object, or something done
+later (Misty Step's "to an unoccupied space you can see", Call
+Lightning's "choose a point you can see under the cloud", Feather Fall's
+falling creature), and are cast as before. A spell that names no sight
+is cast as before too: Bless ("You bless up to three creatures within
+range."), Cure Wounds ("A creature you touch regains a number of Hit
+Points"), and Fire Bolt ("You hurl a mote of fire at a creature or an
+object within range."), whose attack roll has the Disadvantage of R116
+instead. The test reads all 93 and holds each of the 56 to its own
+sentence.
+
+**Who is not seen** (pick 797; `cannotSee` in
+`src/server/rulebook/sight.ts`, the one place that answers). In this
+order, and the first that holds is the reason said:
+
+- **Their caster is Blinded**: they see nobody. Blindsight sees all the
+  same: of 30 feet or more everybody, of 10 feet whoever is beside them
+  (R116's two features). Truesight does not: the book gives it nothing
+  against the Blinded condition.
+- **The one it is cast at is Invisible**, or **hid with the Hide
+  action** and is hidden still. Blindsight sees them, by its own reach,
+  and so does Truesight.
+- **A Heavily Obscured area lies between them** (`unseenNow`, R116): the
+  one it is cast at stands in fog, or its caster does. Who sees there is
+  as R116 has it.
+
+**The casting is refused whole** (pick 798; `castOnce` in
+`src/server/rulebook/cast.ts`), before anything is spent or rolled:
+"Hold Person is for somebody its caster can see, and Sam Calloway cannot
+see Walter Brask in the fog.", "... and Sam Calloway is Blinded.", "...
+and Walter Brask is Invisible.", "... and Walter Brask is hidden." Every
+one of those it is cast at has to be seen: one dart of Magic Missile at
+somebody in the fog refuses the casting, and the same spell at the
+others is cast. Told to the narrator as a deed, it is not done, and the
+telling says why in the same words. The app's own caster does not cast
+it either: they cast something else or strike. The form says it before the spell is chosen,
+on every such spell: "It is for somebody its caster can see: not cast at
+whoever is Invisible, hidden or in fog to them, nor by a caster who is
+Blinded." (`SEEN_KEEPS`; `sees` in the casting view).
+
+**Where the book does not say** (pick 799), it stays as it was:
+
+- **A caster and themselves.** The book does not say whether somebody
+  sees themselves, so Healing Word on its own caster in the fog is cast.
+- **A spell rolled again** chooses nobody anew and is not asked. One
+  mark moved is: Hunter's Mark, whose words are "you can take a Bonus
+  Action to move the mark to a new creature you can see within range".
+  Hex's are "you can take a Bonus Action on a later turn to curse a new
+  creature", with no sight in them, so its move is not judged.
+- **Vicious Mockery** reaches "one creature you can see or hear within
+  range". The app keeps nothing of who hears whom, so it is cast as
+  before.
+
+**For other threads.** `cannotSee(world, storyId, looker, seen)` answers
+why one cannot see another, in words, or nothing: the Blinded and
+Invisible conditions, hiding, and the areas of R116 together. Ask it
+where a rule that is not an attack roll says "that you can see";
+`unseenNow` alone answers for areas only. A new spell cast at a creature
+its caster has to see is a name in `SEEN_SPELLS`. Nothing of `gives` or
+`lifts` changed.
+
+**Not done.** A point, a space or an object that has to be seen (Misty
+Step out of the fog, Call Lightning's point). A Reaction or a class
+feature that asks to see somebody, beyond those of R116. Eyebite's and
+Telekinesis's choice of a new target on a later turn. Whether the one a
+spell is cast at is a Humanoid or a Beast, as Hold Person and Animal
+Friendship ask. Somebody Invisible who is seen by See Invisibility or
+True Seeing, and Faerie Fire on them. A caster who cannot see for a
+reason the app does not keep, such as a blindfold in the story: that is
+a condition for the player to give.
+
+Tests: `tests/unit/rulebook-seen.test.ts` (26),
+`tests/unit/rulebook-obscured.test.ts` (a Command is given while its
+target is seen), `tests/e2e/13-rulebook-seen.spec.ts` (2).
 
 ## R120. Making a character is pages, one question at a time
 

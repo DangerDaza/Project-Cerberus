@@ -738,17 +738,22 @@ describe("in a story", () => {
     const withCommand = () => ({ ...casting(), spells: [FC, "Command"].map((name) => ({ name, per: 0, asLevel: 0 })) });
     const command = (storyId: number, by: number, at: number): DiceRoll => cast(storyId, by, "Command", [at], { choice: "Flee" });
 
-    /** Walter, in Sam's fog with Sarah beside him, flees at Sam's command: the line of his flight, and whose turn it is after it. */
+    /**
+     * Sarah struck Walter and stands beside him. A round on Sam, who sees him still, commands him to flee (Command is
+     * for a creature its caster can see, R117), and then Sarah's fog goes up around the two of them: the line of his
+     * flight, and whose turn it is after it.
+     */
     const flees = async (hers: Record<string, unknown> = {}): Promise<{ storyId: number; line: { text: string; dice: DiceRoll } }> => {
-      const storyId = await begun({ sam: { casting: withCommand() }, sarah: hers });
-      cast(storyId, sam(), FC, [walter()]);
+      const storyId = await begun({ sam: { casting: withCommand() }, sarah: { casting: casting(), ...hers } });
       next(storyId);
       hit(storyId, sarah(), walter());
-      // A round on, Sam's Command takes hold of Walter: the d20 is a 10 against 11.
       until(storyId, walter());
       next(storyId);
       until(storyId, sam());
+      // Sam's Command takes hold of Walter: the d20 is a 10 against 11.
       command(storyId, sam(), walter());
+      next(storyId);
+      cast(storyId, sarah(), FC, [sarah(), walter()]);
       until(storyId, walter());
       expect(near(storyId, walter())).toEqual([sarah()]);
       const before = dice(storyId).length;
@@ -768,14 +773,14 @@ describe("in a story", () => {
       expect(hit(seen.storyId, sarah(), walter(), "Fists", { back: true }).attack).toMatchObject({ chance: "An Opportunity Attack, as Walter Brask turns to run." });
     });
 
-    /** Sam struck Walter and stands beside him; Sarah's fog went up around the two of them; Walter commanded Sam to flee, and Sam's turn ends. */
+    /** Sam struck Walter and stands beside him; Walter, who sees him still, commanded Sam to flee; then Callum's fog went up around the two of them, and Sam's turn ends. */
     const fled = async (his: Record<string, unknown> = {}): Promise<{ storyId: number; lines: { text: string; dice: DiceRoll }[] }> => {
-      const storyId = await begun({ sarah: { casting: casting() }, walter: { casting: withCommand(), ...his } });
+      const storyId = await begun({ callum: { casting: casting() }, walter: { casting: withCommand(), ...his } });
       hit(storyId, sam(), walter());
-      next(storyId);
-      cast(storyId, sarah(), FC, [sam(), walter()]);
       until(storyId, walter());
       command(storyId, walter(), sam());
+      next(storyId);
+      cast(storyId, callum(), FC, [sam(), walter()]);
       until(storyId, sam());
       expect(near(storyId, sam())).toEqual([walter()]);
       const before = dice(storyId).length;

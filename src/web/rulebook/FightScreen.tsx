@@ -30,6 +30,7 @@ import { casterScene } from "../../shared/rulebook-spell-weapons.ts";
 import { droppedThisTurn, plainName } from "../../shared/rulebook-held.ts";
 import { NO_META, metaAsked } from "../../shared/rulebook-metamagic.ts";
 import { givenShort } from "../../shared/rulebook-short.ts";
+import { SEEN_KEEPS } from "../../shared/rulebook-sight.ts";
 import type { UseRequest } from "../../shared/rulebook-classes.ts";
 import type { AnswerRequest } from "../../shared/rulebook-answers.ts";
 import type { PlayState, StoryMessage } from "../../shared/types.ts";
@@ -1037,6 +1038,11 @@ export function FightScreen({
           {spell?.keeps && (
             <p className="fine fight-keeps" data-cast-keeps>
               {spell.keeps}
+            </p>
+          )}
+          {spell?.sees && (
+            <p className="fine fight-keeps" data-cast-sees>
+              {SEEN_KEEPS}
             </p>
           )}
         </div>
