@@ -735,7 +735,8 @@ export function SheetForm({
   const [error, setError] = useState<string | null>(null);
   /** What the boxes were last filled from, and what it could not hand over exactly. */
   const [taken, setTaken] = useState<{ words: string; notes: string[] } | null>(null);
-  const takenRef = useRef<HTMLDivElement>(null);
+  /** Whether that was a stat block, taken further down: what is said of it stands where it was pressed. */
+  const [byBlock, setByBlock] = useState(false);
   // What is chosen above and not in the boxes yet: a class, the steps' answers, what they are, a new level. Save
   // puts it on the sheet before it saves, so that pressing Save never loses it without a word.
   const [waiting, setWaiting] = useState<{ cls: Waiting | null; what: Waiting | null; level: Waiting | null }>({ cls: null, what: null, level: null });
@@ -748,7 +749,6 @@ export function SheetForm({
   const [agreed, setAgreed] = useState("");
   /** What waited is in the boxes now: the sheet is sent as soon as they hold it. */
   const [saveNext, setSaveNext] = useState(false);
-  const errorRef = useRef<HTMLDivElement>(null);
 
   // The class comes first on a sheet, so the book's classes, backgrounds and species are asked for at once.
   useEffect(() => {
@@ -822,6 +822,7 @@ export function SheetForm({
   /** Filled from a class or a stat block: someone made anew, and not the same one a level on. */
   function fillAnew(from: SheetFromBook, entry: { name: string; page: number }): void {
     setRemade(true);
+    setByBlock(false);
     fill(from, entry);
   }
 
@@ -835,15 +836,12 @@ export function SheetForm({
   /** One level more, worked out below, is put into the boxes. Nothing is saved until Save. */
   function leveled(up: Leveled): void {
     fill({ sheet: up.sheet, notes: [] }, { name: "", page: ADVANCEMENT_PAGE });
+    setByBlock(false);
     setTaken({
       words: `Level ${up.level} reached, as page ${ADVANCEMENT_PAGE} of the rule book has it.`,
       notes: [...up.changes.slice(1), ...up.open.map((line) => `Still to choose: ${line}`), ...up.left],
     });
   }
-
-  useEffect(() => {
-    if (taken) takenRef.current?.scrollIntoView({ block: "nearest" });
-  }, [taken]);
 
   const numberOf = (text: string): number => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN);
   const signedOf = (text: string): number => (/^[+-]?\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN);
@@ -941,10 +939,6 @@ export function SheetForm({
     // Only the turn of saveNext matters: send reads the boxes as they are by then.
   }, [saveNext]);
 
-  useEffect(() => {
-    if (error) errorRef.current?.scrollIntoView({ block: "nearest" });
-  }, [error]);
-
   // What the level part shows: the level they have, how far the next is, and what the sheet was made from as the book has it.
   const xp = numberOf(experience) > 0 ? numberOf(experience) : 0;
   const level = character ? character.level : !challenge && numberOf(hitDice) >= 1 ? Math.min(LEVEL_MAX, numberOf(hitDice)) : null;
@@ -1002,6 +996,20 @@ export function SheetForm({
       </Modal>
     );
   }
+
+  // Said where it was pressed for, so that the page never has to move to it.
+  const takenSaid = taken && (
+    <div data-sheet-taken>
+      <Notice kind="ok">
+        {taken.words} Not saved yet.
+        {taken.notes.map((n) => (
+          <span key={n} style={{ display: "block" }}>
+            {n}
+          </span>
+        ))}
+      </Notice>
+    </div>
+  );
 
   return (
     <Modal
@@ -1176,18 +1184,7 @@ export function SheetForm({
             </>
           )}
         </div>
-        {taken && (
-          <div ref={takenRef} data-sheet-taken>
-            <Notice kind="ok">
-              {taken.words} Not saved yet.
-              {taken.notes.map((n) => (
-                <span key={n} style={{ display: "block" }}>
-                  {n}
-                </span>
-              ))}
-            </Notice>
-          </div>
-        )}
+        {!byBlock && takenSaid}
         <details className="sheet-tools sheet-by-hand" open={handOpen} onToggle={(e) => setHandOpen(e.currentTarget.open)} data-sheet-by-hand>
           <summary>
             <span className="field-label">Change the numbers by hand</span>
@@ -1195,7 +1192,13 @@ export function SheetForm({
               {character ? "Everything the class filled in, to change where your table differs" : "For someone with no class: a stat block from the rule book, or your own numbers"}
             </span>
           </summary>
-        <FromBook onTaken={fillAnew} />
+        <FromBook
+          onTaken={(from, entry) => {
+            fillAnew(from, entry);
+            setByBlock(true);
+          }}
+        />
+        {byBlock && takenSaid}
         <p className="muted">
           A score runs from {SCORE_MIN} to {SCORE_MAX}. In the book's words: 2 to 9 is a weak capability, 10 and 11 are the human average, 12 to 19 is
           a strong capability, 20 is the highest an adventurer's score goes, and anything above is extraordinary. The number in brackets is what the
@@ -1482,7 +1485,7 @@ export function SheetForm({
           </p>
         )}
         {error && (
-          <div ref={errorRef} data-sheet-error>
+          <div className="sheet-error" data-sheet-error>
             <Notice>{error}</Notice>
           </div>
         )}

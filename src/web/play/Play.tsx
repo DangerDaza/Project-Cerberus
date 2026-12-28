@@ -33,7 +33,7 @@ import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import { ExperienceForm } from "../rulebook/Experience.tsx";
 import { HitPointsForm, OwnHitPoints } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
-import { below, glides, isAway } from "./away.ts";
+import { below, follows, glides, isAway, spotOf, type Spot } from "./away.ts";
 import { Composer, type Draft } from "./Composer.tsx";
 import { OverStory } from "../rulebook/Filled.tsx";
 import { RollScreen } from "../rulebook/Roll.tsx";
@@ -101,7 +101,7 @@ export function Play({
   const [over, setOver] = useState<Over | null>(null);
   const closeOver = useCallback(() => setOver(null), []);
   const [ending, setEnding] = useState(false);
-  /** Whether the list of tellings that were left is open under the line. */
+  /** Whether the list of tellings that were left is open over the story. */
   const [telling, setTelling] = useState(false);
   const atStory = section === null;
 
@@ -109,6 +109,8 @@ export function Play({
   const scroller = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLTextAreaElement>(null);
   const stick = useRef(true);
+  /** Where the story stood when it was last looked at, to tell a scroll up from a page that grew shorter. */
+  const spot = useRef<Spot>({ top: 0, most: 0 });
   const [away, setAway] = useState(false);
   /** A line that was looked for on "Find in the story", and the words it was found by. The story opens at it. */
   const [sought, setSought] = useState<{ id: number; query: string } | null>(null);
@@ -142,6 +144,11 @@ export function Play({
     if (atStory && !wasAtStory.current && !soughtRef.current) stick.current = true;
     wasAtStory.current = atStory;
     if (stick.current) toBottom(false);
+    const el = scroller.current;
+    if (!el) return;
+    spot.current = spotOf(el);
+    // Words that arrive below a reader who has let go move the foot away without a scroll.
+    if (!stick.current) setAway(isAway(el.scrollHeight, el.scrollTop, el.clientHeight));
   }, [state, live?.text, atStory, draft.text, toBottom]);
 
   // The running total changes when a reply finishes.
@@ -444,9 +451,10 @@ export function Play({
         data-reading={away ? "" : undefined}
         onScroll={(e) => {
           const el = e.currentTarget;
-          const up = isAway(el.scrollHeight, el.scrollTop, el.clientHeight);
-          stick.current = !up;
-          setAway(up);
+          const now = spotOf(el);
+          stick.current = follows(stick.current, spot.current, now);
+          spot.current = now;
+          setAway(!stick.current && isAway(el.scrollHeight, el.scrollTop, el.clientHeight));
         }}
       >
         <div className="story-top">
@@ -657,21 +665,11 @@ export function Play({
               </Button>
             )}
             {canAct && state.tellings.length > 0 && (
-              <Button look="quiet" small aria-pressed={telling} onClick={() => setTelling(!telling)}>
+              <Button look="quiet" small aria-haspopup="dialog" onClick={() => setTelling(true)}>
                 Other tellings
               </Button>
             )}
           </Composer>
-          {telling && canAct && state.tellings.length > 0 && (
-            <TellingsList
-              tellings={state.tellings}
-              onClose={closeTellings}
-              onGo={(id) => {
-                stick.current = true;
-                return act(() => api.goToTelling(worldId, storyId, id));
-              }}
-            />
-          )}
           {book?.standing && <OwnHitPoints standing={book.standing} />}
           {book?.fight && <FightNow fight={book.fight} to={href.story(worldId, storyId, "fight")} />}
         </main>
@@ -698,8 +696,20 @@ export function Play({
           {!comfort.way && <span className="key">Tab</span>}
           <span>everything else</span>
         </a>
-        {!over && toasts}
+        {!over && !telling && toasts}
         {newFaceForm}
+        {telling && canAct && state.tellings.length > 0 && (
+          <OverStory title="Other tellings" onClose={closeTellings} notices={toasts}>
+            <TellingsList
+              tellings={state.tellings}
+              onClose={closeTellings}
+              onGo={(id) => {
+                stick.current = true;
+                return act(() => api.goToTelling(worldId, storyId, id));
+              }}
+            />
+          </OverStory>
+        )}
         {over === "roll" && !busy && (
           <RollScreen
             state={state}
