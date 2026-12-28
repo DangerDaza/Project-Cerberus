@@ -13,7 +13,7 @@
 
 import { rollLean } from "./lean.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
-import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, lessDamage, planAttack, rollDamage, type Attack, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
+import { ATTACK_EFFECTS, COVER_AC, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, lessDamage, planAttack, rollDamage, type Attack, type Cover, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { applyEvent, eventLine, noneEndured, onceEndured, standingOf, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
@@ -55,7 +55,7 @@ import { UserError } from "../errors.ts";
 import { bookPartFight, fightNow, playViewFight } from "./fight.ts";
 import { sizedSheet } from "./grapple.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
-import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
+import { bookEvents, endureOf, fateOf, requireFull, sceneIds, standingIn } from "./full.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { heldNow, holdCheck, spellEvents } from "./hold.ts";
@@ -104,7 +104,11 @@ import {
 import { spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
 import { ENDS_ANY, conditionWord, endedSays, endsKeeps, endsWhich, spellEnds, type Ended } from "../../shared/rulebook-restore.ts";
 import { endCondition } from "../rules/conditions.ts";
-import { pressedBy } from "./attack.ts";
+import { mapAim, pressedBy } from "./attack.ts";
+import { boardNow } from "./board.ts";
+import { areaFeet, castWhy, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
+import { SQUARE_FEET, coverFrom, type AreaAt, type Stand } from "../../shared/rulebook-map.ts";
+import { areaAt, areaWhy, areaWords, bestArea, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { familiarComes, familiarForms, familiarTime, formAsked, isFamiliarSpell } from "../../shared/rulebook-familiar.ts";
 import { familiarArrives, makeFamiliar } from "./familiar.ts";
 import { hitsOf } from "./hits.ts";
@@ -309,6 +313,9 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
   const held = heldNow(world, storyId, events);
   const lasting = lastingNow(world, storyId);
   const uses = useEvents(world, storyId);
+  /** How far each reaches, for a fight on a map to show. */
+  const mapped = boardNow(world, storyId) !== null;
+  const farOf = (entry: SpellEntry): Pick<SpellView, "far"> => (mapped ? { far: { range: entry.range, area: areaFeet(spellText(entry)) } } : {});
   const out: CastingView[] = [];
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
@@ -341,6 +348,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         asLevel: how === "will" || how === "day" ? s.asLevel || entry.level : 0,
         ...(how === "slot" && freeOf(sheet, s, shaped) > 0 ? { free: Math.max(0, freeOf(sheet, s, shaped) - (state.used[entry.name.toLowerCase()] ?? 0)) } : {}),
         effect: effectOf(entry),
+        ...farOf(entry),
         ...(s.ability ? { own: ownNumbers(sheet, s.ability) } : {}),
         ...keepsOf(entry, person.name),
         ...(needsSight(entry.name) ? { sees: true as const } : {}),
@@ -369,6 +377,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         left: 0,
         asLevel: 0,
         effect: effectOf(entry),
+        ...farOf(entry),
         ...keepsOf(entry, person.name),
         ...(needsSight(entry.name) ? { sees: true as const } : {}),
         ...shotsView(entry),
@@ -736,8 +745,15 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   // no saving throw for the move. The rest of those named are whom it moves onto.
   const stoodIn = steering ? lastingNow(world, storyId).filter((g) => g.what === "within" && g.by === caster.id && g.source === entry.name) : [];
   const staying = stoodIn.filter((g) => namedIds.includes(g.personId));
-  const targetIds = [...new Set(namedIds)].filter((t) => !staying.some((g) => g.personId === t));
-  if (steering && targetIds.length === 0) throw new UserError(steerNowhere(entry.name, staying.map((g) => g.who)), 409);
+  let targetIds = [...new Set(namedIds)].filter((t) => !staying.some((g) => g.personId === t));
+  // On a map the squares of its area say who is in it (docs/rulebook.md R132).
+  const distantFar = bent("distant-spell") ? (distantRange(entry.range) ?? entry.range) : entry.range;
+  const laid = r.plain !== true && (how !== "again" || steering || spellArea(entry.name)?.shape === "line") ? putArea(world, storyId, caster, entry, { asked: r.area, named: [...new Set(namedIds)], range: distantFar, heals: !!effect?.heal, steers: steering, slot }) : null;
+  if (laid) {
+    const stood = stoodIn.map((g) => g.personId);
+    staying.splice(0, staying.length, ...stoodIn.filter((g) => laid.there.includes(g.personId)));
+    targetIds = laid.for.filter((t) => !stood.includes(t));
+  } else if (steering && targetIds.length === 0) throw new UserError(steerNowhere(entry.name, staying.map((g) => g.who)), 409);
   // What the app keeps of it for as long as it is held (src/shared/rulebook-held.ts). A spell of touch on "a willing
   // creature" that names nobody is on its caster.
   const rule = r.plain === true ? undefined : heldRule(entry.name);
@@ -749,7 +765,20 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     if (!here.includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
     return person;
   });
-  if (effect && targets.length === 0) throw new UserError(`Say who ${entry.name} is cast at.`);
+  // On a map the squares say whom it reaches (docs/rulebook.md R131). What is cast already is where it was cast.
+  const board = how === "again" || laid ? null : boardNow(world, storyId);
+  const stand = board && standOf(board, caster.id);
+  if (board && stand) {
+    const range = distantFar;
+    const why = targets.flatMap((t) => {
+      const at = standOf(board, t.id);
+      return at ? castWhy(board.ground, stand, at, range, areaFeet(spellText(entry)), t.name) || [] : [];
+    })[0];
+    if (why) throw new UserError(why, 409);
+  }
+  // An area that stays may be put where nobody stands yet, and one that does its work at once may not.
+  if (laid && effect && targets.length === 0 && !standsIn && !spellLeaves(entry.name)?.stands) throw new UserError(`Nobody ${entry.name} is for stands in it there. Put it where somebody does.`, 409);
+  if (effect && targets.length === 0 && !laid) throw new UserError(`Say who ${entry.name} is cast at.`);
   if (effect?.attack && targets.some((t) => t.id === caster.id)) throw new UserError("Nobody attacks themselves.");
   if (OWN_ONLY.has(entry.name) && r.plain !== true && targets.some((t) => t.id !== caster.id)) throw new UserError(`${entry.name} is its caster's own: its range is Self.`);
   // rules-glossary/rules-definitions/charmed-condition: "You can't attack the charmer or target the charmer with
@@ -1174,7 +1203,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         ...PLAIN_ATTACK,
         how: effect.attack,
         close: effect.attack === "melee" || stance.near.get(caster.id)?.has(target.id) === true,
-        ...(effect.attack === "ranged" ? { crowded: pressedBy(world, storyId, stance, caster.id) } : {}),
+        ...(effect.attack === "ranged" ? { crowded: pressedBy(world, storyId, stance, caster.id), cover: mapAim(world, storyId, caster.id, target, { span: "" }, "ranged")?.cover ?? "none" } : {}),
         advantage: r.advantage === true || innate || lean.better.length > 0 || wild.length > 0 || !!mark?.advantage,
         disadvantage: r.disadvantage === true || lean.worse.length > 0,
       }, {
@@ -1282,6 +1311,15 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       // no damage if it would normally take half damage on a successful save."
       const spared = safe.has(target.id);
       if (spared) plan.because.push(`Careful Spell: they succeed without a roll${rolled.length > 0 ? ", and take no damage" : ""}.`);
+      // playing-the-game/combat/cover: "+2 bonus to AC and Dexterity saving throws", or +5. On a map, for what goes
+      // out from its caster, and for an area from the point it goes out from.
+      const fromCaster = areaFeet(spellText(entry)) === 0 || /^self/i.test(entry.range);
+      const lies = laid ? standOf(laid.board, target.id) : undefined;
+      const covered = effect.save === "dex" && laid && lies && !/no benefit from Half Cover/i.test(spellText(entry)) ? pointCover(laid, lies) : effect.save === "dex" && fromCaster && !/no benefit from Half Cover/i.test(spellText(entry)) ? mapAim(world, storyId, caster.id, target, { span: "" }, "ranged")?.cover : undefined;
+      if (!plan.fails && covered && COVER_AC[covered] > 0) {
+        plan.extra += COVER_AC[covered];
+        plan.because.push(`${covered === "half" ? "Half" : "Three-Quarters"} Cover: ${COVER_AC[covered]} more on the saving throw.`);
+      }
       if (!plan.fails && !awake && !spared) {
         const d4 = d4sNow(world, storyId, target.id, (sides) => dieOf(target.id, sides));
         plan.extra += d4.plus;
@@ -1463,8 +1501,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       for (const t of targets) {
         if (results.some((res) => res.targetId === t.id && gone(res))) continue;
         const stands = givenFrom(kept.stands, { personId: t.id, who: t.name, speed: vitalsNow(world, storyId, t.id).speed }, caster.id, entry.name, undefined, spell);
-        // Moved, it is the same spell still: its minute goes on from where it stood, where somebody stood in it.
-        gives.push(...stands.map((g) => (g.until === "minute" && stoodIn.length > 0 ? { ...g, joins: stoodIn[0]!.personId } : g)));
+        // Moved, it is the same spell still: its minute goes on from where it stood, where somebody stood in it,
+        // or on a map from the area itself.
+        gives.push(...stands.map((g) => (g.until === "minute" && (laid || stoodIn.length > 0) ? { ...g, joins: laid ? caster.id : stoodIn[0]!.personId } : g)));
       }
     } else if (how === "again") {
       // Rolled again, a saving throw that succeeds ends the spell on them; one that fails takes hold of whoever it had not.
@@ -1481,9 +1520,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     // An area around its caster (Spirit Guardians): what it asks stays with them, for whoever comes into it later.
     const around = stays ? leaves.find((l) => l.what === "within" && l.around) : undefined;
     if (around) gives.push(...givenFrom([{ ...around, what: "emanates", out: (around.out ?? 0) + AROUND_STEP }], { personId: caster.id, who: caster.name, speed: 0 }, caster.id, entry.name, undefined, spell));
+    // On a map an area that stays lies where it was put, whoever is in it now.
+    const lies = around ? undefined : (stays ? leaves : (kept.stands ?? [])).find((l) => l.what === "within");
+    if (laid && lies) gives.push(...givenFrom([{ ...lies, what: "lays" }], { personId: caster.id, who: caster.name, speed: 0 }, caster.id, entry.name, undefined, spell).map((g) => ({ ...g, at: laid.at, ...(steering ? { passed: true as const } : {}) })));
     // Where everyone it was cast around stands from now on, whatever their saving throw came to (rulebook-area.ts).
     if (how !== "again" && kept.stands) {
-      for (const t of targets) {
+      for (const t of laid ? laid.there.flatMap((x) => world.getPerson(x) ?? []) : targets) {
         if (results.some((res) => res.targetId === t.id && gone(res))) continue;
         gives.push(...givenFrom(kept.stands, { personId: t.id, who: t.name, speed: vitalsNow(world, storyId, t.id).speed }, caster.id, entry.name, undefined, spell));
       }
@@ -1510,6 +1552,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     // A ward is met with a saving throw against its caster's spell save DC (src/server/rulebook/ward.ts).
     for (const [i, g] of gives.entries()) if (g.what === "warded") gives[i] = { ...g, amount: dc };
   }
+  // An area the app keeps nothing of but where it is, for the map to show.
+  const plainly = laid && !kept ? spellArea(entry.name)?.stays : undefined;
+  if (laid && plainly) gives.push(...givenFrom([{ what: "lays", until: /\b1 minute\b/i.test(entry.duration) ? "minute" : "fight", ...(plainly === "plain" ? { flat: true as const } : {}) }], { personId: caster.id, who: caster.name, speed: 0 }, caster.id, entry.name, undefined, { held: concentration, dc }).map((g) => ({ ...g, at: laid.at })));
   // The duplicates this casting's attack rolls destroyed: the ones that are left, or the spell's end with the last.
   for (const m of mirrors.values()) {
     if (!m || m.left >= m.was) continue;
@@ -1650,10 +1695,78 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     ...(ownHeld ? { held: ownHeld } : {}),
     ...(use ? { use } : {}),
     ...(gift ? { gift } : {}),
-    ...(driven.size > 0 ? { away: [...driven].map((personId) => ({ personId })) } : {}),
+    ...(laid ? { board: { area: laid.at } } : {}),
+    ...(driven.size > 0 ? { away: [...driven].map((personId) => ({ personId, feet: 10 })) } : {}),
   });
   if (came) familiarArrives(world, storyId, caster, came, opts);
   return line;
+}
+
+/** Where a casting's area lies on the map, and who is in it. */
+interface Laid {
+  board: Board;
+  at: AreaAt;
+  /** Everyone alive in it. */
+  there: number[];
+  /** Those of them it is cast at. */
+  for: number[];
+  /** Whoever stands in the way of what goes out from it. */
+  bodies: Stand[];
+}
+
+/** spells/spell-descriptions/moonbeam: "move the Cylinder up to 60 feet". */
+const STEERS_FEET = 60;
+/** Spells whose words leave their caster out: "Each creature (other than you) in the area when you cast the spell must succeed on a Strength saving throw". */
+const NOT_ONESELF: ReadonlySet<string> = new Set(["Entangle"]);
+
+/**
+ * Puts a spell's area on the map: where the caster pointed, or where it catches everyone named, then as many of whom
+ * it is meant for and as few of the others as can be. Null for a spell with none, and in a fight on no map.
+ */
+function putArea(world: WorldDb, storyId: number, caster: { id: number; name: string }, entry: SpellEntry, how: { asked: unknown; named: number[]; range: string; heals: boolean; steers: boolean; slot: number }): Laid | null {
+  const area = spellArea(entry.name, how.slot);
+  const board = area ? boardNow(world, storyId) : null;
+  const me = board && standOf(board, caster.id);
+  if (!area || !board || !me) return null;
+  const here = sceneIds(world, storyId);
+  const bodies = board.stands.filter((s) => here.includes(s.personId) && standingIn(world, storyId, s.personId).standing.state !== "dead");
+  const nameOf = (id: number): string => world.getPerson(id)?.name ?? "";
+  const side = (id: number): string | undefined => fightNow(world, storyId)?.fighters.find((f) => f.personId === id)?.side;
+  const most = area.self ? null : spellFeet(how.range);
+  // What moves it later goes from where it is, however far that is from its caster.
+  const lay = how.steers ? lastingNow(world, storyId).find((g) => g.what === "lays" && g.by === caster.id && g.source === entry.name)?.at : undefined;
+  const p = how.asked && typeof how.asked === "object" ? (how.asked as Record<string, unknown>) : null;
+  let at: AreaAt | null;
+  if (p) {
+    const [x, y] = [Number(p.x), Number(p.y)];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new UserError(`Say where ${entry.name} goes.`);
+    at = areaAt(area, me, { x, y });
+    const why = lay ? "" : areaWhy(board.ground, me, area, at, most);
+    if (why) throw new UserError(why, 409);
+  } else {
+    const must = bodies.filter((s) => how.named.includes(s.personId));
+    const friends = bodies.filter((s) => side(s.personId) === side(caster.id));
+    const others = bodies.filter((s) => side(s.personId) !== side(caster.id));
+    at = bestArea(board.ground, me, area, lay ? null : most, must, how.heals ? friends : others, how.heals ? others : friends);
+    if (!at) throw new UserError(must.length > 0 ? `${entry.name} is ${areaWords(area)}${most !== null ? ` within ${most} feet` : ""}, and from here none catches ${must.map((s) => nameOf(s.personId)).join(" and ")}.` : `There is no place for ${entry.name} from here.`, 409);
+  }
+  const moved = lay ? Math.max(Math.abs(at.from.x - lay.from.x), Math.abs(at.from.y - lay.from.y)) * SQUARE_FEET : 0;
+  if (moved > STEERS_FEET) throw new UserError(`That is ${moved} feet from where it is, and it moves up to ${STEERS_FEET} feet at a time.`, 409);
+  const squares = squaresIn(board.ground, at);
+  const there = bodies.filter((s) => isIn(squares, s)).map((s) => s.personId);
+  // An area around its caster leaves their own side alone (area.ts, `spared`), whoever comes into it later as well.
+  if (area.shape === "emanation") return { board, at, there, for: there.filter((x) => side(x) !== side(caster.id)), bodies };
+  // "Creatures of your choice": those who were named, and they have to be in it.
+  const missed = area.choose ? how.named.find((x) => !there.includes(x)) : undefined;
+  if (missed !== undefined) throw new UserError(`${nameOf(missed)} is not in it there.`, 409);
+  return { board, at, there, for: area.choose ? how.named : there.filter((x) => x !== caster.id || !NOT_ONESELF.has(entry.name)), bodies };
+}
+
+/** How much cover somebody has from the point an area goes out from. Whoever part of it still reaches has no Total Cover from it. */
+function pointCover(laid: Laid, to: Stand): Cover {
+  if (laid.at.shape === "emanation") return "none";
+  const cover = coverFrom(laid.board.ground, laid.at.from, to, laid.bodies.filter((b) => b.personId !== to.personId));
+  return cover === "total" ? "three-quarters" : cover;
 }
 
 // ---- what the narrator is told ---------------------------------------------------------
