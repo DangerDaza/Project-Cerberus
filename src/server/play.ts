@@ -65,6 +65,7 @@ import type { HourView } from "../shared/days.ts";
 import { getNewcomers, keepNewcomers } from "./newcomers/keeping.ts";
 import { dealFor, fillStocks, getFresh, settle, trimmedHistory } from "./fresh/freshening.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
+import { nextSceneClock } from "./rules/worldclock.ts";
 import { trackHistory } from "./rules/tracker-history.ts";
 import type { LineInput, LockInput, OwnField, SceneNow, TrackHistory, WorldNow } from "../shared/tracker.ts";
 import { aiOptions } from "./ai/inforce.ts";
@@ -399,6 +400,7 @@ export class Play {
       story: { id: story.id, title: story.title, playerId: story.player_id, opening: story.opening },
       scenes,
       scene,
+      nextSceneAt: nextSceneClock(world, storyId, this.notes.trackerOn()),
       cast: world.listCast(scene.id),
       people: world.listPeople(),
       places: world.listPlaces(),

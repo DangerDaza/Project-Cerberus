@@ -347,8 +347,8 @@ export function Memory({
         <EndForm
           fact={ending}
           onClose={() => setEnding(null)}
-          onSave={async (until, reason) => {
-            const ok = await act(() => api.endFact(worldId, ending.id, until, reason));
+          onSave={async (reason) => {
+            const ok = await act(() => api.endFact(worldId, ending.id, reason));
             if (ok) setEnding(null);
           }}
         />
@@ -488,7 +488,8 @@ function FactForm({
   const [foundBy, setFoundBy] = useState((fact?.foundBy ?? []).join(", "));
   const [knowers, setKnowers] = useState<number[]>(fact?.knowerIds ?? []);
   const [saidBy, setSaidBy] = useState<number | "">(fact?.saidById ?? "");
-  const [since, setSince] = useState(fact?.since ?? "");
+  // When it became so is the app's to keep: the story's own clock for a new note, as it was for an old one.
+  const since = fact?.since ?? "";
   const [pinned, setPinned] = useState(fact?.pinned ?? false);
   const [storyId, setStoryId] = useState<number | "">("");
   const [busy, setBusy] = useState(false);
@@ -573,23 +574,18 @@ function FactForm({
             narrator should know.
           </span>
         </fieldset>
-        <div className="form-two">
-          <Field label="True since" hint="Story time, as the clock in the story reads, or in words.">
-            <input type="text" value={since} onChange={(e) => setSince(e.target.value)} placeholder="A date, or words" />
+        {!fact && (
+          <Field label="Belongs to" hint="A note for one story is only recalled there, unless someone who knows it turns up elsewhere.">
+            <select value={storyId} onChange={(e) => setStoryId(e.target.value === "" ? "" : Number(e.target.value))}>
+              <option value="">The whole world</option>
+              {stories.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.title}
+                </option>
+              ))}
+            </select>
           </Field>
-          {!fact && (
-            <Field label="Belongs to" hint="A note for one story is only recalled there, unless someone who knows it turns up elsewhere.">
-              <select value={storyId} onChange={(e) => setStoryId(e.target.value === "" ? "" : Number(e.target.value))}>
-                <option value="">The whole world</option>
-                {stories.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.title}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-        </div>
+        )}
         <label className="check">
           <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
           <span>
@@ -610,8 +606,7 @@ function FactForm({
   );
 }
 
-function EndForm({ fact, onClose, onSave }: { fact: Fact; onClose: () => void; onSave: (until: string, reason: string) => Promise<void> }) {
-  const [until, setUntil] = useState("");
+function EndForm({ fact, onClose, onSave }: { fact: Fact; onClose: () => void; onSave: (reason: string) => Promise<void> }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   return (
@@ -633,7 +628,7 @@ function EndForm({ fact, onClose, onSave }: { fact: Fact; onClose: () => void; o
         onSubmit={(e) => {
           e.preventDefault();
           setBusy(true);
-          void onSave(until, reason).finally(() => setBusy(false));
+          void onSave(reason).finally(() => setBusy(false));
         }}
       >
         <p className="fact-text">{fact.text}</p>
@@ -641,14 +636,9 @@ function EndForm({ fact, onClose, onSave }: { fact: Fact; onClose: () => void; o
           The note stays in the history, marked as over, and the narrator stops being reminded of it. If something new is
           true in its place, add that as its own note.
         </p>
-        <div className="form-two">
-          <Field label="Until when" hint="Story time, or in words. Optional.">
-            <input type="text" value={until} onChange={(e) => setUntil(e.target.value)} autoFocus />
-          </Field>
-          <Field label="What changed" hint="Optional.">
-            <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
-          </Field>
-        </div>
+        <Field label="What changed" hint="Optional.">
+          <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} autoFocus />
+        </Field>
       </form>
     </Modal>
   );

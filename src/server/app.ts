@@ -63,6 +63,7 @@ import { introRoutes, listIntros } from "./intros.ts";
 import { INTRO_LIMITS } from "../shared/stintro.ts";
 import type { ConditionInput, ConditionRank, ClueInput, CoverInput, HeadsTuning, MaterialView, PhaseCard, RumourInput, Seen } from "../shared/rules.ts";
 import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
+import { newStoryClock, worldStands } from "./rules/worldclock.ts";
 import { listArcs, toArc } from "./rules/phases.ts";
 import { listCovers, toCover } from "./rules/covers.ts";
 import { listRumours, toRumour } from "./rules/rumours.ts";
@@ -1181,6 +1182,8 @@ export function createApp(deps: AppDeps): Hono {
     deleted: w.listDeleted(),
     suggestedStory: parseJson<SuggestedStory>(w.getMeta("suggested_story") || null),
     intros: listIntros(w),
+    startsAt: newStoryClock(w),
+    now: worldStands(w),
     kept: keptOf(w),
   });
 
@@ -1487,7 +1490,8 @@ export function createApp(deps: AppDeps): Hono {
       factId: f.id,
       runId: null,
       messageId: null,
-      until: str(b, "until", 80),
+      // Said by whoever ends it, or else worked out: the clock of the note's own story, or where the world stands.
+      until: b.until === undefined ? ((f.source ? w.currentScene(f.source.storyId)?.storyTime : undefined) ?? worldStands(w)) : str(b, "until", 80),
       reason: str(b, "reason", 300),
       quote: "",
       origin: "player",

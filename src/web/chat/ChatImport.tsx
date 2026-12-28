@@ -108,7 +108,7 @@ function BringIn({ world, file, look: firstLook, onClose, onBrought }: { world: 
   // 0 stands for someone new, named after the chat's own player.
   const [playerId, setPlayerId] = useState<number>(look.playerMatch ?? (look.playerName ? 0 : (playable[0]?.id ?? 0)));
   const [playerName, setPlayerName] = useState(look.playerName);
-  const [scene, setScene] = useState({ place: "", storyTime: "", weather: "" });
+  const [scene, setScene] = useState({ place: "", weather: "" });
   const [quotes, setQuotes] = useState(look.quotesAreTheirs);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -138,7 +138,7 @@ function BringIn({ world, file, look: firstLook, onClose, onBrought }: { world: 
         playerId: playerId === 0 ? null : playerId,
         playerName: playerName.trim(),
         place: scene.place,
-        storyTime: scene.storyTime,
+        storyTime: world.startsAt,
         weather: scene.weather,
         quotesAreTheirs: people.length > 0 && quotes,
         withHidden: look.withHidden,

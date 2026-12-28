@@ -143,7 +143,7 @@ export const GUIDE: GuideGroup[] = [
           { p: "Both come with plots that have already begun, things their people hide, and talk whose truth is written down. When you make one, *Keep its secrets from me* puts all of that in sealed: the story uses it and no page shows it, so you find out by playing. Untick it and everything is on the world's pages, to read and to change." },
           { h: "A world of your own" },
           { p: "*New world* on the Worlds page starts an empty one. Give it a name and say what it is: the place, the time, the tone, what is and is not possible. The narrator reads that before every reply. Then add its people and its places, each on a page of its own." },
-          { p: "*Material to start from* is a page every world has. Write a line or two about the world and press *Suggest*: one request to the note-taker's AI comes back with people, places, Knives, chance cards and, if you give the first day, plots. Only what you tick is added. It is there because a story in an empty world tends to go the same way every time." },
+          { p: "*Material to start from* is a page every world has. Write a line or two about the world and press *Suggest*: one request to the note-taker's AI comes back with people, places, Knives, chance cards and plots. Only what you tick is added. It is there because a story in an empty world tends to go the same way every time." },
           { where: "The *Worlds* page lists them. A world's own pages are down its left side: Stories, People, Places, and the rest." },
         ],
       },
@@ -186,6 +186,7 @@ export const GUIDE: GuideGroup[] = [
         body: [
           { p: "The tracker keeps the scene from what the story shows. After every reply a reader of its own goes over what was written and reports only what changed: how much time went by, where the story is now, the weather, who came and who went, and for each person there what they are doing and how they look." },
           { p: "Every change has to quote the words of the story that show it, and a change whose quote is not really there is thrown out. The clock is never turned back." },
+          { p: "You are never asked for a date. A new story starts where its world has got to, and the clock follows what you write: to let time pass, write \"three days later\". In a world with no dates of its own the days are counted, from Day 1." },
           { h: "Two views" },
           {
             list: [

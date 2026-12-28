@@ -319,8 +319,8 @@ export const api = {
     call<MemoryView>("POST", `${worldPath(worldId)}/memory/${factId}/pin`, { pinned }),
   removeFact: (worldId: string, factId: number) => call<MemoryView>("DELETE", `${worldPath(worldId)}/memory/${factId}`),
   restoreFact: (worldId: string, factId: number) => call<MemoryView>("POST", `${worldPath(worldId)}/memory/${factId}/restore`, {}),
-  endFact: (worldId: string, factId: number, until: string, reason: string) =>
-    call<MemoryView>("POST", `${worldPath(worldId)}/memory/${factId}/end`, { until, reason }),
+  endFact: (worldId: string, factId: number, reason: string) =>
+    call<MemoryView>("POST", `${worldPath(worldId)}/memory/${factId}/end`, { reason }),
   reopenFact: (worldId: string, factId: number) => call<MemoryView>("POST", `${worldPath(worldId)}/memory/${factId}/reopen`, {}),
   setAccount: (worldId: string, sceneId: number, text: string) =>
     call<MemoryView>("PUT", `${worldPath(worldId)}/scenes/${sceneId}/account`, { text }),

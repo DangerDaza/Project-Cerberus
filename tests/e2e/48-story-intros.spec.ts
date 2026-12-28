@@ -8,7 +8,7 @@ import { ensureConnected, finished, json, newStreet, replies } from "./helpers.t
 const CARD = {
   spec: "chara_card_v2",
   spec_version: "2.0",
-  data: { name: "Sarah", description: "Keeps the shop.", first_mes: '{{char}} does not look up.\n\n"You are late, {{user}}."', alternate_greetings: ["The shop is dark when you try the door."] },
+  data: { name: "Sarah", description: "Keeps the shop.", first_mes: 'Night, and {{char}} does not look up.\n\nThe morning was worse. "You are late, {{user}}."', alternate_greetings: ["The shop is dark when you try the door."] },
 };
 const file = (name: string, v: unknown) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(v)) });
 const book = (name: string) => file(`${name}.json`, { entries: { "0": { uid: 0, key: ["bell"], content: "The bell has no clapper.", comment: "The bell" } } });
@@ -37,10 +37,13 @@ test("a story opens with a card's intro word for word, with its own lorebook on"
 
   await finished(page);
   await expect(replies(page)).toHaveCount(1);
-  await expect(replies(page).first()).toContainText("Sarah does not look up.");
+  await expect(replies(page).first()).toContainText("Night, and Sarah does not look up.");
   await expect(replies(page).first()).toContainText("You are late, Sam Calloway.");
   await expect(replies(page).first()).toContainText("Version 1 of 2");
   const storyId = Number(/story\/(\d+)/.exec(page.url())![1]);
+  // Nobody is asked for a time: the intro's first paragraph names the hour, and the clock starts there.
+  const told = await json<{ scene: { storyTime: string } }>(await request.get(`/api/worlds/${world.id}/stories/${storyId}`));
+  expect(told.scene.storyTime).toMatch(/T21:00/);
   const lore = async () => json<LoreView>(await request.get(`/api/worlds/${world.id}/lore`));
   expect((await lore()).books.map((b) => b.links)).toEqual([[{ kind: "story", id: storyId }]]);
 

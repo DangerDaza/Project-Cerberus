@@ -318,13 +318,14 @@ function SceneEditor({
   onSave: (scene: SceneInput) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [scene, setScene] = useState<SceneInput>({ place: initial.place, storyTime: initial.storyTime, weather: initial.weather });
+  const [scene, setScene] = useState({ place: initial.place, weather: initial.weather });
   const [saving, setSaving] = useState(false);
 
   function submit(e: FormEvent): void {
     e.preventDefault();
     setSaving(true);
-    void onSave(scene).finally(() => setSaving(false));
+    // The clock goes back as it stands: the story moves it, not this form.
+    void onSave({ ...scene, storyTime: initial.storyTime }).finally(() => setSaving(false));
   }
 
   return (
@@ -350,9 +351,8 @@ export function EndScene({
   onClose: () => void;
   onEnd: (scene: SceneInput, castIds: number[]) => Promise<boolean>;
 }) {
-  const [scene, setScene] = useState<SceneInput>({
+  const [scene, setScene] = useState({
     place: state.scene.place,
-    storyTime: state.scene.storyTime,
     weather: state.scene.weather,
   });
   const others = state.people.filter((p) => p.id !== state.story.playerId);
@@ -364,7 +364,7 @@ export function EndScene({
   function submit(e: FormEvent): void {
     e.preventDefault();
     setBusy(true);
-    void onEnd(scene, castIds).then((ok) => {
+    void onEnd({ ...scene, storyTime: state.nextSceneAt }, castIds).then((ok) => {
       if (ok) onClose();
       else setBusy(false);
     });
@@ -386,16 +386,20 @@ export function EndScene({
     >
       <form id="end-scene-form" className="form" onSubmit={submit}>
         <p className="muted">
-          The scene so far stays in the story. Set where and when the next one opens, and who is there. You can take
-          this back with Undo. The rest of the world moves by days on the story's clock: open the next scene the same
-          morning and little will have changed.
+          The scene so far stays in the story. Say where the next one opens and who is there. You can take this back with
+          Undo.
+        </p>
+        <p className="muted" data-next-scene-at>
+          {state.nextSceneAt === state.scene.storyTime
+            ? "Time goes on from where the story stands. To let more of it pass, say so in what you write, such as “three days later”: the story follows, and the rest of the world moves with it."
+            : `It opens on ${formatStoryTime(state.nextSceneAt)}, and the rest of the world moves with it.`}
         </p>
         <SceneFields places={state.places} value={scene} onChange={setScene} />
         {others.length > 0 && (
           <div className="field">
             <span className="field-label">Who is there</span>
             <PeoplePicker people={others} picked={castIds} onChange={setCastIds} />
-            <WouldBeHere worldId={state.world.id} places={state.places} people={others} scene={scene} picked={castIds} onChange={setCastIds} />
+            <WouldBeHere worldId={state.world.id} places={state.places} people={others} scene={{ place: scene.place, storyTime: state.nextSceneAt }} picked={castIds} onChange={setCastIds} />
           </div>
         )}
       </form>

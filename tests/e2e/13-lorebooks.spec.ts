@@ -316,13 +316,12 @@ test("switched on, an entry keeps up with the story: a line by hand and a note f
   await expect(since(page)).toBeVisible();
   await expect(since(page).getByText("Nothing yet.")).toBeVisible();
 
-  // A line by hand, with the day it holds from.
+  // A line by hand. Nobody is asked for a date: every story of the world is told it.
   await since(page).getByLabel("What has changed").fill("A rope ferry runs where the footbridge stood.");
-  await since(page).getByLabel(/^Since when/).fill("2026-03-01T09:00");
   await since(page).getByRole("button", { name: "Add this line" }).click();
   await expect(since(page).locator("[data-since]")).toHaveCount(1);
   await expect(since(page).locator("[data-since]").first()).toContainText("A rope ferry runs where the footbridge stood.");
-  await expect(since(page).locator("[data-since]").first()).toContainText("Since Sunday 1 March 2026, 9:00 am");
+  await expect(since(page).locator("[data-since]").first()).toContainText("Whenever a story is set");
   await expect(since(page).getByLabel("What has changed")).toHaveValue("");
 
   // A note from the story, put under the entry with its own button.
@@ -338,7 +337,7 @@ test("switched on, an entry keeps up with the story: a line by hand and a note f
   const told = await toldOf();
   expect(told).toContain("The footbridge behind the mill is the one way over the river.");
   expect(told).toContain("Since that was written, the story has shown otherwise.");
-  expect(told).toContain("- Since Sunday 1 March 2026, 9:00 am: A rope ferry runs where the footbridge stood.");
+  expect(told).toContain("A rope ferry runs where the footbridge stood.");
   expect(told).toContain("washed away");
 
   // A line is taken away without touching the entry or the note.

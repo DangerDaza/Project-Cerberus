@@ -23,7 +23,8 @@ import { Rumours } from "./Rumours.tsx";
 import { PersonGoods } from "../rulebook/Goods.tsx";
 import { SHEET_TO_OPEN, SheetForm, SheetLines, WorldRulebook, classLine } from "../rulebook/WorldRulebook.tsx";
 import type { RulebookWorldView } from "../../shared/rulebook-play.ts";
-import { ago, isPickerTime } from "../lib.ts";
+import { ago } from "../lib.ts";
+import { startingAt } from "../../shared/time.ts";
 import { Button, Field, Loading, Modal, Notice, ToldPick } from "../ui.tsx";
 import { presetSummary } from "./Presets.tsx";
 import { useUnsaved } from "../leaving.tsx";
@@ -352,7 +353,6 @@ function NewStory({ world, onWorld, onClose }: { world: WorldDetail; onWorld: (w
   const [title, setTitle] = useState(suggested?.title ?? "");
   const [playerId, setPlayerId] = useState<number>(suggestedPlayer?.id ?? playable[0]?.id ?? 0);
   const [place, setPlace] = useState(suggested?.scene.place ?? "");
-  const [storyTime, setStoryTime] = useState(suggested?.scene.storyTime ?? "");
   const [weather, setWeather] = useState(suggested?.scene.weather ?? "");
   const [castIds, setCastIds] = useState<number[]>(
     world.people.filter((p) => suggested?.castNames.includes(p.name)).map((p) => p.id),
@@ -361,6 +361,13 @@ function NewStory({ world, onWorld, onClose }: { world: WorldDetail; onWorld: (w
   const [opens, setOpens] = useState<Opens>({ introId: null, asIs: true });
   const lore = useLoreView(world.id);
   const [bookIds, setBookIds] = useState<number[]>([]);
+  // The words it begins with: the picked intro's, or the box's.
+  const intro = world.intros.find((i) => i.id === opens.introId);
+  const introSays = intro ? introWords(intro, { playerName: world.people.find((p) => p.id === playerId)?.name ?? "", people: world.people.map((p) => p.name) }) : null;
+  // The ready-made opening goes with its own hour. One that was written here may name another, and so may an
+  // intro: in its first paragraph, since further on a long one may speak of other days.
+  const says = introSays === null ? opening : (introSays.trim().split(/\n\s*\n/)[0] ?? "");
+  const storyTime = introSays === null && opening === suggested?.opening ? world.startsAt : startingAt(world.startsAt, says);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -371,14 +378,13 @@ function NewStory({ world, onWorld, onClose }: { world: WorldDetail; onWorld: (w
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const intro = world.intros.find((i) => i.id === opens.introId);
     try {
       const { storyId } = await api.createStory(world.id, {
         title: title.trim() || "Untitled story",
         playerId,
         scene: { place, storyTime, weather },
         castIds: castIds.filter((id) => id !== playerId),
-        opening: intro && !opens.asIs ? introWords(intro, { playerName: nameOf(playerId), people: world.people.map((p) => p.name) }) : opening,
+        opening: introSays !== null && !opens.asIs ? introSays : opening,
         ...(intro && opens.asIs ? { introId: intro.id } : {}),
         bookIds,
       });
@@ -443,10 +449,9 @@ function NewStory({ world, onWorld, onClose }: { world: WorldDetail; onWorld: (w
 
         <SceneFields
           places={world.places}
-          value={{ place, storyTime, weather }}
+          value={{ place, weather }}
           onChange={(s) => {
             setPlace(s.place);
-            setStoryTime(s.storyTime);
             setWeather(s.weather);
           }}
         />
@@ -474,7 +479,7 @@ function NewStory({ world, onWorld, onClose }: { world: WorldDetail; onWorld: (w
         >
           <Field
             label="How it opens"
-            hint="A line or two on the moment the story starts in. The narrator writes the opening from this. Leave it empty for an ordinary moment in that place."
+            hint="A line or two on the moment the story starts in, and whether it is morning or night if that matters. The narrator writes the opening from this. Leave it empty for an ordinary moment in that place."
           >
             <textarea value={opening} onChange={(e) => setOpening(e.target.value)} rows={3} />
           </Field>
@@ -487,21 +492,11 @@ function NewStory({ world, onWorld, onClose }: { world: WorldDetail; onWorld: (w
   );
 }
 
-/** Where, when and the weather. Used for a new story and for each new scene. */
-export function SceneFields({
-  places,
-  value,
-  onChange,
-}: {
-  places: Place[];
-  value: { place: string; storyTime: string; weather: string };
-  onChange: (next: { place: string; storyTime: string; weather: string }) => void;
-}) {
-  // A date picker for stories on a calendar, or plain words for ones that are not.
-  const [words, setWords] = useState(value.storyTime !== "" && !isPickerTime(value.storyTime));
+/** Where, and the weather. Used for a new story and for each new scene. When it is, the app keeps by itself. */
+export function SceneFields<T extends { place: string; weather: string }>({ places, value, onChange }: { places: Place[]; value: T; onChange: (next: T) => void }) {
   const listId = "places-list";
   return (
-    <>
+    <div className="form-two">
       <Field label="Where">
         <input
           type="text"
@@ -517,49 +512,10 @@ export function SceneFields({
           ))}
         </datalist>
       </Field>
-      <div className="form-two">
-        <Field
-          label="When"
-          hint={
-            <button
-              type="button"
-              className="btn btn-small"
-              onClick={() => {
-                setWords(!words);
-                onChange({ ...value, storyTime: "" });
-              }}
-            >
-              {words ? "Pick a date and time instead" : "Write it in words instead"}
-            </button>
-          }
-        >
-          {words ? (
-            <input
-              type="text"
-              value={value.storyTime}
-              onChange={(e) => onChange({ ...value, storyTime: e.target.value })}
-              maxLength={40}
-              placeholder="The third night of the siege"
-            />
-          ) : (
-            <input
-              type="datetime-local"
-              value={isPickerTime(value.storyTime) ? value.storyTime.slice(0, 16) : ""}
-              onChange={(e) => onChange({ ...value, storyTime: e.target.value })}
-            />
-          )}
-        </Field>
-        <Field label="Weather">
-          <input
-            type="text"
-            value={value.weather}
-            onChange={(e) => onChange({ ...value, weather: e.target.value })}
-            maxLength={120}
-            placeholder="Rain"
-          />
-        </Field>
-      </div>
-    </>
+      <Field label="Weather">
+        <input type="text" value={value.weather} onChange={(e) => onChange({ ...value, weather: e.target.value })} maxLength={120} placeholder="Rain" />
+      </Field>
+    </div>
   );
 }
 
