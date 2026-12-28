@@ -1060,6 +1060,12 @@ export interface RulebookPlay {
    * names of those that count for their rolls in this story. Never a sealed one.
    */
   counted: Record<number, string[]>;
+  /**
+   * Which of those are cards: given by hand or read from the story, and lasting until they are ended. The others are
+   * what a line of a fight left on somebody, which the fight's screen draws from the lines (docs/rulebook.md R127).
+   * Left out when nobody in the scene is under one.
+   */
+  carded?: Record<number, string[]>;
   /** A roll the narrator asked for in the latest reply, still unanswered. */
   ask: CheckAsk | null;
   /** In a world played the Full way: how everyone in the scene stands, the player's own character first. */

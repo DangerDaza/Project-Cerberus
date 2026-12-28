@@ -941,15 +941,19 @@ export function playView(world: WorldDb, storyId: number): RulebookPlay | null {
   const story = world.getStory(storyId);
   const scene = world.currentScene(storyId);
   const counted: Record<number, string[]> = {};
+  // The cards among them: a card has a number of its own, and what a line of a fight left has none.
+  const carded: Record<number, string[]> = {};
   if (story && scene) {
     const here = [story.player_id, ...world.listCast(scene.id).filter((c) => c.present).map((c) => c.personId)];
     for (const personId of new Set(here)) {
-      const names = countedConditions(world, storyId, personId).map((c) => c.name).filter((name) => bookCondition(name) !== undefined);
-      if (names.length > 0) counted[personId] = names;
+      const all = countedConditions(world, storyId, personId).filter((c) => bookCondition(c.name) !== undefined);
+      if (all.length > 0) counted[personId] = all.map((c) => c.name);
+      const cards = all.filter((c) => c.id !== undefined).map((c) => c.name);
+      if (cards.length > 0) carded[personId] = cards;
     }
   }
   // The sheets as this story plays them now: a Druid in a Beast's form has the Beast's numbers on theirs (shape.ts).
-  return { mode: setting.mode, narratorAsks: setting.narratorAsks, sheets: setting.mode === "full" ? sheetsIn(world, storyId) : listSheets(world), counted, ask: openAsk(world, storyId) };
+  return { mode: setting.mode, narratorAsks: setting.narratorAsks, sheets: setting.mode === "full" ? sheetsIn(world, storyId) : listSheets(world), counted, ...(Object.keys(carded).length > 0 ? { carded } : {}), ask: openAsk(world, storyId) };
 }
 
 export type { Ability, SkillId };
