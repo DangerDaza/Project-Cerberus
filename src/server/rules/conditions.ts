@@ -22,6 +22,7 @@ import { UserError } from "../errors.ts";
 
 const CONDITION = "condition";
 const CONDITION_END = "condition_end";
+const CONDITION_NAME = "condition_name";
 
 interface ConditionBody extends ConditionCard {
   cause: string;
@@ -35,6 +36,14 @@ interface ConditionBody extends ConditionCard {
 
 interface EndingBody extends ConditionEnding {
   messageId: number | null;
+}
+
+/** A name one line of a story gave a card in place of the one it had: for a card that counts levels in its name. */
+interface NameBody {
+  name: string;
+  reason: string;
+  until: string;
+  messageId: number;
 }
 
 const RANKS = new Set<string>(RANK_ORDER);
@@ -70,12 +79,12 @@ export function checkConditionInput(raw: ConditionInput): ConditionInput {
   return card;
 }
 
-function toCondition(e: Entry<ConditionBody>, ending: Entry<EndingBody> | undefined): Condition {
+function toCondition(e: Entry<ConditionBody>, ending: Entry<EndingBody> | undefined, named?: string): Condition {
   const b = e.body;
   return {
     id: e.id,
     personId: e.personId ?? 0,
-    name: b.name,
+    name: named ?? b.name,
     rank: b.rank,
     must: b.must,
     cant: b.cant,
@@ -116,10 +125,13 @@ export function listConditions(
     if (ignored(end)) continue;
     if (end.refId !== null && !endings.has(end.refId)) endings.set(end.refId, end);
   }
+  // A name a line gave a card stands in place of its own. The newest one counts: each was given over the one before.
+  const names = new Map<number, string>();
+  for (const n of ledger.list<NameBody>(CONDITION_NAME)) if (n.refId !== null) names.set(n.refId, n.body.name);
   return ledger
     .list<ConditionBody>(CONDITION, opts.personId === undefined ? {} : { personId: opts.personId })
     .filter((e) => !ignored(e))
-    .map((e) => toCondition(e, endings.get(e.id)))
+    .map((e) => toCondition(e, endings.get(e.id), names.get(e.id)))
     .filter((c) => opts.includeEnded === true || c.ended === null);
 }
 
@@ -254,6 +266,31 @@ export function endCondition(
  */
 export function unendCondition(ledger: Ledger, conditionId: number, messageId: number): boolean {
   const mine = ledger.list<EndingBody>(CONDITION_END, { refId: conditionId }).filter((e) => e.body.origin === "player" && e.body.messageId === messageId);
+  for (const e of mine) ledger.remove(e.id);
+  return mine.length > 0;
+}
+
+/**
+ * Gives a card another name, as one line of a story's doing. It is the same card: everything else of it stays, and the
+ * name it had comes back when that line is taken back (`unnameCondition`). For a card that counts levels in its name,
+ * as the rule book's Exhaustion does. A card that is gone or has ended is left alone. Returns whether it was named.
+ */
+export function renameCondition(ledger: Ledger, conditionId: number, to: { name: string; reason: string; until: string; messageId: number }): boolean {
+  const entry = ledger.get<ConditionBody>(conditionId, CONDITION);
+  const name = clean(to.name, 40);
+  if (!entry || !entry.live || !name) return false;
+  if (ledger.list<EndingBody>(CONDITION_END, { refId: conditionId }).length > 0) return false;
+  // Asked twice by the same line, it is named once.
+  const newest = ledger.list<NameBody>(CONDITION_NAME, { refId: conditionId }).at(-1);
+  if (newest && newest.body.messageId === to.messageId && newest.body.name === name) return false;
+  const body: NameBody = { name, reason: clean(to.reason, 300), until: to.until, messageId: to.messageId };
+  ledger.add({ kind: CONDITION_NAME, personId: entry.personId, storyId: entry.storyId, refId: conditionId, sealed: entry.sealed, body });
+  return true;
+}
+
+/** Takes back the name one line of a story gave a card: it has the name it had before that line. Returns whether there was one. */
+export function unnameCondition(ledger: Ledger, conditionId: number, messageId: number): boolean {
+  const mine = ledger.list<NameBody>(CONDITION_NAME, { refId: conditionId }).filter((e) => e.body.messageId === messageId);
   for (const e of mine) ledger.remove(e.id);
   return mine.length > 0;
 }

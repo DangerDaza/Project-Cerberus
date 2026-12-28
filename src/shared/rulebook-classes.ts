@@ -485,7 +485,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
     own: [
       n(6, "Roving", ["sheet", "story"], "Their Speed is 10 feet more while they wear no Heavy armor: the steps add it. They climb and swim as fast as they walk: for the story."),
       n(9, "Expertise", ["choice", "sheet"], "Expertise in two more of their skills, chosen in the steps."),
-      n(10, "Tireless", ["counted", "yours"], "As many times before a Long Rest as their Wisdom modifier, at least once: under Features they gain 1d8 plus their Wisdom modifier in Temporary Hit Points. A Short Rest takes one level of Exhaustion off them: change the card."),
+      n(10, "Tireless", ["counted"], "As many times before a Long Rest as their Wisdom modifier, at least once: under Features they gain 1d8 plus their Wisdom modifier in Temporary Hit Points. A Short Rest takes one level of Exhaustion off them: the app changes the card as the rest ends."),
       n(13, "Relentless Hunter", ["roll"], "Damage cannot break their Concentration on Hunter's Mark: the app asks no saving throw to keep it."),
       n(14, "Nature's Veil", ["counted", "roll"], "As many times before a Long Rest as their Wisdom modifier, at least once: under Features they are Invisible until the end of their next turn. In a fight the app keeps that on them until then."),
       n(17, "Precise Hunter", ["roll"], "Advantage on attack rolls against the creature marked by their Hunter's Mark: the app knows whom the mark is on, and rolls those attacks with Advantage."),

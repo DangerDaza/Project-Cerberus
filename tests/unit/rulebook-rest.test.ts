@@ -358,7 +358,7 @@ describe("resting in a story", () => {
     expect(castingNow(t.world, storyId, sam())).toMatchObject({ pactSpent: 0, used: {}, holding: "" });
   });
 
-  it("wakes someone knocked out, and names a level of Exhaustion for the player to take off", async () => {
+  it("wakes someone knocked out, and takes a level of Exhaustion off whoever has one", async () => {
     const storyId = await ready();
     changeHitPoints(t.world, storyId, { action: "damage", personId: sarah(), amount: 60, knockOut: true }, { writing: false });
     expect(standingIn(t.world, storyId, sarah()).standing).toMatchObject({ hp: 1, state: "out" });
@@ -371,13 +371,14 @@ describe("resting in a story", () => {
     const input: ConditionInput = { ...card, name: "Exhaustion 2", cause: "", target: "", how: "", strength: 2, seen: "open" };
     giveCondition(t.world, input, { personId: sarah(), origin: "player", since: "" });
     const took = rest(storyId, "long", [{ personId: sarah() }, { personId: sam() }]);
-    expect(took.results[0]).toMatchObject({ exhaustion: 2, book: { type: "rest" } });
-    expect(took.results[1]!.exhaustion).toBeUndefined();
+    // The app changes the card itself (docs/rulebook.md R125; tests/unit/rulebook-rest-exhaustion.test.ts).
+    expect(took.results[0]).toMatchObject({ eased: { from: 2, to: 1 }, book: { type: "rest" } });
+    expect(took.results[0]!.exhaustion).toBeUndefined();
+    expect(took.results[1]!.eased).toBeUndefined();
     expect(standingIn(t.world, storyId, sarah()).standing).toMatchObject({ hp: 40, state: "up" });
     expect(last(storyId)).toBe(
-      "Long Rest. Sarah and Sam Calloway rest for at least eight hours, most of them asleep, and nothing breaks it. Sarah has slept it off and come round. Sarah is now unhurt.",
+      "Long Rest. Sarah and Sam Calloway rest for at least eight hours, most of them asleep, and nothing breaks it. Sarah has slept it off and come round. Sarah is now unhurt. The rest takes one level of Exhaustion off Sarah: level 2 is level 1 now.",
     );
-    expect(last(storyId)).not.toMatch(/Exhaustion/);
   });
 
   it("tells the narrator what a rest is, and gives it the line with no game number", async () => {

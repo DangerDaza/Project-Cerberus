@@ -48,8 +48,13 @@ export interface RestResult {
   dropped?: string;
   /** Spell slots came back: all of them with a Long Rest, Pact Magic's with a Short Rest. */
   slots?: boolean;
-  /** A Long Rest: the level of Exhaustion a card of theirs carries. The rest takes one off, and the card is changed by hand. */
+  /** On a line written before the app changed the card itself: the level of Exhaustion a card of theirs carried, for the player to change by hand. */
   exhaustion?: number;
+  /**
+   * The rest took one level of Exhaustion off a card of theirs (docs/rulebook.md R125): the level it had, and the level
+   * it has now, 0 when the card ended. `stays`: by the player's word it took none, since hunger or thirst keeps it.
+   */
+  eased?: Eased;
   /** Heroic Inspiration somebody who rested with them gave them as it ended: who, and by which feature. */
   heart?: { by: number; who: string; feature: string };
   /** A Long Rest: what a feature of theirs had made, which falls apart as it ends. */
@@ -66,10 +71,20 @@ export interface RestRoll {
   results: RestResult[];
 }
 
-/** What the screen sends: which rest, who takes it, and for a Short Rest how many Hit Point Dice each may spend. */
+/** What a rest did to somebody's Exhaustion. */
+export interface Eased {
+  from: number;
+  to: number;
+  stays?: true;
+}
+
+/**
+ * What the screen sends: which rest, who takes it, and for a Short Rest how many Hit Point Dice each may spend.
+ * `keeps`: their Exhaustion comes of hunger or thirst, and the rest takes no level of it off.
+ */
 export interface RestRequest {
   kind: RestKind;
-  people: { personId: number; dice?: number }[];
+  people: { personId: number; dice?: number; keeps?: boolean }[];
 }
 
 /** What the play screen knows about one person and a rest. */
@@ -83,7 +98,32 @@ export interface RestView {
   max: number;
   /** Their Hit Point Dice, or nothing with none on the sheet. */
   hitDice: { die: number; left: number; of: number; con: number } | null;
+  /** The level of Exhaustion a card of theirs carries, which a Long Rest takes one off. Left out with none. */
+  exhaustion?: number;
+  /** A Short Rest takes a level of Exhaustion off them as well: a Ranger's Tireless. */
+  tireless?: true;
 }
+
+// ---- Exhaustion ----------------------------------------------------------------------
+
+/** The name of a card of Exhaustion at one level. Level 1 is the plain name, as the form that gives the card writes it. */
+export const exhaustionName = (level: number): string => (level <= 1 ? "Exhaustion" : `Exhaustion ${level}`);
+
+/** What a rest does to a level of Exhaustion: one off, and nothing with hunger or thirst behind it. */
+export const easedBy = (level: number, keeps: boolean): Eased => (keeps ? { from: level, to: level, stays: true } : { from: level, to: Math.max(0, level - 1) });
+
+/** What the rest's line says of it, which the narrator reads too. */
+export function easedSays(name: string, e: Eased): string {
+  if (e.stays) return `${name}'s Exhaustion stays at level ${e.from}: hunger or thirst keeps it.`;
+  return e.to === 0 ? `${name}'s Exhaustion ends with the rest.` : `The rest takes one level of Exhaustion off ${name}: level ${e.from} is level ${e.to} now.`;
+}
+
+/** What the form says of it before the rest is taken. */
+export const easedPlan = (level: number, keeps: boolean): string =>
+  keeps ? `Exhaustion ${level}: it stays, since hunger or thirst keeps it.` : level <= 1 ? "Exhaustion 1: the rest ends it, and the card is taken off them." : `Exhaustion ${level}: the rest takes one level off, and the card reads ${exhaustionName(level - 1)} after it.`;
+
+/** The tick that keeps it, on the form. */
+export const KEEPS_LABEL = "It comes of hunger or thirst, and stays";
 
 // ---- Hit Point Dice ------------------------------------------------------------------
 
@@ -179,6 +219,8 @@ export function restNumbers(kind: RestKind, r: RestResult): string {
   for (const line of r.back ?? []) parts.push(line);
   if (r.heart) parts.push(`Heroic Inspiration from ${r.heart.who} (${r.heart.feature})`);
   if (r.gone && r.gone.length > 0) parts.push(`what they had made falls apart: ${listed(r.gone)}`);
+  if (r.eased && !r.eased.stays) parts.push(r.eased.to === 0 ? "the Exhaustion card is taken off them" : `the card reads ${exhaustionName(r.eased.to)} now`);
+  // A line written before the app changed the card itself.
   if (r.exhaustion) parts.push(`Exhaustion ${r.exhaustion} is on their card, and a Long Rest takes one level off: change the card`);
   const text = parts
     .filter(Boolean)
@@ -191,5 +233,5 @@ export function restNumbers(kind: RestKind, r: RestResult): string {
 export function restPlan(kind: RestKind): string {
   return kind === "short"
     ? "An hour of quiet. Each Hit Point Die spent gives back its roll plus their Constitution modifier, at least 1, and the app stops spending as soon as someone is at full Hit Points. Pact Magic slots come back, and anyone knocked out comes round."
-    : "At least eight hours, six of them asleep. All lost Hit Points and all spent Hit Point Dice come back, Temporary Hit Points end, spell slots and the day's spells come back, and nobody is still concentrating on a spell.";
+    : "At least eight hours, six of them asleep. All lost Hit Points and all spent Hit Point Dice come back, Temporary Hit Points end, spell slots and the day's spells come back, nobody is still concentrating on a spell, and one level of Exhaustion comes off whoever has it.";
 }

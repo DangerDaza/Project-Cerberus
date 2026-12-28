@@ -724,10 +724,11 @@ chosen without them and is one small place in the code:
     and no die is wasted this way.
 28. A Long Rest ends Concentration for those who take it: the book says a
     sleeper is Unconscious, and that ends it.
-29. A Long Rest does not take a level of Exhaustion off by itself. A
+29. A Long Rest did not take a level of Exhaustion off by itself: a
     condition is a card kept apart from the story's lines, so Undo could not
-    put the level back. The rest's line names the card for the player to
-    change.
+    put the level back, and the rest's line named the card for the player
+    to change. Since R125 the rest changes the card itself, and Undo gives
+    the level back.
 30. A sheet holds Hit Point Dice of one size. Someone with levels in two
     classes is given the one they have more of.
 31. Only features that are always on are on a sheet. One that is spent,
@@ -2353,7 +2354,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     ends the other two with it.
 509. The rest of Self-Restoration, "forgoing food and drink doesn't give
     you levels of Exhaustion", is left to the story: the app gives nobody
-    Exhaustion for hunger.
+    Exhaustion for hunger. (A rest leaves Exhaustion that comes of hunger
+    or thirst alone when the player says so: R125.)
 510. The app gives a character the player plays no card of the mind by
     hand (an older rule of the app's own), so their Immunity to Charmed
     and Frightened shows in a fight's lines and in what a Rage ends.
@@ -9713,6 +9715,120 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R125. A rest takes a level of Exhaustion off by itself
+
+A Long Rest named the Exhaustion card and left the change to the
+player: "A level of Exhaustion comes off a card by hand, and the line
+reminds you." Whoever forgot kept 2 off every roll for nothing, and
+whoever took two levels off was never told no. The reason given was
+that Undo could not put the level back (pick 29). Since R124 a line
+can name its cards, so it can. The owner: "we start with the rules as
+rigid as possible then make them lose not the other way around".
+Picks 878 to 886. Full worlds only; no new table and no new kind of
+line.
+
+**The book.**
+
+- A Long Rest: "If you have the Exhaustion condition, its level
+  decreases by 1."
+- Exhaustion: "This condition is cumulative. Each time you receive it,
+  you gain 1 Exhaustion level." And: "Finishing a Long Rest removes 1
+  of your Exhaustion levels. When your Exhaustion level reaches 0, the
+  condition ends."
+- A Ranger's Tireless, level 10: "Whenever you finish a Short Rest,
+  your Exhaustion level, if any, decreases by 1."
+- Dehydration: "Exhaustion caused by dehydration can't be removed
+  until the creature drinks the full amount of water required for a
+  day."
+- Malnutrition: "Exhaustion caused by malnutrition can't be removed
+  until the creature eats the full amount of food required for a
+  day."
+
+**The rest gives the card its lower name** (pick 878; `named` on the
+line, `renameCondition` in `src/server/rules/conditions.ts`). A level
+of Exhaustion is part of a card's name: "Exhaustion 3". A Long Rest
+that finds such a card on somebody who takes it writes the card's
+number and its new name on its own line, and the card reads
+"Exhaustion 2" from then on. It is the same card, with the cause, the
+words and the day it was given that it had: only the name is the
+line's doing. Level 2 becomes the plain "Exhaustion", which is how
+the form that gives the card writes level 1. The line says it in
+words the narrator reads as well: "The rest takes one level of
+Exhaustion off Sarah: level 3 is level 2 now."
+
+**At level 1 the card ends** (pick 879). "When your Exhaustion level
+reaches 0, the condition ends": the rest ends the card as a spell
+ends one (R124, `cards` on the line), with "A Long Rest." as the
+reason. The line: "Sarah's Exhaustion ends with the rest."
+
+**Taken back, they have the level they had** (pick 880; `cardsBack`
+and `endCards` in `src/server/rulebook/cards.ts`). Undo takes the
+name away with the line, or the ending, and "Put it back" gives it
+again. Three nights taken back one by one give three levels back,
+each night its own. A rest made again by Heroic Inspiration (a Hit
+Point Die thrown again) starts from the level before it and takes
+one off, not two. A card ended by hand or taken away for good stays
+so whatever is taken back, as in R124.
+
+**Hunger or thirst keeps it, by the player's word** (pick 881; `keeps`
+on the request). The app counts no food and no water (pick 509), so
+it cannot know where a level came from. Each of those who rest with
+Exhaustion has a tick on the Rest screen: "It comes of hunger or
+thirst, and stays". Ticked, the rest takes nothing off them, and the
+line says why: "Sarah's Exhaustion stays at level 3: hunger or thirst
+keeps it." It is said of each of them apart, and it is not ticked to
+begin with: the book's rule is that the level comes off.
+
+**The screen says it beforehand** (pick 882; `easedPlan` in
+`src/shared/rulebook-rest.ts`, `src/web/rulebook/Rest.tsx`). Under
+each of them who has it: "Exhaustion 3: the rest takes one level off,
+and the card reads Exhaustion 2 after it.", or "Exhaustion 1: the
+rest ends it, and the card is taken off them." What a Long Rest does
+now ends with "and one level of Exhaustion comes off whoever has
+it." Somebody who is not ticked to rest is told nothing.
+
+**A Short Rest takes none off, but for a Ranger who is Tireless**
+(pick 883). From level 10 a Ranger's Short Rest does what a Long Rest
+does to the card, and the screen shows their line and their tick on
+a Short Rest too. Their note under Features is no longer marked
+"Yours to call". Nobody who rests beside them loses a level by it.
+
+**Only who rests** (pick 884). Somebody in the scene who sits the
+rest out keeps their level, and so does somebody who is not there.
+
+**With two cards of it the higher is eased** (pick 885). The book has
+one level on a creature, and "This condition is cumulative." Somebody
+can carry "Exhaustion" and "Exhaustion 3" at once, and their rolls
+count the levels of both together. The rest takes its one level off
+the higher card.
+
+**Lines written before are as they were** (pick 886). A rest taken
+before this named the level for the player (`exhaustion` on a
+result), changed no card, and still reads "Exhaustion 2 is on their
+card, and a Long Rest takes one level off: change the card". Nothing
+is changed after the fact.
+
+**For other threads.** A line of dice has one more field that may be
+left out: `named`, the cards it gave another name, each with its
+number and the name. The world's cards have one more kind of entry,
+`condition_name`, kept with the card it names; no table changed.
+`listConditions` answers a card under its newest name. Whoever
+deletes a line to make it again calls `cardsBack` first, as before.
+Nothing of `gives` or `lifts` changed.
+
+**Not done.** Exhaustion slows: "Your Speed is reduced by a number of
+feet equal to 5 times your Exhaustion level." The app does not count
+that in a fight yet, and it is next. Level 6, at which the book says
+the creature dies, is still not given (the card stops at 5). The app
+gives nobody Exhaustion for hunger, thirst, a forced march or a night
+without sleep: those are the story's, and a card by hand. A sealed
+card of Exhaustion is not found by the rest. Greater Restoration,
+which takes a level off, is not played by the app.
+
+Tests: `tests/unit/rulebook-rest-exhaustion.test.ts` (34),
+`tests/unit/rulebook-rest.test.ts`,
+`tests/e2e/13-rulebook-rest-exhaustion.spec.ts`.
+
 ## R124. A card a spell or a feature ended comes back when its line is taken back
 
 A Lesser Restoration cast and then taken back gave its spell slot back
@@ -9788,9 +9904,9 @@ puts the card's number in `cards` and writes the line with
 `writeRoll`; whoever deletes such a line to make it again calls
 `cardsBack` first.
 
-**Not done.** A Long Rest still leaves a level of Exhaustion to the
-player (pick 29): with a line that names its cards it can be the
-app's own, and is next. Memorize Spell changes the sheet that is kept,
+**Not done.** A Long Rest left a level of Exhaustion to the player
+(pick 29) until R125, which makes it the app's own with a line that
+names its cards. Memorize Spell changes the sheet that is kept,
 and Undo leaves it as swapped (pick 315), which its card says before
 it is pressed. Experience stays on the sheet (pick 60). A sealed card
 is not found through the door a line is written by, so no spell ends

@@ -537,6 +537,11 @@ export interface DiceRoll {
    */
   cards?: number[];
   /**
+   * The cards it gave another name, by their ids: a level of Exhaustion a rest took off ("Exhaustion 3" is
+   * "Exhaustion 2" now). Taken back, the card has the name it had (docs/rulebook.md R125).
+   */
+  named?: { id: number; name: string }[];
+  /**
    * The app did this as somebody's turn began (what a spell that holds them does to them then): it is nobody's doing,
    * so "Take it back" does not stop at it (src/server/rulebook/breakfree.ts).
    */
