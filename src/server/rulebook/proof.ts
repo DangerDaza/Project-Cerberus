@@ -16,6 +16,9 @@ import { usesNow } from "./used.ts";
 import { auraProof } from "../../shared/rulebook-aura.ts";
 import { aurasNow } from "./aura.ts";
 import { sheetIn } from "./shape.ts";
+import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
+import { GUARD_OFF, lastingGuard } from "../../shared/rulebook-lasting.ts";
+import { lastingNow } from "./stance.ts";
 
 /**
  * Everything someone is proof against in a story now. `raw` is every condition on them, by its card's name, before
@@ -48,8 +51,26 @@ export const proofOf = (world: WorldDb, storyId: number, personId: number): Proo
     allConditions(world, storyId, personId).map((c) => c.name),
   );
 
-/** What keeps one condition off someone now, or nothing: asked before a blow, a grip or a shove would leave it on them. */
-export const keptOff = (world: WorldDb, storyId: number, personId: number, key: string): Proof | undefined => proofOf(world, storyId, personId).find((p) => p.key === key);
+/**
+ * What keeps somebody from gaining a condition from one creature, whatever else they are proof against: Protection
+ * from Evil and Good, "The target also can't be possessed by or gain the Charmed or Frightened conditions from them."
+ * It is asked of whoever would leave it, by their kind; one already on them stays as it is.
+ */
+export function guardProof(world: WorldDb, storyId: number, personId: number, by: number | undefined): Proof[] {
+  if (by === undefined || by === personId || getSetting(world).mode !== "full") return [];
+  const lasting = lastingNow(world, storyId);
+  if (!lasting.some((g) => g.what === "guarded" && g.personId === personId)) return [];
+  const kind = kindOf(sheetIn(world, storyId, by));
+  const guard = lastingGuard(lasting, personId, kind);
+  return guard && kind ? GUARD_OFF.map((key) => ({ key, by: guard.source, when: `by ${aKind(kind)}`, own: false })) : [];
+}
+
+/**
+ * What keeps one condition off someone now, or nothing: asked before a blow, a grip or a shove would leave it on them.
+ * `by`: who would leave it, where that is known.
+ */
+export const keptOff = (world: WorldDb, storyId: number, personId: number, key: string, by?: number): Proof | undefined =>
+  [...proofOf(world, storyId, personId), ...guardProof(world, storyId, personId, by)].find((p) => p.key === key);
 
 /** The sentence for it: "Walter Brask cannot be Grappled: Immunity." */
 export const keptOffWhy = (who: string, key: string, p: Proof): string => refusal(who, cardName(key), p);
@@ -74,9 +95,9 @@ export function takesHold(world: WorldDb, storyId: number): (c: { personId: numb
  * does not take hold of them, now or once the proof is over, and neither does what rides on it. `said` is why, a
  * sentence for each condition kept off.
  */
-export function heldOff(world: WorldDb, storyId: number, person: { id: number; name: string }, leaves: readonly Leaves[]): { leaves: readonly Leaves[]; said: string[] } {
+export function heldOff(world: WorldDb, storyId: number, person: { id: number; name: string }, leaves: readonly Leaves[], by?: number): { leaves: readonly Leaves[]; said: string[] } {
   if (leaves.length === 0 || getSetting(world).mode !== "full") return { leaves, said: [] };
-  const proof = proofOf(world, storyId, person.id);
+  const proof = [...proofOf(world, storyId, person.id), ...guardProof(world, storyId, person.id, by)];
   const off = (key: string | undefined): Proof | undefined => (key === undefined ? undefined : proof.find((p) => p.key === key));
   const kept = leaves.filter((l) => !off(l.what) && !off(l.with));
   if (kept.length === leaves.length) return { leaves, said: [] };

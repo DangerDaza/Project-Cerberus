@@ -9719,6 +9719,89 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R137. Protection from Evil and Good is held to the kinds the book names
+
+The spell was cast and nothing of it was kept: the slot went, and an
+Undead struck whoever it was on as if it were not there. The owner:
+"we start with the rules as rigid as possible then make them lose not
+the other way around". Picks 938 to 943. Full worlds only; no new kind
+of line.
+
+**The book.**
+
+- "Until the spell ends, one willing creature you touch is protected
+  against creatures that are Aberrations, Celestials, Elementals, Fey,
+  Fiends, or Undead."
+- "Creatures of those types have Disadvantage on attack rolls against
+  the target."
+- "The target also can’t be possessed by or gain the Charmed or
+  Frightened conditions from them."
+- "If the target is already possessed, Charmed, or Frightened by such
+  a creature, the target has Advantage on any new saving throw against
+  the relevant effect."
+
+**It is on one person while it is held** (pick 938; the spell's line
+in `SPELLS`, `src/shared/rulebook-spell-leaves.ts`; `guarded` in
+`GIVEN_IDS`, `src/shared/rulebook-lasting.ts`). Ten minutes at most,
+in a fight and after it, and gone when its caster lets it go or loses
+their Concentration. The card says "protected from evil and good", and
+the line of the casting "Sarah: now protected from evil and good."
+
+**What somebody is, their sheet says** (pick 939; `kindOf`,
+`GUARDED_KINDS` in `src/shared/rulebook-kind.ts`). A stat block brings
+its kind, a character is a Humanoid, and "Kind of creature" on a
+sheet's page says otherwise (R128). Whoever the app does not know the
+kind of is held to nothing, as in R128.
+
+**An attack roll of theirs against the target has Disadvantage**
+(pick 940; `lastingGuard`, `guardLean`; `leanNow` in
+`src/server/rulebook/stance.ts`). A blow by hand, a shot and a spell's
+attack roll alike, with the reason in the roll: "Protection from Evil
+and Good: Disadvantage against Sarah for an Undead." It is one more
+reason among the roll's others, weighed as every Advantage and
+Disadvantage is.
+
+**Nothing of theirs leaves the target Charmed or Frightened** (pick
+941; `guardProof` in `src/server/rulebook/proof.ts`; `keptOff` and
+`heldOff` are told who would leave it). A spell, a feature's use, an
+area they hold and what a blow of theirs leaves besides its damage are
+asked the same way, and the line says why: "Sarah cannot be Charmed by
+an Undead: Protection from Evil and Good." Whatever else the spell or
+the blow does still happens: the damage, and any other condition. The
+same from somebody who is none of the six takes hold as before.
+
+**What one of them already left stays, and a new saving throw against
+it has Advantage** (pick 942; `lastingGuardSave`; `rollLean` in
+`src/server/rulebook/lean.ts`, and the spell's own saving throw in
+`src/server/rulebook/cast.ts`). The saving throw the app makes as a
+turn ends, and the spell rolled again by hand, name the reason:
+"Protection from Evil and Good: Advantage on a new saving throw
+against what left them Frightened." Against what a Humanoid left there
+is none.
+
+**The Cast form says what the app keeps** (pick 943; `GUARD_KEEPS`),
+before the slot is spent.
+
+**The narrator** is taught nothing new.
+
+**For other threads.** A new Given id, `guarded`, at the end of
+`GIVEN_IDS`; its `kinds` are kinds of creature here, not damage types.
+`keptOff` and `heldOff` take the giver as an optional last argument: a
+caller that leaves a condition on somebody for somebody else should
+pass it. `GUARDED_KINDS`, `GUARD_OFF`, `lastingGuard`, `guardLean`,
+`lastingGuardSave`. Nothing new is stored outside a dice line.
+
+**Not done.** Possession: the app has no line for it. A card given by
+hand or by the narrator has no giver the app knows, so it is put on
+all the same, and a saving throw rolled by hand on the roll's screen
+does not know what it is against. The target is not asked whether they
+are willing, and Touch is not held to reach. Magic Circle, Hallow and
+Dispel Evil and Good, which name the same kinds, are as they were.
+
+Tests: `tests/unit/rulebook-guarded.test.ts` (15),
+`tests/unit/rulebook-spell-leaves.test.ts` (the list),
+`tests/e2e/13-rulebook-guarded.spec.ts`.
+
 ## R136. On a map Spike Growth hurts for every square of it somebody walks onto
 
 Since R119 the spikes hurt for every 5 feet somebody travels in them,
@@ -10168,7 +10251,7 @@ would go on with something else, as with any other.
 **Not done.** Turn Undead still asked which of them are Undead, and
 Shatter gave a Construct no Disadvantage, until R129. Divine Smite's
 extra die against a Fiend or an Undead was the player's to say until
-R134, and Protection from Evil and Good still is. A sheet taken
+R134, and Protection from Evil and Good until R137. A sheet taken
 from a stat block before this says no kind until it is taken again or
 its page says one. A world's own species is taken as Humanoid like the
 book's. Calm Emotions is held to the kind of whoever is chosen, not

@@ -895,7 +895,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       if (!purse || !(g.to === "self" ? thrown.hit : reaches) || (x.x.save && !g.always && save?.success !== false)) continue;
       const to = g.to === "self" ? { personId: attacker.id, name: attacker.name } : { personId: target.id, name: target.name };
       // What they have Immunity to does not take hold of them, and the line says so (docs/rulebook.md R115).
-      const kept = keptOff(world, storyId, to.personId, g.what);
+      const kept = keptOff(world, storyId, to.personId, g.what, attacker.id);
       if (kept) {
         says.push(keptOffWhy(to.name, g.what, kept));
         continue;
@@ -911,7 +911,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     const base = { personId: target!.id, who: target!.name, by: attacker!.id, source: onSheet!.name, until: "fight" as const };
     // What they have Immunity to does not take hold of them, and the line says so (docs/rulebook.md R115).
     const off = (key: string): string => {
-      const p = keptOff(world, storyId, target!.id, key);
+      const p = keptOff(world, storyId, target!.id, key, attacker!.id);
       return p ? keptOffWhy(target!.name, key, p) : "";
     };
     if (does.what === "prone") {

@@ -66,6 +66,7 @@ export function givenShort(g: Given): string {
     lays: `keeps ${areaOf(g.source)}`,
     lit: "outlined, easier to hit",
     seared: "seared, burns each turn",
+    guarded: "protected from evil and good",
     blurred: "blurred, harder to hit",
     bold: "better at attacks",
     steeled: "better at saves",

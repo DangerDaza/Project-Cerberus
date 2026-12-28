@@ -91,7 +91,7 @@ export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writ
   // Neither does what rides on it ("While Poisoned in this way"), which the spell as it is written says of each.
   const written = spellLeaves(g.source)?.leaves.find((l) => l.what === "within")?.enters?.leaves ?? [];
   const rides = (what: string) => written.find((w) => w.what === what)?.with;
-  const off = heldOff(world, storyId, { id: g.personId, name: g.who }, enters.then.map((t) => ({ what: t.what, until: t.until, ...(rides(t.what) ? { with: rides(t.what)! } : {}) })));
+  const off = heldOff(world, storyId, { id: g.personId, name: g.who }, enters.then.map((t) => ({ what: t.what, until: t.until, ...(rides(t.what) ? { with: rides(t.what)! } : {}) })), g.by);
   const then = enters.then.filter((t) => off.leaves.some((l) => l.what === t.what));
   const hurts = enters.hurts;
   // spells/spell-descriptions/sleet-storm: "or have the Prone condition and lose Concentration". The spell they hold,
