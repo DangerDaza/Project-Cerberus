@@ -3805,6 +3805,11 @@ p.preset-panel-body {
   gap: 14px 20px;
 }
 
+/* What kind of creature they are: room for the word, and for what it is for. */
+.sheet-kind {
+  grid-column: span 2;
+}
+
 .sheet-picks {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

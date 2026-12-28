@@ -249,6 +249,8 @@ export function shapedSheet(own: Sheet, form: BeastForm): Sheet {
     ...(own.casting ? { casting: own.casting } : {}),
     ...(features.length > 0 ? { features } : {}),
     ...(beast.size ? { size: beast.size } : {}),
+    // "Your game statistics are replaced by the Beast's stat block, but you retain your creature type".
+    ...(own.kind ? { kind: own.kind } : {}),
     ...(own.character ? { character: own.character } : {}),
     ...(own.experience !== undefined ? { experience: own.experience } : {}),
     shape: { id: form.id, name: form.name, saves: form.saves, skills: form.skills },

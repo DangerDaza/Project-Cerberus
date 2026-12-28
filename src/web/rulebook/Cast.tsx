@@ -41,6 +41,7 @@ import { Button, Field, NumberInput } from "../ui.tsx";
 import { cx } from "../lib.ts";
 import { Choice, Pick, ReadLine, leaning, pressedChoice, useFilled } from "./Filled.tsx";
 import { SEEN_KEEPS } from "../../shared/rulebook-sight.ts";
+import { kindKeeps, kindRule } from "../../shared/rulebook-kind.ts";
 import { SpellChooser } from "./SpellList.tsx";
 import { useSpellWords } from "./spellWords.ts";
 import { MetaTicks } from "./Metamagic.tsx";
@@ -518,6 +519,11 @@ export function CastForm({
           {spell.sees && (
             <span className="fine" data-cast-sees>
               {SEEN_KEEPS}{" "}
+            </span>
+          )}
+          {kindRule(spell.name) && (
+            <span className="fine" data-cast-kind>
+              {kindKeeps(kindRule(spell.name)!)}{" "}
             </span>
           )}
           {spell.concentration && !again && !(spell.freeFrom > 0 && slotLevel >= spell.freeFrom) && (

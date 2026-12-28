@@ -15,6 +15,7 @@ import type { DieHeld, MendOffer } from "./rulebook-mend.ts";
 import type { FightCall } from "./rulebook-call.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
 import type { Challenge } from "./rulebook-encounter.ts";
+import type { CreatureKind } from "./rulebook-kind.ts";
 import type { Character, ExperienceView, OwnSpecies } from "./rulebook-levels.ts";
 import type { OwnBackground } from "./rulebook-background.ts";
 import type { OwnSubclass } from "./rulebook-subclass.ts";
@@ -297,6 +298,12 @@ export interface Sheet {
    * work only on somebody "Large or smaller". Left out when nothing says it.
    */
   size?: CreatureSize;
+  /**
+   * What kind of creature they are, when the sheet was taken from a stat block or its page says: a few spells are
+   * for one kind only (src/shared/rulebook-kind.ts). Left out, a character and anyone without a Challenge Rating is
+   * taken as a Humanoid.
+   */
+  kind?: CreatureKind;
   /**
    * What the sheet was made from by the rule book's steps: class, level,
    * background, species and each choice, kept so that they can go up a level

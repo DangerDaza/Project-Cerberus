@@ -73,6 +73,7 @@ import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { heldOff } from "./proof.ts";
 import { cannotSee, unseenNow } from "./sight.ts";
 import { hiddenWords, hidesWords, isObscured, needsSight, unseenAttackerWhy, unseenSpell, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
+import { kindOf, kindRule, kindSaid, wrongKind } from "../../shared/rulebook-kind.ts";
 import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
@@ -765,6 +766,17 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     for (const t of targets) {
       const why = cannotSee(world, storyId, caster, t);
       if (why) throw new UserError(unseenSpell(entry.name, why), 409);
+    }
+  }
+  // A spell for one kind of creature is not cast at another (docs/rulebook.md R128): "Choose a Humanoid that you can
+  // see within range" (spells/spell-descriptions/hold-person). A spell already cast that is only rolled again chooses
+  // nobody anew. Somebody in a Beast's form is what they were: "you retain your creature type".
+  const ofKind = kindRule(entry.name);
+  if (ofKind && how !== "again") {
+    for (const t of targets) {
+      const theirs = sheetIn(world, storyId, t.id);
+      const why = wrongKind(entry.name, ofKind, t.name, kindOf(theirs), kindSaid(theirs), theirs.size);
+      if (why) throw new UserError(why, 409);
     }
   }
   // spells/spell-descriptions/mage-armor: "You touch a willing creature who isn't wearing armor."
