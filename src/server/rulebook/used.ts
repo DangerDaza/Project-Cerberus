@@ -12,7 +12,7 @@ import { PAGE } from "../../shared/rulebook-page.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { DAMAGE_TYPES, endures, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
-import { SPEED_ZERO, lastingAmount, lastingBase, lastingLeast, rolledIn } from "../../shared/rulebook-lasting.ts";
+import { SPEED_ZERO, lastingAmount, lastingBase, lastingLeast, lastingResists, rolledIn } from "../../shared/rulebook-lasting.ts";
 import { SHIELD_BONUS, armorNamed, trainingOf } from "../../shared/rulebook-armor.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { hitsOf } from "./hits.ts";
@@ -161,6 +161,11 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   if (on.includes("superior-defense")) for (const kind of DAMAGE_TYPES) if (kind !== "Force") more.add(kind);
   for (const id of on) {
     const kind = id.startsWith(RESIST) ? DAMAGE_TYPES.find((t) => t === id.slice(RESIST.length)) : undefined;
+    if (kind) more.add(kind);
+  }
+  // What a spell left on them: Protection from Energy, Protection from Poison, Stoneskin (src/shared/rulebook-lasting.ts).
+  for (const name of lastingResists(given, personId)) {
+    const kind = DAMAGE_TYPES.find((t) => t === name);
     if (kind) more.add(kind);
   }
   const added = [...more].filter((kind) => !vitals.resist.includes(kind));

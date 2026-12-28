@@ -39,6 +39,8 @@ export function givenShort(g: Given): string {
   if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
   if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
   if (g.what === "commanded") return commandShort(g.word, g.until !== "turn");
+  if (g.what === "resists") return `resists ${(g.kinds ?? []).join(", ")}`.trim();
+  if (g.what === "braced") return `better saves against ${g.against ? `${g.against[0]!.toUpperCase()}${g.against.slice(1)}` : "a condition"}`;
   const words: Partial<Record<Given["what"], string>> = {
     goaded: "goaded",
     open: "open to the next blow",

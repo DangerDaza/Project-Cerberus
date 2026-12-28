@@ -190,7 +190,9 @@ function wordView(entry: SpellEntry): Pick<SpellView, "choice"> {
  */
 function endsView(entry: SpellEntry): Pick<SpellView, "ends" | "most" | "named" | "choice"> {
   const rule = spellEnds(entry.name);
-  return rule ? { ends: endsKeeps(entry.name), most: 1, named: true, choice: { what: "condition", options: rule.ends.map(conditionWord), none: ENDS_ANY } } : {};
+  if (!rule) return {};
+  // A spell that ends only one condition has nothing to choose.
+  return { ends: endsKeeps(entry.name), most: 1, named: true, ...(rule.ends.length > 1 ? { choice: { what: "condition", options: rule.ends.map(conditionWord), none: ENDS_ANY } } : {}) };
 }
 
 /** Find Familiar asks its form with the casting, as Guidance asks its skill: the forms this caster may choose (src/shared/rulebook-familiar.ts). */
@@ -844,9 +846,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     if (targets.length !== 1) throw new UserError(targets.length === 0 ? `Say who ${entry.name} is cast on.` : `${entry.name} is for one creature.`);
     const touched = targets[0]!;
     const has = allConditions(world, storyId, touched.id).map((c) => bookCondition(c.name)?.key ?? "");
-    const which = endsWhich(entry.name, touched.name, has, typeof r.choice === "string" ? r.choice : "");
+    const which = endsWhich(entry.name, touched.name, has, restores.ends.length > 1 && typeof r.choice === "string" ? r.choice : "");
     if ("problem" in which) throw new UserError(which.problem, 409);
-    ending = which.ended;
+    // A spell that does more than end it was not cast for nothing where there is nothing to end: its line says only
+    // what it leaves.
+    ending = restores.more && !which.ended.what ? undefined : which.ended;
   }
   // Careful Spell: "choose a number of those creatures up to your Charisma modifier (minimum of one creature)."
   const charisma = abilityModifier(sheet.scores.cha);

@@ -75,6 +75,13 @@ const LETHARGY: readonly Leaves[] = [
   { what: "speed", until: "their-end", amount: "all" },
 ];
 
+/** Protection from Energy: "Resistance to one damage type of your choice: Acid, Cold, Fire, Lightning, or Thunder." */
+export const ENERGIES = ["Acid", "Cold", "Fire", "Lightning", "Thunder"] as const;
+/** What it leaves with the type chosen: "Concentration, up to 1 hour". */
+const energyLeaves = (kind = ""): readonly Leaves[] => [long("resists", 60, { kinds: kind ? [kind] : [] })];
+/** What the form says the app keeps of it, before a type is chosen. */
+export const ENERGY_KEEPS = "The target has Resistance to damage of the type chosen with the casting, for an hour at most, while Protection from Energy is held: the app halves that damage by itself.";
+
 /** By the spell's name in the book. "minute" is a spell of "up to 1 minute"; one that lasts longer says its minutes. */
 export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // ---- cantrips
@@ -154,6 +161,10 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   "Spike Growth": { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 40, walks: { count: 2, sides: 4, kind: "Piercing", per: 5 } }] },
   Web: { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 20, enters: { ability: "dex", leaves: [{ what: "restrained", until: "fight", breaks: true }] } }] },
   Invisibility: { on: "target", leaves: [long("invisible", 60, { shows: true })], most: 1, more: true },
+  // "For the duration, the target has Advantage on saving throws to avoid or end the Poisoned condition, and it has
+  // Resistance to Poison damage." An hour, and nobody concentrates on it. "You touch a creature and end the Poisoned
+  // condition on it" is the casting's own doing (src/shared/rulebook-restore.ts).
+  "Protection from Poison": { on: "target", leaves: [long("resists", 60, { kinds: ["Poison"] }), long("braced", 60, { against: "poisoned" })], most: 1, named: true },
   "Shining Smite": { on: "target", leaves: [minute("lit")], most: 1, named: true },
   // ---- level 3
   Fear: { on: "fail", leaves: [minute("frightened")] },
@@ -190,10 +201,15 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   },
   "Hypnotic Pattern": { on: "fail", leaves: [minute("charmed", { hurt: true }), minute("incapacitated", { hurt: true, with: "charmed" }), minute("speed", { amount: "all", hurt: true, with: "charmed" })] },
   Haste: { on: "target", leaves: [minute("ac", { amount: 2 }), minute("hasted", { after: LETHARGY })], most: 1 },
+  // "For the duration, the willing creature you touch has Resistance to one damage type of your choice: Acid, Cold,
+  // Fire, Lightning, or Thunder." The type is chosen with the casting. Cast on nobody, it is its caster's.
+  "Protection from Energy": { on: "target", leaves: energyLeaves(), most: 1, choice: { what: "damage type", options: ENERGIES, leaves: energyLeaves }, says: ENERGY_KEEPS },
   Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true }), minute("slowed", { again: true })], most: 6 },
   // ---- level 4
   "Charm Monster": { on: "fail", leaves: [long("charmed", 60, { allies: true })], most: 1, more: true, fought: true },
   "Greater Invisibility": { on: "target", leaves: [minute("invisible")], most: 1 },
+  // "Until the spell ends, one willing creature you touch has Resistance to Bludgeoning, Piercing, and Slashing damage."
+  Stoneskin: { on: "target", leaves: [long("resists", 60, { kinds: ["Bludgeoning", "Piercing", "Slashing"] })], most: 1 },
   // ---- level 5
   "Hold Monster": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
 };

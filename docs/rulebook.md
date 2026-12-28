@@ -9713,6 +9713,114 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R122. A spell's Resistance: Protection from Poison, Protection from Energy, Stoneskin
+
+Three spells that give Resistance left nothing: each was cast, and the
+halving of the damage was left to the player to remember. The owner:
+"we start with the rules as rigid as possible then make them lose not
+the other way around". Picks 856 to 862. Full worlds only; no new table
+and no new kind of line.
+
+**The book.**
+
+- Protection from Poison: "You touch a creature and end the Poisoned
+  condition on it." And: "For the duration, the target has Advantage on
+  saving throws to avoid or end the Poisoned condition, and it has
+  Resistance to Poison damage."
+- Protection from Energy: "For the duration, the willing creature you
+  touch has Resistance to one damage type of your choice: Acid, Cold,
+  Fire, Lightning, or Thunder."
+- Stoneskin: "Until the spell ends, one willing creature you touch has
+  Resistance to Bludgeoning, Piercing, and Slashing damage."
+- Resistance: "If you have Resistance to a damage type, damage of that
+  type is halved against you (round down)."
+- No Stacking: "Multiple instances of Resistance or Vulnerability that
+  affect the same damage type count as only one instance."
+
+**The Resistance is with their Hit Points** (pick 856;
+`src/shared/rulebook-lasting.ts`, `vitalsNow` in
+`src/server/rulebook/used.ts`). The casting's line leaves "resists" on
+whoever it is cast on, with the damage types (`kinds`). Wherever damage
+is dealt them, by a blow, a spell, an area or by hand, damage of such a
+type is halved, rounded down, and the line says so: "Resists Poison
+damage: halved." It counts once beside a Resistance of their own, or
+the same spell cast twice.
+
+**It lasts as long as the spell does** (pick 857). An hour for all
+three, so the app keeps it past the fight and outside one: a rest as
+long, the story's clock or the end of its scene ends it (R100).
+Protection from Poison is held by nobody. Protection from Energy and
+Stoneskin last while their caster concentrates: another spell that is
+held ends them, and cast again by the same caster they are on the new
+one alone.
+
+**Protection from Poison ends the Poisoned condition** (pick 858) as
+Lesser Restoration ends its one (R121): a card of that name is taken
+off them, and so is what a line of the fight left, with what rides on
+it. "Spell. Sam Calloway casts Protection from Poison at Sarah. Sarah
+is no longer Poisoned." It has one condition to end, so nothing is
+asked. Cast on somebody who is not Poisoned it was not cast for
+nothing, and its line says nothing of an ending. It is for one
+creature, who is named; its caster can be the one.
+
+**Advantage on saving throws to avoid or end the Poisoned condition**
+(pick 859; `rollLean` in `src/server/rulebook/lean.ts`). The line
+leaves "braced" on them, with the condition (`against`). Every saving
+throw the app rolls that is made against that condition has Advantage,
+and says why: "Protection from Poison: Advantage on a saving throw to
+avoid or end the Poisoned condition." That is a spell whose failed
+save gives the condition, the save a turn begins with in a Stinking
+Cloud, a blow's rider, one made again to end it, and one the narrator
+asks for and says is against it. Where no saving throw is made (Ray of
+Sickness, on a hit) the condition takes hold all the same. A saving
+throw against Poison damage alone is not one "to avoid or end the
+Poisoned condition", and has none.
+
+**Protection from Energy's type is chosen with the casting** (pick
+860): one of the book's five. With none said, or another: "Say which
+damage type Protection from Energy gives: Acid, Cold, Fire, Lightning,
+Thunder." Nothing is spent. Cast on nobody it is its caster's own. Two
+casters can give somebody two types.
+
+**Stoneskin** (pick 861) is the same with the three types its
+sentence names, on one creature.
+
+**The screen** (pick 862). Each form says what the app keeps before
+the spell is cast, and for Protection from Poison what it ends: "The
+app ends the Poisoned condition on whoever it is cast on: a card of
+that name is taken off them, and so is what a line of the fight left
+on them." Protection from Energy's type is a list. A fighter's card
+shows "resists Fire" and "better saves against Poisoned". For a saving
+throw rolled by hand, the roll's screen offers the tick it offers a
+Dwarf, "This is a saving throw to avoid or end the Poisoned condition
+(Protection from Poison)", and says the Advantage before the die is
+thrown.
+
+**For other threads.** Two new things a line can leave: "resists" with
+`kinds`, the damage types by the book's names, and "braced" with
+`against`, a condition's key. Both are new optional fields on what is
+left; nothing of `gives` or `lifts` changed shape. `lastingResists` and
+`lastingBraced` read them back. `more` on a line of `SPELL_ENDS`: the
+spell does more than end the condition. A file of a world's own
+subclass can name the two in what a feature leaves, but has no way to
+say the types or the condition, so nothing of it counts there: such a
+file gives Resistance with a state's `resist`. On a map nothing
+changes: none of the three is an area.
+
+**Not done.** "You touch", and "willing": no spell of Touch is held to
+reach, and nobody is asked whether they are willing. Stoneskin's
+diamond dust, "which the spell consumes", is not kept, as no component
+with a price is. The line that halves damage says "Resists Poison
+damage: halved." and not which spell gave the Resistance; the card
+does. A saving throw the narrator asks for without saying what it is
+against has the Advantage only when the tick on its card is set. Other
+spells that give Resistance do more besides and are not kept: Warding
+Bond, Gaseous Form, Fire Shield, Aura of Life, Heroes' Feast.
+
+Tests: `tests/unit/rulebook-spell-resistance.test.ts` (29),
+`tests/unit/rulebook-spell-leaves.test.ts`,
+`tests/e2e/13-rulebook-resistance.spec.ts`.
+
 ## R121. Lesser Restoration: it ends one condition, whatever gave it
 
 Lesser Restoration did nothing: its line said that it was cast, and what
@@ -9803,9 +9911,8 @@ well.
 back puts back what the lines of the fight had left on them, and not a
 card the spell ended, which is given again by hand; a class feature
 that ends a condition does the same. Somebody holding a spell that
-holds nobody is still named as concentrating on it. Protection from
-Poison ("You touch a creature and end the Poisoned condition on it")
-and Greater Restoration are not kept yet.
+holds nobody is still named as concentrating on it. Greater
+Restoration is not kept yet; Protection from Poison is R122.
 
 Tests: `tests/unit/rulebook-lesser-restoration.test.ts` (29),
 `tests/e2e/13-rulebook-restore.spec.ts`.

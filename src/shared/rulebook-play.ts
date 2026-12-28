@@ -589,6 +589,29 @@ export function againstFor(sheet: Pick<Sheet, "features">, kind: CheckKind): (ty
   return AGAINST_FEATURES.filter((f) => f.kind === kind && hasFeature(sheet.features, f.feature));
 }
 
+/** One thing a roll's form offers to tick: the roll is against this condition, and why that gives Advantage. */
+export interface AgainstEdge {
+  key: string;
+  condition: string;
+  kind: CheckKind;
+  name: string;
+}
+
+/**
+ * What a roll's form offers to tick for someone: what their species gives them against a condition, and what a spell
+ * left on them for it (Protection from Poison; "braced", src/shared/rulebook-lasting.ts). Each condition once.
+ */
+export function againstNow(sheet: Pick<Sheet, "features">, kind: CheckKind, lasting: readonly Given[], personId: number): AgainstEdge[] {
+  const out: AgainstEdge[] = againstFor(sheet, kind).map((f) => ({ key: f.key, condition: f.condition, kind: f.kind, name: f.name }));
+  if (kind !== "save") return out;
+  for (const g of lasting) {
+    if (g.what !== "braced" || g.personId !== personId || !g.against || out.some((o) => o.key === g.against)) continue;
+    const condition = BOOK_CONDITIONS.find((c) => c.name.toLowerCase() === g.against)?.name;
+    if (condition) out.push({ key: g.against, condition, kind: "save", name: g.source });
+  }
+  return out;
+}
+
 /** The most conditions one roll is against at once. */
 export const AGAINST_MOST = 3;
 

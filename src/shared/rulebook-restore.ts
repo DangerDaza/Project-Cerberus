@@ -11,18 +11,26 @@
 // One casting ends one condition. With exactly one of the spell's conditions on them, that is the one; with several,
 // the casting says which, and is refused until it does. With none, the spell is cast all the same, as the book lets
 // it be, and its line says that it ended nothing.
+//
+// A spell that does more than end a condition (`more`; docs/rulebook.md R122) is in the table of what spells leave as
+// well (src/shared/rulebook-spell-leaves.ts): cast on somebody who has nothing for it to end, it was not cast for
+// nothing, and its line says only what it leaves.
 
 import type { GivenCondition } from "./rulebook-lasting.ts";
 
 export interface SpellEnds {
   /** The conditions it can end, in the order the spell's own words name them. */
   ends: readonly GivenCondition[];
+  /** Ending it is not all the spell does: with nothing to end, its line says nothing of that. */
+  more?: true;
 }
 
 export const SPELL_ENDS: Readonly<Record<string, SpellEnds>> = {
   // spells/spell-descriptions/lesser-restoration: "You touch a creature and end one condition on it: Blinded,
   // Deafened, Paralyzed, or Poisoned."
   "Lesser Restoration": { ends: ["blinded", "deafened", "paralyzed", "poisoned"] },
+  // spells/spell-descriptions/protection-from-poison: "You touch a creature and end the Poisoned condition on it."
+  "Protection from Poison": { ends: ["poisoned"], more: true },
 };
 
 const byName = new Map(Object.entries(SPELL_ENDS).map(([name, e]) => [name.toLowerCase(), e]));
@@ -76,5 +84,6 @@ export const ENDS_ANY = "The one they have";
 export function endsKeeps(spell: string): string {
   const rule = spellEnds(spell);
   if (!rule) return "";
+  if (rule.ends.length === 1) return `The app ends the ${conditionWord(rule.ends[0]!)} condition on whoever it is cast on: a card of that name is taken off them, and so is what a line of the fight left on them.`;
   return `The app ends one condition on whoever it is cast on: ${list(rule.ends.map(conditionWord), "or")}. A card of that name is taken off them, and so is what a line of the fight left on them. With more than one of these on them, say which.`;
 }
