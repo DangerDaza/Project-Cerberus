@@ -599,7 +599,7 @@ describe("a world played by the rule book", () => {
     const base = `/api/worlds/${slug}`;
     const off = await call<RulebookWorldView>("GET", `${base}/rulebook`);
     // A world starts with no species of its own (R37).
-    expect(off.json).toEqual({ setting: { mode: "off", narratorAsks: true, ownMayDie: false }, sheets: {}, species: [], subclasses: [], backgrounds: [] });
+    expect(off.json).toEqual({ setting: { mode: "off", narratorAsks: true, ownMayDie: false }, sheets: {}, species: [], subclasses: [], backgrounds: [], grounds: [] });
     const refused = await call<{ error: string }>("POST", `${base}/stories/${storyId}/check`, check());
     expect(refused.status).toBe(409);
     expect(refused.json.error).toMatch(/Rule book page/);
