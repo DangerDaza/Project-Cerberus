@@ -33,6 +33,27 @@ function parse(storyTime: string): Parts | null {
   return { year, month, day, hour: m[4] === undefined ? null : Number(m[4]), minute: m[5] === undefined ? 0 : Number(m[5]) };
 }
 
+/** Milliseconds for a story time, counted in UTC. `Date.UTC` reads the years 0 to 99 as 1900 to 1999, so the year is set by itself. */
+function utc(p: Parts): number {
+  const at = new Date(Date.UTC(2000, 0, 1, p.hour ?? 0, p.minute));
+  at.setUTCFullYear(p.year, p.month - 1, p.day);
+  return at.getTime();
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Where the clock starts in a world that has given no date of its own. Nobody
+ * is asked for one, and a date made up for them would tell the narrator a year
+ * the world never had: so days are only counted from here, and shown as "Day 1".
+ */
+export const FIRST_DAY = "0001-01-01T09:00";
+
+/** Which day of such a count it is, 1 for the first. Null for a date of a real calendar. */
+function countedDay(p: Parts): number | null {
+  return p.year < 10 ? Math.floor((utc(p) - utc(parse(FIRST_DAY)!)) / DAY_MS + 9 / 24) + 1 : null;
+}
+
 /** "7:40 pm". */
 export function clock(hour: number, minute: number): string {
   const h = hour % 12 === 0 ? 12 : hour % 12;
@@ -40,13 +61,15 @@ export function clock(hour: number, minute: number): string {
   return `${h}:${mm} ${hour < 12 ? "am" : "pm"}`;
 }
 
-/** "Tuesday 3 March 2026, 7:40 pm". Text that is not a date is returned as written. */
+/** "Tuesday 3 March 2026, 7:40 pm", or "Day 3, 7:40 pm" in a world with no dates of its own. Text that is not a date is returned as written. */
 export function formatStoryTime(storyTime: string, opts: { short?: boolean } = {}): string {
   const p = parse(storyTime);
   if (!p) return storyTime.trim();
-  // Date.UTC avoids the local time zone shifting the weekday.
-  const weekday = DAYS[new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()]!;
   const time = p.hour === null ? "" : `, ${clock(p.hour, p.minute)}`;
+  const counted = countedDay(p);
+  if (counted !== null) return `Day ${counted}${time}`;
+  // Counted in UTC, so the local time zone never shifts the weekday.
+  const weekday = DAYS[new Date(utc(p)).getUTCDay()]!;
   if (opts.short) return `${weekday}${time}`;
   return `${weekday} ${p.day} ${MONTHS[p.month - 1]} ${p.year}${time}`;
 }
@@ -86,7 +109,7 @@ export function isLater(a: string, b: string): boolean {
 export function hoursBetween(a: string, b: string): number | null {
   const at = (t: string): number | null => {
     const p = parse(t);
-    return p && p.hour !== null ? Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) : null;
+    return p && p.hour !== null ? utc(p) : null;
   };
   const x = at(a);
   const y = at(b);
@@ -105,7 +128,7 @@ export function spanWords(hours: number): string {
 /** Which day of the week a story time falls on, 0 for Sunday. Null when it is words, not a date. */
 export function weekdayOf(storyTime: string): number | null {
   const p = parse(storyTime);
-  return p ? new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay() : null;
+  return p ? new Date(utc(p)).getUTCDay() : null;
 }
 
 /** How many minutes into its day a story time is. Null when it is words, or a date with no time of day. */
@@ -128,7 +151,7 @@ export function addHours(storyTime: string, hours: number): string {
   const p = parse(storyTime);
   if (!p) return "";
   // Counted in UTC so no clock change in the real world moves a story's day.
-  const at = new Date(Date.UTC(p.year, p.month - 1, p.day, p.hour ?? 0, p.minute) + Math.round(hours * 60) * 60_000);
+  const at = new Date(utc(p) + Math.round(hours * 60) * 60_000);
   const two = (n: number): string => n.toString().padStart(2, "0");
   return `${at.getUTCFullYear().toString().padStart(4, "0")}-${two(at.getUTCMonth() + 1)}-${two(at.getUTCDate())}T${two(at.getUTCHours())}:${two(at.getUTCMinutes())}`;
 }
@@ -141,4 +164,25 @@ export function addDays(storyTime: string, days: number): string {
 export function hasCome(a: string, now: string): boolean {
   if (!parse(a) || !parse(now)) return true;
   return !isLater(a, now);
+}
+
+const HOURS: Record<string, number> = {
+  dawn: 6, daybreak: 6, sunrise: 6, morning: 9, noon: 12, midday: 12, afternoon: 15, dusk: 19, sunset: 19, evening: 19, tonight: 21, night: 21, nightfall: 21, midnight: 0,
+};
+/** Words before an hour that make it some other time than now: "this morning", "the night before". */
+const ELSEWHEN = new Set(["this", "last", "yesterday", "tomorrow", "every", "each", "since", "until", "till", "by", "one", "other", "good", "next"]);
+
+/**
+ * When a story starts, told from where its world stands and what its opening
+ * says. "Late at night in the taproom" starts it at night, the first one that
+ * comes; an opening that names no hour of its own changes nothing.
+ */
+export function startingAt(clockNow: string, opening: string): string {
+  const now = minuteOfDay(clockNow);
+  if (now === null) return clockNow;
+  const words = opening.toLowerCase().match(/[a-z']+/g) ?? [];
+  const at = words.findIndex((w, i) => HOURS[w] !== undefined && !ELSEWHEN.has(words[i - 1] ?? "") && !["before", "after", "ago", "watch", "shift"].includes(words[i + 1] ?? ""));
+  if (at < 0) return clockNow;
+  const minute = HOURS[words[at]!]! * 60;
+  return addHours(clockNow, (minute - now + (minute < now ? 24 * 60 : 0)) / 60);
 }

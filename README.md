@@ -259,9 +259,9 @@ A story in an empty world settles into the same few beats, and one with
 something in it does not. Every world has a page of that name, and an empty
 one leads to it (Settings can take the page away). Write a
 line or two about the world and press Suggest: one request to the
-note-taker's AI comes back with people, places, Knives, chance cards and,
-when you give the world's first day, plots. Change any of it and tick what to
-keep. Nothing is saved before, and only what is ticked is added.
+note-taker's AI comes back with people, places, Knives, chance cards and
+plots. Change any of it and tick what to keep. Nothing is saved before, and
+only what is ticked is added.
 
 ### The guide
 
@@ -971,6 +971,15 @@ story that show it, and Cerberus throws out a change whose quote is not really
 there. The clock is never handed over as a date. The reader says "40 minutes"
 or "the next morning", the app does the sum, and it never turns the clock
 back. A few minutes may pass without a quote; more than that needs one.
+
+Nobody is ever asked for a date. A new story starts where the story that has
+come furthest in its world stands, at the hour its opening names if it names
+one ("late at night in the taproom"). A world that has given no date of its own
+counts its days: "Day 1", "Day 2". The next scene goes on from where the last
+one stood, and to let more time pass you write it: "Three days later". With the
+tracker switched off nothing reads that, so each new scene is a new morning. A
+plot starts on the day you write it, and something you add to what has happened
+is dated the day before.
 
 It has two views.
 

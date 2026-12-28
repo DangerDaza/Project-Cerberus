@@ -43,7 +43,8 @@ test("a plot moves by the story's clock, and its big step asks when the scene en
   await form.getByRole("textbox", { name: "Who is behind it" }).fill("Dawn Reyes");
   await form.getByRole("combobox", { name: "Where it mostly happens" }).fill("Hollin's corner shop");
   await form.getByRole("textbox", { name: "What they want" }).fill("to buy the shop before anyone hears it is for sale");
-  await form.getByLabel("The day it starts").fill("2026-03-01T09:00");
+  // No date is asked for: it starts where the world stands.
+  await expect(form.locator("input[type=datetime-local]")).toHaveCount(0);
   await form.getByRole("textbox", { name: "What changes" }).fill(SHUT);
   await form.getByRole("checkbox", { name: "A big change, which asks before it is so" }).check();
   await form.getByRole("button", { name: "Save" }).click();
@@ -51,7 +52,7 @@ test("a plot moves by the story's clock, and its big step asks when the scene en
   await expect(card).toContainText("The shop changes hands");
   await expect(card).toContainText("Moving");
   await expect(card).toContainText("0 of 1 steps");
-  await expect(card.locator('[data-step="due"]')).toContainText("Due Monday 2 March 2026");
+  await expect(card.locator('[data-step="due"]')).toContainText("Due Wednesday 4 March 2026");
 
   // Nothing breaks into the scene.
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
@@ -59,6 +60,10 @@ test("a plot moves by the story's clock, and its big step asks when the scene en
   await say(page, "Sam puts the kettle on.");
   await expect(replies(page).last()).not.toContainText("Word reaches you");
   await expect(changesLink(page)).toHaveCount(0);
+
+  // Time passes because the story says so, and nothing else is needed for it.
+  await say(page, "It is 21:00, 2 days on.");
+  await expect.poll(async () => (await json<{ scene: { storyTime: string } }>(await request.get(`/api/worlds/${worldId}/stories/${storyId}`))).scene.storyTime).toBe("2026-03-05T21:00");
 
   // The scene ends, and the change asks: one line in the story, and a note beside "Big changes".
   await endScene(page, 2);
@@ -119,7 +124,6 @@ test("what is written by hand reaches a story only when it would have, and far-o
     await form.getByRole("textbox", { name: "What changed" }).fill(what);
     await form.getByRole("textbox", { name: /^Who Who it happened to/ }).fill(who);
     await form.getByRole("combobox", { name: "Where" }).fill(where);
-    await form.locator('input[type="datetime-local"]').fill("2026-03-03T08:00");
     await form.getByRole("button", { name: "Save" }).click();
     await expect(page.locator("[data-happening]").filter({ hasText: what })).toContainText("Written by hand");
   }

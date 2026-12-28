@@ -31,7 +31,6 @@ test("say a line, see suggestions, and only what is ticked is added to the world
   const start = page.locator('[data-start="on"]');
   await expect(start).toContainText("One request to the note-taker's AI each time you press it.");
   await start.getByLabel("A line or two about this world").fill("A river town in fog, where the ferry is the only way across.");
-  await start.getByLabel(/The world's first day/).fill("1953-11-02");
   await start.getByRole("button", { name: "Suggest", exact: true }).click();
 
   const got = start.locator("[data-seeds-got]");
