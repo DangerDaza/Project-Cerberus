@@ -25,6 +25,7 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
   Entangle: "the plants",
   Moonbeam: "the beam",
   "Spirit Guardians": "the spirits",
+  "Stinking Cloud": "the cloud",
 };
 
 /** "the webs"; for a spell with no name of its own for it, "the area of" the spell. */
@@ -60,6 +61,15 @@ export const beginsCame = (who: string, source: string, success: boolean, condit
       ? `${who} keeps their feet in ${areaOf(source)}.`
       : `Nothing holds ${who}, who stands in ${areaOf(source)} ${now ? "now" : "still"}.`
     : `${who} is ${list(conditions)} in ${areaOf(source)}${breaks ? ", until an action and a Strength (Athletics) check breaks them free" : ""}.`;
+
+/**
+ * The same where a failure lasts only the turn it began (Stinking Cloud: "or have the Poisoned condition until the
+ * end of the current turn"). `barred`: that turn holds no action and no Bonus Action for them.
+ */
+export const turnCame = (who: string, source: string, success: boolean, conditions: readonly string[], barred: boolean): string =>
+  success
+    ? `${areaOf(source)[0]!.toUpperCase()}${areaOf(source).slice(1)} does nothing to ${who} this turn. They stand in it still.`
+    : `${who} is ${list(conditions)} until this turn ends${barred ? ", and can take no action and no Bonus Action in it. Their move is theirs still" : ""}.`;
 
 /** What a casting in a fight says of those it was cast around. */
 export const standsWords = (names: readonly string[], source: string, ability: string, when: "start" | "end" = "start"): string =>
@@ -187,6 +197,16 @@ export const standsOnly = (source: string, out: number, held: boolean): string =
 /** What the form of a spell that fills an area says the app keeps, before anyone is chosen. */
 export const areaKeeps = (source: string, ability: string, out: number, breaks: boolean, held: boolean): string =>
   `In a fight nobody makes the saving throw at the casting. Whoever it is cast around stands in ${areaOf(source)}${held ? ` while ${source} is held` : ""}, and makes ${ability === "Intelligence" ? "an" : "a"} ${ability} saving throw as each of their turns begins there. On a failed one they are Restrained while they are there${breaks ? ", until an action and a Strength (Athletics) check against the caster's spell save DC breaks them free" : ""}. Getting out takes ${out} feet of movement.`;
+
+/**
+ * The same for an area whose saving throw is only for whoever starts a turn there, and whose hold lasts that turn
+ * (Stinking Cloud). `conditions` are the book's names for what a failure leaves; `barred`: that turn holds no
+ * action and no Bonus Action for them.
+ */
+export const beginsKeeps = (source: string, ability: string, out: number, held: boolean, conditions: readonly string[], barred: boolean): string =>
+  `In a fight nobody makes the saving throw at the casting. Whoever it is cast around stands in ${areaOf(source)}${held ? ` while ${source} is held` : ""}, and makes ${ability === "Intelligence" ? "an" : "a"} ${ability} saving throw as each of their turns begins there. On a failed one they are ${list(conditions)} until that turn ends${
+    barred ? ", and can take no action and no Bonus Action in it; their move is theirs still" : ""
+  }. Coming into ${areaOf(source)} asks no saving throw. Getting out takes ${out} feet of movement.`;
 
 // ---- an area around its caster (docs/rulebook.md R113)
 //

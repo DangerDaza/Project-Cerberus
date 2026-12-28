@@ -41,7 +41,7 @@ export interface Leaves {
    * with there, against the spell save DC of whoever did it, and what a failed one leaves on them. With
    * `when: "end"` it is the saving throw each of their turns ends with there.
    */
-  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true };
+  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
   /** For "within": the area is no Difficult Terrain, and a foot of movement there costs a foot (Moonbeam). */
@@ -101,6 +101,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
             ...(l.enters.when ? { when: l.enters.when } : {}),
             ...(l.enters.hurts ? { hurts: { count: l.enters.hurts.count + (l.enters.hurts.more ?? 0) * (spell?.above ?? 0), sides: l.enters.hurts.sides, kind: l.enters.hurts.kind, ...(l.enters.hurts.half ? { half: true as const } : {}) } } : {}),
             ...(l.enters.once ? { once: true as const } : {}),
+            ...(l.enters.begins ? { begins: true as const } : {}),
           },
         }
       : {}),

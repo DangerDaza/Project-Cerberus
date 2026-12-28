@@ -1929,7 +1929,13 @@ their Speed, and the app rolls the Wisdom saving throw and the 3d8 as
 each of their turns ends there. An enemy who walks up to strike the
 caster goes in for 15 feet and makes it at once, and so does an enemy
 the caster walks up to, never twice in one turn. The caster's own side
-is spared, and getting out costs 15 feet. A Reaction that answers a hit is offered the
+is spared, and getting out costs 15 feet. Stinking Cloud asks its
+Constitution saving throw only of whoever starts a turn in the cloud:
+nobody makes it at the casting or on the way in. A failed one leaves
+them Poisoned until that turn ends, and the turn holds no action and no
+Bonus Action for them; their move is theirs still, and 20 feet of it
+take them out. Ten rounds on the cloud is gone for everybody at once,
+whenever they came into it. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

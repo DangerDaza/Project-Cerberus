@@ -580,6 +580,20 @@ describe("in a story", () => {
       expect(ends(storyId, walter())).toHaveLength(1);
     });
 
+    it("moved, it is the same spell still: its minute goes on from the casting, and ten rounds after that the beam is gone", async () => {
+      const storyId = await later();
+      const made = cast(storyId, sam(), "Moonbeam", [walter()], { again: true });
+      expect(made.gives).toMatchObject([{ what: "within", personId: walter(), until: "minute", joins: sarah() }]);
+      bookDice.d20 = () => 11;
+      const at = (): [number, number] => [fightNow(t.world, storyId)!.round, turn(storyId)];
+      for (let n = 0; n < 40 && !(at()[0] === 10 && at()[1] === walter()); n++) next(storyId);
+      expect(at()).toEqual([10, walter()]);
+      expect(whats(storyId, walter())).toEqual(["within"]);
+      next(storyId);
+      expect(at()).toEqual([11, sam()]);
+      expect(held(storyId, walter())).toEqual([]);
+    });
+
     it("whoever it stood on and is named again stays in it, with no saving throw for the move", async () => {
       const storyId = await later();
       const before = hp(storyId, sarah());
