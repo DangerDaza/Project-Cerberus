@@ -469,7 +469,10 @@ export interface FighterInput {
 }
 
 export type FightRequest =
-  | { do: "start"; fighters: FighterInput[] }
+  /** `ground`: the ready-made map it is fought on (rulebook-grounds.ts). Left out or "none": on no map. */
+  | { do: "start"; fighters: FighterInput[]; ground?: string }
+  /** The fight that is on goes onto a map, onto another, or on without one ("none"). */
+  | { do: "map"; ground: string }
   /** The turn passes to the next in the order. `personId`, here and in "play", is whose turn the screen takes it to be: refused when it has moved on since. */
   | { do: "next"; personId?: number }
   /** The app plays the turn of whoever has it (never the player's own character), then passes it on. */
