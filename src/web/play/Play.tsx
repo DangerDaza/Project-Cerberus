@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { FullWord } from "../full.tsx";
 import { spanWords } from "../../shared/time.ts";
 import type { Person, PlayState, SinceScene } from "../../shared/types.ts";
+import { sameSquare } from "../../shared/rulebook-map.ts";
 import { api, ApiError } from "../api.ts";
 import { Frame, go, href, PageError, useApp, type IndexWord, type StorySection } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
@@ -219,6 +220,17 @@ export function Play({
             throw err;
           }),
         ),
+      // Whoever is stopped on the way (a blow, a spell's area) is not where they were going, and what was to come after the walk does not.
+      walk: async (input) => {
+        let there = true;
+        const ok = await act(async () => {
+          const s = await api.bookWalk(worldId, storyId, input);
+          const at = s.rulebook?.map?.stands.find((x) => x.personId === input.personId);
+          there = !at || sameSquare(at, input.to);
+          return s;
+        });
+        return ok && there;
+      },
       attack: (input) => act(() => api.bookAttack(worldId, storyId, input)),
       cast: (input) => act(() => api.bookCast(worldId, storyId, input)),
       use: (input) => act(() => api.bookUse(worldId, storyId, input)),
