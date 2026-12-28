@@ -9714,6 +9714,79 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R135. Searing Smite keeps burning
+
+Since R134 the app rolls Searing Smite's fire as the blow lands. What
+the spell does after that was still by hand: a number under "Hit
+Points" as each turn began, and "It is already cast" for the saving
+throw. The owner: "we start with the rules as rigid as possible then
+make them lose not the other way around". Picks 926 to 931. Full
+worlds only; no new kind of line.
+
+**The book.**
+
+- Searing Smite: "At the start of each of its turns until the spell
+  ends, the target takes 1d6 Fire damage and then makes a Constitution
+  saving throw. On a failed save, the spell continues. On a successful
+  save, the spell ends."
+- "All the damage increases by 1d6 for each spell slot level above 1."
+- Its Duration is 1 minute, and nobody concentrates on it.
+
+**The casting leaves the fire on whoever was hit** (pick 926;
+`seared`, `src/shared/rulebook-lasting.ts`, and Searing Smite's line in
+`src/shared/rulebook-spell-leaves.ts`). For a minute, with the dice of
+the spell slot it was cast with and its caster's spell save DC. It is
+no condition and changes no roll. Their card on the fight's screen
+says "seared, burns each turn". Whoever the smite itself killed is
+left nothing.
+
+**As each of their turns begins the app deals the fire** (pick 927;
+`starts`, `turnBegins` in `src/server/rulebook/breakfree.ts`). 1d6, and
+one more for each spell slot level above 1, in a line of the app's
+own after the one that handed them the turn: "Searing Smite: 1d6 as
+their turn begins, 3." It goes through Resistance like any damage,
+and a spell they hold is tried by it.
+
+**Then they make the saving throw** (pick 928; `save` on `starts`,
+`saveAtStart`). Constitution against the caster's spell save DC, in a
+line of its own after the fire's. Under it: "Searing Smite goes on.",
+or "Searing Smite ends: nothing of it is left on Walter Brask.", and a
+success takes off them everything that casting left. The fire is
+dealt first either way, as the book has it. Whoever the fire killed
+makes no saving throw.
+
+**It is a saving throw like any other** (pick 929; `startAgain`,
+`checkAgain` in `src/server/rulebook/lasting.ts`). A die of it thrown
+again with Heroic Inspiration, or a failure mended, makes it again as
+the same saving throw, with what a success ends, and the fire is not
+dealt a second time. "Take it back" passes over both lines to the
+turn that was ended.
+
+**The forms say it before the spell is cast** (pick 930). The fight's
+screen: "Searing Smite's fire is on the target for a minute, taking
+1d6 Fire damage as each of their turns begins, and then making a
+Constitution saving throw against the caster's spell save DC that ends
+it on a success." The Cast form no longer sends the player to "It is
+already cast" for it in a fight.
+
+**"It is already cast" still rolls the saving throw by hand** (pick
+931). In a fight a success takes the fire off them, as with every
+spell rolled again (pick 215). It is left in for a turn the app did
+not see.
+
+**The narrator** is taught nothing new. The fire's line and the
+saving throw's line are told as every such line is, and "seared" is
+the screen's word, not one of the narrator's.
+
+**Not done.** Outside a fight there are no turns: nothing is kept of
+it there, and the fire and the saving throw are by hand as before. A
+fight that begins after the casting does not find it. Dousing the
+fire some other way is the narrator's to tell: the book names none.
+
+Tests: `tests/unit/rulebook-searing.test.ts` (18),
+`tests/unit/rulebook-spell-leaves.test.ts` (the list),
+`tests/e2e/13-rulebook-searing.spec.ts`.
+
 ## R134. The spells cast as a blow lands go with that blow
 
 Divine Smite was cast from the Cast panel like any spell: with no hit
@@ -9816,9 +9889,9 @@ not roll. "It is already cast" asks for no hit either.
 **The narrator** is taught nothing new in its rules. The casting's
 line names the weapon of the hit, as the hit's own line does.
 
-**Not done.** Searing Smite's burning: its 1d6 as each of their turns
-begins and the saving throw that ends it are still "It is already
-cast" and a number under "Hit Points"; that is the next piece. The
+**Not done.** Searing Smite's burning, its 1d6 as each of their turns
+begins and the saving throw that ends it, was still "It is already
+cast" and a number under "Hit Points" until R135. The
 extra damage is a line of its own after the hit's, so somebody who
 holds a spell makes a saving throw for each, where the book has one
 blow. Smite of Protection (Paladin level 15) is still a note. An

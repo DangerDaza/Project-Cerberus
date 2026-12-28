@@ -58,6 +58,15 @@ export const notTheirSide = (who: string, held: string): string => `${who} fight
 export const startsWhy = (source: string, dice: readonly number[], sides: number): string => `${source}: ${dice.length}d${sides} as their turn begins, ${dice.join(" + ")}${dice.length > 1 ? ` = ${dice.reduce((a, b) => a + b, 0)}` : ""}.`;
 
 /**
+ * The label of the saving throw that follows that damage. spells/spell-descriptions/searing-smite: "At the start of
+ * each of its turns until the spell ends, the target takes 1d6 Fire damage and then makes a Constitution saving throw."
+ */
+export const startsLabel = (source: string): string => `${source}, as their turn begins`;
+
+/** How it came out, under its line: "On a failed save, the spell continues. On a successful save, the spell ends." */
+export const startsCame = (who: string, source: string, success: boolean): string => (success ? `${source} ends: nothing of it is left on ${who}.` : `${source} goes on.`);
+
+/**
  * rules-glossary/rules-definitions/restrained-condition: "Your Speed is 0 and can't increase." With a Speed of 0 nobody
  * walks up to strike: a blow by hand is for whoever is within reach already.
  */

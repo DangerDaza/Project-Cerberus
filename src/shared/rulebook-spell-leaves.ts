@@ -166,6 +166,11 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // condition on it" is the casting's own doing (src/shared/rulebook-restore.ts).
   "Protection from Poison": { on: "target", leaves: [long("resists", 60, { kinds: ["Poison"] }), long("braced", 60, { against: "poisoned" })], most: 1, named: true },
   "Shining Smite": { on: "target", leaves: [minute("lit")], most: 1, named: true },
+  // "At the start of each of its turns until the spell ends, the target takes 1d6 Fire damage and then makes a
+  // Constitution saving throw. On a failed save, the spell continues. On a successful save, the spell ends." The app
+  // rolls both as each of their turns begins (src/server/rulebook/breakfree.ts). "All the damage increases by 1d6 for
+  // each spell slot level above 1."
+  "Searing Smite": { on: "target", leaves: [minute("seared", { starts: { count: 1, sides: 6, kind: "Fire", more: 1, save: "con" } })], most: 1, named: true },
   // ---- level 3
   Fear: { on: "fail", leaves: [minute("frightened")] },
   // "whenever the Emanation enters a creature's space and whenever a creature enters the Emanation or ends its turn
@@ -218,6 +223,14 @@ const byName = new Map(Object.entries(SPELL_LEAVES).map(([name, l]) => [name.toL
 
 /** What a spell leaves, by its name; nothing for a spell the app does not keep anything of. */
 export const spellLeaves = (name: string): SpellLeaves | undefined => byName.get(name.trim().toLowerCase());
+
+/**
+ * Whether what a spell of this name leaves asks a saving throw after its damage as each of their turns begins
+ * (Searing Smite). In a fight the app rolls it by itself; outside one there are no turns, and it is rolled by hand.
+ */
+export const savedAtStart = (name: string): boolean => (spellLeaves(name)?.leaves ?? []).some((l) => l.starts?.save !== undefined);
+/** What the Cast form says of such a saving throw, in place of sending the player to "It is already cast" for it. */
+export const SAVED_AT_START = 'Its saving throw comes as each of their turns begins. In a fight the app deals that damage and rolls the saving throw by itself; outside one, tick "It is already cast" for it.';
 
 /** What a spell of this name has ride on a condition it leaves: taken off whoever that condition is taken off. */
 export const ridersOf = (name: string, what: GivenId): GivenId[] => (spellLeaves(name)?.leaves ?? []).filter((l) => l.with === what).map((l) => l.what);
