@@ -25,7 +25,7 @@ test("Settings looks for a newer version, fetches it, and switches to another br
     try {
       const phone = await browser.newContext({ ...devices["iPhone 13"], baseURL: OUTSIDE });
       const away = await phone.newPage();
-      await away.goto("/");
+      await away.goto("/#/");
       await away.getByLabel("Password").fill(PASSWORD);
       await away.getByRole("button", { name: "Sign in" }).click();
       await away.getByRole("heading", { name: "Worlds" }).first().waitFor();

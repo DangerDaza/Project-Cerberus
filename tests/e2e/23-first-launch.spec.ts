@@ -245,7 +245,7 @@ test.describe("the first launch", () => {
     // The same folder, opened by a Cerberus that has the first launch.
     copy = await startCopy({ data: old.data });
     expect((await state(copy)).firstLaunch).toBe(false);
-    await page.goto(copy.base);
+    await page.goto(`${copy.base}/#/`);
     await expect(page.getByRole("heading", { name: "Worlds" })).toBeVisible();
     await expect(page.getByRole("link", { name: /An old world/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "An AI to tell the story" })).toHaveCount(0);
@@ -261,7 +261,7 @@ test.describe("the first launch", () => {
 
 test.describe("the guide", () => {
   test("is one word away from the front page, and reads chapter to chapter", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/#/");
     await page.getByRole("navigation", { name: "Cerberus" }).getByRole("link", { name: "Guide" }).click();
     await expect(page.getByRole("heading", { name: "The guide" })).toBeVisible();
     for (const group of ["Begin here", "What the app keeps for you", "People", "The other two heads", "A world that moves", "Making it yours", "Keeping it"]) {
@@ -312,7 +312,7 @@ test.describe("the guide", () => {
 
 test.describe("a new world, where there are worlds already", () => {
   test("offers the three ready-made worlds from the New world dialog", async ({ page, request }) => {
-    await page.goto("/");
+    await page.goto("/#/");
     await page.getByRole("button", { name: "New world" }).click();
     await page.getByRole("button", { name: "Use a ready-made world instead" }).click();
     const dialog = page.getByRole("dialog", { name: "A ready-made world" });
