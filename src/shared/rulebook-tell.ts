@@ -2,9 +2,11 @@
 // What was told and what came of it are lines of the story like every other blow. Where people stand, and what the next
 // attack gains or loses by it, is read back from those lines, so Undo takes it back with them.
 
+import { applyFight, turnTakers, type FightEvent, type FightState } from "./rulebook-fight.ts";
+import { besideOf, boardReader, type BoardLine, type OnMap } from "./rulebook-board.ts";
+import type { Square } from "./rulebook-map.ts";
 import type { AttackRoll, Cover } from "./rulebook-attack.ts";
 import type { GiftDone } from "./rulebook-born.ts";
-import { turnTakers, type FightEvent } from "./rulebook-fight.ts";
 import { BLINKS, lastingOf, pinned, type LastingLine } from "./rulebook-lasting.ts";
 import type { Order } from "./rulebook-subclass.ts";
 
@@ -23,6 +25,10 @@ export interface Place {
 export interface Apart {
   personId: number;
   near?: number;
+  /** How many feet, where the words say it: what a map moves them by (rulebook-board.ts). */
+  feet?: number;
+  /** They go straight after this one, and may not get all the way. */
+  after?: number;
 }
 
 /** What the next attack roll someone makes is made with. */
@@ -47,7 +53,7 @@ export interface FightTell {
    * Who moved: whose reach they left, and beside whom they stand now. `ran`: the app made the move for them (Command),
    * and whoever they left may strike as they go, as at someone who runs from the fight.
    */
-  moved?: { personId: number; left: number[]; near: number[]; ran?: true };
+  moved?: { personId: number; left: number[]; near: number[]; ran?: true; /** In a fight on a map: the squares of the way, in order. */ path?: Square[] };
   /** The line says someone followed a one-word command in their turn (Command; src/server/rulebook/command.ts): who, and the word. */
   obeys?: { personId: number; word: string };
   /** Who took the Disengage action: their moving gives nobody an opening this turn. */
@@ -126,6 +132,7 @@ export interface StanceLine {
   gift?: Pick<GiftDone, "personId" | "targetId" | "id">;
   use?: { personId: number; action: string; what?: string; order?: CompanionOrder; saves?: readonly { targetId?: number; success: boolean }[] };
   away?: readonly Apart[];
+  board?: OnMap;
 }
 
 /** What an Unarmed Strike can do besides harm, by the name its line goes by (rulebook-grapple.ts). */
@@ -168,6 +175,11 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       s.near.get(b)?.delete(a);
     }
   };
+  // On a map the squares say who is beside whom (rulebook-board.ts), and what is read from blows and moves is kept
+  // under them, for a fight that is taken off its map again.
+  const map = boardReader();
+  let fight: FightState | null = null;
+  const beside = (id: number): Set<number> => new Set((map.now() && fight ? besideOf(map.now()!, fight.fighters) : s.near).get(id));
   for (const [at, roll] of lines.entries()) {
     if (!roll) continue;
     if (roll.fight?.type === "start" || roll.fight?.type === "end") s = none();
@@ -193,7 +205,7 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       }
     }
     if (roll.fight?.type === "leave") {
-      if (roll.fight.ran) s.ran.set(roll.fight.personId, new Set(s.near.get(roll.fight.personId)));
+      if (roll.fight.ran) s.ran.set(roll.fight.personId, beside(roll.fight.personId));
       part(roll.fight.personId);
     }
     // An attack roll uses up what was waiting for it, a spell's as well.
@@ -262,6 +274,10 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
     }
     for (const n of roll.tell?.next ?? []) s.next.set(n.personId, n.way);
     for (const g of roll.tell?.guard ?? []) s.guard.add(g.personId);
+    if (roll.fight) fight = applyFight(fight, roll.fight);
+    map.take(roll as BoardLine);
   }
+  const board = map.now();
+  if (board && fight) s.near = besideOf(board, fight.fighters);
   return s;
 }
