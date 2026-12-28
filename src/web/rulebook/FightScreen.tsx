@@ -27,6 +27,7 @@ import { bookCondition, plainSheet, signed, type RulebookPlay } from "../../shar
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
 import { OWN, SPARE, commandsQuick, strikeOrders, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { SPEED_ZERO, givenWords, lastingAmount, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
+import { takingHold } from "../../shared/rulebook-proof.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { giftTick, giftsLeft, hitDiceOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { casterScene } from "../../shared/rulebook-spell-weapons.ts";
@@ -242,7 +243,9 @@ export function FightScreen({
   const stance = stanceOf(lines.map((m) => m.dice));
   /** What a line of this fight left on somebody until a turn comes round. */
   // What a spell left by the minute comes from the server: it may have been cast before this fight began.
-  const fought = lastingOf(lines.map((m) => m.dice));
+  // A condition their own sheet keeps off somebody counts for nothing here either (docs/rulebook.md R115).
+  const sheetKeeps = (id: number): readonly string[] | undefined => book.sheets[id]?.vitals?.proof;
+  const fought = takingHold(lastingOf(lines.map((m) => m.dice)), sheetKeeps);
   const lasting = book.lasting ? [...book.lasting, ...fought.filter((g) => g.minutes === undefined)] : fought;
   const held = busy || working !== "";
   const begun = lines[0]?.dice?.fight;
@@ -289,7 +292,7 @@ export function FightScreen({
   useEffect(unpress, [happened, turnKey, unpress]);
 
   // What is left of each turn.
-  const leftOf = turnsLeft(lines.map((m) => m.dice));
+  const leftOf = turnsLeft(lines.map((m) => m.dice), sheetKeeps);
   /** Blows for a Reaction at an enemy who runs, or who moves away because a command told them to, whoever's turn it is. */
   const chances = [...stance.ran].flatMap(([gone, past]) =>
     fight.fighters.flatMap((f) => {

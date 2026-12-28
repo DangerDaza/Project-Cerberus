@@ -620,6 +620,11 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
       )}
       {roll.book && roll.stood && <p>{`${c.who}: ${didWords(roll.book)}, ${afterWords(roll.stood)}.${roll.held ? ` ${heldLine(roll.held)}` : ""}`}</p>}
       {own && <p data-cast-own>{`${c.who}: now ${own}.`}</p>}
+      {(c.off ?? []).map((says) => (
+        <p key={says} data-cast-off>
+          {says}
+        </p>
+      ))}
       {holds && <p>{holds}</p>}
       {c.meta && c.meta.length > 0 && <p data-metamagic-done>{metaShort(c.meta)}</p>}
       {roll.inspired && <p>{againWords(roll.inspired)}</p>}

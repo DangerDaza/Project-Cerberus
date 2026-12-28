@@ -27,7 +27,7 @@ import { fightDo, fightNow, fightSoFar, markTell } from "./fight.ts";
 import { alone, ask, fightOn, inPlainWords, newestLine } from "./fightask.ts";
 import { changeHitPoints, rollCheckNow, standingView } from "./full.ts";
 import { changeGoods, goodsOf } from "./goods.ts";
-import { bookDice, countedConditions, sheetOf } from "./light.ts";
+import { bookDice, countedConditions, ownProof, sheetOf } from "./light.ts";
 import { lastingNow, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
@@ -86,7 +86,9 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const now = state.fighters.find((f) => f.personId === state.turn);
   const mine = now?.side === "with";
   const speed = now ? Math.max(0, vitalsNow(world, storyId, now.personId).speed - slowedBy(stance, now.personId)) : 0;
-  const left = turnsLeft(lines.map((l) => l.roll))(state.turn);
+  /** The conditions somebody's own sheet keeps off them (docs/rulebook.md R115). */
+  const sheetKeeps = (id: number): readonly string[] => ownProof(world, id);
+  const left = turnsLeft(lines.map((l) => l.roll), sheetKeeps)(state.turn);
   // Running for a Bonus Action is a Rogue's Cunning Action and a Monk's Step of the Wind, from level 2. For everyone else it is the action.
   const theirs = now ? classStateOf(sheetOf(world, now.personId)) : null;
   const quick = ["rogue", "monk"].includes(classKeyOf(theirs?.cls) ?? "") && (theirs?.level ?? 0) >= 2;
@@ -95,7 +97,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   // A companion moves in the same turn on feet of its own, and what it does besides is told it with a button.
   const led = mine ? ledBy(state, state.turn).filter((f) => standing.find((s) => s.personId === f.personId)?.standing.state === "up") : [];
   const speedOf = (id: number): number => Math.max(0, vitalsNow(world, storyId, id).speed - slowedBy(stance, id));
-  const ledWords = led.map((f) => ` ${f.name} acts in the same turn, and has ${feetLeft(turnsLeft(lines.map((l) => l.roll))(f.personId), speedOf(f.personId))} feet of moving of its own. When it is ${f.name} who moves, write "mover": "${f.name}", with "feet" and "near" for them and "uses" "none". What else ${f.name} does is told it under "Features", or is an attack.`).join("");
+  const ledWords = led.map((f) => ` ${f.name} acts in the same turn, and has ${feetLeft(turnsLeft(lines.map((l) => l.roll), sheetKeeps)(f.personId), speedOf(f.personId))} feet of moving of its own. When it is ${f.name} who moves, write "mover": "${f.name}", with "feet" and "near" for them and "uses" "none". What else ${f.name} does is told it under "Features", or is an attack.`).join("");
   const time = world.currentScene(storyId)?.storyTime ?? "";
   const holds = takesHold(world, storyId);
   const inForce = listConditions(world.rules.open).filter((c) => state.fighters.some((f) => f.personId === c.personId) && countsAt(c, storyId, time) && holds(c));
@@ -140,7 +142,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       if (!steps) throw new UserError(`${mover.name} cannot get beside ${state.fighters.find((f) => f.personId === goal)?.name ?? "them"} this turn.`, 409);
       read.feet = 0;
     }
-    const its = other ? turnsLeft(lines.map((l) => l.roll))(other.personId) : left;
+    const its = other ? turnsLeft(lines.map((l) => l.roll), sheetKeeps)(other.personId) : left;
     const pace = other ? speedOf(other.personId) : speed;
     // What it takes is asked of the turn before a word of it is kept: half a move would be a story the dice do not know.
     // spells/spell-descriptions/haste: "That action can be used to take only the Attack (one attack only), Dash,

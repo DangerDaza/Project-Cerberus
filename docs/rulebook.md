@@ -9093,7 +9093,7 @@ the person they came in beside, whose round theirs takes.
 or to hit for standing in it yet; that is next, with Fog Cloud. A strong
 wind that disperses the cloud: its caster stops concentrating, or the
 narrator is told. A stat block's own Immunity to the Poisoned condition
-is not read yet, only a class's: a Skeleton makes the saving throw.
+is read since R115: a Skeleton makes no saving throw in the cloud.
 Somebody pushed, dragged or carried into or out of the cloud. A fight
 that begins while the spell is already held has no cloud until it is
 cast again. After its minute the app still names the spell as held, as
@@ -9105,6 +9105,130 @@ Tests: `tests/unit/rulebook-stinking-cloud.test.ts` (36),
 `tests/unit/rulebook-moonbeam.test.ts` (a moved beam's minute),
 `tests/unit/rulebook-spell-leaves.test.ts` (its sentences),
 `tests/e2e/13-rulebook-stinking-cloud.spec.ts` (3).
+
+## R115. A stat block's Immunity to conditions
+
+A sheet filled from a stat block kept the damage types it has Immunity
+to and passed over the conditions on the same line: a Skeleton made the
+saving throw against a Stinking Cloud and was Poisoned, a Gray Ooze was
+knocked Prone and Grappled. The owner: "we start with the rules as rigid
+as possible then make them lose not the other way around". Picks 770 to
+781. Full worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Immunity: "If you have Immunity to a damage type or a condition, it
+  doesn't affect you in any way."
+- A stat block's Immunities: "This entry lists the monster's Immunities,
+  if any. If the monster has damage and condition Immunities, the damage
+  types are listed before the conditions."
+- The Skeleton's and the Zombie's line is "Poison; Exhaustion, Poisoned":
+  Poison is a damage type, Poisoned a condition.
+- Topple: "On a failed save, the creature has the Prone condition."
+- An Unarmed Strike that grapples: "The target must succeed on a Strength
+  or Dexterity saving throw (it chooses which), or it has the Grappled
+  condition."
+- One that shoves: "or you either push it 5 feet away or cause it to have
+  the Prone condition".
+- Wild Shape: "Your game statistics are replaced by the Beast's stat
+  block".
+
+99 of the book's 336 stat blocks have Immunity to at least one
+condition: Poisoned 69, Charmed 50, Exhaustion 46, Frightened 46,
+Paralyzed 35, Petrified 30, Prone 22, Restrained 21, Grappled 20,
+Deafened 14, Unconscious 13, Stunned 10, Blinded 7, Incapacitated 1.
+
+**On the sheet** (pick 770; `Vitals.proof` in
+`src/shared/rulebook-full.ts`). A sheet's vitals keep the conditions
+that never take hold of them, by key, among the book's fifteen and in
+the book's order. Its words say "Conditions that never take hold:
+Exhaustion, Poisoned." after what they resist and are vulnerable to.
+
+- **A stat block brings its own** (pick 771; `readConditions`). The line
+  is read whole: the damage types as before, and every other word of it
+  as a condition, with a semicolon between the two or, where a stat block
+  has no damage type there, without one. A test reads all 336 lines and
+  finds no word that is neither.
+- **One named with a proviso is left out, and a note says which.** Two
+  stat blocks have one: the Archmage's "Charmed (with Mind Blank)" and
+  the Vampire Familiar's "Charmed (except from its vampire master)". The
+  note: "The rule book gives Vampire Familiar an Immunity that depends on
+  something else (“Charmed (except from its vampire master)”). This sheet
+  leaves it out: tick it under “Conditions that never take hold” when it
+  holds."
+- **By hand** (pick 781). The sheet's form has a tick box for each of
+  the fifteen under "Damage and conditions they shrug off, or damage
+  that hurts them more", for a creature of the world's own.
+- **In a Beast's form the Beast's own count, and none of the Druid's**
+  (pick 780; `shapedSheet`): the stat block replaces their game
+  statistics.
+
+**It is their own, always** (pick 772; `sheetProof`, `proofNow` in
+`src/server/rulebook/proof.ts`). It joins what a class and a spell keep
+off somebody (R94), with no "while": whatever would leave the condition
+on them leaves nothing, and says "Walter Brask cannot be Poisoned:
+Immunity." Exhaustion is a thing one has: "Walter Brask cannot have
+Exhaustion: Immunity."
+
+- **A card that names it is not given them**, by the player, the
+  narrator or a rule, in a fight or out of one. One they carry from
+  before the sheet said so counts for no roll.
+- **A spell** (pick 773) makes its attack roll or asks its saving throw
+  all the same, since the roll decides its damage and whatever else it
+  does, and leaves the condition out. What rides on the condition goes
+  with it: whoever cannot be Charmed is not Incapacitated by Hypnotic
+  Pattern either. The sentence is in the line's short words, without
+  "Dice" being opened (`cast.off`, a new optional field of a casting's
+  line).
+- **An area that asks a saving throw as a turn begins or ends** (pick
+  774) asks none of whoever nothing of it would take hold of: a Skeleton
+  in a Stinking Cloud, something that cannot be Restrained in a Web. They
+  stand in it still.
+- **Topple asks no saving throw** (pick 775): the saving throw decides
+  only whether they fall. The blow's line says "Topple: Walter Brask
+  cannot be Prone: Immunity."
+- **Grapple and Shove** (pick 776; `src/server/rulebook/grapple.ts`). The
+  Unarmed Strike is made and spent, and no saving throw is asked: "Sam
+  Calloway grabs at Walter Brask. Walter Brask cannot be Grappled:
+  Immunity.", "Sam Calloway shoves at Walter Brask, to bring them down.
+  Walter Brask cannot be Prone: Immunity." A shove that drives them 5
+  feet away is no condition, and is rolled as before.
+- **A stat block's grab or knock-down** (pick 777; `layOn` in
+  `src/server/rulebook/attack.ts`) says the sentence in place of what it
+  would have done. A grab that also restrains holds whoever cannot be
+  Restrained without that; whoever cannot be Grappled is not held at all.
+- **A world's own subclass** (pick 778): what its blow would leave on
+  somebody is left out the same way, and the feature's line says why.
+
+**The net** (pick 779; `takingHold` in `src/shared/rulebook-proof.ts`).
+Each line above leaves the condition out itself. For a line that did
+not, the app reads what lasts on somebody through one net: a condition
+their own sheet keeps off them counts for nothing, and neither does what
+rides on it (a turn without an action on a poisoning, one thing a turn
+on a fear). The server's rolls, a turn's limits and the fight's screen
+all read through it, so no part of the app counts what another passes
+over.
+
+**For other threads.** `vitals.proof` is a new optional field of a
+sheet. `keptOff(world, storyId, personId, key)` answers what keeps a
+condition off somebody now, whatever its source, and `keptOffWhy` the
+sentence for it: ask before a line gives a condition, and say the
+sentence in the line. `turnsLeft` takes an optional second argument, the
+conditions a sheet keeps off somebody. `cast.off` holds a casting's
+refusals apart from `cast.own`, which has them too.
+
+**Not done.** A sheet filled from a stat block before this piece has
+none until it is filled again or ticked: a sheet does not keep which
+stat block it came from. The two provisos are the player's to tick.
+Petrified and Exhaustion are left on somebody only as cards, which are
+refused; no line of a fight gives them. Whoever has Immunity to
+Unconscious and drops to 0 Hit Points is treated as before. A fighter
+the app plays does not choose its targets by what they are immune to.
+
+Tests: `tests/unit/rulebook-immunity.test.ts` (29),
+`tests/unit/rulebook-full.test.ts` (the Skeleton's words),
+`tests/e2e/13-rulebook-immunity.spec.ts` (2),
+`tests/e2e/13-rulebook-full.spec.ts` (the Skeleton's sheet).
 
 ## R120. Making a character is pages, one question at a time
 

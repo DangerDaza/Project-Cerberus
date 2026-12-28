@@ -769,6 +769,11 @@ export interface CastRoll {
   results: CastResult[];
   /** What the caster's class did to the casting, a line each, for the player's screen: Empowered Evocation, Blessed Healer, Overchannel. */
   own?: string[];
+  /**
+   * What the spell would have left on somebody and did not, because they cannot have it, a sentence each: "Walter
+   * Brask cannot be Poisoned: Immunity." They are in `own` too; here they stand apart, for the line's short words.
+   */
+  off?: string[];
   /** What was chosen with the casting, where the spell's words ask for a choice: Guidance's skill, Resistance's damage type, Hex's ability. */
   choice?: string;
   /** The familiar that came with it, and the form it was given (src/shared/rulebook-familiar.ts). */

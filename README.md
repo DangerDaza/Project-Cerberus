@@ -1907,7 +1907,14 @@ nobody makes it at the casting or on the way in. A failed one leaves
 them Poisoned until that turn ends, and the turn holds no action and no
 Bonus Action for them; their move is theirs still, and 20 feet of it
 take them out. Ten rounds on the cloud is gone for everybody at once,
-whenever they came into it. A Reaction that answers a hit is offered the
+whenever they came into it. A stat block's Immunity to conditions is on
+the sheet it fills, beside the damage types: 99 of the book's 336 have
+one, a Skeleton and a Zombie to Poisoned and Exhaustion, an ooze to
+being knocked Prone or Grappled. A spell, a cloud or a web, Topple, a
+Grapple or a Shove and a monster's own grab leave nothing of it on them,
+and the line says why: "Walter Brask cannot be Poisoned: Immunity." The
+sheet's form has a tick box for each of the fifteen conditions, for a
+creature of the world's own. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

@@ -1580,6 +1580,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     rolled,
     results,
     ...(ownWhy.length > 0 ? { own: ownWhy } : {}),
+    ...(unheld.length > 0 ? { off: [...new Set(unheld)] } : {}),
     ...(choice ? { choice } : {}),
     ...(came ? { familiar: { personId: came.id, form: came.form } } : {}),
     ...(moving ? { moves: true as const } : {}),
