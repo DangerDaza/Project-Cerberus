@@ -10,6 +10,7 @@ import { fightDo, linesToTakeBack } from "../../src/server/rulebook/fight.ts";
 import { standingIn } from "../../src/server/rulebook/full.ts";
 import { grab } from "../../src/server/rulebook/grapple.ts";
 import { bookDice, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
+import { unseenNow } from "../../src/server/rulebook/sight.ts";
 import { lastingNow, linesNow } from "../../src/server/rulebook/stance.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -165,13 +166,27 @@ describe("an area that stays", () => {
     expect(walkOf(t.world, storyId, sam)!.feet).toBe(0);
     expect(texts().at(-1)).toMatch(/15 feet \(30 feet of movement\)/);
   });
-  it("shows a fog that the app keeps nothing else of, as easy ground", async () => {
+  it("shows a fog as easy ground, and nobody sees whoever walks into its squares (R116)", async () => {
     await ready({ sam: { x: 9, y: 11 }, walter: { x: 1, y: 1 }, sally: { x: 1, y: 15 } });
     cast("Fog Cloud", { area: { x: 9, y: 5 } });
     expect(mapView(t.world, storyId)!.zones).toMatchObject([{ source: "Fog Cloud", rough: false }]);
+    expect(unseenNow(t.world, storyId, walter, sam)).toBeUndefined();
     walk({ x: 9, y: 6 });
     expect(walkOf(t.world, storyId, sam)!.feet).toBe(5);
-    expect(inside("Fog Cloud")).toEqual([]);
+    expect(inside("Fog Cloud")).toEqual([sam]);
+    // rules-glossary/rules-definitions/heavily-obscured: "You have the Blinded condition while trying to see something in a Heavily Obscured space."
+    expect(unseenNow(t.world, storyId, walter, sam)).toBeDefined();
+    expect(unseenNow(t.world, storyId, sam, walter)).toBeDefined();
+  });
+  it("gives nobody an opening at somebody they cannot see through the fog (R116)", async () => {
+    await ready({ sam: { x: 9, y: 6 }, walter: { x: 10, y: 6 }, sally: { x: 1, y: 15 } });
+    expect(walkOf(t.world, storyId, sam)!.strikers.map((s) => s.personId)).toEqual([walter]);
+    cast("Fog Cloud", { area: { x: 9, y: 6 } });
+    expect(inside("Fog Cloud").sort()).toEqual([sam, walter].sort());
+    expect(walkOf(t.world, storyId, sam)!.strikers).toEqual([]);
+    walk({ x: 9, y: 9 });
+    expect(texts().some((x) => /Opportunity Attack/.test(x))).toBe(false);
+    expect(at(sam)).toEqual({ x: 9, y: 9 });
   });
   it("asks nothing on the way into a cloud, and what a turn that began there left goes out of it with them", async () => {
     await ready({ sam: { x: 9, y: 15 }, walter: { x: 9, y: 2 }, sally: { x: 9, y: 11 } });
