@@ -28,6 +28,7 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
   "Stinking Cloud": "the cloud",
   "Fog Cloud": "the fog",
   Darkness: "the darkness",
+  "Sleet Storm": "the sleet",
 };
 
 /** "the webs"; for a spell with no name of its own for it, "the area of" the spell. */
@@ -199,6 +200,18 @@ export const standsOnly = (source: string, out: number, held: boolean): string =
 /** What the form of a spell that fills an area says the app keeps, before anyone is chosen. */
 export const areaKeeps = (source: string, ability: string, out: number, breaks: boolean, held: boolean): string =>
   `In a fight nobody makes the saving throw at the casting. Whoever it is cast around stands in ${areaOf(source)}${held ? ` while ${source} is held` : ""}, and makes ${ability === "Intelligence" ? "an" : "a"} ${ability} saving throw as each of their turns begins there. On a failed one they are Restrained while they are there${breaks ? ", until an action and a Strength (Athletics) check against the caster's spell save DC breaks them free" : ""}. Getting out takes ${out} feet of movement.`;
+
+/**
+ * The same for an area that throws whoever fails to the ground (Sleet Storm): "it must succeed on a Dexterity saving
+ * throw or have the Prone condition and lose Concentration". `drops`: a failure ends their Concentration.
+ */
+export const fallsKeeps = (source: string, ability: string, out: number, held: boolean, drops: boolean): string =>
+  `In a fight nobody makes the saving throw at the casting. Whoever it is cast around stands in ${areaOf(source)}${held ? ` while ${source} is held` : ""}, and makes ${ability === "Intelligence" ? "an" : "a"} ${ability} saving throw as each of their turns begins there, as does whoever goes in after them. On a failed one they are Prone until their next turn begins${
+    drops ? ", and a spell they are concentrating on ends" : ""
+  }. Getting out takes ${out} feet of movement, since every foot there costs 1 extra.`;
+
+/** Under a failed saving throw that ended somebody's Concentration: which spell, and why. */
+export const dropsCame = (who: string, spell: string, source: string): string => `${who} was concentrating on ${spell}: a failed saving throw in ${areaOf(source)} ends it.`;
 
 /**
  * The same for an area whose saving throw is only for whoever starts a turn there, and whose hold lasts that turn

@@ -1922,7 +1922,10 @@ cannot see: at whoever is Invisible, hidden or in fog to them, or by a
 caster who is Blinded, unless Blindsight or Truesight sees them all the
 same. Nothing is spent, and the refusal says why: "Hold Person is for
 somebody its caster can see, and Sam Calloway cannot see Walter Brask in
-the fog." A Reaction that answers a hit is offered the
+the fog." Sleet Storm is such an area too, and Difficult Terrain: a
+Dexterity saving throw as each turn begins in it, and for whoever goes
+in after somebody, or they fall Prone and the spell they are
+concentrating on ends. Getting out takes 40 feet of movement. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

@@ -41,7 +41,7 @@ export interface Leaves {
    * with there, against the spell save DC of whoever did it, and what a failed one leaves on them. With
    * `when: "end"` it is the saving throw each of their turns ends with there.
    */
-  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true };
+  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true; drops?: true };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
   /** For "within": the feet more that it takes for each spell slot level above the spell's own (Fog Cloud). */
@@ -50,6 +50,12 @@ export interface Leaves {
   flat?: true;
   /** For "within": the area is around its caster and moves with them (Spirit Guardians' Emanation). */
   around?: true;
+  /**
+   * It is not the spell's to end: left by a spell that is held, it stays when that spell ends, and lasts by its own
+   * rule. Sleet Storm: "it must succeed on a Dexterity saving throw or have the Prone condition", which is theirs
+   * until they get up, whatever becomes of the storm.
+   */
+  loose?: true;
 }
 
 /**
@@ -104,13 +110,14 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
             ...(l.enters.hurts ? { hurts: { count: l.enters.hurts.count + (l.enters.hurts.more ?? 0) * (spell?.above ?? 0), sides: l.enters.hurts.sides, kind: l.enters.hurts.kind, ...(l.enters.hurts.half ? { half: true as const } : {}) } } : {}),
             ...(l.enters.once ? { once: true as const } : {}),
             ...(l.enters.begins ? { begins: true as const } : {}),
+            ...(l.enters.drops ? { drops: true as const } : {}),
           },
         }
       : {}),
     ...(l.out !== undefined ? { out: l.out + (l.outMore ?? 0) * (spell?.above ?? 0) } : {}),
     ...(l.flat ? { flat: true as const } : {}),
     ...(l.around ? { around: true as const } : {}),
-    ...(spell ? { cast: true as const, ...(spell.held ? { spell: source } : {}) } : {}),
+    ...(spell ? { cast: true as const, ...(spell.held && !l.loose ? { spell: source } : {}) } : {}),
     ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),
     // What follows a spell's end is the spell's still, and is held by nobody: it lasts by its own rule.
     ...(l.after ? { after: givenFrom(l.after, to, by, source, undefined, spell ? { held: false } : undefined) } : {}),

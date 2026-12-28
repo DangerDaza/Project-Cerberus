@@ -684,7 +684,10 @@ export interface Held {
   who: string;
   /** The spell they were concentrating on. */
   spell: string;
-  /** Damage: a saving throw was made. Fell: they are down or dead, and it ended with no roll. Stopped: they let it go. */
+  /**
+   * Damage: a saving throw was made. Fell: it ended with no roll of its own, because they are down or dead, or because
+   * a spell's saving throw that failed ends it (Sleet Storm). Stopped: they let it go.
+   */
   why: "damage" | "fell" | "stopped";
   mode: RollMode;
   /** The d20s thrown. None when no saving throw was made. */

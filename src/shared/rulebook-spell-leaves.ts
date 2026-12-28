@@ -11,7 +11,7 @@
 // that is not here is still cast, rolled and told as before.
 
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
-import { areaKeeps, aroundKeeps, beginsKeeps, standsKeeps, standsOnly, steersKeeps } from "./rulebook-area.ts";
+import { areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnly, steersKeeps } from "./rulebook-area.ts";
 import { hiddenKeeps, hidesKeeps, isObscured } from "./rulebook-sight.ts";
 import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
@@ -172,6 +172,17 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
     area: true,
     leaves: [{ what: "within", until: "minute", out: 20, flat: true, enters: { ability: "con", begins: true, leaves: [{ what: "poisoned", until: "turn" }, { what: "no-action", until: "turn", with: "poisoned" }] } }],
   },
+  // "Until the spell ends, sleet falls in a 40-foot-tall, 20-foot-radius Cylinder centered on a point you choose
+  // within range. The area is Heavily Obscured". "Ground in the Cylinder is Difficult Terrain. When a creature enters
+  // the Cylinder for the first time on a turn or starts its turn there, it must succeed on a Dexterity saving throw or
+  // have the Prone condition and lose Concentration." Nobody makes it as the spell is cast. Out: 20 feet from its
+  // middle to its edge, and every foot costs 1 extra: 40 feet of movement. The Prone condition is theirs until they
+  // get up, whatever becomes of the storm (`loose`).
+  "Sleet Storm": {
+    on: "target",
+    area: true,
+    leaves: [{ what: "within", until: "minute", out: 40, enters: { ability: "dex", drops: true, leaves: [{ what: "prone", until: "their-start", loose: true }] } }],
+  },
   "Hypnotic Pattern": { on: "fail", leaves: [minute("charmed", { hurt: true }), minute("incapacitated", { hurt: true, with: "charmed" }), minute("speed", { amount: "all", hurt: true, with: "charmed" })] },
   Haste: { on: "target", leaves: [minute("ac", { amount: 2 }), minute("hasted", { after: LETHARGY })], most: 1 },
   Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true }), minute("slowed", { again: true })], most: 6 },
@@ -223,6 +234,8 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
   // An area that only hides whoever stands in it (Fog Cloud, Darkness).
   const hides = l.area && isObscured(name) ? l.leaves.find((leave) => leave.what === "within" && !leave.enters) : undefined;
   if (hides) return hiddenKeeps(name, hides.out ?? 0, held, hides.outMore ?? 0);
+  // An area that throws to the ground whoever fails (Sleet Storm), which is Heavily Obscured besides.
+  if (within?.enters?.leaves.some((x) => x.what === "prone")) return `${fallsKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, held, within.enters.drops === true)}${isObscured(name) ? ` ${hidesKeeps(name)}` : ""}`;
   if (within?.enters) return areaKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, within.enters.leaves.some((x) => x.breaks), held);
   const who = l.on === "self" ? caster : "the target";
   const Who = `${who[0]!.toUpperCase()}${who.slice(1)}`;

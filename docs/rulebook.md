@@ -9520,6 +9520,104 @@ Tests: `tests/unit/rulebook-seen.test.ts` (26),
 `tests/unit/rulebook-obscured.test.ts` (a Command is given while its
 target is seen), `tests/e2e/13-rulebook-seen.spec.ts` (2).
 
+## R118. Sleet Storm: a storm that hides, throws to the ground whoever fails, and ends their Concentration
+
+Sleet Storm left nothing in a fight: its saving throw was rolled once at
+the casting, nobody fell, nobody lost a spell, and every roll after it
+was made as in the open. The owner: "we start with the rules as rigid as
+possible then make them lose not the other way around". Picks 835 to
+841 (800 to 834 are the battle maps'). Full worlds only; no new table
+and no new kind of line.
+
+**The book.**
+
+- Sleet Storm: "Until the spell ends, sleet falls in a 40-foot-tall,
+  20-foot-radius Cylinder centered on a point you choose within range.
+  The area is Heavily Obscured, and exposed flames in the area are
+  doused."
+- "Ground in the Cylinder is Difficult Terrain. When a creature enters
+  the Cylinder for the first time on a turn or starts its turn there, it
+  must succeed on a Dexterity saving throw or have the Prone condition
+  and lose Concentration."
+- Difficult Terrain: "If a space is Difficult Terrain, every foot of
+  movement in that space costs 1 extra foot."
+- Prone: "Your only movement options are to crawl or to spend an amount
+  of movement equal to half your Speed (round down) to right yourself
+  and thereby end the condition."
+- Concentration: "If the effect's creator loses Concentration, the
+  effect ends."
+
+**It is an area** (pick 835; `src/shared/rulebook-spell-leaves.ts`), as
+Web is (R107). Cast in a fight, nobody makes the saving throw at the
+casting: the book asks it of whoever enters the Cylinder or starts a
+turn there, and the sleet beginning to fall on somebody is neither.
+Whoever it is cast around stands "in the sleet" while the spell is held,
+its caster too if they are named. Its minute is the spell's: ten rounds
+on it is gone for everybody at once.
+
+**The saving throw** (pick 836; `areaSave` in
+`src/server/rulebook/area.ts`) is a Dexterity saving throw against the
+caster's spell save DC, as each of their turns begins there, and for
+whoever goes in after somebody with a blow by hand, on the way in, once
+a turn. A failed one leaves them Prone: "Walter Brask is Prone in the
+sleet." A successful one: "Walter Brask keeps their feet in the sleet."
+
+**The fall is their own** (pick 837; `loose`, a new optional field of
+what a spell leaves). They get up as their next turn begins, as the app
+has everyone do, for half their Speed, and make the saving throw again
+if they stand in the sleet still. The storm ending does not put them on
+their feet.
+
+**A failed one ends their Concentration** (pick 838; `drops`, a new
+optional field of an area's saving throw). The spell they are
+concentrating on ends with no saving throw of its own: "Walter Brask is
+no longer concentrating on Shield of Faith. It ends.", and under "Dice":
+"Walter Brask was concentrating on Shield of Faith: a failed saving
+throw in the sleet ends it." What the spell gave is gone with it. The
+storm's own caster, standing in it, loses the storm that way. Thrown
+again with Heroic Inspiration and made, the spell is theirs again.
+Whoever cannot be knocked Prone (R115) and holds a spell makes the
+saving throw for the spell alone; holding none, they make none.
+
+**It hides** (pick 839; `OBSCURED` in `src/shared/rulebook-sight.ts`) as
+the fog does: everything R116 and R117 say of a Heavily Obscured area
+holds in the sleet. An attack roll into it or out of it comes to one
+die, nobody makes an Opportunity Attack at somebody they cannot see
+leave, and a spell for "a creature you can see" is not cast into it.
+
+**Getting out takes 40 feet of movement** (pick 840): 20 feet from its
+middle to its edge, and every foot costs 1 extra. That is more than a
+Speed of 30, so it takes the Dash action: the fight's screen offers
+"Dash out of the sleet" in place of "Leave the sleet". The turn after a
+fall half their Speed has gone on getting up: 15 feet are left, and 45
+with the Dash action. A blow by hand that reaches 5 feet walks 30 feet
+in; a shot walks nowhere and asks nothing.
+
+**The app's own fighter** (pick 841) with nobody within reach gets out
+with the Dash action and does nothing more that turn, as out of every
+area whose way out is longer than their move.
+
+**For other threads.** `loose` on a spell's `Leaves` keeps what a held
+spell leaves from ending with the spell. `drops` on an area's `enters`
+(on the spell's line and on the `within` it leaves) ends the
+Concentration of whoever fails: the saving throw's line carries `held`
+with `kept: false`, as a line of damage does. On a map Sleet Storm needs
+its line in `SPELL_AREAS`: a Cylinder with a radius of 20 feet. Nothing
+of `gives` or `lifts` changed shape.
+
+**Not done.** Exposed flames doused. Crawling: somebody on the ground
+moves as if they stood, and pays for getting up as their next turn
+begins. A fall and a lost spell outside a fight, where the saving throw
+is made at the casting and nothing is kept. A second saving throw for
+somebody who leaves the sleet and comes back into it on a later turn by
+any way but a blow by hand. An area that both deals damage and ends
+Concentration.
+
+Tests: `tests/unit/rulebook-sleet-storm.test.ts` (29),
+`tests/unit/rulebook-obscured.test.ts`,
+`tests/unit/rulebook-spell-leaves.test.ts` (the lists),
+`tests/e2e/13-rulebook-sleet.spec.ts`.
+
 ## R120. Making a character is pages, one question at a time
 
 The steps of R35 stood under one another on the sheet, most options were
