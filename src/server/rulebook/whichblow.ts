@@ -9,6 +9,7 @@
 // never guessed at. Nothing is rolled or spent by it.
 
 import { COVERS, attacksOf } from "../../shared/rulebook-attack.ts";
+import { canStrike } from "../../shared/rulebook-openings.ts";
 import { plainSheet, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { FilledAttack, FilledCast, Which } from "../../shared/rulebook-whichblow.ts";
 import type { Prompt } from "../ai/types.ts";
@@ -104,6 +105,8 @@ export function readAttack(answer: string, people: readonly Armed[]): Which<Fill
   }
   const who = namedOf(people, said("who")) ?? people[0];
   if (!who) return null;
+  // Everybody has at least their fists, but for a familiar, which makes no attack.
+  if (who.has.length === 0) return { fill: null, why: `${who.name} makes no attack` };
   const how = said("how").toLowerCase();
   const near = said("near");
   return {
@@ -168,7 +171,7 @@ function alive(book: RulebookPlay, playerId: number, has: (personId: number) => 
 
 export async function whichAttack(app: AppDb, play: Play, world: WorldDb, storyId: number, raw: { line?: unknown }, signal?: AbortSignal): Promise<Which<FilledAttack>> {
   const { playerId, book } = opened(play, world, storyId);
-  const people = alive(book, playerId, (id) => attacksOf(book.sheets[id] ?? plainSheet()).map((a) => a.name));
+  const people = alive(book, playerId, (id) => (canStrike(book.sheets, id) ? attacksOf(book.sheets[id] ?? plainSheet()).map((a) => a.name) : []));
   if (people.length < 2) throw new UserError("An attack needs two people in the scene who are alive.", 409);
   return askStory(app, play, world, storyId, buildAttackPrompt(fillAsk(play, world, storyId), lineOf(raw), people), (answer) => readAttack(answer, people), signal);
 }
