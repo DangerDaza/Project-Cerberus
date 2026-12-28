@@ -23,7 +23,7 @@ const kept = { ...bookDice };
 const fists = { name: "Fists", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 4, plus: 2, kind: "Bludgeoning" }], rider: "" };
 const vitals = (initiative: number) => ({ hpMax: 60, ac: 10, speed: 30, initiative, resist: [], immune: [], vulnerable: [], deathSaves: false });
 const opts = { writing: false };
-const SPELLS = ["Fireball", "Web", "Moonbeam", "Spirit Guardians", "Spike Growth", "Entangle", "Burning Hands", "Mass Cure Wounds", "Fog Cloud", "Thunderwave", "Stinking Cloud"];
+const SPELLS = ["Fireball", "Web", "Moonbeam", "Spirit Guardians", "Spike Growth", "Entangle", "Burning Hands", "Mass Cure Wounds", "Fog Cloud", "Thunderwave", "Stinking Cloud", "Sleet Storm"];
 const casting = { ability: "int", saveDc: 13, attack: 5, slots: [4, 4, 4, 4, 4], spells: SPELLS.map((name) => ({ name, how: "slot" })) };
 
 /** Sam casts, with Sally at his side; Walter is the one they fight. Sam goes first, then Walter, then Sally. */
@@ -187,6 +187,34 @@ describe("an area that stays", () => {
     walk({ x: 9, y: 9 });
     expect(texts().some((x) => /Opportunity Attack/.test(x))).toBe(false);
     expect(at(sam)).toEqual({ x: 9, y: 9 });
+  });
+  it("asks Sleet Storm's saving throw on the way into its squares, and a failed one ends their Concentration (R118)", async () => {
+    await ready({ sam: { x: 9, y: 10 }, walter: { x: 9, y: 4 }, sally: { x: 1, y: 14 } });
+    bookDice.d20 = () => 2;
+    // spells/spell-descriptions/sleet-storm: "When a creature enters the Cylinder for the first time on a turn or starts its turn there, it must succeed on a Dexterity saving throw or have the Prone condition and lose Concentration."
+    const line = cast("Sleet Storm", { area: { x: 9, y: 4 } });
+    expect(line.cast?.results.some((x) => x.save)).toBeFalsy();
+    expect(mapView(t.world, storyId)!.zones).toMatchObject([{ source: "Sleet Storm", rough: true }]);
+    expect(inside("Sleet Storm")).toEqual([walter]);
+    // "The area is Heavily Obscured": nobody sees who stands in its squares (R116).
+    expect(unseenNow(t.world, storyId, sam, walter)).toBeDefined();
+    walk({ x: 9, y: 7 });
+    expect(texts().at(-2)).toMatch(/walks 15 feet \(20 feet of movement\), into the sleet/);
+    expect(texts().at(-1)).toMatch(/Saving throw for Sam Calloway, Dexterity, .*as they enter the sleet.*Failed\. Sam Calloway is no longer concentrating on Sleet Storm\. It ends\./);
+    expect(has(sam, "prone")).toBe(true);
+    expect(mapView(t.world, storyId)!.zones).toEqual([]);
+    expect(inside("Sleet Storm")).toEqual([]);
+  });
+  it("throws down whoever begins their turn in Sleet Storm's squares, and the storm stays (R118)", async () => {
+    await ready({ sam: { x: 9, y: 14 }, walter: { x: 9, y: 4 }, sally: { x: 1, y: 14 } });
+    bookDice.d20 = () => 2;
+    cast("Sleet Storm", { area: { x: 9, y: 4 } });
+    expect(has(walter, "prone")).toBe(false);
+    pass();
+    expect(texts().some((x) => /Saving throw for Walter Brask, Dexterity, .*Failed/.test(x))).toBe(true);
+    expect(has(walter, "prone")).toBe(true);
+    expect(inside("Sleet Storm")).toEqual([walter]);
+    expect(mapView(t.world, storyId)!.zones).toMatchObject([{ source: "Sleet Storm", rough: true }]);
   });
   it("asks nothing on the way into a cloud, and what a turn that began there left goes out of it with them", async () => {
     await ready({ sam: { x: 9, y: 15 }, walter: { x: 9, y: 2 }, sally: { x: 9, y: 11 } });
