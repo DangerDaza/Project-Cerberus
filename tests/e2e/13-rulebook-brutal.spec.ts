@@ -122,7 +122,7 @@ test("a Forceful Blow drives the Ogre back and the Barbarian follows; a Barbaria
   const ogre = blow.attack!.targetId;
   expect(blow.attack!.extras).toEqual(["reckless-attack", "brutal-strike", "brutal-forceful", "brutal-follow"]);
   // Pushed, the Ogre stands beside nobody; the Barbarian who follows stands beside it again.
-  expect(blow.away).toEqual([{ personId: ogre }, { personId: at.sam, near: ogre }]);
+  expect(blow.away).toEqual([{ personId: ogre, feet: 15 }, { personId: at.sam, near: ogre }]);
   expect(blow.gives).toBeUndefined();
   const state = await json<PlayState>(await request.get(`/api/worlds/${at.worldId}/stories/${at.storyId}`));
   expect(state.messages.at(-1)!.text).toContain("Forceful Blow: Ogre is driven 15 feet back. Sam Calloway goes straight after them and stands beside them again, and nobody gets an Opportunity Attack for it.");

@@ -63,6 +63,7 @@ export function givenShort(g: Given): string {
     enfeebled: "enfeebled, -1d8 damage",
     within: `in ${areaOf(g.source)}`,
     emanates: `with ${areaOf(g.source)} around them`,
+    lays: `keeps ${areaOf(g.source)}`,
     lit: "outlined, easier to hit",
     seared: "seared, burns each turn",
     blurred: "blurred, harder to hit",

@@ -1,5 +1,6 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
+import type { OwnGround } from "../shared/rulebook-own-ground.ts";
 import type { DayLineInput, DaysIdeas, DaysView, HourView } from "../shared/days.ts";
 import type { WaysView } from "../shared/fresh.ts";
 import type { SeedAnswer, SeedKeep, SeedKept } from "../shared/seeds.ts";
@@ -70,6 +71,7 @@ import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../s
 import type { AttackRequest } from "../shared/rulebook-attack.ts";
 import type { Goods, GoodsRequest } from "../shared/rulebook-goods.ts";
 import type { FightRequest, Outcome } from "../shared/rulebook-fight.ts";
+import type { WalkRequest } from "../shared/rulebook-board.ts";
 import type { FilledAttack, FilledCast, Which } from "../shared/rulebook-whichblow.ts";
 import type { WhichRoll } from "../shared/rulebook-whichroll.ts";
 import type { OpponentsFilled, OpponentsRequest } from "../shared/rulebook-encounter.ts";
@@ -400,6 +402,9 @@ export const api = {
   /** The same for files of backgrounds. */
   importBackgrounds: (worldId: string, files: { name: string; text: string }[]) => call<RulebookWorldView>("POST", `${worldPath(worldId)}/rulebook/backgrounds`, { files }),
   removeBackground: (worldId: string, id: string) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/rulebook/backgrounds/${encodeURIComponent(id)}`),
+  /** Keeps a map to fight on: as another, or over the one whose id it has. */
+  keepGround: (worldId: string, ground: Omit<OwnGround, "id"> & { id?: string }) => call<RulebookWorldView>("POST", `${worldPath(worldId)}/rulebook/grounds`, ground),
+  removeGround: (worldId: string, id: string) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/rulebook/grounds/${encodeURIComponent(id)}`),
   /** Adds to the Experience Points of the player's own character: a number, or what the opponents who are down are worth. */
   addExperience: (worldId: string, storyId: number, input: ExperienceRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/experience`, input),
   /** Roll a check. With `askId` it answers the narrator's request, whose own terms are used. */
@@ -430,6 +435,8 @@ export const api = {
   answerGoods: (worldId: string, storyId: number, offerId: number, yes: boolean) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/goods/offers/${offerId}`, { yes }),
   /** One thing in a fight: it begins, the turn passes, the app plays a turn, someone joins or leaves, it ends. */
   bookFight: (worldId: string, storyId: number, input: FightRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight`, input),
+  /** Somebody of the player's walks to a square of the map a fight is on. */
+  bookWalk: (worldId: string, storyId: number, input: WalkRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/walk`, input),
   /** The fight the narrator called is begun, or let go. */
   bookFightCalled: (worldId: string, storyId: number, callId: number, yes: boolean) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/called/${callId}`, { yes }),
   /** The player's last move in a fight, taken back. */

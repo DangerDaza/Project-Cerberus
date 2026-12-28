@@ -94,6 +94,7 @@ import type { Waiting } from "./waiting.ts";
 import { OwnSpeciesSection } from "./Species.tsx";
 import { SubclassOnSheet, SubclassesSection } from "./Subclasses.tsx";
 import { BackgroundsSection } from "./Backgrounds.tsx";
+import { GroundsSection } from "./Grounds.tsx";
 import { ChoicesOnSheet } from "./ChoicesOnSheet.tsx";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { Credit } from "./RulebookPage.tsx";
@@ -245,6 +246,8 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
       <SubclassesSection worldId={world.id} subclasses={view.subclasses} onChanged={setView} />
 
       <BackgroundsSection worldId={world.id} backgrounds={view.backgrounds} onChanged={setView} />
+
+      <GroundsSection worldId={world.id} grounds={view.grounds ?? []} onChanged={setView} />
 
       <section className="section">
         <p className="muted">
