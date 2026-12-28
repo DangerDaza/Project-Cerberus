@@ -29,6 +29,7 @@ import { heldOff } from "./proof.ts";
 import { charge, lastingNow, linesNow, stanceNow } from "./stance.ts";
 import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
+import { boardNow, stepsOut } from "./board.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -76,7 +77,7 @@ export function areaEnds(world: WorldDb, storyId: number, personId: number, made
  * One of them, rolled: a check's line that leaves on them what a failure brings. Null when nothing is asked of them.
  * `entering`: it is the saving throw of whoever has just come into the area (walkIn), whatever turn it asks it of.
  */
-function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: boolean; entering?: true }): DiceRoll | null {
+export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: boolean; entering?: true }): DiceRoll | null {
   const enters = g.enters;
   if (!enters || caught(lastingNow(world, storyId), g)) return null;
   const entering = opts.entering === true;
@@ -175,9 +176,11 @@ export function areaAgain(world: WorldDb, storyId: number, request: unknown, opt
 
 /**
  * The areas somebody would have to go into to come within `reach` feet of another, who stands in them or has one
- * around them. None from inside one, or beside them already.
+ * around them. None from inside one, or beside them already; and none on a map, where the squares they walk over take
+ * them in (zones.ts).
  */
 export function waysIn(world: WorldDb, storyId: number, meId: number, targetId: number, reach: number): Given[] {
+  if (boardNow(world, storyId)) return [];
   const lasting = lastingNow(world, storyId);
   if (standsIn(lasting, meId).some((g) => g.out !== undefined)) return [];
   if (stanceNow(world, storyId).near.get(meId)?.has(targetId)) return [];
@@ -190,7 +193,7 @@ export function waysIn(world: WorldDb, storyId: number, meId: number, targetId: 
  * cast this spell, you can designate creatures to be unaffected by it." With no map and nobody to ask later, the
  * caster is taken to have designated their own side of the fight; the area is their own, and never theirs to enter.
  */
-function spared(world: WorldDb, storyId: number, g: Given, personId: number): boolean {
+export function spared(world: WorldDb, storyId: number, g: Given, personId: number): boolean {
   if (!g.around) return false;
   if (g.by === personId) return true;
   const fighters = fightNow(world, storyId)?.fighters ?? [];
@@ -199,7 +202,7 @@ function spared(world: WorldDb, storyId: number, g: Given, personId: number): bo
 }
 
 /** What an area around its caster does to the Speed of whoever is in it, as something that lasts on them. */
-const slowed = (g: Given, to: { id: number; name: string }, speed: number): Given[] =>
+export const slowed = (g: Given, to: { id: number; name: string }, speed: number): Given[] =>
   g.around
     ? givenFrom(
         (spellLeaves(g.source)?.leaves ?? []).filter((l) => l.what === "speed"),
@@ -233,7 +236,7 @@ export function reachInside(world: WorldDb, storyId: number, personId: number): 
  * Whether an area's saving throw was asked of them already in the turn that is on: as it began, on their way in, or
  * at the casting itself, where the spell asks it then too.
  */
-function savedThisTurn(world: WorldDb, storyId: number, personId: number, source: string): boolean {
+export function savedThisTurn(world: WorldDb, storyId: number, personId: number, source: string): boolean {
   const lines = linesNow(world, storyId);
   for (let i = lines.length - 1; i >= 0; i--) {
     const l = lines[i]!;
@@ -315,6 +318,8 @@ export function comesOver(world: WorldDb, storyId: number, me: { id: number; nam
   if (!opts.walked && stanceNow(world, storyId).near.get(me.id)?.has(target.id)) return null;
   // Whoever cannot move walks up to nobody, which the attack itself says (docs/rulebook.md R106).
   if (vitalsNow(world, storyId, me.id).speed <= 0) return null;
+  // On a map it comes over whoever its squares come over, as its caster walks (zones.ts).
+  if (boardNow(world, storyId)) return null;
   let first: number | undefined;
   for (const e of lastingNow(world, storyId).filter((g) => g.what === "emanates" && g.personId === me.id)) {
     if (e.out === undefined || spared(world, storyId, e, target.id)) continue;
@@ -402,6 +407,11 @@ function walkOut(world: WorldDb, storyId: number, fight: FightState, me: Fighter
   const lasting = lastingNow(world, storyId);
   if (stuck) return { problem: heldIn(me.name, g.source, stuck.name.trim(), lasting.some((x) => x.personId === me.personId && x.breaks !== undefined)) };
   const held = holding(lasting, me.personId);
+  // On a map the way out is walked over its squares like any other.
+  if (boardNow(world, storyId)) {
+    const roll = stepsOut(world, storyId, me.personId, g, dash);
+    return roll ? { roll } : { problem: `${me.name} cannot get out of ${areaOf(g.source)} this turn.` };
+  }
   if (held.length > 0) return { problem: `${me.name} holds ${held.map((h) => h.who).join(" and ")}. Let go first: dragging somebody through ${areaOf(g.source)} costs more than the app counts.` };
   const speed = vitalsNow(world, storyId, me.personId).speed;
   // The Dash action is an action: not for whoever can take none.

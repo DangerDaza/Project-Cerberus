@@ -33,6 +33,9 @@ import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
+import { boardNow, walkOf, walkWay } from "./board.ts";
+import { bestSpot, standOf, waysOf, type Way } from "../../shared/rulebook-board.ts";
+import { squaresApart } from "../../shared/rulebook-map.ts";
 
 const TELL_MS = 60_000;
 const LATELY = 14;
@@ -125,6 +128,20 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     if (other && (read.uses !== "none" || read.dash || read.slips || read.guard.length > 0)) throw new UserError(`${other.name} moves by itself. What else it does is told it under "Features".`, 409);
     // Whoever moves does it with what is left of their own Speed.
     const mover = other ?? now;
+    // On a map the squares are the player's to pick, and the narrator knows none. What it can say is beside whom
+    // somebody ends up: there they are walked, by the same way a tap would take (board.ts).
+    const board = boardNow(world, storyId);
+    let steps: Way | null = null;
+    if (board && mover && read.feet > 0) {
+      const goal = (read.near ?? []).find((id) => id !== mover.personId && standOf(board, id));
+      const v = walkOf(world, storyId, mover.personId, board);
+      if (v?.cannot && mine) throw new UserError(v.cannot, 409);
+      if (goal === undefined || !v) throw new UserError(`This fight is on a map, so the way is yours to pick: tap a square for ${mover.name} to go to, and tell the rest after it.`, 409);
+      const walks = read.slips ? { ...v, strikers: [] } : v;
+      steps = bestSpot(waysOf(board.ground, walks, read.dash ? v.dashed : v.feet), walks, (at) => (squaresApart(at, standOf(board, goal)!) <= 1 ? 0 : null));
+      if (!steps) throw new UserError(`${mover.name} cannot get beside ${state.fighters.find((f) => f.personId === goal)?.name ?? "them"} this turn.`, 409);
+      read.feet = 0;
+    }
     const its = other ? turnsLeft(lines.map((l) => l.roll), sheetKeeps)(other.personId) : left;
     const pace = other ? speedOf(other.personId) : speed;
     // What it takes is asked of the turn before a word of it is kept: half a move would be a story the dice do not know.
@@ -132,7 +149,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     // Disengage, Hide, or Utilize action." With their own action gone, running or slipping away takes that one.
     const swift = (read.dash || read.slips) && left.actions <= 0 && left.haste;
     const costs: Cost[] = read.uses === "none" ? [] : [swift ? "haste" : (read.dash || read.slips) && !quick ? "action" : read.uses];
-    const acts = costs.length > 0 || read.feet > 0 || read.does.some((d) => d.do !== "hurt" && d.do !== "leaves");
+    const acts = costs.length > 0 || read.feet > 0 || steps !== null || read.does.some((d) => d.do !== "hurt" && d.do !== "leaves");
     const name = now?.name ?? "";
     if (acts && !mine) throw new UserError(`It is ${name}'s turn. That has to wait until it is over.`, 409);
     // Held to one of the three on their turn (Abjure Foes): a move and an action told in one breath are two.
@@ -217,6 +234,14 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       firstId = write({ who: own, you: line, says: "" }, spends);
       for (const id of open) if (!stopped) stopped = opening(world, storyId, id, mover!.personId, mover!.name);
       write(stopped ? { who: "", you: "", says: `${mover!.name} is brought down before they get away.` } : { ...tellOf("", "", read), ...moved });
+    }
+    if (steps && steps.path.length > 0 && mover) {
+      try {
+        stopped = !walkWay(world, storyId, mover.personId, steps);
+      } catch (err) {
+        if (!(err instanceof UserError)) throw err;
+        missed.push(err.message);
+      }
     }
     if (!stopped) doAll(read.does);
     if (read.roll && !stopped) {
