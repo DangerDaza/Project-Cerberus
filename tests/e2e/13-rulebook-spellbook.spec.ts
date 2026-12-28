@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { choose, closeOver, finished, json, openSheet, openStory } from "./helpers.ts";
+import { choose, closeOver, finished, json, makeFrom, makerPage, openSheet, openStory } from "./helpers.ts";
 
 // The rule book: a Wizard's spellbook (docs/rulebook.md R77). The book is chosen in the steps before the prepared
 // spells, which are offered from it alone; a Ritual in the book is cast straight from it without being prepared; and
@@ -48,22 +48,19 @@ test("a Wizard chooses their spellbook in the steps, prepares from it, and casts
   const sam = await samOf(request, worldId);
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
-  const start = sheet.locator("[data-sheet-from-class]");
-  await field(start, "Class").selectOption({ label: "Wizard" });
-  await field(start, "Level").fill("1");
-  await field(start, "Background").selectOption({ label: "Sage" });
-  await field(start, "Species").selectOption({ label: "Elf" });
-  await start.getByRole("button", { name: "Make the choices step by step" }).click();
-  const maker = sheet.locator("[data-maker]");
+  const maker = await makeFrom(sheet, { cls: "Wizard", level: "1", background: "Sage", species: "Elf" });
 
   // The book first: six level 1 spells, and the six the rule book recommends are named.
   const hint = maker.locator("[data-maker-spellbook]");
   const prepared = maker.locator("[data-maker-prepared]");
+  await makerPage(maker, "spells");
   await expect(hint).toContainText("0 of 6 chosen.");
   await expect(hint).toContainText("The rule book recommends Detect Magic, Feather Fall, Mage Armor, Magic Missile, Sleep and Thunderwave to start with.");
   await expect(prepared).toHaveText("0 of 4 chosen, of level 1, from the spellbook. Choose the spellbook first: its spells are offered here.");
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-open]")).toContainText("Spellbook: 6 more spells of level 1.");
   await expect(maker.locator("[data-maker-open]")).toContainText("Spells: 4 more spells of level 1 from the spellbook.");
+  await makerPage(maker, "spells");
   for (const name of SIX) await maker.locator(`[data-maker-book="${name}"]`).check();
   await expect(hint).toContainText("6 of 6 chosen.");
   // The book is full: a seventh cannot be ticked.
@@ -82,10 +79,12 @@ test("a Wizard chooses their spellbook in the steps, prepares from it, and casts
   await maker.locator('[data-maker-book="Sleep"]').check();
   await offered.locator('[data-maker-spell="Sleep"]').check();
   for (const name of ["Light", "Mage Hand", "Ray of Frost"]) await maker.locator(`[data-maker-spell="${name}"]`).check();
-  await expect(maker.locator('[data-maker-step="result"]')).not.toContainText("Spellbook:");
-  await expect(maker.locator('[data-maker-step="result"]')).not.toContainText("Spells:");
+  await makerPage(maker, "check");
+  await expect(maker.locator('[data-maker-step="check"]')).not.toContainText("Spellbook:");
+  await expect(maker.locator('[data-maker-step="check"]')).not.toContainText("Spells:");
 
   // Onto the sheet and saved: the book is kept beside the prepared spells.
+  await makerPage(maker, "check");
   await maker.locator("[data-maker-take]").click();
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toBeHidden();

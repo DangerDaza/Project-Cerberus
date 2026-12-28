@@ -43,8 +43,10 @@ export function SpellPicks({
 }) {
   const theirs = (name: string): boolean => always.some((a) => a.name.toLowerCase() === name.toLowerCase());
   const spells = { ...asked, cantrips: cantripCount ?? asked.cantrips, list: asked.list.filter((s) => !theirs(s.name)) };
-  // The one spell whose own words are open, right under its row. A spell of the book has a row in two lists.
-  const [reading, setReading] = useState("");
+  // The spells whose own words are open, each right under its row. A spell of the book has a row in two lists. Opening
+  // one closes no other: only the player closes what they opened.
+  const [reading, setReading] = useState<readonly string[]>([]);
+  const turn = (key: string): void => setReading((was) => toggle(was, key, !was.includes(key)));
   /** One spell to choose: its box and name, its heading in a line, and the way to what it does. */
   const row = (s: SpellEntry, on: boolean, full: boolean, change: (on: boolean) => void, list: "spell" | "book" = "spell") => {
     const key = `${list}:${s.id}`;
@@ -68,7 +70,7 @@ export function SpellPicks({
             <span className="fine" data-spell-facts={s.name}>
               {spellFacts(s)}
             </span>{" "}
-            <Button small aria-expanded={reading === key} onClick={() => setReading(reading === key ? "" : key)} data-spell-read={s.name}>
+            <Button small aria-expanded={reading.includes(key)} onClick={() => turn(key)} data-spell-read={s.name}>
               {about ? "All of it" : "What it does"}
             </Button>
           </div>
@@ -78,13 +80,14 @@ export function SpellPicks({
             </p>
           )}
         </div>
-        {reading === key && <SpellWords spell={s} onClose={() => setReading("")} />}
+        {reading.includes(key) && <SpellWords spell={s} onClose={() => turn(key)} />}
       </Fragment>
     );
   };
-  // Which spell levels are unfolded. A long list stays folded until asked for; level 1 starts open.
-  const [unfolded, setUnfolded] = useState<number[]>([1]);
-  const [bookUnfolded, setBookUnfolded] = useState<number[]>([1]);
+  // Which spell levels are unfolded. A long list stays folded until asked for; level 1 starts open. Where each spell
+  // is told before it is chosen, all of them do.
+  const [unfolded, setUnfolded] = useState<number[]>(about ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [1]);
+  const [bookUnfolded, setBookUnfolded] = useState<number[]>(about ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [1]);
   const toggle = <T,>(list: readonly T[], item: T, on: boolean): T[] => (on ? [...list, item] : list.filter((x) => x !== item));
   const cantrips = spells.list.filter((s) => s.level === 0);
   const spellLevels = [...new Set(spells.list.filter((s) => s.level > 0).map((s) => s.level))];
@@ -102,8 +105,8 @@ export function SpellPicks({
   return (
     <>
       <p className="muted" data-maker-spell-rule>
-        Only the class's own spells are offered, and only of a level they have spell slots for. Under each is its school, how long it takes to cast,
-        how far it reaches and how long it lasts. "{about ? "All of it" : "What it does"}" opens the rule book's own words for it.
+        Only the class's own spells are offered, and only of a level they have spell slots for.
+        {!about && ' Under each is its school, how long it takes to cast, how far it reaches and how long it lasts. "What it does" opens the rule book\'s own words for it.'}
         {kept ? " A Wizard chooses the spells of their spellbook first, and prepares spells from the book." : ""}
       </p>
       {always.length > 0 && (

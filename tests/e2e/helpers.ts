@@ -206,8 +206,11 @@ export async function makerPage(maker: Locator, page: string): Promise<Locator> 
 export async function makeFrom(sheet: Locator, from: { cls: string; level: string; background: string; species: string }): Promise<Locator> {
   const maker = sheet.locator("[data-maker]");
   const open = sheet.locator("[data-maker-open-steps]");
-  await expect(maker.or(open).first()).toBeVisible();
-  if ((await maker.count()) === 0) await open.click();
+  // Given a class from the person's own page, the pages come up over the sheet by themselves.
+  await expect(async () => {
+    if ((await maker.count()) === 0) await open.click({ timeout: 500 });
+    await expect(maker).toBeVisible({ timeout: 500 });
+  }).toPass();
   const next = maker.locator("[data-create-next]");
   await maker.getByRole("radio", { name: new RegExp(`^${from.species}`) }).check();
   await makerPage(maker, "class");
@@ -218,4 +221,15 @@ export async function makeFrom(sheet: Locator, from: { cls: string; level: strin
   await next.click();
   await expect(maker.locator('[data-maker-step="scores"]')).toBeVisible();
   return maker;
+}
+
+/** The four boxes that fill a sheet quickly, behind their fold on a sheet with no class. Pages opened over the sheet are closed first. */
+export async function quickStart(sheet: Locator): Promise<Locator> {
+  const start = sheet.locator("[data-sheet-from-class]");
+  const fold = start.locator("[data-quick-start]");
+  await expect(fold).toBeAttached();
+  const over = sheet.page().getByRole("dialog", { name: /^Make / });
+  if ((await over.count()) > 0) await over.getByRole("button", { name: "Close" }).click();
+  if (!(await fold.evaluate((el) => (el as HTMLDetailsElement).open))) await fold.locator(":scope > summary").click();
+  return start;
 }

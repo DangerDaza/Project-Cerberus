@@ -24,6 +24,7 @@ import { pathAsks, pathOpen } from "../../shared/rulebook-subpath.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Modal, Notice } from "../ui.tsx";
 import { BornPicks, bornQuestions } from "./BornPicks.tsx";
+import { usePagesBack } from "./begun.ts";
 import { ClassPicks } from "./ClassPicks.tsx";
 import { Attacks, BackgroundPage, ClassPage, GearPage, RacePage, ScoresPage, SkillsPage, SubclassPage, aOr, useReading } from "./CreatePages.tsx";
 import { Credit } from "./RulebookPage.tsx";
@@ -85,14 +86,16 @@ export function CreateCharacter(props: Props) {
       gone = true;
     };
   }, []);
+  const { at, onAt, onClose } = props;
+  const opened = usePagesBack(at.page, (page) => onAt({ draft: at.draft, page: page as PageId }), onClose);
   return (
     <Modal wide title={`Make ${props.name}`} onClose={props.onClose}>
-      {error ? <Notice>{error}</Notice> : book ? <Pages {...props} book={book} about={about} /> : <p className="muted">Opening the rule book...</p>}
+      {error ? <Notice>{error}</Notice> : book ? <Pages {...props} opened={opened} book={book} about={about} /> : <p className="muted">Opening the rule book...</p>}
     </Modal>
   );
 }
 
-function Pages({ classes, backgrounds, species, ownSpecies, subclasses, full, replaces, at, onAt, onTaken, onWaiting, book, about }: Props & { book: MakerBook; about: ReadonlyMap<string, string> }) {
+function Pages({ classes, backgrounds, species, ownSpecies, subclasses, full, replaces, at, onAt, onTaken, onWaiting, opened, book, about }: Props & { opened: (page: PageId) => void; book: MakerBook; about: ReadonlyMap<string, string> }) {
   const { draft, page } = at;
   const { cls, level, background, choices } = draft;
   const top = useRef<HTMLDivElement>(null);
@@ -167,6 +170,7 @@ function Pages({ classes, backgrounds, species, ownSpecies, subclasses, full, re
 
   function go(to: PageId): void {
     setListed(false);
+    if (to !== here) opened(to);
     onAt({ page: to, draft });
   }
   // Another page starts at its top. Nothing else on these pages ever moves what is on the screen.

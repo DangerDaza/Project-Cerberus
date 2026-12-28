@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { closeOver, composer, finished, json, openStory } from "./helpers.ts";
+import { closeOver, composer, finished, json, makeFrom, makerPage, openStory } from "./helpers.ts";
 
 // The rule book: a Druid's Wild Shape, played with the Beast's own numbers (docs/rulebook.md R75). The forms a Druid
 // knows are chosen in the sheet's steps; under Features one of them is taken, and for as long as it lasts the Attack
@@ -145,16 +145,11 @@ test("the forms a Druid knows are chosen in the sheet's steps, and Wild Shape of
   await page.getByRole("button", { name: /^Sam Calloway/ }).first().click();
   await page.locator("[data-person-class-open]").click();
   const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
-  const start = sheet.locator("[data-sheet-from-class]");
-  await field(start, "Class").selectOption({ label: "Druid" });
-  await field(start, "Level").fill("2");
-  await field(start, "Background").selectOption({ label: "Acolyte" });
-  await field(start, "Species").selectOption({ label: "Human" });
-  await start.getByRole("button", { name: "Make the choices step by step" }).click();
-  const maker = sheet.locator("[data-maker]");
+  const maker = await makeFrom(sheet, { cls: "Druid", level: "2", background: "Acolyte", species: "Human" });
 
   // Every Beast of Challenge Rating 1/4 or lower that does not fly, and four of them to choose.
   const forms = maker.locator('[data-pick="forms"]');
+  await makerPage(maker, "options");
   await expect(forms).toContainText("4 Beast forms they know, of Challenge Rating 1/4 or lower and without a Fly Speed.");
   await expect(forms).toContainText("Until one is chosen they know the Rat, the Riding Horse, the Spider and the Wolf, which the book recommends.");
   await expect(forms.locator("[data-pick-option]")).toHaveCount(39);
@@ -165,6 +160,7 @@ test("the forms a Druid knows are chosen in the sheet's steps, and Wild Shape of
   await expect(forms.locator("[data-pick-count]")).toContainText("4 of 4 chosen");
   // A fifth has no room.
   await expect(forms.locator('[data-pick-option="creature:rat"] input')).toBeDisabled();
+  await makerPage(maker, "check");
   await maker.locator("[data-maker-take]").click();
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toBeHidden();

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { choose, finished, json, openStory } from "./helpers.ts";
+import { choose, finished, json, makeFrom, makerPage, openStory } from "./helpers.ts";
 
 // The rule book: classes at levels 6 to 20. A tick on an attack that deals a
 // damage type of the player's choosing, an Evoker's Overchannel on the Cast
@@ -185,16 +185,11 @@ test("the steps ask a Wizard of level 20 for their mastered and signature spells
   await page.getByRole("button", { name: /^Sam Calloway/ }).first().click();
   await page.locator("[data-person-class-open]").click();
   const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
-  const start = sheet.locator("[data-sheet-from-class]");
-  await field(start, "Class").selectOption({ label: "Wizard" });
-  await field(start, "Level").fill("20");
-  await field(start, "Background").selectOption({ label: "Sage" });
-  await field(start, "Species").selectOption({ label: "Human" });
-  await start.getByRole("button", { name: "Make the choices step by step" }).click();
-  const maker = sheet.locator("[data-maker]");
-  const step = maker.locator('[data-maker-step="class"]');
+  const maker = await makeFrom(sheet, { cls: "Wizard", level: "20", background: "Sage", species: "Human" });
+  const step = maker.locator('[data-maker-step="options"]');
   // Spell Mastery: one level 1 and one level 2 spell that take an action. Shield is a Reaction, Misty Step a Bonus Action.
   const one = step.locator('[data-pick="mastery-1"]');
+  await makerPage(maker, "options");
   await expect(one).toContainText("One level 1 spell of their spellbook with a casting time of an action.");
   await expect(one.locator('[data-pick-option="spell:magic-missile"]')).toHaveCount(1);
   await expect(one.locator('[data-pick-option="spell:shield"]')).toHaveCount(0);
@@ -206,21 +201,25 @@ test("the steps ask a Wizard of level 20 for their mastered and signature spells
   await expect(signature.locator("[data-pick-count]")).toContainText("0 of 2 chosen.");
   await signature.locator('[data-pick-option="spell:fireball"] input').check();
   await signature.locator('[data-pick-option="spell:fly"] input').check();
-  await expect(signature.locator("[data-pick-count]")).toContainText("2 of 2 chosen: Fireball, Fly.");
+  await expect(signature.locator("[data-pick-count]")).toContainText("2 of 2 chosen.");
   // All four are always prepared, and the mastered two are cast without a spell slot.
   const always = maker.locator("[data-maker-always]");
+  await makerPage(maker, "spells");
   await expect(always).toContainText("Magic Missile (Spell Mastery");
   await expect(always).toContainText("Scorching Ray (Spell Mastery");
   await expect(always).toContainText("Fireball (Signature Spells");
   await expect(always).toContainText("Fly (Signature Spells");
   // The rule book has all four chosen from the spellbook: until they are in it, the steps say so.
-  const result = maker.locator('[data-maker-step="result"]');
+  const result = maker.locator('[data-maker-step="check"]');
+  await makerPage(maker, "check");
   await expect(result).toContainText("Magic Missile, Scorching Ray, Fireball and Fly are chosen for Spell Mastery and Signature Spells and not in the spellbook.");
   for (const [level, name] of [[1, "Magic Missile"], [2, "Scorching Ray"], [3, "Fireball"], [3, "Fly"]] as const) {
     const fold = maker.locator(`[data-maker-book-level="${level}"]`);
     if (!(await fold.evaluate((el) => (el as HTMLDetailsElement).open))) await fold.locator("> summary").click();
+    await makerPage(maker, "spells");
     await maker.locator(`[data-maker-book="${name}"]`).check();
   }
+  await makerPage(maker, "check");
   await expect(result).not.toContainText("not in the spellbook");
 });
 

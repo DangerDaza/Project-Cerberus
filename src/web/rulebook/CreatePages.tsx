@@ -213,7 +213,7 @@ export function ClassPage({ classes, chosen, level, full, change }: { classes: r
             >
               <Facts
                 of={[
-                  ["How much to keep track of", CLASS_PITCH[c.id]?.complexity ?? ""],
+                  ["Difficulty", CLASS_PITCH[c.id]?.complexity ?? ""],
                   ["Best ability", traits["Primary Ability"] ?? ""],
                   ["Hit Points", full ? (traits["Hit Point Die"] ?? "").replace(/ per .*$/, " each level") : ""],
                   ["Armour", full ? (traits["Armor Training"] ?? "None") : ""],
@@ -627,7 +627,6 @@ export function SubclassPage({ draft, plan, choices, subclasses, change }: { dra
                 <Features of={later} />
               </ReadMore>
             )}
-            <Credit />
           </Option>
         )}
         {theirs.map((s) => {
@@ -652,6 +651,7 @@ export function SubclassPage({ draft, plan, choices, subclasses, change }: { dra
           );
         })}
       </div>
+      <Credit />
     </>
   );
 }

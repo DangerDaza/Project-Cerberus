@@ -82,6 +82,7 @@ import type { PickHold } from "../../shared/rulebook-pick-swap.ts";
 import type { PathHold } from "../../shared/rulebook-path-swap.ts";
 import { masteriesChosen } from "../../shared/rulebook-weapon-list.ts";
 import { CreateCharacter, type Creating } from "./CreateCharacter.tsx";
+import { begunOf, forgetBegun, keepBegun } from "./begun.ts";
 import type { Waiting } from "./waiting.ts";
 import { OwnSpeciesSection } from "./Species.tsx";
 import { SubclassOnSheet, SubclassesSection } from "./Subclasses.tsx";
@@ -763,9 +764,10 @@ export function SheetForm({
   const waitLevel = useCallback((w: Waiting | null) => setWaiting((x) => ({ ...x, level: w })), []);
   /** The one Save acts on: a level, else who the pages make, else a class chosen to fill the sheet from, else what they were only said to be. */
   const pending = waiting.level ?? waiting.pages ?? waiting.cls ?? waiting.what;
-  /** The pages that make a character: whether they are open, and what they hold. Closing them keeps the answers. */
-  const [making, setMaking] = useState(make === true && existing === undefined);
-  const [creating, setCreating] = useState<Creating>(startCreating);
+  // The pages that make a character: whether they are open, and what they hold. Closing them keeps the answers, and so
+  // does closing the sheet: someone begun and not saved is carried on where they were left.
+  const [creating, setCreating] = useState<Creating>(() => begunOf<Creating>(person.id) ?? startCreating());
+  const [making, setMaking] = useState(existing === undefined && (make === true || begunOf(person.id) !== undefined));
   /** A sheet with numbers and no class is filled anew by a class: Save asks once, and this is what it asked about. */
   const [agreed, setAgreed] = useState("");
   /** What waited is in the boxes now: the sheet is sent as soon as they hold it. */
@@ -951,7 +953,10 @@ export function SheetForm({
     const sheet = sheetNow();
     api
       .setSheet(worldId, person.id, sheet, remade)
-      .then(onSaved)
+      .then((saved) => {
+        if (sheet.character) forgetBegun(person.id);
+        onSaved(saved);
+      })
       .catch((err: unknown) => {
         setError(messageOf(err));
         setBusy(false);
@@ -1147,6 +1152,7 @@ export function SheetForm({
                 begun={begunWords(creating)}
                 onPages={() => setMaking(true)}
                 onAnew={() => {
+                  forgetBegun(person.id);
                   setCreating(startCreating());
                   waitPages(null);
                   setMaking(true);
@@ -1537,7 +1543,10 @@ export function SheetForm({
           full={full}
           replaces={existing !== undefined}
           at={creating}
-          onAt={setCreating}
+          onAt={(at) => {
+            keepBegun(person.id, at);
+            setCreating(at);
+          }}
           onTaken={(from, entry, keep) => {
             fillAnew(from, entry);
             if (keep) setSaveNext(true);

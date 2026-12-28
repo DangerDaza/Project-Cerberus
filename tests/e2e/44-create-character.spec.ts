@@ -4,7 +4,7 @@ import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import { subclassFile, type OwnSubclass } from "../../src/shared/rulebook-subclass.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
 import { inkWitness } from "../helpers/subclass.ts";
-import { json, makerPage, openStory } from "./helpers.ts";
+import { json, makeFrom, makerPage, openSheet, openStory } from "./helpers.ts";
 
 // Making a character on pages of their own, one at a time. Every option says
 // what it does before it is chosen, choosing one opens and closes nothing,
@@ -228,3 +228,35 @@ for (const size of SIZES) {
     });
   });
 }
+
+test("a phone's Back goes to the page before, and what was chosen outlives the sheet being closed", async ({ page, request }) => {
+  const { worldId } = await openStory(page, request);
+  await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
+  const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  const maker = await makeFrom(sheet, { cls: "Fighter", level: "2", background: "Soldier", species: "Dwarf" });
+  await page.goBack();
+  await expect(maker.locator('[data-maker-step="background"]')).toBeVisible();
+  await page.goBack();
+  await expect(maker.locator('[data-maker-step="class"]')).toBeVisible();
+  await page.goForward();
+  await expect(maker.locator('[data-maker-step="background"]')).toBeVisible();
+
+  // Escape closes the pages, a second one the sheet: opened again, they are where they were left.
+  const at = page.url();
+  await page.keyboard.press("Escape");
+  await expect(maker).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  expect(page.url()).toBe(at);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  const again = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  await expect(again.locator('[data-maker-step="background"]')).toBeVisible();
+  await expect(again.getByRole("radio", { name: /^Soldier/ })).toBeChecked();
+  // Back from the first page left leaves the pages, and never the app's own page under them.
+  await page.goBack();
+  await expect(again.locator("[data-maker]")).toHaveCount(0);
+  await expect(again).toBeVisible();
+  await again.locator("[data-maker-anew]").click();
+  await expect(again.locator('[data-maker-step="race"]')).toBeVisible();
+  await expect(again.getByRole("radio", { checked: true })).toHaveCount(0);
+});

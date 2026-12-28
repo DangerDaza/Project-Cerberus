@@ -3897,7 +3897,7 @@ dialog.modal:has(.create) .modal-box {
   top: 24px;
   min-width: 0;
 }
-.create .create-steps > .btn {
+.create .create-steps > .btn.btn.btn {
   display: none;
 }
 .create-steps ol {
@@ -4013,14 +4013,14 @@ dialog.modal:has(.create) .modal-box {
   overflow-wrap: anywhere;
   color: var(--k1);
 }
-.option-facts {
+.option-facts.option-facts {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   font-size: var(--size-small, 0.875em);
 }
 .option-facts dt {
   flex: none;
-  max-width: 45%;
 }
 .option-more {
   min-width: 0;
@@ -4034,8 +4034,13 @@ dialog.modal:has(.create) .modal-box {
   min-width: 0;
   overflow-x: auto;
 }
-.option-words {
+.create .sheet-picks > .spell-pick {
+  padding-top: 16px;
+}
+.create .sheet-picks > .option-words {
   margin: 0;
+  padding: 6px 0 16px 24px;
+  border-bottom: var(--rule) solid var(--hair);
 }
 .feature-list {
   display: grid;
@@ -4125,7 +4130,7 @@ dialog.modal:has(.create) .modal-box {
   .create-steps {
     position: static;
   }
-  .create .create-steps > .btn {
+  .create .create-steps > .btn.btn.btn {
     display: inline-flex;
   }
   .create-steps:not([data-listed]) ol {
