@@ -678,8 +678,9 @@ export function standinTalk(req: AiRequest): string {
  * few words: "behind the cart" moves the one whose turn it is into half cover,
  * "first aid" to NAME asks for Medicine, "potion" gives NAME one the player's
  * character carries, "strike NAME" attacks with their first attack, "help NAME"
- * makes NAME's next blow easier, "guard" guards, "I send" has a companion move,
- * and "grab", "shove down", "break free" and "let go" do that with NAME.
+ * makes NAME's next blow easier, "guard" guards, "dash" is the Dash action,
+ * "I send" has a companion move, and "grab", "shove down", "break free" and
+ * "let go" do that with NAME.
  * Anything else is only seen.
  */
 export function standinTell(req: AiRequest): string {
@@ -708,6 +709,11 @@ export function standinTell(req: AiRequest): string {
     answer.uses = "action";
   }
   else if (said.includes("guard")) answer.guard = [turn];
+  // Running: the Dash action, which takes their action.
+  if (/\bdash\b/.test(said)) {
+    answer.dash = true;
+    answer.uses = "action";
+  }
   // Whoever acts in the same turn is the one who moves when they are sent.
   const sent = said.startsWith("i send ") ? /write "mover": "([^"]+)"/.exec(text)?.[1] : undefined;
   return JSON.stringify(sent ? { ...answer, mover: sent, where: where.map((w) => ({ ...w, who: sent })) } : answer);

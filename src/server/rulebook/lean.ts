@@ -3,7 +3,7 @@
 
 import { hexedChecks } from "../../shared/rulebook-held.ts";
 import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
-import { lastingSaves } from "../../shared/rulebook-lasting.ts";
+import { lastingPenalty, lastingSaves } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, type RollLean } from "../../shared/rulebook-play.ts";
 import { ownBurdens, ownLeans, type LeanAt } from "../../shared/rulebook-subplay.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -28,5 +28,7 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   // classes/paladin/paladin-class-features/level-6-aura-of-protection: "You and your allies in the aura gain a bonus
   // to saving throws equal to your Charisma modifier". The Paladin's own is in the roll already; this is an ally's.
   const aura = at.kind === "save" ? auraPlus(aurasNow(world, storyId), personId) : undefined;
-  return { ...own, better: [...own.better, ...given.better], worse: [...given.worse, ...burdens, ...hexed, ...heightened], extra: aura ? [...own.extra, { amount: aura.amount, why: aura.why }] : own.extra };
+  // spells/spell-descriptions/slow: "it takes a −2 penalty to AC and Dexterity saving throws".
+  const slowed = at.kind === "save" ? lastingPenalty(lastingNow(world, storyId), personId, at.ability) : null;
+  return { ...own, better: [...own.better, ...given.better], worse: [...given.worse, ...burdens, ...hexed, ...heightened], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
 }

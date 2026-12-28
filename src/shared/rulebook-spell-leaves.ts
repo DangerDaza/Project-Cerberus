@@ -26,6 +26,12 @@ export interface SpellLeaves {
 
 const minute = (what: Leaves["what"], more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
 
+/** Haste: "When the spell ends, the target is Incapacitated and has a Speed of 0 until the end of its next turn, as a wave of lethargy washes over it." */
+const LETHARGY: readonly Leaves[] = [
+  { what: "incapacitated", until: "their-end" },
+  { what: "speed", until: "their-end", amount: "all" },
+];
+
 /** By the spell's name in the book. "minute" is a spell of "up to 1 minute"; one that lasts longer lasts the fight. */
 export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // ---- cantrips
@@ -57,7 +63,8 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // ---- level 3
   Fear: { on: "fail", leaves: [minute("frightened")] },
   "Hypnotic Pattern": { on: "fail", leaves: [minute("charmed", { hurt: true }), minute("incapacitated", { hurt: true, with: "charmed" }), minute("speed", { amount: "all", hurt: true, with: "charmed" })] },
-  Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true })], most: 6 },
+  Haste: { on: "target", leaves: [minute("ac", { amount: 2 }), minute("hasted", { after: LETHARGY })], most: 1 },
+  Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true }), minute("slowed", { again: true })], most: 6 },
   // ---- level 5
   "Hold Monster": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
 };

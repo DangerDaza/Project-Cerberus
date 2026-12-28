@@ -20,6 +20,8 @@ import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { abilityModifier, bookCondition, incapacitated, largeOrSmaller, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import {
+  SLOW_FAILS,
+  castCost,
   castHead,
   castHolds,
   castRollLine,
@@ -766,6 +768,54 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   const chose = (pick: string, option: string): boolean => (theirs?.picks?.[pick] ?? []).includes(option);
   /** What the caster's class did to this casting, a line each, for the player's screen. */
   const ownWhy: string[] = [];
+  // spells/spell-descriptions/slow: "If it casts a spell with a Somatic component, there is a 25 percent chance the
+  // spell fails as a result of the target making the spell's gestures too slowly." A d100 for whoever is slowed. The
+  // spell was cast all the same: what it took of the turn, the spell slot and the Sorcery Points are spent, and a
+  // spell they held is let go of where this one would have been held ("You lose Concentration on an effect the
+  // moment you start casting a spell that requires Concentration", rules-glossary/rules-definitions/concentration).
+  // Subtle Spell casts "without any Verbal, Somatic, or Material components", so there is nothing to make too slowly.
+  const slowedBy = how !== "again" && entry.components.somatic && !bent("subtle-spell") ? lastingNow(world, storyId).find((g) => g.what === "slowed" && g.personId === caster.id) : undefined;
+  if (slowedBy) {
+    const gestures = die(100);
+    const says = `${slowedBy.source}: a spell with gestures fails on ${SLOW_FAILS} or lower on a d100. A ${gestures}: `;
+    if (gestures <= SLOW_FAILS) {
+      const letGo = entry.concentration && state.holding ? state.holding : "";
+      // Empowered Spell is paid for when it changes a die, and no die was thrown.
+      const paidFor = meta.ids.filter((i) => i !== "empowered-spell");
+      const points = paidFor.reduce((sum, i) => sum + (meta.costs[i] ?? 0), 0);
+      const spent = how === "slot" || how === "pact" ? `${castCost({ how, slot, level: entry.level })} It is spent all the same.` : how === "day" ? "One of its castings for the day is spent all the same." : "What it took of the turn is spent all the same.";
+      const failed: CastRoll = {
+        personId: caster.id,
+        who: caster.name,
+        spell: entry.name,
+        level: entry.level,
+        how,
+        slot,
+        concentration: false,
+        dropped: letGo,
+        dc,
+        bonus,
+        rolled: [],
+        results: [],
+        own: [`${says}the spell fails. ${spent}`],
+        ...(paidFor.length > 0 ? { meta: paidFor.map((i) => ({ id: i, name: metaName(i), cost: meta.costs[i] ?? 0, says: `${metaName(i)}: spent on a spell that failed.` })) } : {}),
+        fizzled: { source: slowedBy.source, roll: gestures },
+      };
+      const stopped: Held | undefined = letGo ? { personId: caster.id, who: caster.name, spell: letGo, why: "stopped", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] } : undefined;
+      return write([castHead(failed), "Nothing comes of the spell.", castHolds(failed)].filter((p) => p !== "").join(" "), {
+        label: "",
+        sides: 0,
+        rolled: 0,
+        bonus: 0,
+        total: 0,
+        cast: failed,
+        ...paid,
+        ...(stopped ? { held: stopped } : {}),
+        ...(points > 0 ? { use: { personId: caster.id, who: caster.name, action: "metamagic", name: "Metamagic", spent: [{ id: "sorcery-points", by: points }], what: paidFor.map(metaName).join(", "), notes: [] } } : {}),
+      });
+    }
+    ownWhy.push(`${says}it is cast.`);
+  }
   // Who gets how many of its darts, rays or beams: someone named more than once gets one for each time, and what is
   // left over goes round those named (src/shared/rulebook-shots.ts).
   let each = targets;

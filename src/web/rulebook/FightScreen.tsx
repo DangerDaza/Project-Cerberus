@@ -14,7 +14,7 @@ import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fi
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
 import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
-import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, oneWords, spellCost, strikeAtBlow, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
+import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, oneWords, slowWords, spellCost, strikeAtBlow, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
 import { bookCondition, plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
@@ -983,6 +983,7 @@ export function FightScreen({
               </li>
             ))}
             {left.one && <li data-left="one">{oneWords(left.one)}</li>}
+            {left.slow && <li data-left="slow">{slowWords(left.slow)}</li>}
           </ul>
         )}
         {choices}
