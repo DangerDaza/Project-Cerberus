@@ -447,6 +447,8 @@ test.describe("on a phone", () => {
     expect(Number((await view())[0])).toBeGreaterThan(Number(dragged[0]) * 1.5);
 
     // A form has the room of the map for as long as it is open.
+    // The browser swallows a tap that comes straight after touches sent by hand.
+    await page.waitForTimeout(600);
     await button(page, "Who is in it").tap();
     await expect(map(page)).toBeHidden();
     await button(page, "Close").tap();
