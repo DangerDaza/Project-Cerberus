@@ -2505,6 +2505,30 @@ What people carry, fights with company, and ending a scene (R45, R46):
     condition until the end of your next turn". Outside a fight no turns
     are counted, so nothing is kept and the line says so: the card is
     given by hand there, as for every use that leaves something.
+536. Abjure Foes: "While Frightened in this way, a target can do only
+    one of the following on its turns: move, take an action, or take a
+    Bonus Action." The app keeps that with the fright and holds the
+    target to it: on their turn, once one of the three is had, the other
+    two are refused with the reason. A move is any foot of the turn's own
+    move; an action is whatever takes the action, with all that is part
+    of it (every attack of an Attack action, a Nick's and a Cleave's
+    among them); a Bonus Action is whatever takes it.
+537. "take an action" is one action. Action Surge and Haste give no
+    second one to someone held so: either would be more than one of the
+    three.
+538. A Reaction is none of the three, and is theirs as before. The book
+    takes Reactions away in so many words where it means to, as Slow
+    does: "it can’t take Reactions". Abjure Foes names three things and
+    does not.
+539. Getting up from the ground is the move: it takes "an amount of
+    movement equal to half your Speed (round down) to right yourself".
+    The app has everyone get up as their turn begins, so someone held to
+    one thing who began the turn on the ground has had their move, and
+    the turn holds only the rest of it.
+540. "While Frightened in this way": the limit is over when that fright
+    is, however it ended (the first damage, the minute, a Rage entered, a
+    Monk's own restoring), and someone the fright does not take hold of
+    is not held to one thing either.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -6673,7 +6697,7 @@ Veil are "counted" and "roll". Abjure Foes is "counted", "roll" and still
 **Not done.** Abjure Foes: "While Frightened in this way, a target can do
 only one of the following on its turns: move, take an action, or take a
 Bonus Action." The app does not hold a target to that yet; the use's line
-tells the player to. Only the newest line can be mended (R72): of two
+tells the player to. (Since R98 it does.) Only the newest line can be mended (R72): of two
 saving throws made as one turn ends, the last alone can be answered, and
 a roll mended once is not mended again, so a Countercharm and a Bardic
 Inspiration die do not both go on one roll. An enemy's failed saving
@@ -6684,3 +6708,90 @@ feet" is not measured: there is no map.
 
 Tests: `tests/unit/rulebook-countercharm.test.ts` (23),
 `tests/e2e/13-rulebook-countercharm.spec.ts` (2).
+
+## R98. Abjure Foes: one of three things on their turn
+
+R97 left one sentence of Abjure Foes to the player: "On its turn each one
+that failed can only move, take an action or take a Bonus Action: hold
+them to that." The owner: "we start with the rules as rigid as possible
+then make them lose not the other way around". Picks 536 to 540. Full
+worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Abjure Foes, level 9: "While Frightened in this way, a target can do
+  only one of the following on its turns: move, take an action, or take a
+  Bonus Action."
+- Your turn: "On your turn, you can move a distance up to your Speed and
+  take one action."
+- Prone: "Your only movement options are to crawl or to spend an amount
+  of movement equal to half your Speed (round down) to right yourself and
+  thereby end the condition."
+- Slow, for what the book says when it takes Reactions away: "it can’t
+  take Reactions".
+
+**Kept with the fright** (`one-thing` in `src/shared/rulebook-lasting.ts`).
+A failed saving throw against Abjure Foes now leaves two things on the
+line's `gives`: Frightened, as in R97, and a new thing given, `one-thing`,
+for the same minute and ended by the same first damage. `lastingOf` drops
+a `one-thing` whose fright (same person, same giver, same source) is no
+longer there, so the limit ends with the fright however that ended. The
+feature names the fright as what it rides on (`with` on what it leaves,
+R94), so someone the fright does not take hold of gets neither. On their
+card the fight's screen says "one thing a turn".
+
+**What a turn has had** (`thingsHad`, `thingsOf` in
+`src/shared/rulebook-turn.ts`). What a turn has left gains `acted`: an
+action was taken. A move is feet walked or getting up from the ground; an
+action is a line that costs "action", "magic", "attack" or "haste"; a
+Bonus Action is one that costs "bonus". A strike a Flurry gave, a Nick, a
+Cleave and a Horde Breaker's attack follow from what the turn has had and
+take none of the three. A Reaction and a spell slot are none either.
+
+**The other two are not there** (`heldToOne`, inside `turnsLeft`). For
+someone held to one thing, what `turnsLeft` answers is narrowed once one
+of the three is had: after a move no action, no attack and no Bonus
+Action; after an action no Bonus Action, no further action (an Attack
+action's own attacks go on) and no move; after a Bonus Action no action
+and no move. `one` on what is left says by what they are held, which they
+have had, and the turn as it stood before (`plain`). Because the server
+and the fight's screen both read `turnsLeft`, every check that was there
+already refuses the rest: an attack, a spell, a feature, a grip, a told
+move, the Bonus Action that keeps a Rage up.
+
+**The reason is said** (`charge` in `src/server/rulebook/stance.ts`;
+`oneWhy`, `oneMissing`). Where the limit alone is in the way, the refusal
+is "Walter Brask: Abjure Foes: on their turn they can only move, take an
+action or take a Bonus Action, one of the three, and they have taken an
+action." (or "they have moved", "they have taken a Bonus Action",
+"getting up from the ground was their move"). What the turn would not
+hold anyway is refused in its own words, as before. A move told to the
+narrator that takes two of the three in one breath is refused whole,
+"... and this is two of them." (`src/server/rulebook/tell.ts`), and the
+narrator is told beforehand that the turn holds one of the three: in
+plain words, with no name of a condition.
+
+**The app's own turn for an enemy** (`playTurn` in
+`src/server/rulebook/fight.ts`). It takes the action: the attacks of the
+Attack action or a spell, and no second Light weapon's attack for the
+Bonus Action. One who got up from the ground as the turn began does
+nothing more, and the turn's line says why.
+
+**On the fight's screen** (`src/web/rulebook/FightScreen.tsx`). The list
+of what the turn has left gains one line, "Abjure Foes: only one of the
+action, the Bonus Action and the move" (`oneWords`), and shows the other
+two as used once one is had.
+
+**The note.** Abjure Foes is "counted", "roll" and "turn". It is no
+longer "yours".
+
+**Not done.** Movement that is part of something else is not counted as
+the move: following a Forceful Blow, a Champion's step after a Critical
+Hit. Someone held to one thing cannot choose to stay on the ground: the
+app gets everyone up. A fright that stops counting later without ending
+(an aura they come to stand in, Heroism cast on them after) still holds
+them to one thing. Slow's "either an action or a Bonus Action, not both"
+is still the player's.
+
+Tests: `tests/unit/rulebook-abjure.test.ts` (18),
+`tests/e2e/13-rulebook-abjure.spec.ts` (2).

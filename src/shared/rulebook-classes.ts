@@ -465,8 +465,8 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
       n(
         9,
         "Abjure Foes",
-        ["counted", "roll", "yours"],
-        "Spends a use of Channel Divinity under Features: as many creatures as their Charisma modifier, at least one, each make a Wisdom saving throw against their spell save DC, rolled by the app. One that fails is Frightened for a minute or until it takes damage: in a fight the app keeps that on them and takes it off with the first damage. On its turn such a one can only move, act or take a Bonus Action: hold them to that.",
+        ["counted", "roll", "turn"],
+        "Spends a use of Channel Divinity under Features: as many creatures as their Charisma modifier, at least one, each make a Wisdom saving throw against their spell save DC, rolled by the app. One that fails is Frightened for a minute or until it takes damage: in a fight the app keeps that on them and takes it off with the first damage. On its turn such a one can only move, take an action or take a Bonus Action, one of the three: once one is had, the app refuses the other two.",
       ),
       n(10, "Aura of Courage", ["roll"], "They cannot be Frightened unless they are Incapacitated: that card is not given them, and one they have does not count. Nor can the allies said to stand in their aura: a Frightened card of theirs does not count while they stand there, and a spell or a feature leaves none on them."),
       n(11, "Radiant Strikes", ["roll"], "A hit with a Melee weapon or an Unarmed Strike deals 1d8 more Radiant damage: a tick on the attack, ticked from the start for an attack made hand to hand."),
@@ -2747,10 +2747,16 @@ const ACTIONS: readonly ActionDef[] = [
           fail: "is Frightened for a minute or until it takes damage, and on its turn can only move, take an action or take a Bonus Action",
           pass: "is not overawed",
           against: ["frightened"],
-          leaves: { fail: [{ what: "frightened" as const, until: "minute" as const, hurt: true as const }] },
+          // "While Frightened in this way, a target can do only one of the following on its turns: move, take an action, or take a Bonus Action."
+          leaves: {
+            fail: [
+              { what: "frightened" as const, until: "minute" as const, hurt: true as const },
+              { what: "one-thing" as const, until: "minute" as const, hurt: true as const, with: "frightened" as const },
+            ],
+          },
         })),
         line: `${now.who} presents their Holy Symbol and overwhelms their foes with awe (Abjure Foes).`,
-        notes: ["On its turn each one that failed can only move, take an action or take a Bonus Action: hold them to that."],
+        notes: [],
       };
     },
   },

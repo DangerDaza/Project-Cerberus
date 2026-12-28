@@ -62,6 +62,11 @@ export const GIVEN_IDS = [
   "staggered",
   /** The next attack roll against them by anyone but whoever did it gains `amount` (a Barbarian's Sundering Blow). */
   "sundered",
+  /**
+   * On their turns they can do only one of three things: move, take an action, or take a Bonus Action (a Paladin's
+   * Abjure Foes). It rides on the Frightened that came with it, and goes when that goes (src/shared/rulebook-turn.ts).
+   */
+  "one-thing",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -312,6 +317,8 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
         on = [...on.filter((x) => !last.includes(x)), { ...g, begun: false, round: (g.passed ? last.at(-1)?.round : undefined) ?? round }];
       }
     }
+    // "While Frightened in this way": what rides on a fright goes with it, however that ended.
+    if (on.some((g) => g.what === "one-thing")) on = on.filter((g) => g.what !== "one-thing" || on.some((h) => h.what === "frightened" && h.personId === g.personId && h.by === g.by && h.source === g.source));
   }
   return on.map(({ begun: _begun, round: _round, ...g }) => g);
 }
@@ -433,6 +440,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   cudgel: (g) => `${g.who}'s Club or Quarterstaff strikes with their spellcasting ability, for a bigger die`,
   staggered: (g) => `${g.who}'s next saving throw has Disadvantage`,
   sundered: (g) => `the next attack roll by somebody else against ${g.who} gains +${g.amount ?? 0}`,
+  "one-thing": (g) => `${g.who} can do only one thing on their turn (move, take an action or take a Bonus Action)`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
   turn: "until this turn ends",

@@ -55,7 +55,17 @@ export interface Spends {
   to?: { personId: number; strikes?: number; dash?: true; bonus?: true; reaction?: true };
 }
 
+/** The three things a turn holds besides a Reaction. */
+export type TurnThing = "move" | "action" | "bonus";
+
 export interface TurnLeft {
+  /** They have taken an action this turn. */
+  acted: boolean;
+  /**
+   * They are held to one of the three on their turns (a Paladin's Abjure Foes), by what; which they have had this
+   * turn; and the turn as it stood before the other two were taken out of it.
+   */
+  one?: { source: string; had: TurnThing[]; plain: TurnLeft };
   actions: number;
   /** Attacks left of an Attack action that has begun. */
   attacks: number;
@@ -103,10 +113,66 @@ export interface TurnLeft {
   kept: boolean;
 }
 
-const FRESH: TurnLeft = { actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, shot: [], nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, step: false, justBonus: false, hurtBy: [], missedBy: [], late: false, kept: true };
+const FRESH: TurnLeft = { acted: false, actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, shot: [], nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, step: false, justBonus: false, hurtBy: [], missedBy: [], late: false, kept: true };
+
+/** What takes an action, or is part of one that begins with it. */
+const ACTION_COSTS: ReadonlySet<Cost> = new Set(["action", "magic", "haste", "attack"]);
+
+// ---- held to one of the three ----------------------------------------------------------------
+// classes/paladin/paladin-class-features/level-9-abjure-foes: "While Frightened in this way, a target can do only one
+// of the following on its turns: move, take an action, or take a Bonus Action." (docs/rulebook.md R98)
+
+/** Which of the three the turn has had. Getting up from the ground is moving: it takes half their Speed. */
+export const thingsHad = (left: TurnLeft): TurnThing[] => [...(left.feet > 0 || left.gotUp ? (["move"] as const) : []), ...(left.acted ? (["action"] as const) : []), ...(left.bonus ? [] : (["bonus"] as const))];
+
+/**
+ * Which of the three a line would take. An attack that follows from what the turn has had already (a strike a Flurry
+ * gave, a Nick, a Cleave) is part of that, and takes none.
+ */
+export const thingsOf = (s: { costs: readonly Cost[]; feet?: number }): TurnThing[] => [...((s.feet ?? 0) > 0 ? (["move"] as const) : []), ...(s.costs.some((c) => ACTION_COSTS.has(c)) ? (["action"] as const) : []), ...(s.costs.includes("bonus") ? (["bonus"] as const) : [])];
+
+/** The turn of someone held to one of the three: once one is had, the other two are not there. A Reaction is none of them. */
+function heldToOne(plain: TurnLeft, source: string): TurnLeft {
+  const had = thingsHad(plain);
+  const one = { source, had, plain };
+  if (had.length === 0) return { ...plain, one };
+  const moved = had.includes("move");
+  const acted = had.includes("action");
+  const bonus = had.includes("bonus");
+  return {
+    ...plain,
+    // No action, or no other: the attacks of an Attack action that has begun are part of it.
+    actions: 0,
+    haste: false,
+    ...(moved || bonus ? { attacks: 0 } : {}),
+    ...(moved || acted ? { bonus: false, quick: false } : {}),
+    ...(moved ? { strikes: 0 } : {}),
+    ...(acted || bonus ? { still: true } : {}),
+    one,
+  };
+}
+
+/** Why the turn of someone held to one of the three does not hold this. `takes`: what the line asked for would take. */
+export function oneWhy(one: NonNullable<TurnLeft["one"]>, takes: readonly TurnThing[] = []): string {
+  const head = `${one.source}: on their turn they can only move, take an action or take a Bonus Action, one of the three`;
+  const had = one.had[0];
+  if (had === undefined) return takes.length > 1 ? `${head}, and this is two of them.` : `${head}.`;
+  return `${head}, and ${had === "move" ? (one.plain.feet > 0 ? "they have moved" : "getting up from the ground was their move") : had === "action" ? "they have taken an action" : "they have taken a Bonus Action"}.`;
+}
+
+/** Whether a line fits the turn of someone held to one of the three. Answers with why not, or nothing. */
+export function oneMissing(left: TurnLeft, s: { costs: readonly Cost[]; feet?: number }): string {
+  if (!left.one) return "";
+  const takes = thingsOf(s);
+  return new Set([...left.one.had, ...takes]).size > 1 ? oneWhy(left.one, takes) : "";
+}
+
+/** The same for the screen, in a few words. */
+export const oneWords = (one: NonNullable<TurnLeft["one"]>): string => `${one.source}: only one of the action, the Bonus Action and the move`;
 
 function spend(left: TurnLeft, s: Spends): TurnLeft {
   const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, step: s.gives?.step === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], missedBy: [], late: false };
+  if (s.costs.some((c) => ACTION_COSTS.has(c))) now.acted = true;
   for (const cost of s.costs) {
     if (cost === "action" || cost === "magic") now.actions -= 1;
     if (cost === "magic") now.magic = true;
@@ -212,7 +278,13 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
       }
     }
   }
-  return (personId) => left.get(personId) ?? FRESH;
+  // Whoever is held to one of the three on their turns: once one is had, the turn holds neither of the others.
+  const bound = lines.some((l) => ((l as LastingLine | null)?.gives ?? []).some((g) => g.what === "one-thing")) ? lastingOf(lines as (LastingLine | null)[]).filter((g) => g.what === "one-thing") : [];
+  return (personId) => {
+    const plain = left.get(personId) ?? FRESH;
+    const by = bound.find((g) => g.personId === personId);
+    return by ? heldToOne(plain, by.source) : plain;
+  };
 }
 
 // ---- an attack -----------------------------------------------------------------------------
