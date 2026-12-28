@@ -143,6 +143,10 @@ describe("what the book says of each spell on the list", () => {
       "A creature Restrained by the webs can take an action to make a Strength (Athletics) check against your spell save DC. If it succeeds, it is no longer Restrained.",
     ],
     "Shining Smite": ["The target hit by the strike", "Until the spell ends, the target sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage"],
+    "Searing Smite": [
+      "At the start of each of its turns until the spell ends, the target takes 1d6 Fire damage and then makes a Constitution saving throw. On a failed save, the spell continues. On a successful save, the spell ends.",
+      "All the damage increases by 1d6 for each spell slot level above 1.",
+    ],
     Fear: ["must succeed on a Wisdom saving throw or drop whatever it is holding and have the Frightened condition for the duration."],
     "Hypnotic Pattern": [
       "must succeed on a Wisdom saving throw or have the Charmed condition for the duration. While Charmed, the creature has the Incapacitated condition and a Speed of 0.",

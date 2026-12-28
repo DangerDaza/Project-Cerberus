@@ -148,6 +148,11 @@ export const GIVEN_IDS = [
    * has Advantage on saving throws to avoid or end the Poisoned condition").
    */
   "braced",
+  /**
+   * A spell's fire is on them (Searing Smite). It is no condition and changes no roll: `starts` is the damage each of
+   * their turns begins with, and the saving throw after it that ends the spell.
+   */
+  "seared",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -240,8 +245,12 @@ export interface Given {
    * yet: the words a form says beforehand.
    */
   breaks?: number;
-  /** Damage they take as each of their turns begins while it lasts (Ensnaring Strike's vines). */
-  starts?: { count: number; sides: number; kind: string };
+  /**
+   * Damage they take as each of their turns begins while it lasts (Ensnaring Strike's vines). `save`: the saving
+   * throw they make after it, and a success ends everything that casting left on them (Searing Smite). A `dc` of 0
+   * where no number is known yet: the words a form says beforehand.
+   */
+  starts?: { count: number; sides: number; kind: string; save?: { ability: string; dc: number } };
   /**
    * For "within": the saving throw they make as each of their turns begins there, against the spell save DC of whoever
    * did it, and what a failure leaves on them (Web: "starts its turn there, it must succeed on a Dexterity saving
@@ -784,6 +793,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   lays: (g) => `${areaOf(g.source)} of ${g.who}'s casting ${/s$/.test(areaOf(g.source)) ? "lie" : "lies"} on the map`,
   resists: (g) => `${g.who} has Resistance to ${listed(g.kinds ?? []) || "one type of"} damage`,
   braced: (g) => `${g.who} has Advantage on saving throws to avoid or end the ${conditionName(g.against ?? "")} condition`,
+  seared: (g) => `${g.source}'s fire is on ${g.who}`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
@@ -806,7 +816,11 @@ export function givenWords(g: Given): string {
     g.spell ? `while ${g.spell} is held` : "",
     g.save ? "with a saving throw to end it as each of their turns ends" : "",
     g.breaks !== undefined ? `with an action and a Strength (Athletics) check against ${g.breaks || "the caster's spell save DC"} to break free` : "",
-    g.starts ? `taking ${g.starts.count}d${g.starts.sides} ${g.starts.kind} damage as each of their turns begins` : "",
+    g.starts
+      ? `taking ${g.starts.count}d${g.starts.sides} ${g.starts.kind} damage as each of their turns begins${
+          g.starts.save ? `, and then making ${g.starts.save.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.starts.save.ability] ?? ""} saving throw against ${g.starts.save.dc || "the caster's spell save DC"} that ends it on a success` : ""
+        }`
+      : "",
   ].filter(Boolean);
   if (g.escape !== undefined) return `${what} until they get free, against ${g.escape}, or are let go.`;
   // A command says its own turn, and what that turn holds.

@@ -1990,7 +1990,10 @@ until its caster has just hit, with a Melee weapon or an Unarmed Strike
 for the three smites and with any weapon for Ensnaring Strike; it goes
 at the one who was hit and nobody else; and the app rolls what it adds
 itself, twice the dice when the hit was a Critical Hit and, for Divine
-Smite, a die more against a Fiend or an Undead by their sheet.
+Smite, a die more against a Fiend or an Undead by their sheet. Searing
+Smite goes on burning in a fight: as each turn of whoever was hit
+begins the app deals its 1d6 Fire damage and then rolls their
+Constitution saving throw, and the first that succeeds ends the spell.
 Sleet Storm is such an area too, and Difficult Terrain: a
 Dexterity saving throw as each turn begins in it, and for whoever goes
 in after somebody, or they fall Prone and the spell they are

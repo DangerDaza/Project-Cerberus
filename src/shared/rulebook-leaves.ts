@@ -38,8 +38,13 @@ export interface Leaves {
   against?: string;
   /** An action and a Strength (Athletics) check against the spell save DC of whoever did it ends it (src/shared/rulebook-breakfree.ts). */
   breaks?: true;
-  /** Damage they take as each of their turns begins while it lasts; `more` dice for each spell slot level above the spell's own. */
-  starts?: { count: number; sides: number; kind: string; more?: number };
+  /**
+   * Damage they take as each of their turns begins while it lasts; `more` dice for each spell slot level above the
+   * spell's own. `save`: after that damage they make this saving throw against the spell save DC of whoever did it,
+   * and a success ends what that casting left on them (Searing Smite: "the target takes 1d6 Fire damage and then
+   * makes a Constitution saving throw").
+   */
+  starts?: { count: number; sides: number; kind: string; more?: number; save?: string };
   /**
    * For "within", a spell's area that stays (src/shared/rulebook-area.ts): the saving throw each of their turns begins
    * with there, against the spell save DC of whoever did it, and what a failed one leaves on them. With
@@ -111,7 +116,9 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.kinds !== undefined ? { kinds: [...l.kinds] } : {}),
     ...(l.against !== undefined ? { against: l.against } : {}),
     ...(l.breaks ? { breaks: spell?.dc ?? save?.dc ?? 0 } : {}),
-    ...(l.starts ? { starts: { count: l.starts.count + (l.starts.more ?? 0) * (spell?.above ?? 0), sides: l.starts.sides, kind: l.starts.kind } } : {}),
+    ...(l.starts
+      ? { starts: { count: l.starts.count + (l.starts.more ?? 0) * (spell?.above ?? 0), sides: l.starts.sides, kind: l.starts.kind, ...(l.starts.save ? { save: { ability: l.starts.save, dc: spell?.dc ?? save?.dc ?? 0 } } : {}) } }
+      : {}),
     ...(l.enters
       ? {
           enters: {
