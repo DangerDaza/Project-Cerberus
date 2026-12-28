@@ -240,7 +240,7 @@ test("a phone's Back goes to the page before, and what was chosen outlives the s
   await expect(maker.locator('[data-maker-step="background"]')).toBeVisible();
   await page.goBack();
   await expect(maker.locator('[data-maker-step="class"]')).toBeVisible();
-  await page.goForward();
+  await maker.getByRole("button", { name: /^Next: / }).click();
   await expect(maker.locator('[data-maker-step="background"]')).toBeVisible();
 
   // Escape closes the pages, a second one the sheet: opened again, they are where they were left.

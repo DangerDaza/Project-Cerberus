@@ -8,6 +8,7 @@
 import { useState, type FormEvent } from "react";
 import { LIAR_SKILLS, MAX_CLUES, MAX_COVERS, type ClueInput, type Cover, type CoverInput, type LiarSkill, type Telling } from "../../shared/rules.ts";
 import type { Person } from "../../shared/types.ts";
+import { TakeAway } from "../deleting.tsx";
 import { Button, Field, Modal, Notice } from "../ui.tsx";
 
 export interface CoverActions {
@@ -260,9 +261,9 @@ export function CoversEditor({
       footer={
         <>
           {existing.length > 0 && (
-            <Button onClick={() => finish(onSave([], skill))} disabled={busy}>
+            <TakeAway title={`Take away all that ${person.name} hides?`} sure="Every truth, every story told in its place and what can be found go for good." disabled={busy} onTake={() => finish(onSave([], skill))}>
               Take all of it away
-            </Button>
+            </TakeAway>
           )}
           <Button onClick={onClose}>Cancel</Button>
           <Button look="primary" type="submit" form="covers-form" disabled={busy || covers.length === 0}>

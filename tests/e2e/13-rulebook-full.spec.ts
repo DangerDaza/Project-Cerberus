@@ -330,10 +330,12 @@ test("a fight: Initiative sets the order, the turn passes round by round, and th
   await fightButton.click();
   const form = page.getByRole("form", { name: "Fight" });
   await expect(form.getByLabel("Side of Sam Calloway")).toHaveValue("with");
-  await expect(form.getByLabel("Side of Sarah")).toHaveValue("against");
-  await form.locator('[data-fight-setup="Sarah"]').getByRole("checkbox").first().uncheck();
+  // Nothing says whose side Sarah is on, so she stands by, and once ticked the fight waits for her side.
+  await expect(form.locator('[data-fight-setup="Sarah"]').getByRole("checkbox").first()).not.toBeChecked();
   await expect(form.getByRole("button", { name: "Roll Initiative" })).toBeDisabled();
   await form.locator('[data-fight-setup="Sarah"]').getByRole("checkbox").first().check();
+  await expect(form.getByRole("button", { name: "Roll Initiative" })).toBeDisabled();
+  await form.getByLabel("Side of Sarah").selectOption({ label: "Against you" });
   await form.getByLabel("Sarah is surprised").check();
   await form.getByRole("button", { name: "Roll Initiative" }).click();
   // It has a screen of its own (35-fight-screen.spec.ts). Everything under the line works from the story as well.

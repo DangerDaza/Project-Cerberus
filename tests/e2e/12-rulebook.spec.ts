@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookInfo } from "../../src/shared/rulebook.ts";
 import type { PlayState, PromptView } from "../../src/shared/types.ts";
-import { backToStory, byHand, composer, expectOnlyDice, finished, json, openElse, openRoll, openSheet, openStory, personRow, quickStart, replies, say, told } from "./helpers.ts";
+import { backToStory, byHand, composer, expectOnlyDice, finished, json, openElse, openRoll, openSheet, openStory, personRow, quickStart, replies, say, throwAway, told } from "./helpers.ts";
 
 // The rule book. A world is played without it unless it is turned on for that
 // world. Turned on ("Light"), people have sheets, a check is rolled by the app,
@@ -71,6 +71,7 @@ test("a world is played without the rule book until you turn it on, then a sheet
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet.getByRole("alert")).toContainText("Strength should be a whole number from 1 to 30");
   await sheet.getByRole("button", { name: "Cancel" }).click();
+  await throwAway(page);
 
   // Back in the story there is a Check, and it rolls from the sheet.
   await page.goto(`/#/world/${worldId}/story/${storyId}`);

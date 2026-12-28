@@ -191,6 +191,25 @@ export const chosen = (form: Locator, group: string): Locator => choices(form, g
 export async function closeOver(page: Page): Promise<void> {
   await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await atRest(page);
+}
+
+/** Once the last dialog is gone and its entry in the browser's history is too. A page loaded again before that stops half-way. */
+export async function atRest(page: Page): Promise<void> {
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.waitForFunction(() => !(history.state as { layer?: number } | null)?.layer);
+}
+
+/** Says yes to leaving a form with words in it that were not saved. */
+export async function throwAway(page: Page): Promise<void> {
+  const question = page.getByRole("dialog", { name: "Leave without saving?" });
+  await question.getByRole("button", { name: "Throw it away" }).click();
+  await expect(question).toHaveCount(0);
+}
+
+/** Says yes to taking away for good what a form is about. */
+export async function yesTakeAway(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Yes, take it away" }).click();
 }
 
 // ---- the pages that make a character ----------------------------------------------------------

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { backToStory, json, openElse, openStory, say, sayFrom } from "./helpers.ts";
+import { backToStory, json, openElse, openStory, say, sayFrom, yesTakeAway } from "./helpers.ts";
 
 // What a person hides, on the page "Who is here" and on a person's page. The stand-in
 // reads "NAME gives her answer.", "NAME adds that DETAIL." and "The truth
@@ -114,6 +114,7 @@ test("mark the truth as out by hand, take it back, change the answer and keep wh
 
   await details.getByRole("button", { name: "Edit" }).click();
   await page.getByRole("dialog", { name: "What Sarah hides" }).getByRole("button", { name: "Take all of it away" }).click();
+  await yesTakeAway(page);
   await expect(hidesChip(page, "Sarah")).toHaveCount(0);
 });
 

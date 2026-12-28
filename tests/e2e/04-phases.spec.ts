@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { json, openElse, openStory, sayFrom, undoFrom, who } from "./helpers.ts";
+import { json, openElse, openStory, sayFrom, undoFrom, who, yesTakeAway } from "./helpers.ts";
 
 // Phases on the page "Who is here" and on a person's page. The stand-in note-taker
 // moves someone on when the player writes "NAME reaches a turning point."
@@ -121,5 +121,6 @@ test("phases can be written on a person's page, and a phase with nothing to do i
   await person.getByRole("button", { name: "Edit phases" }).click();
   await expect(page.getByRole("dialog", { name: "Walter Brask's phases" }).getByLabel("Name of phase 2")).toHaveValue("Cold");
   await page.getByRole("dialog", { name: "Walter Brask's phases" }).getByRole("button", { name: "Take all phases away" }).click();
+  await yesTakeAway(page);
   await expect(person).toContainText("None. They stay who this page says they are for the whole story.");
 });

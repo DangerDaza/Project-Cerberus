@@ -23,6 +23,7 @@ import type { RulebookWorldView } from "../../shared/rulebook-play.ts";
 import { ago, isPickerTime } from "../lib.ts";
 import { Button, Field, Loading, Modal, Notice, ToldPick } from "../ui.tsx";
 import { presetSummary } from "./Presets.tsx";
+import { useUnsaved } from "../leaving.tsx";
 import { KeptLine } from "../starters.tsx";
 import { Start } from "./Start.tsx";
 import { storyBegunHere } from "../voice/byItself.ts";
@@ -983,6 +984,7 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const changed = name !== world.name || premise !== world.premise || style !== world.style || known !== (world.presetId ?? "");
+  useUnsaved(changed);
   const count = (n: number, one: string, many: string): string => (n === 0 ? `no ${many}` : n === 1 ? `its 1 ${one}` : `its ${n} ${many}`);
   const stories = count(world.stories.length, "story", "stories");
   const people = count(world.people.length, "person", "people");

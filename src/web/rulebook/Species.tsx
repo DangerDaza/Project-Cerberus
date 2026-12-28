@@ -20,6 +20,7 @@ import {
 import type { RulebookWorldView } from "../../shared/rulebook-play.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Modal, Notice, ToldPick } from "../ui.tsx";
+import { TakeAway } from "../deleting.tsx";
 
 /** "a Fighter", "an Elf". */
 const aOr = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
@@ -160,9 +161,9 @@ function SpeciesForm({
             Save
           </Button>
           {onRemove && (
-            <Button onClick={() => run(onRemove)} disabled={busy} data-own-species-remove>
+            <TakeAway title={`Take ${existing?.name ?? "this species"} away?`} sure="What is written of it goes for good. Anyone made as one keeps their sheet." disabled={busy} onTake={() => run(onRemove)}>
               Take this species away
-            </Button>
+            </TakeAway>
           )}
         </>
       }

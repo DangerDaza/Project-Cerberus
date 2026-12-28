@@ -68,6 +68,7 @@ import type { Person, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href } from "../App.tsx";
 import { Button, Field, Loading, Modal, Notice, NumberInput, ToldPick, type ToldOption } from "../ui.tsx";
+import { TakeAway } from "../deleting.tsx";
 import { SheetAttacks } from "./Attack.tsx";
 import { SheetCasting } from "./Cast.tsx";
 import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
@@ -656,6 +657,9 @@ function WhatTheyAre({
   );
 }
 
+/** What is said before a sheet is taken away. */
+const SHEET_GOES = "Their class, level, scores, spells and every other number on the sheet go, and cannot be had back. The person stays in the world.";
+
 /** One person's sheet: six scores, a Proficiency Bonus, and what they are proficient in. */
 export function SheetForm({
   worldId,
@@ -1017,6 +1021,12 @@ export function SheetForm({
       });
   }
 
+  // What the sheet held as it was opened. Someone begun on the pages is kept when it closes, and is not lost by that.
+  const asOpened = useRef<string | null>(null);
+  const asNow = JSON.stringify(sheetNow());
+  asOpened.current ??= asNow;
+  const unsaved = asNow !== asOpened.current || waiting.level !== null || waiting.cls !== null || waiting.what !== null;
+
   // A companion's numbers are worked out from its holder's level and scores, so there is nothing of its own to write.
   if (existing?.companion) {
     return (
@@ -1026,9 +1036,9 @@ export function SheetForm({
         footer={
           <>
             <Button onClick={onClose}>Close</Button>
-            <Button onClick={remove} disabled={busy}>
+            <TakeAway title={`Take ${person.name}'s sheet away?`} sure={SHEET_GOES} disabled={busy} onTake={remove}>
               Take the sheet away
-            </Button>
+            </TakeAway>
           </>
         }
       >
@@ -1065,6 +1075,7 @@ export function SheetForm({
   return (
     <Modal
       wide
+      unsaved={unsaved}
       title={`${person.name}'s sheet`}
       onClose={onClose}
       footer={
@@ -1074,9 +1085,9 @@ export function SheetForm({
             Save
           </Button>
           {existing && (
-            <Button onClick={remove} disabled={busy}>
+            <TakeAway title={`Take ${person.name}'s sheet away?`} sure={SHEET_GOES} disabled={busy} onTake={remove}>
               Take the sheet away
-            </Button>
+            </TakeAway>
           )}
         </>
       }
