@@ -656,6 +656,8 @@ export function rollCheck(
      * became of a spell they hold, and the words under the line. One line, so that a die of it can be thrown again.
      */
     hurts?: (success: boolean) => { book?: BookEvent; stood?: Stood; held?: Held; says: string[] } | null;
+    /** Whose doing that damage is, where the line is no saving throw of a turn's end. */
+    dealer?: number;
   },
 ): DiceRoll {
   const story = world.getStory(storyId);
@@ -730,6 +732,7 @@ export function rollCheck(
     askId,
     ...(input.against && input.against.length > 0 ? { against: input.against } : {}),
     ...(opts.due ? { due: opts.due } : {}),
+    ...(opts.dealer !== undefined ? { dealer: opts.dealer } : {}),
   };
   const roll: DiceRoll = {
     label: input.label,

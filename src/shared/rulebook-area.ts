@@ -24,10 +24,14 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
   Grease: "the grease",
   Entangle: "the plants",
   Moonbeam: "the beam",
+  "Spirit Guardians": "the spirits",
 };
 
 /** "the webs"; for a spell with no name of its own for it, "the area of" the spell. */
 export const areaOf = (source: string): string => AREA_NAMES[source] ?? `the area of ${source}`;
+
+/** "Web's", "Spirit Guardians'". */
+const whose = (source: string): string => (source.endsWith("s") ? `${source}'` : `${source}'s`);
 
 /** The areas somebody stands in. */
 export const standsIn = (on: readonly Given[], personId: number): Given[] => on.filter((g) => g.what === "within" && g.personId === personId);
@@ -107,8 +111,11 @@ export const reachFeet = (span: string): number => {
  */
 export const walkInFeet = (out: number, reach: number, flat = false): number => Math.max(0, flat ? out - reach : out - 2 * reach);
 
-/** What the saving throw of whoever comes into an area is against, as its line says it. */
-export const entersLabel = (source: string): string => `${source}, as they enter ${areaOf(source)}`;
+/**
+ * What the saving throw of whoever comes into an area is against, as its line says it. `around`: the area moves with
+ * its caster, and they are in it whether they walked into it or it came over them.
+ */
+export const entersLabel = (source: string, around = false): string => `${source}, as they ${around ? "come into" : "enter"} ${areaOf(source)}`;
 
 /** The line of somebody who walks in to strike. */
 export const goesInWords = (who: string, target: string, source: string, feet: number, flat = false): string =>
@@ -122,7 +129,7 @@ export const tooFarIn = (who: string, target: string, source: string, need: numb
 export const notStruck = (who: string): string => `${who} has not struck yet.`;
 
 /** The app's own casting again is refused in a fight: the saving throw is the turn's beginning's. */
-export const noAgain = (source: string, when: "start" | "end" = "start"): string => `The app rolls ${source}'s saving throw itself, as the turn of whoever stands in ${areaOf(source)} ${when === "end" ? "ends" : "begins"}.`;
+export const noAgain = (source: string, when: "start" | "end" = "start"): string => `The app rolls ${whose(source)} saving throw itself, as the turn of whoever stands in ${areaOf(source)} ${when === "end" ? "ends" : "begins"}.`;
 
 /**
  * What the form of a spell says besides, when its saving throw is made at the casting and whoever it was cast around
@@ -180,3 +187,31 @@ export const standsOnly = (source: string, out: number, held: boolean): string =
 /** What the form of a spell that fills an area says the app keeps, before anyone is chosen. */
 export const areaKeeps = (source: string, ability: string, out: number, breaks: boolean, held: boolean): string =>
   `In a fight nobody makes the saving throw at the casting. Whoever it is cast around stands in ${areaOf(source)}${held ? ` while ${source} is held` : ""}, and makes ${ability === "Intelligence" ? "an" : "a"} ${ability} saving throw as each of their turns begins there. On a failed one they are Restrained while they are there${breaks ? ", until an action and a Strength (Athletics) check against the caster's spell save DC breaks them free" : ""}. Getting out takes ${out} feet of movement.`;
+
+// ---- an area around its caster (docs/rulebook.md R113)
+//
+// spells/spell-descriptions/spirit-guardians: "Protective spirits flit around you in a 15-foot Emanation for the
+// duration." "When you cast this spell, you can designate creatures to be unaffected by it. Any other creature's
+// Speed is halved in the Emanation, and whenever the Emanation enters a creature's space and whenever a creature
+// enters the Emanation or ends its turn there, the creature must make a Wisdom saving throw." The spell asks no
+// saving throw as it is cast: the spirits appearing around somebody is none of the three moments it names.
+//
+// With no map, the casting says who the spirits are around, and those stand "within" them, taken to be beside their
+// caster: 15 feet take them out, past the three steps the Emanation covers. Whoever comes at the caster with a blow
+// that reaches 5 feet walks those three steps in. The caster's own line ("emanates") keeps what the spirits ask, so
+// that whoever comes into them later has it too.
+
+/** The feet from the caster's own space to the first step outside a 15-foot Emanation, for the way in to them. */
+export const AROUND_STEP = 5;
+
+/** What the form of such a spell says the app keeps, before anyone is chosen. */
+export const aroundKeeps = (source: string, ability: string, out: number, hurts: { half?: true } | undefined, slows: boolean): string =>
+  `In a fight nobody makes the saving throw at the casting. Whoever it is cast around stands in ${areaOf(source)} while ${source} is held${slows ? ", with their Speed halved" : ""}, and makes ${ability === "Intelligence" ? "an" : "a"} ${ability} saving throw as each of their turns ends there${
+    hurts ? `, for the spell's damage${hurts.half ? " or half of it on a success" : ""}` : ""
+  }. Whoever is not pressed is spared. ${areaOf(source)[0]!.toUpperCase()}${areaOf(source).slice(1)} move with their caster: an enemy who comes at the caster or at somebody in ${areaOf(source)} with a blow by hand, and an enemy the caster walks up to, makes the saving throw at once and stands in ${areaOf(source)} too, once in a turn at most. Getting out takes ${out} feet of movement.`;
+
+/** What a casting in a fight says of those it was cast around, after who stands in it. */
+export const slowsWords = (names: readonly string[]): string => (names.length === 0 ? "" : `${names.length === 1 ? "Their" : "Each one's"} Speed is halved there.`);
+
+/** The line of an area that comes over somebody as its caster walks up to them. */
+export const comesOverWords = (caster: string, target: string, source: string): string => `${caster} closes with ${target}, who is in ${areaOf(source)} now.`;

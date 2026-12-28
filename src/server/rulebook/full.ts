@@ -235,6 +235,7 @@ export function rollCheckNow(
     spell?: true;
     comes?: (success: boolean) => string[];
     hurts?: (success: boolean) => { book?: BookEvent; stood?: Stood; held?: Held; says: string[] } | null;
+    dealer?: number;
   },
 ): DiceRoll {
   const full = getSetting(world).mode === "full";
