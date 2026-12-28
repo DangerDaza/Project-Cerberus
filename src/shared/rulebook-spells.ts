@@ -620,6 +620,17 @@ export function cantripTier(casterLevel: number): number {
 }
 
 /**
+ * How far a spell reaches for a caster of this level, in the book's own way of writing a range. Its own range, but
+ * for a cantrip whose upgrade is its range: spells/spell-descriptions/spare-the-dying, "The range doubles when you
+ * reach levels 5 (30 feet), 11 (60 feet), and 17 (120 feet)."
+ */
+export function rangeAt(entry: Pick<SpellEntry, "level" | "range" | "scaling">, casterLevel: number): string {
+  const feet = /^(\d+) feet$/.exec(entry.range.trim());
+  if (entry.level !== 0 || !feet || !/The range doubles when you reach levels 5/.test(entry.scaling ?? "")) return entry.range;
+  return `${Number(feet[1]) * 2 ** cantripTier(casterLevel)} feet`;
+}
+
+/**
  * The dice of one casting: the spell's own, with what a higher spell slot or
  * a cantrip's level adds, and the caster's spellcasting ability modifier put
  * in where the spell says "plus your spellcasting ability modifier".
@@ -1114,7 +1125,7 @@ export interface SpellView {
   far?: { range: string; area: number };
   /** What the app keeps of it on people while a fight is on, in words. Left out for a spell it keeps nothing of. */
   keeps?: string;
-  /** What the app ends with it on whoever it is cast on, in words: a condition (src/shared/rulebook-restore.ts). */
+  /** What the app ends with it on whoever it is cast on, in words: a condition (src/shared/rulebook-restore.ts), or their dying (src/shared/rulebook-spare.ts). */
   ends?: string;
   /** It is cast at "a creature you can see": the app refuses it at somebody its caster cannot see (src/shared/rulebook-sight.ts). */
   sees?: true;

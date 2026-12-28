@@ -2804,7 +2804,8 @@ stay in its text in the rule book; and one roll for a group of the same
 creature.
 
 A Stable creature's own waking after 1d4 hours
-is left to the player (heal them 1). A Hit Point maximum lowered by a
+is left to the player (heal them 1). Spare the Dying did nothing by
+itself until R139. A Hit Point maximum lowered by a
 draining effect is changed on the sheet by hand.
 
 Full has been played once with a real AI, by its own test of one fight, and
@@ -9718,6 +9719,81 @@ the app's own fighter is. Outside a fight nothing is kept of it.
 Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
+
+## R139. Spare the Dying makes somebody dying Stable
+
+The cantrip was cast and nothing came of it: the app spent the action,
+wrote the line and left whoever lay dying as they were, to be made
+Stable by hand under Hit Points. The owner: "we start with the rules as
+rigid as possible then make them lose not the other way around". Picks
+949 to 953. Full worlds only; no new kind of line, and nothing new is
+kept.
+
+**The book.**
+
+- Spare the Dying: "Choose a creature within range that has 0 Hit
+  Points and isn't dead. The creature becomes Stable."
+- Its Cantrip Upgrade: "The range doubles when you reach levels 5 (30
+  feet), 11 (60 feet), and 17 (120 feet)."
+- Stable: "A creature is Stable if it has 0 Hit Points but isn't
+  required to make Death Saving Throws."
+- Stabilizing a Character: "A Stable creature doesn't make Death
+  Saving Throws even though it has 0 Hit Points, but it still has the
+  Unconscious condition. If the creature takes damage, it stops being
+  Stable and starts making Death Saving Throws again."
+
+**Cast on somebody who is dying, it makes them Stable** (pick 949;
+`src/shared/rulebook-spare.ts`, `castSpell` in
+`src/server/rulebook/cast.ts`). It is what first aid does (R23): the
+same event, with the spell's name in `by`, so a story from before it
+opens as it did. The Death Saving Throws they had made are behind
+them, their turn in a fight holds nothing and rolls none, and damage
+makes them dying again. The narrator's line: "Spare the Dying takes
+hold of Sarah: no longer dying, still unconscious."
+
+**It is not cast at anybody else, and nothing is spent on them** (pick
+950; `spareWhy`). Before the action is taken and before a line is
+written: somebody on their feet or knocked out ("Sarah is not at 0 Hit
+Points, and Spare the Dying is for somebody who is."), somebody Stable
+already, your own character at death's door among them ("Sarah is
+Stable already."), and the dead ("Walter Brask is dead, and Spare the
+Dying is for somebody at 0 Hit Points who is not."). It is for one
+creature, who has to be named. Cast with "Only cast it: roll
+nothing" ticked, it is the player's as before.
+
+**Its range is its caster's level's** (pick 951; `rangeAt` in
+`src/shared/rulebook-spells.ts`): 15 feet, and 30, 60 and 120 feet
+from levels 5, 11 and 17. On a map (R131) the squares hold it to that,
+with a Distant Spell's doubling on top; the form's heading says it,
+and so does what the narrator is told of the spell after it is cast.
+Every other spell has the range it had: the rule reads the upgrade's
+own sentence, and no other cantrip in the book has it.
+
+**The form says what the app does with it** (pick 952; `spareView`):
+in the place where Lesser Restoration says what it ends, on the Cast
+panel and on a fight's screen, and Cast waits until somebody is
+pressed.
+
+**The short line says it too** (pick 953; `afterWords` in
+`src/shared/rulebook-short.ts`): "Sarah: is Stable, no longer dying."
+where it said "is down", for first aid as well.
+
+**The narrator** is taught nothing new.
+
+**For other threads.** The `aid` event may carry `by`, the name of the
+spell that did it. `rangeAt(entry, casterLevel)`; `toldOf` takes the
+caster's level as its third argument. `isSpare`, `spareWhy`,
+`SPARE_KEEPS`. Nothing of `gives` or `lifts` changed.
+
+**Not done.** Off a map nobody's distance is known, so the range is
+held only on one, as every spell's is. The app's own fighters never
+cast it by themselves: they choose among what heals and what harms. A
+Stable creature's waking after 1d4 hours is left to the player, as
+R26 has it.
+
+Tests: `tests/unit/rulebook-spare.test.ts` (25),
+`tests/unit/rulebook-short.test.ts` (the short words),
+`tests/e2e/13-rulebook-spare.spec.ts`.
 
 ## R138. The Dodge action as the book has it
 
