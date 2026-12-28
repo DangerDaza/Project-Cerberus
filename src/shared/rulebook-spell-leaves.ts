@@ -11,7 +11,7 @@
 // that is not here is still cast, rolled and told as before.
 
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
-import { areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnly, steersKeeps } from "./rulebook-area.ts";
+import { areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnly, steersKeeps, walksKeeps } from "./rulebook-area.ts";
 import { hiddenKeeps, hidesKeeps, isObscured } from "./rulebook-sight.ts";
 import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
@@ -147,6 +147,11 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "The first time a creature enters the webs on a turn or starts its turn there, it must succeed on a Dexterity
   // saving throw or have the Restrained condition while in the webs or until it breaks free." Up to an hour: longer
   // than a fight. Out: 10 feet from the middle of "a 20-foot Cube" to its edge, and "The webs are Difficult Terrain".
+  // "The ground in a 20-foot-radius Sphere centered on a point within range sprouts hard spikes and thorns. The area
+  // becomes Difficult Terrain for the duration. When a creature moves into or within the area, it takes 2d4 Piercing
+  // damage for every 5 feet it travels." No saving throw at all. Out: 20 feet from its middle to its edge, and every
+  // foot costs 1 extra: 40 feet of movement, and the damage four times.
+  "Spike Growth": { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 40, walks: { count: 2, sides: 4, kind: "Piercing", per: 5 } }] },
   Web: { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 20, enters: { ability: "dex", leaves: [{ what: "restrained", until: "fight", breaks: true }] } }] },
   Invisibility: { on: "target", leaves: [long("invisible", 60, { shows: true })], most: 1, more: true },
   "Shining Smite": { on: "target", leaves: [minute("lit")], most: 1, named: true },
@@ -231,6 +236,9 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
     // Stinking Cloud: "The cloud is Heavily Obscured."
     return `${beginsKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, held, conditions, fails.some((x) => x.what === "no-action"))}${isObscured(name) ? ` ${hidesKeeps(name)}` : ""}`;
   }
+  // An area that hurts whoever travels in it (Spike Growth).
+  const walks = l.area ? l.leaves.find((leave) => leave.what === "within" && leave.walks) : undefined;
+  if (walks?.walks) return walksKeeps(name, walks.out ?? 0, held, walks.walks);
   // An area that only hides whoever stands in it (Fog Cloud, Darkness).
   const hides = l.area && isObscured(name) ? l.leaves.find((leave) => leave.what === "within" && !leave.enters) : undefined;
   if (hides) return hiddenKeeps(name, hides.out ?? 0, held, hides.outMore ?? 0);

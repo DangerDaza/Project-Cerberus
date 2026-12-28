@@ -1925,7 +1925,11 @@ somebody its caster can see, and Sam Calloway cannot see Walter Brask in
 the fog." Sleet Storm is such an area too, and Difficult Terrain: a
 Dexterity saving throw as each turn begins in it, and for whoever goes
 in after somebody, or they fall Prone and the spell they are
-concentrating on ends. Getting out takes 40 feet of movement. A Reaction that answers a hit is offered the
+concentrating on ends. Getting out takes 40 feet of movement. Spike
+Growth asks no saving throw: whoever travels in it takes 2d4 Piercing
+damage for every 5 feet, four times on the way out and three on the way
+in after somebody, each 5 feet damage of its own, and the app's own
+fighters stay off a way that could bring them down. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

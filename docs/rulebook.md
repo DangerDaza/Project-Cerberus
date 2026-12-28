@@ -9618,6 +9618,97 @@ Tests: `tests/unit/rulebook-sleet-storm.test.ts` (29),
 `tests/unit/rulebook-spell-leaves.test.ts` (the lists),
 `tests/e2e/13-rulebook-sleet.spec.ts`.
 
+## R119. Spike Growth: ground that hurts for every 5 feet somebody travels in it
+
+Spike Growth left nothing in a fight: it was cast, its caster
+concentrated on it, and nobody ever took its damage. The owner: "we
+start with the rules as rigid as possible then make them lose not the
+other way around". Picks 842 to 848. Full worlds only; no new table and
+no new kind of line.
+
+**The book.**
+
+- Spike Growth: "The ground in a 20-foot-radius Sphere centered on a
+  point within range sprouts hard spikes and thorns. The area becomes
+  Difficult Terrain for the duration. When a creature moves into or
+  within the area, it takes 2d4 Piercing damage for every 5 feet it
+  travels."
+- Difficult Terrain: "If a space is Difficult Terrain, every foot of
+  movement in that space costs 1 extra foot."
+- Concentration: "If you take damage, you must succeed on a
+  Constitution saving throw to maintain Concentration."
+- Opportunity Attacks: "You can make an Opportunity Attack when a
+  creature that you can see leaves your reach".
+
+**It is an area** (pick 842; `src/shared/rulebook-spell-leaves.ts`), as
+Web is (R107), with no saving throw at all. Whoever it is cast around
+stands "in the spikes" while the spell is held, which is the whole fight:
+its Duration is up to 10 minutes. Standing there costs nothing. Its
+caster's Concentration ending takes the spikes away.
+
+**Two ways somebody travels in it** (pick 843), since the app keeps no
+map of a fight without one. Getting out: 20 feet from its middle to its
+edge, which is 40 feet of movement, and the damage four times. Going in
+after somebody with a blow by hand: a blow that reaches 5 feet is struck
+from 15 feet inside it, which is 30 feet of movement and the damage
+three times; one that reaches 10 feet, 20 feet of movement and the
+damage twice. Whoever went in stands that far from its edge, and gets
+out by the way they came. A shot walks nowhere and takes nothing.
+Whoever stands in it walks up to nobody inside it: they get out first,
+as out of every area (R107).
+
+**Each 5 feet are damage of their own** (pick 844; `walkHurt` in
+`src/server/rulebook/area.ts`, and `walks`, a new optional field of what
+a spell leaves and of the `within` it leaves). Each is a line of its
+own: "Spike Growth: 2d4 Piercing damage for 5 feet travelled in the
+spikes (2 of 4), 3 + 1 = 4." A Resistance halves each, and a spell they
+hold is tried at each. Whoever is brought down goes no farther: "Sarah
+goes down in the spikes before they get out.", and they lie in it
+still. Brought down on the way in: "Sarah goes down in the spikes, and
+strikes nobody."
+
+**The blow at their back comes first** (pick 845). Whoever leaves
+somebody's reach as they make for the edge is struck at before the
+first of the spikes, and one brought down by that blow takes nothing
+from them.
+
+**The dice are the caster's** (pick 846), and so is what is taken off
+them, as for every area's damage (R105).
+
+**The app's own fighter does not take a way that could bring them
+down** (pick 847; `couldFell`): one whose damage at its most would leave
+them no Hit Points, temporary ones counted. 32 Hit Points or fewer, and
+they stay in the spikes: "Callum Reyes stays in the spikes: the way out
+could bring them down." They strike who is within their reach, or shoot
+from where they stand. 24 or fewer, and they do not go in after
+somebody with a reach of 5 feet: somebody outside it is struck instead,
+or a shot is made, or "Walter Brask does not go into the spikes: the
+way in could bring them down." With more than that they do as in any
+area. The player's side is not held back: the way is theirs to take.
+
+**The screen says what the way costs** (pick 848) before it is taken:
+the form, on the spell, "Getting out takes 40 feet of movement, and 2d4
+Piercing damage 4 times on the way."; the card of whoever stands in it;
+and the button, "Dash out of the spikes (4 × 2d4)".
+
+**For other threads.** `walks` on a spell's `Leaves` and on the `within`
+it leaves: `{ count, sides, kind, per }`. On a map Spike Growth needs
+its line in `SPELL_AREAS`, a Sphere with a radius of 20 feet, and its
+damage belongs to the feet walked there. Nothing of `gives` or `lifts`
+changed shape.
+
+**Not done.** "The transformation of the ground is camouflaged to look
+natural.": everybody is taken to know the spikes for what they are, and
+nobody takes a Search action for them. Travel that is not somebody's
+own way out or way in: a commanded flight, a push, a shove. A move told
+to the narrator through the spikes, which is refused as in every area
+until they are out. The companion somebody leads is not held back as
+the app's own fighter is. Outside a fight nothing is kept of it.
+
+Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
+`tests/unit/rulebook-spell-leaves.test.ts` (the list),
+`tests/e2e/13-rulebook-spikes.spec.ts`.
+
 ## R120. Making a character is pages, one question at a time
 
 The steps of R35 stood under one another on the sheet, most options were

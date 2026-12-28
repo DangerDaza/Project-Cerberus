@@ -253,6 +253,11 @@ export interface Given {
   /** For "within": the area is no Difficult Terrain, and a foot of movement there costs a foot. */
   flat?: true;
   /**
+   * For "within": the damage they take for every `per` feet they travel in it (Spike Growth: "it takes 2d4 Piercing
+   * damage for every 5 feet it travels"). Each throw of the dice is damage of its own.
+   */
+  walks?: { count: number; sides: number; kind: string; per: number };
+  /**
    * For "within": the area is around whoever did it and moves with them (an Emanation). Whoever stands in it is
    * within 15 feet of its caster and of everybody else in it, and walks up to any of them without leaving it.
    */
@@ -765,6 +770,7 @@ export function givenWords(g: Given): string {
           }${g.enters.drops ? " (a failed one ends their Concentration)" : ""}`
         : "",
       g.out !== undefined ? `${g.out} feet of movement to get out` : "",
+      g.walks ? `${g.walks.count}d${g.walks.sides} ${g.walks.kind} damage for every ${g.walks.per} feet they travel there` : "",
     ].filter(Boolean);
     // An area that is Heavily Obscured hides them (src/shared/rulebook-sight.ts).
     return `${what}${g.spell ? ` while ${g.spell} is held` : g.until === "minute" ? " for a minute" : ""}${asks.length > 0 ? `: ${asks.join(", and ")}` : ""}.${isObscured(g.source) ? " Nobody sees them there, and they see nobody." : ""}`;

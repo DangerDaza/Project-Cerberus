@@ -13,7 +13,7 @@ import { QUICK_ATTACK, chainTicks, chainWhy, hasChain, isInvested } from "../../
 import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
-import { areaOf, standsIn } from "../../shared/rulebook-area.ts";
+import { areaOf, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
 import { breakable, freeable } from "../../shared/rulebook-breakfree.ts";
 import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
 import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, noneWords, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
@@ -789,11 +789,13 @@ export function FightScreen({
         {areas.map((g) => {
           const need = g.out ?? 0;
           const runs = feet < need && feetRunning >= need;
-          const costs = g.flat ? "" : ": every foot there costs 1 extra";
+          // Spike Growth: the way out hurts, and the button says how much before it is pressed.
+          const costs = `${g.flat ? "" : ": every foot there costs 1 extra"}${g.walks ? `${g.flat ? ":" : ", and"} ${walkCosts(g.walks, need, g.flat)}` : ""}`;
           const why = pinned ? "They cannot move now" : feet >= need ? `${need} feet of movement${costs}` : runs ? `The Dash action and ${need} feet of movement${costs}` : `${need} feet of movement, and ${feet} are left this turn`;
           return (
             <Button key={`leave/${g.by}/${g.source}`} disabled={held || pinned || (feet < need && !runs)} title={why} onClick={() => getOut(fight.turn, g, runs)} data-grab={runs ? "leave-dash" : "leave"}>
               {runs ? `Dash out of ${areaOf(g.source)}` : `Leave ${areaOf(g.source)}`}
+              {g.walks && ` (${walkShort(g.walks, need, g.flat)})`}
             </Button>
           );
         })}
