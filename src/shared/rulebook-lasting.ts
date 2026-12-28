@@ -173,6 +173,11 @@ export const GIVEN_IDS = [
    * that enemy."). An ally is somebody else on that one's side of the fight; the roll uses it up.
    */
   "distracted",
+  /**
+   * Their Bonus Action takes the Dash action (Expeditious Retreat: "until the spell ends, you can take that action
+   * again as a Bonus Action"). What a turn's feet come to with it is the turn's (src/shared/rulebook-turn.ts).
+   */
+  "sprints",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -674,6 +679,12 @@ export const allied = (sideOf: (id: number) => string | undefined, a: number, b:
 export const lastingHelp = (on: readonly Given[], by: number, target: number, sideOf: (id: number) => string | undefined): Given | undefined =>
   on.find((g) => g.what === "distracted" && g.personId === target && allied(sideOf, by, g.by));
 
+/**
+ * Whether their Bonus Action takes the Dash action now: Expeditious Retreat is on them. "until the spell ends, you can
+ * take that action again as a Bonus Action" (spells/spell-descriptions/expeditious-retreat).
+ */
+export const lastingSprint = (on: readonly Given[], personId: number): boolean => on.some((g) => g.what === "sprints" && g.personId === personId);
+
 /** What of it an attack roll gains or loses, each with why. */
 export function lastingLean(on: readonly Given[], by: number, target: number, targetName: string): { better: string[]; worse: string[] } {
   const better: string[] = [];
@@ -866,6 +877,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   braced: (g) => `${g.who} has Advantage on saving throws to avoid or end the ${conditionName(g.against ?? "")} condition`,
   seared: (g) => `${g.source}'s fire is on ${g.who}`,
   distracted: (g) => `${g.who} is distracted: the next attack roll against them by an ally of whoever did it has Advantage`,
+  sprints: (g) => `${g.who} can take the Dash action as a Bonus Action`,
   honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,
   guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,

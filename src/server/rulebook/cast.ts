@@ -104,7 +104,7 @@ import {
   type MetaSpell,
   type MetaView,
 } from "../../shared/rulebook-metamagic.ts";
-import { spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
+import { dashesSays, spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
 import { ENDS_ANY, cardOff, conditionWord, endedSays, endsKeeps, endsWhich, spellEnds, type Ended } from "../../shared/rulebook-restore.ts";
 import { SPARE_KEEPS, isSpare, spareWhy } from "../../shared/rulebook-spare.ts";
 import { REVIVE_KEEPS, deathAge, isRevivify, reviveWhy, type DeathAge, type DeathLine } from "../../shared/rulebook-revive.ts";
@@ -777,7 +777,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
 
   // What it takes of a turn in a fight. A spell rolled again costs what its own words say it does.
   beginRoll("cast", raw);
-  const paid = charge(world, storyId, caster, ({ left, mine }) => {
+  const charged = charge(world, storyId, caster, ({ left, mine }) => {
     if (how === "ritual" || (how !== "again" && isLong(castTime))) return { problem: `${entry.name} takes ${how === "ritual" ? "ten minutes longer as a Ritual" : castTime} to cast, and a turn is six seconds. End the fight first.` };
     if (reaim) return { costs: [] };
     // Quickened Spell: "change the casting time to a Bonus Action for this casting."
@@ -802,6 +802,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     const problem = missing(left, mine, costs);
     return problem ? { problem } : { costs, ...(left.quick && how !== "again" ? { gives: { quick: false } } : {}) };
   });
+  // spells/spell-descriptions/expeditious-retreat: "You take the Dash action". The casting is the Dash as well: the
+  // turn it is cast in has the action's feet, and it takes nothing more of the turn than the spell does.
+  const dashes = how !== "again" && !reaim && r.plain !== true && spellLeaves(entry.name)?.dashes === true;
+  const paid = dashes && charged.spends ? { spends: { ...charged.spends, dash: true } } : charged;
 
   // Who it is cast at.
   const namedIds = Array.isArray(r.targets) ? r.targets.map(id) : [];
@@ -1835,6 +1839,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     parts.push(eventLine(ownEvent, ownStood));
     if (ownHeld) parts.push(heldLine(ownHeld));
   }
+  if (paid.spends?.dash) parts.push(dashesSays(caster.name));
   parts.push(castHolds(made));
   parts.push(...ended);
   if (came) parts.push(familiarComes({ holder: caster.name, name: came.name, form: came.form, how: came.how }));
