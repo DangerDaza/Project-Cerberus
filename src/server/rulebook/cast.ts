@@ -107,6 +107,7 @@ import {
 import { spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
 import { ENDS_ANY, cardOff, conditionWord, endedSays, endsKeeps, endsWhich, spellEnds, type Ended } from "../../shared/rulebook-restore.ts";
 import { SPARE_KEEPS, isSpare, spareWhy } from "../../shared/rulebook-spare.ts";
+import { REVIVE_KEEPS, deathAge, isRevivify, reviveWhy, type DeathAge, type DeathLine } from "../../shared/rulebook-revive.ts";
 import { mapAim, pressedBy } from "./attack.ts";
 import { boardNow } from "./board.ts";
 import { areaFeet, castWhy, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
@@ -198,8 +199,22 @@ function endsView(entry: SpellEntry): Pick<SpellView, "ends" | "most" | "named" 
   return { ends: endsKeeps(entry.name), most: 1, named: true, ...(rule.ends.length > 1 ? { choice: { what: "condition", options: rule.ends.map(conditionWord), none: ENDS_ANY } } : {}) };
 }
 
-/** Spare the Dying is for one creature, who has to be named and has to be dying (src/shared/rulebook-spare.ts). */
-const spareView = (entry: SpellEntry): Pick<SpellView, "ends" | "most" | "named"> => (isSpare(entry.name) ? { ends: SPARE_KEEPS, most: 1, named: true } : {});
+/**
+ * Spare the Dying is for one creature, who has to be named and has to be dying (src/shared/rulebook-spare.ts);
+ * Revivify for one who has to be named and has died within the last minute (src/shared/rulebook-revive.ts).
+ */
+const spareView = (entry: SpellEntry): Pick<SpellView, "ends" | "most" | "named" | "dead"> =>
+  isSpare(entry.name) ? { ends: SPARE_KEEPS, most: 1, named: true } : isRevivify(entry.name) ? { ends: REVIVE_KEEPS, most: 1, named: true, dead: true } : {};
+
+/** How long ago somebody died, read from every line of the story, or null when they are not dead. */
+export function diedAgo(world: WorldDb, storyId: number, personId: number): DeathAge | null {
+  const lines: (DeathLine | "scene")[] = [];
+  for (const m of world.listMessages(storyId)) {
+    if (m.kind === "scene") lines.push("scene");
+    else if (m.kind === "dice" && m.data) lines.push(JSON.parse(m.data) as DiceRoll);
+  }
+  return deathAge(lines, personId, vitalsNow(world, storyId, personId).hpMax);
+}
 
 /** Find Familiar asks its form with the casting, as Guidance asks its skill: the forms this caster may choose (src/shared/rulebook-familiar.ts). */
 const formsView = (entry: SpellEntry, cls: ClassState | null): Pick<SpellView, "choice"> => (isFamiliarSpell(entry.name) ? { choice: { what: "form", options: familiarForms(cls).map((f) => f.name) } } : {});
@@ -869,6 +884,14 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     const why = spareWhy(targets[0]!.name, standingOf(events, targets[0]!.id, vitalsNow(world, storyId, targets[0]!.id).hpMax).state);
     if (why) throw new UserError(why, 409);
   }
+  // spells/spell-descriptions/revivify: "You touch a creature that has died within the last minute." It is for one
+  // creature, who is dead and died that lately: nothing is spent on anybody else (docs/rulebook.md R140).
+  if (isRevivify(entry.name) && r.plain !== true && how !== "again") {
+    if (targets.length === 0) throw new UserError(`Say who ${entry.name} is cast at.`);
+    if (targets.length > 1) throw new UserError(`${entry.name} is for one creature.`);
+    const why = reviveWhy(targets[0]!.name, diedAgo(world, storyId, targets[0]!.id));
+    if (why) throw new UserError(why, 409);
+  }
   // What the spell leaves on whom it takes hold of, which a fight's lines keep (src/shared/rulebook-spell-leaves.ts),
   // and the number of creatures its own words give it.
   const kept = r.plain === true ? undefined : spellLeaves(entry.name);
@@ -1495,6 +1518,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     } else if (isSpare(entry.name) && r.plain !== true && how !== "again" && before.state === "dying") {
       // spells/spell-descriptions/spare-the-dying: "The creature becomes Stable."
       event = { type: "aid", personId: target.id, who: target.name, by: entry.name };
+    } else if (isRevivify(entry.name) && r.plain !== true && how !== "again" && before.state === "dead") {
+      // spells/spell-descriptions/revivify: "That creature revives with 1 Hit Point."
+      event = { type: "revive", personId: target.id, who: target.name, hp: 1, max };
     }
     if (event) {
       event = onceEndured(endured, before, event);

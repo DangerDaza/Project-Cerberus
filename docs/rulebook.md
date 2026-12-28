@@ -9720,6 +9720,87 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R140. Revivify brings back whoever died within the last minute
+
+The spell was cast and nothing came of it: the spell slot was spent
+and the dead stayed dead until they were brought back by hand under
+Hit Points. On a fight's screen the dead could not be pressed for a
+spell at all, and the Cast panel did not list them. The owner: "we
+start with the rules as rigid as possible then make them lose not the
+other way around". Picks 954 to 959. Full worlds only; no new kind of
+line, and nothing new is kept.
+
+**The book.**
+
+- Revivify: "You touch a creature that has died within the last
+  minute. That creature revives with 1 Hit Point."
+- The Order of Combat: "A round represents about 6 seconds in the game
+  world."
+
+**Cast on somebody who died within the last minute, it brings them
+back with 1 Hit Point** (pick 954; `src/shared/rulebook-revive.ts`,
+`castSpell` in `src/server/rulebook/cast.ts`). It writes the event
+that bringing somebody back by hand writes (R23), inside the spell's
+own line, so Undo and "Take it back" give the spell slot back and
+leave them dead again. In a fight they take their turn when it comes.
+The narrator's line: "Walter Brask is brought back to life."
+
+**The last minute is ten rounds of a fight** (pick 955; `deathAge`).
+When they died is read from the story's lines, and nothing is kept
+for it. A round has gone by each time the turn they died on begins
+again or is passed over; the tenth time, the minute is over: "Walter
+Brask died 10 rounds ago, and Revivify is for a creature that has
+died within the last minute: ten rounds." When whoever had that turn
+is out of the fight, or the fight began after the death, the round's
+number counts, less the one that may not be over, so nobody is
+refused a moment too soon. The rounds of a fight that has ended stay
+counted.
+
+**Outside a fight it is the scene that is on, with no rest since**
+(pick 956). The story has no clock finer than its scenes. Whoever
+died before this scene began, or before a rest, died more than a
+minute ago: "Walter Brask died before this scene began, and Revivify
+is for a creature that has died within the last minute."
+
+**It is not cast at anybody else, and nothing is spent on them** (pick
+957; `reviveWhy`). Somebody alive, on their feet, dying or Stable:
+"Sarah is not dead, and Revivify is for a creature that has died
+within the last minute." It is for one creature, who has to be named.
+On a map (R131) it is a spell of touch: the body has to be within 5
+feet. Cast with "Only cast it: roll nothing" ticked, it is the
+player's as before.
+
+**The screens offer the dead for it** (pick 958; `dead` on a spell's
+view, `src/web/rulebook/FightScreen.tsx`, `src/web/rulebook/Cast.tsx`).
+On a fight's screen a dead fighter's card is pressed for this spell
+and for no other; the Cast panel lists the dead for it, and nobody
+else. Both say what the app does with it before it is cast.
+
+**The short line says it** (pick 959; `afterWords` in
+`src/shared/rulebook-short.ts`): "Sarah: comes back to life, badly
+hurt." where it said "gets up", for bringing somebody back by hand
+as well.
+
+**The narrator** is taught nothing new.
+
+**For other threads.** A spell's view may carry `dead: true`.
+`diedAgo(world, storyId, personId)` in `src/server/rulebook/cast.ts`
+answers how long ago somebody died, or null for the living;
+`deathAge` is its pure half. Nothing of `gives` or `lifts` changed.
+
+**Not done.** "a diamond worth 300+ GP, which the spell consumes": a
+sheet keeps no gold and no gems, so the diamond is not counted, and
+the form says so. "This spell can't revive a creature that has died
+of old age, nor does it restore any missing body parts.": the app
+knows neither. Within a scene and outside a fight no time is counted,
+so somebody who died there a while ago is still within the minute
+until a rest or a new scene. Raise Dead, Reincarnate, Resurrection
+and True Resurrection are cast and do nothing by themselves. The
+app's own fighters never cast it.
+
+Tests: `tests/unit/rulebook-revive.test.ts` (25),
+`tests/e2e/13-rulebook-revive.spec.ts`.
+
 ## R139. Spare the Dying makes somebody dying Stable
 
 The cantrip was cast and nothing came of it: the app spent the action,

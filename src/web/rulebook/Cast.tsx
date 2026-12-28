@@ -147,7 +147,9 @@ export function CastForm({
     );
   }
 
-  const people = (book.standing ?? []).filter((s) => s.standing.state !== "dead");
+  // A spell for the dead is cast at them and at nobody else (Revivify); every other spell at whoever is not dead.
+  const forDead = spell?.dead === true && !plain && !again;
+  const people = (book.standing ?? []).filter((s) => (s.standing.state === "dead") === forDead);
   const freeLeft = spell && spell.how === "slot" ? (spell.free ?? 0) : 0;
   // A subclass of the world's own can have another way to cast it now, which the app takes by itself.
   const way = spell?.way && !again && !(ritual && spell.ritual) ? spell.way : undefined;
