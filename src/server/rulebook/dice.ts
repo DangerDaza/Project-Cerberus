@@ -12,13 +12,17 @@
 // die added to it, or the saving throw made again (src/shared/rulebook-mend.ts).
 
 import { INSPIRATION } from "../../shared/rulebook-classes.ts";
+import { boardOf, shovedBy } from "../../shared/rulebook-board.ts";
 import { againWords, type Rolled, type Tape } from "../../shared/rulebook-inspire.ts";
 import { mendWords, type Mended, type Tested } from "../../shared/rulebook-mend.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { MessageRow, WorldDb } from "../db/worlddb.ts";
 import { bookDice } from "./light.ts";
 import { mendersNow } from "./menders.ts";
+import { linesNow } from "./stance.ts";
 import { usesNow } from "./used.ts";
+import { answersNow } from "./answer.ts";
+import { settleAreas } from "./zones.ts";
 
 let open: { did: Tape["did"]; request: unknown; dice: Rolled[]; tests: Tested[] } | null = null;
 /** How many attack rolls, checks and saving throws the line being made has thrown so far, tape or none. */
@@ -104,14 +108,33 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
     !!made &&
     ([...new Set(made.dice.map((d) => d.who))].some((who) => who !== by?.personId && inspired(world, line.storyId, who)) ||
       [...new Set(made.tests.filter((t) => !t.ok && t.count > 0).map((t) => t.who))].some((who) => mendersNow(world, line.storyId, who).length > 0));
+  // In a fight on a map, whoever the line drives off or draws near stands somewhere else after it (docs/rulebook.md R131).
+  const moves = !line.data.board?.stands && (line.data.away?.length || line.data.attack?.mastery?.name === "Push");
+  const shoved = moves ? shovedBy(boardOf(linesNow(world, line.storyId)), line.data) : [];
   const data: DiceRoll = {
     ...line.data,
+    ...(shoved.length > 0 ? { board: { ...line.data.board, stands: shoved } } : {}),
     ...(by ? { inspired: by } : {}),
     ...(mended ? { mended } : {}),
     ...(made && could ? { tape: { did: made.did, request: made.request, dice: made.dice, ...(made.tests.length > 0 ? { tests: made.tests } : {}) } } : {}),
   };
   const text = [line.text, ...(by ? [againWords(by)] : []), ...(mended ? [mendWords(mended)] : [])].join(" ");
-  return world.addMessage({ storyId: line.storyId, sceneId: line.sceneId, turnId: null, role: "event", kind: "dice", text, data });
+  const row = world.addMessage({ storyId: line.storyId, sceneId: line.sceneId, turnId: null, role: "event", kind: "dice", text, data });
+  // Whoever it drove into a spell's area is in it now (docs/rulebook.md R132). A blow that a Reaction can still answer
+  // waits for that first, since answered it may drive nobody anywhere: the turn settles it as it goes on (fight.ts).
+  if (shoved.length > 0 && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
+  return row;
+}
+
+/** Rolls that are none of the line being made, or made again, at the moment. */
+export function apart<T>(roll: () => T): T {
+  const kept = { open, rolls, mending, again, carried, ifMade, anew };
+  [open, mending, again, carried, ifMade, anew] = [null, null, null, undefined, false, null];
+  try {
+    return roll();
+  } finally {
+    ({ open, rolls, mending, again, carried, ifMade, anew } = kept);
+  }
 }
 
 /** Whether someone has Heroic Inspiration to spend now. */
