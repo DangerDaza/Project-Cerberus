@@ -386,8 +386,8 @@ Everything else is one key away. **Tab** opens the other pages of a story,
 at the one you last used. They are listed in groups: where the story stands
 (who is here, the world now, big changes), what has been kept from it
 (memory, owed and promised, what you have heard), what works behind it (the
-two heads, the last reply, time and cost), and settings, the guide and the
-way out. **Esc** comes back. Typing while nothing is chosen goes to the line. On a phone, or
+two heads, the last reply, time and cost), the world's people and places, and settings,
+the guide and the way out. **Esc** comes back. Typing while nothing is chosen goes to the line. On a phone, or
 in a narrow window, one word at the top right does what Tab does.
 
 A world's pages are grouped the same way: what the world is made of

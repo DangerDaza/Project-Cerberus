@@ -7136,6 +7136,26 @@ shapes written as SVG, and the grain is noise made by a small script. No image
 model made any of it. The button and the words at the foot are set in League
 Gothic (SIL Open Font Licence 1.1), which travels with the app.
 
+## Finding the way
+
+**Fw1. The pages wanted most stay in sight.** 2026-12-28. The owner, on a
+phone, could not find People and took much of the app for disconnected. All of
+it could be reached, but on a narrow screen every page of a world had one small
+word, "All pages", as its only way on, a story had no word for its world's
+people, and every page of a world was headed with the world's name. The owner
+said yes to four changes. On a narrow screen, and on a page that takes the
+whole width, Stories, People, Places and All pages stand above the page. A
+story's "Everything else" lists People and Places. "New character" is on the
+front page, for the world last played, and in the form for a new story. Each
+page is headed with its own name, with the world's over it.
+
+**Fw2. Picks.** 2026-12-28. A world's Stories page keeps the world's name as
+its heading: it is the world's front, and what the world is stands under it.
+Come to a world's page from one of its stories, "Back to the story" is in
+sight. "New character" opens the form with "A character you can play" already
+chosen; "Add a person" is as it was. A heading that only said the page's name
+a second time was taken out.
+
 ## Story intros, and books for a story
 
 **In1. Intros and books are set as a story is begun.** 2026-12-28. The owner:

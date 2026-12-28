@@ -134,7 +134,7 @@ test.describe("the first launch", () => {
     await expect(page.getByText("No plots that this page can show.")).toBeVisible();
     await expect(page.getByText("This world keeps 4 plots sealed.")).toBeVisible();
     await page.getByRole("link", { name: "Knives and chance" }).click();
-    await expect(page.getByRole("heading", { name: "Knives" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Knives", exact: true })).toBeVisible();
     // Knives are never sealed. One that would give a secret away is worded so that it does not.
     await expect(page.getByText("Is eleven months from her pension, and cannot afford one mark against her name before then.")).toBeVisible();
     await expect(page.getByText("the very fund the Line has been topping up", { exact: false })).toHaveCount(0);

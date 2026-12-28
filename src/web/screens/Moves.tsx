@@ -87,7 +87,6 @@ export function Happened({ world }: { world: WorldDetail }) {
   return (
     <section className="section" data-moves="happened">
       <div className="section-head">
-        <h3>What has happened</h3>
         <Button onClick={() => setEditing("new")}>
           Add something by hand
         </Button>
@@ -249,7 +248,6 @@ export function Plots({ world }: { world: WorldDetail }) {
   return (
     <section className="section" data-moves="plots">
       <div className="section-head">
-        <h3>Plots</h3>
         <Button onClick={() => setEditing("new")}>
           Add a plot
         </Button>

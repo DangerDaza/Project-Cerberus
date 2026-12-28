@@ -196,15 +196,16 @@ test("the words under the line come in three groups, and the first keeps a row t
   expect(Math.abs(third.y - second.y)).toBeLessThan(2);
 });
 
-test("a story's other pages are listed in four groups, and the page of big changes is called that", async ({ page, request }) => {
+test("a story's other pages are listed in groups, and the page of big changes is called that", async ({ page, request }) => {
   await openStory(page, request);
   await openElse(page, "Who is here");
   const groups = elseList(page).locator(".frame-words");
-  await expect(groups).toHaveCount(4);
+  await expect(groups).toHaveCount(5);
   await expect(groups.nth(0).getByRole("link")).toHaveText(["Who is here", "The world now", "Big changes"]);
   await expect(groups.nth(1).getByRole("link")).toHaveText([/^Memory/, /^Owed and promised/, "What you have heard", "Find in the story"]);
   await expect(groups.nth(2).getByRole("link")).toHaveText(["The two heads", "The last reply", "Time and cost"]);
-  await expect(groups.nth(3).getByRole("link")).toHaveText(["Settings", "Guide", "Leave the story"]);
+  await expect(groups.nth(3).getByRole("link")).toHaveText([/^People/, "Places"]);
+  await expect(groups.nth(4).getByRole("link")).toHaveText(["Settings", "Guide", "Leave the story"]);
   // Nothing is called "The world" beside "The world now" any more.
   await expect(elseList(page).getByRole("link", { name: "The world", exact: true })).toHaveCount(0);
 
@@ -220,7 +221,7 @@ test("a world's pages are listed in groups: what it is made of, what is moving, 
   await expect(list.locator(".frame-words").nth(0).getByRole("link")).toHaveText(["Stories", "People", "Places", "The web", "Who has what", "Revenge", "Lorebooks", "Material to start from"]);
   await expect(list.locator(".frame-words").nth(1).getByRole("link")).toHaveText(["What has happened", "Plots", "What people are saying", "Memory"]);
   await expect(list.locator(".frame-words").nth(2).getByRole("link")).toHaveText(["Knives and chance", "Rule book", "About this world"]);
-  await expect(list.locator(".frame-words").nth(3).getByRole("link")).toHaveText(["Save a backup", "All worlds", "Guide", "Settings"]);
+  await expect(list.locator(".frame-words").nth(3).getByRole("link")).toHaveText(["Back to the story", "Save a backup", "All worlds", "Guide", "Settings"]);
 });
 
 test("the list of pages beside a page starts level with the page's heading, and stays in sight as the page scrolls", async ({ page, request }) => {

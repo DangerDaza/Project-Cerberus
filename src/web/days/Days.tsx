@@ -111,9 +111,6 @@ export function Days({ world }: { world: WorldDetail }) {
 
   return (
     <section className="section" data-days-page>
-      <div className="section-head">
-        <h3>Their days</h3>
-      </div>
       <p className="muted">
         Where each person usually is, and what they are at. In a story the narrator is told who would be where at its hour, who has somewhere else to be, and when a place is empty. It is habit, not
         fact: what a story shows always wins. When somebody moves, changes their work or falls out of their ways, change it here.

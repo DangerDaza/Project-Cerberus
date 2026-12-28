@@ -482,7 +482,6 @@ export function Web({ world }: { world: WorldDetail }) {
   return (
     <section className="section" data-page="web">
       <div className="section-head">
-        <h3>The web</h3>
         <Button onClick={() => setAdding(true)}>Add a link</Button>
         <Button onClick={() => void work()} disabled={working}>
           {working ? "Working it out" : web.workedOut ? "Work it out again" : "Work it out"}
@@ -645,9 +644,6 @@ export function Belongings({ world }: { world: WorldDetail }) {
 
   return (
     <section className="section" data-page="things">
-      <div className="section-head">
-        <h3>Who has what</h3>
-      </div>
       <p className="muted">Everything people are known to wield, wear, carry and own, in every story of this world. Ask for a mace, and everyone who has one is listed.</p>
       {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
       <Field label="Who has a...">
@@ -740,9 +736,6 @@ export function Revenge({ world }: { world: WorldDetail }) {
   };
   return (
     <section className="section" data-page="revenge">
-      <div className="section-head">
-        <h3>Revenge</h3>
-      </div>
       <p className="muted">
         Whoever a story has shown die, and who would want an answer for it. Word has to reach them first: from someone who was there, from open talk, or from one person to the next along the web. The
         narrator is told of those who have heard.

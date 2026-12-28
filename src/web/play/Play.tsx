@@ -48,6 +48,7 @@ import { Now } from "../screens/Now.tsx";
 import { Time } from "../screens/Time.tsx";
 import { WordOfYou } from "../screens/WordOfYou.tsx";
 import { Hour } from "../days/Hour.tsx";
+import { noteStory } from "./left.ts";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
 import { useDraft } from "./useDraft.ts";
 import { usePlay } from "./usePlay.ts";
@@ -105,6 +106,9 @@ export function Play({
   /** Whether the list of tellings that were left is open over the story. */
   const [telling, setTelling] = useState(false);
   const atStory = section === null;
+
+  // The world's own pages offer the way back here.
+  useEffect(() => noteStory(worldId, storyId), [worldId, storyId]);
 
   // Stay at the newest words unless the player has scrolled up to read.
   const scroller = useRef<HTMLDivElement>(null);
@@ -861,8 +865,8 @@ export function Play({
       : `${quests.open} open${quests.asking.length > 0 ? ", one is waiting for your answer" : ""}`;
   const changeNote = state.changes > 0 ? `${plural(state.changes, "big change is", "big changes are")} waiting for your answer` : undefined;
   const word = (s: StorySection, text: string, note?: string): IndexWord => ({ to: at(s), word: text, current: section === s, note });
-  // In four groups: where the story stands, what has been kept from it, what
-  // works behind it, and the ways out.
+  // In groups: where the story stands, what has been kept from it, what works
+  // behind it, the world it is set in, and the ways out.
   const words: IndexWord[][] = [
     [
       word("who", "Who is here"),
@@ -880,6 +884,11 @@ export function Play({
       word("find", "Find in the story"),
     ],
     [word("heads", "The two heads"), word("reply", "The last reply"), word("time", "Time and cost")],
+    // The world's own pages. They leave the story, which is kept, and lead back to it.
+    [
+      { to: href.world(worldId, "people"), word: "People", note: "everyone in this world" },
+      { to: href.world(worldId, "places"), word: "Places" },
+    ],
     [
       word("settings", "Settings"),
       { to: href.guide(), word: "Guide" },
