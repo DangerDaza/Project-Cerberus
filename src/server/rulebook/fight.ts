@@ -11,11 +11,11 @@ import { attackCost, attacksWith, noneWhy, oneWhy } from "../../shared/rulebook-
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
 import { lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { answersNow } from "./answer.ts";
-import { reachInside, walksOut, waysIn } from "./area.ts";
+import { couldFell, reachInside, walksOut, waysIn } from "./area.ts";
 import { commandNow, obey } from "./command.ts";
 import { turnBegins } from "./breakfree.ts";
 import { grab } from "./grapple.ts";
-import { areaOf, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
+import { areaOf, reachFeet, standsIn, staysOff, walkInFeet } from "../../shared/rulebook-area.ts";
 import { breakable } from "../../shared/rulebook-breakfree.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { charmersNow, sparesWords } from "./charmed.ts";
@@ -403,10 +403,21 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // On a map, somebody none of theirs gets at but by going into an area for it.
   const guarded = (id: number): boolean => (onMap ? gets(id) && !attacksOf(sheetIn(world, storyId, me.personId)).some((a) => spotFor(world, storyId, me.personId, id, { attack: a }, viewNow())?.into.length === 0) : byHand !== undefined && waysIn(world, storyId, me.personId, id, reachFeet(byHand.span)).length > 0);
   const open = state.fighters.some((f) => f.side !== me.side && free(f.personId) && (!close || near.has(f.personId)) && (!onMap || gets(f.personId)) && !guarded(f.personId));
-  const picked = (id: number): boolean => free(id) && (!close || near.has(id)) && (!open || !guarded(id));
+  // spells/spell-descriptions/spike-growth: "it takes 2d4 Piercing damage for every 5 feet it travels". A way in
+  // that could bring them down is not taken (docs/rulebook.md R119): somebody else is struck, and with nobody else
+  // only what reaches from where they stand is tried. On a map the squares say what a way goes through (board.ts).
+  const fells = (id: number): Given | undefined => {
+    if (!byHand || onMap) return undefined;
+    const reach = reachFeet(byHand.span);
+    return waysIn(world, storyId, me.personId, id, reach).find((g) => couldFell(world, storyId, me.personId, g, walkInFeet(g.out ?? 0, reach, g.flat)));
+  };
+  const others = state.fighters.filter((f) => f.side !== me.side && free(f.personId) && (!close || near.has(f.personId)));
+  const safe = others.some((f) => !fells(f.personId));
+  const barred = !stuck && others.length > 0 && !safe ? fells(others[0]!.personId) : undefined;
+  const picked = (id: number): boolean => free(id) && (!close || near.has(id)) && (!open || !guarded(id)) && (!safe || !fells(id));
   // Whoever they can get at now comes before whoever they would have to run to.
   const foe = (id: number): boolean => picked(id) && (!onMap || gets(id) || !state.fighters.some((f) => f.side !== me.side && picked(f.personId) && gets(f.personId)));
-  const reaches = (a: Attack, at: number): boolean => (onMap ? spot(at, a) : !far || a.reach === "ranged");
+  const reaches = (a: Attack, at: number): boolean => (onMap ? spot(at, a) : (!far && !barred) || a.reach === "ranged");
   const spares = (): string => {
     const one = state.fighters.find((f) => f.side !== me.side && up(f.personId) && dear.includes(f.personId));
     return one ? sparesWords(me.name, one.name) : "";
@@ -518,6 +529,9 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
       // On a map they run for whoever they are after, and strike when they get there.
       if (onMap && !area) return hurries(id, target.personId, true) ? "" : `${me!.name} cannot get to anybody this turn.`;
       if (area && walksOut(world, storyId, state, me!, true)) return "";
+      // The spikes keep them where they are, or out (docs/rulebook.md R119).
+      if (area && vitalsNow(world, storyId, id).speed > 0 && couldFell(world, storyId, id, area, area.out ?? 0)) return staysOff(me!.name, area.source, "out");
+      if (barred) return staysOff(me!.name, barred.source, "in");
       return area && vitalsNow(world, storyId, id).speed > 0 ? `${me!.name} does not get out of ${areaOf(area.source)} this turn, and nobody is within their reach.` : `${me!.name} cannot move, and nobody is within their reach.`;
     }
     return strike(target, false, planned);

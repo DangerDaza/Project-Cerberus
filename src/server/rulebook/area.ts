@@ -6,7 +6,7 @@
 // (src/shared/rulebook-tell.ts), which takes that off them again.
 
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { AROUND_STEP, areaOf, beginsCame, beginsLabel, caught, comesOverWords, dropsCame, endsLabel, entersLabel, goesInWords, heldIn, hurtsWhy, leavesWords, noHarm, notIn, notStruck, standsIn, tooFar, tooFarIn, turnCame, walkInFeet } from "../../shared/rulebook-area.ts";
+import { AROUND_STEP, areaOf, beginsCame, beginsLabel, caught, comesOverWords, dropsCame, endsLabel, entersLabel, fellIn, fellOut, goesInWords, heldIn, hurtsWhy, leavesWords, noHarm, notIn, notStruck, standsIn, tooFar, tooFarIn, turnCame, walkInFeet, walkTimes, walkWorst, walksWhy } from "../../shared/rulebook-area.ts";
 import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
 import { canAct, damageTypeFrom, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
 import { holding } from "../../shared/rulebook-grapple.ts";
@@ -23,7 +23,7 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { dieOf } from "./dice.ts";
 import { fightNow, markTell } from "./fight.ts";
-import { hurtNow, requireFull, rollCheckNow, sceneIds, standingIn, standingView } from "./full.ts";
+import { changeHitPoints, hurtNow, requireFull, rollCheckNow, sceneIds, standingIn, standingView } from "./full.ts";
 import { castingNow } from "./hold.ts";
 import { countedConditions } from "./light.ts";
 import { heldOff } from "./proof.ts";
@@ -299,6 +299,15 @@ export function walkIn(world: WorldDb, storyId: number, me: { id: number; name: 
     const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...(paid.spends ? { spends: paid.spends } : {}), gives: [mine, ...slowed(g, me, speed)] };
     const id = world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: roll }).id;
     first ??= id;
+    // spells/spell-descriptions/spike-growth: "When a creature moves into or within the area, it takes 2d4 Piercing
+    // damage for every 5 feet it travels." Whoever the way in brings down lies in it, and strikes nobody.
+    if (g.walks && !walkHurt(world, storyId, mine, need).up) {
+      const fell: FightTell = { who: "", you: "", says: fellIn(me.name, g.source) };
+      const stopped: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell: fell };
+      world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(fell), data: stopped });
+      markTell(world, storyId, first, lines());
+      return { first, stopped };
+    }
     // spells/spell-descriptions/stinking-cloud: "Each creature that starts its turn in the Sphere". Coming into it
     // asks nothing of them.
     if (g.enters?.begins || savedThisTurn(world, storyId, me.id, g.source)) continue;
@@ -351,6 +360,52 @@ export function comesOver(world: WorldDb, storyId: number, me: { id: number; nam
   return first === undefined ? null : { first };
 }
 
+// ---- an area that hurts whoever travels in it (docs/rulebook.md R119)
+
+/**
+ * The damage of a way through such an area, of `feet` of movement. spells/spell-descriptions/spike-growth: "When a
+ * creature moves into or within the area, it takes 2d4 Piercing damage for every 5 feet it travels." Each 5 feet are
+ * damage of their own, in a line of their own: a spell they hold is kept or lost at each, and whoever is brought
+ * down goes no farther. The dice are the caster's, and so is what is taken off them (docs/rulebook.md R105).
+ *
+ * `up`: they are on their feet at the end of the way.
+ */
+function walkHurt(world: WorldDb, storyId: number, g: Given, feet: number): { up: boolean } {
+  const walks = g.walks;
+  const scene = world.currentScene(storyId);
+  if (!walks || !scene) return { up: true };
+  const times = walkTimes(walks, feet, g.flat);
+  for (let n = 1; n <= times; n++) {
+    const dice = Array.from({ length: walks.count }, () => dieOf(g.by, walks.sides));
+    const feeble = lastingFeeble(lastingNow(world, storyId), g.by);
+    const off = feeble ? dieOf(g.by, ENFEEBLED_DIE) : 0;
+    const amount = Math.max(0, dice.reduce((a, b) => a + b, 0) - off);
+    const why = [walksWhy(g.source, dice, walks, n, times), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
+    try {
+      if (amount > 0) changeHitPoints(world, storyId, { personId: g.personId, action: "damage", amount, kind: walks.kind }, { writing: false, why, from: g.source });
+      else {
+        const tell: FightTell = { who: "", you: "", says: `${why.join(" ")} ${noHarm(g.who)}` };
+        world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell } });
+      }
+    } catch (err) {
+      // Whoever is dead already takes nothing more.
+      if (!(err instanceof UserError)) throw err;
+    }
+    if (standingIn(world, storyId, g.personId).standing.state !== "up") return { up: false };
+  }
+  return { up: true };
+}
+
+/**
+ * Whether a way of `feet` of movement through an area could bring somebody down: its damage at its most would leave
+ * them no Hit Points. The app's own fighters do not take such a way (fight.ts); the player's side is not held back.
+ */
+export function couldFell(world: WorldDb, storyId: number, personId: number, g: Given, feet: number): boolean {
+  if (!g.walks) return false;
+  const s = standingIn(world, storyId, personId).standing;
+  return walkWorst(g.walks, feet, g.flat) >= s.hp + s.temp;
+}
+
 // ---- getting out
 
 /**
@@ -392,6 +447,8 @@ export function walksOut(world: WorldDb, storyId: number, state: FightState, me:
   let out = false;
   for (const g of standsIn(lastingNow(world, storyId), me.personId)) {
     if (g.out === undefined) continue;
+    // A way that could bring them down is not taken (docs/rulebook.md R119).
+    if (couldFell(world, storyId, me.personId, g, g.out)) continue;
     const standing = standingView(world, storyId);
     const near = stanceNow(world, storyId).near.get(me.personId) ?? new Set<number>();
     // In an area around its caster, the caster and whoever else is in it are within a few steps: with one of them to
@@ -469,14 +526,17 @@ function walkOut(world: WorldDb, storyId: number, fight: FightState, me: Fighter
   };
   const moved = { personId: me.personId, left: beside, near: [] };
   const says = leavesWords(me.name, g.source, need, ran, g.flat);
-  if (open.length === 0) return { roll: write({ who: "", you: "", says, moved, out }, { ...(spends ? { spends } : {}), lifts }).roll };
+  if (open.length === 0 && !g.walks) return { roll: write({ who: "", you: "", says, moved, out }, { ...(spends ? { spends } : {}), lifts }).roll };
 
   // The blow comes "right before the creature leaves your reach": the feet are spent, and they are out only if they
   // are still on their feet after it.
   const first = write({ who: "", you: "", says: `${me.name} makes for the edge of ${areaOf(g.source)}.`, out }, spends ? { spends } : {});
   let stopped = false;
   for (const id of open) if (!stopped) stopped = opening(world, storyId, id, me.personId, me.name);
-  const last = stopped ? write({ who: "", you: "", says: `${me.name} is brought down before they get out.` }) : write({ who: "", you: "", says, moved }, { lifts });
+  // spells/spell-descriptions/spike-growth: "it takes 2d4 Piercing damage for every 5 feet it travels". The way out
+  // is travelled after the blows at their back, and whoever it brings down is in the area still.
+  const fell = !stopped && g.walks !== undefined && !walkHurt(world, storyId, g, need).up;
+  const last = stopped ? write({ who: "", you: "", says: `${me.name} is brought down before they get out.` }) : fell ? write({ who: "", you: "", says: fellOut(me.name, g.source) }) : write({ who: "", you: "", says, moved }, { lifts });
   markTell(world, storyId, first.id, world.listMessages(storyId).filter((m) => m.id >= first.id).length);
   return { roll: last.roll };
 }

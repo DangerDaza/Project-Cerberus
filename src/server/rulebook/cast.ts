@@ -19,7 +19,7 @@ import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { ABILITY_NAME, abilityModifier, bookCondition, incapacitated, largeOrSmaller, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
-import { AROUND_STEP, noAgain, slowsWords, standsPlain, standsWords, steerLater, steerNowhere, steersWords } from "../../shared/rulebook-area.ts";
+import { AROUND_STEP, noAgain, slowsWords, standsPlain, standsWalks, standsWords, steerLater, steerNowhere, steersWords } from "../../shared/rulebook-area.ts";
 import {
   SLOW_FAILS,
   castCost,
@@ -635,6 +635,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   const stays = r.plain !== true && spellLeaves(entry.name)?.area === true && turnDone(linesNow(world, storyId), caster.id) !== null;
   // What it asks of whoever stays in it: as their turn begins there (Web), or as it ends (Spirit Guardians).
   const staysAsks = stays ? spellLeaves(entry.name)?.leaves.find((l) => l.what === "within" && l.enters) : undefined;
+  // One that hurts whoever travels in it (Spike Growth; docs/rulebook.md R119).
+  const staysWalks = stays ? spellLeaves(entry.name)?.leaves.find((l) => l.what === "within" && l.walks) : undefined;
   if (stays && how === "again") throw new UserError(noAgain(entry.name, staysAsks?.enters?.when === "end" ? "end" : "start"), 409);
   // Grease: its saving throw is made at the casting, and again by whoever ends a turn in it, which the app rolls then.
   const standsIn = r.plain !== true && turnDone(linesNow(world, storyId), caster.id) !== null ? spellLeaves(entry.name)?.stands?.find((s) => s.what === "within" && s.enters) : undefined;
@@ -1538,6 +1540,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     // Darkness), and one that does both says both (Stinking Cloud).
     if (staysAsks) ownWhy.push(standsWords(there, entry.name, ABILITY_NAME[staysAsks.enters?.ability as Ability] ?? "", staysAsks.enters?.when === "end" ? "end" : "start"));
     else if (isObscured(entry.name)) ownWhy.push(hiddenWords(there, entry.name));
+    else if (staysWalks?.walks) ownWhy.push(standsWalks(there, entry.name, staysWalks.walks));
     else ownWhy.push(standsPlain(there, entry.name));
     if (staysAsks && isObscured(entry.name) && there.length > 0) ownWhy.push(hidesWords(entry.name));
     // "Any other creature's Speed is halved in the Emanation".

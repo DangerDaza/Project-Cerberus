@@ -165,6 +165,9 @@ describe("an area that stays", () => {
     walk({ x: 9, y: 8 });
     expect(walkOf(t.world, storyId, sam)!.feet).toBe(0);
     expect(texts().at(-1)).toMatch(/15 feet \(30 feet of movement\)/);
+    // The squares keep who stands in the spikes, with what travelling there costs (R119).
+    expect(inside("Spike Growth")).toEqual([sam]);
+    expect(lastingNow(t.world, storyId).find((g) => g.what === "within" && g.personId === sam)?.walks).toEqual({ count: 2, sides: 4, kind: "Piercing", per: 5 });
   });
   it("shows a fog as easy ground, and nobody sees whoever walks into its squares (R116)", async () => {
     await ready({ sam: { x: 9, y: 11 }, walter: { x: 1, y: 1 }, sally: { x: 1, y: 15 } });

@@ -51,6 +51,12 @@ export interface Leaves {
   /** For "within": the area is around its caster and moves with them (Spirit Guardians' Emanation). */
   around?: true;
   /**
+   * For "within": the damage the area deals to whoever travels in it, for every `per` feet of the way
+   * (src/shared/rulebook-area.ts). Spike Growth: "When a creature moves into or within the area, it takes 2d4
+   * Piercing damage for every 5 feet it travels."
+   */
+  walks?: { count: number; sides: number; kind: string; per: number };
+  /**
    * It is not the spell's to end: left by a spell that is held, it stays when that spell ends, and lasts by its own
    * rule. Sleet Storm: "it must succeed on a Dexterity saving throw or have the Prone condition", which is theirs
    * until they get up, whatever becomes of the storm.
@@ -117,6 +123,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.out !== undefined ? { out: l.out + (l.outMore ?? 0) * (spell?.above ?? 0) } : {}),
     ...(l.flat ? { flat: true as const } : {}),
     ...(l.around ? { around: true as const } : {}),
+    ...(l.walks ? { walks: { ...l.walks } } : {}),
     ...(spell ? { cast: true as const, ...(spell.held && !l.loose ? { spell: source } : {}) } : {}),
     ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),
     // What follows a spell's end is the spell's still, and is held by nobody: it lasts by its own rule.
