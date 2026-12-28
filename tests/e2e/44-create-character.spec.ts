@@ -3,6 +3,8 @@ import { mkdirSync } from "node:fs";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import { subclassFile, type OwnSubclass } from "../../src/shared/rulebook-subclass.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
+import { backgroundFile } from "../../src/shared/rulebook-background.ts";
+import { lamplighter } from "../helpers/background.ts";
 import { inkWitness } from "../helpers/subclass.ts";
 import { json, makeFrom, makerPage, openSheet, openStory } from "./helpers.ts";
 
@@ -259,4 +261,25 @@ test("a phone's Back goes to the page before, and what was chosen outlives the s
   await again.locator("[data-maker-anew]").click();
   await expect(again.locator('[data-maker-step="race"]')).toBeVisible();
   await expect(again.getByRole("radio", { checked: true })).toHaveCount(0);
+});
+
+test("the world's own backgrounds stand beside the book's four, told as fully, and their feat has a page", async ({ page, request }) => {
+  const { worldId } = await openStory(page, request);
+  await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
+  await json(await request.post(`/api/worlds/${worldId}/rulebook/backgrounds`, { data: { files: [{ name: "a.json", text: backgroundFile(lamplighter) }] } }));
+  await page.reload();
+  const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  const maker = await makeFrom(sheet, { cls: "Fighter", level: "1", background: "Lamplighter", species: "Orc" });
+  const step = await makerPage(maker, "background");
+  await expect(step.getByRole("radio")).toHaveCount(5);
+  await expect(step.locator("[data-create-own-backgrounds]")).toHaveText("Of this world");
+  // What it is and what its feat gives are told before it is chosen, as they are for the book's.
+  for (const words of ["They lit the quay every dusk.", "Strength, Constitution, Charisma", "Steady Flame", "Two instruments, and a song that gives heart."]) await expect(step).toContainText(words);
+  await makerPage(maker, "check");
+  await expect(maker.locator("[data-maker-open]")).toContainText("Steady Flame, from being a Lamplighter");
+  const feat = await makerPage(maker, "feats");
+  await feat.locator('[data-pick-option="lute"] input').check();
+  await feat.locator('[data-pick-option="drum"] input').check();
+  await makerPage(maker, "check");
+  await expect(maker.locator("[data-maker-open]")).not.toContainText("Steady Flame");
 });

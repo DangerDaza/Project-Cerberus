@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { bornAnswer, bornOpen } from "../../shared/rulebook-born.ts";
-import { FEATS_FROM, featFrom, featsWith, takenBeside } from "../../shared/rulebook-feats.ts";
+import { featFrom, featTitle, featsAsking, featsWith, takenBeside } from "../../shared/rulebook-feats.ts";
 import { speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
 import { bornLines, changeDraft, madeOf, neededFirst, pageOfLine, pagesOf, planOf, trainedBeside, type Draft, type OpenChoice, type PageId } from "../../shared/rulebook-creation.ts";
 import type { MakerBook, MakerChoices } from "../../shared/rulebook-maker.ts";
@@ -117,13 +117,11 @@ function Pages({ classes, backgrounds, species, ownSpecies, subclasses, full, re
   const has = made ? [...made.sheet.skills, ...made.sheet.tools] : [];
   const bornProps = { kin, background: background?.id ?? null, has, born: draft.born, ...(plainCharacter ? { taken: takenBeside(plainCharacter, kin, "species") } : {}) };
   const bornAsked = bornQuestions(bornProps, book.spells);
-  const featAsked = (full && plainCharacter ? FEATS_FROM : [])
-    .filter((from) => featFrom(plainCharacter!, from))
-    .map((from) => {
-      const props = { kin, background: background?.id ?? null, has, born: featFrom(plainCharacter!, from), feat: { from, character: plainCharacter! } };
-      const title = from === "lessons" ? "Lessons of the First Ones" : `Magic Initiate, from being ${aOr(background?.name ?? "initiate")}`;
-      return { from, props, title, left: bornOpen(bornQuestions(props, book.spells), props.born) };
-    });
+  const featAsked = (plainCharacter ? featsAsking(plainCharacter, full) : []).map((from) => {
+    const props = { kin, background: background?.id ?? null, has, born: featFrom(plainCharacter!, from), feat: { from, character: plainCharacter! } };
+    const title = featTitle(plainCharacter!, from, background?.name);
+    return { from, props, title, left: bornOpen(bornQuestions(props, book.spells), props.born) };
+  });
   const character = plainCharacter && { ...plainCharacter, ...draft.path };
   const sheet = made && character ? { ...made.sheet, character } : null;
   /** With what their species and feats add as they are played, which is never saved. */

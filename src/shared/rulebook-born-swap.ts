@@ -31,7 +31,7 @@ const FOR_GOOD: readonly { id: keyof Born; name: string }[] = [
 const INITIATE = ["spells", "spell"] as const;
 
 type Of = Pick<Character, "species" | "level" | "born" | "bornAt">;
-type OfFeats = Pick<Character, "background" | "level" | "choices" | "feats">;
+type OfFeats = Pick<Character, "background" | "level" | "choices" | "feats" | "ground">;
 
 const holds = (list: readonly string[], name: string): boolean => list.some((x) => x.toLowerCase() === name.toLowerCase());
 const gone = (saved: readonly string[], next: readonly string[]): string[] => saved.filter((x) => !holds(next, x));

@@ -7,7 +7,7 @@
 // feature itself, because a rest, an attack and a casting each need to know
 // how things stand.
 
-import { ENDURE, GIANT, INSPIRATION, RESIST, backWords, classStateOf, leftOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
+import { ENDURE, GIANT, GIVEN_INSPIRATION, INSPIRATION, RESIST, backWords, classStateOf, leftOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
 import { PAGE } from "../../shared/rulebook-page.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
@@ -66,6 +66,8 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
     // The same of a condition a line of the fight left on someone that keeps them from acting.
     for (const g of d.gives ?? []) if (INCAPACITATING.has(g.what)) events.push({ type: "out", personId: g.personId, unconscious: g.what === "unconscious" });
     if (d.rest) for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind });
+    // What somebody who rested with them gave them as it ended: Heroic Inspiration, there to be used once.
+    for (const r of d.rest?.results ?? []) if (r.heart) events.push({ type: "use", personId: r.personId, spent: [{ id: INSPIRATION, by: -1 }] });
     // "A Short Rest is a 1-hour period of downtime" (rules-glossary/rules-definitions/short-rest): each one is an hour
     // of what lasts by the hour, whatever the story's clock says.
     if (d.rest?.kind === "short") {
@@ -110,7 +112,10 @@ export function keptDice(world: WorldDb, storyId: number, personId: number): Rec
 export function usesNow(world: WorldDb, storyId: number, personId: number, events = useEvents(world, storyId)): { state: UseState; resources: Resource[]; cls: ClassState } | null {
   const cls = classStateOf(sheetOf(world, personId));
   if (!cls) return null;
-  const resources = resourcesOf(cls);
+  const own = resourcesOf(cls);
+  // Whoever is no Human counts Heroic Inspiration once somebody has given it to them.
+  const given = !own.some((r) => r.id === INSPIRATION) && events.some((e) => e.type === "use" && e.personId === personId && e.spent.some((x) => x.id === INSPIRATION && x.by < 0));
+  const resources = given ? [...own, GIVEN_INSPIRATION] : own;
   return { state: usesOf(events, personId, resources, ownStates(cls)), resources, cls };
 }
 

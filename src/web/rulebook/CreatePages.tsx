@@ -3,7 +3,7 @@
 // and a press away the whole of what the rule book prints. Reading is apart
 // from choosing: nothing opens, closes or moves because something was chosen.
 
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import type { Ability, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry } from "../../shared/rulebook.ts";
 import { attackWords } from "../../shared/rulebook-attack.ts";
 import { ORIGIN_FEATS } from "../../shared/rulebook-born.ts";
@@ -249,35 +249,39 @@ export function BackgroundPage({ backgrounds, chosen, cls, full, change }: { bac
         {cls && ` ${aOr(cls.name).replace(/^a/, "A")} relies on ${cls.coreTraits["Primary Ability"] ?? "their best ability"}, so one that raises that is worth most.`}
       </p>
       <div className="options" role="radiogroup" aria-label="Background">
-        {backgrounds.map((b) => {
+        {backgrounds.map((b, i) => {
+          // The world's own stand after the book's, under a heading of their own.
+          const first = b.own !== undefined && backgrounds[i - 1]?.own === undefined;
           const feat = b.feat.replace(/\s*\(see [^)]*\)/i, "");
           const at = featAt(feat);
-          const does = ORIGIN_FEATS.find((f) => plain(feat).startsWith(plain(f.name)))?.does ?? "";
+          const does = b.featWords ?? ORIGIN_FEATS.find((f) => plain(feat).startsWith(plain(f.name)))?.does ?? "";
           return (
-            <Option
-              key={b.id}
-              group="create-background"
-              name={b.name}
-              words={BACKGROUND_PITCH[b.id] ?? ""}
-              on={chosen?.id === b.id}
-              onChoose={() => change({ background: b })}
-              mark={{ "data-create-background": b.id }}
-            >
-              <Facts
-                of={[
-                  ["Raises", b.abilityScores.join(", ")],
-                  ["Skills", b.skillProficiencies],
-                  ["Tool", b.toolProficiency],
-                  ["Feat", does ? `${feat}: ${does}` : feat],
-                  ["Equipment", full ? b.equipment : ""],
-                ]}
-              />
-              {at && (
-                <ReadMore name={`${b.name}'s feat`} word="The feat in full">
-                  <BookWords section={at} />
-                </ReadMore>
-              )}
-            </Option>
+            <Fragment key={b.id}>
+              {first && <h4 data-create-own-backgrounds>Of this world</h4>}
+              <Option
+                group="create-background"
+                name={b.name}
+                words={BACKGROUND_PITCH[b.id] ?? b.about ?? ""}
+                on={chosen?.id === b.id}
+                onChoose={() => change({ background: b })}
+                mark={{ "data-create-background": b.id }}
+              >
+                <Facts
+                  of={[
+                    ["Raises", b.abilityScores.join(", ")],
+                    ["Skills", b.skillProficiencies],
+                    ["Tool", b.toolProficiency],
+                    ["Feat", does ? `${feat}: ${does}` : feat],
+                    ["Equipment", full ? b.equipment : ""],
+                  ]}
+                />
+                {at && (
+                  <ReadMore name={`${b.name}'s feat`} word="The feat in full">
+                    <BookWords section={at} />
+                  </ReadMore>
+                )}
+              </Option>
+            </Fragment>
           );
         })}
       </div>

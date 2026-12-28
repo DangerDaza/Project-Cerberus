@@ -75,7 +75,7 @@ export function hitDiceSpentIn(world: WorldDb, storyId: number, personId: number
   for (const m of world.listMessages(storyId)) {
     if (m.kind !== "dice") continue;
     const d = parseJson<DiceRoll>(m.data);
-    if (d?.rest || d?.use?.hitDice) lines.push({ ...(d.rest ? { rest: d.rest } : {}), ...(d.use ? { use: d.use } : {}) });
+    if (d?.rest || d?.use?.hitDice || d?.use?.hitDieOf !== undefined) lines.push({ ...(d.rest ? { rest: d.rest } : {}), ...(d.use ? { use: d.use } : {}) });
   }
   return hitDiceGone(lines, personId);
 }

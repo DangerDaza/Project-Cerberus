@@ -75,7 +75,8 @@ import { LevelUp } from "./LevelUp.tsx";
 import { BornOnSheet } from "./BornPicks.tsx";
 import { SheetMasteries } from "./WeaponList.tsx";
 import { bornKeeps, featKeeps } from "../../shared/rulebook-born-swap.ts";
-import { FEATS_FROM, featFrom, featsWith, takenBeside } from "../../shared/rulebook-feats.ts";
+import { backgroundsIn, ownFeat, type OwnBackground } from "../../shared/rulebook-background.ts";
+import { featFrom, featTitle, featsAsking, featsWith, takenBeside } from "../../shared/rulebook-feats.ts";
 import { swapRule } from "../../shared/rulebook-mastery-swap.ts";
 import type { SpellHold } from "../../shared/rulebook-spell-swap.ts";
 import type { PickHold } from "../../shared/rulebook-pick-swap.ts";
@@ -86,6 +87,7 @@ import { begunOf, forgetBegun, keepBegun } from "./begun.ts";
 import type { Waiting } from "./waiting.ts";
 import { OwnSpeciesSection } from "./Species.tsx";
 import { SubclassOnSheet, SubclassesSection } from "./Subclasses.tsx";
+import { BackgroundsSection } from "./Backgrounds.tsx";
 import { ChoicesOnSheet } from "./ChoicesOnSheet.tsx";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { Credit } from "./RulebookPage.tsx";
@@ -243,6 +245,8 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
       <OwnSpeciesSection worldId={world.id} species={view.species} onChanged={setView} />
 
       <SubclassesSection worldId={world.id} subclasses={view.subclasses} onChanged={setView} />
+
+      <BackgroundsSection worldId={world.id} backgrounds={view.backgrounds} onChanged={setView} />
 
       <section className="section">
         <p className="muted">
@@ -665,6 +669,7 @@ export function SheetForm({
   existing,
   own,
   subclasses,
+  backgrounds,
   full,
   rested,
   hold,
@@ -681,6 +686,8 @@ export function SheetForm({
   own: OwnSpecies[];
   /** And its subclasses. */
   subclasses: OwnSubclass[];
+  /** And its backgrounds. */
+  backgrounds: OwnBackground[];
   /** The world is played the Full way: the sheet also says what a fight needs. */
   full: boolean;
   /** When they last finished a Long Rest, in any story of this world. */
@@ -795,8 +802,8 @@ export function SheetForm({
       gone = true;
     };
   }, [bookOrigins]);
-  // The world's own species come after the book's, each playing by the book's species it names.
-  const origins = useMemo<Origins | null>(() => (bookOrigins ? { ...bookOrigins, species: speciesIn(bookOrigins.species, own) } : null), [bookOrigins, own]);
+  // The world's own backgrounds and species come after the book's, each species playing by the book's one it names.
+  const origins = useMemo<Origins | null>(() => (bookOrigins ? { ...bookOrigins, backgrounds: backgroundsIn(bookOrigins.backgrounds, backgrounds), species: speciesIn(bookOrigins.species, own) } : null), [bookOrigins, backgrounds, own]);
 
   function fill({ sheet, notes, fightNotes }: SheetFromBook, from: { name: string; page: number } | null): void {
     // A stat block or a class says what a fight needs too. Without either, the numbers follow the new scores.
@@ -1084,25 +1091,24 @@ export function SheetForm({
                   }}
                 />
               )}
-              {full &&
-                FEATS_FROM.filter((from) => featFrom(character, from)).map((from) => (
-                  <BornOnSheet
-                    key={`${from}/${from === "background" ? character.background : ""}`}
-                    mark={from}
-                    title={from === "lessons" ? "The feat of Lessons of the First Ones" : `Magic Initiate, from being ${/^[aeiou]/i.test(madeFrom.background?.name ?? "") ? "an" : "a"} ${madeFrom.background?.name ?? "initiate"}`}
-                    kin={madeFrom.species ? speciesKey(madeFrom.species) : undefined}
-                    background={character.background}
-                    has={[...skills, ...tools]}
-                    feat={{ from, character }}
-                    born={featFrom(character, from)}
-                    keeps={!remade && existing?.character ? featKeeps(existing.character, character, from) : undefined}
-                    onChange={(born) => {
-                      const { feats: _was, ...rest } = character;
-                      const feats = featsWith(character.feats, from, born);
-                      setCharacter(feats ? { ...rest, feats } : rest);
-                    }}
-                  />
-                ))}
+              {featsAsking(character, full).map((from) => (
+                <BornOnSheet
+                  key={`${from}/${from === "background" ? character.background : ""}`}
+                  mark={from}
+                  title={from === "lessons" ? "The feat of Lessons of the First Ones" : featTitle(character, from, madeFrom.background?.name)}
+                  kin={madeFrom.species ? speciesKey(madeFrom.species) : undefined}
+                  background={character.background}
+                  has={[...skills, ...tools]}
+                  feat={{ from, character }}
+                  born={featFrom(character, from)}
+                  keeps={!remade && existing?.character ? featKeeps(existing.character, character, from) : undefined}
+                  onChange={(born) => {
+                    const { feats: _was, ...rest } = character;
+                    const feats = featsWith(character.feats, from, born);
+                    setCharacter(feats ? { ...rest, feats } : rest);
+                  }}
+                />
+              ))}
               {madeFrom.cls && !rising && (
                 <SubclassOnSheet
                   key={madeFrom.cls.id}
@@ -1566,7 +1572,7 @@ export function SheetForm({
  */
 function ClassGives({ character, name, numbers, full }: { character: Character; name: string; numbers: Pick<Sheet, "scores" | "proficiency"> | null; full: boolean }) {
   const sub = character.choices?.subclass === true;
-  const notes = featuresAt(character.cls, character.level, sub, character.own);
+  const notes = featuresAt(character.cls, character.level, sub, character.own, ownFeat(character)?.features);
   if (notes.length === 0) return null;
   const state = numbers ? classStateOf({ character, ...numbers }) : null;
   // A count that only grows with each use (Relentless Rage's DC, Overchannel's cost) is the app's to keep, and is not listed.

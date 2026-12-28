@@ -322,7 +322,7 @@ export const EventMessage = memo(function EventMessage({ message: m, seq, age, b
       </div>
     );
   }
-  if (m.kind === "dice" && m.dice?.goods) {
+  if (m.kind === "dice" && m.dice?.goods && !m.dice.use) {
     // Something changed hands by the player's own word.
     return (
       <div className="beat event-line book-line" data-age={age} data-goods>
