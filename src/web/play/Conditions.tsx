@@ -18,7 +18,7 @@ import { formatStoryTime } from "../../shared/time.ts";
 import type { Person } from "../../shared/types.ts";
 import { cx } from "../lib.ts";
 import { useRulebook } from "../rulebook/Check.tsx";
-import { Button, Field, Modal, Notice } from "../ui.tsx";
+import { Button, Field, Modal, Notice, ToldPick } from "../ui.tsx";
 
 export interface ConditionActions {
   give: (personId: number, input: ConditionInput) => Promise<boolean>;
@@ -42,6 +42,9 @@ const SEEN_LABEL: Record<Seen, string> = {
   hidden: "Hidden from your character, but not from you",
   sealed: "Sealed from you as well",
 };
+
+const SEALED_WORDS =
+  "Once given, it will not be shown, counted or listed anywhere, and it cannot be ended or taken away from this screen. Only the story can end it.";
 
 /** The chips under one person's name, and the button that gives a new one. */
 export function ConditionChips({
@@ -195,6 +198,18 @@ function ConditionDetails({
   );
 }
 
+/** What a condition makes someone do, in a line: said beside its name, before it is picked. */
+const cardWords = (c: ConditionCard): string =>
+  [
+    ["Must", c.must],
+    ["Can't", c.cant],
+    ["Changes", c.changes],
+    ["Ends when", c.endsWhen],
+  ]
+    .filter(([, words]) => words)
+    .map(([label, words]) => `${label}: ${words!.replace(/\.$/, "")}.`)
+    .join(" ");
+
 function GiveCondition({
   person,
   isPlayer,
@@ -270,31 +285,21 @@ function GiveCondition({
           name of the condition or the reason for it.
           {isPlayer && " For a character you play, only conditions of the body can be given: the app does not decide how you feel."}
         </p>
-        <Field label="Condition">
-          <select value={picked} onChange={(e) => setPicked(e.target.value)}>
-            {ranks.map((rank) => (
-              <optgroup key={rank} label={RANK_LABEL[rank]}>
-                {cards
-                  .filter((c) => c.rank === rank)
-                  .map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-            {bookCards.length > 0 && (
-              <optgroup label="From the rule book">
-                {bookCards.map((c) => (
-                  <option key={c.name} value={`${BOOK}${c.name}`}>
-                    {c.name}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            <option value={OWN}>{OWN}</option>
-          </select>
-        </Field>
+        <ToldPick
+          label="Condition"
+          options={[
+            ...ranks.flatMap((rank) => cards.filter((c) => c.rank === rank).map((c) => ({ id: c.name, name: c.name, about: cardWords(c), under: RANK_LABEL[rank] }))),
+            ...bookCards.map((c) => ({
+              id: `${BOOK}${c.name}`,
+              name: c.name,
+              about: `${cardWords(c)} On rolls: ${effectWords(c.name.toLowerCase()) || "nothing, in this way of playing. The narrator is still told what they cannot do."}`,
+              under: "From the rule book",
+            })),
+            { id: OWN, name: OWN, about: "One you write yourself, in the boxes that come up under this list.", under: "None of these" },
+          ]}
+          value={picked}
+          onPick={setPicked}
+        />
         {leveled && (
           <Field label="Level" hint="Each level takes 2 off every d20 roll they make.">
             <select value={exhaustion} onChange={(e) => setExhaustion(Number(e.target.value))}>
@@ -307,7 +312,7 @@ function GiveCondition({
           </Field>
         )}
 
-        {picked === OWN ? (
+        {picked === OWN && (
           <>
             <div className="row">
               <Field label="Name">
@@ -341,39 +346,6 @@ function GiveCondition({
               </>
             )}
           </>
-        ) : (
-          <dl className="facts-list">
-            {card.must && (
-              <>
-                <dt>Must</dt>
-                <dd>{card.must}</dd>
-              </>
-            )}
-            {card.cant && (
-              <>
-                <dt>Can't</dt>
-                <dd>{card.cant}</dd>
-              </>
-            )}
-            {card.changes && (
-              <>
-                <dt>What it changes</dt>
-                <dd>{card.changes}</dd>
-              </>
-            )}
-            {card.endsWhen && (
-              <>
-                <dt>Ends when</dt>
-                <dd>{card.endsWhen}</dd>
-              </>
-            )}
-            {fromBook && (
-              <>
-                <dt>On rolls</dt>
-                <dd>{effectWords(fromBook.name.toLowerCase()) || "Nothing, in this way of playing. The narrator is still told what they cannot do."}</dd>
-              </>
-            )}
-          </dl>
         )}
 
         <Field label="About whom or what" hint="The rival, the target, the injured part. Leave empty if it has none.">
@@ -395,22 +367,13 @@ function GiveCondition({
               ))}
             </select>
           </Field>
-          <Field label="Who knows">
-            <select value={seen} onChange={(e) => setSeen(e.target.value as Seen)}>
-              {(["open", "hidden", "sealed"] as const).map((s) => (
-                <option key={s} value={s}>
-                  {SEEN_LABEL[s]}
-                </option>
-              ))}
-            </select>
-          </Field>
         </div>
-        {seen === "sealed" && (
-          <p className="fine">
-            Sealed means sealed from you too. Once given, it will not be shown, counted or listed anywhere, and it cannot be ended
-            or taken away from this screen. Only the story can end it.
-          </p>
-        )}
+        <ToldPick
+          label="Who knows"
+          options={(["open", "hidden", "sealed"] as const).map((s) => ({ id: s, name: SEEN_LABEL[s], ...(s === "sealed" ? { about: SEALED_WORDS } : {}) }))}
+          value={seen}
+          onPick={setSeen}
+        />
         {refused && said && <Notice>{said}</Notice>}
       </form>
     </Modal>

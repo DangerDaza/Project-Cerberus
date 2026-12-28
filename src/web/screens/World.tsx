@@ -21,7 +21,9 @@ import { PersonGoods } from "../rulebook/Goods.tsx";
 import { SHEET_TO_OPEN, SheetForm, SheetLines, WorldRulebook, classLine } from "../rulebook/WorldRulebook.tsx";
 import type { RulebookWorldView } from "../../shared/rulebook-play.ts";
 import { ago, isPickerTime } from "../lib.ts";
-import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
+import { Button, Field, Loading, Modal, Notice, ToldPick } from "../ui.tsx";
+import { presetSummary } from "./Presets.tsx";
+import { useUnsaved } from "../leaving.tsx";
 import { KeptLine } from "../starters.tsx";
 import { Start } from "./Start.tsx";
 import { Belongings, PastOf, Revenge, Visited, Web } from "./Web.tsx";
@@ -577,6 +579,16 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
   // In a world played by the rule book, a person's class, level and sheet are on their own page here.
   const [book, setBook] = useState<RulebookWorldView | null>(null);
   const [sheetOf, setSheetOf] = useState<Person | null>(null);
+  /** Their sheet opens on the pages that make a character: they are to be given a class. */
+  const [making, setMaking] = useState(false);
+  const openSheetOf = (person: Person): void => {
+    setMaking(false);
+    setSheetOf(person);
+  };
+  const giveClass = (person: Person): void => {
+    setMaking(true);
+    setSheetOf(person);
+  };
   const [goodsOf, setGoodsOf] = useState<Person | null>(null);
   useEffect(() => {
     let gone = false;
@@ -598,7 +610,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
     if (!wanted) return;
     window.sessionStorage.removeItem(SHEET_TO_OPEN);
     const person = world.people.find((p) => p.id === wanted);
-    if (person) setSheetOf(person);
+    if (person) openSheetOf(person);
   }, [played, world.people]);
   const classPart = (person: Person | "new"): ReactNode =>
     !played ? undefined : (
@@ -611,7 +623,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
             <span className="muted" data-person-class-words>
               {classLine(played.sheets[person.id]) || (played.sheets[person.id] ? "A sheet with no class." : "No class yet.")}
             </span>
-            <Button onClick={() => setSheetOf(person)} data-person-class-open>
+            <Button onClick={() => giveClass(person)} data-person-class-open>
               {classLine(played.sheets[person.id]) ? "Class and sheet" : "Give them a class"}
             </Button>
           </div>
@@ -706,7 +718,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
               <div key={p.id} className="person-row" data-person-row={p.name}>
                 {row}
                 <div className="person-row-words">
-                  <Button small onClick={() => setSheetOf(p)} data-sheet-of={p.name}>
+                  <Button small onClick={() => openSheetOf(p)} data-sheet-of={p.name}>
                     Class and sheet
                   </Button>
                   <Button small onClick={() => setGoodsOf(p)} data-goods-of={p.name}>
@@ -731,7 +743,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
             const next = editing === "new" && played && person.role === "player" ? person : null;
             setEditing(null);
             onChange();
-            if (next) setSheetOf(next);
+            if (next) giveClass(next);
           }}
           onDelete={
             editing === "new"
@@ -751,11 +763,13 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
           existing={played.sheets[sheetOf.id]}
           own={played.species}
           subclasses={played.subclasses}
+          backgrounds={played.backgrounds}
           full={played.setting.mode === "full"}
           rested={played.rested?.[sheetOf.id]}
           hold={played.holds?.[sheetOf.id]}
           pickHold={played.picksHeld?.[sheetOf.id]}
           pathHold={played.pathsHeld?.[sheetOf.id]}
+          make={making}
           onClose={() => setSheetOf(null)}
           onSaved={(next) => {
             setBook(next);
@@ -985,6 +999,7 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const changed = name !== world.name || premise !== world.premise || style !== world.style || known !== (world.presetId ?? "");
+  useUnsaved(changed);
   const count = (n: number, one: string, many: string): string => (n === 0 ? `no ${many}` : n === 1 ? `its 1 ${one}` : `its ${n} ${many}`);
   const stories = count(world.stories.length, "story", "stories");
   const people = count(world.people.length, "person", "people");
@@ -1012,23 +1027,17 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
         <Field label="What is this world" hint="The narrator reads this before every reply, in every story set here.">
           <textarea value={premise} onChange={(e) => setPremise(e.target.value)} rows={6} />
         </Field>
-        <Field
+        <ToldPick
           label="Preset"
           hint={
             <>
               A way of writing, made and changed under <a href={href.settings("presets")}>Settings</a>. What you write in the box below is added to it, and wins where the two differ.
             </>
           }
-        >
-          <select value={known} onChange={(e) => setPresetId(e.target.value)}>
-            <option value="">None</option>
-            {app.presets.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </Field>
+          options={[{ id: "", name: "None", about: "The narrator writes in its usual way." }, ...app.presets.map((p) => ({ id: p.id, name: p.name, about: p.about || presetSummary(p) }))]}
+          value={known}
+          onPick={setPresetId}
+        />
         <Field label="How it should be written">
           <textarea value={style} onChange={(e) => setStyle(e.target.value)} rows={4} />
         </Field>

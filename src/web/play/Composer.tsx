@@ -3,6 +3,7 @@
 // one quiet row, is everything that can be done next.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { fitHeight } from "../lib.ts";
 import { Button } from "../ui.tsx";
 import { useComfort } from "../comfort.ts";
 
@@ -66,10 +67,7 @@ export function Composer({
 
   // The line grows with what is written on it.
   useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
+    if (box.current) fitHeight(box.current);
   }, [draft.text]);
 
   const canSend = !busy && (draft.text.trim() !== "" || draft.note.trim() !== "");

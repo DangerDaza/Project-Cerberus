@@ -11,6 +11,7 @@
 import type { Attack, AttackRoll, DamageRolled } from "./rulebook-attack.ts";
 import { isBrutalTick } from "./rulebook-brutal.ts";
 import { classKeyOf, classStateOf } from "./rulebook-classes.ts";
+import { bookFeat } from "./rulebook-background.ts";
 import { featFrom } from "./rulebook-feats.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
 import { weaponOf } from "./rulebook-mastery.ts";
@@ -78,14 +79,6 @@ export function withStrength(sheet: Pick<Sheet, "scores" | "character">, attack:
 
 // ---- feats -----------------------------------------------------------------------------------
 
-/** character-origins/character-backgrounds: the Origin feat each background gives. A test holds this against the book. */
-export const BACKGROUND_FEATS: Readonly<Record<string, string>> = {
-  acolyte: "magic-initiate",
-  criminal: "alert",
-  sage: "magic-initiate",
-  soldier: "savage-attacker",
-};
-
 /**
  * The feats a sheet has that the app plays in an attack: the Origin feat of
  * their background, the one a species lets them choose (a Human's
@@ -96,7 +89,7 @@ export function featsOf(sheet: Pick<Sheet, "character">): string[] {
   const c = sheet.character;
   if (!c) return [];
   const out: string[] = [];
-  const from = BACKGROUND_FEATS[(c.background ?? "").replace(/^background:/, "")];
+  const from = bookFeat(c)?.book;
   if (from) out.push(from);
   const born = (c as { born?: { feat?: unknown } }).born?.feat;
   if (typeof born === "string" && born !== "" && !out.includes(born)) out.push(born);

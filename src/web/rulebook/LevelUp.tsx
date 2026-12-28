@@ -15,7 +15,8 @@ import { makeCharacter, makerPlan, type MakerBook, type MakerChoices } from "../
 import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, type Sheet, type SkillId } from "../../shared/rulebook-play.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice } from "../ui.tsx";
-import { SpellPicks, type Waiting } from "./Maker.tsx";
+import { SpellPicks } from "./SpellPicks.tsx";
+import type { Waiting } from "./waiting.ts";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { pathOpen } from "../../shared/rulebook-subpath.ts";
 import type { PathHold } from "../../shared/rulebook-path-swap.ts";

@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { SAMPLE_LINE, type VoicesView } from "../../src/shared/voice.ts";
 import { fakeVoice, type FakeVoice } from "../helpers/fake-voice.ts";
-import { json } from "./helpers.ts";
+import { json, throwAway } from "./helpers.ts";
 
 // Custom voices, as a player meets them: the voices they made themselves,
 // which Google keeps with their key. Google here is a stand-in on this
@@ -167,6 +167,7 @@ test("a voice that was made and is not wanted is deleted again, and the descript
   await expect(form.getByRole("alert")).toContainText("Google says its limit is reached for now. It said: “The project exceeded its active stored voice quota.”");
   await expect(form.getByLabel("How it should sound")).toHaveValue("A tired young clerk.");
   await form.getByRole("button", { name: "Back" }).click();
+  await throwAway(page);
   await expect(list(page).locator("[data-custom-voice]")).toHaveCount(2);
 });
 

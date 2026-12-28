@@ -2,6 +2,7 @@
 // are in src/shared/rulebook-spell-swap.ts; this adds the rule book, which says what level a spell is, which spells a
 // feature gives whatever is chosen, and what the steps would offer.
 
+import { backgroundEntry } from "../../shared/rulebook-background.ts";
 import type { ArmorEntry, BackgroundEntry, ClassEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { classKeyOf } from "../../shared/rulebook-classes.ts";
 import type { Character } from "../../shared/rulebook-levels.ts";
@@ -47,7 +48,7 @@ export function syncChoices(next: Character, was: Chosen, is: Chosen, held: read
   const book = srd();
   const cls = book.ofKind("class").find((e): e is ClassEntry => e.kind === "class" && e.id === next.cls);
   if (!cls) return;
-  const background = book.ofKind("background").find((e): e is BackgroundEntry => e.kind === "background" && e.id === next.background) ?? null;
+  const background = next.ground ? backgroundEntry(next.ground) : (book.ofKind("background").find((e): e is BackgroundEntry => e.kind === "background" && e.id === next.background) ?? null);
   const weapons = book.ofKind("weapon").filter((e): e is WeaponEntry => e.kind === "weapon");
   const plan = makerPlan(cls, next.level, background, null, { armor: book.ofKind("armor").filter((e): e is ArmorEntry => e.kind === "armor"), weapons, spells: spells() }).spells;
   if (!plan) return;

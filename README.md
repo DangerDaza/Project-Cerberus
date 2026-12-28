@@ -1447,8 +1447,8 @@ Two more things are in the same part of Settings, each off until you tick it:
   limit is reached the page says so once, and the play button still reads any line.
 - **Read on into the next reply.** Reading goes on past the end of a reply,
   through the replies after it, until the story's newest words or until you
-  press stop. What you typed yourself is passed over. The page follows the
-  reading down the story while you are looking at it.
+  press stop. What you typed yourself is passed over. The page stays where
+  you have it: the row being read is lit, and nothing scrolls by itself.
 
 **What is sent, and what never is.** Only a paragraph of a narrator's reply,
 as the story holds it, and only when you press play, or, if you ticked
@@ -1771,8 +1771,11 @@ them, and everything a character of that class and level has comes with it.
 The sheet then lists what the class gives, feature by feature, with how the
 app plays each. The loose numbers wait under "Change the numbers by hand".
 
-A character can be made step by step. "Make the choices step by step" asks
-the book's own questions in the book's order: how the six scores are made
+A character is made on pages, one question at a time: race, class,
+background, ability scores, skills, the class's own choices, spells,
+equipment, and a last look over all of it. Every option says what it does
+before it is chosen, with the rule book's whole text a press away, and the
+list of pages shows what is still open. They ask how the six scores are made
 (the Standard Array, Point Cost, or typed in) and what raises them, which
 skills and tools, what the class itself chooses (a Fighting Style, the
 weapons whose mastery they use, a Cleric's or a Druid's order, a Sorcerer's
@@ -1782,9 +1785,11 @@ and for a spellcaster which spells. Only the class's own spells are offered,
 only of a level they have spell slots for, and only as many as the class's
 table gives; the spells a class always has prepared are put on the sheet
 beside them. Armor Class, Hit Points and the attacks are worked out as you
-pick. "Put it on the sheet" fills the sheet's boxes, where everything can
-still be changed by hand, and nothing is saved until Save. No AI is asked
-anything.
+pick. The last page saves the character, or puts it on the sheet to change by
+hand first. Closing the pages loses nothing while the app is open: they are
+carried on where they were left, and a phone's Back goes to the page before.
+"Fill it in quickly instead" takes the book's suggestions from four boxes.
+No AI is asked anything.
 
 A class is played, not only written down. "Features" under the line you
 write on holds what the class lets them use at their level, with what is
@@ -1868,7 +1873,10 @@ own turn and for their action: Strength (Athletics) against the caster's
 spell save DC, rolled by the app. With Ensnaring Strike somebody on their
 side can make it for them, a success ends the spell, the vines' d6 is
 dealt by the app as each of their turns begins, and a saving throw that
-succeeds at the casting ends the spell at once. Nobody whose Speed is 0
+succeeds at the casting ends the spell at once. Entangle's plants are
+Difficult Terrain while the spell is held: everybody it is cast around
+stands in them, held or not, getting out costs 20 feet of movement, and
+going in to strike somebody there costs 10. Nobody whose Speed is 0
 walks up to strike: a blow by hand is for whoever is within their reach
 already, and an enemy the app plays strikes that one, shoots or casts
 when it can, and otherwise strains to break free. Web is kept as the
@@ -1891,7 +1899,15 @@ the saving throw at once. After a success the blow falls; a failure
 holds them there with the blow still theirs to strike, with
 Disadvantage. A weapon that reaches 10 feet, a shot, and any blow at
 somebody in the grease strike from the edge. An enemy the app plays
-goes for somebody outside the webs first. A Reaction that answers a hit is offered the
+goes for somebody outside the webs first. Moonbeam's beam stays while
+its caster holds the spell. Everybody it comes down on makes the
+Constitution saving throw for its damage and stands in the beam, and as
+each of their turns ends there the app rolls the saving throw and the
+damage again in one line, half on a success and never twice in one
+turn. Getting out costs 5 feet of movement. On a later turn its caster
+moves the beam from the fight's screen for a Magic action and no spell
+slot: whoever it moves onto makes the saving throw, and whoever it left
+stands in it no more. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll
@@ -2075,7 +2091,7 @@ changed, and nothing is saved until Save. Experience is kept on the sheet
 and the narrator is told nothing of it.
 
 Save never loses a class without a word. A class chosen on a sheet, the
-answers of the steps and a level being gone up to are not in the sheet's
+answers of the pages and a level being gone up to are not in the sheet's
 boxes until their own button is pressed, so Save presses it first and then
 saves, and a line above Save says beforehand what it will do. When that
 button would be refused (a choice against the book, a level that is no
@@ -2106,6 +2122,12 @@ file again. From level 3 they are offered where a character is made, goes up a
 level or has a sheet, and in a world played the Full way the app plays what
 they do: what is counted and spent, dice on a hit or a check, saving throws,
 Reactions. A file is numbers and words and nothing in it is ever run.
+
+A world can have backgrounds of its own beside the four the rule book prints,
+brought in and saved as files in the same way. They are offered wherever a
+character is made, with the feat each one gives: one of the rule book's, or one
+the file writes out, which the app plays as it plays a subclass. The app ships
+none.
 
 A world can have species of its own beside the rule book's nine. On the
 world's Rule book page, "Species of this world" gives each a name, your own
@@ -2256,6 +2278,12 @@ Settings you can pass when starting, as environment variables:
 | `CERBERUS_SETTINGS_FROM` | For a test run from a second copy of the code: the data folder of the copy the app runs from, whose AI settings the test borrows | not set |
 
 ### Adding a screen, or changing one
+
+Before a screen is done, leave it half-way: type something and press Esc, press
+Back on a phone, and press the button beside the one you meant. A dialog built
+from `Modal` handles the first two by itself. A form on a page calls
+`useUnsaved`, and a button that takes something away for good is a `TakeAway`
+(decision O13).
 
 No screen names a colour, a typeface, a size of letter or a weight of line of
 its own. Every one of those is a name in `:root` at the top of

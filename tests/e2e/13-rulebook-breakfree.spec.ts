@@ -85,6 +85,9 @@ async function held(page: Page, request: APIRequestContext): Promise<At> {
   expect(made.gives).toMatchObject([
     { what: "restrained", personId: at.sam, by: at.walter, source: "Entangle", breaks: 15 },
     { what: "restrained", personId: at.sarah, by: at.walter, source: "Entangle", breaks: 15 },
+    // Whoever it is cast around stands in its plants as well (docs/rulebook.md R111).
+    { what: "within", personId: at.sam, by: at.walter, source: "Entangle", out: 20 },
+    { what: "within", personId: at.sarah, by: at.walter, source: "Entangle", out: 20 },
   ]);
   const next = await json<PlayState>(await request.post(`${storyOf(at)}/book/fight`, { data: { do: "next" } }));
   expect(next.rulebook!.fight!.turn).toBe(at.sam);

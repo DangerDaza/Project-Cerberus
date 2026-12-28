@@ -151,7 +151,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     // Out of a spell's area that stays, the way is the app's own move, at its own cost (area.ts): a move told from
     // inside it waits for that.
     const inside = mover && read.feet > 0 ? standsIn(lasting, mover.personId).find((g) => g.out !== undefined) : undefined;
-    if (inside) throw new UserError(moveFirst(goes, inside.source, inside.out ?? 0), 409);
+    if (inside) throw new UserError(moveFirst(goes, inside.source, inside.out ?? 0, inside.flat), 409);
     // Whoever they hold comes with them, and every foot costs another one.
     const drags = mover && read.feet > 0 ? holding(lasting, mover.personId) : [];
     const each = mover && drags.length > 0 ? dragCost(sizedSheet(world, storyId, mover.personId), drags.map((g) => sizedSheet(world, storyId, g.personId))) : 1;

@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openRoll, openSheet, openStory, replies, say } from "./helpers.ts";
+import { composer, finished, json, makeFrom, makerPage, openRoll, openSheet, openStory, replies, say } from "./helpers.ts";
 
 // What a species lets its people choose, and what the app then does by itself:
 // a Goliath's gift, a Dragonborn's breath, a lineage's spells, and a Human's
@@ -182,19 +182,16 @@ test("a new character is asked in the steps, and one answer opens the next quest
   const { worldId } = await openStory(page, request);
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
-  const start = sheet.locator("[data-sheet-from-class]");
-  const box = (label: string): Locator => start.locator(".field").filter({ has: page.locator(".field-label").getByText(label, { exact: true }) }).locator("input, select");
-  await box("Class").selectOption({ label: "Fighter" });
-  await box("Level").fill("1");
-  await box("Background").selectOption({ label: "Soldier" });
-  await box("Species").selectOption({ label: "Elf" });
-  await start.getByRole("button", { name: "Make the choices step by step" }).click();
-  const step = sheet.locator('[data-maker-step="species"]');
-  await expect(sheet.locator("[data-maker-open]")).toContainText("Species: Elven Lineage.");
+  const maker = await makeFrom(sheet, { cls: "Fighter", level: "1", background: "Soldier", species: "Elf" });
+  await makerPage(maker, "check");
+  await expect(maker.locator("[data-maker-open]")).toContainText("Elven Lineage.");
+  const step = await makerPage(maker, "born");
   await expect(step.locator('[data-pick="cantrip"]')).toHaveCount(0);
   await pick(step, "lineage", "high").check();
   await expect(step.locator('[data-pick="cantrip"]')).toHaveCount(1);
-  await expect(sheet.locator("[data-maker-open]")).not.toContainText("Species: Elven Lineage.");
+  await makerPage(maker, "check");
+  await expect(maker.locator("[data-maker-open]")).not.toContainText("Elven Lineage.");
+  await makerPage(maker, "born");
   await pick(step, "lineage", "drow").check();
   await expect(step.locator('[data-pick="cantrip"]')).toHaveCount(0);
 });

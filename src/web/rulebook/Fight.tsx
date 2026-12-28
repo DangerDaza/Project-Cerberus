@@ -92,7 +92,6 @@ export function FightForm({
   useEffect(() => {
     // The screen over the story sees to both itself.
     if (!alone) return;
-    ref.current?.scrollIntoView({ block: "nearest" });
     const onKey = (e: globalThis.KeyboardEvent): void => {
       if (e.key === "Escape") onClose();
     };
@@ -133,7 +132,8 @@ function sides(people: readonly { personId: number; name: string; side: Side }[]
 
 interface Chosen {
   inIt: boolean;
-  side: Side;
+  /** Left out until it is known or said. */
+  side: Side | undefined;
   surprised: boolean;
 }
 
@@ -172,18 +172,30 @@ function FightStart({
   const alive = living.filter((s) => !holderOf(s) && !servedBy(s));
   const [against] = useState(() => fillAgainst(living, line));
   const [chosen, setChosen] = useState<Record<number, Chosen>>({});
-  const of = (s: StandingView): Chosen => chosen[s.personId] ?? { inIt: true, side: s.own ? "with" : against.includes(s.personId) ? "against" : sideGuess(sheets[s.personId], last[s.personId]), surprised: false };
+  const of = (s: StandingView): Chosen => {
+    const said = chosen[s.personId];
+    if (said) return said;
+    const side = s.own ? "with" : against.includes(s.personId) ? "against" : sideGuess(sheets[s.personId], last[s.personId]);
+    // Whoever nothing is known of stands by until they are ticked, as in a fight the narrator calls.
+    return { inIt: side !== undefined, side, surprised: false };
+  };
   const set = (s: StandingView, change: Partial<Chosen>): void => setChosen((c) => ({ ...c, [s.personId]: { ...of(s), ...change } }));
   const fighters = alive.filter((s) => of(s).inIt);
+  /** Those in it whose side nobody has said. */
+  const unsaid = fighters.filter((s) => of(s).side === undefined);
+  const ready = fighters.length >= 2 && unsaid.length === 0;
   const { withYou, againstYou } = sides(
-    fighters.map((s) => ({ personId: s.personId, name: s.name, side: of(s).side })),
+    fighters.flatMap((s) => {
+      const { side } = of(s);
+      return side ? [{ personId: s.personId, name: s.name, side }] : [];
+    }),
     sheets,
   );
 
   function submit(e: FormEvent): void {
     e.preventDefault();
-    if (fighters.length < 2) return;
-    send({ do: "start", fighters: fighters.map((s) => ({ personId: s.personId, side: of(s).side, surprised: of(s).surprised })) });
+    if (!ready) return;
+    send({ do: "start", fighters: fighters.map((s) => ({ personId: s.personId, side: of(s).side!, surprised: of(s).surprised })) });
   }
 
   if (alive.length < 2) {
@@ -209,7 +221,7 @@ function FightStart({
     </p>
   );
   const begin = (
-    <Button look="primary" type="submit" disabled={working || fighters.length < 2}>
+    <Button look="primary" type="submit" disabled={working || !ready}>
       Roll Initiative
     </Button>
   );
@@ -230,7 +242,12 @@ function FightStart({
                 <input type="checkbox" checked={c.inIt} onChange={(e) => set(s, { inIt: e.target.checked })} />
                 <span>{s.name}</span>
               </label>
-              <select aria-label={`Side of ${s.name}`} value={c.side} disabled={!c.inIt} onChange={(e) => set(s, { side: e.target.value as Side })}>
+              <select aria-label={`Side of ${s.name}`} value={c.side ?? ""} disabled={!c.inIt} onChange={(e) => set(s, { side: e.target.value as Side })}>
+                {c.side === undefined && (
+                  <option value="" disabled>
+                    {c.inIt ? "Which side?" : "Not in it"}
+                  </option>
+                )}
                 {SIDES.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.label}
@@ -273,7 +290,7 @@ function FightStart({
       {!onClose && (
         <div className="roll-now">
           <div className="roll-now-what">
-            <p data-fight-setup-now>{fighters.length < 2 ? "A fight needs two people in it" : `${namesOf("with") || "Nobody"} against ${namesOf("against") || "nobody"}`}</p>
+            <p data-fight-setup-now>{fighters.length < 2 ? "Tick who is in the fight, and say whose side they are on" : unsaid.length > 0 ? `Say whose side ${unsaid.map((s) => s.name).join(", ").replace(/, ([^,]*)$/, " and $1")} ${unsaid.length === 1 ? "is" : "are"} on` : `${namesOf("with") || "Nobody"} against ${namesOf("against") || "nobody"}`}</p>
           </div>
           {begin}
         </div>
@@ -315,7 +332,7 @@ function FightOn({
   const [joinerId, setJoinerId] = useState(0);
   const joiner = outside.find((s) => s.personId === joinerId) ?? outside[0];
   const [joinChosen, setJoinSide] = useState<Side | null>(null);
-  const joinSide = joinChosen ?? (joiner ? sideGuess(sheets[joiner.personId], last[joiner.personId]) : "against");
+  const joinSide = joinChosen ?? (joiner ? sideGuess(sheets[joiner.personId], last[joiner.personId]) : undefined);
   const [joinSurprised, setJoinSurprised] = useState(false);
   // How the fight reads by the book: everyone in it, whether or not they are still standing.
   const { withYou, againstYou } = sides(fight.fighters, sheets);
@@ -387,7 +404,12 @@ function FightOn({
               </select>
             </Field>
             <Field label="On which side">
-              <select value={joinSide} onChange={(e) => setJoinSide(e.target.value as Side)}>
+              <select value={joinSide ?? ""} onChange={(e) => setJoinSide(e.target.value as Side)}>
+                {joinSide === undefined && (
+                  <option value="" disabled>
+                    Which side?
+                  </option>
+                )}
                 {SIDES.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.label}
@@ -401,7 +423,7 @@ function FightOn({
               <input type="checkbox" checked={joinSurprised} onChange={(e) => setJoinSurprised(e.target.checked)} />
               <span>Surprised</span>
             </label>
-            <Button disabled={working} onClick={() => send({ do: "join", fighter: { personId: joiner.personId, side: joinSide, surprised: joinSurprised } })}>
+            <Button disabled={working || !joinSide} onClick={() => joinSide && send({ do: "join", fighter: { personId: joiner.personId, side: joinSide, surprised: joinSurprised } })}>
               Roll their Initiative
             </Button>
           </div>

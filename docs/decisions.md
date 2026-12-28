@@ -2820,6 +2820,51 @@ long story is not drawn again for nothing) a story in which nothing changed
 draws nothing, and nothing moved the page. It is now moved as the story's
 page comes back, before it is painted.
 
+**P27. What an option does can be read before it is picked.** 2026-12-28.
+The owner's words: "only showing a discription of something after its been
+selected" is baffling. So:
+- Where the name of an option does not say all of what it does, the choice is a
+  list with the words written beside every option (`ToldPick`,
+  `src/web/ui.tsx`), not a drop-down with a line under it that changes. It is
+  used for conditions and who knows of them, a person's subclass, the species a
+  world's own species plays as, how a world is played, the preset of a world,
+  where a panel of a preset and a lorebook entry are read, the model that
+  searches by meaning, and how a story the app plays is played.
+- The Cast screen says the book's first paragraph under every spell, the
+  Attack screen what a weapon's mastery does, and Metamagic what each option
+  does.
+- A fight's screen has no room for that beside each button. "What each one
+  does" opens it for everything that can be pressed, without pressing any of it.
+- Words that only a mouse held still over a button could show are not enough:
+  a phone has no such thing. The answers to a big change and to what a head
+  did now stand under their buttons.
+- A drop-down stays where its options are plain names or numbers.
+- Not here: the pages a character is made on, which are being built anew.
+
+**P26. Nothing pulls the page to itself, and no list shuts by itself.** 2026-12-28.
+The owner's words: "find all instances of elements that snap the window to
+them and remove them", and of the Eldritch Invocations, "when you choose your
+last one it shuts the drop down". So:
+- A fold is opened and shut by a press on its own heading and by nothing
+  else. `Fold` (`src/web/ui.tsx`) reads whether it starts open once. How much
+  is chosen inside it is never what decides.
+- Nothing scrolls itself into view: not a form as it opens, a note on the
+  sheet, the box for changing a reply, days that were written, or the row
+  being read aloud. What has to be seen is put where the press was, or stays
+  at the foot of the screen (why Save did not save), or opens as a screen of
+  its own (Other tellings).
+- A growing box never moves the page while it is typed in (`fitHeight`).
+- While a reply is written, the smallest scroll up lets go of the newest
+  words. Before, the first 80 pixels were pulled back at each new word. The
+  log of a fight does the same.
+What still moves, because a press asks for it: a line found by Find, a
+setting found by the search, the round arrow, the skip link, a page opened
+from its top, and a story opened at its newest words. The page follows the
+newest words only while the reader is at the very foot. On a phone with the
+whole screen used, the box being written in is kept above the keyboard as the
+keyboard comes up. `tests/unit/no-snapping.test.ts` holds the list of files
+that may scroll; a new one has to be added there on purpose.
+
 **P21. Find in the story.** 2026-12-25.
 After weeks of play the line you want ("what did she say about the ferry?")
 is a long way up, and since a long story opens at its newest hundred lines it
@@ -4060,10 +4105,8 @@ scene's opening line are passed over, as they are never read (V3), and so is
 a reply that failed or is still being written. The first paragraph of the
 next reply is fetched while the last of this one plays, so there is no wait
 between replies. Stop, Listen on another row, leaving the story and a new
-reply being written all end it as before. The page follows the reading down
-the story a row at a time for as long as the row read before was on the
-screen; someone who has scrolled away to read something else is left where
-they are.
+reply being written all end it as before. The page does not follow the
+reading (it did until 2026-12-28, P26).
 
 **V18. A browser lets a page make sound by itself only after a press.** 2026-12-25.
 With reading by itself switched on, the first press or key on the story's
@@ -6340,6 +6383,32 @@ chapters that were already there the kept line, a long story's "Show
 earlier" and "Jump to the newest words", "Find in the story", and the
 features on a sheet. The night's version was already closed, so this waits
 as a pull request of its own.
+
+**O13. Leaving half-way.** 2026-12-28. The owner asked for the screens to be
+audited, and picked these from what it found. The audit went through the app as
+a player does and looked at what no test had: leaving with something half done,
+the phone's Back, and the wrong button.
+
+- *Nothing that cannot be had back goes on one press.* `TakeAway`
+  (`src/web/deleting.tsx`) is the word at the foot of a form that takes away
+  what the form is about. It asks, and says what goes and what stays. A sheet,
+  a plot, a line on the record, a rumour, a Knife, a chance card, a quest, a
+  person's phases, what they hide and a species of the world's own use it.
+- *Words not saved are asked about.* A dialog with a Save asks before Close,
+  Cancel, Esc or Back when something in it was changed by hand. Something put
+  back to how it was is no change, and a saved form asks nothing. This is in
+  `Modal`, so a new dialog has it. A form that stands on a page calls
+  `useUnsaved` (`src/web/leaving.tsx`): a world's *About* and the prompts do.
+  Closing the browser's tab is asked about too; the app's own window is not.
+- *Back puts away what lies over a page before it leaves the page.* Every
+  dialog has an entry of its own in the browser's history
+  (`src/web/layers.ts`). The pages that make a character use the same one.
+- *Nobody is taken for an enemy unasked.* Someone with no class, no Challenge
+  Rating and no earlier fight used to start against the player. They now stand
+  by, unticked, and once ticked the fight waits for their side.
+- *The private note on a phone* has a line of its own.
+
+Left for the owner: which of the fifteen or more words under a story matter most.
 
 ## The same person, played in two stories
 

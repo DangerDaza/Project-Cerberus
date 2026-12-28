@@ -4,7 +4,7 @@
 // the app, one after another, slowly enough to follow. The server rolls and
 // keeps everything; this only asks and shows.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { UNARMED, attacksOf, damageWords, howOf, type AttackRequest } from "../../shared/rulebook-attack.ts";
 import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
@@ -36,14 +36,17 @@ import { EventMessage } from "../play/Transcript.tsx";
 import { StoryText } from "../play/StoryText.tsx";
 import { FullWord } from "../full.tsx";
 import { cx } from "../lib.ts";
+import { follows, spotOf, type Spot } from "../play/away.ts";
 import { Face } from "../pictures.tsx";
-import { Button, Spinner } from "../ui.tsx";
+import { Button, Fold, Spinner } from "../ui.tsx";
 import { AttackForm } from "./Attack.tsx";
 import { CastForm } from "./Cast.tsx";
 import { InspireStrip } from "./Inspire.tsx";
 import { mendRequest, mendRows } from "./Mend.tsx";
 import { FeaturesForm } from "./Features.tsx";
 import { FightForm } from "./Fight.tsx";
+import { useSpellWords } from "./spellWords.ts";
+import { MASTERY_WORDS } from "../../shared/rulebook-picks.ts";
 
 /** The Metamagic options that ask something besides (who is kept safe, whose saving throw, which damage type): they are on the whole Cast form. */
 const SAID: readonly string[] = ["careful-spell", "heightened-spell", "transmuted-spell"];
@@ -73,6 +76,9 @@ export interface FightActions {
 
 type Move = "attack" | "cast" | "features" | "more" | "end" | "attack-form" | "cast-form" | null;
 
+/** The moves whose form stands where the log is. */
+const FORMS: readonly Move[] = ["attack-form", "cast-form", "features", "more"];
+
 const SIDE_HEAD: Record<Side, string> = { with: "With you", against: "Against you" };
 
 /** "Bloodied: badly hurt" is "Badly hurt" on a card. */
@@ -92,6 +98,24 @@ const onlyPasses = (m: StoryMessage): boolean => {
 function linesOf(messages: readonly StoryMessage[]): StoryMessage[] {
   const from = messages.findLastIndex((m) => m.dice?.fight?.type === "start");
   return from < 0 ? [] : messages.slice(from);
+}
+
+/** What each of the choices on the screen does, to read before one is pressed. Named once, however many of them there are. */
+function WhatEachDoes({ words }: { words: readonly (readonly [name: string, does: string])[] }) {
+  const each = [...new Map(words.filter(([, does]) => does.trim() !== ""))];
+  if (each.length === 0) return null;
+  return (
+    <Fold startsOpen={false} className="roll-fold fight-told" data-fight-told>
+      <summary>What {each.length === 1 ? each[0]![0] : "each one"} does</summary>
+      <ul className="told-words">
+        {each.map(([name, does]) => (
+          <li key={name}>
+            <b>{name}.</b> {does}
+          </li>
+        ))}
+      </ul>
+    </Fold>
+  );
 }
 
 export function FightScreen({
@@ -238,12 +262,22 @@ export function FightScreen({
     return () => window.clearTimeout(timer);
   }, [plays, turnKey, fight.turn, ask, act]);
 
-  // The newest line is always in sight.
+  // The newest line stays in sight for as long as the log stands at its foot. Scrolled up to read, it is left alone.
+  // A form that opens in the log's place is shown from its top, and the log comes back at its foot.
   const count = state.messages.length;
-  useEffect(() => {
+  const inForm = !held && FORMS.includes(move);
+  const foot = useRef(true);
+  const spot = useRef<Spot>({ top: 0, most: 0 });
+  useLayoutEffect(() => {
+    if (inForm && log.current) log.current.scrollTop = 0;
+    foot.current = true;
+  }, [inForm]);
+  useLayoutEffect(() => {
     const el = log.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [count, move, working]);
+    if (!el || inForm) return;
+    if (foot.current) el.scrollTop = el.scrollHeight;
+    spot.current = spotOf(el);
+  }, [count, move, working, inForm]);
 
   // Esc puts back whatever was pressed.
   useEffect(() => {
@@ -390,6 +424,7 @@ export function FightScreen({
   const feetRunning = left.actions > 0 ? feetLeft({ ...left, dashes: left.dashes + 1 }, pace) : feet;
   /** Cleave gives one attack more, and never at who was just hit. */
   const reaches = (a: (typeof attacks)[number], target: number): boolean => !!pet || !("problem" in attackCost(left, true, sheet, a, target));
+  const spellWords = useSpellWords();
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
   // What goes with a familiar's attack is the Warlock's to tick, and nothing of their class's own goes with it.
   const ofOwn = pet?.chain ? [] : ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [], opening: fight.round === 1, held: caster?.holding ?? "", ...(pet ? { companion: true } : {}) }).filter((t) => !isAnswer(t.when));
@@ -413,7 +448,9 @@ export function FightScreen({
   const forPoints = (s: SpellView): boolean => canPoints(s) && (byPoints || left.slot || slotsFor(s).length === 0);
   /** A Hex or a Hunter's Mark they hold, with the creature it is on down: cast again, it only moves to a new one. */
   const movesNow = (s: SpellView): boolean => !!s.moves && caster?.holding === s.name && (caster.on ?? []).length > 0 && (caster.on ?? []).every((id) => ((book.standing ?? []).find((x) => x.personId === id)?.standing.hp ?? 0) === 0);
-  const takesSlot = (s: SpellView): boolean => s.how === "slot" && (s.free ?? 0) === 0 && !s.way?.free && !forPoints(s) && !movesNow(s);
+  /** A Moonbeam they hold: cast again, the beam moves onto whoever is pressed, for a Magic action (docs/rulebook.md R112). */
+  const steersNow = (s: SpellView): boolean => !!s.steers && caster?.holding === s.name;
+  const takesSlot = (s: SpellView): boolean => s.how === "slot" && (s.free ?? 0) === 0 && !s.way?.free && !forPoints(s) && !movesNow(s) && !steersNow(s);
   /** Their cantrips of this turn: one of the attacks can be one of them, for some. */
   const hadCantrip = lines.slice(lastTurn + 1).some((m) => m.dice?.cast?.personId === fight.turn && m.dice.cast.how === "cantrip");
   /** A Sorcerer's Quickened Spell, pressed: a spell that takes an action is cast as a Bonus Action. */
@@ -426,9 +463,11 @@ export function FightScreen({
   /** A spell the turn has no room for, by its casting time and its slot, or by the other way they have to cast it. */
   const noTime = (s: SpellView): string => {
     // A Rage, armour they lack training with, a Beast's form: no new spell, as the server would say it.
-    const barred = movesNow(s) ? "" : (caster?.barred ?? s.barred ?? "");
+    const barred = movesNow(s) || steersNow(s) ? "" : (caster?.barred ?? s.barred ?? "");
     if (barred) return barred;
     if (sameCast(s)) return "";
+    // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder".
+    if (steersNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? `It moves on a later turn than the one it was cast in.` : missing(left, true, ["magic"]);
     if (isLong(s.castingTime)) return "It takes too long for a fight.";
     // spells/spell-descriptions/hex: "you can take a Bonus Action on a later turn to curse a new creature".
     if (movesNow(s) && plainName(s.name) === "Hex" && (caster?.on ?? []).some((id) => droppedThisTurn(lines.map((m) => m.dice), id))) return "Hex moves on a later turn than the one its creature dropped in.";
@@ -439,12 +478,13 @@ export function FightScreen({
     if (s.way?.costs) return missing(left, true, s.way.costs.filter((c) => c !== "slot" || takesSlot(s)));
     return instead(s) ? "" : missing(left, true, spellCost(left, s.castingTime, takesSlot(s)));
   };
-  const noneLeft = (s: SpellView): boolean => !sameCast(s) && ((s.how === "day" && s.left <= 0) || (takesSlot(s) && slotsFor(s).length === 0));
+  const noneLeft = (s: SpellView): boolean => !sameCast(s) && !steersNow(s) && ((s.how === "day" && s.left <= 0) || (takesSlot(s) && slotsFor(s).length === 0));
   const moving = !!spell && movesNow(spell);
+  const steering = !!spell && steersNow(spell);
   const needsChoice = !!spell?.choice && !moving;
   const choiceNow = needsChoice && spell.choice!.options.includes(chosen) ? chosen : "";
-  const pointed = !!spell && !moving && forPoints(spell);
-  const free = !!spell && !moving && spell.how === "slot" && (spell.free ?? 0) > 0 && !spell.way?.free && !pointed;
+  const pointed = !!spell && !moving && !steering && forPoints(spell);
+  const free = !!spell && !moving && !steering && spell.how === "slot" && (spell.free ?? 0) > 0 && !spell.way?.free && !pointed;
   const bySlot = !!spell && takesSlot(spell);
   const levels = spell && bySlot ? slotsFor(spell) : [];
   const slotNow = levels.includes(slot) ? slot : (levels[0] ?? 0);
@@ -455,7 +495,7 @@ export function FightScreen({
   /** The type the damage of their spells can be instead, where this one does damage. */
   const turns = rolls && rolls.damage.length > 0 && !spell?.own ? caster?.turns : undefined;
   // A Sorcerer's Metamagic: the options that need nothing said are pressed here, the others on the whole form.
-  const meta = caster?.meta && !moving ? metaAsked(caster.meta, { ...NO_META, ids: metaOn }, { ...(spell?.unfit ? { unfit: spell.unfit } : {}), rolls: !!rolls || !spell, aimed: [], kinds: [] }) : null;
+  const meta = caster?.meta && !moving && !steering ? metaAsked(caster.meta, { ...NO_META, ids: metaOn }, { ...(spell?.unfit ? { unfit: spell.unfit } : {}), rolls: !!rolls || !spell, aimed: [], kinds: [] }) : null;
   const metaQuick = meta?.options.filter((o) => !SAID.includes(o.id)) ?? [];
   const metaIds = meta?.ids.filter((i) => !SAID.includes(i)) ?? [];
   const most = spell?.most ? spell.most + (spell.more && spell.level > 0 ? Math.max(0, slotNow - spell.level) + (metaIds.includes("twinned-spell") ? 1 : 0) : 0) : 0;
@@ -469,7 +509,7 @@ export function FightScreen({
         slot: bySlot ? slotNow : 0,
         targets,
         free,
-        ...(moving ? { again: true } : {}),
+        ...(moving || steering ? { again: true } : {}),
         ...(choiceNow ? { choice: choiceNow } : {}),
         ...(pointed ? { points: true } : {}),
         ...(turns && turned ? { turned: true } : {}),
@@ -617,6 +657,7 @@ export function FightScreen({
     if (move === "attack" && grabbing) return grabbing === "grapple" ? "Press whom to grab." : "Press whom to shove.";
     if (move === "attack") return "Press whom to attack.";
     if (move === "cast" && spell && moving) return "The creature it is on is down. Press the one it moves to, then move it.";
+    if (move === "cast" && spell && steering) return `Press everyone ${areaOf(spell.name)} is on after the move, then move it.`;
     if (move === "cast" && spell && !atOnce && most > 0) {
       const many = most === 1 ? "the one it is for" : `whom it is for, ${most} at most`;
       return rolls || spell.named ? `Press ${many}, then cast it.` : `Press ${many}, or nobody for the caster alone, then cast it.`;
@@ -742,7 +783,8 @@ export function FightScreen({
         {areas.map((g) => {
           const need = g.out ?? 0;
           const runs = feet < need && feetRunning >= need;
-          const why = pinned ? "They cannot move now" : feet >= need ? `${need} feet of movement: every foot there costs 1 extra` : runs ? `The Dash action and ${need} feet of movement: every foot there costs 1 extra` : `${need} feet of movement, and ${feet} are left this turn`;
+          const costs = g.flat ? "" : ": every foot there costs 1 extra";
+          const why = pinned ? "They cannot move now" : feet >= need ? `${need} feet of movement${costs}` : runs ? `The Dash action and ${need} feet of movement${costs}` : `${need} feet of movement, and ${feet} are left this turn`;
           return (
             <Button key={`leave/${g.by}/${g.source}`} disabled={held || pinned || (feet < need && !runs)} title={why} onClick={() => getOut(fight.turn, g, runs)} data-grab={runs ? "leave-dash" : "leave"}>
               {runs ? `Dash out of ${areaOf(g.source)}` : `Leave ${areaOf(g.source)}`}
@@ -753,7 +795,7 @@ export function FightScreen({
           standsIn(lasting, p.f.personId)
             .filter((g) => g.out !== undefined)
             .map((g) => (
-              <Button key={`leave/${p.f.personId}/${g.by}/${g.source}`} disabled={held} title={`${g.out} feet of ${p.f.name}'s movement: every foot there costs 1 extra`} onClick={() => getOut(p.f.personId, g, false)} data-grab="companion-leave">
+              <Button key={`leave/${p.f.personId}/${g.by}/${g.source}`} disabled={held} title={`${g.out} feet of ${p.f.name}'s movement${g.flat ? "" : ": every foot there costs 1 extra"}`} onClick={() => getOut(p.f.personId, g, false)} data-grab="companion-leave">
                 {p.f.name}: leave {areaOf(g.source)}
               </Button>
             )),
@@ -864,6 +906,13 @@ export function FightScreen({
           <button type="button" className="fight-choice fight-choice-more" onClick={() => setMove("attack-form")}>
             Cover, range and the rest
           </button>
+          <WhatEachDoes
+            words={[
+              ...[...new Set([...attacks.map((a) => masteryOf(sheet, a)), ...(canSwap(blowSheet) && masteryOf(blowSheet, attack) ? SWAPS : [])])].flatMap((m) => (m ? [[m, MASTERY_WORDS[m] ?? ""] as const] : [])),
+              ...grabs.map((g) => [g.name, g.does] as const),
+              ...ticks.map((t) => [t.name, t.says] as const),
+            ]}
+          />
         </div>
       );
     }
@@ -885,7 +934,7 @@ export function FightScreen({
               }}
             >
               <b>{s.name}</b>
-              <span>{noneLeft(s) ? "None left" : !movesNow(s) && (caster?.barred || s.barred) ? "Not now" : noTime(s) ? "Not this turn" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
+              <span>{noneLeft(s) ? "None left" : !movesNow(s) && !steersNow(s) && (caster?.barred || s.barred) ? "Not now" : noTime(s) ? "Not this turn" : steersNow(s) ? "Move it" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
             </button>
           ))}
           <button type="button" className="fight-choice fight-choice-more" onClick={() => setMove("cast-form")}>
@@ -963,7 +1012,7 @@ export function FightScreen({
               )}
               {!atOnce && (
                 <Button look="primary" disabled={held || ((!!rolls || !!spell.named) && picked.length === 0) || (moving ? picked.length !== 1 : most > 0 && picked.length > most) || (needsChoice && !choiceNow) || !!meta?.problem} onClick={() => castAt(picked)}>
-                  {moving ? "Move" : "Cast"} {spell.name}
+                  {moving || steering ? "Move" : "Cast"} {spell.name}
                 </Button>
               )}
             </div>
@@ -973,6 +1022,13 @@ export function FightScreen({
               {spell.way.says}
             </p>
           )}
+          <WhatEachDoes
+            words={[
+              ...spells.map((s) => [s.name, `${s.meta} ${spellWords.get(s.name) ?? ""}`] as const),
+              ...(atOnce && gift ? [[gift.name, gift.says] as const] : []),
+              ...metaQuick.map((o) => [o.name, o.does] as const),
+            ]}
+          />
           {spell?.keeps && (
             <p className="fine fight-keeps" data-cast-keeps>
               {spell.keeps}
@@ -1020,7 +1076,16 @@ export function FightScreen({
       </header>
       {side("with")}
       {side("against")}
-      <div className="fight-log" ref={log}>
+      <div
+        className="fight-log"
+        ref={log}
+        onScroll={(e) => {
+          if (inForm || e.target !== e.currentTarget) return;
+          const now = spotOf(e.currentTarget);
+          foot.current = follows(foot.current, spot.current, now);
+          spot.current = now;
+        }}
+      >
         {form ?? (
           <div role="log" aria-label="What has happened">
             {before && (
@@ -1105,6 +1170,15 @@ export function FightScreen({
               </Button>
             ))}
           </div>
+        )}
+        {move !== "end" && (
+          <WhatEachDoes
+            words={[
+              ...fled.map(({ spell: s }) => [s.name, s.way!.says] as const),
+              ...reactions.map((a) => [a.name, a.says] as const),
+              ...openings.flatMap(({ tick }) => (tick ? [[tick.name, tick.says] as const] : [])),
+            ]}
+          />
         )}
         {move !== "end" && moves}
         <form

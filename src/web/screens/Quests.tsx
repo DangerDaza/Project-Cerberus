@@ -11,6 +11,7 @@ import type { QuestsView } from "../../shared/types.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import { api, messageOf } from "../api.ts";
 import { PageError } from "../App.tsx";
+import { TakeAway } from "../deleting.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
 const SECTION: Record<QuestKind, { title: string; none: string }> = {
@@ -292,9 +293,9 @@ function QuestForm({ existing, onSave, onDrop, onClose }: { existing?: Quest; on
       footer={
         <>
           {existing && (
-            <Button onClick={onDrop}>
+            <TakeAway title="Take this quest off the list?" sure="It stops being a quest, and cannot be put back on the list. Its note stays in memory." disabled={false} onTake={onDrop}>
               Take it off the list
-            </Button>
+            </TakeAway>
           )}
           <Button onClick={onClose}>Cancel</Button>
           <Button look="primary" type="submit" form="quest-form" disabled={!text.trim()}>

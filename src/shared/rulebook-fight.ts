@@ -298,12 +298,13 @@ export function sidesTaken(events: readonly FightEvent[]): Record<number, Side> 
  * The side someone is put on before the player has said: the one they last
  * fought on, else against for an opponent out of the rule book (a sheet with
  * a Challenge Rating), else beside the player for someone made as a character,
- * with a class. Nothing is known of anyone else, and they start against.
+ * with a class. Nothing is known of anyone else: they are on no side until the
+ * player says, for a friend taken for an enemy is struck at.
  */
-export function sideGuess(sheet: { challenge?: unknown; character?: unknown } | undefined, last: Side | undefined): Side {
+export function sideGuess(sheet: { challenge?: unknown; character?: unknown } | undefined, last: Side | undefined): Side | undefined {
   if (last) return last;
   if (sheet?.challenge) return "against";
-  return sheet?.character ? "with" : "against";
+  return sheet?.character ? "with" : undefined;
 }
 
 /** The fight a story's events leave on, or null when none is. */

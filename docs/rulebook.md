@@ -3318,6 +3318,9 @@ and a Human that is half a dozen sentences to work through by hand in boxes
 further down the page, with the book open beside it, before there is any
 story.
 
+(How it looks changed with R120: each step below is a page of its own. What
+the steps ask and how it is worked out is as written here.)
+
 **What it is.** On a sheet's class and level (R40), beside "Fill the sheet",
 a second button: "Make the choices step by step". It opens the book's own
 steps in the book's order, each as something to pick:
@@ -3376,7 +3379,8 @@ the narrator beyond what a sheet already sends.
 
 Where it is: `src/shared/rulebook-maker.ts` (the plan, the choices, the
 checks), the `made` option of `sheetFromClass` in
-`src/shared/rulebook-character.ts`, `src/web/rulebook/Maker.tsx` (the steps),
+`src/shared/rulebook-character.ts`, `src/web/rulebook/CreateCharacter.tsx`
+(the steps, as pages since R120),
 tests `tests/unit/rulebook-maker.test.ts` and
 `tests/e2e/13-rulebook-maker.spec.ts`.
 
@@ -3854,7 +3858,7 @@ sheet is on the world's Rule book page; a sheet opens from the person's own
 page since R40, and they say so now.
 
 Where it is: `src/web/rulebook/WorldRulebook.tsx` (what waits, and Save),
-`Maker.tsx` and `LevelUp.tsx` (each says what it holds), `src/shared/rulebook-told.ts`
+`CreateCharacter.tsx` and `LevelUp.tsx` (each says what it holds), `src/shared/rulebook-told.ts`
 and `src/server/rulebook/told.ts` (the narrator's lines), `spellFacts` in
 `src/shared/rulebook-spells.ts`. In a browser:
 `tests/e2e/13-rulebook-trial.spec.ts`.
@@ -7970,8 +7974,8 @@ somebody out of reach. A spell with a range of touch is not
 refused for a caster who cannot move. Once the vines' line stands after
 a turn that passed, a die of the line before it cannot be thrown again,
 as with a Death Saving Throw made as a turn begins. Entangle's Difficult
-Terrain, and anyone who walks into the plants after the casting, are not
-played. Web is R107.
+Terrain, and anyone who walks into the plants after the casting, are
+R111. Web is R107.
 
 Tests: `tests/unit/rulebook-breakfree.test.ts` (37),
 `tests/unit/rulebook-spell-leaves.test.ts` (the spells' sentences),
@@ -8429,7 +8433,396 @@ to be within each other's reach. A fighter the app plays whose first
 attack is by hand goes in when everybody stands inside, where shooting
 from outside would serve it better. The fight's screen gives no warning
 before a press takes somebody in; "Take it back" undoes it. The other
-areas that stay (Moonbeam, Spirit Guardians, Stinking Cloud) are next.
+areas that stay: Moonbeam is R112; Spirit Guardians and Stinking Cloud
+are next.
 
 Tests: `tests/unit/rulebook-walk-in.test.ts` (32),
 `tests/e2e/13-rulebook-walk-in.spec.ts` (4).
+
+## R110. A world's own backgrounds, brought in and saved as files
+
+The rule book this app carries prints four backgrounds and says a game
+can have others. A world can now have its own, as it can have its own
+subclasses (R63): each is a file, read as numbers and words and never
+run. The app ships none, and the tests' are made up.
+
+**What a file holds** (`src/shared/rulebook-background.ts`). A name and a
+few words about it, the three abilities it raises among, two skills, one
+tool or a kind of tool to choose from, the things and gold of its
+equipment and the gold in place of them, and its Origin feat. The feat is
+one of the rule book's by name, or one of the file's own, written with the
+words a subclass's features are written with. Those of its rules have ids
+that begin with "feat-", so they never meet a subclass's.
+
+**Where it counts.** `backgroundEntry` puts one in the shape the book's
+have, so the steps, the sheet, the starting equipment and a new level read
+it like any other. A sheet keeps only its id. `playedSheet` works in what
+its feat gives at every reading, so nothing of it is ever saved on a sheet
+and a file brought in again changes everybody who has it.
+
+**What a feat of its own can do, new with this.**
+
+- Dice of 1 thrown again, once, for a healer's spells or for an Unarmed
+  Strike's damage. The new roll stands.
+- A use that wears out a thing they carry after so many, and one that
+  heals with a Hit Point Die of whoever it is used on.
+- Heroic Inspiration for those they rest with.
+- A thing made with a tool they have, gone when their next Long Rest ends.
+- A better Unarmed Strike, and another weapon of the body.
+- One choice of up to three skills or tools.
+- A sentence for the narrator, for what only the story can hold.
+
+A subclass's file can use the first four as well.
+
+**Picks.**
+
+- **An id that is there already is replaced** (pick 660), as with
+  subclasses. A file that is wrong stops all that were brought in with it.
+- **One taken out of the world** (pick 661) leaves scores, skills and
+  tools on the sheets that had it. Its feat stops until it is back.
+- **Heart after a rest goes out by itself** (pick 662;
+  `src/server/rulebook/rest.ts`): to those who rested with them and have
+  none, in the order the rest names them, up to the number allowed. The
+  one who plays gets none. With their belongings written down, the
+  instrument has to be among them.
+- **Heroic Inspiration given** (pick 663) is held by anybody with a
+  sheet of a class, and only one at a time, as the book says.
+- **Something made for a day** (pick 664) is made at any time between two
+  Long Rests, once. It leaves its maker's belongings when their next Long
+  Rest ends. Handed to somebody else before that, it is not followed.
+- **What wears out** (pick 665) is counted by kind. With two of the same
+  thing the second begins when the first is used up. With nothing written
+  down of what they carry, nothing is asked for.
+- **The better Unarmed Strike counts** (pick 666): a Monk's own when its
+  die is larger, the feat's when that is.
+- **"Same as above" in starting equipment** (pick 667) is the tool that
+  was chosen, by its name, for the book's backgrounds too.
+
+**Not done.** A Human's extra Origin feat and a Warlock's Lessons of the
+First Ones offer the rule book's feats only, not those of a world's files.
+There is no screen to write a background in: a file is made outside the
+app.
+
+Tests: `tests/unit/rulebook-background.test.ts` (12),
+`tests/e2e/44-own-backgrounds.spec.ts` (2).
+
+## R111. Entangle's plants: Difficult Terrain for whoever it is cast around
+
+Entangle rolled its Strength saving throw, left whoever failed
+Restrained with the check that breaks free (R106), and kept nothing of
+the plants themselves. Whoever made the saving throw, or broke free,
+walked off as if the ground were bare. The owner: "we start with the
+rules as rigid as possible then make them lose not the other way
+around". Picks 649 to 656. Full worlds only; no new table and no new
+kind of line.
+
+**The book.**
+
+- Entangle (Action, 90 feet, Concentration, up to 1 minute): "Grasping
+  plants sprout from the ground in a 20-foot square within range. For
+  the duration, these plants turn the ground in the area into Difficult
+  Terrain. They disappear when the spell ends."
+- "Each creature (other than you) in the area when you cast the spell
+  must succeed on a Strength saving throw or have the Restrained
+  condition until the spell ends."
+- "On a success, it frees itself from the grasping plants and is no
+  longer Restrained by them."
+- Difficult Terrain: "If a space is Difficult Terrain, every foot of
+  movement in that space costs 1 extra foot."
+
+**Who stands in the plants** (`src/shared/rulebook-spell-leaves.ts`,
+`src/server/rulebook/cast.ts`). It is Grease's way of keeping an area
+(R108, `stands`) with nothing asked of whoever stays in it.
+
+- **Everybody it is cast around makes the saving throw as before, and
+  stands in the plants whatever it came to** (pick 649). With no map the
+  casting says who is in the square: whoever the caster names. In a
+  fight the line says "Sam Calloway and Sarah stand in the plants, where
+  every foot of movement costs 1 extra.", and each of their cards says
+  "in the plants". Its caster stands outside them: "Each creature (other
+  than you)".
+- **While Entangle is held** (pick 650). The plants "disappear when the
+  spell ends": when its caster holds another spell or loses their hold
+  on this one, nobody stands in them any more, and nobody is Restrained
+  by them. A minute on they are gone all the same.
+- **No saving throw again** (pick 651). The spell asks one "when you
+  cast the spell", and none of whoever enters the plants or stays in
+  them. The app rolls none as a turn begins or ends there.
+- The Cast screens say it before the casting, after what a failed
+  saving throw leaves: "Whoever it is cast around stands in the plants
+  while Entangle is held, where every foot of movement costs 1 extra.
+  Getting out takes 20 feet of movement."
+- **Outside a fight** the saving throw is made at the casting as
+  before, and nothing is kept.
+
+**Getting out** (`leaveArea`, R107).
+
+- **It costs 20 feet of movement** (pick 652). "a 20-foot square": from
+  its middle it is 10 feet to the edge, and "every foot of movement in
+  that space costs 1 extra foot". In their own turn the fight's screen
+  offers "Leave the plants" beside Attack, and the line says "Sarah gets
+  out of the plants: 20 feet of movement, since every foot there costs
+  1 extra."
+- **Whoever the plants hold goes nowhere**: "Restrained: Sarah cannot
+  move, and stays in the plants. An action and a Strength (Athletics)
+  check break free."
+- **Free of their hold, they stand in the plants still** (pick 653).
+  The check takes their action, and the feet of the same turn then take
+  them out.
+- Everything else is as with the webs: the Dash action where the feet
+  do not reach, an Opportunity Attack from whoever they walk away from,
+  a grip let go of first, and a companion's own way out.
+
+**From inside the plants** (pick 654; R107). Nobody walks up to strike:
+"Sarah stands in the plants, and Walter Brask is not within their reach.
+Get out first ("Leave the plants", 20 feet of movement), or use a shot,
+a spell or a weapon that strikes from farther off". A move told to the
+narrator waits until they are out.
+
+**Going in after somebody** (pick 655; R109). A blow by hand that
+reaches 5 feet, at somebody who stands in the plants, takes whoever
+strikes it in for 10 feet of movement: "Sarah goes into the plants after
+Walter Brask: 10 feet of movement, since every foot there costs 1
+extra." No saving throw is asked on the way in, and the blow falls in
+the same press. They stand in the plants from then on, a step inside:
+10 feet take them out again. A weapon that reaches 10 feet, a shot and a
+spell reach from outside.
+
+**A fighter the app plays** (pick 656; `walksOut`, R107). Free of the
+plants' hold, they get out for 20 feet, walk up and strike. Held, with
+nobody within their reach and nothing that reaches, their action goes to
+the check (R106), and free again they get out with the feet of the same
+turn. With somebody within their reach they strike from where they
+stand, and stay.
+
+**Not done.** Entangle cast where nobody stands: the app has no map to
+keep an empty square on, so plants nobody was named in hold nobody
+later. Somebody pushed, dragged, carried or commanded out of the plants
+stands in them still, and somebody pushed into them does not. An
+Entangle cast outside a fight, or before one begins, leaves nobody in
+the plants when the fight starts. Two people in the plants are not taken
+to be within each other's reach. A fighter the app plays with an enemy
+within reach never leaves, and the companion of one is not walked out.
+
+Tests: `tests/unit/rulebook-entangle.test.ts` (21),
+`tests/unit/rulebook-breakfree.test.ts` and
+`tests/unit/rulebook-spell-leaves.test.ts` (Entangle's sentences),
+`tests/e2e/13-rulebook-entangle.spec.ts` (3).
+
+## R112. Moonbeam: the saving throw and its damage as a turn ends in the beam, and the beam's move
+
+Moonbeam rolled its Constitution saving throw and its damage once, at
+the casting, and kept nothing of the beam. Every saving throw after
+that, for whoever ended a turn in it and whoever it was moved onto, was
+left to be rolled by hand, with the damage after it. The owner: "we
+start with the rules as rigid as possible then make them lose not the
+other way around". Picks 731 to 743. Full worlds only; no new table and
+no new kind of line.
+
+**The book.**
+
+- Moonbeam (Action, 120 feet, Concentration, up to 1 minute): "A silvery
+  beam of pale light shines down in a 5-foot-radius, 40-foot-high
+  Cylinder centered on a point within range. Until the spell ends, Dim
+  Light fills the Cylinder, and you can take a Magic action on later
+  turns to move the Cylinder up to 60 feet."
+- "When the Cylinder appears, each creature in it makes a Constitution
+  saving throw. On a failed save, a creature takes 2d10 Radiant damage"
+- "On a successful save, a creature takes half as much damage only. A
+  creature also makes this save when the spell's area moves into its
+  space and when it enters the spell's area or ends its turn there. A
+  creature makes this save only once per turn."
+- "The damage increases by 1d10 for each spell slot level above 2."
+- Half damage: "Many saving throw effects deal half damage (round down)
+  to a target when the target succeeds on the saving throw."
+
+**Who stands in the beam** (`src/shared/rulebook-spell-leaves.ts`,
+`src/server/rulebook/cast.ts`). It is Grease's way of keeping an area
+(R108, `stands` with `enters`), with damage for its saving throw.
+
+- **Everybody it is cast around makes the saving throw for its damage as
+  before, and stands in the beam whatever that came to** (pick 731).
+  With no map the casting says who is in the Cylinder: whoever the
+  caster names. In a fight the line says "Sarah and Walter Brask stand
+  in the beam: a Constitution saving throw as each of their turns ends
+  there.", and each of their cards says "in the beam". Its caster stands
+  outside it unless they name themselves.
+- **While Moonbeam is held.** When its caster holds another spell or
+  loses their hold on this one, nobody stands in the beam any more. A
+  minute on it is gone all the same.
+- The Cast screens say it before the casting: "Whoever it is cast around
+  stands in the beam while Moonbeam is held, and makes the Constitution
+  saving throw again as each of their turns ends there, for the spell's
+  damage again or half of it on a success. Getting out takes 5 feet of
+  movement. On a later turn, casting Moonbeam again from the fight's
+  screen moves the beam for a Magic action: it is on whoever is pressed
+  then, and whoever it moves onto makes the saving throw."
+- **Outside a fight** the saving throw is made at the casting as before,
+  nothing is kept, and the spell is rolled again by hand as before.
+
+**As a turn ends there** (`areaEnds`, `areaHurt` in
+`src/server/rulebook/area.ts`).
+
+- **The app rolls the saving throw and the damage, before the turn
+  passes** (pick 732): "Moonbeam, as their turn ends in the beam". A
+  failed saving throw deals the 2d10, a successful one half of them,
+  rounded down.
+- **One line holds both** (pick 733). The line of the saving throw
+  carries the damage, how they stand after it, and the saving throw for
+  a spell they hold: "Moonbeam: 2d10 Radiant damage, 3 + 8 = 11, and
+  half of it after a saving throw that succeeded: 5." and "Sarah takes 5
+  Radiant damage from Moonbeam and is hurt." So "Take it back" takes
+  both back together, and a die thrown again with Heroic Inspiration
+  makes the same line again: the dice of the damage stand, and a saving
+  throw that now succeeds halves them. Whatever else makes a failed
+  saving throw again goes the same road (`checkAgain`).
+- **The dice are its caster's** (pick 734): a d10 more for each level of
+  the spell slot it was cast with, and Ray of Enfeeblement's d8 off
+  (R105) while its caster is enfeebled. What a class adds to one damage
+  roll of a spell at its casting is not added here.
+- **What they resist counts** as with any damage: Resistance halves what
+  gets through, Immunity lets none through, and the line says which.
+- **The damage is its caster's doing** (pick 735): what lasts on
+  somebody until its caster or their side damages them ends with it.
+- **"only once per turn"** (pick 736). Whoever made the saving throw
+  already in the turn that is on, at the casting or for the beam's move,
+  makes none as that turn ends. In practice that is a caster who brought
+  the beam down on themselves.
+- **"enters the spell's area"** (pick 737). With no map nobody walks
+  into the beam by themselves. A blow by hand reaches somebody in it
+  from its edge, since it is 5 feet from its middle to its edge and a
+  blow reaches 5 feet: nobody goes in to strike (R109 asks 0 feet).
+
+**Getting out** (`leaveArea`, R107).
+
+- **It costs 5 feet of movement** (pick 738): "a 5-foot-radius"
+  Cylinder, and the beam is no Difficult Terrain, so a foot costs a
+  foot. The fight's screen offers "Leave the beam" beside Attack, and
+  the line says "Sarah gets out of the beam: 5 feet of movement."
+- **From inside** nobody walks up to strike, and a move told to the
+  narrator waits: 'Sam Calloway stands in the beam. Get out first:
+  "Leave the beam" on the fight's screen takes 5 feet of movement.'
+- An area that is no Difficult Terrain is new (`flat` on what stands):
+  its lines leave out "every foot there costs 1 extra", and going in
+  would cost a foot for a foot.
+
+**Moving the beam** (`steers` in `SPELL_LEAVES`, `castOnce`).
+
+- **Rolled again in a fight, the spell is the move** (pick 739). Until
+  now an area that stays could not be rolled again in a fight. Under
+  Cast on the fight's screen a held Moonbeam says "Move it" and the
+  button "Move Moonbeam"; the Cast screen's tick says "It is already
+  cast: move it". It takes the Magic action and no spell slot.
+- **"on later turns"** (pick 740): not in the turn it was cast in. 'Sam
+  Calloway cast Moonbeam this turn, and the beam moves "on later turns".
+  Wait for their next turn.'
+- **It is on whoever is named then** (pick 741). Whoever it moves onto
+  makes the saving throw for its damage and stands in it. Whoever it was
+  on already and is named again stays, and makes no saving throw for the
+  move: the area did not move "into its space". Whoever is not named
+  stands in it no more. The line says "The beam moves onto Callum Reyes.
+  Walter Brask stands in it no more.", and the narrator's line begins
+  "Spell. Sam Calloway moves Moonbeam, cast before." With no map
+  everybody in the fight is taken to be within the 60 feet.
+- A move that names nobody new is refused and costs nothing: "The beam
+  is on Sarah already. Say who it moves onto."
+
+**A fighter the app plays** (pick 742; `walksOut`, R107). With nobody
+within their reach they get out for 5 feet, walk up and strike, and make
+no saving throw as that turn ends. With somebody within their reach they
+strike from where they stand, and make it.
+
+**Before the casting** (pick 743). `effectOf` reads the spell's own
+words for the casting as before; what the beam asks later is in
+`SPELL_LEAVES.Moonbeam`, held against the same sentences by
+`tests/unit/rulebook-spell-leaves.test.ts`.
+
+**For other threads.** New optional fields, none of them a new kind of
+line: `enters.hurts` (`count`, `sides`, `kind`, `half`) and
+`enters.once` on what stands in an area, `flat` beside `out`,
+`steers` on a spell's view, `steered` on a casting, and `check.due.by`
+read by `dealtBy`. A line with `check` can now carry `book`, `stood`
+and `held` at its top, as a line of damage does: whatever reads Hit
+Points from the lines reads them there already.
+
+**Not done.** "if the creature is shape-shifted (as a result of the
+Polymorph spell, for example), it reverts to its true form and can't
+shape-shift until it leaves the Cylinder": the app leaves that to the
+player. Dim Light in the beam.
+The beam brought down or moved where nobody stands: the app has no map
+to keep an empty Cylinder on. Somebody pushed, dragged or carried into
+or out of the beam. A Moonbeam cast outside a fight, or before one
+begins, leaves nobody in the beam when the fight starts. A caster the
+app plays never moves its beam, and a fighter the app plays with an
+enemy within reach stays in it. Spirit Guardians, which moves with its
+caster and asks no saving throw at the casting, is next; then Spike
+Growth and Stinking Cloud.
+
+Tests: `tests/unit/rulebook-moonbeam.test.ts` (40),
+`tests/unit/rulebook-spell-leaves.test.ts` (Moonbeam's sentences),
+`tests/e2e/13-rulebook-moonbeam.spec.ts` (3).
+
+## R120. Making a character is pages, one question at a time
+
+The steps of R35 stood under one another on the sheet, most options were
+only a name, and what one does was told after it was chosen or not at all.
+Whoever plays asked for pages that go step by step, with race first, then
+class, scores, the class's options and spells, and every option described.
+The rules underneath (`rulebook-maker.ts`) are the same ones.
+
+**The pages,** in order: race, what that race chooses, class and level,
+background, ability scores, skills and tools, subclass, the class's own
+choices, the feat's choices, spells, equipment, and a last look over all of
+it. A page with nothing to ask is not there (a Fighter has no spells, a
+Dwarf chooses nothing of its own), and a world played Light has no spells
+and no equipment.
+
+**An option is told before it is chosen.** Each has a line or two in the
+app's own words, the facts that matter to the choice, and a button that
+opens the rule book's whole text in place, with its credit. Spells carry the start
+of their text and "All of it".
+
+**Nothing moves by itself.** A new page starts at its top. From then on only
+the player scrolls it or opens and closes a part of it: the last tick of a
+list closes nothing.
+
+What was chosen without being asked (picks 700 to 712):
+
+- 700. "Race" on the screen, the word everybody uses, with one line that the
+  rule book says species. The code and the file keep "species".
+- 701. The background comes before the scores, because it raises three of
+  them, and before the skills, because it gives two.
+- 702. On a wide screen the pages are a list on the left with what is left on
+  each; on a phone that list is behind one button at the top.
+- 703. A page can be left unfinished, except race, class and background,
+  which the later ones need. The last page lists what is open, each a press
+  away from where it is chosen.
+- 704. "Difficulty" of a class is the book's own Complexity.
+- 705. A change on an earlier page keeps every later answer that still fits
+  and takes out the ones that do not (`changeDraft`). Scores nobody touched
+  follow the new class; typed ones stay.
+- 706. The last page saves in one press, or puts it all on the sheet to be
+  changed by hand first.
+- 707. The four boxes that fill a sheet with the book's suggestions are still
+  there, folded, as "Fill it in quickly instead". The lines it leaves open
+  have a button under them that opens the pages with those four answered.
+- 708. "Give them a class" and adding a player open the pages at once. The
+  "Sheet" button opens the sheet.
+- 709. Someone begun and not saved is kept while the app is open: closing the
+  pages or the sheet, by Escape too, loses nothing, and the pages open again
+  where they were left. "Start again" forgets it. Loading the app anew does
+  too.
+- 710. The browser's Back, a phone's own among them, goes to the page before,
+  and closes the pages from the first one.
+- 711. Several spells can be open to read at once. Opening one closes none.
+- 712. The world's own backgrounds stand after the book's under "Of this
+  world", told as fully.
+
+713 to 730 are not used.
+
+Where it is: `src/shared/rulebook-creation.ts` (which pages, what is open,
+what a change does), `rulebook-pitches.ts` (the app's words),
+`rulebook-things.ts` (where the book prints an option, a tool or a thing),
+`src/web/rulebook/CreateCharacter.tsx`, `CreatePages.tsx`, `SpellPicks.tsx`,
+`BookWords.tsx`, `begun.ts`. Tests: `tests/unit/rulebook-creation.test.ts`,
+`tests/e2e/44-create-character.spec.ts`, and the older ones of R35 to R44.

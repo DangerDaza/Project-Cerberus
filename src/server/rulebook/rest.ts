@@ -7,7 +7,7 @@
 // the story's lines, so Undo takes a rest back whole.
 
 import { applyEvent, eventLine, standingOf, vitalsOf, type BookEvent } from "../../shared/rulebook-full.ts";
-import { abilityModifier, bookCondition, type RulebookPlay } from "../../shared/rulebook-play.ts";
+import { TOOLS, abilityModifier, bookCondition, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import { REST_NAME, restHead, spendHitDice, type RestKind, type RestResult, type RestRoll, type RestView } from "../../shared/rulebook-rest.ts";
 import { castingOf } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -18,7 +18,12 @@ import { fightNow } from "./fight.ts";
 import { bookEvents, hitDiceSpentIn, requireFull, sceneIds } from "./full.ts";
 import { spellEvents } from "./hold.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
-import { restBrings, useEvents } from "./used.ts";
+import { restBrings, useEvents, usesNow } from "./used.ts";
+import { packFor } from "./goods.ts";
+import { packHas } from "../../shared/rulebook-goods.ts";
+import { INSPIRATION, classStateOf, type UseEvent } from "../../shared/rulebook-classes.ts";
+import { ownHeartens } from "../../shared/rulebook-subplay.ts";
+import { listed } from "../../shared/rulebook-aura.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { feyHere, feyLeaves } from "./familiar.ts";
 import { familiarFades } from "../../shared/rulebook-familiar.ts";
@@ -74,6 +79,45 @@ export function playViewRest(world: WorldDb, storyId: number): RulebookPlay | nu
   const view = playViewSpells(world, storyId);
   if (!view || view.mode !== "full") return view;
   return { ...view, rest: restView(world, storyId) };
+}
+
+/**
+ * Whoever of those who rested gives others Heroic Inspiration as the rest ends does so now: to those who rested with
+ * them and have none, in the order they were named, up to the number the feature allows. It takes a tool they are
+ * proficient with and, where it is written down what they carry, have with them.
+ */
+function hearten(world: WorldDb, storyId: number, kind: RestKind, results: RestResult[], used: UseEvent[]): void {
+  // How things stand once the rest is over: a Human's own is back with a Long Rest.
+  const after: UseEvent[] = [...used, ...results.map((x): UseEvent => ({ type: "rest", personId: x.personId, kind }))];
+  const has = (personId: number): boolean => {
+    const now = usesNow(world, storyId, personId, after);
+    const of = now?.resources.find((r) => r.id === INSPIRATION);
+    return !!of && (now!.state.spent[INSPIRATION] ?? 0) < of.max;
+  };
+  for (const giver of results) {
+    const sheet = sheetOf(world, giver.personId);
+    const gift = ownHeartens(classStateOf(sheet));
+    if (!gift) continue;
+    const pack = packFor(world, giver.personId);
+    const tool = TOOLS.some((t) => t.group === gift.group && sheet.tools.includes(t.id) && (!pack.kept || packHas(pack.things, t.name)));
+    if (!tool) continue;
+    // Only somebody with a class has a sheet that counts it.
+    const to = results.filter((x) => x !== giver && !x.heart && classStateOf(sheetOf(world, x.personId)) && !has(x.personId)).slice(0, gift.count);
+    for (const x of to) x.heart = { by: giver.personId, who: giver.name, feature: gift.feature };
+  }
+}
+
+/** What a feature of someone's made since their last Long Rest and they still have. */
+function madeSince(world: WorldDb, storyId: number, personId: number): string[] {
+  let made: string[] = [];
+  for (const m of world.listMessages(storyId)) {
+    const d = m.kind === "dice" ? parseJson<DiceRoll>(m.data) : null;
+    if (d?.rest?.kind === "long" && d.rest.people.includes(personId)) made = [];
+    if (d?.use?.made && d.use.personId === personId) made.push(d.use.made);
+  }
+  if (made.length === 0) return made;
+  const things = packFor(world, personId).things;
+  return made.filter((name) => packHas(things, name));
 }
 
 // ---- one rest ------------------------------------------------------------------------
@@ -169,11 +213,22 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
     });
   }
 
+  hearten(world, storyId, kind, results, used);
+  if (kind === "long") for (const x of results) {
+    const gone = madeSince(world, storyId, x.personId);
+    if (gone.length > 0) x.gone = gone;
+  }
+
   const rest: RestRoll = { kind, people: results.map((x) => x.personId), results };
   const said = [restHead(rest)];
   for (const x of results) {
     if (x.book && x.stood) said.push(eventLine(x.book, x.stood));
     if (x.dropped) said.push(`${x.name} is no longer concentrating on ${x.dropped}.`);
+    if (x.gone) said.push(`What ${x.name} had made falls apart: ${x.gone.join(", ")}.`);
+  }
+  for (const by of new Set(results.flatMap((x) => (x.heart ? [x.heart.by] : [])))) {
+    const to = results.filter((x) => x.heart?.by === by);
+    said.push(`${to[0]!.heart!.who} plays for ${listed(to.map((x) => x.name))} as it ends, and they take heart from it.`);
   }
   // A familiar called with Wild Companion is gone when its Druid has finished a Long Rest (familiar.ts).
   const fading = kind === "long" ? results.flatMap((x) => feyHere(world, storyId, x.personId) ?? []) : [];

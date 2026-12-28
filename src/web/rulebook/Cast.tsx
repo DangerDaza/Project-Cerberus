@@ -41,6 +41,7 @@ import { Button, Field, NumberInput } from "../ui.tsx";
 import { cx } from "../lib.ts";
 import { Choice, Pick, ReadLine, leaning, pressedChoice, useFilled } from "./Filled.tsx";
 import { SpellChooser } from "./SpellList.tsx";
+import { useSpellWords } from "./spellWords.ts";
 import { MetaTicks } from "./Metamagic.tsx";
 import { HeldNote, Told } from "./Told.tsx";
 
@@ -68,6 +69,7 @@ export function CastForm({
   /** Set on the screen over the story, which has a way out of its own. */
   over?: { onWhich: () => Promise<Which<FilledCast>> };
 }) {
+  const spellWords = useSpellWords();
   const casters = (book.casting ?? []).filter((c) => (book.standing ?? []).find((s) => s.personId === c.personId)?.standing.state === "up");
   const fight = book.fight ?? null;
   const [casterId, setCasterId] = useState((casters.find((c) => c.personId === fight?.turn) ?? casters[0])?.personId ?? 0);
@@ -97,8 +99,6 @@ export function CastForm({
   const [working, setWorking] = useState(false);
   /** What in the story makes the moment lean, where the story was what said so. */
   const [because, setBecause] = useState("");
-  /** The list of spells stands open until the story has said which it is. */
-  const [listing, setListing] = useState(true);
   const { reading, touched } = useFilled(screen && !fight && casters.some((c) => c.spells.length > 0) ? screen.onWhich : undefined, (f: FilledCast) => {
     setCasterId(f.personId);
     setPicked(f.spell);
@@ -109,15 +109,19 @@ export function CastForm({
     setRitual(f.ritual);
     setEdge(f.edge);
     setBecause(f.because);
-    setListing(false);
   });
+  // The list of spells waits folded while the story is read, and opens where the story names none. It never shuts by itself.
+  const [listing, setListing] = useState(reading === "off");
+  const unnamed = typeof reading !== "string";
+  useEffect(() => {
+    if (unnamed) setListing(true);
+  }, [unnamed]);
   const ref = useRef<HTMLFormElement>(null);
   const alone = !screen;
 
   useEffect(() => {
     // The screen over the story sees to both itself.
     if (!alone) return;
-    ref.current?.scrollIntoView({ block: "nearest" });
     const onKey = (e: globalThis.KeyboardEvent): void => {
       if (e.key === "Escape") onClose();
     };
@@ -159,6 +163,8 @@ export function CastForm({
   // another creature, and is put on a new one when that one has dropped.
   const onOther = !!spell?.held && !!spell.named && !plain;
   const moving = !!spell?.moves && again && !plain;
+  // Held in a fight, a spell whose area its caster moves (Moonbeam) is moved by rolling it again (docs/rulebook.md R112).
+  const steers = !!spell?.steers && !!fight && caster.holding === spell.name;
   const needsChoice = !!spell?.choice && !again && !plain;
   const chosen = spell?.choice?.options.includes(choice) ? choice : "";
   const aimed = targets.filter((t) => people.some((p) => p.personId === t) && !((effect?.attack || onOther) && t === caster.personId));
@@ -265,7 +271,7 @@ export function CastForm({
                     {caster.spells
                       .filter((s) => s.level === level)
                       .map((s) => (
-                        <Choice key={s.name} name={s.name} {...(s.bookOnly ? { note: "Ritual" } : {})} picked={s.name === spell.name} onPick={() => setPicked(s.name)} />
+                        <Choice key={s.name} name={s.name} {...(s.bookOnly ? { note: "Ritual" } : {})} about={`${s.meta} ${spellWords.get(s.name) ?? ""}`.trim()} picked={s.name === spell.name} onPick={() => setPicked(s.name)} />
                       ))}
                   </div>
                 </section>
@@ -442,7 +448,10 @@ export function CastForm({
             {spell.effect && (
               <label className="check">
                 <input type="checkbox" checked={again && !plain} onChange={(e) => setAgain(e.target.checked)} disabled={plain} />
-                <span>It is already cast: only roll it again</span>
+                <span>
+                  {steers ? "It is already cast: move it" : "It is already cast: only roll it again"}
+                  {steers && <span className="field-hint">A Magic action, on a later turn than the one it was cast in. It is on whoever is ticked then, and whoever it moves onto makes the saving throw.</span>}
+                </span>
               </label>
             )}
             {spell.moves && caster.holding === spell.name && (
@@ -520,7 +529,7 @@ export function CastForm({
         </div>
         <div className="row">
         <Button look="primary" type="submit" disabled={working || reading === "asking" || !ready}>
-          {moving ? "Move it" : again && !plain ? "Roll it again" : "Cast it"}
+          {moving || (steers && again && !plain) ? "Move it" : again && !plain ? "Roll it again" : "Cast it"}
         </Button>
         {caster.holding && (
           <Button
