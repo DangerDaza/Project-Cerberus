@@ -18,6 +18,8 @@ import type { CastResult } from "./rulebook-spells.ts";
 export function afterWords(stood: Stood): string {
   const { before, after, max } = stood;
   if (after.state === "dead") return before.state === "dead" ? "is dead" : "dies";
+  // Somebody dying whom first aid or Spare the Dying reached: still down, and making no more Death Saving Throws.
+  if (before.state === "dying" && after.state === "stable") return "is Stable, no longer dying";
   if (after.state !== "up") return before.state === "up" ? "goes down" : after.state === "dying" ? "is down and dying" : "is down";
   const how = after.hp >= max ? "unhurt" : bloodied(after, max) ? "badly hurt" : "hurt";
   return before.state === "up" ? `is ${how}` : `gets up, ${how}`;

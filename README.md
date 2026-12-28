@@ -1984,7 +1984,11 @@ fighters stay off a way that could bring them down. Lesser Restoration
 ends one condition on whoever it is cast on, Blinded, Deafened,
 Paralyzed or Poisoned: what a line of the fight left on them goes, a
 card of that name is taken off them, and with more than one of the
-four on them the app asks which. A card that a spell or a feature
+four on them the app asks which. Spare the Dying makes whoever lies
+dying Stable: they make no more Death Saving Throws, and it is refused
+at anybody who is not dying before the action is spent. Its range is
+15 feet, and 30, 60 and 120 feet from levels 5, 11 and 17, which a map
+holds it to. A card that a spell or a feature
 ended comes back when that is taken back, with Undo or with "Take it
 back", so the spell slot or the pool never comes back alone; "Put it
 back" ends the card again. Protection from Poison, Protection

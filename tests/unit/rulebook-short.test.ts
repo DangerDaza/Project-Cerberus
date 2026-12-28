@@ -14,6 +14,8 @@ describe("a fight's lines in short", () => {
     expect(afterWords(stood(at(20), at(4)))).toBe("is badly hurt");
     expect(afterWords(stood(at(4), at(0, "dying")))).toBe("goes down");
     expect(afterWords(stood(at(0, "dying"), at(0, "dying")))).toBe("is down and dying");
+    expect(afterWords(stood(at(0, "dying"), at(0, "stable")))).toBe("is Stable, no longer dying");
+    expect(afterWords(stood(at(0, "stable"), at(0, "stable")))).toBe("is down");
     expect(afterWords(stood(at(4), at(0, "dead")))).toBe("dies");
     expect(afterWords(stood(at(0, "dying"), at(12)))).toBe("gets up, hurt");
   });
