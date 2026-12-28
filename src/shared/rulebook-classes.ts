@@ -370,12 +370,22 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
     sub: [
       n(6, "Mindless Rage", ["roll"], "While raging they cannot be Charmed or Frightened. Entering a Rage ends either on them. While it lasts neither card is given them, neither counts for a roll, and the narrator is not told either."),
       n(10, "Retaliation", ["roll"], "A Reaction when a creature within 5 feet damages them: one melee attack against it. The fight's screen offers it after the blow."),
-      n(14, "Intimidating Presence", ["counted"], "Once before a Long Rest, or again for a use of Rage: under Features each creature chosen within 30 feet makes a Wisdom saving throw against DC 8 plus their Strength modifier and Proficiency Bonus, rolled by the app. One that fails is Frightened for a minute."),
+      n(
+        14,
+        "Intimidating Presence",
+        ["counted", "roll"],
+        "Once before a Long Rest, or again for a use of Rage: under Features each creature chosen within 30 feet makes a Wisdom saving throw against DC 8 plus their Strength modifier and Proficiency Bonus, rolled by the app. One that fails is Frightened for a minute. In a fight the app keeps that on them, rolls the saving throw again as each of their turns ends, and takes it off on a success.",
+      ),
     ],
   },
   bard: {
     own: [
-      n(7, "Countercharm", ["yours"], "A Reaction when they or a creature within 30 feet fails a saving throw against being Charmed or Frightened: the saving throw is rolled again with Advantage. Roll it again under Roll, with Advantage ticked."),
+      n(
+        7,
+        "Countercharm",
+        ["roll"],
+        "A Reaction when they or a creature within 30 feet fails a saving throw against something that would leave them Charmed or Frightened: the saving throw is rolled again with Advantage. The app offers it the moment such a saving throw fails, while their Reaction is there, and the new roll stands with all that hangs on it. The app keeps no map: take it for someone within 30 feet of them.",
+      ),
       n(10, "Magical Secrets", ["spells", "choice"], "From this level the steps offer the Cleric's, the Druid's and the Wizard's spells beside the Bard's own when prepared spells are chosen or changed."),
       n(18, "Superior Inspiration", ["counted"], "When Initiative is rolled with fewer than two uses of Bardic Inspiration left: under Features they are back to two."),
       epicBoon,
@@ -452,7 +462,12 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
   paladin: {
     own: [
       n(6, "Aura of Protection", ["roll"], "Their Charisma modifier, at least 1, on their own saving throws, in every roll the app makes for them, unless Incapacitated. Their allies within 10 feet add it too: under Features, say who stands in the aura, and the app adds it to every saving throw it rolls for them, a Death Saving Throw among them, until that is said anew or the scene ends."),
-      n(9, "Abjure Foes", ["counted"], "Spends a use of Channel Divinity under Features: as many creatures as their Charisma modifier, at least one, each make a Wisdom saving throw against their spell save DC, rolled by the app. One that fails is Frightened for a minute or until it takes damage, and can only move, act or take a Bonus Action on its turn."),
+      n(
+        9,
+        "Abjure Foes",
+        ["counted", "roll", "yours"],
+        "Spends a use of Channel Divinity under Features: as many creatures as their Charisma modifier, at least one, each make a Wisdom saving throw against their spell save DC, rolled by the app. One that fails is Frightened for a minute or until it takes damage: in a fight the app keeps that on them and takes it off with the first damage. On its turn such a one can only move, act or take a Bonus Action: hold them to that.",
+      ),
       n(10, "Aura of Courage", ["roll"], "They cannot be Frightened unless they are Incapacitated: that card is not given them, and one they have does not count. Nor can the allies said to stand in their aura: a Frightened card of theirs does not count while they stand there, and a spell or a feature leaves none on them."),
       n(11, "Radiant Strikes", ["roll"], "A hit with a Melee weapon or an Unarmed Strike deals 1d8 more Radiant damage: a tick on the attack, ticked from the start for an attack made hand to hand."),
       n(14, "Restoring Touch", ["counted"], "With Lay On Hands, 5 Hit Points of the pool for each also end Blinded, Charmed, Deafened, Frightened, Paralyzed or Stunned on the creature touched: under Features. The app takes off those they have, in that order, as many as are asked for."),
@@ -471,7 +486,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
       n(9, "Expertise", ["choice", "sheet"], "Expertise in two more of their skills, chosen in the steps."),
       n(10, "Tireless", ["counted", "yours"], "As many times before a Long Rest as their Wisdom modifier, at least once: under Features they gain 1d8 plus their Wisdom modifier in Temporary Hit Points. A Short Rest takes one level of Exhaustion off them: change the card."),
       n(13, "Relentless Hunter", ["roll"], "Damage cannot break their Concentration on Hunter's Mark: the app asks no saving throw to keep it."),
-      n(14, "Nature's Veil", ["counted"], "As many times before a Long Rest as their Wisdom modifier, at least once: under Features they are Invisible until the end of their next turn. Give them the Invisible card until then."),
+      n(14, "Nature's Veil", ["counted", "roll"], "As many times before a Long Rest as their Wisdom modifier, at least once: under Features they are Invisible until the end of their next turn. In a fight the app keeps that on them until then."),
       n(17, "Precise Hunter", ["roll"], "Advantage on attack rolls against the creature marked by their Hunter's Mark: the app knows whom the mark is on, and rolls those attacks with Advantage."),
       n(18, "Feral Senses", ["story"], "Blindsight within 30 feet. For the story."),
       epicBoon,
@@ -2448,9 +2463,10 @@ const ACTIONS: readonly ActionDef[] = [
       if (targets.length === 0) return { problem: "Say who is to be frightened: someone else in the scene." };
       const dc = 8 + mod(s, "str") + s.proficiency;
       return {
-        saves: targets.map((p) => ({ target: p.personId, ability: "wis" as const, dc, fail: "is Frightened for a minute", pass: "is not cowed", against: ["frightened"] })),
+        // "At the end of each of the Frightened creature's turns, the creature repeats the save, ending the effect on itself on a success."
+        saves: targets.map((p) => ({ target: p.personId, ability: "wis" as const, dc, fail: "is Frightened for a minute", pass: "is not cowed", against: ["frightened"], leaves: { fail: [{ what: "frightened" as const, until: "minute" as const, again: true as const }] } })),
         line: `${now.who} lets their menace loose on those around them (Intimidating Presence).`,
-        notes: ["Give each one that failed the Frightened card. It makes the saving throw again at the end of each of its turns: roll it under Roll, and take the card off on a success."],
+        notes: [],
       };
     },
   },
@@ -2723,9 +2739,18 @@ const ACTIONS: readonly ActionDef[] = [
       if (targets.length === 0) return { problem: "Say which foes: someone else in the scene." };
       if (targets.length > most) return { problem: `Abjure Foes reaches ${most} ${most === 1 ? "creature" : "creatures"} at most: their Charisma modifier.` };
       return {
-        saves: targets.map((p) => ({ target: p.personId, ability: "wis" as const, dc: saveDc(s, "cha"), fail: "is Frightened for a minute or until it takes damage, and on its turn can only move, take an action or take a Bonus Action", pass: "is not overawed", against: ["frightened"] })),
+        // "have the Frightened condition for 1 minute or until it takes any damage"
+        saves: targets.map((p) => ({
+          target: p.personId,
+          ability: "wis" as const,
+          dc: saveDc(s, "cha"),
+          fail: "is Frightened for a minute or until it takes damage, and on its turn can only move, take an action or take a Bonus Action",
+          pass: "is not overawed",
+          against: ["frightened"],
+          leaves: { fail: [{ what: "frightened" as const, until: "minute" as const, hurt: true as const }] },
+        })),
         line: `${now.who} presents their Holy Symbol and overwhelms their foes with awe (Abjure Foes).`,
-        notes: ["Give each one that failed the Frightened card. Damage ends it for that one."],
+        notes: ["On its turn each one that failed can only move, take an action or take a Bonus Action: hold them to that."],
       };
     },
   },
@@ -2822,7 +2847,12 @@ const ACTIONS: readonly ActionDef[] = [
     has: is("ranger", 14),
     cost: { id: "natures-veil", by: 1 },
     says: () => "A Bonus Action: they are Invisible until the end of their next turn.",
-    run: ({ now }) => ({ line: `${now.who} calls on the spirits of nature and fades from sight (Nature's Veil): they cannot be seen until the end of their next turn.`, notes: ["Give them the Invisible card until the end of their next turn."] }),
+    // "you can give yourself the Invisible condition until the end of your next turn"
+    run: ({ now }) => ({
+      line: `${now.who} calls on the spirits of nature and fades from sight (Nature's Veil): they cannot be seen until the end of their next turn.`,
+      gives: [{ target: now.personId, leaves: [{ what: "invisible", until: "end" }] }],
+      notes: [],
+    }),
   },
   {
     id: "superior-hunters-prey",

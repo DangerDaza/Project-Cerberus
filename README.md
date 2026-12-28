@@ -1907,7 +1907,14 @@ Hamstring Blow takes 15 feet off their Speed, a Staggering Blow has their
 next saving throw rolled with Disadvantage and keeps their Opportunity
 Attacks off, and a Sundering Blow adds 5 to the next attack roll somebody
 else makes against them. From level 7, entering a Rage adds half their
-Speed to how far they can move that turn. A feature
+Speed to how far they can move that turn. A Bard's Countercharm, from
+level 7, is offered the moment a saving throw against a charm or a fright
+fails, their own or somebody else's: it takes the Bard's Reaction, and the
+saving throw is made again with Advantage. A Berserker's Intimidating
+Presence and a Paladin's Abjure Foes leave Frightened on whoever fails,
+and a Ranger's Nature's Veil leaves them Invisible, for as long as the
+book says: in a fight the app keeps it, rolls the saving throw again as a
+turn ends where the book has one, and ends it. A feature
 that a
 fight's turn plays (Extra Attack, Action Surge, the Unarmed Strike of
 Martial Arts, Fast Hands) is marked "In a fight's turn" on the sheet. A

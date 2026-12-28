@@ -220,7 +220,12 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
  * on them and a spell cast at them already do: a Strength or Dexterity saving
  * throw then fails without a roll.
  */
-export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; settles?: boolean; lifts?: (success: boolean) => Lift[]; gives?: (success: boolean) => Given[] }): DiceRoll {
+export function rollCheckNow(
+  world: WorldDb,
+  storyId: number,
+  raw: unknown,
+  opts: { writing: boolean; settles?: boolean; lifts?: (success: boolean) => Lift[]; gives?: (success: boolean) => Given[]; due?: { by: number; source: string } },
+): DiceRoll {
   const full = getSetting(world).mode === "full";
   return rollCheck(world, storyId, raw, {
     ...opts,

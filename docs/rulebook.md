@@ -2455,6 +2455,56 @@ What people carry, fights with company, and ending a scene (R45, R46):
     adds half their Speed to what the turn has left to move with, as it
     does for a Fighter's Tactical Shift. It is an ordinary move: leaving
     someone's reach with it brings their Opportunity Attack.
+529. A saving throw the app makes again for someone as their turn ends
+    ("At the end of each of the Frightened creature’s turns, the
+    creature repeats the save, ending the effect on itself on a
+    success.") is that same saving throw when it is mended, or a die of
+    it is thrown again: the line keeps what asked for it, a success made
+    that way ends what a success ends, and when the turn then passes the
+    app asks for nothing a second time. Before R97 such a roll, once
+    mended, ended nothing and was rolled once more.
+530. Countercharm: "you can take a Reaction to cause the save to be
+    rerolled, and the new roll has Advantage." It is the Bard's to
+    choose, so the app offers it at the failed roll beside "Let it
+    stand", as it offers every mending, and takes the Bard's Reaction
+    when it is pressed. In a fight it is offered only from a Bard on the
+    side of whoever failed. "within 30 feet of you": the app keeps no
+    map, and that is the player's to judge.
+531. "an effect that applies the Charmed or Frightened condition" is a
+    saving throw the app knows to be against either: a spell's, by its
+    own text (R55); a class feature's; the one made again as a turn ends
+    for either; one rolled under Roll with the tick; one the narrator
+    asks for and names so. A spell whose fright or charm hangs on a
+    choice the app does not read (Eyebite, Antipathy/Sympathy) is none
+    to the app, and nothing is offered for it.
+532. "the new roll has Advantage": every d20 of the saving throw is
+    thrown anew, two of them, and the higher counts. Disadvantage on the
+    roll cancels it: "If circumstances cause a roll to have both
+    Advantage and Disadvantage, the roll has neither of them, and you
+    roll one d20." Advantage the roll already had changes nothing. No
+    other die of the line is thrown again: a d4 of Bless stays, and so
+    does everyone else's saving throw against the same spell.
+533. "In terms of timing, a Reaction takes place immediately after its
+    trigger unless the Reaction’s description says otherwise." The
+    trigger is the failed saving throw, and by then the failure has done
+    what it does. A Bard whom that very failure left unable to take a
+    Reaction (a Hypnotic Pattern that holds them too) has no Countercharm
+    for it. The looser reading, that the roll made again undoes the
+    failure and so the Bard was never held, is not taken: the owner asked
+    for the rules as rigid as possible.
+534. "When you take a Reaction, you can’t take another one until the
+    start of your next turn." Where the app passed the turn right after
+    the roll, as it does for a saving throw made as a turn ends, whether
+    the Bard has a Reaction left is asked as the turn stood before it
+    passed: one that came back with the Bard's new turn is not there for
+    a roll made before it.
+535. What Intimidating Presence, Abjure Foes and Nature's Veil leave is
+    kept by the line that used them, in a fight: Frightened "for 1
+    minute" with the saving throw again as each turn ends; Frightened
+    "for 1 minute or until it takes any damage"; "the Invisible
+    condition until the end of your next turn". Outside a fight no turns
+    are counted, so nothing is kept and the line says so: the card is
+    given by hand there, as for every use that leaves something.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -4234,7 +4284,8 @@ the Poisoned condition for 1 minute. At the end of each of its turns, the
 Poisoned target repeats the save, ending the effect on itself on a success."
 The app rolls that saving throw as each of the target's turns passes
 (`savesAtTurnEnd` in `src/server/rulebook/lasting.ts`), in a line like any
-other saving throw, and a success lifts it. Trip leaves the target Prone
+other saving throw, and a success lifts it. (Since R97 the line keeps
+what asked for it, so the same holds when it is mended.) Trip leaves the target Prone
 until its own turn begins, as the app has everyone get up. Of the Devious
 Strikes, Knock Out ("Unconscious ... for 1 minute or until it takes any
 damage", with the saving throw again) and Obscure ("Blinded ... until the end
@@ -4829,6 +4880,10 @@ Still the player's: a roll the app settles inside a move told to the
 narrator, a Death Saving Throw and Initiative (pick 258); a second mending
 of one roll (pick 251); and, until R76, a world's own subclass that adds to a
 failed check or makes a saving throw again.
+
+(Since R97 a Bard's Countercharm is a seventh way, somebody else's as often
+as one's own, and a saving throw made again as a turn ends is mended as that
+same saving throw.)
 
 ## R73. The spells of the first levels the app left to the player
 
@@ -6504,3 +6559,128 @@ reasons do. A push does not know of walls or edges: there is no map.
 
 Tests: `tests/unit/rulebook-brutal.test.ts` (21),
 `tests/e2e/13-rulebook-brutal.spec.ts` (3).
+
+## R97. Countercharm, a turn's-end saving throw that is mended, and three states the app keeps
+
+Four class features still left something to the player that the app can
+do. A Bard's Countercharm was the player's whole: "Roll it again under
+Roll, with Advantage ticked." A Berserker's Intimidating Presence and a
+Paladin's Abjure Foes rolled their saving throws and then said "Give each
+one that failed the Frightened card.", and a Ranger's Nature's Veil "Give
+them the Invisible card until the end of their next turn." The owner:
+"we start with the rules as rigid as possible then make them lose not the
+other way around". Picks 529 to 535. Full worlds only; no new table and no
+new kind of line.
+
+**The book.**
+
+- Countercharm, level 7: "If you or a creature within 30 feet of you
+  fails a saving throw against an effect that applies the Charmed or
+  Frightened condition, you can take a Reaction to cause the save to be
+  rerolled, and the new roll has Advantage."
+- Intimidating Presence, level 14: "On a failed save, a creature has the
+  Frightened condition for 1 minute. At the end of each of the Frightened
+  creature’s turns, the creature repeats the save, ending the effect on
+  itself on a success."
+- Abjure Foes, level 9: "Each target must succeed on a Wisdom saving
+  throw or have the Frightened condition for 1 minute or until it takes
+  any damage."
+- Nature’s Veil, level 14: "As a Bonus Action, you can give yourself the
+  Invisible condition until the end of your next turn."
+- Advantage and Disadvantage: "If circumstances cause a roll to have both
+  Advantage and Disadvantage, the roll has neither of them, and you roll
+  one d20."
+- Reactions: "When you take a Reaction, you can’t take another one until
+  the start of your next turn." and "In terms of timing, a Reaction takes
+  place immediately after its trigger unless the Reaction’s description
+  says otherwise."
+
+**A fault found on the way** (pick 529). The app makes a saving throw
+again for someone as their turn ends, and a success ends what was left on
+them (R62). When such a roll failed and was then mended (a Fighter's
+Indomitable, a Bardic Inspiration die) or had a die thrown again (Heroic
+Inspiration), the roll made in its place was a plain saving throw: a
+success ended nothing, and when the turn passed again the app rolled the
+saving throw a third time. Now the check keeps what asked for it, a new
+optional field `due` (`{ by, source }`: who left it on them, and with
+what). `checkAgain` in `src/server/rulebook/lasting.ts` makes a line with
+`due` again as that very saving throw, with what it lifts and what a
+failure leaves, and `savesOf` there skips a saving throw the story's
+newest lines already hold, so nothing is asked twice.
+
+**Countercharm** (`counterCharm` in `src/shared/rulebook-mend.ts`;
+`mendersNow` in `src/server/rulebook/menders.ts`). It is one more way to
+mend a roll (R72), and the first that is as often somebody else's as
+one's own. The moment a saving throw against a charm or a fright fails,
+every Bard of level 7 or more in the scene who can take a Reaction is
+looked for, the one who failed among them, and the offer reads
+"Countercharm: roll it again with Advantage, Sarah's Reaction" (for the
+Bard's own saving throw: "their Reaction"). The story page's strip and
+the fight's screen show it as they show every mending, with no change to
+either. Pressed, the line is made again in place and says "Countercharm
+(Sarah's Reaction): Sam Calloway makes the Wisdom saving throw again with
+Advantage, and holds after all." or "... and fails it again." In a fight
+the Bard's Reaction is spent until their own turn begins, and the next
+such saving throw has nothing to answer it.
+
+Not offered: for a check, an attack roll or a saving throw against
+anything else; for one that held; from a Bard below level 7, one who is
+down, one who can take no action, or one whose Reaction is spent; in a
+fight, from a Bard on the other side.
+
+**What the roll is against** (pick 531). A saving throw already carried
+what it was made to avoid or to end (R55), for a Halfling's, an Elf's and
+a Dwarf's Advantage. `planCheck` in `src/shared/rulebook-play.ts` now
+hands that on (`against` on the plan), `checkFor` in
+`src/server/rulebook/throw.ts` puts it with the roll as the dice tape
+remembers it, and a way to mend can name what it answers (`against` on a
+`Mender`). A saving throw made again as a turn ends is against whatever
+it would end.
+
+**The new roll** (pick 532; `rollBegins` in `src/server/rulebook/dice.ts`,
+`checkFor`). Until now a roll made again took its d20 afresh and every
+other die from the tape. With Advantage the count of d20s can change, so
+while such a roll is made again every d20 of that person is thrown fresh
+and none is taken from the tape; the roll's reasons gain "Countercharm:
+the roll is made again, and the new roll has Advantage." Disadvantage on
+the roll leaves one die and the reason "Advantage and Disadvantage
+cancel: one die." (`worse` on the plan says the roll had Disadvantage
+from anything at all, whether or not Advantage had already cancelled it.)
+
+**Whether a Reaction is left** (pick 534). `turnLeftNow` in
+`src/server/rulebook/stance.ts` takes one more argument, how many of the
+newest lines to leave out, and `mendView` and `mendRoll` in
+`src/server/rulebook/mend.ts` say whether the turn passed right after the
+roll.
+
+**Three states kept by the line** (pick 535; `CLASS_USES` in
+`src/shared/rulebook-classes.ts`, with the `leaves` of R62). Intimidating
+Presence leaves Frightened for a minute on each one who failed, with the
+saving throw against the Barbarian's DC made again as each of their
+turns ends: the app rolls it, a success lifts it, and Countercharm can
+answer that roll too. Abjure Foes leaves Frightened for a minute or until
+the first damage, which the app lifts with the blow. Nature's Veil leaves
+Invisible on the Ranger through the end of their next turn: attack rolls
+against them have Disadvantage and theirs have Advantage, as for anyone
+Invisible. Outside a fight nothing is kept, and the line
+says "No fight is on, so no turns count how long it lasts: give the card
+by hand if it should."
+
+**The notes.** Countercharm is "roll". Intimidating Presence and Nature's
+Veil are "counted" and "roll". Abjure Foes is "counted", "roll" and still
+"yours" for one sentence, below.
+
+**Not done.** Abjure Foes: "While Frightened in this way, a target can do
+only one of the following on its turns: move, take an action, or take a
+Bonus Action." The app does not hold a target to that yet; the use's line
+tells the player to. Only the newest line can be mended (R72): of two
+saving throws made as one turn ends, the last alone can be answered, and
+a roll mended once is not mended again, so a Countercharm and a Bardic
+Inspiration die do not both go on one roll. An enemy's failed saving
+throw with a Bard on its side is offered to the player like any other,
+who lets it stand or not. The Roll screen's line of what a saving throw
+will add, shown before it is rolled, knows nothing of it. "within 30
+feet" is not measured: there is no map.
+
+Tests: `tests/unit/rulebook-countercharm.test.ts` (23),
+`tests/e2e/13-rulebook-countercharm.spec.ts` (2).

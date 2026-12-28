@@ -549,6 +549,12 @@ export interface CheckRoll {
   askId: number | null;
   /** The conditions it was made to avoid or to end, by key. Left out of a roll against none. */
   against?: string[];
+  /**
+   * It is the saving throw something left on them asks for again as their turn ends: who did that, and with what
+   * (src/server/rulebook/lasting.ts). Made again to mend it, the line lifts what it lifted, and the turn that passes
+   * again does not ask for it a second time.
+   */
+  due?: { by: number; source: string };
 }
 
 /**
@@ -624,6 +630,10 @@ export interface CheckPlan {
   least: number;
   /** Luck: a 1 on the d20 is rolled again. */
   lucky: boolean;
+  /** The conditions the roll is made to avoid or to end, by key. Left out of a roll against none. */
+  against?: readonly string[];
+  /** Something gives it Disadvantage, whether or not Advantage cancels that: what a new roll "with Advantage" must know (rulebook-mend.ts). */
+  worse?: true;
 }
 
 /**
@@ -850,7 +860,24 @@ export function planCheck(
   const mode: RollMode = better && worse ? "normal" : better ? "advantage" : worse ? "disadvantage" : "normal";
   if (better && worse) because.push("Advantage and Disadvantage cancel: one die.");
   if (fails) because.push(fails);
-  return { modifier, proficiency, expert, byTool: withTool && !inSkill, penalty, mode, fails, because, jack, extra, floor, ...(floor > 0 ? { floorName } : {}), least, lucky: has("luck") };
+  return {
+    modifier,
+    proficiency,
+    expert,
+    byTool: withTool && !inSkill,
+    penalty,
+    mode,
+    fails,
+    because,
+    jack,
+    extra,
+    floor,
+    ...(floor > 0 ? { floorName } : {}),
+    least,
+    lucky: has("luck"),
+    ...(against.length > 0 ? { against } : {}),
+    ...(worse ? { worse: true as const } : {}),
+  };
 }
 
 /**

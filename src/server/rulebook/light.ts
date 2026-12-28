@@ -630,6 +630,8 @@ export function rollCheck(
     lifts?: (success: boolean) => Lift[];
     /** What the roll's line leaves on someone in a fight, by how it came out: what a failed second saving throw brings. */
     gives?: (success: boolean) => Given[];
+    /** It is the saving throw something left on them asks for again as their turn ends: who did that, and with what (lasting.ts). */
+    due?: { by: number; source: string };
   },
 ): DiceRoll {
   const story = world.getStory(storyId);
@@ -702,6 +704,7 @@ export function rollCheck(
     because: [...plan.because, ...thrown.notes],
     askId,
     ...(input.against && input.against.length > 0 ? { against: input.against } : {}),
+    ...(opts.due ? { due: opts.due } : {}),
   };
   const roll: DiceRoll = {
     label: input.label,
