@@ -111,6 +111,98 @@ export const hidesKeeps = (source: string): string =>
     OBSCURED[source]?.dark ? ", and so do Truesight and Devil's Sight" : ""
   }.`;
 
+/**
+ * The spells that are cast at "a creature you can see", by name in the book (docs/rulebook.md R117): each says so of
+ * whom it is cast at, in its own words. tests/unit/rulebook-seen.test.ts holds every one against its sentence, and
+ * every other spell of the book that says "you can see" of a point, a space, an object or something it does later.
+ *
+ * rules-glossary/rules-definitions/blinded-condition: "You can't see". rules-glossary/rules-definitions/invisible-condition:
+ * "You aren't affected by any effect that requires its target to be seen unless the effect's creator can somehow see
+ * you."
+ */
+export const SEEN_SPELLS: ReadonlySet<string> = new Set([
+  // Cantrips.
+  "Sacred Flame",
+  // Level 1.
+  "Animal Friendship",
+  "Bane",
+  "Charm Person",
+  "Command",
+  "Dissonant Whispers",
+  "Healing Word",
+  "Hellish Rebuke",
+  "Hex",
+  "Hideous Laughter",
+  "Hunter's Mark",
+  "Magic Missile",
+  // Level 2.
+  "Animal Messenger",
+  "Blindness/Deafness",
+  "Enlarge/Reduce",
+  "Enthrall",
+  "Hold Person",
+  "Levitate",
+  "Mind Spike",
+  "Phantasmal Force",
+  "Suggestion",
+  // Level 3.
+  "Haste",
+  "Mass Healing Word",
+  // Level 4.
+  "Banishment",
+  "Blight",
+  "Charm Monster",
+  "Compulsion",
+  "Dominate Beast",
+  "Phantasmal Killer",
+  "Polymorph",
+  // Level 5.
+  "Dominate Person",
+  "Geas",
+  "Hold Monster",
+  "Modify Memory",
+  "Seeming",
+  "Telekinesis",
+  // Level 6.
+  "Chain Lightning",
+  "Disintegrate",
+  "Eyebite",
+  "Flesh to Stone",
+  "Harm",
+  "Heal",
+  "Irresistible Dance",
+  "Mass Suggestion",
+  // Level 7.
+  "Finger of Death",
+  "Teleport",
+  // Level 8.
+  "Animal Shapes",
+  "Befuddlement",
+  "Dominate Monster",
+  "Maze",
+  "Power Word Stun",
+  // Level 9.
+  "Imprisonment",
+  "Mass Heal",
+  "Power Word Heal",
+  "Power Word Kill",
+  "True Polymorph",
+]);
+
+/** Whether a spell is cast at somebody its caster has to see. */
+export const needsSight = (spell: string): boolean => SEEN_SPELLS.has(spell.replace(/\u2019/g, "'"));
+
+/** Why its caster cannot see somebody, apart from fog: with no full stop, for a sentence that goes on. */
+export const blindedWhy = (looker: string): string => `${looker} is Blinded`;
+export const invisibleWhy = (seen: string): string => `${seen} is Invisible`;
+export const hidWhy = (seen: string): string => `${seen} is hidden`;
+
+/** The refusal: "Hold Person is for somebody its caster can see, and Sam Calloway cannot see Walter Brask in the fog." */
+export const unseenSpell = (spell: string, why: string): string => `${spell} is for somebody its caster can see, and ${why}.`;
+
+/** What the form of such a spell says before it is cast. */
+export const SEEN_KEEPS = "It is for somebody its caster can see: not cast at whoever is Invisible, hidden or in fog to them, nor by a caster who is Blinded.";
+
 /** The same for a spell whose area does nothing else: who stands in it, and the way out. `more`: the feet it grows by for each spell slot level above its own. */
 export const hiddenKeeps = (source: string, out: number, held: boolean, more = 0): string =>
   `Whoever it is cast around stands in ${areaOf(source)} ${held ? `while ${source} is held` : "for as long as it lasts"}. ${hidesKeeps(source)} Getting out takes ${out} feet of movement${more > 0 ? `, and ${more} more for each spell slot level above the spell's own` : ""}.`;

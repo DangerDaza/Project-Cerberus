@@ -1927,7 +1927,14 @@ offered against an attacker unseen. Blindsight sees there all the same,
 and so do Truesight and a Warlock's Devil's Sight in the Darkness. Fog
 Cloud and Darkness are cast around whoever is named, ask no saving
 throw, and are left by 20 and by 15 feet of movement; a higher spell
-slot makes the fog 20 feet wider for each level. A Reaction that answers a hit is offered the
+slot makes the fog 20 feet wider for each level. A spell the book casts
+at "a creature you can see" (Hold Person, Healing Word, Command, Bane,
+Hex, Magic Missile and fifty more) is not cast at somebody its caster
+cannot see: at whoever is Invisible, hidden or in fog to them, or by a
+caster who is Blinded, unless Blindsight or Truesight sees them all the
+same. Nothing is spent, and the refusal says why: "Hold Person is for
+somebody its caster can see, and Sam Calloway cannot see Walter Brask in
+the fog." A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

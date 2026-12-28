@@ -71,8 +71,8 @@ import { fillsArea, passedWhy, turnedWhy, wardOn, wardSave } from "./ward.ts";
 import { imageKept, imageOn, imageThrow, unfooled } from "./image.ts";
 import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { heldOff } from "./proof.ts";
-import { unseenNow } from "./sight.ts";
-import { hiddenWords, hidesWords, isObscured, unseenAttackerWhy, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
+import { cannotSee, unseenNow } from "./sight.ts";
+import { hiddenWords, hidesWords, isObscured, needsSight, unseenAttackerWhy, unseenSpell, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
 import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
@@ -338,6 +338,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...farOf(entry),
         ...(s.ability ? { own: ownNumbers(sheet, s.ability) } : {}),
         ...keepsOf(entry, person.name),
+        ...(needsSight(entry.name) ? { sees: true as const } : {}),
         ...shotsView(entry),
         ...heldView(entry),
         ...formsView(entry, cls),
@@ -364,6 +365,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         effect: effectOf(entry),
         ...farOf(entry),
         ...keepsOf(entry, person.name),
+        ...(needsSight(entry.name) ? { sees: true as const } : {}),
         ...shotsView(entry),
         ...heldView(entry),
         ...formsView(entry, cls),
@@ -768,6 +770,15 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     const dear = charmersNow(world, storyId, caster.id);
     const spared = targets.find((t) => dear.includes(t.id));
     if (spared) throw new UserError(charmedWhy(caster.name, spared.name, `cast ${entry.name} at them`), 409);
+  }
+  // A spell for "a creature you can see" is not cast at somebody its caster cannot see (docs/rulebook.md R117). A
+  // spell already cast that is only rolled again chooses nobody anew; a Hunter's Mark moved does: "to a new creature
+  // you can see within range".
+  if (needsSight(entry.name) && (how !== "again" || (moving && entry.name.replace(/\u2019/g, "'") === "Hunter's Mark"))) {
+    for (const t of targets) {
+      const why = cannotSee(world, storyId, caster, t);
+      if (why) throw new UserError(unseenSpell(entry.name, why), 409);
+    }
   }
   // spells/spell-descriptions/mage-armor: "You touch a willing creature who isn't wearing armor."
   if (entry.name === "Mage Armor" && how !== "again") {
