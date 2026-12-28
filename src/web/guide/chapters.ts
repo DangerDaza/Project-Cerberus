@@ -144,7 +144,7 @@ export const GUIDE: GuideGroup[] = [
           { h: "A world of your own" },
           { p: "*New world* on the Worlds page starts an empty one. Give it a name and say what it is: the place, the time, the tone, what is and is not possible. The narrator reads that before every reply. Then add its people and its places, each on a page of its own." },
           { p: "*Material to start from* is a page every world has. Write a line or two about the world and press *Suggest*: one request to the note-taker's AI comes back with people, places, Knives, chance cards and plots. Only what you tick is added. It is there because a story in an empty world tends to go the same way every time." },
-          { where: "The *Worlds* page lists them. A world's own pages are down its left side: Stories, People, Places, and the rest." },
+          { where: "The *Worlds* page lists them. A world's own pages are down its left side: Stories, People, Places, and the rest. On a phone those three stand along the top, and *All pages* lists the rest. *New character* on the front page opens the form for someone new in the world you last played." },
         ],
       },
     ],

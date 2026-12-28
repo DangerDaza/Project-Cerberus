@@ -51,7 +51,6 @@ export function Rumours({ world }: { world: WorldDetail }) {
   return (
     <section className="section">
       <div className="section-head">
-        <h3>What people are saying</h3>
         <Button onClick={() => setEditing("new")} disabled={rumours.length >= MAX_RUMOURS}>
           Add a rumour
         </Button>

@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.ts";
 import { go, href, rootWords, useApp } from "../App.tsx";
 import { FullWord } from "../full.tsx";
+import { newCharacter } from "../newCharacter.ts";
 import texture from "../intro/texture.webp";
 import word from "../intro/word.svg";
 import wordTall from "../intro/word-tall.svg";
@@ -60,6 +61,11 @@ export function Intro() {
         <button type="button" className="intro-go" onClick={() => go(last ? href.story(last.worldId, last.storyId) : href.worlds())}>
           {last ? "Continue where you left off" : "Choose a world"}
         </button>
+        {last && (
+          <button type="button" className="intro-go intro-new" onClick={() => newCharacter(last.worldId)}>
+            New character
+          </button>
+        )}
       </main>
       <nav className="intro-words" aria-label="Cerberus">
         {rootWords(null, app.phoneLink)

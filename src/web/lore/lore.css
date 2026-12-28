@@ -38,6 +38,28 @@
     color: var(--now);
   }
 
+  .frame[data-wide] .frame-near {
+    display: flex;
+    gap: 0 28px;
+    width: 100%;
+    max-width: 1480px;
+    margin-bottom: 14px;
+  }
+
+  .frame[data-wide] .frame-top:has(+ .frame-near) {
+    min-height: 0;
+    margin-bottom: 6px;
+  }
+
+  .frame[data-wide] .frame-near a {
+    color: var(--k3);
+    text-decoration: none;
+  }
+
+  .frame[data-wide] .frame-near a:hover {
+    color: var(--now);
+  }
+
   .frame[data-wide] .frame-in {
     max-width: 1480px;
   }

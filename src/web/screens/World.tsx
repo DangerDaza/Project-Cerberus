@@ -27,7 +27,9 @@ import { ago } from "../lib.ts";
 import { startingAt } from "../../shared/time.ts";
 import { Button, Field, Loading, Modal, Notice, ToldPick } from "../ui.tsx";
 import { presetSummary } from "./Presets.tsx";
-import { useUnsaved } from "../leaving.tsx";
+import { newCharacter, takeNewCharacter } from "../newCharacter.ts";
+import { leaveSafely, useUnsaved } from "../leaving.tsx";
+import { storyLeft } from "../play/left.ts";
 import { KeptLine } from "../starters.tsx";
 import { Start } from "./Start.tsx";
 import { storyBegunHere } from "../voice/byItself.ts";
@@ -57,6 +59,12 @@ const SECTION_WORDS: [WorldSection, string][][] = [
     ["about", "About this world"],
   ],
 ];
+
+/** The pages wanted most, which a narrow screen keeps in sight above every other. */
+const NEAR: WorldSection[] = ["stories", "people", "places"];
+
+/** What a page is called: the word that leads to it. */
+const pageWord = (section: WorldSection): string => SECTION_WORDS.flat().find(([id]) => id === section)![1];
 
 /**
  * Starts a download and leaves the page where it is. The server names the
@@ -107,6 +115,10 @@ export function World({
     };
   }, [world]);
 
+  // Come here from one of this world's stories, the way back to it is in sight.
+  const from = storyLeft();
+  const left = from?.worldId === worldId && world?.stories.some((s) => s.id === from.storyId) ? href.story(worldId, from.storyId) : undefined;
+
   const words: IndexWord[][] = [
     // "Their days" and "Material to start from" are listed only once they are switched on, so that nobody who never asked for them meets them.
     ...SECTION_WORDS.map((group) =>
@@ -115,6 +127,7 @@ export function World({
         .map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id })),
     ),
     [
+      ...(left ? [{ to: left, word: "Back to the story" }] : []),
       { to: api.backupUrl(worldId), word: "Save a backup", download: true, title: "Everything in this world as one file. AI keys are not in it." },
       { to: href.worlds(), word: "All worlds" },
       { to: href.guide(), word: "Guide" },
@@ -122,8 +135,10 @@ export function World({
     ],
   ];
 
+  const near = NEAR.map((id) => ({ to: href.world(worldId, id), word: pageWord(id), current: section === id }));
+
   return (
-    <Frame name={world?.name ?? "This world"} indexWord="All pages" words={words} indexAt={href.worldPages(worldId)} atIndex={atIndex} wide={section === "lore"}>
+    <Frame name={world?.name ?? "This world"} indexWord="All pages" words={words} indexAt={href.worldPages(worldId)} atIndex={atIndex} near={near} left={left} wide={section === "lore"}>
       {error ? (
         <PageError message={error} onRetry={() => void load()} />
       ) : !world ? (
@@ -137,7 +152,15 @@ export function World({
       ) : (
         <main className="page">
           <div className="page-head">
-            <h1 className="world-title">{world.name}</h1>
+            {section === "stories" ? (
+              // The world's own front: its name, and what it is.
+              <h1 className="world-title">{world.name}</h1>
+            ) : (
+              <>
+                <p className="page-of">{world.name}</p>
+                <h1>{pageWord(section)}</h1>
+              </>
+            )}
             {section === "stories" && world.premise && <p>{world.premise}</p>}
           </div>
           {section === "stories" && (
@@ -396,6 +419,12 @@ function NewStory({ world, onWorld, onClose }: { world: WorldDetail; onWorld: (w
     }
   }
 
+  // Making someone is done on the People page, which opens with the form for it.
+  const toNewCharacter = (): void => {
+    onClose();
+    newCharacter(world.id);
+  };
+
   if (world.people.length === 0) {
     // The page of people is one word away, so the dialog leads there itself.
     const toPeople = (): void => {
@@ -445,6 +474,12 @@ function NewStory({ world, onWorld, onClose }: { world: WorldDetail; onWorld: (w
               ))}
             </select>
           </Field>
+        </div>
+        <div className="row">
+          <span className="muted">Someone new to play? They are made first, on the People page.</span>
+          <Button small onClick={() => leaveSafely(toNewCharacter)}>
+            New character
+          </Button>
         </div>
 
         <SceneFields
@@ -549,6 +584,14 @@ export function PeoplePicker({
 function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: () => void; onWorld: (w: WorldDetail) => void }) {
   const [editing, setEditing] = useState<Person | "new" | null>(null);
   const [deleting, setDeleting] = useState<Person | null>(null);
+  /** The new person is meant to be played: the form says so before anything is typed. */
+  const [toPlay, setToPlay] = useState(false);
+  // Come here by "New character": the form is open from the start.
+  useEffect(() => {
+    if (!takeNewCharacter(world.id)) return;
+    setToPlay(true);
+    setEditing("new");
+  }, [world.id]);
   // A SillyTavern character card that has been read and waits in the form. Nothing is saved until Save is pressed.
   const [card, setCard] = useState<{ read: CardRead; picture: Blob | undefined; file: File } | null>(null);
   const [cardError, setCardError] = useState<string | null>(null);
@@ -651,7 +694,14 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
           <Button onClick={() => chooser.current?.click()} disabled={reading}>
             {reading ? "Reading the card…" : "Bring in a SillyTavern character"}
           </Button>
-          <Button onClick={() => setEditing("new")}>Add a person</Button>
+          <Button
+            onClick={() => {
+              setToPlay(false);
+              setEditing("new");
+            }}
+          >
+            Add a person
+          </Button>
         </div>
         <input
           ref={chooser}
@@ -716,6 +766,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
         <PersonForm
           worldId={world.id}
           existing={editing === "new" ? undefined : editing}
+          preset={editing === "new" && toPlay ? { role: "player" } : undefined}
           classPart={classPart(editing)}
           onClose={() => setEditing(null)}
           onSaved={(person) => {
