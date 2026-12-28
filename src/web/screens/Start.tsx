@@ -46,7 +46,6 @@ export function Start({ world, onChange }: { world: WorldDetail; onChange: (w: W
   if (!app.seeds) {
     return (
       <section className="section" data-start="off">
-        <h3>Material to start from</h3>
         <p className="muted">
           This is switched off. Switch it on in <a href={settings}>Settings</a>, under Material to start a world from.
         </p>
@@ -125,7 +124,6 @@ export function Start({ world, onChange }: { world: WorldDetail; onChange: (w: W
 
   return (
     <section className="section" data-start="on">
-      <h3>Material to start from</h3>
       <p className="muted">
         A story goes its own way when the world has something in it: people who want things, places, true things that could be used against someone, things that could simply happen. Say a line or two about this world and
         the AI suggests some. You keep only what you tick. This world has {said(world.people.length, "person", "people")} and {said(world.places.length, "place", "places")} now.

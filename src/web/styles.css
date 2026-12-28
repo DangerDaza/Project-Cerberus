@@ -738,6 +738,11 @@ dialog.modal::backdrop {
   display: none;
 }
 
+/* The pages wanted most, in sight wherever the list of words is a page of its own. */
+.frame-near {
+  display: none;
+}
+
 .frame-in {
   width: 100%;
   max-width: 980px;
@@ -884,6 +889,13 @@ dialog.modal::backdrop {
 
 .page-head p {
   color: var(--k3);
+}
+
+/* Whose page it is, over the page's own name. */
+.page-head .page-of {
+  margin-bottom: -6px;
+  font-size: var(--small);
+  overflow-wrap: anywhere;
 }
 
 .page-head > .row {
@@ -3170,6 +3182,35 @@ select.tension-mark-fixed {
 
   .frame-name {
     color: var(--floor);
+  }
+
+  .frame-near {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--words);
+    width: 100%;
+    margin-bottom: 20px;
+    font-family: var(--type-head);
+    font-stretch: var(--stretch-head);
+    letter-spacing: var(--track-head);
+    text-transform: var(--case-head);
+  }
+
+  .frame-top:has(+ .frame-near) {
+    margin-bottom: 0;
+  }
+
+  .frame-near a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--k3);
+    text-decoration: none;
+  }
+
+  .frame-near a[aria-current="page"] {
+    color: var(--now);
+    font-weight: var(--strong);
   }
 
   .frame-in {
@@ -7571,6 +7612,18 @@ button.track-value:hover {
 
 .intro-go:hover {
   background: var(--intro-red);
+}
+
+/* The second thing to do: the same button, drawn as its edge alone. */
+.intro-new {
+  margin-top: 12px;
+  background: transparent;
+  color: var(--intro-paper);
+  box-shadow: inset 0 0 0 2px var(--intro-paper);
+}
+
+.intro-new:hover {
+  color: var(--intro-black);
 }
 
 .intro :focus-visible {

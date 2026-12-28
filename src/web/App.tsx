@@ -258,6 +258,8 @@ export function Frame({
   words,
   indexAt,
   atIndex = false,
+  near,
+  left,
   back,
   wide = false,
   split = false,
@@ -273,6 +275,10 @@ export function Frame({
   indexAt?: string;
   /** Show the list of words alone, where the screen is too narrow for both. */
   atIndex?: boolean;
+  /** The few words of the list that are wanted most. Where the list is a page of its own they stand above every page, with the way to the rest. */
+  near?: IndexWord[];
+  /** The story this page was come to from, where it is not one of that story's own pages. */
+  left?: string;
   /** The way back to the story, when this is one of a story's pages. */
   back?: string;
   /**
@@ -300,11 +306,25 @@ export function Frame({
 
   return (
     <div className="frame" data-at={atIndex ? "index" : "page"} data-index={indexAt ? "apart" : "above"} data-wide={wide && indexAt && !atIndex ? "" : undefined} data-split={split || undefined}>
-      <div className="frame-top" data-bare={indexAt || back ? undefined : ""}>
-        {(indexAt || back) && (indexAt && !atIndex ? <a href={indexAt}>{indexWord ?? name}</a> : <span className="frame-name">{indexAt ? name : ""}</span>)}
+      <div className="frame-top" data-bare={left || back || (indexAt && (atIndex || !near)) ? undefined : ""}>
+        {left ? (
+          <a href={left}>Back to the story</a>
+        ) : (
+          (indexAt || back) && (indexAt && !atIndex && !near ? <a href={indexAt}>{indexWord ?? name}</a> : <span className="frame-name">{indexAt && atIndex ? name : ""}</span>)
+        )}
         <FullWord />
         {back && <a href={back}>The story</a>}
       </div>
+      {near && indexAt && !atIndex && (
+        <nav className="frame-near" aria-label="Go to">
+          {near.map((w) => (
+            <a key={w.to} href={w.to} aria-current={w.current ? "page" : undefined}>
+              {w.word}
+            </a>
+          ))}
+          <a href={indexAt}>{indexWord ?? name}</a>
+        </nav>
+      )}
       <div className="frame-in">
         <nav className="frame-index" aria-label={name}>
           {words.map((group, i) => (
