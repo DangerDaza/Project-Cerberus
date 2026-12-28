@@ -16,7 +16,7 @@ import { GIVEN_CONDITIONS, savesDue, type SaveDue } from "../../shared/rulebook-
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { areaAgain } from "./area.ts";
+import { areaAgain, areaEnds } from "./area.ts";
 import { rollCheckNow, standingIn } from "./full.ts";
 import { lastingNow, linesNow } from "./stance.ts";
 
@@ -60,9 +60,11 @@ function rollDue(world: WorldDb, storyId: number, personId: number, d: SaveDue, 
 }
 
 function savesOf(world: WorldDb, storyId: number, personId: number): void {
+  if (standingIn(world, storyId, personId).standing.state === "dead") return;
   const due = savesDue(lastingNow(world, storyId), personId);
-  if (due.length === 0 || standingIn(world, storyId, personId).standing.state === "dead") return;
   const made = madeAlready(world, storyId);
+  // And what a spell's area asks of whoever ends a turn in it (area.ts).
+  areaEnds(world, storyId, personId, made);
   for (const d of due) {
     if (made.some((m) => m.personId === personId && m.by === d.by && m.source === d.source)) continue;
     try {
@@ -82,6 +84,6 @@ export function checkAgain(world: WorldDb, storyId: number, request: unknown, op
   const c = was?.check;
   const d = c?.due ? savesDue(lastingNow(world, storyId), c.personId).find((x) => x.by === c.due!.by && x.source === c.due!.source) : undefined;
   if (c && d) return rollDue(world, storyId, c.personId, d, opts);
-  // One a turn began with in a spell's area is made again as that, with what a failure leaves (area.ts).
-  return (was?.began ? areaAgain(world, storyId, request, opts) : null) ?? rollCheckNow(world, storyId, request, opts);
+  // One a turn began or ended with in a spell's area is made again as that, with what a failure leaves (area.ts).
+  return areaAgain(world, storyId, request, opts) ?? rollCheckNow(world, storyId, request, opts);
 }

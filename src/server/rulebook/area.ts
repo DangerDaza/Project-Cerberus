@@ -6,7 +6,7 @@
 // (src/shared/rulebook-tell.ts), which takes that off them again.
 
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { areaOf, beginsCame, beginsLabel, caught, heldIn, leavesWords, notIn, standsIn, tooFar } from "../../shared/rulebook-area.ts";
+import { areaOf, beginsCame, beginsLabel, caught, endsLabel, heldIn, leavesWords, notIn, standsIn, tooFar } from "../../shared/rulebook-area.ts";
 import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { holding } from "../../shared/rulebook-grapple.ts";
@@ -37,6 +37,7 @@ const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger
  */
 export function areaBegins(world: WorldDb, storyId: number, personId: number): void {
   for (const g of standsIn(lastingNow(world, storyId), personId)) {
+    if (g.enters?.when === "end") continue;
     try {
       areaSave(world, storyId, g, { writing: false });
     } catch (err) {
@@ -46,10 +47,30 @@ export function areaBegins(world: WorldDb, storyId: number, personId: number): v
   }
 }
 
+/**
+ * A turn is about to pass: every area that asks its saving throw of whoever ends a turn there asks it now.
+ * spells/spell-descriptions/grease: "A creature that enters the area or ends its turn there must also succeed on that
+ * save or fall Prone." `made` are the saving throws of this turn's end that stand already (lasting.ts): the turn
+ * passes a second time after one of them was mended or thrown again.
+ */
+export function areaEnds(world: WorldDb, storyId: number, personId: number, made: readonly { personId: number; by: number; source: string }[]): void {
+  for (const g of standsIn(lastingNow(world, storyId), personId)) {
+    if (g.enters?.when !== "end" || made.some((m) => m.personId === personId && m.by === g.by && m.source === g.source)) continue;
+    try {
+      areaSave(world, storyId, g, { writing: false });
+    } catch (err) {
+      // Whoever is no longer in the scene rolls nothing, and the turn passes all the same.
+      if (!(err instanceof UserError)) throw err;
+    }
+  }
+}
+
 /** One of them, rolled: a check's line that leaves on them what a failure brings. Null when nothing is asked of them. */
 function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: boolean }): DiceRoll | null {
   const enters = g.enters;
   if (!enters || caught(lastingNow(world, storyId), g)) return null;
+  const ends = enters.when === "end";
+  const mark = { by: g.by, source: g.source };
   if (standingIn(world, storyId, g.personId).standing.state === "dead") return null;
   // What they cannot have does not take hold of them (docs/rulebook.md R94), and then there is nothing to roll for.
   const off = heldOff(world, storyId, { id: g.personId, name: g.who }, enters.then.map((t) => ({ what: t.what, until: t.until })));
@@ -59,11 +80,13 @@ function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: bo
   return rollCheckNow(
     world,
     storyId,
-    // `began` stays with what was asked for, so the line is made again as what it was (areaAgain).
-    { personId: g.personId, kind: "save", ability: enters.ability, dc: enters.dc, label: beginsLabel(g.source), against, began: { by: g.by, source: g.source } },
+    // `began` or `ended` stays with what was asked for, so the line is made again as what it was (areaAgain).
+    { personId: g.personId, kind: "save", ability: enters.ability, dc: enters.dc, label: ends ? endsLabel(g.source) : beginsLabel(g.source), against, ...(ends ? { ended: mark } : { began: mark }) },
     {
       writing: opts.writing,
-      began: true,
+      // One a turn begins with is the app's doing after the turn was handed over; one it ends with is a saving
+      // throw of the turn's end like any other (lasting.ts).
+      ...(ends ? { due: mark } : { began: true as const }),
       spell: true,
       gives: (success) => (success ? [] : then),
       comes: (success) => [beginsCame(g.who, g.source, success, against.map((w) => `${w[0]!.toUpperCase()}${w.slice(1)}`), then.some((t) => t.breaks !== undefined))],
@@ -72,14 +95,15 @@ function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: bo
 }
 
 /**
- * The saving throw of a turn's beginning, made again from what was asked for (lasting.ts `checkAgain`): the line it
- * takes the place of is gone by now, so the area asks it of them once more. Null when the request was no such roll,
- * or they stand there no longer.
+ * An area's saving throw, made again from what was asked for (lasting.ts `checkAgain`): the line it takes the place
+ * of is gone by now, so the area asks it of them once more. Null when the request was no such roll, or they stand
+ * there no longer.
  */
 export function areaAgain(world: WorldDb, storyId: number, request: unknown, opts: { writing: boolean }): DiceRoll | null {
-  const r = (request && typeof request === "object" ? request : {}) as { personId?: unknown; began?: { by?: unknown; source?: unknown } };
-  if (!r.began || typeof r.began !== "object") return null;
-  const g = standsIn(lastingNow(world, storyId), whole(r.personId)).find((x) => x.by === r.began!.by && x.source === r.began!.source);
+  const r = (request && typeof request === "object" ? request : {}) as { personId?: unknown; began?: { by?: unknown; source?: unknown }; ended?: { by?: unknown; source?: unknown } };
+  const mark = r.began ?? r.ended;
+  if (!mark || typeof mark !== "object") return null;
+  const g = standsIn(lastingNow(world, storyId), whole(r.personId)).find((x) => x.by === mark.by && x.source === mark.source && (x.enters?.when === "end") === (r.ended !== undefined));
   return g ? areaSave(world, storyId, g, opts) : null;
 }
 
@@ -146,8 +170,8 @@ function walkOut(world: WorldDb, storyId: number, fight: FightState, me: Fighter
   const counted = countedConditions(world, storyId, me.personId);
   // "Your Speed is 0 and can't increase": whoever is held goes nowhere.
   const stuck = counted.find((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? ""));
-  if (stuck) return { problem: heldIn(me.name, g.source, stuck.name.trim()) };
   const lasting = lastingNow(world, storyId);
+  if (stuck) return { problem: heldIn(me.name, g.source, stuck.name.trim(), lasting.some((x) => x.personId === me.personId && x.breaks !== undefined)) };
   const held = holding(lasting, me.personId);
   if (held.length > 0) return { problem: `${me.name} holds ${held.map((h) => h.who).join(" and ")}. Let go first: dragging somebody through ${areaOf(g.source)} costs more than the app counts.` };
   const speed = vitalsNow(world, storyId, me.personId).speed;
