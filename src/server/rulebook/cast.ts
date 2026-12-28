@@ -1271,7 +1271,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       evenOut(world, storyId, caster.id, plan);
       if (innate && r.advantage !== true) plan.because.unshift("Innate Sorcery: Advantage.");
       if (mark?.advantage) plan.because.unshift(mark.advantage);
-      plan.because.unshift(...lean.better, ...wild, ...lean.worse);
+      plan.because.unshift(...lean.better, ...wild, ...lean.worse, ...lean.notes);
       if (plan.cannot) throw new UserError(plan.cannot, 409);
       // Bless and Bane: a d4 on the attack roll, or off it.
       const d4 = d4sNow(world, storyId, caster.id, (sides) => dieOf(caster.id, sides));

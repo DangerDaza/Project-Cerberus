@@ -10,6 +10,7 @@ import { withoutGoodsTags } from "../../shared/rulebook-goods.ts";
 import { withoutFightTag } from "../../shared/rulebook-call.ts";
 import { foldFights } from "../../shared/rulebook-fight.ts";
 import { withoutCheckTag } from "../../shared/rulebook-play.ts";
+import { DODGE_WORDS } from "../../shared/rulebook-tell.ts";
 import type { HeadMark } from "../../shared/rules.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { SceneDrawing, ScenePicture } from "../../shared/pictures.ts";
@@ -357,7 +358,7 @@ export const EventMessage = memo(function EventMessage({ message: m, seq, age, b
         ))}
         {(t.guard ?? []).map((g) => (
           <p key={g.personId} className="fine">
-            {g.who} is on guard: attacks against them have Disadvantage until their next turn.
+            {g.who} is on guard until their next turn: {DODGE_WORDS.gives}.
           </p>
         ))}
         {t.slips && <p className="fine">{t.slips.who} moves with care, and gives nobody an opening this turn.</p>}

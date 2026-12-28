@@ -7,7 +7,7 @@ import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
 import { guardLean, lastingDice, lastingGuard, lastingLean, lastingOf, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
-import { leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
+import { guardWhy, leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
 import { limitMissing, limitWhy, turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll, SceneEventData } from "../../shared/types.ts";
 import { hoursBetween } from "../../shared/time.ts";
@@ -17,6 +17,7 @@ import { ownAims, ownBeside, ownPlain } from "../../shared/rulebook-subplay.ts";
 import { ownProof } from "./light.ts";
 import { usesNow } from "./used.ts";
 import { sheetIn } from "./shape.ts";
+import { dodgeIdle } from "./dodge.ts";
 
 /** The dice lines of the scene that is on, oldest first. */
 export function linesNow(world: WorldDb, storyId: number): DiceRoll[] {
@@ -104,9 +105,16 @@ export function d4sNow(world: WorldDb, storyId: number, personId: number, die: (
   return { plus, because };
 }
 
-/** What the next attack by someone against someone gains or loses, and why: by what was told and done in the fight. */
-export function leanNow(world: WorldDb, storyId: number, by: number, target: number, targetName: string, stance: Stance = stanceNow(world, storyId)): { better: string[]; worse: string[] } {
+/**
+ * What the next attack by someone against someone gains or loses, and why: by what was told and done in the fight.
+ * `notes`: what changes nothing about the roll and is said under it all the same.
+ */
+export function leanNow(world: WorldDb, storyId: number, by: number, target: number, targetName: string, stance: Stance = stanceNow(world, storyId)): { better: string[]; worse: string[]; notes: string[] } {
   const told = leanOf(stance, by, target, targetName);
+  // The Dodge action is worth its Disadvantage only against an attacker they can see, and nothing to whoever is
+  // Incapacitated or has a Speed of 0 (dodge.ts, docs/rulebook.md R138).
+  const idle = stance.guard.has(target) ? dodgeIdle(world, storyId, { id: target, name: targetName }, by) : "";
+  if (idle) told.worse = told.worse.filter((w) => w !== guardWhy(targetName));
   const lasting = lastingNow(world, storyId);
   const given = lastingLean(lasting, by, target, targetName);
   // spells/spell-descriptions/protection-from-evil-and-good: "Creatures of those types have Disadvantage on attack
@@ -119,7 +127,7 @@ export function leanNow(world: WorldDb, storyId: number, by: number, target: num
   const place = (id: number): number => fight?.fighters.findIndex((f) => f.personId === id) ?? -1;
   const uses = usesNow(world, storyId, by);
   const aims = uses ? ownAims(uses.cls, uses.state.on, { opening: fight?.round === 1 && !fight.again && place(target) > place(fight.turn) }) : [];
-  return { better: [...told.better, ...given.better, ...beside.better, ...aims], worse: [...told.worse, ...given.worse, ...beside.worse] };
+  return { better: [...told.better, ...given.better, ...beside.better, ...aims], worse: [...told.worse, ...given.worse, ...beside.worse], notes: idle ? [idle] : [] };
 }
 
 /** Why no attack roll has Advantage against someone now, or nothing. */

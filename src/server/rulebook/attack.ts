@@ -703,6 +703,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       ...lean.better,
       ...wild,
       ...lean.worse,
+      ...lean.notes,
       ...weak,
       ...plan.because.filter((b) => !(b === "Advantage, as asked." && r.advantage !== true) && !(b === "Disadvantage, as asked." && r.disadvantage !== true)),
       ...(barely ? [barely] : []),
