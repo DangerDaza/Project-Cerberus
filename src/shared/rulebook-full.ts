@@ -472,9 +472,10 @@ export type BookEvent =
    * First aid worked. With `rested`, it was the end of a Short Rest that
    * brought someone knocked out round: the same thing happens to them, only
    * the line differs. It is not a kind of its own, because a version of
-   * Cerberus from before it could then not open the story.
+   * Cerberus from before it could then not open the story. With `by`, a
+   * spell did what first aid does, and the line names it (Spare the Dying).
    */
-  | { type: "aid"; personId: number; who: string; rested?: true }
+  | { type: "aid"; personId: number; who: string; rested?: true; by?: string }
   | { type: "dead"; personId: number; who: string }
   | { type: "revive"; personId: number; who: string; hp: number; max: number }
   /** A Long Rest finished: all lost Hit Points back, Temporary Hit Points gone. */
@@ -804,6 +805,7 @@ export function eventLine(e: BookEvent, stood: Stood): string {
     }
     case "aid":
       if (e.rested) return `${e.who} comes round. ${e.who} is now ${now}.`;
+      if (e.by) return `${e.by} takes hold of ${e.who}: no longer dying, still unconscious.`;
       return before.state === "out" ? `First aid for ${e.who} worked: they come round.` : `First aid for ${e.who} worked: no longer dying, still unconscious.`;
     case "dead":
       return `${e.who} is dead.`;

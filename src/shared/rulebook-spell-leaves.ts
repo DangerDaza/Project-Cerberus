@@ -15,6 +15,7 @@ import { areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnl
 import { hiddenKeeps, hidesKeeps, isObscured } from "./rulebook-sight.ts";
 import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
+import { GUARDED_KINDS } from "./rulebook-kind.ts";
 
 const ABILITY_WORDS: Readonly<Record<string, string>> = { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" };
 
@@ -75,12 +76,20 @@ const LETHARGY: readonly Leaves[] = [
   { what: "speed", until: "their-end", amount: "all" },
 ];
 
+/** What the form says the app keeps of Magic Weapon (src/shared/rulebook-spell-weapons.ts). */
+export const MAGIC_WEAPON_KEEPS =
+  "The weapon it is cast on is a magic weapon for an hour: the app adds 1 to its attack rolls and its damage rolls, 2 with a level 3 to 5 spell slot and 3 with a level 6 or higher one. Cast on nobody, it is on its caster's own weapon. Cast again by the same caster, the first one ends.";
+
 /** Protection from Energy: "Resistance to one damage type of your choice: Acid, Cold, Fire, Lightning, or Thunder." */
 export const ENERGIES = ["Acid", "Cold", "Fire", "Lightning", "Thunder"] as const;
 /** What it leaves with the type chosen: "Concentration, up to 1 hour". */
 const energyLeaves = (kind = ""): readonly Leaves[] => [long("resists", 60, { kinds: kind ? [kind] : [] })];
 /** What the form says the app keeps of it, before a type is chosen. */
 export const ENERGY_KEEPS = "The target has Resistance to damage of the type chosen with the casting, for an hour at most, while Protection from Energy is held: the app halves that damage by itself.";
+
+/** What the form says the app keeps of Protection from Evil and Good. */
+export const GUARD_KEEPS =
+  'The target is protected against Aberrations, Celestials, Elementals, Fey, Fiends and Undead for 10 minutes at most, while Protection from Evil and Good is held. The app rolls their attack rolls against the target with Disadvantage, leaves nothing of theirs on the target that is Charmed or Frightened, and gives a saving throw made again against what one of them already left Advantage. What somebody is, "Kind of creature" on their sheet says.';
 
 /** By the spell's name in the book. "minute" is a spell of "up to 1 minute"; one that lasts longer says its minutes. */
 export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
@@ -128,6 +137,10 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "You ward a creature within range." Whoever attacks them rolls for it then (src/server/rulebook/ward.ts).
   Sanctuary: { on: "target", leaves: [minute("warded", { shows: true })], most: 1 },
   "Shield of Faith": { on: "target", leaves: [long("ac", 10, { amount: 2 })], most: 1 },
+  // "You touch a nonmagical weapon. Until the spell ends, that weapon becomes a magic weapon with a +1 bonus to attack
+  // rolls and damage rolls." Duration: 1 hour. The casting says which weapon and how big the bonus is
+  // (src/shared/rulebook-spell-weapons.ts): cast on nobody, it is on a weapon of its caster's.
+  "Magic Weapon": { on: "target", leaves: [long("honed", 60, { amount: 1 })], most: 1, says: MAGIC_WEAPON_KEEPS },
   Sleep: { on: "fail", leaves: [{ what: "incapacitated", until: "their-end", again: true, hurt: true, then: [minute("unconscious", { hurt: true })] }] },
   // ---- level 2
   Barkskin: { on: "target", leaves: [long("ac-least", 60, { amount: 17 })], most: 1 },
@@ -164,8 +177,18 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "For the duration, the target has Advantage on saving throws to avoid or end the Poisoned condition, and it has
   // Resistance to Poison damage." An hour, and nobody concentrates on it. "You touch a creature and end the Poisoned
   // condition on it" is the casting's own doing (src/shared/rulebook-restore.ts).
+  // "Until the spell ends, one willing creature you touch is protected against creatures that are Aberrations,
+  // Celestials, Elementals, Fey, Fiends, or Undead." Up to 10 minutes, while it is held. "Creatures of those types
+  // have Disadvantage on attack rolls against the target. The target also can't be possessed by or gain the Charmed
+  // or Frightened conditions from them." The app asks it wherever one of them attacks or would leave one of the two.
+  "Protection from Evil and Good": { on: "target", leaves: [long("guarded", 10, { kinds: GUARDED_KINDS })], most: 1, named: true, says: GUARD_KEEPS },
   "Protection from Poison": { on: "target", leaves: [long("resists", 60, { kinds: ["Poison"] }), long("braced", 60, { against: "poisoned" })], most: 1, named: true },
   "Shining Smite": { on: "target", leaves: [minute("lit")], most: 1, named: true },
+  // "At the start of each of its turns until the spell ends, the target takes 1d6 Fire damage and then makes a
+  // Constitution saving throw. On a failed save, the spell continues. On a successful save, the spell ends." The app
+  // rolls both as each of their turns begins (src/server/rulebook/breakfree.ts). "All the damage increases by 1d6 for
+  // each spell slot level above 1."
+  "Searing Smite": { on: "target", leaves: [minute("seared", { starts: { count: 1, sides: 6, kind: "Fire", more: 1, save: "con" } })], most: 1, named: true },
   // ---- level 3
   Fear: { on: "fail", leaves: [minute("frightened")] },
   // "whenever the Emanation enters a creature's space and whenever a creature enters the Emanation or ends its turn
@@ -218,6 +241,14 @@ const byName = new Map(Object.entries(SPELL_LEAVES).map(([name, l]) => [name.toL
 
 /** What a spell leaves, by its name; nothing for a spell the app does not keep anything of. */
 export const spellLeaves = (name: string): SpellLeaves | undefined => byName.get(name.trim().toLowerCase());
+
+/**
+ * Whether what a spell of this name leaves asks a saving throw after its damage as each of their turns begins
+ * (Searing Smite). In a fight the app rolls it by itself; outside one there are no turns, and it is rolled by hand.
+ */
+export const savedAtStart = (name: string): boolean => (spellLeaves(name)?.leaves ?? []).some((l) => l.starts?.save !== undefined);
+/** What the Cast form says of such a saving throw, in place of sending the player to "It is already cast" for it. */
+export const SAVED_AT_START = 'Its saving throw comes as each of their turns begins. In a fight the app deals that damage and rolls the saving throw by itself; outside one, tick "It is already cast" for it.';
 
 /** What a spell of this name has ride on a condition it leaves: taken off whoever that condition is taken off. */
 export const ridersOf = (name: string, what: GivenId): GivenId[] => (spellLeaves(name)?.leaves ?? []).filter((l) => l.with === what).map((l) => l.what);

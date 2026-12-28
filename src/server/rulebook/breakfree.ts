@@ -6,7 +6,7 @@
 // made again, mended and taken back as those are.
 
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { BREAK_FREE, BREAK_FREE_ID, breakable, breakCame, breakRule, breakTries, notTheirSide, startsWhy } from "../../shared/rulebook-breakfree.ts";
+import { BREAK_FREE, BREAK_FREE_ID, breakable, breakCame, breakRule, breakTries, notTheirSide, startsCame, startsLabel, startsWhy } from "../../shared/rulebook-breakfree.ts";
 import { useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { ledBy } from "../../shared/rulebook-fight.ts";
 import { standingOf } from "../../shared/rulebook-full.ts";
@@ -20,7 +20,7 @@ import { UserError } from "../errors.ts";
 import { areaBegins } from "./area.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
-import { bookEvents, changeHitPoints, requireFull, sceneIds } from "./full.ts";
+import { bookEvents, changeHitPoints, requireFull, rollCheckNow, sceneIds, standingIn } from "./full.ts";
 import { roll, toldToFree } from "./grapple.ts";
 import { spellEvents } from "./hold.ts";
 import { countedConditions } from "./light.ts";
@@ -100,10 +100,58 @@ export function turnBegins(world: WorldDb, storyId: number): void {
   const fight = fightNow(world, storyId);
   if (!fight) return;
   for (const personId of [fight.turn, ...ledBy(fight, fight.turn).map((f) => f.personId)]) {
-    for (const g of lastingNow(world, storyId).filter((x) => x.personId === personId && x.starts !== undefined)) hurtAtStart(world, storyId, g);
+    for (const g of lastingNow(world, storyId).filter((x) => x.personId === personId && x.starts !== undefined)) {
+      hurtAtStart(world, storyId, g);
+      // Searing Smite: "the target takes 1d6 Fire damage and then makes a Constitution saving throw."
+      try {
+        saveAtStart(world, storyId, g, { writing: false });
+      } catch (err) {
+        // Whoever is no longer in the scene rolls nothing, and the turn goes on.
+        if (!(err instanceof UserError)) throw err;
+      }
+    }
     // Web: "starts its turn there, it must succeed on a Dexterity saving throw" (area.ts).
     areaBegins(world, storyId, personId);
   }
+}
+
+/**
+ * The saving throw that follows the damage of a turn's beginning, in a line of its own after it: a check's line like
+ * any other, so it is mended and thrown again as one. spells/spell-descriptions/searing-smite: "On a failed save, the
+ * spell continues. On a successful save, the spell ends." A success takes off them everything that casting left.
+ * Null where nothing asks for one, or whoever would make it is dead.
+ */
+function saveAtStart(world: WorldDb, storyId: number, g: Given, opts: { writing: boolean }): DiceRoll | null {
+  const save = g.starts?.save;
+  if (!save || standingIn(world, storyId, g.personId).standing.state === "dead") return null;
+  const mark = { by: g.by, source: g.source };
+  return rollCheckNow(
+    world,
+    storyId,
+    // `started` stays with what was asked for, so the line is made again as what it was (startAgain).
+    { personId: g.personId, kind: "save", ability: save.ability, dc: save.dc, label: startsLabel(g.source), started: mark },
+    {
+      writing: opts.writing,
+      // The app's doing after the turn was handed over: "Take it back" passes over its line.
+      began: true,
+      spell: true,
+      lifts: (success) => (success ? [{ personId: g.personId, by: g.by, source: g.source }] : []),
+      comes: (success) => [startsCame(g.who, g.source, success)],
+    },
+  );
+}
+
+/**
+ * That saving throw, made again from what was asked for (lasting.ts `checkAgain`): the line it takes the place of is
+ * gone by now, so what it was for is on them once more. Null when the request was no such roll, or nothing of the
+ * kind is on them any longer.
+ */
+export function startAgain(world: WorldDb, storyId: number, request: unknown, opts: { writing: boolean }): DiceRoll | null {
+  const r = (request && typeof request === "object" ? request : {}) as { personId?: unknown; started?: { by?: unknown; source?: unknown } };
+  const mark = r.started;
+  if (!mark || typeof mark !== "object") return null;
+  const g = lastingNow(world, storyId).find((x) => x.personId === whole(r.personId) && x.by === mark.by && x.source === mark.source && x.starts?.save !== undefined);
+  return g ? saveAtStart(world, storyId, g, opts) : null;
 }
 
 function hurtAtStart(world: WorldDb, storyId: number, g: Given): void {

@@ -400,8 +400,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     seen!.can.set(id, can);
     return can;
   };
-  // On a map, somebody none of theirs gets at but by going into an area for it.
-  const guarded = (id: number): boolean => (onMap ? gets(id) && !attacksOf(sheetIn(world, storyId, me.personId)).some((a) => spotFor(world, storyId, me.personId, id, { attack: a }, viewNow())?.into.length === 0) : byHand !== undefined && waysIn(world, storyId, me.personId, id, reachFeet(byHand.span)).length > 0);
+  // On a map, somebody none of theirs gets at but by going into an area for it, or through one that hurts for it.
+  const guarded = (id: number): boolean => (onMap ? gets(id) && !attacksOf(sheetIn(world, storyId, me.personId)).some((a) => ((way) => way?.into.length === 0 && way.hurts.length === 0)(spotFor(world, storyId, me.personId, id, { attack: a }, viewNow()))) : byHand !== undefined && waysIn(world, storyId, me.personId, id, reachFeet(byHand.span)).length > 0);
   const open = state.fighters.some((f) => f.side !== me.side && free(f.personId) && (!close || near.has(f.personId)) && (!onMap || gets(f.personId)) && !guarded(f.personId));
   // spells/spell-descriptions/spike-growth: "it takes 2d4 Piercing damage for every 5 feet it travels". A way in
   // that could bring them down is not taken (docs/rulebook.md R119): somebody else is struck, and with nobody else
@@ -812,7 +812,8 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
     // A command an enemy followed is the app's doing, not the player's, and so are what a turn's beginning did and
     // the way out of a spell's area that the app's own fighter took (area.ts).
     if (roll?.fight?.type !== "start" && i > within && !roll?.began && (roll?.talk || (roll?.tell && !roll.tell.obeys && !roll.tell.out && !roll.tell.into && !(roll.tell.moved?.path && turn?.side !== "with")) || back || turn?.side === "with")) last = i;
-    if (roll?.tell?.you || roll?.tell?.out || roll?.tell?.into || roll?.tell?.moved?.path) within = i + linesOfTell(world, storyId, m.id) - 1;
+    // A walk of several stretches is one doing from its first line: a later stretch of it ends it no sooner.
+    if (roll?.tell?.you || roll?.tell?.out || roll?.tell?.into || roll?.tell?.moved?.path) within = Math.max(within, i + linesOfTell(world, storyId, m.id) - 1);
     if (roll?.fight) state = applyFight(state, roll.fight);
   });
   return last < 0 ? 0 : pending.length - last;

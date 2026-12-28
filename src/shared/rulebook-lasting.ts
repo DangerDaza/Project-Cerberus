@@ -148,6 +148,31 @@ export const GIVEN_IDS = [
    * has Advantage on saving throws to avoid or end the Poisoned condition").
    */
   "braced",
+  /**
+   * A spell's fire is on them (Searing Smite). It is no condition and changes no roll: `starts` is the damage each of
+   * their turns begins with, and the saving throw after it that ends the spell.
+   */
+  "seared",
+  /**
+   * They are protected against creatures of the kinds in `kinds` (Protection from Evil and Good: "Creatures of those
+   * types have Disadvantage on attack rolls against the target. The target also can't be possessed by or gain the
+   * Charmed or Frightened conditions from them."). It is no condition: it is asked wherever such a creature attacks
+   * them or would leave one of the two on them (src/server/rulebook/stance.ts, proof.ts, lean.ts).
+   */
+  "guarded",
+  /**
+   * The weapon named in `word` is a magic weapon while they wield it, with `amount` added to its attack rolls and
+   * damage rolls (Magic Weapon: "Until the spell ends, that weapon becomes a magic weapon with a +1 bonus to attack
+   * rolls and damage rolls."). It is no condition: an attack made with that weapon asks for it
+   * (src/shared/rulebook-spell-weapons.ts, src/server/rulebook/attack.ts).
+   */
+  "honed",
+  /**
+   * The next attack roll against them by an ally of whoever did it has Advantage (the Help action: "You momentarily
+   * distract an enemy within 5 feet of you, giving Advantage to the next attack roll by one of your allies against
+   * that enemy."). An ally is somebody else on that one's side of the fight; the roll uses it up.
+   */
+  "distracted",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -200,7 +225,7 @@ export interface Given {
   shows?: true;
   /** For "jinxed": the ability whose saving throws it is about. */
   ability?: string;
-  /** For "resists": the damage types they have Resistance to, by the book's names. */
+  /** For "resists": the damage types they have Resistance to, by the book's names. For "guarded": the kinds of creature they are protected against. */
   kinds?: readonly string[];
   /** For "braced": the condition their saving throws to avoid or end have Advantage on, by key. */
   against?: string;
@@ -232,7 +257,7 @@ export interface Given {
   minutes?: number;
   /** The story's time when it was given, for `minutes`. */
   since?: string;
-  /** For "commanded": the word they follow, one of the book's five. */
+  /** For "commanded": the word they follow, one of the book's five. For "honed": the weapon it is on, by the book's name. */
   word?: string;
   /**
    * They can take an action to make a Strength (Athletics) check against this, the spell save DC of whoever did it,
@@ -240,8 +265,12 @@ export interface Given {
    * yet: the words a form says beforehand.
    */
   breaks?: number;
-  /** Damage they take as each of their turns begins while it lasts (Ensnaring Strike's vines). */
-  starts?: { count: number; sides: number; kind: string };
+  /**
+   * Damage they take as each of their turns begins while it lasts (Ensnaring Strike's vines). `save`: the saving
+   * throw they make after it, and a success ends everything that casting left on them (Searing Smite). A `dc` of 0
+   * where no number is known yet: the words a form says beforehand.
+   */
+  starts?: { count: number; sides: number; kind: string; save?: { ability: string; dc: number } };
   /**
    * For "within": the saving throw they make as each of their turns begins there, against the spell save DC of whoever
    * did it, and what a failure leaves on them (Web: "starts its turn there, it must succeed on a Dexterity saving
@@ -337,6 +366,8 @@ export interface LastingLine extends Blow {
     side?: string;
     fighters?: readonly { personId: number; of?: number; side?: string }[];
     fighter?: { personId: number; of?: number; side?: string };
+    /** Whose turn came and was passed over, because they can take none. */
+    skipped?: readonly { personId: number }[];
   };
   attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean; mastery?: { name: string; save?: unknown } };
   cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; fizzled?: unknown; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
@@ -518,6 +549,10 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     const leaving = on.filter((g) => g.after !== undefined);
     // Who stood in which area before the line took anybody out of one: whoever joins them takes their round.
     const was = on;
+    // "This benefit expires at the start of your next turn" (the Help action): a turn that is passed over, because
+    // whoever helped can take none, is their turn all the same.
+    const passed = (f?.skipped ?? []).map((s) => s.personId);
+    if (passed.length > 0) on = on.filter((g) => !(g.what === "distracted" && passed.includes(g.by)));
     // Whoever's turn begins, and the companions who act in it.
     const turn = takers(f);
     if (f && turn.length > 0) {
@@ -546,6 +581,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         if (g.what === "more") return !(g.personId === by && l.attack?.how === "melee" && l.attack.hit);
         if (g.what === "feinted") return !(g.by === by && struck.includes(g.personId));
         if (g.what === "open" || g.what === "sundered") return !(g.by !== by && struck.includes(g.personId));
+        // "the next attack roll by one of your allies against that enemy": an ally's attack roll uses it up, hit or miss.
+        if (g.what === "distracted") return !(struck.includes(g.personId) && allied((id) => sides.get(id), by, g.by));
         if (g.what === "marked") return !struck.includes(g.personId);
         return true;
       });
@@ -626,6 +663,17 @@ export function savesDue(on: readonly Given[], personId: number): SaveDue[] {
   return due;
 }
 
+/** Two fighters are allies: two people on one side of the fight that is on. Nobody is their own ally. */
+export const allied = (sideOf: (id: number) => string | undefined, a: number, b: number): boolean => a !== b && sideOf(a) !== undefined && sideOf(a) === sideOf(b);
+
+/**
+ * The Help action that waits for this attack roll, or nothing: somebody distracted the target, and the attacker is an
+ * ally of theirs. "giving Advantage to the next attack roll by one of your allies against that enemy"
+ * (rules-glossary/rules-definitions/help-action).
+ */
+export const lastingHelp = (on: readonly Given[], by: number, target: number, sideOf: (id: number) => string | undefined): Given | undefined =>
+  on.find((g) => g.what === "distracted" && g.personId === target && allied(sideOf, by, g.by));
+
 /** What of it an attack roll gains or loses, each with why. */
 export function lastingLean(on: readonly Given[], by: number, target: number, targetName: string): { better: string[]; worse: string[] } {
   const better: string[] = [];
@@ -671,6 +719,11 @@ export const lastingSaves = (on: readonly Given[], personId: number, caster?: nu
 /** "Bludgeoning, Piercing and Slashing". */
 const listed = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 const conditionName = (key: string): string => (key ? `${key[0]!.toUpperCase()}${key.slice(1)}` : "");
+/** "Aberrations, Celestials, Fey or Undead": the kinds of creature, in the plural as the book writes them. */
+const kindsListed = (kinds: readonly string[]): string => {
+  const each = kinds.map((k) => (/^(Fey|Undead)$/.test(k) ? k : `${k}s`));
+  return each.length <= 1 ? (each[0] ?? "creatures of some kinds") : `${each.slice(0, -1).join(", ")} or ${each.at(-1)}`;
+};
 
 /**
  * The damage types something left on someone gives them Resistance to, each once. "Multiple instances of Resistance
@@ -690,6 +743,33 @@ export const lastingBraced = (on: readonly Given[], personId: number, against: r
       .map((g) => `${g.source}: Advantage on a saving throw to avoid or end the ${conditionName(g.against!)} condition.`),
   ),
 ];
+
+/** What protects somebody against a creature of one kind now (Protection from Evil and Good), or nothing: of a kind the app does not know, nothing. */
+export const lastingGuard = (on: readonly Given[], personId: number, kind: string | undefined): Given | undefined =>
+  kind === undefined ? undefined : on.find((g) => g.what === "guarded" && g.personId === personId && (g.kinds ?? []).includes(kind));
+
+/** spells/spell-descriptions/protection-from-evil-and-good: "The target also can't be possessed by or gain the Charmed or Frightened conditions from them." */
+export const GUARD_OFF: readonly string[] = ["charmed", "frightened"];
+
+/** Why an attack roll against them by such a creature has Disadvantage. */
+export const guardLean = (source: string, targetName: string, aKind: string): string => `${source}: Disadvantage against ${targetName} for ${aKind}.`;
+
+/**
+ * Why a new saving throw of theirs has Advantage: "If the target is already possessed, Charmed, or Frightened by such
+ * a creature, the target has Advantage on any new saving throw against the relevant effect." `kindOf` says what kind
+ * of creature somebody is; `label` is what the saving throw is asked for by, which is the name of what did it, and
+ * `by` who did it, where the roll knows.
+ */
+export function lastingGuardSave(on: readonly Given[], personId: number, label: string, kindOf: (personId: number) => string | undefined, by?: number): string[] {
+  const out: string[] = [];
+  for (const g of on) {
+    if (g.personId !== personId || !GUARD_OFF.includes(g.what) || g.source !== label || (by !== undefined && g.by !== by)) continue;
+    const guard = lastingGuard(on, personId, kindOf(g.by));
+    const why = guard ? `${guard.source}: Advantage on a new saving throw against what left them ${conditionName(g.what)}.` : "";
+    if (why && !out.includes(why)) out.push(why);
+  }
+  return out;
+}
 
 /** What a saving throw of theirs loses outright, and why. spells/spell-descriptions/slow: "it takes a −2 penalty to AC and Dexterity saving throws". */
 export function lastingPenalty(on: readonly Given[], personId: number, ability: string): { amount: number; why: string } | null {
@@ -784,6 +864,10 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   lays: (g) => `${areaOf(g.source)} of ${g.who}'s casting ${/s$/.test(areaOf(g.source)) ? "lie" : "lies"} on the map`,
   resists: (g) => `${g.who} has Resistance to ${listed(g.kinds ?? []) || "one type of"} damage`,
   braced: (g) => `${g.who} has Advantage on saving throws to avoid or end the ${conditionName(g.against ?? "")} condition`,
+  seared: (g) => `${g.source}'s fire is on ${g.who}`,
+  distracted: (g) => `${g.who} is distracted: the next attack roll against them by an ally of whoever did it has Advantage`,
+  honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,
+  guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
@@ -806,7 +890,11 @@ export function givenWords(g: Given): string {
     g.spell ? `while ${g.spell} is held` : "",
     g.save ? "with a saving throw to end it as each of their turns ends" : "",
     g.breaks !== undefined ? `with an action and a Strength (Athletics) check against ${g.breaks || "the caster's spell save DC"} to break free` : "",
-    g.starts ? `taking ${g.starts.count}d${g.starts.sides} ${g.starts.kind} damage as each of their turns begins` : "",
+    g.starts
+      ? `taking ${g.starts.count}d${g.starts.sides} ${g.starts.kind} damage as each of their turns begins${
+          g.starts.save ? `, and then making ${g.starts.save.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.starts.save.ability] ?? ""} saving throw against ${g.starts.save.dc || "the caster's spell save DC"} that ends it on a success` : ""
+        }`
+      : "",
   ].filter(Boolean);
   if (g.escape !== undefined) return `${what} until they get free, against ${g.escape}, or are let go.`;
   // A command says its own turn, and what that turn holds.

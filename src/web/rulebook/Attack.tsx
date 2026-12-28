@@ -38,7 +38,7 @@ import { ABILITY_NAME, bookCondition, plainSheet, signed, type RulebookPlay, typ
 import type { Ability, WeaponEntry } from "../../shared/rulebook.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { giftsLeft, hitDiceOf, strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
-import { DIVINE_FAVOR, casterScene, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
+import { DIVINE_FAVOR, casterScene, honedOn, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { markStrike } from "../../shared/rulebook-held.ts";
 import { canStrike } from "../../shared/rulebook-openings.ts";
 import { masteryOf, propertiesOf, riderOpen, weaponOf } from "../../shared/rulebook-mastery.ts";
@@ -154,7 +154,8 @@ export function AttackForm({
   const strike = strikeOf(klass, switchedOn, ticked, { how, kind: attack.damage[0]?.kind ?? "", targetHurt: hurt, ...strikeScene });
   // What a spell does to this attack, said before the roll as the app will make it: True Strike and Shillelagh have
   // it made with the spellcasting ability, a mark and Divine Favor add to a hit (src/shared/rulebook-spell-weapons.ts).
-  const spelled = attacker ? spelledAttack(sheetOf(attacker.personId), attack, how, { trueStrike: strikeScene.trueStrike && ticked.includes("true-strike"), cudgel: strikeScene.shillelagh }) : null;
+  // Magic Weapon lasts by the minute, in a fight and out of one: it is among what the screen is given as lasting.
+  const spelled = attacker ? spelledAttack(sheetOf(attacker.personId), attack, how, { trueStrike: strikeScene.trueStrike && ticked.includes("true-strike"), cudgel: strikeScene.shillelagh, honed: honedOn(book.lasting ?? [], attacker.personId, attack) }) : null;
   const made = spelled ? { ...attack, bonus: spelled.bonus, damage: spelled.damage } : attack;
   const marked = caster && target ? markStrike([{ by: caster.personId, spell: caster.holding, on: caster.on ?? [], choice: "", slot: 0 }], caster.personId, target.personId, klass) : null;
   const favored = caster?.favored === true && weaponOf(attack) !== undefined;

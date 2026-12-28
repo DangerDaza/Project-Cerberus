@@ -17,6 +17,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { areaAgain, areaEnds } from "./area.ts";
+import { startAgain } from "./breakfree.ts";
 import { rollCheckNow, standingIn } from "./full.ts";
 import { lastingNow, linesNow } from "./stance.ts";
 
@@ -85,5 +86,6 @@ export function checkAgain(world: WorldDb, storyId: number, request: unknown, op
   const d = c?.due ? savesDue(lastingNow(world, storyId), c.personId).find((x) => x.by === c.due!.by && x.source === c.due!.source) : undefined;
   if (c && d) return rollDue(world, storyId, c.personId, d, opts);
   // One a turn began or ended with in a spell's area is made again as that, with what a failure leaves (area.ts).
-  return areaAgain(world, storyId, request, opts) ?? rollCheckNow(world, storyId, request, opts);
+  // And one that followed the damage of a turn's beginning, with what a success ends (breakfree.ts).
+  return areaAgain(world, storyId, request, opts) ?? startAgain(world, storyId, request, opts) ?? rollCheckNow(world, storyId, request, opts);
 }

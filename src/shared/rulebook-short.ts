@@ -18,8 +18,11 @@ import type { CastResult } from "./rulebook-spells.ts";
 export function afterWords(stood: Stood): string {
   const { before, after, max } = stood;
   if (after.state === "dead") return before.state === "dead" ? "is dead" : "dies";
+  // Somebody dying whom first aid or Spare the Dying reached: still down, and making no more Death Saving Throws.
+  if (before.state === "dying" && after.state === "stable") return "is Stable, no longer dying";
   if (after.state !== "up") return before.state === "up" ? "goes down" : after.state === "dying" ? "is down and dying" : "is down";
   const how = after.hp >= max ? "unhurt" : bloodied(after, max) ? "badly hurt" : "hurt";
+  if (before.state === "dead") return `comes back to life, ${how}`;
   return before.state === "up" ? `is ${how}` : `gets up, ${how}`;
 }
 
@@ -39,6 +42,7 @@ export function givenShort(g: Given): string {
   if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
   if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
   if (g.what === "commanded") return commandShort(g.word, g.until !== "turn");
+  if (g.what === "honed") return `magic ${g.word ?? "weapon"}, ${signed(g.amount ?? 1)}`;
   if (g.what === "resists") return `resists ${(g.kinds ?? []).join(", ")}`.trim();
   if (g.what === "braced") return `better saves against ${g.against ? `${g.against[0]!.toUpperCase()}${g.against.slice(1)}` : "a condition"}`;
   const words: Partial<Record<Given["what"], string>> = {
@@ -48,6 +52,7 @@ export function givenShort(g: Given): string {
     more: "next blow harder",
     hindered: "next attack worse",
     helped: "next attack better",
+    distracted: "distracted",
     "no-reaction": "no Reaction",
     "no-action": "no action, no Bonus Action",
     marked: "open to the next attack",
@@ -65,6 +70,8 @@ export function givenShort(g: Given): string {
     emanates: `with ${areaOf(g.source)} around them`,
     lays: `keeps ${areaOf(g.source)}`,
     lit: "outlined, easier to hit",
+    seared: "seared, burns each turn",
+    guarded: "protected from evil and good",
     blurred: "blurred, harder to hit",
     bold: "better at attacks",
     steeled: "better at saves",

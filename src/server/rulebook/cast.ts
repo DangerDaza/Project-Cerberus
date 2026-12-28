@@ -30,6 +30,7 @@ import {
   concentrationFreeFrom,
   lastsWith,
   effectDice,
+  rangeAt,
   heldLine,
   pickSlot,
   slotsLeft,
@@ -75,7 +76,7 @@ import { cannotSee, unseenNow } from "./sight.ts";
 import { hiddenWords, hidesWords, isObscured, needsSight, unseenAttackerWhy, unseenSpell, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
 import { kindOf, kindRule, kindSaid, kindSave, wrongKind } from "../../shared/rulebook-kind.ts";
 import { hitDropped, hitFor, noHitWhy, notTheOneHit, onHit, onHitDamage, onHitSays, wrongHit, type Hit } from "../../shared/rulebook-on-hit.ts";
-import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, lastingGuardSave, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
 import { sizesOver } from "../../shared/rulebook-grapple.ts";
@@ -105,6 +106,9 @@ import {
 } from "../../shared/rulebook-metamagic.ts";
 import { spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
 import { ENDS_ANY, cardOff, conditionWord, endedSays, endsKeeps, endsWhich, spellEnds, type Ended } from "../../shared/rulebook-restore.ts";
+import { SPARE_KEEPS, isSpare, spareWhy } from "../../shared/rulebook-spare.ts";
+import { REVIVE_KEEPS, deathAge, isRevivify, reviveWhy, type DeathAge, type DeathLine } from "../../shared/rulebook-revive.ts";
+import { ONLY_WEAPON, isMagicWeapon, magicWeaponBonus, plainWeapons, weaponFor } from "../../shared/rulebook-spell-weapons.ts";
 import { mapAim, pressedBy } from "./attack.ts";
 import { boardNow } from "./board.ts";
 import { areaFeet, castWhy, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
@@ -196,6 +200,30 @@ function endsView(entry: SpellEntry): Pick<SpellView, "ends" | "most" | "named" 
   return { ends: endsKeeps(entry.name), most: 1, named: true, ...(rule.ends.length > 1 ? { choice: { what: "condition", options: rule.ends.map(conditionWord), none: ENDS_ANY } } : {}) };
 }
 
+/**
+ * Spare the Dying is for one creature, who has to be named and has to be dying (src/shared/rulebook-spare.ts);
+ * Revivify for one who has to be named and has died within the last minute (src/shared/rulebook-revive.ts).
+ */
+const spareView = (entry: SpellEntry): Pick<SpellView, "ends" | "most" | "named" | "dead"> =>
+  isSpare(entry.name) ? { ends: SPARE_KEEPS, most: 1, named: true } : isRevivify(entry.name) ? { ends: REVIVE_KEEPS, most: 1, named: true, dead: true } : {};
+
+/**
+ * Magic Weapon is on one nonmagical weapon (src/shared/rulebook-spell-weapons.ts): the form offers the weapons of
+ * everybody in the scene, and whoever has only one needs none said.
+ */
+const weaponView = (entry: SpellEntry, weapons: () => string[]): Pick<SpellView, "choice"> =>
+  isMagicWeapon(entry.name) ? { choice: { what: "weapon", options: weapons(), none: ONLY_WEAPON } } : {};
+
+/** How long ago somebody died, read from every line of the story, or null when they are not dead. */
+export function diedAgo(world: WorldDb, storyId: number, personId: number): DeathAge | null {
+  const lines: (DeathLine | "scene")[] = [];
+  for (const m of world.listMessages(storyId)) {
+    if (m.kind === "scene") lines.push("scene");
+    else if (m.kind === "dice" && m.data) lines.push(JSON.parse(m.data) as DiceRoll);
+  }
+  return deathAge(lines, personId, vitalsNow(world, storyId, personId).hpMax);
+}
+
 /** Find Familiar asks its form with the casting, as Guidance asks its skill: the forms this caster may choose (src/shared/rulebook-familiar.ts). */
 const formsView = (entry: SpellEntry, cls: ClassState | null): Pick<SpellView, "choice"> => (isFamiliarSpell(entry.name) ? { choice: { what: "form", options: familiarForms(cls).map((f) => f.name) } } : {});
 
@@ -226,8 +254,9 @@ export function repelled(casting: Pick<Casting, "spells">): string {
 /** What a line says of someone a Repelling Blast drove back, as a weapon's Push says it. */
 export const REPELLING = "Repelling Blast";
 
-const metaOf = (e: SpellEntry): string =>
-  `${e.level === 0 ? `${e.school} cantrip` : `Level ${e.level} ${e.school}`}. ${e.castingTime}. ${e.range}. ${e.duration}.`;
+/** A spell's heading for the form, with the range it has for a caster of this level (a cantrip's may have grown). */
+const metaOf = (e: SpellEntry, casterLevel: number): string =>
+  `${e.level === 0 ? `${e.school} cantrip` : `Level ${e.level} ${e.school}`}. ${e.castingTime}. ${rangeAt(e, casterLevel)}. ${e.duration}.`;
 
 // ---- what the play screen is told ----------------------------------------------------
 
@@ -316,7 +345,10 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
   const uses = useEvents(world, storyId);
   /** How far each reaches, for a fight on a map to show. */
   const mapped = boardNow(world, storyId) !== null;
-  const farOf = (entry: SpellEntry): Pick<SpellView, "far"> => (mapped ? { far: { range: entry.range, area: areaFeet(spellText(entry)) } } : {});
+  const farOf = (entry: SpellEntry, level: number): Pick<SpellView, "far"> => (mapped ? { far: { range: rangeAt(entry, level), area: areaFeet(spellText(entry)) } } : {});
+  // The nonmagical weapons of everybody in the scene, by the book's names: what Magic Weapon can be on.
+  let armed: string[] | undefined;
+  const weapons = (): string[] => (armed ??= [...new Set(sceneIds(world, storyId).flatMap((id) => plainWeapons(sheetIn(world, storyId, id, uses).attacks ?? [])))].sort());
   const out: CastingView[] = [];
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
@@ -338,7 +370,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       spells.push({
         name: entry.name,
         level: entry.level,
-        meta: metaOf(entry),
+        meta: metaOf(entry, casting.level),
         castingTime: isFamiliarSpell(entry.name) ? familiarTime(cls, entry.castingTime) : entry.castingTime,
         section: entry.section,
         concentration: entry.concentration,
@@ -349,7 +381,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         asLevel: how === "will" || how === "day" ? s.asLevel || entry.level : 0,
         ...(how === "slot" && freeOf(sheet, s, shaped) > 0 ? { free: Math.max(0, freeOf(sheet, s, shaped) - (state.used[entry.name.toLowerCase()] ?? 0)) } : {}),
         effect: effectOf(entry),
-        ...farOf(entry),
+        ...farOf(entry, casting.level),
         ...(s.ability ? { own: ownNumbers(sheet, s.ability) } : {}),
         ...keepsOf(entry, person.name),
         ...(needsSight(entry.name) ? { sees: true as const } : {}),
@@ -358,6 +390,8 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...formsView(entry, cls),
         ...wordView(entry),
         ...endsView(entry),
+        ...spareView(entry),
+        ...weaponView(entry, weapons),
         ...wayView(cls?.own ? wayNow(world, storyId, person, entry) : null),
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
@@ -368,7 +402,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       spells.push({
         name: entry.name,
         level: entry.level,
-        meta: metaOf(entry),
+        meta: metaOf(entry, casting.level),
         castingTime: entry.castingTime,
         section: entry.section,
         concentration: entry.concentration,
@@ -378,7 +412,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         left: 0,
         asLevel: 0,
         effect: effectOf(entry),
-        ...farOf(entry),
+        ...farOf(entry, casting.level),
         ...keepsOf(entry, person.name),
         ...(needsSight(entry.name) ? { sees: true as const } : {}),
         ...shotsView(entry),
@@ -775,7 +809,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   const staying = stoodIn.filter((g) => namedIds.includes(g.personId));
   let targetIds = [...new Set(namedIds)].filter((t) => !staying.some((g) => g.personId === t));
   // On a map the squares of its area say who is in it (docs/rulebook.md R132).
-  const distantFar = bent("distant-spell") ? (distantRange(entry.range) ?? entry.range) : entry.range;
+  const reach = rangeAt(entry, casting.level);
+  const distantFar = bent("distant-spell") ? (distantRange(reach) ?? reach) : reach;
   const laid = r.plain !== true && (how !== "again" || steering || spellArea(entry.name)?.shape === "line") ? putArea(world, storyId, caster, entry, { asked: r.area, named: [...new Set(namedIds)], range: distantFar, heals: !!effect?.heal, steers: steering, slot }) : null;
   if (laid) {
     const stood = stoodIn.map((g) => g.personId);
@@ -853,6 +888,22 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       if (on) throw new UserError(`${t.name} wears ${on.name}, and Mage Armor is for someone who wears no armor.`, 409);
     }
   }
+  // spells/spell-descriptions/spare-the-dying: "Choose a creature within range that has 0 Hit Points and isn't dead."
+  // It is for one creature, who is dying: nobody else is chosen, and nothing is spent on them (docs/rulebook.md R139).
+  if (isSpare(entry.name) && r.plain !== true && how !== "again") {
+    if (targets.length === 0) throw new UserError(`Say who ${entry.name} is cast at.`);
+    if (targets.length > 1) throw new UserError(`${entry.name} is for one creature.`);
+    const why = spareWhy(targets[0]!.name, standingOf(events, targets[0]!.id, vitalsNow(world, storyId, targets[0]!.id).hpMax).state);
+    if (why) throw new UserError(why, 409);
+  }
+  // spells/spell-descriptions/revivify: "You touch a creature that has died within the last minute." It is for one
+  // creature, who is dead and died that lately: nothing is spent on anybody else (docs/rulebook.md R140).
+  if (isRevivify(entry.name) && r.plain !== true && how !== "again") {
+    if (targets.length === 0) throw new UserError(`Say who ${entry.name} is cast at.`);
+    if (targets.length > 1) throw new UserError(`${entry.name} is for one creature.`);
+    const why = reviveWhy(targets[0]!.name, diedAgo(world, storyId, targets[0]!.id));
+    if (why) throw new UserError(why, 409);
+  }
   // What the spell leaves on whom it takes hold of, which a fight's lines keep (src/shared/rulebook-spell-leaves.ts),
   // and the number of creatures its own words give it.
   const kept = r.plain === true ? undefined : spellLeaves(entry.name);
@@ -885,6 +936,14 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     const asked = typeof r.choice === "string" ? r.choice.trim().toLowerCase() : "";
     choice = kept.choice.options.find((o) => o.toLowerCase() === asked) ?? "";
     if (!choice) throw new UserError(`Say which ${kept.choice.what} ${entry.name} gives: ${kept.choice.options.join(", ")}.`);
+  }
+  // Magic Weapon: "You touch a nonmagical weapon." Which weapon of whoever it is cast on, or of its caster's when
+  // nobody is named, is settled before anything is spent (src/shared/rulebook-spell-weapons.ts). The line names it.
+  if (kept && isMagicWeapon(entry.name) && how !== "again" && targets.length <= 1) {
+    const wielder = targets[0] ?? caster;
+    const which = weaponFor(wielder.name, sheetIn(world, storyId, wielder.id).attacks ?? [], typeof r.choice === "string" ? r.choice : "");
+    if ("problem" in which) throw new UserError(which.problem, 409);
+    choice = which.weapon;
   }
   // A spell that ends a condition on whoever it is cast on (src/shared/rulebook-restore.ts; docs/rulebook.md R121).
   // "You touch a creature and end one condition on it": one creature, and which condition is settled before anything
@@ -1271,7 +1330,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       evenOut(world, storyId, caster.id, plan);
       if (innate && r.advantage !== true) plan.because.unshift("Innate Sorcery: Advantage.");
       if (mark?.advantage) plan.because.unshift(mark.advantage);
-      plan.because.unshift(...lean.better, ...wild, ...lean.worse);
+      plan.because.unshift(...lean.better, ...wild, ...lean.worse, ...lean.notes);
       if (plan.cannot) throw new UserError(plan.cannot, 409);
       // Bless and Bane: a d4 on the attack roll, or off it.
       const d4 = d4sNow(world, storyId, caster.id, (sides) => dieOf(caster.id, sides));
@@ -1348,8 +1407,14 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         lean: worseFor(
           foughtFor(
             foughtFor(
-              harderFor(rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true, by: caster.id, kinds: dice.damage.map((p) => p.kind) }), harder === target.id ? entry.name : ""),
-              kept?.fought && foes.has(target.id) ? foughtWhy(entry.name, caster.name) : "",
+              foughtFor(
+                harderFor(rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true, by: caster.id, kinds: dice.damage.map((p) => p.kind) }), harder === target.id ? entry.name : ""),
+                kept?.fought && foes.has(target.id) ? foughtWhy(entry.name, caster.name) : "",
+              ),
+              // spells/spell-descriptions/protection-from-evil-and-good: "the target has Advantage on any new saving
+              // throw against the relevant effect", for somebody this spell of this caster already left Charmed or
+              // Frightened.
+              lastingGuardSave(lastingNow(world, storyId), target.id, entry.name, (id) => kindOf(sheetIn(world, storyId, id)), caster.id)[0] ?? "",
             ),
             // spells/spell-descriptions/ensnaring-strike: "A Large or larger creature has Advantage on this save."
             entry.name === "Ensnaring Strike" && sizesOver(sizedSheet(world, storyId, target.id), { size: "large" }) >= 0 ? LARGE_WHY : "",
@@ -1470,6 +1535,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       // nobody waits for a turn: they have them with the casting. In a fight the turn's own line gives them (heldon.ts).
       const amount = Math.max(0, modifier);
       if (amount > before.temp && before.state !== "dead") event = { type: "temp", personId: target.id, who: target.name, amount };
+    } else if (isSpare(entry.name) && r.plain !== true && how !== "again" && before.state === "dying") {
+      // spells/spell-descriptions/spare-the-dying: "The creature becomes Stable."
+      event = { type: "aid", personId: target.id, who: target.name, by: entry.name };
+    } else if (isRevivify(entry.name) && r.plain !== true && how !== "again" && before.state === "dead") {
+      // spells/spell-descriptions/revivify: "That creature revives with 1 Hit Point."
+      event = { type: "revive", personId: target.id, who: target.name, hp: 1, max };
     }
     if (event) {
       event = onceEndured(endured, before, event);
@@ -1559,7 +1630,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       // A heightened spell's target makes its saving throws again with Disadvantage as well.
       const theirs = save && harder === p.id ? { ...save, worse: true as const } : save;
       // What they cannot have does not take hold of them (docs/rulebook.md R94), in a fight or out of one.
-      const off = heldOff(world, storyId, p, leaves);
+      const off = heldOff(world, storyId, p, leaves, caster.id);
       unheld.push(...off.said);
       gives.push(...givenFrom(off.leaves, { personId: p.id, who: p.name, speed: vitalsNow(world, storyId, p.id).speed }, caster.id, entry.name, theirs, spell));
     };
@@ -1584,8 +1655,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       }
     } else if (kept.on === "self") hold(caster);
     // An area is cast around whoever is named, and around nobody when nobody is: its caster stands outside it.
-    else if (kept.on === "target") for (const t of kept.area || targets.length > 0 ? targets : [caster]) hold(t);
-    else for (const res of results) if (!gone(res) && (kept.on === "fail" ? res.save && !res.save.success : res.attack?.hit)) hold({ id: res.targetId, name: res.target });
+    // Whoever the casting's own damage killed is left nothing.
+    else if (kept.on === "target") {
+      for (const t of kept.area || targets.length > 0 ? targets : [caster]) if (!results.some((res) => res.targetId === t.id && gone(res))) hold(t);
+    } else for (const res of results) if (!gone(res) && (kept.on === "fail" ? res.save && !res.save.success : res.attack?.hit)) hold({ id: res.targetId, name: res.target });
     // An area around its caster (Spirit Guardians): what it asks stays with them, for whoever comes into it later.
     const around = stays ? leaves.find((l) => l.what === "within" && l.around) : undefined;
     if (around) gives.push(...givenFrom([{ ...around, what: "emanates", out: (around.out ?? 0) + AROUND_STEP }], { personId: caster.id, who: caster.name, speed: 0 }, caster.id, entry.name, undefined, spell));
@@ -1604,7 +1677,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     if (how !== "again" && kept.saved) {
       for (const res of results) {
         if (gone(res) || !res.save?.success) continue;
-        const off = heldOff(world, storyId, { id: res.targetId, name: res.target }, kept.saved);
+        const off = heldOff(world, storyId, { id: res.targetId, name: res.target }, kept.saved, caster.id);
         unheld.push(...off.said);
         gives.push(...givenFrom(off.leaves, { personId: res.targetId, who: res.target, speed: vitalsNow(world, storyId, res.targetId).speed }, caster.id, entry.name, undefined, { held: false }));
       }
@@ -1620,6 +1693,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     if (since) for (const [i, g] of gives.entries()) if (g.minutes !== undefined) gives[i] = { ...g, since };
     // A ward is met with a saving throw against its caster's spell save DC (src/server/rulebook/ward.ts).
     for (const [i, g] of gives.entries()) if (g.what === "warded") gives[i] = { ...g, amount: dc };
+    // Magic Weapon: the weapon it is on, and its bonus by the spell slot. "The spell ends early if you cast it
+    // again": one at a time from one caster, in a fight or out of one.
+    for (const [i, g] of gives.entries()) if (g.what === "honed") gives[i] = { ...g, amount: magicWeaponBonus(slot), word: choice, alone: true };
   }
   // An area the app keeps nothing of but where it is, for the map to show.
   const plainly = laid && !kept ? spellArea(entry.name)?.stays : undefined;
@@ -1683,7 +1759,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   if (bent("heightened-spell") && harder !== undefined) did("heightened-spell", META_WORDS.heightened(targets.find((t) => t.id === harder)?.name ?? ""), { on: [harder] });
   if (bent("quickened-spell")) did("quickened-spell", META_WORDS.quickened);
   if (bent("twinned-spell")) did("twinned-spell", META_WORDS.twinned);
-  if (bent("distant-spell")) did("distant-spell", META_WORDS.distant(entry.range, distantRange(entry.range) ?? entry.range));
+  if (bent("distant-spell")) did("distant-spell", META_WORDS.distant(reach, distantFar));
   if (bent("extended-spell")) did("extended-spell", META_WORDS.extended(durationWords(entry.duration), extendedDuration(entry.duration) ?? "", concentration));
   if (bent("subtle-spell")) did("subtle-spell", META_WORDS.subtle);
   if (bent("empowered-spell")) {
@@ -1866,7 +1942,7 @@ const TOLD_MOST = 1400;
  * then the book's words, without the lines about spell slots. `slot` is the
  * level of the slot it was cast with, which for some spells changes how long.
  */
-export function toldOf(entry: SpellEntry, slot = 0): string {
+export function toldOf(entry: SpellEntry, slot = 0, casterLevel = 0): string {
   const lines = spellText(entry).split("\n");
   const from = lines.findIndex((l) => l.startsWith("Duration:"));
   const body = lines
@@ -1881,7 +1957,7 @@ export function toldOf(entry: SpellEntry, slot = 0): string {
     text = end > 0 ? cut.slice(0, end + 1) : cut;
   }
   const lasts = lastsWith(entry, slot).replace(/^Concentration, up to/, "for as long as its caster concentrates, up to");
-  return `Range: ${entry.range}. It lasts: ${lasts}. ${text}`;
+  return `Range: ${rangeAt(entry, casterLevel)}. It lasts: ${lasts}. ${text}`;
 }
 
 /**
@@ -1898,8 +1974,9 @@ export function spellLines(world: WorldDb, storyId: number): string {
     const person = world.getPerson(personId);
     if (holding && person) lines.push(`- ${person.name} is concentrating on ${holding}.`);
   }
-  // Each spell's name, and the slot it was last cast with.
+  // Each spell's name, the slot it was last cast with, and who cast it: a cantrip's range may have grown with them.
   const cast = new Map<string, number>();
+  const castBy = new Map<string, number>();
   for (const m of world.listMessages(storyId)) {
     if (m.role === "narrator") cast.clear();
     else if (m.kind === "dice") {
@@ -1907,7 +1984,10 @@ export function spellLines(world: WorldDb, storyId: number): string {
       // A fight told in short stands for every spell cast in it.
       if (roll?.fight?.type === "end" && roll.fight.summary) cast.clear();
       const made = roll?.cast;
-      if (made) cast.set(made.spell, made.slot);
+      if (made) {
+        cast.set(made.spell, made.slot);
+        castBy.set(made.spell, made.personId);
+      }
     }
   }
   // And each spell that is still held, however long ago it was cast.
@@ -1919,7 +1999,8 @@ export function spellLines(world: WorldDb, storyId: number): string {
   }
   for (const [name, slot] of cast) {
     const entry = spellNamed(name);
-    if (entry) lines.push(`What ${entry.name} does, in the rule book's words. ${toldOf(entry, slot)}`);
+    const by = castBy.get(name);
+    if (entry) lines.push(`What ${entry.name} does, in the rule book's words. ${toldOf(entry, slot, by === undefined ? 0 : (sheetIn(world, storyId, by).casting?.level ?? 0))}`);
   }
   if (lines.length === 0) return "";
   return `<spells>\n${lines.join("\n")}\n</spells>`;

@@ -128,6 +128,7 @@ describe("what the book says of each spell on the list", () => {
       "The spell ends when all three duplicates are destroyed.",
     ],
     "Divine Favor": ["Until the spell ends, your attacks with weapons deal an extra 1d4 Radiant damage on a hit."],
+    "Magic Weapon": ["You touch a nonmagical weapon. Until the spell ends, that weapon becomes a magic weapon with a +1 bonus to attack rolls and damage rolls."],
     Shillelagh: ["A Club or Quarterstaff you are holding is imbued with nature's power. For the duration, you can use your spellcasting ability instead of Strength for the attack and damage rolls of melee attacks using that weapon, and the weapon's damage die becomes a d8."],
     "Hold Person": [
       "Choose a Humanoid that you can see within range. The target must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration.",
@@ -143,6 +144,10 @@ describe("what the book says of each spell on the list", () => {
       "A creature Restrained by the webs can take an action to make a Strength (Athletics) check against your spell save DC. If it succeeds, it is no longer Restrained.",
     ],
     "Shining Smite": ["The target hit by the strike", "Until the spell ends, the target sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage"],
+    "Searing Smite": [
+      "At the start of each of its turns until the spell ends, the target takes 1d6 Fire damage and then makes a Constitution saving throw. On a failed save, the spell continues. On a successful save, the spell ends.",
+      "All the damage increases by 1d6 for each spell slot level above 1.",
+    ],
     Fear: ["must succeed on a Wisdom saving throw or drop whatever it is holding and have the Frightened condition for the duration."],
     "Hypnotic Pattern": [
       "must succeed on a Wisdom saving throw or have the Charmed condition for the duration. While Charmed, the creature has the Incapacitated condition and a Speed of 0.",
@@ -158,6 +163,10 @@ describe("what the book says of each spell on the list", () => {
       "An affected target's Speed is halved, it takes a -2 penalty to AC and Dexterity saving throws, and it can't take Reactions.",
       "On its turns, it can take either an action or a Bonus Action, not both, and it can make only one attack if it takes the Attack action.",
       "An affected target repeats the save at the end of each of its turns, ending the spell on itself on a success.",
+    ],
+    "Protection from Evil and Good": [
+      "Until the spell ends, one willing creature you touch is protected against creatures that are Aberrations, Celestials, Elementals, Fey, Fiends, or Undead.",
+      "Creatures of those types have Disadvantage on attack rolls against the target. The target also can't be possessed by or gain the Charmed or Frightened conditions from them.",
     ],
     "Protection from Poison": ["For the duration, the target has Advantage on saving throws to avoid or end the Poisoned condition, and it has Resistance to Poison damage."],
     "Protection from Energy": ["For the duration, the willing creature you touch has Resistance to one damage type of your choice: Acid, Cold, Fire, Lightning, or Thunder."],

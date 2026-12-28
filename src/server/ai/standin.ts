@@ -677,8 +677,10 @@ export function standinTalk(req: AiRequest): string {
  * What the player tells the narrator in a fight, for the stand-in. It knows a
  * few words: "behind the cart" moves the one whose turn it is into half cover,
  * "first aid" to NAME asks for Medicine, "potion" gives NAME one the player's
- * character carries, "strike NAME" attacks with their first attack, "help NAME"
- * makes NAME's next blow easier, "guard" guards, "dash" is the Dash action,
+ * character carries, "strike NAME" attacks with their first attack, "help against
+ * NAME" or "distract NAME" is the Help action against that enemy, "help NAME"
+ * for one of the player's side is a hand lent with a task, "guard" guards,
+ * "dash" is the Dash action,
  * "I send" has a companion move, and "grab", "shove down", "break free" and
  * "let go" do that with NAME.
  * Anything else is only seen.
@@ -693,6 +695,8 @@ export function standinTell(req: AiRequest): string {
   const turn = /^(.+), (?:on the player's side|against the player)\./m.exec(part("Whose turn it is"))?.[1] ?? own;
   const beside = people(part("On the player's side"));
   const named = [...people(part("Against them")), ...beside].filter((n) => said.includes(n.toLowerCase()) || beside.includes(n) && said.includes(n.toLowerCase().split(" ")[0]!)).sort((a, b) => b.length - a.length)[0] ?? "";
+  // The enemy the words name, for what is done to an enemy only.
+  const foe = people(part("Against them")).filter((n) => said.includes(n.toLowerCase())).sort((a, b) => b.length - a.length)[0] ?? "";
   const place = /\bbehind (?:the |a )?\w+/.exec(said)?.[0];
   const where = place ? [{ who: turn, place, cover: "half" }] : [];
   const says = (what: string): string => `(Stand-in: scripted.) ${what}`;
@@ -704,10 +708,9 @@ export function standinTell(req: AiRequest): string {
   else if (/grab|shove down|break free|let go/.test(said) && named) answer.does = [{ do: /grab|shove down|break free|let go/.exec(said)![0], who: turn, target: named }];
   else if (said.includes("scare") && named) answer.does = [{ do: "leaves", who: named }];
   else if (said.includes("strike") && named) answer.does = [{ do: "attack", who: turn, target: named, with: new RegExp(`^${turn}[^\\n]*\\nAttacks: ([^,.\\n]+)`, "m").exec(text)?.[1] ?? "" }];
-  else if (said.includes("help") && named) {
-    answer.next = [{ who: named, way: "advantage" }];
-    answer.uses = "action";
-  }
+  else if (/help|distract/.test(said) && foe) answer.does = [{ do: "help", who: turn, target: foe }];
+  // A hand lent to a friend with something that is no attack: the action, and nothing the app does about it.
+  else if (said.includes("help") && named) answer.uses = "action";
   else if (said.includes("guard")) answer.guard = [turn];
   // Running: the Dash action, which takes their action.
   if (/\bdash\b/.test(said)) {

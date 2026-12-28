@@ -6,8 +6,8 @@
 // none that would give anybody an opening.
 
 import { ATTACK_EFFECTS, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
-import { areaOf, reachFeet } from "../../shared/rulebook-area.ts";
-import { aimAt, besideOf, bestSpot, boardOf, spellFeet, standOf, walkWords, waysOf, wayTo, type Board, type MapView, type OnMap, type WalkView, type Way } from "../../shared/rulebook-board.ts";
+import { areaOf, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
+import { aimAt, besideOf, bestSpot, boardOf, hurtsOf, spellFeet, standOf, walkWords, waysOf, wayTo, worstOn, type Board, type MapView, type OnMap, type WalkView, type Way } from "../../shared/rulebook-board.ts";
 import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
@@ -25,9 +25,9 @@ import { feetLeft, stepFeet, type Cost, type Spends } from "../../shared/ruleboo
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { spared } from "./area.ts";
+import { spared, squareHurt } from "./area.ts";
 import { fightNow, markTell } from "./fight.ts";
-import { requireFull, sceneIds, standingView } from "./full.ts";
+import { requireFull, sceneIds, standingIn, standingView } from "./full.ts";
 import { sizedSheet } from "./grapple.ts";
 import { countedConditions, familiarLinks, sheetOf } from "./light.ts";
 import { sheetIn } from "./shape.ts";
@@ -302,11 +302,15 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
   if (runs) costs.push(...quick.splice(0, 1));
   if (costs.length < (how.slips ? 1 : 0) + (runs ? 1 : 0)) throw new UserError(`${me.name} has nothing left this turn to ${how.slips ? "take the Disengage action" : "take the Dash action"} with.`, 409);
   /** What each step of it costs. Whoever is stopped on the way has spent the feet as far as they got. */
-  const each = costOf(walkedGround(board.ground, v.areas), v.walker, v.others, way.path) ?? way.path.map(() => way.feet / way.path.length);
+  let each = costOf(walkedGround(board.ground, v.areas), v.walker, v.others, way.path) ?? way.path.map(() => way.feet / way.path.length);
   const held = holding(lastingNow(world, storyId), personId).flatMap((h) => standOf(board, h.personId) ?? []);
   const nameOf = (id: number): string => fight.fighters.find((f) => f.personId === id)?.name ?? "";
   const past = how.slips ? [] : way.past;
   const meets = meetsAt(world, storyId, board, fight, standOf(board, personId)!, way.path);
+  // spells/spell-descriptions/spike-growth: "When a creature moves into or within the area, it takes 2d4 Piercing damage
+  // for every 5 feet it travels." A square is 5 feet: every step onto a square of such an area is dealt as it is taken
+  // (docs/rulebook.md R136), so whoever it brings down lies on that square.
+  const stings = hurtsOf(v, way.path);
 
   let first: number | undefined;
   let from: Stand = standOf(board, personId)!;
@@ -341,7 +345,20 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
     first ??= id;
     from = end;
     done = to;
-    const stopped = cross ? savesIn(world, storyId, cross) : false;
+    let stopped = cross ? savesIn(world, storyId, cross) : false;
+    // The square they came onto, where travelling hurts. A saving throw the same square asks on the way in comes first.
+    stings.forEach((h, n) => {
+      if (h.step !== to - 1 || path.length === 0) return;
+      const mine = standsIn(lastingNow(world, storyId), personId).find((g) => g.by === h.by && g.source === h.source);
+      if (mine && !squareHurt(world, storyId, mine, n + 1, stings.length)) stopped = true;
+    });
+    // What it dealt may have ended the spell of whoever walks, and with it the area: the rest of the way is over the
+    // ground as it is then.
+    const still = stings.length > 0 && path.length > 0 ? walkOf(world, storyId, personId) : null;
+    if (still && still.areas.length !== v.areas.length) {
+      const rest = costOf(walkedGround((boardNow(world, storyId) ?? board).ground, still.areas), still.walker, still.others, way.path.slice(to));
+      if (rest) each = [...each.slice(0, to), ...rest];
+    }
     // Whoever they drag, and whoever an area around them comes over.
     if (path.length > 0) settleAreas(world, storyId);
     return !stopped;
@@ -354,7 +371,7 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
   let there = true;
   // "The attack occurs right before it leaves your reach": they are on the square before as the blow falls. An area is
   // met on the first of its squares.
-  const breaks = [...new Set([...past.map((p) => p.step), ...meets, way.path.length])].sort((a, b) => a - b);
+  const breaks = [...new Set([...past.map((p) => p.step), ...meets, ...stings.map((h) => h.step + 1), way.path.length])].sort((a, b) => a - b);
   for (const at of breaks) {
     const opens = past.filter((p) => p.step === at);
     if ((at > done || first === undefined) && (at > done || opens.length > 0)) there = goes(at, at === way.path.length) && (at === way.path.length || able());
@@ -387,7 +404,8 @@ export function stepsOut(world: WorldDb, storyId: number, personId: number, g: G
   const mine = fightNow(world, storyId)?.fighters.find((f) => f.personId === personId)?.side === "with";
   const free = (at: Stand): number | null => (isIn(zone.squares, at) ? null : 0);
   const way = bestSpot(waysOf(board.ground, v, v.feet), v, free, mine) ?? (dash && v.hurry.length > 0 ? bestSpot(waysOf(board.ground, v, v.dashed), v, free, mine) : null);
-  if (!way) return null;
+  // The app's own fighter stays where the way out could bring them down (docs/rulebook.md R119, R136).
+  if (!way || (!mine && fellsOn(world, storyId, personId, v, way))) return null;
   walkWay(world, storyId, personId, way, { dash });
   return linesNow(world, storyId).at(-1) as DiceRoll;
 }
@@ -491,7 +509,17 @@ export function spotFor(world: WorldDb, storyId: number, personId: number, targe
     const spoilt = ranged && (aim.longRange || foes.some((f) => squaresApart(at, f) <= 1));
     return (spoilt ? SPOILT : 0) + (aim.cover === "none" ? 0 : COVERED);
   };
-  return bestSpot(waysOf(board.ground, v, v.feet), v, good, false);
+  const way = bestSpot(waysOf(board.ground, v, v.feet), v, good, false);
+  // A way that could bring them down is not taken by the app's own fighter (docs/rulebook.md R119, R136): the player's
+  // side is not held back.
+  return way && side !== "with" && fellsOn(world, storyId, personId, v, way) ? null : way;
+}
+
+/** Whether the areas a way goes through could bring whoever walks it down: their damage at its most leaves them no Hit Points. */
+function fellsOn(world: WorldDb, storyId: number, personId: number, v: WalkView, way: Way): boolean {
+  if (way.hurts.length === 0) return false;
+  const s = standingIn(world, storyId, personId).standing;
+  return worstOn(v, way.hurts) >= s.hp + s.temp;
 }
 
 /** Walks somebody to where they can do that to another, where a map is on and they are not there already. False when they cannot get there. */
