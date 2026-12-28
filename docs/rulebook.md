@@ -737,6 +737,8 @@ chosen without them and is one small place in the code:
 32. The Aura of Protection helps the Paladin's own saving throws. Whether an
     ally stands within 10 feet is a matter of where people are, which the app
     does not keep: for an ally, add the bonus by hand or ask for Advantage.
+    (Since R95 the player says who stands in it, and the app adds it: pick
+    511.)
 33. Magic Resistance gives Advantage on a saving throw the app rolls for a
     spell cast from "Cast". A saving throw asked for from "Check" is against
     whatever you say it is, so there you tick Advantage yourself.
@@ -2330,7 +2332,7 @@ What people carry, fights with company, and ending a scene (R45, R46):
     by a card or by a line of a fight, and while they are at 0 Hit
     Points, where they are Unconscious. The app knows nothing of who
     stands within 10 feet of them, so the aura's Immunity is played for
-    the Paladin and stays the player's for their allies.
+    the Paladin and stays the player's for their allies (until pick 511).
 505. Self-Restoration is done by the app as the Monk's own turn ends in a
     fight, without being asked: "you can" is read as always wanted, since
     it costs nothing. It takes the three in the order the book names
@@ -2353,6 +2355,45 @@ What people carry, fights with company, and ending a scene (R45, R46):
     hand (an older rule of the app's own), so their Immunity to Charmed
     and Frightened shows in a fight's lines and in what a Rage ends.
     Poisoned is a card of the body, and is refused them by hand.
+511. Who stands in a Paladin's aura is said by the player, since the app
+    keeps no map: under the Paladin's Features, "Aura of Protection: who
+    stands in it" ticks the allies within 10 feet of them, 30 from level
+    18 ("Your Aura of Protection is now a 30-foot Emanation."). What was
+    last said is how things stand, until it is said anew, "nobody stands
+    in it" is pressed, or the scene ends. This takes the place of pick 32
+    and of the end of pick 504.
+512. Saying it is nothing the Paladin does: it takes no action and nothing
+    of a turn, it is said in anyone's turn, and being kept from acting
+    does not stop it. At 0 Hit Points it is not said, and what was said
+    before stands.
+513. From then on the app adds the bonus to every saving throw it rolls
+    for each of them, wherever it is asked for: from Roll, by a spell, by
+    a feature, to keep Concentration, to end what a line of a fight left.
+    The roll's reasons say whose aura it was.
+514. A Death Saving Throw has it too: "Unlike other saving throws, this
+    one isn't tied to an ability score", so it is a saving throw. The 1
+    and the 20 are what the die shows, whatever is added: a 1 is two
+    failures and no success.
+515. The Paladin's own Death Saving Throw has nothing from their own aura,
+    and nobody has anything of it while the Paladin is down: at 0 Hit
+    Points they are Unconscious, so Incapacitated, and "The aura is
+    inactive while you have the Incapacitated condition."
+516. "a creature can benefit from only one Aura of Protection at a time;
+    the creature chooses which aura while in them." The app takes the
+    stronger for them, since nothing is lost by it. A Paladin who stands
+    in a stronger Paladin's aura has that one in place of their own, and
+    never both.
+517. Aura of Courage and Aura of Devotion reach the allies said to stand
+    in the aura as they reach the Paladin (picks 500 and 502), with one
+    difference: a card is still given such an ally by hand, and waits.
+    "If a Frightened ally enters the aura, that condition has no effect
+    on that ally while there": the app cannot tell a fear they walked in
+    with from one given them there, and they can walk out again.
+518. Who is an ally is the player's to say, except in a fight, where
+    nobody on the other side is one: the tick is refused, and someone
+    ticked before the fight began has nothing of the aura while they
+    fight against the Paladin. The dead are not ticked, and whoever
+    leaves the scene is out of the aura without a word.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -6199,12 +6240,101 @@ them from the same spell.
 **The notes.** Mindless Rage is "roll". Nature's Ward is "sheet" and
 "roll". Self-Restoration is "turn" and "story". Aura of Courage and Aura
 of Devotion are "roll" and "yours": the Paladin's own is played, and their
-allies in the aura are still the player's.
+allies in the aura are still the player's (until R95).
 
 **Not done.** A Paladin's allies, and the bonus the aura gives their
-saving throws: the app does not know who stands in it. A Frightened
-creature fleeing from Fear and a Charmed one not attacking its charmer are
-the narrator's, as before.
+saving throws: the app does not know who stands in it (R95 has the player
+say it). A Frightened creature fleeing from Fear and a Charmed one not
+attacking its charmer are the narrator's, as before.
 
 Tests: `tests/unit/rulebook-proof.test.ts` (24),
 `tests/e2e/13-rulebook-proof.spec.ts` (3).
+
+## R95. A Paladin's aura for the allies who stand in it
+
+Three class notes still ended in something for the player to do. Aura of
+Protection: "Allies within 10 feet add it too: that is yours to add when
+one of them rolls." Aura of Courage and Aura of Devotion: "leave that card
+off them while they are in it." The owner: "we start with the rules as
+rigid as possible then make them lose not the other way around". Picks
+511 to 518. Full worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Aura of Protection, a Paladin of level 6: "You radiate a protective,
+  unseeable aura in a 10-foot Emanation that originates from you. The aura
+  is inactive while you have the Incapacitated condition."
+- "You and your allies in the aura gain a bonus to saving throws equal to
+  your Charisma modifier (minimum bonus of +1)."
+- "If another Paladin is present, a creature can benefit from only one
+  Aura of Protection at a time; the creature chooses which aura while in
+  them."
+- Aura of Courage, level 10: "If a Frightened ally enters the aura, that
+  condition has no effect on that ally while there." Aura of Devotion says
+  the same of Charmed.
+- Aura Expansion, level 18: "Your Aura of Protection is now a 30-foot
+  Emanation."
+
+**Who stands in it** (`aura` and `aura-clear` among the actions in
+`src/shared/rulebook-classes.ts`; `auraNames` in
+`src/shared/rulebook-aura.ts`; `aurasNow` in
+`src/server/rulebook/aura.ts`). The app keeps no map, so the player says
+it. Under the Paladin's Features, "Aura of Protection: who stands in it"
+lists everyone else in the scene with a tick each; the line reads "Sarah
+and Walter Brask stand within 10 feet of Sam Calloway, in their Aura of
+Protection." and keeps the list on its use (`aura`, a new optional field).
+The newest such line of the scene is the whole of it, so ticking anew
+replaces it, and "Aura of Protection: nobody stands in it" empties it. A
+new scene begins with nobody in it. Where the Features say what is on,
+they say "Aura of Protection (Sarah stands in it)".
+
+**When it is up.** `aurasNow` answers every aura that is up: a Paladin of
+level 6 or more in the scene, not Incapacitated by a card or by a line of
+a fight, and on their feet. It leaves out of each whoever has left the
+scene and, in a fight that is on, whoever fights on the other side.
+
+**The bonus** (`auraPlus`, asked by `rollLean` in
+`src/server/rulebook/lean.ts`, which every saving throw the app rolls
+goes through). An ally's saving throw gets the Paladin's Charisma
+modifier, at least 1, and its reasons say "Aura of Protection (Sam
+Calloway): +3." The Paladin's own bonus was in their rolls already. A
+Paladin who stands in a stronger Paladin's aura gets what it is stronger
+by: "Aura of Protection (Sam Calloway's, in place of their own): +2 more."
+
+**A Death Saving Throw** (`rollDeathSave` in `src/server/rulebook/full.ts`,
+`deathSaveTotal` in `src/shared/rulebook-full.ts`). The event has a new
+optional field, `plus`, with the amount and whose aura it is, and the line
+reads "Death Saving Throw for Sarah: d20 rolled 8, plus 3 for Sam
+Calloway's Aura of Protection, total 11. Succeeded." A 1 on the die is two
+failures whatever the total: until now nothing could lift a 1 to 10, and
+the code had not needed to say so.
+
+**What it keeps off them** (`auraProof`, asked by `proofNow` in
+`src/server/rulebook/proof.ts`). For an ally in the aura of a Paladin
+with Aura of Courage, Frightened counts for no roll, the narrator is not
+told it, and a spell or a feature in a fight leaves none on them: "Sarah
+cannot be Frightened while they stand in Sam Calloway's aura: Aura of
+Courage." Aura of Devotion does the same for Charmed, and for what
+Hypnotic Pattern has ride on its charm. A card given by hand is given and
+waits, as under Heroism.
+
+**The notes.** Aura of Protection, Aura of Courage and Aura of Devotion
+are "roll" and no longer "yours". Aura Expansion stays "story": it is how
+far off an ally can be said to stand.
+
+**Not done.** The Roll screen's line of what a saving throw will add,
+shown before it is rolled, has the roller's own numbers only: an ally's
+bonus from the aura is in the roll and in its reasons. Smite of
+Protection (Half Cover in the aura) and Holy Nimbus are still the
+player's.
+
+**The foot of a screen.** This use's name is long, and on a phone it
+showed a fault in the foot every rule book screen shares (R90): a long
+button pressed the words beside it into a column one letter wide, and the
+foot grew over the whole screen. The foot now wraps: a button that does
+not fit beside its words stands under them. On a wide screen nothing looks
+different.
+
+Tests: `tests/unit/rulebook-aura.test.ts` (30),
+`tests/e2e/13-rulebook-aura.spec.ts` (3; the one on a phone measures the
+foot).

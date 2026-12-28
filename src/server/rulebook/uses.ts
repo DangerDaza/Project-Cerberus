@@ -14,6 +14,7 @@ import { ATTACK_EFFECTS, conditionsFor } from "../../shared/rulebook-attack.ts";
 import {
   BACK_WORDS,
   actionsOf,
+  classStateOf,
   leftOf,
   resourcesOf,
   SPECIES_STATES,
@@ -70,6 +71,9 @@ import { feetLeft, missing, useCost, useGives, type Cost, type TurnLeft } from "
 import { fightOf } from "../../shared/rulebook-fight.ts";
 import { charge, d4sNow, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { heldOff } from "./proof.ts";
+import { auraOf, aurasNow, foesOf } from "./aura.ts";
+import { AURA, AURA_LEVEL, listed } from "../../shared/rulebook-aura.ts";
+import { auraKeeps } from "../../shared/rulebook-proof.ts";
 import { checkFor, evenOut } from "./throw.ts";
 import { heldNow } from "./menders.ts";
 import { castsNow } from "./casts.ts";
@@ -148,10 +152,19 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     ...companionOf(world, storyId, person.id, events),
     ...servedBy(world, storyId, person.id),
     ...pageOf(world, storyId, person.id, uses.resources),
+    ...auraIn(world, storyId, person.id, sheet, lines),
     casts: castsNow(world, storyId, person.id, turn !== null, lines),
     kept: keptDice(world, storyId, person.id),
     ...(study ? { study } : {}),
   };
+}
+
+/** Who is said to stand in a Paladin's aura, and in a fight who is no ally of theirs: what the use that says it reads. */
+function auraIn(world: WorldDb, storyId: number, holderId: number, sheet: Sheet, lines: readonly DiceRoll[]): Pick<UseNow, "aura" | "foes"> {
+  const cls = classStateOf(sheet);
+  if (!cls || !auraKeeps(cls).paladin || cls.level < AURA_LEVEL) return {};
+  const foes = foesOf(lines, holderId);
+  return { aura: auraOf(world, storyId, holderId, lines).map((personId) => ({ personId, name: world.getPerson(personId)?.name ?? "Someone" })), ...(foes.length > 0 ? { foes } : {}) };
 }
 
 /** The names on a Warlock's page, in the order they were written: what their Gift of the Protectors keeps. */
@@ -194,6 +207,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
     if (!person || !uses) continue;
     const sheet = sheetOf(world, personId);
     const now = nowOf(world, storyId, person, sheet, uses, events, lines);
+    const auras = now.aura && now.aura.length > 0 ? aurasNow(world, storyId, lines) : [];
     const turn = turnLeftNow(world, storyId, personId);
     // On the turn a Rage lasts to the end of: whether anything has kept it up yet.
     const rage = uses.state.on.includes("rage") ? rageNow(world, storyId, fight, personId, uses.cls.level, lines) : null;
@@ -210,7 +224,11 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
       title: `Level ${uses.cls.level} ${classWord(uses.cls.cls)}`,
       // Something only kept count of (how often Relentless Rage was used) is not a thing to run out of, and is not listed.
       counted: uses.resources.filter((r) => !r.tally).map((r) => ({ id: r.id, name: r.name, left: now.left[r.id] ?? 0, max: r.max, unit: r.unit, back: BACK_WORDS[r.back] })),
-      on: uses.state.on.map((id) => ({ id, name: stateName(id, ownStates(uses.cls)), ...(id === "rage" && rageNote ? { note: rageNote } : id === "wild-shape" && shape ? { note: `as ${/^[aeiou]/i.test(shape.name) ? "an" : "a"} ${shape.name}` } : {}) })),
+      on: [
+        ...uses.state.on.map((id) => ({ id, name: stateName(id, ownStates(uses.cls)), ...(id === "rage" && rageNote ? { note: rageNote } : id === "wild-shape" && shape ? { note: `as ${/^[aeiou]/i.test(shape.name) ? "an" : "a"} ${shape.name}` } : {}) })),
+        // Who is said to stand in a Paladin's aura, which is not a thing switched on: it is told here all the same, where the player looks for how things stand.
+        ...(now.aura && now.aura.length > 0 ? [{ id: AURA, name: "Aura of Protection", note: `${listed(now.aura.map((a) => a.name))} ${now.aura.length === 1 ? "stands" : "stand"} in it${auras.some((a) => a.by === personId) ? "" : ", and it is out while they have the Incapacitated condition"}` }] : []),
+      ],
       actions,
       ...(once.length > 0 ? { used: once } : {}),
     });
@@ -623,6 +641,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     // Who holds the Bardic Inspiration die now, and what the story's clock read: the hour it lasts is counted from there.
     ...(out.inspires ? { inspires: { ...out.inspires, since: scene.storyTime ?? "" } } : {}),
     ...(out.page ? { page: out.page } : {}),
+    ...(out.aura ? { aura: out.aura } : {}),
     ...(missed ? { turned: true as const } : {}),
     ...(out.answered ? { answered: out.answered } : {}),
     ...(out.answeredFor ? { answeredFor: out.answeredFor } : {}),

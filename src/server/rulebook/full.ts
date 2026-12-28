@@ -12,6 +12,7 @@ import {
   applyEvent,
   damageAgainst,
   damageTypeFrom,
+  deathSaveTotal,
   eventLine,
   standingOf,
   standingWords,
@@ -24,6 +25,8 @@ import {
   type StandingView,
 } from "../../shared/rulebook-full.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
+import { auraPlus } from "../../shared/rulebook-aura.ts";
+import { aurasNow } from "./aura.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { BOOK_EFFECTS, bookCondition, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -182,7 +185,9 @@ export function standingView(world: WorldDb, storyId: number): StandingView[] {
  * a D20 Test: Luck rolls a 1 again ("When you roll a 1 on the d20 of a D20
  * Test, you can reroll the die, and you must use the new roll"; the app always
  * does, since a 1 here is two failures), and Exhaustion takes its 2 a level
- * off the roll. It is tied to no ability score, so nothing else counts.
+ * off the roll. It is tied to no ability score, so nothing of their own is
+ * added. A Paladin's Aura of Protection they are said to stand in is: "You
+ * and your allies in the aura gain a bonus to saving throws".
  */
 export function rollDeathSave(world: WorldDb, storyId: number, person: { id: number; name: string }): Extract<BookEvent, { type: "death-save" }> {
   const features = sheetOf(world, person.id).features;
@@ -205,7 +210,8 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
     const found = bookCondition(c.name);
     off += found ? (BOOK_EFFECTS[found.key]?.offPerLevel ?? 0) * found.level : 0;
   }
-  return { type: "death-save", personId: person.id, who: person.name, rolled, fate: fateOf(world, storyId, person.id), ...(lucky ? { lucky } : {}), ...(off > 0 ? { off } : {}), ...(defy ? { dice } : {}) };
+  const aura = auraPlus(aurasNow(world, storyId), person.id);
+  return { type: "death-save", personId: person.id, who: person.name, rolled, fate: fateOf(world, storyId, person.id), ...(lucky ? { lucky } : {}), ...(off > 0 ? { off } : {}), ...(aura ? { plus: { amount: aura.amount, by: aura.who } } : {}), ...(defy ? { dice } : {}) };
 }
 
 /**
@@ -318,7 +324,7 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
       if (before.state !== "dying") throw new UserError(`${who} is not dying, so there is no Death Saving Throw to make.`, 409);
       event = rollDeathSave(world, storyId, person);
       rolled = event.rolled;
-      off = event.off ?? 0;
+      off = event.rolled - deathSaveTotal(event);
       break;
     case "aid":
       if (before.state !== "dying" && before.state !== "out") throw new UserError(`${who} is neither dying nor knocked out, so first aid changes nothing.`, 409);
@@ -340,7 +346,7 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
   const stood = { before, after, max };
   // Hurt, down or dead while concentrating on a spell: what becomes of it, in the same line.
   const held = holdCheck(world, storyId, person, event.type === "damage" ? event.taken : 0, after);
-  const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: off > 0 ? -off : 0, total: rolled - off, book: event, stood, ...(held ? { held } : {}) };
+  const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: off === 0 ? 0 : -off, total: rolled - off, book: event, stood, ...(held ? { held } : {}) };
   writeRoll(world, { storyId, sceneId: scene.id, text: `${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, data: roll });
   return roll;
 }
