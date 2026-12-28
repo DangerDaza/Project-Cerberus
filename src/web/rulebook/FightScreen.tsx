@@ -29,7 +29,7 @@ import { giftTick, giftsLeft, hitDiceOf, strikeTicks } from "../../shared/rulebo
 import { casterScene } from "../../shared/rulebook-spell-weapons.ts";
 import { droppedThisTurn, plainName } from "../../shared/rulebook-held.ts";
 import { NO_META, metaAsked } from "../../shared/rulebook-metamagic.ts";
-import { givenShort } from "../../shared/rulebook-short.ts";
+import { cardOnWords, cardsOn, givenShort } from "../../shared/rulebook-short.ts";
 import { SEEN_KEEPS } from "../../shared/rulebook-sight.ts";
 import type { UseRequest } from "../../shared/rulebook-classes.ts";
 import type { AnswerRequest } from "../../shared/rulebook-answers.ts";
@@ -614,6 +614,15 @@ export function FightScreen({
                   {g.what === "grappled" && g.escape !== undefined && ` by ${nameOf(g.by)}`}
                 </span>
               ))}
+            {/* A condition card on them, which no line of the fight left: given by hand or read from the story. */}
+            {cardsOn(
+              book.carded?.[f.personId] ?? [],
+              new Set([...lasting.filter((g) => g.personId === f.personId).map((g) => g.what as string), ...(grounded(f.personId) ? ["prone"] : [])]),
+            ).map((c) => (
+              <span key={`card/${c.short}`} className="fighter-given" title={cardOnWords(f.name, c.name)} data-fighter-has={c.short}>
+                , {c.short.replace(" ", "\u00a0")}
+              </span>
+            ))}
             {s && f.side === "with" && (
               <span className="fighter-hp">
                 {" "}

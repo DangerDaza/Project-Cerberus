@@ -9711,6 +9711,67 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R127. The fight's screen names a condition card on a fighter
+
+A fighter's card on the fight's screen named what a line of the fight
+had left on them and no card: somebody given a Poisoned or Exhaustion
+card before the fight had Disadvantage on their attacks and fewer feet
+to move, and the screen did not say why (R124 and R126 left it open).
+The owner: "we start with the rules as rigid as possible then make
+them lose not the other way around". Picks 893 to 898. Full worlds
+only, since only they have a fight's screen; nothing new is kept
+anywhere.
+
+**The book.**
+
+- Condition: "A condition doesn’t stack with itself; a recipient
+  either has a condition or doesn’t. The Exhaustion condition is an
+  exception to that rule."
+- The same: "The definition of a condition says how it affects its
+  recipient, and various rules define how to end a condition."
+
+**A card of the book's is named on its fighter** (pick 893; `cardsOn`
+in `src/shared/rulebook-short.ts`,
+`src/web/rulebook/FightScreen.tsx`). After how they stand and what the
+lines left, a fighter's card says the card in the book's own name, in
+small letters like the rest: "Unhurt, poisoned". Exhaustion has its
+level: "exhaustion 2", and plain "exhaustion" at level 1. It is said
+for both sides, as the cards themselves are shown for everyone in the
+scene.
+
+**The screen is told which are cards** (pick 894; `carded` beside
+`counted` in what `playView` of `src/server/rulebook/light.ts` sends).
+Of the conditions that count on somebody's rolls, those with a card
+of their own are named apart. What a line of the fight left is not
+among them: the screen draws that from the lines, as before.
+
+**Said once** (pick 895). A card of the same name as what a line left
+on the same fighter is not said a second time, and neither is a Prone
+card on somebody the screen already has on the ground: they either
+have the condition or do not. Two cards of Exhaustion at two levels
+are both said, since both count (R126, pick 888).
+
+**Pointed at, it says how it lasts** (pick 896; `cardOnWords`). "Sarah
+has the Poisoned card: it lasts until it is ended, and no turn of the
+fight ends it." What a line left says its own ending there, such as
+a save at the end of each turn.
+
+**Only what the player may see** (pick 897). A card the player sees
+and their character does not is named, as it is in "Who is here". A
+sealed card is never told to the screen, and never counted.
+
+**Only the book's conditions** (pick 898). A card that is none of the
+book's fifteen, such as a hurt leg, changes no roll of the fight and
+is not named there; it is on the story's page as before.
+
+**The narrator** is told nothing new.
+
+**Not done.** The card cannot be opened or ended from the fight's
+screen: that is done in "Who is here" on the story's page.
+
+Tests: `tests/unit/rulebook-cards-on-fighters.test.ts` (12),
+`tests/e2e/13-rulebook-cards-on-fighters.spec.ts`.
+
 ## R126. Exhaustion slows
 
 The app took 2 off every roll for each level of Exhaustion and left
@@ -9969,8 +10030,8 @@ names its cards. Memorize Spell changes the sheet that is kept,
 and Undo leaves it as swapped (pick 315), which its card says before
 it is pressed. Experience stays on the sheet (pick 60). A sealed card
 is not found through the door a line is written by, so no spell ends
-one and none comes back. The fight's screen shows what a line left on
-somebody and not a card of the same name.
+one and none comes back. The fight's screen showed what a line left on
+somebody and not a card of the same name, until R127.
 
 Tests: `tests/unit/rulebook-cards-back.test.ts` (18),
 `tests/e2e/13-rulebook-cards-back.spec.ts`.
