@@ -82,6 +82,12 @@ describe("what the book says of each spell on the list", () => {
       "A creature also makes this save when the spell's area moves into its space and when it enters the spell's area or ends its turn there. A creature makes this save only once per turn.",
       "you can take a Magic action on later turns to move the Cylinder up to 60 feet.",
     ],
+    "Spirit Guardians": [
+      "Protective spirits flit around you in a 15-foot Emanation for the duration.",
+      "When you cast this spell, you can designate creatures to be unaffected by it.",
+      "Any other creature's Speed is halved in the Emanation, and whenever the Emanation enters a creature's space and whenever a creature enters the Emanation or ends its turn there, the creature must make a Wisdom saving throw.",
+      "On a failed save, the creature takes 3d8 Radiant damage (if you are good or neutral) or 3d8 Necrotic damage (if you are evil). On a successful save, the creature takes half as much damage. A creature makes this save only once per turn.",
+    ],
     "Mage Armor": ["Until the spell ends, the target's base AC becomes 13 plus its Dexterity modifier.", "The spell ends early if the target dons armor."],
     Barkskin: ["Until the spell ends, the target's skin assumes a bark-like appearance, and the target has an Armor Class of 17 if its AC is lower than that."],
     "Ray of Sickness": ["On a hit, the target takes 2d8 Poison damage and has the Poisoned condition until the end of your next turn."],
