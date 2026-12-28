@@ -1731,8 +1731,11 @@ them, and everything a character of that class and level has comes with it.
 The sheet then lists what the class gives, feature by feature, with how the
 app plays each. The loose numbers wait under "Change the numbers by hand".
 
-A character can be made step by step. "Make the choices step by step" asks
-the book's own questions in the book's order: how the six scores are made
+A character is made on pages, one question at a time: race, class,
+background, ability scores, skills, the class's own choices, spells,
+equipment, and a last look over all of it. Every option says what it does
+before it is chosen, with the rule book's whole text a press away, and the
+list of pages shows what is still open. They ask how the six scores are made
 (the Standard Array, Point Cost, or typed in) and what raises them, which
 skills and tools, what the class itself chooses (a Fighting Style, the
 weapons whose mastery they use, a Cleric's or a Druid's order, a Sorcerer's
@@ -1742,9 +1745,11 @@ and for a spellcaster which spells. Only the class's own spells are offered,
 only of a level they have spell slots for, and only as many as the class's
 table gives; the spells a class always has prepared are put on the sheet
 beside them. Armor Class, Hit Points and the attacks are worked out as you
-pick. "Put it on the sheet" fills the sheet's boxes, where everything can
-still be changed by hand, and nothing is saved until Save. No AI is asked
-anything.
+pick. The last page saves the character, or puts it on the sheet to change by
+hand first. Closing the pages loses nothing while the app is open: they are
+carried on where they were left, and a phone's Back goes to the page before.
+"Fill it in quickly instead" takes the book's suggestions from four boxes.
+No AI is asked anything.
 
 A class is played, not only written down. "Features" under the line you
 write on holds what the class lets them use at their level, with what is
@@ -2035,7 +2040,7 @@ changed, and nothing is saved until Save. Experience is kept on the sheet
 and the narrator is told nothing of it.
 
 Save never loses a class without a word. A class chosen on a sheet, the
-answers of the steps and a level being gone up to are not in the sheet's
+answers of the pages and a level being gone up to are not in the sheet's
 boxes until their own button is pressed, so Save presses it first and then
 saves, and a line above Save says beforehand what it will do. When that
 button would be refused (a choice against the book, a level that is no

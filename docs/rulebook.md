@@ -3318,6 +3318,9 @@ and a Human that is half a dozen sentences to work through by hand in boxes
 further down the page, with the book open beside it, before there is any
 story.
 
+(How it looks changed with R120: each step below is a page of its own. What
+the steps ask and how it is worked out is as written here.)
+
 **What it is.** On a sheet's class and level (R40), beside "Fill the sheet",
 a second button: "Make the choices step by step". It opens the book's own
 steps in the book's order, each as something to pick:
@@ -3376,7 +3379,8 @@ the narrator beyond what a sheet already sends.
 
 Where it is: `src/shared/rulebook-maker.ts` (the plan, the choices, the
 checks), the `made` option of `sheetFromClass` in
-`src/shared/rulebook-character.ts`, `src/web/rulebook/Maker.tsx` (the steps),
+`src/shared/rulebook-character.ts`, `src/web/rulebook/CreateCharacter.tsx`
+(the steps, as pages since R120),
 tests `tests/unit/rulebook-maker.test.ts` and
 `tests/e2e/13-rulebook-maker.spec.ts`.
 
@@ -3854,7 +3858,7 @@ sheet is on the world's Rule book page; a sheet opens from the person's own
 page since R40, and they say so now.
 
 Where it is: `src/web/rulebook/WorldRulebook.tsx` (what waits, and Save),
-`Maker.tsx` and `LevelUp.tsx` (each says what it holds), `src/shared/rulebook-told.ts`
+`CreateCharacter.tsx` and `LevelUp.tsx` (each says what it holds), `src/shared/rulebook-told.ts`
 and `src/server/rulebook/told.ts` (the narrator's lines), `spellFacts` in
 `src/shared/rulebook-spells.ts`. In a browser:
 `tests/e2e/13-rulebook-trial.spec.ts`.
@@ -8433,3 +8437,67 @@ areas that stay (Moonbeam, Spirit Guardians, Stinking Cloud) are next.
 
 Tests: `tests/unit/rulebook-walk-in.test.ts` (32),
 `tests/e2e/13-rulebook-walk-in.spec.ts` (4).
+
+## R120. Making a character is pages, one question at a time
+
+The steps of R35 stood under one another on the sheet, most options were
+only a name, and what one does was told after it was chosen or not at all.
+Whoever plays asked for pages that go step by step, with race first, then
+class, scores, the class's options and spells, and every option described.
+The rules underneath (`rulebook-maker.ts`) are the same ones.
+
+**The pages,** in order: race, what that race chooses, class and level,
+background, ability scores, skills and tools, subclass, the class's own
+choices, the feat's choices, spells, equipment, and a last look over all of
+it. A page with nothing to ask is not there (a Fighter has no spells, a
+Dwarf chooses nothing of its own), and a world played Light has no spells
+and no equipment.
+
+**An option is told before it is chosen.** Each has a line or two in the
+app's own words, the facts that matter to the choice, and a button that
+opens the rule book's whole text in place, with its credit. Spells carry the start
+of their text and "All of it".
+
+**Nothing moves by itself.** A new page starts at its top. From then on only
+the player scrolls it or opens and closes a part of it: the last tick of a
+list closes nothing.
+
+What was chosen without being asked (picks 700 to 712):
+
+- 700. "Race" on the screen, the word everybody uses, with one line that the
+  rule book says species. The code and the file keep "species".
+- 701. The background comes before the scores, because it raises three of
+  them, and before the skills, because it gives two.
+- 702. On a wide screen the pages are a list on the left with what is left on
+  each; on a phone that list is behind one button at the top.
+- 703. A page can be left unfinished, except race, class and background,
+  which the later ones need. The last page lists what is open, each a press
+  away from where it is chosen.
+- 704. "Difficulty" of a class is the book's own Complexity.
+- 705. A change on an earlier page keeps every later answer that still fits
+  and takes out the ones that do not (`changeDraft`). Scores nobody touched
+  follow the new class; typed ones stay.
+- 706. The last page saves in one press, or puts it all on the sheet to be
+  changed by hand first.
+- 707. The four boxes that fill a sheet with the book's suggestions are still
+  there, folded, as "Fill it in quickly instead".
+- 708. "Give them a class" and adding a player open the pages at once. The
+  "Sheet" button opens the sheet.
+- 709. Someone begun and not saved is kept while the app is open: closing the
+  pages or the sheet, by Escape too, loses nothing, and the pages open again
+  where they were left. "Start again" forgets it. Loading the app anew does
+  too.
+- 710. The browser's Back, a phone's own among them, goes to the page before,
+  and closes the pages from the first one.
+- 711. Several spells can be open to read at once. Opening one closes none.
+- 712. The world's own backgrounds stand after the book's under "Of this
+  world", told as fully.
+
+713 to 730 are not used.
+
+Where it is: `src/shared/rulebook-creation.ts` (which pages, what is open,
+what a change does), `rulebook-pitches.ts` (the app's words),
+`rulebook-things.ts` (where the book prints an option, a tool or a thing),
+`src/web/rulebook/CreateCharacter.tsx`, `CreatePages.tsx`, `SpellPicks.tsx`,
+`BookWords.tsx`, `begun.ts`. Tests: `tests/unit/rulebook-creation.test.ts`,
+`tests/e2e/44-create-character.spec.ts`, and the older ones of R35 to R44.
