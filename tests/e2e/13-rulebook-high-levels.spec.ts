@@ -213,11 +213,9 @@ test("the steps ask a Wizard of level 20 for their mastered and signature spells
   const result = maker.locator('[data-maker-step="check"]');
   await makerPage(maker, "check");
   await expect(result).toContainText("Magic Missile, Scorching Ray, Fireball and Fly are chosen for Spell Mastery and Signature Spells and not in the spellbook.");
+  await makerPage(maker, "spells");
   for (const [level, name] of [[1, "Magic Missile"], [2, "Scorching Ray"], [3, "Fireball"], [3, "Fly"]] as const) {
-    const fold = maker.locator(`[data-maker-book-level="${level}"]`);
-    if (!(await fold.evaluate((el) => (el as HTMLDetailsElement).open))) await fold.locator("> summary").click();
-    await makerPage(maker, "spells");
-    await maker.locator(`[data-maker-book="${name}"]`).check();
+    await maker.locator(`[data-maker-book-level="${level}"] [data-maker-book="${name}"]`).check();
   }
   await makerPage(maker, "check");
   await expect(result).not.toContainText("not in the spellbook");
