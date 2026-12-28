@@ -70,7 +70,7 @@ export const SPELL_AREAS: Readonly<Record<string, SpellArea>> = {
   Sleep: ball(5, { choose: true }),
   "Sleet Storm": pillar(20),
   Slow: patch(40, { choose: true }),
-  "Spike Growth": ball(20, { stays: "rough" }),
+  "Spike Growth": ball(20),
   "Spirit Guardians": { shape: "emanation", feet: 15, self: true, choose: true },
   "Stinking Cloud": ball(20),
   Sunbeam: line(60),
