@@ -50,6 +50,7 @@ describe("what the book says of each spell on the list", () => {
     Bane: ["Up to three creatures of your choice", "Whenever a target that fails this save makes an attack roll or a saving throw before the spell ends, the target must subtract 1d4 from the attack roll or save."],
     Bless: ["You bless up to three creatures within range. Whenever a target makes an attack roll or a saving throw before the spell ends, the target adds 1d4 to the attack roll or save."],
     "Color Spray": ["must succeed on a Constitution saving throw or have the Blinded condition until the end of your next turn."],
+    Command: ["You speak a one-word command to a creature you can see within range. The target must succeed on a Wisdom saving throw or follow the command on its next turn."],
     "Ensnaring Strike": ["On a failed save, the target has the Restrained condition until the spell ends."],
     Entangle: ["must succeed on a Strength saving throw or have the Restrained condition until the spell ends."],
     "Faerie Fire": ["Each creature in the Cube is also outlined if it fails a Dexterity saving throw.", "Attack rolls against an affected creature or object have Advantage if the attacker can see it."],

@@ -7,6 +7,7 @@
 
 import { martialArtsEnded } from "./rulebook-armor.ts";
 import { attacksATurn, classKeyOf, classStateOf } from "./rulebook-classes.ts";
+import { commandLeft, commandWhy } from "./rulebook-command.ts";
 import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import { loads, masteryOf, pactWeaponIs, weaponOf } from "./rulebook-mastery.ts";
@@ -91,6 +92,11 @@ export interface TurnLeft {
    * (Slow), by what; and the turn as it stood before that was taken out of it.
    */
   slow?: { source: string; plain: TurnLeft };
+  /**
+   * They follow a one-word command this turn (Command), by what and which word; and the turn as it stood before
+   * everything was taken out of it.
+   */
+  told?: { source: string; word: string; plain: TurnLeft };
   actions: number;
   /** Attacks left of an Attack action that has begun. */
   attacks: number;
@@ -232,6 +238,28 @@ export function slowMissing(left: TurnLeft, s: { costs: readonly Cost[] }): stri
 /** The same for the screen, in a few words. */
 export const slowWords = (slow: NonNullable<TurnLeft["slow"]>): string => `${slow.source}: the action or the Bonus Action, not both, and one attack`;
 
+// ---- a command ---------------------------------------------------------------------------------
+// spells/spell-descriptions/command: "The target must succeed on a Wisdom saving throw or follow the command on its
+// next turn." (docs/rulebook.md R104)
+
+/**
+ * The turn of someone who follows a command: nothing of it is theirs to choose. No action, no Bonus Action and no
+ * move of their own; the move a word asks for is made by the app (src/server/rulebook/command.ts), and is counted in
+ * `plain`. A Reaction is no part of what a turn holds, and stays.
+ */
+function heldCommand(plain: TurnLeft, source: string, word: string): TurnLeft {
+  return { ...plain, actions: 0, haste: false, attacks: 0, bonus: false, quick: false, strikes: 0, still: true, told: { source, word, plain } };
+}
+
+/** Whether a line fits the turn of someone who follows a command: nothing that takes a move, an action or a Bonus Action does. Answers with why not, or nothing. */
+export function toldMissing(left: TurnLeft, s: { costs: readonly Cost[]; feet?: number }): string {
+  if (!left.told) return "";
+  return thingsOf(s).length > 0 || s.costs.includes("strike") ? commandWhy(left.told.source, left.told.word) : "";
+}
+
+/** The same for the screen, in a few words. */
+export const toldWords = (told: NonNullable<TurnLeft["told"]>): string => commandLeft(told.source, told.word);
+
 // ---- either limit ----------------------------------------------------------------------------
 
 /**
@@ -239,13 +267,14 @@ export const slowWords = (slow: NonNullable<TurnLeft["slow"]>): string => `${slo
  * hold it without the limit either. `fits`: whether a turn holds what was asked for.
  */
 export function limitWhy(left: TurnLeft, fits: (left: TurnLeft) => boolean): string {
+  if (left.told && fits(left.told.plain)) return commandWhy(left.told.source, left.told.word);
   if (left.one && left.one.had.length > 0 && fits(left.one.plain)) return oneWhy(left.one);
   if (left.slow && (left.slow.plain.acted || !left.slow.plain.bonus) && fits(left.slow.plain)) return slowWhy(left.slow);
   return "";
 }
 
 /** Whether a line that the turn holds piece by piece is more than a limit lets one turn have. Answers with why, or nothing. */
-export const limitMissing = (left: TurnLeft, s: { costs: readonly Cost[]; feet?: number }): string => oneMissing(left, s) || slowMissing(left, s);
+export const limitMissing = (left: TurnLeft, s: { costs: readonly Cost[]; feet?: number }): string => toldMissing(left, s) || oneMissing(left, s) || slowMissing(left, s);
 
 function spend(left: TurnLeft, s: Spends): TurnLeft {
   const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, step: s.gives?.step === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], missedBy: [], late: false };
@@ -373,8 +402,8 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     }
   }
   // What limits a turn is read from what lasts on them now: held to one of the three (Abjure Foes), slowed (Slow),
-  // and a Haste that has run out with its minute, which the lines above do not see.
-  const limits: ReadonlySet<string> = new Set(["one-thing", "slowed", "hasted"]);
+  // a Haste that has run out with its minute, which the lines above do not see, and a command they follow this turn.
+  const limits: ReadonlySet<string> = new Set(["one-thing", "slowed", "hasted", "commanded"]);
   const lasting = lines.some((l) => ((l as LastingLine | null)?.gives ?? []).some((g) => limits.has(g.what))) ? lastingOf(lines as (LastingLine | null)[]).filter((g) => limits.has(g.what)) : [];
   const on = (personId: number, what: string): Given | undefined => lasting.find((g) => g.what === what && g.personId === personId);
   return (personId) => {
@@ -386,7 +415,10 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     const slowed = on(personId, "slowed");
     if (slowed) now = heldSlow(now, slowed.source);
     const one = on(personId, "one-thing");
-    return one ? heldToOne(now, one.source, had) : now;
+    if (one) now = heldToOne(now, one.source, had);
+    // A command is on them for the one turn it is for: until then it waits, and limits nothing.
+    const told = lasting.find((g) => g.what === "commanded" && g.personId === personId && g.until === "turn");
+    return told ? heldCommand(now, told.source, told.word ?? "") : now;
   };
 }
 

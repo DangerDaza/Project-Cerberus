@@ -229,7 +229,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
 }
 
 /** An enemy strikes at someone who leaves their reach, when they can. True when it brought them down. */
-function opening(world: WorldDb, storyId: number, by: number, at: number, name: string): boolean {
+export function opening(world: WorldDb, storyId: number, by: number, at: number, name: string): boolean {
   if (!turnLeftNow(world, storyId, by)?.left.reaction || standingView(world, storyId).find((s) => s.personId === by)?.standing.state !== "up") return false;
   const sum = (a: Attack): number => a.damage.reduce((n, d) => n + (d.count * (d.sides + 1)) / 2 + d.plus, 0);
   const sheet = sheetIn(world, storyId, by);

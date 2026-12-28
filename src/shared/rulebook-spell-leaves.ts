@@ -10,6 +10,7 @@
 // Every entry is held against the spell's sentence in the book by tests/unit/rulebook-spell-leaves.test.ts. A spell
 // that is not here is still cast, rolled and told as before.
 
+import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
 import { givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 
@@ -28,6 +29,13 @@ export interface SpellLeaves {
   named?: true;
   /** Its saving throw is made with Advantage by someone the caster's side is fighting: "It does so with Advantage if you or your allies are fighting it." */
   fought?: true;
+  /**
+   * What is chosen with the casting, where what it leaves hangs on the choice: the options, and what the spell leaves
+   * with each. One choice is for everyone the casting is for.
+   */
+  choice?: { what: string; options: readonly string[]; leaves: (choice: string) => readonly Leaves[] };
+  /** What the form says the app keeps, in place of the words of each thing left. */
+  says?: string;
 }
 
 const minute = (what: Leaves["what"], more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
@@ -54,6 +62,9 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   "Charm Person": { on: "fail", leaves: [long("charmed", 60, { allies: true })], most: 1, more: true, fought: true },
   "Divine Favor": { on: "self", leaves: [minute("favored")] },
   "Color Spray": { on: "fail", leaves: [{ what: "blinded", until: "end" }] },
+  // "The target must succeed on a Wisdom saving throw or follow the command on its next turn." The word is chosen with
+  // the casting, and the turn is held to it (src/shared/rulebook-command.ts, src/shared/rulebook-turn.ts).
+  Command: { on: "fail", leaves: commandLeaves(), most: 1, more: true, choice: { what: "command", options: COMMANDS, leaves: commandLeaves }, says: COMMAND_KEEPS },
   "Ensnaring Strike": { on: "fail", leaves: [minute("restrained")], most: 1 },
   Entangle: { on: "fail", leaves: [minute("restrained")] },
   "Faerie Fire": { on: "fail", leaves: [minute("lit")] },
@@ -117,6 +128,7 @@ const WHEN: Readonly<Record<SpellLeaves["on"], string>> = {
 export function spellKeeps(name: string, caster: string, held: boolean): string {
   const l = spellLeaves(name);
   if (!l) return "";
+  if (l.says) return l.says;
   const who = l.on === "self" ? caster : "the target";
   const Who = `${who[0]!.toUpperCase()}${who.slice(1)}`;
   const said = l.leaves.map((leave) => {

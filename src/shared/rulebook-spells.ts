@@ -16,6 +16,7 @@ import type { Shots } from "./rulebook-shots.ts";
 import type { Cost } from "./rulebook-turn.ts";
 import type { Ability, RuleStatBlock, SpellEntry } from "./rulebook.ts";
 import type { DamagePart, DamageRolled } from "./rulebook-attack.ts";
+import { commandWord } from "./rulebook-command.ts";
 import { imageSays, type ImageHit } from "./rulebook-image.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import { ABILITIES, ABILITY_NAME, abilityFrom, abilityModifier, signed, type RollMode, type Sheet } from "./rulebook-play.ts";
@@ -839,7 +840,9 @@ export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" |
   const at = c.results.length > 0 ? ` at ${list([...new Set(c.results.map((r) => r.target))])}` : "";
   if (c.moves) return `Spell. ${c.who}'s ${c.spell}, cast before, is now on ${list([...new Set(c.results.map((r) => r.target))])}.`;
   if (c.how === "again") return `Spell. ${c.who}'s ${c.spell}, cast before, works again${at}.`;
-  return `Spell. ${c.who} casts ${c.spell}${at}${c.choice ? `, for ${c.choice}` : ""}${c.how === "ritual" ? ", as a ritual" : ""}.`;
+  // Command's word is spoken, not chosen for somebody.
+  const chose = !c.choice ? "" : c.spell === "Command" && commandWord(c.choice) ? `, with the word ${c.choice}` : `, for ${c.choice}`;
+  return `Spell. ${c.who} casts ${c.spell}${at}${chose}${c.how === "ritual" ? ", as a ritual" : ""}.`;
 }
 
 /** The roll one target met: the spell attack against their Armor Class, or their saving throw. Empty when neither was rolled. */

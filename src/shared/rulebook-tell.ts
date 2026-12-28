@@ -43,8 +43,13 @@ export interface FightTell {
   next?: NextAttack[];
   /** Who does nothing but guard themselves: attacks against them have Disadvantage until their next turn. */
   guard?: { personId: number; who: string }[];
-  /** Who moved: whose reach they left, and beside whom they stand now. */
-  moved?: { personId: number; left: number[]; near: number[] };
+  /**
+   * Who moved: whose reach they left, and beside whom they stand now. `ran`: the app made the move for them (Command),
+   * and whoever they left may strike as they go, as at someone who runs from the fight.
+   */
+  moved?: { personId: number; left: number[]; near: number[]; ran?: true };
+  /** The line says someone followed a one-word command in their turn (Command; src/server/rulebook/command.ts): who, and the word. */
+  obeys?: { personId: number; word: string };
   /** Who took the Disengage action: their moving gives nobody an opening this turn. */
   slips?: { personId: number; who: string };
   /** What the app could not do of it, each a sentence for the player. */
@@ -233,6 +238,7 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
     if (roll.use && (roll.use.what === "Disengage" || roll.use.action === "patient-defense" || roll.use.action === "step-of-the-wind")) s.slips.add(roll.use.personId);
     if (roll.tell?.slips) s.slips.add(roll.tell.slips.personId);
     if (roll.tell?.moved) {
+      if (roll.tell.moved.ran) s.ran.set(roll.tell.moved.personId, new Set(roll.tell.moved.left));
       part(roll.tell.moved.personId, roll.tell.moved.left);
       for (const n of roll.tell.moved.near) link(roll.tell.moved.personId, n);
     }

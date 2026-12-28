@@ -14,7 +14,8 @@ import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fi
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
 import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
-import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, oneWords, slowWords, spellCost, strikeAtBlow, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
+import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
+import { commandHint } from "../../shared/rulebook-command.ts";
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
 import { bookCondition, plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
@@ -203,10 +204,24 @@ export function FightScreen({
     setMetaOn([]);
   }, [turnKey]);
 
+  // What is left of each turn.
+  const leftOf = turnsLeft(lines.map((m) => m.dice));
+  /** Blows for a Reaction at an enemy who runs, or who moves away because a command told them to, whoever's turn it is. */
+  const chances = [...stance.ran].flatMap(([gone, past]) =>
+    fight.fighters.flatMap((f) => {
+      const blow = attacksOf(book.sheets[f.personId] ?? plainSheet()).find((a) => a.reach !== "ranged");
+      const at = stands(gone);
+      return f.side === "with" && !book.sheets[f.personId]?.familiar && past.has(f.personId) && up(f.personId) && up(gone) && blow && at && leftOf(f.personId).reaction ? [{ by: f, blow, at: { personId: gone, name: at.name }, words: "as they run", tick: null }] : [];
+    }),
+  );
+  // An enemy who follows a command moved out of somebody's reach in their own turn (docs/rulebook.md R104): the turn
+  // waits for the blow that may follow them, or for the player to let them go.
+  const flees = !mine && chances.some((c) => c.at.personId === fight.turn);
+
   // The enemies' turns. They wait while something is being said or written.
   const typing = line.trim() !== "";
   const { fight: ask } = actions;
-  const plays = !!now && !mine && !over && !waits && !mending && !held && !typing && move === null && stuck !== turnKey;
+  const plays = !!now && !mine && !over && !waits && !mending && !held && !typing && move === null && stuck !== turnKey && !flees;
   useEffect(() => {
     if (!plays) return;
     const timer = window.setTimeout(
@@ -265,16 +280,10 @@ export function FightScreen({
   const sheet = book.sheets[fight.turn] ?? plainSheet();
   const attacks = attacksOf(sheet);
   // What is left of the turn, and what of it an attack would take.
-  const leftOf = turnsLeft(lines.map((m) => m.dice));
   const left = leftOf(fight.turn);
-  /** Blows for a Reaction: at an enemy who runs, and those that a Barbarian's Retaliation can still answer, whoever's turn it is. */
-  const chances = [...stance.ran].flatMap(([gone, past]) =>
-    fight.fighters.flatMap((f) => {
-      const blow = attacksOf(book.sheets[f.personId] ?? plainSheet()).find((a) => a.reach !== "ranged");
-      const at = stands(gone);
-      return f.side === "with" && !book.sheets[f.personId]?.familiar && past.has(f.personId) && up(f.personId) && up(gone) && blow && at && leftOf(f.personId).reaction ? [{ by: f, blow, at: { personId: gone, name: at.name }, words: "as they run", tick: null }] : [];
-    }),
-  );
+  /** Whether whoever follows a command this turn has done so: the line that says it is there. */
+  const obeyed = lines.slice(lastTurn + 1).some((m) => m.dice?.tell?.obeys?.personId === fight.turn);
+  /** Blows that a Barbarian's Retaliation can still answer, whoever's turn it is. */
   const answers = over
     ? []
     : fight.fighters
@@ -582,8 +591,11 @@ export function FightScreen({
     if (over === "won") return "Nobody against you is still standing.";
     if (over === "lost") return "Nobody on your side is still standing.";
     if (waits && offer) return `${offer.words} A Reaction can answer it.`;
+    if (flees) return `${now?.name ?? "They"} moves out of reach. Strike as they go, or end their turn.`;
     if (!mine) return typing ? "They wait until you have said it." : stuck === turnKey ? "The app could not play this turn." : "They make their move.";
     if (!canMove) return now?.own ? "You are down. End your turn." : "They are down.";
+    // spells/spell-descriptions/command: they "follow the command on its next turn", and the turn holds nothing else.
+    if (left.told) return commandHint(left.told.word, now?.name ?? "", now?.own === true, obeyed);
     if (move === "attack" && grabbing) return grabbing === "grapple" ? "Press whom to grab." : "Press whom to shove.";
     if (move === "attack") return "Press whom to attack.";
     if (move === "cast" && spell && moving) return "The creature it is on is down. Press the one it moves to, then move it.";
@@ -672,9 +684,13 @@ export function FightScreen({
           </Button>
           {endTurn(false)}
         </div>
+      ) : flees ? (
+        <div className="fight-moves">{endTurn(false)}</div>
       ) : null;
     }
     if (!canMove) return <div className="fight-moves">{endTurn(true)}</div>;
+    // Whoever follows a command has nothing to choose: ending the turn does what the word says.
+    if (left.told) return <div className="fight-moves">{endTurn(true)}</div>;
     return (
       <div className="fight-moves">
         <Button look={spent || (move !== null && move !== "attack") ? undefined : "primary"} disabled={held || (strikes.length === 0 && ready.length === 0)} aria-pressed={move === "attack"} onClick={pressed("attack")}>
@@ -991,6 +1007,7 @@ export function FightScreen({
             ))}
             {left.one && <li data-left="one">{oneWords(left.one)}</li>}
             {left.slow && <li data-left="slow">{slowWords(left.slow)}</li>}
+            {left.told && <li data-left="told">{toldWords(left.told)}</li>}
           </ul>
         )}
         {choices}
