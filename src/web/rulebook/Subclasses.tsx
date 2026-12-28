@@ -150,7 +150,7 @@ export function SubclassesSection({ worldId, subclasses, onChanged }: { worldId:
 }
 
 /** Every feature of one, for reading. */
-function SubclassFeatures({ own }: { own: OwnSubclass }) {
+export function SubclassFeatures({ own }: { own: OwnSubclass }) {
   return (
     <div className="sheet-gives" data-own-subclass-features>
       <ul>

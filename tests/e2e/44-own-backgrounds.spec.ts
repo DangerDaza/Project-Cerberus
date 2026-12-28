@@ -4,7 +4,7 @@ import { backgroundFile, type OwnBackground } from "../../src/shared/rulebook-ba
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
 import { bellringer, lamplighter } from "../helpers/background.ts";
-import { chooseMasteries, json, openSheet, openStory } from "./helpers.ts";
+import { chooseMasteries, json, makeFrom, makerPage, openSheet, openStory } from "./helpers.ts";
 
 // A world's own backgrounds: brought in as files, saved as files, and one of
 // them chosen step by step for a character, with what its feat gives.
@@ -48,26 +48,27 @@ test("a character is made step by step with a background of the world's own, on 
   await json(await request.post(`/api/worlds/${worldId}/rulebook/backgrounds`, { data: { files: [{ name: "a.json", text: backgroundFile(lamplighter) }] } }));
   await page.reload();
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
-  const start = sheet.locator("[data-sheet-from-class]");
-  const box = (label: string) => start.locator(".field").filter({ has: page.locator(".field-label").getByText(label, { exact: true }) }).locator("input, select");
-  await box("Class").selectOption({ label: "Barbarian" });
-  await box("Level").fill("1");
-  await box("Background").selectOption({ label: "Lamplighter" });
-  await box("Species").selectOption({ label: "Orc" });
-  await start.getByRole("button", { name: "Make the choices step by step" }).click();
-  const maker = sheet.locator("[data-maker]");
+  const maker = await makeFrom(sheet, { cls: "Barbarian", level: "1", background: "Lamplighter", species: "Orc" });
   const open = maker.locator("[data-maker-open]");
+  await makerPage(maker, "check");
   await expect(open).toContainText("a Lamplighter raises Strength, Constitution and Charisma");
-  await maker.locator("[data-maker-raise]").selectOption("1-1-1");
+  await makerPage(maker, "scores");
+  await maker.locator('[data-maker-raise="1-1-1"]').check();
+  await makerPage(maker, "options");
   await chooseMasteries(maker, ["Greataxe", "Handaxe"]);
+  await makerPage(maker, "skills");
   for (const skill of ["athletics", "nature"]) await maker.locator(`[data-maker-skill="${skill}"]`).check();
-  await maker.locator('[data-maker-tool="background-0"]').selectOption({ label: "Dice" });
+  await maker.locator('[data-maker-tool="background-dice"]').check();
+  await makerPage(maker, "feats");
   const feat = maker.locator('[data-maker-feat="background"]');
   await expect(feat).toContainText("Steady Flame, from being a Lamplighter");
   await pick(feat, "trained", "lute").check();
   await pick(feat, "trained", "drum").check();
+  await makerPage(maker, "gear");
   await maker.locator('[data-maker-equipment="class-A"]').check();
   await maker.locator('[data-maker-equipment="background-A"]').check();
+  await makerPage(maker, "check");
+  await expect(maker.locator("[data-maker-done]")).toBeVisible();
   await expect(open).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await maker.locator("[data-maker-take]").click();

@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookInfo } from "../../src/shared/rulebook.ts";
 import type { PlayState, PromptView } from "../../src/shared/types.ts";
-import { backToStory, byHand, composer, expectOnlyDice, finished, json, openElse, openRoll, openSheet, openStory, personRow, replies, say } from "./helpers.ts";
+import { backToStory, byHand, composer, expectOnlyDice, finished, json, openElse, openRoll, openSheet, openStory, personRow, quickStart, replies, say } from "./helpers.ts";
 
 // The rule book. A world is played without it unless it is turned on for that
 // world. Turned on ("Light"), people have sheets, a check is rolled by the app,
@@ -197,7 +197,7 @@ test("a sheet is started from a class, a level, a background and a species, and 
   await turnOn(request, worldId);
   const row = personRow(page, "Sam Calloway");
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
-  const from = sheet.locator("[data-sheet-from-class]");
+  const from = await quickStart(sheet);
 
   // Class and level are the first thing on a sheet. Nothing can be filled without a class, or with a level the book does not have.
   await expect(sheet.locator("[data-sheet-level-words]")).toHaveText("No level kept");

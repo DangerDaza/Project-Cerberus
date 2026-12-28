@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { json, openSheet, openStory } from "./helpers.ts";
+import { json, makeFrom, makerPage, openSheet, openStory } from "./helpers.ts";
 
 // The feats that come with a background and with a Warlock's invocation: asked in the steps and on the sheet, and
 // held once they are saved.
@@ -14,23 +14,19 @@ test("a Sage made in the steps chooses the spells of their Magic Initiate, and t
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
   const sam = (await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`))).people.find((p) => p.name === "Sam Calloway")!.id;
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
-  const start = sheet.locator("[data-sheet-from-class]");
-  const box = (label: string): Locator => start.locator(".field").filter({ has: page.locator(".field-label").getByText(label, { exact: true }) }).locator("input, select");
-  await box("Class").selectOption({ label: "Fighter" });
-  await box("Level").fill("1");
-  await box("Background").selectOption({ label: "Sage" });
-  await box("Species").selectOption({ label: "Orc" });
-  await start.getByRole("button", { name: "Make the choices step by step" }).click();
-  const step = sheet.locator('[data-maker-step="feats"]');
+  const maker = await makeFrom(sheet, { cls: "Fighter", level: "1", background: "Sage", species: "Orc" });
+  await makerPage(maker, "check");
+  await expect(maker.locator("[data-maker-open]")).toContainText("Magic Initiate, from being a Sage: Two cantrips.");
+  const step = await makerPage(maker, "feats");
   await expect(step).toContainText("Magic Initiate, from being a Sage");
-  await expect(sheet.locator("[data-maker-open]")).toContainText("Magic Initiate, from being a Sage: Two cantrips.");
   // The list is the background's own, so it is not asked.
   await expect(step.locator('[data-pick="list"]')).toHaveCount(0);
   await pick(step, "spells", "Light").check();
   await pick(step, "spells", "Mage Hand").check();
   await pick(step, "spell", "Shield").check();
-  await expect(sheet.locator("[data-maker-open]")).not.toContainText("Magic Initiate");
-  await sheet.getByRole("button", { name: "Put it on the sheet" }).click();
+  await makerPage(maker, "check");
+  await expect(maker.locator("[data-maker-open]")).not.toContainText("Magic Initiate");
+  await maker.getByRole("button", { name: "Put it on the sheet" }).click();
   const fold = sheet.locator('[data-sheet-feat="background"]');
   await expect(fold.locator("[data-born-sum]")).toHaveText("Light, Mage Hand, Shield");
   await sheet.getByRole("button", { name: "Save", exact: true }).click();

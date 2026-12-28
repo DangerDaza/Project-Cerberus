@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { chooseMasteries, byHand, json, openSheet, openStory } from "./helpers.ts";
+import { chooseMasteries, byHand, json, makeFrom, makerPage, openSheet, openStory } from "./helpers.ts";
 
 // The rule book: a character is made step by step under "start from a class",
 // each of the book's choices by picking, and what comes out is a sheet whose
@@ -17,18 +17,10 @@ async function samOf(request: APIRequestContext, worldId: string): Promise<numbe
   return world.people.find((p) => p.name === "Sam Calloway")!.id;
 }
 
-/** Opens Sam's sheet, picks the four boxes of "start from a class", and opens the steps. */
+/** Opens Sam's sheet and the pages, and answers race, class with its level, and background. */
 async function openSteps(page: Page, worldId: string, from: { cls: string; level: string; background: string; species: string }): Promise<{ sheet: Locator; maker: Locator }> {
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
-  const start = sheet.locator("[data-sheet-from-class]");
-  const steps = start.getByRole("button", { name: "Make the choices step by step" });
-  await expect(steps).toBeDisabled();
-  await field(start, "Class").selectOption({ label: from.cls });
-  await field(start, "Level").fill(from.level);
-  await field(start, "Background").selectOption({ label: from.background });
-  await field(start, "Species").selectOption({ label: from.species });
-  await steps.click();
-  return { sheet, maker: sheet.locator("[data-maker]") };
+  return { sheet, maker: await makeFrom(sheet, from) };
 }
 
 test("a character is made step by step from the rule book, and the sheet can still be changed by hand", async ({ page, request }) => {
@@ -38,7 +30,10 @@ test("a character is made step by step from the rule book, and the sheet can sti
   const { sheet, maker } = await openSteps(page, worldId, { cls: "Fighter", level: "1", background: "Soldier", species: "Human" });
 
   // Nothing is chosen yet, and it says what is.
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-open] li")).toHaveText([
+    "Size.",
+    "An Origin feat.",
     "Scores: a Soldier raises Strength, Dexterity and Constitution, one of them by 2 and another by 1, or all three by 1.",
     "Skills: 2 more skills from the class's list.",
     "Skills: the one a Human is proficient in besides.",
@@ -47,11 +42,10 @@ test("a character is made step by step from the rule book, and the sheet can sti
     "Tools: 1 more for Soldier.",
     "Equipment: Fighter's starting equipment, A, B or C.",
     "Equipment: Soldier's starting equipment, A or B.",
-    "Species: Size.",
-    "Species: An Origin feat.",
   ]);
 
   // The scores: the Standard Array where the book suggests it for a Fighter. Taking a number another ability has swaps the two.
+  await makerPage(maker, "scores");
   await expect(maker.locator('[data-maker-score="str"]')).toHaveValue("15");
   await maker.locator('[data-maker-score="str"]').selectOption("14");
   await expect(maker.locator('[data-maker-score="dex"]')).toHaveValue("15");
@@ -59,17 +53,21 @@ test("a character is made step by step from the rule book, and the sheet can sti
   await expect(maker.locator('[data-maker-score="dex"]')).toHaveValue("14");
 
   // Point Cost counts by the book's table, and one point too many is refused.
-  await maker.locator("[data-maker-method]").selectOption("points");
+  await maker.locator('[data-maker-method="points"]').check();
   await expect(maker.locator("[data-maker-points]")).toHaveText("27 of 27 points spent.");
   await maker.locator('[data-maker-score="int"]').fill("9");
   await expect(maker.locator("[data-maker-points]")).toHaveText("28 of 27 points spent.");
   await expect(maker.getByText("Those scores cost 28 points, and the book gives 27.")).toBeVisible();
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-take]")).toBeDisabled();
-  await maker.locator("[data-maker-method]").selectOption("array");
+  await makerPage(maker, "scores");
+  await maker.locator('[data-maker-method="array"]').check();
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-take]")).toBeEnabled();
 
   // What the background raises.
-  await maker.locator("[data-maker-raise]").selectOption("2-1");
+  await makerPage(maker, "scores");
+  await maker.locator('[data-maker-raise="2-1"]').check();
   await maker.locator("[data-maker-raise-two]").selectOption("str");
   await expect(maker.locator("[data-maker-raise-one] option")).toHaveText(["Choose", "Dexterity", "Constitution"]);
   await maker.locator("[data-maker-raise-one]").selectOption("con");
@@ -78,21 +76,25 @@ test("a character is made step by step from the rule book, and the sheet can sti
   );
 
   // Skills: two from the class's list, and no third. What the background gives is ticked already.
+  await makerPage(maker, "skills");
   await expect(maker.locator('[data-maker-skill="athletics"]')).toBeChecked();
   await expect(maker.locator('[data-maker-skill="athletics"]')).toBeDisabled();
   await maker.locator('[data-maker-skill="perception"]').check();
   await maker.locator('[data-maker-skill="survival"]').check();
   await expect(maker.locator('[data-maker-skill="acrobatics"]')).toBeDisabled();
   // A Human's one more: any skill they do not have yet.
-  await expect(maker.locator('[data-maker-species-skill] option[value="perception"]')).toHaveCount(0);
-  await maker.locator("[data-maker-species-skill]").selectOption("insight");
+  await expect(maker.locator('[data-maker-species-skill="perception"]')).toBeDisabled();
+  await maker.locator('[data-maker-species-skill="insight"]').check();
   // A Soldier's one kind of Gaming Set.
-  await maker.locator('[data-maker-tool="background-0"]').selectOption("dice");
+  await maker.locator('[data-maker-tool="background-dice"]').check();
 
   // Starting equipment: armour makes the Armor Class, weapons become attacks.
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-vitals]")).toHaveText("Armor Class 12, Hit Points 12, Initiative +2, Proficiency Bonus +2.");
+  await makerPage(maker, "gear");
   await maker.locator('[data-maker-equipment="class-A"]').check();
   await maker.locator('[data-maker-equipment="background-A"]').check();
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-vitals]")).toHaveText("Armor Class 16, Hit Points 12, Initiative +2, Proficiency Bonus +2.");
   await expect(maker.locator("[data-maker-attacks] li")).toHaveText([
     "Greatsword: +5 to hit, reach 5 ft. 2d6 + 3 Slashing.",
@@ -102,11 +104,14 @@ test("a character is made step by step from the rule book, and the sheet can sti
     "Shortbow: +4 to hit, range 80/320 ft. 1d6 + 2 Piercing.",
   ]);
   // What a Fighter chooses for themselves: a Fighting Style, and the three kinds of weapon whose mastery they use.
+  await makerPage(maker, "options");
   await maker.locator('[data-pick="style"] [data-pick-option="great-weapon-fighting"] input').check();
   await chooseMasteries(maker, ["Greatsword", "Flail", "Javelin"]);
   // What a Human chooses: their size and an Origin feat.
+  await makerPage(maker, "born");
   await maker.locator('[data-pick="size"] [data-pick-option="medium"] input').check();
   await maker.locator('[data-pick="feat"] [data-pick-option="alert"] input').check();
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-open]")).toHaveCount(0);
   await expect(maker.locator("[data-maker-done]")).toBeVisible();
 
@@ -147,6 +152,7 @@ test("on a phone, a spellcaster's steps fit the screen and their spells reach th
   const { sheet, maker } = await openSteps(page, worldId, { cls: "Wizard", level: "3", background: "Sage", species: "Elf" });
 
   // A Wizard of level 3: three cantrips, a spellbook of ten spells, and six prepared spells of level 1 and 2 from it, by the class's own table.
+  await makerPage(maker, "spells");
   await expect(maker.locator("[data-maker-cantrips]")).toHaveText("0 of 3 chosen.");
   await expect(maker.locator("[data-maker-spellbook]")).toContainText("0 of 10 chosen.");
   await expect(maker.locator("[data-maker-prepared]")).toHaveText("0 of 6 chosen, of level 1 to 2, from the spellbook. Choose the spellbook first: its spells are offered here.");
@@ -155,25 +161,24 @@ test("on a phone, a spellcaster's steps fit the screen and their spells reach th
   // The spellbook first: a spell that is not in it is not offered to prepare.
   await expect(maker.locator('[data-maker-spell="Magic Missile"]')).toHaveCount(0);
   for (const name of ["Magic Missile", "Shield", "Detect Magic"]) await maker.locator(`[data-maker-book="${name}"]`).check();
-  // The spells of level 2 are folded until asked for.
-  await expect(maker.locator('[data-maker-book="Misty Step"]')).toBeHidden();
-  await maker.locator('[data-maker-book-level="2"] > summary').click();
+  // Every level is open from the start, and stays as the player leaves it.
   await maker.locator('[data-maker-book="Misty Step"]').check();
   await expect(maker.locator("[data-maker-spellbook]")).toContainText("4 of 10 chosen.");
   for (const name of ["Magic Missile", "Shield"]) await maker.locator(`[data-maker-spell="${name}"]`).check();
-  await expect(maker.locator('[data-maker-spell="Misty Step"]')).toBeHidden();
-  await maker.locator('[data-maker-spell-level="2"] > summary').click();
   await maker.locator('[data-maker-spell="Misty Step"]').check();
   await expect(maker.locator("[data-maker-prepared]")).toHaveText("3 of 6 chosen, of level 1 to 2, from the spellbook.");
   // An Elf's one skill is one of three, and a Sage's Arcana and History are given.
-  await expect(maker.locator("[data-maker-species-skill] option")).toHaveText(["Not chosen yet", "Insight", "Perception", "Survival"]);
+  await makerPage(maker, "skills");
+  await expect(maker.locator("[data-maker-species-skill]")).toHaveCount(3);
+  for (const id of ["insight", "perception", "survival"]) await expect(maker.locator(`[data-maker-species-skill="${id}"]`)).toBeVisible();
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-open]")).toContainText("Spellbook: 6 more spells of level 1 to 2.");
   await expect(maker.locator("[data-maker-open]")).toContainText("Spells: 3 more spells of level 1 to 2 from the spellbook.");
 
   // Nothing runs off the side of the screen.
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(wide).toBeLessThanOrEqual(0);
-  for (const part of [maker.locator('[data-maker-step="scores"]'), maker.locator('[data-maker-step="spells"]'), maker.locator('[data-maker-step="result"]'), maker.locator("[data-maker-take]")]) {
+  for (const part of [maker.locator('[data-maker-step="check"]'), maker.locator("[data-maker-take]"), maker.locator("[data-maker-save]")]) {
     const box = (await part.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
@@ -198,28 +203,31 @@ test("in a world played Light the steps ask for no equipment and no spells, and 
   const { sheet, maker } = await openSteps(page, worldId, { cls: "Bard", level: "2", background: "Acolyte", species: "Human" });
 
   // Light keeps scores and proficiencies. What a fight needs is neither asked for nor counted as still to choose.
-  await expect(maker.locator("[data-maker-step]")).toHaveCount(5);
-  await expect(maker.locator('[data-maker-step="equipment"]')).toHaveCount(0);
-  await expect(maker.locator('[data-maker-step="spells"]')).toHaveCount(0);
+  await expect(maker.locator('[data-create-to="skills"]')).toHaveCount(1);
+  for (const id of ["gear", "spells", "options"]) await expect(maker.locator(`[data-create-to="${id}"]`)).toHaveCount(0);
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-vitals]")).toHaveCount(0);
   await expect(maker.locator("[data-maker-open]")).not.toContainText("Equipment");
   await expect(maker.locator("[data-maker-open]")).not.toContainText("Spells");
 
   // A Bard: any three skills, three instruments, and Expertise in two skills at level 2.
+  await makerPage(maker, "skills");
   for (const id of ["deception", "performance", "persuasion"]) await maker.locator(`[data-maker-skill="${id}"]`).check();
-  await maker.locator('[data-maker-tool="class-0"]').selectOption("lute");
-  await maker.locator('[data-maker-tool="class-1"]').selectOption("drum");
-  // An instrument already taken is not offered twice.
-  await expect(maker.locator('[data-maker-tool="class-2"] option[value="lute"]')).toHaveCount(0);
-  await maker.locator('[data-maker-tool="class-2"]').selectOption("flute");
+  await maker.locator('[data-maker-tool="class-lute"]').check();
+  await maker.locator('[data-maker-tool="class-drum"]').check();
+  await maker.locator('[data-maker-tool="class-flute"]').check();
   await maker.locator('[data-maker-expertise="performance"]').check();
   await maker.locator('[data-maker-expertise="persuasion"]').check();
   await expect(maker.locator('[data-maker-expertise="deception"]')).toBeDisabled();
-  await maker.locator("[data-maker-raise]").selectOption("1-1-1");
-  await maker.locator("[data-maker-species-skill]").selectOption("stealth");
+  await makerPage(maker, "scores");
+  await maker.locator('[data-maker-raise="1-1-1"]').check();
+  await makerPage(maker, "skills");
+  await maker.locator('[data-maker-species-skill="stealth"]').check();
   // What a Human chooses: their size and an Origin feat.
+  await makerPage(maker, "born");
   await maker.locator('[data-pick="size"] [data-pick-option="medium"] input').check();
   await maker.locator('[data-pick="feat"] [data-pick-option="alert"] input').check();
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-done]")).toBeVisible();
 
   await maker.locator("[data-maker-take]").click();
@@ -241,8 +249,11 @@ test.describe("on a small touch screen", () => {
     await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
     // A Cleric of level 3 has boxes to tick, equipment to pick one of, and spells folded by level.
     const { maker } = await openSteps(page, worldId, { cls: "Cleric", level: "3", background: "Acolyte", species: "Human" });
+    await makerPage(maker, "skills");
     await expect(maker.locator("[data-maker-skill]").first()).toBeVisible();
+    await makerPage(maker, "gear");
     await expect(maker.locator("[data-maker-equipment]").first()).toBeVisible();
+    await makerPage(maker, "spells");
     await expect(maker.locator("[data-maker-spell-level] > summary").first()).toBeVisible();
 
     const found = await maker.evaluate((el) => {
