@@ -7060,6 +7060,8 @@ button.track-value:hover {
 @media (pointer: coarse) {
   .told-option {
     min-height: 44px;
+  }
+}
 
 /* ---- the front page ---------------------------------------------------------------- */
 
