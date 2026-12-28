@@ -10338,8 +10338,9 @@ every way out or in does, and the move's own line carries the first
 of them beside `obeys`. `wayOf(world, storyId, meId, toId?)` says what
 lies on the way of a move the app makes, and `walkWay` walks it with
 the feet the move has: for a spell that throws or drags somebody they
-are the place to begin. Neither knows a map: on one, the feet are
-still the app's count.
+are the place to begin. Neither knows a map: on one a commanded move
+is walked over its squares, and meets only the areas on the square it
+ends on (R132).
 
 **Not done.** With both of them in the same area the app does not
 know the feet between them, and the spikes do nothing for the walk
