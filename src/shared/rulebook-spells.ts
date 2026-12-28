@@ -1088,6 +1088,8 @@ export interface SpellView {
   effect: SpellEffect | null;
   /** The numbers of a spell that is not cast with the class's ability: one a species or a feat gives. Left out for the rest. */
   own?: { ability: Ability; dc: number; bonus: number; modifier: number };
+  /** In a fight on a map: its range as the book writes it, and how far its area reaches from where it begins, in feet. */
+  far?: { range: string; area: number };
   /** What the app keeps of it on people while a fight is on, in words. Left out for a spell it keeps nothing of. */
   keeps?: string;
   /** The most creatures one casting is for at the spell's own level, where its words give a number. */

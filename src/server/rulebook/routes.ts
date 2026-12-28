@@ -43,6 +43,7 @@
 //   POST   /api/worlds/:world/stories/:story/book/opponents/fill  one request to an AI: which stat blocks the latest of the story calls for, and how many. Brings nobody in.
 //   POST   /api/worlds/:world/stories/:story/book/fight    a fight begins, the turn passes, the app plays a turn, someone joins or leaves, it ends: { do, fighters, fighter, personId }
 //   POST   /api/worlds/:world/stories/:story/book/fight/called/:id   the fight the narrator called is begun, or let go: { yes }
+//   POST   /api/worlds/:world/stories/:story/book/fight/walk         on a map, somebody of the player's walks to a square: { personId, to, dash, slips, blink }
 //   POST   /api/worlds/:world/stories/:story/book/fight/back         the player's last move in a fight is taken back, with what the enemies did after it
 //   POST   /api/worlds/:world/stories/:story/book/fight/talk         something is said to those beside you, and they answer: { text }
 //   POST   /api/worlds/:world/stories/:story/book/fight/tell         the narrator is told what the player does, answers in short, and the app does what comes of it: { text }
@@ -68,6 +69,7 @@ import { castSpell } from "./cast.ts";
 import { skipFightCall } from "./callfight.ts";
 import { grab } from "./grapple.ts";
 import { fightDo } from "./fight.ts";
+import { walkTo } from "./board.ts";
 import { finishFight, talkInFight } from "./fightask.ts";
 import { tellInFight } from "./tell.ts";
 import { fillOpponents } from "./filling.ts";
@@ -342,6 +344,15 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     fightDo(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  // Somebody of the player's walks over the map a fight is on.
+  hono.post(`${base}/book/fight/walk`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    walkTo(w, s, await body(c), { writing: play.isWriting(w, s) });
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });

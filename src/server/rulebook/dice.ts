@@ -12,12 +12,14 @@
 // die added to it, or the saving throw made again (src/shared/rulebook-mend.ts).
 
 import { INSPIRATION } from "../../shared/rulebook-classes.ts";
+import { boardOf, shovedBy } from "../../shared/rulebook-board.ts";
 import { againWords, type Rolled, type Tape } from "../../shared/rulebook-inspire.ts";
 import { mendWords, type Mended, type Tested } from "../../shared/rulebook-mend.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { MessageRow, WorldDb } from "../db/worlddb.ts";
 import { bookDice } from "./light.ts";
 import { mendersNow } from "./menders.ts";
+import { linesNow } from "./stance.ts";
 import { usesNow } from "./used.ts";
 
 let open: { did: Tape["did"]; request: unknown; dice: Rolled[]; tests: Tested[] } | null = null;
@@ -104,8 +106,12 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
     !!made &&
     ([...new Set(made.dice.map((d) => d.who))].some((who) => who !== by?.personId && inspired(world, line.storyId, who)) ||
       [...new Set(made.tests.filter((t) => !t.ok && t.count > 0).map((t) => t.who))].some((who) => mendersNow(world, line.storyId, who).length > 0));
+  // In a fight on a map, whoever the line drives off or draws near stands somewhere else after it (docs/rulebook.md R131).
+  const moves = !line.data.board && (line.data.away?.length || line.data.attack?.mastery?.name === "Push");
+  const shoved = moves ? shovedBy(boardOf(linesNow(world, line.storyId)), line.data) : [];
   const data: DiceRoll = {
     ...line.data,
+    ...(shoved.length > 0 ? { board: { stands: shoved } } : {}),
     ...(by ? { inspired: by } : {}),
     ...(mended ? { mended } : {}),
     ...(made && could ? { tape: { did: made.did, request: made.request, dice: made.dice, ...(made.tests.length > 0 ? { tests: made.tests } : {}) } } : {}),

@@ -13,7 +13,7 @@
 
 import { rollLean } from "./lean.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
-import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, lessDamage, planAttack, rollDamage, type Attack, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
+import { ATTACK_EFFECTS, COVER_AC, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, lessDamage, planAttack, rollDamage, type Attack, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { applyEvent, eventLine, noneEndured, onceEndured, standingOf, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
@@ -100,7 +100,9 @@ import {
   type MetaView,
 } from "../../shared/rulebook-metamagic.ts";
 import { spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
-import { pressedBy } from "./attack.ts";
+import { mapAim, pressedBy } from "./attack.ts";
+import { boardNow } from "./board.ts";
+import { areaFeet, castWhy, standOf } from "../../shared/rulebook-board.ts";
 import { familiarComes, familiarForms, familiarTime, formAsked, isFamiliarSpell } from "../../shared/rulebook-familiar.ts";
 import { familiarArrives, makeFamiliar } from "./familiar.ts";
 import { hitsOf } from "./hits.ts";
@@ -294,6 +296,9 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
   const held = heldNow(world, storyId, events);
   const lasting = lastingNow(world, storyId);
   const uses = useEvents(world, storyId);
+  /** How far each reaches, for a fight on a map to show. */
+  const mapped = boardNow(world, storyId) !== null;
+  const farOf = (entry: SpellEntry): Pick<SpellView, "far"> => (mapped ? { far: { range: entry.range, area: areaFeet(spellText(entry)) } } : {});
   const out: CastingView[] = [];
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
@@ -326,6 +331,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         asLevel: how === "will" || how === "day" ? s.asLevel || entry.level : 0,
         ...(how === "slot" && freeOf(sheet, s, shaped) > 0 ? { free: Math.max(0, freeOf(sheet, s, shaped) - (state.used[entry.name.toLowerCase()] ?? 0)) } : {}),
         effect: effectOf(entry),
+        ...farOf(entry),
         ...(s.ability ? { own: ownNumbers(sheet, s.ability) } : {}),
         ...keepsOf(entry, person.name),
         ...shotsView(entry),
@@ -352,6 +358,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         left: 0,
         asLevel: 0,
         effect: effectOf(entry),
+        ...farOf(entry),
         ...keepsOf(entry, person.name),
         ...shotsView(entry),
         ...heldView(entry),
@@ -726,6 +733,17 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     if (!here.includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
     return person;
   });
+  // On a map the squares say whom it reaches (docs/rulebook.md R131). What is cast already is where it was cast.
+  const board = how === "again" ? null : boardNow(world, storyId);
+  const stand = board && standOf(board, caster.id);
+  if (board && stand) {
+    const range = bent("distant-spell") ? (distantRange(entry.range) ?? entry.range) : entry.range;
+    const why = targets.flatMap((t) => {
+      const at = standOf(board, t.id);
+      return at ? castWhy(board.ground, stand, at, range, areaFeet(spellText(entry)), t.name) || [] : [];
+    })[0];
+    if (why) throw new UserError(why, 409);
+  }
   if (effect && targets.length === 0) throw new UserError(`Say who ${entry.name} is cast at.`);
   if (effect?.attack && targets.some((t) => t.id === caster.id)) throw new UserError("Nobody attacks themselves.");
   if (OWN_ONLY.has(entry.name) && r.plain !== true && targets.some((t) => t.id !== caster.id)) throw new UserError(`${entry.name} is its caster's own: its range is Self.`);
@@ -1124,7 +1142,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         ...PLAIN_ATTACK,
         how: effect.attack,
         close: effect.attack === "melee" || stance.near.get(caster.id)?.has(target.id) === true,
-        ...(effect.attack === "ranged" ? { crowded: pressedBy(world, storyId, stance, caster.id) } : {}),
+        ...(effect.attack === "ranged" ? { crowded: pressedBy(world, storyId, stance, caster.id), cover: mapAim(world, storyId, caster.id, target, { span: "" }, "ranged")?.cover ?? "none" } : {}),
         advantage: r.advantage === true || innate || lean.better.length > 0 || wild.length > 0 || !!mark?.advantage,
         disadvantage: r.disadvantage === true || lean.worse.length > 0,
       }, { features: sheet.features, weapon: false, targetFeatures: targetSheet.features, ...(plainNow(world, storyId, target.id) ? { plain: plainNow(world, storyId, target.id) } : {}) });
@@ -1224,6 +1242,14 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       // no damage if it would normally take half damage on a successful save."
       const spared = safe.has(target.id);
       if (spared) plan.because.push(`Careful Spell: they succeed without a roll${rolled.length > 0 ? ", and take no damage" : ""}.`);
+      // playing-the-game/combat/cover: "+2 bonus to AC and Dexterity saving throws", or +5. On a map, for what goes
+      // out from its caster: where another area begins is not said yet, so nobody has cover from that.
+      const fromCaster = areaFeet(spellText(entry)) === 0 || /^self/i.test(entry.range);
+      const covered = effect.save === "dex" && fromCaster && !/no benefit from Half Cover/i.test(spellText(entry)) ? mapAim(world, storyId, caster.id, target, { span: "" }, "ranged")?.cover : undefined;
+      if (!plan.fails && covered && COVER_AC[covered] > 0) {
+        plan.extra += COVER_AC[covered];
+        plan.because.push(`${covered === "half" ? "Half" : "Three-Quarters"} Cover: ${COVER_AC[covered]} more on the saving throw.`);
+      }
       if (!plan.fails && !awake && !spared) {
         const d4 = d4sNow(world, storyId, target.id, (sides) => dieOf(target.id, sides));
         plan.extra += d4.plus;
@@ -1561,7 +1587,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     ...(ownHeld ? { held: ownHeld } : {}),
     ...(use ? { use } : {}),
     ...(gift ? { gift } : {}),
-    ...(driven.size > 0 ? { away: [...driven].map((personId) => ({ personId })) } : {}),
+    ...(driven.size > 0 ? { away: [...driven].map((personId) => ({ personId, feet: 10 })) } : {}),
   });
   if (came) familiarArrives(world, storyId, caster, came, opts);
   return line;
