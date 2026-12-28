@@ -16,6 +16,7 @@ import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresAp
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
 import { HELP, HELP_DOES } from "../../shared/rulebook-help.ts";
+import { HIDE, HIDE_DOES } from "../../shared/rulebook-hide.ts";
 import { areaOf, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
@@ -439,6 +440,8 @@ export function FightScreen({
   const grabs = GRABS.filter((g): g is (typeof GRABS)[number] & { id: "grapple" | "prone" | "push" } => g.id === "grapple" || g.id === "prone" || g.id === "push");
   /** The Help action against an enemy is no blow: it takes their action, and no hand (docs/rulebook.md R142). */
   const noHelp = missing(left, true, ["action"]);
+  /** The Hide action, for whoever stands where they can hide: their action, or the one Haste gives when theirs is gone (docs/rulebook.md R143). */
+  const noHide = missing(left, true, [left.actions <= 0 && left.haste ? "haste" : "action"]);
   const grabbing = hands === "help" ? (noHelp ? "" : hands) : noHands ? "" : hands;
   const sized = (id: number) => ({ ...(book.sheets[id] ?? plainSheet()), ...((book.uses ?? []).some((u) => u.personId === id && u.on.some((o) => o.id === "large-form")) ? { size: "large" as const } : {}) });
   const grounded = (id: number): boolean => stance.prone.has(id) || lasting.some((g) => g.what === "prone" && g.personId === id);
@@ -447,7 +450,7 @@ export function FightScreen({
   /** Whose grip the one whose turn it is could try to get out of, and whom anyone on the player's side holds and could let go of at any time. */
   const grips = heldBy(lasting, fight.turn);
   const grasped = fight.fighters.filter((f) => f.side === "with").flatMap((f) => holding(lasting, f.personId).map((g) => ({ by: f, g })));
-  const grab = (personId: number, targetId: number, does: Grab | "help"): void =>
+  const grab = (personId: number, targetId: number, does: Grab | "help" | "hide"): void =>
     void act("move", () => actions.grab({ personId, targetId, does })).then((ok) => {
       if (!ok) return;
       setMove(null);
@@ -1020,6 +1023,11 @@ export function FightScreen({
         {(usesOfTurn?.actions.length ?? 0) > 0 && (
           <Button disabled={held} aria-pressed={move === "features"} onClick={pressed("features")}>
             Features
+          </Button>
+        )}
+        {book.hide?.personId === fight.turn && (
+          <Button disabled={held || noHide !== ""} title={noHide || HIDE_DOES} onClick={() => grab(fight.turn, fight.turn, "hide")} data-grab="hide">
+            {HIDE}
           </Button>
         )}
         {grips.map((g) => (

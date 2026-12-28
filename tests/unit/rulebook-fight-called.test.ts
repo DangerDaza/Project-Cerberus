@@ -394,7 +394,7 @@ describe("a called fight in a story", () => {
     const round = (): void => [1, 2, 3].forEach(() => act(storyId, { do: "next" }));
     const why = (id: string): string => state(storyId).rulebook!.uses!.find((u) => u.personId === sam())!.actions.find((a) => a.id === id)!.why;
 
-    expect(() => use("cunning-action", "Hide")).toThrow(/nothing to hide behind/);
+    expect(() => use("cunning-action", "Hide")).toThrow("There is nothing to hide behind, and no fog or darkness that no enemy sees into. Tell the narrator where they go first.");
     use("steady-aim");
     expect(why("cunning-action")).toMatch(/Bonus Action is used/);
     expect(() => use("cunning-action", "Dash")).toThrow(/Bonus Action is used/);

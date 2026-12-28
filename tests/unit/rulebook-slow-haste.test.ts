@@ -637,7 +637,7 @@ describe("in a story", () => {
       hit(storyId, sam(), walter(), "Fists");
       expect(left(storyId, sam())).toMatchObject({ actions: 0, haste: true });
       await tellInFight(t.app, t.world, storyId, { text: "I dash behind the cart" }, quiet);
-      expect(standinHeard.at(-1)!.all).toContain("One more action is theirs this turn, for running or slipping away only.");
+      expect(standinHeard.at(-1)!.all).toContain("One more action is theirs this turn, for running, slipping away or hiding only.");
       expect(dice(storyId).filter((d) => d.dice.tell).at(-2)!.dice.spends).toMatchObject({ costs: ["haste"], feet: 15, dash: true });
       expect(left(storyId, sam())).toMatchObject({ haste: false, dashes: 1 });
       // Twice their Speed, and that again for running, less the 15 feet gone.
