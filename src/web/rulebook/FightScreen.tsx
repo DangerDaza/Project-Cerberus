@@ -36,6 +36,7 @@ import { NO_META, distantRange, metaAsked } from "../../shared/rulebook-metamagi
 import { cardOnWords, cardsOn, givenShort } from "../../shared/rulebook-short.ts";
 import { SEEN_KEEPS } from "../../shared/rulebook-sight.ts";
 import { kindKeeps, kindRule } from "../../shared/rulebook-kind.ts";
+import { hitFor, noHitShort, onHit, onHitKeeps, wrongHit } from "../../shared/rulebook-on-hit.ts";
 import type { UseRequest } from "../../shared/rulebook-classes.ts";
 import type { AnswerRequest } from "../../shared/rulebook-answers.ts";
 import type { PlayState, StoryMessage } from "../../shared/types.ts";
@@ -528,6 +529,14 @@ export function FightScreen({
   const instead = (s: SpellView): boolean => !left.quick && ((s.how === "cantrip" && cantripCost(left, sheet, s.castingTime, hadCantrip) !== null) || warcastCost(left, sheet, s.castingTime, s.level, takesSlot(s)) !== null);
   /** A ward turned this spell from somebody this turn (docs/rulebook.md R102): at somebody else it is the same casting, and takes nothing more. */
   const sameCast = (s: SpellView): boolean => left.turned?.kind === "spell" && left.turned.name === plainName(s.name);
+  /** A spell cast as a blow lands, with no hit of theirs for it to go with just now: why (docs/rulebook.md R134). */
+  const hitWaits = (s: SpellView): string => {
+    const goes = movesNow(s) ? undefined : onHit(s.name);
+    if (!goes) return "";
+    const found = hitFor(lines.map((m) => m.dice ?? {}), fight.turn);
+    if ("none" in found) return noHitShort(found.none);
+    return wrongHit(s.name, goes, caster?.name ?? "they", found.hit);
+  };
   /** A spell the turn has no room for, by its casting time and its slot, or by the other way they have to cast it. */
   const noTime = (s: SpellView): string => {
     // A Rage, armour they lack training with, a Beast's form: no new spell, as the server would say it.
@@ -537,6 +546,8 @@ export function FightScreen({
     // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder".
     if (steersNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? `It moves on a later turn than the one it was cast in.` : missing(left, true, ["magic"]);
     if (isLong(s.castingTime)) return "It takes too long for a fight.";
+    const waiting = hitWaits(s);
+    if (waiting) return waiting;
     // spells/spell-descriptions/hex: "you can take a Bonus Action on a later turn to curse a new creature".
     if (movesNow(s) && plainName(s.name) === "Hex" && (caster?.on ?? []).some((id) => droppedThisTurn(lines.map((m) => m.dice), id))) return "Hex moves on a later turn than the one its creature dropped in.";
     // classes/sorcerer/metamagic-options/quickened-spell: "You can't modify a spell in this way if you've already cast a
@@ -557,6 +568,8 @@ export function FightScreen({
   const levels = spell && bySlot ? slotsFor(spell) : [];
   const slotNow = levels.includes(slot) ? slot : (levels[0] ?? 0);
   const rolls = spell?.effect && spell.effect.when === "cast" ? spell.effect : null;
+  /** A spell cast as a blow lands names nobody: it is for the one who was hit (docs/rulebook.md R134). */
+  const strike = spell && !moving && !steering ? onHit(spell.name) : undefined;
   /** One press on somebody casts it: a spell attack goes at one person. Every other spell gathers whom it is for first. */
   const atOnce = !!rolls?.attack;
   /** The most creatures the spell's own words let one casting take, with the slot chosen. 0 where they give no number. */
@@ -767,6 +780,7 @@ export function FightScreen({
         return at && isAimed(area) ? () => setPoint({ x: at.x + wideOf(at.size) / 2, y: at.y + wideOf(at.size) / 2 }) : undefined;
       }
       if (atOnce) return f.personId === fight.turn || meta?.problem ? undefined : () => (map ? setMark(f.personId) : castAt([f.personId]));
+      if (strike) return undefined;
       // A spell for one creature moves to whoever is pressed; one for a few takes no more than its number.
       return () => setPicked((p) => (p.includes(f.personId) ? p.filter((x) => x !== f.personId) : most === 1 ? [f.personId] : most > 0 && p.length >= most ? p : [...p, f.personId]));
     }
@@ -892,6 +906,7 @@ export function FightScreen({
       const many = most === 1 ? "the one it is for" : `whom it is for, ${most} at most`;
       return rolls || spell.named ? `Press ${many}, then cast it.` : `Press ${many}, or nobody for the caster alone, then cast it.`;
     }
+    if (move === "cast" && spell && strike) return hitWaits(spell) ? "It waits for a hit of theirs." : "It is for the one who was hit: cast it.";
     if (move === "cast" && spell) return atOnce ? "Press whom to cast it at." : rolls ? "Press everyone it is for, then cast it." : "Press whom it is for, if anyone, then cast it.";
     if (move === "cast") return "Which spell?";
     if (spot) return "";
@@ -1176,7 +1191,7 @@ export function FightScreen({
                 }}
               >
                 <b>{s.name}</b>
-                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !steersNow(s) && (caster?.barred || s.barred) ? "Not now" : noTime(s) ? "Not this turn" : steersNow(s) ? "Move it" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
+                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !steersNow(s) && (caster?.barred || s.barred) ? "Not now" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
               </button>
             ))}
             <button type="button" className="fight-choice fight-choice-more" onClick={() => setMove("cast-form")}>
@@ -1254,7 +1269,7 @@ export function FightScreen({
                 </select>
               )}
               {!atOnce && !area && (
-                <Button look="primary" disabled={held || castStops !== "" || ((!!rolls || !!spell.named) && picked.length === 0) || (moving ? picked.length !== 1 : most > 0 && picked.length > most) || (needsChoice && !choiceNow && !spell.choice!.none) || !!meta?.problem} onClick={() => castAt(picked)}>
+                <Button look="primary" disabled={held || castStops !== "" || (!!strike && hitWaits(spell) !== "") || (!strike && (!!rolls || !!spell.named) && picked.length === 0) || (moving ? picked.length !== 1 : !strike && most > 0 && picked.length > most) || (needsChoice && !choiceNow && !spell.choice!.none) || !!meta?.problem} onClick={() => castAt(strike ? [] : picked)}>
                   {moving || steering ? "Move" : "Cast"} {spell.name}
                 </Button>
               )}
@@ -1290,6 +1305,11 @@ export function FightScreen({
           {spell && kindRule(spell.name) && (
             <p className="fine fight-keeps" data-cast-kind>
               {kindKeeps(kindRule(spell.name)!)}
+            </p>
+          )}
+          {spell && strike && (
+            <p className="fine fight-keeps" data-cast-strike>
+              {onHitKeeps(strike, { level: spell.level, slot: bySlot ? slotNow : spell.level })}
             </p>
           )}
         </div>

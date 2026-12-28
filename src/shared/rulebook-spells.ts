@@ -747,6 +747,11 @@ export interface CastResult {
   sure?: { one: string; count: number; stopped?: string };
   /** The condition the spell ended on them, or that it ended none (src/shared/rulebook-restore.ts; docs/rulebook.md R121). */
   ended?: Ended;
+  /**
+   * The hit the spell was cast after and went with (src/shared/rulebook-on-hit.ts; docs/rulebook.md R134): the
+   * attack's name, and `crit` when the hit was a Critical Hit and the spell's own dice were rolled twice for it.
+   */
+  strike?: { with: string; crit?: true };
 }
 
 /** One casting, kept with the dice line it made. */

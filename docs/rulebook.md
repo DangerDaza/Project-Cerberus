@@ -963,6 +963,7 @@ Fully playable classes (R38 to R42):
     does not.
 88. Divine Smite is cast from the Cast panel after a hit and its damage is
     dealt from "Hit Points". It is not joined to the attack's own line.
+    (Since R134 the app holds it to the hit and rolls its damage.)
 89. Wild Shape gives the Temporary Hit Points and tells the narrator what
     they have become. The Beast's numbers are in its stat block in the rule
     book, and using them is the player's. (Since R75 the app plays the
@@ -1356,7 +1357,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     the app keeps no map.
 213. Bless, Longstrider and Shield of Faith cast with nobody named are for
     their caster alone. Shining Smite must name whom the strike hit: the app
-    does not tie the spell to the attack it follows.
+    does not tie the spell to the attack it follows. (Since R134 it does,
+    and nobody is named for it.)
 214. Blindness/Deafness leaves Blinded. Deafened, the caster's other choice,
     changes no roll the app makes and is left for the telling.
 215. "It is already cast: only roll it again" with a saving throw ends the
@@ -9716,6 +9718,120 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R134. The spells cast as a blow lands go with that blow
+
+Divine Smite was cast from the Cast panel like any spell: with no hit
+before it, at anybody, and its damage was dealt by hand from "Hit
+Points" (pick 88). The owner: "we start with the rules as rigid as
+possible then make them lose not the other way around". Picks 917 to
+925. Full worlds only; nothing new is kept but one optional field on a
+casting's result.
+
+**The book.**
+
+- Divine Smite and Searing Smite: "Bonus Action, which you take
+  immediately after hitting a target with a Melee weapon or an Unarmed
+  Strike". Shining Smite's is the same but for "a creature".
+- Ensnaring Strike: "Bonus Action, which you take immediately after
+  hitting a creature with a weapon".
+- Divine Smite: "The target takes an extra 2d8 Radiant damage from the
+  attack. The damage increases by 1d8 if the target is a Fiend or an
+  Undead." And: "The damage increases by 1d8 for each spell slot level
+  above 1."
+- Searing Smite: "As you hit the target, it takes an extra 1d6 Fire
+  damage from the attack."
+- Shining Smite: "The target hit by the strike takes an extra 2d6
+  Radiant damage from the attack."
+- Weapons: "A weapon is classified as either Melee or Ranged."
+- Critical Hits: "If the attack involves other damage dice, such as
+  from the Rogue’s Sneak Attack feature, you also roll those dice
+  twice."
+- Bonus Actions: "Various class features, spells, and other abilities
+  let you take an additional action on your turn called a Bonus
+  Action."
+
+These four are every spell in the book with such a casting time; a
+test holds the list against all of them.
+
+**Such a spell waits for a hit** (pick 917; `ON_HIT`, `hitFor` in
+`src/shared/rulebook-on-hit.ts`, `castSpell`). The hit is the newest
+thing its caster did, when that was an attack that hit. With none it
+is refused before anything is spent: "Divine Smite is cast as a blow
+lands, and Sam Calloway has hit nobody just now. They attack first,
+and cast it straight after an attack of theirs hits." A miss since,
+or anything else of theirs since (another spell, a feature, a walk),
+and the moment is gone: "It waits for the next attack of theirs that
+hits." What others did meanwhile takes nothing from it, so whoever was
+hit can answer with a Reaction first. In a fight the moment ends with
+the turn; outside one, when the narrator has told of the hit. Where
+the moment ends is this app's reading of "immediately".
+
+**What the hit has to be made with** (pick 918; `madeWith`,
+`wrongHit`, `RANGED_WEAPONS`). A smite goes with a Melee weapon by the
+Weapons table, thrown or not (a Javelin that is thrown is a Melee
+weapon still), and with an Unarmed Strike, and with no Ranged weapon:
+"Divine Smite goes with a hit made with a Melee weapon or an Unarmed
+Strike, and Sam Calloway hit with Longbow, a Ranged weapon." Ensnaring
+Strike goes with any weapon and no Unarmed Strike. A weapon is known
+by its name, so a "Longsword +1" is a Longsword; an attack the book
+has no weapon for is taken by how it was made, hand to hand or from a
+distance.
+
+**It is for the one who was hit** (pick 919). Nobody is named for it,
+and the forms offer nobody. Somebody else named through the app's
+address is refused: "Divine Smite goes at the one who was hit: Walter
+Brask. Nobody else can be named for it."
+
+**The app rolls what it adds** (pick 920; `onHitDamage`). 2d8 Radiant
+for Divine Smite, 1d6 Fire for Searing Smite, 2d6 Radiant for Shining
+Smite, and a die more for each spell slot level above the spell's
+own. It is dealt in the casting's own line, through whatever
+Resistance they have, and the line says what it went with: "It goes
+with Sam Calloway's hit with their Longsword." Nothing is dealt by
+hand any more. Ensnaring Strike adds no damage as it hits: its saving
+throw is rolled as before (R106).
+
+**A Critical Hit rolls those dice twice** (pick 921; `strike` on a
+`CastResult`). The hit's own line says whether it was one. The
+casting's line: "a Critical Hit: its dice are rolled twice."
+
+**Divine Smite has a die more for a Fiend or an Undead, by their
+sheet** (pick 922; `kindOf`, R128). "Divine Smite: 1d8 more, since
+Walter Brask is an Undead by their sheet." A sheet that says no kind
+gets no die on a guess, and the line's dice say where that is mended:
+"Kind of creature" on their sheet.
+
+**A blow that dropped them leaves nothing to cast** (pick 923).
+Whoever was hit is at 0 Hit Points or dead: the spell is refused and
+nothing is spent. Its damage would be the same blow's, and the app
+has no second blow to deal to somebody who is down.
+
+**Both forms go by it** (pick 924; `src/web/rulebook/FightScreen.tsx`,
+`src/web/rulebook/Cast.tsx`). On the fight's screen the spell's button
+reads "After a hit" until there is one and cannot be pressed, and its
+title says why; then it is cast with nobody pressed. The Cast form has nobody to
+tick: "The one who was hit: nobody is ticked for it." Both say what
+the app will roll.
+
+**Cast with nothing rolled, it is held to nothing** (pick 925). "Only
+cast it: roll nothing", as with every spell: for a blow the app did
+not roll. "It is already cast" asks for no hit either.
+
+**The narrator** is taught nothing new in its rules. The casting's
+line names the weapon of the hit, as the hit's own line does.
+
+**Not done.** Searing Smite's burning: its 1d6 as each of their turns
+begins and the saving throw that ends it are still "It is already
+cast" and a number under "Hit Points"; that is the next piece. The
+extra damage is a line of its own after the hit's, so somebody who
+holds a spell makes a saving throw for each, where the book has one
+blow. Smite of Protection (Paladin level 15) is still a note. An
+Opportunity Attack's hit takes no smite, by the turn's own rule
+(R53): a Bonus Action is for their own turn.
+
+Tests: `tests/unit/rulebook-on-hit.test.ts` (22),
+`tests/e2e/13-rulebook-on-hit.spec.ts`.
+
 ## R129. The rules that ask what kind of creature somebody is go by the sheet
 
 Since R128 a sheet says what kind of creature somebody is, and the
@@ -9793,9 +9909,9 @@ every Plant.
 **The narrator** is taught nothing new in its rules. Divine Sense's
 line names a kind of creature, as Turn Undead's always has.
 
-**Not done.** Divine Smite's extra die against a Fiend or an Undead:
-the app does not roll Divine Smite's damage at all yet (pick 88), and
-that is the next piece. Protection from Evil and Good, Magic Circle,
+**Not done.** Divine Smite's extra die against a Fiend or an Undead
+came with R134, when the app began to roll its damage. Protection from
+Evil and Good, Magic Circle,
 Hallow, Dispel Evil and Good and Antilife Shell keep nobody out by
 their kind. Banishment does not ask whether its target is of another
 plane. Holy Nimbus's Advantage against a Fiend or an Undead is still
@@ -9897,8 +10013,8 @@ would go on with something else, as with any other.
 
 **Not done.** Turn Undead still asked which of them are Undead, and
 Shatter gave a Construct no Disadvantage, until R129. Divine Smite's
-extra die against a Fiend or an Undead and Protection from Evil and
-Good are still the player's to say. A sheet taken
+extra die against a Fiend or an Undead was the player's to say until
+R134, and Protection from Evil and Good still is. A sheet taken
 from a stat block before this says no kind until it is taken again or
 its page says one. A world's own species is taken as Humanoid like the
 book's. Calm Emotions is held to the kind of whoever is chosen, not
