@@ -62,7 +62,11 @@ describe("what the book says of each spell on the list", () => {
       "A Restrained creature can take an action to make a Strength (Athletics) check against your spell save DC. On a success, it frees itself from the grasping plants and is no longer Restrained by them.",
     ],
     "Faerie Fire": ["Each creature in the Cube is also outlined if it fails a Dexterity saving throw.", "Attack rolls against an affected creature or object have Advantage if the attacker can see it."],
-    Grease: ["each creature standing in its area must succeed on a Dexterity saving throw or have the Prone condition."],
+    Grease: [
+      "Nonflammable grease covers the ground in a 10-foot square centered on a point within range and turns it into Difficult Terrain for the duration.",
+      "each creature standing in its area must succeed on a Dexterity saving throw or have the Prone condition.",
+      "A creature that enters the area or ends its turn there must also succeed on that save or fall Prone.",
+    ],
     "Guiding Bolt": ["On a hit, it takes 4d6 Radiant damage, and the next attack roll made against it before the end of your next turn has Advantage."],
     "Hideous Laughter": [
       "One creature of your choice that you can see within range makes a Wisdom saving throw. On a failed save, it has the Prone and Incapacitated conditions for the duration.",
@@ -147,7 +151,8 @@ describe("what the book says of each spell on the list", () => {
     };
     for (const [name, l] of Object.entries(SPELL_LEAVES)) {
       const duration = entryOf(name).duration;
-      for (const leave of [...l.leaves, ...l.leaves.flatMap((x) => x.then ?? []), ...l.leaves.flatMap((x) => x.enters?.leaves ?? [])]) {
+      // Where everyone it was cast around stands afterwards lasts as long as the spell does, too.
+      for (const leave of [...l.leaves, ...l.leaves.flatMap((x) => x.then ?? []), ...l.leaves.flatMap((x) => x.enters?.leaves ?? []), ...(l.stands ?? [])]) {
         if (leave.until === "minute") expect(duration, name).toMatch(/^(Concentration, up to )?1 minute$/);
         // Longer than a minute: it outlasts the fight, and says for how long. An area that stays is kept only in a
         // fight, where the turns are that begin in it: it lasts the fight, and says no minutes.
