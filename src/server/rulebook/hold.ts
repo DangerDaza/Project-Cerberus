@@ -94,6 +94,8 @@ export function holdCheck(
   taken: number,
   after: Pick<Standing, "state">,
   events = spellEvents(world, storyId),
+  /** What the blow itself puts on this saving throw before any line keeps it: a Staggering Blow's Disadvantage. */
+  worse: readonly string[] = [],
 ): Held | undefined {
   const spell = castingOf(events, person.id).holding;
   if (!spell) return undefined;
@@ -109,7 +111,8 @@ export function holdCheck(
   // classes/warlock/eldritch-invocation-options/eldritch-mind: "You have Advantage on Constitution saving throws that
   // you make to maintain Concentration."
   const mind = theirs !== null && classKeyOf(theirs.cls) === "warlock" && (theirs.picks?.invocations ?? []).includes("eldritch-mind");
-  const lean = steadied(rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), extended ? spell : "");
+  const leant = steadied(rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), extended ? spell : "");
+  const lean = worse.length > 0 ? { ...leant, worse: [...leant.worse, ...worse] } : leant;
   const plan = planCheck(
     sheetIn(world, storyId, person.id),
     countedConditions(world, storyId, person.id).map((c) => c.name),

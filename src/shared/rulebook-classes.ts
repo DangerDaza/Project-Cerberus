@@ -347,12 +347,22 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
   barbarian: {
     own: [
       n(7, "Feral Instinct", ["roll"], "Advantage on Initiative rolls, in every Initiative roll the app makes for them."),
-      n(7, "Instinctive Pounce", ["yours"], "As they enter a Rage they can move up to half their Speed. Say it in what you write."),
-      n(9, "Brutal Strike", ["roll", "yours"], "After a Reckless Attack, one attack made with Strength gives up its Advantage and deals 1d10 more on a hit: a tick on the attack, with Advantage left unticked. Its effect, a Forceful Blow or a Hamstring Blow, is yours to say."),
+      n(7, "Instinctive Pounce", ["turn"], "As they enter a Rage they can move up to half their Speed. In a fight the app adds it to how far they can move that turn."),
+      n(
+        9,
+        "Brutal Strike",
+        ["roll"],
+        "After a Reckless Attack, one attack made with Strength gives up its Advantage and deals 1d10 more on a hit: a tick on the attack, with Advantage left unticked. One effect can go with it, a tick of its own. A Forceful Blow pushes the target 15 feet back, away from everyone, and with one more tick they follow it without an Opportunity Attack. A Hamstring Blow takes 15 feet off the target's Speed until their next turn begins.",
+      ),
       n(11, "Relentless Rage", ["counted"], "Dropped to 0 Hit Points while raging: under Features the app rolls their Constitution saving throw against DC 10, and on a success sets their Hit Points to twice their Barbarian level, with the Rage still on. The DC is 5 higher each time, until a Short or a Long Rest."),
-      n(13, "Improved Brutal Strike", ["yours"], "A Staggering Blow and a Sundering Blow join the effects of a Brutal Strike. Which one happens is yours to say."),
+      n(
+        13,
+        "Improved Brutal Strike",
+        ["roll"],
+        "Two more effects to tick with a Brutal Strike. A Staggering Blow: the target's next saving throw is rolled with Disadvantage, and they make no Opportunity Attack until the Barbarian's next turn begins. A Sundering Blow: the next attack roll somebody else makes against the target before then gains +5. The app adds both where they belong.",
+      ),
       n(15, "Persistent Rage", ["counted"], "Once before a Long Rest, when Initiative is rolled: under Features every spent use of Rage comes back. A Rage now lasts ten minutes with nothing needed to keep it going: no turn takes their Bonus Action for it, and of the conditions only being Unconscious ends it. It still ends with the fight, a rest or a new scene."),
-      n(17, "Improved Brutal Strike", ["roll", "yours"], "The Brutal Strike tick rolls 2d10, and two different effects go with it. Which two is yours to say."),
+      n(17, "Improved Brutal Strike", ["roll"], "The Brutal Strike tick rolls 2d10, and two different effects can be ticked with it."),
       n(18, "Indomitable Might", ["roll"], "A Strength check or Strength saving throw that totals less than their Strength score counts as the score, in every roll the app makes for them."),
       epicBoon,
       n(20, "Primal Champion", ["sheet"], "Strength and Constitution are each 4 higher, to no more than 25. The steps add it."),
@@ -1477,10 +1487,10 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Rage",
     has: is("barbarian"),
     cost: { id: "rage", by: 1 },
-    says: (_s, L) => `A Bonus Action, with no Heavy armor on. Until it ends: half damage from Bludgeoning, Piercing and Slashing, ${signed(rageDamage(L)).replace(" ", "")} damage on a hit made with Strength, and Advantage on Strength checks and saving throws. No spells, and no Concentration.`,
+    says: (_s, L) => `A Bonus Action, with no Heavy armor on. Until it ends: half damage from Bludgeoning, Piercing and Slashing, ${signed(rageDamage(L)).replace(" ", "")} damage on a hit made with Strength, and Advantage on Strength checks and saving throws. No spells, and no Concentration.${L >= 7 ? " Instinctive Pounce: with it they can move up to half their Speed." : ""}`,
     // "You can enter it as a Bonus Action if you aren't wearing Heavy armor."
     blocked: (s, now) => (now.on.includes("rage") ? "They are raging already." : s.heavy ? `They wear ${s.heavy}, and a Rage is not entered in Heavy armor.` : ""),
-    run: ({ s, now }) => {
+    run: ({ s, now, L }) => {
       // classes/barbarian/barbarian-subclass-path-of-the-berserker/level-6-mindless-rage: "If you're Charmed or
       // Frightened when you enter your Rage, the condition ends on you."
       const ended = ragesMindless(s) ? (["charmed", "frightened"] as const).filter((key) => conditionsOf(now).includes(key)) : [];
@@ -1488,6 +1498,8 @@ const ACTIONS: readonly ActionDef[] = [
         on: "rage",
         line: `${now.who} enters a Rage${ended.length > 0 ? `, and ${ended.map((key) => RAGED_OFF[key]).join(" and ")}` : ""}.`,
         notes: [
+          // classes/barbarian/barbarian-class-features/level-7-instinctive-pounce: the move itself is added to their turn (rulebook-turn.ts).
+          ...(L >= 7 ? ["Instinctive Pounce: in a fight, half their Speed is added to how far they can move this turn."] : []),
           "In a fight it lasts to the end of their next turn. Each turn in which they attack an enemy or make one roll a saving throw keeps it up for another; a turn with neither takes their Bonus Action for it, and with that spent the Rage ends. It also ends when they are knocked out or cannot act, with the fight, a rest or a new scene, or when you end it.",
           ...(ragesMindless(s) ? ["Mindless Rage: while it lasts they cannot be Charmed or Frightened. Neither card is given them, and neither counts."] : []),
         ],
