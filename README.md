@@ -1848,7 +1848,11 @@ app holds the turn to it: nothing else fits in it but a Reaction, and the
 app does what the word says, a line for Halt and Drop, Prone for Grovel,
 the run with the Dash action for Flee and the walk up to the caster for
 Approach. Whoever they move away from gets an Opportunity Attack: an enemy
-makes it at once, and you are offered yours before their turn passes. Ray
+makes it at once, and you are offered yours before their turn passes. The
+move goes through what is on its way: a flight takes them out of the webs
+or the spikes they stand in, hurt for every 5 feet of spikes, and an
+approach brings them into the spirits about whoever commanded them, with
+the saving throw that asks. Ray
 of Enfeeblement is kept whole as well. Whoever fails its saving throw rolls
 every attack, check and saving throw made with Strength with Disadvantage
 and takes a d8 off every damage roll, a weapon's, a spell's or a breath's,

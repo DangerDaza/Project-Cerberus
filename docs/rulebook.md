@@ -9704,7 +9704,7 @@ the damage for the feet somebody walks in them there is not dealt, and
 is the next piece. "The transformation of the ground is camouflaged to look
 natural.": everybody is taken to know the spikes for what they are, and
 nobody takes a Search action for them. Travel that is not somebody's
-own way out or way in: a commanded flight, a push, a shove. A move told
+own way out or way in: a push, a shove (a commanded flight is R123). A move told
 to the narrator through the spikes, which is refused as in every area
 until they are out. The companion somebody leads is not held back as
 the app's own fighter is. Outside a fight nothing is kept of it.
@@ -9712,6 +9712,129 @@ the app's own fighter is. Outside a fight nothing is kept of it.
 Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
+
+## R123. A move a Command has somebody make goes through the areas on its way
+
+Somebody told to flee ran 60 feet and stood in the webs, the grease or
+the spikes all the same, with nothing taken on the way; somebody told
+to approach walked up to a caster with spirits about them and the
+spirits asked nothing. The owner: "we start with the rules as rigid as
+possible then make them lose not the other way around". Picks 863 to
+871. Full worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Command: "Flee. The target spends its turn moving away from you by
+  the fastest available means." "Approach. The target moves toward you
+  by the shortest and most direct route, ending its turn if it moves
+  within 5 feet of you." Nothing in the spell spares whoever is hurt by
+  doing as they are told.
+- Difficult Terrain: "If a space is Difficult Terrain, every foot of
+  movement in that space costs 1 extra foot."
+- Spike Growth: "When a creature moves into or within the area, it
+  takes 2d4 Piercing damage for every 5 feet it travels."
+- Spirit Guardians: "whenever a creature enters the Emanation or ends
+  its turn there, the creature must make a Wisdom saving throw." "A
+  creature makes this save only once per turn."
+- Web: "The first time a creature enters the webs on a turn or starts
+  its turn there, it must succeed on a Dexterity saving throw or have
+  the Restrained condition while in the webs or until it breaks free."
+- Opportunity Attacks: "The attack occurs right before the creature
+  leaves your reach."
+
+**A flight leaves what they stand in** (pick 863; `wayOf` and
+`walkWay` in `src/server/rulebook/area.ts`, `follow` in
+`src/server/rulebook/command.ts`). The feet of the flight, their Speed
+and as much again with the Dash action, are walked through every area
+they stand in. The flight's own line is the one it was, and a line
+follows for each area: "That takes Walter Brask out of the webs: 20
+feet of the way, since every foot there costs 1 extra." What the area
+had left on them goes with it, as when they walk out by themselves
+(R107), and the end of that turn asks its saving throw of them no
+more.
+
+**Each area costs its own way, the nearest edge first** (pick 864), as
+it does at its own button. With feet for the first and not for the
+second they are out of the one and stay in the other: "Walter Brask
+does not get out of the spikes: that takes 40 feet of movement (every
+foot there costs 1 extra), and the way has 10 left." The move ends
+there.
+
+**The spikes hurt for the feet travelled** (pick 865): four times on
+the 40 feet out, each a line of its own (R119), and for the feet of
+somebody who does not get out as well: 30 feet of movement are 15 feet
+travelled, and the damage three times. Whoever it brings down lies in
+the spikes: "Walter Brask goes down in the spikes before they get
+out."
+
+**It is no choice** (pick 866). The app's own fighter stays off a way
+through the spikes that could bring them down (R119) when the way is
+theirs to choose. Told to flee or to approach, they take it.
+
+**An approach goes out of what they stand in and into what the caster
+stands in** (pick 867). An area both stand in lies between nobody.
+Out of the others as a flight goes; then into every area the caster
+stands in or has around them, as somebody goes in who walks up to
+strike (R109, R113): "Walter Brask goes into the spirits after Sam
+Calloway: 15 feet of movement." They stand in it from then on, with
+half their Speed in the spirits and the spikes' damage on the way in.
+Approach takes no Dash: the feet are their Speed. Its own line says
+only that they set out, "they move toward Sam Calloway by the shortest
+way.", and the last line how it ended: "Walter Brask is within 5 feet
+of Sam Calloway, and the turn ends.", or "Walter Brask does not reach
+Sam Calloway this turn, and the turn ends." With too few feet for a
+way in they stop at its edge, and the line says what it would have
+taken. With no area on the way both moves are the one line they were
+(R104).
+
+**The area asks of them what it asks of whoever enters** (pick 868):
+the spirits' Wisdom saving throw for 3d8 or half, the webs' Dexterity
+saving throw or Restrained, the sleet's or Prone. Once in a turn: the
+end of that turn in the spirits asks nothing more. A Stinking Cloud
+asks nothing of whoever comes into it (R114), and somebody in a
+10-foot square of grease is reached from its edge (R109).
+
+**The blow at their back** (pick 869). Somebody of the player's side
+who is made to run is struck first by the enemies they leave, at once,
+and walks the way after it if they are still on their feet: brought
+down by the blow, they lie where they stood and no spike touches them.
+When it is an enemy who runs, the app walks the way at once, and the
+blow somebody of the player's side may strike as they go is offered
+after it, to whoever is still up to be struck. A pick: the Hit Points
+come out the same either way round, and the turn does not have to wait
+twice.
+
+**Taken back together** (pick 870). The move's line, the blows at
+their back and every line of the way are one doing: "Take it back"
+takes them all, and never the last stretch of the spikes alone.
+
+**The form** (pick 871) says it before the spell is cast: "The move
+goes through what is on its way: out of a spell's area they stand in,
+and into one whoever commanded them stands in, with the saving throw
+and the damage that asks."
+
+**For other threads.** Nothing of `gives` or `lifts` changed shape,
+and no line has a new field: a way's lines carry `out` or `into` as
+every way out or in does, and the move's own line carries the first
+of them beside `obeys`. `wayOf(world, storyId, meId, toId?)` says what
+lies on the way of a move the app makes, and `walkWay` walks it with
+the feet the move has: for a spell that throws or drags somebody they
+are the place to begin. Neither knows a map: on one a commanded move
+is walked over its squares, and meets only the areas on the square it
+ends on (R132).
+
+**Not done.** With both of them in the same area the app does not
+know the feet between them, and the spikes do nothing for the walk
+across. With too few feet for a way in they stop at its edge, where by
+the book they would go in as far as their feet take them. The flight's
+feet are counted from the Speed they have as the turn begins: halved
+in the spirits, it stays halved after they are out. Other moves that
+are not somebody's own way are not walked: a push, a shove, a throw,
+somebody dragged in a grapple, the flight of somebody Frightened by
+Turn Undead. They stand in the area still.
+
+Tests: `tests/unit/rulebook-commanded-way.test.ts` (25),
+`tests/e2e/13-rulebook-commanded-way.spec.ts`.
 
 ## R122. A spell's Resistance: Protection from Poison, Protection from Energy, Stoneskin
 
