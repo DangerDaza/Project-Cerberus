@@ -9704,9 +9704,10 @@ on their squares, a Sphere with a radius of 20 feet in `SPELL_AREAS`, and
 whoever stands in them has the same `within` on them. Nothing of `gives`
 or `lifts` changed shape.
 
-**Not done.** On a map the spikes are Difficult Terrain and no more yet:
-the damage for the feet somebody walks in them there is not dealt, and
-is the next piece. "The transformation of the ground is camouflaged to look
+On a map every square of them somebody walks onto
+deals the damage as the step is taken (R136).
+
+**Not done.** "The transformation of the ground is camouflaged to look
 natural.": everybody is taken to know the spikes for what they are, and
 nobody takes a Search action for them. Travel that is not somebody's
 own way out or way in: a push, a shove (a commanded flight is R123). A move told
@@ -9717,6 +9718,86 @@ the app's own fighter is. Outside a fight nothing is kept of it.
 Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
+
+## R136. On a map Spike Growth hurts for every square of it somebody walks onto
+
+Since R119 the spikes hurt for every 5 feet somebody travels in them,
+and since R132 they lie on a map's squares. On a map they were
+Difficult Terrain and no more: somebody could walk the whole of them
+and take nothing. The owner: "we start with the rules as rigid as
+possible then make them lose not the other way around". Picks 932 to
+937. Full worlds only; no new kind of line.
+
+**The book.**
+
+- Spike Growth: "When a creature moves into or within the area, it
+  takes 2d4 Piercing damage for every 5 feet it travels."
+- "The area becomes Difficult Terrain for the duration."
+- "Each square represents 5 feet."
+
+**A step onto a square of the spikes is 5 feet travelled in them**
+(pick 932; `hurtsOf` and `hurts` on a `Way`,
+`src/shared/rulebook-board.ts`). From outside them or from another
+square of them, straight or on the slant. A step out of them onto open
+ground is none: the way in was counted as it was made.
+
+**The damage is dealt as the step is taken** (pick 933; `walkWay` in
+`src/server/rulebook/board.ts`, `squareHurt` in
+`src/server/rulebook/area.ts`). A walk through the spikes is told a
+stretch at a time: the walk to the square, then "Spike Growth: 2d4
+Piercing damage for 5 feet travelled in the spikes (1 of 2), 2 + 2 =
+4." A saving throw the same square asks on the way in comes first.
+Each square is damage of its own, so a spell they hold is tried at
+each, and whoever it brings down lies on that square with the feet
+spent as far as they got. Where it ends the walker's own Spike Growth
+the rest of the way is over the ground as it is then, and costs what
+that costs.
+
+**A way goes round the spikes where the feet allow it** (pick 934;
+`waysOf`). A square outside them is reached without a step in them
+where it can be, and the app's fighters who only come nearer take no
+square of them.
+
+**The screen says what a way costs before it is walked** (pick 935;
+`hurtsSays`, `src/web/rulebook/FightScreen.tsx`). Under the map: "Sam
+Calloway walks 30 feet, and has 0 left. On that way they take 2d4
+Piercing damage twice in the spikes." A blow that needs such a way
+says the same with it.
+
+**The app's own fighter takes no way that could bring them down**
+(pick 936; `fellsOn`). The dice at their most are held against their
+Hit Points and Temporary Hit Points, for a way to somebody (`spotFor`)
+and for the way out of the spikes (`stepsOut`). They shoot from where
+they stand if they can. One the way cannot bring down walks it and
+takes what it deals. Whoever is reached only through the spikes counts
+as guarded when the app picks whom to go for, as with webs (`guarded`
+in `src/server/rulebook/fight.ts`). The player's side is not held
+back, as in R119.
+
+**Take it back takes the whole walk** (pick 937; `linesToTakeBack`).
+The stretches of one walk and what each square dealt are one doing,
+however many lines they are.
+
+**A move told to the narrator** on a map is walked by the same
+`walkWay`, so it deals the same. **The narrator** is taught nothing
+new.
+
+**For other threads.** `hurts` on an `AreaMet` (what travelling a
+square of it deals) and on a `Way` (which steps come onto such a
+square, always there, empty for most); `hurtsOf`, `hurtsSays`,
+`worstOn`; `hurt` on a `StrikePlan`. A spell whose `Leaves` say
+`walks` needs nothing else for a map.
+
+**Not done.** Somebody made to walk by *Command* (R123) goes over the
+squares in one line and takes nothing for the spikes on the way. A
+push, a shove or a drag through them. Whoever is dragged along by the
+one who grapples them. The Cast form's words on getting out still give
+the feet and the count as without a map. The camouflage is as in R119.
+Outside a fight nothing is kept of it.
+
+Tests: `tests/unit/rulebook-spikes-map.test.ts` (13),
+`tests/unit/rulebook-zones.test.ts` (its Difficult Terrain test),
+`tests/e2e/47-battle-map-spikes.spec.ts`.
 
 ## R135. Searing Smite keeps burning
 
@@ -10971,6 +11052,9 @@ of the book's spells are (`SPELL_AREAS`, `src/shared/rulebook-zone.ts`).
 - **Fog Cloud and Darkness hide whoever stands in their squares** (R116):
   nobody sees them there and they see nobody, and somebody who cannot see
   a walker through the fog does not strike as they leave their reach.
+- **Spike Growth hurts for every square of it somebody walks onto** (R136),
+  dealt as each step is taken, and the screen says what a way through it
+  costs before it is walked.
 - Without a map everything is as before: people are pressed, and the *Leave*
   buttons are there.
 
