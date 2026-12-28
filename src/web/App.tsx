@@ -8,6 +8,7 @@ import type { AppState } from "../shared/types.ts";
 import { api, isAway, messageOf, setAway, SIGN_IN_EVENT } from "./api.ts";
 import { Play } from "./play/Play.tsx";
 import { RulebookPage } from "./rulebook/RulebookPage.tsx";
+import { Intro } from "./screens/Intro.tsx";
 import { Login } from "./screens/Login.tsx";
 import { PhoneLink } from "./screens/PhoneLink.tsx";
 import { notePlace } from "./guide/from.ts";
@@ -39,6 +40,8 @@ export const WELCOME_STEPS = ["ai", "look", "world"] as const;
 export type WelcomeStep = (typeof WELCOME_STEPS)[number];
 
 export type Route =
+  /** The front page: what the app opens on, before any address is asked for. */
+  | { screen: "intro" }
   | { screen: "worlds" }
   | { screen: "settings" }
   /** The phone link: the switch and the code to scan. Only at the PC; anywhere else it is the Worlds page. */
@@ -55,7 +58,10 @@ export type Route =
   | { screen: "play"; worldId: string; storyId: number; section: StorySection | null; index: boolean };
 
 function parseRoute(hash: string): Route {
+  // Nothing asked for is the front page. "#/" is the list of worlds, as it always was.
+  if (hash === "" || hash === "#") return { screen: "intro" };
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === "front") return { screen: "intro" };
   if (parts[0] === "settings") return { screen: "settings" };
   if (parts[0] === "phone") return { screen: "phone" };
   if (parts[0] === "rulebook") return { screen: "rulebook", at: parts.slice(1).join("/") };
@@ -78,6 +84,8 @@ function parseRoute(hash: string): Route {
 const world = (worldId: string): string => `#/world/${encodeURIComponent(worldId)}`;
 
 export const href = {
+  /** The front page. */
+  intro: (): string => "#/front",
   worlds: (): string => "#/",
   world: (worldId: string, section: WorldSection = "stories"): string => (section === "stories" ? world(worldId) : `${world(worldId)}/${section}`),
   /** The list of a world's pages, for a screen too narrow to show it beside one of them. */
@@ -327,7 +335,7 @@ export function Frame({
  * link is set up at the PC, so another device is not shown its word.
  * `phoneOn` puts "on" under that word, so an open door is never out of sight.
  */
-export function rootWords(at: "worlds" | "settings" | "rulebook" | "guide" | "phone", phoneOn = false): IndexWord[][] {
+export function rootWords(at: "worlds" | "settings" | "rulebook" | "guide" | "phone" | null, phoneOn = false): IndexWord[][] {
   return [
     [
       { to: href.worlds(), word: "Worlds", current: at === "worlds" },
@@ -335,6 +343,7 @@ export function rootWords(at: "worlds" | "settings" | "rulebook" | "guide" | "ph
       { to: href.guide(), word: "Guide", current: at === "guide" },
       ...(isAway() ? [] : [{ to: href.phone(), word: "Phone link", current: at === "phone", ...(phoneOn ? { note: "on" } : {}) }]),
       { to: href.settings(), word: "Settings", current: at === "settings" },
+      { to: href.intro(), word: "Front page" },
     ],
   ];
 }
@@ -345,7 +354,7 @@ export function rootWords(at: "worlds" | "settings" | "rulebook" | "guide" | "ph
  * covered it. Where the address does not change, there is no red to wait for.
  */
 export function leaveThen(to: string, then: () => void): void {
-  const here = window.location.hash || "#/";
+  const here = window.location.hash;
   if (here === to) {
     then();
     return;
@@ -433,8 +442,8 @@ export function App() {
     );
   }
 
-  // The first launch stands where the list of worlds would be, on a PC that has never had one.
-  const welcome = value.app.firstLaunch && (route.screen === "worlds" || route.screen === "welcome");
+  // The first launch stands where the front page and the list of worlds would be, on a PC that has never had one.
+  const welcome = value.app.firstLaunch && (route.screen === "intro" || route.screen === "worlds" || route.screen === "welcome");
   const phoneOn = value.app.phoneLink;
   // The phone link is set up at the PC. On another device its address shows the worlds.
   const phoneElsewhere = route.screen === "phone" && value.app.door === "outside";
@@ -447,6 +456,7 @@ export function App() {
         </button>
       )}
       {welcome && <Welcome step={route.screen === "welcome" ? route.step : "ai"} />}
+      {!welcome && route.screen === "intro" && <Intro />}
       {((!welcome && (route.screen === "worlds" || route.screen === "welcome")) || phoneElsewhere) && (
         <Frame name="Cerberus" words={rootWords("worlds", phoneOn)}>
           <Worlds />
