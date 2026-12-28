@@ -173,6 +173,15 @@ describe("an area that stays", () => {
     expect(walkOf(t.world, storyId, sam)!.feet).toBe(5);
     expect(inside("Fog Cloud")).toEqual([]);
   });
+  it("is as large as its spell slot makes it", async () => {
+    await ready({ sam: { x: 9, y: 11 }, walter: { x: 1, y: 1 }, sally: { x: 1, y: 15 } });
+    const wide = (): number => new Set(mapView(t.world, storyId)!.zones[0]!.squares.map((s) => s.split(",")[0])).size;
+    cast("Fog Cloud", { area: { x: 9, y: 5 }, slot: 1 });
+    expect(wide()).toBe(8);
+    takeBack();
+    cast("Fog Cloud", { area: { x: 9, y: 5 }, slot: 2 });
+    expect(wide()).toBe(16);
+  });
   it("lies about the same people when the fight goes to another map, and asks nobody anything for it", async () => {
     await ready({ sam: { x: 9, y: 13 }, walter: { x: 9, y: 4 }, sally: { x: 1, y: 14 } });
     bookDice.d20 = () => 19;

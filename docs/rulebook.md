@@ -9148,7 +9148,8 @@ of the book's spells are (`SPELL_AREAS`, `src/shared/rulebook-zone.ts`).
 
 - **The squares decide who is caught**, friend or enemy, by the book's
   measures for a Sphere, a Cylinder, a Cone, a Cube, a Line and a square on
-  the ground. A wall between the point and somebody covers them.
+  the ground. A wall between the point and somebody covers them. Fog Cloud
+  and Confusion grow with the spell slot, as the book says.
 - **An area that stays is on the ground**, in its squares, with its name.
   Whoever walks, is shoved or is put into one is in it from then on, makes
   its saving throw where the spell asks for one on the way in, and whoever

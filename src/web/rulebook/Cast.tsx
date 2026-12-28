@@ -379,7 +379,7 @@ export function CastForm({
           </div>
           {book.map && !again && !plain && spellArea(spell.name) && (
             <p className="fine" data-cast-area>
-              On the map {spell.name} is {areaWords(spellArea(spell.name)!)}. From here the app puts it where it catches whoever is ticked, and everyone else who stands in it is caught too. To choose the place yourself, press Cast on the fight's own screen.
+              On the map {spell.name} is {areaWords(spellArea(spell.name, slotLevel)!)}. From here the app puts it where it catches whoever is ticked, and everyone else who stands in it is caught too. To choose the place yourself, press Cast on the fight's own screen.
             </p>
           )}
           {shots && sharedOut && shotTotal > 1 && (

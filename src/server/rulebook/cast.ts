@@ -727,7 +727,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   let targetIds = [...new Set(namedIds)].filter((t) => !staying.some((g) => g.personId === t));
   // On a map the squares of its area say who is in it (docs/rulebook.md R132).
   const distantFar = bent("distant-spell") ? (distantRange(entry.range) ?? entry.range) : entry.range;
-  const laid = r.plain !== true && (how !== "again" || steering || spellArea(entry.name)?.shape === "line") ? putArea(world, storyId, caster, entry, { asked: r.area, named: [...new Set(namedIds)], range: distantFar, heals: !!effect?.heal, steers: steering }) : null;
+  const laid = r.plain !== true && (how !== "again" || steering || spellArea(entry.name)?.shape === "line") ? putArea(world, storyId, caster, entry, { asked: r.area, named: [...new Set(namedIds)], range: distantFar, heals: !!effect?.heal, steers: steering, slot }) : null;
   if (laid) {
     const stood = stoodIn.map((g) => g.personId);
     staying.splice(0, staying.length, ...stoodIn.filter((g) => laid.there.includes(g.personId)));
@@ -1643,8 +1643,8 @@ const NOT_ONESELF: ReadonlySet<string> = new Set(["Entangle"]);
  * Puts a spell's area on the map: where the caster pointed, or where it catches everyone named, then as many of whom
  * it is meant for and as few of the others as can be. Null for a spell with none, and in a fight on no map.
  */
-function putArea(world: WorldDb, storyId: number, caster: { id: number; name: string }, entry: SpellEntry, how: { asked: unknown; named: number[]; range: string; heals: boolean; steers: boolean }): Laid | null {
-  const area = spellArea(entry.name);
+function putArea(world: WorldDb, storyId: number, caster: { id: number; name: string }, entry: SpellEntry, how: { asked: unknown; named: number[]; range: string; heals: boolean; steers: boolean; slot: number }): Laid | null {
+  const area = spellArea(entry.name, how.slot);
   const board = area ? boardNow(world, storyId) : null;
   const me = board && standOf(board, caster.id);
   if (!area || !board || !me) return null;

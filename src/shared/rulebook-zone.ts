@@ -16,6 +16,8 @@ import { SQUARE_FEET, areaSquares, clearLine, keyOf, sameSquare, squaresOf, wide
 export interface SpellArea {
   shape: AreaShape;
   feet: number;
+  /** How many feet more it has for each spell slot level above the spell's own: "The fog's radius increases by 20 feet for each spell slot level above 1." */
+  grows?: { by: number; above: number };
   /** A Line's width. */
   wide?: number;
   /** It goes out from its caster. */
@@ -45,14 +47,14 @@ export const SPELL_AREAS: Readonly<Record<string, SpellArea>> = {
   Cloudkill: ball(20, { stays: "plain" }),
   "Color Spray": cone(15),
   "Cone of Cold": cone(60),
-  Confusion: ball(10),
+  Confusion: ball(10, { grows: { by: 5, above: 4 } }),
   Darkness: ball(15, { stays: "plain" }),
   Entangle: patch(20),
   "Faerie Fire": patch(20),
   Fear: cone(30),
   Fireball: ball(20),
   "Flame Strike": pillar(10),
-  "Fog Cloud": ball(20, { stays: "plain" }),
+  "Fog Cloud": ball(20, { stays: "plain", grows: { by: 20, above: 1 } }),
   "Freezing Sphere": ball(60),
   Grease: patch(10),
   "Hypnotic Pattern": patch(30),
@@ -80,7 +82,12 @@ export const SPELL_AREAS: Readonly<Record<string, SpellArea>> = {
   "Zone of Truth": ball(15, { stays: "plain" }),
 };
 
-export const spellArea = (name: string): SpellArea | undefined => SPELL_AREAS[name];
+/** The area of a spell, as large as a spell slot of that level makes it. */
+export function spellArea(name: string, slot = 0): SpellArea | undefined {
+  const area = SPELL_AREAS[name];
+  const more = area?.grows ? area.grows.by * Math.max(0, slot - area.grows.above) : 0;
+  return area && more > 0 ? { ...area, feet: area.feet + more } : area;
+}
 
 /** What it is, for the screen: "a 20-foot-radius Sphere". */
 export const areaWords = (a: SpellArea): string =>

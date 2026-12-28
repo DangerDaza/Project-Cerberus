@@ -156,7 +156,9 @@ export function laidAgain(world: WorldDb, storyId: number, board: Board): Pick<D
   const gives: Given[] = [];
   const lifts: Lift[] = [];
   for (const g of lasting) {
-    const area = spellArea(g.source);
+    const known = spellArea(g.source);
+    // As large as it was cast.
+    const area = known && { ...known, feet: lasting.find((x) => x.what === "lays" && x.by === g.by && x.source === g.source)?.at?.feet ?? known.feet };
     if (g.what !== "within" || g.around || !area || gives.some((x) => x.by === g.by && x.source === g.source)) continue;
     const there = lasting.filter((x) => x.what === "within" && x.by === g.by && x.source === g.source).flatMap((x) => standOf(board, x.personId) ?? []);
     const me = standOf(board, g.by) ?? there[0];
