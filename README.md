@@ -708,6 +708,25 @@ nobody present knew was kept 3 times of 3. It took about five minutes and
 $0.82 for the story, the marking not counted. One run of one short story is a
 first sign, not a proof: it says nothing yet of a book of hundreds of entries.
 
+### Books for one story
+
+The form for a new story lists the world's books. A ticked one is on whenever
+that story is played, from its first reply, and "Bring in a lorebook" there
+takes a file and ticks it. "Lorebooks", beside a story in the list, changes
+this later.
+
+## Story intros
+
+Under a world's stories, "Bring in intros" takes a SillyTavern character card
+(its first message and every other one) or a plain text file, and "Write an
+intro" makes one by hand. A new story can open with one word for word, with no
+narrator asked, or have the narrator write its own beginning from it. The other
+intros off the same card come along as versions of the opening.
+
+The list is kept in the world's own settings (`src/server/intros.ts`), so it
+needs no table and goes with its backups. The files are read in the browser by
+`src/shared/stintro.ts`.
+
 ## A SillyTavern chat, carried on here
 
 A chat begun in SillyTavern can be carried on in Cerberus. On a world's page,

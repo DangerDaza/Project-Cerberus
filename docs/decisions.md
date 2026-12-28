@@ -7031,6 +7031,31 @@ shapes written as SVG, and the grain is noise made by a small script. No image
 model made any of it. The button and the words at the foot are set in League
 Gothic (SIL Open Font Licence 1.1), which travels with the app.
 
+## Story intros, and books for a story
+
+**In1. Intros and books are set as a story is begun.** 2026-12-28. The owner:
+"We're going to need a way to import story intros and lore books and set lore
+books to stories. So they're enabled when you open the story." A world keeps a
+list of intros; the new story form picks one and ticks the story's books. A
+book could be set to a story before, but only on the Lorebooks page, after the
+story had begun and had its first reply without it.
+
+**In2. An intro opens the story word for word.** 2026-12-28 (a pick). That is
+what a first message does in SillyTavern. Having the narrator write from it is
+the other choice beside it. The intros it came with are versions of the
+opening. The narrator reads the words once, as the first reply: `<opening>`
+only says that they are there.
+
+**In3. A ticked book is really on.** 2026-12-28 (a pick). Ticking a book that
+was switched off switches it on, and the line beside it says where else that
+counts. One brought in from the form is set to that story alone, not to the
+whole world as on the Lorebooks page.
+
+**In4. An intro sets the clock too.** 2026-12-28 (a pick). Since nobody is asked
+for a time (Ck1), an hour named in an intro's first paragraph starts the story
+at that hour, as one in the opening box does. Further on, a long intro may be
+speaking of other days.
+
 ## The clock is the app's to keep
 
 **Ck1. Nobody is asked for a date.** 2026-12-28. The owner asked why a story

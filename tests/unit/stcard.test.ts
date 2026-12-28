@@ -203,7 +203,7 @@ describe("a card as SillyTavern 1.20 exports it", () => {
       ],
     });
     expect(person.privateNotes).toContain("also calls them: Mirrie");
-    expect(said.join("\n")).toContain("1 first message for group chats only. It was not");
+    expect(said.join("\n")).toContain("1 first message for group chats only. It can be brought in");
     expect(said.join("\n")).toContain("1 more picture or sound");
   });
 

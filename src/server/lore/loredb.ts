@@ -341,6 +341,30 @@ export class LoreDb {
     return this.requireBook(id);
   }
 
+  /**
+   * Exactly these books are on for this story. Where else a book is in use
+   * stays as it is. A book that was switched off is switched on when it is
+   * picked, and one that is set to the story but switched off keeps its place
+   * there when it is not picked, since nothing of it is told either way.
+   */
+  setForStory(storyId: number, bookIds: readonly number[]): void {
+    if (!this.world.getStory(storyId)) throw new UserError("That story doesn't exist in this world.", 404);
+    const wanted = new Set(bookIds);
+    const link: LoreLink = { kind: "story", id: storyId };
+    this.db.transaction(() => {
+      for (const book of this.listBooks()) {
+        const has = book.links.some((l) => sameLink(l, link));
+        const on = has && book.enabled;
+        if (wanted.has(book.id) === on) continue;
+        if (on) this.setLinks(book.id, book.links.filter((l) => !sameLink(l, link)));
+        else {
+          if (!has) this.setLinks(book.id, [...book.links, link]);
+          if (!book.enabled) this.updateBook(book.id, { enabled: true });
+        }
+      }
+    });
+  }
+
   deleteBook(id: number): void {
     this.requireBook(id);
     this.db.transaction(() => {
@@ -542,15 +566,18 @@ export class LoreDb {
    * card's name if there is one, and for the whole world if not. Nothing
    * already here is touched.
    */
-  importBook(read: ReadBook, fileName: string, forPersonId?: number): { book: LoreBook; report: LoreReport } {
+  importBook(read: ReadBook, fileName: string, forPersonId?: number, forStory?: number | "new"): { book: LoreBook; report: LoreReport } {
     const people = this.byName();
     const named = read.cardName ? people.get(read.cardName.trim().toLowerCase()) : people.get(read.name.trim().toLowerCase());
     const owner = forPersonId !== undefined && this.world.getPerson(forPersonId) ? forPersonId : named;
     const ownerName = owner === undefined ? "" : (this.world.getPerson(owner)?.name ?? "");
+    const story = typeof forStory === "number" ? this.world.getStory(forStory) : undefined;
+    // Brought in for a story, it is that story's and nobody else's. One that has not begun yet takes it from the shelf as it begins.
+    const links: LoreLink[] = story ? [{ kind: "story", id: story.id }] : forStory !== undefined ? [] : [owner === undefined ? { kind: "world" } : { kind: "person", id: owner }];
     const notes = [...read.notes];
     const missing = new Map<string, number>();
     const id = this.db.transaction(() => {
-      const book = this.createBook({ name: read.name, about: read.about, links: [owner === undefined ? { kind: "world" } : { kind: "person", id: owner }] });
+      const book = this.createBook({ name: read.name, about: read.about, links });
       this.db.run("UPDATE lore_books SET origin = ?, original = ? WHERE id = ?", read.origin, JSON.stringify(read.original), book.id);
       read.entries.forEach((e, i) => {
         const fields = this.fromPortable(e.fields, people);
@@ -571,7 +598,11 @@ export class LoreDb {
       from: read.origin,
       fileName: fileName.slice(0, 200),
       entries: read.entries.length,
-      usedBy: ownerName
+      usedBy: story
+        ? `It came in for the story “${story.title}”, and is in use there.`
+        : forStory !== undefined
+        ? "It came in for a story that was about to begin."
+        : ownerName
         ? `It is in use while ${ownerName} is in the scene, because the ${read.cardName ? "card" : "book"} bears that name.`
         : "It is in use for the whole world.",
       notes,

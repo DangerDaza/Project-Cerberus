@@ -173,7 +173,7 @@ const fit = (text: string, max: number, said: string[], what: string): string =>
  * "data", and SillyTavern writes the oldest kind's beside them as well. What
  * "data" does not say at all is taken from there, as SillyTavern does.
  */
-function fieldsOf(parsed: Rec): Rec {
+export function fieldsOf(parsed: Rec): Rec {
   if (!isRec(parsed.data)) return parsed;
   const said = Object.entries(parsed.data).filter(([, v]) => v !== undefined && v !== null);
   return { ...parsed, ...Object.fromEntries(said) };
@@ -257,11 +257,11 @@ export function personFromCard(parsed: unknown): CardRead | null {
     .join("\n\n");
 
   if (!description && !personality) said.push("The card says nothing about who they are, so only the name came over.");
-  if (first || scenario) said.push("The card's first message and scenario are in your own notes at the bottom, which no AI reads. In Cerberus a story's opening is written when you begin the story.");
+  if (first || scenario) said.push("The card's first message and scenario are in your own notes at the bottom, which no AI reads. To open a story with the first message, bring the same card in under Story intros, on the Stories page.");
   if (slipped) said.push("The card has a character's note, which SillyTavern slips into the chat again and again. It is in your own notes too: if it says something about who they are, copy it up into the notes the narrator reads.");
   if (loose) said.push("The card's example talk doesn't mark which lines are theirs, so it is in your own notes and not among the lines in their voice.");
-  if (others > 0) said.push(`The card has ${others} more first message${others === 1 ? "" : "s"}. ${others === 1 ? "It was" : "They were"} not brought in.`);
-  if (forGroups > 0) said.push(`The card has ${count(forGroups, "first message")} for group chats only. ${forGroups === 1 ? "It was" : "They were"} not brought in.`);
+  if (others > 0) said.push(`The card has ${others} more first message${others === 1 ? "" : "s"}. ${others === 1 ? "It" : "They"} can be brought in under Story intros, on the Stories page.`);
+  if (forGroups > 0) said.push(`The card has ${count(forGroups, "first message")} for group chats only. ${forGroups === 1 ? "It" : "They"} can be brought in under Story intros too.`);
   if (book > 0) said.push(`The card carries a lorebook of ${book} ${book === 1 ? "entry" : "entries"}. It comes in with them as a lorebook of its own, in use for this person, and can be read, changed or deleted on the Lorebooks page.`);
   else if (tied) said.push(`The card is tied to a lorebook called "${tied.slice(0, 120)}", which is not inside this file. To have it here, export it from SillyTavern's own list of lorebooks and bring that file in on the Lorebooks page.`);
   if (str(d.system_prompt) || str(d.post_history_instructions)) said.push("The card has instructions of its own for the AI. They were not brought in: how the narrator writes is a preset's work here.");
