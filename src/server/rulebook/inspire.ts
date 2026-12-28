@@ -8,6 +8,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type MessageRow, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { attackWith } from "./attack.ts";
+import { cardsBack } from "./cards.ts";
 import { castSpell } from "./cast.ts";
 import { grab } from "./grapple.ts";
 import { bookDice } from "./light.ts";
@@ -87,6 +88,8 @@ export function throwAgain(world: WorldDb, storyId: number, raw: unknown, opts: 
   const { did, request, dice } = last.roll.tape;
   world.db.transaction(() => {
     if (last.passed) world.deleteMessage(last.passed.id);
+    // A card the line ended stands again before the line is made again, which ends it anew (cards.ts).
+    cardsBack(world, last.line);
     world.deleteMessage(last.line.id);
     const now = die.sides === 20 ? bookDice.d20() : bookDice.die(die.sides);
     const changed = dice.map((d, at) => (at === die.at ? { ...d, n: now } : d));

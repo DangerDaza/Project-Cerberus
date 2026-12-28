@@ -1314,8 +1314,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     makes it with no button pressed, as their turn passes.
 198. Lay On Hands is refused for someone who has no Poisoned for it to end,
     by card or by a line, so the pool is not spent for nothing. It ends the
-    card as well as what a line left; Undo brings the line back and not the
-    card. Restoring Touch takes its six conditions in the book's order, as
+    card as well as what a line left; Undo brings both back (R124).
+    Restoring Touch takes its six conditions in the book's order, as
     many as are asked for, and the pool pays only for those ended.
 199. Which creatures are Undead, how big a creature is (Trip) and whether a
     Rogue carries a Poisoner's Kit (Poison) are not on a sheet, and stay the
@@ -9712,6 +9712,93 @@ the app's own fighter is. Outside a fight nothing is kept of it.
 Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
+
+## R124. A card a spell or a feature ended comes back when its line is taken back
+
+A Lesser Restoration cast and then taken back gave its spell slot back
+and left the Poisoned card gone all the same: a cure for nothing, as
+often as it was pressed. The same with Lay On Hands and its pool, and
+with Restoring Touch. The app said so itself (pick 198: "Undo brings
+the line back and not the card"). The owner: "we start with the rules
+as rigid as possible then make them lose not the other way around".
+Picks 872 to 877. Full worlds only; no new table and no new kind of
+line.
+
+**The book.**
+
+- Lesser Restoration: "You touch a creature and end one condition on
+  it: Blinded, Deafened, Paralyzed, or Poisoned."
+- Spell slots: "When you cast a spell, you expend a slot of that
+  spell's level or higher". What a casting costs and what it does are
+  one thing: a casting that never happened ended nothing.
+- Lay On Hands: "You can also expend 5 Hit Points from the pool of
+  healing power to remove the Poisoned condition from the creature".
+- Restoring Touch: "You must expend 5 Hit Points from the healing pool
+  of Lay On Hands for each of these conditions you remove".
+
+**Why it went wrong.** What a line of the fight leaves on somebody is
+read back from the story's lines, so taking a line back has always
+brought it back. A card is not: it is kept with the world's cards,
+where it can be given by hand, read from a reply, and stand in more
+than one story. The spell ended the card there, and nothing in the
+story said which card it was.
+
+**The line names the cards it ended** (pick 872; `cards` on the line,
+`src/server/rulebook/cards.ts`). A casting or a feature that takes a
+card off somebody writes that card's number on its own line, beside
+what it lifted, and the card is ended as the line is written, as that
+line's doing (`writeRoll` in `src/server/rulebook/dice.ts`). The words
+are the ones they were: "The Poisoned card is taken off Sarah."
+Nothing else is kept for it.
+
+**Taken back, the card stands again** (pick 873; `revertEvent` in
+`src/server/play.ts`). Undo on the story's page and "Take it back" in
+a fight take the ending away with the line, so the card is as it was
+before: nothing says it was ever ended. The spell slot, the pool or
+the use comes back with it, as it always did.
+
+**Put back, it is ended again** (pick 874; `putOn`). "Put it back"
+ends the cards the line names once more, with the spell or the
+feature as the reason and the scene's clock as the time, as when the
+line was first written. It can go back and forth as often as Undo
+can.
+
+**A reply taken back takes the casting before it** (pick 875). A
+casting made before something was said to the narrator belongs to
+that exchange. Undo takes the exchange off whole, and the card stands
+again; a telling that is swapped for another one does the same for
+every line it leaves and every line it comes back to.
+
+**Only the line's own ending is touched** (pick 876). A card ended by
+hand, or by what the notes read in a reply, stays ended whatever is
+taken back. A card taken away for good after the casting stays away.
+A card ended by hand between Undo and "Put it back" keeps the hand's
+ending, and taking the line back once more leaves it.
+
+**A line made again** (pick 877; `src/server/rulebook/inspire.ts`,
+`mend.ts`). Heroic Inspiration and a mended roll delete a line and
+make it again. The cards it ended stand again first, and the new line
+ends them as its own, so that taking the new line back finds them.
+
+**For other threads.** A line of dice has one new field that may be
+left out: `cards`, the numbers of the cards it ended. Nothing of
+`gives` or `lifts` changed shape, and what a subclass's own feature
+lifts ends a card as before. Whoever writes a line that ends a card
+puts the card's number in `cards` and writes the line with
+`writeRoll`; whoever deletes such a line to make it again calls
+`cardsBack` first.
+
+**Not done.** A Long Rest still leaves a level of Exhaustion to the
+player (pick 29): with a line that names its cards it can be the
+app's own, and is next. Memorize Spell changes the sheet that is kept,
+and Undo leaves it as swapped (pick 315), which its card says before
+it is pressed. Experience stays on the sheet (pick 60). A sealed card
+is not found through the door a line is written by, so no spell ends
+one and none comes back. The fight's screen shows what a line left on
+somebody and not a card of the same name.
+
+Tests: `tests/unit/rulebook-cards-back.test.ts` (18),
+`tests/e2e/13-rulebook-cards-back.spec.ts`.
 
 ## R123. A move a Command has somebody make goes through the areas on its way
 

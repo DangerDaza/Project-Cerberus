@@ -247,6 +247,17 @@ export function endCondition(
   return true;
 }
 
+/**
+ * Takes back the ending one line of a story made, so that the card stands again as if that line had never ended it.
+ * Only an ending that names the line is touched: one made by hand, or read from a reply, stays. Returns whether there
+ * was one.
+ */
+export function unendCondition(ledger: Ledger, conditionId: number, messageId: number): boolean {
+  const mine = ledger.list<EndingBody>(CONDITION_END, { refId: conditionId }).filter((e) => e.body.origin === "player" && e.body.messageId === messageId);
+  for (const e of mine) ledger.remove(e.id);
+  return mine.length > 0;
+}
+
 /** Take a condition away as if it had never been given. */
 export function removeCondition(ledger: Ledger, conditionId: number): boolean {
   if (!ledger.get<ConditionBody>(conditionId, CONDITION)) return false;
