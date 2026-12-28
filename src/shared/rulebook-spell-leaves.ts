@@ -11,8 +11,8 @@
 // that is not here is still cast, rolled and told as before.
 
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
-import { areaKeeps, aroundKeeps, standsKeeps, standsOnly, steersKeeps } from "./rulebook-area.ts";
-import { givenWords, type GivenId } from "./rulebook-lasting.ts";
+import { areaKeeps, aroundKeeps, beginsKeeps, standsKeeps, standsOnly, steersKeeps } from "./rulebook-area.ts";
+import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 
 const ABILITY_WORDS: Readonly<Record<string, string>> = { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" };
@@ -151,6 +151,16 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
       { what: "speed", until: "fight", amount: "half" },
     ],
   },
+  // "Each creature that starts its turn in the Sphere must succeed on a Constitution saving throw or have the Poisoned
+  // condition until the end of the current turn. While Poisoned in this way, the creature can't take an action or a
+  // Bonus Action." Nobody makes it as the spell is cast or on the way in. Out: 20 feet from the middle of "a
+  // 20-foot-radius Sphere" to its edge, and the cloud is no Difficult Terrain (src/shared/rulebook-area.ts). "Up to 1
+  // minute": the cloud is gone ten rounds on, for everybody in it at once.
+  "Stinking Cloud": {
+    on: "target",
+    area: true,
+    leaves: [{ what: "within", until: "minute", out: 20, flat: true, enters: { ability: "con", begins: true, leaves: [{ what: "poisoned", until: "turn" }, { what: "no-action", until: "turn", with: "poisoned" }] } }],
+  },
   "Hypnotic Pattern": { on: "fail", leaves: [minute("charmed", { hurt: true }), minute("incapacitated", { hurt: true, with: "charmed" }), minute("speed", { amount: "all", hurt: true, with: "charmed" })] },
   Haste: { on: "target", leaves: [minute("ac", { amount: 2 }), minute("hasted", { after: LETHARGY })], most: 1 },
   Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true }), minute("slowed", { again: true })], most: 6 },
@@ -193,6 +203,11 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
   if (l.says) return l.says;
   const within = l.area ? l.leaves.find((leave) => leave.what === "within" && leave.enters) : undefined;
   if (within?.enters && within.around) return aroundKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, within.enters.hurts, l.leaves.some((leave) => leave.what === "speed" && leave.amount === "half"));
+  if (within?.enters?.begins) {
+    const fails = within.enters.leaves;
+    const conditions = fails.filter((x) => (GIVEN_CONDITIONS as readonly string[]).includes(x.what)).map((x) => `${x.what[0]!.toUpperCase()}${x.what.slice(1)}`);
+    return beginsKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, held, conditions, fails.some((x) => x.what === "no-action"));
+  }
   if (within?.enters) return areaKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, within.enters.leaves.some((x) => x.breaks), held);
   const who = l.on === "self" ? caster : "the target";
   const Who = `${who[0]!.toUpperCase()}${who.slice(1)}`;
