@@ -10963,6 +10963,9 @@ of the book's spells are (`SPELL_AREAS`, `src/shared/rulebook-zone.ts`).
   minute is over for everybody at once, whenever they came into it.
 - **Spirit Guardians goes with its caster**, and whoever it comes over is in
   it.
+- **Fog Cloud and Darkness hide whoever stands in their squares** (R116):
+  nobody sees them there and they see nobody, and somebody who cannot see
+  a walker through the fog does not strike as they leave their reach.
 - Without a map everything is as before: people are pressed, and the *Leave*
   buttons are there.
 
@@ -10989,11 +10992,11 @@ line in `SPELL_AREAS`, and nothing else for the map.
 
 **Not done.** Spells still aimed at people: Meteor Swarm, Delayed Blast
 Fireball, Call Lightning, Flaming Sphere, Gust of Wind, Earthquake, Reverse
-Gravity, Daylight, Plant Growth. Fog Cloud and Darkness are drawn and hide
-nobody. Somebody made to walk by *Command* meets only the areas on the square
-they end on. Two areas of one spell by one caster are kept as one.
+Gravity, Daylight, Plant Growth. Somebody made to walk by *Command* meets
+only the areas on the square they end on. Two areas of one spell by one
+caster are kept as one.
 
-Tests: `tests/unit/rulebook-zones.test.ts` (18), and the areas in
+Tests: `tests/unit/rulebook-zones.test.ts` (19), and the areas in
 `tests/unit/rulebook-map.test.ts` and `tests/e2e/47-battle-map.spec.ts`.
 
 ## R133. Grounds from the story's words, and a world's own
