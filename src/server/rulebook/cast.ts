@@ -146,7 +146,9 @@ export function againstOf(entry: SpellEntry): string[] {
 function keepsOf(entry: SpellEntry, caster: string): Pick<SpellView, "keeps" | "most" | "more" | "named"> {
   const kept = spellLeaves(entry.name);
   if (!kept) return {};
-  return { keeps: spellKeeps(entry.name, caster, entry.concentration), ...(kept.most ? { most: kept.most } : {}), ...(kept.more ? { more: true } : {}), ...(kept.named ? { named: true } : {}) };
+  // What lasts by the minute is kept outside a fight as well: the form says "In a fight" before these words.
+  const outside = kept.leaves.some((l) => l.minutes !== undefined) ? " It is kept outside a fight too, until a rest as long, the story's clock or the end of its scene is past its time." : "";
+  return { keeps: `${spellKeeps(entry.name, caster, entry.concentration)}${outside}`, ...(kept.most ? { most: kept.most } : {}), ...(kept.more ? { more: true } : {}), ...(kept.named ? { named: true } : {}) };
 }
 const shotsView = (entry: SpellEntry): Pick<SpellView, "shots"> => (spellShots(entry.name) ? { shots: spellShots(entry.name)! } : {});
 /** What the form is told of a spell the app keeps for as long as it is held (src/shared/rulebook-held.ts). */
@@ -408,8 +410,13 @@ function unfitView(meta: MetaView | null, entry: SpellEntry, casterLevel: number
 /** A saving throw's lean with Heightened Spell's Disadvantage on it, for its one target. */
 const harderFor = <T extends { worse: string[] }>(lean: T, spell: string): T => (spell ? { ...lean, worse: [...lean.worse, META_WORDS.harder(spell)] } : lean);
 
-/** What a spell leaves, lasting the fight where it lasted a minute. */
-const longer = (leaves: readonly Leaves[]): Leaves[] => leaves.map((l) => ({ ...l, ...(l.until === "minute" ? { until: "fight" as const } : {}), ...(l.then ? { then: longer(l.then) } : {}) }));
+/**
+ * What a spell leaves, with its time doubled (classes/sorcerer/metamagic-options/extended-spell: "double its duration
+ * to a maximum duration of 24 hours"): lasting the fight where it lasted a minute, and twice its minutes where it
+ * says them.
+ */
+const longer = (leaves: readonly Leaves[]): Leaves[] =>
+  leaves.map((l) => ({ ...l, ...(l.until === "minute" ? { until: "fight" as const } : {}), ...(l.minutes !== undefined ? { minutes: Math.min(l.minutes * 2, 24 * 60) } : {}), ...(l.then ? { then: longer(l.then) } : {}) }));
 function pointsView(purse: NonNullable<ReturnType<typeof purseNow>>, entry: SpellEntry): Pick<SpellView, "points"> {
   const by = ownPoints(purse.cls, entry.name);
   return by ? { points: { cost: entry.level, name: resourcesOf(purse.cls).find((r) => r.id === by.id)?.name ?? by.id, left: purse.purse.left[by.id] ?? 0 } } : {};
@@ -423,11 +430,18 @@ const ownNumbers = (sheet: Sheet, ability: Ability): NonNullable<SpellView["own"
   modifier: abilityModifier(sheet.scores[ability]),
 });
 
-/** What the play screen needs: Light's, Hit Points, the fight, and everyone's spellcasting. */
+/**
+ * What the play screen needs: Light's, Hit Points, the fight, and everyone's spellcasting, with what a spell left on
+ * anyone by the minute and the Armor Class everyone has for it now.
+ */
 export function playViewSpells(world: WorldDb, storyId: number): RulebookPlay | null {
   const view = playViewFight(world, storyId);
   if (!view || view.mode !== "full") return view;
-  return { ...view, casting: castingView(world, storyId) };
+  const lasting = lastingNow(world, storyId).filter((g) => g.minutes !== undefined);
+  const events = useEvents(world, storyId);
+  const acNow: Record<number, number> = {};
+  for (const s of view.standing ?? []) acNow[s.personId] = vitalsNow(world, storyId, s.personId, events).ac;
+  return { ...view, casting: castingView(world, storyId), lasting, acNow };
 }
 
 // ---- one casting ---------------------------------------------------------------------
@@ -1192,7 +1206,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   }
 
   // What the casting leaves on people, and what a saving throw made again takes off them. Kept only while a fight is
-  // on: its turns and rounds are what end it.
+  // on, since its turns and rounds are what end it; but what lasts by the minute is kept outside one as well, with the
+  // story's time beside it.
   const gives: Given[] = [];
   const lifts: Lift[] = [];
   const unheld: string[] = [];
@@ -1224,9 +1239,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     else for (const res of results) if (!gone(res) && (kept.on === "fail" ? res.save && !res.save.success : res.attack?.hit)) hold({ id: res.targetId, name: res.target });
     // Outside a fight there are no turns to end it with: the spell's own words are the narrator's to tell, as before.
     if (turnDone(linesNow(world, storyId), caster.id) === null) {
+      const lasts = gives.filter((g) => g.minutes !== undefined);
       gives.length = 0;
+      gives.push(...lasts);
       lifts.length = 0;
     }
+    const since = world.currentScene(storyId)?.storyTime ?? "";
+    if (since) for (const [i, g] of gives.entries()) if (g.minutes !== undefined) gives[i] = { ...g, since };
   }
   ownWhy.push(...unheld);
 

@@ -24,6 +24,8 @@ export interface Leaves {
   with?: GivenId;
   /** What takes hold of them the moment it ends, while the fight is still on (Haste's wave of lethargy). */
   after?: readonly Leaves[];
+  /** It lasts this many minutes of the story, past the fight and outside one (src/shared/rulebook-lasting.ts). */
+  minutes?: number;
 }
 
 /** What a spell's casting adds to what it leaves: that it is a spell's, and the spell it lasts with while that is held. */
@@ -44,6 +46,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.again && save ? { save } : {}),
     ...(l.hurt ? { hurt: true as const } : {}),
     ...(l.bound ? { bound: true as const } : {}),
+    ...(l.minutes !== undefined ? { minutes: l.minutes } : {}),
     ...(spell ? { cast: true as const, ...(spell.held ? { spell: source } : {}) } : {}),
     ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),
     // What follows a spell's end is the spell's still, and is held by nobody: it lasts by its own rule.

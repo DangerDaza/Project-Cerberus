@@ -1341,7 +1341,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     first, so the whole move gives nobody an opening.
 210. What a spell leaves on someone is kept only while a fight is on, as in
     pick 195: outside one there are no turns to end it with, and the spell's
-    words are for the telling, as before.
+    words are for the telling, as before. A spell of ten minutes or longer
+    is kept outside a fight too since R100 (pick 548).
 211. The app keeps it for the 25 spells of R64, those of spell levels 0 to 5
     whose own words leave a condition, a d4, Advantage or Disadvantage on
     attack rolls against someone, or a change to Armor Class or Speed. Every
@@ -1365,7 +1366,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     counts one spell once, the highest number, for Armor Class, Speed and
     the d4 of Bless and Bane. Different spells add together.
 217. A spell that lasts longer than a minute (Longstrider's hour, Shield of
-    Faith's ten minutes) lasts the fight. A minute is ten rounds (pick 197).
+    Faith's ten minutes) lasts the fight, and since R100 its own time past
+    it (picks 548, 549). A minute is ten rounds (pick 197).
 218. The d4 of Bless and Bane goes on every attack roll and saving throw the
     app rolls for them in a fight: weapon and spell attacks, saving throws
     against spells and features, the one that keeps Concentration, and one
@@ -1452,7 +1454,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     a feature or a species gives among them. A spell already cast is still
     rolled again.
 246. Mage Armor is refused on someone whose sheet says they wear armour. The
-    Armor Class it gives is still set by hand (R64).
+    Armor Class it gives was set by hand (R64) until R100, which has the app
+    work it out (picks 552, 553).
 247. A Rage is not entered in Heavy armor. One ending early because Heavy
     armor is put on is not played: that takes ten minutes, and a Rage lasts
     ten at most.
@@ -2564,6 +2567,52 @@ What people carry, fights with company, and ending a scene (R45, R46):
     only), Dash, Disengage, Hide, or Utilize action". The app spends
     their own action first. Haste's pays for one attack, and for a Dash
     or a Disengage told to the narrator once their own action is gone.
+548. Of the spells the app keeps (R64), one whose Duration is ten minutes
+    or longer is kept outside a fight as well, and past the end of one:
+    Mage Armor, Barkskin, Longstrider, Shield of Faith. A spell of a
+    minute or less still leaves nothing outside a fight (pick 210): there
+    are no rounds there to count its minute in.
+549. Its time is counted three ways, and the first to run out ends it. A
+    rest takes its own length off it, for everyone and not only for
+    those who rested: an hour for a Short Rest ("a 1-hour period of
+    downtime"), eight for a Long one ("at least 8 hours"). The story's
+    clock ends it where it tells the hour, read as each new scene begins
+    and as it stands now. Where the clock does not tell the hour as a new
+    scene begins, a spell of an hour or less ends with the scene it was
+    in, as a Bardic Inspiration die does (pick 253), and a longer one
+    goes on until rests have taken its time.
+550. What the beginning of a scene ended stays ended, whatever a later
+    clock says. At exactly its Duration a spell is still on; a minute
+    later it is over.
+551. The time is counted from the story's time as the spell was cast. A
+    casting in a scene with no time told has nothing to count from, and
+    goes by rests and scenes alone.
+552. Mage Armor: "the target's base AC becomes 13 plus its Dexterity
+    modifier". The book also says "If a rule gives you another base AC
+    calculation, you choose which calculation to use; you can't use more
+    than one." The app takes the higher of the sheet's own Armor Class
+    and Mage Armor's, since nobody would choose the lower. A Shield the
+    sheet says is carried, by someone trained with it, adds its 2 to
+    Mage Armor's number as to any base; on a sheet that does not say what
+    is worn, a Shield is only in the sheet's own number. What adds to
+    Armor Class (Shield of Faith, Shield, Haste) adds to either.
+553. "The spell ends early if the target dons armor": while the sheet
+    says armor is worn, Mage Armor counts for nothing. A sheet is no line
+    of the story, so the app cannot end the spell at that moment: armor
+    taken off again inside the eight hours has Mage Armor's number back.
+554. Barkskin: "the target has an Armor Class of 17 if its AC is lower
+    than that" is held against the whole of their Armor Class, with
+    everything else counted first. What would add to a lower number adds
+    nothing past 17.
+555. A new scene ends all Concentration (pick 20), so Shield of Faith
+    ends with its scene, however little time the new scene says has
+    gone by. Outside a fight it also ends as in one: let go of, another
+    held spell begun, Concentration lost.
+556. Extended Spell doubles the minutes kept, "to a maximum duration of 24
+    hours": a Sorcerer's Mage Armor outlasts one Long Rest.
+557. The Attack screen says the Armor Class the roll will be against as
+    the server has it now, in place of the sheet's, so what a spell or a
+    feature adds is in the number before the roll.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -4525,10 +4574,11 @@ Entangle or Ensnaring Strike; what kind of creature a spell works on (Hold
 Person's Humanoid, Sleep and those that do not sleep); an area that stays
 (Web, Stinking Cloud, Spirit Guardians, Grease after its first moment);
 Fear's Dash away and its saving throw out of sight; spells whose effect is
-a choice or a tale (Charm Person, Command, Invisibility, Mage Armor,
-Barkskin); and anything outside a fight (pick 210). An enemy the app plays
+a choice or a tale (Charm Person, Command, Invisibility); and a spell of a
+minute or less outside a fight (pick 210). An enemy the app plays
 never spends its action to break free. Slow's penalty to Dexterity saving
-throws, what it leaves of a turn, and Haste are R99.
+throws, what it leaves of a turn, and Haste are R99. Mage Armor, Barkskin
+and what a spell of ten minutes or longer leaves outside a fight are R100.
 
 ## R65. Blows changed after the roll, and what follows a spell
 
@@ -4843,10 +4893,11 @@ phone).
 Still the player's: training from a world's own subclass (pick 241), which
 until then is best left unsaid on such a sheet; the Speed a class adds when
 armour changes after the sheet was made (pick 248), a Monk's Unarmored
-Movement among it; the numbers of a Monk weapon in armour (pick 249); Mage
-Armor's own Armor Class; armour that is more than its line in the
+Movement among it; the numbers of a Monk weapon in armour (pick 249);
+armour that is more than its line in the
 table, by the Armor Class box; and the minutes it takes to put armour on or
-take it off, which are the telling's.
+take it off, which are the telling's. Mage Armor's own Armor Class is the
+app's since R100.
 
 ## R72. A roll of one's own that failed, mended the moment it fails
 
@@ -6964,3 +7015,115 @@ stand in its Cube is the player's to know.
 
 Tests: `tests/unit/rulebook-slow-haste.test.ts` (46),
 `tests/e2e/13-rulebook-slow-haste.spec.ts` (2).
+
+## R100. A spell that lasts hours: Mage Armor, Barkskin, and what is kept outside a fight
+
+R64 kept what a spell leaves only while a fight was on (pick 210), had a
+longer spell last the fight and no longer (pick 217), and left Mage Armor
+and Barkskin to the player as "a tale". So a Wizard who cast Mage Armor
+in the morning had to change their own Armor Class by hand, and
+Longstrider cast before a fight gave nothing in it. The owner: "we start
+with the rules as rigid as possible then make them lose not the other
+way around". Picks 548 to 557. Full worlds only; no new table and no new
+kind of line.
+
+**The book.**
+
+- Mage Armor (8 hours): "You touch a willing creature who isn’t wearing
+  armor. Until the spell ends, the target’s base AC becomes 13 plus its
+  Dexterity modifier. The spell ends early if the target dons armor."
+- Barkskin (1 hour): "Until the spell ends, the target’s skin assumes a
+  bark-like appearance, and the target has an Armor Class of 17 if its AC
+  is lower than that."
+- Longstrider (1 hour): "The target’s Speed increases by 10 feet until
+  the spell ends."
+- Shield of Faith (Concentration, up to 10 minutes): "granting it a +2
+  bonus to AC for the duration."
+- Armor Class: "If a rule gives you another base AC calculation, you
+  choose which calculation to use; you can’t use more than one."
+- Short Rest: "A Short Rest is a 1-hour period of downtime". Long Rest:
+  "A Long Rest is a period of extended downtime—at least 8 hours—available
+  to any creature."
+- Extended Spell: "you can spend 1 Sorcery Point to double its duration
+  to a maximum duration of 24 hours."
+
+**Minutes on what a line keeps** (`minutes` and `since` on a thing given,
+`src/shared/rulebook-lasting.ts`; `Leaves.minutes` in
+`src/shared/rulebook-leaves.ts`). A spell's entry in
+`src/shared/rulebook-spell-leaves.ts` says its Duration in minutes where
+that is ten or more: Shield of Faith 10, Longstrider and Barkskin 60,
+Mage Armor 480. A test holds each number against the spell's own
+Duration. The line of the casting keeps the thing as before, now with
+those minutes and the story's time as it was cast.
+
+**Kept outside a fight, and past one** (`lastingOf`; `castOnce` in
+`src/server/rulebook/cast.ts`). A casting with no fight on used to drop
+everything it would leave. It now keeps what has minutes. `lastingOf`
+takes such a thing from a line outside a fight, and does not empty it out
+when a fight begins or ends. Nothing else changes: a spell of a minute or
+less leaves nothing outside a fight, and what a fight keeps without
+minutes ends with the fight.
+
+**What ends it** (pick 549).
+
+- A rest: `lastingOf` reads a rest line's kind, and takes 60 or 480
+  minutes off everything kept by the minute, on everyone. What has no
+  time left is over. Barkskin ends with one Short Rest, Mage Armor with a
+  Long Rest or eight Short ones.
+- The story's clock, where it tells the hour. The server hands
+  `lastingOf` the place of each new scene with the time that scene began
+  (`SceneMark`), and the clock as it stands now. Past its Duration, the
+  thing is over, and stays over.
+- A new scene whose time is told in words: what lasts an hour or less
+  ends with the scene it was in; Mage Armor goes on.
+- Concentration: a new scene ends it (pick 20), and so does letting go,
+  beginning another held spell or losing it to a blow, outside a fight as
+  in one.
+- Undo takes the line and all it left.
+
+**Read from the whole story** (`lastingNow` in
+`src/server/rulebook/stance.ts`). What lasts was read from the scene that
+is on. It is now read from every scene, but of an earlier scene only the
+lines that left something by the minute and the rests after them are
+opened at all, so a long story costs no more than before.
+
+**Armor Class** (`vitalsNow` in `src/server/rulebook/used.ts`;
+`lastingBase`, `lastingLeast`). Two new things a line can give: `ac-base`
+(Mage Armor: a base of 13 and the Dexterity modifier) and `ac-least`
+(Barkskin: 17 at least). Armor Class as it stands now is the highest of
+the sheet's own, a subclass's own and Mage Armor's base (with the Shield
+the sheet says is carried), then what adds to it (Shield of Faith, Shield,
+Haste, Slow), and then no lower than Barkskin's 17. With armor on the
+sheet Mage Armor counts for nothing (pick 553). Every attack the app
+rolls against someone already asked `vitalsNow`, so each one rolls
+against that number and says it on its line.
+
+**On the page** (`lasting` and `acNow` in the play view,
+`src/shared/rulebook-play.ts`, filled in `playViewSpells`). The fight's
+screen reads what lasts from the fight's own lines, which do not hold a
+spell cast before it began. The server now sends what lasts by the minute,
+and the screen puts it with its own: a card says "base Armor Class 13",
+"Armor Class at least 17" or "Speed +10", and Longstrider's ten feet are
+in the move the turn has left. The server also sends everyone's Armor
+Class as it stands now, and the Attack screen's "against Armor Class"
+says that number in place of the sheet's (one line in
+`src/web/rulebook/Attack.tsx`, pick 557). The casting form's words on
+what the app keeps end, for these four, "It is kept outside a fight too,
+until a rest as long, the story's clock or the end of its scene is past
+its time."
+
+**Extended Spell** (`longer` in `src/server/rulebook/cast.ts`) doubles
+the minutes kept, up to a day.
+
+**For a world's own subclass.** `ac-base` and `ac-least` are things a
+subclass file can name like any other; from a file they last as its
+`until` says, with no minutes.
+
+**Not done.** Armor put on does not end Mage Armor for good (pick 553).
+A spell of a minute or less cast before a fight still leaves nothing in
+it (Bless, Haste). The app does not move the story's clock for a spell:
+it reads the clock the scenes give. Invisibility, Charm Person and Animal
+Friendship last hours too and are next on the same footing.
+
+Tests: `tests/unit/rulebook-lasting-hours.test.ts` (43),
+`tests/e2e/13-rulebook-lasting-hours.spec.ts` (2).

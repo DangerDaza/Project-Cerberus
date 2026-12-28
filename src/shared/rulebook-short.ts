@@ -32,6 +32,8 @@ export function givenShort(g: Given): string {
   if (g.what === "grappled" && g.escape !== undefined) return "held";
   if (g.what === "ac") return `Armor Class ${signed(g.amount ?? 0)}`;
   if (g.what === "speed") return (g.amount ?? 0) <= -200 ? "cannot move" : `Speed ${signed(g.amount ?? 0)}`;
+  if (g.what === "ac-base") return `base Armor Class ${g.amount ?? 0}`;
+  if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
   const words: Partial<Record<Given["what"], string>> = {
     goaded: "goaded",
     open: "open to the next blow",

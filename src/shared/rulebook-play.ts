@@ -28,6 +28,7 @@ import type { Casting, CastingView } from "./rulebook-spells.ts";
 import type { SpellHold } from "./rulebook-spell-swap.ts";
 import type { PickHold } from "./rulebook-pick-swap.ts";
 import type { PathHold } from "./rulebook-path-swap.ts";
+import type { Given } from "./rulebook-lasting.ts";
 
 // ---- the switch -------------------------------------------------------------------
 
@@ -1037,6 +1038,13 @@ export interface RulebookPlay {
   uses?: UsesView[];
   /** In a fight: the hit that just landed on someone of the player's side, and the Reactions that can answer it before anything else happens. Left out when there is none. */
   answer?: AnswerOffer;
+  /**
+   * In a world played the Full way: what a spell left on anyone by the minute and still lasts, in a fight or out of
+   * one (src/shared/rulebook-lasting.ts). A fight's own lines do not hold what was cast before it began.
+   */
+  lasting?: Given[];
+  /** And the Armor Class of everyone in the scene as it stands now, by person id: what an attack against them rolls against. */
+  acNow?: Record<number, number>;
 }
 
 /** A world's Rule book page. */
