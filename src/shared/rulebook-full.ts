@@ -399,6 +399,8 @@ export type BookEvent =
       page?: { by: number; who: string };
       /** What a Resistance held on them took off it, already out of `taken`: 1d4, once a turn (src/shared/rulebook-held.ts). */
       eased?: number;
+      /** What dealt it, where the app did so by itself and no attack or spell stands in the same line: a spell's name. */
+      from?: string;
     }
   | { type: "heal"; personId: number; who: string; amount: number; max: number }
   | { type: "temp"; personId: number; who: string; amount: number }

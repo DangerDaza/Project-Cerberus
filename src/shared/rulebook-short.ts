@@ -21,11 +21,11 @@ export function afterWords(stood: Stood): string {
   return before.state === "up" ? `is ${how}` : `gets up, ${how}`;
 }
 
-/** What it took or gave: "6 Slashing damage", "no harm", "8 healed". Empty for what is neither. */
+/** What it took or gave: "6 Slashing damage", "3 Piercing damage from Ensnaring Strike", "no harm", "8 healed". Empty for what is neither. */
 export function didWords(e: BookEvent): string {
   if (e.type === "heal") return `${e.amount} healed`;
   if (e.type !== "damage") return "";
-  return e.taken <= 0 ? "no harm" : `${e.taken}${e.kind ? ` ${e.kind}` : ""} damage`;
+  return `${e.taken <= 0 ? "no harm" : `${e.taken}${e.kind ? ` ${e.kind}` : ""} damage`}${e.from ? ` from ${e.from}` : ""}`;
 }
 
 /** What lasts on somebody, in a word or two: for their card in a fight, and for the short line that left it. */

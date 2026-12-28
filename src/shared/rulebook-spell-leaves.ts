@@ -38,6 +38,8 @@ export interface SpellLeaves {
   says?: string;
   /** What a saving throw that succeeds leaves on them all the same, at the casting and not when it is made again. */
   saved?: readonly Leaves[];
+  /** "On a successful save, the vines shrivel away, and the spell ends": cast at people who all made the saving throw, it is over at once, and nobody concentrates on it. */
+  endsSaved?: true;
 }
 
 const minute = (what: Leaves["what"], more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
@@ -67,8 +69,8 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "The target must succeed on a Wisdom saving throw or follow the command on its next turn." The word is chosen with
   // the casting, and the turn is held to it (src/shared/rulebook-command.ts, src/shared/rulebook-turn.ts).
   Command: { on: "fail", leaves: commandLeaves(), most: 1, more: true, choice: { what: "command", options: COMMANDS, leaves: commandLeaves }, says: COMMAND_KEEPS },
-  "Ensnaring Strike": { on: "fail", leaves: [minute("restrained")], most: 1 },
-  Entangle: { on: "fail", leaves: [minute("restrained")] },
+  "Ensnaring Strike": { on: "fail", leaves: [minute("restrained", { breaks: true, starts: { count: 1, sides: 6, kind: "Piercing", more: 1 } })], most: 1, endsSaved: true },
+  Entangle: { on: "fail", leaves: [minute("restrained", { breaks: true })] },
   "Faerie Fire": { on: "fail", leaves: [minute("lit")] },
   Grease: { on: "fail", leaves: [{ what: "prone", until: "their-start" }] },
   "Guiding Bolt": { on: "hit", leaves: [{ what: "marked", until: "end" }], most: 1 },
@@ -144,5 +146,5 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
   });
   const then = l.leaves.flatMap((leave) => leave.then ?? []).map((t) => givenWords(givenFrom([t], { personId: 0, who, speed: 0 }, 0, name, undefined, { held })[0]!));
   const saved = (l.saved ?? []).map((s) => givenWords(givenFrom([s], { personId: 0, who, speed: 0 }, 0, name, undefined, { held: false })[0]!));
-  return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}${saved.length > 0 ? ` On a successful one: ${saved.join(" ")}` : ""}`;
+  return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}${saved.length > 0 ? ` On a successful one: ${saved.join(" ")}` : ""}${l.endsSaved ? ` On a successful one ${name} ends.` : ""}`;
 }

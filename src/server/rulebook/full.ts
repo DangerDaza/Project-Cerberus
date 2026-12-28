@@ -266,12 +266,30 @@ const count = (v: unknown): number => (typeof v === "number" && Number.isInteger
  * Do one thing to someone's Hit Points. It goes into the story as a dice
  * line, belongs to the next reply, and comes off with Undo.
  */
-export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+export function changeHitPoints(
+  world: WorldDb,
+  storyId: number,
+  raw: unknown,
+  given: {
+    writing: boolean;
+    /** For damage: where it comes from, said before its other reasons. */
+    why?: readonly string[];
+    /** The app did it as their turn began. */
+    began?: boolean;
+    /** What dealt it, where the app did so by itself. */
+    from?: string;
+  },
+  was?: DiceRoll,
+): DiceRoll {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
   requireFull(world);
-  if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
+  if (given.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  // A line the app wrote as somebody's turn began is made again as that one when a die of it is thrown again
+  // (inspire.ts): what the app said then is kept with what was asked for, and read back only for a line that had it.
+  const kept = was?.began && r.began && typeof r.began === "object" ? (r.began as { why?: string[]; from?: string }) : null;
+  const opts = { ...given, why: given.why ?? kept?.why, from: given.from ?? kept?.from, began: given.began === true || kept !== null };
   const action = HP_ACTIONS.find((a) => a.id === r.action)?.id as HpAction | undefined;
   if (!action) throw new UserError("Say what happens to their Hit Points: damage, healing, or one of the others on the list.");
   const scene = world.currentScene(storyId);
@@ -279,7 +297,7 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
   if (!scene || !person) throw new UserError("That person isn't in this world.", 404);
   if (!sceneIds(world, storyId).includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
 
-  beginRoll("hp", raw);
+  beginRoll("hp", opts.began ? { ...r, began: { why: opts.why ?? [], ...(opts.from ? { from: opts.from } : {}) } } : raw);
   // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
   const vitals = vitalsNow(world, storyId, person.id);
   const max = vitals.hpMax;
@@ -307,8 +325,8 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
       // Resistance held on them takes 1d4 off damage of the type chosen with it (src/shared/rulebook-held.ts).
       const ease = kind ? easeNow(world, storyId, person, [{ sides: 0, kind, plus: amount, dice: [], total: amount }], dealt.taken) : null;
       const taken = ease?.taken ?? dealt.taken;
-      const because = [...dealt.because, ...(ease?.because ?? [])];
-      event = { type: "damage", personId: person.id, who, amount, kind, taken, crit: r.crit === true, knockOut: r.knockOut === true, max, fate, because, ...(ease?.eased ? { eased: ease.eased } : {}), ...endureOf(world, storyId, person.id) };
+      const because = [...(opts.why ?? []), ...dealt.because, ...(ease?.because ?? [])];
+      event = { type: "damage", personId: person.id, who, amount, kind, taken, crit: r.crit === true, knockOut: r.knockOut === true, max, fate, because, ...(ease?.eased ? { eased: ease.eased } : {}), ...(opts.from ? { from: opts.from } : {}), ...endureOf(world, storyId, person.id) };
       break;
     }
     case "heal":
@@ -351,7 +369,7 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
   const stood = { before, after, max };
   // Hurt, down or dead while concentrating on a spell: what becomes of it, in the same line.
   const held = holdCheck(world, storyId, person, event.type === "damage" ? event.taken : 0, after);
-  const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: off === 0 ? 0 : -off, total: rolled - off, book: event, stood, ...(held ? { held } : {}) };
+  const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: off === 0 ? 0 : -off, total: rolled - off, book: event, stood, ...(held ? { held } : {}), ...(opts.began ? { began: true as const } : {}) };
   writeRoll(world, { storyId, sceneId: scene.id, text: `${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, data: roll });
   return roll;
 }

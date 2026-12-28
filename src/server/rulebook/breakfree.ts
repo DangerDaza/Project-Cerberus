@@ -1,0 +1,122 @@
+// Breaking free of what a spell holds someone with, and what such a hold does to them as their turn begins, in a
+// fight of a world played the Full way (src/shared/rulebook-breakfree.ts, docs/rulebook.md R106).
+//
+// The check is one dice line, made of the same parts as getting out of a grip (grapple.ts): whose check it was, what a
+// success took off them, and the action it cost. It is asked for as one more thing done with the hands, so the line is
+// made again, mended and taken back as those are.
+
+import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
+import { BREAK_FREE, BREAK_FREE_ID, breakable, breakCame, breakRule, breakTries, notTheirSide, startsWhy } from "../../shared/rulebook-breakfree.ts";
+import { useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
+import { ledBy } from "../../shared/rulebook-fight.ts";
+import { standingOf } from "../../shared/rulebook-full.ts";
+import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { ABILITY_NAME, bookCondition } from "../../shared/rulebook-play.ts";
+import { castingOf, type Held } from "../../shared/rulebook-spells.ts";
+import { missing } from "../../shared/rulebook-turn.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import type { WorldDb } from "../db/worlddb.ts";
+import { UserError } from "../errors.ts";
+import { beginRoll, dieOf, writeRoll } from "./dice.ts";
+import { fightNow } from "./fight.ts";
+import { bookEvents, changeHitPoints, requireFull, sceneIds } from "./full.ts";
+import { roll, toldToFree } from "./grapple.ts";
+import { spellEvents } from "./hold.ts";
+import { countedConditions } from "./light.ts";
+import { charge, lastingNow, turnLeftNow } from "./stance.ts";
+import { vitalsNow } from "./used.ts";
+
+const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
+
+/**
+ * Somebody takes their action to break what a spell holds them with, or holds somebody beside them with where the
+ * spell lets another try: a Strength (Athletics) check against the caster's spell save DC.
+ * `{ personId, targetId, does: "break", by?, source? }`: who tries, who is held (themselves when left out), and whose
+ * spell it is where more than one holds them.
+ */
+export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+  if (!world.getStory(storyId)) throw new UserError("That story doesn't exist in this world.", 404);
+  requireFull(world);
+  if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const scene = world.currentScene(storyId);
+  const person = world.getPerson(whole(r.personId));
+  const held = r.targetId === undefined || r.targetId === null ? person : world.getPerson(whole(r.targetId));
+  if (!scene || !person || !held) throw new UserError("Say who breaks free, and who is held.", 404);
+  const here = sceneIds(world, storyId);
+  for (const p of person.id === held.id ? [person] : [person, held]) if (!here.includes(p.id)) throw new UserError(`${p.name} is not in the scene.`);
+  // What a spell holds someone with is kept by a fight's lines, and it is a turn's action that breaks it.
+  const fighters = fightNow(world, storyId)?.fighters ?? [];
+  for (const p of person.id === held.id ? [person] : [person, held]) if (!fighters.some((f) => f.personId === p.id)) throw new UserError(`${p.name} is not in a fight. Outside one, tell it in the story, and a check settles it.`, 409);
+
+  const on = lastingNow(world, storyId);
+  const by = whole(r.by);
+  const source = typeof r.source === "string" ? r.source.trim() : "";
+  const hold = breakable(on, held.id).find((g) => (Number.isNaN(by) || g.by === by) && (source === "" || g.source === source));
+  if (!hold) throw new UserError(`Nothing holds ${held.name} that a Strength (Athletics) check breaks.`, 409);
+  const rule = breakRule(hold.source);
+  if (person.id !== held.id) {
+    if (!rule.others) throw new UserError(`${hold.source} is broken free of by whoever it holds, and by nobody for them.`, 409);
+    // "The target or a creature within reach of it": the app keeps who stands within reach of an enemy, not of a
+    // friend, so asking for it is the player's word that they stand there.
+    if (fighters.find((f) => f.personId === person.id)?.side !== fighters.find((f) => f.personId === held.id)?.side) throw new UserError(notTheirSide(person.name, held.name), 409);
+  }
+
+  const state = standingOf(bookEvents(world, storyId), person.id, vitalsNow(world, storyId, person.id).hpMax).state;
+  if (state !== "up") throw new UserError(`${person.name} is ${state === "dead" ? "dead" : "down, and can do nothing until they are on their feet again"}.`, 409);
+  const stuck = countedConditions(world, storyId, person.id).map((c) => c.name).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
+  if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);
+
+  beginRoll("grab", raw);
+  // A companion does it at a word from whoever it serves, as it gets out of a grip (docs/rulebook.md R79).
+  const holder = turnLeftNow(world, storyId, person.id)?.holder;
+  const paid = holder
+    ? toldToFree(world, storyId, holder, person)
+    : charge(world, storyId, person, ({ left, mine }) => {
+        const problem = missing(left, mine, ["action"]);
+        return problem ? { problem } : { costs: ["action"] };
+      });
+  const check = roll(world, storyId, person, "check", hold.breaks!, "restrained", hold.by, [{ ability: "str", skill: "athletics" }]);
+  // "On a success, the spell ends": whoever cast it holds it no longer, and the line says so as one let go does.
+  const caster = world.getPerson(hold.by);
+  const ends = check.success && rule.ends === true && castingOf(spellEvents(world, storyId), hold.by).holding === hold.source;
+  const stopped: Held | undefined = ends ? { personId: hold.by, who: caster?.name ?? "", spell: hold.source, why: "stopped", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] } : undefined;
+  // Everything that casting left on them goes with it.
+  const lifts: Lift[] = check.success ? on.filter((g) => g.personId === held.id && g.by === hold.by && g.source === hold.source).map((g) => ({ personId: held.id, what: g.what, by: g.by, source: g.source })) : [];
+  const use: UseRoll = { personId: person.id, who: person.name, action: BREAK_FREE_ID, name: BREAK_FREE, spent: [], notes: [], saves: [check] };
+  const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(lifts.length > 0 ? { lifts } : {}), ...(stopped ? { held: stopped } : {}) };
+  writeRoll(world, { storyId, sceneId: scene.id, text: `${breakTries(person.name, held.name, hold.source)} ${useSaveLine(check, ABILITY_NAME[check.ability])} ${breakCame(held.name, hold.source, check.success, rule.ends === true)}`, data });
+  return data;
+}
+
+/**
+ * A turn has just begun: what lasts on whoever it is, and on whoever acts in their turn, does what it does at that
+ * moment. Ensnaring Strike: "While Restrained, the target takes 1d6 Piercing damage at the start of each of its turns."
+ * Each is a line of its own after the one that handed them the turn, and is the app's doing: `began` says so.
+ */
+export function turnBegins(world: WorldDb, storyId: number): void {
+  const fight = fightNow(world, storyId);
+  if (!fight) return;
+  for (const personId of [fight.turn, ...ledBy(fight, fight.turn).map((f) => f.personId)]) {
+    for (const g of lastingNow(world, storyId).filter((x) => x.personId === personId && x.starts !== undefined)) hurtAtStart(world, storyId, g);
+  }
+}
+
+function hurtAtStart(world: WorldDb, storyId: number, g: Given): void {
+  const scene = world.currentScene(storyId);
+  const starts = g.starts;
+  if (!scene || !starts) return;
+  // The dice are the caster's, and so is what is taken off them (docs/rulebook.md R105).
+  const dice = Array.from({ length: starts.count }, () => dieOf(g.by, starts.sides));
+  const feeble = lastingFeeble(lastingNow(world, storyId), g.by);
+  const off = feeble ? dieOf(g.by, ENFEEBLED_DIE) : 0;
+  const amount = Math.max(0, dice.reduce((a, b) => a + b, 0) - off);
+  const why = [startsWhy(g.source, dice, starts.sides), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
+  try {
+    if (amount > 0) changeHitPoints(world, storyId, { personId: g.personId, action: "damage", amount, kind: starts.kind }, { writing: false, why, began: true, from: g.source });
+    else writeRoll(world, { storyId, sceneId: scene.id, text: `${why.join(" ")} It does ${g.who} no harm.`, data: { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, began: true, tell: { who: "", you: "", says: `${why.join(" ")} It does ${g.who} no harm.` } } });
+  } catch (err) {
+    // Whoever is dead already, or no longer in the scene, takes nothing, and the turn goes on.
+    if (!(err instanceof UserError)) throw err;
+  }
+}

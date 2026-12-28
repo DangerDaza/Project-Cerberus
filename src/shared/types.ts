@@ -528,6 +528,11 @@ export interface DiceRoll {
   mended?: Mended;
   /** What it took off anyone of what earlier lines left on them. */
   lifts?: Lift[];
+  /**
+   * The app did this as somebody's turn began (what a spell that holds them does to them then): it is nobody's doing,
+   * so "Take it back" does not stop at it (src/server/rulebook/breakfree.ts).
+   */
+  began?: true;
   /** On an attack's line: what was asked and the dice it drew, so the same attack can be made again when a Reaction answers it (src/shared/rulebook-answers.ts). */
   again?: Again;
   /** On an attack's line: the Reaction that answered it. It stands as it is, and is not answered twice. */

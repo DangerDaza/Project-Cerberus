@@ -13,6 +13,7 @@ import { QUICK_ATTACK, chainTicks, chainWhy, hasChain, isInvested } from "../../
 import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
+import { breakable, freeable } from "../../shared/rulebook-breakfree.ts";
 import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
 import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
 import { commandHint } from "../../shared/rulebook-command.ts";
@@ -345,6 +346,13 @@ export function FightScreen({
       if (!ok) return;
       setMove(null);
       setHands("");
+    });
+  /** What a spell holds the one whose turn it is with, and whom of their side beside them they could free, where the spell lets another try (docs/rulebook.md R106). */
+  const holds = breakable(lasting, fight.turn);
+  const frees = freeable(lasting, fight.fighters.filter((f) => f.side === now?.side && f.personId !== fight.turn).map((f) => f.personId));
+  const breakOut = (personId: number, g: Given): void =>
+    void act("move", () => actions.grab({ personId, targetId: g.personId, does: "break", by: g.by, source: g.source })).then((ok) => {
+      if (ok) setMove(null);
     });
   // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal."
   const strikes = sheet.familiar ? [] : attacks.filter((a) => !cannot(a));
@@ -711,6 +719,24 @@ export function FightScreen({
             Get free of {nameOf(g.by)}
           </Button>
         ))}
+        {holds.map((g) => (
+          <Button key={`break/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: a Strength (Athletics) check against ${g.breaks}`} onClick={() => breakOut(fight.turn, g)} data-grab="break">
+            Break free of {g.source}
+          </Button>
+        ))}
+        {frees.map((g) => (
+          <Button key={`free/${g.personId}/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: a Strength (Athletics) check against ${g.breaks}, to free ${nameOf(g.personId)}`} onClick={() => breakOut(fight.turn, g)} data-grab="break-other">
+            Free {nameOf(g.personId)} of {g.source}
+          </Button>
+        ))}
+        {commandsQuick(classStateOf(sheet)) &&
+          pets.flatMap((p) =>
+            breakable(lasting, p.f.personId).map((g) => (
+              <Button key={`break/${p.f.personId}/${g.by}/${g.source}`} disabled={held || !left.bonus || p.left.actions <= 0} title={`A Bonus Action: ${p.f.name} makes a Strength (Athletics) check against ${g.breaks}`} onClick={() => breakOut(p.f.personId, g)} data-grab="companion-break">
+                {p.f.name}: break free of {g.source}
+              </Button>
+            )),
+          )}
         {commandsQuick(classStateOf(sheet)) &&
           pets.flatMap((p) =>
             heldBy(lasting, p.f.personId).map((g) => (

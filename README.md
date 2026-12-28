@@ -1822,7 +1822,16 @@ every attack, check and saving throw made with Strength with Disadvantage
 and takes a d8 off every damage roll, a weapon's, a spell's or a breath's,
 down to 0 and no lower, with the saving throw made again as each of their
 turns ends. Whoever succeeds has Disadvantage on their next attack roll
-until the caster's next turn begins. A Reaction that answers a hit is offered the
+until the caster's next turn begins. Whoever Entangle or Ensnaring Strike
+holds is offered the check that breaks it on the fight's screen, in their
+own turn and for their action: Strength (Athletics) against the caster's
+spell save DC, rolled by the app. With Ensnaring Strike somebody on their
+side can make it for them, a success ends the spell, the vines' d6 is
+dealt by the app as each of their turns begins, and a saving throw that
+succeeds at the casting ends the spell at once. Nobody whose Speed is 0
+walks up to strike: a blow by hand is for whoever is within their reach
+already, and an enemy the app plays strikes that one, shoots or casts
+when it can, and otherwise strains to break free. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

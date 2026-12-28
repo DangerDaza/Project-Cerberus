@@ -4710,14 +4710,15 @@ and each kind of ending in a fight) and
 `tests/e2e/13-rulebook-spells-held.spec.ts` (desk and phone).
 
 Still the player's (Shield against the very attack that set it off is R70):
-a Death Saving Throw with Bless (pick 218); the Strength (Athletics) check to break free of
-Entangle or Ensnaring Strike; what kind of creature a spell works on (Hold
+a Death Saving Throw with Bless (pick 218); what kind of creature a spell works on (Hold
 Person's Humanoid, Sleep and those that do not sleep); an area that stays
 (Web, Stinking Cloud, Spirit Guardians, Grease after its first moment);
 Fear's Dash away and its saving throw out of sight; spells whose effect is
 a choice or a tale (Command); and a spell of a
-minute or less outside a fight (pick 210). An enemy the app plays
-never spends its action to break free. Slow's penalty to Dexterity saving
+minute or less outside a fight (pick 210). The Strength (Athletics)
+check to break free of Entangle or Ensnaring Strike, the vines' damage as
+a turn begins, and what an enemy the app plays does while it is held are
+R106. Slow's penalty to Dexterity saving
 throws, what it leaves of a turn, and Haste are R99. Mage Armor, Barkskin
 and what a spell of ten minutes or longer leaves outside a fight are R100.
 Invisibility, Greater Invisibility, Charm Person, Charm Monster and Animal
@@ -7833,9 +7834,145 @@ end of a turn leaves none.
 **Not done.** A feature's damage that is a set amount with no saving
 throw, and damage a feature deals back, are not reduced. The Attack
 screen does not say beforehand that the attacker is enfeebled; the
-fight's cards and the roll's own line do. Web and the areas that stay
-are next.
+fight's cards and the roll's own line do. Breaking free of Entangle and
+Ensnaring Strike is R106; Web and the areas that stay are next.
 
 Tests: `tests/unit/rulebook-enfeebled.test.ts` (25),
 `tests/unit/rulebook-spell-leaves.test.ts` (the spell's sentences),
 `tests/e2e/13-rulebook-enfeebled.spec.ts` (2).
+
+## R106. Held in place by a spell: the check that breaks free, the vines' damage, and a Speed of 0
+
+Entangle and Ensnaring Strike left Restrained and nothing more. The check
+that breaks them was the player's to roll, the vines' damage was theirs
+to remember as every turn began, an enemy the app played never tried to
+get free, and whoever was held still walked up to strike whom they
+liked. The owner: "we start with the rules as rigid as possible then make
+them lose not the other way around". Picks 608 to 618. Full worlds only;
+no new table and no new kind of line.
+
+**The book.**
+
+- Entangle (Action, 90 feet, Concentration, up to 1 minute): "Each
+  creature (other than you) in the area when you cast the spell must
+  succeed on a Strength saving throw or have the Restrained condition
+  until the spell ends. A Restrained creature can take an action to make
+  a Strength (Athletics) check against your spell save DC. On a success,
+  it frees itself from the grasping plants and is no longer Restrained
+  by them."
+- Ensnaring Strike (a Bonus Action after a hit with a weapon,
+  Concentration, up to 1 minute): "As you hit the target, grasping vines
+  appear on it, and it makes a Strength saving throw. A Large or larger
+  creature has Advantage on this save. On a failed save, the target has
+  the Restrained condition until the spell ends. On a successful save,
+  the vines shrivel away, and the spell ends."
+- "While Restrained, the target takes 1d6 Piercing damage at the start
+  of each of its turns. The target or a creature within reach of it can
+  take an action to make a Strength (Athletics) check against your spell
+  save DC. On a success, the spell ends."
+- "The damage increases by 1d6 for each spell slot level above 1."
+- Restrained: "Your Speed is 0 and can’t increase." and "Attack rolls
+  against you have Advantage, and your attack rolls have Disadvantage."
+
+**Breaking free** (`src/server/rulebook/breakfree.ts`,
+`src/shared/rulebook-breakfree.ts`). The Restrained a casting leaves
+keeps the number to break it against (`breaks`, new: the caster's spell
+save DC as it was at the casting), and the Cast screens say so
+beforehand: "with an action and a Strength (Athletics) check against the
+caster's spell save DC to break free".
+
+- **In their own turn, with their action** (pick 608). The fight's
+  screen offers whoever is held "Break free of Entangle" beside Attack.
+  The app rolls Strength (Athletics) against the number and the line
+  says how it went: "Walter Brask strains to break free of Entangle. ...
+  Failed. Entangle holds." or "... Succeeded. Walter Brask is free."
+  Failed or not, the action is spent.
+- **Entangle is broken by whoever it holds, and by nobody for them**
+  (pick 609): "A Restrained creature can take an action". A success
+  frees them alone. The spell goes on for everyone else it holds, and
+  its caster keeps concentrating on it.
+- **Ensnaring Strike can be broken by somebody else** (pick 610): "The
+  target or a creature within reach of it". Someone on the held one's
+  side of the fight is offered "Free Sam Calloway of Ensnaring Strike"
+  in their own turn, for their action. The app knows who stands beside
+  whom only between enemies, so asking is the player's word that they
+  are within reach. Nobody on the other side makes the check for them:
+  "Walter Brask fights against Sam Calloway, and frees them of nothing."
+- **With Ensnaring Strike a success ends the spell** (pick 611). The
+  line says "Ensnaring Strike ends.", and its caster concentrates on it
+  no longer.
+- A companion that is held tries at its holder's Bonus Action, as it
+  gets free of a grip (R82).
+- Outside a fight there is no action to take for it, and nothing of a
+  spell of a minute is kept there (pick 210): "Walter Brask is not in a
+  fight. Outside one, tell it in the story, and a check settles it."
+
+**Ensnaring Strike's vines.**
+
+- **The damage as each of their turns begins** (pick 612; `starts` on
+  what the casting left, new). The app rolls it with the caster's dice
+  and writes it as a line of its own, right after the line that began
+  the turn and before anything they do: "Walter Brask takes 3 Piercing
+  damage from Ensnaring Strike", with the reason "Ensnaring Strike: 1d6
+  as their turn begins, 3." A spell slot above level 1 adds a d6 for
+  each level. It is damage like any other: their Resistance halves it,
+  and they make the saving throw to keep a spell they concentrate on.
+  What comes off an enfeebled caster's damage rolls comes off this one
+  (R105); when nothing is left the line says "It does Walter Brask no
+  harm."
+- **That line is the app's doing, not the player's** (pick 613; `began`
+  on the line, new). "Take it back" passes over it to the line before
+  and takes it away with the turn that began. A die of it thrown again
+  with Heroic Inspiration makes the same line again, with the same
+  damage from the same vines.
+- **A Large or larger creature has Advantage on the saving throw**
+  (pick 614), with the reason in its line: "Ensnaring Strike: Advantage
+  for a Large or larger creature." Their size is read as for a Grapple
+  (R82): the sheet's, and Large for a Goliath in their Large Form.
+- **A saving throw that succeeds ends the spell at once** (pick 615;
+  `over` on the casting, new). The line says "Ensnaring Strike takes no
+  hold, and ends." Nobody concentrates on it, the Bonus Action and the
+  spell slot are spent all the same, and a spell its caster held before
+  is let go of as with any casting that needs Concentration.
+
+**A Speed of 0** (`src/server/rulebook/attack.ts`). Nobody whose Speed
+is 0 walks up to strike.
+
+- **A blow by hand is for whoever is within their reach already**
+  (pick 616). In a fight, in their own turn, a melee attack at anybody
+  else is refused before anything is rolled or spent: "Walter Brask's
+  Speed is 0, and Sam Calloway is not within their reach. Within reach:
+  Sarah." Who is within reach is what the fight's cards show: whoever
+  struck them or was struck by them by hand, and whoever a move told to
+  the narrator brought beside them (R58). It holds for every Speed of 0,
+  whatever made it so: Restrained, a grip, or the turn Haste costs when
+  it ends. Someone who cannot act at all is told that first.
+- **What still reaches** (pick 617). A shot and a spell are not refused.
+  Neither is a blow made with "Within 5 feet of the target" unticked on
+  the Attack screen, which the fight's screen has under "Cover, range
+  and the rest": that is the player's word for a weapon that strikes
+  from farther off. An Opportunity Attack and a blow struck back answer
+  somebody who is there. Outside a fight nobody's place is kept, and
+  nothing is refused.
+
+**An enemy the app plays** (pick 618; `playTurn` in
+`src/server/rulebook/fight.ts`) holds to the same. With a Speed of 0 and
+somebody within reach it strikes that one, whoever else it was after.
+With nobody within reach it uses what reaches, a ranged attack on its
+sheet or a spell. With nothing that reaches, its action goes to the
+check that breaks what holds it. With none of that the line says "Walter
+Brask cannot move, and nobody is within their reach.", and its turn
+passes.
+
+**Not done.** An enemy the app plays does not spend its action to free
+a friend of Ensnaring Strike, and does not throw a weapon it holds at
+somebody out of reach. A spell with a range of touch is not
+refused for a caster who cannot move. Once the vines' line stands after
+a turn that passed, a die of the line before it cannot be thrown again,
+as with a Death Saving Throw made as a turn begins. Entangle's Difficult
+Terrain, and anyone who walks into the plants after the casting, are not
+played. Web and the areas that stay are R107, next.
+
+Tests: `tests/unit/rulebook-breakfree.test.ts` (37),
+`tests/unit/rulebook-spell-leaves.test.ts` (the spells' sentences),
+`tests/e2e/13-rulebook-breakfree.spec.ts` (3).

@@ -12,6 +12,9 @@ import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
 import { lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { answersNow } from "./answer.ts";
 import { commandNow, obey } from "./command.ts";
+import { turnBegins } from "./breakfree.ts";
+import { grab } from "./grapple.ts";
+import { breakable } from "../../shared/rulebook-breakfree.ts";
 import { charmersNow, sparesWords } from "./charmed.ts";
 import { ragesAtTurnEnd } from "./rage.ts";
 import { restoresAtTurnEnd } from "./restore.ts";
@@ -67,7 +70,7 @@ import { beginRoll, writeRoll } from "./dice.ts";
 import { READY, readied, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { addToRoll } from "./full.ts";
 import { d20For } from "./throw.ts";
-import { usesNow } from "./used.ts";
+import { usesNow, vitalsNow } from "./used.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
 
@@ -206,6 +209,8 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
     ...(owns.length > 0 ? { own: owns } : {}),
   };
   writeRoll(world, { storyId, sceneId, text, data: roll });
+  // What lasts on whoever the turn was handed to does what it does as a turn begins (breakfree.ts).
+  if (turnTo !== null) turnBegins(world, storyId);
   return roll;
 }
 
@@ -337,7 +342,16 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // rules-glossary/rules-definitions/charmed-condition: "You can't attack the charmer". Whoever has them charmed is
   // passed over when the app picks whom they strike.
   const dear = charmersNow(world, storyId, me.personId);
-  const foe = (id: number): boolean => up(id) && !dear.includes(id);
+  const free = (id: number): boolean => up(id) && !dear.includes(id);
+  // rules-glossary/rules-definitions/restrained-condition: "Your Speed is 0 and can't increase." Whoever cannot move
+  // strikes only who is within their reach (docs/rulebook.md R106). With nobody there, only what reaches from where
+  // they stand is tried: a shot or a spell, and failing those the action goes on breaking free of what holds them.
+  const stuck = up(me.personId) && vitalsNow(world, storyId, me.personId).speed <= 0;
+  const near = stuck ? new Set(stanceNow(world, storyId).near.get(me.personId) ?? []) : new Set<number>();
+  const close = stuck && state.fighters.some((f) => f.side !== me.side && free(f.personId) && near.has(f.personId));
+  const far = stuck && !close;
+  const foe = (id: number): boolean => free(id) && (!close || near.has(id));
+  const reaches = (a: Attack): boolean => !far || a.reach === "ranged";
   const spares = (): string => {
     const one = state.fighters.find((f) => f.side !== me.side && up(f.personId) && dear.includes(f.personId));
     return one ? sparesWords(me.name, one.name) : "";
@@ -394,14 +408,16 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     if (!target) return spares() || `${me!.name} has nobody left standing to attack.`;
     const sheet = sheetIn(world, storyId, id);
     // What they cannot use as they stand (a bow with a Shield on, or with nothing left to shoot) is passed over (wield.ts).
-    const attack = attacksOf(sheet).find((a) => wieldable(world, { id, name: me!.name }, sheet, a)) ?? attacksOf(sheet)[0]!;
+    const theirs = attacksOf(sheet).filter(reaches);
+    const attack = theirs.find((a) => wieldable(world, { id, name: me!.name }, sheet, a)) ?? theirs[0];
     // With somebody at arm's length a shot has Disadvantage, and is worth less.
     const pressed = pressedBy(world, storyId, stanceNow(world, storyId), id);
-    const worth = (a: Attack): number => average(a.damage) * (pressed && a.reach === "ranged" ? LANDS * LANDS : LANDS);
+    const worth = (a: Attack): number => (reaches(a) ? average(a.damage) * (pressed && a.reach === "ranged" ? LANDS * LANDS : LANDS) : 0);
     const ofName = (name: string): Attack => attacksOf(sheet).find((a) => a.name === name)!;
     // A stat block's Multiattack, the way of making it that is worth most. Everyone else attacks as often as their class gives them.
-    const multi = bestOf(readMultiattack(sheet.multiattack, sheet.attacks ?? []), (name) => worth(ofName(name))).map(ofName);
-    const planned: Attack[] = multi.length > 0 ? multi : Array.from({ length: attacksWith(sheet, attack) }, () => attack);
+    const ways = bestOf(readMultiattack(sheet.multiattack, sheet.attacks ?? []), (name) => worth(ofName(name))).map(ofName);
+    const multi = ways.every(reaches) ? ways : [];
+    const planned: Attack[] = multi.length > 0 ? multi : attack ? Array.from({ length: attacksWith(sheet, attack) }, () => attack) : [];
     const blows = planned.reduce((sum, a) => sum + worth(a), 0);
     const spells = castable(world, storyId, id, "harm");
     const plain = strongest(spells.filter((s) => !s.costs || s.free));
@@ -409,6 +425,19 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     const best = Math.max(blows, plain?.worth ?? 0);
     if (dear && dear.worth > best && stands(target.personId).hp > best && cast(dear, target.personId)) return "";
     if (plain && plain.worth > blows && cast(plain, target.personId)) return "";
+    if (planned.length === 0) {
+      // Nothing of theirs reaches anybody. What a Strength (Athletics) check breaks, they strain at (breakfree.ts).
+      const hold = breakable(lastingNow(world, storyId), id)[0];
+      if (hold) {
+        try {
+          grab(world, storyId, { personId: id, targetId: id, does: "break", by: hold.by, source: hold.source }, opts);
+          return "";
+        } catch (err) {
+          if (!(err instanceof UserError)) throw err;
+        }
+      }
+      return `${me!.name} cannot move, and nobody is within their reach.`;
+    }
     return strike(target, false, planned);
   }
 
@@ -433,7 +462,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
         const cost = now ? attackCost(now.left, true, sheet, a) : null;
         // Who has shot a crossbow does not run in to use up the rest of their attacks: only another shot follows it.
         const reloads = (now?.left.shot.length ?? 0) > 0 && a.reach !== "ranged";
-        return cost && !("problem" in cost) && !cost.costs.includes("cleave") && !cost.costs.includes("horde") && !(reloads && cost.costs.includes("attack")) && wieldable(world, { id, name: me!.name }, sheet, a);
+        return reaches(a) && cost && !("problem" in cost) && !cost.costs.includes("cleave") && !cost.costs.includes("horde") && !(reloads && cost.costs.includes("attack")) && wieldable(world, { id, name: me!.name }, sheet, a);
       });
       // A Multiattack that was stopped at a hit goes on with what it still holds, never a second one: of that, what is worth most.
       const under = (now?.left.multi.length ?? 0) > 0;
@@ -672,8 +701,8 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
     // A blow struck back in an enemy's turn is the player's doing too, and so is a Reaction that answered a hit (answer.ts).
     const reacted = roll?.cast?.personId ?? roll?.use?.personId;
     const back = (roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with") || (reacted !== undefined && state?.fighters.find((f) => f.personId === reacted)?.side === "with");
-    // A command an enemy followed is the app's doing, not the player's.
-    if (roll?.fight?.type !== "start" && i > within && (roll?.talk || (roll?.tell && !roll.tell.obeys) || back || turn?.side === "with")) last = i;
+    // A command an enemy followed is the app's doing, not the player's, and so is what a turn's beginning did.
+    if (roll?.fight?.type !== "start" && i > within && !roll?.began && (roll?.talk || (roll?.tell && !roll.tell.obeys) || back || turn?.side === "with")) last = i;
     if (roll?.tell?.you) within = i + linesOfTell(world, storyId, m.id) - 1;
     if (roll?.fight) state = applyFight(state, roll.fight);
   });

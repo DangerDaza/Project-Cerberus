@@ -52,6 +52,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookPartFight, fightNow, playViewFight } from "./fight.ts";
+import { sizedSheet } from "./grapple.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
@@ -72,6 +73,7 @@ import { heldOff } from "./proof.ts";
 import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
+import { sizesOver } from "../../shared/rulebook-grapple.ts";
 import { shareShots, shotCount, shotsWords, spellShots } from "../../shared/rulebook-shots.ts";
 import {
   META_WORDS,
@@ -431,6 +433,8 @@ const harderFor = <T extends { worse: string[] }>(lean: T, spell: string): T => 
 const foughtFor = <T extends { better: string[] }>(lean: T, why: string): T => (why ? { ...lean, better: [...lean.better, why] } : lean);
 /** What that Advantage says beside the roll. */
 export const foughtWhy = (spell: string, caster: string): string => `${spell}: Advantage, since ${caster}'s side is fighting them.`;
+/** Ensnaring Strike: "A Large or larger creature has Advantage on this save." */
+export const LARGE_WHY = "Ensnaring Strike: Advantage for a Large or larger creature.";
 
 /**
  * What a spell leaves, with its time doubled (classes/sorcerer/metamagic-options/extended-spell: "double its duration
@@ -1179,8 +1183,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         ability: effect.save,
         skill: "",
         lean: foughtFor(
-          harderFor(rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true, by: caster.id, kinds: dice.damage.map((p) => p.kind) }), harder === target.id ? entry.name : ""),
-          kept?.fought && foes.has(target.id) ? foughtWhy(entry.name, caster.name) : "",
+          foughtFor(
+            harderFor(rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true, by: caster.id, kinds: dice.damage.map((p) => p.kind) }), harder === target.id ? entry.name : ""),
+            kept?.fought && foes.has(target.id) ? foughtWhy(entry.name, caster.name) : "",
+          ),
+          // spells/spell-descriptions/ensnaring-strike: "A Large or larger creature has Advantage on this save."
+          entry.name === "Ensnaring Strike" && sizesOver(sizedSheet(world, storyId, target.id), { size: "large" }) >= 0 ? LARGE_WHY : "",
         ),
         advantage: r.advantage === true,
         disadvantage: r.disadvantage === true,
@@ -1357,7 +1365,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   if (kept) {
     const save = effect?.save ? { ability: effect.save, dc } : undefined;
     // Held with Concentration, it lasts no longer than the spell is held.
-    const spell = { held: how === "again" ? entry.concentration && state.holding === entry.name : concentration };
+    const spell = { held: how === "again" ? entry.concentration && state.holding === entry.name : concentration, dc, above: entry.level > 0 ? Math.max(0, slot - entry.level) : 0 };
     // Extended Spell doubles a minute: more rounds than the app counts, so what it leaves lasts the fight.
     const chosen = kept.choice && choice ? kept.choice.leaves(choice) : kept.leaves;
     const leaves = bent("extended-spell") ? longer(chosen) : chosen;
@@ -1452,6 +1460,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
 
   // The familiar is made, or given its new form, before the line that tells of it; it comes into the scene after.
   const came = form ? makeFamiliar(world, storyId, caster, form) : undefined;
+  // spells/spell-descriptions/ensnaring-strike: "On a successful save, the vines shrivel away, and the spell ends."
+  const over = concentration && kept?.endsSaved === true && results.length > 0 && results.every((res) => res.save?.success === true);
   const made: CastRoll = {
     personId: caster.id,
     who: caster.name,
@@ -1460,6 +1470,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     how,
     slot,
     concentration,
+    ...(over ? { over: true as const } : {}),
     dropped: concentration && state.holding && state.holding !== entry.name ? state.holding : "",
     dc,
     bonus,

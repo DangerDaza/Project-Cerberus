@@ -29,9 +29,13 @@ export type Grab = (typeof GRABS)[number]["id"];
 
 export interface GrabRequest {
   personId: number;
-  /** Whom it is done to; for "escape", whose grip it is. */
+  /** Whom it is done to; for "escape", whose grip it is; for "break", who is held, which is themselves unless they free somebody beside them. */
   targetId: number;
-  does: Grab;
+  /** "break": a Strength (Athletics) check against what a spell holds someone with (src/shared/rulebook-breakfree.ts). */
+  does: Grab | "break";
+  /** For "break": whose spell it is, and which. */
+  by?: number;
+  source?: string;
 }
 
 /** The name an Unarmed Strike's own grip goes by. A grip by any other name is a stat block's: a claw, a tentacle, a jaw. */
