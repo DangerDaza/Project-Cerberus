@@ -544,6 +544,10 @@ export interface AttackExtras {
   untrained?: string;
   /** The weapon is Heavy and they are too weak for it, in words (src/shared/rulebook-wield.ts): Disadvantage on its attack roll. */
   heavy?: string;
+  /** The attacker cannot see the target where an area is Heavily Obscured, in words (src/shared/rulebook-sight.ts): Disadvantage. */
+  unseenTarget?: string;
+  /** The target cannot see the attacker there, in words: Advantage, and a shot beside them is not hindered by them. */
+  unseenAttacker?: string;
 }
 
 /** The way an attack is made, given what it can do and what was asked. */
@@ -648,6 +652,19 @@ export function planAttack(attack: Attack, own: readonly string[], theirs: reado
       critOnHit = true;
       because.push(`The target is ${shown} and within 5 feet: a hit is a Critical Hit.`);
     }
+  }
+
+  // playing-the-game/combat/making-an-attack: "When you make an attack roll against a target you can't see, you have
+  // Disadvantage on the roll." "When a creature can't see you, you have Advantage on attack rolls against it." Who
+  // sees whom where a spell's area is Heavily Obscured is worked out before this (src/shared/rulebook-sight.ts).
+  if (extras.unseenTarget) {
+    worse = true;
+    because.push(extras.unseenTarget);
+  }
+  if (extras.unseenAttacker) {
+    better = true;
+    attackerUnseen = true;
+    because.push(extras.unseenAttacker);
   }
 
   if (how === "ranged") {

@@ -26,6 +26,7 @@ import { fightNow, markTell } from "./fight.ts";
 import { hurtNow, requireFull, rollCheckNow, sceneIds, standingIn, standingView } from "./full.ts";
 import { countedConditions } from "./light.ts";
 import { heldOff } from "./proof.ts";
+import { unseenNow } from "./sight.ts";
 import { charge, lastingNow, linesNow, stanceNow } from "./stance.ts";
 import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
@@ -430,7 +431,9 @@ function walkOut(world: WorldDb, storyId: number, fight: FightState, me: Fighter
   // leaves your reach". Not at whoever is Invisible or hidden, took the Disengage action, or walks a step that gives no opening.
   const unseen = counted.some((c) => bookCondition(c.name)?.key === "invisible") || stance.hidden.has(me.personId);
   // The other side's fighters are the app's, and go only when nobody stands there to strike (walksOut).
-  const open = me.side !== "with" || unseen || free > 0 || stance.slips.has(me.personId) ? [] : beside.filter((id) => sideOf(id) !== undefined && sideOf(id) !== me.side && up(id) && !stance.numb.has(id));
+  // Nor does whoever cannot see them through the fog they stand in (docs/rulebook.md R116).
+  const sees = (id: number): boolean => unseenNow(world, storyId, id, me.personId, { close: true, lasting }) === undefined;
+  const open = me.side !== "with" || unseen || free > 0 || stance.slips.has(me.personId) ? [] : beside.filter((id) => sideOf(id) !== undefined && sideOf(id) !== me.side && up(id) && !stance.numb.has(id) && sees(id));
 
   const out = { personId: me.personId, by: g.by, source: g.source };
   // Everything the area left on them goes with it, but for what a failed saving throw left "until the end of the

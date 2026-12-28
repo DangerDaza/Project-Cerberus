@@ -26,6 +26,8 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
   Moonbeam: "the beam",
   "Spirit Guardians": "the spirits",
   "Stinking Cloud": "the cloud",
+  "Fog Cloud": "the fog",
+  Darkness: "the darkness",
 };
 
 /** "the webs"; for a spell with no name of its own for it, "the area of" the spell. */

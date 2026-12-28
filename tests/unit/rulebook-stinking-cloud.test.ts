@@ -9,6 +9,7 @@ import { areaOf, beginsKeeps, beginsLabel, goesInWords, leavesWords, noAgain, st
 import { givenWords, lastingOf, type Given, type LastingLine } from "../../src/shared/rulebook-lasting.ts";
 import { givenFrom } from "../../src/shared/rulebook-leaves.ts";
 import { givenShort } from "../../src/shared/rulebook-short.ts";
+import { hidesKeeps } from "../../src/shared/rulebook-sight.ts";
 import { SPELL_LEAVES, spellKeeps } from "../../src/shared/rulebook-spell-leaves.ts";
 import { limitMissing, limitWhy, noneMissing, noneWhy, noneWords, type TurnLeft } from "../../src/shared/rulebook-turn.ts";
 import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
@@ -94,7 +95,8 @@ describe("in words and numbers", () => {
       { what: "poisoned", personId: bo, by: ann, source: SC, until: "turn", spell: SC },
       { what: "no-action", personId: bo, by: ann, source: SC, until: "turn", spell: SC },
     ]);
-    expect(givenWords(g!)).toBe("Bo stands in the cloud while Stinking Cloud is held: a Constitution saving throw against 13 as each of their turns begins there, and 20 feet of movement to get out.");
+    // "The cloud is Heavily Obscured": what that does is docs/rulebook.md R116.
+    expect(givenWords(g!)).toBe("Bo stands in the cloud while Stinking Cloud is held: a Constitution saving throw against 13 as each of their turns begins there, and 20 feet of movement to get out. Nobody sees them there, and they see nobody.");
     expect(givenShort(g!)).toBe("in the cloud");
     expect(areaOf(SC)).toBe("the cloud");
     const [, barred] = g!.enters!.then;
@@ -109,8 +111,9 @@ describe("in words and numbers", () => {
   it("the form says it before the spell is cast", () => {
     const says =
       "In a fight nobody makes the saving throw at the casting. Whoever it is cast around stands in the cloud while Stinking Cloud is held, and makes a Constitution saving throw as each of their turns begins there. On a failed one they are Poisoned until that turn ends, and can take no action and no Bonus Action in it; their move is theirs still. Coming into the cloud asks no saving throw. Getting out takes 20 feet of movement.";
-    expect(spellKeeps(SC, "Ann", true)).toBe(says);
     expect(beginsKeeps(SC, "Constitution", 20, true, ["Poisoned"], true)).toBe(says);
+    // "The cloud is Heavily Obscured": the form says what that does as well (docs/rulebook.md R116).
+    expect(spellKeeps(SC, "Ann", true)).toBe(`${says} ${hidesKeeps(SC)}`);
   });
 
   it("its lines", () => {

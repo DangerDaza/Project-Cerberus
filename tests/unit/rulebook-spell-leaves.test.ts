@@ -112,6 +112,8 @@ describe("what the book says of each spell on the list", () => {
       "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",
     ],
     Blur: ["For the duration, any creature has Disadvantage on attack rolls against you."],
+    Darkness: ["For the duration, magical Darkness spreads from a point within range and fills a 15-foot-radius Sphere. Darkvision can't see through it, and nonmagical light can't illuminate it."],
+    "Fog Cloud": ["You create a 20-foot-radius Sphere of fog centered on a point within range. The Sphere is Heavily Obscured.", "The fog's radius increases by 20 feet for each spell slot level above 1."],
     "Mirror Image": [
       "Three illusory duplicates of yourself appear in your space.",
       "Each time a creature hits you with an attack roll during the spell's duration, roll a d6 for each of your remaining duplicates.",
