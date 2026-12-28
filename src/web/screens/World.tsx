@@ -242,10 +242,10 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
         </div>
       )}
 
-      <Intros world={world} onChange={onChange} />
       <ChatImport world={world} onChange={onChange} />
 
       <DeletedList title="Deleted stories" things={world.deleted.stories} onPutBack={async (id) => onChange(await api.restoreStory(world.id, id))} />
+      <Intros world={world} onChange={onChange} />
 
       {starting && <NewStory world={world} onWorld={onChange} onClose={() => setStarting(false)} />}
       {booksOf && <StoryBooks worldId={world.id} story={booksOf} onClose={() => setBooksOf(null)} />}
