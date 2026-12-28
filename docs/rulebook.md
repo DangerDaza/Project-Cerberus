@@ -9793,9 +9793,10 @@ a Short Rest too. Their note under Features is no longer marked
 rest out keeps their level, and so does somebody who is not there.
 
 **With two cards of it the higher is eased** (pick 885). The book has
-one level on a creature. By hand somebody can carry "Exhaustion" and
-"Exhaustion 3" at once, and the rest takes its level off the higher
-one, which is the one their rolls answer to.
+one level on a creature, and "This condition is cumulative." Somebody
+can carry "Exhaustion" and "Exhaustion 3" at once, and their rolls
+count the levels of both together. The rest takes its one level off
+the higher card.
 
 **Lines written before are as they were** (pick 886). A rest taken
 before this named the level for the player (`exhaustion` on a
