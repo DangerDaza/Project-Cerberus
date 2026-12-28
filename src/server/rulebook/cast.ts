@@ -18,7 +18,8 @@ import { applyEvent, eventLine, noneEndured, onceEndured, standingOf, vitalsOf, 
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
-import { abilityModifier, bookCondition, incapacitated, largeOrSmaller, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
+import { ABILITY_NAME, abilityModifier, bookCondition, incapacitated, largeOrSmaller, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
+import { noAgain, standsWords } from "../../shared/rulebook-area.ts";
 import {
   SLOW_FAILS,
   castCost,
@@ -616,8 +617,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   }
 
   const read = r.plain === true ? null : effectOf(entry);
+  // An area that stays where it was cast (src/shared/rulebook-area.ts): in a fight its saving throw is asked of whoever
+  // starts a turn there, which the app rolls as that turn begins (area.ts), and nobody makes it at the casting.
+  const stays = r.plain !== true && spellLeaves(entry.name)?.area === true && turnDone(linesNow(world, storyId), caster.id) !== null;
+  if (stays && how === "again") throw new UserError(noAgain(entry.name), 409);
   // A saving throw the spell asks for later is not made at the casting.
-  const effect = how === "again" || read?.when === "cast" ? read : null;
+  const effect = stays ? null : how === "again" || read?.when === "cast" ? read : null;
   // Hex and Hunter's Mark: "If the target drops to 0 Hit Points before this spell ends, you can take a Bonus Action"
   // to put it on a new creature. That is no new casting, and nothing is rolled for it.
   const moving = how === "again" && !effect && r.plain !== true && isMark(entry.name);
@@ -1387,7 +1392,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         else if (kept.on === "fail" && !had.some((g) => g.personId === res.targetId && g.by === caster.id && g.source === entry.name)) hold({ id: res.targetId, name: res.target });
       }
     } else if (kept.on === "self") hold(caster);
-    else if (kept.on === "target") for (const t of targets.length > 0 ? targets : [caster]) hold(t);
+    // An area is cast around whoever is named, and around nobody when nobody is: its caster stands outside it.
+    else if (kept.on === "target") for (const t of kept.area || targets.length > 0 ? targets : [caster]) hold(t);
     else for (const res of results) if (!gone(res) && (kept.on === "fail" ? res.save && !res.save.success : res.attack?.hit)) hold({ id: res.targetId, name: res.target });
     // What a saving throw that succeeds leaves all the same, at the casting: it is not the spell's hold on them, and
     // does not end with the caster's Concentration.
@@ -1419,6 +1425,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     lifts.push(...after.lifts);
   }
   ownWhy.push(...unheld);
+  if (stays) ownWhy.push(standsWords(targets.map((t) => t.name), entry.name, ABILITY_NAME[spellLeaves(entry.name)?.leaves.find((l) => l.enters)?.enters?.ability as Ability] ?? ""));
   // What the casting ended, told with it (docs/rulebook.md R101): the caster's own hiding, since they cast a spell or
   // dealt damage, and a charm on whoever their damage reached.
   const harmed = results.filter((res) => res.book?.type === "damage" && res.book.taken > 0 && res.targetId !== caster.id);

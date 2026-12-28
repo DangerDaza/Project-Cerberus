@@ -4,6 +4,7 @@
 // line made by the same code the buttons use, so the book is kept to and Undo
 // works on it.
 
+import { moveFirst, standsIn } from "../../shared/rulebook-area.ts";
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classKeyOf, classStateOf, fastHands } from "../../shared/rulebook-classes.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
@@ -146,6 +147,11 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       const by = heldBy(lasting, mover!.personId).flatMap((g) => nameOf(g.by) || []);
       throw new UserError(by.length > 0 ? `${goes} is held by ${by.join(" and ")}, and moves nowhere until they are free. Getting free takes ${other ? "a word for a Bonus Action" : "the action"}.` : `${stuck.name.trim()}: ${goes} cannot move now.`, 409);
     }
+    // rules-glossary/rules-definitions/difficult-terrain: "every foot of movement in that space costs 1 extra foot."
+    // Out of a spell's area that stays, the way is the app's own move, at its own cost (area.ts): a move told from
+    // inside it waits for that.
+    const inside = mover && read.feet > 0 ? standsIn(lasting, mover.personId).find((g) => g.out !== undefined) : undefined;
+    if (inside) throw new UserError(moveFirst(goes, inside.source, inside.out ?? 0), 409);
     // Whoever they hold comes with them, and every foot costs another one.
     const drags = mover && read.feet > 0 ? holding(lasting, mover.personId) : [];
     const each = mover && drags.length > 0 ? dragCost(sizedSheet(world, storyId, mover.personId), drags.map((g) => sizedSheet(world, storyId, g.personId))) : 1;

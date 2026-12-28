@@ -1831,7 +1831,17 @@ dealt by the app as each of their turns begins, and a saving throw that
 succeeds at the casting ends the spell at once. Nobody whose Speed is 0
 walks up to strike: a blow by hand is for whoever is within their reach
 already, and an enemy the app plays strikes that one, shoots or casts
-when it can, and otherwise strains to break free. A Reaction that answers a hit is offered the
+when it can, and otherwise strains to break free. Web is kept as the
+book has it. In a fight nobody makes its saving throw at the casting:
+whoever it is cast around stands in the webs, and the app rolls the
+Dexterity saving throw as each of their turns begins there. A failure
+leaves them Restrained until their action and a Strength (Athletics)
+check break them free. Getting out is a button on the fight's screen
+and costs 20 feet of movement, since every foot in the webs costs 1
+extra, with the Dash action where the feet do not reach and an
+Opportunity Attack from whoever they walk away from. From inside,
+nobody walks up to strike, and an enemy the app plays gets out by
+itself when it can. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

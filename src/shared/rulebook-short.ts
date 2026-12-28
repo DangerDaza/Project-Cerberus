@@ -5,6 +5,7 @@
 // Nothing here is sent to an AI: what the narrator reads is the line itself, unchanged.
 
 import type { AttackRoll } from "./rulebook-attack.ts";
+import { areaOf } from "./rulebook-area.ts";
 import { commandShort } from "./rulebook-command.ts";
 import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
 import type { Given } from "./rulebook-lasting.ts";
@@ -56,6 +57,7 @@ export function givenShort(g: Given): string {
     blessed: "blessed, +1d4",
     baned: "baned, -1d4",
     enfeebled: "enfeebled, -1d8 damage",
+    within: `in ${areaOf(g.source)}`,
     lit: "outlined, easier to hit",
     blurred: "blurred, harder to hit",
     bold: "better at attacks",

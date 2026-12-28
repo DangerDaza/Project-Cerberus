@@ -224,7 +224,7 @@ export function rollCheckNow(
   world: WorldDb,
   storyId: number,
   raw: unknown,
-  opts: { writing: boolean; settles?: boolean; lifts?: (success: boolean) => Lift[]; gives?: (success: boolean) => Given[]; due?: { by: number; source: string } },
+  opts: { writing: boolean; settles?: boolean; lifts?: (success: boolean) => Lift[]; gives?: (success: boolean) => Given[]; due?: { by: number; source: string }; began?: true; spell?: true; comes?: (success: boolean) => string[] },
 ): DiceRoll {
   const full = getSetting(world).mode === "full";
   return rollCheck(world, storyId, raw, {

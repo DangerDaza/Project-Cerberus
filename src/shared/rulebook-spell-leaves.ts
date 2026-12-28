@@ -11,8 +11,11 @@
 // that is not here is still cast, rolled and told as before.
 
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
+import { areaKeeps } from "./rulebook-area.ts";
 import { givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
+
+const ABILITY_WORDS: Readonly<Record<string, string>> = { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" };
 
 export interface SpellLeaves {
   /**
@@ -40,6 +43,12 @@ export interface SpellLeaves {
   saved?: readonly Leaves[];
   /** "On a successful save, the vines shrivel away, and the spell ends": cast at people who all made the saving throw, it is over at once, and nobody concentrates on it. */
   endsSaved?: true;
+  /**
+   * It fills an area that stays where it was cast (src/shared/rulebook-area.ts). In a fight nobody makes its saving
+   * throw at the casting: whoever it is cast around stands in the area, and the spell asks for the saving throw as
+   * each of their turns begins there. Outside a fight the saving throw is made at the casting, and nothing is kept.
+   */
+  area?: true;
 }
 
 const minute = (what: Leaves["what"], more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
@@ -91,6 +100,10 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   "Hold Person": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
   // "On a successful save, the target has Disadvantage on the next attack roll it makes until the start of your next turn."
   "Ray of Enfeeblement": { on: "fail", leaves: [minute("enfeebled", { again: true })], most: 1, saved: [{ what: "hindered", until: "start" }] },
+  // "The first time a creature enters the webs on a turn or starts its turn there, it must succeed on a Dexterity
+  // saving throw or have the Restrained condition while in the webs or until it breaks free." Up to an hour: longer
+  // than a fight. Out: 10 feet from the middle of "a 20-foot Cube" to its edge, and "The webs are Difficult Terrain".
+  Web: { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 20, enters: { ability: "dex", leaves: [{ what: "restrained", until: "fight", breaks: true }] } }] },
   Invisibility: { on: "target", leaves: [long("invisible", 60, { shows: true })], most: 1, more: true },
   "Shining Smite": { on: "target", leaves: [minute("lit")], most: 1, named: true },
   // ---- level 3
@@ -135,6 +148,8 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
   const l = spellLeaves(name);
   if (!l) return "";
   if (l.says) return l.says;
+  const within = l.area ? l.leaves.find((leave) => leave.what === "within" && leave.enters) : undefined;
+  if (within?.enters) return areaKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, within.enters.leaves.some((x) => x.breaks), held);
   const who = l.on === "self" ? caster : "the target";
   const Who = `${who[0]!.toUpperCase()}${who.slice(1)}`;
   const said = l.leaves.map((leave) => {

@@ -16,6 +16,7 @@ import { GIVEN_CONDITIONS, savesDue, type SaveDue } from "../../shared/rulebook-
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { areaAgain } from "./area.ts";
 import { rollCheckNow, standingIn } from "./full.ts";
 import { lastingNow, linesNow } from "./stance.ts";
 
@@ -80,5 +81,7 @@ function savesOf(world: WorldDb, storyId: number, personId: number): void {
 export function checkAgain(world: WorldDb, storyId: number, request: unknown, opts: { writing: boolean }, was?: DiceRoll): DiceRoll {
   const c = was?.check;
   const d = c?.due ? savesDue(lastingNow(world, storyId), c.personId).find((x) => x.by === c.due!.by && x.source === c.due!.source) : undefined;
-  return c && d ? rollDue(world, storyId, c.personId, d, opts) : rollCheckNow(world, storyId, request, opts);
+  if (c && d) return rollDue(world, storyId, c.personId, d, opts);
+  // One a turn began with in a spell's area is made again as that, with what a failure leaves (area.ts).
+  return (was?.began ? areaAgain(world, storyId, request, opts) : null) ?? rollCheckNow(world, storyId, request, opts);
 }

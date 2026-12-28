@@ -54,6 +54,11 @@ export interface FightTell {
   slips?: { personId: number; who: string };
   /** What the app could not do of it, each a sentence for the player. */
   missed?: string[];
+  /**
+   * The line begins somebody's way out of a spell's area that stays (src/server/rulebook/area.ts): who, and whose
+   * spell. The move is the app's, made at a button or for its own fighter, and no word of it was typed.
+   */
+  out?: { personId: number; by: number; source: string };
 }
 
 /** The same as one line of the story. */

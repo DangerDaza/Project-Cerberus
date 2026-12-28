@@ -11,10 +11,13 @@ import { attackCost, attacksWith, oneWhy } from "../../shared/rulebook-turn.ts";
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
 import { lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { answersNow } from "./answer.ts";
+import { walksOut } from "./area.ts";
 import { commandNow, obey } from "./command.ts";
 import { turnBegins } from "./breakfree.ts";
 import { grab } from "./grapple.ts";
+import { areaOf, standsIn } from "../../shared/rulebook-area.ts";
 import { breakable } from "../../shared/rulebook-breakfree.ts";
+import type { Given } from "../../shared/rulebook-lasting.ts";
 import { charmersNow, sparesWords } from "./charmed.ts";
 import { ragesAtTurnEnd } from "./rage.ts";
 import { restoresAtTurnEnd } from "./restore.ts";
@@ -346,7 +349,13 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // rules-glossary/rules-definitions/restrained-condition: "Your Speed is 0 and can't increase." Whoever cannot move
   // strikes only who is within their reach (docs/rulebook.md R106). With nobody there, only what reaches from where
   // they stand is tried: a shot or a spell, and failing those the action goes on breaking free of what holds them.
-  const stuck = up(me.personId) && vitalsNow(world, storyId, me.personId).speed <= 0;
+  // spells/spell-descriptions/web: whoever "starts its turn there" makes the saving throw again. Free to move, and
+  // with nobody they fight within their reach, the app's fighter gets out before anything else (area.ts,
+  // docs/rulebook.md R107). Whoever stays in it strikes from where they stand, as someone who cannot move does.
+  const leaves = up(me.personId) && !commandNow(world, storyId, me.personId) && !familiarLinks(world).has(me.personId);
+  if (leaves) walksOut(world, storyId, state, me, false);
+  const inside = (): Given | undefined => standsIn(lastingNow(world, storyId), me.personId).find((g) => g.out !== undefined);
+  const stuck = up(me.personId) && (vitalsNow(world, storyId, me.personId).speed <= 0 || inside() !== undefined);
   const near = stuck ? new Set(stanceNow(world, storyId).near.get(me.personId) ?? []) : new Set<number>();
   const close = stuck && state.fighters.some((f) => f.side !== me.side && free(f.personId) && near.has(f.personId));
   const far = stuck && !close;
@@ -364,6 +373,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   if (told && obey(world, storyId, state, me, told)) return;
   const serves = !told && up(me.personId) && familiarLinks(world).has(me.personId);
   const did = told ? "" : serves ? familiarGuards(me.name) : up(me.personId) ? act() : `${me.name} cannot act this turn.`;
+  // Whoever broke free with their action has their feet still, and gets out with them.
+  if (leaves && did !== WAITS && up(me.personId)) walksOut(world, storyId, state, me, false);
   const note = did !== WAITS && up(me.personId) ? companions(did) : did;
   // A hit that someone of the player's side can answer with a Reaction waits for them (answer.ts): the turn is not
   // passed, and asked to play it again the app carries on with what the turn has left.
@@ -436,7 +447,10 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
           if (!(err instanceof UserError)) throw err;
         }
       }
-      return `${me!.name} cannot move, and nobody is within their reach.`;
+      // Nothing holds them, and nothing of theirs reaches: the action goes on running out of what they stand in.
+      const area = inside();
+      if (area && walksOut(world, storyId, state, me!, true)) return "";
+      return area && vitalsNow(world, storyId, id).speed > 0 ? `${me!.name} does not get out of ${areaOf(area.source)} this turn, and nobody is within their reach.` : `${me!.name} cannot move, and nobody is within their reach.`;
     }
     return strike(target, false, planned);
   }
@@ -701,9 +715,10 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
     // A blow struck back in an enemy's turn is the player's doing too, and so is a Reaction that answered a hit (answer.ts).
     const reacted = roll?.cast?.personId ?? roll?.use?.personId;
     const back = (roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with") || (reacted !== undefined && state?.fighters.find((f) => f.personId === reacted)?.side === "with");
-    // A command an enemy followed is the app's doing, not the player's, and so is what a turn's beginning did.
-    if (roll?.fight?.type !== "start" && i > within && !roll?.began && (roll?.talk || (roll?.tell && !roll.tell.obeys) || back || turn?.side === "with")) last = i;
-    if (roll?.tell?.you) within = i + linesOfTell(world, storyId, m.id) - 1;
+    // A command an enemy followed is the app's doing, not the player's, and so are what a turn's beginning did and
+    // the way out of a spell's area that the app's own fighter took (area.ts).
+    if (roll?.fight?.type !== "start" && i > within && !roll?.began && (roll?.talk || (roll?.tell && !roll.tell.obeys && !roll.tell.out) || back || turn?.side === "with")) last = i;
+    if (roll?.tell?.you || roll?.tell?.out) within = i + linesOfTell(world, storyId, m.id) - 1;
     if (roll?.fight) state = applyFight(state, roll.fight);
   });
   return last < 0 ? 0 : pending.length - last;

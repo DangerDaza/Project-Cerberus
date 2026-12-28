@@ -7965,8 +7965,201 @@ refused for a caster who cannot move. Once the vines' line stands after
 a turn that passed, a die of the line before it cannot be thrown again,
 as with a Death Saving Throw made as a turn begins. Entangle's Difficult
 Terrain, and anyone who walks into the plants after the casting, are not
-played. Web and the areas that stay are R107, next.
+played. Web is R107.
 
 Tests: `tests/unit/rulebook-breakfree.test.ts` (37),
 `tests/unit/rulebook-spell-leaves.test.ts` (the spells' sentences),
 `tests/e2e/13-rulebook-breakfree.spec.ts` (3).
+
+## R107. Web: who stands in the webs, the saving throw as a turn begins there, and the way out
+
+Web rolled a Dexterity saving throw at the casting and kept nothing.
+That somebody was Restrained, the saving throw of every turn that began
+in the webs, the check that breaks free and the feet the webs cost were
+all the player's to remember. The owner: "we start with the rules as
+rigid as possible then make them lose not the other way around". Picks
+619 to 632. Full worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Web (Action, 60 feet, Concentration, up to 1 hour): "You conjure a
+  mass of sticky webbing at a point within range. The webs fill a
+  20-foot Cube there for the duration. The webs are Difficult Terrain,
+  and the area within them is Lightly Obscured."
+- "The first time a creature enters the webs on a turn or starts its
+  turn there, it must succeed on a Dexterity saving throw or have the
+  Restrained condition while in the webs or until it breaks free."
+- "A creature Restrained by the webs can take an action to make a
+  Strength (Athletics) check against your spell save DC. If it succeeds,
+  it is no longer Restrained."
+- Difficult Terrain: "If a space is Difficult Terrain, every foot of
+  movement in that space costs 1 extra foot. For example, moving 5 feet
+  through Difficult Terrain costs 10 feet of movement."
+- Opportunity Attacks: "You can make an Opportunity Attack when a
+  creature that you can see leaves your reach using its action, its
+  Bonus Action, its Reaction, or one of its speeds." and "The attack
+  occurs right before the creature leaves your reach."
+- Restrained: "Your Speed is 0 and can’t increase."
+
+**Who stands in the webs** (`src/shared/rulebook-area.ts`,
+`src/server/rulebook/cast.ts`). The app has no map, so a casting says
+who is in the Cube, and a line of the fight keeps that they are
+(`within`, new) until they get out or the spell ends.
+
+- **In a fight nobody makes the saving throw at the casting** (pick
+  619). The spell asks for it of whoever "enters the webs on a turn or
+  starts its turn there", and being there when they appear is neither.
+  Whoever the caster names stands in the webs. The line says "Sam
+  Calloway and Sarah stand in the webs: a Dexterity saving throw as each
+  of their turns begins there.", and each of their cards says "in the
+  webs". The Cast screens say it before the casting: "In a fight nobody
+  makes the saving throw at the casting. Whoever it is cast around
+  stands in the webs while Web is held, and makes a Dexterity saving
+  throw as each of their turns begins there. On a failed one they are
+  Restrained while they are there, until an action and a Strength
+  (Athletics) check against the caster's spell save DC breaks them free.
+  Getting out takes 20 feet of movement."
+- **Cast around nobody** (pick 620), the line says "Nobody stands in the
+  webs.", and their caster does not stand in them either. The spell is
+  held all the same.
+- **The saving throw is not asked for by hand in a fight.** Asking the
+  app to roll the saving throw of a Web that is cast already is refused:
+  "The app rolls Web's saving throw itself, as the turn of whoever
+  stands in the webs begins."
+- **Outside a fight** (pick 621) there are no turns to begin. The
+  Dexterity saving throw is rolled at the casting as before, and nothing
+  is kept.
+- **When Web ends**, by its caster letting go of it or losing
+  Concentration, nobody stands in the webs and nobody is held by them.
+
+**As a turn begins there** (`src/server/rulebook/area.ts`, called from
+`turnBegins`, R106).
+
+- **The app rolls the Dexterity saving throw** (pick 622) against the
+  caster's spell save DC as it was at the casting. It is a line of its
+  own, after the line that began the turn and before anything they do:
+  "Saving throw for Walter Brask, Dexterity, against: Web, as their turn
+  begins in the webs." A failure leaves them Restrained by Web, with the
+  number to break free against, and the line says so under its dice:
+  "Walter Brask is Restrained in the webs, until an action and a
+  Strength (Athletics) check breaks them free." After a success it says
+  "Nothing holds Walter Brask, who stands in the webs still."
+- **Every turn that begins there** (pick 623). Whoever succeeded makes
+  it again as their next turn begins in the webs. Whoever the webs hold
+  already makes none: "or until it breaks free" is the only way out of
+  that.
+- It is a saving throw against a spell: Magic Resistance gives
+  Advantage on it. Somebody who cannot be Restrained (R94) has nothing
+  to roll for. A companion makes its own as the turn it acts in begins.
+- **That line is the app's doing** (pick 624; `began`, R106). "Take it
+  back" passes over it. Its die thrown again with Heroic Inspiration
+  makes the same line again with what the new roll leaves: a failure
+  that becomes a success leaves nothing on them, and the other way
+  round they are Restrained.
+
+**Breaking free** (pick 625; R106). The fight's screen offers whoever
+the webs hold "Break free of Web" beside Attack: their action, and
+Strength (Athletics) against the spell save DC. Only they can make it
+for themselves. A success takes the Restrained off and nothing else:
+they stand in the webs still, and if their turn ends there the saving
+throw is theirs again as the next one begins.
+
+**Getting out** (`leaveArea` in `src/server/rulebook/area.ts`, through
+the address that breaks free: `does: "leave"`).
+
+- **It costs 20 feet of movement** (pick 626). "The webs fill a 20-foot
+  Cube": from its middle it is 10 feet to the edge, and "every foot of
+  movement in that space costs 1 extra foot". With no map the app takes
+  that longest way for everyone. In their own turn the fight's screen
+  offers "Leave the webs" beside Attack, and the line says "Sam Calloway
+  gets out of the webs: 20 feet of movement, since every foot there
+  costs 1 extra." They stand in the webs no longer, and their next turn
+  begins with no saving throw.
+- **Whoever the webs hold goes nowhere** (pick 627): "Your Speed is 0
+  and can’t increase." The button waits ("They cannot move now"), and
+  asked anyway the app says "Restrained: Sarah cannot move, and stays in
+  the webs. An action and a Strength (Athletics) check break free." Free
+  of the hold, the feet of the same turn take them out.
+- **With too few feet left, the Dash action** (pick 628). "Getting out
+  of the webs takes 20 feet of movement (every foot there costs 1
+  extra), and Sarah has 15 left this turn. The Dash action gives more."
+  The screen then offers "Dash out of the webs", which spends their
+  action as well: "Sarah gets out of the webs with the Dash action: 20
+  feet of movement, since every foot there costs 1 extra." Where the
+  Dash action is not enough either, the app says only how far they get,
+  and they stay. With feet enough the action is never taken.
+- **Whoever they walk away from strikes as they go** (pick 629). An
+  enemy who stands within their reach, can act and has a Reaction makes
+  an Opportunity Attack, "right before the creature leaves your reach":
+  "Sarah makes for the edge of the webs.", then the attack, then the
+  line that says they are out. Brought down by that blow, they do not
+  get out: "Sarah is brought down before they get out." The feet are
+  spent either way. As at any other move, nobody strikes at someone who
+  took the Disengage action or whom they cannot see. All of it is the
+  one thing the player did, and "Take it back" takes all of it off.
+- Somebody who holds another in a grip lets go first: "dragging somebody
+  through the webs costs more than the app counts."
+- It is for their own turn, for whoever stands there, and for the
+  player's side: "It is not their turn yet.", "Sam Calloway stands in no
+  spell's area that the app keeps.", "Walter Brask is not on the
+  player's side: the app plays their turn." A companion that stands in
+  the webs is offered its own way out in its holder's turn, with its own
+  feet.
+
+**From inside the webs.**
+
+- **Nobody walks up to strike** (pick 630; `src/server/rulebook/attack.ts`).
+  The app does not know how far through the webs a walk goes, so a blow
+  by hand is for whoever is within their reach already, as with a Speed
+  of 0 (R106). At anybody else it is refused before anything is rolled
+  or spent: "Sarah stands in the webs, and Walter Brask is not within
+  their reach. Get out first ("Leave the webs", 20 feet of movement), or
+  use a shot, a spell or a weapon that strikes from farther off". A
+  shot and a spell still reach, and so does a blow with "Within 5 feet
+  of the target" unticked.
+- **A move told to the narrator waits** (pick 631;
+  `src/server/rulebook/tell.ts`): "Sam Calloway stands in the webs,
+  where every foot of movement costs 1 extra. Get out first: "Leave the
+  webs" on the fight's screen takes 20 feet of movement." Out of them, a
+  told move is counted by the feet the turn has left, as any other.
+
+**A fighter the app plays** (pick 632; `walksOut`, and `playTurn` in
+`src/server/rulebook/fight.ts`).
+
+- Free to move, with nobody of the other side within their reach, they
+  get out first and then do what they would have done: walk up and
+  strike.
+- With somebody within their reach who can act, they strike from where
+  they stand and stay in the webs. So nobody is ever left to make an
+  Opportunity Attack in a turn the app plays, and no such turn has to
+  wait for the player.
+- Held by the webs with nothing that reaches anybody, their action goes
+  to the check (R106). Free again, they get out with the feet of the
+  same turn.
+- Too slow to walk out, and with nothing that reaches, they run out
+  with the Dash action. With something to shoot with they shoot from
+  inside instead. With neither, the line says "Walter Brask does not get
+  out of the webs this turn, and nobody is within their reach."
+- Their way out is the app's doing: "Take it back" goes to what the
+  player did before it.
+
+**Not done.** Walking into the webs after the casting: nobody is taken
+to enter them later, and a melee attacker who walks up to somebody
+inside them stays outside. That, with Grease and the other areas that
+stay, is next. Fire: "The webs are flammable. Any 5-foot Cube of webs
+exposed to fire burns away in 1 round, dealing 2d4 Fire damage to any
+creature that starts its turn in the fire." Lightly Obscured: "You have
+Disadvantage on Wisdom (Perception) checks to see something in a Lightly
+Obscured space." Webs that are not anchored: "the web collapses on
+itself, and the spell ends at the start of your next turn." Somebody
+pushed, dragged or carried out of the webs stands in them still, and so
+does somebody a Command (R104) makes run or approach. A Web
+cast outside a fight, or before one begins, leaves nobody in it when the
+fight starts. A fighter the app plays with an enemy within reach never
+leaves, and the companion of one is not walked out. Once the saving
+throw's line stands after a turn that passed, a die of the line before
+it cannot be thrown again, as with the vines (R106).
+
+Tests: `tests/unit/rulebook-webs.test.ts` (47),
+`tests/unit/rulebook-spell-leaves.test.ts` (Web's sentences),
+`tests/e2e/13-rulebook-webs.spec.ts` (3).

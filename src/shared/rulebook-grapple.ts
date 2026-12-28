@@ -31,11 +31,16 @@ export interface GrabRequest {
   personId: number;
   /** Whom it is done to; for "escape", whose grip it is; for "break", who is held, which is themselves unless they free somebody beside them. */
   targetId: number;
-  /** "break": a Strength (Athletics) check against what a spell holds someone with (src/shared/rulebook-breakfree.ts). */
-  does: Grab | "break";
-  /** For "break": whose spell it is, and which. */
+  /**
+   * "break": a Strength (Athletics) check against what a spell holds someone with (src/shared/rulebook-breakfree.ts).
+   * "leave": they walk out of a spell's area they stand in (src/shared/rulebook-area.ts), which rolls nothing.
+   */
+  does: Grab | "break" | "leave";
+  /** For "break" and "leave": whose spell it is, and which. */
   by?: number;
   source?: string;
+  /** For "leave": the Dash action may pay for the way where their feet alone do not. */
+  dash?: boolean;
 }
 
 /** The name an Unarmed Strike's own grip goes by. A grip by any other name is a stat block's: a claw, a tentacle, a jaw. */

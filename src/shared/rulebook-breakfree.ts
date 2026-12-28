@@ -25,6 +25,9 @@ export interface BreakRule {
 export const BREAK_RULES: Readonly<Record<string, BreakRule>> = {
   Entangle: {},
   "Ensnaring Strike": { others: true, ends: true },
+  // "A creature Restrained by the webs can take an action to make a Strength (Athletics) check against your spell save
+  // DC. If it succeeds, it is no longer Restrained." They stand in the webs still (src/shared/rulebook-area.ts).
+  Web: {},
 };
 
 export const breakRule = (source: string): BreakRule => BREAK_RULES[source] ?? {};
