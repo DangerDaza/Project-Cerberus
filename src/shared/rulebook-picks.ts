@@ -237,7 +237,7 @@ export const INVOCATIONS: readonly Invocation[] = [
   { id: "thirsting-blade", name: "Thirsting Blade", from: 5, needs: "pact-of-the-blade", does: "Two attacks with the pact weapon with one Attack action. In a fight the app counts them." },
   { id: "visions-of-distant-realms", name: "Visions of Distant Realms", from: 9, does: "Arcane Eye without a spell slot.", spell: { name: "Arcane Eye", per: -1 } },
   { id: "whispers-of-the-grave", name: "Whispers of the Grave", from: 7, does: "Speak with Dead without a spell slot.", spell: { name: "Speak with Dead", per: -1 } },
-  { id: "witch-sight", name: "Witch Sight", from: 15, does: "Truesight within 30 feet." },
+  { id: "witch-sight", name: "Witch Sight", from: 15, does: "Truesight within 30 feet. A Mirror Image's duplicates do nothing against their attack rolls." },
 ];
 
 /**

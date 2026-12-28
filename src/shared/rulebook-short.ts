@@ -34,6 +34,7 @@ export function givenShort(g: Given): string {
   if (g.what === "speed") return (g.amount ?? 0) <= -200 ? "cannot move" : `Speed ${signed(g.amount ?? 0)}`;
   if (g.what === "ac-base") return `base Armor Class ${g.amount ?? 0}`;
   if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
+  if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
   const words: Partial<Record<Given["what"], string>> = {
     goaded: "goaded",
     open: "open to the next blow",
@@ -68,12 +69,12 @@ export function givenShort(g: Given): string {
 }
 
 /** What an attack did: "hits", "misses", "lands a critical hit on". */
-export const strikeWords = (a: Pick<AttackRoll, "hit" | "crit">): string => (a.hit ? (a.crit ? "lands a critical hit on" : "hits") : "misses");
+export const strikeWords = (a: Pick<AttackRoll, "hit" | "crit" | "image">): string => (a.image ? "hits a duplicate of" : a.hit ? (a.crit ? "lands a critical hit on" : "hits") : "misses");
 
 /** How a spell came out for one target: "saves, 12 Fire damage, is hurt". Empty when the app settled nothing for them. */
 export function castResultWords(r: CastResult): string {
   const struck = r.sure ? (r.sure.stopped ? `${r.sure.stopped} stops ${r.sure.count === 1 ? `the ${r.sure.one}` : `all ${r.sure.count} ${r.sure.one}s`}` : `${r.sure.count} ${r.sure.one}${r.sure.count === 1 ? "" : "s"}`) : "";
-  const met = r.attack ? (r.attack.hit ? (r.attack.crit ? "critical hit" : "hit") : "missed") : r.save ? (r.save.success ? "saves" : "fails the save") : struck;
+  const met = r.attack ? (r.attack.image ? "hit a duplicate" : r.attack.hit ? (r.attack.crit ? "critical hit" : "hit") : "missed") : r.save ? (r.save.success ? "saves" : "fails the save") : struck;
   return [met, r.book ? didWords(r.book) : "", r.book && r.stood ? afterWords(r.stood) : ""].filter((t) => t !== "").join(", ");
 }
 

@@ -2718,6 +2718,39 @@ What people carry, fights with company, and ending a scene (R45, R46):
 580. A class feature that deals damage with no attack roll and no spell
     is not turned by a ward: the book names an attack roll and a
     damaging spell.
+581. Mirror Image's d6s are thrown by the app inside the line of the
+    attack, as soon as its attack roll is a hit and before anything a
+    hit does. They come before a Reaction can answer the hit: a
+    duplicate that takes it leaves no hit to answer, and when every d6
+    is under 3 the hit stands and is answered as any other.
+582. The d6s are the dice of whoever has the duplicates. Their Heroic
+    Inspiration can throw one of them again, and the attack is then
+    made again from the start with that die changed.
+583. "one of the duplicates is hit instead of you": the line is neither
+    a hit on them nor a miss. Nothing a hit does is done (damage, a
+    Critical Hit, a mastery, what a spell leaves on a hit, what the
+    attacker spends on a hit), and nothing a miss sets off happens
+    either (Graze, a spell's half damage on a miss, a blow that answers
+    being missed). The attack roll itself succeeded, so there is no
+    failed roll for the attacker to mend.
+584. A casting with several attack rolls is settled one roll after the
+    other, in the order the app makes them: each that hits throws for
+    the duplicates the ones before it left.
+585. Only an attack roll meets the duplicates. A saving throw, an area
+    and a dart that cannot miss go past them: "The duplicates otherwise
+    ignore all other damage and effects."
+586. Who the spell does nothing against: an attacker the app counts as
+    Blinded when the roll is made; a sheet with "Blindsight or
+    Truesight" ticked, which a sheet filled from a stat block has when
+    its Senses line names either; a Ranger from level 18 (Feral
+    Senses); a Warlock who chose Witch Sight. The sense counts whatever
+    its range and the distance: the app keeps no distances.
+587. The duplicates that are left are kept by the lines themselves: the
+    line that destroys one gives the rest in the place of what the
+    casting gave, and the minute goes on counting from the casting. Cast
+    again while some stand, there are three.
+588. The app's own turn strikes at someone with duplicates as at anyone:
+    it does not go round them.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -3071,10 +3104,11 @@ blocks that print it and Evasion in the one that does.
 **Where a sheet gets them.** A sheet started from a class and level gets the
 features that class gives for certain at that level, and a Gnome's or a
 Halfling's own. A sheet taken from a stat block gets Magic Resistance or
-Evasion when its traits name one. Or they are ticked: the sheet's form has
+Evasion when its traits name one, and Blindsight or Truesight when its
+Senses line does (R103). Or they are ticked: the sheet's form has
 "Features that change a roll", each with where it comes from and what it
 does. A world played the Light way shows the fourteen that change a check or a
-saving throw; Full shows all twenty-one.
+saving throw; Full shows all twenty-three.
 
 **Only a 20 hits whatever the Armor Class.** With Improved Critical a 19 is
 a Critical Hit when it hits. A 19 that does not reach the Armor Class is a
@@ -7477,9 +7511,114 @@ Warlock's familiar whose attack is turned loses it (R92: it was one of
 the Warlock's attacks). The Attack screen outside the fight's screen
 does not say beforehand that a saving throw comes first. A spell whose
 rays or darts go to several is turned whole by one warded target, not
-ray by ray (pick 576). Mirror Image, Command, Ray of Enfeeblement and
-Web are next.
+ray by ray (pick 576). Mirror Image is R103; Command, Ray of
+Enfeeblement and Web are next.
 
 Tests: `tests/unit/rulebook-warded.test.ts` (46),
 `tests/unit/rulebook-spell-leaves.test.ts` (Sanctuary's sentences),
 `tests/e2e/13-rulebook-warded.spec.ts` (2).
+
+## R103. Mirror Image: the duplicates, the d6 for each, and the one that is hit instead
+
+Mirror Image was a casting that rolled nothing and kept nothing: whether
+a hit struck a duplicate was the player's to roll and to tell. The owner:
+"we start with the rules as rigid as possible then make them lose not
+the other way around". Picks 581 to 588. Full worlds only; no new table
+and no new kind of line.
+
+**The book.**
+
+- Mirror Image (Action, Self, 1 minute, no Concentration): "Three
+  illusory duplicates of yourself appear in your space."
+- "Each time a creature hits you with an attack roll during the spell’s
+  duration, roll a d6 for each of your remaining duplicates. If any of
+  the d6s rolls a 3 or higher, one of the duplicates is hit instead of
+  you, and the duplicate is destroyed. The duplicates otherwise ignore
+  all other damage and effects. The spell ends when all three duplicates
+  are destroyed."
+- "A creature is unaffected by this spell if it has the Blinded
+  condition, Blindsight, or Truesight."
+- Blindsight: "If you have Blindsight, you can see within a specific
+  range without relying on physical sight."
+- Truesight: "Visual illusions appear transparent to you, and you
+  automatically succeed on saving throws against them."
+- A Ranger's Feral Senses, level 18: "Your connection to the forces of
+  nature grants you Blindsight with a range of 30 feet." A Warlock's
+  Witch Sight: "You have Truesight with a range of 30 feet."
+
+**The duplicates** (`src/shared/rulebook-spell-leaves.ts`, 37 spells
+now; the new thing a line keeps is `duplicates` in
+`src/shared/rulebook-lasting.ts`, with how many in `amount`). The
+casting leaves three on its caster for its minute, in a fight. A card
+reads "3 duplicates", and the Cast screen says beforehand what the app
+keeps: "Sam Calloway has 3 illusory duplicates (an attack roll that hits
+them throws a d6 for each, and on a 3 or higher a duplicate is hit
+instead and is destroyed) for a minute."
+
+**An attack roll that hits** (`makeAttack` in
+`src/server/rulebook/attack.ts`, `src/server/rulebook/image.ts`, picks
+581 to 583). As soon as the roll is a hit, and before anything a hit
+does, `imageThrow` throws a d6 for each duplicate that is left. They are
+the dice of whoever has the duplicates. The words and numbers are in
+`src/shared/rulebook-image.ts`.
+
+- A 3 or higher on any of them: a duplicate is hit instead. The line
+  keeps the attack roll as it fell and `AttackRoll.image` (the d6s, how
+  many are left, the spell), with `hit` false: no damage, no Critical
+  Hit, no mastery, nothing the attacker spends on a hit, and nothing a
+  miss sets off either (no Graze, no blow that answers being missed).
+  The narrator reads: "Attack roll for Walter Brask against Sam
+  Calloway, with Fists: d20 rolled 10, plus 5, total 15 against Armor
+  Class 12. It strikes a duplicate of Sam Calloway, which is destroyed:
+  nothing is done to Sam Calloway." The screens say "Walter Brask hits a
+  duplicate of Sam Calloway with Fists."
+- Every d6 under 3: the hit is their own, with the d6s among its
+  reasons ("None is 3 or higher: the hit is Sam Calloway's own."), and
+  it is answered like any hit. Made again for Shield, the same d6s
+  stand.
+- A roll that misses throws nothing.
+
+**What is left** (`imageKept`, pick 587). The line that destroys a
+duplicate gives the rest in the place of what the casting gave
+(`gives`, with `passed`, so the minute counts on from the casting), and
+the line that destroys the last one ends the spell (`lifts`), saying
+"That was the last of the duplicates." An attack's line can now carry
+`lifts`.
+
+**A spell** (`castOnce` in `src/server/rulebook/cast.ts`, picks 584 and
+585). A spell attack that hits meets the duplicates like a weapon's
+(`CastResult.attack.image`). Scorching Ray's rays are settled one after
+the other: each that hits throws for the duplicates the rays before it
+left, and the casting's line gives what is left once. A spell's half
+damage on a miss is not dealt when a duplicate took the ray, and nothing
+the spell leaves on a hit is left. A saving throw, an area and Magic
+Missile go past the duplicates.
+
+**Who it does nothing against** (`unfooled` in
+`src/server/rulebook/image.ts`, pick 586). No d6 is thrown, and the
+line says why ("Mirror Image does nothing against Walter Brask, who is
+Blinded."), for an attacker the app counts as Blinded, one whose sheet
+has the new feature "Blindsight or Truesight" (`true-senses` in
+`src/shared/rulebook-features.ts`, twenty-three features now), a Ranger
+of level 18 or higher and a Warlock with Witch Sight. A sheet filled
+from a stat block has the feature when the stat block's Senses line
+names either sense (`featuresFromStatBlock`): 99 of the book's 336 stat
+blocks do. The sheet's form has the tick for anyone else.
+
+**The app's own turns** (pick 588). A fighter the app plays strikes at
+someone with duplicates as at anyone.
+
+**Not done.** Outside a fight Mirror Image leaves nothing, as every
+spell of a minute (pick 210). The app keeps no distances, so a sense
+counts whatever its range: a wyrmling's Blindsight of 10 feet as a
+Balor's Truesight of 120. A sheet filled from a stat block before this
+piece has no "Blindsight or Truesight" until it is filled again or
+ticked. The spell True Seeing and the Epic Boon of Truesight are not
+kept by the app: tick the feature for whoever has one. The Attack
+screen does not say beforehand that the target has duplicates; the
+fight's cards do. Command, Ray of Enfeeblement and Web are next.
+
+Tests: `tests/unit/rulebook-image.test.ts` (33),
+`tests/unit/rulebook-spell-leaves.test.ts` (Mirror Image's sentences),
+`tests/unit/rulebook-features.test.ts` (the new feature's sentence),
+`tests/e2e/13-rulebook-image.spec.ts` (2).

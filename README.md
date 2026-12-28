@@ -1645,7 +1645,7 @@ a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
 neither is taken while a fight is on. A sheet can also list the features of a
 class, a species or a stat block that are always on and change a roll, such
 as Reliable Talent, Danger Sense, Evasion, Improved Critical or a Halfling's
-Luck. There are twenty-one, each applied by the app wherever the book says it
+Luck. There are twenty-three, each applied by the app wherever the book says it
 applies and named in the roll's own line; a sheet started from a class or a
 stat block ticks its own.
 
@@ -1774,7 +1774,7 @@ until the Monk's next turn begins, Poisoned from a Rogue's Cunning Strike
 until the saving throw the app rolls as each of the target's turns ends
 succeeds, Frightened and Incapacitated from Turn Undead until damage, and a
 Paladin's Lay On Hands takes Poisoned off. What a spell leaves is kept the
-same way for 36 spells: Hold Person's Paralyzed with its saving throw made
+same way for 37 spells: Hold Person's Paralyzed with its saving throw made
 again as each turn ends, Sleep, Entangle, Hideous Laughter, Faerie Fire and
 Guiding Bolt's Advantage, Shield and Shield of Faith in Armor Class, and the
 d4 of Bless and Bane on attack rolls and saving throws, each for as many
@@ -1805,7 +1805,11 @@ on for a minute of a fight: whoever aims an attack roll or a damaging spell
 at them makes a Wisdom saving throw first, which the app rolls, and when it
 fails the attack or the spell does nothing, is spent, and can go to
 somebody else for nothing more. An area still reaches them, and their own
-attack, spell or damage ends the ward. A Reaction that answers a hit is offered the
+attack, spell or damage ends the ward. Mirror Image leaves three duplicates
+for a minute of a fight: when an attack roll hits whoever has them the app
+throws a d6 for each, and on a 3 or higher a duplicate is hit instead and
+is destroyed, with nothing done to them. It does nothing against an
+attacker who is Blinded or has Blindsight or Truesight. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

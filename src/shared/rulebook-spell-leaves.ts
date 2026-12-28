@@ -72,6 +72,7 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   Barkskin: { on: "target", leaves: [long("ac-least", 60, { amount: 17 })], most: 1 },
   "Blindness/Deafness": { on: "fail", leaves: [minute("blinded", { again: true })], most: 1, more: true },
   Blur: { on: "self", leaves: [minute("blurred")] },
+  "Mirror Image": { on: "self", leaves: [minute("duplicates", { amount: 3 })] },
   "Hold Person": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
   Invisibility: { on: "target", leaves: [long("invisible", 60, { shows: true })], most: 1, more: true },
   "Shining Smite": { on: "target", leaves: [minute("lit")], most: 1, named: true },

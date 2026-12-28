@@ -345,7 +345,8 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
       const hurt = left.get(a.targetId!) ?? FRESH;
       if (hurt.reaction && !hurt.hurtBy.includes(a.personId)) left.set(a.targetId!, { ...hurt, hurtBy: [...hurt.hurtBy, a.personId] });
     }
-    if (a?.how === "melee" && a.personId !== undefined && a.hit === false) {
+    // An attack roll that hit a Mirror Image's duplicate did not miss them.
+    if (a?.how === "melee" && a.personId !== undefined && a.hit === false && !a.image) {
       const missed = left.get(a.targetId!) ?? FRESH;
       if (missed.reaction && !missed.missedBy.includes(a.personId)) left.set(a.targetId!, { ...missed, missedBy: [...missed.missedBy, a.personId] });
     }

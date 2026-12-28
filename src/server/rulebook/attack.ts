@@ -58,13 +58,15 @@ import { attackCost, attacksWith, ledCost, barelyWhy, cantripCost, critStep, loa
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { passedWhy, turnedAttack, wardOn, wardSave } from "./ward.ts";
+import { imageKept, imageOn, imageThrow, unfooled, type ImageThrown } from "./image.ts";
+import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
-import { lastingPlus, type Given } from "../../shared/rulebook-lasting.ts";
+import { lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
 import { slowedBy } from "../../shared/rulebook-tell.ts";
 import { OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
@@ -449,6 +451,26 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       ownWhy.push(`${h.name}: ${diceShape(h.dice!)}, ${more} more on the roll, ${thrown.total} against ${plan.ac}.`);
     }
   }
+  // spells/spell-descriptions/mirror-image: "Each time a creature hits you with an attack roll during the spell's
+  // duration, roll a d6 for each of your remaining duplicates. If any of the d6s rolls a 3 or higher, one of the
+  // duplicates is hit instead of you, and the duplicate is destroyed. The duplicates otherwise ignore all other
+  // damage and effects." Thrown as soon as the roll is a hit, before anything a hit does and before a Reaction can
+  // answer it. Struck, the line does nothing a hit does, and nothing a miss sets off either (docs/rulebook.md R103).
+  const duplicates = thrown.hit ? imageOn(world, storyId, target.id) : undefined;
+  let image: ImageThrown | undefined;
+  if (duplicates) {
+    const how = unfooled(world, storyId, attacker.id);
+    if (how) ownWhy.push(unfooledWhy(duplicates.source, attacker.name, how));
+    else {
+      image = imageThrow(duplicates, target);
+      ownWhy.push(image.why);
+      if (image.struck) {
+        thrown.hit = false;
+        thrown.crit = false;
+      }
+    }
+  }
+  const mirrored = image?.struck === true;
   let baseKind = ownDamage[0]?.kind ?? "";
   const waiting = lastingNow(world, storyId).filter((g) => g.dice && ((g.what === "feinted" && g.by === attacker.id && g.personId === target.id) || (g.what === "more" && g.personId === attacker.id && how === "melee")));
   const ownDice: DamagePart[] = [];
@@ -575,6 +597,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     rider: thrown.hit ? (laid?.left ?? riderOpen(attack.rider)) : "",
     ...(chance ? { chance } : {}),
     ...(wield.shot ? { shot: wield.shot.thing } : {}),
+    ...(image?.image ? { image: image.image } : {}),
   };
 
   const step = critStep(paid.spends, thrown.crit, sheet.features);
@@ -587,7 +610,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const theirMastery = masteryOf(sheet, onSheet);
   const mastery = theirMastery && (swapped ?? theirMastery);
   // equipment/weapons/mastery-properties/graze: on a miss, "damage to that creature equal to the ability modifier you used".
-  const grazed = mastery === "Graze" && !thrown.hit && modifier > 0 && onSheet.damage[0] ? [{ sides: 0, kind: ownDamage[0]!.kind, plus: modifier, dice: [], total: modifier }] : [];
+  const grazed = mastery === "Graze" && !thrown.hit && !mirrored && modifier > 0 && onSheet.damage[0] ? [{ sides: 0, kind: ownDamage[0]!.kind, plus: modifier, dice: [], total: modifier }] : [];
   const whole = thrown.hit ? rolled : grazed;
   // Uncanny Dodge halves a hit's damage and Deflect Attacks takes a number off it, before the target's defences.
   const less = answer && thrown.hit && (answer.halve || answer.less) ? lessened(whole, answer) : undefined;
@@ -688,6 +711,13 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
 
   // What a subclass of the world's own does to whoever was hit: a saving throw, and what follows from it.
   const gives: Given[] = [];
+  const lifts: Lift[] = [];
+  // A duplicate that was destroyed: the ones that are left, or the spell's end with the last.
+  if (mirrored && duplicates) {
+    const kept = imageKept(duplicates, image!.left);
+    gives.push(...kept.gives);
+    lifts.push(...kept.lifts);
+  }
   // classes/warlock/eldritch-invocation-options/eldritch-smite: "and you can give the target the Prone condition if it is Huge or smaller".
   const smote = thrown.hit && strike.smite && counted.includes(SMITE) ? strike.smite : undefined;
   // classes/warlock/eldritch-invocation-options/lifedrinker: "and you can expend one of your Hit Point Dice to roll it and regain a
@@ -822,6 +852,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     ...(own_.length > 0 ? { own: own_ } : {}),
     ...(drank ? { use: drank } : {}),
     ...(gives.length > 0 ? { gives } : {}),
+    ...(lifts.length > 0 ? { lifts } : {}),
     ...(away.length > 0 ? { away } : {}),
     ...(held ? { held } : {}),
   };

@@ -66,6 +66,8 @@ import { AFFINITIES } from "../../shared/rulebook-picks.ts";
 import { againCost, isLong, missing, cantripCost, reaimed, spellCost, warcastCost, type Cost, type Turned } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { fillsArea, passedWhy, turnedWhy, wardOn, wardSave } from "./ward.ts";
+import { imageKept, imageOn, imageThrow, unfooled } from "./image.ts";
+import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { heldOff } from "./proof.ts";
 import { lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
@@ -1032,6 +1034,18 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   const sunderedAt = new Set<number>();
   // What answers a blow once has answered for the whole casting: a page for everyone on it, Relentless Endurance for a second beam.
   const endured = noneEndured();
+  // spells/spell-descriptions/mirror-image: the duplicates around whoever a spell attack of this casting hits, and how
+  // many each ray leaves (docs/rulebook.md R103). "A creature is unaffected by this spell if it has the Blinded
+  // condition, Blindsight, or Truesight."
+  const mirrors = new Map<number, { given: Given; was: number; left: number } | null>();
+  const mirrorOf = (personId: number): { given: Given; was: number; left: number } | null => {
+    if (!mirrors.has(personId)) {
+      const given = imageOn(world, storyId, personId);
+      mirrors.set(personId, given ? { given, was: given.amount ?? 0, left: given.amount ?? 0 } : null);
+    }
+    return mirrors.get(personId) ?? null;
+  };
+  const seesTrue = unfooled(world, storyId, caster.id);
   for (const target of each) {
     const targetSheet = sheetIn(world, storyId, target.id);
     // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
@@ -1084,6 +1098,16 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         plan.because.push(sundered.why);
       }
       const thrown = attackFor(world, storyId, caster.id, plan);
+      // "Each time a creature hits you with an attack roll": a d6 for each duplicate that is left, thrown by whoever
+      // has them. Struck, the ray does nothing a hit does, and nothing a miss does either.
+      const mirror = thrown.hit ? mirrorOf(target.id) : null;
+      const image = mirror && mirror.left > 0 && !seesTrue ? imageThrow(mirror.given, target, mirror.left) : undefined;
+      const mirrored = image?.struck === true;
+      if (mirror && mirrored) mirror.left = image!.left;
+      if (mirrored) {
+        thrown.hit = false;
+        thrown.crit = false;
+      }
       crit = thrown.crit;
       result.attack = {
         how: plan.how,
@@ -1094,9 +1118,16 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         ac: plan.ac,
         hit: thrown.hit,
         crit: thrown.crit,
-        because: [...plan.because.filter((b) => !(b === "Advantage, as asked." && r.advantage !== true) && !(b === "Disadvantage, as asked." && r.disadvantage !== true)), ...thrown.notes],
+        because: [
+          ...plan.because.filter((b) => !(b === "Advantage, as asked." && r.advantage !== true) && !(b === "Disadvantage, as asked." && r.disadvantage !== true)),
+          ...thrown.notes,
+          ...(image ? [image.why] : mirror && mirror.left > 0 && seesTrue ? [unfooledWhy(mirror.given.source, caster.name, seesTrue)] : []),
+        ],
+        ...(image?.image ? { image: image.image } : {}),
       };
-      if (thrown.hit) {
+      if (mirrored) {
+        // Nothing of the spell reaches them: "The duplicates otherwise ignore all other damage and effects."
+      } else if (thrown.hit) {
         const spellParts = damageNow();
         result.damage = empowerNow(rollDamage([...spellParts, ...(mark ? [mark.damage] : [])], thrown.crit, damageDie), spellParts.length);
         if (mark) result.attack.because.push(mark.why);
@@ -1337,6 +1368,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     if (since) for (const [i, g] of gives.entries()) if (g.minutes !== undefined) gives[i] = { ...g, since };
     // A ward is met with a saving throw against its caster's spell save DC (src/server/rulebook/ward.ts).
     for (const [i, g] of gives.entries()) if (g.what === "warded") gives[i] = { ...g, amount: dc };
+  }
+  // The duplicates this casting's attack rolls destroyed: the ones that are left, or the spell's end with the last.
+  for (const m of mirrors.values()) {
+    if (!m || m.left >= m.was) continue;
+    const after = imageKept(m.given, m.left);
+    gives.push(...after.gives);
+    lifts.push(...after.lifts);
   }
   ownWhy.push(...unheld);
   // What the casting ended, told with it (docs/rulebook.md R101): the caster's own hiding, since they cast a spell or
