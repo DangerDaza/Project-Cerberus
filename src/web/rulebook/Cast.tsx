@@ -3,6 +3,7 @@
 // spellcasting part of a person's sheet. The app spends the slot and does the
 // rolling; this only asks for it and says what will be rolled beforehand.
 
+import { areaWords, spellArea } from "../../shared/rulebook-zone.ts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { mendWords } from "../../shared/rulebook-mend.ts";
@@ -377,6 +378,11 @@ export function CastForm({
               ))}
             </div>
           </div>
+          {book.map && !again && !plain && spellArea(spell.name) && (
+            <p className="fine" data-cast-area>
+              On the map {spell.name} is {areaWords(spellArea(spell.name, slotLevel)!)}. From here the app puts it where it catches whoever is ticked, and everyone else who stands in it is caught too. To choose the place yourself, press Cast on the fight's own screen.
+            </p>
+          )}
           {shots && sharedOut && shotTotal > 1 && (
             <div className="row hp-ticks" role="group" aria-label={`How many ${shots.one}s each`} data-cast-shots>
               {sharedOut.map((x) => {
