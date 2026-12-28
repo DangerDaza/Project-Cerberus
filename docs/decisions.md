@@ -7113,6 +7113,29 @@ given order writes better is not known. Dragging was tried with a mouse in a
 browser test; on a phone the arrows are the way, and were tried at phone
 size.
 
+## The front page
+
+**Fr1. The app opens on its name.** 2026-12-28. The owner showed a full-page
+engraved picture with a tall headline, one button and a line of words at the
+foot, and asked for an opening screen laid out like it: the name, "Continue
+where you left off" in the middle, the menus at the bottom, and the menus as
+they are now once one is picked. After seeing several, the owner chose black
+and red, and the name alone in a brutalist hand: solid letters, no grain in
+them, and a texture behind that is styling and looks like nothing. It is the
+one page that is not "only the words" and the one place colour does not mean a
+head acted. Its colours do not change with the theme (a pick), and so are the
+square button and the heavy red line.
+
+**Fr2. Its address.** 2026-12-28. It is shown where no address was asked for
+(`/`), and at `#/front`. `#/` is still the list of worlds, so every link and
+bookmark goes where it went. The first launch comes before it on a PC that has
+never had a world.
+
+**Fr3. How it was drawn.** 2026-12-28. The letters are Cerberus's own, plain
+shapes written as SVG, and the grain is noise made by a small script. No image
+model made any of it. The button and the words at the foot are set in League
+Gothic (SIL Open Font Licence 1.1), which travels with the app.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

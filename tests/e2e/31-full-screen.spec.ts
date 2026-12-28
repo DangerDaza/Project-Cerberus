@@ -28,7 +28,7 @@ test("on a phone one word takes the browser's bars away, on every page until it 
   const into = page.getByRole("button", { name: "Full screen", exact: true });
   const out = page.getByRole("button", { name: "Leave full screen" });
 
-  await page.goto("/");
+  await page.goto("/#/");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(into).toBeVisible();
   await page.getByLabel("Password").fill(PASSWORD);
@@ -64,7 +64,7 @@ test("on a phone one word takes the browser's bars away, on every page until it 
 });
 
 test("a PC's window is not offered it", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/#/");
   await expect(page.getByRole("heading", { name: "Worlds", level: 1 })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 780 });
   await expect(page.getByRole("button", { name: "Full screen" })).toHaveCount(0);
@@ -73,7 +73,7 @@ test("a PC's window is not offered it", async ({ page }) => {
 test("the browser finds nothing missing for installing it as an app", async ({ browser }) => {
   const context = await browser.newContext({ ...devices["Pixel 7"], baseURL: OUTSIDE });
   const page = await context.newPage();
-  await page.goto("/");
+  await page.goto("/#/");
   const cdp = await context.newCDPSession(page);
   const manifest = await cdp.send("Page.getAppManifest");
   expect(manifest.errors).toEqual([]);

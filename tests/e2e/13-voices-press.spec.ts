@@ -312,7 +312,7 @@ test.describe("through the phone link", () => {
     await rewrite(request, story, LONG);
     const context = await browser.newContext({ ...devices["Pixel 7"], baseURL: OUTSIDE });
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto("/#/");
     await page.getByLabel("Password").fill(PASSWORD);
     await page.getByRole("button", { name: "Sign in" }).tap();
     await expect(page.getByRole("heading", { name: "Worlds", level: 1 })).toBeVisible();
