@@ -7,11 +7,13 @@
 // - Approach, Flee: the move is the app's. Whoever they leave may make an Opportunity Attack: an enemy does at once,
 //   and somebody on the player's side is offered it before the turn passes.
 // - Grovel: they are Prone. Drop, Halt: a line says so, and nothing else is theirs to do.
+// - A move goes through the areas on its way (docs/rulebook.md R123): out of the ones they stand in, and for Approach
+//   into the ones whoever commanded them stands in (src/server/rulebook/area.ts).
 //
 // Nothing new is kept: the line is one of the fight's own, a move told (src/shared/rulebook-tell.ts).
 
 import { attacksOf } from "../../shared/rulebook-attack.ts";
-import { COMMAND_MOVES, commandWord, obeyWords, type Obeyed } from "../../shared/rulebook-command.ts";
+import { COMMAND_MOVES, arrivesWords, commandWord, fallsShortWords, obeyWords, type Obeyed } from "../../shared/rulebook-command.ts";
 import type { FightState, Fighter } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { heldBy, holding } from "../../shared/rulebook-grapple.ts";
@@ -21,7 +23,9 @@ import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
-import { standingView } from "./full.ts";
+import { walkWay, wayOf } from "./area.ts";
+import { markTell } from "./fight.ts";
+import { standingIn, standingView } from "./full.ts";
 import { countedConditions, familiarLinks } from "./light.ts";
 import { heldOff } from "./proof.ts";
 import { unseenNow } from "./sight.ts";
@@ -50,23 +54,49 @@ export function obeyedNow(world: WorldDb, storyId: number, personId: number): bo
  */
 export function obey(world: WorldDb, storyId: number, state: FightState, me: Fighter, given: Given): boolean {
   if (obeyedNow(world, storyId, me.personId)) return false;
-  const may = follow(world, storyId, state, me, given);
-  if (me.side !== "with") return may.length > 0;
+  const went = follow(world, storyId, state, me, given);
+  // The lines of a way through a spell's area are one doing with the move's own, and go together when it is taken back.
+  const mark = (): void => {
+    if (went.first !== undefined) markTell(world, storyId, went.first, world.listMessages(storyId).filter((m) => m.id >= went.first!).length);
+  };
+  if (me.side !== "with") {
+    // The app's own fighter walks the way at once. A blow somebody on the player's side may strike as they go is
+    // offered after it, to whoever is still on their feet to be struck.
+    const up = went.walk ? went.walk() : true;
+    mark();
+    return up && went.may.length > 0;
+  }
   // An enemy strikes at once, as it does at anyone on the player's side who walks out of its reach (tell.ts): until
-  // one of them brings the runner down.
+  // one of them brings the runner down. The blow comes "right before the creature leaves your reach", so the way is
+  // walked after it, by whoever is still on their feet.
   const stance = stanceNow(world, storyId);
+  let down = false;
   for (const id of stance.ran.get(me.personId) ?? []) {
     if (stance.numb.has(id) || state.fighters.find((f) => f.personId === id)?.side === me.side) continue;
-    if (opening(world, storyId, id, me.personId, me.name)) break;
+    if (opening(world, storyId, id, me.personId, me.name)) {
+      down = true;
+      break;
+    }
   }
+  if (!down) went.walk?.();
+  mark();
   return false;
 }
 
-/** The line that says what they did, with the move in it. Answers who on the player's side may strike as they go. */
-function follow(world: WorldDb, storyId: number, state: FightState, me: Fighter, given: Given): number[] {
+/** What following the word came to: who on the player's side may strike as they go, and the way that is still to be walked. */
+interface Followed {
+  may: number[];
+  /** The first line of a move that goes through a spell's area. */
+  first?: number;
+  /** The way through the areas, walked: whether they are on their feet after it. */
+  walk?: () => boolean;
+}
+
+/** The line that says what they did, with the move in it. */
+function follow(world: WorldDb, storyId: number, state: FightState, me: Fighter, given: Given): Followed {
   const word = commandWord(given.word);
   const scene = world.currentScene(storyId);
-  if (!word || !scene) return [];
+  if (!word || !scene) return { may: [] };
   const caster = state.fighters.find((f) => f.personId === given.by);
   const casterName = caster?.name ?? world.getPerson(given.by)?.name ?? "somebody";
   const nameOf = (id: number): string => state.fighters.find((f) => f.personId === id)?.name ?? "";
@@ -76,14 +106,14 @@ function follow(world: WorldDb, storyId: number, state: FightState, me: Fighter,
     return !!s && canAct(s);
   };
   const obeys = { personId: me.personId, word };
-  const write = (tell: FightTell, more: Pick<DiceRoll, "spends" | "gives" | "lifts"> = {}): void => {
+  const write = (tell: FightTell, more: Pick<DiceRoll, "spends" | "gives" | "lifts"> = {}): number => {
     const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...more };
-    world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: roll });
+    return world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: roll }).id;
   };
   const says = (how: Obeyed = {}): string => obeyWords(word, me.name, casterName, how);
-  const only = (text: string): number[] => {
+  const only = (text: string): Followed => {
     write({ who: "", you: "", says: text, obeys });
-    return [];
+    return { may: [] };
   };
 
   // Grovel: "The target has the Prone condition and then ends its turn." Unless they are proof against it (R94).
@@ -92,7 +122,7 @@ function follow(world: WorldDb, storyId: number, state: FightState, me: Fighter,
     if (off.leaves.length === 0) return only(`${me.name} follows ${casterName}'s command to grovel. ${off.said.join(" ")} The turn ends.`);
     const gives: Given[] = off.leaves.map((l) => ({ what: l.what, personId: me.personId, who: me.name, by: given.by, source: given.source, until: l.until, cast: true as const }));
     write({ who: "", you: "", says: says(), obeys }, { gives });
-    return [];
+    return { may: [] };
   }
   if (!COMMAND_MOVES[word].moves) return only(says());
 
@@ -132,6 +162,28 @@ function follow(world: WorldDb, storyId: number, state: FightState, me: Fighter,
   const links = familiarLinks(world);
   const may = foes.filter((id) => sideOf(id) === "with" && !links.has(id) && turnLeftNow(world, storyId, id)?.left.reaction === true && attacksOf(sheetIn(world, storyId, id)).some((a) => a.reach !== "ranged"));
   const strikes = me.side === "with" ? foes.length > 0 : may.length > 0;
-  write({ who: "", you: "", says: says({ feet, ...(COMMAND_MOVES[word].dash && !dash ? { dash: false } : {}) }), moved: { personId: me.personId, left, near, ...(strikes ? { ran: true as const } : {}) }, obeys }, { spends, ...(lifts.length > 0 ? { lifts } : {}) });
-  return may;
+  const how: Obeyed = { feet, ...(COMMAND_MOVES[word].dash && !dash ? { dash: false } : {}) };
+  // What lies on the way (docs/rulebook.md R123): the areas they stand in, and for Approach the ones the caster does.
+  const way = wayOf(world, storyId, me.personId, word === "Approach" ? given.by : undefined);
+  const head = way.outs[0] ?? way.ins[0];
+  if (!head) {
+    write({ who: "", you: "", says: says(how), moved: { personId: me.personId, left, near, ...(strikes ? { ran: true as const } : {}) }, obeys }, { spends, ...(lifts.length > 0 ? { lifts } : {}) });
+    return { may };
+  }
+  // Whether an approach arrives is not known before the way is walked: its own line says only that they set out.
+  const area = { personId: me.personId, by: head.by, source: head.source };
+  const first = write(
+    { who: "", you: "", says: says({ ...how, way: true }), moved: { personId: me.personId, left: beside, near: [], ...(strikes ? { ran: true as const } : {}) }, obeys, ...(way.outs.length > 0 ? { out: area } : { into: area }) },
+    { spends, ...(lifts.length > 0 ? { lifts } : {}) },
+  );
+  const walk = (): boolean => {
+    const went = walkWay(world, storyId, { id: me.personId, name: me.name }, way, feet, word === "Approach" && caster ? { id: caster.personId, name: caster.name } : undefined);
+    const stands = standingIn(world, storyId, me.personId).standing.state === "up";
+    if (word === "Approach" && went.up && stands) {
+      if (went.through) write({ who: "", you: "", says: arrivesWords(me.name, casterName), moved: { personId: me.personId, left: [], near: [given.by] }, obeys });
+      else write({ who: "", you: "", says: fallsShortWords(me.name, casterName), obeys });
+    }
+    return went.up && stands;
+  };
+  return { may, first, walk };
 }

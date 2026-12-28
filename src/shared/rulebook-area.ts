@@ -305,6 +305,29 @@ export const fellOut = (who: string, source: string): string => `${who} goes dow
 /** Somebody the way in brought down. */
 export const fellIn = (who: string, source: string): string => `${who} goes down in ${areaOf(source)}, and strikes nobody.`;
 
+// ---- a move a spell has somebody make (docs/rulebook.md R123)
+//
+// spells/spell-descriptions/command: "Flee. The target spends its turn moving away from you by the fastest available
+// means." "Approach. The target moves toward you by the shortest and most direct route, ending its turn if it moves
+// within 5 feet of you." Such a move is made by the app, and it goes through what lies on its way: out of the areas
+// they stand in, and for an approach into the ones whoever commanded them stands in. Every area costs the feet its
+// own way costs, the nearest edge first, out of the feet the move has.
+
+/** Under the move's own line: an area it takes them out of, and the feet of the way that went on it. */
+export const takenOut = (who: string, source: string, feet: number, flat = false): string =>
+  `That takes ${who} out of ${areaOf(source)}: ${feet} feet of the way${flat ? "" : ", since every foot there costs 1 extra"}.`;
+
+/** An area it does not take them out of: what the way out costs, and what the move had left for it. */
+export const notOut = (who: string, source: string, need: number, left: number, flat = false): string =>
+  `${who} does not get out of ${areaOf(source)}: that takes ${need} feet of movement${flat ? "" : " (every foot there costs 1 extra)"}, and the way has ${left} left.`;
+
+/** An area on the way to somebody that the move has not the feet for: they stop at its edge. */
+export const stopsShort = (who: string, target: string, source: string, need: number, left: number, flat = false): string =>
+  `${who} stops at the edge of ${areaOf(source)}: going in after ${target} takes ${need} feet of movement${flat ? "" : " (every foot there costs 1 extra)"}, and the way has ${left} left.`;
+
+/** Somebody the way to another brought down. */
+export const fellOnWay = (who: string, target: string, source: string): string => `${who} goes down in ${areaOf(source)} before they reach ${target}.`;
+
 /** Why the app's own fighter does not take such a way: its damage at its most would leave them no Hit Points. */
 export const staysOff = (who: string, source: string, way: "out" | "in"): string =>
   way === "out" ? `${who} stays in ${areaOf(source)}: the way out could bring them down.` : `${who} does not go into ${areaOf(source)}: the way in could bring them down.`;

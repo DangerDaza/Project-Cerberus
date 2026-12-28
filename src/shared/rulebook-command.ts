@@ -53,7 +53,8 @@ export const COMMAND_KEEPS =
   "On a failed saving throw: the target follows the word on their next turn, and the app holds that turn to it. Nothing else fits in it but a Reaction. " +
   "Approach: they move up to the caster, and the turn ends. Drop: they drop what they hold, and the turn ends. " +
   "Flee: they spend the turn moving away with the Dash action. Grovel: they are Prone, and the turn ends. Halt: they do not move, and take no action or Bonus Action. " +
-  "Whoever they move away from may make an Opportunity Attack.";
+  "Whoever they move away from may make an Opportunity Attack. " +
+  "The move goes through what is on its way: out of a spell's area they stand in, and into one whoever commanded them stands in, with the saving throw and the damage that asks.";
 
 /** What lasts on them, in a sentence: `waits` while the turn it is for has not begun. */
 export const commandWords = (who: string, word: string | undefined, waits: boolean): string => `${who} follows the command ${commandWord(word) ?? "given"} ${waits ? "on their next turn" : "this turn"}. ${commandHolds(word)}`.trim();
@@ -79,6 +80,8 @@ export interface Obeyed {
   beside?: boolean;
   /** For Approach: whoever commanded them is no longer in the fight to go to. */
   gone?: boolean;
+  /** For Approach: a spell's area lies on the way, and whether they arrive is told by the lines that follow. */
+  way?: boolean;
 }
 
 /** The line that says a command was followed, as the story keeps it. */
@@ -98,9 +101,16 @@ export function obeyWords(word: CommandWord, name: string, caster: string, how: 
       if (how.gone) return `${head} to approach, but ${caster} is no longer there to go to. They do nothing else, and the turn ends.`;
       if (how.beside) return `${head} to approach: they are within 5 feet of ${caster} already, and the turn ends.`;
       if (how.held) return `${head} to approach, but ${how.held}. They do nothing else, and the turn ends.`;
+      if (how.way) return `${head} to approach: they move toward ${caster} by the shortest way.`;
       return `${head} to approach: they move up to ${caster} by the shortest way, and the turn ends.`;
   }
 }
+
+/** Under an approach through a spell's area: they got there. */
+export const arrivesWords = (name: string, caster: string): string => `${name} is within 5 feet of ${caster}, and the turn ends.`;
+
+/** And when the way did not let them: the lines before say why. */
+export const fallsShortWords = (name: string, caster: string): string => `${name} does not reach ${caster} this turn, and the turn ends.`;
 
 /** What the screen says over the buttons in the turn of someone who follows a command. `own`: the player's own character. */
 export function commandHint(word: string | undefined, name: string, own: boolean, obeyed: boolean): string {
