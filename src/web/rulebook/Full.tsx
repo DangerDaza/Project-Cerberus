@@ -3,6 +3,7 @@
 // hand. The app does the sums and the rolling; this only asks for them.
 
 import { useState, type FormEvent } from "react";
+import { berriesHeld, berryAbout, berryFrom, berryLeft, berryMay, berryShort } from "../../shared/rulebook-berries.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { mendWords } from "../../shared/rulebook-mend.ts";
 import { DAMAGE_HIGH, DAMAGE_TYPES, HP_ACTIONS, eventNumbers, type DamageType, type HpAction, type HpRequest, type StandingView } from "../../shared/rulebook-full.ts";
@@ -16,13 +17,15 @@ import { HeldNote, Told } from "./Told.tsx";
 import { Button, Field } from "../ui.tsx";
 
 /** What can be done to someone as they stand: nothing is offered that the app would refuse. */
-function actionsFor(s: StandingView | undefined): HpAction[] {
+function actionsFor(s: StandingView | undefined, berry: boolean): HpAction[] {
   const state = s?.standing.state ?? "up";
   if (state === "dead") return ["revive"];
   const all: HpAction[] = ["damage", "heal", "temp", "set"];
   if (state === "dying") all.push("death-save", "aid");
   if (state === "out") all.push("aid");
   all.push("dead");
+  // A berry of Goodberry, where they or somebody who would hand them one holds any: whoever is down eats none.
+  if (state === "up" && berry) all.push("berry");
   return all;
 }
 
@@ -35,6 +38,7 @@ const DOES: Record<HpAction, string> = {
   aid: "They are tended",
   dead: "They are dead",
   revive: "Bring them back",
+  berry: "Eat it",
 };
 
 /** One person's Hit Points as a line: a bar, the numbers, and how they stand in words. */
@@ -80,6 +84,8 @@ function aboutTo(name: string, action: HpAction, amount: number | null, kind: st
       return `${name} is dead`;
     case "revive":
       return `${name} comes back with ${amount ?? 1}`;
+    case "berry":
+      return `${name} eats a berry`;
   }
 }
 
@@ -89,7 +95,21 @@ export function HitPointsForm({ book, line, onChange, onClose }: { book: Ruleboo
   const [filled] = useState(() => fillHp(standing, { line, fighting: !!book.fight }));
   const [personId, setPersonId] = useState(filled.personId);
   const who = standing.find((s) => s.personId === personId) ?? standing[0];
-  const offered = actionsFor(who);
+  // Whose berry of Goodberry they would eat: their own, or that of the first holder here who would hand them one.
+  const lasting = book.lasting ?? [];
+  const holderId = who
+    ? berryFrom(
+        lasting,
+        who.personId,
+        berryMay(
+          standing.map((s) => s.personId),
+          book.fight?.fighters,
+          who.personId,
+        ),
+      )
+    : null;
+  const holder = standing.find((s) => s.personId === holderId);
+  const offered = actionsFor(who, !!holder);
   const [picked, setPicked] = useState<HpAction>(filled.action);
   const action = offered.includes(picked) ? picked : offered[0]!;
   const [amount, setAmount] = useState(filled.amount);
@@ -109,6 +129,7 @@ export function HitPointsForm({ book, line, onChange, onClose }: { book: Ruleboo
     setWorking(true);
     const input: HpRequest = { personId: who.personId, action };
     if (needsAmount && !Number.isNaN(n)) input.amount = n;
+    if (action === "berry" && holder) input.from = holder.personId;
     if (action === "damage") {
       input.kind = kind;
       input.crit = crit;
@@ -175,7 +196,15 @@ export function HitPointsForm({ book, line, onChange, onClose }: { book: Ruleboo
         <p className="muted">{who.name} is your own character: where the book says they die, they are left unconscious and no longer dying.</p>
       )}
       <div className="roll-now">
-        <div className="roll-now-what">{who && <p data-hp-now>{aboutTo(who.name, action, needsAmount && !Number.isNaN(n) ? n : null, kind)}</p>}</div>
+        <div className="roll-now-what">
+          {who && (
+            <p data-hp-now>
+              {action === "berry" && holder
+                ? berryAbout(who.name, holder.name, berriesHeld(lasting, holder.personId), (book.fight?.fighters ?? []).some((f) => f.personId === who.personId))
+                : aboutTo(who.name, action, needsAmount && !Number.isNaN(n) ? n : null, kind)}
+            </p>
+          )}
+        </div>
         <Button look="primary" type="submit" disabled={working || !who || !amountOk}>
           {DOES[action]}
         </Button>
@@ -188,6 +217,8 @@ export function HitPointsForm({ book, line, onChange, onClose }: { book: Ruleboo
 export function BookLine({ roll, text }: { roll: DiceRoll; text: string }) {
   const e = roll.book;
   const numbers = e && roll.stood ? eventNumbers(e, roll.stood) : "";
+  // A berry of Goodberry eaten: the line's count of what is left with whoever held it.
+  const berries = roll.gives?.find((g) => g.what === "berries" && g.passed);
   if (e && roll.stood && (e.type === "damage" || e.type === "heal")) {
     return (
       <Told
@@ -199,7 +230,7 @@ export function BookLine({ roll, text }: { roll: DiceRoll; text: string }) {
           </>
         }
       >
-        <b>{e.who}</b> {e.type === "heal" ? `is healed by ${e.amount}` : `takes ${didWords(e)}`}. {e.who} {afterWords(roll.stood)}.{roll.held && ` ${heldLine(roll.held)}`}{roll.inspired && ` ${againWords(roll.inspired)}`}{roll.mended && ` ${mendWords(roll.mended)}`}
+        <b>{e.who}</b> {berries ? berryShort(roll.stood.after.hp - roll.stood.before.hp) : e.type === "heal" ? `is healed by ${e.amount}` : `takes ${didWords(e)}`}. {e.who} {afterWords(roll.stood)}.{berries && ` ${berryLeft(berries.who, berries.amount ?? 0)}`}{roll.held && ` ${heldLine(roll.held)}`}{roll.inspired && ` ${againWords(roll.inspired)}`}{roll.mended && ` ${mendWords(roll.mended)}`}
       </Told>
     );
   }

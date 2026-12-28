@@ -1702,6 +1702,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     }
     const since = world.currentScene(storyId)?.storyTime ?? "";
     if (since) for (const [i, g] of gives.entries()) if (g.minutes !== undefined) gives[i] = { ...g, since };
+    // Goodberry cast again at the same hour of the story: those ten join the ones of that hour still held, since they
+    // end together. Cast at another hour they are kept apart, each with its own 24 hours (src/shared/rulebook-berries.ts).
+    for (const [i, g] of gives.entries()) {
+      if (g.what !== "berries") continue;
+      const same = lastingNow(world, storyId).find((x) => x.what === "berries" && x.personId === g.personId && x.by === g.by && x.source === g.source && x.since === g.since);
+      if (same) gives[i] = { ...g, amount: (g.amount ?? 0) + (same.amount ?? 0) };
+    }
     // A ward is met with a saving throw against its caster's spell save DC (src/server/rulebook/ward.ts).
     for (const [i, g] of gives.entries()) if (g.what === "warded") gives[i] = { ...g, amount: dc };
     // Magic Weapon: the weapon it is on, and its bonus by the spell slot. "The spell ends early if you cast it

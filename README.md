@@ -2035,7 +2035,11 @@ Dexterity (Stealth) check against 15, and whoever is hidden stays so
 until they make an attack roll or cast a spell that is said aloud.
 Expeditious Retreat is the Dash action as it is cast, so that turn has
 twice their Speed, and for as long as it is held a walk past their
-Speed takes the Bonus Action and leaves the action. A card that a spell or a feature
+Speed takes the Bonus Action and leaves the action. Goodberry leaves
+ten berries with whoever cast it for 24 hours of the story: eating one
+restores 1 Hit Point, from the Hit Points screen or, in a fight, with
+"Eat a berry" for the Bonus Action of whoever eats it, so whoever is
+down is fed none. A card that a spell or a feature
 ended comes back when that is taken back, with Undo or with "Take it
 back", so the spell slot or the pool never comes back alone; "Put it
 back" ends the card again. Protection from Poison, Protection

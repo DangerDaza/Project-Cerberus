@@ -16,6 +16,7 @@ import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresAp
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
 import { HELP, HELP_DOES } from "../../shared/rulebook-help.ts";
+import { BERRY_DOES, berryFrom, berryMay } from "../../shared/rulebook-berries.ts";
 import { HIDE, HIDE_DOES } from "../../shared/rulebook-hide.ts";
 import { areaOf, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
@@ -24,7 +25,7 @@ import { breakable, freeable } from "../../shared/rulebook-breakfree.ts";
 import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
 import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, noneWords, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
 import { commandHint } from "../../shared/rulebook-command.ts";
-import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
+import { vitalsOf, type HpRequest, type StandingView } from "../../shared/rulebook-full.ts";
 import { bookCondition, plainSheet, signed, tiredFeet, tiredWords, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
 import { OWN, SPARE, commandsQuick, strikeOrders, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
@@ -77,6 +78,8 @@ export interface FightActions {
   use: (input: UseRequest) => Promise<boolean>;
   /** Somebody is grabbed or shoved in place of a blow, gets free, or is let go. */
   grab: (input: GrabRequest) => Promise<boolean>;
+  /** Something happens to somebody's Hit Points that the screen asks for by itself: a berry of Goodberry eaten. */
+  hp: (input: HpRequest) => Promise<boolean>;
   /** A Reaction that answers the hit that just landed. */
   answer: (input: AnswerRequest) => Promise<boolean>;
   again: (input: InspireRequest) => Promise<boolean>;
@@ -442,6 +445,24 @@ export function FightScreen({
   const noHelp = missing(left, true, ["action"]);
   /** The Hide action, for whoever stands where they can hide: their action, or the one Haste gives when theirs is gone (docs/rulebook.md R143). */
   const noHide = missing(left, true, [left.actions <= 0 && left.haste ? "haste" : "action"]);
+  /**
+   * A berry of Goodberry, for whoever holds one or has somebody on their side who does: "A creature can take a Bonus
+   * Action to eat one berry" (docs/rulebook.md R145).
+   */
+  const berryOf = berryFrom(
+    lasting,
+    fight.turn,
+    berryMay(
+      fight.fighters.map((f) => f.personId),
+      fight.fighters,
+      fight.turn,
+    ),
+  );
+  const noBerry = missing(left, true, ["bonus"]);
+  const eat = (personId: number, from: number): void =>
+    void act("move", () => actions.hp({ personId, action: "berry", from })).then((ok) => {
+      if (ok) setMove(null);
+    });
   const grabbing = hands === "help" ? (noHelp ? "" : hands) : noHands ? "" : hands;
   const sized = (id: number) => ({ ...(book.sheets[id] ?? plainSheet()), ...((book.uses ?? []).some((u) => u.personId === id && u.on.some((o) => o.id === "large-form")) ? { size: "large" as const } : {}) });
   const grounded = (id: number): boolean => stance.prone.has(id) || lasting.some((g) => g.what === "prone" && g.personId === id);
@@ -1030,6 +1051,11 @@ export function FightScreen({
         {book.hide?.personId === fight.turn && (
           <Button disabled={held || noHide !== ""} title={noHide || HIDE_DOES} onClick={() => grab(fight.turn, fight.turn, "hide")} data-grab="hide">
             {HIDE}
+          </Button>
+        )}
+        {berryOf !== null && (
+          <Button disabled={held || noBerry !== ""} title={noBerry || BERRY_DOES} onClick={() => eat(fight.turn, berryOf)} data-berry={berryOf}>
+            Eat a berry
           </Button>
         )}
         {grips.map((g) => (

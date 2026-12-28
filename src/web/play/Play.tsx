@@ -235,6 +235,7 @@ export function Play({
       cast: (input) => act(() => api.bookCast(worldId, storyId, input)),
       use: (input) => act(() => api.bookUse(worldId, storyId, input)),
       grab: (input) => act(() => api.bookGrab(worldId, storyId, input)),
+      hp: (input) => act(() => api.bookHp(worldId, storyId, input)),
       answer: (input) => act(() => api.bookAnswer(worldId, storyId, input)),
       again: (input) => act(() => api.bookInspire(worldId, storyId, input)),
       mend: (input) => act(() => api.bookMend(worldId, storyId, input)),
