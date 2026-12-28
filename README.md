@@ -1757,6 +1757,18 @@ went, and the narrator reads those and not the rolls, which stay underneath
 as "Blow by blow". "Fight" under the line begins one yourself, on a screen
 that already has everyone in the scene on a side.
 
+A fight can be on a map. Pick one under "Where it is fought" as you begin it:
+one of six ready ones, one drawn from the story's own words, or one you drew
+yourself under "Maps of this world" on the world's Rule book page. Or press "Put it on a map" at any time. Press a lit square to
+see the way there, what it costs and who could strike at you for leaving, then
+press the button to walk it. Press an enemy to see how far they are and what
+covers them; if your blade does not reach, you walk up first. The app measures
+every step, blow, shot and spell in 5-foot squares, and the enemies walk by the
+same rules. A spell with an area is laid on the ground: slide it with a finger
+or the mouse, see who is caught, and cast. Webs, grease and the like stay on
+their squares, for whoever walks in. A finger or the mouse moves the map, two fingers or the wheel make
+it larger. A fight without a map plays as before.
+
 Someone in a fight stands with you or against you, and can change sides while
 it is on. "Play their turn" has them do what they are good at: every attack
 their class has, a spell where one does more, a healing spell for a friend who

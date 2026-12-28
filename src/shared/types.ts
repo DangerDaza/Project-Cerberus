@@ -391,6 +391,7 @@ import type { GiftDone } from "./rulebook-born.ts";
 import type { Tape } from "./rulebook-inspire.ts";
 import type { Mended } from "./rulebook-mend.ts";
 import type { Apart, FightTell } from "./rulebook-tell.ts";
+import type { OnMap } from "./rulebook-board.ts";
 import type { Spends, Turned } from "./rulebook-turn.ts";
 import type { RestRoll } from "./rulebook-rest.ts";
 import type { GoodsChange } from "./rulebook-goods.ts";
@@ -522,6 +523,8 @@ export interface DiceRoll {
   gives?: Given[];
   /** Who was moved by it: beside nobody any more, or beside just one. */
   away?: Apart[];
+  /** In a fight on a map: the ground it is on from here on, and whoever stands somewhere else after this line. */
+  board?: OnMap;
   /** The dice the line was made of and what was asked for, while somebody could still throw one of them again by Heroic Inspiration. */
   tape?: Tape;
   /** Someone spent their Heroic Inspiration on it: one die was thrown again, and this is the line with the new one. */

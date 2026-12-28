@@ -345,7 +345,7 @@ describe("in a story", () => {
     expect(cast.results.map((r) => r.attack?.hit)).toEqual([true, true]);
     expect(cast.results.map((r) => r.more)).toEqual([`${REPELLING}: Walter Brask is driven 10 feet back.`, undefined]);
     expect(lastLine(storyId).text.match(/Walter Brask is driven 10 feet back\./g)).toHaveLength(1);
-    expect(lastLine(storyId).dice!.away).toEqual([{ personId: walter() }]);
+    expect(lastLine(storyId).dice!.away).toEqual([{ personId: walter(), feet: 10 }]);
     expect(stanceNow(t.world, storyId).near.get(sam())?.has(walter()) ?? false).toBe(false);
   });
 

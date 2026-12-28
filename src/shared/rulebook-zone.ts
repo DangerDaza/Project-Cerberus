@@ -1,0 +1,234 @@
+// The area of a spell on the map of a fight (docs/rulebook.md R132): which spell fills what, where it may be put, who
+// is caught in it, and the areas that stay.
+//
+// rules-glossary/rules-definitions/area-of-effect: "An area of effect has a point of origin, a location from which the
+// effect's energy erupts. The rules for each shape specify how to position its point of origin." A Sphere and a Cylinder are put on a corner of the grid, and a square and a Cube that is
+// put somewhere by the middle of it. A Cone, a Line and a Cube that come from their caster go out from the edge of the
+// caster's own space toward the point that is aimed at.
+
+import type { Given } from "./rulebook-lasting.ts";
+import type { Board } from "./rulebook-board.ts";
+import { standOf } from "./rulebook-board.ts";
+import { AROUND_STEP } from "./rulebook-area.ts";
+import { SQUARE_FEET, areaSquares, clearLine, keyOf, sameSquare, squaresOf, wideOf, type AreaAt, type AreaShape, type Ground, type Square, type Stand } from "./rulebook-map.ts";
+
+/** What a spell fills. */
+export interface SpellArea {
+  shape: AreaShape;
+  feet: number;
+  /** How many feet more it has for each spell slot level above the spell's own: "The fog's radius increases by 20 feet for each spell slot level above 1." */
+  grows?: { by: number; above: number };
+  /** A Line's width. */
+  wide?: number;
+  /** It goes out from its caster. */
+  self?: true;
+  /** Its words let the caster choose whom of those in it it is for: "each creature of your choice". */
+  choose?: true;
+  /**
+   * It stays on the ground, and the app keeps nothing else of it: the map shows where it is, and what it does there is
+   * for the story to tell. `rough`: it is Difficult Terrain.
+   */
+  stays?: "rough" | "plain";
+}
+
+const ball = (feet: number, more: Partial<SpellArea> = {}): SpellArea => ({ shape: "sphere", feet, ...more });
+const pillar = (feet: number, more: Partial<SpellArea> = {}): SpellArea => ({ shape: "cylinder", feet, ...more });
+const patch = (feet: number, more: Partial<SpellArea> = {}): SpellArea => ({ shape: "square", feet, ...more });
+const cone = (feet: number): SpellArea => ({ shape: "cone", feet, self: true });
+const line = (feet: number, wide = 5): SpellArea => ({ shape: "line", feet, wide, self: true });
+
+/** By the spell's name in the book. A spell that is not here is aimed at people, as it always was. */
+export const SPELL_AREAS: Readonly<Record<string, SpellArea>> = {
+  "Acid Splash": ball(5),
+  "Black Tentacles": patch(20, { stays: "rough" }),
+  "Burning Hands": cone(15),
+  "Calm Emotions": ball(20),
+  "Circle of Death": ball(60),
+  Cloudkill: ball(20, { stays: "plain" }),
+  "Color Spray": cone(15),
+  "Cone of Cold": cone(60),
+  Confusion: ball(10, { grows: { by: 5, above: 4 } }),
+  Darkness: ball(15, { stays: "plain" }),
+  Entangle: patch(20),
+  "Faerie Fire": patch(20),
+  Fear: cone(30),
+  Fireball: ball(20),
+  "Flame Strike": pillar(10),
+  "Fog Cloud": ball(20, { stays: "plain", grows: { by: 20, above: 1 } }),
+  "Freezing Sphere": ball(60),
+  Grease: patch(10),
+  "Hypnotic Pattern": patch(30),
+  "Ice Storm": pillar(20),
+  "Incendiary Cloud": ball(20, { stays: "plain" }),
+  "Insect Plague": ball(20, { stays: "rough" }),
+  "Lightning Bolt": line(100),
+  "Mass Cure Wounds": ball(30, { choose: true }),
+  Moonbeam: pillar(5),
+  "Prismatic Spray": cone(60),
+  Shatter: ball(10),
+  Silence: ball(20, { stays: "plain" }),
+  Sleep: ball(5, { choose: true }),
+  "Sleet Storm": pillar(20, { stays: "rough" }),
+  Slow: patch(40, { choose: true }),
+  "Spike Growth": ball(20, { stays: "rough" }),
+  "Spirit Guardians": { shape: "emanation", feet: 15, self: true, choose: true },
+  "Stinking Cloud": ball(20),
+  Sunbeam: line(60),
+  Sunburst: ball(60),
+  Thunderwave: { shape: "cube", feet: 15, self: true },
+  "Vitriolic Sphere": ball(20),
+  Web: patch(20),
+  Weird: ball(30, { choose: true }),
+  "Zone of Truth": ball(15, { stays: "plain" }),
+};
+
+/** The area of a spell, as large as a spell slot of that level makes it. */
+export function spellArea(name: string, slot = 0): SpellArea | undefined {
+  const area = SPELL_AREAS[name];
+  const more = area?.grows ? area.grows.by * Math.max(0, slot - area.grows.above) : 0;
+  return area && more > 0 ? { ...area, feet: area.feet + more } : area;
+}
+
+/** What it is, for the screen: "a 20-foot-radius Sphere". */
+export const areaWords = (a: SpellArea): string =>
+  a.shape === "line"
+    ? `a Line ${a.feet} feet long and ${a.wide ?? 5} feet wide`
+    : a.shape === "sphere" || a.shape === "cylinder"
+      ? `a ${a.feet}-foot-radius ${a.shape === "sphere" ? "Sphere" : "Cylinder"}`
+      : `a ${a.feet}-foot ${a.shape === "square" ? "square" : `${a.shape[0]!.toUpperCase()}${a.shape.slice(1)}`}`;
+
+/** Whether the player says where it goes. An Emanation is about its caster wherever they are. */
+export const isAimed = (a: SpellArea): boolean => a.shape !== "emanation";
+
+/** The nearest point to one on the ground that such an area can be put on: a corner, or the middle of a square for a square with an odd number of them to a side. */
+export function snapped(a: SpellArea, p: Square): Square {
+  if (a.self) return p;
+  if (a.shape === "square" && (a.feet / SQUARE_FEET) % 2 === 1) return { x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5 };
+  return { x: Math.round(p.x), y: Math.round(p.y) };
+}
+
+/** A spell's area from where its caster stands, toward a point or on it. */
+export function areaAt(a: SpellArea, me: Stand, point: Square): AreaAt {
+  const shape = { shape: a.shape, feet: a.feet, ...(a.wide !== undefined ? { wide: a.wide } : {}) };
+  if (a.shape === "emanation") return { ...shape, from: { x: me.x, y: me.y, size: me.size } };
+  if (!a.self) return { ...shape, from: snapped(a, point) };
+  const half = wideOf(me.size) / 2;
+  const mid = { x: me.x + half, y: me.y + half };
+  let [dx, dy] = [point.x - mid.x, point.y - mid.y];
+  if (Math.hypot(dx, dy) < 0.01) [dx, dy] = [0, -1];
+  // A Cube lies square with the ground, so it goes out from one of the four sides.
+  if (a.shape === "cube") [dx, dy] = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
+  const long = Math.max(Math.abs(dx), Math.abs(dy));
+  const from = { x: mid.x + (dx / long) * half, y: mid.y + (dy / long) * half };
+  return { ...shape, from, to: { x: from.x + dx, y: from.y + dy } };
+}
+
+/** How many feet a point on the ground is from somebody's space. */
+export function feetTo(me: Stand, p: Square): number {
+  const gap = (at: number, from: number): number => Math.max(0, from - at, at - (from + wideOf(me.size)));
+  return Math.ceil(Math.max(gap(p.x, me.x), gap(p.y, me.y)) - 1e-6) * SQUARE_FEET;
+}
+
+/**
+ * Why an area cannot be put there, or nothing. spells/casting-spells/range: "A spell's range indicates how far from the
+ * spellcaster the spell's effect can originate". Behind a wall the book has the point "on the near side of the
+ * obstruction": the map asks for that to be pointed at. `most`: the range in feet.
+ */
+export function areaWhy(ground: Ground, me: Stand, a: SpellArea, at: AreaAt, most: number | null): string {
+  if (a.self) return "";
+  // The point of origin of a Cube lies on its face, so of a square the nearest edge counts.
+  const far = feetTo(me, a.shape === "square" ? { x: nearest(me.x, wideOf(me.size), at.from.x, a.feet), y: nearest(me.y, wideOf(me.size), at.from.y, a.feet) } : at.from);
+  if (most !== null && far > most) return `That is ${far} feet away, and the spell reaches ${most} feet. Put it nearer.`;
+  const eyes = squaresOf(me, me.size).map((s) => ({ x: s.x + 0.5, y: s.y + 0.5 }));
+  if (!eyes.some((e) => clearLine(ground, e, at.from))) return "Something solid stands in the way of that point. Put it on the near side of that.";
+  return "";
+}
+
+/** The place on a square's side nearest to a space, along one axis. */
+function nearest(me: number, wide: number, mid: number, feet: number): number {
+  const half = feet / SQUARE_FEET / 2;
+  const own = Math.max(me, Math.min(me + wide, mid));
+  return Math.max(mid - half, Math.min(mid + half, own));
+}
+
+/** Whether somebody's space is in these squares, with any part of it. */
+export const isIn = (squares: ReadonlySet<string>, s: Stand): boolean => squaresOf(s, s.size).some((q) => squares.has(keyOf(q)));
+
+export const squaresIn = (ground: Ground, at: AreaAt): Set<string> => new Set(areaSquares(ground, at).map(keyOf));
+
+/**
+ * The best place for an area when nobody says where: everyone in `must` is in it, then as many of `want` and as few of
+ * `spare` as can be, and then the place nearest to the middle of those it is for. Null when there is none.
+ */
+export function bestArea(ground: Ground, me: Stand, a: SpellArea, most: number | null, must: readonly Stand[], want: readonly Stand[], spare: readonly Stand[]): AreaAt | null {
+  if (a.shape === "emanation") return areaAt(a, me, me);
+  const middle = (s: Stand): Square => ({ x: s.x + wideOf(s.size) / 2, y: s.y + wideOf(s.size) / 2 });
+  const aims = must.length > 0 ? must : want;
+  const reach = a.feet / SQUARE_FEET + 2;
+  const points: Square[] = [];
+  if (a.self) {
+    for (let n = 0; n < 48; n++) points.push({ x: middle(me).x + Math.cos((n * Math.PI) / 24) * 9, y: middle(me).y + Math.sin((n * Math.PI) / 24) * 9 });
+    points.push(...aims.map(middle));
+  } else {
+    for (let y = 0; y <= ground.rows.length; y++)
+      for (let x = 0; x <= (ground.rows[0]?.length ?? 0); x++) {
+        const p = snapped(a, { x, y });
+        if (aims.length === 0 || aims.some((s) => Math.max(Math.abs(middle(s).x - p.x), Math.abs(middle(s).y - p.y)) <= reach)) points.push(p);
+      }
+  }
+  const mid = aims.length > 0 ? { x: aims.reduce((n, s) => n + middle(s).x, 0) / aims.length, y: aims.reduce((n, s) => n + middle(s).y, 0) / aims.length } : middle(me);
+  let best: { at: AreaAt; worth: number; off: number } | null = null;
+  for (const p of points) {
+    const at = areaAt(a, me, p);
+    if (areaWhy(ground, me, a, at, most)) continue;
+    const squares = squaresIn(ground, at);
+    if (!must.every((s) => isIn(squares, s))) continue;
+    const worth = want.filter((s) => isIn(squares, s)).length - 2 * spare.filter((s) => isIn(squares, s)).length;
+    const off = Math.hypot(p.x - mid.x, p.y - mid.y);
+    if (!best || worth > best.worth || (worth === best.worth && off < best.off - 1e-9)) best = { at, worth, off };
+  }
+  return best?.at ?? null;
+}
+
+// ---- the areas that stay ------------------------------------------------------------------------
+
+/** One of them, on the map as it stands. */
+export interface Zone {
+  /** What keeps it: on its caster, as "lays" for one that lies where it was put and "emanates" for one around them. */
+  given: Given;
+  squares: Set<string>;
+}
+
+/** Every area that stays, with the squares it fills now. */
+export function zonesOf(on: readonly Given[], board: Board): Zone[] {
+  return on.flatMap((g): Zone[] => {
+    if (g.what === "lays" && g.at) return [{ given: g, squares: squaresIn(board.ground, g.at) }];
+    const me = g.what === "emanates" ? standOf(board, g.personId) : undefined;
+    return me ? [{ given: g, squares: squaresIn(board.ground, { shape: "emanation", feet: (g.out ?? 0) - AROUND_STEP, from: { x: me.x, y: me.y, size: me.size } }) }] : [];
+  });
+}
+
+/** An area as somebody who walks meets it, and as the screen draws it. */
+export interface AreaView {
+  by: number;
+  source: string;
+  squares: string[];
+  /** It is Difficult Terrain. */
+  rough: boolean;
+}
+
+export interface AreaMet extends AreaView {
+  /** It asks something of whoever comes in: they go round it where they can. */
+  asks: boolean;
+  /** Feet of Speed whoever is in it has less, when it halves theirs and they are not in it yet. */
+  slows: number;
+}
+
+/** The ground as whoever walks finds it: with the areas that are Difficult Terrain laid over it. */
+export function walkedGround(ground: Ground, areas: readonly AreaView[]): Ground {
+  const rough = new Set(areas.filter((a) => a.rough).flatMap((a) => a.squares));
+  if (rough.size === 0) return ground;
+  return { ...ground, rows: ground.rows.map((row, y) => [...row].map((c, x) => (c === "." && rough.has(`${x},${y}`) ? "~" : c)).join("")) };
+}
+
+export const samePlace = (a: AreaAt, b: AreaAt): boolean => sameSquare(a.from, b.from);
