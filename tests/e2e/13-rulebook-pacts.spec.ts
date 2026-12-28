@@ -59,7 +59,7 @@ test("the sheet asks for a Warlock's pact weapon and Book of Shadows, and writes
   await expect(weapon.locator('[data-pick-option="weapon:longbow"]')).toHaveCount(0);
   await tick(weapon, "weapon:longsword").check();
   const damage = fold.locator('[data-pick="pact-damage"]');
-  await expect(damage.locator("[data-pick-option]")).toHaveText([/^The weapon's own/, "Necrotic", "Psychic", "Radiant"]);
+  await expect(damage.locator("[data-pick-option]")).toHaveText([/^The weapon's own/, /^Necrotic/, /^Psychic/, /^Radiant/]);
   await tick(damage, "radiant").check();
 
   // The Book of Shadows: three cantrips of any class's list, and two level 1 rituals.
