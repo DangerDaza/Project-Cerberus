@@ -638,6 +638,21 @@ describe("in a story", () => {
     expect(has(storyId, walter())).toEqual([]);
   });
 
+  it("rolled again, a saving throw that fails leaves what they have as it is: nothing is put on them a second time", async () => {
+    people();
+    const storyId = await brawl();
+    const first = cast(storyId, "Hideous Laughter", [walter()]);
+    expect(first.gives!.map((g) => g.what)).toEqual(["prone", "incapacitated"]);
+    next(storyId);
+    next(storyId);
+    // He takes damage and the player rolls the saving throw again: a 10 fails, as the first did.
+    const again = cast(storyId, "Hideous Laughter", [walter()], { again: true });
+    expect(again.cast).toMatchObject({ how: "again", results: [{ save: { success: false } }] });
+    expect(again.gives).toBeUndefined();
+    expect(again.lifts).toBeUndefined();
+    expect(has(storyId, walter()).sort()).toEqual(["Incapacitated", "Prone"]);
+  });
+
   it("Hypnotic Pattern ends for whoever takes damage; Slow takes Armor Class, half their Speed and their Reaction", async () => {
     people();
     const storyId = await brawl();

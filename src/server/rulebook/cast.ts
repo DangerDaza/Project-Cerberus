@@ -1421,10 +1421,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     } else if (kept.on === "self") hold(caster);
     // An area is cast around whoever is named, and around nobody when nobody is: its caster stands outside it.
     else if (kept.on === "target") for (const t of kept.area || targets.length > 0 ? targets : [caster]) hold(t);
+    else for (const res of results) if (!gone(res) && (kept.on === "fail" ? res.save && !res.save.success : res.attack?.hit)) hold({ id: res.targetId, name: res.target });
     // An area around its caster (Spirit Guardians): what it asks stays with them, for whoever comes into it later.
     const around = stays ? leaves.find((l) => l.what === "within" && l.around) : undefined;
     if (around) gives.push(...givenFrom([{ ...around, what: "emanates", out: (around.out ?? 0) + AROUND_STEP }], { personId: caster.id, who: caster.name, speed: 0 }, caster.id, entry.name, undefined, spell));
-    else for (const res of results) if (!gone(res) && (kept.on === "fail" ? res.save && !res.save.success : res.attack?.hit)) hold({ id: res.targetId, name: res.target });
     // Where everyone it was cast around stands from now on, whatever their saving throw came to (rulebook-area.ts).
     if (how !== "again" && kept.stands) {
       for (const t of targets) {
