@@ -37,7 +37,7 @@ export function areasFor(world: WorldDb, storyId: number, personId: number, boar
   return zones.map(({ given: g, squares }) => {
     const left = spared(world, storyId, g, personId);
     const speed = g.around && !left && !mine.some((x) => x.by === g.by && x.source === g.source) ? Math.max(0, vitalsNow(world, storyId, personId).speed) : 0;
-    return { ...viewOf({ given: g, squares }), asks: g.enters !== undefined && !g.enters.begins && !left, slows: speed - Math.floor(speed / 2) };
+    return { ...viewOf({ given: g, squares }), asks: g.enters !== undefined && !g.enters.begins && !left, slows: speed - Math.floor(speed / 2), ...(g.walks && !left ? { hurts: g.walks } : {}) };
   });
 }
 

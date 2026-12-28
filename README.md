@@ -1762,7 +1762,10 @@ covers them; if your blade does not reach, you walk up first. The app measures
 every step, blow, shot and spell in 5-foot squares, and the enemies walk by the
 same rules. A spell with an area is laid on the ground: slide it with a finger
 or the mouse, see who is caught, and cast. Webs, grease and the like stay on
-their squares, for whoever walks in. A finger or the mouse moves the map, two fingers or the wheel make
+their squares, for whoever walks in. The spikes of a Spike Growth deal their
+2d4 for every square of them somebody steps onto: the way under the map says
+how many times before you walk it, and an enemy takes no way through them
+that could bring them down. A finger or the mouse moves the map, two fingers or the wheel make
 it larger. A fight without a map plays as before.
 
 Someone in a fight stands with you or against you, and can change sides while

@@ -9,7 +9,7 @@
 import type { Given } from "./rulebook-lasting.ts";
 import type { Board } from "./rulebook-board.ts";
 import { standOf } from "./rulebook-board.ts";
-import { AROUND_STEP } from "./rulebook-area.ts";
+import { AROUND_STEP, type Walks } from "./rulebook-area.ts";
 import { SQUARE_FEET, areaSquares, clearLine, keyOf, sameSquare, squaresOf, wideOf, type AreaAt, type AreaShape, type Ground, type Square, type Stand } from "./rulebook-map.ts";
 
 /** What a spell fills. */
@@ -222,6 +222,11 @@ export interface AreaMet extends AreaView {
   asks: boolean;
   /** Feet of Speed whoever is in it has less, when it halves theirs and they are not in it yet. */
   slows: number;
+  /**
+   * Travelling in it hurts (Spike Growth, docs/rulebook.md R136): what every `per` feet travelled there deal. They go
+   * round it where they can.
+   */
+  hurts?: Walks;
 }
 
 /** The ground as whoever walks finds it: with the areas that are Difficult Terrain laid over it. */

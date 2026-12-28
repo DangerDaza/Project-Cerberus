@@ -6,7 +6,7 @@
 // lines hold no ground has no board, and is played as it always was.
 
 import type { AttackRoll, Cover } from "./rulebook-attack.ts";
-import { reachFeet } from "./rulebook-area.ts";
+import { areaOf, reachFeet } from "./rulebook-area.ts";
 import type { FightEvent, FightState } from "./rulebook-fight.ts";
 import { BLINKS } from "./rulebook-lasting.ts";
 import { SQUARE_FEET, coverOf, drivenFrom, feetApart, freeNear, leavesReach, pathTo, reachOf, sameSquare, squaresApart, wideOf, type AreaAt, type Ground, type Other, type Square, type Stand, type Step, type Walker } from "./rulebook-map.ts";
@@ -229,11 +229,16 @@ export interface Way {
   past: { personId: number; step: number }[];
   /** The areas it goes into that ask something of whoever comes in, and at which step. */
   into: { by: number; source: string; step: number }[];
+  /**
+   * The steps of it that are travelled in an area that hurts for it (Spike Growth, docs/rulebook.md R136): one for
+   * every square of such an area it comes onto, whether from outside it or from another square of it.
+   */
+  hurts: { by: number; source: string; step: number }[];
 }
 
 type Walks = Pick<WalkView, "walker" | "others" | "strikers"> & Partial<Pick<WalkView, "areas" | "feet">>;
 
-/** The squares in reach: by a way that goes into no area and gives nobody an opening, by one that gives nobody an opening, and at all. */
+/** The squares in reach: by a way that goes into no area, through none that hurts and gives nobody an opening, by one that gives nobody an opening, and at all. */
 export interface Ways {
   clean: Map<string, Step>;
   safe: Map<string, Step>;
@@ -252,11 +257,14 @@ export function waysOf(ground: Ground, w: Walks, feet: number): Ways {
   const slows = areas.filter((a) => a.slows > 0).map((a) => ({ in: a.in, most: feet - a.slows * (feet > (w.feet ?? feet) ? 2 : 1) }));
   const slowed = (to: Square, spent: number): boolean => slows.some((a) => spent > a.most && isIn(a.in, on(to)));
   const asks = areas.filter((a) => a.asks);
-  const enters = (from: Square, to: Square): boolean => asks.some((a) => isIn(a.in, on(to)) && !isIn(a.in, on(from)));
+  // spells/spell-descriptions/spike-growth: "When a creature moves into or within the area". Every step onto a square
+  // of it counts, so the way that is taken first goes onto none.
+  const hurts = areas.filter((a) => a.hurts);
+  const enters = (from: Square, to: Square): boolean => asks.some((a) => isIn(a.in, on(to)) && !isIn(a.in, on(from))) || hurts.some((a) => isIn(a.in, on(to)));
   const opens = (from: Square, to: Square): boolean => leavesReach({ ...w.walker, ...from }, [to], w.strikers).length > 0;
   const any = reachOf(walked, w.walker, w.others, feet, slows.length > 0 ? (_, to, spent) => slowed(to, spent) : undefined);
   const safe = w.strikers.length === 0 ? any : reachOf(walked, w.walker, w.others, feet, (from, to, spent) => opens(from, to) || slowed(to, spent));
-  const clean = asks.length === 0 ? safe : reachOf(walked, w.walker, w.others, feet, (from, to, spent) => enters(from, to) || (w.strikers.length > 0 && opens(from, to)) || slowed(to, spent));
+  const clean = asks.length + hurts.length === 0 ? safe : reachOf(walked, w.walker, w.others, feet, (from, to, spent) => enters(from, to) || (w.strikers.length > 0 && opens(from, to)) || slowed(to, spent));
   return { clean, safe, any };
 }
 
@@ -275,10 +283,39 @@ export function entersOf(w: Walks, path: readonly Square[]): Way["into"] {
 export function wayTo(ways: Ways, w: Walks, to: Square): Way | null {
   for (const reach of [ways.clean, ways.safe, ways.any]) {
     const path = pathTo(reach, to);
-    if (path && path.length > 0) return { to, path, feet: reach.get(`${to.x},${to.y}`)!.feet, past: leavesReach(w.walker, path, w.strikers), into: entersOf(w, path) };
+    if (path && path.length > 0) return { to, path, feet: reach.get(`${to.x},${to.y}`)!.feet, past: leavesReach(w.walker, path, w.strikers), into: entersOf(w, path), hurts: hurtsOf(w, path) };
   }
   return null;
 }
+
+/** Which steps of a way are travelled in an area that hurts for it: every one that comes onto a square of such an area. */
+export function hurtsOf(w: Walks, path: readonly Square[]): Way["hurts"] {
+  const on = (s: Square): Stand => ({ personId: w.walker.personId, size: w.walker.size, x: s.x, y: s.y });
+  return (w.areas ?? [])
+    .filter((a) => a.hurts)
+    .flatMap((a) => {
+      const squares = new Set(a.squares);
+      return path.flatMap((to, step) => (isIn(squares, on(to)) ? [{ by: a.by, source: a.source, step }] : []));
+    })
+    .sort((a, b) => a.step - b.step);
+}
+
+/** What a way's squares in such areas cost, in the screen's words: the dice, the kind of damage, how many times and where. Empty when it goes through none. */
+export function hurtsSays(areas: readonly AreaMet[] | undefined, hurts: Way["hurts"]): string {
+  const said: string[] = [];
+  for (const a of areas ?? []) {
+    const times = hurts.filter((h) => h.by === a.by && h.source === a.source).length;
+    if (a.hurts && times > 0) said.push(`${a.hurts.count}d${a.hurts.sides} ${a.hurts.kind} damage ${times === 1 ? "once" : times === 2 ? "twice" : `${times} times`} in ${areaOf(a.source)}`);
+  }
+  return said.join(", and ");
+}
+
+/** The most the areas on a way can do to whoever walks it: every die at its highest. */
+export const worstOn = (w: Walks, hurts: Way["hurts"]): number =>
+  hurts.reduce((most, h) => {
+    const deals = (w.areas ?? []).find((a) => a.by === h.by && a.source === h.source)?.hurts;
+    return most + (deals ? deals.count * deals.sides : 0);
+  }, 0);
 
 /**
  * The best place to strike at somebody from. `good`: what a place is worth less by, in feet, or null where nothing can
@@ -297,7 +334,7 @@ export function bestSpot(ways: Ways, w: Walks, good: (at: Stand) => number | nul
   }
   if (!best) return null;
   const to = { x: best.step.x, y: best.step.y };
-  return best.step.from === null ? { to, path: [], feet: 0, past: [], into: [] } : wayTo(ways, w, to);
+  return best.step.from === null ? { to, path: [], feet: 0, past: [], into: [], hurts: [] } : wayTo(ways, w, to);
 }
 
 /** How somebody could strike at another from the map as it stands. */
@@ -309,6 +346,8 @@ export interface StrikePlan {
   aim: Aim;
   /** Somebody who fights them is within 5 feet of where they shoot from. */
   crowded: boolean;
+  /** What the way there costs in an area that hurts whoever travels in it (docs/rulebook.md R136). Left out when it goes through none. */
+  hurt?: string;
 }
 
 /** What a place is worth less by when something stands between them, in feet of walking. */
@@ -325,7 +364,7 @@ export function strikePlan(ground: Ground, w: WalkView, ways: Ways, target: Stan
   const here = from(w.walker);
   if (!here.problem) return { problem: "", way: null, aim: here, crowded };
   const way = how === "melee" && !w.cannot ? bestSpot(ways, w, (at) => ((aim) => (aim.problem ? null : aim.cover === "none" ? 0 : HALF_HIDDEN))(from(at))) : null;
-  if (way) return { problem: "", way, aim: from({ ...w.walker, ...way.to }), crowded };
+  if (way) return { problem: "", way, aim: from({ ...w.walker, ...way.to }), crowded, ...(way.hurts.length > 0 ? { hurt: hurtsSays(w.areas, way.hurts) } : {}) };
   return { problem: how === "melee" && here.feet > SQUARE_FEET ? `${names.target} is ${here.feet} feet away, too far to walk up to with ${w.feet} feet left.` : here.problem, way: null, aim: here, crowded };
 }
 

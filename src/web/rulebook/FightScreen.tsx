@@ -11,7 +11,7 @@ import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
 import { QUICK_ATTACK, chainTicks, chainWhy, hasChain, isInvested } from "../../shared/rulebook-familiar.ts";
 import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
-import { castWhy, lastMoved, spellFeet, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
+import { castWhy, hurtsSays, lastMoved, spellFeet, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
@@ -118,6 +118,7 @@ const planWords = (p: StrikePlan, nameOf: (id: number) => string): string => {
     .filter(Boolean)
     .join(", ")
     .concat((p.way?.into.length ?? 0) > 0 ? `, by way of ${listOf([...new Set(p.way!.into.map((x) => areaOf(x.source)))])}` : "")
+    .concat(p.hurt ? `, taking ${p.hurt} on the way` : "")
     .concat(past.length > 0 ? `. ${listOf(past)} may strike first, as they leave their reach.` : ".");
 };
 
@@ -1448,7 +1449,7 @@ export function FightScreen({
             ? walk.cannot
             : !goes
               ? `Too far: ${walk.feet} feet are left${ways?.run ? `, and ${walk.dashed} with the Dash action` : ""}.`
-              : `${who} walks ${goes.feet} feet${far1 ? " with the Dash action" : ""}, and has ${(far1 ? walk.dashed : walk.feet) - goes.feet} left.${goes.into.length > 0 ? ` That way goes into ${listOf([...new Set(goes.into.map((x) => areaOf(x.source)))])}.` : ""}`;
+              : `${who} walks ${goes.feet} feet${far1 ? " with the Dash action" : ""}, and has ${(far1 ? walk.dashed : walk.feet) - goes.feet} left.${goes.into.length > 0 ? ` That way goes into ${listOf([...new Set(goes.into.map((x) => areaOf(x.source)))])}.` : ""}${goes.hurts.length > 0 ? ` On that way they take ${hurtsSays(walk.areas, goes.hurts)}.` : ""}`;
       return (
         <div className="fight-offer" role="group" aria-label="Walk" data-map-walk>
           <p aria-live="polite">
