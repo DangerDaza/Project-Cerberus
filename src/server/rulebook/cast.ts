@@ -51,7 +51,8 @@ import { BOOK_CLASS } from "../../shared/rulebook-spellbook.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { bookPartFight, playViewFight } from "./fight.ts";
+import { bookPartFight, fightNow, playViewFight } from "./fight.ts";
+import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
@@ -147,8 +148,13 @@ function keepsOf(entry: SpellEntry, caster: string): Pick<SpellView, "keeps" | "
   const kept = spellLeaves(entry.name);
   if (!kept) return {};
   // What lasts by the minute is kept outside a fight as well: the form says "In a fight" before these words.
-  const outside = kept.leaves.some((l) => l.minutes !== undefined) ? " It is kept outside a fight too, until a rest as long, the story's clock or the end of its scene is past its time." : "";
-  return { keeps: `${spellKeeps(entry.name, caster, entry.concentration)}${outside}`, ...(kept.most ? { most: kept.most } : {}), ...(kept.more ? { more: true } : {}), ...(kept.named ? { named: true } : {}) };
+  const lasts = kept.leaves.some((l) => l.minutes !== undefined);
+  const outside = !lasts ? "" : entry.concentration ? " It is kept outside a fight too, for as long as it is held: a new scene ends it, and so does a rest or the story's clock past its time." : " It is kept outside a fight too, until a rest as long, the story's clock or the end of its scene is past its time.";
+  // Charm Person: "It does so with Advantage if you or your allies are fighting it." And what the condition itself
+  // keeps them from (rules-glossary/rules-definitions/charmed-condition), which the app holds them to.
+  const fought = kept.fought ? ` They make the saving throw with Advantage while ${caster}'s side is fighting them.` : "";
+  const spares = kept.leaves.some((l) => l.what === "charmed") ? ` While it lasts the app refuses their attacks on ${caster}, and a spell or feature of theirs that would harm ${caster}.` : "";
+  return { keeps: `${spellKeeps(entry.name, caster, entry.concentration)}${outside}${fought}${spares}`, ...(kept.most ? { most: kept.most } : {}), ...(kept.more ? { more: true } : {}), ...(kept.named ? { named: true } : {}) };
 }
 const shotsView = (entry: SpellEntry): Pick<SpellView, "shots"> => (spellShots(entry.name) ? { shots: spellShots(entry.name)! } : {});
 /** What the form is told of a spell the app keeps for as long as it is held (src/shared/rulebook-held.ts). */
@@ -409,6 +415,11 @@ function unfitView(meta: MetaView | null, entry: SpellEntry, casterLevel: number
 
 /** A saving throw's lean with Heightened Spell's Disadvantage on it, for its one target. */
 const harderFor = <T extends { worse: string[] }>(lean: T, spell: string): T => (spell ? { ...lean, worse: [...lean.worse, META_WORDS.harder(spell)] } : lean);
+
+/** Charm Person and Charm Monster: "It does so with Advantage if you or your allies are fighting it." */
+const foughtFor = <T extends { better: string[] }>(lean: T, why: string): T => (why ? { ...lean, better: [...lean.better, why] } : lean);
+/** What that Advantage says beside the roll. */
+export const foughtWhy = (spell: string, caster: string): string => `${spell}: Advantage, since ${caster}'s side is fighting them.`;
 
 /**
  * What a spell leaves, with its time doubled (classes/sorcerer/metamagic-options/extended-spell: "double its duration
@@ -677,6 +688,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   if (effect && targets.length === 0) throw new UserError(`Say who ${entry.name} is cast at.`);
   if (effect?.attack && targets.some((t) => t.id === caster.id)) throw new UserError("Nobody attacks themselves.");
   if (OWN_ONLY.has(entry.name) && r.plain !== true && targets.some((t) => t.id !== caster.id)) throw new UserError(`${entry.name} is its caster's own: its range is Self.`);
+  // rules-glossary/rules-definitions/charmed-condition: "You can't attack the charmer or target the charmer with
+  // damaging abilities or magical effects." A spell the app rolls an attack, a saving throw or damage for is one.
+  if (effect && (effect.attack || effect.save || effect.damage.length > 0)) {
+    const dear = charmersNow(world, storyId, caster.id);
+    const spared = targets.find((t) => dear.includes(t.id));
+    if (spared) throw new UserError(charmedWhy(caster.name, spared.name, `cast ${entry.name} at them`), 409);
+  }
   // spells/spell-descriptions/mage-armor: "You touch a willing creature who isn't wearing armor."
   if (entry.name === "Mage Armor" && how !== "again") {
     for (const t of targets.length > 0 ? targets : [caster]) {
@@ -687,6 +705,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   // What the spell leaves on whom it takes hold of, which a fight's lines keep (src/shared/rulebook-spell-leaves.ts),
   // and the number of creatures its own words give it.
   const kept = r.plain === true ? undefined : spellLeaves(entry.name);
+  // Whom the caster's side is fighting: everyone on the other side of the fight that is on, when the caster is in it.
+  const foes = new Set<number>();
+  if (kept?.fought) {
+    const fight = fightNow(world, storyId);
+    const mine = fight?.fighters.find((f) => f.personId === caster.id)?.side;
+    if (fight && mine) for (const f of fight.fighters) if (f.side !== mine) foes.add(f.personId);
+  }
   const most = how === "again" ? 0 : spellMost(entry.name, entry.level, slotFor);
   const twinnedWords = bent("twinned-spell") ? ", twinned" : "";
   if (kept && most > 0 && targets.length > most) {
@@ -1038,7 +1063,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         raging: isOn(world, storyId, target.id, "rage"),
         ability: effect.save,
         skill: "",
-        lean: harderFor(rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true, by: caster.id, kinds: dice.damage.map((p) => p.kind) }), harder === target.id ? entry.name : ""),
+        lean: foughtFor(
+          harderFor(rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true, by: caster.id, kinds: dice.damage.map((p) => p.kind) }), harder === target.id ? entry.name : ""),
+          kept?.fought && foes.has(target.id) ? foughtWhy(entry.name, caster.name) : "",
+        ),
         advantage: r.advantage === true,
         disadvantage: r.disadvantage === true,
         needsSight: false,
@@ -1248,6 +1276,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     if (since) for (const [i, g] of gives.entries()) if (g.minutes !== undefined) gives[i] = { ...g, since };
   }
   ownWhy.push(...unheld);
+  // What the casting ended, told with it (docs/rulebook.md R101): the caster's own hiding, since they cast a spell or
+  // dealt damage, and a charm on whoever their damage reached.
+  const harmed = results.filter((res) => res.book?.type === "damage" && res.book.taken > 0 && res.targetId !== caster.id);
+  const ended = [...(how !== "again" || harmed.length > 0 ? showsSays(world, storyId, caster, gives) : []), ...harmed.flatMap((res) => breaksSays(world, storyId, caster.id, { id: res.targetId, name: res.target }))];
+  ownWhy.push(...ended);
 
   // A ward that spells of one school make and mend, when a spell slot paid for this one.
   const purse = how === "slot" || how === "pact" ? purseNow(world, storyId, caster.id) : null;
@@ -1318,6 +1351,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     if (ownHeld) parts.push(heldLine(ownHeld));
   }
   parts.push(castHolds(made));
+  parts.push(...ended);
   if (came) parts.push(familiarComes({ holder: caster.name, name: came.name, form: came.form, how: came.how }));
   const line = write(parts.filter((p) => p !== "").join(" "), {
     label: "",

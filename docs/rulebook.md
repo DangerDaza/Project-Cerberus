@@ -2613,6 +2613,65 @@ What people carry, fights with company, and ending a scene (R45, R46):
 557. The Attack screen says the Armor Class the roll will be against as
     the server has it now, in place of the sheet's, so what a spell or a
     feature adds is in the number before the roll.
+558. Invisibility: "A creature you touch has the Invisible condition until
+    the spell ends." The app keeps it on whoever it is cast on for the
+    hour it is held, in a fight and outside one (R100), and on its caster
+    when nobody is named. "The spell ends early immediately after the
+    target makes an attack roll, deals damage, or casts a spell": the
+    attack roll itself is still made unseen, with Advantage, and the
+    hiding ends with its line, hit or miss. A spell rolled again is no
+    new casting, but damage from it is damage dealt. What a feature costs
+    its own user is no damage dealt.
+559. Cast with a higher spell slot on several, it ends for each of them
+    as they show themselves ("the target"). When the last of them has,
+    nobody is left for the spell to be held on, and its caster's
+    Concentration ends. That is read back from the lines; no line of its
+    own says it.
+560. Greater Invisibility lasts "up to 1 minute", and is kept in a fight
+    only, as every spell of a minute is (pick 210). Nothing they do ends
+    it.
+561. Charm Person and Charm Monster leave the Charmed condition for their
+    hour, Animal Friendship for its 24 hours, kept as R100 keeps what
+    lasts by the minute: a rest as long, the story's clock, or for the
+    two of an hour a new scene whose time is told in words ends it.
+562. The charm lasts "until you or your allies damage it": the caster's
+    own damage ends it wherever it is dealt. "Your allies" are whoever stands on the
+    caster's side of the fight that is on when the damage is dealt, as
+    the fight's own lines say it (who began on which side, who joined,
+    who changed sides). With no fight on the app knows no sides, and only
+    the caster's own damage ends it. Damage set by hand names nobody who
+    dealt it and ends nothing; neither does a miss.
+563. "It does so with Advantage if you or your allies are fighting it":
+    given when a fight is on, the caster is in it and the target is on
+    the other side. Animal Friendship's words have no such sentence, and
+    it gets none.
+564. "You can't attack the charmer or target the charmer with damaging
+    abilities or magical effects." The charmer is known where a line of
+    the story left the condition, since the line says who did it (these
+    three spells, Hypnotic Pattern, a feature of a world's own
+    subclass). There the app refuses any attack on the charmer, an
+    Opportunity Attack among them; a spell aimed at them that the app
+    rolls an attack roll, a saving throw or damage for; and a class
+    feature that would deal them damage. A spell that only helps the
+    charmer is cast as before. A Charmed condition set by hand names no
+    charmer, and stays the player's to hold to. Whoever is proof against
+    Charmed as they stand (R94) is held to nothing.
+565. The app's own turn for someone charmed passes the charmer over when
+    it picks whom to strike. With nobody else left it strikes at nobody,
+    and its line says they "will not raise a hand against" the charmer:
+    the narrator is told what they do, not the name of a condition.
+566. "You can make an Opportunity Attack when a creature that you can see
+    leaves your reach": whoever is Invisible as they leave, by a line or
+    by a condition set by hand, gives nobody that blow. No enemy strikes
+    at them as they move away, and the blow at a runner is refused.
+567. The line that ends one of these says so, for the player and the
+    narrator alike: "Invisibility ends for" whoever showed themselves,
+    "Charm Person ends on" whoever was damaged. Cast anew on the same
+    one by the same line, nothing is said to end.
+568. Every line of an earlier scene is read (pick 549's reading of the
+    whole story) only while something a line's doings can end still
+    lasts. As each scene begins with nothing lasting, nothing before it
+    is opened again.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -2623,7 +2682,9 @@ Resistance to all damage; a Heavy weapon's Disadvantage for the weak, which
 the sheet names as a note; ammunition; and the six attacks in the book that
 have no bonus of their own because they use a spell attack modifier or hit
 without a roll. (Since R81 the app gives a Heavy weapon's Disadvantage
-itself and takes a piece of ammunition for each shot.)
+itself and takes a piece of ammunition for each shot. Since R101 it
+refuses a Charmed creature's attack on its charmer, where a line of the
+story says who charmed them.)
 
 Not played by the app in a fight: positions and distance on a map (who is
 within reach is known from blows, R58), the Ready action, one roll for a group of identical creatures, and Initiative scores
@@ -4574,11 +4635,13 @@ Entangle or Ensnaring Strike; what kind of creature a spell works on (Hold
 Person's Humanoid, Sleep and those that do not sleep); an area that stays
 (Web, Stinking Cloud, Spirit Guardians, Grease after its first moment);
 Fear's Dash away and its saving throw out of sight; spells whose effect is
-a choice or a tale (Charm Person, Command, Invisibility); and a spell of a
+a choice or a tale (Command); and a spell of a
 minute or less outside a fight (pick 210). An enemy the app plays
 never spends its action to break free. Slow's penalty to Dexterity saving
 throws, what it leaves of a turn, and Haste are R99. Mage Armor, Barkskin
 and what a spell of ten minutes or longer leaves outside a fight are R100.
+Invisibility, Greater Invisibility, Charm Person, Charm Monster and Animal
+Friendship are R101.
 
 ## R65. Blows changed after the roll, and what follows a spell
 
@@ -7123,7 +7186,141 @@ subclass file can name like any other; from a file they last as its
 A spell of a minute or less cast before a fight still leaves nothing in
 it (Bless, Haste). The app does not move the story's clock for a spell:
 it reads the clock the scenes give. Invisibility, Charm Person and Animal
-Friendship last hours too and are next on the same footing.
+Friendship last hours too, and are R101.
 
 Tests: `tests/unit/rulebook-lasting-hours.test.ts` (43),
 `tests/e2e/13-rulebook-lasting-hours.spec.ts` (2).
+
+## R101. Invisibility and the charm spells: kept, ended as the book says, and held to
+
+R64 left Charm Person and Invisibility to the player as "a choice or a
+tale": the app rolled Charm Person's saving throw and kept nothing of it,
+and rolled nothing at all for Invisibility. A Charmed creature not
+attacking its charmer was on the list of what the app does not play. The
+owner: "we start with the rules as rigid as possible then make them lose
+not the other way around". Picks 558 to 568. Full worlds only; no new
+table and no new kind of line.
+
+**The book.**
+
+- Invisibility (Concentration, up to 1 hour): "A creature you touch has
+  the Invisible condition until the spell ends. The spell ends early
+  immediately after the target makes an attack roll, deals damage, or
+  casts a spell." "You can target one additional creature for each spell
+  slot level above 2."
+- Greater Invisibility (Concentration, up to 1 minute): "A creature you
+  touch has the Invisible condition until the spell ends."
+- Charm Person and Charm Monster (1 hour): "makes a Wisdom saving throw.
+  It does so with Advantage if you or your allies are fighting it. On a
+  failed save, the target has the Charmed condition until the spell ends
+  or until you or your allies damage it."
+- Animal Friendship (24 hours): "The target must succeed on a Wisdom
+  saving throw or have the Charmed condition for the duration. If you or
+  one of your allies deals damage to the target, the spells ends."
+- Charmed: "You can’t attack the charmer or target the charmer with
+  damaging abilities or magical effects."
+- Invisible: "Attack rolls against you have Disadvantage, and your attack
+  rolls have Advantage." "If you’re Invisible when you roll Initiative,
+  you have Advantage on the roll."
+- Opportunity Attacks: "You can make an Opportunity Attack when a
+  creature that you can see leaves your reach."
+
+**Five more spells the app keeps** (`src/shared/rulebook-spell-leaves.ts`,
+35 now). Invisibility leaves `invisible` for 60 minutes, held, with
+`shows`; Greater Invisibility `invisible` for a minute; Charm Person and
+Charm Monster `charmed` for 60 minutes with `allies` and the flag
+`fought`; Animal Friendship `charmed` for 1,440 minutes with `allies`.
+The three charm spells take hold on a failed saving throw, which the app
+already rolled. The conditions count in every roll as any condition a
+line left does (R64): an attack on someone Invisible has Disadvantage,
+their own has Advantage, and they roll Initiative with Advantage.
+
+**Two new ways a thing ends** (`src/shared/rulebook-lasting.ts`,
+`Leaves.shows` and `Leaves.allies` in `src/shared/rulebook-leaves.ts`).
+
+- `shows` was on a thing given already and is now something a spell can
+  say: it ends when whoever has it attacks, casts a spell or deals
+  damage (`shownIn`, picks 558 and 559). The line that hides its own
+  caster does not end what it gives.
+- `allies` is new: it ends when whoever did it, or someone on their side
+  of the fight that is on, deals damage to whoever has it (`brokenBy`,
+  pick 562). `lastingOf` now reads the sides from the fight's own lines
+  (`sidesAfter`: who began on which side, who joined, who changed sides,
+  who left) and forgets them when a fight or a scene ends. Who dealt a
+  line's damage is its attacker, its caster or whoever used the feature
+  (`dealtBy`).
+
+Both are kept outside a fight for the three spells that last by the
+minute, with everything R100 ends such a thing by: a rest as long, the
+story's clock, a new scene. Invisibility is held, so a new scene, letting
+go, another held spell or Concentration lost ends it as well.
+
+**Concentration ends with the last one seen** (`spellEvents` in
+`src/server/rulebook/hold.ts`, pick 559). Read back from the lines: for
+each caster, who is still under a held spell that `shows` ends. When a
+line shows the last of them, the caster holds nothing after it. A new
+held spell cast by whoever was hidden is theirs to hold: the ending comes
+before that line's own casting.
+
+**Advantage when fought** (`castOnce` in `src/server/rulebook/cast.ts`,
+pick 563). A spell with `fought` gives the target's saving throw
+Advantage when the caster is in the fight that is on and the target is on
+its other side, with the reason beside the roll: "Charm Person:
+Advantage, since Sam Calloway's side is fighting them."
+
+**Held to not harming the charmer** (`src/server/rulebook/charmed.ts`,
+picks 564 and 565). `charmersNow` says who has someone Charmed by a line
+of the story, unless they are proof against the condition as they stand.
+The attack (`makeAttack`), the casting (`castOnce`, for a spell the app
+rolls an attack roll, a saving throw or damage for) and a feature's
+damage (`touch` in `src/server/rulebook/uses.ts`) are refused against
+any of them, with the reason: "Walter Brask is Charmed by Sam Calloway,
+and cannot attack them." Nothing is written and nothing is spent. The
+app's own turn for a fighter (`playTurn` in `src/server/rulebook/fight.ts`)
+passes their charmers over when it picks a target; with nobody else
+standing its line reads "Walter Brask will not raise a hand against Sam
+Calloway." An Opportunity Attack the app would make for them at their
+charmer is refused the same way, and the move goes on.
+
+**Nobody gets an Opportunity Attack on someone Invisible** (pick 566;
+one line in `src/server/rulebook/tell.ts`, one refusal in `makeAttack`).
+
+**The line says what it ended** (`showsSays`, `breaksSays`; pick 567).
+An attack's line carries it with what the blow laid on its target
+(`lays`), a casting's with its own notes, a feature's in its words: "Sam
+Calloway hits Sarah with Dagger. 5 Piercing damage. Sarah is hurt.
+Invisibility ends for Sam Calloway. Charm Person ends on Sarah."
+
+**The casting form** says what the app keeps, as for every spell on the
+list, and for these: "It is kept outside a fight too, for as long as it
+is held: a new scene ends it, and so does a rest or the story's clock
+past its time" (Invisibility); "They make the saving throw with Advantage
+while Sam Calloway's side is fighting them. While it lasts the app
+refuses their attacks on Sam Calloway, and a spell or feature of theirs
+that would harm Sam Calloway" (Charm Person).
+
+**Reading the story** (`lastingNow` in `src/server/rulebook/stance.ts`,
+pick 568). R100 read every line after a thing that a line's doings can
+end, for the rest of the story. It now stops again: as each scene begins
+it looks at what still lasts, reads on whole only while such a thing is
+among it, and with nothing lasting leaves everything before unread.
+
+**For a world's own subclass.** `shows` and `allies` are not yet things
+a subclass file can say. A feature of one that leaves `charmed` names
+its user as the charmer, and its target is held to pick 564 like anyone.
+
+**Not done.** "The Charmed creature is Friendly to you" and "the target
+knows it was Charmed by you" are the narrator's to tell, from the spell's
+own words. "The charmer has Advantage on any ability check to interact
+with you socially" is the "How the moment leans" choice, since a check
+names nobody it is made at. Charm Person's Humanoid and Animal
+Friendship's Beast are not checked, as Hold Person's Humanoid is not
+(R64). "If a creature can somehow see you, you don't gain this benefit
+against that creature", and an effect that "requires its target to be
+seen", are the player's. Outside a fight an ally's damage does not end a
+charm (pick 562). A spell of a minute cast with no fight on still leaves
+nothing (Greater Invisibility, pick 560).
+
+Tests: `tests/unit/rulebook-hidden-charmed.test.ts` (58),
+`tests/unit/rulebook-fight-called.test.ts` (three more),
+`tests/e2e/13-rulebook-hidden-charmed.spec.ts` (2).

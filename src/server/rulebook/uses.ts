@@ -70,6 +70,7 @@ import { bookPartRest } from "./rest.ts";
 import { feetLeft, missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import { fightOf } from "../../shared/rulebook-fight.ts";
 import { charge, d4sNow, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { heldOff } from "./proof.ts";
 import { auraOf, aurasNow, foesOf } from "./aura.ts";
 import { AURA, AURA_LEVEL, listed } from "../../shared/rulebook-aura.ts";
@@ -408,7 +409,13 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   // Relentless Endurance answers once: a second blow inside this one line finds it spent. So does a Warlock's page,
   // for everyone whose name is on it.
   const endured = noneEndured();
+  // rules-glossary/rules-definitions/charmed-condition: "You can't ... target the charmer with damaging abilities".
+  let dear: number[] | undefined;
   const touch = (target: { id: number; name: string }, made: BookEvent, words?: (after: Standing, max: number) => string): void => {
+    if (made.type === "damage" && target.id !== person.id) {
+      dear ??= charmersNow(world, storyId, person.id);
+      if (dear.includes(target.id)) throw new UserError(charmedWhy(person.name, target.name, `use ${out.name.split(":")[0]} to hurt them`), 409);
+    }
     const max = maxOf(target.id);
     const before = stands(target.id);
     const event = onceEndured(endured, before, made);
@@ -650,6 +657,9 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(lifts.length > 0 ? { lifts } : {}) };
   // What the line keeps, in words, for the player's screen.
   for (const g of gives) notes.push(givenWords(g));
+  // What its damage ended, told with it (docs/rulebook.md R101): the user's own hiding, and a charm on whoever it reached.
+  const harmed = [...new Set(results.flatMap((res) => (res.book.type === "damage" && res.book.taken > 0 && res.book.personId !== person.id ? [res.book.personId] : [])))];
+  if (harmed.length > 0) said.push(...showsSays(world, storyId, person), ...harmed.flatMap((id) => breaksSays(world, storyId, person.id, { id, name: world.getPerson(id)?.name ?? "" })));
   // classes/barbarian/barbarian-class-features/level-1-rage: "You can't maintain Concentration". Entering a Rage lets go
   // of the spell they held, in a line of its own before the Rage's, as letting go of one by choice is written.
   const holding = out.on === "rage" ? castingOf(spellsNow, person.id).holding : "";

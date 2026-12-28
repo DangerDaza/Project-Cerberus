@@ -4,7 +4,8 @@
 // spell being let go, with damage, or with the saving throw the spell has made again.
 //
 // A spell that lasts ten minutes or longer says how many minutes (`long`): the line keeps it outside a fight too, and
-// past the end of one, until a rest, the story's clock or the end of its scene is past its time.
+// past the end of one, until a rest, the story's clock or the end of its scene is past its time. What a spell's own
+// words end it with goes with it there: an attack by whoever is Invisible, damage from the side of whoever charmed them.
 //
 // Every entry is held against the spell's sentence in the book by tests/unit/rulebook-spell-leaves.test.ts. A spell
 // that is not here is still cast, rolled and told as before.
@@ -25,6 +26,8 @@ export interface SpellLeaves {
   more?: true;
   /** Cast on someone with no roll, it has to be said on whom: it follows a hit on them. */
   named?: true;
+  /** Its saving throw is made with Advantage by someone the caster's side is fighting: "It does so with Advantage if you or your allies are fighting it." */
+  fought?: true;
 }
 
 const minute = (what: Leaves["what"], more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
@@ -45,8 +48,10 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   "Shocking Grasp": { on: "hit", leaves: [{ what: "addled", until: "their-start" }], most: 1 },
   "Vicious Mockery": { on: "fail", leaves: [{ what: "hindered", until: "their-end" }], most: 1 },
   // ---- level 1
+  "Animal Friendship": { on: "fail", leaves: [long("charmed", 24 * 60, { allies: true })], most: 1, more: true },
   Bane: { on: "fail", leaves: [minute("baned")], most: 3, more: true },
   Bless: { on: "target", leaves: [minute("blessed")], most: 3, more: true },
+  "Charm Person": { on: "fail", leaves: [long("charmed", 60, { allies: true })], most: 1, more: true, fought: true },
   "Divine Favor": { on: "self", leaves: [minute("favored")] },
   "Color Spray": { on: "fail", leaves: [{ what: "blinded", until: "end" }] },
   "Ensnaring Strike": { on: "fail", leaves: [minute("restrained")], most: 1 },
@@ -66,12 +71,16 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   "Blindness/Deafness": { on: "fail", leaves: [minute("blinded", { again: true })], most: 1, more: true },
   Blur: { on: "self", leaves: [minute("blurred")] },
   "Hold Person": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
+  Invisibility: { on: "target", leaves: [long("invisible", 60, { shows: true })], most: 1, more: true },
   "Shining Smite": { on: "target", leaves: [minute("lit")], most: 1, named: true },
   // ---- level 3
   Fear: { on: "fail", leaves: [minute("frightened")] },
   "Hypnotic Pattern": { on: "fail", leaves: [minute("charmed", { hurt: true }), minute("incapacitated", { hurt: true, with: "charmed" }), minute("speed", { amount: "all", hurt: true, with: "charmed" })] },
   Haste: { on: "target", leaves: [minute("ac", { amount: 2 }), minute("hasted", { after: LETHARGY })], most: 1 },
   Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true }), minute("slowed", { again: true })], most: 6 },
+  // ---- level 4
+  "Charm Monster": { on: "fail", leaves: [long("charmed", 60, { allies: true })], most: 1, more: true, fought: true },
+  "Greater Invisibility": { on: "target", leaves: [minute("invisible")], most: 1 },
   // ---- level 5
   "Hold Monster": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
 };

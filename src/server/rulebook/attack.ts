@@ -56,6 +56,7 @@ import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { attackCost, attacksWith, ledCost, barelyWhy, cantripCost, critStep, loadingWhy, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack, type Spends } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
@@ -183,6 +184,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (!here.includes(attacker.id)) throw new UserError(`${attacker.name} is not in the scene.`);
   if (!here.includes(target.id)) throw new UserError(`${target.name} is not in the scene.`);
   if (attacker.id === target.id) throw new UserError("Nobody attacks themselves. Deal that damage from \"Hit Points\".");
+  // rules-glossary/rules-definitions/charmed-condition: "You can't attack the charmer".
+  if (charmersNow(world, storyId, attacker.id).includes(target.id)) throw new UserError(charmedWhy(attacker.name, target.name, "attack them"), 409);
 
   const sheet = sheetIn(world, storyId, attacker.id);
   // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal."
@@ -221,6 +224,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const runs = stance.ran.get(target.id)?.has(attacker.id) === true;
   const chance = opts.chance ?? (r.back !== true ? "" : runs ? `An Opportunity Attack, as ${target.name} turns to run.` : `${attacker.name} strikes back at once.`);
   const back = chance !== "";
+  // playing-the-game/combat/opportunity-attacks: "You can make an Opportunity Attack when a creature that you can see
+  // leaves your reach". Whoever is Invisible as they run gives no opening.
+  if (r.back === true && runs && !opts.chance && countedConditions(world, storyId, target.id).some((c) => bookCondition(c.name)?.key === "invisible")) {
+    throw new UserError(`${target.name} is Invisible, and an Opportunity Attack is for someone ${attacker.name} can see leave.`, 409);
+  }
   // What goes with a companion's attack is its holder's: they have it, pay for it, and have it once a turn.
   const keeper = (sheet.companion && world.getPerson(sheet.companion.of)) || attacker;
   const led = keeper !== attacker;
@@ -781,7 +789,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const brutalSays = brutalDid?.says.join(" ") ?? "";
   // Told with what the blow laid on whoever it hit, so every screen that shows the one shows the other.
   if (brutalSays) made.lays = made.lays ? `${made.lays} ${brutalSays}` : brutalSays;
-  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${brutalSays ? ` ${brutalSays}` : ""}${drankSays ? ` ${drankSays}` : ""}${made.step ? ` ${made.step}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  // What the blow ended, told the same way: a hiding the attack roll gave up, a charm its damage broke (docs/rulebook.md R101).
+  const endsSays = [...showsSays(world, storyId, attacker), ...(dealtAny ? breaksSays(world, storyId, attacker.id, target) : [])].join(" ");
+  if (endsSays) made.lays = made.lays ? `${made.lays} ${endsSays}` : endsSays;
+  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${brutalSays ? ` ${brutalSays}` : ""}${drankSays ? ` ${drankSays}` : ""}${made.step ? ` ${made.step}` : ""}${endsSays ? ` ${endsSays}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,
