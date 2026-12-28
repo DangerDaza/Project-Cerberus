@@ -301,6 +301,22 @@ describe("in a story", () => {
       expect(ends(storyId, sam())).toHaveLength(0);
     });
 
+    it("whoever lies dying there fails it without a roll, as any Dexterity saving throw", async () => {
+      const storyId = await begun({}, { vitals: vitals(3, { deathSaves: true }) });
+      bookDice.d20 = () => 11;
+      cast(storyId, sam(), "Grease", [sarah()]);
+      until(storyId, walter());
+      hit(storyId, walter(), sarah());
+      expect(standingIn(t.world, storyId, sarah()).standing.state).toBe("dying");
+      until(storyId, sarah());
+      next(storyId);
+      // Her first turn ended there on her feet, with an 11. This is the second.
+      const rolls = ends(storyId, sarah());
+      expect(rolls.map((r) => r.check!.success)).toEqual([true, false]);
+      const roll = rolls.at(-1);
+      expect(roll!.check!.because).toEqual(["Unconscious: this saving throw fails without a roll.", "Sarah is Prone in the grease."]);
+    });
+
     it("Take it back takes the turn's end back first, and the saving throw is not rolled a second time when the turn passes again", async () => {
       const storyId = await greased(() => [sarah()]);
       next(storyId);

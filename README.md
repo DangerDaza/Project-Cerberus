@@ -1841,7 +1841,11 @@ and costs 20 feet of movement, since every foot in the webs costs 1
 extra, with the Dash action where the feet do not reach and an
 Opportunity Attack from whoever they walk away from. From inside,
 nobody walks up to strike, and an enemy the app plays gets out by
-itself when it can. A Reaction that answers a hit is offered the
+itself when it can. Grease is kept the same way. Everybody it is cast
+around makes its saving throw as the grease appears and stands in it
+for its minute, and the app rolls the saving throw again as each of
+their turns ends there: a failure leaves them Prone. Getting out costs
+10 feet of movement. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

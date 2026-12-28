@@ -8151,8 +8151,8 @@ the address that breaks free: `does: "leave"`).
 
 **Not done.** Walking into the webs after the casting: nobody is taken
 to enter them later, and a melee attacker who walks up to somebody
-inside them stays outside. That, with Grease and the other areas that
-stay, is next. Fire: "The webs are flammable. Any 5-foot Cube of webs
+inside them stays outside. Grease is R108; walking in, and the other
+areas that stay, are next. Fire: "The webs are flammable. Any 5-foot Cube of webs
 exposed to fire burns away in 1 round, dealing 2d4 Fire damage to any
 creature that starts its turn in the fire." Lightly Obscured: "You have
 Disadvantage on Wisdom (Perception) checks to see something in a Lightly
@@ -8169,3 +8169,136 @@ it cannot be thrown again, as with the vines (R106).
 Tests: `tests/unit/rulebook-webs.test.ts` (47),
 `tests/unit/rulebook-spell-leaves.test.ts` (Web's sentences),
 `tests/e2e/13-rulebook-webs.spec.ts` (3).
+
+## R108. Grease: who stands in the grease, and the saving throw again as a turn ends there
+
+Grease rolled its Dexterity saving throw at the casting, left whoever
+failed Prone, and kept nothing more. That the grease stays for a minute,
+the saving throw of every turn that ends in it and the feet it costs to
+get out were the player's to remember. The owner: "we start with the
+rules as rigid as possible then make them lose not the other way
+around". Picks 633 to 640. Full worlds only; no new table and no new
+kind of line.
+
+**The book.**
+
+- Grease (Action, 60 feet, 1 minute, no Concentration): "Nonflammable
+  grease covers the ground in a 10-foot square centered on a point
+  within range and turns it into Difficult Terrain for the duration."
+- "When the grease appears, each creature standing in its area must
+  succeed on a Dexterity saving throw or have the Prone condition. A
+  creature that enters the area or ends its turn there must also succeed
+  on that save or fall Prone."
+- Difficult Terrain: "If a space is Difficult Terrain, every foot of
+  movement in that space costs 1 extra foot. For example, moving 5 feet
+  through Difficult Terrain costs 10 feet of movement."
+- Prone: "Your only movement options are to crawl or to spend an amount
+  of movement equal to half your Speed (round down) to right yourself
+  and thereby end the condition. If your Speed is 0, you can’t right
+  yourself."
+
+**Who stands in the grease** (`src/shared/rulebook-spell-leaves.ts`,
+`src/server/rulebook/cast.ts`). It is Web's way of keeping an area
+(R107) with two things added: an area can ask its saving throw as a turn
+ends there instead of as it begins (`enters.when: "end"`), and a spell
+can say where everyone it was cast around stands, beside what its saving
+throw leaves on them (`stands`).
+
+- **Everybody it is cast around makes the saving throw as the grease
+  appears, and stands in it whatever that came to** (pick 633). A
+  failure leaves them Prone, as before. In a fight the line then says
+  "Walter Brask and Sarah stand in the grease: a Dexterity saving throw
+  as each of their turns ends there.", and each of their cards says "in
+  the grease". The Cast screens say it before the casting: "On a failed
+  saving throw: The target is Prone until their next turn begins.
+  Whoever it is cast around stands in the grease for a minute, and makes
+  the Dexterity saving throw again as each of their turns ends there.
+  Getting out takes 10 feet of movement."
+- **It lasts its minute, and nobody holds it** (pick 634). Grease asks
+  no Concentration, so it does not end when its caster holds another
+  spell or loses their hold on one. Ten rounds on, as its caster's turn
+  comes round, nobody stands in it any more.
+- **The saving throw is not asked for by hand in a fight.** Asking the
+  app to roll the saving throw of a Grease that is cast already is
+  refused: "The app rolls Grease's saving throw itself, as the turn of
+  whoever stands in the grease ends."
+- **Outside a fight** there are no turns to end. The saving throw is
+  rolled at the casting as before, and nothing is kept.
+
+**As a turn ends there** (`areaEnds` in `src/server/rulebook/area.ts`,
+called from `savesAtTurnEnd`, R97).
+
+- **The app rolls the Dexterity saving throw again before the turn
+  passes** (pick 635), against the caster's spell save DC as it was at
+  the casting: "Saving throw for Sarah, Dexterity, against: Grease, as
+  their turn ends in the grease." A failure leaves them Prone, and the
+  line says so under its dice: "Sarah is Prone in the grease." After a
+  success it says "Sarah keeps their feet in the grease."
+- **Getting up is the app's, as with any Prone it keeps** (pick 369). As
+  their next turn begins they right themselves for half their Speed,
+  and what is left of it still gets them out: with a Speed of 30, 15
+  feet to get up and 10 of the other 15 to leave.
+- **Every turn that ends there** (pick 636), for as long as they stay.
+  Nobody makes one as a turn begins: that is Web's. Whoever got out
+  makes none, and neither does its caster, who was not named.
+- It is a saving throw against a spell: Magic Resistance gives
+  Advantage on it. Somebody who cannot be Prone (R94) has nothing to
+  roll for. Somebody who lies dying there fails it without a roll, as
+  any Dexterity saving throw: "Unconscious: this saving throw fails
+  without a roll." A companion makes its own as the turn it acts in
+  ends.
+- **It is a saving throw of the turn's end like any other the app
+  rolls** (pick 637; `due`, R97). "Take it back" takes the turn's end
+  back first, and when the turn passes again the saving throw that
+  stands is not rolled a second time. Its die thrown again with Heroic
+  Inspiration makes the same line again with what the new roll leaves.
+
+**Getting out** (`leaveArea`, R107).
+
+- **It costs 10 feet of movement** (pick 638). "a 10-foot square
+  centered on a point": from its middle it is 5 feet to the edge, and
+  "every foot of movement in that space costs 1 extra foot". With no map
+  the app takes that longest way for everyone. In their own turn the
+  fight's screen offers "Leave the grease" beside Attack, and the line
+  says "Sarah gets out of the grease: 10 feet of movement, since every
+  foot there costs 1 extra." They stand in the grease no longer, and
+  their turn ends with no saving throw.
+- Everything else is as with the webs: the Dash action where the feet do
+  not reach, an Opportunity Attack from whoever they walk away from, a
+  grip let go of first, and a companion's own way out in its holder's
+  turn.
+- **Whoever cannot move stays** and is told why. The grease itself holds
+  nobody, so no check is named unless something a check ends holds them:
+  "Grappled: Sarah cannot move, and stays in the grease." Held by a Web
+  as well: "Restrained: Sarah cannot move, and stays in the grease. An
+  action and a Strength (Athletics) check break free."
+
+**From inside the grease** (pick 639; R107). Nobody walks up to strike:
+"Sarah stands in the grease, and Walter Brask is not within their reach.
+Get out first ("Leave the grease", 10 feet of movement), or use a shot,
+a spell or a weapon that strikes from farther off". A move told to the
+narrator waits: "Sam Calloway stands in the grease, where every foot of
+movement costs 1 extra. Get out first: "Leave the grease" on the fight's
+screen takes 10 feet of movement."
+
+**A fighter the app plays** (pick 640; `walksOut`, R107). Prone from the
+casting, they get up as their turn begins, get out for 10 feet, walk up
+and strike, and make no saving throw as that turn ends. With somebody
+within their reach who can act they strike from where they stand, stay,
+and make the saving throw as the turn ends.
+
+**Not done.** Walking into the grease after the casting, "A creature
+that enters the area": nobody is taken to enter it later, and a melee
+attacker who walks up to somebody inside it stays outside. The same is
+left out of Web (R107), and it is next. Grease cast where nobody stands:
+the app has no map to keep an empty square on, so the casting asks for
+somebody ("Say who Grease is cast at."). Somebody pushed, dragged,
+carried or commanded out of the grease stands in it still. A Grease cast
+outside a fight, or before one begins, leaves nobody in it when the
+fight starts. A fighter the app plays with an enemy within reach never
+leaves, and the companion of one is not walked out. Crawling: the app
+has everyone get up as their turn begins, so nobody crawls out Prone.
+
+Tests: `tests/unit/rulebook-grease.test.ts` (28),
+`tests/unit/rulebook-spell-leaves.test.ts` (Grease's sentences),
+`tests/e2e/13-rulebook-grease.spec.ts` (3).
