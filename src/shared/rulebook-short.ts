@@ -58,6 +58,7 @@ export function givenShort(g: Given): string {
     baned: "baned, -1d4",
     enfeebled: "enfeebled, -1d8 damage",
     within: `in ${areaOf(g.source)}`,
+    emanates: `with ${areaOf(g.source)} around them`,
     lit: "outlined, easier to hit",
     blurred: "blurred, harder to hit",
     bold: "better at attacks",

@@ -1922,7 +1922,14 @@ damage again in one line, half on a success and never twice in one
 turn. Getting out costs 5 feet of movement. On a later turn its caster
 moves the beam from the fight's screen for a Magic action and no spell
 slot: whoever it moves onto makes the saving throw, and whoever it left
-stands in it no more. A Reaction that answers a hit is offered the
+stands in it no more. Spirit Guardians' spirits stay around their caster
+and move with them. In a fight nobody makes the saving throw at the
+casting: whoever it is cast around stands in the spirits with half
+their Speed, and the app rolls the Wisdom saving throw and the 3d8 as
+each of their turns ends there. An enemy who walks up to strike the
+caster goes in for 15 feet and makes it at once, and so does an enemy
+the caster walks up to, never twice in one turn. The caster's own side
+is spared, and getting out costs 15 feet. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

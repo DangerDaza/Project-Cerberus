@@ -11,7 +11,7 @@ import { attackCost, attacksWith, oneWhy } from "../../shared/rulebook-turn.ts";
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
 import { lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { answersNow } from "./answer.ts";
-import { walksOut, waysIn } from "./area.ts";
+import { reachInside, walksOut, waysIn } from "./area.ts";
 import { commandNow, obey } from "./command.ts";
 import { turnBegins } from "./breakfree.ts";
 import { grab } from "./grapple.ts";
@@ -356,7 +356,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   if (leaves) walksOut(world, storyId, state, me, false);
   const inside = (): Given | undefined => standsIn(lastingNow(world, storyId), me.personId).find((g) => g.out !== undefined);
   const stuck = up(me.personId) && (vitalsNow(world, storyId, me.personId).speed <= 0 || inside() !== undefined);
-  const near = stuck ? new Set(stanceNow(world, storyId).near.get(me.personId) ?? []) : new Set<number>();
+  // In an area around its caster (Spirit Guardians), its caster and whoever else is in it are theirs to walk up to.
+  const near = stuck ? new Set([...(stanceNow(world, storyId).near.get(me.personId) ?? []), ...reachInside(world, storyId, me.personId)]) : new Set<number>();
   const close = stuck && state.fighters.some((f) => f.side !== me.side && free(f.personId) && near.has(f.personId));
   const far = stuck && !close;
   // spells/spell-descriptions/web: whoever "enters the webs on a turn" makes the saving throw. Somebody they would

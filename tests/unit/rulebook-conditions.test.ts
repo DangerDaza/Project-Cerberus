@@ -172,7 +172,8 @@ describe("what a feature leaves, and what somebody has done this turn", () => {
   it("fills in who and by whom, half a Speed, and the saving throw to make again", () => {
     const to = { personId: bo, who: "Bo", speed: 35 };
     expect(givenFrom([{ what: "speed", until: "start", amount: "half" }, { what: "marked", until: "start" }], to, ann, "Stunning Strike")).toEqual([
-      { what: "speed", personId: bo, who: "Bo", by: ann, source: "Stunning Strike", until: "start", amount: -17 },
+      // Half of 35 is 17, rounded down as the book rounds: 18 feet come off.
+      { what: "speed", personId: bo, who: "Bo", by: ann, source: "Stunning Strike", until: "start", amount: -18 },
       { what: "marked", personId: bo, who: "Bo", by: ann, source: "Stunning Strike", until: "start" },
     ]);
     expect(givenFrom([{ what: "unconscious", until: "minute", again: true, hurt: true }], to, ann, "Knock Out", { ability: "con", dc: 15 })[0]).toMatchObject({ save: { ability: "con", dc: 15 }, hurt: true });

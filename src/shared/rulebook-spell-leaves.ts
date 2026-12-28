@@ -11,7 +11,7 @@
 // that is not here is still cast, rolled and told as before.
 
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
-import { areaKeeps, standsKeeps, standsOnly, steersKeeps } from "./rulebook-area.ts";
+import { areaKeeps, aroundKeeps, standsKeeps, standsOnly, steersKeeps } from "./rulebook-area.ts";
 import { givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 
@@ -141,6 +141,16 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   "Shining Smite": { on: "target", leaves: [minute("lit")], most: 1, named: true },
   // ---- level 3
   Fear: { on: "fail", leaves: [minute("frightened")] },
+  // "whenever the Emanation enters a creature's space and whenever a creature enters the Emanation or ends its turn
+  // there, the creature must make a Wisdom saving throw": none as it is cast (src/shared/rulebook-area.ts).
+  "Spirit Guardians": {
+    on: "target",
+    area: true,
+    leaves: [
+      { what: "within", until: "fight", out: 15, flat: true, around: true, enters: { ability: "wis", when: "end", leaves: [], hurts: { count: 3, sides: 8, kind: "Radiant", half: true, more: 1 }, once: true } },
+      { what: "speed", until: "fight", amount: "half" },
+    ],
+  },
   "Hypnotic Pattern": { on: "fail", leaves: [minute("charmed", { hurt: true }), minute("incapacitated", { hurt: true, with: "charmed" }), minute("speed", { amount: "all", hurt: true, with: "charmed" })] },
   Haste: { on: "target", leaves: [minute("ac", { amount: 2 }), minute("hasted", { after: LETHARGY })], most: 1 },
   Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true }), minute("slowed", { again: true })], most: 6 },
@@ -182,6 +192,7 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
   if (!l) return "";
   if (l.says) return l.says;
   const within = l.area ? l.leaves.find((leave) => leave.what === "within" && leave.enters) : undefined;
+  if (within?.enters && within.around) return aroundKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, within.enters.hurts, l.leaves.some((leave) => leave.what === "speed" && leave.amount === "half"));
   if (within?.enters) return areaKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, within.enters.leaves.some((x) => x.breaks), held);
   const who = l.on === "self" ? caster : "the target";
   const Who = `${who[0]!.toUpperCase()}${who.slice(1)}`;
