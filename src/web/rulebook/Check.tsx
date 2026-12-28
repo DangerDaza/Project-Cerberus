@@ -29,7 +29,7 @@ import { againWords } from "../../shared/rulebook-inspire.ts";
 import { mendWords } from "../../shared/rulebook-mend.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
-import { lastingBraced } from "../../shared/rulebook-lasting.ts";
+import { lastingBraced, lastingEnhanced } from "../../shared/rulebook-lasting.ts";
 import { ownChecks, ownLeans, purseOf } from "../../shared/rulebook-subplay.ts";
 import type { DiceRoll, PlayState } from "../../shared/types.ts";
 import { Button } from "../ui.tsx";
@@ -70,7 +70,10 @@ export function plannedFor(book: RulebookPlay, personId: number, input: RollInpu
   const own = book.mode === "full" ? ownLeans(classStateOf(sheet), purseOf((book.uses ?? []).find((u) => u.personId === personId)).on, input) : undefined;
   // What a spell left on them against a condition counts as the server counts it (Protection from Poison).
   const braced = own && input.kind === "save" ? lastingBraced(book.lasting ?? [], personId, input.against ?? []) : [];
-  const lean = own && braced.length > 0 ? { ...own, better: [...own.better, ...braced] } : own;
+  // And what one left on them for checks with one ability (Enhance Ability).
+  const enhanced = own && input.kind === "check" ? lastingEnhanced(book.lasting ?? [], personId, input.ability) : [];
+  const given = [...braced, ...enhanced];
+  const lean = own && given.length > 0 ? { ...own, better: [...own.better, ...given] } : own;
   const { plan, ability } = planCheckBest(
     sheet,
     conditionsFor(book.counted[personId] ?? [], standing),

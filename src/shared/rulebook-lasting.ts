@@ -185,6 +185,11 @@ export const GIVEN_IDS = [
    * the spell ends." Each casting's berries are kept apart, by the story's time it was cast at.
    */
   "berries",
+  /**
+   * Their ability checks with one ability have Advantage: `ability` (Enhance Ability, "For the duration, the target
+   * has Advantage on ability checks using the chosen ability."). Checks only: no saving throw and no attack roll.
+   */
+  "enhanced",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -235,7 +240,7 @@ export interface Given {
   bound?: true;
   /** An attack roll of theirs, damage they deal or a spell they cast ends it. */
   shows?: true;
-  /** For "jinxed": the ability whose saving throws it is about. */
+  /** For "jinxed": the ability whose saving throws it is about. For "enhanced": the ability whose checks it is about. */
   ability?: string;
   /** For "resists": the damage types they have Resistance to, by the book's names. For "guarded": the kinds of creature they are protected against. */
   kinds?: readonly string[];
@@ -769,6 +774,14 @@ export const lastingBraced = (on: readonly Given[], personId: number, against: r
   ),
 ];
 
+/**
+ * Why an ability check of theirs with this ability has Advantage from what was left on them (Enhance Ability), each
+ * source once. Initiative is such a check, made with Dexterity (src/shared/rulebook-fight.ts).
+ */
+export const lastingEnhanced = (on: readonly Given[], personId: number, ability: string): string[] => [
+  ...new Set(on.filter((g) => g.what === "enhanced" && g.personId === personId && g.ability === ability).map((g) => `${g.source}: Advantage on ${ABILITY_WORDS[ability] ?? ability} checks.`)),
+];
+
 /** What protects somebody against a creature of one kind now (Protection from Evil and Good), or nothing: of a kind the app does not know, nothing. */
 export const lastingGuard = (on: readonly Given[], personId: number, kind: string | undefined): Given | undefined =>
   kind === undefined ? undefined : on.find((g) => g.what === "guarded" && g.personId === personId && (g.kinds ?? []).includes(kind));
@@ -892,6 +905,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   seared: (g) => `${g.source}'s fire is on ${g.who}`,
   distracted: (g) => `${g.who} is distracted: the next attack roll against them by an ally of whoever did it has Advantage`,
   sprints: (g) => `${g.who} can take the Dash action as a Bonus Action`,
+  enhanced: (g) => `${g.who} has Advantage on ${ABILITY_WORDS[g.ability ?? ""] ?? "some"} checks`,
   berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
   honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,
   guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,

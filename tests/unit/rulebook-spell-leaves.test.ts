@@ -122,6 +122,10 @@ describe("what the book says of each spell on the list", () => {
     ],
     Blur: ["For the duration, any creature has Disadvantage on attack rolls against you."],
     Darkness: ["For the duration, magical Darkness spreads from a point within range and fills a 15-foot-radius Sphere. Darkvision can't see through it, and nonmagical light can't illuminate it."],
+    "Enhance Ability": [
+      "You touch a creature and choose Strength, Dexterity, Intelligence, Wisdom, or Charisma. For the duration, the target has Advantage on ability checks using the chosen ability.",
+      "You can target one additional creature for each spell slot level above 2.",
+    ],
     "Fog Cloud": ["You create a 20-foot-radius Sphere of fog centered on a point within range. The Sphere is Heavily Obscured.", "The fog's radius increases by 20 feet for each spell slot level above 1."],
     "Mirror Image": [
       "Three illusory duplicates of yourself appear in your space.",

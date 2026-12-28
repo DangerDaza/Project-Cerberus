@@ -84,6 +84,7 @@ export function givenShort(g: Given): string {
     foretold: `next die is a ${g.amount}`,
     evened: "next roll plain",
     jinxed: `worse ${ABILITY_NAME[g.ability as Ability] ?? ""} saves`,
+    enhanced: `better ${ABILITY_NAME[g.ability as Ability] ?? ""} checks`,
   };
   return words[g.what] ?? g.what;
 }

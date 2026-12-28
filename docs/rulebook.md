@@ -9722,6 +9722,108 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R146. Enhance Ability gives Advantage on checks with the ability chosen
+
+Enhance Ability was cast, took its spell slot and its caster's
+Concentration, and gave nothing: the Advantage was the player's to
+remember and to tick at every roll. The owner: "we start with the
+rules as rigid as possible then make them lose not the other way
+around". Picks 991 to 997. Full worlds only; no new kind of line, and
+nothing new is kept beside the story.
+
+**The book.**
+
+- Enhance Ability, a level 2 spell with a casting time of an action, a
+  range of Touch and a Duration of "Concentration, up to 1 hour": "You
+  touch a creature and choose Strength, Dexterity, Intelligence,
+  Wisdom, or Charisma. For the duration, the target has Advantage on
+  ability checks using the chosen ability."
+- With a higher spell slot: "You can target one additional creature
+  for each spell slot level above 2. You can choose a different
+  ability for each target."
+- A check is one roll of three: "These rolls are called D20 Tests, and
+  they come in three kinds: ability checks, saving throws, and attack
+  rolls."
+- Advantage: "If you have Advantage on a D20 Test, roll two d20s, and
+  use the higher roll."
+- With Disadvantage as well: "If circumstances cause a roll to have
+  both Advantage and Disadvantage, the roll has neither of them, and
+  you roll one d20."
+- Initiative: "When combat starts, every participant rolls Initiative;
+  they make a Dexterity check that determines their place in the
+  Initiative order."
+
+**The ability is chosen with the casting** (pick 991; Enhance
+Ability's entry in `src/shared/rulebook-spell-leaves.ts`). The cast
+form and the fight's screen ask it as they ask Protection from
+Energy's damage type (R122): one of the book's five, and Constitution
+is none of them. Until it is said nothing is cast and no spell slot is
+taken: "Say which ability Enhance Ability gives: Strength, Dexterity,
+Intelligence, Wisdom, Charisma." Cast on nobody, it is its caster's
+own. The form says what the app keeps before it is cast.
+
+**It is on the one touched for an hour, while the spell is held**
+(pick 992; `enhanced` among what lasts on somebody,
+`src/shared/rulebook-lasting.ts`). The line of the casting keeps it
+with the ability, as every spell that lasts by the hour is kept
+(R100): it outlasts the fight, and ends with an hour of rest, with the
+story's clock an hour on, or the moment its caster's Concentration
+ends. Cast again, it is on the new one alone, with the new ability.
+The card in a fight says "better Wisdom checks", the short line
+"Sarah: now better Wisdom checks.", and the long words are "Sarah has
+Advantage on Wisdom checks".
+
+**Every check with that ability is rolled with Advantage** (pick 993;
+`lastingEnhanced`, read in `src/server/rulebook/lean.ts`, the one
+place every roll asks how it leans). So it counts for a check from the
+roll's own screen, with a skill, with a tool or with neither; for a
+roll the narrator asks for; for the Dexterity (Stealth) check of the
+Hide action (R143); and for getting out of a grip, where the check is
+Strength (Athletics) or Dexterity (Acrobatics) and the app takes the
+better chance, which the spell can make the other one. Two d20s are
+thrown and the higher counts, and the roll says why: "Enhance Ability:
+Advantage on Wisdom checks." From two casters it is said once, since
+Advantage does not add up.
+
+**No saving throw and no attack roll gains anything** (pick 994). They
+are the other two kinds of roll: a Wisdom saving throw of somebody
+with Wisdom chosen is one d20, and so is an attack made with Strength
+by somebody with Strength chosen. A check with another ability, and a
+check of somebody the spell is not on, are rolled as ever.
+
+**Initiative is a Dexterity check** (pick 995; `rollLean` asked for
+Initiative in `src/server/rulebook/fight.ts`). A fight that begins
+while Dexterity is chosen rolls that one's Initiative with Advantage,
+and says why among its reasons. With another ability chosen Initiative
+is as it was.
+
+**With Disadvantage on the same check it is neither** (pick 996).
+Nothing new was written for it: the roll's own rule counts both and
+throws one d20. Hex with the same ability on the same one is such a
+case, and both reasons are said.
+
+**One more creature for each spell slot level above 2, and the roll's
+screen says it before the die** (pick 997;
+`src/web/rulebook/Check.tsx`). With a level 2 spell slot a second
+creature is refused; with a level 3 one two are touched, and so on.
+The roll's own screen counts the spell as the server does: with a
+Dexterity check chosen for somebody who has it, the words under the
+form are "The higher of two d20" and the reason, before anything is
+thrown.
+
+**Not done.** A different ability for each creature of one casting:
+one ability is said with the casting, and everybody it is cast on has
+that one. A casting told to the narrator carries no choice, for this
+spell as for every spell with one: it is refused with the words that
+ask for the ability, and is cast from the fight's screen or the form.
+Passive Perception is read nowhere in the app, so nothing adds 5 to it
+("If the creature has Advantage on such checks, increase the score by
+5."). The app's own fighters do not cast it.
+
+Tests: `tests/unit/rulebook-enhance-ability.test.ts` (22),
+`tests/unit/rulebook-spell-leaves.test.ts` (the list),
+`tests/e2e/13-rulebook-enhance-ability.spec.ts`.
+
 ## R145. Goodberry makes ten berries, and eating one is a Bonus Action
 
 Goodberry was cast, took its spell slot, and gave nothing: no berry
