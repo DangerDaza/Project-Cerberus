@@ -12,6 +12,7 @@ import { areaOf } from "./rulebook-area.ts";
 import { isObscured } from "./rulebook-sight.ts";
 import { commandWords } from "./rulebook-command.ts";
 import { turnTakers } from "./rulebook-fight.ts";
+import type { AreaAt } from "./rulebook-map.ts";
 
 /** The rule book's conditions, by the key the app knows each by, and what is no condition but lasts all the same. */
 export const GIVEN_CONDITIONS = ["blinded", "charmed", "deafened", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "poisoned", "prone", "restrained", "stunned", "unconscious"] as const;
@@ -131,6 +132,12 @@ export const GIVEN_IDS = [
    * on them from then on, as a "within".
    */
   "emanates",
+  /**
+   * On a map: a spell's area lies on the ground where it was put (`at`; src/shared/rulebook-zone.ts). It is its
+   * caster's own and does nothing to them: `enters`, `out` and `flat` are what whoever comes into it has on them from
+   * then on, as a "within". With no `out` nobody has: the map only shows where it is.
+   */
+  "lays",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -255,9 +262,12 @@ export interface Given {
    * within 15 feet of its caster and of everybody else in it, and walks up to any of them without leaving it.
    */
   around?: true;
+  /** For "lays": where it was put. */
+  at?: AreaAt;
   /**
    * For "within" in an area of a minute: they came into it after it was made, beside this one who stood in it
-   * already, and theirs has only as long as that one's had left. A spell's minute is over for everybody at once.
+   * already, and theirs has only as long as that one's had left. A spell's minute is over for everybody at once. On a
+   * map it is the caster, for the area itself ("lays").
    */
   joins?: number;
 }
@@ -553,7 +563,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
             x.what === g.what &&
             ((x.by === g.by && ((x.personId === g.personId && x.source === g.source) || (g.alone === true && x.alone === true))) || (g.single === true && x.single === true && x.personId === g.personId && x.source === g.source)),
         );
-        const joined = g.joins === undefined ? undefined : was.find((x) => x.what === "within" && x.personId === g.joins && x.by === g.by && x.source === g.source)?.round;
+        const joined = g.joins === undefined ? undefined : was.find((x) => (x.what === "within" || x.what === "lays") && x.personId === g.joins && x.by === g.by && x.source === g.source)?.round;
         on = [...on.filter((x) => !last.includes(x)), { ...g, begun: false, round: (g.passed ? last.at(-1)?.round : undefined) ?? joined ?? round }];
       }
     }
@@ -727,6 +737,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   enfeebled: (g) => `${g.who} has Disadvantage on attack rolls, checks and saving throws made with Strength, and takes 1d${ENFEEBLED_DIE} off every damage roll`,
   within: (g) => `${g.who} stands in ${areaOf(g.source)}`,
   emanates: (g) => `${g.who} has ${areaOf(g.source)} around them`,
+  lays: (g) => `${areaOf(g.source)} of ${g.who}'s casting ${/s$/.test(areaOf(g.source)) ? "lie" : "lies"} on the map`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
