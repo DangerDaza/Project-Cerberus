@@ -30,6 +30,8 @@ export interface Leaves {
   after?: readonly Leaves[];
   /** It lasts this many minutes of the story, past the fight and outside one (src/shared/rulebook-lasting.ts). */
   minutes?: number;
+  /** The word it was given with (Command; src/shared/rulebook-command.ts). */
+  word?: string;
 }
 
 /** What a spell's casting adds to what it leaves: that it is a spell's, and the spell it lasts with while that is held. */
@@ -53,6 +55,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.bound ? { bound: true as const } : {}),
     ...(l.shows ? { shows: true as const } : {}),
     ...(l.minutes !== undefined ? { minutes: l.minutes } : {}),
+    ...(l.word !== undefined ? { word: l.word } : {}),
     ...(spell ? { cast: true as const, ...(spell.held ? { spell: source } : {}) } : {}),
     ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),
     // What follows a spell's end is the spell's still, and is held by nobody: it lasts by its own rule.

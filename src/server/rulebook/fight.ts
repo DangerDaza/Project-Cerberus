@@ -11,6 +11,7 @@ import { attackCost, attacksWith, oneWhy } from "../../shared/rulebook-turn.ts";
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
 import { lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { answersNow } from "./answer.ts";
+import { commandNow, obey } from "./command.ts";
 import { charmersNow, sparesWords } from "./charmed.ts";
 import { ragesAtTurnEnd } from "./rage.ts";
 import { restoresAtTurnEnd } from "./restore.ts";
@@ -343,8 +344,12 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   };
   // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal." Played
   // by the app it takes the one that keeps it whole, and guards itself until its next turn.
-  const serves = up(me.personId) && familiarLinks(world).has(me.personId);
-  const did = serves ? familiarGuards(me.name) : up(me.personId) ? act() : `${me.name} cannot act this turn.`;
+  // spells/spell-descriptions/command: they "follow the command on its next turn", and that is all the turn holds
+  // (docs/rulebook.md R104). The app does it; where somebody may strike as they go, the turn waits for that first.
+  const told = up(me.personId) ? commandNow(world, storyId, me.personId) : undefined;
+  if (told && obey(world, storyId, state, me, told)) return;
+  const serves = !told && up(me.personId) && familiarLinks(world).has(me.personId);
+  const did = told ? "" : serves ? familiarGuards(me.name) : up(me.personId) ? act() : `${me.name} cannot act this turn.`;
   const note = did !== WAITS && up(me.personId) ? companions(did) : did;
   // A hit that someone of the player's side can answer with a Reaction waits for them (answer.ts): the turn is not
   // passed, and asked to play it again the app carries on with what the turn has left.
@@ -527,9 +532,15 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
   // Two screens may each ask for the same turn. The second finds it passed, and nobody loses theirs.
   if ((r.do === "next" || r.do === "play") && r.personId !== undefined && r.personId !== state.turn) throw new UserError("That turn has passed already.", 409);
   switch (r.do) {
-    case "next":
+    case "next": {
+      // Whoever follows a command does it before their turn passes, the player's own character too (command.ts). A
+      // hit that a Reaction can answer, or a blow somebody may strike as they go, keeps the turn for now.
+      const me = state.fighters.find((f) => f.personId === state.turn);
+      const told = me && canAct(standingIn(world, storyId, me.personId).standing) ? commandNow(world, storyId, me.personId) : undefined;
+      if (me && told && obey(world, storyId, state, me, told)) return;
       passTurn(world, storyId, scene.id, state, "");
       return;
+    }
     case "play":
       playTurn(world, storyId, scene.id, state, opts);
       return;
@@ -661,7 +672,8 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
     // A blow struck back in an enemy's turn is the player's doing too, and so is a Reaction that answered a hit (answer.ts).
     const reacted = roll?.cast?.personId ?? roll?.use?.personId;
     const back = (roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with") || (reacted !== undefined && state?.fighters.find((f) => f.personId === reacted)?.side === "with");
-    if (roll?.fight?.type !== "start" && i > within && (roll?.talk || roll?.tell || back || turn?.side === "with")) last = i;
+    // A command an enemy followed is the app's doing, not the player's.
+    if (roll?.fight?.type !== "start" && i > within && (roll?.talk || (roll?.tell && !roll.tell.obeys) || back || turn?.side === "with")) last = i;
     if (roll?.tell?.you) within = i + linesOfTell(world, storyId, m.id) - 1;
     if (roll?.fight) state = applyFight(state, roll.fight);
   });

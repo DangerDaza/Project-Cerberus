@@ -5,6 +5,7 @@
 // Nothing here is sent to an AI: what the narrator reads is the line itself, unchanged.
 
 import type { AttackRoll } from "./rulebook-attack.ts";
+import { commandShort } from "./rulebook-command.ts";
 import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
 import type { Given } from "./rulebook-lasting.ts";
 import { ABILITY_NAME, signed } from "./rulebook-play.ts";
@@ -35,6 +36,7 @@ export function givenShort(g: Given): string {
   if (g.what === "ac-base") return `base Armor Class ${g.amount ?? 0}`;
   if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
   if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
+  if (g.what === "commanded") return commandShort(g.word, g.until !== "turn");
   const words: Partial<Record<Given["what"], string>> = {
     goaded: "goaded",
     open: "open to the next blow",

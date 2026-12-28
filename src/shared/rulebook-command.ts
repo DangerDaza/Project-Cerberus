@@ -1,0 +1,112 @@
+// Command, held by the app (docs/rulebook.md R104). spells/spell-descriptions/command: "The target must succeed on a
+// Wisdom saving throw or follow the command on its next turn." The word is chosen with the casting. Whoever fails
+// the saving throw waits for their next turn with it, and that turn is held to the word: nothing of it is theirs to
+// choose, and the move a word asks for is made by the app (src/server/rulebook/command.ts).
+//
+// Nothing here rolls a die or reads a story: it is the five words and what is said of each.
+
+import type { Leaves } from "./rulebook-leaves.ts";
+
+/** The book's five commands, in its own order. */
+export const COMMANDS = ["Approach", "Drop", "Flee", "Grovel", "Halt"] as const;
+export type CommandWord = (typeof COMMANDS)[number];
+
+/** One of the five, however it was written; nothing for any other word. */
+export const commandWord = (word: unknown): CommandWord | undefined => (typeof word === "string" ? COMMANDS.find((c) => c.toLowerCase() === word.trim().toLowerCase()) : undefined);
+
+/** Whether the word has them move, and whether they take the Dash action for it. */
+export const COMMAND_MOVES: Readonly<Record<CommandWord, { moves: boolean; dash: boolean }>> = {
+  Approach: { moves: true, dash: false },
+  Drop: { moves: false, dash: false },
+  Flee: { moves: true, dash: true },
+  Grovel: { moves: false, dash: false },
+  Halt: { moves: false, dash: false },
+};
+
+/** What the turn of someone who follows each word holds. */
+const HOLDS: Readonly<Record<CommandWord, string>> = {
+  Approach: "They move toward whoever commanded them by the shortest way, and the turn ends once they are within 5 feet.",
+  Drop: "They drop whatever they are holding, and the turn ends.",
+  Flee: "They spend the turn moving away from whoever commanded them by the fastest way they have.",
+  Grovel: "They are Prone, and the turn ends.",
+  Halt: "They do not move, and take no action or Bonus Action.",
+};
+
+/** What the turn holds for a word, or nothing for a word that is none of the five. */
+export const commandHolds = (word: string | undefined): string => {
+  const w = commandWord(word);
+  return w ? HOLDS[w] : "";
+};
+
+/**
+ * What a casting leaves on whoever fails the saving throw: the word waits for their next turn, and is on them for
+ * that turn and no longer. Without a word it is the same, for the form to speak of before one is chosen.
+ */
+export function commandLeaves(word?: string): Leaves[] {
+  const said = commandWord(word);
+  const w = said ? { word: said } : {};
+  return [{ what: "commanded", until: "their-start", ...w, after: [{ what: "commanded", until: "turn", ...w }] }];
+}
+
+/** What the form is told the app keeps of Command, before a word is chosen. */
+export const COMMAND_KEEPS =
+  "On a failed saving throw: the target follows the word on their next turn, and the app holds that turn to it. Nothing else fits in it but a Reaction. " +
+  "Approach: they move up to the caster, and the turn ends. Drop: they drop what they hold, and the turn ends. " +
+  "Flee: they spend the turn moving away with the Dash action. Grovel: they are Prone, and the turn ends. Halt: they do not move, and take no action or Bonus Action. " +
+  "Whoever they move away from may make an Opportunity Attack.";
+
+/** What lasts on them, in a sentence: `waits` while the turn it is for has not begun. */
+export const commandWords = (who: string, word: string | undefined, waits: boolean): string => `${who} follows the command ${commandWord(word) ?? "given"} ${waits ? "on their next turn" : "this turn"}. ${commandHolds(word)}`.trim();
+
+/** The same in a few words, for a card. */
+export const commandShort = (word: string | undefined, waits: boolean): string => `told to ${(commandWord(word) ?? "obey").toLowerCase()}${waits ? " next turn" : ""}`;
+
+/** Why the turn of someone who follows a command does not hold what was asked of it. */
+export const commandWhy = (source: string, word: string | undefined): string => `${source}: they follow the command ${commandWord(word) ?? "given"} this turn, and nothing else fits in it but a Reaction. ${commandHolds(word)}`.trim();
+
+/** The same for the screen, in a few words. */
+export const commandLeft = (source: string, word: string | undefined): string => `${source}: the command ${commandWord(word) ?? "given"}, and nothing else this turn`;
+
+/** How the app made the move of someone who follows a command. */
+export interface Obeyed {
+  /** The feet they moved, when the word has them move and they could. */
+  feet?: number;
+  /** For Flee: whether the Dash action was theirs to take for it. Not said: it was. */
+  dash?: boolean;
+  /** Why they could not move, when the word has them move: "is held by ..." */
+  held?: string;
+  /** For Approach: they were within 5 feet of whoever commanded them already. */
+  beside?: boolean;
+  /** For Approach: whoever commanded them is no longer in the fight to go to. */
+  gone?: boolean;
+}
+
+/** The line that says a command was followed, as the story keeps it. */
+export function obeyWords(word: CommandWord, name: string, caster: string, how: Obeyed = {}): string {
+  const head = `${name} follows ${caster}'s command`;
+  switch (word) {
+    case "Halt":
+      return `${head} to halt: they do not move, and take no action or Bonus Action.`;
+    case "Grovel":
+      return `${head} to grovel: they are Prone, and the turn ends.`;
+    case "Drop":
+      return `${head} to drop what they hold: it is on the ground, and the turn ends.`;
+    case "Flee":
+      if (how.held) return `${head} to flee, but ${how.held}. They do nothing else, and the turn ends.`;
+      return `${head} to flee: they spend the turn moving away from ${caster} as fast as they can, ${how.feet ?? 0} feet${how.dash === false ? "" : " with the Dash action"}.`;
+    case "Approach":
+      if (how.gone) return `${head} to approach, but ${caster} is no longer there to go to. They do nothing else, and the turn ends.`;
+      if (how.beside) return `${head} to approach: they are within 5 feet of ${caster} already, and the turn ends.`;
+      if (how.held) return `${head} to approach, but ${how.held}. They do nothing else, and the turn ends.`;
+      return `${head} to approach: they move up to ${caster} by the shortest way, and the turn ends.`;
+  }
+}
+
+/** What the screen says over the buttons in the turn of someone who follows a command. `own`: the player's own character. */
+export function commandHint(word: string | undefined, name: string, own: boolean, obeyed: boolean): string {
+  const w = commandWord(word);
+  const who = own ? "You were" : `${name} was`;
+  if (obeyed) return `${who} told to ${(w ?? "obey").toLowerCase()}, and did. End the turn.`;
+  const moves = w ? COMMAND_MOVES[w].moves : false;
+  return `${who} told to ${(w ?? "obey").toLowerCase()}. End the turn${moves ? ": the app makes the move" : ""}.`;
+}

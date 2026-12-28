@@ -7616,9 +7616,143 @@ piece has no "Blindsight or Truesight" until it is filled again or
 ticked. The spell True Seeing and the Epic Boon of Truesight are not
 kept by the app: tick the feature for whoever has one. The Attack
 screen does not say beforehand that the target has duplicates; the
-fight's cards do. Command, Ray of Enfeeblement and Web are next.
+fight's cards do. Command is R104; Ray of Enfeeblement and Web are
+next.
 
 Tests: `tests/unit/rulebook-image.test.ts` (33),
 `tests/unit/rulebook-spell-leaves.test.ts` (Mirror Image's sentences),
 `tests/unit/rulebook-features.test.ts` (the new feature's sentence),
 `tests/e2e/13-rulebook-image.spec.ts` (2).
+
+## R104. Command: the word chosen at the casting, and the turn the app holds to it
+
+Command was a saving throw and nothing more: which word was spoken, and
+what whoever failed did with their next turn, was the player's to tell.
+The owner: "we start with the rules as rigid as possible then make them
+lose not the other way around". Picks 589 to 599. Full worlds only; no
+new table and no new kind of line.
+
+**The book.**
+
+- Command (Action, 60 feet, Instantaneous): "You speak a one-word
+  command to a creature you can see within range. The target must
+  succeed on a Wisdom saving throw or follow the command on its next
+  turn. Choose the command from these options:"
+- "Approach. The target moves toward you by the shortest and most
+  direct route, ending its turn if it moves within 5 feet of you."
+- "Drop. The target drops whatever it is holding and then ends its
+  turn."
+- "Flee. The target spends its turn moving away from you by the fastest
+  available means."
+- "Grovel. The target has the Prone condition and then ends its turn."
+- "Halt. On its turn, the target doesn’t move and takes no action or
+  Bonus Action."
+- "Using a Higher-Level Spell Slot. You can affect one additional
+  creature for each spell slot level above 1."
+- The Dash action: "When you take the Dash action, you gain extra
+  movement for the current turn. The increase equals your Speed after
+  applying any modifiers."
+- Opportunity Attacks: "You can make an Opportunity Attack when a
+  creature that you can see leaves your reach using its action, its
+  Bonus Action, its Reaction, or one of its speeds."
+- The Attack action: "You can either equip or unequip one weapon when
+  you make an attack as part of this action." and "Equipping a weapon
+  includes drawing it from a sheath or picking it up."
+- The Incapacitated condition: "You can’t take any action, Bonus
+  Action, or Reaction."
+
+**The word** (`src/shared/rulebook-command.ts`,
+`src/shared/rulebook-spell-leaves.ts`, 38 spells now; picks 589 and
+590). The Cast screens ask for it beside the spell slot, in the book's
+order: Approach, Drop, Flee, Grovel, Halt. Without one of the five the
+spell is not cast ("Say which command Command gives: Approach, Drop,
+Flee, Grovel, Halt."), and the screens say beforehand what the app
+keeps. One word is for the whole casting: with a higher spell slot,
+every target hears the same one. The line says it: "Sam Calloway casts
+Command at Walter Brask, with the word Flee."
+
+Whoever fails the Wisdom saving throw has the word on them (the new
+thing a line keeps is `commanded` in `src/shared/rulebook-lasting.ts`,
+with the word in `word`). It waits until their next turn begins, is on
+them for that turn alone, and is gone with it. A card reads "told to
+flee next turn" and then "told to flee". Commanded again by the same
+caster, the newer word stands.
+
+**The turn it is for** (`src/shared/rulebook-turn.ts`, pick 591). It
+holds nothing of theirs but a Reaction, whichever the word: no action,
+no Bonus Action, no attack, no spell and no move of their own choosing.
+The fight screen shows only "End turn" for someone on the player's
+side, with "You were told to halt. End the turn." over it, and anything
+asked for all the same is refused with the reason: "Sam Calloway:
+Command: they follow the command Halt this turn, and nothing else fits
+in it but a Reaction. They do not move, and take no action or Bonus
+Action."
+
+**The app does what the word says** (`src/server/rulebook/command.ts`,
+called from `src/server/rulebook/fight.ts`; pick 598). Once in that
+turn, before it passes: when the app plays the turn of a fighter it
+plays, and when the player ends the turn of someone on their side,
+their own character too. The line is one of the fight's own, a move
+told, with `obeys` on it (`src/shared/rulebook-tell.ts`).
+
+- Halt: "Walter Brask follows Sam Calloway's command to halt: they do
+  not move, and take no action or Bonus Action."
+- Drop (pick 592): a line says that what they held is on the ground,
+  and the turn ends. Nothing is taken off a sheet: by the Attack
+  action's own sentence a weapon is picked up again with the next
+  attack, so what Drop costs is that turn.
+- Grovel: they are Prone until their next turn begins, when getting up
+  takes half their Speed as it does for anyone. Someone who cannot be
+  made Prone (R94) is not, and the line says why.
+- Flee (pick 593): the Dash action and every foot the turn holds, away
+  from everyone they stood beside. "Walter Brask follows Sam Calloway's
+  command to flee: they spend the turn moving away from Sam Calloway as
+  fast as they can, 60 feet with the Dash action." Someone who can take
+  no action, Stunned for one, has only their feet: 30 of them, and the
+  line leaves the Dash out.
+- Approach (pick 594): the app keeps no distances, so the walk is taken
+  to bring them within 5 feet of whoever commanded them. They are
+  beside the caster after it and beside nobody they stood with before,
+  and the turn ends. Within 5 feet already, or with the caster gone
+  from the fight, the line says so and the turn ends.
+- Whoever they hold in a grapple is let go as they move (pick 595).
+  Someone whose Speed is 0, who is held in a grapple, or who has no
+  feet left goes nowhere: the line says why, and they do nothing else
+  (pick 597).
+
+**The blows as they go** (pick 596). Leaving somebody's reach by one's
+own Speed gives them an Opportunity Attack, by a command as by choice.
+An enemy beside someone of the player's side who moves away strikes at
+once, as it does at any move told (R58), until one of them brings the
+runner down. When it is an enemy who moves away, the line has
+`moved.ran`, the turn waits, and the fight screen says "Walter Brask
+moves out of reach. Strike as they go, or end their turn." with "Strike
+at Walter Brask as they run" for whoever they left who has a Reaction
+and a melee attack. The blow spends the Reaction; once it is made or
+let go, the turn passes. Nobody has an opening at someone who is
+Invisible or out of sight, and a familiar is not offered one.
+
+**Who follows nothing** (pick 599). Someone who is down when that turn
+comes does nothing, and the word is gone with the turn. Outside a fight
+there are no turns: the casting's line says the word and nothing is
+kept, as with everything the app counts in turns.
+
+**Beside the rest.** "Take it back" goes to what the player did last:
+what a command had an enemy do is not counted as the player's telling.
+The narrator is taught nothing new: it reads the lines.
+
+**On a phone.** A spell slot, a word and the Cast button did not fit
+side by side: the button was squeezed off the edge. The button now goes
+under the two lists when there is no room (`.fight-cast` in
+`src/web/styles.css`), for every spell that has both.
+
+**Not done.** The app keeps no distances: Approach always arrives, and
+Flee always gets out of reach. A Reaction to an enemy's Opportunity
+Attack on a commanded runner is not offered, as with any move told. A
+feature that gives the Dash as a Bonus Action is not added to a Flee.
+Only the book's five words are taken. Ray of Enfeeblement and Web are
+next.
+
+Tests: `tests/unit/rulebook-command.test.ts` (36),
+`tests/unit/rulebook-spell-leaves.test.ts` (Command's sentence),
+`tests/e2e/13-rulebook-command.spec.ts` (3).

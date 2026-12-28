@@ -4873,6 +4873,8 @@ button.fighter[aria-pressed="true"] {
 .fight-cast {
   flex: 1 0 100%;
   display: flex;
+  /* A slot, a choice and the button do not fit side by side on a phone: the button goes under them. */
+  flex-wrap: wrap;
   gap: 8px;
 }
 .fight-cast > select {

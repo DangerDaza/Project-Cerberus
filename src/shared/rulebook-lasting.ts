@@ -8,6 +8,7 @@
 // the spell it hangs on being let go, whoever did it going down, and a line that lifts it (a saving throw made again
 // that succeeds, a Paladin's hands).
 
+import { commandWords } from "./rulebook-command.ts";
 import { turnTakers } from "./rulebook-fight.ts";
 
 /** The rule book's conditions, by the key the app knows each by, and what is no condition but lasts all the same. */
@@ -98,6 +99,12 @@ export const GIVEN_IDS = [
    * or higher a duplicate is hit instead and is destroyed (Mirror Image; src/shared/rulebook-image.ts).
    */
   "duplicates",
+  /**
+   * They follow a one-word command (`word`) on their next turn (Command; src/shared/rulebook-command.ts). Given
+   * until that turn begins, it waits; it is then on them for that turn, which holds nothing else
+   * (src/shared/rulebook-turn.ts), and is gone with it.
+   */
+  "commanded",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -178,6 +185,8 @@ export interface Given {
   minutes?: number;
   /** The story's time when it was given, for `minutes`. */
   since?: string;
+  /** For "commanded": the word they follow, one of the book's five. */
+  word?: string;
 }
 
 /** What a line takes off someone: everything given that fits every part named. */
@@ -620,6 +629,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   "ac-base": (g) => `${g.who}, wearing no armor, has a base Armor Class of ${g.amount ?? 0} plus their Dexterity modifier`,
   "ac-least": (g) => `${g.who} has an Armor Class of at least ${g.amount ?? 0}`,
   duplicates: (g) => `${g.who} has ${g.amount ?? 0} illusory duplicate${g.amount === 1 ? "" : "s"} (an attack roll that hits them throws a d6 for each, and on a 3 or higher a duplicate is hit instead and is destroyed)`,
+  commanded: (g) => commandWords(g.who, g.word, g.until !== "turn"),
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
@@ -637,6 +647,8 @@ export function givenWords(g: Given): string {
   const what = condition ? `${g.who} is ${condition[0]!.toUpperCase()}${condition.slice(1)}` : WORDS[g.what as Exclude<GivenId, GivenCondition>](g);
   const ends = [g.shows ? "until they attack, do damage or cast a spell" : "", g.hurt ? "until they take damage" : "", g.allies ? "until whoever did it or someone on their side damages them" : "", g.spell ? `while ${g.spell} is held` : "", g.save ? "with a saving throw to end it as each of their turns ends" : ""].filter(Boolean);
   if (g.escape !== undefined) return `${what} until they get free, against ${g.escape}, or are let go.`;
+  // A command says its own turn, and what that turn holds.
+  if (g.what === "commanded") return what;
   const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.minutes !== undefined ? minutesWords(g.minutes) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
   return s[0]!.toUpperCase() + s.slice(1);
 }

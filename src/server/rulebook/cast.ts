@@ -167,6 +167,12 @@ function heldView(entry: SpellEntry): Pick<SpellView, "keeps" | "most" | "more" 
   return { held: true, ...(isMark(entry.name) ? { moves: true as const } : {}), keeps: rule.keeps, most: rule.most, ...(rule.more ? { more: true } : {}), ...(rule.other ? { named: true } : {}), ...(rule.choice ? { choice: { what: rule.choice.what, options: [...rule.choice.options] } } : {}) };
 }
 
+/** A spell whose leavings hang on a choice made with the casting asks it as Guidance asks its skill: Command's word (src/shared/rulebook-command.ts). */
+function wordView(entry: SpellEntry): Pick<SpellView, "choice"> {
+  const asks = spellLeaves(entry.name)?.choice;
+  return asks ? { choice: { what: asks.what, options: [...asks.options] } } : {};
+}
+
 /** Find Familiar asks its form with the casting, as Guidance asks its skill: the forms this caster may choose (src/shared/rulebook-familiar.ts). */
 const formsView = (entry: SpellEntry, cls: ClassState | null): Pick<SpellView, "choice"> => (isFamiliarSpell(entry.name) ? { choice: { what: "form", options: familiarForms(cls).map((f) => f.name) } } : {});
 
@@ -322,6 +328,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...shotsView(entry),
         ...heldView(entry),
         ...formsView(entry, cls),
+        ...wordView(entry),
         ...wayView(cls?.own ? wayNow(world, storyId, person, entry) : null),
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
@@ -346,6 +353,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...shotsView(entry),
         ...heldView(entry),
         ...formsView(entry, cls),
+        ...wordView(entry),
         ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : {}),
         bookOnly: true,
       });
@@ -740,6 +748,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       choice = rule.choice.options.find((o) => o.toLowerCase() === asked) ?? "";
       if (!choice) throw new UserError(`Say which ${rule.choice.what} ${entry.name} is for.`);
     }
+  }
+  // What the spell leaves hangs on a choice made with the casting (Command's word): asked for before a die is thrown.
+  if (kept?.choice && how !== "again") {
+    const asked = typeof r.choice === "string" ? r.choice.trim().toLowerCase() : "";
+    choice = kept.choice.options.find((o) => o.toLowerCase() === asked) ?? "";
+    if (!choice) throw new UserError(`Say which ${kept.choice.what} ${entry.name} gives: ${kept.choice.options.join(", ")}.`);
   }
   // Careful Spell: "choose a number of those creatures up to your Charisma modifier (minimum of one creature)."
   const charisma = abilityModifier(sheet.scores.cha);
@@ -1336,7 +1350,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     // Held with Concentration, it lasts no longer than the spell is held.
     const spell = { held: how === "again" ? entry.concentration && state.holding === entry.name : concentration };
     // Extended Spell doubles a minute: more rounds than the app counts, so what it leaves lasts the fight.
-    const leaves = bent("extended-spell") ? longer(kept.leaves) : kept.leaves;
+    const chosen = kept.choice && choice ? kept.choice.leaves(choice) : kept.leaves;
+    const leaves = bent("extended-spell") ? longer(chosen) : chosen;
     const hold = (p: { id: number; name: string }): void => {
       // A heightened spell's target makes its saving throws again with Disadvantage as well.
       const theirs = save && harder === p.id ? { ...save, worse: true as const } : save;
