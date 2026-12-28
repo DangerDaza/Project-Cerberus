@@ -11,11 +11,11 @@ import { attackCost, attacksWith, oneWhy } from "../../shared/rulebook-turn.ts";
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
 import { lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { answersNow } from "./answer.ts";
-import { walksOut } from "./area.ts";
+import { walksOut, waysIn } from "./area.ts";
 import { commandNow, obey } from "./command.ts";
 import { turnBegins } from "./breakfree.ts";
 import { grab } from "./grapple.ts";
-import { areaOf, standsIn } from "../../shared/rulebook-area.ts";
+import { areaOf, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
 import { breakable } from "../../shared/rulebook-breakfree.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { charmersNow, sparesWords } from "./charmed.ts";
@@ -359,7 +359,13 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   const near = stuck ? new Set(stanceNow(world, storyId).near.get(me.personId) ?? []) : new Set<number>();
   const close = stuck && state.fighters.some((f) => f.side !== me.side && free(f.personId) && near.has(f.personId));
   const far = stuck && !close;
-  const foe = (id: number): boolean => free(id) && (!close || near.has(id));
+  // spells/spell-descriptions/web: whoever "enters the webs on a turn" makes the saving throw. Somebody they would
+  // have to go into a spell's area for is left alone while somebody else can be reached without it; with nobody
+  // else, they go in after them as anyone does (area.ts, docs/rulebook.md R109).
+  const byHand = attacksOf(sheetIn(world, storyId, me.personId)).find((a) => a.reach !== "ranged");
+  const guarded = (id: number): boolean => byHand !== undefined && waysIn(world, storyId, me.personId, id, reachFeet(byHand.span)).length > 0;
+  const open = state.fighters.some((f) => f.side !== me.side && free(f.personId) && (!close || near.has(f.personId)) && !guarded(f.personId));
+  const foe = (id: number): boolean => free(id) && (!close || near.has(id)) && (!open || !guarded(id));
   const reaches = (a: Attack): boolean => !far || a.reach === "ranged";
   const spares = (): string => {
     const one = state.fighters.find((f) => f.side !== me.side && up(f.personId) && dear.includes(f.personId));
@@ -717,8 +723,8 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
     const back = (roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with") || (reacted !== undefined && state?.fighters.find((f) => f.personId === reacted)?.side === "with");
     // A command an enemy followed is the app's doing, not the player's, and so are what a turn's beginning did and
     // the way out of a spell's area that the app's own fighter took (area.ts).
-    if (roll?.fight?.type !== "start" && i > within && !roll?.began && (roll?.talk || (roll?.tell && !roll.tell.obeys && !roll.tell.out) || back || turn?.side === "with")) last = i;
-    if (roll?.tell?.you || roll?.tell?.out) within = i + linesOfTell(world, storyId, m.id) - 1;
+    if (roll?.fight?.type !== "start" && i > within && !roll?.began && (roll?.talk || (roll?.tell && !roll.tell.obeys && !roll.tell.out && !roll.tell.into) || back || turn?.side === "with")) last = i;
+    if (roll?.tell?.you || roll?.tell?.out || roll?.tell?.into) within = i + linesOfTell(world, storyId, m.id) - 1;
     if (roll?.fight) state = applyFight(state, roll.fight);
   });
   return last < 0 ? 0 : pending.length - last;

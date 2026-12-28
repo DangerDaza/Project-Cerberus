@@ -38,9 +38,10 @@ export interface Leaves {
   starts?: { count: number; sides: number; kind: string; more?: number };
   /**
    * For "within", a spell's area that stays (src/shared/rulebook-area.ts): the saving throw each of their turns begins
-   * with there, against the spell save DC of whoever did it, and what a failed one leaves on them.
+   * with there, against the spell save DC of whoever did it, and what a failed one leaves on them. With
+   * `when: "end"` it is the saving throw each of their turns ends with there.
    */
-  enters?: { ability: string; leaves: readonly Leaves[] };
+  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end" };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
 }
@@ -73,7 +74,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.word !== undefined ? { word: l.word } : {}),
     ...(l.breaks ? { breaks: spell?.dc ?? save?.dc ?? 0 } : {}),
     ...(l.starts ? { starts: { count: l.starts.count + (l.starts.more ?? 0) * (spell?.above ?? 0), sides: l.starts.sides, kind: l.starts.kind } } : {}),
-    ...(l.enters ? { enters: { ability: l.enters.ability, dc: spell?.dc ?? save?.dc ?? 0, then: givenFrom(l.enters.leaves, to, by, source, undefined, spell) } } : {}),
+    ...(l.enters ? { enters: { ability: l.enters.ability, dc: spell?.dc ?? save?.dc ?? 0, then: givenFrom(l.enters.leaves, to, by, source, undefined, spell), ...(l.enters.when ? { when: l.enters.when } : {}) } } : {}),
     ...(l.out !== undefined ? { out: l.out } : {}),
     ...(spell ? { cast: true as const, ...(spell.held ? { spell: source } : {}) } : {}),
     ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),
