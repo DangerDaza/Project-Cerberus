@@ -22,6 +22,7 @@ import type { Given } from "./rulebook-lasting.ts";
 const AREA_NAMES: Readonly<Record<string, string>> = {
   Web: "the webs",
   Grease: "the grease",
+  Entangle: "the plants",
 };
 
 /** "the webs"; for a spell with no name of its own for it, "the area of" the spell. */
@@ -60,6 +61,10 @@ export const standsWords = (names: readonly string[], source: string, ability: s
   names.length === 0
     ? `Nobody stands in ${areaOf(source)}.`
     : `${list(names)} ${names.length === 1 ? "stands" : "stand"} in ${areaOf(source)}: ${ability === "Intelligence" ? "an" : "a"} ${ability} saving throw as each of their turns ${when === "end" ? "ends" : "begins"} there.`;
+
+/** And where the area asks no saving throw of whoever stays (Entangle): it is Difficult Terrain, and no more. */
+export const standsPlain = (names: readonly string[], source: string): string =>
+  names.length === 0 ? `Nobody stands in ${areaOf(source)}.` : `${list(names)} ${names.length === 1 ? "stands" : "stand"} in ${areaOf(source)}, where every foot of movement costs 1 extra.`;
 
 /** The line of somebody who walks out. */
 export const leavesWords = (who: string, source: string, feet: number, dash: boolean): string =>
@@ -124,6 +129,10 @@ export const noAgain = (source: string, when: "start" | "end" = "start"): string
  */
 export const standsKeeps = (source: string, ability: string, out: number, held: boolean): string =>
   `Whoever it is cast around stands in ${areaOf(source)} ${held ? `while ${source} is held` : "for a minute"}, and makes the ${ability} saving throw again as each of their turns ends there. Getting out takes ${out} feet of movement.`;
+
+/** The same for an area that asks no saving throw again (Entangle). */
+export const standsOnly = (source: string, out: number, held: boolean): string =>
+  `Whoever it is cast around stands in ${areaOf(source)} ${held ? `while ${source} is held` : "for a minute"}, where every foot of movement costs 1 extra. Getting out takes ${out} feet of movement.`;
 
 /** What the form of a spell that fills an area says the app keeps, before anyone is chosen. */
 export const areaKeeps = (source: string, ability: string, out: number, breaks: boolean, held: boolean): string =>

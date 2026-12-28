@@ -1828,7 +1828,10 @@ own turn and for their action: Strength (Athletics) against the caster's
 spell save DC, rolled by the app. With Ensnaring Strike somebody on their
 side can make it for them, a success ends the spell, the vines' d6 is
 dealt by the app as each of their turns begins, and a saving throw that
-succeeds at the casting ends the spell at once. Nobody whose Speed is 0
+succeeds at the casting ends the spell at once. Entangle's plants are
+Difficult Terrain while the spell is held: everybody it is cast around
+stands in them, held or not, getting out costs 20 feet of movement, and
+going in to strike somebody there costs 10. Nobody whose Speed is 0
 walks up to strike: a blow by hand is for whoever is within their reach
 already, and an enemy the app plays strikes that one, shoots or casts
 when it can, and otherwise strains to break free. Web is kept as the

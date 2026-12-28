@@ -19,7 +19,7 @@ import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { ABILITY_NAME, abilityModifier, bookCondition, incapacitated, largeOrSmaller, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
-import { noAgain, standsWords } from "../../shared/rulebook-area.ts";
+import { noAgain, standsPlain, standsWords } from "../../shared/rulebook-area.ts";
 import {
   SLOW_FAILS,
   castCost,
@@ -1439,6 +1439,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   if (standsIn?.enters) {
     const there = gives.filter((g) => g.what === "within" && g.by === caster.id && g.source === entry.name).map((g) => g.who);
     ownWhy.push(standsWords(there, entry.name, ABILITY_NAME[standsIn.enters.ability as Ability] ?? "", standsIn.enters.when === "end" ? "end" : "start"));
+  } else if (how !== "again" && !stays) {
+    // Entangle: Difficult Terrain for whoever it was cast around, and no saving throw again.
+    const there = gives.filter((g) => g.what === "within" && g.by === caster.id && g.source === entry.name).map((g) => g.who);
+    if (there.length > 0) ownWhy.push(standsPlain(there, entry.name));
   }
   // What the casting ended, told with it (docs/rulebook.md R101): the caster's own hiding, since they cast a spell or
   // dealt damage, and a charm on whoever their damage reached.

@@ -11,7 +11,7 @@
 // that is not here is still cast, rolled and told as before.
 
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
-import { areaKeeps, standsKeeps } from "./rulebook-area.ts";
+import { areaKeeps, standsKeeps, standsOnly } from "./rulebook-area.ts";
 import { givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 
@@ -86,7 +86,10 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // the casting, and the turn is held to it (src/shared/rulebook-command.ts, src/shared/rulebook-turn.ts).
   Command: { on: "fail", leaves: commandLeaves(), most: 1, more: true, choice: { what: "command", options: COMMANDS, leaves: commandLeaves }, says: COMMAND_KEEPS },
   "Ensnaring Strike": { on: "fail", leaves: [minute("restrained", { breaks: true, starts: { count: 1, sides: 6, kind: "Piercing", more: 1 } })], most: 1, endsSaved: true },
-  Entangle: { on: "fail", leaves: [minute("restrained", { breaks: true })] },
+  // "Grasping plants sprout from the ground in a 20-foot square within range. For the duration, these plants turn the
+  // ground in the area into Difficult Terrain." From its middle it is 10 feet to the edge, and every foot costs 1
+  // extra: 20 feet of movement take somebody out. Its saving throw is asked once, "when you cast the spell".
+  Entangle: { on: "fail", leaves: [minute("restrained", { breaks: true })], stands: [minute("within", { out: 20 })] },
   "Faerie Fire": { on: "fail", leaves: [minute("lit")] },
   // "Nonflammable grease covers the ground in a 10-foot square centered on a point within range and turns it into
   // Difficult Terrain for the duration." From its middle it is 5 feet to the edge, and every foot costs 1 extra: 10
@@ -175,7 +178,7 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
   });
   const then = l.leaves.flatMap((leave) => leave.then ?? []).map((t) => givenWords(givenFrom([t], { personId: 0, who, speed: 0 }, 0, name, undefined, { held })[0]!));
   const saved = (l.saved ?? []).map((s) => givenWords(givenFrom([s], { personId: 0, who, speed: 0 }, 0, name, undefined, { held: false })[0]!));
-  const stands = l.stands?.find((s) => s.what === "within" && s.enters);
-  const stays = stands?.enters ? ` ${standsKeeps(name, ABILITY_WORDS[stands.enters.ability] ?? "", stands.out ?? 0, held)}` : "";
+  const stands = l.stands?.find((s) => s.what === "within");
+  const stays = stands?.enters ? ` ${standsKeeps(name, ABILITY_WORDS[stands.enters.ability] ?? "", stands.out ?? 0, held)}` : stands ? ` ${standsOnly(name, stands.out ?? 0, held)}` : "";
   return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}${saved.length > 0 ? ` On a successful one: ${saved.join(" ")}` : ""}${l.endsSaved ? ` On a successful one ${name} ends.` : ""}${stays}`;
 }

@@ -41,7 +41,8 @@ describe("what the book says", () => {
     const text = spell("spell:entangle");
     expect(text).toContain("must succeed on a Strength saving throw or have the Restrained condition until the spell ends.");
     expect(text).toContain("A Restrained creature can take an action to make a Strength (Athletics) check against your spell save DC. On a success, it frees itself from the grasping plants and is no longer Restrained by them.");
-    expect(SPELL_LEAVES.Entangle).toEqual({ on: "fail", leaves: [{ what: "restrained", until: "minute", breaks: true }] });
+    // Whoever it is cast around also stands in its plants from then on (docs/rulebook.md R111).
+    expect(SPELL_LEAVES.Entangle).toEqual({ on: "fail", leaves: [{ what: "restrained", until: "minute", breaks: true }], stands: [{ what: "within", until: "minute", out: 20 }] });
     expect(BREAK_RULES.Entangle).toEqual({});
   });
 
@@ -82,7 +83,9 @@ describe("in words and numbers", () => {
   });
 
   it("the forms say both before the spell is cast", () => {
-    expect(spellKeeps("Entangle", "Ann", true)).toBe("On a failed saving throw: The target is Restrained for a minute, while Entangle is held, with an action and a Strength (Athletics) check against the caster's spell save DC to break free.");
+    expect(spellKeeps("Entangle", "Ann", true)).toBe(
+      "On a failed saving throw: The target is Restrained for a minute, while Entangle is held, with an action and a Strength (Athletics) check against the caster's spell save DC to break free. Whoever it is cast around stands in the plants while Entangle is held, where every foot of movement costs 1 extra. Getting out takes 20 feet of movement.",
+    );
     expect(spellKeeps("Ensnaring Strike", "Ann", true)).toBe(
       "On a failed saving throw: The target is Restrained for a minute, while Ensnaring Strike is held, with an action and a Strength (Athletics) check against the caster's spell save DC to break free, taking 1d6 Piercing damage as each of their turns begins. On a successful one Ensnaring Strike ends.",
     );
@@ -210,7 +213,10 @@ describe("in a story", () => {
   describe("breaking free", () => {
     it("Entangle leaves Restrained with the caster's spell save DC to break it against, and their Speed is 0", async () => {
       const storyId = await entangled();
-      expect(held(storyId, walter())).toMatchObject([{ what: "restrained", by: sam(), source: "Entangle", breaks: 11, spell: "Entangle" }]);
+      expect(held(storyId, walter())).toMatchObject([
+        { what: "restrained", by: sam(), source: "Entangle", breaks: 11, spell: "Entangle" },
+        { what: "within", by: sam(), source: "Entangle", out: 20, spell: "Entangle" },
+      ]);
       expect(speed(storyId, walter())).toBe(0);
       expect(givenWords(held(storyId, walter())[0]!)).toBe("Walter Brask is Restrained for a minute, while Entangle is held, with an action and a Strength (Athletics) check against 11 to break free.");
     });
@@ -223,7 +229,7 @@ describe("in a story", () => {
       expect(made.use!.saves![0]).toMatchObject({ ability: "str", skill: "athletics", dc: 11, success: false });
       expect(made.spends).toMatchObject({ personId: walter(), costs: ["action"] });
       expect(last(storyId).text).toBe("Walter Brask strains to break free of Entangle. Check for Walter Brask, Strength (Athletics): d20 rolled 10, total 10 against 11. Failed. Entangle holds.");
-      expect(held(storyId, walter()).map((g) => g.what)).toEqual(["restrained"]);
+      expect(held(storyId, walter()).map((g) => g.what)).toEqual(["restrained", "within"]);
       expect(left(storyId, walter()).actions).toBe(0);
       // The action is gone: a second try waits for the next turn.
       expect(() => strain(storyId, walter())).toThrow(/action/);
@@ -238,7 +244,8 @@ describe("in a story", () => {
       expect(made.lifts).toEqual([{ personId: walter(), what: "restrained", by: sam(), source: "Entangle" }]);
       expect(last(storyId).text).toContain("Succeeded. Walter Brask is free.");
       expect(last(storyId).text).not.toContain("ends");
-      expect(held(storyId, walter())).toEqual([]);
+      // Free of the plants' hold, they stand in the plants still.
+      expect(held(storyId, walter()).map((g) => g.what)).toEqual(["within"]);
       expect(speed(storyId, walter())).toBe(30);
       expect(holding(storyId, sam())).toBe("Entangle");
     });
@@ -483,7 +490,7 @@ describe("in a story", () => {
       expect(lines.some((l) => l.dice.attack)).toBe(false);
       // Their turn is over, and they are still held: a 10 fails against 11.
       expect(turn(storyId)).not.toBe(walter());
-      expect(held(storyId, walter()).map((g) => g.what)).toEqual(["restrained"]);
+      expect(held(storyId, walter()).map((g) => g.what)).toEqual(["restrained", "within"]);
     });
 
     it("free again, they go back to striking", async () => {

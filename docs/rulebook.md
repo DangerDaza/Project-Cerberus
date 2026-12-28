@@ -7970,8 +7970,8 @@ somebody out of reach. A spell with a range of touch is not
 refused for a caster who cannot move. Once the vines' line stands after
 a turn that passed, a die of the line before it cannot be thrown again,
 as with a Death Saving Throw made as a turn begins. Entangle's Difficult
-Terrain, and anyone who walks into the plants after the casting, are not
-played. Web is R107.
+Terrain, and anyone who walks into the plants after the casting, are
+R111. Web is R107.
 
 Tests: `tests/unit/rulebook-breakfree.test.ts` (37),
 `tests/unit/rulebook-spell-leaves.test.ts` (the spells' sentences),
@@ -8433,3 +8433,106 @@ areas that stay (Moonbeam, Spirit Guardians, Stinking Cloud) are next.
 
 Tests: `tests/unit/rulebook-walk-in.test.ts` (32),
 `tests/e2e/13-rulebook-walk-in.spec.ts` (4).
+
+## R111. Entangle's plants: Difficult Terrain for whoever it is cast around
+
+Entangle rolled its Strength saving throw, left whoever failed
+Restrained with the check that breaks free (R106), and kept nothing of
+the plants themselves. Whoever made the saving throw, or broke free,
+walked off as if the ground were bare. The owner: "we start with the
+rules as rigid as possible then make them lose not the other way
+around". Picks 649 to 656. Full worlds only; no new table and no new
+kind of line.
+
+**The book.**
+
+- Entangle (Action, 90 feet, Concentration, up to 1 minute): "Grasping
+  plants sprout from the ground in a 20-foot square within range. For
+  the duration, these plants turn the ground in the area into Difficult
+  Terrain. They disappear when the spell ends."
+- "Each creature (other than you) in the area when you cast the spell
+  must succeed on a Strength saving throw or have the Restrained
+  condition until the spell ends."
+- "On a success, it frees itself from the grasping plants and is no
+  longer Restrained by them."
+- Difficult Terrain: "If a space is Difficult Terrain, every foot of
+  movement in that space costs 1 extra foot."
+
+**Who stands in the plants** (`src/shared/rulebook-spell-leaves.ts`,
+`src/server/rulebook/cast.ts`). It is Grease's way of keeping an area
+(R108, `stands`) with nothing asked of whoever stays in it.
+
+- **Everybody it is cast around makes the saving throw as before, and
+  stands in the plants whatever it came to** (pick 649). With no map the
+  casting says who is in the square: whoever the caster names. In a
+  fight the line says "Sam Calloway and Sarah stand in the plants, where
+  every foot of movement costs 1 extra.", and each of their cards says
+  "in the plants". Its caster stands outside them: "Each creature (other
+  than you)".
+- **While Entangle is held** (pick 650). The plants "disappear when the
+  spell ends": when its caster holds another spell or loses their hold
+  on this one, nobody stands in them any more, and nobody is Restrained
+  by them. A minute on they are gone all the same.
+- **No saving throw again** (pick 651). The spell asks one "when you
+  cast the spell", and none of whoever enters the plants or stays in
+  them. The app rolls none as a turn begins or ends there.
+- The Cast screens say it before the casting, after what a failed
+  saving throw leaves: "Whoever it is cast around stands in the plants
+  while Entangle is held, where every foot of movement costs 1 extra.
+  Getting out takes 20 feet of movement."
+- **Outside a fight** the saving throw is made at the casting as
+  before, and nothing is kept.
+
+**Getting out** (`leaveArea`, R107).
+
+- **It costs 20 feet of movement** (pick 652). "a 20-foot square": from
+  its middle it is 10 feet to the edge, and "every foot of movement in
+  that space costs 1 extra foot". In their own turn the fight's screen
+  offers "Leave the plants" beside Attack, and the line says "Sarah gets
+  out of the plants: 20 feet of movement, since every foot there costs
+  1 extra."
+- **Whoever the plants hold goes nowhere**: "Restrained: Sarah cannot
+  move, and stays in the plants. An action and a Strength (Athletics)
+  check break free."
+- **Free of their hold, they stand in the plants still** (pick 653).
+  The check takes their action, and the feet of the same turn then take
+  them out.
+- Everything else is as with the webs: the Dash action where the feet
+  do not reach, an Opportunity Attack from whoever they walk away from,
+  a grip let go of first, and a companion's own way out.
+
+**From inside the plants** (pick 654; R107). Nobody walks up to strike:
+"Sarah stands in the plants, and Walter Brask is not within their reach.
+Get out first ("Leave the plants", 20 feet of movement), or use a shot,
+a spell or a weapon that strikes from farther off". A move told to the
+narrator waits until they are out.
+
+**Going in after somebody** (pick 655; R109). A blow by hand that
+reaches 5 feet, at somebody who stands in the plants, takes whoever
+strikes it in for 10 feet of movement: "Sarah goes into the plants after
+Walter Brask: 10 feet of movement, since every foot there costs 1
+extra." No saving throw is asked on the way in, and the blow falls in
+the same press. They stand in the plants from then on, a step inside:
+10 feet take them out again. A weapon that reaches 10 feet, a shot and a
+spell reach from outside.
+
+**A fighter the app plays** (pick 656; `walksOut`, R107). Free of the
+plants' hold, they get out for 20 feet, walk up and strike. Held, with
+nobody within their reach and nothing that reaches, their action goes to
+the check (R106), and free again they get out with the feet of the same
+turn. With somebody within their reach they strike from where they
+stand, and stay.
+
+**Not done.** Entangle cast where nobody stands: the app has no map to
+keep an empty square on, so plants nobody was named in hold nobody
+later. Somebody pushed, dragged, carried or commanded out of the plants
+stands in them still, and somebody pushed into them does not. An
+Entangle cast outside a fight, or before one begins, leaves nobody in
+the plants when the fight starts. Two people in the plants are not taken
+to be within each other's reach. A fighter the app plays with an enemy
+within reach never leaves, and the companion of one is not walked out.
+
+Tests: `tests/unit/rulebook-entangle.test.ts` (21),
+`tests/unit/rulebook-breakfree.test.ts` and
+`tests/unit/rulebook-spell-leaves.test.ts` (Entangle's sentences),
+`tests/e2e/13-rulebook-entangle.spec.ts` (3).
