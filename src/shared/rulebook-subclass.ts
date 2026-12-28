@@ -7,7 +7,7 @@
 // What the app can do with one is written once, in rulebook-subplay.ts (what is counted, used and added to a hit) and
 // rulebook-lasting.ts (what lasts until a turn). The app ships no subclass of this kind.
 
-import { ABILITIES, CREATURE_SIZES, SKILLS, TOOLS, type CreatureSize, type SkillId } from "./rulebook-play.ts";
+import { ABILITIES, CREATURE_SIZES, SKILLS, TOOLS, TOOL_GROUPS, type CreatureSize, type SkillId } from "./rulebook-play.ts";
 import { FEATURES } from "./rulebook-features.ts";
 import { DAMAGE_TYPES, type DamageType } from "./rulebook-full.ts";
 import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
@@ -374,6 +374,14 @@ export interface SubUse extends Needs {
   wakes?: boolean;
   /** They tell their companion what to do: what it may be told, and how often it strikes when it is told to. */
   commands?: { acts: Order[]; strikes?: Num; /** It does it with its own Bonus Action, besides what it does with its action. */ bonus?: boolean };
+  /** A 1 that its dice show is thrown again, once, and the new roll stands. */
+  rethrows?: boolean;
+  /** The die it throws is a Hit Point Die of whoever it is used on, of that one's size, and it is spent. */
+  theirs?: boolean;
+  /** It takes one use of a thing they carry, which is gone after so many: "Healer's Kit", 10. */
+  kit?: { thing: string; uses: number };
+  /** They make one of these things, the one the player says, with a tool they are proficient with and have with them. It falls apart when their next Long Rest ends. */
+  makes?: { tool: string; things: string[] }[];
 }
 
 /** What a companion can be told to do in its owner's turn. */
@@ -517,7 +525,15 @@ export interface SubGift {
   armor?: ArmorTraining[];
   /** For a Wizard: spells of this school are written into their spellbook for free, two at level 3 and one with each new level of spell slots. */
   scribes?: (typeof SCHOOLS)[number];
+  /** A 1 on these dice of theirs is thrown again, once, and the new roll stands: the healing of their spells, the damage of their Unarmed Strikes. */
+  rethrows?: (typeof RETHROWS)[number][];
+  /** As a rest of theirs ends, so many of those who rested with them gain Heroic Inspiration, when they have a tool of this kind they are proficient with. */
+  heartens?: { count: Num; group: ToolGroup };
+  /** What of it only the story can hold, in a sentence for the narrator that begins after the name: "is given a fair price by any merchant". */
+  told?: string;
 }
+export const RETHROWS = ["healing", "unarmed"] as const;
+export type ToolGroup = (typeof TOOL_GROUPS)[number]["id"];
 export const ARMOR_TRAINING = ["light", "medium", "heavy", "shield"] as const;
 export type ArmorTraining = (typeof ARMOR_TRAINING)[number];
 
@@ -576,33 +592,33 @@ export interface SubclassFile {
 // ---- reading one from outside ----------------------------------------------------------------------
 
 const ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
-class Bad extends Error {}
-const bad = (where: string, what: string): never => {
+export class Bad extends Error {}
+export const bad = (where: string, what: string): never => {
   throw new Bad(`${where}: ${what}`);
 };
-type Raw = Record<string, unknown>;
-const objectAt = (raw: unknown, where: string): Raw => (raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Raw) : bad(where, "this should be a group of named values."));
-const known = (r: Raw, where: string, keys: readonly string[]): Raw => {
+export type Raw = Record<string, unknown>;
+export const objectAt = (raw: unknown, where: string): Raw => (raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Raw) : bad(where, "this should be a group of named values."));
+export const known = (r: Raw, where: string, keys: readonly string[]): Raw => {
   const extra = Object.keys(r).find((k) => !keys.includes(k));
   return extra === undefined ? r : bad(where, `"${extra.slice(0, 40)}" is not something the app knows.`);
 };
 /** Plain words: no line breaks and no letters that cannot be seen. */
-const words = (raw: unknown, where: string, most: number, empty = false): string => {
+export const words = (raw: unknown, where: string, most: number, empty = false): string => {
   if (typeof raw !== "string") return bad(where, "words are missing here.");
   const text = raw.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim();
   if (text === "" && !empty) return bad(where, "words are missing here.");
   return text.length > most ? bad(where, `that is longer than ${most} letters.`) : text;
 };
-const idAt = (raw: unknown, where: string): string => (typeof raw === "string" && ID.test(raw) ? raw : bad(where, "an id is small letters, digits and dashes."));
-const oneOf = <T extends string>(raw: unknown, list: readonly T[], where: string): T => list.find((x) => x === raw) ?? bad(where, `"${String(raw).slice(0, 40)}" should be one of ${list.join(", ")}.`);
-const whole = (raw: unknown, where: string, low: number, high: number): number =>
+export const idAt = (raw: unknown, where: string): string => (typeof raw === "string" && ID.test(raw) ? raw : bad(where, "an id is small letters, digits and dashes."));
+export const oneOf = <T extends string>(raw: unknown, list: readonly T[], where: string): T => list.find((x) => x === raw) ?? bad(where, `"${String(raw).slice(0, 40)}" should be one of ${list.join(", ")}.`);
+export const whole = (raw: unknown, where: string, low: number, high: number): number =>
   typeof raw === "number" && Number.isInteger(raw) && raw >= low && raw <= high ? raw : bad(where, `a whole number from ${low} to ${high} is needed.`);
-const listAt = <T>(raw: unknown, where: string, most: number, read: (x: unknown, where: string) => T): T[] => {
+export const listAt = <T>(raw: unknown, where: string, most: number, read: (x: unknown, where: string) => T): T[] => {
   if (!Array.isArray(raw)) return bad(where, "this should be a list.");
   if (raw.length > most) return bad(where, `no more than ${most} go here.`);
   return raw.map((x, i) => read(x, `${where}, number ${i + 1}`));
 };
-const several = <T extends string>(raw: unknown, list: readonly T[], where: string): T[] => {
+export const several = <T extends string>(raw: unknown, list: readonly T[], where: string): T[] => {
   const out = [...new Set(listAt(raw, where, list.length, (x, w) => oneOf(x, list, w)))];
   return out.length > 0 ? out : bad(where, "at least one is needed.");
 };
@@ -635,7 +651,7 @@ function numAt(raw: unknown, where: string, deep = 0): Num {
 }
 
 /** Reads the parts of an object that may be left out: only what is there comes back. */
-function maybe<T extends object>(r: Raw, where: string, parts: { [K in keyof T]?: (raw: unknown, where: string) => T[K] }): Partial<T> {
+export function maybe<T extends object>(r: Raw, where: string, parts: { [K in keyof T]?: (raw: unknown, where: string) => T[K] }): Partial<T> {
   const out: Partial<T> = {};
   for (const key of Object.keys(parts) as (keyof T & string)[]) {
     if (r[key] === undefined) continue;
@@ -754,7 +770,7 @@ const pickAt = (raw: unknown, where: string): SubPick => {
   return options.length > 0 ? { id: idAt(r.id, where), says: words(r.says, where, 300), count: numAt(r.count, where), options, ...(r.swaps === undefined ? {} : { swaps: oneOf(r.swaps, SWAPS, where) }) } : bad(where, "a choice needs something to choose from.");
 };
 const useAt = (raw: unknown, where: string): SubUse => {
-  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "group", "keeps", "draws", "chooses", "slotBack", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share", "inspired", "rolls", "skilled", "brings", "wakes", "commands"]);
+  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "group", "keeps", "draws", "chooses", "slotBack", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share", "inspired", "rolls", "skilled", "brings", "wakes", "commands", "rethrows", "theirs", "kit", "makes"]);
   const out: SubUse = {
     id: idAt(r.id, where),
     name: words(r.name, where, 60),
@@ -816,6 +832,18 @@ const useAt = (raw: unknown, where: string): SubUse => {
       },
       brings: (x, w) => listAt(x, w, 6, idAt),
       wakes: yes,
+      rethrows: yes,
+      theirs: yes,
+      kit: (x, w) => {
+        const k = known(objectAt(x, w), w, ["thing", "uses"]);
+        return { thing: words(k.thing, w, 60), uses: whole(k.uses, w, 1, 100) };
+      },
+      makes: (x, w) =>
+        listAt(x, w, TOOLS.length, (y, v) => {
+          const m = known(objectAt(y, v), v, ["tool", "things"]);
+          const things = listAt(m.things, v, 12, (z, u) => words(z, u, 60));
+          return things.length > 0 ? { tool: oneOf<string>(m.tool, TOOLS.map((t) => t.id), v), things } : bad(v, "at least one is needed.");
+        }),
       commands: (x, w) => {
         const c = known(objectAt(x, w), w, ["acts", "strikes", "bonus"]);
         return { acts: several(c.acts, ORDERS, w), ...(c.strikes === undefined ? {} : { strikes: numAt(c.strikes, w) }), ...(c.bonus === undefined ? {} : { bonus: yes(c.bonus, w) }) };
@@ -827,6 +855,9 @@ const useAt = (raw: unknown, where: string): SubUse => {
     if (out.brings?.length === 0) return bad(where, "it calls a companion, and names none.");
     if ((out.who ?? "self") !== "self" || out.roll || out.save || out.does || out.table || out.draws || out.lifts || out.orders || out.auto || out.turn || out.again !== undefined || out.slotBack !== undefined || (out.kinds?.length ?? 0) > 0 || out.gives) return bad(where, "what is done with a companion does nothing else.");
   }
+  if (out.rethrows && !out.roll) return bad(where, "it throws a 1 again, and throws no dice.");
+  if (out.theirs && (out.roll?.count !== 1 || out.does !== "heal" || out.who === "many" || out.cost?.most !== undefined)) return bad(where, "one Hit Point Die of one person is thrown, to heal.");
+  if (out.makes && (out.makes.length === 0 || (out.who ?? "self") !== "self" || out.roll || out.does || out.save || out.table || out.draws || out.lifts || out.brings || out.commands || out.auto || out.kit || out.slotBack !== undefined || (out.kinds?.length ?? 0) > 0 || out.gives)) return bad(where, "what makes a thing does nothing else.");
   const turns = out.does === "miss" || out.does === "again" || out.does === "half";
   const rouses = out.does === "rouse";
   if (out.does && !out.roll && !turns && !rouses) return bad(where, "it does something with a roll, and has none.");
@@ -935,8 +966,14 @@ const strikeAt = (raw: unknown, where: string): SubStrike => {
   };
 };
 const giftAt = (raw: unknown, where: string): SubGift => {
-  const r = known(objectAt(raw, where), where, ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "attacks", "unarmored", "spells", "free", "strikes", "cantrip", "warcast", "steady", "casts", "points", "turns", "spellPlus", "spellproof", "ward", "shapes", "armor", "scribes"]);
+  const r = known(objectAt(raw, where), where, ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "attacks", "unarmored", "spells", "free", "strikes", "cantrip", "warcast", "steady", "casts", "points", "turns", "spellPlus", "spellproof", "ward", "shapes", "armor", "scribes", "rethrows", "heartens", "told"]);
   return maybe<SubGift>(r, where, {
+    rethrows: (x, w) => several(x, RETHROWS, w),
+    heartens: (x, w) => {
+      const h = known(objectAt(x, w), w, ["count", "group"]);
+      return { count: numAt(h.count, w), group: oneOf(h.group, TOOL_GROUPS.map((g) => g.id), w) };
+    },
+    told: (x, w) => words(x, w, 200),
     casts: (x, w) =>
       listAt(x, w, 6, (y, v) => {
         const c = known(objectAt(y, v), v, [...NEEDS, "spell", "takes", "free", "after", "hurt"]);
@@ -1017,13 +1054,14 @@ const companionAt = (raw: unknown, where: string): SubCompanion => {
     ...maybe<SubCompanion>(r, where, { die: (x, w) => (x === 6 || x === 8 || x === 10 || x === 12 ? x : bad(w, "a Hit Point Die has 6, 8, 10 or 12 sides.")), trained: yes, flyby: yes }),
   };
 };
-const doubled = (ids: readonly string[]): string | undefined => ids.find((x, i) => ids.indexOf(x) !== i);
-const featureAt = (raw: unknown, _where: string): SubFeature => {
+export const doubled = (ids: readonly string[]): string | undefined => ids.find((x, i) => ids.indexOf(x) !== i);
+/** Reads a feature. `low`: the lowest level one can come at. */
+export const featureFrom = (low: number) => (raw: unknown, _where: string): SubFeature => {
   const r = known(objectAt(raw, "A feature"), "A feature", ["level", "name", "does", "yours", "counts", "states", "whiles", "leans", "aims", "picks", "uses", "hits", "checks", "gives", "companions"]);
   const name = words(r.name, "A feature's name", 80);
   const where = `"${name}"`;
   return {
-    level: whole(r.level, where, 3, 20),
+    level: whole(r.level, where, low, 20),
     name,
     does: words(r.does, where, 1500),
     ...maybe<SubFeature>(r, where, {
@@ -1042,6 +1080,7 @@ const featureAt = (raw: unknown, _where: string): SubFeature => {
     }),
   };
 };
+const featureAt = featureFrom(3);
 
 /** What each class counts already, which a subclass may spend. */
 export const CLASS_COUNTS: Readonly<Partial<Record<ClassKey, readonly string[]>>> = {
@@ -1075,7 +1114,7 @@ export const CLASS_USES: Readonly<Partial<Record<ClassKey, readonly string[]>>> 
 export const NOW_STATES = ["opening", "invisible"] as const;
 
 /** Everything named in one place is there in another. */
-function joined(s: OwnSubclass): void {
+export function joined(s: OwnSubclass): void {
   const all = <T>(get: (f: SubFeature) => T[] | undefined): T[] => s.features.flatMap((f) => get(f) ?? []);
   const uses = all((f) => f.uses);
   const hits = all((f) => f.hits);

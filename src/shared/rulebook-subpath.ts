@@ -9,7 +9,8 @@ import { ABILITIES, SKILLS, TOOLS, abilityModifier, type Sheet, type SkillId } f
 import { FEATURES, type FeatureId } from "./rulebook-features.ts";
 import { MASTERY_WORDS } from "./rulebook-picks.ts";
 import { slotsFor, type Casting, type SheetSpell } from "./rulebook-spells.ts";
-import { numOf, type NumState, type OwnSubclass } from "./rulebook-subclass.ts";
+import { ownFeat } from "./rulebook-background.ts";
+import { numOf, type NumState, type OwnSubclass, type SubGift } from "./rulebook-subclass.ts";
 
 export interface PathAsk {
   id: string;
@@ -67,6 +68,45 @@ export const pathOpen = (own: OwnSubclass, sheet: Numbers): string[] => {
     .map((a) => `${a.feature}: ${a.count - (picks[a.id] ?? []).length} more`);
 };
 
+/** An attack a subclass or a feat gives, with their own numbers in it. */
+function strikeOf(x: NonNullable<SubGift["strikes"]>[number], sheet: Numbers): Attack {
+  const n = stateOf(sheet);
+  const mod = Math.max(...x.mod.map((a) => abilityModifier(sheet.scores[a])));
+  return { name: x.name, reach: x.reach, span: x.span, bonus: mod + sheet.proficiency, damage: [{ count: numOf(x.dice.count, n), sides: numOf(x.dice.sides, n), plus: numOf(x.dice.plus, n) + (x.bare ? 0 : mod), kind: x.kind }], rider: [x.says ?? "", x.mastery ? `Mastery, ${x.mastery}: ${MASTERY_WORDS[x.mastery] ?? ""}`.trim() : ""].filter(Boolean).join(" ") };
+}
+
+/** What the features of a feat of the world's own give, at their level. */
+const groundGives = (sheet: Pick<Sheet, "character">): SubGift[] => (sheet.character ? (ownFeat(sheet.character)?.features ?? []) : []).flatMap((f) => (f.gives && f.level <= sheet.character!.level ? [f.gives] : []));
+
+/** The attacks a feat of the world's own gives. */
+export const groundStrikes = (sheet: Pick<Sheet, "scores" | "proficiency"> & Partial<Pick<Sheet, "character">>): Attack[] =>
+  groundGives(sheet).flatMap((g) => g.strikes ?? []).map((x) => strikeOf(x, sheet as Numbers));
+
+/**
+ * The sheet with what a background's feat of the world's own gives worked into it. What it has them choose is added where
+ * the other feats' choices are (rulebook-played.ts), and a better Unarmed Strike where everyone's is made (rulebook-attack.ts).
+ */
+export function withGround(sheet: Sheet, full: boolean): Sheet {
+  const gives = groundGives(sheet);
+  if (gives.length === 0) return sheet;
+  const n = stateOf(sheet);
+  const saves = new Set([...sheet.saves, ...gives.flatMap((g) => g.saves ?? [])]);
+  const out: Sheet = { ...sheet, saves: ABILITIES.filter((a) => saves.has(a)) };
+  if (!full) return out;
+  const v = vitalsOf(sheet);
+  const add = (get: (g: SubGift) => number): number => gives.reduce((t, g) => t + get(g), 0);
+  out.vitals = {
+    ...v,
+    hpMax: Math.min(HP_HIGH, v.hpMax + add((g) => numOf(g.hp, n))),
+    speed: Math.min(SPEED_HIGH, v.speed + add((g) => numOf(g.speed, n))),
+    initiative: Math.min(INITIATIVE_HIGH, v.initiative + add((g) => numOf(g.initiative, n))),
+    resist: [...new Set([...v.resist, ...gives.flatMap((g) => g.resist ?? [])])],
+  };
+  const strikes = groundStrikes(sheet).filter((s) => s.name.toLowerCase() !== "unarmed strike");
+  if (strikes.length > 0) out.attacks = [...(sheet.attacks ?? []).filter((a) => !strikes.some((s) => s.name.toLowerCase() === a.name.toLowerCase())), ...strikes].slice(-ATTACKS_MOST);
+  return out;
+}
+
 /** The sheet with what the subclass gives worked into it. */
 export function withPath(sheet: Sheet, full: boolean): Sheet {
   const c = sheet.character;
@@ -103,10 +143,7 @@ export function withPath(sheet: Sheet, full: boolean): Sheet {
     resist: [...new Set([...v.resist, ...gives.flatMap((g) => g.resist ?? [])])],
   };
 
-  const strikes = gives.flatMap((g) => g.strikes ?? []).filter((x) => !(x.unclad && covered)).map((x): Attack => {
-    const mod = Math.max(...x.mod.map((a) => abilityModifier(sheet.scores[a])));
-    return { name: x.name, reach: x.reach, span: x.span, bonus: mod + sheet.proficiency, damage: [{ count: numOf(x.dice.count, n), sides: numOf(x.dice.sides, n), plus: numOf(x.dice.plus, n) + (x.bare ? 0 : mod), kind: x.kind }], rider: [x.says ?? "", x.mastery ? `Mastery, ${x.mastery}: ${MASTERY_WORDS[x.mastery] ?? ""}`.trim() : ""].filter(Boolean).join(" ") };
-  });
+  const strikes = gives.flatMap((g) => g.strikes ?? []).filter((x) => !(x.unclad && covered)).map((x) => strikeOf(x, sheet));
   if (strikes.length > 0) out.attacks = [...(sheet.attacks ?? []).filter((a) => !strikes.some((s) => s.name.toLowerCase() === a.name.toLowerCase())), ...strikes].slice(-ATTACKS_MOST);
 
   const always = gives.flatMap((g) => (g.spells ?? []).filter(([from]) => from <= c.level).flatMap(([, names]) => names));

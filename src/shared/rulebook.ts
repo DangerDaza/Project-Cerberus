@@ -4,6 +4,8 @@
 //
 // Text inside a block is Markdown as far as **bold** and *italic* go.
 
+import type { OwnBackground } from "./rulebook-background.ts";
+
 export type Ability = "str" | "dex" | "con" | "int" | "wis" | "cha";
 
 export interface RuleParagraph {
@@ -184,6 +186,12 @@ export interface BackgroundEntry extends EntryBase {
   skillProficiencies: string;
   toolProficiency: string;
   equipment: string;
+  /** What someone of it was, for one of the world's own. */
+  about?: string;
+  /** What its feat gives, in a few sentences, for one of the world's own. */
+  featWords?: string;
+  /** One of the world's own (rulebook-background.ts), in the shape of the book's. */
+  own?: OwnBackground;
 }
 
 export interface ClassFeature {

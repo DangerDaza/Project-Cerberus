@@ -72,7 +72,7 @@ import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import { ENFEEBLED_DIE, feebleDamageWhy, feebleRollWhy, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
 import { slowedBy } from "../../shared/rulebook-tell.ts";
-import { OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
+import { ownRethrows, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
 import { useFeature } from "./uses.ts";
 import { sizedSheet } from "./grapple.ts";
@@ -562,7 +562,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (chainPaid) ownWhy.push(chainPaid.why);
   if (chainDid) ownWhy.push(chainTurned(chainTo));
   const plain = chainDid ? attack.damage.map((d) => (chainTurns(d.kind) ? { ...d, kind: chainTo } : d)) : turnsTo ? attack.damage.map((d, i) => (i < ownDamage.length ? { ...d, kind: turnsTo } : d)) : attack.damage;
-  let rolled = thrown.hit ? rollDamage([...plain, ...ownDice], thrown.crit, (sides) => dieOf(attacker.id, sides)) : [];
+  const throwDie = (sides: number): number => dieOf(attacker.id, sides);
+  // A feat of the world's own can have a 1 on an Unarmed Strike's own dice thrown again.
+  const redo = onSheet.name === UNARMED ? ownRethrows(classStateOf(sheet), "unarmed") : "";
+  let redone = 0;
+  let rolled = thrown.hit ? [...rollDamage(plain, thrown.crit, redo ? rethrown(throwDie, () => (redone += 1)) : throwDie), ...rollDamage(ownDice, thrown.crit, throwDie)] : [];
+  if (redone > 0) ownWhy.push(rethrownWhy(redo, redone));
   // What a feat does to the weapon's own dice, the first on the sheet's attack: Savage Attacker rolls them twice, once a turn, and
   // Great Weapon Fighting counts a 1 or a 2 as 3. A die that a class feature or a spell adds is not the weapon's.
   const feats = featsOf(sheet);

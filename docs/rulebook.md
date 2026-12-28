@@ -8690,3 +8690,70 @@ Growth and Stinking Cloud.
 Tests: `tests/unit/rulebook-moonbeam.test.ts` (40),
 `tests/unit/rulebook-spell-leaves.test.ts` (Moonbeam's sentences),
 `tests/e2e/13-rulebook-moonbeam.spec.ts` (3).
+
+## R110. A world's own backgrounds, brought in and saved as files
+
+The rule book this app carries prints four backgrounds and says a game
+can have others. A world can now have its own, as it can have its own
+subclasses (R63): each is a file, read as numbers and words and never
+run. The app ships none, and the tests' are made up.
+
+**What a file holds** (`src/shared/rulebook-background.ts`). A name and a
+few words about it, the three abilities it raises among, two skills, one
+tool or a kind of tool to choose from, the things and gold of its
+equipment and the gold in place of them, and its Origin feat. The feat is
+one of the rule book's by name, or one of the file's own, written with the
+words a subclass's features are written with. Those of its rules have ids
+that begin with "feat-", so they never meet a subclass's.
+
+**Where it counts.** `backgroundEntry` puts one in the shape the book's
+have, so the steps, the sheet, the starting equipment and a new level read
+it like any other. A sheet keeps only its id. `playedSheet` works in what
+its feat gives at every reading, so nothing of it is ever saved on a sheet
+and a file brought in again changes everybody who has it.
+
+**What a feat of its own can do, new with this.**
+
+- Dice of 1 thrown again, once, for a healer's spells or for an Unarmed
+  Strike's damage. The new roll stands.
+- A use that wears out a thing they carry after so many, and one that
+  heals with a Hit Point Die of whoever it is used on.
+- Heroic Inspiration for those they rest with.
+- A thing made with a tool they have, gone when their next Long Rest ends.
+- A better Unarmed Strike, and another weapon of the body.
+- One choice of up to three skills or tools.
+- A sentence for the narrator, for what only the story can hold.
+
+A subclass's file can use the first four as well.
+
+**Picks.**
+
+- **An id that is there already is replaced** (pick 660), as with
+  subclasses. A file that is wrong stops all that were brought in with it.
+- **One taken out of the world** (pick 661) leaves scores, skills and
+  tools on the sheets that had it. Its feat stops until it is back.
+- **Heart after a rest goes out by itself** (pick 662;
+  `src/server/rulebook/rest.ts`): to those who rested with them and have
+  none, in the order the rest names them, up to the number allowed. The
+  one who plays gets none. With their belongings written down, the
+  instrument has to be among them.
+- **Heroic Inspiration given** (pick 663) is held by anybody with a
+  sheet of a class, and only one at a time, as the book says.
+- **Something made for a day** (pick 664) is made at any time between two
+  Long Rests, once. It leaves its maker's belongings when their next Long
+  Rest ends. Handed to somebody else before that, it is not followed.
+- **What wears out** (pick 665) is counted by kind. With two of the same
+  thing the second begins when the first is used up. With nothing written
+  down of what they carry, nothing is asked for.
+- **The better Unarmed Strike counts** (pick 666): a Monk's own when its
+  die is larger, the feat's when that is.
+- **"Same as above" in starting equipment** (pick 667) is the tool that
+  was chosen, by its name, for the book's backgrounds too.
+
+**Not done.** A Human's extra Origin feat and a Warlock's Lessons of the
+First Ones offer the rule book's feats only, not those of a world's files.
+There is no screen to write a background in: a file is made outside the
+app.
+
+Tests: `tests/unit/rulebook-background.test.ts` (12),
+`tests/e2e/44-own-backgrounds.spec.ts` (2).
