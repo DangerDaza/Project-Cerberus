@@ -16,6 +16,7 @@ import { againWords, type Rolled, type Tape } from "../../shared/rulebook-inspir
 import { mendWords, type Mended, type Tested } from "../../shared/rulebook-mend.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { MessageRow, WorldDb } from "../db/worlddb.ts";
+import { endCards } from "./cards.ts";
 import { bookDice } from "./light.ts";
 import { mendersNow } from "./menders.ts";
 import { usesNow } from "./used.ts";
@@ -111,7 +112,10 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
     ...(made && could ? { tape: { did: made.did, request: made.request, dice: made.dice, ...(made.tests.length > 0 ? { tests: made.tests } : {}) } } : {}),
   };
   const text = [line.text, ...(by ? [againWords(by)] : []), ...(mended ? [mendWords(mended)] : [])].join(" ");
-  return world.addMessage({ storyId: line.storyId, sceneId: line.sceneId, turnId: null, role: "event", kind: "dice", text, data });
+  const row = world.addMessage({ storyId: line.storyId, sceneId: line.sceneId, turnId: null, role: "event", kind: "dice", text, data });
+  // The cards the line says it ended are ended as it is written, and as its doing, so that taking it back finds them.
+  endCards(world, row);
+  return row;
 }
 
 /** Whether someone has Heroic Inspiration to spend now. */

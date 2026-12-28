@@ -72,6 +72,7 @@ import { playViewMend } from "./rulebook/mend.ts";
 import { bookPartUses } from "./rulebook/uses.ts";
 import { fightLines } from "./rulebook/fight.ts";
 import { linesToTakeBack } from "./rulebook/fight.ts";
+import { cardsBack, endCards } from "./rulebook/cards.ts";
 import { openFightCall, startCalledFight, takeFight } from "./rulebook/callfight.ts";
 import { srd } from "./rulebook/library.ts";
 import { bookPartGoods, goodsLines, takeGoods, withGoods } from "./rulebook/goods.ts";
@@ -1048,6 +1049,9 @@ export class Play {
       unpass(world.rules.all, data.sceneId);
       // The scene is open again, so the account of it no longer covers it.
       world.memory.clearSceneNote(data.prevSceneId);
+    } else if (m.kind === "dice") {
+      // A card the line ended stands again: a card is kept apart from the story's lines (rulebook/cards.ts).
+      cardsBack(world, m);
     }
   }
 
@@ -1256,6 +1260,9 @@ export class Play {
   private putOn(world: WorldDb, u: Undone): boolean {
     const back = u.kind === "turn" ? world.restoreTurn(u.id) : world.restoreMessage(u.id);
     if (!back) return false;
+    // A line that ended a card ends it again, oldest first, as it did when it was written (rulebook/cards.ts).
+    const lines = u.kind === "turn" ? world.turnMessages(u.id) : [world.getMessage(u.id)];
+    for (const m of lines) if (m?.role === "event") endCards(world, m);
     for (const c of u.cast) {
       if (c.here) world.setCastMember(c.sceneId, c.personId, c.here.present, c.here.state);
       else world.removeCastMember(c.sceneId, c.personId);

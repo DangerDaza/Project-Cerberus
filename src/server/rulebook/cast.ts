@@ -102,8 +102,7 @@ import {
   type MetaView,
 } from "../../shared/rulebook-metamagic.ts";
 import { spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
-import { ENDS_ANY, conditionWord, endedSays, endsKeeps, endsWhich, spellEnds, type Ended } from "../../shared/rulebook-restore.ts";
-import { endCondition } from "../rules/conditions.ts";
+import { ENDS_ANY, cardOff, conditionWord, endedSays, endsKeeps, endsWhich, spellEnds, type Ended } from "../../shared/rulebook-restore.ts";
 import { pressedBy } from "./attack.ts";
 import { familiarComes, familiarForms, familiarTime, formAsked, isFamiliarSpell } from "../../shared/rulebook-familiar.ts";
 import { familiarArrives, makeFamiliar } from "./familiar.ts";
@@ -1586,10 +1585,14 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       : { personId: caster.id, who: caster.name, action: "metamagic", name: "Metamagic", spent: [{ id: "sorcery-points", by: metaSpent }], what: metaDone.map((d) => d.name).join(", "), notes: [] };
   }
 
-  // A card that says the same goes with it, as the line is written: a sealed one cannot be found through this door.
+  // A card that says the same goes with it, as the line is written (cards.ts): a sealed one cannot be found through this door.
+  const cards: number[] = [];
   if (ending?.what && restored) {
-    const cards = allConditions(world, storyId, restored.targetId).filter((c) => c.id !== undefined && bookCondition(c.name)?.key === ending.what);
-    for (const c of cards) if (endCondition(world.rules.open, c.id!, { reason: `${entry.name}.`, quote: "", until: scene.storyTime ?? "", origin: "player" })) ownWhy.push(`The ${c.name.trim()} card is taken off ${restored.target}.`);
+    for (const c of allConditions(world, storyId, restored.targetId)) {
+      if (c.id === undefined || bookCondition(c.name)?.key !== ending.what) continue;
+      cards.push(c.id);
+      ownWhy.push(cardOff(c.name, restored.target));
+    }
   }
   // The familiar is made, or given its new form, before the line that tells of it; it comes into the scene after.
   const came = form ? makeFamiliar(world, storyId, caster, form) : undefined;
@@ -1646,6 +1649,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     ...(owns.done.length > 0 ? { own: [owns] } : {}),
     ...(gives.length > 0 ? { gives } : {}),
     ...(lifts.length > 0 ? { lifts } : {}),
+    ...(cards.length > 0 ? { cards } : {}),
     ...(ownEvent && ownStood ? { book: ownEvent, stood: ownStood } : came?.book && came.stood ? { book: came.book, stood: came.stood } : {}),
     ...(ownHeld ? { held: ownHeld } : {}),
     ...(use ? { use } : {}),

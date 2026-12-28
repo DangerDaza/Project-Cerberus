@@ -1937,7 +1937,10 @@ fighters stay off a way that could bring them down. Lesser Restoration
 ends one condition on whoever it is cast on, Blinded, Deafened,
 Paralyzed or Poisoned: what a line of the fight left on them goes, a
 card of that name is taken off them, and with more than one of the
-four on them the app asks which. Protection from Poison, Protection
+four on them the app asks which. A card that a spell or a feature
+ended comes back when that is taken back, with Undo or with "Take it
+back", so the spell slot or the pool never comes back alone; "Put it
+back" ends the card again. Protection from Poison, Protection
 from Energy and Stoneskin give their Resistance by themselves: damage
 of that type is halved for as long as the spell lasts, and Protection
 from Poison ends a poisoning besides and gives Advantage on saving

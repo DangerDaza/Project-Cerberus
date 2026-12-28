@@ -74,6 +74,12 @@ export function endedSays(spell: string, who: string, ended: Ended): string {
   return `${none}: no card and no line of the fight says so, and ${spell} ends nothing.`;
 }
 
+/**
+ * A card that says the condition goes with it. The line that says so names the card, so that taking the line back makes
+ * the card stand again (docs/rulebook.md R124).
+ */
+export const cardOff = (card: string, who: string): string => `The ${card.trim()} card is taken off ${who}.`;
+
 /** The same in a few words, beside their name on the screen: "no longer Poisoned". */
 export const endedShort = (ended: Ended): string => (ended.what ? `no longer ${conditionWord(ended.what)}` : "nothing to end");
 
