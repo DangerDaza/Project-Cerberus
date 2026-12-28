@@ -1660,7 +1660,7 @@ a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
 neither is taken while a fight is on. A sheet can also list the features of a
 class, a species or a stat block that are always on and change a roll, such
 as Reliable Talent, Danger Sense, Evasion, Improved Critical or a Halfling's
-Luck. There are twenty-three, each applied by the app wherever the book says it
+Luck. There are twenty-five, each applied by the app wherever the book says it
 applies and named in the roll's own line; a sheet started from a class or a
 stat block ticks its own.
 
@@ -1914,7 +1914,20 @@ being knocked Prone or Grappled. A spell, a cloud or a web, Topple, a
 Grapple or a Shove and a monster's own grab leave nothing of it on them,
 and the line says why: "Walter Brask cannot be Poisoned: Immunity." The
 sheet's form has a tick box for each of the fifteen conditions, for a
-creature of the world's own. A Reaction that answers a hit is offered the
+creature of the world's own. Fog Cloud, the cloud of Stinking Cloud and
+the Darkness spell are Heavily Obscured: nobody sees whoever stands in
+one, and whoever stands in one sees nobody. An attack roll has
+Disadvantage against a target its maker cannot see and Advantage against
+one who cannot see its maker, which in fog are usually both and come to
+one die, with each reason in the roll's line: "Sarah cannot see Walter
+Brask in the fog: Disadvantage." Nobody makes an Opportunity Attack at
+somebody they cannot see leave, an enemy who cannot see an archer does
+not hinder their shot, and Uncanny Dodge and Cutting Words are not
+offered against an attacker unseen. Blindsight sees there all the same,
+and so do Truesight and a Warlock's Devil's Sight in the Darkness. Fog
+Cloud and Darkness are cast around whoever is named, ask no saving
+throw, and are left by 20 and by 15 feet of movement; a higher spell
+slot makes the fog 20 feet wider for each level. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

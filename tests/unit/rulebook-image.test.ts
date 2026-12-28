@@ -85,7 +85,9 @@ describe("what the book says", () => {
     expect(named("Black Dragon Wyrmling")).toContain("Blindsight 10 ft.");
     expect(named("Balor")).toContain("Truesight 120 ft.");
     expect(named("Commoner")).not.toMatch(/Blindsight|Truesight/);
-    expect(featuresFromStatBlock(null, "Blindsight 60 ft.; Passive Perception 6")).toEqual(["true-senses"]);
+    // How far Blindsight reaches is kept since R116, for fog: beside the sense itself, which is all the duplicates ask.
+    expect(featuresFromStatBlock(null, "Blindsight 60 ft.; Passive Perception 6")).toEqual(["true-senses", "blindsight"]);
+    expect(featuresFromStatBlock(null, "Truesight 120 ft.; Passive Perception 16")).toEqual(["true-senses"]);
     expect(featuresFromStatBlock(null, "Darkvision 60 ft.; Passive Perception 12")).toEqual([]);
     expect(featuresFromStatBlock(null)).toEqual([]);
     expect(featureOf("true-senses")).toMatchObject({ name: "Blindsight or Truesight", section: "spells/spell-descriptions/mirror-image", full: true });

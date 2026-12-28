@@ -9,6 +9,7 @@
 // that succeeds, a Paladin's hands).
 
 import { areaOf } from "./rulebook-area.ts";
+import { isObscured } from "./rulebook-sight.ts";
 import { commandWords } from "./rulebook-command.ts";
 import { turnTakers } from "./rulebook-fight.ts";
 import type { AreaAt } from "./rulebook-map.ts";
@@ -774,7 +775,8 @@ export function givenWords(g: Given): string {
         : "",
       g.out !== undefined ? `${g.out} feet of movement to get out` : "",
     ].filter(Boolean);
-    return `${what}${g.spell ? ` while ${g.spell} is held` : g.until === "minute" ? " for a minute" : ""}${asks.length > 0 ? `: ${asks.join(", and ")}` : ""}.`;
+    // An area that is Heavily Obscured hides them (src/shared/rulebook-sight.ts).
+    return `${what}${g.spell ? ` while ${g.spell} is held` : g.until === "minute" ? " for a minute" : ""}${asks.length > 0 ? `: ${asks.join(", and ")}` : ""}.${isObscured(g.source) ? " Nobody sees them there, and they see nobody." : ""}`;
   }
   // Their own area, around them: what it asks of whoever is in it.
   if (g.what === "emanates") {

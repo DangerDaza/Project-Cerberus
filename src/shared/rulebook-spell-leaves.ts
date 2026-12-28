@@ -12,6 +12,7 @@
 
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
 import { areaKeeps, aroundKeeps, beginsKeeps, standsKeeps, standsOnly, steersKeeps } from "./rulebook-area.ts";
+import { hiddenKeeps, hidesKeeps, isObscured } from "./rulebook-sight.ts";
 import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 
@@ -97,6 +98,12 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // extra: 20 feet of movement take somebody out. Its saving throw is asked once, "when you cast the spell".
   Entangle: { on: "fail", leaves: [minute("restrained", { breaks: true })], stands: [minute("within", { out: 20 })] },
   "Faerie Fire": { on: "fail", leaves: [minute("lit")] },
+  // "You create a 20-foot-radius Sphere of fog centered on a point within range. The Sphere is Heavily Obscured."
+  // Nobody makes a saving throw for it: whoever it is cast around stands in it, where nobody sees them and they see
+  // nobody (src/shared/rulebook-sight.ts). Fog is no Difficult Terrain, and it is 20 feet from its middle to its
+  // edge. "The fog's radius increases by 20 feet for each spell slot level above 1." Held for up to an hour, it
+  // outlasts the fight.
+  "Fog Cloud": { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 20, outMore: 20, flat: true }] },
   // "Nonflammable grease covers the ground in a 10-foot square centered on a point within range and turns it into
   // Difficult Terrain for the duration." From its middle it is 5 feet to the edge, and every foot costs 1 extra: 10
   // feet of movement take somebody out.
@@ -119,6 +126,10 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   Barkskin: { on: "target", leaves: [long("ac-least", 60, { amount: 17 })], most: 1 },
   "Blindness/Deafness": { on: "fail", leaves: [minute("blinded", { again: true })], most: 1, more: true },
   Blur: { on: "self", leaves: [minute("blurred")] },
+  // "For the duration, magical Darkness spreads from a point within range and fills a 15-foot-radius Sphere.
+  // Darkvision can't see through it, and nonmagical light can't illuminate it." An area of Darkness is Heavily
+  // Obscured (rules-glossary/rules-definitions/darkness), as the fog is. Held for up to 10 minutes.
+  Darkness: { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 15, flat: true }] },
   "Mirror Image": { on: "self", leaves: [minute("duplicates", { amount: 3 })] },
   // "A silvery beam of pale light shines down in a 5-foot-radius, 40-foot-high Cylinder centered on a point within
   // range." Its saving throw and damage are the casting's own ("When the Cylinder appears, each creature in it makes a
@@ -206,8 +217,12 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
   if (within?.enters?.begins) {
     const fails = within.enters.leaves;
     const conditions = fails.filter((x) => (GIVEN_CONDITIONS as readonly string[]).includes(x.what)).map((x) => `${x.what[0]!.toUpperCase()}${x.what.slice(1)}`);
-    return beginsKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, held, conditions, fails.some((x) => x.what === "no-action"));
+    // Stinking Cloud: "The cloud is Heavily Obscured."
+    return `${beginsKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, held, conditions, fails.some((x) => x.what === "no-action"))}${isObscured(name) ? ` ${hidesKeeps(name)}` : ""}`;
   }
+  // An area that only hides whoever stands in it (Fog Cloud, Darkness).
+  const hides = l.area && isObscured(name) ? l.leaves.find((leave) => leave.what === "within" && !leave.enters) : undefined;
+  if (hides) return hiddenKeeps(name, hides.out ?? 0, held, hides.outMore ?? 0);
   if (within?.enters) return areaKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, within.enters.leaves.some((x) => x.breaks), held);
   const who = l.on === "self" ? caster : "the target";
   const Who = `${who[0]!.toUpperCase()}${who.slice(1)}`;

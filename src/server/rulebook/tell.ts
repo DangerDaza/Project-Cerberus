@@ -9,6 +9,7 @@ import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classKeyOf, classStateOf, fastHands } from "../../shared/rulebook-classes.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
 import { takesHold } from "./proof.ts";
+import { unseenNow } from "./sight.ts";
 import { ledBy } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, limitMissing, limitWhy, missing, stepFeet, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
@@ -225,7 +226,8 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     const flies = other !== undefined && sheetOf(world, other.personId).companion?.flyby === true;
     // "A creature that you can see": whoever is Invisible gives nobody an opening as they leave.
     const unseen = mover !== undefined && countedConditions(world, storyId, mover.personId).some((c) => bookCondition(c.name)?.key === "invisible");
-    const open = mover && !flies && !unseen && stepFeet(its, pace) === 0 && !read.slips && !stance.slips.has(mover.personId) && !stance.hidden.has(mover.personId) ? leaves.filter((id) => !stance.numb.has(id)) : [];
+    // Nor to somebody who cannot see them through the fog one of them stands in (docs/rulebook.md R116).
+    const open = mover && !flies && !unseen && stepFeet(its, pace) === 0 && !read.slips && !stance.slips.has(mover.personId) && !stance.hidden.has(mover.personId) ? leaves.filter((id) => !stance.numb.has(id) && unseenNow(world, storyId, id, mover.personId, { close: true }) === undefined) : [];
 
     let firstId: number;
     let stopped = false;
@@ -264,6 +266,8 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
 /** An enemy strikes at someone who leaves their reach, when they can. True when it brought them down. */
 export function opening(world: WorldDb, storyId: number, by: number, at: number, name: string): boolean {
   if (!turnLeftNow(world, storyId, by)?.left.reaction || standingView(world, storyId).find((s) => s.personId === by)?.standing.state !== "up") return false;
+  // "A creature that you can see": not somebody who leaves through fog that hides them (docs/rulebook.md R116).
+  if (unseenNow(world, storyId, by, at, { close: true })) return false;
   const sum = (a: Attack): number => a.damage.reduce((n, d) => n + (d.count * (d.sides + 1)) / 2 + d.plus, 0);
   const sheet = sheetIn(world, storyId, by);
   // Not with what their hands cannot use now (R81, R82): a Greatsword with a Shield on, or with somebody held.

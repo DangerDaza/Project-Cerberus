@@ -44,6 +44,8 @@ export interface Leaves {
   enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
+  /** For "within": the feet more that it takes for each spell slot level above the spell's own (Fog Cloud). */
+  outMore?: number;
   /** For "within": the area is no Difficult Terrain, and a foot of movement there costs a foot (Moonbeam). */
   flat?: true;
   /** For "within": the area is around its caster and moves with them (Spirit Guardians' Emanation). */
@@ -105,7 +107,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
           },
         }
       : {}),
-    ...(l.out !== undefined ? { out: l.out } : {}),
+    ...(l.out !== undefined ? { out: l.out + (l.outMore ?? 0) * (spell?.above ?? 0) } : {}),
     ...(l.flat ? { flat: true as const } : {}),
     ...(l.around ? { around: true as const } : {}),
     ...(spell ? { cast: true as const, ...(spell.held ? { spell: source } : {}) } : {}),

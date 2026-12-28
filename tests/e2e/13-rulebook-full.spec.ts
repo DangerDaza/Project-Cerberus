@@ -667,7 +667,9 @@ test("features that change a roll are ticked on a sheet, named before the roll, 
   const ticked = features.locator("[data-sheet-features-ticked]");
   await expect(ticked).toHaveText("None");
   await features.locator("> summary").click();
-  await expect(features.locator("[data-feature]")).toHaveCount(23);
+  await expect(features.locator("[data-feature]")).toHaveCount(25);
+  await expect(features.locator('[data-feature="blindsight"]')).toContainText("Blindsight (30 feet or more)");
+  await expect(features.locator('[data-feature="blindsight-close"]')).toContainText("Blindsight (10 feet)");
   await expect(features.locator('[data-feature="reliable-talent"]')).toContainText("Rogue, level 7. ");
   await expect(features.locator('[data-feature="luck"]')).toContainText("Halfling");
   for (const f of ["improved-critical", "jack-of-all-trades", "reliable-talent", "aura-of-protection"]) await features.locator(`[data-feature="${f}"] input`).check();

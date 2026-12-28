@@ -74,6 +74,8 @@ import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type Bruta
 import { slowedBy } from "../../shared/rulebook-tell.ts";
 import { ownRethrows, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
 import { keptOff, keptOffWhy } from "./proof.ts";
+import { unseenNow } from "./sight.ts";
+import { noOpeningAsked, unseenAttackerWhy, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
 import { sheetIn } from "./shape.ts";
 import { useFeature } from "./uses.ts";
 import { sizedSheet } from "./grapple.ts";
@@ -93,7 +95,9 @@ export function pressedBy(world: WorldDb, storyId: number, stance: Stance, perso
   return [...(stance.near.get(personId) ?? [])].some((id) => {
     if (standingOf(events, id, vitalsNow(world, storyId, id).hpMax).state !== "up") return false;
     // playing-the-game/combat/ranged-attacks: "an enemy who can see you and doesn't have the Incapacitated condition".
-    return !countedConditions(world, storyId, id).some((c) => /^blinded$/i.test(c.name.trim()) || ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);
+    if (countedConditions(world, storyId, id).some((c) => /^blinded$/i.test(c.name.trim()) || ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction)) return false;
+    // Nor one who cannot see them through fog (docs/rulebook.md R116).
+    return unseenNow(world, storyId, id, personId, { close: true }) === undefined;
   });
 }
 
@@ -297,6 +301,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (r.back === true && runs && !opts.chance && countedConditions(world, storyId, target.id).some((c) => bookCondition(c.name)?.key === "invisible")) {
     throw new UserError(`${target.name} is Invisible, and an Opportunity Attack is for someone ${attacker.name} can see leave.`, 409);
   }
+  // Nor does whoever leaves through fog that hides them (docs/rulebook.md R116).
+  const fogged = r.back === true && runs && !opts.chance ? unseenNow(world, storyId, attacker.id, target.id, { close: true }) : undefined;
+  if (fogged) throw new UserError(`${noOpeningAsked(attacker.name, target.name, fogged)}`, 409);
   // What goes with a companion's attack is its holder's: they have it, pay for it, and have it once a turn.
   const keeper = (sheet.companion && world.getPerson(sheet.companion.of)) || attacker;
   const led = keeper !== attacker;
@@ -437,6 +444,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   /** Laid down by Topple, until their own turn begins. */
   const down = (personId: number): string[] => (stance.prone.has(personId) && !names(personId).some((n) => /^prone$/i.test(n.trim())) ? ["Prone"] : []);
   const plainly = plainNow(world, storyId, target.id);
+  // Who sees whom where a spell's area is Heavily Obscured (docs/rulebook.md R116). A blow by hand is struck from
+  // within reach, which is as far as the shortest Blindsight sees.
+  const within = how === "melee" || input.close;
+  const blindTo = unseenNow(world, storyId, attacker.id, target.id, { close: within });
+  const blindOf = unseenNow(world, storyId, target.id, attacker.id, { close: within });
   const planned = () => {
     const made = planAttack(attack, conditionsFor([...names(attacker.id), ...down(attacker.id)], own), conditionsFor([...names(target.id), ...down(target.id)], before), targetVitals.ac, input, {
       features: sheet.features,
@@ -446,6 +458,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       ...(strike.advantage || mark?.advantage ? { advantage: strike.advantage ?? mark!.advantage! } : {}),
       ...(strike.forgo ? { forgo: true } : {}),
       ...(plainly ? { plain: plainly } : {}),
+      ...(blindTo ? { unseenTarget: unseenTargetWhy(attacker.name, target.name, blindTo) } : {}),
+      ...(blindOf ? { unseenAttacker: unseenAttackerWhy(attacker.name, target.name, blindOf) } : {}),
     });
     evenOut(world, storyId, attacker.id, made);
     return made;

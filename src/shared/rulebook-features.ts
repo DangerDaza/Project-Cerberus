@@ -211,7 +211,23 @@ export const FEATURES = [
     name: "Blindsight or Truesight",
     from: "A stat block's Senses",
     section: "spells/spell-descriptions/mirror-image",
-    does: "Mirror Image's duplicates do nothing against their attack rolls.",
+    does: "Mirror Image's duplicates do nothing against their attack rolls, and they see in magical Darkness.",
+    full: true,
+  },
+  {
+    id: "blindsight",
+    name: "Blindsight (30 feet or more)",
+    from: "A stat block's Senses",
+    section: "rules-glossary/rules-definitions/blindsight",
+    does: "They see whoever stands in fog, a cloud or magical Darkness, and see out of one themselves.",
+    full: true,
+  },
+  {
+    id: "blindsight-close",
+    name: "Blindsight (10 feet)",
+    from: "A stat block's Senses",
+    section: "rules-glossary/rules-definitions/blindsight",
+    does: "The same for whoever stands beside them or trades a blow by hand with them, and nobody farther off.",
     full: true,
   },
 ] as const satisfies readonly Feature[];
@@ -253,6 +269,9 @@ export function featuresFor(classId: string, level: number, speciesId: string | 
   return out;
 }
 
+/** The feet from which a stat block's Blindsight is taken to reach across a fight, with no map to measure on. */
+export const BLINDSIGHT_FAR = 30;
+
 /**
  * The features a stat block's own traits name: Magic Resistance and Evasion are the two the book prints. `senses` is
  * the stat block's Senses line ("Blindsight 60 ft.; Passive Perception 6"): Blindsight or Truesight there is a
@@ -264,6 +283,10 @@ export function featuresFromStatBlock(block: { sections: readonly { entries: rea
   if (names.has("Evasion")) out.push("evasion");
   if (names.has("Magic Resistance")) out.push("magic-resistance");
   if (/\b(?:Blindsight|Truesight)\b/.test(senses)) out.push("true-senses");
+  // rules-glossary/rules-definitions/blindsight: "you can see within a specific range". The book's stat blocks have it
+  // to 10, 30, 60 or 120 feet: the shortest is for whoever is within their reach (src/shared/rulebook-sight.ts).
+  const blind = /\bBlindsight\s+(\d+)\s*ft/.exec(senses);
+  if (blind) out.push(Number(blind[1]) >= BLINDSIGHT_FAR ? "blindsight" : "blindsight-close");
   return out;
 }
 

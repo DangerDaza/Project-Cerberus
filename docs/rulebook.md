@@ -3105,10 +3105,11 @@ blocks that print it and Evasion in the one that does.
 features that class gives for certain at that level, and a Gnome's or a
 Halfling's own. A sheet taken from a stat block gets Magic Resistance or
 Evasion when its traits name one, and Blindsight or Truesight when its
-Senses line does (R103). Or they are ticked: the sheet's form has
-"Features that change a roll", each with where it comes from and what it
-does. A world played the Light way shows the fourteen that change a check or a
-saving throw; Full shows all twenty-three.
+Senses line does (R103), with how far its Blindsight reaches (R116). Or
+they are ticked: the sheet's form has "Features that change a roll",
+each with where it comes from and what it does. A world played the Light
+way shows the fourteen that change a check or a saving throw; Full shows
+all twenty-five.
 
 **Only a 20 hits whatever the Armor Class.** With Improved Critical a 19 is
 a Critical Hit when it hits. A 19 that does not reach the Armor Class is a
@@ -9089,8 +9090,8 @@ stays on them. `areaSave` reads what rides on what from the spell as it
 is written. `joins` is a new optional field on a `within` of a minute:
 the person they came in beside, whose round theirs takes.
 
-**Not done.** "The cloud is Heavily Obscured": nobody is harder to see
-or to hit for standing in it yet; that is next, with Fog Cloud. A strong
+**Not done.** "The cloud is Heavily Obscured": nobody was harder to see
+or to hit for standing in it until R116, which holds to it. A strong
 wind that disperses the cloud: its caster stops concentrating, or the
 narrator is told. A stat block's own Immunity to the Poisoned condition
 is read since R115: a Skeleton makes no saving throw in the cloud.
@@ -9229,6 +9230,161 @@ Tests: `tests/unit/rulebook-immunity.test.ts` (29),
 `tests/unit/rulebook-full.test.ts` (the Skeleton's words),
 `tests/e2e/13-rulebook-immunity.spec.ts` (2),
 `tests/e2e/13-rulebook-full.spec.ts` (the Skeleton's sheet).
+
+## R116. A Heavily Obscured area: nobody sees who stands in the fog, and whoever stands in it sees nobody
+
+Stinking Cloud's cloud (R114) made nobody harder to see or to hit, and
+neither Fog Cloud nor Darkness left anything in a fight: the spell was
+cast, a line said so, and every roll after it was made as in the open.
+The owner: "we start with the rules as rigid as possible then make them
+lose not the other way around". Picks 782 to 795. Full worlds only; no
+new table and no new kind of line.
+
+**The book.**
+
+- Heavily Obscured: "You have the Blinded condition while trying to see
+  something in a Heavily Obscured space."
+- Obscured areas: "A Heavily Obscured area—such as an area with
+  Darkness, heavy fog, or dense foliage—is opaque."
+- Fog Cloud: "You create a 20-foot-radius Sphere of fog centered on a
+  point within range. The Sphere is Heavily Obscured." With a higher
+  spell slot: "The fog's radius increases by 20 feet for each spell slot
+  level above 1."
+- Stinking Cloud: "The cloud is Heavily Obscured."
+- Darkness, the spell: "For the duration, magical Darkness spreads from a
+  point within range and fills a 15-foot-radius Sphere." Darkness, the
+  word: "An area of Darkness is Heavily Obscured."
+- Unseen attackers and targets: "When you make an attack roll against a
+  target you can't see, you have Disadvantage on the roll." "When a
+  creature can't see you, you have Advantage on attack rolls against it."
+- Both at once: "If circumstances cause a roll to have both Advantage and
+  Disadvantage, the roll has neither of them, and you roll one d20."
+- Opportunity Attacks: "You can make an Opportunity Attack when a
+  creature that you can see leaves your reach".
+- Ranged attacks in close combat: "you have Disadvantage on the roll if
+  you are within 5 feet of an enemy who can see you and doesn't have the
+  Incapacitated condition".
+- Uncanny Dodge: "When an attacker that you can see hits you with an
+  attack roll, you can take a Reaction to halve the attack's damage
+  against you".
+- Cutting Words: "When a creature that you can see within 60 feet of
+  yourself makes a damage roll or succeeds on an ability check or attack
+  roll".
+- Blindsight: "Within that range, you can see anything that isn't behind
+  Total Cover even if you have the Blinded condition or are in Darkness."
+- Truesight: "You can see in normal and magical Darkness."
+- Devil's Sight: "You can see normally in Dim Light and Darkness—both
+  magical and nonmagical—within 120 feet of yourself."
+- Immunity: "If you have Immunity to a damage type or a condition, it
+  doesn't affect you in any way."
+
+82 of the book's 336 stat blocks have Blindsight: to 10 feet 21, to 30
+feet 23, to 60 feet 34, to 120 feet 4. 17 have Truesight, and none has
+both. 7 have Immunity to the Blinded condition, and three of those have
+no Blindsight (Death Dog, Ettin, Hydra).
+
+**Who sees whom** (pick 782; `unseenIn` in
+`src/shared/rulebook-sight.ts`, `unseenNow` in
+`src/server/rulebook/sight.ts`). The area is opaque, so the app takes it
+both ways: nobody sees whoever stands in it, from inside it or from
+outside, and whoever stands in it sees nobody, inside it or outside. One
+function answers for every place below, and nothing is stored: who
+stands in an area is read from what the casting's line left on them.
+
+**Fog Cloud and Darkness are areas now** (pick 783;
+`src/shared/rulebook-spell-leaves.ts`). Cast in a fight, each is cast
+around whoever is named, its caster among them if they say so, and
+around nobody if nobody is named. Whoever it is cast around stands in it
+("in the fog", "in the darkness" on their card) while the spell is held.
+Neither asks a saving throw, and neither is Difficult Terrain: getting
+out takes 20 feet of movement from the fog and 15 from the darkness
+("Leave the fog"). A blow by hand at somebody in it takes the attacker
+in after them first, as it does for every area (R112).
+
+- **A higher spell slot makes the fog wider** (pick 784; `outMore`, a
+  new optional field of what a spell leaves): 20 feet more to walk out
+  for each spell slot level above the first.
+- **Stinking Cloud's cloud hides the same way** (pick 785), beside its
+  saving throw. That closes the gap R114 left.
+- **The form says it before the spell is cast** (`hiddenKeeps`), and the
+  casting's line says it under "Dice": "The fog is Heavily Obscured:
+  nobody sees who stands in it, and whoever stands in it sees nobody."
+
+**An attack roll** (pick 786; `planAttack`, with `unseenTarget` and
+`unseenAttacker` among what it is told). Against a target its maker
+cannot see: Disadvantage, "Sarah cannot see Walter Brask in the fog:
+Disadvantage." Against one who cannot see its maker: Advantage, "Walter
+Brask cannot see Sarah from inside the fog: Advantage." A weapon's, an
+Unarmed Strike's and a spell's attack roll alike, the player's side's
+and the app's. In fog both are usually so, and the roll is one die
+whatever else leans it: a target on the ground gives a shot from afar no
+Disadvantage there.
+
+**What else asks to see somebody.**
+
+- **An Opportunity Attack** (pick 787). Nobody makes one at somebody
+  they cannot see leave: not the app's fighters as somebody of the
+  player's side leaves an area, moves away at the player's word to the
+  narrator or flees at a Command (`opening` in
+  `src/server/rulebook/tell.ts` refuses for all three), and not the
+  player's side, who are not offered the blow as an enemy flees. Asked
+  for by hand all the same, it is refused: "Sarah cannot see Walter
+  Brask in the fog, and an Opportunity Attack is for someone they can
+  see leave."
+- **A shot with an enemy beside them** (pick 788) has its Disadvantage
+  only from an enemy who can see them.
+- **Uncanny Dodge and Cutting Words** (pick 789) are not offered against
+  an attacker they cannot see.
+
+**Who sees all the same.**
+
+- **Blindsight** (pick 790) sees in all three areas. A sheet has it as
+  one of two features that change a roll, "Blindsight (30 feet or more)"
+  and "Blindsight (10 feet)" (`blindsight`, `blindsight-close`;
+  twenty-five features now), and a stat block brings its own.
+- **The app keeps no distances** (pick 791), so the one of 10 feet is
+  taken to reach whoever is beside them or trades a blow by hand with
+  them, and the one of 30 feet or more to reach across the fight
+  (`BLINDSIGHT_FAR`).
+- **Truesight and Devil's Sight see in the Darkness, and not in fog**
+  (pick 792): each names Darkness, and neither names fog. Truesight is
+  the sheet's "Blindsight or Truesight" without Blindsight of 10 feet; a
+  Warlock's Devil's Sight is read from their invocations.
+- **Whoever cannot be Blinded is not Blinded by looking into a cloud**
+  (pick 793), by the letter of Immunity (R115).
+- **A Beast's form sees as the Beast does** (pick 794; `shapedSheet`).
+
+**The app's own fighter** (pick 795) who stands in such an area with
+nobody to strike beside them walks out of it before their blow, as out
+of every area (`walksOut`); with somebody beside them they stay and
+strike there.
+
+**For other threads.** `unseenNow(world, storyId, looker, seen)` answers
+what keeps one from seeing another, or nothing: ask it wherever a rule
+says "that you can see". It reads the `within` a line leaves on
+somebody, whoever wrote it, so an area laid on a map counts the same. A
+new Heavily Obscured spell is a line in `OBSCURED`. `outMore` is on a
+spell's `Leaves` only; nothing of `gives` or `lifts` changed shape.
+
+**Not done.** A spell that asks for "a creature you can see" is still
+cast at somebody its caster cannot see; that is next. Hiding in the fog,
+and an ability check that needs sight. Faerie Fire's Advantage, which is
+for an attacker who can see the target, and Blur's and an Invisible
+creature's against Blindsight. A cloud that lies between two people who
+both stand outside it. A strong wind that disperses the fog. Darkness
+cast on an object that is carried or covered, and its dispelling of a
+light spell. True Seeing and See Invisibility. Somebody who flees at a
+Command keeps standing in the area by the app's count, as before. A
+sheet filled from a stat block before this piece has "Blindsight or
+Truesight" and neither of the two new features until it is filled again
+or ticked.
+
+Tests: `tests/unit/rulebook-obscured.test.ts` (47),
+`tests/unit/rulebook-stinking-cloud.test.ts`,
+`tests/unit/rulebook-features.test.ts`,
+`tests/unit/rulebook-image.test.ts`,
+`tests/unit/rulebook-spell-leaves.test.ts` (the new sentences and
+features), `tests/e2e/13-rulebook-fog.spec.ts` (3).
 
 ## R120. Making a character is pages, one question at a time
 
@@ -9450,6 +9606,9 @@ of the book's spells are (`SPELL_AREAS`, `src/shared/rulebook-zone.ts`).
   minute is over for everybody at once, whenever they came into it.
 - **Spirit Guardians goes with its caster**, and whoever it comes over is in
   it.
+- **Fog Cloud and Darkness hide whoever stands in their squares** (R116):
+  nobody sees them there and they see nobody, and somebody who cannot see
+  a walker through the fog does not strike as they leave their reach.
 - Without a map everything is as before: people are pressed, and the *Leave*
   buttons are there.
 
@@ -9476,11 +9635,11 @@ line in `SPELL_AREAS`, and nothing else for the map.
 
 **Not done.** Spells still aimed at people: Meteor Swarm, Delayed Blast
 Fireball, Call Lightning, Flaming Sphere, Gust of Wind, Earthquake, Reverse
-Gravity, Daylight, Plant Growth. Fog Cloud and Darkness are drawn and hide
-nobody. Somebody made to walk by *Command* meets only the areas on the square
-they end on. Two areas of one spell by one caster are kept as one.
+Gravity, Daylight, Plant Growth. Somebody made to walk by *Command* meets
+only the areas on the square they end on. Two areas of one spell by one
+caster are kept as one.
 
-Tests: `tests/unit/rulebook-zones.test.ts` (18), and the areas in
+Tests: `tests/unit/rulebook-zones.test.ts` (19), and the areas in
 `tests/unit/rulebook-map.test.ts` and `tests/e2e/47-battle-map.spec.ts`.
 
 ## R133. Grounds from the story's words, and a world's own

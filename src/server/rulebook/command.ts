@@ -24,6 +24,7 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { standingView } from "./full.ts";
 import { countedConditions, familiarLinks } from "./light.ts";
 import { heldOff } from "./proof.ts";
+import { unseenNow } from "./sight.ts";
 import { boardNow, nearerWay, walkOf } from "./board.ts";
 import { besideOf, standOf } from "../../shared/rulebook-board.ts";
 import { sheetIn } from "./shape.ts";
@@ -137,7 +138,8 @@ function follow(world: WorldDb, storyId: number, state: FightState, me: Fighter,
   // rules-glossary/rules-definitions/opportunity-attacks: "You can make an Opportunity Attack when a creature that you can see
   // leaves your reach". Whoever is Invisible gives nobody an opening, and neither does someone out of sight.
   const unseen = countedConditions(world, storyId, me.personId).some((c) => bookCondition(c.name)?.key === "invisible") || stance.hidden.has(me.personId);
-  const foes = unseen ? [] : left.filter((id) => sideOf(id) !== undefined && sideOf(id) !== me.side && up(id) && !stance.numb.has(id));
+  // Nor does whoever leaves through fog give one to somebody who cannot see them for it (docs/rulebook.md R116).
+  const foes = unseen ? [] : left.filter((id) => sideOf(id) !== undefined && sideOf(id) !== me.side && up(id) && !stance.numb.has(id) && unseenNow(world, storyId, id, me.personId, { close: true, lasting }) === undefined);
   // Somebody on the player's side has the Reaction to spend or keep, and is offered the blow.
   const links = familiarLinks(world);
   const may = foes.filter((id) => sideOf(id) === "with" && !links.has(id) && turnLeftNow(world, storyId, id)?.left.reaction === true && attacksOf(sheetIn(world, storyId, id)).some((a) => a.reach !== "ranged"));

@@ -71,6 +71,8 @@ import { fillsArea, passedWhy, turnedWhy, wardOn, wardSave } from "./ward.ts";
 import { imageKept, imageOn, imageThrow, unfooled } from "./image.ts";
 import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { heldOff } from "./proof.ts";
+import { unseenNow } from "./sight.ts";
+import { hiddenWords, hidesWords, isObscured, unseenAttackerWhy, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
 import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
@@ -1151,6 +1153,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       const lean = leanNow(world, storyId, caster.id, target.id, target.name, stance);
       // A spell's attack roll is an attack roll: someone who attacked recklessly is an easier mark for it too (docs/rulebook.md R60).
       const wild = reckless.fighting && reckless.reckless.has(target.id) ? [wildAgainst(target.name)] : [];
+      const within = effect.attack === "melee" || stance.near.get(caster.id)?.has(target.id) === true;
+      const blindTo = unseenNow(world, storyId, caster.id, target.id, { close: within });
+      const blindOf = unseenNow(world, storyId, target.id, caster.id, { close: within });
       const plan = planAttack(attack, conditionsFor(names(caster.id), own), conditionsFor([...names(target.id), ...(stance.prone.has(target.id) ? ["Prone"] : [])], before), vitals.ac, {
         ...PLAIN_ATTACK,
         how: effect.attack,
@@ -1158,7 +1163,15 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         ...(effect.attack === "ranged" ? { crowded: pressedBy(world, storyId, stance, caster.id), cover: mapAim(world, storyId, caster.id, target, { span: "" }, "ranged")?.cover ?? "none" } : {}),
         advantage: r.advantage === true || innate || lean.better.length > 0 || wild.length > 0 || !!mark?.advantage,
         disadvantage: r.disadvantage === true || lean.worse.length > 0,
-      }, { features: sheet.features, weapon: false, targetFeatures: targetSheet.features, ...(plainNow(world, storyId, target.id) ? { plain: plainNow(world, storyId, target.id) } : {}) });
+      }, {
+        features: sheet.features,
+        weapon: false,
+        targetFeatures: targetSheet.features,
+        ...(plainNow(world, storyId, target.id) ? { plain: plainNow(world, storyId, target.id) } : {}),
+        // Who sees whom where a spell's area is Heavily Obscured (docs/rulebook.md R116).
+        ...(blindTo ? { unseenTarget: unseenTargetWhy(caster.name, target.name, blindTo) } : {}),
+        ...(blindOf ? { unseenAttacker: unseenAttackerWhy(caster.name, target.name, blindOf) } : {}),
+      });
       evenOut(world, storyId, caster.id, plan);
       if (innate && r.advantage !== true) plan.because.unshift("Innate Sorcery: Advantage.");
       if (mark?.advantage) plan.because.unshift(mark.advantage);
@@ -1510,7 +1523,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   const steered = steering ? steersWords(entry.name, targets.map((t) => t.name), staying.map((g) => g.who), stoodIn.filter((g) => !staying.includes(g)).map((g) => g.who)) : "";
   if (stays) {
     const there = targets.map((t) => t.name);
-    ownWhy.push(standsWords(there, entry.name, ABILITY_NAME[staysAsks?.enters?.ability as Ability] ?? "", staysAsks?.enters?.when === "end" ? "end" : "start"));
+    // An area that asks a saving throw of whoever stays says when; one that only hides them says that (Fog Cloud,
+    // Darkness), and one that does both says both (Stinking Cloud).
+    if (staysAsks) ownWhy.push(standsWords(there, entry.name, ABILITY_NAME[staysAsks.enters?.ability as Ability] ?? "", staysAsks.enters?.when === "end" ? "end" : "start"));
+    else if (isObscured(entry.name)) ownWhy.push(hiddenWords(there, entry.name));
+    else ownWhy.push(standsPlain(there, entry.name));
+    if (staysAsks && isObscured(entry.name) && there.length > 0) ownWhy.push(hidesWords(entry.name));
     // "Any other creature's Speed is halved in the Emanation".
     if (there.length > 0 && gives.some((g) => g.what === "speed" && g.by === caster.id && g.source === entry.name && (g.amount ?? 0) < 0)) ownWhy.push(slowsWords(there));
   }
