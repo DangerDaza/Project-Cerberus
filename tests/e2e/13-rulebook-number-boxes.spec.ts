@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openSheet, openStory } from "./helpers.ts";
+import { finished, json, openSheet, openStory, throwAway } from "./helpers.ts";
 
 // A box that holds a number can be emptied and another number typed. These
 // press real keys: filling a box in one go would not have shown that a box
@@ -162,6 +162,7 @@ test("the XP an opponent is worth, and the Moves page's two number boxes, can be
   await expect(days).toHaveValue("7");
   expect(stood).not.toBe("");
   await page.keyboard.press("Escape");
+  await throwAway(page);
 
   // How many messages the pretend player writes in each scene.
   await page.goto(`/#/world/${worldId}`);

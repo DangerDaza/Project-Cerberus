@@ -86,10 +86,10 @@ export function CreateCharacter(props: Props) {
       gone = true;
     };
   }, []);
-  const { at, onAt, onClose } = props;
-  const opened = usePagesBack(at.page, (page) => onAt({ draft: at.draft, page: page as PageId }), onClose);
+  const { at, onAt } = props;
+  const opened = usePagesBack(at.page, (page) => onAt({ draft: at.draft, page: page as PageId }));
   return (
-    <Modal wide title={`Make ${props.name}`} onClose={props.onClose}>
+    <Modal wide unsaved={false} title={`Make ${props.name}`} onClose={props.onClose}>
       {error ? <Notice>{error}</Notice> : book ? <Pages {...props} opened={opened} book={book} about={about} /> : <p className="muted">Opening the rule book...</p>}
     </Modal>
   );

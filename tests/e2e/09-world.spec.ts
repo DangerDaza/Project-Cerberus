@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
 import type { ChangesPage, WorldMoves } from "../../src/shared/world.ts";
-import { backToStory, elseWord, finished, json, openElse, openStory, replies, say, who } from "./helpers.ts";
+import { backToStory, elseWord, finished, json, openElse, openStory, replies, say, who, yesTakeAway } from "./helpers.ts";
 
 // The world beyond the scene: plots that move by the story's clock, big
 // changes that ask when a scene ends, the dated list of what has happened,
@@ -146,6 +146,7 @@ test("what is written by hand reaches a story only when it would have, and far-o
   await tab(page, "What has happened").click();
   await page.locator("[data-happening]").filter({ hasText: FAR }).getByRole("button", { name: "Change" }).click();
   await page.getByRole("dialog", { name: "Change what happened" }).getByRole("button", { name: "Take it off the record" }).click();
+  await yesTakeAway(page);
   await expect(page.locator("[data-happening]")).toHaveCount(1);
 });
 

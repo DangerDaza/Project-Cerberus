@@ -1886,6 +1886,7 @@ details[open] > summary {
 
 .note-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 14px;
   font-size: var(--small);
@@ -1893,7 +1894,8 @@ details[open] > summary {
 }
 
 .note-line input {
-  flex: 1;
+  flex: 1 1 260px;
+  min-width: 0;
   font-size: var(--small);
 }
 

@@ -20,7 +20,8 @@ import { themeOf } from "../shared/theme-list.ts";
 import { applyTheme } from "./theme.ts";
 import { lessMotionNow, plainTitle, settleOnPage, skipToPage, useComfort } from "./comfort.ts";
 import { FullWord } from "./full.tsx";
-import { Button, Loading, Notice } from "./ui.tsx";
+import { goTo, leaveSafely, useLeaveQuestion } from "./leaving.tsx";
+import { Button, Loading, Modal, Notice } from "./ui.tsx";
 import { WIPE_COVER_MS, WIPE_REVEAL_MS, wipeSlab } from "./wipe.ts";
 
 // ---- which screen -------------------------------------------------------------
@@ -110,7 +111,7 @@ export const href = {
 };
 
 export function go(to: string): void {
-  window.location.hash = to;
+  goTo(to);
 }
 
 // ---- the red wipe between pages -------------------------------------------------
@@ -283,7 +284,7 @@ export function Frame({
       if (document.querySelector("dialog[open]")) return;
       const at = e.target instanceof HTMLElement ? e.target : null;
       if (at && (at.matches("input, textarea, select") || at.isContentEditable)) return;
-      go(back);
+      leaveSafely(() => go(back));
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -479,10 +480,33 @@ export function App() {
           />
         </SettingsContext.Provider>
       )}
+      <LeaveQuestion />
       {wipe && (
         <div className="wipe" data-wipe={wipe} aria-hidden="true" style={wipeStyle(wipe)} />
       )}
     </AppContext.Provider>
+  );
+}
+
+/** Asked before something typed and not saved is lost. Staying is the first word. */
+function LeaveQuestion() {
+  const asked = useLeaveQuestion();
+  if (!asked) return null;
+  return (
+    <Modal
+      title="Leave without saving?"
+      onClose={asked.stay}
+      footer={
+        <>
+          <Button onClick={asked.stay}>Keep writing</Button>
+          <Button look="danger" onClick={asked.leave}>
+            Throw it away
+          </Button>
+        </>
+      }
+    >
+      <p>What you changed here is not saved. If you leave now, it is gone.</p>
+    </Modal>
   );
 }
 

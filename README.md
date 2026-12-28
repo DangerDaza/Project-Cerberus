@@ -2222,6 +2222,12 @@ Settings you can pass when starting, as environment variables:
 
 ### Adding a screen, or changing one
 
+Before a screen is done, leave it half-way: type something and press Esc, press
+Back on a phone, and press the button beside the one you meant. A dialog built
+from `Modal` handles the first two by itself. A form on a page calls
+`useUnsaved`, and a button that takes something away for good is a `TakeAway`
+(decision O13).
+
 No screen names a colour, a typeface, a size of letter or a weight of line of
 its own. Every one of those is a name in `:root` at the top of
 `src/web/styles.css`, and a theme is nothing but a value for each name. A

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState, QuestsView } from "../../src/shared/types.ts";
-import { backToStory, composer, elseWord, ensureConnected, finished, json, newStreet, openElse, say } from "./helpers.ts";
+import { backToStory, composer, elseWord, ensureConnected, finished, json, newStreet, openElse, say, yesTakeAway } from "./helpers.ts";
 
 // Quests: what is owed, promised and aimed for. The stand-in note-taker marks
 // a sentence that says someone owes, promised or means to do something, and
@@ -197,6 +197,7 @@ test("the page Owed and promised lists what is owed, promised and aimed for, and
   // Taken off the list: it stops being a quest, and its note stays in memory.
   await column(page, "promise").locator(".quest", { hasText: PROMISE }).getByRole("button", { name: "Change" }).click();
   await page.getByRole("dialog", { name: "Change a quest" }).getByRole("button", { name: "Take it off the list" }).click();
+  await yesTakeAway(page);
   await expect(column(page, "promise")).not.toContainText(PROMISE);
   const view = await json<QuestsView>(await request.get(`${base}/quests`));
   expect(view.quests.map((q) => q.text)).not.toContain(PROMISE);

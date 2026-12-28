@@ -4,7 +4,7 @@ import { contrast } from "../../src/shared/colour.ts";
 import { THEMES } from "../../src/shared/theme-list.ts";
 import { paled, READABLE, toThemeFile, type Theme } from "../../src/shared/themes.ts";
 import type { AppState } from "../../src/shared/types.ts";
-import { ensureConnected, json, openStory, replies } from "./helpers.ts";
+import { ensureConnected, json, openStory, replies, throwAway } from "./helpers.ts";
 
 // The look: eleven themes to pick from, your own made on the screen, a theme
 // as a file, and red and blue that stay red and blue in all of them.
@@ -249,6 +249,7 @@ test("you can make a theme of your own: the page shows it as you go, an unreadab
   await changer.getByLabel("The ground: the page itself, as letters").fill("#20080a");
   await expect.poll(() => ground(page)).toBe("#20080a");
   await changer.getByRole("button", { name: "Leave it" }).click();
+  await throwAway(page);
   await expect(changer).toHaveCount(0);
   await expect.poll(() => ground(page)).toBe("#0b1014");
   expect((await look(request)).own[0]!.ground).toBe("#0b1014");

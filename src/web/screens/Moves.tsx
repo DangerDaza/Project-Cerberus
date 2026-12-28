@@ -25,6 +25,7 @@ import { api, messageOf, type SecondInput } from "../api.ts";
 import { go, href, useApp } from "../App.tsx";
 import { isPickerTime } from "../lib.ts";
 import { KeptLine } from "../starters.tsx";
+import { TakeAway } from "../deleting.tsx";
 import { Button, Field, Loading, Modal, Notice, NumberInput } from "../ui.tsx";
 
 /** Loads how the world has moved, once, for whichever part of the page asks. */
@@ -181,9 +182,9 @@ function HappeningForm({ world, existing, onSaved, onClose }: { world: WorldDeta
       footer={
         <>
           {existing && (
-            <Button onClick={() => void run(() => api.removeHappening(world.id, existing.id))} disabled={busy}>
+            <TakeAway title="Take it off the record?" sure="The line goes for good. No story is told of it from now on." disabled={busy} onTake={() => void run(() => api.removeHappening(world.id, existing.id))}>
               Take it off the record
-            </Button>
+            </TakeAway>
           )}
           <Button onClick={onClose}>Cancel</Button>
           <Button look="primary" type="submit" form="happening-form" disabled={busy || !ready}>
@@ -362,9 +363,14 @@ function PlotForm({ world, existing, onSaved, onClose }: { world: WorldDetail; e
       footer={
         <>
           {existing && (
-            <Button onClick={() => void run(() => api.removePlot(world.id, existing.id))} disabled={busy}>
+            <TakeAway
+              title={`Take away ${existing.title}?`}
+              sure="The plot and the steps still to come go for good. What has already happened because of it stays on the record."
+              disabled={busy}
+              onTake={() => void run(() => api.removePlot(world.id, existing.id))}
+            >
               Take it away
-            </Button>
+            </TakeAway>
           )}
           <Button onClick={onClose}>Cancel</Button>
           <Button look="primary" type="submit" form="plot-form" disabled={busy || !ready}>

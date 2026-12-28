@@ -19,6 +19,7 @@ import {
 } from "../../shared/rulebook-levels.ts";
 import type { RulebookWorldView } from "../../shared/rulebook-play.ts";
 import { api, messageOf } from "../api.ts";
+import { TakeAway } from "../deleting.tsx";
 import { Button, Field, Modal, Notice } from "../ui.tsx";
 
 /** "a Fighter", "an Elf". */
@@ -160,9 +161,9 @@ function SpeciesForm({
             Save
           </Button>
           {onRemove && (
-            <Button onClick={() => run(onRemove)} disabled={busy} data-own-species-remove>
+            <TakeAway title={`Take ${existing?.name ?? "this species"} away?`} sure="What is written of it goes for good. Anyone made as one keeps their sheet." disabled={busy} onTake={() => run(onRemove)}>
               Take this species away
-            </Button>
+            </TakeAway>
           )}
         </>
       }

@@ -495,7 +495,7 @@ describe("a fight in a story", () => {
   });
 
   it("guesses a side from the last fight, then a Challenge Rating, then a class", () => {
-    expect(sideGuess(undefined, undefined)).toBe("against");
+    expect(sideGuess(undefined, undefined)).toBeUndefined();
     expect(sideGuess({ character: { cls: "class:wizard" } }, undefined)).toBe("with");
     expect(sideGuess({ character: {}, challenge: { rating: "1" } }, undefined)).toBe("against");
     expect(sideGuess({ character: {} }, "against")).toBe("against");

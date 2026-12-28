@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { MAX_BLADES, MAX_CHANCE_CARDS, MAX_MATERIAL_TEXT, type Blade, type ChanceCard, type Luck, type MaterialView } from "../../shared/rules.ts";
 import type { WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
+import { TakeAway } from "../deleting.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
 type Editing = { what: "knife"; knife?: Blade } | { what: "card"; card?: ChanceCard } | null;
@@ -151,9 +152,9 @@ function KnifeForm({ world, existing, onSaved, onClose }: FormProps<Blade>) {
       footer={
         <>
           {existing && (
-            <Button onClick={() => void run(() => api.removeKnife(world.id, existing.id))} disabled={busy}>
+            <TakeAway title="Take this Knife away?" sure="It goes for good, and Evil can no longer use it." disabled={busy} onTake={() => void run(() => api.removeKnife(world.id, existing.id))}>
               Take it away
-            </Button>
+            </TakeAway>
           )}
           <Button onClick={onClose}>Cancel</Button>
           <Button look="primary" type="submit" form="knife-form" disabled={busy || !text.trim()}>
@@ -214,9 +215,9 @@ function CardForm({ world, existing, onSaved, onClose }: FormProps<ChanceCard>) 
       footer={
         <>
           {existing && (
-            <Button onClick={() => void run(() => api.removeCard(world.id, existing.id))} disabled={busy}>
+            <TakeAway title="Take this chance card away?" sure="It goes for good, and Chaos can no longer draw it." disabled={busy} onTake={() => void run(() => api.removeCard(world.id, existing.id))}>
               Take it away
-            </Button>
+            </TakeAway>
           )}
           <Button onClick={onClose}>Cancel</Button>
           <Button look="primary" type="submit" form="card-form" disabled={busy || !text.trim()}>

@@ -6340,6 +6340,32 @@ earlier" and "Jump to the newest words", "Find in the story", and the
 features on a sheet. The night's version was already closed, so this waits
 as a pull request of its own.
 
+**O13. Leaving half-way.** 2026-12-28. The owner asked for the screens to be
+audited, and picked these from what it found. The audit went through the app as
+a player does and looked at what no test had: leaving with something half done,
+the phone's Back, and the wrong button.
+
+- *Nothing that cannot be had back goes on one press.* `TakeAway`
+  (`src/web/deleting.tsx`) is the word at the foot of a form that takes away
+  what the form is about. It asks, and says what goes and what stays. A sheet,
+  a plot, a line on the record, a rumour, a Knife, a chance card, a quest, a
+  person's phases, what they hide and a species of the world's own use it.
+- *Words not saved are asked about.* A dialog with a Save asks before Close,
+  Cancel, Esc or Back when something in it was changed by hand. Something put
+  back to how it was is no change, and a saved form asks nothing. This is in
+  `Modal`, so a new dialog has it. A form that stands on a page calls
+  `useUnsaved` (`src/web/leaving.tsx`): a world's *About* and the prompts do.
+  Closing the browser's tab is asked about too; the app's own window is not.
+- *Back puts away what lies over a page before it leaves the page.* Every
+  dialog has an entry of its own in the browser's history
+  (`src/web/layers.ts`). The pages that make a character use the same one.
+- *Nobody is taken for an enemy unasked.* Someone with no class, no Challenge
+  Rating and no earlier fight used to start against the player. They now stand
+  by, unticked, and once ticked the fight waits for their side.
+- *The private note on a phone* has a line of its own.
+
+Left for the owner: which of the fifteen or more words under a story matter most.
+
 ## The same person, played in two stories
 
 **C158. What your character was there for is never news to them.** 2026-12-25.
