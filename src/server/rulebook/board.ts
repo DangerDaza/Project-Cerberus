@@ -31,6 +31,7 @@ import { requireFull, sceneIds, standingView } from "./full.ts";
 import { sizedSheet } from "./grapple.ts";
 import { countedConditions, familiarLinks, sheetOf } from "./light.ts";
 import { sheetIn } from "./shape.ts";
+import { unseenNow } from "./sight.ts";
 import { charge, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
@@ -230,6 +231,8 @@ function strikersAt(world: WorldDb, storyId: number, fight: FightState, me: Figh
     if (!turnLeftNow(world, storyId, f.personId)?.left.reaction || !actsNow(world, storyId, f.personId)) return [];
     const keys = keyed(countedConditions(world, storyId, f.personId));
     if (keys.includes("blinded") || lasting.some((g) => g.what === "addled" && g.personId === f.personId)) return [];
+    // Nor does whoever cannot see them through the fog one of them stands in (docs/rulebook.md R116).
+    if (unseenNow(world, storyId, f.personId, me.personId, { close: true, lasting }) !== undefined) return [];
     const reach = strikesFar(world, storyId, f.personId);
     return reach > 0 ? [{ ...at, reach }] : [];
   });
