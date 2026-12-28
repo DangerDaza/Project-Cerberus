@@ -51,8 +51,16 @@ describe("what the book says of each spell on the list", () => {
     Bless: ["You bless up to three creatures within range. Whenever a target makes an attack roll or a saving throw before the spell ends, the target adds 1d4 to the attack roll or save."],
     "Color Spray": ["must succeed on a Constitution saving throw or have the Blinded condition until the end of your next turn."],
     Command: ["You speak a one-word command to a creature you can see within range. The target must succeed on a Wisdom saving throw or follow the command on its next turn."],
-    "Ensnaring Strike": ["On a failed save, the target has the Restrained condition until the spell ends."],
-    Entangle: ["must succeed on a Strength saving throw or have the Restrained condition until the spell ends."],
+    "Ensnaring Strike": [
+      "On a failed save, the target has the Restrained condition until the spell ends.",
+      "While Restrained, the target takes 1d6 Piercing damage at the start of each of its turns.",
+      "The target or a creature within reach of it can take an action to make a Strength (Athletics) check against your spell save DC. On a success, the spell ends.",
+      "The damage increases by 1d6 for each spell slot level above 1.",
+    ],
+    Entangle: [
+      "must succeed on a Strength saving throw or have the Restrained condition until the spell ends.",
+      "A Restrained creature can take an action to make a Strength (Athletics) check against your spell save DC. On a success, it frees itself from the grasping plants and is no longer Restrained by them.",
+    ],
     "Faerie Fire": ["Each creature in the Cube is also outlined if it fails a Dexterity saving throw.", "Attack rolls against an affected creature or object have Advantage if the attacker can see it."],
     Grease: ["each creature standing in its area must succeed on a Dexterity saving throw or have the Prone condition."],
     "Guiding Bolt": ["On a hit, it takes 4d6 Radiant damage, and the next attack roll made against it before the end of your next turn has Advantage."],

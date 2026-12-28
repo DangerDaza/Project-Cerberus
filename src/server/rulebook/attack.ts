@@ -74,6 +74,7 @@ import { OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDam
 import { sheetIn } from "./shape.ts";
 import { useFeature } from "./uses.ts";
 import { sizedSheet } from "./grapple.ts";
+import { cannotWalkUp } from "../../shared/rulebook-breakfree.ts";
 import { shotWhy } from "../../shared/rulebook-wield.ts";
 import { wieldingNow } from "./wield.ts";
 
@@ -392,6 +393,15 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     plan = planned();
   }
   if (plan.cannot) throw new UserError(plan.cannot, 409);
+  // rules-glossary/rules-definitions/restrained-condition: "Your Speed is 0 and can't increase." With a Speed of 0
+  // nobody walks up to strike (docs/rulebook.md R106): in a fight a blow by hand is for whoever is within their reach
+  // already, which the app knows from the blows struck and the moves told. A blow outside their turn answers
+  // somebody who is there, and one said to strike from farther off is the player's word for where they stand. It
+  // comes after what the attack itself refuses, so that someone who cannot act at all is told that first.
+  if (turn && !back && madeHow === "melee" && r.close !== false && !stance.near.get(attacker.id)?.has(target.id) && vitalsNow(world, storyId, attacker.id).speed <= 0) {
+    const near = [...(stance.near.get(attacker.id) ?? [])].filter((id) => here.includes(id)).map((id) => world.getPerson(id)?.name ?? "").filter(Boolean);
+    throw new UserError(cannotWalkUp(attacker.name, target.name, near), 409);
+  }
   // spells/spell-descriptions/sanctuary: "any creature who targets the warded creature with an attack roll or a
   // damaging spell must succeed on a Wisdom saving throw or either choose a new target or lose the attack or spell".
   // It is rolled before anything of the attack is: one that fails is the whole line, at what the attack costs, and

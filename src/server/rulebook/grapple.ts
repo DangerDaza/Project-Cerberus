@@ -17,6 +17,7 @@ import { attackCost, missing, type Spends } from "../../shared/rulebook-turn.ts"
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { breakFree } from "./breakfree.ts";
 import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull, sceneIds } from "./full.ts";
@@ -39,11 +40,17 @@ export function sizedSheet(world: WorldDb, storyId: number, personId: number): S
 const SAVES: readonly { ability: Ability; skill: SkillId | "" }[] = [{ ability: "str", skill: "" }, { ability: "dex", skill: "" }];
 const CHECKS: readonly { ability: Ability; skill: SkillId | "" }[] = [{ ability: "str", skill: "athletics" }, { ability: "dex", skill: "acrobatics" }];
 
-/** The better of two rolls of someone's, thrown now. */
-function roll(world: WorldDb, storyId: number, who: { id: number; name: string }, kind: "save" | "check", dc: number, against: string, by: number): UseSave {
+/** One way of rolling it: the ability, and the skill where it is a check with one. */
+export interface RollWay {
+  ability: Ability;
+  skill: SkillId | "";
+}
+
+/** The better of two rolls of someone's, thrown now. `ways`: the rolls to choose among, where they are not a grip's own two. */
+export function roll(world: WorldDb, storyId: number, who: { id: number; name: string }, kind: "save" | "check", dc: number, against: string, by: number, only?: readonly RollWay[]): UseSave {
   const sheet = sheetIn(world, storyId, who.id);
   const names = conditionsFor(countedConditions(world, storyId, who.id).map((c) => c.name), standingOf(bookEvents(world, storyId), who.id, vitalsNow(world, storyId, who.id).hpMax));
-  const ways = (kind === "save" ? SAVES : CHECKS).map((w) => {
+  const ways = (only ?? (kind === "save" ? SAVES : CHECKS)).map((w) => {
     const at = { kind, ...w, against: [against] };
     const best = planCheckBest(
       sheet,
@@ -54,7 +61,7 @@ function roll(world: WorldDb, storyId: number, who: { id: number; name: string }
     evenOut(world, storyId, who.id, best.plan);
     return { ...w, ...best, chance: chanceOf(best.plan, dc) };
   });
-  const way = ways[1]!.chance > ways[0]!.chance ? ways[1]! : ways[0]!;
+  const way = ways[1] && ways[1].chance > ways[0]!.chance ? ways[1] : ways[0]!;
   const { plan, ability, skill } = way;
   if (kind === "save" && !plan.fails) {
     const d4 = d4sNow(world, storyId, who.id, (sides) => dieOf(who.id, sides));
@@ -71,6 +78,8 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   requireFull(world);
   if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  // Breaking what a spell holds someone with is asked for here too (breakfree.ts), so its line is made again as these are.
+  if (r.does === "break") return breakFree(world, storyId, raw, opts);
   const way = GRABS.find((g) => g.id === r.does);
   const scene = world.currentScene(storyId);
   const person = world.getPerson(whole(r.personId));
@@ -158,7 +167,7 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
 }
 
 /** What it takes to have a companion try to get free: its holder's Bonus Action, and its own action (docs/rulebook.md R79). */
-function toldToFree(world: WorldDb, storyId: number, holder: { id: number; name: string }, person: { id: number; name: string }): { spends?: Spends } {
+export function toldToFree(world: WorldDb, storyId: number, holder: { id: number; name: string }, person: { id: number; name: string }): { spends?: Spends } {
   if (!commandsQuick(classStateOf(sheetIn(world, storyId, holder.id)))) throw new UserError(`${holder.name} has no word that tells it to.`, 409);
   if ((turnLeftNow(world, storyId, person.id)?.left.actions ?? 0) <= 0) throw new UserError(`${person.name} has done what it was told this turn.`, 409);
   return charge(world, storyId, holder, ({ left, mine }) => {

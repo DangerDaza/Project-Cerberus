@@ -755,6 +755,11 @@ export interface CastRoll {
   /** The level of the spell slot spent, or the level it was cast at. 0 for a cantrip. */
   slot: number;
   concentration: boolean;
+  /**
+   * It ended as it was cast, by its own words: everyone it was cast at made the saving throw (Ensnaring Strike's "On
+   * a successful save, the vines shrivel away, and the spell ends"). Nobody concentrates on it.
+   */
+  over?: true;
   /** The spell whose Concentration this casting ended, when they held another. */
   dropped: string;
   dc: number;
@@ -873,9 +878,10 @@ export function castRollLine(c: Pick<CastRoll, "who" | "spell">, r: CastResult):
 }
 
 /** What a casting says about the caster's own Concentration. Nothing of the new spell when it hurt them so much that they lost it at once. */
-export function castHolds(c: Pick<CastRoll, "personId" | "who" | "spell" | "concentration" | "dropped" | "results">): string {
+export function castHolds(c: Pick<CastRoll, "personId" | "who" | "spell" | "concentration" | "dropped" | "results" | "over">): string {
   const dropped = c.dropped ? `${c.who} is no longer concentrating on ${c.dropped}. It ends.` : "";
   const lost = c.results.some((r) => r.held?.personId === c.personId && !r.held.kept);
+  if (c.over) return [dropped, `${c.spell} takes no hold, and ends.`].filter((t) => t !== "").join(" ");
   return [dropped, c.concentration && !lost ? `${c.who} is concentrating on ${c.spell} now.` : ""].filter((t) => t !== "").join(" ");
 }
 

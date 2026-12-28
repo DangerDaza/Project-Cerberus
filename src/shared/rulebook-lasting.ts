@@ -193,6 +193,14 @@ export interface Given {
   since?: string;
   /** For "commanded": the word they follow, one of the book's five. */
   word?: string;
+  /**
+   * They can take an action to make a Strength (Athletics) check against this, the spell save DC of whoever did it,
+   * and a success ends it (Entangle, Ensnaring Strike; src/shared/rulebook-breakfree.ts). 0 where no number is known
+   * yet: the words a form says beforehand.
+   */
+  breaks?: number;
+  /** Damage they take as each of their turns begins while it lasts (Ensnaring Strike's vines). */
+  starts?: { count: number; sides: number; kind: string };
 }
 
 /** What a line takes off someone: everything given that fits every part named. */
@@ -664,7 +672,15 @@ const UNTIL_WORDS: Readonly<Record<Until, string>> = {
 export function givenWords(g: Given): string {
   const condition = GIVEN_CONDITIONS.find((c) => c === g.what);
   const what = condition ? `${g.who} is ${condition[0]!.toUpperCase()}${condition.slice(1)}` : WORDS[g.what as Exclude<GivenId, GivenCondition>](g);
-  const ends = [g.shows ? "until they attack, do damage or cast a spell" : "", g.hurt ? "until they take damage" : "", g.allies ? "until whoever did it or someone on their side damages them" : "", g.spell ? `while ${g.spell} is held` : "", g.save ? "with a saving throw to end it as each of their turns ends" : ""].filter(Boolean);
+  const ends = [
+    g.shows ? "until they attack, do damage or cast a spell" : "",
+    g.hurt ? "until they take damage" : "",
+    g.allies ? "until whoever did it or someone on their side damages them" : "",
+    g.spell ? `while ${g.spell} is held` : "",
+    g.save ? "with a saving throw to end it as each of their turns ends" : "",
+    g.breaks !== undefined ? `with an action and a Strength (Athletics) check against ${g.breaks || "the caster's spell save DC"} to break free` : "",
+    g.starts ? `taking ${g.starts.count}d${g.starts.sides} ${g.starts.kind} damage as each of their turns begins` : "",
+  ].filter(Boolean);
   if (g.escape !== undefined) return `${what} until they get free, against ${g.escape}, or are let go.`;
   // A command says its own turn, and what that turn holds.
   if (g.what === "commanded") return what;

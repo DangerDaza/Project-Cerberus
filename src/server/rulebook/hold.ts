@@ -69,6 +69,8 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
         ...(heightened !== undefined ? { heightened } : {}),
       });
       for (const r of c.results) if (r.held && !r.held.kept) events.push({ type: "lost", personId: r.held.personId });
+      // A spell that ended as it was cast is held by nobody, and what its caster held before it is gone all the same.
+      if (c.over) events.push({ type: "lost", personId: c.personId });
     }
     if (d.held && !d.held.kept) events.push({ type: "lost", personId: d.held.personId });
     // classes/warlock/eldritch-invocation-options/eldritch-smite: "you can expend a Pact Magic spell slot". The hit's own line keeps that it was.

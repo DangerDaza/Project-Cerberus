@@ -32,11 +32,19 @@ export interface Leaves {
   minutes?: number;
   /** The word it was given with (Command; src/shared/rulebook-command.ts). */
   word?: string;
+  /** An action and a Strength (Athletics) check against the spell save DC of whoever did it ends it (src/shared/rulebook-breakfree.ts). */
+  breaks?: true;
+  /** Damage they take as each of their turns begins while it lasts; `more` dice for each spell slot level above the spell's own. */
+  starts?: { count: number; sides: number; kind: string; more?: number };
 }
 
 /** What a spell's casting adds to what it leaves: that it is a spell's, and the spell it lasts with while that is held. */
 export interface FromSpell {
   held: boolean;
+  /** The caster's spell save DC, for what is rolled against it later. */
+  dc?: number;
+  /** How many levels above the spell's own the spell slot was. */
+  above?: number;
 }
 
 /** What is left on one person by one use, as the line keeps it. */
@@ -56,6 +64,8 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.shows ? { shows: true as const } : {}),
     ...(l.minutes !== undefined ? { minutes: l.minutes } : {}),
     ...(l.word !== undefined ? { word: l.word } : {}),
+    ...(l.breaks ? { breaks: spell?.dc ?? save?.dc ?? 0 } : {}),
+    ...(l.starts ? { starts: { count: l.starts.count + (l.starts.more ?? 0) * (spell?.above ?? 0), sides: l.starts.sides, kind: l.starts.kind } } : {}),
     ...(spell ? { cast: true as const, ...(spell.held ? { spell: source } : {}) } : {}),
     ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),
     // What follows a spell's end is the spell's still, and is held by nobody: it lasts by its own rule.
