@@ -7744,9 +7744,92 @@ under the two lists when there is no room (`.fight-cast` in
 Flee always gets out of reach. A Reaction to an enemy's Opportunity
 Attack on a commanded runner is not offered, as with any move told. A
 feature that gives the Dash as a Bonus Action is not added to a Flee.
-Only the book's five words are taken. Ray of Enfeeblement and Web are
-next.
+Only the book's five words are taken. Ray of Enfeeblement is R105; Web
+is next.
 
 Tests: `tests/unit/rulebook-command.test.ts` (36),
 `tests/unit/rulebook-spell-leaves.test.ts` (Command's sentence),
 `tests/e2e/13-rulebook-command.spec.ts` (3).
+
+## R105. Ray of Enfeeblement: Strength made worse, a d8 off every damage roll, and the saving throw again
+
+Ray of Enfeeblement was a saving throw and nothing more: the
+Disadvantage and the d8 it leaves were the player's to remember at every
+roll. The owner: "we start with the rules as rigid as possible then make
+them lose not the other way around". Picks 600 to 607. Full worlds only;
+no new table and no new kind of line.
+
+**The book.**
+
+- Ray of Enfeeblement (Action, 60 feet, Concentration, up to 1 minute):
+  "The target must make a Constitution saving throw. On a successful
+  save, the target has Disadvantage on the next attack roll it makes
+  until the start of your next turn."
+- "On a failed save, the target has Disadvantage on Strength-based D20
+  Tests for the duration. During that time, it also subtracts 1d8 from
+  all its damage rolls. The target repeats the save at the end of each
+  of its turns, ending the spell on a success."
+- D20 Test: "D20 Tests encompass the three main d20 rolls of the game:
+  ability checks, attack rolls, and saving throws."
+- Damage rolls: "If there’s a penalty to the damage, it’s possible to
+  deal 0 damage but not negative damage." and "a fixed damage amount
+  that doesn’t use a roll".
+- Combining spell effects: "the effects of the same spell cast multiple
+  times don’t combine."
+
+**What a failed saving throw leaves** (`src/shared/rulebook-spell-leaves.ts`,
+39 spells now; the new thing a line keeps is `enfeebled` in
+`src/shared/rulebook-lasting.ts`). It lasts the spell's minute of a
+fight, for as long as the caster holds the spell. A card reads
+"enfeebled, -1d8 damage", and the Cast screens say beforehand what the
+app keeps.
+
+- **A roll made with Strength has Disadvantage** (pick 600), with the
+  reason in its line: "Ray of Enfeeblement: Disadvantage on a roll made
+  with Strength." A Strength check and a Strength saving throw
+  (`rollLean` in `src/server/rulebook/lean.ts`, which every check and
+  saving throw of the app reads), and an attack roll the app counts as
+  made with Strength (`withStrength` in `src/shared/rulebook-hits.ts`,
+  as for Reckless Attack: one of the book's weapons by its own ability,
+  the better of the two where either may be used, an Unarmed Strike, and
+  any other blow by hand). A shot, a spell attack, and a blow a spell
+  has them make with another ability are not.
+- **A d8 comes off every damage roll of theirs** (picks 601 to 604).
+  They throw it, once for each damage roll: once for the whole of a
+  blow's damage, the weapon's dice with whatever is added to them
+  (`src/server/rulebook/attack.ts`); once for each roll a spell makes,
+  one for a spell with a saving throw and one for each ray or dart
+  (`src/server/rulebook/cast.ts`); once for a feature's own damage that
+  a saving throw halves or avoids, a Dragonborn's breath for one
+  (`src/server/rulebook/uses.ts`); and once for a swing that carries on
+  into a second target (pick 607). The line says "Ray of Enfeeblement: 1d8 off the
+  damage roll, a 3." A Critical Hit doubles the attack's damage dice,
+  and the d8 is none of them. The damage can come to 0 and no lower
+  (`lessDamage` in `src/shared/rulebook-attack.ts`: the dice stay as
+  they fell, and the number goes off what is added). A fixed amount of
+  damage with no dice in it is no damage roll, and nothing comes off it.
+- **The saving throw again** as each of their turns ends, rolled by the
+  app as for Hold Person: a success ends the spell on them.
+- The same spell on them from two casters counts once: one d8
+  (pick 605).
+
+**What a saving throw that succeeds leaves** (pick 606;
+`SpellLeaves.saved`, new). Disadvantage on their next attack roll,
+whatever it is made with ("next attack worse" on their card). That roll
+uses it up, and unused it is gone when the caster's next turn begins.
+It is the casting's and not the spell's hold on them: it does not end
+with the caster's Concentration, and a saving throw made again at the
+end of a turn leaves none.
+
+**Outside a fight** nothing is kept, as with every spell of a minute
+(pick 210).
+
+**Not done.** A feature's damage that is a set amount with no saving
+throw, and damage a feature deals back, are not reduced. The Attack
+screen does not say beforehand that the attacker is enfeebled; the
+fight's cards and the roll's own line do. Web and the areas that stay
+are next.
+
+Tests: `tests/unit/rulebook-enfeebled.test.ts` (25),
+`tests/unit/rulebook-spell-leaves.test.ts` (the spell's sentences),
+`tests/e2e/13-rulebook-enfeebled.spec.ts` (2).

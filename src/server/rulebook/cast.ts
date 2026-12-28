@@ -13,7 +13,7 @@
 
 import { rollLean } from "./lean.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
-import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, planAttack, rollDamage, type Attack, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
+import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, lessDamage, planAttack, rollDamage, type Attack, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { applyEvent, eventLine, noneEndured, onceEndured, standingOf, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
@@ -69,7 +69,7 @@ import { fillsArea, passedWhy, turnedWhy, wardOn, wardSave } from "./ward.ts";
 import { imageKept, imageOn, imageThrow, unfooled } from "./image.ts";
 import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { heldOff } from "./proof.ts";
-import { lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
 import { shareShots, shotCount, shotsWords, spellShots } from "../../shared/rulebook-shots.ts";
@@ -979,6 +979,15 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     empoweredSays = META_WORDS.empowered(again.was, again.now);
     return [...again.rolled, ...thrown.slice(own)];
   };
+  // spells/spell-descriptions/ray-of-enfeeblement: "it also subtracts 1d8 from all its damage rolls". A spell's damage
+  // roll is one of theirs: the d8 is thrown for each roll the casting makes, and never for healing.
+  const feeble = lastingFeeble(lastingNow(world, storyId), caster.id);
+  const feebleNow = (thrown: DamageRolled[]): DamageRolled[] => {
+    if (!feeble || !thrown.some((d) => d.dice.length > 0)) return thrown;
+    const off = die(ENFEEBLED_DIE);
+    ownWhy.push(feebleDamageWhy(feeble.source, off));
+    return lessDamage(thrown, off);
+  };
   // classes/cleric/cleric-subclass-life-domain/level-17-supreme-healing: "don't roll those dice for the healing;
   // instead use the highest number possible for each die."
   const supreme = classKey === "cleric" && hasSub && level >= 17;
@@ -1024,7 +1033,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   // playing-the-game/damage-and-healing/saving-throws-and-damage/damage-against-multiple-targets:
   // "roll the damage once for all the targets". Healing for several is rolled once the same way.
   let rolled: DamageRolled[] = [];
-  if (effect?.save && dice.damage.length > 0) rolled = empowerNow(rollDamage(damageNow(), false, damageDie));
+  if (effect?.save && dice.damage.length > 0) rolled = empowerNow(feebleNow(rollDamage(damageNow(), false, damageDie)));
   if (effect?.heal && dice.heal) {
     rolled = rollDamage([dice.heal], false, healDie);
     if (supreme && dice.heal.count > 0) ownWhy.push("Supreme Healing: every healing die counts as its highest number.");
@@ -1143,13 +1152,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         // Nothing of the spell reaches them: "The duplicates otherwise ignore all other damage and effects."
       } else if (thrown.hit) {
         const spellParts = damageNow();
-        result.damage = empowerNow(rollDamage([...spellParts, ...(mark ? [mark.damage] : [])], thrown.crit, damageDie), spellParts.length);
+        result.damage = empowerNow(feebleNow(rollDamage([...spellParts, ...(mark ? [mark.damage] : [])], thrown.crit, damageDie)), spellParts.length);
         if (mark) result.attack.because.push(mark.why);
       }
       // Acid Arrow: "On a miss, the arrow splashes the target with acid for half as much of the initial damage only."
       // An Evoker's Potent Cantrip does the same for a cantrip that misses.
       else if (effect.half || (potent && dice.damage.length > 0)) {
-        const whole = empowerNow(rollDamage(damageNow(), false, damageDie));
+        const whole = empowerNow(feebleNow(rollDamage(damageNow(), false, damageDie)));
         result.damage = whole.map((d) => ({ ...d, total: Math.floor(d.total / 2) }));
         result.attack.because.push(`${effect.half ? "Half the damage on a miss" : "Potent Cantrip: half the damage on a miss"}: ${damageNumbers(whole)}, halved.`);
       }
@@ -1158,7 +1167,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       // spells/spell-descriptions/shield: "you take no damage from Magic Missile", until their next turn begins.
       const shield = entry.name === "Magic Missile" && lastingNow(world, storyId).some((g) => g.personId === target.id && g.what === "ac" && g.source === "Shield");
       result.sure = { one: shots.one, count, ...(shield ? { stopped: "their Shield" } : {}) };
-      if (!shield) result.damage = empowerNow(Array.from({ length: count }, () => rollDamage(damageNow(), false, damageDie)).flat());
+      if (!shield) result.damage = empowerNow(Array.from({ length: count }, () => feebleNow(rollDamage(damageNow(), false, damageDie))).flat());
     } else if (effect?.save) {
       const theirs = conditionsFor(names(target.id), before);
       const plan = planCheck(targetSheet, theirs, {
@@ -1372,6 +1381,16 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     } else if (kept.on === "self") hold(caster);
     else if (kept.on === "target") for (const t of targets.length > 0 ? targets : [caster]) hold(t);
     else for (const res of results) if (!gone(res) && (kept.on === "fail" ? res.save && !res.save.success : res.attack?.hit)) hold({ id: res.targetId, name: res.target });
+    // What a saving throw that succeeds leaves all the same, at the casting: it is not the spell's hold on them, and
+    // does not end with the caster's Concentration.
+    if (how !== "again" && kept.saved) {
+      for (const res of results) {
+        if (gone(res) || !res.save?.success) continue;
+        const off = heldOff(world, storyId, { id: res.targetId, name: res.target }, kept.saved);
+        unheld.push(...off.said);
+        gives.push(...givenFrom(off.leaves, { personId: res.targetId, who: res.target, speed: vitalsNow(world, storyId, res.targetId).speed }, caster.id, entry.name, undefined, { held: false }));
+      }
+    }
     // Outside a fight there are no turns to end it with: the spell's own words are the narrator's to tell, as before.
     if (turnDone(linesNow(world, storyId), caster.id) === null) {
       const lasts = gives.filter((g) => g.minutes !== undefined);

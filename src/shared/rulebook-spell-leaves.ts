@@ -36,6 +36,8 @@ export interface SpellLeaves {
   choice?: { what: string; options: readonly string[]; leaves: (choice: string) => readonly Leaves[] };
   /** What the form says the app keeps, in place of the words of each thing left. */
   says?: string;
+  /** What a saving throw that succeeds leaves on them all the same, at the casting and not when it is made again. */
+  saved?: readonly Leaves[];
 }
 
 const minute = (what: Leaves["what"], more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
@@ -85,6 +87,8 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   Blur: { on: "self", leaves: [minute("blurred")] },
   "Mirror Image": { on: "self", leaves: [minute("duplicates", { amount: 3 })] },
   "Hold Person": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
+  // "On a successful save, the target has Disadvantage on the next attack roll it makes until the start of your next turn."
+  "Ray of Enfeeblement": { on: "fail", leaves: [minute("enfeebled", { again: true })], most: 1, saved: [{ what: "hindered", until: "start" }] },
   Invisibility: { on: "target", leaves: [long("invisible", 60, { shows: true })], most: 1, more: true },
   "Shining Smite": { on: "target", leaves: [minute("lit")], most: 1, named: true },
   // ---- level 3
@@ -139,5 +143,6 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
     return words;
   });
   const then = l.leaves.flatMap((leave) => leave.then ?? []).map((t) => givenWords(givenFrom([t], { personId: 0, who, speed: 0 }, 0, name, undefined, { held })[0]!));
-  return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}`;
+  const saved = (l.saved ?? []).map((s) => givenWords(givenFrom([s], { personId: 0, who, speed: 0 }, 0, name, undefined, { held: false })[0]!));
+  return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}${saved.length > 0 ? ` On a successful one: ${saved.join(" ")}` : ""}`;
 }

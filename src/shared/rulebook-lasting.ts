@@ -105,6 +105,12 @@ export const GIVEN_IDS = [
    * (src/shared/rulebook-turn.ts), and is gone with it.
    */
   "commanded",
+  /**
+   * Their D20 Tests made with Strength have Disadvantage, and they take 1d8 off every damage roll of theirs (Ray of
+   * Enfeeblement: "the target has Disadvantage on Strength-based D20 Tests for the duration. During that time, it
+   * also subtracts 1d8 from all its damage rolls.").
+   */
+  "enfeebled",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -564,6 +570,18 @@ export function lastingPenalty(on: readonly Given[], personId: number, ability: 
 /** What Slow takes off a Dexterity saving throw. The same spell cast twice takes it off once. */
 export const SLOWED_SAVE = 2;
 
+/** spells/spell-descriptions/ray-of-enfeeblement: "it also subtracts 1d8 from all its damage rolls". */
+export const ENFEEBLED_DIE = 8;
+/**
+ * What enfeebles someone, if anything does. One at most: "the effects of the same spell cast multiple times don't
+ * combine" (spells/casting-spells/effects/combining-spell-effects).
+ */
+export const lastingFeeble = (on: readonly Given[], personId: number): Given | undefined => on.find((g) => g.what === "enfeebled" && g.personId === personId);
+/** Why a roll of theirs made with Strength has Disadvantage. */
+export const feebleRollWhy = (source: string): string => `${source}: Disadvantage on a roll made with Strength.`;
+/** Why their damage roll came to less, with the d8 as it fell. */
+export const feebleDamageWhy = (source: string, off: number): string => `${source}: 1d${ENFEEBLED_DIE} off the damage roll, a ${off}.`;
+
 /** The d4s someone adds to an attack roll or a saving throw, and those they take off, each by the name of what gave it. */
 export function lastingDice(on: readonly Given[], personId: number): { adds: string[]; takes: string[] } {
   const mine = on.filter((g) => g.personId === personId);
@@ -630,6 +648,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   "ac-least": (g) => `${g.who} has an Armor Class of at least ${g.amount ?? 0}`,
   duplicates: (g) => `${g.who} has ${g.amount ?? 0} illusory duplicate${g.amount === 1 ? "" : "s"} (an attack roll that hits them throws a d6 for each, and on a 3 or higher a duplicate is hit instead and is destroyed)`,
   commanded: (g) => commandWords(g.who, g.word, g.until !== "turn"),
+  enfeebled: (g) => `${g.who} has Disadvantage on attack rolls, checks and saving throws made with Strength, and takes 1d${ENFEEBLED_DIE} off every damage roll`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {

@@ -55,6 +55,7 @@ export function givenShort(g: Given): string {
     warded: "warded",
     blessed: "blessed, +1d4",
     baned: "baned, -1d4",
+    enfeebled: "enfeebled, -1d8 damage",
     lit: "outlined, easier to hit",
     blurred: "blurred, harder to hit",
     bold: "better at attacks",
