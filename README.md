@@ -1657,7 +1657,11 @@ with one small request to the note-taker's AI each time. "Hit Points" and
 block, from a class and level, or is typed. "Rest" takes a Short Rest or a
 Long Rest: a Short Rest spends the Hit Point Dice you say and heals by them,
 a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
-neither is taken while a fight is on. A sheet can also list the features of a
+neither is taken while a fight is on. A Long Rest also takes one level of
+Exhaustion off whoever has it: the card reads the lower level, or is taken
+off them at level 1, and Undo gives the level back. A tick on the Rest
+screen keeps Exhaustion that comes of hunger or thirst, and a Ranger of
+level 10 loses a level on a Short Rest too. A sheet can also list the features of a
 class, a species or a stat block that are always on and change a roll, such
 as Reliable Talent, Danger Sense, Evasion, Improved Critical or a Halfling's
 Luck. There are twenty-five, each applied by the app wherever the book says it

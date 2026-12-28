@@ -4598,6 +4598,12 @@ dialog.modal:has(.create) .modal-box {
   align-items: center;
   gap: 4px;
 }
+/* What the rest does to their Exhaustion, and the tick that keeps it. */
+.rest-tired {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+}
 .rest-dice button {
   min-width: 44px;
   min-height: 44px;

@@ -6,7 +6,7 @@
 import { useState, type FormEvent } from "react";
 import { fillRest } from "../../shared/rulebook-openings.ts";
 import { signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
-import { restNumbers, restPlan, type RestKind, type RestRequest } from "../../shared/rulebook-rest.ts";
+import { KEEPS_LABEL, easedPlan, restNumbers, restPlan, type RestKind, type RestRequest } from "../../shared/rulebook-rest.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { Button } from "../ui.tsx";
 import { Pick } from "./Filled.tsx";
@@ -38,6 +38,10 @@ export function RestForm({
   const [kind, setKind] = useState<RestKind>(filled.kind);
   const [resting, setResting] = useState<number[]>(able.map((p) => p.personId));
   const [dice, setDice] = useState<Record<number, number>>(filled.dice);
+  // Whose Exhaustion comes of hunger or thirst: the rest takes no level of it off.
+  const [keeps, setKeeps] = useState<number[]>([]);
+  /** Whether this rest takes a level of Exhaustion off them: a Long Rest does, and a Short Rest for a Ranger who is Tireless. */
+  const eases = (p: (typeof people)[number]): boolean => p.exhaustion !== undefined && (kind === "long" || p.tireless === true);
   const [working, setWorking] = useState(false);
 
   const fighting = !!book.fight;
@@ -47,7 +51,8 @@ export function RestForm({
     e.preventDefault();
     if (working || taking.length === 0 || fighting) return;
     setWorking(true);
-    void onRest({ kind, people: taking.map((p) => ({ personId: p.personId, ...(kind === "short" && p.hitDice ? { dice: dice[p.personId] ?? 0 } : {}) })) }).then((ok) => {
+    const asked = taking.map((p) => ({ personId: p.personId, ...(kind === "short" && p.hitDice ? { dice: dice[p.personId] ?? 0 } : {}), ...(eases(p) && keeps.includes(p.personId) ? { keeps: true } : {}) }));
+    void onRest({ kind, people: asked }).then((ok) => {
       if (ok) onClose();
       else setWorking(false);
     });
@@ -96,6 +101,19 @@ export function RestForm({
                   </button>
                 </div>
               )}
+              {on && eases(p) && (
+                <div className="rest-tired" data-rest-tired>
+                  <span className="fine">{easedPlan(p.exhaustion!, keeps.includes(p.personId))}</span>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={keeps.includes(p.personId)}
+                      onChange={(e) => setKeeps(e.target.checked ? [...keeps, p.personId] : keeps.filter((id) => id !== p.personId))}
+                    />
+                    <span>{KEEPS_LABEL}</span>
+                  </label>
+                </div>
+              )}
             </div>
           );
         })}
@@ -106,10 +124,7 @@ export function RestForm({
         ) : (
           <>
             {restPlan(kind)}{" "}
-            <span className="fine">
-              {kind === "long" && "A level of Exhaustion comes off a card by hand, and the line reminds you. "}
-              The rest is taken as finished: if something breaks it, do not take it.
-            </span>
+            <span className="fine">The rest is taken as finished: if something breaks it, do not take it.</span>
           </>
         )}
       </p>
