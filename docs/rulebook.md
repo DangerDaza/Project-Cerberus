@@ -9713,6 +9713,103 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R121. Lesser Restoration: it ends one condition, whatever gave it
+
+Lesser Restoration did nothing: its line said that it was cast, and what
+it ended was left to the player to take off by hand. The owner: "we
+start with the rules as rigid as possible then make them lose not the
+other way around". Picks 849 to 855. Full worlds only; no new table and
+no new kind of line.
+
+**The book.**
+
+- Lesser Restoration: "You touch a creature and end one condition on
+  it: Blinded, Deafened, Paralyzed, or Poisoned."
+
+**It ends the condition both ways the app keeps one** (pick 849;
+`src/shared/rulebook-restore.ts`, and `castSpell` in
+`src/server/rulebook/cast.ts`). A condition is on somebody as a card of
+the world's, and as what a line of the fight left on them: Hold
+Person's hold, Blindness/Deafness's blindness, a poisoning. Cast on
+them, the spell takes off every line that left that condition and ends
+a card of that name, and its line says so: "Spell. Sam Calloway casts
+Lesser Restoration at Sarah. Sarah is no longer Paralyzed." What rides
+on a poisoning goes with it (R114). For a card the line adds "The
+Poisoned card is taken off Sarah." There is no roll: a Bonus Action
+and a level 2 spell slot.
+
+**The spell that gave it is not ended** (pick 850). The book ends the
+condition and says nothing of the spell: whoever holds Hold Person
+holds it still, on nobody, and it asks its saving throw of nobody. A
+pick: the book names no exception for a condition a spell gave, and
+nothing in it puts the condition back.
+
+**One condition** (pick 851). With exactly one of the four on them,
+that one ends and nothing has to be said. With several, the casting is
+refused until it says which, and nothing is spent: "Sarah is Paralyzed
+and Poisoned: say which of them Lesser Restoration ends." A card and a
+line of the fight that say the same are one condition, and both go;
+ones that say different things are two. A condition that is not one of
+the four is refused by name: "Lesser Restoration ends one of these:
+Blinded, Deafened, Paralyzed or Poisoned."
+
+**With none of the four on them it is cast all the same** (pick 852).
+The book lets a creature be touched whatever is on it, and the story
+may tell of a poison the app keeps no card for. The spell slot is
+spent, and the line says what the app found: "Sarah has none of
+Blinded, Deafened, Paralyzed and Poisoned: no card and no line of the
+fight says so, and Lesser Restoration ends nothing." The same when the
+casting names one they do not have: "Sarah is not Deafened: no card and
+no line of the fight says so, and Lesser Restoration ends nothing."
+The narrator is given the spell's own words as for every spell.
+
+**One creature, who is named** (pick 853): "You touch a creature".
+With nobody named: "Say who Lesser Restoration is cast on." With two:
+"Lesser Restoration is for one creature." Its caster is a creature
+too, and can be the one.
+
+**A sealed card is not found** (pick 854). The spell looks through
+the door every screen looks through: a condition the player may not
+see is not ended, and the line does not tell of it.
+
+**The screen** (pick 855). The spell's form says what the app does
+with it before it is cast: "The app ends one condition on whoever it
+is cast on: Blinded, Deafened, Paralyzed or Poisoned. A card of that
+name is taken off them, and so is what a line of the fight left on
+them. With more than one of these on them, say which." The condition
+is a list that starts at "The one they have", and the button is not
+held back by it. Both forms forget what was chosen once the spell is
+cast, and the fight's screen when a new turn begins, so that one
+casting's choice is not the next one's. On the story's page the
+button waits until somebody is ticked, for this spell and for any
+other that has to name somebody.
+
+**Mended in passing.** A casting's short words called everything its
+line took off somebody "free of" the spell cast. That is so only for
+the spell's own hold. A spell attack that destroyed the last duplicate
+of a Mirror Image read "free of Fire Bolt"; it no longer does.
+
+**For other threads.** `ended` on a casting's result for one target:
+`{ what, asked? }`, where `what` is the condition's key or "" for
+nothing. `ends` on a spell's view, the form's words. `none` on a
+spell's view `choice`: the form's words for choosing nothing, where
+that is allowed. A casting's line can now lift a bare
+`{ personId, what }`. Nothing of `gives` or `lifts` changed shape. A
+spell that ends a condition is a line in `SPELL_ENDS`; one that ends
+Charmed has to lift what Hypnotic Pattern has ride on its charm as
+well.
+
+**Not done.** "You touch": no spell of Touch is held to reach. Take it
+back puts back what the lines of the fight had left on them, and not a
+card the spell ended, which is given again by hand; a class feature
+that ends a condition does the same. Somebody holding a spell that
+holds nobody is still named as concentrating on it. Protection from
+Poison ("You touch a creature and end the Poisoned condition on it")
+and Greater Restoration are not kept yet.
+
+Tests: `tests/unit/rulebook-lesser-restoration.test.ts` (29),
+`tests/e2e/13-rulebook-restore.spec.ts`.
+
 ## R120. Making a character is pages, one question at a time
 
 The steps of R35 stood under one another on the sheet, most options were

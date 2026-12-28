@@ -10,6 +10,7 @@ import { commandShort } from "./rulebook-command.ts";
 import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
 import type { Given } from "./rulebook-lasting.ts";
 import { ABILITY_NAME, signed } from "./rulebook-play.ts";
+import { endedShort } from "./rulebook-restore.ts";
 import type { Ability } from "./rulebook.ts";
 import type { CastResult } from "./rulebook-spells.ts";
 
@@ -83,7 +84,7 @@ export const strikeWords = (a: Pick<AttackRoll, "hit" | "crit" | "image">): stri
 export function castResultWords(r: CastResult): string {
   const struck = r.sure ? (r.sure.stopped ? `${r.sure.stopped} stops ${r.sure.count === 1 ? `the ${r.sure.one}` : `all ${r.sure.count} ${r.sure.one}s`}` : `${r.sure.count} ${r.sure.one}${r.sure.count === 1 ? "" : "s"}`) : "";
   const met = r.attack ? (r.attack.image ? "hit a duplicate" : r.attack.hit ? (r.attack.crit ? "critical hit" : "hit") : "missed") : r.save ? (r.save.success ? "saves" : "fails the save") : struck;
-  return [met, r.book ? didWords(r.book) : "", r.book && r.stood ? afterWords(r.stood) : ""].filter((t) => t !== "").join(", ");
+  return [met, r.book ? didWords(r.book) : "", r.book && r.stood ? afterWords(r.stood) : "", r.ended ? endedShort(r.ended) : ""].filter((t) => t !== "").join(", ");
 }
 
 /** A class feature's line without how each saving throw's die fell: "Saving throw for Sarah, Wisdom: Failed." */
