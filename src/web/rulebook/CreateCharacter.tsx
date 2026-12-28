@@ -105,6 +105,11 @@ function Pages({ classes, backgrounds, species, ownSpecies, subclasses, full, re
   const plan = useMemo(() => planOf(draft, book), [draft, book]);
   const made = useMemo(() => madeOf(draft, book, { full }), [draft, book, full]);
   const reading = useReading(book, about, cls, draft.species);
+  // Someone who was filled in quickly comes with their class and none of its choices: those start here.
+  const bare = cls !== null && choices === null;
+  useEffect(() => {
+    if (bare) onAt({ page, draft: changeDraft(draft, {}, book, { full }) });
+  }, [bare]);
 
   const change = (patch: Partial<Draft>): void => onAt({ page, draft: changeDraft(draft, patch, book, { full }) });
   const set = (patch: Partial<MakerChoices>): void => {

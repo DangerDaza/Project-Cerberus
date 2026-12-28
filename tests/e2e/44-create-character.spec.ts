@@ -6,7 +6,7 @@ import type { WorldDetail } from "../../src/shared/types.ts";
 import { backgroundFile } from "../../src/shared/rulebook-background.ts";
 import { lamplighter } from "../helpers/background.ts";
 import { inkWitness } from "../helpers/subclass.ts";
-import { json, makeFrom, makerPage, openSheet, openStory } from "./helpers.ts";
+import { json, makeFrom, makerPage, openSheet, openStory, quickStart } from "./helpers.ts";
 
 // Making a character on pages of their own, one at a time. Every option says
 // what it does before it is chosen, choosing one opens and closes nothing,
@@ -282,4 +282,22 @@ test("the world's own backgrounds stand beside the book's four, told as fully, a
   await feat.locator('[data-pick-option="drum"] input').check();
   await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-open]")).not.toContainText("Steady Flame");
+});
+
+test("a sheet filled in quickly leads to the pages for what it leaves open", async ({ page, request }) => {
+  const { worldId } = await openStory(page, request);
+  await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
+  const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  const start = await quickStart(sheet);
+  const box = (label: string): Locator => start.locator(".field").filter({ has: page.locator(".field-label").getByText(label, { exact: true }) }).locator("select");
+  await box("Class").selectOption({ label: "Wizard" });
+  await box("Background").selectOption({ label: "Sage" });
+  await box("Species").selectOption({ label: "Orc" });
+  await start.getByRole("button", { name: "Fill the sheet" }).click();
+  await sheet.locator("[data-sheet-to-pages]").click();
+  const maker = sheet.locator("[data-maker]");
+  await expect(maker.getByRole("radio", { name: /^Orc/ })).toBeChecked();
+  const spells = await makerPage(maker, "spells");
+  await spells.locator('[data-maker-spell="Fire Bolt"]').check();
+  await expect(spells.locator("[data-maker-cantrips]")).toHaveText("1 of 3 chosen.");
 });

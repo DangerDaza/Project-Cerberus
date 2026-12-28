@@ -8480,7 +8480,8 @@ What was chosen without being asked (picks 700 to 712):
 - 706. The last page saves in one press, or puts it all on the sheet to be
   changed by hand first.
 - 707. The four boxes that fill a sheet with the book's suggestions are still
-  there, folded, as "Fill it in quickly instead".
+  there, folded, as "Fill it in quickly instead". The lines it leaves open
+  have a button under them that opens the pages with those four answered.
 - 708. "Give them a class" and adding a player open the pages at once. The
   "Sheet" button opens the sheet.
 - 709. Someone begun and not saved is kept while the app is open: closing the

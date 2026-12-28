@@ -45,7 +45,7 @@ import {
 import { attackWords, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { ARMOR, SHIELD_BONUS, armorClassOf, columnWords, costWords, wornWords, type Wearer, type Worn } from "../../shared/rulebook-armor.ts";
 import { playedSheet } from "../../shared/rulebook-played.ts";
-import { newDraft } from "../../shared/rulebook-creation.ts";
+import { newDraft, type Draft } from "../../shared/rulebook-creation.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import { CHALLENGE_RATINGS, XP_BY_RATING, XP_MOST, type Challenge } from "../../shared/rulebook-encounter.ts";
@@ -434,7 +434,8 @@ function FromClass({
   /** The book's classes, backgrounds and species, with the world's own species after the book's. Null until they are asked for. */
   origins: Origins | null;
   error: string | null;
-  onTaken: (taken: SheetFromBook, from: { name: string; page: number }) => void;
+  /** With who was filled in, as the pages would hold them. */
+  onTaken: (taken: SheetFromBook, from: { name: string; page: number }, draft: Draft) => void;
   /** Tells the sheet that a class is chosen here and not on it yet, so that Save does not lose it. */
   onWaiting: (waiting: Waiting | null) => void;
 }) {
@@ -453,7 +454,7 @@ function FromClass({
     const species = origins?.species.find((x) => x.id === speciesId) ?? null;
     const { sheet, left } = sheetFromClass(cls, lvl, background, species, { full });
     // The sheet remembers what it was started from, so that they can go up a level later. No choice was made here to keep.
-    onTaken({ sheet: { ...sheet, character: characterOf(cls, lvl, background, species, null) }, notes: left }, { name: startedFrom(cls, lvl, background, species), page: cls.page });
+    onTaken({ sheet: { ...sheet, character: characterOf(cls, lvl, background, species, null) }, notes: left }, { name: startedFrom(cls, lvl, background, species), page: cls.page }, { ...newDraft(), cls, level: lvl, background, species });
   }
 
   // A class chosen here is not on the sheet until "Fill the sheet" is pressed. Save does it itself rather than lose
@@ -761,6 +762,8 @@ export function SheetForm({
   const [error, setError] = useState<string | null>(null);
   /** What the boxes were last filled from, and what it could not hand over exactly. */
   const [taken, setTaken] = useState<{ words: string; notes: string[] } | null>(null);
+  /** Who "Fill it in quickly" filled the sheet with: the way from its open choices to the pages that ask them. */
+  const [quick, setQuick] = useState<Draft | null>(null);
   const takenRef = useRef<HTMLDivElement>(null);
   // What is chosen above and not in the boxes yet: a class, the steps' answers, what they are, a new level. Save
   // puts it on the sheet before it saves, so that pressing Save never loses it without a word.
@@ -853,10 +856,23 @@ export function SheetForm({
   /** Filled from a class or a stat block: someone made anew, and not the same one a level on. */
   function fillAnew(from: SheetFromBook, entry: { name: string; page: number }): void {
     setRemade(true);
+    setQuick(null);
     setMaking(false);
     setCreating(startCreating());
     waitPages(null);
     fill(from, entry);
+  }
+
+  /** From a sheet filled in quickly to the pages, with its class, level, background and species answered there. */
+  function makeChoices(): void {
+    if (!quick) return;
+    const at: Creating = { draft: quick, page: "race" };
+    keepBegun(person.id, at);
+    setCreating(at);
+    setQuick(null);
+    setCharacter(null);
+    setTaken(null);
+    setMaking(true);
   }
 
   /** What they are, only said: the weapons they had the mastery of stay theirs, and so does what they chose of the same species and of their feats. */
@@ -1163,7 +1179,10 @@ export function SheetForm({
                   waitPages(null);
                   setMaking(true);
                 }}
-                onTaken={fillAnew}
+                onTaken={(from, entry, draft) => {
+                  fillAnew(from, entry);
+                  setQuick(draft);
+                }}
                 onWaiting={waitClass}
               />
               {existing && (
@@ -1236,6 +1255,11 @@ export function SheetForm({
                 </span>
               ))}
             </Notice>
+            {quick && character && (
+              <Button small onClick={makeChoices} data-sheet-to-pages>
+                Make these choices on the pages
+              </Button>
+            )}
           </div>
         )}
         <details className="sheet-tools sheet-by-hand" open={handOpen} onToggle={(e) => setHandOpen(e.currentTarget.open)} data-sheet-by-hand>

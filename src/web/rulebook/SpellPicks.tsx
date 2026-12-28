@@ -120,7 +120,7 @@ export function SpellPicks({
           <span className="field-hint" data-maker-cantrips>
             {choices.cantrips.length} of {spells.cantrips} chosen.
           </span>
-          <div className="sheet-picks">
+          <div className={about ? "sheet-picks spells-told" : "sheet-picks"}>
             {cantrips.map((s) => row(s, choices.cantrips.includes(s.name), choices.cantrips.length >= spells.cantrips, (on) => set({ cantrips: toggle(choices.cantrips, s.name, on) })))}
           </div>
         </div>
@@ -150,7 +150,7 @@ export function SpellPicks({
                   Level {lvl}
                   <span className="fine"> {picked > 0 ? `${picked} in the book` : `${here.length} to choose from`}</span>
                 </summary>
-                <div className="sheet-picks">
+                <div className={about ? "sheet-picks spells-told" : "sheet-picks"}>
                   {here.map((s) =>
                     row(
                       s,
@@ -191,7 +191,7 @@ export function SpellPicks({
                 Level {lvl}
                 <span className="fine"> {picked > 0 ? `${picked} chosen` : `${here.length} to choose from`}</span>
               </summary>
-              <div className="sheet-picks">
+              <div className={about ? "sheet-picks spells-told" : "sheet-picks"}>
                 {here.map((s) => row(s, choices.spells.includes(s.name), choices.spells.length >= spells.prepared, (on) => set({ spells: toggle(choices.spells, s.name, on) })))}
               </div>
             </details>

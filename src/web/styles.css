@@ -4034,8 +4034,19 @@ dialog.modal:has(.create) .modal-box {
   min-width: 0;
   overflow-x: auto;
 }
-.create .sheet-picks > .spell-pick {
-  padding-top: 16px;
+/* Told in full, spells stand one under another: a column of a few words is no way to read them. */
+.create .spells-told {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.create .spells-told > .spell-pick {
+  padding-block: 16px;
+  border-bottom: var(--rule) solid var(--hair);
+}
+.create .spells-told .spell-about {
+  margin: 6px 0 0;
+  padding-inline-start: 24px;
 }
 .create .sheet-picks > .option-words {
   margin: 0;
