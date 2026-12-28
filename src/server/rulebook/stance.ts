@@ -5,7 +5,8 @@
 
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
-import { guardLean, lastingDice, lastingGuard, lastingLean, lastingOf, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
+import { guardLean, lastingDice, lastingGuard, lastingHelp, lastingLean, lastingOf, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
+import { helpLean } from "../../shared/rulebook-help.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { guardWhy, leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
 import { limitMissing, limitWhy, turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
@@ -124,6 +125,11 @@ export function leanNow(world: WorldDb, storyId: number, by: number, target: num
   if (guard && kind) given.worse.push(guardLean(guard.source, targetName, aKind(kind)));
   const beside = besideLean(world, storyId, by, target, targetName, stance);
   const fight = fightOf(linesNow(world, storyId));
+  // rules-glossary/rules-definitions/help-action: "giving Advantage to the next attack roll by one of your allies
+  // against that enemy." Whoever helped is named, so the roll says whose doing it is.
+  const fighter = (id: number) => fight?.fighters.find((f) => f.personId === id);
+  const help = lastingHelp(lasting, by, target, (id) => fighter(id)?.side);
+  if (help) given.better.push(helpLean(fighter(help.by)?.name ?? "Somebody", targetName));
   const place = (id: number): number => fight?.fighters.findIndex((f) => f.personId === id) ?? -1;
   const uses = usesNow(world, storyId, by);
   const aims = uses ? ownAims(uses.cls, uses.state.on, { opening: fight?.round === 1 && !fight.again && place(target) > place(fight.turn) }) : [];

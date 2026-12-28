@@ -9720,6 +9720,94 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R142. The Help action distracts one enemy, for one attack roll by an ally
+
+Help was something told to the narrator, who answered with a friend
+whose next attack came easier: against anybody, and for as long as
+that friend did not attack, however many rounds went by. The owner:
+"we start with the rules as rigid as possible then make them lose not
+the other way around". Picks 966 to 971. Full worlds only; no new kind
+of line, and nothing new is kept beside the story.
+
+**The book.**
+
+- The Help action: "You momentarily distract an enemy within 5 feet of
+  you, giving Advantage to the next attack roll by one of your allies
+  against that enemy. This benefit expires at the start of your next
+  turn."
+- Its other half, helping with an ability check: "The GM has final say
+  on whether your assistance is possible."
+
+**Taking it costs the action and leaves "distracted" on the enemy**
+(pick 966; `src/shared/rulebook-help.ts`, `helpOut` in
+`src/server/rulebook/help.ts`). It is asked for where a grab is,
+`POST .../book/grab` with `does: "help"`, and is one line with no die
+in it: "Sam Calloway takes the Help action and distracts Walter Brask.
+The next attack roll against Walter Brask by an ally of Sam Calloway's
+has Advantage, until Sam Calloway's next turn begins." It is for an
+enemy, somebody on another side of the fight: at one of their own the
+app refuses it, "Sarah is on Sam Calloway's side. The Help action
+distracts an enemy, for the next attack roll an ally makes against
+that enemy." Whoever is down, can take no action, or has spent their
+action is refused as for anything else that takes one.
+
+**Within 5 feet** (pick 967). On a map (R131) the squares say so, and
+from farther off it is refused as a grab is. Off a map, taking it is
+the player's word that they have walked up, as a blow by hand is, and
+the two stand within reach of each other from then on; whoever has a
+Speed of 0 is held to an enemy within their reach already.
+
+**The next attack roll against that enemy by an ally has Advantage,
+and uses it up** (pick 968; `lastingHelp` and the replay in
+`src/shared/rulebook-lasting.ts`, `leanNow` in
+`src/server/rulebook/stance.ts`). An ally is somebody else on the
+helper's side of the fight: not the helper, and nobody on another
+side. The roll says whose doing it is: "Help: Sam Calloway distracts
+Walter Brask. Advantage." A weapon's attack roll and a spell's count
+alike, hit or miss. A spell that asks for a saving throw is no attack
+roll and leaves it waiting. Two who distract the same enemy are both
+used up by the one roll, since Advantage is had once.
+
+**It expires as the helper's next turn starts** (pick 969), used or
+not. A turn that is passed over because the helper can take none is
+their turn all the same.
+
+**The fight's screen has it beside Grapple and Shove** (pick 970;
+`src/web/rulebook/FightScreen.tsx`): "Help", then "Press the enemy to
+distract." Only an enemy's card takes the press; on a map it walks up
+first, as a grab does. The enemy's card says "distracted" while it
+waits.
+
+**Told to the narrator, it is the same action** (pick 971;
+`src/server/rulebook/tellwords.ts`). The narrator is asked to put
+helping a friend in a fight under what the app does, with the enemy
+that friend is up against, and no longer to hand out an easier attack
+for it. The narrator may still say whose next attack is easier or
+harder by where they are or what has just happened (R52): that is the
+book's own call for the one who runs the game. The words it is given
+are part of its cached beginning and name no condition.
+
+**For other threads.** A new thing that lasts, `distracted`: on the
+enemy, `by` the helper, `until: "start"`, and used up by an attack
+roll of an ally of the helper's. `allied(sideOf, a, b)` and
+`lastingHelp(on, by, target, sideOf)` read it. `GrabRequest.does` may
+be `"help"`. A line of the fight may say whose turn was `skipped`,
+which the replay of what lasts now reads. A use line's `gives` is read
+by `stanceOf` for who stands beside whom. Nothing else of `gives` or
+`lifts` changed.
+
+**Not done.** The other half of the action, helping with an ability
+check: the book leaves it to whoever runs the game, and Advantage on a
+check is ticked on its form as before. A companion that is told to
+help (R79) still gives a named friend's next attack Advantage the old
+way. A familiar or another companion cannot take it from this screen,
+since it does only what it is told. The app's own fighters never take it. Whether the
+enemy can be distracted at all (one who cannot see or hear the helper)
+is not asked.
+
+Tests: `tests/unit/rulebook-help.test.ts` (22),
+`tests/e2e/13-rulebook-help.spec.ts`.
+
 ## R141. Magic Weapon makes one weapon a magic weapon, with its bonus on both rolls
 
 The spell was cast and nothing came of it: the spell slot was spent

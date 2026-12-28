@@ -1996,7 +1996,11 @@ for it. Magic Weapon makes one nonmagical weapon a magic weapon for an
 hour: the app adds 1 to that weapon's attack rolls and damage rolls, 2
 with a level 3 to 5 spell slot and 3 with a higher one, asks which
 weapon when its wielder has several, and ends the first when its
-caster casts it again. A card that a spell or a feature
+caster casts it again. The Help action is a choice of the fight's
+screen: for the action it distracts one enemy within 5 feet, the next
+attack roll against that enemy by somebody else on the helper's side
+has Advantage, and it is over as the helper's next turn begins, used
+or not. A card that a spell or a feature
 ended comes back when that is taken back, with Undo or with "Take it
 back", so the spell slot or the pool never comes back alone; "Put it
 back" ends the card again. Protection from Poison, Protection

@@ -52,6 +52,7 @@ export function givenShort(g: Given): string {
     more: "next blow harder",
     hindered: "next attack worse",
     helped: "next attack better",
+    distracted: "distracted",
     "no-reaction": "no Reaction",
     "no-action": "no action, no Bonus Action",
     marked: "open to the next attack",

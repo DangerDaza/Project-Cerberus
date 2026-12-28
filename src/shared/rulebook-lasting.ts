@@ -167,6 +167,12 @@ export const GIVEN_IDS = [
    * (src/shared/rulebook-spell-weapons.ts, src/server/rulebook/attack.ts).
    */
   "honed",
+  /**
+   * The next attack roll against them by an ally of whoever did it has Advantage (the Help action: "You momentarily
+   * distract an enemy within 5 feet of you, giving Advantage to the next attack roll by one of your allies against
+   * that enemy."). An ally is somebody else on that one's side of the fight; the roll uses it up.
+   */
+  "distracted",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -360,6 +366,8 @@ export interface LastingLine extends Blow {
     side?: string;
     fighters?: readonly { personId: number; of?: number; side?: string }[];
     fighter?: { personId: number; of?: number; side?: string };
+    /** Whose turn came and was passed over, because they can take none. */
+    skipped?: readonly { personId: number }[];
   };
   attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean; mastery?: { name: string; save?: unknown } };
   cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; fizzled?: unknown; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
@@ -541,6 +549,10 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     const leaving = on.filter((g) => g.after !== undefined);
     // Who stood in which area before the line took anybody out of one: whoever joins them takes their round.
     const was = on;
+    // "This benefit expires at the start of your next turn" (the Help action): a turn that is passed over, because
+    // whoever helped can take none, is their turn all the same.
+    const passed = (f?.skipped ?? []).map((s) => s.personId);
+    if (passed.length > 0) on = on.filter((g) => !(g.what === "distracted" && passed.includes(g.by)));
     // Whoever's turn begins, and the companions who act in it.
     const turn = takers(f);
     if (f && turn.length > 0) {
@@ -569,6 +581,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         if (g.what === "more") return !(g.personId === by && l.attack?.how === "melee" && l.attack.hit);
         if (g.what === "feinted") return !(g.by === by && struck.includes(g.personId));
         if (g.what === "open" || g.what === "sundered") return !(g.by !== by && struck.includes(g.personId));
+        // "the next attack roll by one of your allies against that enemy": an ally's attack roll uses it up, hit or miss.
+        if (g.what === "distracted") return !(struck.includes(g.personId) && allied((id) => sides.get(id), by, g.by));
         if (g.what === "marked") return !struck.includes(g.personId);
         return true;
       });
@@ -648,6 +662,17 @@ export function savesDue(on: readonly Given[], personId: number): SaveDue[] {
   }
   return due;
 }
+
+/** Two fighters are allies: two people on one side of the fight that is on. Nobody is their own ally. */
+export const allied = (sideOf: (id: number) => string | undefined, a: number, b: number): boolean => a !== b && sideOf(a) !== undefined && sideOf(a) === sideOf(b);
+
+/**
+ * The Help action that waits for this attack roll, or nothing: somebody distracted the target, and the attacker is an
+ * ally of theirs. "giving Advantage to the next attack roll by one of your allies against that enemy"
+ * (rules-glossary/rules-definitions/help-action).
+ */
+export const lastingHelp = (on: readonly Given[], by: number, target: number, sideOf: (id: number) => string | undefined): Given | undefined =>
+  on.find((g) => g.what === "distracted" && g.personId === target && allied(sideOf, by, g.by));
 
 /** What of it an attack roll gains or loses, each with why. */
 export function lastingLean(on: readonly Given[], by: number, target: number, targetName: string): { better: string[]; worse: string[] } {
@@ -840,6 +865,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   resists: (g) => `${g.who} has Resistance to ${listed(g.kinds ?? []) || "one type of"} damage`,
   braced: (g) => `${g.who} has Advantage on saving throws to avoid or end the ${conditionName(g.against ?? "")} condition`,
   seared: (g) => `${g.source}'s fire is on ${g.who}`,
+  distracted: (g) => `${g.who} is distracted: the next attack roll against them by an ally of whoever did it has Advantage`,
   honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,
   guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,

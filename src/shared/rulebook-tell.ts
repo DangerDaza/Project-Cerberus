@@ -7,6 +7,7 @@ import { besideOf, boardReader, type BoardLine, type OnMap } from "./rulebook-bo
 import type { Square } from "./rulebook-map.ts";
 import type { AttackRoll, Cover } from "./rulebook-attack.ts";
 import type { GiftDone } from "./rulebook-born.ts";
+import { HELP_ID } from "./rulebook-help.ts";
 import { BLINKS, lastingOf, pinned, type LastingLine } from "./rulebook-lasting.ts";
 import type { Order } from "./rulebook-subclass.ts";
 
@@ -131,6 +132,8 @@ export interface StanceLine {
   tell?: FightTell;
   gift?: Pick<GiftDone, "personId" | "targetId" | "id">;
   use?: { personId: number; action: string; what?: string; order?: CompanionOrder; saves?: readonly { targetId?: number; success: boolean }[] };
+  /** What the line left on somebody: read here only for who did it from beside whom. */
+  gives?: readonly { what: string; personId: number; by: number }[];
   away?: readonly Apart[];
   board?: OnMap;
 }
@@ -275,6 +278,8 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
     // Nobody is grabbed or shoved from farther than an arm's length, whatever came of it. A push parts them again below.
     const grabbed = roll.use && (GRAB_ACTIONS as readonly string[]).includes(roll.use.action) ? roll.use.saves?.[0] : undefined;
     if (grabbed?.targetId !== undefined && !(roll.use!.action === "push" && !grabbed.success)) link(roll.use!.personId, grabbed.targetId);
+    // rules-glossary/rules-definitions/help-action: "You momentarily distract an enemy within 5 feet of you".
+    if (roll.use?.action === HELP_ID) for (const g of roll.gives ?? []) if (g.what === "distracted") link(g.by, g.personId);
     if (roll.use?.action === "patient-defense") s.guard.add(roll.use.personId);
     if (roll.use && (roll.use.what === "Disengage" || roll.use.action === "patient-defense" || roll.use.action === "step-of-the-wind")) s.slips.add(roll.use.personId);
     if (roll.tell?.slips) s.slips.add(roll.tell.slips.personId);
