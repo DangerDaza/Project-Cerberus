@@ -194,7 +194,7 @@ export function CastForm({
   // Why no new spell is cast now, as the server would say it: a Rage, armour they lack training with, a Beast's form.
   // What a spell cast before still does is rolled all the same.
   const barred = again && !plain ? "" : (caster.barred ?? spell?.barred ?? "");
-  const ready = !!spell && !barred && !spent && !noneLeft && (!effect || aimed.length > 0) && !tooMany && (!needsChoice || chosen !== "") && (!onOther || (moving ? aimed.length === 1 : aimed.length > 0)) && !meta?.problem;
+  const ready = !!spell && !barred && !spent && !noneLeft && (!effect || aimed.length > 0) && !tooMany && (!needsChoice || chosen !== "" || !!spell.choice?.none) && (!onOther || (moving ? aimed.length === 1 : aimed.length > 0)) && (!spell.named || !!spell.held || plain || aimed.length > 0) && !meta?.problem;
   // An Evoker's Overchannel, from Wizard level 14: for a spell that deals damage, cast with a spell slot of level 1 to 5.
   const mayOver = caster.overchannel !== undefined && bySlot && slotLevel >= 1 && slotLevel <= 5 && dice.damage.length > 0;
   const overNow = mayOver && over;
@@ -232,6 +232,8 @@ export function CastForm({
         setAgain(false);
         setOver(false);
         setGifted(false);
+        // A choice that may be left unsaid was for that casting: the next one says its own.
+        if (spell.choice?.none) setChoice("");
         // The points are spent: the next casting asks for its own.
         setMetaAsk(NO_META);
       }
@@ -319,7 +321,7 @@ export function CastForm({
             {needsChoice && (
               <Field label={`The ${spell.choice!.what} it is for`}>
                 <select value={chosen} onChange={(e) => setChoice(e.target.value)} data-cast-choice>
-                  <option value="">Choose one</option>
+                  <option value="">{spell.choice!.none ?? "Choose one"}</option>
                   {spell.choice!.options.map((o) => (
                     <option key={o} value={o}>
                       {o}
@@ -503,7 +505,9 @@ export function CastForm({
               ? "Anything else the spell does is in its own words, which the narrator is given."
               : later && !plain
                 ? `Its saving throw comes ${spell.effect?.when === "end" ? "when the spell ends" : "later, in the moment the spell names"}: tick "It is already cast" then. What the spell does is in its own words, which the narrator is given.`
-                : "What the spell does is in its own words, which the narrator is given. Deal any damage from Hit Points."}{" "}
+                : spell.ends && !plain && !again
+                  ? <span data-cast-ends>{spell.ends}</span>
+                  : "What the spell does is in its own words, which the narrator is given. Deal any damage from Hit Points."}{" "}
           </span>
           {spell.keeps && !plain && (
             <span className="fine" data-cast-keeps>
@@ -584,11 +588,12 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
     ...(roll.book?.type === "damage" ? roll.book.because : []),
     // What the casting left on people, which the fight's turns end, and what a saving throw made again took off.
     ...new Set((roll.gives ?? []).map(givenWords)),
-    ...(roll.lifts ?? []).map((x) => `${c.spell} has ended on ${c.results.find((r) => r.targetId === x.personId)?.target ?? "them"}.`),
+    // What the spell itself held, and not a condition it ended or a duplicate it destroyed: those have their own words.
+    ...(roll.lifts ?? []).filter((x) => x.source === c.spell).map((x) => `${c.spell} has ended on ${c.results.find((r) => r.targetId === x.personId)?.target ?? "them"}.`),
   ];
   // Every target the dice settled something for, or the spell left something on, has a line of their own.
   const leftOn = (personId: number): string => [...new Set((roll.gives ?? []).filter((g) => g.personId === personId).map(givenShort))].join(", ");
-  const freed = (personId: number): string => ((roll.lifts ?? []).some((x) => x.personId === personId) ? `free of ${c.spell}` : "");
+  const freed = (personId: number): string => ((roll.lifts ?? []).some((x) => x.personId === personId && x.source === c.spell) ? `free of ${c.spell}` : "");
   const settled = c.results.map((r) => ({ r, words: [castResultWords(r), leftOn(r.targetId) && `now ${leftOn(r.targetId)}`, freed(r.targetId)].filter((t) => t !== "").join(", ") }));
   const listed = settled.some((x) => x.words !== "");
   // A spell that is its caster's own (Shield, Blur) names nobody, and still leaves something on them.

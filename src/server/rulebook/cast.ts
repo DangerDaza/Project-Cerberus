@@ -61,7 +61,7 @@ import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { heldNow, holdCheck, spellEvents } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
 import { spellNamed, spellText } from "./library.ts";
-import { countedConditions, getSetting, sheetOf } from "./light.ts";
+import { allConditions, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type ClassState, type UseEvent, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES } from "../../shared/rulebook-picks.ts";
@@ -102,6 +102,8 @@ import {
   type MetaView,
 } from "../../shared/rulebook-metamagic.ts";
 import { spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
+import { ENDS_ANY, conditionWord, endedSays, endsKeeps, endsWhich, spellEnds, type Ended } from "../../shared/rulebook-restore.ts";
+import { endCondition } from "../rules/conditions.ts";
 import { pressedBy } from "./attack.ts";
 import { familiarComes, familiarForms, familiarTime, formAsked, isFamiliarSpell } from "../../shared/rulebook-familiar.ts";
 import { familiarArrives, makeFamiliar } from "./familiar.ts";
@@ -176,6 +178,15 @@ function heldView(entry: SpellEntry): Pick<SpellView, "keeps" | "most" | "more" 
 function wordView(entry: SpellEntry): Pick<SpellView, "choice"> {
   const asks = spellLeaves(entry.name)?.choice;
   return asks ? { choice: { what: asks.what, options: [...asks.options] } } : {};
+}
+
+/**
+ * A spell that ends a condition on whoever it is cast on (src/shared/rulebook-restore.ts): it is for one creature, who
+ * has to be named, and which condition it ends is said only when they have more than one of them.
+ */
+function endsView(entry: SpellEntry): Pick<SpellView, "ends" | "most" | "named" | "choice"> {
+  const rule = spellEnds(entry.name);
+  return rule ? { ends: endsKeeps(entry.name), most: 1, named: true, choice: { what: "condition", options: rule.ends.map(conditionWord), none: ENDS_ANY } } : {};
 }
 
 /** Find Familiar asks its form with the casting, as Guidance asks its skill: the forms this caster may choose (src/shared/rulebook-familiar.ts). */
@@ -335,6 +346,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...heldView(entry),
         ...formsView(entry, cls),
         ...wordView(entry),
+        ...endsView(entry),
         ...wayView(cls?.own ? wayNow(world, storyId, person, entry) : null),
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
@@ -361,6 +373,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...heldView(entry),
         ...formsView(entry, cls),
         ...wordView(entry),
+        ...endsView(entry),
         ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : {}),
         bookOnly: true,
       });
@@ -792,6 +805,19 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     const asked = typeof r.choice === "string" ? r.choice.trim().toLowerCase() : "";
     choice = kept.choice.options.find((o) => o.toLowerCase() === asked) ?? "";
     if (!choice) throw new UserError(`Say which ${kept.choice.what} ${entry.name} gives: ${kept.choice.options.join(", ")}.`);
+  }
+  // A spell that ends a condition on whoever it is cast on (src/shared/rulebook-restore.ts; docs/rulebook.md R121).
+  // "You touch a creature and end one condition on it": one creature, and which condition is settled before anything
+  // is spent. Cast with nothing rolled, the app ends nothing.
+  const restores = r.plain === true || how === "again" ? undefined : spellEnds(entry.name);
+  let ending: Ended | undefined;
+  if (restores) {
+    if (targets.length !== 1) throw new UserError(targets.length === 0 ? `Say who ${entry.name} is cast on.` : `${entry.name} is for one creature.`);
+    const touched = targets[0]!;
+    const has = allConditions(world, storyId, touched.id).map((c) => bookCondition(c.name)?.key ?? "");
+    const which = endsWhich(entry.name, touched.name, has, typeof r.choice === "string" ? r.choice : "");
+    if ("problem" in which) throw new UserError(which.problem, 409);
+    ending = which.ended;
   }
   // Careful Spell: "choose a number of those creatures up to your Charisma modifier (minimum of one creature)."
   const charisma = abilityModifier(sheet.scores.cha);
@@ -1488,6 +1514,14 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     lifts.push(...after.lifts);
   }
   ownWhy.push(...unheld);
+  // What a spell that ends a condition takes off whoever it was cast on: every line of the fight that left it on
+  // them. What rides on a poisoning goes with it by itself (src/shared/rulebook-lasting.ts). The spell that gave it is
+  // not ended: its caster holds it still, on nobody.
+  const restored = ending ? results.find((res) => res.targetId === targets[0]?.id) : undefined;
+  if (ending && restored) {
+    restored.ended = ending;
+    if (ending.what) lifts.push({ personId: restored.targetId, what: ending.what });
+  }
   const steered = steering ? steersWords(entry.name, targets.map((t) => t.name), staying.map((g) => g.who), stoodIn.filter((g) => !staying.includes(g)).map((g) => g.who)) : "";
   if (stays) {
     const there = targets.map((t) => t.name);
@@ -1548,6 +1582,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       : { personId: caster.id, who: caster.name, action: "metamagic", name: "Metamagic", spent: [{ id: "sorcery-points", by: metaSpent }], what: metaDone.map((d) => d.name).join(", "), notes: [] };
   }
 
+  // A card that says the same goes with it, as the line is written: a sealed one cannot be found through this door.
+  if (ending?.what && restored) {
+    const cards = allConditions(world, storyId, restored.targetId).filter((c) => c.id !== undefined && bookCondition(c.name)?.key === ending.what);
+    for (const c of cards) if (endCondition(world.rules.open, c.id!, { reason: `${entry.name}.`, quote: "", until: scene.storyTime ?? "", origin: "player" })) ownWhy.push(`The ${c.name.trim()} card is taken off ${restored.target}.`);
+  }
   // The familiar is made, or given its new form, before the line that tells of it; it comes into the scene after.
   const came = form ? makeFamiliar(world, storyId, caster, form) : undefined;
   // spells/spell-descriptions/ensnaring-strike: "On a successful save, the vines shrivel away, and the spell ends."
@@ -1582,6 +1621,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     if (gift?.targetId === res.targetId) parts.push(gift.says);
     if (res.more?.startsWith(`${REPELLING}:`)) parts.push(res.more);
     if (res.held) parts.push(heldLine(res.held));
+    if (res.ended) parts.push(endedSays(entry.name, res.target, res.ended));
   }
   if (ownEvent && ownStood) {
     if (ownEvent.type === "damage") parts.push(`The spell is more than ${caster.name} can channel unharmed.`);

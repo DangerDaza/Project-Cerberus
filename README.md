@@ -1929,7 +1929,11 @@ concentrating on ends. Getting out takes 40 feet of movement. Spike
 Growth asks no saving throw: whoever travels in it takes 2d4 Piercing
 damage for every 5 feet, four times on the way out and three on the way
 in after somebody, each 5 feet damage of its own, and the app's own
-fighters stay off a way that could bring them down. A Reaction that answers a hit is offered the
+fighters stay off a way that could bring them down. Lesser Restoration
+ends one condition on whoever it is cast on, Blinded, Deafened,
+Paralyzed or Poisoned: what a line of the fight left on them goes, a
+card of that name is taken off them, and with more than one of the
+four on them the app asks which. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

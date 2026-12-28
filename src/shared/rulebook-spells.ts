@@ -12,6 +12,7 @@
 // tests, section by section.
 
 import type { MetaDone, MetaView } from "./rulebook-metamagic.ts";
+import type { Ended } from "./rulebook-restore.ts";
 import type { Shots } from "./rulebook-shots.ts";
 import type { Cost } from "./rulebook-turn.ts";
 import type { Ability, RuleStatBlock, SpellEntry } from "./rulebook.ts";
@@ -744,6 +745,8 @@ export interface CastResult {
   more?: string;
   /** How many darts struck them with no roll, by the book's word for one; `stopped` when something of theirs let none through. */
   sure?: { one: string; count: number; stopped?: string };
+  /** The condition the spell ended on them, or that it ended none (src/shared/rulebook-restore.ts; docs/rulebook.md R121). */
+  ended?: Ended;
 }
 
 /** One casting, kept with the dice line it made. */
@@ -1098,6 +1101,8 @@ export interface SpellView {
   own?: { ability: Ability; dc: number; bonus: number; modifier: number };
   /** What the app keeps of it on people while a fight is on, in words. Left out for a spell it keeps nothing of. */
   keeps?: string;
+  /** What the app ends with it on whoever it is cast on, in words: a condition (src/shared/rulebook-restore.ts). */
+  ends?: string;
   /** It is cast at "a creature you can see": the app refuses it at somebody its caster cannot see (src/shared/rulebook-sight.ts). */
   sees?: true;
   /** The most creatures one casting is for at the spell's own level, where its words give a number. */
@@ -1108,8 +1113,12 @@ export interface SpellView {
   named?: boolean;
   /** It throws several darts, rays or beams, to share out among those it is cast at (src/shared/rulebook-shots.ts). */
   shots?: Shots;
-  /** What its words have the caster choose with the casting, and what there is to choose from. */
-  choice?: { what: string; options: string[] };
+  /**
+   * What its words have the caster choose with the casting, and what there is to choose from. `none`: it can be cast
+   * with nothing chosen, and these are the form's words for that; the app asks only when the choice is open (which
+   * of several conditions a Lesser Restoration ends).
+   */
+  choice?: { what: string; options: string[]; none?: string };
   /** The app keeps it for as long as it is held, in a fight or out of one (src/shared/rulebook-held.ts). */
   held?: true;
   /** Held, and put on a new creature when the one it is on drops to 0 Hit Points: a Hex, a Hunter's Mark. */

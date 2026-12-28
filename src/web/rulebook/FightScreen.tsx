@@ -232,6 +232,7 @@ export function FightScreen({
     setSecondId(0);
     setSlot(0);
     setMetaOn([]);
+    setChosen("");
   }, [turnKey]);
 
   // What is left of each turn.
@@ -524,6 +525,8 @@ export function FightScreen({
       if (ok) {
         setMove(null);
         setMetaOn([]);
+        // What was chosen was for that casting: the next one says its own.
+        setChosen("");
       }
       setPicked([]);
       setByPoints(false);
@@ -1010,7 +1013,7 @@ export function FightScreen({
               )}
               {needsChoice && (
                 <select aria-label={`The ${spell.choice!.what} it is for`} value={choiceNow} onChange={(e) => setChosen(e.target.value)} data-cast-choice>
-                  <option value="">Choose the {spell.choice!.what}</option>
+                  <option value="">{spell.choice!.none ?? `Choose the ${spell.choice!.what}`}</option>
                   {spell.choice!.options.map((o) => (
                     <option key={o} value={o}>
                       {o}
@@ -1019,7 +1022,7 @@ export function FightScreen({
                 </select>
               )}
               {!atOnce && (
-                <Button look="primary" disabled={held || ((!!rolls || !!spell.named) && picked.length === 0) || (moving ? picked.length !== 1 : most > 0 && picked.length > most) || (needsChoice && !choiceNow) || !!meta?.problem} onClick={() => castAt(picked)}>
+                <Button look="primary" disabled={held || ((!!rolls || !!spell.named) && picked.length === 0) || (moving ? picked.length !== 1 : most > 0 && picked.length > most) || (needsChoice && !choiceNow && !spell.choice!.none) || !!meta?.problem} onClick={() => castAt(picked)}>
                   {moving || steering ? "Move" : "Cast"} {spell.name}
                 </Button>
               )}
@@ -1040,6 +1043,11 @@ export function FightScreen({
           {spell?.keeps && (
             <p className="fine fight-keeps" data-cast-keeps>
               {spell.keeps}
+            </p>
+          )}
+          {spell?.ends && (
+            <p className="fine fight-keeps" data-cast-ends>
+              {spell.ends}
             </p>
           )}
           {spell?.sees && (
