@@ -40,6 +40,7 @@ import {
 import { backgroundEntry } from "../../shared/rulebook-background.ts";
 import { makerPlan } from "../../shared/rulebook-maker.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
+import { toolOf } from "../../shared/rulebook-play.ts";
 import { gatherLine, gatherable, type Gather, type Pack, type ShotLine } from "../../shared/rulebook-wield.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
@@ -80,7 +81,10 @@ export function startingGoods(world: WorldDb, personId: number, book: Rulebook =
   return sumGoods(
     plan.equipment.map((choice, i) => {
       const option = choice.options.find((o) => o.key === taken[i]);
-      return option ? { ...readGoods(option.items.join("\n")), copper: option.gold * 100 } : { things: [], copper: 0 };
+      // "Gaming Set (same as above)" is the very one they chose: whatever asks for a tool they have with them looks for it by name.
+      const tool = toolOf(c.choices?.tools[plan.tools.findIndex((t) => t.from === choice.from)]?.[0] ?? "")?.name;
+      const items = option?.items.map((item) => (tool && /\(same as above\)$|chosen for the tool proficiency above$/.test(item) ? tool : item)) ?? [];
+      return option ? { ...readGoods(items.join("\n")), copper: option.gold * 100 } : { things: [], copper: 0 };
     }),
   );
 }

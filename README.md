@@ -2072,6 +2072,12 @@ level or has a sheet, and in a world played the Full way the app plays what
 they do: what is counted and spent, dice on a hit or a check, saving throws,
 Reactions. A file is numbers and words and nothing in it is ever run.
 
+A world can have backgrounds of its own beside the four the rule book prints,
+brought in and saved as files in the same way. They are offered wherever a
+character is made, with the feat each one gives: one of the rule book's, or one
+the file writes out, which the app plays as it plays a subclass. The app ships
+none.
+
 A world can have species of its own beside the rule book's nine. On the
 world's Rule book page, "Species of this world" gives each a name, your own
 words, and one of the book's species to play as for the rules, or none. They
