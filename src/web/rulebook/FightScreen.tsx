@@ -1134,7 +1134,7 @@ export function FightScreen({
     }
     if (move === "cast" && canMove) {
       return (
-        <div className="fight-choices" role="group" aria-label="Which spell">
+        <div key="cast" className="fight-choices" role="group" aria-label="Which spell">
           <div className="fight-spells">
             {spells.map((s) => (
               <button
