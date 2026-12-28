@@ -8755,12 +8755,190 @@ or out of the beam. A Moonbeam cast outside a fight, or before one
 begins, leaves nobody in the beam when the fight starts. A caster the
 app plays never moves its beam, and a fighter the app plays with an
 enemy within reach stays in it. Spirit Guardians, which moves with its
-caster and asks no saving throw at the casting, is next; then Spike
-Growth and Stinking Cloud.
+caster and asks no saving throw at the casting, is R113.
 
 Tests: `tests/unit/rulebook-moonbeam.test.ts` (40),
 `tests/unit/rulebook-spell-leaves.test.ts` (Moonbeam's sentences),
 `tests/e2e/13-rulebook-moonbeam.spec.ts` (3).
+
+## R113. Spirit Guardians: the spirits around their caster, half a Speed in them, and the saving throw for whoever comes in
+
+Spirit Guardians rolled its Wisdom saving throw and its 3d8 once, at the
+casting, as a burst would, and kept nothing. The halved Speed, the
+saving throw as a turn ends in the spirits and the one for whoever comes
+into them were left to be worked out by hand. The owner: "we start with
+the rules as rigid as possible then make them lose not the other way
+around". Picks 744 to 758. Full worlds only; no new table and no new
+kind of line.
+
+**The book.**
+
+- Spirit Guardians (Action, Self, Concentration, up to 10 minutes):
+  "Protective spirits flit around you in a 15-foot Emanation for the
+  duration."
+- "When you cast this spell, you can designate creatures to be
+  unaffected by it. Any other creature's Speed is halved in the
+  Emanation, and whenever the Emanation enters a creature's space and
+  whenever a creature enters the Emanation or ends its turn there, the
+  creature must make a Wisdom saving throw. On a failed save, the
+  creature takes 3d8 Radiant damage (if you are good or neutral) or 3d8
+  Necrotic damage (if you are evil). On a successful save, the creature
+  takes half as much damage. A creature makes this save only once per
+  turn."
+- "The damage increases by 1d8 for each spell slot level above 3."
+- An Emanation: "An Emanation moves with the creature or object that is
+  its origin unless it is an instantaneous or a stationary effect."
+- "An Emanation's origin (creature or object) isn't included in the area
+  of effect unless its creator decides otherwise."
+- Round down: "Whenever you divide or multiply a number in the game,
+  round down if you end up with a fraction, even if the fraction is
+  one-half or greater."
+
+**The casting** (`src/shared/rulebook-spell-leaves.ts`,
+`src/server/rulebook/cast.ts`). It is Web's way of keeping an area
+(R107: nobody rolls at the casting), with Moonbeam's damage for its
+saving throw (R112), around its caster.
+
+- **In a fight nobody makes the saving throw as it is cast** (pick 744).
+  The spell names three moments: the Emanation entering a creature's
+  space, a creature entering the Emanation, and a creature ending its
+  turn there. The casting is none of them, and its text has no sentence
+  like Moonbeam's "When the Cylinder appears, each creature in it makes
+  a Constitution saving throw." This is a reading of the book, checked
+  against how the spell's older wording was ruled, and the owner has not
+  confirmed it.
+- **Whoever it is cast around stands in the spirits** (pick 745). With
+  no map the casting says who is in the Emanation: whoever the caster
+  names. "you can designate creatures to be unaffected by it" is
+  everybody who is not named. The line says "Walter Brask stands in the
+  spirits: a Wisdom saving throw as each of their turns ends there." and
+  "Their Speed is halved there.", and each of their cards says "in the
+  spirits".
+- **The spirits are around their caster** (pick 746): `emanates`, a new
+  `what` of something that lasts on somebody, kept on the casting's line
+  like the rest. It holds what the spirits ask of whoever comes in
+  later. Their caster is not in them, keeps their Speed and makes no
+  saving throw; their card says "with the spirits around them".
+- **Half their Speed** (pick 747). Whoever stands in the spirits has
+  half their Speed for as long as they stand there, rounded down: 15 of
+  30, 12 of 25. A turn's feet are counted from it. On the way a mistake
+  in the halving was mended: half of a Speed of 25 came to 13. Slow and
+  the Speed a Monk's Stunning Strike halves round down now too.
+- **While Spirit Guardians is held.** When its caster holds another
+  spell or loses their hold on this one, the spirits are gone from
+  everybody, with what they did to Speed. The app keeps them for the
+  fight they were cast in.
+- The Cast screens say it before the casting: "In a fight nobody makes
+  the saving throw at the casting. Whoever it is cast around stands in
+  the spirits while Spirit Guardians is held, with their Speed halved,
+  and makes a Wisdom saving throw as each of their turns ends there, for
+  the spell's damage or half of it on a success. Whoever is not pressed
+  is spared. The spirits move with their caster: an enemy who comes at
+  the caster or at somebody in the spirits with a blow by hand, and an
+  enemy the caster walks up to, makes the saving throw at once and
+  stands in the spirits too, once in a turn at most. Getting out takes
+  15 feet of movement."
+- Rolled again by hand in a fight it is refused: "The app rolls Spirit
+  Guardians' saving throw itself, as the turn of whoever stands in the
+  spirits ends."
+- **Outside a fight** the saving throw and its damage are rolled at the
+  casting as before, and nothing is kept.
+
+**As a turn ends there** (pick 748; `areaEnds`, `areaHurt`, R112). The
+app rolls the saving throw and the damage in one line before the turn
+passes: "Spirit Guardians, as their turn ends in the spirits". A failed
+saving throw deals the 3d8, a successful one half of them, rounded down,
+with a d8 more for each level of the spell slot above 3. What they
+resist counts, the damage is its caster's doing, "Take it back" takes
+the line back whole, and a die thrown again with Heroic Inspiration
+makes the same line again.
+
+**Coming into the spirits** (`walkIn`, R109).
+
+- **An enemy who walks up to strike their caster goes in** (pick 749):
+  15 feet for a blow that reaches 5 feet, 10 for one that reaches 10, a
+  foot for a foot. That is the Emanation's 15 feet and the last step to
+  its caster, less the reach of the blow. The line says "Sarah goes into
+  the spirits after Walter Brask: 15 feet of movement." They stand in
+  the spirits from then on, with half their Speed, and make the saving
+  throw at once: "Spirit Guardians, as they come into the spirits".
+- **The damage stops nobody** (pick 750). In the webs a failed saving
+  throw stops the blow, because it holds them. Here the blow they went
+  in for is struck in the same asking, unless the damage put them down.
+- **"only once per turn"** (pick 751). Whoever made it on the way in
+  makes none as that turn ends, and makes it as their next turn ends
+  there.
+- **Somebody else who stands in the spirits** is come at the same way,
+  for 5 feet less (pick 752).
+- **Their caster's own side is spared** (pick 753). With nobody to ask
+  each time, the caster is taken to have designated their own side of
+  the fight: they walk up to the caster, and to whoever stands in the
+  spirits, for nothing.
+- A shot or a spell from outside takes nobody in. With too few feet left
+  nothing is rolled: "Walter Brask stands in the spirits, and going in
+  after them takes 15 feet of movement. Sam Calloway has 10 left this
+  turn. A shot, a spell or a weapon that strikes from farther off still
+  reaches."
+
+**The spirits come over somebody** (pick 754; `comesOver` in
+`src/server/rulebook/area.ts`). "whenever the Emanation enters a
+creature's space": their caster walks up to strike an enemy who stands
+outside them with a blow by hand. The line says "Sam Calloway closes
+with Callum Reyes, who is in the spirits now." That one stands in the
+spirits with half their Speed and makes the saving throw at once, before
+the blow. It was their caster's turn, so as their own turn ends in the
+spirits they make it again. Damage that puts them down leaves the blow
+unstruck and the action unspent. The lines are one thing done, and "Take
+it back" takes them together. An enemy who stood beside the caster
+already and was not named at the casting stays as the caster left them.
+
+**From inside** (pick 755; `reachInside`). The spirits are 15 feet about
+their caster, so their caster and whoever else stands in them are a few
+steps away: a blow by hand reaches them without getting out. Somebody
+outside is not: 'Sam Calloway stands in the spirits, and Callum Reyes is
+not within their reach. Get out first ("Leave the spirits", 15 feet of
+movement), or use a shot, a spell or a weapon that strikes from farther
+off', and the line goes on to say how. Whoever cannot move, or stands in
+the webs as well, walks up to nobody.
+
+**Getting out** (pick 756; `leaveArea`, R107). It costs 15 feet of
+movement, a foot for a foot, or what they walked in for. "Leave the
+spirits" stands beside Attack on the fight's screen. Half of a Speed of
+30 is just enough; half of 25 is not, and the button says "Dash out of
+the spirits". Outside them their Speed is whole again. Whoever they walk
+away from may strike as they go.
+
+**A fighter the app plays** (pick 757). Outside the spirits they leave
+their caster alone while somebody else can be reached without going in,
+and go in after the caster when nobody else is left. Inside, they strike
+the caster or whoever else they reach rather than getting out. A caster
+the app plays who has the spell casts it around whoever they go for, and
+brings the spirits over whoever they walk up to after that.
+
+**Radiant** (pick 758). The app keeps no alignment, so the spirits deal
+Radiant damage.
+
+**For other threads.** `emanates` is a new `what` among what lasts on
+somebody, and `around` a new optional field on a `within`; neither is a
+new kind of line. `check.dealer` says whose doing the damage of a saving
+throw made on the way in is, and `dealtBy` reads it. `tell.into` is also
+on the line of the spirits coming over somebody. `entersLabel` takes a
+second argument. On the way in, a failed saving throw stops the blow
+only where it leaves something on them or puts them down.
+
+**Not done.** Necrotic damage for an evil caster, and how the spirits
+look. Their caster walking away from whoever stands in the spirits: with
+no map they stay in them until they get out. Somebody pushed, dragged or
+carried into or out of them. An enemy who only walks close to the caster
+without striking. Enemies designated one by one. A saving throw made on
+the way in, or as the spirits come over somebody, is followed by the
+blow, so it is not offered a die thrown again. A fight that begins while
+the spell is already held has no spirits until it is cast again.
+Stinking Cloud, Sleet Storm and Spike Growth are next.
+
+Tests: `tests/unit/rulebook-spirit-guardians.test.ts` (47),
+`tests/unit/rulebook-spell-leaves.test.ts` (its sentences),
+`tests/e2e/13-rulebook-spirit-guardians.spec.ts` (3).
 
 ## R120. Making a character is pages, one question at a time
 

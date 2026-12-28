@@ -57,7 +57,7 @@ import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { attackCost, attacksWith, ledCost, barelyWhy, cantripCost, critStep, loadingWhy, missing, openingCost, lastStriker, reaimed, spellCost, strikeAtBlow, strikeAtMiss, strikeBack, type Spends } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
-import { walkIn } from "./area.ts";
+import { comesOver, reachInside, walkIn } from "./area.ts";
 import { markTell } from "./fight.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { passedWhy, turnedAttack, wardOn, wardSave } from "./ward.ts";
@@ -111,10 +111,22 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
       tellToStrike(world, storyId, raw, opts);
       // Walking up to somebody who stands in a spell's area takes them into it first (docs/rulebook.md R109). The
       // way in, its saving throw and the blow are one thing they did; a saving throw that fails ends it there.
-      const went = goesIn(world, storyId, raw, opts);
+      const hand = byHand(world, storyId, raw);
+      const went = hand ? walkIn(world, storyId, hand.attacker, hand.target, hand.reach, opts) : null;
       if (went?.stopped) return went.stopped;
+      // Whoever has a spell's area around them brings it over somebody they walk up to (docs/rulebook.md R113):
+      // that one's saving throw comes before the blow, and is part of the same thing done.
+      const over = hand ? comesOver(world, storyId, hand.attacker, hand.target, { ...opts, walked: went !== null }) : null;
+      const first = went?.first ?? over?.first;
+      const together = (): void => {
+        if (first !== undefined) markTell(world, storyId, first, world.listMessages(storyId).filter((m) => m.id >= first).length);
+      };
+      if (over?.stopped) {
+        together();
+        return over.stopped;
+      }
       const roll = attackOnce(world, storyId, raw, opts);
-      if (went) markTell(world, storyId, went.first, world.listMessages(storyId).filter((m) => m.id >= went.first).length);
+      together();
       return roll;
     });
   const { made: _made, ...mend } = mended;
@@ -143,11 +155,12 @@ function tellToStrike(world: WorldDb, storyId: number, raw: unknown, opts: Attac
 }
 
 /**
- * A blow by hand, in their own turn, at somebody they are not beside: where that one stands in a spell's area that
- * stays, the way to them leads into it (area.ts). Only for a blow the turn still holds, so that nobody goes in for
- * an attack the app would then refuse. Null when the blow takes them into nothing.
+ * A blow by hand, in their own turn: where the one it is for stands in a spell's area that stays, the way to them
+ * leads into it, and where the one who strikes has an area around them, it comes with them (area.ts). Only for a
+ * blow the turn still holds, so that nobody walks anywhere for an attack the app would then refuse. Null for any
+ * other attack.
  */
-function goesIn(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): ReturnType<typeof walkIn> {
+function byHand(world: WorldDb, storyId: number, raw: unknown): { attacker: { id: number; name: string }; target: { id: number; name: string }; reach: number } | null {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   if (r.back === true || r.close === false) return null;
   const attacker = world.getPerson(id(r.personId));
@@ -164,7 +177,7 @@ function goesIn(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts)
   if (charmersNow(world, storyId, attacker.id).includes(target.id)) return null;
   // On a map they have walked up already, or the blow is refused for it.
   if (mapAim(world, storyId, attacker.id, target, onSheet, "melee")?.problem) return null;
-  return walkIn(world, storyId, attacker, target, reachFeet(onSheet.span), opts);
+  return { attacker, target, reach: reachFeet(onSheet.span) };
 }
 
 /** What the map says of an attack: how far, past what, and why not. Null when the fight is on none. */
@@ -464,7 +477,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // rules-glossary/rules-definitions/difficult-terrain: "every foot of movement in that space costs 1 extra foot." Whoever
   // stands in a spell's area that stays walks up to nobody from inside it for nothing (docs/rulebook.md R107): they
   // get out first, which the fight's screen has a button for, or strike who is within their reach already.
-  const inside = !aim && turn && !back && madeHow === "melee" && r.close !== false && !stance.near.get(attacker.id)?.has(target.id) ? standsIn(lastingNow(world, storyId), attacker.id).find((g) => g.out !== undefined) : undefined;
+  // In an area around its caster they walk up to the caster, and to whoever else is in it, without leaving it
+  // (docs/rulebook.md R113).
+  const inside =
+    !aim && turn && !back && madeHow === "melee" && r.close !== false && !stance.near.get(attacker.id)?.has(target.id) && !reachInside(world, storyId, attacker.id).has(target.id)
+      ? standsIn(lastingNow(world, storyId), attacker.id).find((g) => g.out !== undefined)
+      : undefined;
   if (inside) throw new UserError(walkFirst(attacker.name, target.name, inside.source, inside.out ?? 0), 409);
   // spells/spell-descriptions/sanctuary: "any creature who targets the warded creature with an attack roll or a
   // damaging spell must succeed on a Wisdom saving throw or either choose a new target or lose the attack or spell".

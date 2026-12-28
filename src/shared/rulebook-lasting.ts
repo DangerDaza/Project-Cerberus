@@ -118,6 +118,12 @@ export const GIVEN_IDS = [
    * `out` the feet of movement that take them out of it. It is no condition and changes no roll: it says where they are.
    */
   "within",
+  /**
+   * A spell's area is around them and moves with them (Spirit Guardians' Emanation; src/shared/rulebook-area.ts).
+   * It is its caster's own, and does nothing to them: `enters`, `out` and `flat` are what whoever comes into it has
+   * on them from then on, as a "within".
+   */
+  "emanates",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -232,6 +238,11 @@ export interface Given {
   out?: number;
   /** For "within": the area is no Difficult Terrain, and a foot of movement there costs a foot. */
   flat?: true;
+  /**
+   * For "within": the area is around whoever did it and moves with them (an Emanation). Whoever stands in it is
+   * within 15 feet of its caster and of everybody else in it, and walks up to any of them without leaving it.
+   */
+  around?: true;
 }
 
 /** What a line takes off someone: everything given that fits every part named. */
@@ -282,7 +293,7 @@ export interface LastingLine extends Blow {
   attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean; mastery?: { name: string; save?: unknown } };
   cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; fizzled?: unknown; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
   use?: { personId?: number; action?: string; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
-  check?: { personId: number; dice?: readonly number[]; kind?: string; due?: { by: number } };
+  check?: { personId: number; dice?: readonly number[]; kind?: string; due?: { by: number }; dealer?: number };
   /** A ward turned the attack or the spell of this line from whoever it was aimed at: whose it was. */
   turned?: { personId: number };
   /** What a subclass of the world's own did with an attack, and the saving throws it asked of whoever was hit. */
@@ -382,7 +393,7 @@ export function brokenBy(g: Given, dealer: number, sideOf: (personId: number) =>
  * Whoever dealt the damage a line holds: the attacker, the caster, or whoever used the feature; and for the damage a
  * spell's area deals with its saving throw as a turn ends there, the spell's caster. Nobody, for damage set by hand.
  */
-export const dealtBy = (l: LastingLine): number | undefined => l.attack?.personId ?? l.cast?.personId ?? l.use?.personId ?? (l.book?.type === "damage" ? l.check?.due?.by : undefined);
+export const dealtBy = (l: LastingLine): number | undefined => l.attack?.personId ?? l.cast?.personId ?? l.use?.personId ?? (l.book?.type === "damage" ? (l.check?.due?.by ?? l.check?.dealer) : undefined);
 
 /** Everyone whose held spell a line ended: let go, lost to a blow, or given up for another. */
 const letGoIn = (l: LastingLine): number[] => [
@@ -692,6 +703,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   commanded: (g) => commandWords(g.who, g.word, g.until !== "turn"),
   enfeebled: (g) => `${g.who} has Disadvantage on attack rolls, checks and saving throws made with Strength, and takes 1d${ENFEEBLED_DIE} off every damage roll`,
   within: (g) => `${g.who} stands in ${areaOf(g.source)}`,
+  emanates: (g) => `${g.who} has ${areaOf(g.source)} around them`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
@@ -730,6 +742,15 @@ export function givenWords(g: Given): string {
       g.out !== undefined ? `${g.out} feet of movement to get out` : "",
     ].filter(Boolean);
     return `${what}${g.spell ? ` while ${g.spell} is held` : g.until === "minute" ? " for a minute" : ""}${asks.length > 0 ? `: ${asks.join(", and ")}` : ""}.`;
+  }
+  // Their own area, around them: what it asks of whoever is in it.
+  if (g.what === "emanates") {
+    const asks = g.enters
+      ? `: ${g.enters.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.enters.ability] ?? ""} saving throw against ${g.enters.dc || "their spell save DC"} for whoever comes into ${areaOf(g.source)} or ends a turn there${
+          g.enters.hurts ? `, for ${g.enters.hurts.count}d${g.enters.hurts.sides} ${g.enters.hurts.kind} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
+        }`
+      : "";
+    return `${what}${g.spell ? ` while ${g.spell} is held` : ""}${asks}.`;
   }
   const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.minutes !== undefined ? minutesWords(g.minutes) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
   return s[0]!.toUpperCase() + s.slice(1);

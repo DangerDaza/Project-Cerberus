@@ -19,7 +19,7 @@ import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { ABILITY_NAME, abilityModifier, bookCondition, incapacitated, largeOrSmaller, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
-import { noAgain, standsPlain, standsWords, steerLater, steerNowhere, steersWords } from "../../shared/rulebook-area.ts";
+import { AROUND_STEP, noAgain, slowsWords, standsPlain, standsWords, steerLater, steerNowhere, steersWords } from "../../shared/rulebook-area.ts";
 import {
   SLOW_FAILS,
   castCost,
@@ -627,7 +627,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   // An area that stays where it was cast (src/shared/rulebook-area.ts): in a fight its saving throw is asked of whoever
   // starts a turn there, which the app rolls as that turn begins (area.ts), and nobody makes it at the casting.
   const stays = r.plain !== true && spellLeaves(entry.name)?.area === true && turnDone(linesNow(world, storyId), caster.id) !== null;
-  if (stays && how === "again") throw new UserError(noAgain(entry.name), 409);
+  // What it asks of whoever stays in it: as their turn begins there (Web), or as it ends (Spirit Guardians).
+  const staysAsks = stays ? spellLeaves(entry.name)?.leaves.find((l) => l.what === "within" && l.enters) : undefined;
+  if (stays && how === "again") throw new UserError(noAgain(entry.name, staysAsks?.enters?.when === "end" ? "end" : "start"), 409);
   // Grease: its saving throw is made at the casting, and again by whoever ends a turn in it, which the app rolls then.
   const standsIn = r.plain !== true && turnDone(linesNow(world, storyId), caster.id) !== null ? spellLeaves(entry.name)?.stands?.find((s) => s.what === "within" && s.enters) : undefined;
   // Moonbeam: "you can take a Magic action on later turns to move the Cylinder up to 60 feet." Rolled again in a
@@ -1443,6 +1445,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     } else if (kept.on === "self") hold(caster);
     // An area is cast around whoever is named, and around nobody when nobody is: its caster stands outside it.
     else if (kept.on === "target") for (const t of kept.area || targets.length > 0 ? targets : [caster]) hold(t);
+    // An area around its caster (Spirit Guardians): what it asks stays with them, for whoever comes into it later.
+    const around = stays ? leaves.find((l) => l.what === "within" && l.around) : undefined;
+    if (around) gives.push(...givenFrom([{ ...around, what: "emanates", out: (around.out ?? 0) + AROUND_STEP }], { personId: caster.id, who: caster.name, speed: 0 }, caster.id, entry.name, undefined, spell));
     else for (const res of results) if (!gone(res) && (kept.on === "fail" ? res.save && !res.save.success : res.attack?.hit)) hold({ id: res.targetId, name: res.target });
     // Where everyone it was cast around stands from now on, whatever their saving throw came to (rulebook-area.ts).
     if (how !== "again" && kept.stands) {
@@ -1482,7 +1487,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   }
   ownWhy.push(...unheld);
   const steered = steering ? steersWords(entry.name, targets.map((t) => t.name), staying.map((g) => g.who), stoodIn.filter((g) => !staying.includes(g)).map((g) => g.who)) : "";
-  if (stays) ownWhy.push(standsWords(targets.map((t) => t.name), entry.name, ABILITY_NAME[spellLeaves(entry.name)?.leaves.find((l) => l.enters)?.enters?.ability as Ability] ?? ""));
+  if (stays) {
+    const there = targets.map((t) => t.name);
+    ownWhy.push(standsWords(there, entry.name, ABILITY_NAME[staysAsks?.enters?.ability as Ability] ?? "", staysAsks?.enters?.when === "end" ? "end" : "start"));
+    // "Any other creature's Speed is halved in the Emanation".
+    if (there.length > 0 && gives.some((g) => g.what === "speed" && g.by === caster.id && g.source === entry.name && (g.amount ?? 0) < 0)) ownWhy.push(slowsWords(there));
+  }
   if (standsIn?.enters) {
     const there = gives.filter((g) => g.what === "within" && g.by === caster.id && g.source === entry.name).map((g) => g.who);
     ownWhy.push(standsWords(there, entry.name, ABILITY_NAME[standsIn.enters.ability as Ability] ?? "", standsIn.enters.when === "end" ? "end" : "start"));

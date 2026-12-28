@@ -558,6 +558,8 @@ export interface CheckRoll {
    * again does not ask for it a second time.
    */
   due?: { by: number; source: string };
+  /** Whose doing the damage in this line is, where the saving throw was made on the way into their spell's area (src/server/rulebook/area.ts). */
+  dealer?: number;
 }
 
 /**

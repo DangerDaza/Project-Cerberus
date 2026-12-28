@@ -6,13 +6,15 @@
 // (src/shared/rulebook-tell.ts), which takes that off them again.
 
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { areaOf, beginsCame, beginsLabel, caught, endsLabel, entersLabel, goesInWords, heldIn, hurtsWhy, leavesWords, noHarm, notIn, notStruck, standsIn, tooFar, tooFarIn, walkInFeet } from "../../shared/rulebook-area.ts";
+import { AROUND_STEP, areaOf, beginsCame, beginsLabel, caught, comesOverWords, endsLabel, entersLabel, goesInWords, heldIn, hurtsWhy, leavesWords, noHarm, notIn, notStruck, standsIn, tooFar, tooFarIn, walkInFeet } from "../../shared/rulebook-area.ts";
 import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
 import { canAct, damageTypeFrom, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
 import { holding } from "../../shared/rulebook-grapple.ts";
 import { ENFEEBLED_DIE, GIVEN_CONDITIONS, SPEED_ZERO, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { givenFrom } from "../../shared/rulebook-leaves.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { afterWords, didWords } from "../../shared/rulebook-short.ts";
+import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { heldLine, type Held } from "../../shared/rulebook-spells.ts";
 import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, stepFeet, type Spends } from "../../shared/rulebook-turn.ts";
@@ -99,7 +101,7 @@ function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: bo
       kind: "save",
       ability: enters.ability,
       dc: enters.dc,
-      label: entering ? entersLabel(g.source) : ends ? endsLabel(g.source) : beginsLabel(g.source),
+      label: entering ? entersLabel(g.source, g.around) : ends ? endsLabel(g.source) : beginsLabel(g.source),
       against,
       ...(entering ? { entered: mark } : ends ? { ended: mark } : { began: mark }),
     },
@@ -109,6 +111,8 @@ function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: bo
       // throw of the turn's end like any other (lasting.ts); one made on the way in is part of the blow they went
       // in for, and so the doing of whoever struck it.
       ...(entering ? {} : ends ? { due: mark } : { began: true as const }),
+      // The damage of a saving throw made on the way in is the doing of whoever the area is of, as a turn's end's is.
+      ...(entering && hurts ? { dealer: g.by } : {}),
       spell: true,
       gives: (success) => (success ? [] : then),
       comes: (success) => [
@@ -162,14 +166,60 @@ export function areaAgain(world: WorldDb, storyId: number, request: unknown, opt
 
 // ---- walking in
 
-/** The areas somebody would have to go into to come within `reach` feet of another, who stands in them. None from inside one, or beside them already. */
+/**
+ * The areas somebody would have to go into to come within `reach` feet of another, who stands in them or has one
+ * around them. None from inside one, or beside them already.
+ */
 export function waysIn(world: WorldDb, storyId: number, meId: number, targetId: number, reach: number): Given[] {
   const lasting = lastingNow(world, storyId);
   if (standsIn(lasting, meId).some((g) => g.out !== undefined)) return [];
-  // On a map they have walked there, so being beside them says nothing of whether they went in: only somebody who has
-  // not moved since the spell was cast stood there already.
-  if (stanceNow(world, storyId).near.get(meId)?.has(targetId) && !movedSince(world, storyId, meId, standsIn(lasting, targetId))) return [];
-  return standsIn(lasting, targetId).filter((g) => g.out !== undefined && walkInFeet(g.out, reach, g.flat) > 0);
+  if (stanceNow(world, storyId).near.get(meId)?.has(targetId)) return [];
+  const around = lasting.filter((g) => g.what === "emanates" && g.personId === targetId);
+  return [...standsIn(lasting, targetId), ...around].filter((g) => g.out !== undefined && !spared(world, storyId, g, meId) && walkInFeet(g.out, reach, g.flat) > 0);
+}
+
+/**
+ * Whether an area around its caster leaves somebody alone. spells/spell-descriptions/spirit-guardians: "When you
+ * cast this spell, you can designate creatures to be unaffected by it." With no map and nobody to ask later, the
+ * caster is taken to have designated their own side of the fight; the area is their own, and never theirs to enter.
+ */
+function spared(world: WorldDb, storyId: number, g: Given, personId: number): boolean {
+  if (!g.around) return false;
+  if (g.by === personId) return true;
+  const fighters = fightNow(world, storyId)?.fighters ?? [];
+  const side = (id: number): string | undefined => fighters.find((f) => f.personId === id)?.side;
+  return side(personId) === undefined || side(personId) === side(g.by);
+}
+
+/** What an area around its caster does to the Speed of whoever is in it, as something that lasts on them. */
+const slowed = (g: Given, to: { id: number; name: string }, speed: number): Given[] =>
+  g.around
+    ? givenFrom(
+        (spellLeaves(g.source)?.leaves ?? []).filter((l) => l.what === "speed"),
+        { personId: to.id, who: to.name, speed },
+        g.by,
+        g.source,
+        undefined,
+        { held: g.spell !== undefined },
+      )
+    : [];
+
+/**
+ * Whoever somebody in an area around its caster walks up to without leaving it: its caster, and everybody else who
+ * stands in it. An Emanation is 15 feet about its caster, and nobody in it is far from anybody else in it. Nobody
+ * for whoever cannot move, or stands in some other area as well, which they would have to get out of first.
+ */
+export function reachInside(world: WorldDb, storyId: number, personId: number): Set<number> {
+  const lasting = lastingNow(world, storyId);
+  const areas = standsIn(lasting, personId).filter((g) => g.out !== undefined);
+  if (areas.length === 0 || areas.some((g) => !g.around) || vitalsNow(world, storyId, personId).speed <= 0) return new Set();
+  let out: Set<number> | undefined;
+  for (const g of areas) {
+    const there = new Set<number>([g.by]);
+    for (const x of lasting) if (x.what === "within" && x.by === g.by && x.source === g.source && x.personId !== personId) there.add(x.personId);
+    out = out ? new Set([...out].filter((id) => there.has(id))) : there;
+  }
+  return out ?? new Set();
 }
 
 /** Whether somebody has moved, in a fight on a map, since the first of these areas was cast. */
@@ -189,7 +239,7 @@ function savedThisTurn(world: WorldDb, storyId: number, personId: number, source
   for (let i = lines.length - 1; i >= 0; i--) {
     const l = lines[i]!;
     if (l.fight?.type === "turn" || l.fight?.type === "start") return false;
-    if (l.check?.personId === personId && (l.label === beginsLabel(source) || l.label === entersLabel(source))) return true;
+    if (l.check?.personId === personId && (l.label === beginsLabel(source) || l.label === entersLabel(source) || l.label === entersLabel(source, true))) return true;
     if (l.cast?.spell === source && l.cast.results.some((r) => r.targetId === personId && r.save !== undefined)) return true;
   }
   return false;
@@ -229,17 +279,56 @@ export function walkIn(world: WorldDb, storyId: number, me: { id: number; name: 
       return have >= pays ? { costs: [], feet: Math.max(0, pays - stepFeet(left, speed)) } : { problem: tooFarIn(me.name, target.name, g.source, pays, have, g.flat) };
     });
     // They stand in it as whoever it was cast around does, nearer its edge: what it asks of them is the same.
-    const mine: Given = { ...g, personId: me.id, who: me.name, out: need, ...(g.enters ? { enters: { ...g.enters, then: g.enters.then.map((t) => ({ ...t, personId: me.id, who: me.name })) } } : {}) };
+    // Where the area is around the one they came for, they stand in it as anybody does who came into it.
+    const mine: Given = { ...g, what: "within", personId: me.id, who: me.name, out: need, ...(g.enters ? { enters: { ...g.enters, then: g.enters.then.map((t) => ({ ...t, personId: me.id, who: me.name })) } } : {}) };
     const tell: FightTell = { who: "", you: "", says: goesInWords(me.name, target.name, g.source, need, g.flat), moved: { personId: me.id, left: [], near: [target.id] }, into: { personId: me.id, by: g.by, source: g.source } };
-    const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...(paid.spends ? { spends: paid.spends } : {}), gives: [mine] };
+    const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...(paid.spends ? { spends: paid.spends } : {}), gives: [mine, ...slowed(g, me, speed)] };
     const id = world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: roll }).id;
     first ??= id;
     if (savedThisTurn(world, storyId, me.id, g.source)) continue;
     const saved = areaSave(world, storyId, mine, { writing: opts.writing, entering: true });
-    if (saved?.check && !saved.check.success) {
+    // A failure stops them where it leaves something on them (held in the webs, on the ground in the grease). The
+    // damage of an area that only hurts stops nobody who is still on their feet after it.
+    const fell = standingIn(world, storyId, me.id).standing.state !== "up";
+    if (saved?.check && ((!saved.check.success && (saved.gives?.length ?? 0) > 0) || fell)) {
       markTell(world, storyId, first, lines());
       return { first, stopped: saved };
     }
+  }
+  return first === undefined ? null : { first };
+}
+
+/**
+ * Whoever has an area around them walks up to strike somebody outside it, who is none of their own side: it comes
+ * over them. spells/spell-descriptions/spirit-guardians: "whenever the Emanation enters a creature's space ... the
+ * creature must make a Wisdom saving throw." "A creature makes this save only once per turn." They stand in it from
+ * then on, beside its caster, and the saving throw is rolled at once, the first time in the turn that is on.
+ *
+ * Null when the blow brings the area over nobody. Otherwise the first of the lines that tell it, and `stopped` when
+ * its damage put them down: the blow is not struck by this asking, and is theirs to strike still if they want it.
+ */
+export function comesOver(world: WorldDb, storyId: number, me: { id: number; name: string }, target: { id: number; name: string }, opts: { writing: boolean; walked?: boolean }): { first: number; stopped?: DiceRoll } | null {
+  const scene = world.currentScene(storyId);
+  const fight = fightNow(world, storyId);
+  if (!scene || !fight?.fighters.some((f) => f.personId === me.id) || !fight.fighters.some((f) => f.personId === target.id)) return null;
+  // `walked`: they went into some other area for this blow a moment ago, and stand beside them only since.
+  if (!opts.walked && stanceNow(world, storyId).near.get(me.id)?.has(target.id)) return null;
+  // Whoever cannot move walks up to nobody, which the attack itself says (docs/rulebook.md R106).
+  if (vitalsNow(world, storyId, me.id).speed <= 0) return null;
+  let first: number | undefined;
+  for (const e of lastingNow(world, storyId).filter((g) => g.what === "emanates" && g.personId === me.id)) {
+    if (e.out === undefined || spared(world, storyId, e, target.id)) continue;
+    if (lastingNow(world, storyId).some((g) => g.what === "within" && g.personId === target.id && g.by === me.id && g.source === e.source)) continue;
+    if (standingIn(world, storyId, target.id).standing.state === "dead") continue;
+    const theirs: Given = { ...e, what: "within", personId: target.id, who: target.name, out: e.out - AROUND_STEP, ...(e.enters ? { enters: { ...e.enters, then: e.enters.then.map((t) => ({ ...t, personId: target.id, who: target.name })) } } : {}) };
+    // `into`: the lines that follow came of it, and go with it when it is taken back (fight.ts).
+    const tell: FightTell = { who: "", you: "", says: comesOverWords(me.name, target.name, e.source), moved: { personId: me.id, left: [], near: [target.id] }, into: { personId: target.id, by: me.id, source: e.source } };
+    const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, gives: [theirs, ...slowed(e, target, vitalsNow(world, storyId, target.id).speed)] };
+    const id = world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: roll }).id;
+    first ??= id;
+    if (savedThisTurn(world, storyId, target.id, e.source)) continue;
+    const saved = areaSave(world, storyId, theirs, { writing: opts.writing, entering: true });
+    if (saved && standingIn(world, storyId, target.id).standing.state !== "up") return { first, stopped: saved };
   }
   return first === undefined ? null : { first };
 }
@@ -287,7 +376,10 @@ export function walksOut(world: WorldDb, storyId: number, state: FightState, me:
     if (g.out === undefined) continue;
     const standing = standingView(world, storyId);
     const near = stanceNow(world, storyId).near.get(me.personId) ?? new Set<number>();
-    const pressed = state.fighters.some((f) => f.side !== me.side && near.has(f.personId) && standing.some((s) => s.personId === f.personId && canAct(s.standing)));
+    // In an area around its caster, the caster and whoever else is in it are within a few steps: with one of them to
+    // strike they stay, as with somebody within their reach.
+    const inside = g.around ? reachInside(world, storyId, me.personId) : new Set<number>();
+    const pressed = state.fighters.some((f) => f.side !== me.side && (near.has(f.personId) || inside.has(f.personId)) && standing.some((s) => s.personId === f.personId && canAct(s.standing)));
     if (pressed || holding(lastingNow(world, storyId), me.personId).length > 0) return out;
     try {
       if ("roll" in walkOut(world, storyId, state, me, g, dash)) out = true;

@@ -46,6 +46,8 @@ export interface Leaves {
   out?: number;
   /** For "within": the area is no Difficult Terrain, and a foot of movement there costs a foot (Moonbeam). */
   flat?: true;
+  /** For "within": the area is around its caster and moves with them (Spirit Guardians' Emanation). */
+  around?: true;
 }
 
 /**
@@ -79,7 +81,8 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     by,
     source,
     until: l.until,
-    ...(l.amount === "half" ? { amount: -Math.floor(to.speed / 2) } : l.amount === "all" ? { amount: -to.speed } : l.amount !== undefined ? { amount: l.amount } : {}),
+    // rules-glossary/rules-definitions/round-down: half of a Speed of 25 is 12, so 13 feet come off it.
+    ...(l.amount === "half" ? { amount: -(to.speed - Math.floor(to.speed / 2)) } : l.amount === "all" ? { amount: -to.speed } : l.amount !== undefined ? { amount: l.amount } : {}),
     ...(l.again && save ? { save } : {}),
     ...(l.hurt ? { hurt: true as const } : {}),
     ...(l.allies ? { allies: true as const } : {}),
@@ -103,6 +106,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
       : {}),
     ...(l.out !== undefined ? { out: l.out } : {}),
     ...(l.flat ? { flat: true as const } : {}),
+    ...(l.around ? { around: true as const } : {}),
     ...(spell ? { cast: true as const, ...(spell.held ? { spell: source } : {}) } : {}),
     ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),
     // What follows a spell's end is the spell's still, and is held by nobody: it lasts by its own rule.
