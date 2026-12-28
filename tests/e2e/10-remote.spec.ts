@@ -18,7 +18,7 @@ async function phone(browser: Browser): Promise<{ context: BrowserContext; page:
 }
 
 async function signIn(page: Page): Promise<void> {
-  await page.goto("/");
+  await page.goto("/#/");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -62,7 +62,7 @@ test("at the PC: set a password, switch it on, and get the address to open elsew
 
 test("on the phone: nothing without the password, and wrong ones get locked out", async ({ browser, page: pc, request }) => {
   const { context, page } = await phone(browser);
-  await page.goto("/");
+  await page.goto("/#/");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   // The page is there, the story is not.
   expect((await context.request.get("/api/state")).status()).toBe(401);
@@ -112,7 +112,7 @@ test("on the phone: one wrong password never leaves the form stuck on a wait tha
     let last = 0;
     Date.now = () => (last = Math.max(real(), last + 1));
   });
-  await page.goto("/");
+  await page.goto("/#/");
   await page.getByLabel("Password").fill("not-the-password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("alert")).toContainText("more wrong tries and there will be a wait");
