@@ -30,6 +30,7 @@ import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull } from "./full.ts";
 import { countedConditions, familiarLinks, sheetOf } from "./light.ts";
 import { turnLeftNow } from "./stance.ts";
+import { unseenNow } from "./sight.ts";
 import { playViewUses, useFeature, usesView } from "./uses.ts";
 
 const SHIELD = "Shield";
@@ -74,7 +75,8 @@ export function answersNow(world: WorldDb, storyId: number): AnswerOffer | null 
   // hiding, and nobody who is Blinded sees them.
   const has = (personId: number, key: string): boolean => countedConditions(world, storyId, personId).some((c) => bookCondition(c.name)?.key === key);
   const unseen = has(attacker.personId, "invisible") || a.because.includes(FROM_HIDING);
-  const sees = (personId: number): boolean => !unseen && !has(personId, "blinded");
+  // Nor does anybody see them through fog one of the two stands in (docs/rulebook.md R116).
+  const sees = (personId: number): boolean => !unseen && !has(personId, "blinded") && unseenNow(world, storyId, personId, attacker.personId) === undefined;
   const wasUp = (hit.roll.stood?.before.state ?? "up") === "up";
   const uses = usesView(world, storyId);
   const can = (personId: number, action: string): boolean => uses.find((u) => u.personId === personId)?.actions.some((x) => x.id === action && x.why === "") === true;

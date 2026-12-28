@@ -36,8 +36,11 @@ import {
   INITIATIVE_HIGH,
   INITIATIVE_LOW,
   SPEED_HIGH,
+  CONDITION_KEYS,
+  conditionName,
   ownVitals,
   plainVitals,
+  proofWords,
   vitalsOf,
   vitalsWords,
   type DamageType,
@@ -50,6 +53,7 @@ import { newDraft, type Draft } from "../../shared/rulebook-creation.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import { CHALLENGE_RATINGS, XP_BY_RATING, XP_MOST, type Challenge } from "../../shared/rulebook-encounter.ts";
+import { CREATURE_KINDS, KIND_FIELD, KIND_HINT, readKind } from "../../shared/rulebook-kind.ts";
 import {
   ADVANCEMENT_PAGE,
   EXPERIENCE_MOST,
@@ -730,6 +734,8 @@ export function SheetForm({
   const [resist, setResist] = useState<DamageType[]>(startVitals.resist);
   const [immune, setImmune] = useState<DamageType[]>(startVitals.immune);
   const [vulnerable, setVulnerable] = useState<DamageType[]>(startVitals.vulnerable);
+  // The conditions that never take hold of them: a stat block's Immunity, or ticked by hand.
+  const [proof, setProof] = useState<string[]>(startVitals.proof ?? []);
   const [deathSaves, setDeathSaves] = useState(startVitals.deathSaves);
   // Hit Point Dice, spent in a Short Rest: how many, and of what size. None is 0.
   const [hitDice, setHitDice] = useState(String(startVitals.hitDice?.count ?? 0));
@@ -738,6 +744,8 @@ export function SheetForm({
   const [challenge, setChallenge] = useState<Challenge | null>(start.challenge ?? null);
   // How big they are, from their stat block: what a Goliath's blow or a push can move.
   const [size, setSize] = useState(start.size);
+  // What kind of creature they are, from their stat block or said here: what a spell for one kind only goes by.
+  const [kind, setKind] = useState(start.kind);
   // What they attack with. Like the rest of what a fight needs, Light neither shows nor changes it.
   const [attacks, setAttacks] = useState<Attack[]>(start.attacks ?? []);
   // How many of them one Multiattack is, as a stat block says it.
@@ -819,12 +827,15 @@ export function SheetForm({
     setResist(v.resist);
     setImmune(v.immune);
     setVulnerable(v.vulnerable);
+    setProof(v.proof ?? []);
     setDeathSaves(v.deathSaves);
     setHitDice(String(v.hitDice?.count ?? 0));
     setHitDie(v.hitDice?.die ?? 8);
     // A stat block brings its Challenge Rating. A class brings a level, and takes the rating away.
     setChallenge(sheet.challenge ?? null);
     setSize(sheet.size);
+    // A stat block brings its kind. A class brings none, and leaves what is said here.
+    if (sheet.kind || sheet.challenge) setKind(sheet.kind);
     // A stat block brings its attacks. A class brings none, and leaves the ones already here.
     if (sheet.attacks) {
       setAttacks(sheet.attacks);
@@ -916,6 +927,7 @@ export function SheetForm({
     };
     if (full) {
       sheet.vitals = { hpMax: numberOf(hpMax), ac: numberOf(ac), speed: numberOf(speed), initiative: signedOf(initiative), resist, immune, vulnerable, deathSaves };
+      if (proof.length > 0) sheet.vitals.proof = CONDITION_KEYS.filter((k) => proof.includes(k));
       if (numberOf(hitDice) > 0) sheet.vitals.hitDice = { count: numberOf(hitDice), die: hitDie };
     } else if (kept) {
       sheet.vitals = kept;
@@ -927,6 +939,7 @@ export function SheetForm({
     if (features.length > 0) sheet.features = features;
     if (challenge) sheet.challenge = challenge;
     if (size) sheet.size = size;
+    if (kind) sheet.kind = kind;
     if (character) sheet.character = character;
     if (numberOf(experience) > 0) sheet.experience = numberOf(experience);
     return sheet;
@@ -1483,6 +1496,18 @@ export function SheetForm({
                   <NumberInput value={challenge.xp} min={0} max={XP_MOST} onChange={(xp) => setChallenge({ rating: challenge.rating, xp })} />
                 </Field>
               )}
+              <div className="sheet-kind">
+                <Field label={KIND_FIELD} hint={KIND_HINT}>
+                  <select value={kind ?? ""} onChange={(e) => setKind(readKind(e.target.value))} data-sheet-kind>
+                    <option value="">Not said</option>
+                    {CREATURE_KINDS.map((k) => (
+                      <option key={k} value={k}>
+                        {k}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
             </div>
             <FromArmor
               who={{ scores: { str: numberOf(scores.str), dex: numberOf(scores.dex), con: numberOf(scores.con), wis: numberOf(scores.wis), cha: numberOf(scores.cha) }, character }}
@@ -1513,12 +1538,13 @@ export function SheetForm({
             />
             <details className="sheet-damage" data-sheet-damage>
               <summary>
-                <span className="field-label">Damage they shrug off, or that hurts them more</span>
+                <span className="field-label">Damage and conditions they shrug off, or damage that hurts them more</span>
                 <span className="fine">
                   {[
                     resist.length > 0 ? `Resists ${resist.join(", ")}` : "",
                     immune.length > 0 ? `Immune to ${immune.join(", ")}` : "",
                     vulnerable.length > 0 ? `Vulnerable to ${vulnerable.join(", ")}` : "",
+                    proof.length > 0 ? proofWords(CONDITION_KEYS.filter((k) => proof.includes(k))) : "",
                   ]
                     .filter(Boolean)
                     .join(". ") || "None"}
@@ -1546,6 +1572,21 @@ export function SheetForm({
                   </div>
                 </div>
               ))}
+              <div className="sheet-tool-group" role="group" aria-label="Conditions that never take hold" data-sheet-proof>
+                <span className="fine">Conditions that never take hold</span>
+                <span className="field-hint" style={{ display: "block" }}>
+                  A condition ticked here does not affect them in any way: a spell, a blow or a grip that would leave it on them leaves nothing, and
+                  the line says why. A stat block from the rule book brings its own.
+                </span>
+                <div className="sheet-picks">
+                  {CONDITION_KEYS.map((k) => (
+                    <label key={k} className="pick">
+                      <input type="checkbox" checked={proof.includes(k)} onChange={(e) => setProof(e.target.checked ? [...proof, k] : proof.filter((x) => x !== k))} />
+                      <span className="pick-name">{conditionName(k)}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
             </details>
             <label className="check">
               <input type="checkbox" checked={deathSaves} onChange={(e) => setDeathSaves(e.target.checked)} data-death-saves />

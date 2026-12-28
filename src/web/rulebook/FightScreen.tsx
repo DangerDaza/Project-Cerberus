@@ -15,7 +15,7 @@ import { castWhy, lastMoved, spellFeet, strikePlan, waysOf, wayTo, type StrikePl
 import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
-import { areaOf, standsIn } from "../../shared/rulebook-area.ts";
+import { areaOf, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { breakable, freeable } from "../../shared/rulebook-breakfree.ts";
@@ -23,16 +23,20 @@ import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-m
 import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, noneWords, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
 import { commandHint } from "../../shared/rulebook-command.ts";
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
-import { bookCondition, plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
+import { bookCondition, plainSheet, signed, tiredFeet, tiredWords, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
 import { OWN, SPARE, commandsQuick, strikeOrders, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { SPEED_ZERO, givenWords, lastingAmount, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
+import { takingHold } from "../../shared/rulebook-proof.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { giftTick, giftsLeft, hitDiceOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { casterScene } from "../../shared/rulebook-spell-weapons.ts";
 import { droppedThisTurn, plainName } from "../../shared/rulebook-held.ts";
 import { NO_META, distantRange, metaAsked } from "../../shared/rulebook-metamagic.ts";
-import { givenShort } from "../../shared/rulebook-short.ts";
+import { cardOnWords, cardsOn, givenShort } from "../../shared/rulebook-short.ts";
+import { SEEN_KEEPS } from "../../shared/rulebook-sight.ts";
+import { kindKeeps, kindRule } from "../../shared/rulebook-kind.ts";
+import { hitFor, noHitShort, onHit, onHitKeeps, wrongHit } from "../../shared/rulebook-on-hit.ts";
 import type { UseRequest } from "../../shared/rulebook-classes.ts";
 import type { AnswerRequest } from "../../shared/rulebook-answers.ts";
 import type { PlayState, StoryMessage } from "../../shared/types.ts";
@@ -242,7 +246,9 @@ export function FightScreen({
   const stance = stanceOf(lines.map((m) => m.dice));
   /** What a line of this fight left on somebody until a turn comes round. */
   // What a spell left by the minute comes from the server: it may have been cast before this fight began.
-  const fought = lastingOf(lines.map((m) => m.dice));
+  // A condition their own sheet keeps off somebody counts for nothing here either (docs/rulebook.md R115).
+  const sheetKeeps = (id: number): readonly string[] | undefined => book.sheets[id]?.vitals?.proof;
+  const fought = takingHold(lastingOf(lines.map((m) => m.dice)), sheetKeeps);
   const lasting = book.lasting ? [...book.lasting, ...fought.filter((g) => g.minutes === undefined)] : fought;
   const held = busy || working !== "";
   const begun = lines[0]?.dice?.fight;
@@ -275,6 +281,7 @@ export function FightScreen({
     setSecondId(0);
     setSlot(0);
     setMetaOn([]);
+    setChosen("");
     setWalkerId(0);
   }, [turnKey]);
   const unpress = useCallback((): void => {
@@ -289,7 +296,7 @@ export function FightScreen({
   useEffect(unpress, [happened, turnKey, unpress]);
 
   // What is left of each turn.
-  const leftOf = turnsLeft(lines.map((m) => m.dice));
+  const leftOf = turnsLeft(lines.map((m) => m.dice), sheetKeeps);
   /** Blows for a Reaction at an enemy who runs, or who moves away because a command told them to, whoever's turn it is. */
   const chances = [...stance.ran].flatMap(([gone, past]) =>
     fight.fighters.flatMap((f) => {
@@ -478,7 +485,9 @@ export function FightScreen({
   const how = howOf(attack, thrown ? "ranged" : "melee");
   const spent = left.actions <= 0 && left.attacks <= 0;
   const pinned = (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
-  const pace = pinned ? 0 : Math.max(0, vitalsOf(sheet).speed + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed") - slowedBy(stance, fight.turn));
+  // What Exhaustion takes off their Speed: 5 feet for each level (docs/rulebook.md R126).
+  const tired = tiredFeet(book.counted[fight.turn] ?? []);
+  const pace = pinned ? 0 : Math.max(0, vitalsOf(sheet).speed - tired + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed") - slowedBy(stance, fight.turn));
   const feet = feetLeft(left, pace);
   /** What the Dash action would make of it, for the way out of a spell's area. */
   const feetRunning = left.actions > 0 ? feetLeft({ ...left, dashes: left.dashes + 1 }, pace) : feet;
@@ -520,6 +529,14 @@ export function FightScreen({
   const instead = (s: SpellView): boolean => !left.quick && ((s.how === "cantrip" && cantripCost(left, sheet, s.castingTime, hadCantrip) !== null) || warcastCost(left, sheet, s.castingTime, s.level, takesSlot(s)) !== null);
   /** A ward turned this spell from somebody this turn (docs/rulebook.md R102): at somebody else it is the same casting, and takes nothing more. */
   const sameCast = (s: SpellView): boolean => left.turned?.kind === "spell" && left.turned.name === plainName(s.name);
+  /** A spell cast as a blow lands, with no hit of theirs for it to go with just now: why (docs/rulebook.md R134). */
+  const hitWaits = (s: SpellView): string => {
+    const goes = movesNow(s) ? undefined : onHit(s.name);
+    if (!goes) return "";
+    const found = hitFor(lines.map((m) => m.dice ?? {}), fight.turn);
+    if ("none" in found) return noHitShort(found.none);
+    return wrongHit(s.name, goes, caster?.name ?? "they", found.hit);
+  };
   /** A spell the turn has no room for, by its casting time and its slot, or by the other way they have to cast it. */
   const noTime = (s: SpellView): string => {
     // A Rage, armour they lack training with, a Beast's form: no new spell, as the server would say it.
@@ -529,6 +546,8 @@ export function FightScreen({
     // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder".
     if (steersNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? `It moves on a later turn than the one it was cast in.` : missing(left, true, ["magic"]);
     if (isLong(s.castingTime)) return "It takes too long for a fight.";
+    const waiting = hitWaits(s);
+    if (waiting) return waiting;
     // spells/spell-descriptions/hex: "you can take a Bonus Action on a later turn to curse a new creature".
     if (movesNow(s) && plainName(s.name) === "Hex" && (caster?.on ?? []).some((id) => droppedThisTurn(lines.map((m) => m.dice), id))) return "Hex moves on a later turn than the one its creature dropped in.";
     // classes/sorcerer/metamagic-options/quickened-spell: "You can't modify a spell in this way if you've already cast a
@@ -549,6 +568,8 @@ export function FightScreen({
   const levels = spell && bySlot ? slotsFor(spell) : [];
   const slotNow = levels.includes(slot) ? slot : (levels[0] ?? 0);
   const rolls = spell?.effect && spell.effect.when === "cast" ? spell.effect : null;
+  /** A spell cast as a blow lands names nobody: it is for the one who was hit (docs/rulebook.md R134). */
+  const strike = spell && !moving && !steering ? onHit(spell.name) : undefined;
   /** One press on somebody casts it: a spell attack goes at one person. Every other spell gathers whom it is for first. */
   const atOnce = !!rolls?.attack;
   /** The most creatures the spell's own words let one casting take, with the slot chosen. 0 where they give no number. */
@@ -581,6 +602,8 @@ export function FightScreen({
       if (ok) {
         setMove(null);
         setMetaOn([]);
+        // What was chosen was for that casting: the next one says its own.
+        setChosen("");
       }
       setPicked([]);
       setByPoints(false);
@@ -757,6 +780,7 @@ export function FightScreen({
         return at && isAimed(area) ? () => setPoint({ x: at.x + wideOf(at.size) / 2, y: at.y + wideOf(at.size) / 2 }) : undefined;
       }
       if (atOnce) return f.personId === fight.turn || meta?.problem ? undefined : () => (map ? setMark(f.personId) : castAt([f.personId]));
+      if (strike) return undefined;
       // A spell for one creature moves to whoever is pressed; one for a few takes no more than its number.
       return () => setPicked((p) => (p.includes(f.personId) ? p.filter((x) => x !== f.personId) : most === 1 ? [f.personId] : most > 0 && p.length >= most ? p : [...p, f.personId]));
     }
@@ -812,6 +836,15 @@ export function FightScreen({
                   {g.what === "grappled" && g.escape !== undefined && ` by ${nameOf(g.by)}`}
                 </span>
               ))}
+            {/* A condition card on them, which no line of the fight left: given by hand or read from the story. */}
+            {cardsOn(
+              book.carded?.[f.personId] ?? [],
+              new Set([...lasting.filter((g) => g.personId === f.personId).map((g) => g.what as string), ...(grounded(f.personId) ? ["prone"] : [])]),
+            ).map((c) => (
+              <span key={`card/${c.short}`} className="fighter-given" title={cardOnWords(f.name, c.name)} data-fighter-has={c.short}>
+                , {c.short.replace(" ", "\u00a0")}
+              </span>
+            ))}
             {s && f.side === "with" && (
               <span className="fighter-hp">
                 {" "}
@@ -873,6 +906,7 @@ export function FightScreen({
       const many = most === 1 ? "the one it is for" : `whom it is for, ${most} at most`;
       return rolls || spell.named ? `Press ${many}, then cast it.` : `Press ${many}, or nobody for the caster alone, then cast it.`;
     }
+    if (move === "cast" && spell && strike) return hitWaits(spell) ? "It waits for a hit of theirs." : "It is for the one who was hit: cast it.";
     if (move === "cast" && spell) return atOnce ? "Press whom to cast it at." : rolls ? "Press everyone it is for, then cast it." : "Press whom it is for, if anyone, then cast it.";
     if (move === "cast") return "Which spell?";
     if (spot) return "";
@@ -1000,11 +1034,13 @@ export function FightScreen({
         {(map ? [] : areas).map((g) => {
           const need = g.out ?? 0;
           const runs = feet < need && feetRunning >= need;
-          const costs = g.flat ? "" : ": every foot there costs 1 extra";
+          // Spike Growth: the way out hurts, and the button says how much before it is pressed.
+          const costs = `${g.flat ? "" : ": every foot there costs 1 extra"}${g.walks ? `${g.flat ? ":" : ", and"} ${walkCosts(g.walks, need, g.flat)}` : ""}`;
           const why = pinned ? "They cannot move now" : feet >= need ? `${need} feet of movement${costs}` : runs ? `The Dash action and ${need} feet of movement${costs}` : `${need} feet of movement, and ${feet} are left this turn`;
           return (
             <Button key={`leave/${g.by}/${g.source}`} disabled={held || pinned || (feet < need && !runs)} title={why} onClick={() => getOut(fight.turn, g, runs)} data-grab={runs ? "leave-dash" : "leave"}>
               {runs ? `Dash out of ${areaOf(g.source)}` : `Leave ${areaOf(g.source)}`}
+              {g.walks && ` (${walkShort(g.walks, need, g.flat)})`}
             </Button>
           );
         })}
@@ -1155,7 +1191,7 @@ export function FightScreen({
                 }}
               >
                 <b>{s.name}</b>
-                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !steersNow(s) && (caster?.barred || s.barred) ? "Not now" : noTime(s) ? "Not this turn" : steersNow(s) ? "Move it" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
+                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !steersNow(s) && (caster?.barred || s.barred) ? "Not now" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
               </button>
             ))}
             <button type="button" className="fight-choice fight-choice-more" onClick={() => setMove("cast-form")}>
@@ -1224,7 +1260,7 @@ export function FightScreen({
               )}
               {needsChoice && (
                 <select aria-label={`The ${spell.choice!.what} it is for`} value={choiceNow} onChange={(e) => setChosen(e.target.value)} data-cast-choice>
-                  <option value="">Choose the {spell.choice!.what}</option>
+                  <option value="">{spell.choice!.none ?? `Choose the ${spell.choice!.what}`}</option>
                   {spell.choice!.options.map((o) => (
                     <option key={o} value={o}>
                       {o}
@@ -1233,7 +1269,7 @@ export function FightScreen({
                 </select>
               )}
               {!atOnce && !area && (
-                <Button look="primary" disabled={held || castStops !== "" || ((!!rolls || !!spell.named) && picked.length === 0) || (moving ? picked.length !== 1 : most > 0 && picked.length > most) || (needsChoice && !choiceNow) || !!meta?.problem} onClick={() => castAt(picked)}>
+                <Button look="primary" disabled={held || castStops !== "" || (!!strike && hitWaits(spell) !== "") || (!strike && (!!rolls || !!spell.named) && picked.length === 0) || (moving ? picked.length !== 1 : !strike && most > 0 && picked.length > most) || (needsChoice && !choiceNow && !spell.choice!.none) || !!meta?.problem} onClick={() => castAt(strike ? [] : picked)}>
                   {moving || steering ? "Move" : "Cast"} {spell.name}
                 </Button>
               )}
@@ -1254,6 +1290,26 @@ export function FightScreen({
           {spell?.keeps && (
             <p className="fine fight-keeps" data-cast-keeps>
               {spell.keeps}
+            </p>
+          )}
+          {spell?.ends && (
+            <p className="fine fight-keeps" data-cast-ends>
+              {spell.ends}
+            </p>
+          )}
+          {spell?.sees && (
+            <p className="fine fight-keeps" data-cast-sees>
+              {SEEN_KEEPS}
+            </p>
+          )}
+          {spell && kindRule(spell.name) && (
+            <p className="fine fight-keeps" data-cast-kind>
+              {kindKeeps(kindRule(spell.name)!)}
+            </p>
+          )}
+          {spell && strike && (
+            <p className="fine fight-keeps" data-cast-strike>
+              {onHitKeeps(strike, { level: spell.level, slot: bySlot ? slotNow : spell.level })}
             </p>
           )}
         </div>
@@ -1547,6 +1603,7 @@ export function FightScreen({
               </li>
             ))}
             {left.one && <li data-left="one">{oneWords(left.one)}</li>}
+            {tired > 0 && <li data-left="tired">{tiredWords(tired)}</li>}
             {left.slow && <li data-left="slow">{slowWords(left.slow)}</li>}
             {left.told && <li data-left="told">{toldWords(left.told)}</li>}
             {left.none && <li data-left="none">{noneWords(left.none)}</li>}

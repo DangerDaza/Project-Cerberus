@@ -9,6 +9,7 @@ import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { cardsBack } from "./cards.ts";
 import { withMend } from "./dice.ts";
 import { fightDo } from "./fight.ts";
 import { REMAKE, lastRoll, playViewInspire } from "./inspire.ts";
@@ -59,6 +60,8 @@ export function mendRoll(world: WorldDb, storyId: number, raw: unknown, opts: { 
   const t = tests[test]!;
   world.db.transaction(() => {
     if (last.passed) world.deleteMessage(last.passed.id);
+    // A card the line ended stands again before the line is made again, which ends it anew (cards.ts).
+    cardsBack(world, last.line);
     world.deleteMessage(last.line.id);
     const die = m.die ? { sides: m.die, n: bookDice.die(m.die) } : undefined;
     // Made again, the roll's own d20s are thrown anew. Every other die of the line is the one it was. A new roll with

@@ -8,7 +8,7 @@
 
 import { applyEvent, eventLine, standingOf, vitalsOf, type BookEvent } from "../../shared/rulebook-full.ts";
 import { TOOLS, abilityModifier, bookCondition, type RulebookPlay } from "../../shared/rulebook-play.ts";
-import { REST_NAME, restHead, spendHitDice, type RestKind, type RestResult, type RestRoll, type RestView } from "../../shared/rulebook-rest.ts";
+import { REST_NAME, easedBy, easedSays, exhaustionName, restHead, spendHitDice, type RestKind, type RestResult, type RestRoll, type RestView } from "../../shared/rulebook-rest.ts";
 import { castingOf } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
@@ -21,7 +21,7 @@ import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { restBrings, useEvents, usesNow } from "./used.ts";
 import { packFor } from "./goods.ts";
 import { packHas } from "../../shared/rulebook-goods.ts";
-import { INSPIRATION, classStateOf, type UseEvent } from "../../shared/rulebook-classes.ts";
+import { INSPIRATION, classStateOf, resourcesOf, type UseEvent } from "../../shared/rulebook-classes.ts";
 import { ownHeartens } from "../../shared/rulebook-subplay.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
@@ -46,6 +46,27 @@ function cannotRest(name: string, standing: { hp: number; state: string }): stri
   return "";
 }
 
+// ---- Exhaustion (docs/rulebook.md R125) ----------------------------------------------
+
+/**
+ * The card of Exhaustion a rest takes a level off, and the level it carries: the highest, should they have more than
+ * one. Only a card: nothing else leaves Exhaustion on somebody.
+ */
+function tiredCard(world: WorldDb, storyId: number, personId: number): { id: number; level: number } | undefined {
+  let found: { id: number; level: number } | undefined;
+  for (const c of countedConditions(world, storyId, personId)) {
+    const read = bookCondition(c.name);
+    if (c.id !== undefined && read?.key === "exhaustion" && read.level > (found?.level ?? 0)) found = { id: c.id, level: read.level };
+  }
+  return found;
+}
+
+/** classes/ranger/ranger-class-features/level-10-tireless: "Whenever you finish a Short Rest, your Exhaustion level, if any, decreases by 1." */
+function tireless(world: WorldDb, personId: number): boolean {
+  const cls = classStateOf(sheetOf(world, personId));
+  return !!cls && resourcesOf(cls).some((r) => r.id === "tireless");
+}
+
 // ---- what the play screen is told ----------------------------------------------------
 
 /** Everyone in the scene and what a rest could do for them, the player's own character first. */
@@ -61,6 +82,7 @@ export function restView(world: WorldDb, storyId: number): RestView[] {
     const vitals = vitalsOf(sheet);
     const standing = standingOf(events, personId, vitals.hpMax);
     const hd = vitals.hitDice;
+    const tired = tiredCard(world, storyId, personId);
     out.push({
       personId,
       name: person.name,
@@ -69,6 +91,8 @@ export function restView(world: WorldDb, storyId: number): RestView[] {
       hp: standing.hp,
       max: vitals.hpMax,
       hitDice: hd ? { die: hd.die, of: hd.count, left: Math.max(0, hd.count - hitDiceSpentIn(world, storyId, personId)), con: abilityModifier(sheet.scores.con) } : null,
+      ...(tired ? { exhaustion: tired.level } : {}),
+      ...(tired && tireless(world, personId) ? { tireless: true as const } : {}),
     });
   }
   return out;
@@ -142,10 +166,13 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
   if (fightNow(world, storyId)) throw new UserError("A fight is on, and rolling Initiative breaks a rest. End the fight first.", 409);
 
   const asked = new Map<number, number>();
+  // Whose Exhaustion comes of hunger or thirst, by the player's word: the rest takes no level of it off.
+  const keeps = new Set<number>();
   for (const one of Array.isArray(r.people) ? r.people : []) {
     const p = (one && typeof one === "object" ? one : {}) as Record<string, unknown>;
     const id = count(p.personId);
     if (Number.isNaN(id) || asked.has(id)) continue;
+    if (p.keeps === true) keeps.add(id);
     const dice = p.dice === undefined || p.dice === null ? 0 : count(p.dice);
     if (!(dice >= 0)) throw new UserError("The Hit Point Dice someone may spend should be a whole number, 0 or more.");
     asked.set(id, dice);
@@ -158,6 +185,19 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
   const spells = spellEvents(world, storyId);
   const used = useEvents(world, storyId);
   const results: RestResult[] = [];
+  // The cards the rest ends or gives a lower level, named on the line so that Undo brings them back (cards.ts).
+  const cards: number[] = [];
+  const named: { id: number; name: string }[] = [];
+  /** One level of Exhaustion off them, as the rest ends. */
+  const ease = (personId: number): RestResult["eased"] => {
+    const tired = tiredCard(world, storyId, personId);
+    if (!tired) return undefined;
+    const eased = easedBy(tired.level, keeps.has(personId));
+    if (eased.stays) return eased;
+    if (eased.to === 0) cards.push(tired.id);
+    else named.push({ id: tired.id, name: exhaustionName(eased.to) });
+    return eased;
+  };
   for (const [personId, ask] of asked) {
     const person = world.getPerson(personId);
     if (!person) throw new UserError("That person isn't in this world.", 404);
@@ -186,6 +226,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
       // Knocked out, and no die spent: the end of the Short Rest is what brings them round.
       else if (before.state === "out") event = { type: "aid", personId, who: person.name, rested: true };
       const after = event ? applyEvent(before, event) : before;
+      const eased = tireless(world, personId) ? ease(personId) : undefined;
       results.push({
         ...base,
         dice: spent.dice,
@@ -193,15 +234,15 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
         ...(event ? { book: event, stood: { before, after, max } } : {}),
         // Pact Magic: "You regain all expended Pact Magic spell slots when you finish a Short or Long Rest."
         ...(sheet.casting?.pact && casting.pactSpent > 0 ? { slots: true } : {}),
+        ...(eased ? { eased } : {}),
       });
       continue;
     }
 
     if (before.hp < max || before.temp > 0 || before.state !== "up") event = { type: "rest", personId, who: person.name, max };
     const after = event ? applyEvent(before, event) : before;
-    const exhaustion = countedConditions(world, storyId, personId)
-      .map((c) => bookCondition(c.name))
-      .find((c) => c?.key === "exhaustion")?.level;
+    // rules-glossary/rules-definitions/long-rest: "Exhaustion Reduced. If you have the Exhaustion condition, its level decreases by 1."
+    const eased = ease(personId);
     results.push({
       ...base,
       dice: [],
@@ -209,7 +250,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
       ...(event ? { book: event, stood: { before, after, max } } : {}),
       ...(casting.holding ? { dropped: casting.holding } : {}),
       ...(sheet.casting ? { slots: true } : {}),
-      ...(exhaustion ? { exhaustion } : {}),
+      ...(eased ? { eased } : {}),
     });
   }
 
@@ -225,6 +266,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
     if (x.book && x.stood) said.push(eventLine(x.book, x.stood));
     if (x.dropped) said.push(`${x.name} is no longer concentrating on ${x.dropped}.`);
     if (x.gone) said.push(`What ${x.name} had made falls apart: ${x.gone.join(", ")}.`);
+    if (x.eased) said.push(easedSays(x.name, x.eased));
   }
   for (const by of new Set(results.flatMap((x) => (x.heart ? [x.heart.by] : [])))) {
     const to = results.filter((x) => x.heart?.by === by);
@@ -233,7 +275,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
   // A familiar called with Wild Companion is gone when its Druid has finished a Long Rest (familiar.ts).
   const fading = kind === "long" ? results.flatMap((x) => feyHere(world, storyId, x.personId) ?? []) : [];
   for (const f of fading) said.push(familiarFades(f.name));
-  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, rest };
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, rest, ...(cards.length > 0 ? { cards } : {}), ...(named.length > 0 ? { named } : {}) };
   writeRoll(world, { storyId, sceneId: scene.id, text: said.join(" "), data: roll });
   for (const f of fading) feyLeaves(world, storyId, f);
   return roll;

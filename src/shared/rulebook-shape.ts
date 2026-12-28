@@ -230,7 +230,8 @@ export interface BeastForm extends BeastShape {
  */
 export function shapedSheet(own: Sheet, form: BeastForm): Sheet {
   const beast = form.sheet;
-  const mine = vitalsOf(own);
+  // Which conditions never take hold is the body's: the Beast's own, and none of theirs.
+  const { proof: _theirOwn, ...mine } = vitalsOf(own);
   const theirs = vitalsOf(beast);
   // A feat goes with them: whatever their own sheet adds to Initiative beyond their Dexterity modifier (Alert) is still added.
   const more = Math.max(0, mine.initiative - abilityModifier(own.scores.dex));
@@ -242,12 +243,14 @@ export function shapedSheet(own: Sheet, form: BeastForm): Sheet {
     expertise: own.expertise,
     saves: ABILITIES.filter((a) => own.saves.includes(a) || beast.saves.includes(a)),
     tools: [],
-    vitals: { ...mine, ac: theirs.ac, speed: theirs.speed, initiative: Math.min(INITIATIVE_HIGH, theirs.initiative + more), resist: theirs.resist, immune: theirs.immune, vulnerable: theirs.vulnerable },
+    vitals: { ...mine, ac: theirs.ac, speed: theirs.speed, initiative: Math.min(INITIATIVE_HIGH, theirs.initiative + more), resist: theirs.resist, immune: theirs.immune, vulnerable: theirs.vulnerable, ...(theirs.proof ? { proof: theirs.proof } : {}) },
     ...(beast.attacks ? { attacks: beast.attacks } : {}),
     ...(beast.multiattack ? { multiattack: beast.multiattack } : {}),
     ...(own.casting ? { casting: own.casting } : {}),
     ...(features.length > 0 ? { features } : {}),
     ...(beast.size ? { size: beast.size } : {}),
+    // "Your game statistics are replaced by the Beast's stat block, but you retain your creature type".
+    ...(own.kind ? { kind: own.kind } : {}),
     ...(own.character ? { character: own.character } : {}),
     ...(own.experience !== undefined ? { experience: own.experience } : {}),
     shape: { id: form.id, name: form.name, saves: form.saves, skills: form.skills },

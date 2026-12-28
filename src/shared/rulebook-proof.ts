@@ -21,6 +21,7 @@
 // Paladin's aura beside them is not known to the app.
 
 import type { ClassState } from "./rulebook-classes.ts";
+import { GIVEN_CONDITIONS, type Given } from "./rulebook-lasting.ts";
 
 export const MINDLESS_RAGE_LEVEL = 6;
 export const NATURES_WARD_LEVEL = 10;
@@ -76,8 +77,39 @@ export function auraKeeps(s: Of | null | undefined): { paladin: boolean; courage
   return { paladin, courage: paladin && s.level >= AURA_OF_COURAGE_LEVEL, devotion: !!s && sub(s, "paladin", AURA_OF_DEVOTION_LEVEL) };
 }
 
-/** Why a card is not given someone, for the player who tried: "Sam Calloway cannot be Frightened while they rage: Mindless Rage." */
-export const refusal = (who: string, condition: string, p: Proof): string => `${who} cannot be ${condition}${p.when ? ` ${p.when}` : ""}: ${p.by}.`;
+/**
+ * Why a card is not given someone, for the player who tried: "Sam Calloway cannot be Frightened while they rage:
+ * Mindless Rage." Exhaustion is a thing one has: "cannot have Exhaustion".
+ */
+export const refusal = (who: string, condition: string, p: Proof): string => `${who} cannot ${condition === "Exhaustion" ? "have" : "be"} ${condition}${p.when ? ` ${p.when}` : ""}: ${p.by}.`;
+
+/**
+ * What their own sheet keeps off them, always: a stat block's Immunity to conditions ("Immunities Poison; Exhaustion,
+ * Poisoned"), or what was ticked on the sheet by hand. rules-glossary/rules-definitions/immunity: "If you have
+ * Immunity to a damage type or a condition, it doesn't affect you in any way."
+ */
+export const SHEET_PROOF = "Immunity";
+export const sheetProof = (keys: readonly string[] | undefined): Proof[] => (keys ?? []).map((key) => ({ key, by: SHEET_PROOF, when: "", own: true }));
+
+/** What rides on a condition, and goes when that never took hold (src/shared/rulebook-lasting.ts). */
+const RIDES: Readonly<Record<string, string>> = { "no-action": "poisoned", "one-thing": "frightened" };
+
+/**
+ * What lasts, without the conditions whoever they are on has Immunity to by their own sheet, and what rides on those.
+ * The lines that give a condition leave it out themselves and say why; this is for a line that did not, so that
+ * nothing the app reads counts it: the server's rolls, a turn's limits, the fight's screen (docs/rulebook.md R115).
+ * `own` answers the conditions somebody's sheet keeps off them, by key.
+ */
+export function takingHold(on: Given[], own: (personId: number) => readonly string[] | undefined): Given[] {
+  const conditions: readonly string[] = GIVEN_CONDITIONS;
+  if (!on.some((g) => conditions.includes(g.what))) return on;
+  const known = new Map<number, readonly string[]>();
+  const proof = (id: number): readonly string[] => known.get(id) ?? known.set(id, own(id) ?? []).get(id)!;
+  const off = on.filter((g) => conditions.includes(g.what) && proof(g.personId).includes(g.what));
+  if (off.length === 0) return on;
+  const rode = (g: Given): boolean => RIDES[g.what] !== undefined && off.some((o) => o.what === RIDES[g.what] && o.personId === g.personId && o.by === g.by && o.source === g.source);
+  return on.filter((g) => !off.includes(g) && !rode(g));
+}
 
 // ---- Self-Restoration ----------------------------------------------------------------------
 

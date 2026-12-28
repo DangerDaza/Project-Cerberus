@@ -11,7 +11,8 @@
 // that is not here is still cast, rolled and told as before.
 
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
-import { areaKeeps, aroundKeeps, beginsKeeps, standsKeeps, standsOnly, steersKeeps } from "./rulebook-area.ts";
+import { areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnly, steersKeeps, walksKeeps } from "./rulebook-area.ts";
+import { hiddenKeeps, hidesKeeps, isObscured } from "./rulebook-sight.ts";
 import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 
@@ -74,6 +75,13 @@ const LETHARGY: readonly Leaves[] = [
   { what: "speed", until: "their-end", amount: "all" },
 ];
 
+/** Protection from Energy: "Resistance to one damage type of your choice: Acid, Cold, Fire, Lightning, or Thunder." */
+export const ENERGIES = ["Acid", "Cold", "Fire", "Lightning", "Thunder"] as const;
+/** What it leaves with the type chosen: "Concentration, up to 1 hour". */
+const energyLeaves = (kind = ""): readonly Leaves[] => [long("resists", 60, { kinds: kind ? [kind] : [] })];
+/** What the form says the app keeps of it, before a type is chosen. */
+export const ENERGY_KEEPS = "The target has Resistance to damage of the type chosen with the casting, for an hour at most, while Protection from Energy is held: the app halves that damage by itself.";
+
 /** By the spell's name in the book. "minute" is a spell of "up to 1 minute"; one that lasts longer says its minutes. */
 export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // ---- cantrips
@@ -97,6 +105,12 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // extra: 20 feet of movement take somebody out. Its saving throw is asked once, "when you cast the spell".
   Entangle: { on: "fail", leaves: [minute("restrained", { breaks: true })], stands: [minute("within", { out: 20 })] },
   "Faerie Fire": { on: "fail", leaves: [minute("lit")] },
+  // "You create a 20-foot-radius Sphere of fog centered on a point within range. The Sphere is Heavily Obscured."
+  // Nobody makes a saving throw for it: whoever it is cast around stands in it, where nobody sees them and they see
+  // nobody (src/shared/rulebook-sight.ts). Fog is no Difficult Terrain, and it is 20 feet from its middle to its
+  // edge. "The fog's radius increases by 20 feet for each spell slot level above 1." Held for up to an hour, it
+  // outlasts the fight.
+  "Fog Cloud": { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 20, outMore: 20, flat: true }] },
   // "Nonflammable grease covers the ground in a 10-foot square centered on a point within range and turns it into
   // Difficult Terrain for the duration." From its middle it is 5 feet to the edge, and every foot costs 1 extra: 10
   // feet of movement take somebody out.
@@ -119,6 +133,10 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   Barkskin: { on: "target", leaves: [long("ac-least", 60, { amount: 17 })], most: 1 },
   "Blindness/Deafness": { on: "fail", leaves: [minute("blinded", { again: true })], most: 1, more: true },
   Blur: { on: "self", leaves: [minute("blurred")] },
+  // "For the duration, magical Darkness spreads from a point within range and fills a 15-foot-radius Sphere.
+  // Darkvision can't see through it, and nonmagical light can't illuminate it." An area of Darkness is Heavily
+  // Obscured (rules-glossary/rules-definitions/darkness), as the fog is. Held for up to 10 minutes.
+  Darkness: { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 15, flat: true }] },
   "Mirror Image": { on: "self", leaves: [minute("duplicates", { amount: 3 })] },
   // "A silvery beam of pale light shines down in a 5-foot-radius, 40-foot-high Cylinder centered on a point within
   // range." Its saving throw and damage are the casting's own ("When the Cylinder appears, each creature in it makes a
@@ -136,8 +154,17 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "The first time a creature enters the webs on a turn or starts its turn there, it must succeed on a Dexterity
   // saving throw or have the Restrained condition while in the webs or until it breaks free." Up to an hour: longer
   // than a fight. Out: 10 feet from the middle of "a 20-foot Cube" to its edge, and "The webs are Difficult Terrain".
+  // "The ground in a 20-foot-radius Sphere centered on a point within range sprouts hard spikes and thorns. The area
+  // becomes Difficult Terrain for the duration. When a creature moves into or within the area, it takes 2d4 Piercing
+  // damage for every 5 feet it travels." No saving throw at all. Out: 20 feet from its middle to its edge, and every
+  // foot costs 1 extra: 40 feet of movement, and the damage four times.
+  "Spike Growth": { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 40, walks: { count: 2, sides: 4, kind: "Piercing", per: 5 } }] },
   Web: { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 20, enters: { ability: "dex", leaves: [{ what: "restrained", until: "fight", breaks: true }] } }] },
   Invisibility: { on: "target", leaves: [long("invisible", 60, { shows: true })], most: 1, more: true },
+  // "For the duration, the target has Advantage on saving throws to avoid or end the Poisoned condition, and it has
+  // Resistance to Poison damage." An hour, and nobody concentrates on it. "You touch a creature and end the Poisoned
+  // condition on it" is the casting's own doing (src/shared/rulebook-restore.ts).
+  "Protection from Poison": { on: "target", leaves: [long("resists", 60, { kinds: ["Poison"] }), long("braced", 60, { against: "poisoned" })], most: 1, named: true },
   "Shining Smite": { on: "target", leaves: [minute("lit")], most: 1, named: true },
   // ---- level 3
   Fear: { on: "fail", leaves: [minute("frightened")] },
@@ -161,12 +188,28 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
     area: true,
     leaves: [{ what: "within", until: "minute", out: 20, flat: true, enters: { ability: "con", begins: true, leaves: [{ what: "poisoned", until: "turn" }, { what: "no-action", until: "turn", with: "poisoned" }] } }],
   },
+  // "Until the spell ends, sleet falls in a 40-foot-tall, 20-foot-radius Cylinder centered on a point you choose
+  // within range. The area is Heavily Obscured". "Ground in the Cylinder is Difficult Terrain. When a creature enters
+  // the Cylinder for the first time on a turn or starts its turn there, it must succeed on a Dexterity saving throw or
+  // have the Prone condition and lose Concentration." Nobody makes it as the spell is cast. Out: 20 feet from its
+  // middle to its edge, and every foot costs 1 extra: 40 feet of movement. The Prone condition is theirs until they
+  // get up, whatever becomes of the storm (`loose`).
+  "Sleet Storm": {
+    on: "target",
+    area: true,
+    leaves: [{ what: "within", until: "minute", out: 40, enters: { ability: "dex", drops: true, leaves: [{ what: "prone", until: "their-start", loose: true }] } }],
+  },
   "Hypnotic Pattern": { on: "fail", leaves: [minute("charmed", { hurt: true }), minute("incapacitated", { hurt: true, with: "charmed" }), minute("speed", { amount: "all", hurt: true, with: "charmed" })] },
   Haste: { on: "target", leaves: [minute("ac", { amount: 2 }), minute("hasted", { after: LETHARGY })], most: 1 },
+  // "For the duration, the willing creature you touch has Resistance to one damage type of your choice: Acid, Cold,
+  // Fire, Lightning, or Thunder." The type is chosen with the casting. Cast on nobody, it is its caster's.
+  "Protection from Energy": { on: "target", leaves: energyLeaves(), most: 1, choice: { what: "damage type", options: ENERGIES, leaves: energyLeaves }, says: ENERGY_KEEPS },
   Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true }), minute("slowed", { again: true })], most: 6 },
   // ---- level 4
   "Charm Monster": { on: "fail", leaves: [long("charmed", 60, { allies: true })], most: 1, more: true, fought: true },
   "Greater Invisibility": { on: "target", leaves: [minute("invisible")], most: 1 },
+  // "Until the spell ends, one willing creature you touch has Resistance to Bludgeoning, Piercing, and Slashing damage."
+  Stoneskin: { on: "target", leaves: [long("resists", 60, { kinds: ["Bludgeoning", "Piercing", "Slashing"] })], most: 1 },
   // ---- level 5
   "Hold Monster": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
 };
@@ -206,8 +249,17 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
   if (within?.enters?.begins) {
     const fails = within.enters.leaves;
     const conditions = fails.filter((x) => (GIVEN_CONDITIONS as readonly string[]).includes(x.what)).map((x) => `${x.what[0]!.toUpperCase()}${x.what.slice(1)}`);
-    return beginsKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, held, conditions, fails.some((x) => x.what === "no-action"));
+    // Stinking Cloud: "The cloud is Heavily Obscured."
+    return `${beginsKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, held, conditions, fails.some((x) => x.what === "no-action"))}${isObscured(name) ? ` ${hidesKeeps(name)}` : ""}`;
   }
+  // An area that hurts whoever travels in it (Spike Growth).
+  const walks = l.area ? l.leaves.find((leave) => leave.what === "within" && leave.walks) : undefined;
+  if (walks?.walks) return walksKeeps(name, walks.out ?? 0, held, walks.walks);
+  // An area that only hides whoever stands in it (Fog Cloud, Darkness).
+  const hides = l.area && isObscured(name) ? l.leaves.find((leave) => leave.what === "within" && !leave.enters) : undefined;
+  if (hides) return hiddenKeeps(name, hides.out ?? 0, held, hides.outMore ?? 0);
+  // An area that throws to the ground whoever fails (Sleet Storm), which is Heavily Obscured besides.
+  if (within?.enters?.leaves.some((x) => x.what === "prone")) return `${fallsKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, held, within.enters.drops === true)}${isObscured(name) ? ` ${hidesKeeps(name)}` : ""}`;
   if (within?.enters) return areaKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, within.enters.leaves.some((x) => x.breaks), held);
   const who = l.on === "self" ? caster : "the target";
   const Who = `${who[0]!.toUpperCase()}${who.slice(1)}`;

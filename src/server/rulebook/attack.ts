@@ -73,6 +73,9 @@ import { ENFEEBLED_DIE, feebleDamageWhy, feebleRollWhy, lastingFeeble, lastingPl
 import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
 import { slowedBy } from "../../shared/rulebook-tell.ts";
 import { ownRethrows, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
+import { keptOff, keptOffWhy } from "./proof.ts";
+import { unseenNow } from "./sight.ts";
+import { noOpeningAsked, unseenAttackerWhy, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
 import { sheetIn } from "./shape.ts";
 import { useFeature } from "./uses.ts";
 import { sizedSheet } from "./grapple.ts";
@@ -92,7 +95,9 @@ export function pressedBy(world: WorldDb, storyId: number, stance: Stance, perso
   return [...(stance.near.get(personId) ?? [])].some((id) => {
     if (standingOf(events, id, vitalsNow(world, storyId, id).hpMax).state !== "up") return false;
     // playing-the-game/combat/ranged-attacks: "an enemy who can see you and doesn't have the Incapacitated condition".
-    return !countedConditions(world, storyId, id).some((c) => /^blinded$/i.test(c.name.trim()) || ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);
+    if (countedConditions(world, storyId, id).some((c) => /^blinded$/i.test(c.name.trim()) || ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction)) return false;
+    // Nor one who cannot see them through fog (docs/rulebook.md R116).
+    return unseenNow(world, storyId, id, personId, { close: true }) === undefined;
   });
 }
 
@@ -296,6 +301,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (r.back === true && runs && !opts.chance && countedConditions(world, storyId, target.id).some((c) => bookCondition(c.name)?.key === "invisible")) {
     throw new UserError(`${target.name} is Invisible, and an Opportunity Attack is for someone ${attacker.name} can see leave.`, 409);
   }
+  // Nor does whoever leaves through fog that hides them (docs/rulebook.md R116).
+  const fogged = r.back === true && runs && !opts.chance ? unseenNow(world, storyId, attacker.id, target.id, { close: true }) : undefined;
+  if (fogged) throw new UserError(`${noOpeningAsked(attacker.name, target.name, fogged)}`, 409);
   // What goes with a companion's attack is its holder's: they have it, pay for it, and have it once a turn.
   const keeper = (sheet.companion && world.getPerson(sheet.companion.of)) || attacker;
   const led = keeper !== attacker;
@@ -436,6 +444,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   /** Laid down by Topple, until their own turn begins. */
   const down = (personId: number): string[] => (stance.prone.has(personId) && !names(personId).some((n) => /^prone$/i.test(n.trim())) ? ["Prone"] : []);
   const plainly = plainNow(world, storyId, target.id);
+  // Who sees whom where a spell's area is Heavily Obscured (docs/rulebook.md R116). A blow by hand is struck from
+  // within reach, which is as far as the shortest Blindsight sees.
+  const within = how === "melee" || input.close;
+  const blindTo = unseenNow(world, storyId, attacker.id, target.id, { close: within });
+  const blindOf = unseenNow(world, storyId, target.id, attacker.id, { close: within });
   const planned = () => {
     const made = planAttack(attack, conditionsFor([...names(attacker.id), ...down(attacker.id)], own), conditionsFor([...names(target.id), ...down(target.id)], before), targetVitals.ac, input, {
       features: sheet.features,
@@ -445,6 +458,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       ...(strike.advantage || mark?.advantage ? { advantage: strike.advantage ?? mark!.advantage! } : {}),
       ...(strike.forgo ? { forgo: true } : {}),
       ...(plainly ? { plain: plainly } : {}),
+      ...(blindTo ? { unseenTarget: unseenTargetWhy(attacker.name, target.name, blindTo) } : {}),
+      ...(blindOf ? { unseenAttacker: unseenAttackerWhy(attacker.name, target.name, blindOf) } : {}),
     });
     evenOut(world, storyId, attacker.id, made);
     return made;
@@ -796,6 +811,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     if (name === "Push") return { name, says: `Push: ${target!.name} is driven 10 feet back.` };
     if (name === "Sap") return { name, says: `Sap: ${target!.name} has Disadvantage on their next attack.` };
     if (name === "Topple") {
+      // Whoever cannot be Prone makes no saving throw: there is nothing for it to decide (docs/rulebook.md R115).
+      const off = keptOff(world, storyId, target!.id, "prone");
+      if (off) return { name, says: `Topple: ${keptOffWhy(target!.name, "prone", off)}` };
       const dc = 8 + modifier + sheet.proficiency;
       const check = planCheck(sheetIn(world, storyId, target!.id), conditionsFor([...names(target!.id)], stood?.after ?? before), {
         kind: "save",
@@ -853,7 +871,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     }
   }
   // In a fight the fall is kept like any other the app lays on someone; outside one it is told, as a Topple is.
-  const fell = !smote?.prone ? "" : turn ? layOn({ what: "prone", size: "huge" }) : stands && sizesOver(sizedSheet(world, storyId, target.id), { size: "huge" }) <= 0 ? `${target.name} is knocked to the ground.` : "";
+  const upright = turn ? undefined : keptOff(world, storyId, target.id, "prone");
+  const fell = !smote?.prone ? "" : turn ? layOn({ what: "prone", size: "huge" }) : stands && sizesOver(sizedSheet(world, storyId, target.id), { size: "huge" }) <= 0 ? (upright ? keptOffWhy(target.name, "prone", upright) : `${target.name} is knocked to the ground.`) : "";
   const riderSays = [laid ? layOn(laid.does) : "", fell].filter((x) => x !== "").join(" ");
   if (riderSays) made.lays = riderSays;
   const done: OwnDone["done"] = [];
@@ -874,7 +893,14 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     if (thrown.hit && x.x.away === "self") away.push(...awayOf("self", attacker.id, target.id));
     for (const g of x.x.gives ?? []) {
       if (!purse || !(g.to === "self" ? thrown.hit : reaches) || (x.x.save && !g.always && save?.success !== false)) continue;
-      gives.push(givenBy(purse.cls, attacker.id, x.name, g, g.to === "self" ? { personId: attacker.id, name: attacker.name } : { personId: target.id, name: target.name }, 0, x.dice, x.x.save));
+      const to = g.to === "self" ? { personId: attacker.id, name: attacker.name } : { personId: target.id, name: target.name };
+      // What they have Immunity to does not take hold of them, and the line says so (docs/rulebook.md R115).
+      const kept = keptOff(world, storyId, to.personId, g.what);
+      if (kept) {
+        says.push(keptOffWhy(to.name, g.what, kept));
+        continue;
+      }
+      gives.push(givenBy(purse.cls, attacker.id, x.name, g, to, 0, x.dice, x.x.save));
     }
     done.push({ id: x.id, name: x.name, says: says.join(" "), ...(save ? { save } : {}) });
   }
@@ -883,16 +909,26 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     if (!stands) return "";
     if (does.size && sizesOver(sizedSheet(world, storyId, target!.id), { size: does.size }) > 0) return "";
     const base = { personId: target!.id, who: target!.name, by: attacker!.id, source: onSheet!.name, until: "fight" as const };
+    // What they have Immunity to does not take hold of them, and the line says so (docs/rulebook.md R115).
+    const off = (key: string): string => {
+      const p = keptOff(world, storyId, target!.id, key);
+      return p ? keptOffWhy(target!.name, key, p) : "";
+    };
     if (does.what === "prone") {
       if ([...names(target!.id), ...down(target!.id)].some((n) => bookCondition(n)?.key === "prone")) return "";
+      const not = off("prone");
+      if (not) return not;
       gives.push({ ...base, what: "prone" });
       return `${target!.name} is knocked to the ground.`;
     }
     const mine = holding(lastingHere, attacker!.id).filter((g) => g.source === onSheet!.name);
     if (mine.some((g) => g.personId === target!.id)) return `${attacker!.name} still holds ${target!.name}.`;
     if (does.most !== undefined && mine.length >= does.most) return "";
+    const slips = off("grappled");
+    if (slips) return slips;
     gives.push({ ...base, what: "grappled", bound: true, escape: does.escape! });
-    if (does.restrained) gives.push({ ...base, what: "restrained", bound: true, escape: does.escape! });
+    // Held all the same where only the Restrained condition is kept off them.
+    if (does.restrained && !off("restrained")) gives.push({ ...base, what: "restrained", bound: true, escape: does.escape! });
     return `${attacker!.name} has hold of ${target!.name}, who cannot move away.`;
   }
   /** The saving throw one of them asks of whoever was hit. */

@@ -724,10 +724,11 @@ chosen without them and is one small place in the code:
     and no die is wasted this way.
 28. A Long Rest ends Concentration for those who take it: the book says a
     sleeper is Unconscious, and that ends it.
-29. A Long Rest does not take a level of Exhaustion off by itself. A
+29. A Long Rest did not take a level of Exhaustion off by itself: a
     condition is a card kept apart from the story's lines, so Undo could not
-    put the level back. The rest's line names the card for the player to
-    change.
+    put the level back, and the rest's line named the card for the player
+    to change. Since R125 the rest changes the card itself, and Undo gives
+    the level back.
 30. A sheet holds Hit Point Dice of one size. Someone with levels in two
     classes is given the one they have more of.
 31. Only features that are always on are on a sheet. One that is spent,
@@ -962,6 +963,7 @@ Fully playable classes (R38 to R42):
     does not.
 88. Divine Smite is cast from the Cast panel after a hit and its damage is
     dealt from "Hit Points". It is not joined to the attack's own line.
+    (Since R134 the app holds it to the hit and rolls its damage.)
 89. Wild Shape gives the Temporary Hit Points and tells the narrator what
     they have become. The Beast's numbers are in its stat block in the rule
     book, and using them is the player's. (Since R75 the app plays the
@@ -1314,13 +1316,14 @@ What people carry, fights with company, and ending a scene (R45, R46):
     makes it with no button pressed, as their turn passes.
 198. Lay On Hands is refused for someone who has no Poisoned for it to end,
     by card or by a line, so the pool is not spent for nothing. It ends the
-    card as well as what a line left; Undo brings the line back and not the
-    card. Restoring Touch takes its six conditions in the book's order, as
+    card as well as what a line left; Undo brings both back (R124).
+    Restoring Touch takes its six conditions in the book's order, as
     many as are asked for, and the pool pays only for those ended.
 199. Which creatures are Undead, how big a creature is (Trip) and whether a
     Rogue carries a Poisoner's Kit (Poison) are not on a sheet, and stay the
     player's to say. Where a push leaves someone is for the telling: the
-    app keeps no map.
+    app keeps no map. (Since R128 a sheet says what kind of creature
+    somebody is, and since R129 Turn Undead goes by it.)
 200. A world's own subclass takes the place of the one the book prints, and a
      character has one of the two.
 201. What it lets someone choose can be changed on the sheet at any time. The
@@ -1354,7 +1357,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     the app keeps no map.
 213. Bless, Longstrider and Shield of Faith cast with nobody named are for
     their caster alone. Shining Smite must name whom the strike hit: the app
-    does not tie the spell to the attack it follows.
+    does not tie the spell to the attack it follows. (Since R134 it does,
+    and nobody is named for it.)
 214. Blindness/Deafness leaves Blinded. Deafened, the caster's other choice,
     changes no roll the app makes and is left for the telling.
 215. "It is already cast: only roll it again" with a saving throw ends the
@@ -2353,7 +2357,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     ends the other two with it.
 509. The rest of Self-Restoration, "forgoing food and drink doesn't give
     you levels of Exhaustion", is left to the story: the app gives nobody
-    Exhaustion for hunger.
+    Exhaustion for hunger. (A rest leaves Exhaustion that comes of hunger
+    or thirst alone when the player says so: R125.)
 510. The app gives a character the player plays no card of the mind by
     hand (an older rule of the app's own), so their Immunity to Charmed
     and Frightened shows in a fight's lines and in what a Rage ends.
@@ -3105,10 +3110,11 @@ blocks that print it and Evasion in the one that does.
 features that class gives for certain at that level, and a Gnome's or a
 Halfling's own. A sheet taken from a stat block gets Magic Resistance or
 Evasion when its traits name one, and Blindsight or Truesight when its
-Senses line does (R103). Or they are ticked: the sheet's form has
-"Features that change a roll", each with where it comes from and what it
-does. A world played the Light way shows the fourteen that change a check or a
-saving throw; Full shows all twenty-three.
+Senses line does (R103), with how far its Blindsight reaches (R116). Or
+they are ticked: the sheet's form has "Features that change a roll",
+each with where it comes from and what it does. A world played the Light
+way shows the fourteen that change a check or a saving throw; Full shows
+all twenty-five.
 
 **Only a 20 hits whatever the Armor Class.** With Improved Critical a 19 is
 a Critical Hit when it hits. A 19 that does not reach the Armor Class is a
@@ -9089,11 +9095,11 @@ stays on them. `areaSave` reads what rides on what from the spell as it
 is written. `joins` is a new optional field on a `within` of a minute:
 the person they came in beside, whose round theirs takes.
 
-**Not done.** "The cloud is Heavily Obscured": nobody is harder to see
-or to hit for standing in it yet; that is next, with Fog Cloud. A strong
+**Not done.** "The cloud is Heavily Obscured": nobody was harder to see
+or to hit for standing in it until R116, which holds to it. A strong
 wind that disperses the cloud: its caster stops concentrating, or the
 narrator is told. A stat block's own Immunity to the Poisoned condition
-is not read yet, only a class's: a Skeleton makes the saving throw.
+is read since R115: a Skeleton makes no saving throw in the cloud.
 Somebody pushed, dragged or carried into or out of the cloud. A fight
 that begins while the spell is already held has no cloud until it is
 cast again. After its minute the app still names the spell as held, as
@@ -9105,6 +9111,1569 @@ Tests: `tests/unit/rulebook-stinking-cloud.test.ts` (36),
 `tests/unit/rulebook-moonbeam.test.ts` (a moved beam's minute),
 `tests/unit/rulebook-spell-leaves.test.ts` (its sentences),
 `tests/e2e/13-rulebook-stinking-cloud.spec.ts` (3).
+
+## R115. A stat block's Immunity to conditions
+
+A sheet filled from a stat block kept the damage types it has Immunity
+to and passed over the conditions on the same line: a Skeleton made the
+saving throw against a Stinking Cloud and was Poisoned, a Gray Ooze was
+knocked Prone and Grappled. The owner: "we start with the rules as rigid
+as possible then make them lose not the other way around". Picks 770 to
+781. Full worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Immunity: "If you have Immunity to a damage type or a condition, it
+  doesn't affect you in any way."
+- A stat block's Immunities: "This entry lists the monster's Immunities,
+  if any. If the monster has damage and condition Immunities, the damage
+  types are listed before the conditions."
+- The Skeleton's and the Zombie's line is "Poison; Exhaustion, Poisoned":
+  Poison is a damage type, Poisoned a condition.
+- Topple: "On a failed save, the creature has the Prone condition."
+- An Unarmed Strike that grapples: "The target must succeed on a Strength
+  or Dexterity saving throw (it chooses which), or it has the Grappled
+  condition."
+- One that shoves: "or you either push it 5 feet away or cause it to have
+  the Prone condition".
+- Wild Shape: "Your game statistics are replaced by the Beast's stat
+  block".
+
+99 of the book's 336 stat blocks have Immunity to at least one
+condition: Poisoned 69, Charmed 50, Exhaustion 46, Frightened 46,
+Paralyzed 35, Petrified 30, Prone 22, Restrained 21, Grappled 20,
+Deafened 14, Unconscious 13, Stunned 10, Blinded 7, Incapacitated 1.
+
+**On the sheet** (pick 770; `Vitals.proof` in
+`src/shared/rulebook-full.ts`). A sheet's vitals keep the conditions
+that never take hold of them, by key, among the book's fifteen and in
+the book's order. Its words say "Conditions that never take hold:
+Exhaustion, Poisoned." after what they resist and are vulnerable to.
+
+- **A stat block brings its own** (pick 771; `readConditions`). The line
+  is read whole: the damage types as before, and every other word of it
+  as a condition, with a semicolon between the two or, where a stat block
+  has no damage type there, without one. A test reads all 336 lines and
+  finds no word that is neither.
+- **One named with a proviso is left out, and a note says which.** Two
+  stat blocks have one: the Archmage's "Charmed (with Mind Blank)" and
+  the Vampire Familiar's "Charmed (except from its vampire master)". The
+  note: "The rule book gives Vampire Familiar an Immunity that depends on
+  something else (“Charmed (except from its vampire master)”). This sheet
+  leaves it out: tick it under “Conditions that never take hold” when it
+  holds."
+- **By hand** (pick 781). The sheet's form has a tick box for each of
+  the fifteen under "Damage and conditions they shrug off, or damage
+  that hurts them more", for a creature of the world's own.
+- **In a Beast's form the Beast's own count, and none of the Druid's**
+  (pick 780; `shapedSheet`): the stat block replaces their game
+  statistics.
+
+**It is their own, always** (pick 772; `sheetProof`, `proofNow` in
+`src/server/rulebook/proof.ts`). It joins what a class and a spell keep
+off somebody (R94), with no "while": whatever would leave the condition
+on them leaves nothing, and says "Walter Brask cannot be Poisoned:
+Immunity." Exhaustion is a thing one has: "Walter Brask cannot have
+Exhaustion: Immunity."
+
+- **A card that names it is not given them**, by the player, the
+  narrator or a rule, in a fight or out of one. One they carry from
+  before the sheet said so counts for no roll.
+- **A spell** (pick 773) makes its attack roll or asks its saving throw
+  all the same, since the roll decides its damage and whatever else it
+  does, and leaves the condition out. What rides on the condition goes
+  with it: whoever cannot be Charmed is not Incapacitated by Hypnotic
+  Pattern either. The sentence is in the line's short words, without
+  "Dice" being opened (`cast.off`, a new optional field of a casting's
+  line).
+- **An area that asks a saving throw as a turn begins or ends** (pick
+  774) asks none of whoever nothing of it would take hold of: a Skeleton
+  in a Stinking Cloud, something that cannot be Restrained in a Web. They
+  stand in it still.
+- **Topple asks no saving throw** (pick 775): the saving throw decides
+  only whether they fall. The blow's line says "Topple: Walter Brask
+  cannot be Prone: Immunity."
+- **Grapple and Shove** (pick 776; `src/server/rulebook/grapple.ts`). The
+  Unarmed Strike is made and spent, and no saving throw is asked: "Sam
+  Calloway grabs at Walter Brask. Walter Brask cannot be Grappled:
+  Immunity.", "Sam Calloway shoves at Walter Brask, to bring them down.
+  Walter Brask cannot be Prone: Immunity." A shove that drives them 5
+  feet away is no condition, and is rolled as before.
+- **A stat block's grab or knock-down** (pick 777; `layOn` in
+  `src/server/rulebook/attack.ts`) says the sentence in place of what it
+  would have done. A grab that also restrains holds whoever cannot be
+  Restrained without that; whoever cannot be Grappled is not held at all.
+- **A world's own subclass** (pick 778): what its blow would leave on
+  somebody is left out the same way, and the feature's line says why.
+
+**The net** (pick 779; `takingHold` in `src/shared/rulebook-proof.ts`).
+Each line above leaves the condition out itself. For a line that did
+not, the app reads what lasts on somebody through one net: a condition
+their own sheet keeps off them counts for nothing, and neither does what
+rides on it (a turn without an action on a poisoning, one thing a turn
+on a fear). The server's rolls, a turn's limits and the fight's screen
+all read through it, so no part of the app counts what another passes
+over.
+
+**For other threads.** `vitals.proof` is a new optional field of a
+sheet. `keptOff(world, storyId, personId, key)` answers what keeps a
+condition off somebody now, whatever its source, and `keptOffWhy` the
+sentence for it: ask before a line gives a condition, and say the
+sentence in the line. `turnsLeft` takes an optional second argument, the
+conditions a sheet keeps off somebody. `cast.off` holds a casting's
+refusals apart from `cast.own`, which has them too.
+
+**Not done.** A sheet filled from a stat block before this piece has
+none until it is filled again or ticked: a sheet does not keep which
+stat block it came from. The two provisos are the player's to tick.
+Petrified and Exhaustion are left on somebody only as cards, which are
+refused; no line of a fight gives them. Whoever has Immunity to
+Unconscious and drops to 0 Hit Points is treated as before. A fighter
+the app plays does not choose its targets by what they are immune to.
+
+Tests: `tests/unit/rulebook-immunity.test.ts` (29),
+`tests/unit/rulebook-full.test.ts` (the Skeleton's words),
+`tests/e2e/13-rulebook-immunity.spec.ts` (2),
+`tests/e2e/13-rulebook-full.spec.ts` (the Skeleton's sheet).
+
+## R116. A Heavily Obscured area: nobody sees who stands in the fog, and whoever stands in it sees nobody
+
+Stinking Cloud's cloud (R114) made nobody harder to see or to hit, and
+neither Fog Cloud nor Darkness left anything in a fight: the spell was
+cast, a line said so, and every roll after it was made as in the open.
+The owner: "we start with the rules as rigid as possible then make them
+lose not the other way around". Picks 782 to 795. Full worlds only; no
+new table and no new kind of line.
+
+**The book.**
+
+- Heavily Obscured: "You have the Blinded condition while trying to see
+  something in a Heavily Obscured space."
+- Obscured areas: "A Heavily Obscured area—such as an area with
+  Darkness, heavy fog, or dense foliage—is opaque."
+- Fog Cloud: "You create a 20-foot-radius Sphere of fog centered on a
+  point within range. The Sphere is Heavily Obscured." With a higher
+  spell slot: "The fog's radius increases by 20 feet for each spell slot
+  level above 1."
+- Stinking Cloud: "The cloud is Heavily Obscured."
+- Darkness, the spell: "For the duration, magical Darkness spreads from a
+  point within range and fills a 15-foot-radius Sphere." Darkness, the
+  word: "An area of Darkness is Heavily Obscured."
+- Unseen attackers and targets: "When you make an attack roll against a
+  target you can't see, you have Disadvantage on the roll." "When a
+  creature can't see you, you have Advantage on attack rolls against it."
+- Both at once: "If circumstances cause a roll to have both Advantage and
+  Disadvantage, the roll has neither of them, and you roll one d20."
+- Opportunity Attacks: "You can make an Opportunity Attack when a
+  creature that you can see leaves your reach".
+- Ranged attacks in close combat: "you have Disadvantage on the roll if
+  you are within 5 feet of an enemy who can see you and doesn't have the
+  Incapacitated condition".
+- Uncanny Dodge: "When an attacker that you can see hits you with an
+  attack roll, you can take a Reaction to halve the attack's damage
+  against you".
+- Cutting Words: "When a creature that you can see within 60 feet of
+  yourself makes a damage roll or succeeds on an ability check or attack
+  roll".
+- Blindsight: "Within that range, you can see anything that isn't behind
+  Total Cover even if you have the Blinded condition or are in Darkness."
+- Truesight: "You can see in normal and magical Darkness."
+- Devil's Sight: "You can see normally in Dim Light and Darkness—both
+  magical and nonmagical—within 120 feet of yourself."
+- Immunity: "If you have Immunity to a damage type or a condition, it
+  doesn't affect you in any way."
+
+82 of the book's 336 stat blocks have Blindsight: to 10 feet 21, to 30
+feet 23, to 60 feet 34, to 120 feet 4. 17 have Truesight, and none has
+both. 7 have Immunity to the Blinded condition, and three of those have
+no Blindsight (Death Dog, Ettin, Hydra).
+
+**Who sees whom** (pick 782; `unseenIn` in
+`src/shared/rulebook-sight.ts`, `unseenNow` in
+`src/server/rulebook/sight.ts`). The area is opaque, so the app takes it
+both ways: nobody sees whoever stands in it, from inside it or from
+outside, and whoever stands in it sees nobody, inside it or outside. One
+function answers for every place below, and nothing is stored: who
+stands in an area is read from what the casting's line left on them.
+
+**Fog Cloud and Darkness are areas now** (pick 783;
+`src/shared/rulebook-spell-leaves.ts`). Cast in a fight, each is cast
+around whoever is named, its caster among them if they say so, and
+around nobody if nobody is named. Whoever it is cast around stands in it
+("in the fog", "in the darkness" on their card) while the spell is held.
+Neither asks a saving throw, and neither is Difficult Terrain: getting
+out takes 20 feet of movement from the fog and 15 from the darkness
+("Leave the fog"). A blow by hand at somebody in it takes the attacker
+in after them first, as it does for every area (R112).
+
+- **A higher spell slot makes the fog wider** (pick 784; `outMore`, a
+  new optional field of what a spell leaves): 20 feet more to walk out
+  for each spell slot level above the first.
+- **Stinking Cloud's cloud hides the same way** (pick 785), beside its
+  saving throw. That closes the gap R114 left.
+- **The form says it before the spell is cast** (`hiddenKeeps`), and the
+  casting's line says it under "Dice": "The fog is Heavily Obscured:
+  nobody sees who stands in it, and whoever stands in it sees nobody."
+
+**An attack roll** (pick 786; `planAttack`, with `unseenTarget` and
+`unseenAttacker` among what it is told). Against a target its maker
+cannot see: Disadvantage, "Sarah cannot see Walter Brask in the fog:
+Disadvantage." Against one who cannot see its maker: Advantage, "Walter
+Brask cannot see Sarah from inside the fog: Advantage." A weapon's, an
+Unarmed Strike's and a spell's attack roll alike, the player's side's
+and the app's. In fog both are usually so, and the roll is one die
+whatever else leans it: a target on the ground gives a shot from afar no
+Disadvantage there.
+
+**What else asks to see somebody.**
+
+- **An Opportunity Attack** (pick 787). Nobody makes one at somebody
+  they cannot see leave: not the app's fighters as somebody of the
+  player's side leaves an area, moves away at the player's word to the
+  narrator or flees at a Command (`opening` in
+  `src/server/rulebook/tell.ts` refuses for all three), and not the
+  player's side, who are not offered the blow as an enemy flees. Asked
+  for by hand all the same, it is refused: "Sarah cannot see Walter
+  Brask in the fog, and an Opportunity Attack is for someone they can
+  see leave."
+- **A shot with an enemy beside them** (pick 788) has its Disadvantage
+  only from an enemy who can see them.
+- **Uncanny Dodge and Cutting Words** (pick 789) are not offered against
+  an attacker they cannot see.
+
+**Who sees all the same.**
+
+- **Blindsight** (pick 790) sees in all three areas. A sheet has it as
+  one of two features that change a roll, "Blindsight (30 feet or more)"
+  and "Blindsight (10 feet)" (`blindsight`, `blindsight-close`;
+  twenty-five features now), and a stat block brings its own.
+- **The app keeps no distances** (pick 791), so the one of 10 feet is
+  taken to reach whoever is beside them or trades a blow by hand with
+  them, and the one of 30 feet or more to reach across the fight
+  (`BLINDSIGHT_FAR`).
+- **Truesight and Devil's Sight see in the Darkness, and not in fog**
+  (pick 792): each names Darkness, and neither names fog. Truesight is
+  the sheet's "Blindsight or Truesight" without Blindsight of 10 feet; a
+  Warlock's Devil's Sight is read from their invocations.
+- **Whoever cannot be Blinded is not Blinded by looking into a cloud**
+  (pick 793), by the letter of Immunity (R115).
+- **A Beast's form sees as the Beast does** (pick 794; `shapedSheet`).
+
+**The app's own fighter** (pick 795) who stands in such an area with
+nobody to strike beside them walks out of it before their blow, as out
+of every area (`walksOut`); with somebody beside them they stay and
+strike there.
+
+**For other threads.** `unseenNow(world, storyId, looker, seen)` answers
+what keeps one from seeing another, or nothing: ask it wherever a rule
+says "that you can see". It reads the `within` a line leaves on
+somebody, whoever wrote it, so an area laid on a map counts the same. A
+new Heavily Obscured spell is a line in `OBSCURED`. `outMore` is on a
+spell's `Leaves` only; nothing of `gives` or `lifts` changed shape.
+
+**Not done.** Hiding in the fog, and an ability check that needs sight.
+(A spell that asks for "a creature you can see" is R117.) Faerie Fire's Advantage, which is
+for an attacker who can see the target, and Blur's and an Invisible
+creature's against Blindsight. A cloud that lies between two people who
+both stand outside it. A strong wind that disperses the fog. Darkness
+cast on an object that is carried or covered, and its dispelling of a
+light spell. True Seeing and See Invisibility. Somebody who flees at a
+Command keeps standing in the area by the app's count, as before. A
+sheet filled from a stat block before this piece has "Blindsight or
+Truesight" and neither of the two new features until it is filled again
+or ticked.
+
+Tests: `tests/unit/rulebook-obscured.test.ts` (47),
+`tests/unit/rulebook-stinking-cloud.test.ts`,
+`tests/unit/rulebook-features.test.ts`,
+`tests/unit/rulebook-image.test.ts`,
+`tests/unit/rulebook-spell-leaves.test.ts` (the new sentences and
+features), `tests/e2e/13-rulebook-fog.spec.ts` (3).
+
+## R117. A spell for "a creature you can see" is not cast at somebody its caster cannot see
+
+After R116 the fog leaned every attack roll, and a spell without one
+went through it as if it were not there: Hold Person took hold of
+somebody in the fog, Healing Word mended a friend its caster could not
+see, and a Blinded caster chose their targets as before. The owner: "we
+start with the rules as rigid as possible then make them lose not the
+other way around". Picks 796 to 799. Full worlds only; no new table, no
+new kind of line, and nothing new in what a line carries.
+
+**The book.**
+
+- Hold Person: "Choose a Humanoid that you can see within range."
+- Healing Word: "A creature of your choice that you can see within
+  range".
+- Command: "You speak a one-word command to a creature you can see
+  within range."
+- Magic Missile: "Each dart strikes a creature of your choice that you
+  can see within range."
+- Blinded: "You can't see and automatically fail any ability check that
+  requires sight."
+- Invisible, Concealed: "You aren't affected by any effect that requires
+  its target to be seen unless the effect's creator can somehow see
+  you."
+- Hide: "On a successful check, you have the Invisible condition while
+  hidden."
+- Heavily Obscured: "You have the Blinded condition while trying to see
+  something in a Heavily Obscured space."
+- Blindsight: "Within that range, you can see anything that isn't behind
+  Total Cover even if you have the Blinded condition or are in Darkness.
+  Moreover, in that range, you can see something that has the Invisible
+  condition."
+- Truesight: "You see creatures and objects that have the Invisible
+  condition."
+
+**Which spells** (pick 796; `SEEN_SPELLS` and `needsSight` in
+`src/shared/rulebook-sight.ts`). 93 of the book's 339 spells say "you
+can see". 56 say it of the creature or creatures they are cast at, and
+those are held to it:
+
+- Cantrip: Sacred Flame.
+- Level 1: Animal Friendship, Bane, Charm Person, Command, Dissonant
+  Whispers, Healing Word, Hellish Rebuke, Hex, Hideous Laughter,
+  Hunter's Mark, Magic Missile.
+- Level 2: Animal Messenger, Blindness/Deafness, Enlarge/Reduce,
+  Enthrall, Hold Person, Levitate, Mind Spike, Phantasmal Force,
+  Suggestion.
+- Level 3: Haste, Mass Healing Word.
+- Level 4: Banishment, Blight, Charm Monster, Compulsion, Dominate
+  Beast, Phantasmal Killer, Polymorph.
+- Level 5: Dominate Person, Geas, Hold Monster, Modify Memory, Seeming,
+  Telekinesis.
+- Level 6: Chain Lightning, Disintegrate, Eyebite, Flesh to Stone, Harm,
+  Heal, Irresistible Dance, Mass Suggestion.
+- Level 7: Finger of Death, Teleport.
+- Level 8: Animal Shapes, Befuddlement, Dominate Monster, Maze, Power
+  Word Stun.
+- Level 9: Imprisonment, Mass Heal, Power Word Heal, Power Word Kill,
+  True Polymorph.
+
+The other 37 say it of a point, a space, an object, or something done
+later (Misty Step's "to an unoccupied space you can see", Call
+Lightning's "choose a point you can see under the cloud", Feather Fall's
+falling creature), and are cast as before. A spell that names no sight
+is cast as before too: Bless ("You bless up to three creatures within
+range."), Cure Wounds ("A creature you touch regains a number of Hit
+Points"), and Fire Bolt ("You hurl a mote of fire at a creature or an
+object within range."), whose attack roll has the Disadvantage of R116
+instead. The test reads all 93 and holds each of the 56 to its own
+sentence.
+
+**Who is not seen** (pick 797; `cannotSee` in
+`src/server/rulebook/sight.ts`, the one place that answers). In this
+order, and the first that holds is the reason said:
+
+- **Their caster is Blinded**: they see nobody. Blindsight sees all the
+  same: of 30 feet or more everybody, of 10 feet whoever is beside them
+  (R116's two features). Truesight does not: the book gives it nothing
+  against the Blinded condition.
+- **The one it is cast at is Invisible**, or **hid with the Hide
+  action** and is hidden still. Blindsight sees them, by its own reach,
+  and so does Truesight.
+- **A Heavily Obscured area lies between them** (`unseenNow`, R116): the
+  one it is cast at stands in fog, or its caster does. Who sees there is
+  as R116 has it.
+
+**The casting is refused whole** (pick 798; `castOnce` in
+`src/server/rulebook/cast.ts`), before anything is spent or rolled:
+"Hold Person is for somebody its caster can see, and Sam Calloway cannot
+see Walter Brask in the fog.", "... and Sam Calloway is Blinded.", "...
+and Walter Brask is Invisible.", "... and Walter Brask is hidden." Every
+one of those it is cast at has to be seen: one dart of Magic Missile at
+somebody in the fog refuses the casting, and the same spell at the
+others is cast. Told to the narrator as a deed, it is not done, and the
+telling says why in the same words. The app's own caster does not cast
+it either: they cast something else or strike. The form says it before the spell is chosen,
+on every such spell: "It is for somebody its caster can see: not cast at
+whoever is Invisible, hidden or in fog to them, nor by a caster who is
+Blinded." (`SEEN_KEEPS`; `sees` in the casting view).
+
+**Where the book does not say** (pick 799), it stays as it was:
+
+- **A caster and themselves.** The book does not say whether somebody
+  sees themselves, so Healing Word on its own caster in the fog is cast.
+- **A spell rolled again** chooses nobody anew and is not asked. One
+  mark moved is: Hunter's Mark, whose words are "you can take a Bonus
+  Action to move the mark to a new creature you can see within range".
+  Hex's are "you can take a Bonus Action on a later turn to curse a new
+  creature", with no sight in them, so its move is not judged.
+- **Vicious Mockery** reaches "one creature you can see or hear within
+  range". The app keeps nothing of who hears whom, so it is cast as
+  before.
+
+**For other threads.** `cannotSee(world, storyId, looker, seen)` answers
+why one cannot see another, in words, or nothing: the Blinded and
+Invisible conditions, hiding, and the areas of R116 together. Ask it
+where a rule that is not an attack roll says "that you can see";
+`unseenNow` alone answers for areas only. A new spell cast at a creature
+its caster has to see is a name in `SEEN_SPELLS`. Nothing of `gives` or
+`lifts` changed.
+
+**Not done.** A point, a space or an object that has to be seen (Misty
+Step out of the fog, Call Lightning's point). A Reaction or a class
+feature that asks to see somebody, beyond those of R116. Eyebite's and
+Telekinesis's choice of a new target on a later turn. Whether the one a
+spell is cast at is a Humanoid or a Beast, as Hold Person and Animal
+Friendship ask. Somebody Invisible who is seen by See Invisibility or
+True Seeing, and Faerie Fire on them. A caster who cannot see for a
+reason the app does not keep, such as a blindfold in the story: that is
+a condition for the player to give.
+
+Tests: `tests/unit/rulebook-seen.test.ts` (26),
+`tests/unit/rulebook-obscured.test.ts` (a Command is given while its
+target is seen), `tests/e2e/13-rulebook-seen.spec.ts` (2).
+
+## R118. Sleet Storm: a storm that hides, throws to the ground whoever fails, and ends their Concentration
+
+Sleet Storm left nothing in a fight: its saving throw was rolled once at
+the casting, nobody fell, nobody lost a spell, and every roll after it
+was made as in the open. The owner: "we start with the rules as rigid as
+possible then make them lose not the other way around". Picks 835 to
+841 (800 to 834 are the battle maps'). Full worlds only; no new table
+and no new kind of line.
+
+**The book.**
+
+- Sleet Storm: "Until the spell ends, sleet falls in a 40-foot-tall,
+  20-foot-radius Cylinder centered on a point you choose within range.
+  The area is Heavily Obscured, and exposed flames in the area are
+  doused."
+- "Ground in the Cylinder is Difficult Terrain. When a creature enters
+  the Cylinder for the first time on a turn or starts its turn there, it
+  must succeed on a Dexterity saving throw or have the Prone condition
+  and lose Concentration."
+- Difficult Terrain: "If a space is Difficult Terrain, every foot of
+  movement in that space costs 1 extra foot."
+- Prone: "Your only movement options are to crawl or to spend an amount
+  of movement equal to half your Speed (round down) to right yourself
+  and thereby end the condition."
+- Concentration: "If the effect's creator loses Concentration, the
+  effect ends."
+
+**It is an area** (pick 835; `src/shared/rulebook-spell-leaves.ts`), as
+Web is (R107). Cast in a fight, nobody makes the saving throw at the
+casting: the book asks it of whoever enters the Cylinder or starts a
+turn there, and the sleet beginning to fall on somebody is neither.
+Whoever it is cast around stands "in the sleet" while the spell is held,
+its caster too if they are named. Its minute is the spell's: ten rounds
+on it is gone for everybody at once.
+
+**The saving throw** (pick 836; `areaSave` in
+`src/server/rulebook/area.ts`) is a Dexterity saving throw against the
+caster's spell save DC, as each of their turns begins there, and for
+whoever goes in after somebody with a blow by hand, on the way in, once
+a turn. A failed one leaves them Prone: "Walter Brask is Prone in the
+sleet." A successful one: "Walter Brask keeps their feet in the sleet."
+
+**The fall is their own** (pick 837; `loose`, a new optional field of
+what a spell leaves). They get up as their next turn begins, as the app
+has everyone do, for half their Speed, and make the saving throw again
+if they stand in the sleet still. The storm ending does not put them on
+their feet.
+
+**A failed one ends their Concentration** (pick 838; `drops`, a new
+optional field of an area's saving throw). The spell they are
+concentrating on ends with no saving throw of its own: "Walter Brask is
+no longer concentrating on Shield of Faith. It ends.", and under "Dice":
+"Walter Brask was concentrating on Shield of Faith: a failed saving
+throw in the sleet ends it." What the spell gave is gone with it. The
+storm's own caster, standing in it, loses the storm that way. Thrown
+again with Heroic Inspiration and made, the spell is theirs again.
+Whoever cannot be knocked Prone (R115) and holds a spell makes the
+saving throw for the spell alone; holding none, they make none.
+
+**It hides** (pick 839; `OBSCURED` in `src/shared/rulebook-sight.ts`) as
+the fog does: everything R116 and R117 say of a Heavily Obscured area
+holds in the sleet. An attack roll into it or out of it comes to one
+die, nobody makes an Opportunity Attack at somebody they cannot see
+leave, and a spell for "a creature you can see" is not cast into it.
+
+**Getting out takes 40 feet of movement** (pick 840): 20 feet from its
+middle to its edge, and every foot costs 1 extra. That is more than a
+Speed of 30, so it takes the Dash action: the fight's screen offers
+"Dash out of the sleet" in place of "Leave the sleet". The turn after a
+fall half their Speed has gone on getting up: 15 feet are left, and 45
+with the Dash action. A blow by hand that reaches 5 feet walks 30 feet
+in; a shot walks nowhere and asks nothing.
+
+**The app's own fighter** (pick 841) with nobody within reach gets out
+with the Dash action and does nothing more that turn, as out of every
+area whose way out is longer than their move.
+
+**For other threads.** `loose` on a spell's `Leaves` keeps what a held
+spell leaves from ending with the spell. `drops` on an area's `enters`
+(on the spell's line and on the `within` it leaves) ends the
+Concentration of whoever fails: the saving throw's line carries `held`
+with `kept: false`, as a line of damage does. On a map (R132) the storm
+lies on its squares, a Cylinder with a radius of 20 feet in `SPELL_AREAS`:
+whoever walks or is put into them makes the saving throw there, and
+whoever begins their turn in them makes it then. Nothing of `gives` or
+`lifts` changed shape.
+
+**Not done.** Exposed flames doused. Crawling: somebody on the ground
+moves as if they stood, and pays for getting up as their next turn
+begins. A fall and a lost spell outside a fight, where the saving throw
+is made at the casting and nothing is kept. A second saving throw for
+somebody who leaves the sleet and comes back into it on a later turn by
+any way but a blow by hand. An area that both deals damage and ends
+Concentration.
+
+Tests: `tests/unit/rulebook-sleet-storm.test.ts` (29),
+`tests/unit/rulebook-obscured.test.ts`,
+`tests/unit/rulebook-spell-leaves.test.ts` (the lists),
+`tests/e2e/13-rulebook-sleet.spec.ts`.
+
+## R119. Spike Growth: ground that hurts for every 5 feet somebody travels in it
+
+Spike Growth left nothing in a fight: it was cast, its caster
+concentrated on it, and nobody ever took its damage. The owner: "we
+start with the rules as rigid as possible then make them lose not the
+other way around". Picks 842 to 848. Full worlds only; no new table and
+no new kind of line.
+
+**The book.**
+
+- Spike Growth: "The ground in a 20-foot-radius Sphere centered on a
+  point within range sprouts hard spikes and thorns. The area becomes
+  Difficult Terrain for the duration. When a creature moves into or
+  within the area, it takes 2d4 Piercing damage for every 5 feet it
+  travels."
+- Difficult Terrain: "If a space is Difficult Terrain, every foot of
+  movement in that space costs 1 extra foot."
+- Concentration: "If you take damage, you must succeed on a
+  Constitution saving throw to maintain Concentration."
+- Opportunity Attacks: "You can make an Opportunity Attack when a
+  creature that you can see leaves your reach".
+
+**It is an area** (pick 842; `src/shared/rulebook-spell-leaves.ts`), as
+Web is (R107), with no saving throw at all. Whoever it is cast around
+stands "in the spikes" while the spell is held, which is the whole fight:
+its Duration is up to 10 minutes. Standing there costs nothing. Its
+caster's Concentration ending takes the spikes away.
+
+**Two ways somebody travels in it** (pick 843), since the app keeps no
+map of a fight without one. Getting out: 20 feet from its middle to its
+edge, which is 40 feet of movement, and the damage four times. Going in
+after somebody with a blow by hand: a blow that reaches 5 feet is struck
+from 15 feet inside it, which is 30 feet of movement and the damage
+three times; one that reaches 10 feet, 20 feet of movement and the
+damage twice. Whoever went in stands that far from its edge, and gets
+out by the way they came. A shot walks nowhere and takes nothing.
+Whoever stands in it walks up to nobody inside it: they get out first,
+as out of every area (R107).
+
+**Each 5 feet are damage of their own** (pick 844; `walkHurt` in
+`src/server/rulebook/area.ts`, and `walks`, a new optional field of what
+a spell leaves and of the `within` it leaves). Each is a line of its
+own: "Spike Growth: 2d4 Piercing damage for 5 feet travelled in the
+spikes (2 of 4), 3 + 1 = 4." A Resistance halves each, and a spell they
+hold is tried at each. Whoever is brought down goes no farther: "Sarah
+goes down in the spikes before they get out.", and they lie in it
+still. Brought down on the way in: "Sarah goes down in the spikes, and
+strikes nobody."
+
+**The blow at their back comes first** (pick 845). Whoever leaves
+somebody's reach as they make for the edge is struck at before the
+first of the spikes, and one brought down by that blow takes nothing
+from them.
+
+**The dice are the caster's** (pick 846), and so is what is taken off
+them, as for every area's damage (R105).
+
+**The app's own fighter does not take a way that could bring them
+down** (pick 847; `couldFell`): one whose damage at its most would leave
+them no Hit Points, temporary ones counted. 32 Hit Points or fewer, and
+they stay in the spikes: "Callum Reyes stays in the spikes: the way out
+could bring them down." They strike who is within their reach, or shoot
+from where they stand. 24 or fewer, and they do not go in after
+somebody with a reach of 5 feet: somebody outside it is struck instead,
+or a shot is made, or "Walter Brask does not go into the spikes: the
+way in could bring them down." With more than that they do as in any
+area. The player's side is not held back: the way is theirs to take.
+
+**The screen says what the way costs** (pick 848) before it is taken:
+the form, on the spell, "Getting out takes 40 feet of movement, and 2d4
+Piercing damage 4 times on the way."; the card of whoever stands in it;
+and the button, "Dash out of the spikes (4 × 2d4)".
+
+**For other threads.** `walks` on a spell's `Leaves` and on the `within`
+it leaves: `{ count, sides, kind, per }`. On a map (R132) the spikes lie
+on their squares, a Sphere with a radius of 20 feet in `SPELL_AREAS`, and
+whoever stands in them has the same `within` on them. Nothing of `gives`
+or `lifts` changed shape.
+
+**Not done.** On a map the spikes are Difficult Terrain and no more yet:
+the damage for the feet somebody walks in them there is not dealt, and
+is the next piece. "The transformation of the ground is camouflaged to look
+natural.": everybody is taken to know the spikes for what they are, and
+nobody takes a Search action for them. Travel that is not somebody's
+own way out or way in: a push, a shove (a commanded flight is R123). A move told
+to the narrator through the spikes, which is refused as in every area
+until they are out. The companion somebody leads is not held back as
+the app's own fighter is. Outside a fight nothing is kept of it.
+
+Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
+`tests/unit/rulebook-spell-leaves.test.ts` (the list),
+`tests/e2e/13-rulebook-spikes.spec.ts`.
+
+## R134. The spells cast as a blow lands go with that blow
+
+Divine Smite was cast from the Cast panel like any spell: with no hit
+before it, at anybody, and its damage was dealt by hand from "Hit
+Points" (pick 88). The owner: "we start with the rules as rigid as
+possible then make them lose not the other way around". Picks 917 to
+925. Full worlds only; nothing new is kept but one optional field on a
+casting's result.
+
+**The book.**
+
+- Divine Smite and Searing Smite: "Bonus Action, which you take
+  immediately after hitting a target with a Melee weapon or an Unarmed
+  Strike". Shining Smite's is the same but for "a creature".
+- Ensnaring Strike: "Bonus Action, which you take immediately after
+  hitting a creature with a weapon".
+- Divine Smite: "The target takes an extra 2d8 Radiant damage from the
+  attack. The damage increases by 1d8 if the target is a Fiend or an
+  Undead." And: "The damage increases by 1d8 for each spell slot level
+  above 1."
+- Searing Smite: "As you hit the target, it takes an extra 1d6 Fire
+  damage from the attack."
+- Shining Smite: "The target hit by the strike takes an extra 2d6
+  Radiant damage from the attack."
+- Weapons: "A weapon is classified as either Melee or Ranged."
+- Critical Hits: "If the attack involves other damage dice, such as
+  from the Rogue’s Sneak Attack feature, you also roll those dice
+  twice."
+- Bonus Actions: "Various class features, spells, and other abilities
+  let you take an additional action on your turn called a Bonus
+  Action."
+
+These four are every spell in the book with such a casting time; a
+test holds the list against all of them.
+
+**Such a spell waits for a hit** (pick 917; `ON_HIT`, `hitFor` in
+`src/shared/rulebook-on-hit.ts`, `castSpell`). The hit is the newest
+thing its caster did, when that was an attack that hit. With none it
+is refused before anything is spent: "Divine Smite is cast as a blow
+lands, and Sam Calloway has hit nobody just now. They attack first,
+and cast it straight after an attack of theirs hits." A miss since,
+or anything else of theirs since (another spell, a feature, a walk),
+and the moment is gone: "It waits for the next attack of theirs that
+hits." What others did meanwhile takes nothing from it, so whoever was
+hit can answer with a Reaction first. In a fight the moment ends with
+the turn; outside one, when the narrator has told of the hit. Where
+the moment ends is this app's reading of "immediately".
+
+**What the hit has to be made with** (pick 918; `madeWith`,
+`wrongHit`, `RANGED_WEAPONS`). A smite goes with a Melee weapon by the
+Weapons table, thrown or not (a Javelin that is thrown is a Melee
+weapon still), and with an Unarmed Strike, and with no Ranged weapon:
+"Divine Smite goes with a hit made with a Melee weapon or an Unarmed
+Strike, and Sam Calloway hit with Longbow, a Ranged weapon." Ensnaring
+Strike goes with any weapon and no Unarmed Strike. A weapon is known
+by its name, so a "Longsword +1" is a Longsword; an attack the book
+has no weapon for is taken by how it was made, hand to hand or from a
+distance.
+
+**It is for the one who was hit** (pick 919). Nobody is named for it,
+and the forms offer nobody. Somebody else named through the app's
+address is refused: "Divine Smite goes at the one who was hit: Walter
+Brask. Nobody else can be named for it."
+
+**The app rolls what it adds** (pick 920; `onHitDamage`). 2d8 Radiant
+for Divine Smite, 1d6 Fire for Searing Smite, 2d6 Radiant for Shining
+Smite, and a die more for each spell slot level above the spell's
+own. It is dealt in the casting's own line, through whatever
+Resistance they have, and the line says what it went with: "It goes
+with Sam Calloway's hit with their Longsword." Nothing is dealt by
+hand any more. Ensnaring Strike adds no damage as it hits: its saving
+throw is rolled as before (R106).
+
+**A Critical Hit rolls those dice twice** (pick 921; `strike` on a
+`CastResult`). The hit's own line says whether it was one. The
+casting's line: "a Critical Hit: its dice are rolled twice."
+
+**Divine Smite has a die more for a Fiend or an Undead, by their
+sheet** (pick 922; `kindOf`, R128). "Divine Smite: 1d8 more, since
+Walter Brask is an Undead by their sheet." A sheet that says no kind
+gets no die on a guess, and the line's dice say where that is mended:
+"Kind of creature" on their sheet.
+
+**A blow that dropped them leaves nothing to cast** (pick 923).
+Whoever was hit is at 0 Hit Points or dead: the spell is refused and
+nothing is spent. Its damage would be the same blow's, and the app
+has no second blow to deal to somebody who is down.
+
+**Both forms go by it** (pick 924; `src/web/rulebook/FightScreen.tsx`,
+`src/web/rulebook/Cast.tsx`). On the fight's screen the spell's button
+reads "After a hit" until there is one and cannot be pressed, and its
+title says why; then it is cast with nobody pressed. The Cast form has nobody to
+tick: "The one who was hit: nobody is ticked for it." Both say what
+the app will roll.
+
+**Cast with nothing rolled, it is held to nothing** (pick 925). "Only
+cast it: roll nothing", as with every spell: for a blow the app did
+not roll. "It is already cast" asks for no hit either.
+
+**The narrator** is taught nothing new in its rules. The casting's
+line names the weapon of the hit, as the hit's own line does.
+
+**Not done.** Searing Smite's burning: its 1d6 as each of their turns
+begins and the saving throw that ends it are still "It is already
+cast" and a number under "Hit Points"; that is the next piece. The
+extra damage is a line of its own after the hit's, so somebody who
+holds a spell makes a saving throw for each, where the book has one
+blow. Smite of Protection (Paladin level 15) is still a note. An
+Opportunity Attack's hit takes no smite, by the turn's own rule
+(R53): a Bonus Action is for their own turn.
+
+Tests: `tests/unit/rulebook-on-hit.test.ts` (22),
+`tests/e2e/13-rulebook-on-hit.spec.ts`.
+
+## R129. The rules that ask what kind of creature somebody is go by the sheet
+
+Since R128 a sheet says what kind of creature somebody is, and the
+rules that turn on it still asked the player. Turn Undead turned
+whoever was ticked, a Construct made Shatter's saving throw as anyone
+would, and Divine Sense named nobody. The owner: "we start with the
+rules as rigid as possible then make them lose not the other way
+around". Picks 909 to 916. Full worlds only; nothing new is kept.
+
+**The book.**
+
+- Turn Undead: "Each Undead of your choice within 30 feet of you must
+  make a Wisdom saving throw."
+- Sear Undead: "Each Undead that fails its saving throw against that
+  use of Turn Undead takes Radiant damage equal to the roll’s total."
+- Divine Sense: "you know the location of any creature of those types
+  within 60 feet of yourself, and you know its creature type."
+- Hurl Through Hell: "The target takes 8d10 Psychic damage if it isn’t
+  a Fiend"
+- Shatter: "A Construct has Disadvantage on the save."
+- Blight: "A Plant creature automatically fails the save."
+
+**A feature is told what each of them is** (pick 909; `kind` and
+`kindSaid` on a `UsePerson`, `peopleOf` in
+`src/server/rulebook/uses.ts`). Read from the sheet as the story plays
+them, so a Druid in a Beast's form is still what they were. Left out
+where the app does not know (R128, pick 900): such a one is held to
+nothing.
+
+**Turn Undead turns the Undead and nobody else** (pick 910; `TURNED`,
+`src/shared/rulebook-classes.ts`). Somebody chosen whose sheet makes
+them another kind is refused before anything is spent: no use of
+Channel Divinity, no action, no line, and nobody else chosen with
+them is turned either. The refusal is the one a spell gives (R128,
+pick 906): "Turn Undead is for an Undead, and Callum Reyes is a
+Beast." For a person whose sheet says nothing it goes on to say where
+a sheet says otherwise.
+
+**The form offers only who can be turned** (pick 911; `only` and
+`none` on a feature's question of the kind `targets`,
+`src/web/rulebook/Features.tsx`). Whoever is an Undead by their sheet,
+and whoever has a sheet that says no kind. With nobody left to tick
+the button stays off and the form says: "Nobody here is an Undead by
+their sheet: "Kind of creature" on a sheet says what somebody is."
+
+**A sheet that says no kind is turned on the player's word** (pick
+912). A sheet taken from a stat block before R128, or a subclass's
+companion. The line says so: "Dawn Reyes: no kind of creature is on
+that sheet, so that it is Undead is taken on their word." With every
+sheet saying a kind, the line leaves nothing to anybody's word.
+
+**Divine Sense says who is one** (pick 913; `SENSED`). In the line
+itself, which the narrator reads: "By their sheets, Walter Brask is
+an Undead and Callum Reyes is a Fiend.", or that nobody else in the
+scene is a Celestial, a Fiend or an Undead. A sheet that says no kind
+is named as the narrator's to tell, and so is where each of them
+is.
+
+**Hurl Through Hell asks the sheet whether it is a Fiend** (pick 914).
+The form's choice counts only where the sheet says no kind. Where the
+sheet and the form differ the line says which it went by: "By their
+sheet Walter Brask is a Fiend: no damage."
+
+**A Construct makes Shatter's saving throw with Disadvantage** (pick
+915; `KIND_SAVES`, `kindSave` in `src/shared/rulebook-kind.ts`,
+`castSpell`). Said beside the roll: "Shatter: Disadvantage for a
+Construct."
+
+**A Plant fails Blight's without a roll** (pick 916). The whole of
+the damage, and "Blight: a Plant fails without a roll." beside it. A
+Plant that a Sorcerer's Careful Spell chose still succeeds: what the
+caster chose for that one casting goes before what the spell says of
+every Plant.
+
+**The narrator** is taught nothing new in its rules. Divine Sense's
+line names a kind of creature, as Turn Undead's always has.
+
+**Not done.** Divine Smite's extra die against a Fiend or an Undead
+came with R134, when the app began to roll its damage. Protection from
+Evil and Good, Magic Circle,
+Hallow, Dispel Evil and Good and Antilife Shell keep nobody out by
+their kind. Banishment does not ask whether its target is of another
+plane. Holy Nimbus's Advantage against a Fiend or an Undead is still
+a tick. Detect Evil and Good is the narrator's to tell.
+
+Tests: `tests/unit/rulebook-kinds-asked.test.ts` (22),
+`tests/e2e/13-rulebook-kinds-asked.spec.ts`.
+
+## R128. What kind of creature somebody is, and the spells for one kind only
+
+The app kept no kind of creature at all. Hold Person and Charm Person
+took hold of a Skeleton or a Wolf, Animal Friendship of a person, and
+nothing said otherwise. The owner: "we start with the rules as rigid
+as possible then make them lose not the other way around". Picks 899
+to 908. Full worlds only, since only they cast spells; one optional
+word on a sheet is new, and nothing else is kept.
+
+**The book.**
+
+- Creature Type: "Every creature, including every player character,
+  has a tag in the rules that identifies the type of creature it is.
+  Most player characters are of the Humanoid type."
+- The same: "The types don’t have rules themselves, but some rules in
+  the game affect creatures of certain types in different ways."
+- A species: "Every species in “Character Origins” is Humanoid;
+  playable non-Humanoid species appear in other books."
+- Hold Person: "Choose a Humanoid that you can see within range."
+- Charm Person: "One Humanoid you can see within range makes a Wisdom
+  saving throw."
+- Animal Friendship: "Target a Beast that you can see within range."
+- Wild Shape: "Your game statistics are replaced by the Beast’s stat
+  block, but you retain your creature type"
+- Find Familiar: "though it is a Celestial, Fey, or Fiend (your
+  choice) instead of a Beast."
+- Wild Companion: "When you cast the spell in this way, the familiar
+  is Fey and disappears when you finish a Long Rest."
+
+**A sheet says what kind of creature they are** (pick 899; `kind` on a
+sheet, `src/shared/rulebook-kind.ts`). One of the book's fourteen
+words, or nothing. A sheet taken from a stat block brings the type its
+heading names (`kindFrom`, `sheetFromStatBlock`): "Undead" for a
+Skeleton, "Fiend" of "Fiend (Devil)", "Beast" of "Swarm of Tiny
+Beasts". Where the book leaves a choice between kinds the first is
+taken. That holds for an opponent brought in from the rule book and
+for one a fight calls in.
+
+**Not said, a person is a Humanoid** (pick 900; `kindOf`). A character,
+somebody with no sheet, and a sheet written by hand with no Challenge
+Rating are taken as Humanoid: the people of a world are people. A
+sheet with a Challenge Rating and no kind was taken from a stat block
+before sheets kept one, and a subclass's companion has a file that
+says none: of those the app does not know, and it holds nobody to
+what it does not know.
+
+**The sheet's page says it by hand** (pick 901;
+`src/web/rulebook/WorldRulebook.tsx`). "Kind of creature" beside the
+Challenge Rating: "Not said" or one of the fourteen. What the page
+says is what they are, whatever their stat block said.
+
+**A Beast's form changes no kind** (pick 902; `shapedSheet`). A Druid
+in a Wolf's form is held by Hold Person and is no Beast for Animal
+Friendship.
+
+**A familiar is a spirit** (pick 903; `src/server/rulebook/familiar.ts`).
+Its sheet says Fey when it is called, in whatever form; a Druid's
+Wild Companion is Fey by the book. When its page says Celestial or
+Fiend it stays that through every later form. It is never a Beast.
+
+**A spell for one kind is not cast at another** (pick 904; `KIND_SPELLS`,
+`castSpell` in `src/server/rulebook/cast.ts`). Charm Person, Hold
+Person, Calm Emotions, Dominate Person and Reincarnate are for a
+Humanoid; Animal Friendship, Animal Messenger and Dominate Beast for
+a Beast; Planar Binding for a Celestial, an Elemental, a Fey or a
+Fiend; Raise Dead and Resurrection are not for an Undead. The casting
+is refused before anything is spent: no spell slot, no action, no
+line. With a higher slot every one chosen has to be of the kind. A
+spell already cast that is only rolled again chooses nobody anew.
+
+**A Tiny Beast** (pick 905). Animal Messenger is also refused at a
+Beast whose sheet says a bigger size; a sheet that says no size is
+let through.
+
+**The refusal says both kinds** (pick 906; `wrongKind`). "Hold Person
+is for a Humanoid, and Walter Brask is an Undead." So a refusal tells
+the player what somebody is. When they are a Humanoid only because
+their sheet says nothing, it goes on: "Their sheet does not say what
+they are, and anyone it does not say of is taken as a Humanoid: "Kind
+of creature" on their sheet changes it."
+
+**The form says it first** (pick 907; `kindKeeps`). Under such a
+spell, on the Cast screen and the fight's screen: "It is for a
+Humanoid: not cast at any other kind of creature."
+
+**The fighters the app plays** (pick 908) cast only spells that harm
+or heal, none of these; a refusal there would be caught and the turn
+would go on with something else, as with any other.
+
+**The narrator** is told nothing new, and no kind by name.
+
+**Not done.** Turn Undead still asked which of them are Undead, and
+Shatter gave a Construct no Disadvantage, until R129. Divine Smite's
+extra die against a Fiend or an Undead was the player's to say until
+R134, and Protection from Evil and Good still is. A sheet taken
+from a stat block before this says no kind until it is taken again or
+its page says one. A world's own species is taken as Humanoid like the
+book's. Calm Emotions is held to the kind of whoever is chosen, not
+to where they stand.
+
+Tests: `tests/unit/rulebook-kind.test.ts` (23),
+`tests/e2e/13-rulebook-kind.spec.ts`.
+
+## R127. The fight's screen names a condition card on a fighter
+
+A fighter's card on the fight's screen named what a line of the fight
+had left on them and no card: somebody given a Poisoned or Exhaustion
+card before the fight had Disadvantage on their attacks and fewer feet
+to move, and the screen did not say why (R124 and R126 left it open).
+The owner: "we start with the rules as rigid as possible then make
+them lose not the other way around". Picks 893 to 898. Full worlds
+only, since only they have a fight's screen; nothing new is kept
+anywhere.
+
+**The book.**
+
+- Condition: "A condition doesn’t stack with itself; a recipient
+  either has a condition or doesn’t. The Exhaustion condition is an
+  exception to that rule."
+- The same: "The definition of a condition says how it affects its
+  recipient, and various rules define how to end a condition."
+
+**A card of the book's is named on its fighter** (pick 893; `cardsOn`
+in `src/shared/rulebook-short.ts`,
+`src/web/rulebook/FightScreen.tsx`). After how they stand and what the
+lines left, a fighter's card says the card in the book's own name, in
+small letters like the rest: "Unhurt, poisoned". Exhaustion has its
+level: "exhaustion 2", and plain "exhaustion" at level 1. It is said
+for both sides, as the cards themselves are shown for everyone in the
+scene.
+
+**The screen is told which are cards** (pick 894; `carded` beside
+`counted` in what `playView` of `src/server/rulebook/light.ts` sends).
+Of the conditions that count on somebody's rolls, those with a card
+of their own are named apart. What a line of the fight left is not
+among them: the screen draws that from the lines, as before.
+
+**Said once** (pick 895). A card of the same name as what a line left
+on the same fighter is not said a second time, and neither is a Prone
+card on somebody the screen already has on the ground: they either
+have the condition or do not. Two cards of Exhaustion at two levels
+are both said, since both count (R126, pick 888).
+
+**Pointed at, it says how it lasts** (pick 896; `cardOnWords`). "Sarah
+has the Poisoned card: it lasts until it is ended, and no turn of the
+fight ends it." What a line left says its own ending there, such as
+a save at the end of each turn.
+
+**Only what the player may see** (pick 897). A card the player sees
+and their character does not is named, as it is in "Who is here". A
+sealed card is never told to the screen, and never counted.
+
+**Only the book's conditions** (pick 898). A card that is none of the
+book's fifteen, such as a hurt leg, changes no roll of the fight and
+is not named there; it is on the story's page as before.
+
+**The narrator** is told nothing new.
+
+**Not done.** The card cannot be opened or ended from the fight's
+screen: that is done in "Who is here" on the story's page.
+
+Tests: `tests/unit/rulebook-cards-on-fighters.test.ts` (12),
+`tests/e2e/13-rulebook-cards-on-fighters.spec.ts`.
+
+## R126. Exhaustion slows
+
+The app took 2 off every roll for each level of Exhaustion and left
+Speed alone: somebody at level 3 crossed a fight as fast as ever. The
+owner: "we start with the rules as rigid as possible then make them
+lose not the other way around". Picks 887 to 892. Full worlds only,
+since only there is Speed counted; nothing new is kept anywhere.
+
+**The book.**
+
+- Exhaustion: "Your Speed is reduced by a number of feet equal to 5
+  times your Exhaustion level."
+- The same: "This condition is cumulative. Each time you receive it,
+  you gain 1 Exhaustion level."
+- The Dash action: "The increase equals your Speed after applying any
+  modifiers."
+
+**5 feet off for each level, wherever Speed is counted** (pick 887;
+`tiredFeet` in `src/shared/rulebook-play.ts`, `vitalsNow` in
+`src/server/rulebook/used.ts`). Somebody with a Speed of 30 and an
+"Exhaustion 2" card has 20. Everything that asks their Speed asks
+that one place, so it holds for the feet of a turn, for the Dash
+action (which gives the slowed Speed again), for the way out of a
+spell's area and the way in after somebody, for a move a Command has
+them make, for a feature that costs feet, and for the fighters the
+app plays. Speed never goes below 0.
+
+**Two cards count together** (pick 888). "Exhaustion" and "Exhaustion
+3" on one person take 20 feet off, as they take 8 off a roll.
+
+**Held is still 0** (pick 889). Grappled, Restrained and the others
+that say "Your Speed is 0 and can't increase" leave it at 0 whatever
+else is on them.
+
+**The fight's screen says why** (pick 890;
+`src/web/rulebook/FightScreen.tsx`). The feet left of the turn are
+the slowed ones ("Move 20 feet"), and a line beside them says
+"Exhaustion: 10 feet off their Speed". Nobody else's turn is
+shorter, and theirs says nothing of it.
+
+**The card's page says it** (pick 891; `src/web/play/Conditions.tsx`).
+In a world played the Full way an Exhaustion card's page has "On
+Speed: Their Speed is 10 feet less: 5 for each level.", and the form
+that gives the card says "Their Speed is 5 feet less for each
+level." In Light the app counts no Speed, and says nothing of it.
+
+**The sheet is as it was** (pick 892). The card slows, not the sheet:
+their own page shows the Speed they have without it, and it is back
+the moment the card ends. A rest that takes a level off (R125) gives
+5 feet back, and Undo takes them away again.
+
+**The narrator** is told the feet somebody has left to move, as
+before, and never the condition's name.
+
+**Not done.** Somebody Exhaustion alone has brought to a Speed of 0
+still gets up from Prone: "If your Speed is 0, you can't right
+yourself" is asked of holds only. Outside a fight the app counts no
+feet, so the card slows nothing there. Level 6, at which the book
+says the creature dies, is not given.
+
+Tests: `tests/unit/rulebook-exhaustion-slows.test.ts` (16),
+`tests/e2e/13-rulebook-exhaustion-slows.spec.ts`.
+
+## R125. A rest takes a level of Exhaustion off by itself
+
+A Long Rest named the Exhaustion card and left the change to the
+player: "A level of Exhaustion comes off a card by hand, and the line
+reminds you." Whoever forgot kept 2 off every roll for nothing, and
+whoever took two levels off was never told no. The reason given was
+that Undo could not put the level back (pick 29). Since R124 a line
+can name its cards, so it can. The owner: "we start with the rules as
+rigid as possible then make them lose not the other way around".
+Picks 878 to 886. Full worlds only; no new table and no new kind of
+line.
+
+**The book.**
+
+- A Long Rest: "If you have the Exhaustion condition, its level
+  decreases by 1."
+- Exhaustion: "This condition is cumulative. Each time you receive it,
+  you gain 1 Exhaustion level." And: "Finishing a Long Rest removes 1
+  of your Exhaustion levels. When your Exhaustion level reaches 0, the
+  condition ends."
+- A Ranger's Tireless, level 10: "Whenever you finish a Short Rest,
+  your Exhaustion level, if any, decreases by 1."
+- Dehydration: "Exhaustion caused by dehydration can't be removed
+  until the creature drinks the full amount of water required for a
+  day."
+- Malnutrition: "Exhaustion caused by malnutrition can't be removed
+  until the creature eats the full amount of food required for a
+  day."
+
+**The rest gives the card its lower name** (pick 878; `named` on the
+line, `renameCondition` in `src/server/rules/conditions.ts`). A level
+of Exhaustion is part of a card's name: "Exhaustion 3". A Long Rest
+that finds such a card on somebody who takes it writes the card's
+number and its new name on its own line, and the card reads
+"Exhaustion 2" from then on. It is the same card, with the cause, the
+words and the day it was given that it had: only the name is the
+line's doing. Level 2 becomes the plain "Exhaustion", which is how
+the form that gives the card writes level 1. The line says it in
+words the narrator reads as well: "The rest takes one level of
+Exhaustion off Sarah: level 3 is level 2 now."
+
+**At level 1 the card ends** (pick 879). "When your Exhaustion level
+reaches 0, the condition ends": the rest ends the card as a spell
+ends one (R124, `cards` on the line), with "A Long Rest." as the
+reason. The line: "Sarah's Exhaustion ends with the rest."
+
+**Taken back, they have the level they had** (pick 880; `cardsBack`
+and `endCards` in `src/server/rulebook/cards.ts`). Undo takes the
+name away with the line, or the ending, and "Put it back" gives it
+again. Three nights taken back one by one give three levels back,
+each night its own. A rest made again by Heroic Inspiration (a Hit
+Point Die thrown again) starts from the level before it and takes
+one off, not two. A card ended by hand or taken away for good stays
+so whatever is taken back, as in R124.
+
+**Hunger or thirst keeps it, by the player's word** (pick 881; `keeps`
+on the request). The app counts no food and no water (pick 509), so
+it cannot know where a level came from. Each of those who rest with
+Exhaustion has a tick on the Rest screen: "It comes of hunger or
+thirst, and stays". Ticked, the rest takes nothing off them, and the
+line says why: "Sarah's Exhaustion stays at level 3: hunger or thirst
+keeps it." It is said of each of them apart, and it is not ticked to
+begin with: the book's rule is that the level comes off.
+
+**The screen says it beforehand** (pick 882; `easedPlan` in
+`src/shared/rulebook-rest.ts`, `src/web/rulebook/Rest.tsx`). Under
+each of them who has it: "Exhaustion 3: the rest takes one level off,
+and the card reads Exhaustion 2 after it.", or "Exhaustion 1: the
+rest ends it, and the card is taken off them." What a Long Rest does
+now ends with "and one level of Exhaustion comes off whoever has
+it." Somebody who is not ticked to rest is told nothing.
+
+**A Short Rest takes none off, but for a Ranger who is Tireless**
+(pick 883). From level 10 a Ranger's Short Rest does what a Long Rest
+does to the card, and the screen shows their line and their tick on
+a Short Rest too. Their note under Features is no longer marked
+"Yours to call". Nobody who rests beside them loses a level by it.
+
+**Only who rests** (pick 884). Somebody in the scene who sits the
+rest out keeps their level, and so does somebody who is not there.
+
+**With two cards of it the higher is eased** (pick 885). The book has
+one level on a creature, and "This condition is cumulative." Somebody
+can carry "Exhaustion" and "Exhaustion 3" at once, and their rolls
+count the levels of both together. The rest takes its one level off
+the higher card.
+
+**Lines written before are as they were** (pick 886). A rest taken
+before this named the level for the player (`exhaustion` on a
+result), changed no card, and still reads "Exhaustion 2 is on their
+card, and a Long Rest takes one level off: change the card". Nothing
+is changed after the fact.
+
+**For other threads.** A line of dice has one more field that may be
+left out: `named`, the cards it gave another name, each with its
+number and the name. The world's cards have one more kind of entry,
+`condition_name`, kept with the card it names; no table changed.
+`listConditions` answers a card under its newest name. Whoever
+deletes a line to make it again calls `cardsBack` first, as before.
+Nothing of `gives` or `lifts` changed.
+
+**Not done.** Exhaustion slows: "Your Speed is reduced by a number of
+feet equal to 5 times your Exhaustion level." That is R126. Level 6,
+at which the book says
+the creature dies, is still not given (the card stops at 5). The app
+gives nobody Exhaustion for hunger, thirst, a forced march or a night
+without sleep: those are the story's, and a card by hand. A sealed
+card of Exhaustion is not found by the rest. Greater Restoration,
+which takes a level off, is not played by the app.
+
+Tests: `tests/unit/rulebook-rest-exhaustion.test.ts` (34),
+`tests/unit/rulebook-rest.test.ts`,
+`tests/e2e/13-rulebook-rest-exhaustion.spec.ts`.
+
+## R124. A card a spell or a feature ended comes back when its line is taken back
+
+A Lesser Restoration cast and then taken back gave its spell slot back
+and left the Poisoned card gone all the same: a cure for nothing, as
+often as it was pressed. The same with Lay On Hands and its pool, and
+with Restoring Touch. The app said so itself (pick 198: "Undo brings
+the line back and not the card"). The owner: "we start with the rules
+as rigid as possible then make them lose not the other way around".
+Picks 872 to 877. Full worlds only; no new table and no new kind of
+line.
+
+**The book.**
+
+- Lesser Restoration: "You touch a creature and end one condition on
+  it: Blinded, Deafened, Paralyzed, or Poisoned."
+- Spell slots: "When you cast a spell, you expend a slot of that
+  spell's level or higher". What a casting costs and what it does are
+  one thing: a casting that never happened ended nothing.
+- Lay On Hands: "You can also expend 5 Hit Points from the pool of
+  healing power to remove the Poisoned condition from the creature".
+- Restoring Touch: "You must expend 5 Hit Points from the healing pool
+  of Lay On Hands for each of these conditions you remove".
+
+**Why it went wrong.** What a line of the fight leaves on somebody is
+read back from the story's lines, so taking a line back has always
+brought it back. A card is not: it is kept with the world's cards,
+where it can be given by hand, read from a reply, and stand in more
+than one story. The spell ended the card there, and nothing in the
+story said which card it was.
+
+**The line names the cards it ended** (pick 872; `cards` on the line,
+`src/server/rulebook/cards.ts`). A casting or a feature that takes a
+card off somebody writes that card's number on its own line, beside
+what it lifted, and the card is ended as the line is written, as that
+line's doing (`writeRoll` in `src/server/rulebook/dice.ts`). The words
+are the ones they were: "The Poisoned card is taken off Sarah."
+Nothing else is kept for it.
+
+**Taken back, the card stands again** (pick 873; `revertEvent` in
+`src/server/play.ts`). Undo on the story's page and "Take it back" in
+a fight take the ending away with the line, so the card is as it was
+before: nothing says it was ever ended. The spell slot, the pool or
+the use comes back with it, as it always did.
+
+**Put back, it is ended again** (pick 874; `putOn`). "Put it back"
+ends the cards the line names once more, with the spell or the
+feature as the reason and the scene's clock as the time, as when the
+line was first written. It can go back and forth as often as Undo
+can.
+
+**A reply taken back takes the casting before it** (pick 875). A
+casting made before something was said to the narrator belongs to
+that exchange. Undo takes the exchange off whole, and the card stands
+again; a telling that is swapped for another one does the same for
+every line it leaves and every line it comes back to.
+
+**Only the line's own ending is touched** (pick 876). A card ended by
+hand, or by what the notes read in a reply, stays ended whatever is
+taken back. A card taken away for good after the casting stays away.
+A card ended by hand between Undo and "Put it back" keeps the hand's
+ending, and taking the line back once more leaves it.
+
+**A line made again** (pick 877; `src/server/rulebook/inspire.ts`,
+`mend.ts`). Heroic Inspiration and a mended roll delete a line and
+make it again. The cards it ended stand again first, and the new line
+ends them as its own, so that taking the new line back finds them.
+
+**For other threads.** A line of dice has one new field that may be
+left out: `cards`, the numbers of the cards it ended. Nothing of
+`gives` or `lifts` changed shape, and what a subclass's own feature
+lifts ends a card as before. Whoever writes a line that ends a card
+puts the card's number in `cards` and writes the line with
+`writeRoll`; whoever deletes such a line to make it again calls
+`cardsBack` first.
+
+**Not done.** A Long Rest left a level of Exhaustion to the player
+(pick 29) until R125, which makes it the app's own with a line that
+names its cards. Memorize Spell changes the sheet that is kept,
+and Undo leaves it as swapped (pick 315), which its card says before
+it is pressed. Experience stays on the sheet (pick 60). A sealed card
+is not found through the door a line is written by, so no spell ends
+one and none comes back. The fight's screen showed what a line left on
+somebody and not a card of the same name, until R127.
+
+Tests: `tests/unit/rulebook-cards-back.test.ts` (18),
+`tests/e2e/13-rulebook-cards-back.spec.ts`.
+
+## R123. A move a Command has somebody make goes through the areas on its way
+
+Somebody told to flee ran 60 feet and stood in the webs, the grease or
+the spikes all the same, with nothing taken on the way; somebody told
+to approach walked up to a caster with spirits about them and the
+spirits asked nothing. The owner: "we start with the rules as rigid as
+possible then make them lose not the other way around". Picks 863 to
+871. Full worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Command: "Flee. The target spends its turn moving away from you by
+  the fastest available means." "Approach. The target moves toward you
+  by the shortest and most direct route, ending its turn if it moves
+  within 5 feet of you." Nothing in the spell spares whoever is hurt by
+  doing as they are told.
+- Difficult Terrain: "If a space is Difficult Terrain, every foot of
+  movement in that space costs 1 extra foot."
+- Spike Growth: "When a creature moves into or within the area, it
+  takes 2d4 Piercing damage for every 5 feet it travels."
+- Spirit Guardians: "whenever a creature enters the Emanation or ends
+  its turn there, the creature must make a Wisdom saving throw." "A
+  creature makes this save only once per turn."
+- Web: "The first time a creature enters the webs on a turn or starts
+  its turn there, it must succeed on a Dexterity saving throw or have
+  the Restrained condition while in the webs or until it breaks free."
+- Opportunity Attacks: "The attack occurs right before the creature
+  leaves your reach."
+
+**A flight leaves what they stand in** (pick 863; `wayOf` and
+`walkWay` in `src/server/rulebook/area.ts`, `follow` in
+`src/server/rulebook/command.ts`). The feet of the flight, their Speed
+and as much again with the Dash action, are walked through every area
+they stand in. The flight's own line is the one it was, and a line
+follows for each area: "That takes Walter Brask out of the webs: 20
+feet of the way, since every foot there costs 1 extra." What the area
+had left on them goes with it, as when they walk out by themselves
+(R107), and the end of that turn asks its saving throw of them no
+more.
+
+**Each area costs its own way, the nearest edge first** (pick 864), as
+it does at its own button. With feet for the first and not for the
+second they are out of the one and stay in the other: "Walter Brask
+does not get out of the spikes: that takes 40 feet of movement (every
+foot there costs 1 extra), and the way has 10 left." The move ends
+there.
+
+**The spikes hurt for the feet travelled** (pick 865): four times on
+the 40 feet out, each a line of its own (R119), and for the feet of
+somebody who does not get out as well: 30 feet of movement are 15 feet
+travelled, and the damage three times. Whoever it brings down lies in
+the spikes: "Walter Brask goes down in the spikes before they get
+out."
+
+**It is no choice** (pick 866). The app's own fighter stays off a way
+through the spikes that could bring them down (R119) when the way is
+theirs to choose. Told to flee or to approach, they take it.
+
+**An approach goes out of what they stand in and into what the caster
+stands in** (pick 867). An area both stand in lies between nobody.
+Out of the others as a flight goes; then into every area the caster
+stands in or has around them, as somebody goes in who walks up to
+strike (R109, R113): "Walter Brask goes into the spirits after Sam
+Calloway: 15 feet of movement." They stand in it from then on, with
+half their Speed in the spirits and the spikes' damage on the way in.
+Approach takes no Dash: the feet are their Speed. Its own line says
+only that they set out, "they move toward Sam Calloway by the shortest
+way.", and the last line how it ended: "Walter Brask is within 5 feet
+of Sam Calloway, and the turn ends.", or "Walter Brask does not reach
+Sam Calloway this turn, and the turn ends." With too few feet for a
+way in they stop at its edge, and the line says what it would have
+taken. With no area on the way both moves are the one line they were
+(R104).
+
+**The area asks of them what it asks of whoever enters** (pick 868):
+the spirits' Wisdom saving throw for 3d8 or half, the webs' Dexterity
+saving throw or Restrained, the sleet's or Prone. Once in a turn: the
+end of that turn in the spirits asks nothing more. A Stinking Cloud
+asks nothing of whoever comes into it (R114), and somebody in a
+10-foot square of grease is reached from its edge (R109).
+
+**The blow at their back** (pick 869). Somebody of the player's side
+who is made to run is struck first by the enemies they leave, at once,
+and walks the way after it if they are still on their feet: brought
+down by the blow, they lie where they stood and no spike touches them.
+When it is an enemy who runs, the app walks the way at once, and the
+blow somebody of the player's side may strike as they go is offered
+after it, to whoever is still up to be struck. A pick: the Hit Points
+come out the same either way round, and the turn does not have to wait
+twice.
+
+**Taken back together** (pick 870). The move's line, the blows at
+their back and every line of the way are one doing: "Take it back"
+takes them all, and never the last stretch of the spikes alone.
+
+**The form** (pick 871) says it before the spell is cast: "The move
+goes through what is on its way: out of a spell's area they stand in,
+and into one whoever commanded them stands in, with the saving throw
+and the damage that asks."
+
+**For other threads.** Nothing of `gives` or `lifts` changed shape,
+and no line has a new field: a way's lines carry `out` or `into` as
+every way out or in does, and the move's own line carries the first
+of them beside `obeys`. `wayOf(world, storyId, meId, toId?)` says what
+lies on the way of a move the app makes, and `walkWay` walks it with
+the feet the move has: for a spell that throws or drags somebody they
+are the place to begin. Neither knows a map: on one a commanded move
+is walked over its squares, and meets only the areas on the square it
+ends on (R132).
+
+**Not done.** With both of them in the same area the app does not
+know the feet between them, and the spikes do nothing for the walk
+across. With too few feet for a way in they stop at its edge, where by
+the book they would go in as far as their feet take them. The flight's
+feet are counted from the Speed they have as the turn begins: halved
+in the spirits, it stays halved after they are out. Other moves that
+are not somebody's own way are not walked: a push, a shove, a throw,
+somebody dragged in a grapple, the flight of somebody Frightened by
+Turn Undead. They stand in the area still.
+
+Tests: `tests/unit/rulebook-commanded-way.test.ts` (25),
+`tests/e2e/13-rulebook-commanded-way.spec.ts`.
+
+## R122. A spell's Resistance: Protection from Poison, Protection from Energy, Stoneskin
+
+Three spells that give Resistance left nothing: each was cast, and the
+halving of the damage was left to the player to remember. The owner:
+"we start with the rules as rigid as possible then make them lose not
+the other way around". Picks 856 to 862. Full worlds only; no new table
+and no new kind of line.
+
+**The book.**
+
+- Protection from Poison: "You touch a creature and end the Poisoned
+  condition on it." And: "For the duration, the target has Advantage on
+  saving throws to avoid or end the Poisoned condition, and it has
+  Resistance to Poison damage."
+- Protection from Energy: "For the duration, the willing creature you
+  touch has Resistance to one damage type of your choice: Acid, Cold,
+  Fire, Lightning, or Thunder."
+- Stoneskin: "Until the spell ends, one willing creature you touch has
+  Resistance to Bludgeoning, Piercing, and Slashing damage."
+- Resistance: "If you have Resistance to a damage type, damage of that
+  type is halved against you (round down)."
+- No Stacking: "Multiple instances of Resistance or Vulnerability that
+  affect the same damage type count as only one instance."
+
+**The Resistance is with their Hit Points** (pick 856;
+`src/shared/rulebook-lasting.ts`, `vitalsNow` in
+`src/server/rulebook/used.ts`). The casting's line leaves "resists" on
+whoever it is cast on, with the damage types (`kinds`). Wherever damage
+is dealt them, by a blow, a spell, an area or by hand, damage of such a
+type is halved, rounded down, and the line says so: "Resists Poison
+damage: halved." It counts once beside a Resistance of their own, or
+the same spell cast twice.
+
+**It lasts as long as the spell does** (pick 857). An hour for all
+three, so the app keeps it past the fight and outside one: a rest as
+long, the story's clock or the end of its scene ends it (R100).
+Protection from Poison is held by nobody. Protection from Energy and
+Stoneskin last while their caster concentrates: another spell that is
+held ends them, and cast again by the same caster they are on the new
+one alone.
+
+**Protection from Poison ends the Poisoned condition** (pick 858) as
+Lesser Restoration ends its one (R121): a card of that name is taken
+off them, and so is what a line of the fight left, with what rides on
+it. "Spell. Sam Calloway casts Protection from Poison at Sarah. Sarah
+is no longer Poisoned." It has one condition to end, so nothing is
+asked. Cast on somebody who is not Poisoned it was not cast for
+nothing, and its line says nothing of an ending. It is for one
+creature, who is named; its caster can be the one.
+
+**Advantage on saving throws to avoid or end the Poisoned condition**
+(pick 859; `rollLean` in `src/server/rulebook/lean.ts`). The line
+leaves "braced" on them, with the condition (`against`). Every saving
+throw the app rolls that is made against that condition has Advantage,
+and says why: "Protection from Poison: Advantage on a saving throw to
+avoid or end the Poisoned condition." That is a spell whose failed
+save gives the condition, the save a turn begins with in a Stinking
+Cloud, a blow's rider, one made again to end it, and one the narrator
+asks for and says is against it. Where no saving throw is made (Ray of
+Sickness, on a hit) the condition takes hold all the same. A saving
+throw against Poison damage alone is not one "to avoid or end the
+Poisoned condition", and has none.
+
+**Protection from Energy's type is chosen with the casting** (pick
+860): one of the book's five. With none said, or another: "Say which
+damage type Protection from Energy gives: Acid, Cold, Fire, Lightning,
+Thunder." Nothing is spent. Cast on nobody it is its caster's own. Two
+casters can give somebody two types.
+
+**Stoneskin** (pick 861) is the same with the three types its
+sentence names, on one creature.
+
+**The screen** (pick 862). Each form says what the app keeps before
+the spell is cast, and for Protection from Poison what it ends: "The
+app ends the Poisoned condition on whoever it is cast on: a card of
+that name is taken off them, and so is what a line of the fight left
+on them." Protection from Energy's type is a list. A fighter's card
+shows "resists Fire" and "better saves against Poisoned". For a saving
+throw rolled by hand, the roll's screen offers the tick it offers a
+Dwarf, "This is a saving throw to avoid or end the Poisoned condition
+(Protection from Poison)", and says the Advantage before the die is
+thrown.
+
+**For other threads.** Two new things a line can leave: "resists" with
+`kinds`, the damage types by the book's names, and "braced" with
+`against`, a condition's key. Both are new optional fields on what is
+left; nothing of `gives` or `lifts` changed shape. `lastingResists` and
+`lastingBraced` read them back. `more` on a line of `SPELL_ENDS`: the
+spell does more than end the condition. A file of a world's own
+subclass can name the two in what a feature leaves, but has no way to
+say the types or the condition, so nothing of it counts there: such a
+file gives Resistance with a state's `resist`. On a map nothing
+changes: none of the three is an area.
+
+**Not done.** "You touch", and "willing": no spell of Touch is held to
+reach, and nobody is asked whether they are willing. Stoneskin's
+diamond dust, "which the spell consumes", is not kept, as no component
+with a price is. The line that halves damage says "Resists Poison
+damage: halved." and not which spell gave the Resistance; the card
+does. A saving throw the narrator asks for without saying what it is
+against has the Advantage only when the tick on its card is set. Other
+spells that give Resistance do more besides and are not kept: Warding
+Bond, Gaseous Form, Fire Shield, Aura of Life, Heroes' Feast.
+
+Tests: `tests/unit/rulebook-spell-resistance.test.ts` (29),
+`tests/unit/rulebook-spell-leaves.test.ts`,
+`tests/e2e/13-rulebook-resistance.spec.ts`.
+
+## R121. Lesser Restoration: it ends one condition, whatever gave it
+
+Lesser Restoration did nothing: its line said that it was cast, and what
+it ended was left to the player to take off by hand. The owner: "we
+start with the rules as rigid as possible then make them lose not the
+other way around". Picks 849 to 855. Full worlds only; no new table and
+no new kind of line.
+
+**The book.**
+
+- Lesser Restoration: "You touch a creature and end one condition on
+  it: Blinded, Deafened, Paralyzed, or Poisoned."
+
+**It ends the condition both ways the app keeps one** (pick 849;
+`src/shared/rulebook-restore.ts`, and `castSpell` in
+`src/server/rulebook/cast.ts`). A condition is on somebody as a card of
+the world's, and as what a line of the fight left on them: Hold
+Person's hold, Blindness/Deafness's blindness, a poisoning. Cast on
+them, the spell takes off every line that left that condition and ends
+a card of that name, and its line says so: "Spell. Sam Calloway casts
+Lesser Restoration at Sarah. Sarah is no longer Paralyzed." What rides
+on a poisoning goes with it (R114). For a card the line adds "The
+Poisoned card is taken off Sarah." There is no roll: a Bonus Action
+and a level 2 spell slot.
+
+**The spell that gave it is not ended** (pick 850). The book ends the
+condition and says nothing of the spell: whoever holds Hold Person
+holds it still, on nobody, and it asks its saving throw of nobody. A
+pick: the book names no exception for a condition a spell gave, and
+nothing in it puts the condition back.
+
+**One condition** (pick 851). With exactly one of the four on them,
+that one ends and nothing has to be said. With several, the casting is
+refused until it says which, and nothing is spent: "Sarah is Paralyzed
+and Poisoned: say which of them Lesser Restoration ends." A card and a
+line of the fight that say the same are one condition, and both go;
+ones that say different things are two. A condition that is not one of
+the four is refused by name: "Lesser Restoration ends one of these:
+Blinded, Deafened, Paralyzed or Poisoned."
+
+**With none of the four on them it is cast all the same** (pick 852).
+The book lets a creature be touched whatever is on it, and the story
+may tell of a poison the app keeps no card for. The spell slot is
+spent, and the line says what the app found: "Sarah has none of
+Blinded, Deafened, Paralyzed and Poisoned: no card and no line of the
+fight says so, and Lesser Restoration ends nothing." The same when the
+casting names one they do not have: "Sarah is not Deafened: no card and
+no line of the fight says so, and Lesser Restoration ends nothing."
+The narrator is given the spell's own words as for every spell.
+
+**One creature, who is named** (pick 853): "You touch a creature".
+With nobody named: "Say who Lesser Restoration is cast on." With two:
+"Lesser Restoration is for one creature." Its caster is a creature
+too, and can be the one.
+
+**A sealed card is not found** (pick 854). The spell looks through
+the door every screen looks through: a condition the player may not
+see is not ended, and the line does not tell of it.
+
+**The screen** (pick 855). The spell's form says what the app does
+with it before it is cast: "The app ends one condition on whoever it
+is cast on: Blinded, Deafened, Paralyzed or Poisoned. A card of that
+name is taken off them, and so is what a line of the fight left on
+them. With more than one of these on them, say which." The condition
+is a list that starts at "The one they have", and the button is not
+held back by it. Both forms forget what was chosen once the spell is
+cast, and the fight's screen when a new turn begins, so that one
+casting's choice is not the next one's. On the story's page the
+button waits until somebody is ticked, for this spell and for any
+other that has to name somebody.
+
+**Mended in passing.** A casting's short words called everything its
+line took off somebody "free of" the spell cast. That is so only for
+the spell's own hold. A spell attack that destroyed the last duplicate
+of a Mirror Image read "free of Fire Bolt"; it no longer does.
+
+**For other threads.** `ended` on a casting's result for one target:
+`{ what, asked? }`, where `what` is the condition's key or "" for
+nothing. `ends` on a spell's view, the form's words. `none` on a
+spell's view `choice`: the form's words for choosing nothing, where
+that is allowed. A casting's line can now lift a bare
+`{ personId, what }`. Nothing of `gives` or `lifts` changed shape. A
+spell that ends a condition is a line in `SPELL_ENDS`; one that ends
+Charmed has to lift what Hypnotic Pattern has ride on its charm as
+well.
+
+**Not done.** "You touch": no spell of Touch is held to reach. Take it
+back puts back what the lines of the fight had left on them, and not a
+card the spell ended, which is given again by hand; a class feature
+that ends a condition does the same. Somebody holding a spell that
+holds nobody is still named as concentrating on it. Greater
+Restoration is not kept yet; Protection from Poison is R122.
+
+Tests: `tests/unit/rulebook-lesser-restoration.test.ts` (29),
+`tests/e2e/13-rulebook-restore.spec.ts`.
 
 ## R120. Making a character is pages, one question at a time
 
@@ -9326,6 +10895,9 @@ of the book's spells are (`SPELL_AREAS`, `src/shared/rulebook-zone.ts`).
   minute is over for everybody at once, whenever they came into it.
 - **Spirit Guardians goes with its caster**, and whoever it comes over is in
   it.
+- **Fog Cloud and Darkness hide whoever stands in their squares** (R116):
+  nobody sees them there and they see nobody, and somebody who cannot see
+  a walker through the fog does not strike as they leave their reach.
 - Without a map everything is as before: people are pressed, and the *Leave*
   buttons are there.
 
@@ -9352,11 +10924,11 @@ line in `SPELL_AREAS`, and nothing else for the map.
 
 **Not done.** Spells still aimed at people: Meteor Swarm, Delayed Blast
 Fireball, Call Lightning, Flaming Sphere, Gust of Wind, Earthquake, Reverse
-Gravity, Daylight, Plant Growth. Fog Cloud and Darkness are drawn and hide
-nobody. Somebody made to walk by *Command* meets only the areas on the square
-they end on. Two areas of one spell by one caster are kept as one.
+Gravity, Daylight, Plant Growth. Somebody made to walk by *Command* meets
+only the areas on the square they end on. Two areas of one spell by one
+caster are kept as one.
 
-Tests: `tests/unit/rulebook-zones.test.ts` (18), and the areas in
+Tests: `tests/unit/rulebook-zones.test.ts` (21), and the areas in
 `tests/unit/rulebook-map.test.ts` and `tests/e2e/47-battle-map.spec.ts`.
 
 ## R133. Grounds from the story's words, and a world's own

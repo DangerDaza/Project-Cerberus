@@ -88,6 +88,13 @@ describe("what the book says of each spell on the list", () => {
       "Any other creature's Speed is halved in the Emanation, and whenever the Emanation enters a creature's space and whenever a creature enters the Emanation or ends its turn there, the creature must make a Wisdom saving throw.",
       "On a failed save, the creature takes 3d8 Radiant damage (if you are good or neutral) or 3d8 Necrotic damage (if you are evil). On a successful save, the creature takes half as much damage. A creature makes this save only once per turn.",
     ],
+    "Sleet Storm": [
+      "Until the spell ends, sleet falls in a 40-foot-tall, 20-foot-radius Cylinder centered on a point you choose within range. The area is Heavily Obscured, and exposed flames in the area are doused.",
+      "Ground in the Cylinder is Difficult Terrain. When a creature enters the Cylinder for the first time on a turn or starts its turn there, it must succeed on a Dexterity saving throw or have the Prone condition and lose Concentration.",
+    ],
+    "Spike Growth": [
+      "The ground in a 20-foot-radius Sphere centered on a point within range sprouts hard spikes and thorns. The area becomes Difficult Terrain for the duration. When a creature moves into or within the area, it takes 2d4 Piercing damage for every 5 feet it travels.",
+    ],
     "Stinking Cloud": [
       "You create a 20-foot-radius Sphere of yellow, nauseating gas centered on a point within range.",
       "Each creature that starts its turn in the Sphere must succeed on a Constitution saving throw or have the Poisoned condition until the end of the current turn.",
@@ -112,6 +119,8 @@ describe("what the book says of each spell on the list", () => {
       "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",
     ],
     Blur: ["For the duration, any creature has Disadvantage on attack rolls against you."],
+    Darkness: ["For the duration, magical Darkness spreads from a point within range and fills a 15-foot-radius Sphere. Darkvision can't see through it, and nonmagical light can't illuminate it."],
+    "Fog Cloud": ["You create a 20-foot-radius Sphere of fog centered on a point within range. The Sphere is Heavily Obscured.", "The fog's radius increases by 20 feet for each spell slot level above 1."],
     "Mirror Image": [
       "Three illusory duplicates of yourself appear in your space.",
       "Each time a creature hits you with an attack roll during the spell's duration, roll a d6 for each of your remaining duplicates.",
@@ -150,6 +159,9 @@ describe("what the book says of each spell on the list", () => {
       "On its turns, it can take either an action or a Bonus Action, not both, and it can make only one attack if it takes the Attack action.",
       "An affected target repeats the save at the end of each of its turns, ending the spell on itself on a success.",
     ],
+    "Protection from Poison": ["For the duration, the target has Advantage on saving throws to avoid or end the Poisoned condition, and it has Resistance to Poison damage."],
+    "Protection from Energy": ["For the duration, the willing creature you touch has Resistance to one damage type of your choice: Acid, Cold, Fire, Lightning, or Thunder."],
+    Stoneskin: ["Until the spell ends, one willing creature you touch has Resistance to Bludgeoning, Piercing, and Slashing damage."],
     "Hold Monster": [
       "Choose a creature that you can see within range. The target must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration.",
       "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",

@@ -42,9 +42,9 @@ import { ABILITY_NAME, bookCondition, incapacitated, planCheck, type RulebookPla
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { rageAtTurnEnd } from "../../shared/rulebook-rage.ts";
 import { ENFEEBLED_DIE, feebleDamageWhy, givenWords, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { cardOff } from "../../shared/rulebook-restore.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { ridersOf } from "../../shared/rulebook-spell-leaves.ts";
-import { endCondition } from "../rules/conditions.ts";
 import { rageNow } from "./rage.ts";
 import { castingOf, heldLine, slotsLeft, type Held } from "../../shared/rulebook-spells.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
@@ -84,6 +84,7 @@ import { keptDice, useEvents, usesNow, vitalsNow } from "./used.ts";
 import { wieldable } from "./wield.ts";
 import { beastNamed, shapeWords, shapedSheet } from "../../shared/rulebook-shape.ts";
 import { formOf, sheetIn, shapeNow } from "./shape.ts";
+import { kindOf, kindSaid } from "../../shared/rulebook-kind.ts";
 
 // ---- what the play screen is told ----------------------------------------------------
 
@@ -99,7 +100,10 @@ function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[],
     const blow = blowOn(world, storyId, personId);
     const die = dice.find((d) => d.personId === personId);
     const conditions = [...new Set(countedConditions(world, storyId, personId).flatMap((c) => bookCondition(c.name)?.key ?? []))];
-    out.push({ personId, name: person.name, ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(die ? { die: die.sides, dieBy: die.by } : {}), ...(hitDice && hd ? { hitDice: { die: hd.die, left: Math.max(0, hd.count - hitDiceSpentIn(world, storyId, personId)) } } : {}) });
+    // What kind of creature they are, as the story plays them: a Beast's form changes no kind.
+    const theirs = sheetIn(world, storyId, personId);
+    const kind = kindOf(theirs);
+    out.push({ personId, name: person.name, ...(kind ? { kind, ...(kindSaid(theirs) ? { kindSaid: true } : {}) } : {}), ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(die ? { die: die.sides, dieBy: die.by } : {}), ...(hitDice && hd ? { hitDice: { die: hd.die, left: Math.max(0, hd.count - hitDiceSpentIn(world, storyId, personId)) } } : {}) });
   }
   return out;
 }
@@ -535,6 +539,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
 
   // What it takes off someone: what a line of the fight left on them, and a card that says the same.
   const lifts: Lift[] = [];
+  const cards: number[] = [];
   for (const l of out.lifts ?? []) {
     const target = world.getPerson(l.target);
     if (!target || !inScene.includes(target.id)) throw new UserError("Everyone it is used on has to be in the scene.");
@@ -543,8 +548,12 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       // What a spell has ride on it goes with it: "While Charmed, the creature has the Incapacitated condition and a Speed of 0."
       for (const g of lastingNow(world, storyId)) if (g.personId === target.id && g.what === what) for (const rider of ridersOf(g.source, what)) lifts.push({ personId: target.id, what: rider, source: g.source });
     }
-    const cards = countedConditions(world, storyId, target.id).filter((c) => c.id !== undefined && l.what.some((w) => w === bookCondition(c.name)?.key));
-    for (const c of cards) if (endCondition(world.rules.open, c.id!, { reason: `${out.name}.`, quote: "", until: scene.storyTime ?? "", origin: "player" })) notes.push(`The ${c.name.trim()} card is taken off ${target.name}.`);
+    // A card that says the same goes with it, as the line is written (cards.ts).
+    for (const c of countedConditions(world, storyId, target.id)) {
+      if (c.id === undefined || cards.includes(c.id) || !l.what.some((w) => w === bookCondition(c.name)?.key)) continue;
+      cards.push(c.id);
+      notes.push(cardOff(c.name, target.name));
+    }
   }
 
   let missed = false;
@@ -673,7 +682,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   // What it does to what they carry: a kit used up, a thing made.
   const things = [...(out.emptied ? [{ name: out.kit!, count: -1 }] : []), ...(out.made ? [{ name: out.made, count: 1 }] : [])];
   if (out.emptied) said.push(`That was the last of the ${out.kit}.`);
-  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...(things.length > 0 ? { goods: { personId: person.id, who: person.name, things, copper: 0 } } : {}), ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(lifts.length > 0 ? { lifts } : {}) };
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...(things.length > 0 ? { goods: { personId: person.id, who: person.name, things, copper: 0 } } : {}), ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(lifts.length > 0 ? { lifts } : {}), ...(cards.length > 0 ? { cards } : {}) };
   // What the line keeps, in words, for the player's screen.
   for (const g of gives) notes.push(givenWords(g));
   // What its damage ended, told with it (docs/rulebook.md R101): the user's own hiding, and a charm on whoever it reached.

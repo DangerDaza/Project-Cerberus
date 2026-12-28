@@ -91,13 +91,15 @@ const SENTENCES: Record<FeatureId, string> = {
   "powerful-build": "***Powerful Build.*** You have Advantage on any ability check you make to end the Grappled condition.",
   "magic-resistance": "",
   "true-senses": "A creature is unaffected by this spell if it has the Blinded condition, Blindsight, or Truesight.",
+  blindsight: "Within that range, you can see anything that isn't behind Total Cover even if you have the Blinded condition or are in Darkness.",
+  "blindsight-close": "If you have Blindsight, you can see within a specific range without relying on physical sight.",
 };
 
 describe("what the book says of each feature", () => {
   it("has the sentence the code follows, in the section the feature names", () => {
-    expect(all).toHaveLength(23);
-    expect(FEATURES_MOST).toBe(23);
-    expect(new Set(all.map((f) => f.id)).size).toBe(23);
+    expect(all).toHaveLength(25);
+    expect(FEATURES_MOST).toBe(25);
+    expect(new Set(all.map((f) => f.id)).size).toBe(25);
     for (const f of all) {
       if (f.id === "magic-resistance") continue;
       expect(words(f.section), f.name).toContain(SENTENCES[f.id as FeatureId]);

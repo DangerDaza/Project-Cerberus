@@ -17,6 +17,7 @@ import { againWords, type Rolled, type Tape } from "../../shared/rulebook-inspir
 import { mendWords, type Mended, type Tested } from "../../shared/rulebook-mend.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { MessageRow, WorldDb } from "../db/worlddb.ts";
+import { endCards } from "./cards.ts";
 import { bookDice } from "./light.ts";
 import { mendersNow } from "./menders.ts";
 import { linesNow } from "./stance.ts";
@@ -120,6 +121,8 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   };
   const text = [line.text, ...(by ? [againWords(by)] : []), ...(mended ? [mendWords(mended)] : [])].join(" ");
   const row = world.addMessage({ storyId: line.storyId, sceneId: line.sceneId, turnId: null, role: "event", kind: "dice", text, data });
+  // The cards the line says it ended are ended as it is written, and as its doing, so that taking it back finds them.
+  endCards(world, row);
   // Whoever it drove into a spell's area is in it now (docs/rulebook.md R132). A blow that a Reaction can still answer
   // waits for that first, since answered it may drive nobody anywhere: the turn settles it as it goes on (fight.ts).
   if (shoved.length > 0 && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);

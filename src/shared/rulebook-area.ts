@@ -26,6 +26,10 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
   Moonbeam: "the beam",
   "Spirit Guardians": "the spirits",
   "Stinking Cloud": "the cloud",
+  "Fog Cloud": "the fog",
+  Darkness: "the darkness",
+  "Sleet Storm": "the sleet",
+  "Spike Growth": "the spikes",
 };
 
 /** "the webs"; for a spell with no name of its own for it, "the area of" the spell. */
@@ -199,6 +203,18 @@ export const areaKeeps = (source: string, ability: string, out: number, breaks: 
   `In a fight nobody makes the saving throw at the casting. Whoever it is cast around stands in ${areaOf(source)}${held ? ` while ${source} is held` : ""}, and makes ${ability === "Intelligence" ? "an" : "a"} ${ability} saving throw as each of their turns begins there. On a failed one they are Restrained while they are there${breaks ? ", until an action and a Strength (Athletics) check against the caster's spell save DC breaks them free" : ""}. Getting out takes ${out} feet of movement.`;
 
 /**
+ * The same for an area that throws whoever fails to the ground (Sleet Storm): "it must succeed on a Dexterity saving
+ * throw or have the Prone condition and lose Concentration". `drops`: a failure ends their Concentration.
+ */
+export const fallsKeeps = (source: string, ability: string, out: number, held: boolean, drops: boolean): string =>
+  `In a fight nobody makes the saving throw at the casting. Whoever it is cast around stands in ${areaOf(source)}${held ? ` while ${source} is held` : ""}, and makes ${ability === "Intelligence" ? "an" : "a"} ${ability} saving throw as each of their turns begins there, as does whoever goes in after them. On a failed one they are Prone until their next turn begins${
+    drops ? ", and a spell they are concentrating on ends" : ""
+  }. Getting out takes ${out} feet of movement, since every foot there costs 1 extra.`;
+
+/** Under a failed saving throw that ended somebody's Concentration: which spell, and why. */
+export const dropsCame = (who: string, spell: string, source: string): string => `${who} was concentrating on ${spell}: a failed saving throw in ${areaOf(source)} ends it.`;
+
+/**
  * The same for an area whose saving throw is only for whoever starts a turn there, and whose hold lasts that turn
  * (Stinking Cloud). `conditions` are the book's names for what a failure leaves; `barred`: that turn holds no
  * action and no Bonus Action for them.
@@ -235,3 +251,83 @@ export const slowsWords = (names: readonly string[]): string => (names.length ==
 
 /** The line of an area that comes over somebody as its caster walks up to them. */
 export const comesOverWords = (caster: string, target: string, source: string): string => `${caster} closes with ${target}, who is in ${areaOf(source)} now.`;
+
+// ---- an area that hurts whoever travels in it (docs/rulebook.md R119)
+//
+// spells/spell-descriptions/spike-growth: "The area becomes Difficult Terrain for the duration. When a creature moves
+// into or within the area, it takes 2d4 Piercing damage for every 5 feet it travels." With no map the app knows two
+// ways somebody travels in an area: they get out of it, or they go into it after somebody with a blow by hand. In
+// Difficult Terrain the feet travelled are half the feet of movement the way costs.
+
+/** What such an area deals, as the spell that left it has it. */
+export interface Walks {
+  count: number;
+  sides: number;
+  kind: string;
+  per: number;
+}
+
+/** The feet somebody travels on a way through an area that costs `feet` of movement. */
+export const travelled = (feet: number, flat = false): number => (flat ? feet : Math.floor(feet / 2));
+
+/** How many times the area's damage is thrown on a way of `feet` of movement: once for every `per` feet travelled. */
+export const walkTimes = (walks: Walks, feet: number, flat = false): number => Math.floor(travelled(feet, flat) / walks.per);
+
+/** The most such a way can do. */
+export const walkWorst = (walks: Walks, feet: number, flat = false): number => walkTimes(walks, feet, flat) * walks.count * walks.sides;
+
+/** "4 × 2d4", for a button that takes somebody on such a way. */
+export const walkShort = (walks: Walks, feet: number, flat = false): string => `${walkTimes(walks, feet, flat)} \u00d7 ${walks.count}d${walks.sides}`;
+
+/** The same as a reason: "and 2d4 Piercing damage 4 times on the way". */
+export const walkCosts = (walks: Walks, feet: number, flat = false): string => {
+  const times = walkTimes(walks, feet, flat);
+  return `${walks.count}d${walks.sides} ${walks.kind} damage ${times === 1 ? "once" : `${times} times`} on the way`;
+};
+
+/** Under each line of that damage: which stretch of the way it is for, and the dice. */
+export const walksWhy = (source: string, dice: readonly number[], walks: Walks, n: number, of: number): string =>
+  `${source}: ${dice.length}d${walks.sides} ${walks.kind} damage for ${walks.per} feet travelled in ${areaOf(source)} (${n} of ${of}), ${dice.join(" + ")}${dice.length > 1 ? ` = ${dice.reduce((a, b) => a + b, 0)}` : ""}.`;
+
+/** What a casting in a fight says of those it was cast around. */
+export const standsWalks = (names: readonly string[], source: string, walks: Walks): string =>
+  names.length === 0
+    ? `Nobody stands in ${areaOf(source)}.`
+    : `${list(names)} ${names.length === 1 ? "stands" : "stand"} in ${areaOf(source)}, where every foot of movement costs 1 extra: ${walks.count}d${walks.sides} ${walks.kind} damage for every ${walks.per} feet they travel there.`;
+
+/** What the form of such a spell says the app keeps, before anyone is chosen. */
+export const walksKeeps = (source: string, out: number, held: boolean, walks: Walks): string =>
+  `Whoever it is cast around stands in ${areaOf(source)} ${held ? `while ${source} is held` : "for a minute"}, where every foot of movement costs 1 extra, and takes ${walks.count}d${walks.sides} ${walks.kind} damage for every ${walks.per} feet they travel there. Getting out takes ${out} feet of movement, and ${walkCosts(walks, out)}. Whoever goes in after them with a blow by hand takes it on the way in. Each ${walks.per} feet are damage of their own, and whoever is brought down goes no farther.`;
+
+/** Somebody the way out brought down. */
+export const fellOut = (who: string, source: string): string => `${who} goes down in ${areaOf(source)} before they get out.`;
+
+/** Somebody the way in brought down. */
+export const fellIn = (who: string, source: string): string => `${who} goes down in ${areaOf(source)}, and strikes nobody.`;
+
+// ---- a move a spell has somebody make (docs/rulebook.md R123)
+//
+// spells/spell-descriptions/command: "Flee. The target spends its turn moving away from you by the fastest available
+// means." "Approach. The target moves toward you by the shortest and most direct route, ending its turn if it moves
+// within 5 feet of you." Such a move is made by the app, and it goes through what lies on its way: out of the areas
+// they stand in, and for an approach into the ones whoever commanded them stands in. Every area costs the feet its
+// own way costs, the nearest edge first, out of the feet the move has.
+
+/** Under the move's own line: an area it takes them out of, and the feet of the way that went on it. */
+export const takenOut = (who: string, source: string, feet: number, flat = false): string =>
+  `That takes ${who} out of ${areaOf(source)}: ${feet} feet of the way${flat ? "" : ", since every foot there costs 1 extra"}.`;
+
+/** An area it does not take them out of: what the way out costs, and what the move had left for it. */
+export const notOut = (who: string, source: string, need: number, left: number, flat = false): string =>
+  `${who} does not get out of ${areaOf(source)}: that takes ${need} feet of movement${flat ? "" : " (every foot there costs 1 extra)"}, and the way has ${left} left.`;
+
+/** An area on the way to somebody that the move has not the feet for: they stop at its edge. */
+export const stopsShort = (who: string, target: string, source: string, need: number, left: number, flat = false): string =>
+  `${who} stops at the edge of ${areaOf(source)}: going in after ${target} takes ${need} feet of movement${flat ? "" : " (every foot there costs 1 extra)"}, and the way has ${left} left.`;
+
+/** Somebody the way to another brought down. */
+export const fellOnWay = (who: string, target: string, source: string): string => `${who} goes down in ${areaOf(source)} before they reach ${target}.`;
+
+/** Why the app's own fighter does not take such a way: its damage at its most would leave them no Hit Points. */
+export const staysOff = (who: string, source: string, way: "out" | "in"): string =>
+  way === "out" ? `${who} stays in ${areaOf(source)}: the way out could bring them down.` : `${who} does not go into ${areaOf(source)}: the way in could bring them down.`;

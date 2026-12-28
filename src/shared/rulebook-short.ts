@@ -9,7 +9,8 @@ import { areaOf } from "./rulebook-area.ts";
 import { commandShort } from "./rulebook-command.ts";
 import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
 import type { Given } from "./rulebook-lasting.ts";
-import { ABILITY_NAME, signed } from "./rulebook-play.ts";
+import { ABILITY_NAME, bookCondition, signed } from "./rulebook-play.ts";
+import { endedShort } from "./rulebook-restore.ts";
 import type { Ability } from "./rulebook.ts";
 import type { CastResult } from "./rulebook-spells.ts";
 
@@ -38,6 +39,8 @@ export function givenShort(g: Given): string {
   if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
   if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
   if (g.what === "commanded") return commandShort(g.word, g.until !== "turn");
+  if (g.what === "resists") return `resists ${(g.kinds ?? []).join(", ")}`.trim();
+  if (g.what === "braced") return `better saves against ${g.against ? `${g.against[0]!.toUpperCase()}${g.against.slice(1)}` : "a condition"}`;
   const words: Partial<Record<Given["what"], string>> = {
     goaded: "goaded",
     open: "open to the next blow",
@@ -76,14 +79,43 @@ export function givenShort(g: Given): string {
   return words[g.what] ?? g.what;
 }
 
+/** A condition card on a fighter, as their card on the fight's screen names it. */
+export interface CardOn {
+  /** The book's name for it, with its level: "Poisoned", "Exhaustion 2". */
+  name: string;
+  /** The same in the few words of a fighter's card: "poisoned", "exhaustion 2". */
+  short: string;
+}
+
+/**
+ * The condition cards on somebody that the fight's screen names on their card (docs/rulebook.md R127): the book's
+ * conditions they carry as cards, but for what their card there already says, such as what a line of the fight left
+ * on them, or that they lie on the ground. `said` holds those, as the book's names in small letters.
+ */
+export function cardsOn(carded: readonly string[], said: ReadonlySet<string>): CardOn[] {
+  const out: CardOn[] = [];
+  for (const raw of carded) {
+    const read = bookCondition(raw);
+    if (!read || said.has(read.key)) continue;
+    const level = read.key === "exhaustion" && read.level > 1 ? ` ${read.level}` : "";
+    const short = `${read.key}${level}`;
+    if (out.some((c) => c.short === short)) continue;
+    out.push({ name: `${read.key[0]!.toUpperCase()}${read.key.slice(1)}${level}`, short });
+  }
+  return out;
+}
+
+/** What a card on a fighter says when it is pointed at: no turn ends a card. */
+export const cardOnWords = (who: string, name: string): string => `${who} has the ${name} card: it lasts until it is ended, and no turn of the fight ends it.`;
+
 /** What an attack did: "hits", "misses", "lands a critical hit on". */
 export const strikeWords = (a: Pick<AttackRoll, "hit" | "crit" | "image">): string => (a.image ? "hits a duplicate of" : a.hit ? (a.crit ? "lands a critical hit on" : "hits") : "misses");
 
 /** How a spell came out for one target: "saves, 12 Fire damage, is hurt". Empty when the app settled nothing for them. */
 export function castResultWords(r: CastResult): string {
   const struck = r.sure ? (r.sure.stopped ? `${r.sure.stopped} stops ${r.sure.count === 1 ? `the ${r.sure.one}` : `all ${r.sure.count} ${r.sure.one}s`}` : `${r.sure.count} ${r.sure.one}${r.sure.count === 1 ? "" : "s"}`) : "";
-  const met = r.attack ? (r.attack.image ? "hit a duplicate" : r.attack.hit ? (r.attack.crit ? "critical hit" : "hit") : "missed") : r.save ? (r.save.success ? "saves" : "fails the save") : struck;
-  return [met, r.book ? didWords(r.book) : "", r.book && r.stood ? afterWords(r.stood) : ""].filter((t) => t !== "").join(", ");
+  const met = r.attack ? (r.attack.image ? "hit a duplicate" : r.attack.hit ? (r.attack.crit ? "critical hit" : "hit") : "missed") : r.save ? (r.save.success ? "saves" : "fails the save") : r.strike ? `with the hit${r.strike.crit ? ", a critical hit" : ""}` : struck;
+  return [met, r.book ? didWords(r.book) : "", r.book && r.stood ? afterWords(r.stood) : "", r.ended ? endedShort(r.ended) : ""].filter((t) => t !== "").join(", ");
 }
 
 /** A class feature's line without how each saving throw's die fell: "Saving throw for Sarah, Wisdom: Failed." */

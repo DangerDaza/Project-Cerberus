@@ -195,6 +195,10 @@ test("a Paladin is given their class on their own page, makes the class's choice
   await expect(cast.locator("[data-cast-with-slot]")).not.toBeChecked();
   await cast.getByRole("button", { name: "Cast it" }).click();
   await expect(bookLines(page).last()).toContainText("Sam Calloway casts Divine Smite");
+  // It went with the hit just made, and the next one waits for another hit (docs/rulebook.md R134).
+  await page.getByRole("button", { name: "Attack", exact: true }).click();
+  await attack.getByRole("button", { name: "Roll the attack" }).click();
+  await expect(bookLines(page).last()).toHaveAttribute("data-attack", "hit");
   await page.getByRole("button", { name: "Cast", exact: true }).click();
   await expect(cast.locator("[data-cast-slots]")).toContainText("Spell slots left: 3 of 3 at level 1.");
   await choose(cast, "Which spell", "Divine Smite");

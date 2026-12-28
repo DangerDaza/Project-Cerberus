@@ -3805,6 +3805,11 @@ p.preset-panel-body {
   gap: 14px 20px;
 }
 
+/* What kind of creature they are: room for the word, and for what it is for. */
+.sheet-kind {
+  grid-column: span 2;
+}
+
 .sheet-picks {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4596,6 +4601,12 @@ dialog.modal:has(.create) .modal-box {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
+  gap: 4px;
+}
+/* What the rest does to their Exhaustion, and the tick that keeps it. */
+.rest-tired {
+  grid-column: 1 / -1;
+  display: grid;
   gap: 4px;
 }
 .rest-dice button {

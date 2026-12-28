@@ -5,6 +5,7 @@
 
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { lastingDice, lastingLean, lastingOf, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
+import { takingHold } from "../../shared/rulebook-proof.ts";
 import { leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
 import { limitMissing, limitWhy, turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll, SceneEventData } from "../../shared/types.ts";
@@ -12,6 +13,7 @@ import { hoursBetween } from "../../shared/time.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { ownAims, ownBeside, ownPlain } from "../../shared/rulebook-subplay.ts";
+import { ownProof } from "./light.ts";
 import { usesNow } from "./used.ts";
 
 /** The dice lines of the scene that is on, oldest first. */
@@ -65,8 +67,16 @@ export function lastingNow(world: WorldDb, storyId: number): Given[] {
     if (i < from && (d.gives ?? []).some(endsByDoing)) whole = true;
     lines.push(d);
   }
-  return lastingOf(lines, hours);
+  return taking(world, lastingOf(lines, hours));
 }
+
+/**
+ * What lasts, without the conditions whoever they are on has Immunity to by their own sheet, and what rides on those.
+ * rules-glossary/rules-definitions/immunity: "If you have Immunity to a damage type or a condition, it doesn't
+ * affect you in any way." The lines that give a condition leave it out themselves and say why (proof.ts); this is
+ * for a line that did not, so that nothing the app reads counts it (docs/rulebook.md R115).
+ */
+const taking = (world: WorldDb, on: Given[]): Given[] => takingHold(on, (id) => ownProof(world, id));
 
 /** Whether something that lasts by the minute can be ended by what a later line does: then no line after it may be left unread. */
 const endsByDoing = (g: Given): boolean => g.minutes !== undefined && !!(g.hurt || g.allies || g.shows || g.bound || g.save);
@@ -153,7 +163,7 @@ export function turnLeftNow(
   const fight = fightOf(lines);
   const me = fight?.fighters.find((f) => f.personId === personId);
   if (!fight || !me) return null;
-  const left = turnsLeft(lines)(personId);
+  const left = turnsLeft(lines, (id) => ownProof(world, id))(personId);
   // A companion acts in the turn of whoever it belongs to.
   const holder = me.of !== undefined && fight.turn === me.of ? fight.fighters.find((f) => f.personId === me.of) : undefined;
   const numb = lastingOf(lines).some((g) => g.what === "no-reaction" && g.personId === personId);

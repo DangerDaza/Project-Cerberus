@@ -9,6 +9,7 @@
 // that succeeds, a Paladin's hands).
 
 import { areaOf } from "./rulebook-area.ts";
+import { isObscured } from "./rulebook-sight.ts";
 import { commandWords } from "./rulebook-command.ts";
 import { turnTakers } from "./rulebook-fight.ts";
 import type { AreaAt } from "./rulebook-map.ts";
@@ -137,6 +138,16 @@ export const GIVEN_IDS = [
    * then on, as a "within". With no `out` nobody has: the map only shows where it is.
    */
   "lays",
+  /**
+   * They have Resistance to damage of the types in `kinds` (Protection from Energy, Protection from Poison,
+   * Stoneskin). It is with their Hit Points wherever damage is dealt them (src/server/rulebook/used.ts).
+   */
+  "resists",
+  /**
+   * Their saving throws to avoid or end one condition, `against`, have Advantage (Protection from Poison: "the target
+   * has Advantage on saving throws to avoid or end the Poisoned condition").
+   */
+  "braced",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -189,6 +200,10 @@ export interface Given {
   shows?: true;
   /** For "jinxed": the ability whose saving throws it is about. */
   ability?: string;
+  /** For "resists": the damage types they have Resistance to, by the book's names. */
+  kinds?: readonly string[];
+  /** For "braced": the condition their saving throws to avoid or end have Advantage on, by key. */
+  against?: string;
   /** Only one at a time: given to someone else by the same person, the last one ends. */
   alone?: true;
   /** Only one of this name on someone at a time, whoever gave it: the newest takes the place of the others (a Hamstring Blow). */
@@ -251,11 +266,18 @@ export interface Given {
      * starts its turn in the Sphere must succeed on a Constitution saving throw").
      */
     begins?: true;
+    /** A failed one ends their Concentration (Sleet Storm: "or have the Prone condition and lose Concentration"). */
+    drops?: true;
   };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
   /** For "within": the area is no Difficult Terrain, and a foot of movement there costs a foot. */
   flat?: true;
+  /**
+   * For "within": the damage they take for every `per` feet they travel in it (Spike Growth: "it takes 2d4 Piercing
+   * damage for every 5 feet it travels"). Each throw of the dice is damage of its own.
+   */
+  walks?: { count: number; sides: number; kind: string; per: number };
   /**
    * For "within": the area is around whoever did it and moves with them (an Emanation). Whoever stands in it is
    * within 15 feet of its caster and of everybody else in it, and walks up to any of them without leaving it.
@@ -646,6 +668,29 @@ export const lastingSaves = (on: readonly Given[], personId: number, caster?: nu
     .filter((g) => g.personId === personId && ((g.what === "cursed" && g.by === caster) || (g.what === "jinxed" && g.ability === ability) || g.what === "staggered"))
     .map((g) => (g.what === "staggered" ? `${g.source}: Disadvantage on their next saving throw.` : `${g.source}: Disadvantage.`)),
 });
+/** "Bludgeoning, Piercing and Slashing". */
+const listed = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+const conditionName = (key: string): string => (key ? `${key[0]!.toUpperCase()}${key.slice(1)}` : "");
+
+/**
+ * The damage types something left on someone gives them Resistance to, each once. "Multiple instances of Resistance
+ * or Vulnerability that affect the same damage type count as only one instance"
+ * (playing-the-game/damage-and-healing/resistance-and-vulnerability/no-stacking).
+ */
+export const lastingResists = (on: readonly Given[], personId: number): string[] => [...new Set(on.filter((g) => g.what === "resists" && g.personId === personId).flatMap((g) => g.kinds ?? []))];
+
+/**
+ * Why a saving throw of theirs to avoid or end these conditions has Advantage from what was left on them, each
+ * source once.
+ */
+export const lastingBraced = (on: readonly Given[], personId: number, against: readonly string[]): string[] => [
+  ...new Set(
+    on
+      .filter((g) => g.what === "braced" && g.personId === personId && g.against !== undefined && against.includes(g.against))
+      .map((g) => `${g.source}: Advantage on a saving throw to avoid or end the ${conditionName(g.against!)} condition.`),
+  ),
+];
+
 /** What a saving throw of theirs loses outright, and why. spells/spell-descriptions/slow: "it takes a −2 penalty to AC and Dexterity saving throws". */
 export function lastingPenalty(on: readonly Given[], personId: number, ability: string): { amount: number; why: string } | null {
   const g = ability === "dex" ? on.find((x) => x.what === "slowed" && x.personId === personId) : undefined;
@@ -737,6 +782,8 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   within: (g) => `${g.who} stands in ${areaOf(g.source)}`,
   emanates: (g) => `${g.who} has ${areaOf(g.source)} around them`,
   lays: (g) => `${areaOf(g.source)} of ${g.who}'s casting ${/s$/.test(areaOf(g.source)) ? "lie" : "lies"} on the map`,
+  resists: (g) => `${g.who} has Resistance to ${listed(g.kinds ?? []) || "one type of"} damage`,
+  braced: (g) => `${g.who} has Advantage on saving throws to avoid or end the ${conditionName(g.against ?? "")} condition`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
@@ -770,11 +817,13 @@ export function givenWords(g: Given): string {
       g.enters
         ? `${g.enters.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.enters.ability] ?? ""} saving throw against ${g.enters.dc || "the caster's spell save DC"} as each of their turns ${g.enters.when === "end" ? "ends" : "begins"} there${
             g.enters.hurts ? `, for ${g.enters.hurts.count}d${g.enters.hurts.sides} ${g.enters.hurts.kind} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
-          }`
+          }${g.enters.drops ? " (a failed one ends their Concentration)" : ""}`
         : "",
       g.out !== undefined ? `${g.out} feet of movement to get out` : "",
+      g.walks ? `${g.walks.count}d${g.walks.sides} ${g.walks.kind} damage for every ${g.walks.per} feet they travel there` : "",
     ].filter(Boolean);
-    return `${what}${g.spell ? ` while ${g.spell} is held` : g.until === "minute" ? " for a minute" : ""}${asks.length > 0 ? `: ${asks.join(", and ")}` : ""}.`;
+    // An area that is Heavily Obscured hides them (src/shared/rulebook-sight.ts).
+    return `${what}${g.spell ? ` while ${g.spell} is held` : g.until === "minute" ? " for a minute" : ""}${asks.length > 0 ? `: ${asks.join(", and ")}` : ""}.${isObscured(g.source) ? " Nobody sees them there, and they see nobody." : ""}`;
   }
   // Their own area, around them: what it asks of whoever is in it.
   if (g.what === "emanates") {

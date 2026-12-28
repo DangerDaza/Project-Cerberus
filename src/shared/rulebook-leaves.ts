@@ -32,6 +32,10 @@ export interface Leaves {
   minutes?: number;
   /** The word it was given with (Command; src/shared/rulebook-command.ts). */
   word?: string;
+  /** For "resists": the damage types they have Resistance to, by the book's names. */
+  kinds?: readonly string[];
+  /** For "braced": the condition their saving throws to avoid or end have Advantage on, by key. */
+  against?: string;
   /** An action and a Strength (Athletics) check against the spell save DC of whoever did it ends it (src/shared/rulebook-breakfree.ts). */
   breaks?: true;
   /** Damage they take as each of their turns begins while it lasts; `more` dice for each spell slot level above the spell's own. */
@@ -41,13 +45,27 @@ export interface Leaves {
    * with there, against the spell save DC of whoever did it, and what a failed one leaves on them. With
    * `when: "end"` it is the saving throw each of their turns ends with there.
    */
-  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true };
+  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true; drops?: true };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
+  /** For "within": the feet more that it takes for each spell slot level above the spell's own (Fog Cloud). */
+  outMore?: number;
   /** For "within": the area is no Difficult Terrain, and a foot of movement there costs a foot (Moonbeam). */
   flat?: true;
   /** For "within": the area is around its caster and moves with them (Spirit Guardians' Emanation). */
   around?: true;
+  /**
+   * For "within": the damage the area deals to whoever travels in it, for every `per` feet of the way
+   * (src/shared/rulebook-area.ts). Spike Growth: "When a creature moves into or within the area, it takes 2d4
+   * Piercing damage for every 5 feet it travels."
+   */
+  walks?: { count: number; sides: number; kind: string; per: number };
+  /**
+   * It is not the spell's to end: left by a spell that is held, it stays when that spell ends, and lasts by its own
+   * rule. Sleet Storm: "it must succeed on a Dexterity saving throw or have the Prone condition", which is theirs
+   * until they get up, whatever becomes of the storm.
+   */
+  loose?: true;
 }
 
 /**
@@ -90,6 +108,8 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.shows ? { shows: true as const } : {}),
     ...(l.minutes !== undefined ? { minutes: l.minutes } : {}),
     ...(l.word !== undefined ? { word: l.word } : {}),
+    ...(l.kinds !== undefined ? { kinds: [...l.kinds] } : {}),
+    ...(l.against !== undefined ? { against: l.against } : {}),
     ...(l.breaks ? { breaks: spell?.dc ?? save?.dc ?? 0 } : {}),
     ...(l.starts ? { starts: { count: l.starts.count + (l.starts.more ?? 0) * (spell?.above ?? 0), sides: l.starts.sides, kind: l.starts.kind } } : {}),
     ...(l.enters
@@ -102,13 +122,15 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
             ...(l.enters.hurts ? { hurts: { count: l.enters.hurts.count + (l.enters.hurts.more ?? 0) * (spell?.above ?? 0), sides: l.enters.hurts.sides, kind: l.enters.hurts.kind, ...(l.enters.hurts.half ? { half: true as const } : {}) } } : {}),
             ...(l.enters.once ? { once: true as const } : {}),
             ...(l.enters.begins ? { begins: true as const } : {}),
+            ...(l.enters.drops ? { drops: true as const } : {}),
           },
         }
       : {}),
-    ...(l.out !== undefined ? { out: l.out } : {}),
+    ...(l.out !== undefined ? { out: l.out + (l.outMore ?? 0) * (spell?.above ?? 0) } : {}),
     ...(l.flat ? { flat: true as const } : {}),
     ...(l.around ? { around: true as const } : {}),
-    ...(spell ? { cast: true as const, ...(spell.held ? { spell: source } : {}) } : {}),
+    ...(l.walks ? { walks: { ...l.walks } } : {}),
+    ...(spell ? { cast: true as const, ...(spell.held && !l.loose ? { spell: source } : {}) } : {}),
     ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),
     // What follows a spell's end is the spell's still, and is held by nobody: it lasts by its own rule.
     ...(l.after ? { after: givenFrom(l.after, to, by, source, undefined, spell ? { held: false } : undefined) } : {}),

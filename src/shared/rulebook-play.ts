@@ -17,6 +17,7 @@ import type { DieHeld, MendOffer } from "./rulebook-mend.ts";
 import type { FightCall } from "./rulebook-call.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
 import type { Challenge } from "./rulebook-encounter.ts";
+import type { CreatureKind } from "./rulebook-kind.ts";
 import type { Character, ExperienceView, OwnSpecies } from "./rulebook-levels.ts";
 import type { OwnBackground } from "./rulebook-background.ts";
 import type { OwnSubclass } from "./rulebook-subclass.ts";
@@ -300,6 +301,12 @@ export interface Sheet {
    */
   size?: CreatureSize;
   /**
+   * What kind of creature they are, when the sheet was taken from a stat block or its page says: a few spells are
+   * for one kind only (src/shared/rulebook-kind.ts). Left out, a character and anyone without a Challenge Rating is
+   * taken as a Humanoid.
+   */
+  kind?: CreatureKind;
+  /**
    * What the sheet was made from by the rule book's steps: class, level,
    * background, species and each choice, kept so that they can go up a level
    * (src/shared/rulebook-levels.ts). Left out of any other sheet.
@@ -450,6 +457,32 @@ export function bookCondition(name: string): { key: string; level: number } | un
   return { key, level };
 }
 
+/** rules-glossary/rules-definitions/exhaustion-condition: "Your Speed is reduced by a number of feet equal to 5 times your Exhaustion level." */
+export const EXHAUSTION_SLOWS = 5;
+
+/**
+ * The feet Exhaustion takes off somebody's Speed, from the names of the conditions that count on them. "This condition
+ * is cumulative": the levels of two cards count together, as they do for a roll (docs/rulebook.md R126).
+ */
+export function tiredFeet(names: readonly string[]): number {
+  let level = 0;
+  for (const name of names) {
+    const read = bookCondition(name);
+    if (read?.key === "exhaustion") level += read.level;
+  }
+  return level * EXHAUSTION_SLOWS;
+}
+
+/** The same in a few words, for the fight's screen beside what is left of a turn. */
+export const tiredWords = (feet: number): string => `Exhaustion: ${feet} feet off their Speed`;
+
+/**
+ * What Exhaustion does to somebody's Speed, for the screens of the cards in a world played the Full way, where the app
+ * counts Speed: of a card at its level, or of the condition before a level is chosen.
+ */
+export const tiredSpeed = (level?: number): string =>
+  level === undefined ? `Their Speed is ${EXHAUSTION_SLOWS} feet less for each level.` : `Their Speed is ${level * EXHAUSTION_SLOWS} feet less: ${EXHAUSTION_SLOWS} for each level.`;
+
 /**
  * The fifteen as cards a person can be given. The names are the book's. The
  * words are this app's: each condition written as what the person cannot do,
@@ -587,6 +620,29 @@ export function againstRoll(f: { condition: string; kind: CheckKind }): string {
 /** The ones a sheet has for a kind of roll: what a screen offers to tick. */
 export function againstFor(sheet: Pick<Sheet, "features">, kind: CheckKind): (typeof AGAINST_FEATURES)[number][] {
   return AGAINST_FEATURES.filter((f) => f.kind === kind && hasFeature(sheet.features, f.feature));
+}
+
+/** One thing a roll's form offers to tick: the roll is against this condition, and why that gives Advantage. */
+export interface AgainstEdge {
+  key: string;
+  condition: string;
+  kind: CheckKind;
+  name: string;
+}
+
+/**
+ * What a roll's form offers to tick for someone: what their species gives them against a condition, and what a spell
+ * left on them for it (Protection from Poison; "braced", src/shared/rulebook-lasting.ts). Each condition once.
+ */
+export function againstNow(sheet: Pick<Sheet, "features">, kind: CheckKind, lasting: readonly Given[], personId: number): AgainstEdge[] {
+  const out: AgainstEdge[] = againstFor(sheet, kind).map((f) => ({ key: f.key, condition: f.condition, kind: f.kind, name: f.name }));
+  if (kind !== "save") return out;
+  for (const g of lasting) {
+    if (g.what !== "braced" || g.personId !== personId || !g.against || out.some((o) => o.key === g.against)) continue;
+    const condition = BOOK_CONDITIONS.find((c) => c.name.toLowerCase() === g.against)?.name;
+    if (condition) out.push({ key: g.against, condition, kind: "save", name: g.source });
+  }
+  return out;
 }
 
 /** The most conditions one roll is against at once. */
@@ -1011,6 +1067,12 @@ export interface RulebookPlay {
    * names of those that count for their rolls in this story. Never a sealed one.
    */
   counted: Record<number, string[]>;
+  /**
+   * Which of those are cards: given by hand or read from the story, and lasting until they are ended. The others are
+   * what a line of a fight left on somebody, which the fight's screen draws from the lines (docs/rulebook.md R127).
+   * Left out when nobody in the scene is under one.
+   */
+  carded?: Record<number, string[]>;
   /** A roll the narrator asked for in the latest reply, still unanswered. */
   ask: CheckAsk | null;
   /** In a world played the Full way: how everyone in the scene stands, the player's own character first. */

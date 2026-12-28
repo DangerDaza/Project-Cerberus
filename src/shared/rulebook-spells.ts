@@ -12,6 +12,7 @@
 // tests, section by section.
 
 import type { MetaDone, MetaView } from "./rulebook-metamagic.ts";
+import type { Ended } from "./rulebook-restore.ts";
 import type { Shots } from "./rulebook-shots.ts";
 import type { Cost } from "./rulebook-turn.ts";
 import type { Ability, RuleStatBlock, SpellEntry } from "./rulebook.ts";
@@ -684,7 +685,10 @@ export interface Held {
   who: string;
   /** The spell they were concentrating on. */
   spell: string;
-  /** Damage: a saving throw was made. Fell: they are down or dead, and it ended with no roll. Stopped: they let it go. */
+  /**
+   * Damage: a saving throw was made. Fell: it ended with no roll of its own, because they are down or dead, or because
+   * a spell's saving throw that failed ends it (Sleet Storm). Stopped: they let it go.
+   */
   why: "damage" | "fell" | "stopped";
   mode: RollMode;
   /** The d20s thrown. None when no saving throw was made. */
@@ -741,6 +745,13 @@ export interface CastResult {
   more?: string;
   /** How many darts struck them with no roll, by the book's word for one; `stopped` when something of theirs let none through. */
   sure?: { one: string; count: number; stopped?: string };
+  /** The condition the spell ended on them, or that it ended none (src/shared/rulebook-restore.ts; docs/rulebook.md R121). */
+  ended?: Ended;
+  /**
+   * The hit the spell was cast after and went with (src/shared/rulebook-on-hit.ts; docs/rulebook.md R134): the
+   * attack's name, and `crit` when the hit was a Critical Hit and the spell's own dice were rolled twice for it.
+   */
+  strike?: { with: string; crit?: true };
 }
 
 /** One casting, kept with the dice line it made. */
@@ -769,6 +780,11 @@ export interface CastRoll {
   results: CastResult[];
   /** What the caster's class did to the casting, a line each, for the player's screen: Empowered Evocation, Blessed Healer, Overchannel. */
   own?: string[];
+  /**
+   * What the spell would have left on somebody and did not, because they cannot have it, a sentence each: "Walter
+   * Brask cannot be Poisoned: Immunity." They are in `own` too; here they stand apart, for the line's short words.
+   */
+  off?: string[];
   /** What was chosen with the casting, where the spell's words ask for a choice: Guidance's skill, Resistance's damage type, Hex's ability. */
   choice?: string;
   /** The familiar that came with it, and the form it was given (src/shared/rulebook-familiar.ts). */
@@ -1098,6 +1114,10 @@ export interface SpellView {
   far?: { range: string; area: number };
   /** What the app keeps of it on people while a fight is on, in words. Left out for a spell it keeps nothing of. */
   keeps?: string;
+  /** What the app ends with it on whoever it is cast on, in words: a condition (src/shared/rulebook-restore.ts). */
+  ends?: string;
+  /** It is cast at "a creature you can see": the app refuses it at somebody its caster cannot see (src/shared/rulebook-sight.ts). */
+  sees?: true;
   /** The most creatures one casting is for at the spell's own level, where its words give a number. */
   most?: number;
   /** One more creature for each spell slot level above its own. */
@@ -1106,8 +1126,12 @@ export interface SpellView {
   named?: boolean;
   /** It throws several darts, rays or beams, to share out among those it is cast at (src/shared/rulebook-shots.ts). */
   shots?: Shots;
-  /** What its words have the caster choose with the casting, and what there is to choose from. */
-  choice?: { what: string; options: string[] };
+  /**
+   * What its words have the caster choose with the casting, and what there is to choose from. `none`: it can be cast
+   * with nothing chosen, and these are the form's words for that; the app asks only when the choice is open (which
+   * of several conditions a Lesser Restoration ends).
+   */
+  choice?: { what: string; options: string[]; none?: string };
   /** The app keeps it for as long as it is held, in a fight or out of one (src/shared/rulebook-held.ts). */
   held?: true;
   /** Held, and put on a new creature when the one it is on drops to 0 Hit Points: a Hex, a Hunter's Mark. */

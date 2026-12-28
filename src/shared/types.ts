@@ -534,6 +534,16 @@ export interface DiceRoll {
   /** What it took off anyone of what earlier lines left on them. */
   lifts?: Lift[];
   /**
+   * The cards (a condition given by hand or read from the story) it ended beside that, by their ids. A card is kept
+   * apart from the story, so the line names them: taken back, they stand again (docs/rulebook.md R124).
+   */
+  cards?: number[];
+  /**
+   * The cards it gave another name, by their ids: a level of Exhaustion a rest took off ("Exhaustion 3" is
+   * "Exhaustion 2" now). Taken back, the card has the name it had (docs/rulebook.md R125).
+   */
+  named?: { id: number; name: string }[];
+  /**
    * The app did this as somebody's turn began (what a spell that holds them does to them then): it is nobody's doing,
    * so "Take it back" does not stop at it (src/server/rulebook/breakfree.ts).
    */

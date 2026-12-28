@@ -1697,10 +1697,18 @@ with one small request to the note-taker's AI each time. "Hit Points" and
 block, from a class and level, or is typed. "Rest" takes a Short Rest or a
 Long Rest: a Short Rest spends the Hit Point Dice you say and heals by them,
 a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
-neither is taken while a fight is on. A sheet can also list the features of a
+neither is taken while a fight is on. A Long Rest also takes one level of
+Exhaustion off whoever has it: the card reads the lower level, or is taken
+off them at level 1, and Undo gives the level back. A tick on the Rest
+screen keeps Exhaustion that comes of hunger or thirst, and a Ranger of
+level 10 loses a level on a Short Rest too. Exhaustion slows as the book
+has it: 5 feet off their Speed for each level, in every move a fight
+counts, and the fight's screen says why. A condition card of the rule book's
+that somebody has when a fight begins, or is given during it, is named on
+their fighter there, beside what the fight itself left on them. A sheet can also list the features of a
 class, a species or a stat block that are always on and change a roll, such
 as Reliable Talent, Danger Sense, Evasion, Improved Critical or a Halfling's
-Luck. There are twenty-three, each applied by the app wherever the book says it
+Luck. There are twenty-five, each applied by the app wherever the book says it
 applies and named in the roll's own line; a sheet started from a class or a
 stat block ticks its own.
 
@@ -1888,7 +1896,11 @@ app holds the turn to it: nothing else fits in it but a Reaction, and the
 app does what the word says, a line for Halt and Drop, Prone for Grovel,
 the run with the Dash action for Flee and the walk up to the caster for
 Approach. Whoever they move away from gets an Opportunity Attack: an enemy
-makes it at once, and you are offered yours before their turn passes. Ray
+makes it at once, and you are offered yours before their turn passes. The
+move goes through what is on its way: a flight takes them out of the webs
+or the spikes they stand in, hurt for every 5 feet of spikes, and an
+approach brings them into the spirits about whoever commanded them, with
+the saving throw that asks. Ray
 of Enfeeblement is kept whole as well. Whoever fails its saving throw rolls
 every attack, check and saving throw made with Strength with Disadvantage
 and takes a d8 off every damage roll, a weapon's, a spell's or a breath's,
@@ -1947,7 +1959,69 @@ nobody makes it at the casting or on the way in. A failed one leaves
 them Poisoned until that turn ends, and the turn holds no action and no
 Bonus Action for them; their move is theirs still, and 20 feet of it
 take them out. Ten rounds on the cloud is gone for everybody at once,
-whenever they came into it. A Reaction that answers a hit is offered the
+whenever they came into it. A stat block's Immunity to conditions is on
+the sheet it fills, beside the damage types: 99 of the book's 336 have
+one, a Skeleton and a Zombie to Poisoned and Exhaustion, an ooze to
+being knocked Prone or Grappled. A spell, a cloud or a web, Topple, a
+Grapple or a Shove and a monster's own grab leave nothing of it on them,
+and the line says why: "Walter Brask cannot be Poisoned: Immunity." The
+sheet's form has a tick box for each of the fifteen conditions, for a
+creature of the world's own. Fog Cloud, the cloud of Stinking Cloud and
+the Darkness spell are Heavily Obscured: nobody sees whoever stands in
+one, and whoever stands in one sees nobody. An attack roll has
+Disadvantage against a target its maker cannot see and Advantage against
+one who cannot see its maker, which in fog are usually both and come to
+one die, with each reason in the roll's line: "Sarah cannot see Walter
+Brask in the fog: Disadvantage." Nobody makes an Opportunity Attack at
+somebody they cannot see leave, an enemy who cannot see an archer does
+not hinder their shot, and Uncanny Dodge and Cutting Words are not
+offered against an attacker unseen. Blindsight sees there all the same,
+and so do Truesight and a Warlock's Devil's Sight in the Darkness. Fog
+Cloud and Darkness are cast around whoever is named, ask no saving
+throw, and are left by 20 and by 15 feet of movement; a higher spell
+slot makes the fog 20 feet wider for each level. A spell the book casts
+at "a creature you can see" (Hold Person, Healing Word, Command, Bane,
+Hex, Magic Missile and fifty more) is not cast at somebody its caster
+cannot see: at whoever is Invisible, hidden or in fog to them, or by a
+caster who is Blinded, unless Blindsight or Truesight sees them all the
+same. Nothing is spent, and the refusal says why: "Hold Person is for
+somebody its caster can see, and Sam Calloway cannot see Walter Brask in
+the fog." A sheet also says what kind of creature somebody is, a
+Humanoid, a Beast, an Undead and so on: a stat block brings its own,
+anyone else is taken as a Humanoid, and "Kind of creature" on the
+sheet's page says otherwise. A spell the book has for one kind only is
+not cast at another, so Hold Person and Charm Person are refused at a
+Skeleton and Animal Friendship at a person, with nothing spent. The
+rules that turn on a kind go by the sheet as well: Turn Undead offers
+and turns only who is an Undead, Divine Sense says who in the scene is
+a Celestial, a Fiend or an Undead, a Construct makes Shatter's saving
+throw with Disadvantage, and a Plant fails Blight's without a roll.
+A spell the book casts as a blow lands (Divine Smite, Searing Smite,
+Shining Smite, Ensnaring Strike) waits for that blow. It is refused
+until its caster has just hit, with a Melee weapon or an Unarmed Strike
+for the three smites and with any weapon for Ensnaring Strike; it goes
+at the one who was hit and nobody else; and the app rolls what it adds
+itself, twice the dice when the hit was a Critical Hit and, for Divine
+Smite, a die more against a Fiend or an Undead by their sheet.
+Sleet Storm is such an area too, and Difficult Terrain: a
+Dexterity saving throw as each turn begins in it, and for whoever goes
+in after somebody, or they fall Prone and the spell they are
+concentrating on ends. Getting out takes 40 feet of movement. Spike
+Growth asks no saving throw: whoever travels in it takes 2d4 Piercing
+damage for every 5 feet, four times on the way out and three on the way
+in after somebody, each 5 feet damage of its own, and the app's own
+fighters stay off a way that could bring them down. Lesser Restoration
+ends one condition on whoever it is cast on, Blinded, Deafened,
+Paralyzed or Poisoned: what a line of the fight left on them goes, a
+card of that name is taken off them, and with more than one of the
+four on them the app asks which. A card that a spell or a feature
+ended comes back when that is taken back, with Undo or with "Take it
+back", so the spell slot or the pool never comes back alone; "Put it
+back" ends the card again. Protection from Poison, Protection
+from Energy and Stoneskin give their Resistance by themselves: damage
+of that type is halved for as long as the spell lasts, and Protection
+from Poison ends a poisoning besides and gives Advantage on saving
+throws against being Poisoned. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

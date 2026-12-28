@@ -7,7 +7,7 @@ import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { heldProof } from "../../shared/rulebook-held.ts";
 import { bookCondition, incapacitated } from "../../shared/rulebook-play.ts";
 import type { Leaves } from "../../shared/rulebook-leaves.ts";
-import { cardName, classProof, ragesMindless, refusal, type Proof } from "../../shared/rulebook-proof.ts";
+import { cardName, classProof, ragesMindless, refusal, sheetProof, type Proof } from "../../shared/rulebook-proof.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { standingIn } from "./full.ts";
 import { heldNow } from "./hold.ts";
@@ -15,6 +15,7 @@ import { allConditions, getSetting, sheetOf } from "./light.ts";
 import { usesNow } from "./used.ts";
 import { auraProof } from "../../shared/rulebook-aura.ts";
 import { aurasNow } from "./aura.ts";
+import { sheetIn } from "./shape.ts";
 
 /**
  * Everything someone is proof against in a story now. `raw` is every condition on them, by its card's name, before
@@ -28,6 +29,8 @@ export function proofNow(world: WorldDb, storyId: number, personId: number, raw:
   // Paladin's own is their class's, below; this is for whoever is said to stand in it. Theirs waits too: "If a
   // Frightened ally enters the aura, that condition has no effect on that ally while there."
   out.push(...auraProof(aurasNow(world, storyId), personId));
+  // A stat block's own: "Immunities Poison; Exhaustion, Poisoned". In a Beast's form, the Beast's.
+  out.push(...sheetProof(sheetIn(world, storyId, personId).vitals?.proof));
   const cls = classStateOf(sheetOf(world, personId));
   if (!cls) return out;
   // Asked only of those it can matter to: each reads the story's lines.
@@ -44,6 +47,12 @@ export const proofOf = (world: WorldDb, storyId: number, personId: number): Proo
     personId,
     allConditions(world, storyId, personId).map((c) => c.name),
   );
+
+/** What keeps one condition off someone now, or nothing: asked before a blow, a grip or a shove would leave it on them. */
+export const keptOff = (world: WorldDb, storyId: number, personId: number, key: string): Proof | undefined => proofOf(world, storyId, personId).find((p) => p.key === key);
+
+/** The sentence for it: "Walter Brask cannot be Grappled: Immunity." */
+export const keptOffWhy = (who: string, key: string, p: Proof): string => refusal(who, cardName(key), p);
 
 /**
  * Whether a card takes hold of whoever it is on, for what the narrator is told: a raging Berserker is not played as
@@ -83,7 +92,7 @@ export function cardRefused(world: WorldDb, storyId: number | null, personId: nu
   const key = bookCondition(name)?.key;
   const person = world.getPerson(personId);
   if (!key || !person) return "";
-  const proof = storyId === null ? classProof(classStateOf(sheetOf(world, personId)), [], false) : proofOf(world, storyId, personId);
+  const proof = storyId === null ? [...sheetProof(sheetOf(world, personId).vitals?.proof), ...classProof(classStateOf(sheetOf(world, personId)), [], false)] : proofOf(world, storyId, personId);
   const found = proof.find((p) => p.own && p.key === key);
   return found ? refusal(person.name, cardName(key), found) : "";
 }

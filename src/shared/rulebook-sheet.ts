@@ -15,6 +15,7 @@ import { castingFromStatBlock } from "./rulebook-spells.ts";
 import { CHALLENGE_RATINGS } from "./rulebook-encounter.ts";
 import { featureOf, featuresFromStatBlock } from "./rulebook-features.ts";
 import { vitalsFromStatBlock } from "./rulebook-full.ts";
+import { kindFrom } from "./rulebook-kind.ts";
 import type { BeastForm } from "./rulebook-shape.ts";
 import {
   ABILITIES,
@@ -38,7 +39,7 @@ import {
 } from "./rulebook-play.ts";
 
 /** The parts of a stat block a sheet is made from. */
-export type StatBlockNumbers = Pick<CreatureEntry, "name" | "abilities" | "challenge" | "fields" | "armorClass" | "hitPoints" | "initiative"> & Partial<Pick<CreatureEntry, "sizes">>;
+export type StatBlockNumbers = Pick<CreatureEntry, "name" | "abilities" | "challenge" | "fields" | "armorClass" | "hitPoints" | "initiative"> & Partial<Pick<CreatureEntry, "sizes" | "type">>;
 
 export interface SheetFromBook {
   sheet: Sheet;
@@ -153,6 +154,8 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
   // "Medium or Small" is a choice the book leaves open; the bigger of the two is taken.
   const sizes = (block.sizes ?? []).map((s) => CREATURE_SIZES.indexOf(s.toLowerCase() as CreatureSize)).filter((i) => i >= 0);
   const size = CREATURE_SIZES[Math.max(...sizes, -1)];
+  // What kind of creature it is: the type its heading names.
+  const kind = kindFrom(block.type);
   return {
     sheet: {
       scores,
@@ -168,6 +171,7 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
       ...(features.length > 0 ? { features } : {}),
       ...(challenge ? { challenge } : {}),
       ...(size ? { size } : {}),
+      ...(kind ? { kind } : {}),
     },
     notes,
     fightNotes: [

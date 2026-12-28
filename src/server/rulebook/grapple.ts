@@ -24,6 +24,7 @@ import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull, sceneIds } from "./full.ts";
 import { rollLean } from "./lean.ts";
 import { countedConditions, familiarLinks } from "./light.ts";
+import { keptOff, keptOffWhy } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
 import { charge, d4sNow, lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { checkFor, evenOut } from "./throw.ts";
@@ -157,12 +158,17 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   beginRoll("grab", raw);
   const paid = charge(world, storyId, person, ({ left, mine }) => attackCost(left, mine, sheet, { ...bare, name: UNARMED }, target.id));
   const dc = grabDc(sheet);
-  const save = roll(world, storyId, target, "save", dc, way.id === "grapple" ? "grappled" : way.id === "prone" ? "prone" : "", person.id);
   const said = {
     grapple: [`${person.name} grabs at ${target.name}.`, `${target.name} is held, and cannot move away.`, `${target.name} slips the grip.`],
     prone: [`${person.name} shoves at ${target.name}, to bring them down.`, `${target.name} goes to the ground.`, `${target.name} keeps their feet.`],
     push: [`${person.name} shoves at ${target.name}.`, `${target.name} is driven 5 feet back.`, `${target.name} stands firm.`],
   }[way.id];
+  // rules-glossary/rules-definitions/immunity: "If you have Immunity to a damage type or a condition, it doesn't
+  // affect you in any way." The Unarmed Strike is made and spent, and there is nothing for a saving throw to decide.
+  const against = way.id === "grapple" ? "grappled" : way.id === "prone" ? "prone" : "";
+  const off = against ? keptOff(world, storyId, target.id, against) : undefined;
+  if (off) return write(`${said[0]} ${keptOffWhy(target.name, against, off)}`, {}, { ...paid });
+  const save = roll(world, storyId, target, "save", dc, against, person.id);
   const gives: Given[] = [];
   const away: Apart[] = [];
   if (!save.success) {

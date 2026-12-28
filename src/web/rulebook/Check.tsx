@@ -8,7 +8,7 @@ import {
   ABILITIES,
   ABILITY_NAME,
   abilityModifier,
-  againstFor,
+  againstNow,
   againstRoll,
   againstWords,
   bookCondition,
@@ -29,6 +29,7 @@ import { againWords } from "../../shared/rulebook-inspire.ts";
 import { mendWords } from "../../shared/rulebook-mend.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
+import { lastingBraced } from "../../shared/rulebook-lasting.ts";
 import { ownChecks, ownLeans, purseOf } from "../../shared/rulebook-subplay.ts";
 import type { DiceRoll, PlayState } from "../../shared/types.ts";
 import { Button } from "../ui.tsx";
@@ -66,7 +67,10 @@ export function plannedFor(book: RulebookPlay, personId: number, input: RollInpu
   const standing = (book.standing ?? []).find((s) => s.personId === personId)?.standing;
   // What is switched on for them counts as the server counts it: a Rage, a Goliath's Large Form.
   const on = (book.uses ?? []).find((u) => u.personId === personId)?.on.map((o) => o.id) ?? [];
-  const lean = book.mode === "full" ? ownLeans(classStateOf(sheet), purseOf((book.uses ?? []).find((u) => u.personId === personId)).on, input) : undefined;
+  const own = book.mode === "full" ? ownLeans(classStateOf(sheet), purseOf((book.uses ?? []).find((u) => u.personId === personId)).on, input) : undefined;
+  // What a spell left on them against a condition counts as the server counts it (Protection from Poison).
+  const braced = own && input.kind === "save" ? lastingBraced(book.lasting ?? [], personId, input.against ?? []) : [];
+  const lean = own && braced.length > 0 ? { ...own, better: [...own.better, ...braced] } : own;
   const { plan, ability } = planCheckBest(
     sheet,
     conditionsFor(book.counted[personId] ?? [], standing),
@@ -172,7 +176,7 @@ export function CheckAskCard({
   const asks = asksOf(book, ask.personId);
   // What the narrator said the roll is against stands. What it left unsaid can be ticked, for someone it matters for.
   const said = ask.against ?? [];
-  const edges = againstFor(sheetFor(book, ask.personId), ask.kind).filter((f) => !said.includes(f.key));
+  const edges = againstNow(sheetFor(book, ask.personId), ask.kind, book.lasting ?? [], ask.personId).filter((f) => !said.includes(f.key));
   const added = edges.filter((f) => against.includes(f.key)).map((f) => f.key);
   const input = {
     kind: ask.kind,

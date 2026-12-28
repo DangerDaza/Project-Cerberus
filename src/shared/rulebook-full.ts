@@ -6,7 +6,7 @@
 // book's, named beside it by its section.
 
 import type { ArmorEntry, ClassEntry, CreatureEntry, SpeciesEntry } from "./rulebook.ts";
-import { abilityModifier, signed, type Sheet } from "./rulebook-play.ts";
+import { BOOK_CONDITIONS, abilityModifier, signed, type Sheet } from "./rulebook-play.ts";
 import { hindersOf } from "./rulebook-armor.ts";
 
 // ---- damage types -----------------------------------------------------------------
@@ -46,6 +46,31 @@ export function readDamageTypes(line: string): DamageType[] {
   return DAMAGE_TYPES.filter((t) => found.has(t));
 }
 
+/** The rule book's fifteen conditions by key, in the book's order: what someone can have Immunity to. */
+export const CONDITION_KEYS: readonly string[] = BOOK_CONDITIONS.map((c) => c.name.toLowerCase());
+
+/** A condition's key as the book names it: "poisoned" is "Poisoned". */
+export const conditionName = (key: string): string => BOOK_CONDITIONS.find((c) => c.name.toLowerCase() === key)?.name ?? key;
+
+/**
+ * The conditions named in a line such as "Poison; Exhaustion, Poisoned", by key. Damage types in it are passed over:
+ * "Poison" is damage, "Poisoned" a condition. One the book names with a proviso ("Charmed (except from its vampire
+ * master)") is no Immunity to keep: `partly` has it as printed.
+ */
+export function readConditions(line: string): { keys: string[]; partly: string[] } {
+  const found = new Set<string>();
+  const partly: string[] = [];
+  for (const part of line.split(/[,;]/)) {
+    const said = part.replace(/\*/g, "").trim();
+    const m = /^([A-Za-z]+)(?:\s*\((.+)\))?$/.exec(said);
+    const key = m?.[1]?.toLowerCase() ?? "";
+    if (!CONDITION_KEYS.includes(key)) continue;
+    if (m?.[2] !== undefined) partly.push(said);
+    else found.add(key);
+  }
+  return { keys: CONDITION_KEYS.filter((k) => found.has(k)), partly };
+}
+
 // ---- vitals -----------------------------------------------------------------------
 
 const whole = (v: unknown, low: number, high: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= low && v <= high;
@@ -66,6 +91,11 @@ export interface Vitals {
   immune: DamageType[];
   /** Damage of these types is doubled. */
   vulnerable: DamageType[];
+  /**
+   * rules-glossary/rules-definitions/immunity: the conditions that do not affect them in any way, by key
+   * ("poisoned"). A stat block prints them after its damage types: "Immunities Poison; Exhaustion, Poisoned".
+   */
+  proof?: string[];
   /**
    * At 0 Hit Points they fall Unconscious and make Death Saving Throws, as a
    * character does, where a monster would die
@@ -169,6 +199,8 @@ export function readVitals(raw: unknown): { vitals: Vitals } | { problem: string
     const named = new Set((Array.isArray(v) ? v : []).filter((x): x is string => typeof x === "string"));
     return DAMAGE_TYPES.filter((t) => named.has(t));
   };
+  const proofed = new Set((Array.isArray(r.proof) ? r.proof : []).filter((x): x is string => typeof x === "string"));
+  const proof = CONDITION_KEYS.filter((k) => proofed.has(k));
   return {
     vitals: {
       hpMax: r.hpMax,
@@ -180,6 +212,7 @@ export function readVitals(raw: unknown): { vitals: Vitals } | { problem: string
       vulnerable: types(r.vulnerable),
       deathSaves: r.deathSaves === true,
       ...(dice.hitDice ? { hitDice: dice.hitDice } : {}),
+      ...(proof.length > 0 ? { proof } : {}),
     },
   };
 }
@@ -191,12 +224,16 @@ export function vitalsWords(v: Vitals): string {
     v.resist.length > 0 ? `Resists ${v.resist.join(", ")}.` : "",
     v.immune.length > 0 ? `Immune to ${v.immune.join(", ")}.` : "",
     v.vulnerable.length > 0 ? `Vulnerable to ${v.vulnerable.join(", ")}.` : "",
+    v.proof && v.proof.length > 0 ? `${proofWords(v.proof)}.` : "",
     v.deathSaves ? "Makes Death Saving Throws." : "",
     v.hitDice ? `Hit Point Dice: ${v.hitDice.count}d${v.hitDice.die}.` : "",
   ]
     .filter(Boolean)
     .join(" ");
 }
+
+/** "Conditions that never take hold: Exhaustion, Poisoned", for a sheet's own lines. */
+export const proofWords = (keys: readonly string[]): string => `Conditions that never take hold: ${keys.map(conditionName).join(", ")}`;
 
 // ---- from a stat block -------------------------------------------------------------
 
@@ -237,6 +274,11 @@ export function vitalsFromStatBlock(block: StatBlockVitals): { vitals: Vitals; n
   const walking = /^\s*(\d+)\s*ft/.exec(block.fields.Speed ?? "")?.[1];
   const speed = within(walking ? Number(walking) : COMMONER_SPEED, 0, SPEED_HIGH);
   const hitDice = hitDiceFromStatBlock(block);
+  // "Immunities Poison; Exhaustion, Poisoned": the damage types, and the conditions that never take hold of it.
+  const conditions = readConditions(block.fields.Immunities ?? "");
+  for (const said of conditions.partly) {
+    notes.push(`The rule book gives ${block.name} an Immunity that depends on something else (“${said}”). This sheet leaves it out: tick it under “Conditions that never take hold” when it holds.`);
+  }
 
   return {
     vitals: {
@@ -249,6 +291,7 @@ export function vitalsFromStatBlock(block: StatBlockVitals): { vitals: Vitals; n
       vulnerable: readDamageTypes(block.fields.Vulnerabilities ?? ""),
       deathSaves: false,
       ...(hitDice ? { hitDice } : {}),
+      ...(conditions.keys.length > 0 ? { proof: conditions.keys } : {}),
     },
     notes,
   };

@@ -72,6 +72,7 @@ import { classKeyOf } from "../../shared/rulebook-classes.ts";
 import type { Drawn } from "../../shared/rulebook-answers.ts";
 import { companionSheet, readCompanion } from "../../shared/rulebook-companion.ts";
 import { readFamiliar } from "../../shared/rulebook-familiar.ts";
+import { readKind } from "../../shared/rulebook-kind.ts";
 import { playedSheet } from "../../shared/rulebook-played.ts";
 import type { OwnDone } from "../../shared/rulebook-subplay.ts";
 import { pathSaved, pathTimes } from "../../shared/rulebook-path-swap.ts";
@@ -237,6 +238,8 @@ export function checkSheet(raw: unknown): Sheet {
   if (character.character) sheet.character = character.character;
   const size = CREATURE_SIZES.find((x) => x === r.size);
   if (size) sheet.size = size;
+  const kind = readKind(r.kind);
+  if (kind) sheet.kind = kind;
   const companion = readCompanion(r.companion);
   if (companion) sheet.companion = companion;
   const familiar = readFamiliar(r.familiar);
@@ -326,6 +329,15 @@ export function listSheets(world: WorldDb): Record<number, Sheet> {
  */
 export function sheetOf(world: WorldDb, personId: number): Sheet {
   return playedSheet(keptSheet(world, personId), getSetting(world).mode === "full");
+}
+
+/**
+ * The conditions their own sheet says never take hold of them (a stat block's Immunity), read straight off what is
+ * kept: asked for every line that lasts on somebody, so nothing else of the sheet is worked out for it.
+ */
+export function ownProof(world: WorldDb, personId: number): readonly string[] {
+  const proof = world.rules.open.list<{ vitals?: { proof?: unknown } }>(SHEET, { personId }).at(-1)?.body.vitals?.proof;
+  return Array.isArray(proof) ? proof.filter((x): x is string => typeof x === "string") : [];
 }
 
 /** One person's sheet as it is kept, to be changed and saved again. */
@@ -932,15 +944,19 @@ export function playView(world: WorldDb, storyId: number): RulebookPlay | null {
   const story = world.getStory(storyId);
   const scene = world.currentScene(storyId);
   const counted: Record<number, string[]> = {};
+  // The cards among them: a card has a number of its own, and what a line of a fight left has none.
+  const carded: Record<number, string[]> = {};
   if (story && scene) {
     const here = [story.player_id, ...world.listCast(scene.id).filter((c) => c.present).map((c) => c.personId)];
     for (const personId of new Set(here)) {
-      const names = countedConditions(world, storyId, personId).map((c) => c.name).filter((name) => bookCondition(name) !== undefined);
-      if (names.length > 0) counted[personId] = names;
+      const all = countedConditions(world, storyId, personId).filter((c) => bookCondition(c.name) !== undefined);
+      if (all.length > 0) counted[personId] = all.map((c) => c.name);
+      const cards = all.filter((c) => c.id !== undefined).map((c) => c.name);
+      if (cards.length > 0) carded[personId] = cards;
     }
   }
   // The sheets as this story plays them now: a Druid in a Beast's form has the Beast's numbers on theirs (shape.ts).
-  return { mode: setting.mode, narratorAsks: setting.narratorAsks, sheets: setting.mode === "full" ? sheetsIn(world, storyId) : listSheets(world), counted, ask: openAsk(world, storyId) };
+  return { mode: setting.mode, narratorAsks: setting.narratorAsks, sheets: setting.mode === "full" ? sheetsIn(world, storyId) : listSheets(world), counted, ...(Object.keys(carded).length > 0 ? { carded } : {}), ask: openAsk(world, storyId) };
 }
 
 export type { Ability, SkillId };
