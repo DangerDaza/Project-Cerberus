@@ -1845,7 +1845,13 @@ itself when it can. Grease is kept the same way. Everybody it is cast
 around makes its saving throw as the grease appears and stands in it
 for its minute, and the app rolls the saving throw again as each of
 their turns ends there: a failure leaves them Prone. Getting out costs
-10 feet of movement. A Reaction that answers a hit is offered the
+10 feet of movement. Whoever walks up to strike somebody in the webs
+with a blow that reaches 5 feet goes into them: 10 feet of movement and
+the saving throw at once. After a success the blow falls; a failure
+holds them there with the blow still theirs to strike, with
+Disadvantage. A weapon that reaches 10 feet, a shot, and any blow at
+somebody in the grease strike from the edge. An enemy the app plays
+goes for somebody outside the webs first. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

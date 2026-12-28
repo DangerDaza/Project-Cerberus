@@ -8149,10 +8149,8 @@ the address that breaks free: `does: "leave"`).
 - Their way out is the app's doing: "Take it back" goes to what the
   player did before it.
 
-**Not done.** Walking into the webs after the casting: nobody is taken
-to enter them later, and a melee attacker who walks up to somebody
-inside them stays outside. Grease is R108; walking in, and the other
-areas that stay, are next. Fire: "The webs are flammable. Any 5-foot Cube of webs
+**Not done.** Grease is R108, and walking into the webs after the
+casting is R109; the other areas that stay are next. Fire: "The webs are flammable. Any 5-foot Cube of webs
 exposed to fire burns away in 1 round, dealing 2d4 Fire damage to any
 creature that starts its turn in the fire." Lightly Obscured: "You have
 Disadvantage on Wisdom (Perception) checks to see something in a Lightly
@@ -8288,9 +8286,9 @@ within their reach who can act they strike from where they stand, stay,
 and make the saving throw as the turn ends.
 
 **Not done.** Walking into the grease after the casting, "A creature
-that enters the area": nobody is taken to enter it later, and a melee
-attacker who walks up to somebody inside it stays outside. The same is
-left out of Web (R107), and it is next. Grease cast where nobody stands:
+that enters the area": with no map nobody is taken to walk into it, and
+a blow by hand at somebody in it is struck from its edge (R109). Grease
+cast where nobody stands:
 the app has no map to keep an empty square on, so the casting asks for
 somebody ("Say who Grease is cast at."). Somebody pushed, dragged,
 carried or commanded out of the grease stands in it still. A Grease cast
@@ -8302,3 +8300,136 @@ has everyone get up as their turn begins, so nobody crawls out Prone.
 Tests: `tests/unit/rulebook-grease.test.ts` (28),
 `tests/unit/rulebook-spell-leaves.test.ts` (Grease's sentences),
 `tests/e2e/13-rulebook-grease.spec.ts` (3).
+
+## R109. Walking into an area that stays: a blow by hand at somebody in the webs
+
+Web (R107) and Grease (R108) kept whoever they were cast around in them,
+and nobody else: somebody who walked up to strike a person in the webs
+stayed outside them and made no saving throw. The owner: "we start with
+the rules as rigid as possible then make them lose not the other way
+around". Picks 641 to 648. Full worlds only; no new table and no new
+kind of line.
+
+**The book.**
+
+- Web: "The first time a creature enters the webs on a turn or starts
+  its turn there, it must succeed on a Dexterity saving throw or have
+  the Restrained condition while in the webs or until it breaks free."
+- Web: "The webs fill a 20-foot Cube there for the duration. The webs
+  are Difficult Terrain, and the area within them is Lightly Obscured."
+- Grease: "A creature that enters the area or ends its turn there must
+  also succeed on that save or fall Prone."
+- Difficult Terrain: "If a space is Difficult Terrain, every foot of
+  movement in that space costs 1 extra foot."
+- "A melee attack allows you to attack a target within your reach."
+- Reach: "A Reach weapon adds 5 feet to your reach when you attack with
+  it, as well as when determining your reach for Opportunity Attacks
+  with it."
+- Restrained: "Your Speed is 0 and can’t increase." and "Attack rolls
+  against you have Advantage, and your attack rolls have Disadvantage."
+
+**When somebody enters** (pick 641; `goesIn` in
+`src/server/rulebook/attack.ts`, `walkIn` and `waysIn` in
+`src/server/rulebook/area.ts`). The app keeps no map. The one time it
+knows somebody walks is when they walk up to strike, so that is when
+they enter: a blow by hand, in their own turn, at somebody who stands in
+a spell's area and is not beside them already. A shot, a spell, a blow
+said to strike from farther off, an Opportunity Attack and a blow
+struck back take nobody anywhere, as before.
+
+**How far in** (pick 642; `walkInFeet`, `reachFeet` in
+`src/shared/rulebook-area.ts`). Whoever stands inside is taken to stand
+where getting out costs what the app charges for it (R107, R108): twice
+the way to the edge, since every foot there costs 1 extra. The way in
+to within reach of them is that way less the reach, doubled the same.
+
+- **The webs, with a blow that reaches 5 feet: 10 feet of movement.**
+  The edge is 10 feet from the middle of a 20-foot Cube, 5 of them are
+  the reach, and the other 5 cost double.
+- **A weapon that reaches 10 feet strikes from the edge**, and takes
+  nobody in. How far a blow reaches is read from its line on the sheet
+  ("reach 10 ft."), and is 5 feet where the sheet says nothing.
+- **The grease is struck from its edge by any blow by hand.** "a
+  10-foot square centered on a point": its edge is 5 feet from its
+  middle. Nobody walks into the grease to strike, and nobody makes its
+  saving throw for striking somebody in it.
+
+**Going in** (pick 643). The line says "Sarah goes into the webs after
+Walter Brask: 10 feet of movement, since every foot there costs 1
+extra." The feet come off their turn, their card says "in the webs",
+and they stand beside whoever they came for. From then on the webs ask
+of them what they ask of anyone in them: the saving throw as each of
+their turns begins there, "Leave the webs" to get out (10 feet for
+them, who stand a step inside), and nothing once the spell ends.
+
+**The saving throw, at once** (pick 644; `areaSave` with `entering`).
+"Saving throw for Sarah, Dexterity, against: Web, as they enter the
+webs.", against the caster's spell save DC as it was at the casting.
+
+- **After a success the blow is struck in the same press**: "Nothing
+  holds Sarah, who stands in the webs now." The way in, the saving
+  throw and the blow are one thing they did, and "Take it back" takes
+  all three.
+- **A failure holds them, and the press ends there**: "Sarah is
+  Restrained in the webs, until an action and a Strength (Athletics)
+  check breaks them free." and "Sarah has not struck yet." Nothing of
+  their turn went but the feet. The blow is still theirs to choose:
+  they can throw the die again with Heroic Inspiration, break free with
+  their action (R106), or strike all the same from where the webs hold
+  them, within reach now and with Disadvantage. "Take it back" takes
+  the way in and its saving throw off together.
+- **The first time on a turn** (pick 645; `savedThisTurn`). Whoever
+  began the turn in the webs and made the saving throw then, got out
+  and goes in again makes no second one in that turn. Neither does
+  whoever went in, got out and goes in again. They pay the feet each
+  time.
+
+**What keeps them out** (pick 646). Nothing is written and nothing is
+spent when:
+
+- **the feet do not reach**: "Walter Brask stands in the webs, and going
+  in after them takes 10 feet of movement (every foot there costs 1
+  extra). Sarah has 5 left this turn. A shot, a spell or a weapon that
+  strikes from farther off still reaches."
+- **they hold somebody in a grip**: "Sarah holds Sam Calloway. Let go
+  first: dragging somebody through the webs costs more than the app
+  counts."
+- **the turn no longer holds the blow.** Nobody goes in for an attack
+  the app then refuses: with the action spent, the attack says so as it
+  always did, and they stay outside.
+- **the attack is refused for another reason after the way in**, such
+  as a two-handed weapon with a Shield on: the way in and its saving
+  throw are undone with it.
+- From inside an area nobody walks up to strike, as before (R107): they
+  get out first.
+
+**A companion** (pick 647). It goes in with its own feet in its
+holder's turn, at the word that has it strike, makes its own saving
+throw, and stands in the webs itself.
+
+**A fighter the app plays** (pick 648; `playTurn` in
+`src/server/rulebook/fight.ts`).
+
+- **It leaves somebody it would have to go in for alone while somebody
+  else can be reached without it**, and strikes that one.
+- **With everybody it fights in the webs it goes in after one of them**
+  and makes the saving throw like anyone, in webs of its own casting
+  too. Held by a failure, it strikes all the same, with Disadvantage.
+- Its way in is the app's doing: "Take it back" goes to what the player
+  did before it.
+
+**Not done.** A Grapple or a Shove at somebody inside an area, a spell
+cast by touch at them, and a move told to the narrator toward them:
+none takes anybody in. Somebody pushed, dragged or carried into an area
+is not taken to stand in it. An area deeper than one step past the
+reach, where a failed saving throw would stop them short of whoever
+they came for: there is no such area yet. The Dash action is not
+offered for the way in. Two people in the same area are still not taken
+to be within each other's reach. A fighter the app plays whose first
+attack is by hand goes in when everybody stands inside, where shooting
+from outside would serve it better. The fight's screen gives no warning
+before a press takes somebody in; "Take it back" undoes it. The other
+areas that stay (Moonbeam, Spirit Guardians, Stinking Cloud) are next.
+
+Tests: `tests/unit/rulebook-walk-in.test.ts` (32),
+`tests/e2e/13-rulebook-walk-in.spec.ts` (4).

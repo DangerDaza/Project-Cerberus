@@ -44,12 +44,15 @@ export const endsLabel = (source: string): string => `${source}, as their turn e
 
 const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
-/** What the saving throw of a turn's beginning brought, under its line: `conditions` are the book's names for what a failure leaves. */
-export const beginsCame = (who: string, source: string, success: boolean, conditions: readonly string[], breaks: boolean): string =>
+/**
+ * What the saving throw of a turn's beginning brought, under its line: `conditions` are the book's names for what a
+ * failure leaves. `now`: they have only just come into it.
+ */
+export const beginsCame = (who: string, source: string, success: boolean, conditions: readonly string[], breaks: boolean, now = false): string =>
   success
     ? conditions.includes("Prone")
       ? `${who} keeps their feet in ${areaOf(source)}.`
-      : `Nothing holds ${who}, who stands in ${areaOf(source)} still.`
+      : `Nothing holds ${who}, who stands in ${areaOf(source)} ${now ? "now" : "still"}.`
     : `${who} is ${list(conditions)} in ${areaOf(source)}${breaks ? ", until an action and a Strength (Athletics) check breaks them free" : ""}.`;
 
 /** What a casting in a fight says of those it was cast around. */
@@ -76,6 +79,41 @@ export const moveFirst = (who: string, source: string, out: number): string =>
 /** Why a blow by hand at somebody out of reach has to wait. */
 export const walkFirst = (who: string, target: string, source: string, out: number): string =>
   `${who} stands in ${areaOf(source)}, and ${target} is not within their reach. Get out first ("Leave ${areaOf(source)}", ${out} feet of movement), or use a shot, a spell or a weapon that strikes from farther off: untick "Within 5 feet of the target", which the fight's screen has under "Cover, range and the rest".`;
+
+// ---- walking in (docs/rulebook.md R109)
+//
+// spells/spell-descriptions/web: "The first time a creature enters the webs on a turn or starts its turn there, it
+// must succeed on a Dexterity saving throw". With no map, the one time the app knows somebody enters an area is when
+// they walk up to strike another who stands in it. Whoever stands in one is taken to stand where getting out costs
+// `out`, which in Difficult Terrain is twice the way to its edge. So a blow that reaches `reach` feet is struck from
+// `out / 2 - reach` feet inside it, and each of those feet costs 2 of movement.
+
+/** How far a blow by hand reaches, in feet, from how its sheet says it ("reach 10 ft."): 5 where it says nothing. */
+export const reachFeet = (span: string): number => {
+  const said = /reach\s+(\d+)/i.exec(span);
+  return said ? Number(said[1]) : 5;
+};
+
+/**
+ * The feet of movement that take somebody within `reach` feet of another who stands in an area that costs `out` to
+ * leave. 0 when the blow is struck from its edge: at somebody in a 10-foot square with a reach of 5 feet, or at
+ * somebody in a 20-foot Cube with a reach of 10.
+ */
+export const walkInFeet = (out: number, reach: number): number => Math.max(0, out - 2 * reach);
+
+/** What the saving throw of whoever comes into an area is against, as its line says it. */
+export const entersLabel = (source: string): string => `${source}, as they enter ${areaOf(source)}`;
+
+/** The line of somebody who walks in to strike. */
+export const goesInWords = (who: string, target: string, source: string, feet: number): string =>
+  `${who} goes into ${areaOf(source)} after ${target}: ${feet} feet of movement, since every foot there costs 1 extra.`;
+
+/** Why they cannot: the feet their turn has left. */
+export const tooFarIn = (who: string, target: string, source: string, need: number, left: number): string =>
+  `${target} stands in ${areaOf(source)}, and going in after them takes ${need} feet of movement (every foot there costs 1 extra). ${who} has ${left} left this turn. A shot, a spell or a weapon that strikes from farther off still reaches.`;
+
+/** Under a saving throw that failed on the way in: the blow they went in for is still theirs to make. */
+export const notStruck = (who: string): string => `${who} has not struck yet.`;
 
 /** The app's own casting again is refused in a fight: the saving throw is the turn's beginning's. */
 export const noAgain = (source: string, when: "start" | "end" = "start"): string => `The app rolls ${source}'s saving throw itself, as the turn of whoever stands in ${areaOf(source)} ${when === "end" ? "ends" : "begins"}.`;

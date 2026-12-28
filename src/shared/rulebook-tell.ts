@@ -59,6 +59,11 @@ export interface FightTell {
    * spell. The move is the app's, made at a button or for its own fighter, and no word of it was typed.
    */
   out?: { personId: number; by: number; source: string };
+  /**
+   * The line begins somebody's way into one, walking up to strike another who stands in it (docs/rulebook.md R109):
+   * who, and whose spell. The saving throw it asks of them and the blow they went in for come of it.
+   */
+  into?: { personId: number; by: number; source: string };
 }
 
 /** The same as one line of the story. */

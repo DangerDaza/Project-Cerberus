@@ -6,7 +6,7 @@
 // (src/shared/rulebook-tell.ts), which takes that off them again.
 
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { areaOf, beginsCame, beginsLabel, caught, endsLabel, heldIn, leavesWords, notIn, standsIn, tooFar } from "../../shared/rulebook-area.ts";
+import { areaOf, beginsCame, beginsLabel, caught, endsLabel, entersLabel, goesInWords, heldIn, leavesWords, notIn, notStruck, standsIn, tooFar, tooFarIn, walkInFeet } from "../../shared/rulebook-area.ts";
 import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { holding } from "../../shared/rulebook-grapple.ts";
@@ -21,7 +21,7 @@ import { fightNow, markTell } from "./fight.ts";
 import { requireFull, rollCheckNow, sceneIds, standingIn, standingView } from "./full.ts";
 import { countedConditions } from "./light.ts";
 import { heldOff } from "./proof.ts";
-import { charge, lastingNow, stanceNow } from "./stance.ts";
+import { charge, lastingNow, linesNow, stanceNow } from "./stance.ts";
 import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
 
@@ -65,11 +65,15 @@ export function areaEnds(world: WorldDb, storyId: number, personId: number, made
   }
 }
 
-/** One of them, rolled: a check's line that leaves on them what a failure brings. Null when nothing is asked of them. */
-function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: boolean }): DiceRoll | null {
+/**
+ * One of them, rolled: a check's line that leaves on them what a failure brings. Null when nothing is asked of them.
+ * `entering`: it is the saving throw of whoever has just come into the area (walkIn), whatever turn it asks it of.
+ */
+function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: boolean; entering?: true }): DiceRoll | null {
   const enters = g.enters;
   if (!enters || caught(lastingNow(world, storyId), g)) return null;
-  const ends = enters.when === "end";
+  const entering = opts.entering === true;
+  const ends = !entering && enters.when === "end";
   const mark = { by: g.by, source: g.source };
   if (standingIn(world, storyId, g.personId).standing.state === "dead") return null;
   // What they cannot have does not take hold of them (docs/rulebook.md R94), and then there is nothing to roll for.
@@ -81,15 +85,27 @@ function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: bo
     world,
     storyId,
     // `began` or `ended` stays with what was asked for, so the line is made again as what it was (areaAgain).
-    { personId: g.personId, kind: "save", ability: enters.ability, dc: enters.dc, label: ends ? endsLabel(g.source) : beginsLabel(g.source), against, ...(ends ? { ended: mark } : { began: mark }) },
+    {
+      personId: g.personId,
+      kind: "save",
+      ability: enters.ability,
+      dc: enters.dc,
+      label: entering ? entersLabel(g.source) : ends ? endsLabel(g.source) : beginsLabel(g.source),
+      against,
+      ...(entering ? { entered: mark } : ends ? { ended: mark } : { began: mark }),
+    },
     {
       writing: opts.writing,
       // One a turn begins with is the app's doing after the turn was handed over; one it ends with is a saving
-      // throw of the turn's end like any other (lasting.ts).
-      ...(ends ? { due: mark } : { began: true as const }),
+      // throw of the turn's end like any other (lasting.ts); one made on the way in is part of the blow they went
+      // in for, and so the doing of whoever struck it.
+      ...(entering ? {} : ends ? { due: mark } : { began: true as const }),
       spell: true,
       gives: (success) => (success ? [] : then),
-      comes: (success) => [beginsCame(g.who, g.source, success, against.map((w) => `${w[0]!.toUpperCase()}${w.slice(1)}`), then.some((t) => t.breaks !== undefined))],
+      comes: (success) => [
+        beginsCame(g.who, g.source, success, against.map((w) => `${w[0]!.toUpperCase()}${w.slice(1)}`), then.some((t) => t.breaks !== undefined), entering),
+        ...(entering && !success ? [notStruck(g.who)] : []),
+      ],
     },
   );
 }
@@ -100,11 +116,80 @@ function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: bo
  * there no longer.
  */
 export function areaAgain(world: WorldDb, storyId: number, request: unknown, opts: { writing: boolean }): DiceRoll | null {
-  const r = (request && typeof request === "object" ? request : {}) as { personId?: unknown; began?: { by?: unknown; source?: unknown }; ended?: { by?: unknown; source?: unknown } };
-  const mark = r.began ?? r.ended;
+  const r = (request && typeof request === "object" ? request : {}) as { personId?: unknown; began?: { by?: unknown; source?: unknown }; ended?: { by?: unknown; source?: unknown }; entered?: { by?: unknown; source?: unknown } };
+  const mark = r.began ?? r.ended ?? r.entered;
   if (!mark || typeof mark !== "object") return null;
-  const g = standsIn(lastingNow(world, storyId), whole(r.personId)).find((x) => x.by === mark.by && x.source === mark.source && (x.enters?.when === "end") === (r.ended !== undefined));
-  return g ? areaSave(world, storyId, g, opts) : null;
+  const entering = r.entered !== undefined;
+  const g = standsIn(lastingNow(world, storyId), whole(r.personId)).find((x) => x.by === mark.by && x.source === mark.source && (entering || (x.enters?.when === "end") === (r.ended !== undefined)));
+  return g ? areaSave(world, storyId, g, { ...opts, ...(entering ? { entering: true as const } : {}) }) : null;
+}
+
+// ---- walking in
+
+/** The areas somebody would have to go into to come within `reach` feet of another, who stands in them. None from inside one, or beside them already. */
+export function waysIn(world: WorldDb, storyId: number, meId: number, targetId: number, reach: number): Given[] {
+  const lasting = lastingNow(world, storyId);
+  if (standsIn(lasting, meId).some((g) => g.out !== undefined)) return [];
+  if (stanceNow(world, storyId).near.get(meId)?.has(targetId)) return [];
+  return standsIn(lasting, targetId).filter((g) => g.out !== undefined && walkInFeet(g.out, reach) > 0);
+}
+
+/** Whether an area's saving throw was asked of them already in the turn that is on, as it began or on their way in. */
+function savedThisTurn(world: WorldDb, storyId: number, personId: number, source: string): boolean {
+  const lines = linesNow(world, storyId);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const l = lines[i]!;
+    if (l.fight?.type === "turn" || l.fight?.type === "start") return false;
+    if (l.check?.personId === personId && (l.label === beginsLabel(source) || l.label === entersLabel(source))) return true;
+  }
+  return false;
+}
+
+/**
+ * Somebody walks up to strike another who stands in an area that stays, with a blow that does not reach them from
+ * its edge: they go into it. spells/spell-descriptions/web: "The first time a creature enters the webs on a turn or
+ * starts its turn there, it must succeed on a Dexterity saving throw or have the Restrained condition while in the
+ * webs or until it breaks free." The way in costs its feet, they stand in the area from then on, and the saving
+ * throw is rolled at once, the first time in a turn.
+ *
+ * Null when the blow takes them into nothing. Otherwise the first of the lines that tell it, and `stopped` when the
+ * saving throw failed: the blow is not struck by this asking, so that whoever failed can mend the roll, break free
+ * or strike all the same, as they choose. A UserError when they cannot go in.
+ */
+export function walkIn(world: WorldDb, storyId: number, me: { id: number; name: string }, target: { id: number; name: string }, reach: number, opts: { writing: boolean }): { first: number; stopped?: DiceRoll } | null {
+  const scene = world.currentScene(storyId);
+  const fight = fightNow(world, storyId);
+  if (!scene || !fight?.fighters.some((f) => f.personId === me.id)) return null;
+  const ways = waysIn(world, storyId, me.id, target.id, reach);
+  // Whoever cannot move walks up to nobody, which the attack itself says (docs/rulebook.md R106).
+  const speed = vitalsNow(world, storyId, me.id).speed;
+  if (ways.length === 0 || speed <= 0) return null;
+  const held = holding(lastingNow(world, storyId), me.id);
+  if (held.length > 0) throw new UserError(`${me.name} holds ${held.map((h) => h.who).join(" and ")}. Let go first: dragging somebody through ${areaOf(ways[0]!.source)} costs more than the app counts.`, 409);
+  let first: number | undefined;
+  const lines = (): number => world.listMessages(storyId).filter((m) => m.id >= first!).length;
+  for (const g of ways) {
+    const need = walkInFeet(g.out ?? 0, reach);
+    const paid = charge(world, storyId, me, ({ left, mine }) => {
+      if (!mine) return { problem: "It is not their turn yet." };
+      // A Champion's step after a Critical Hit is walked first, and is none of the turn's own feet.
+      const have = feetLeft(left, speed);
+      return have >= need ? { costs: [], feet: Math.max(0, need - stepFeet(left, speed)) } : { problem: tooFarIn(me.name, target.name, g.source, need, have) };
+    });
+    // They stand in it as whoever it was cast around does, nearer its edge: what it asks of them is the same.
+    const mine: Given = { ...g, personId: me.id, who: me.name, out: need, ...(g.enters ? { enters: { ...g.enters, then: g.enters.then.map((t) => ({ ...t, personId: me.id, who: me.name })) } } : {}) };
+    const tell: FightTell = { who: "", you: "", says: goesInWords(me.name, target.name, g.source, need), moved: { personId: me.id, left: [], near: [target.id] }, into: { personId: me.id, by: g.by, source: g.source } };
+    const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...(paid.spends ? { spends: paid.spends } : {}), gives: [mine] };
+    const id = world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: roll }).id;
+    first ??= id;
+    if (savedThisTurn(world, storyId, me.id, g.source)) continue;
+    const saved = areaSave(world, storyId, mine, { writing: opts.writing, entering: true });
+    if (saved?.check && !saved.check.success) {
+      markTell(world, storyId, first, lines());
+      return { first, stopped: saved };
+    }
+  }
+  return first === undefined ? null : { first };
 }
 
 // ---- getting out
