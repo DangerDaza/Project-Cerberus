@@ -79,6 +79,7 @@ import { heldPicks } from "../../shared/rulebook-subpath.ts";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { groundOf, type OwnBackground } from "../../shared/rulebook-background.ts";
 import { groundIn, ownBackgrounds } from "./backgrounds.ts";
+import { ownGrounds } from "./grounds.ts";
 import { ownSubclasses } from "./subclasses.ts";
 import { lastingConditions, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import type { SpellEntry } from "../../shared/rulebook.ts";
@@ -458,11 +459,11 @@ export function clearSheet(world: WorldDb, personId: number): void {
 
 export function worldView(world: WorldDb): RulebookWorldView {
   const setting = getSetting(world);
-  if (setting.mode !== "full") return { setting, sheets: keptSheets(world), species: ownSpecies(world), subclasses: ownSubclasses(world), backgrounds: ownBackgrounds(world) };
+  if (setting.mode !== "full") return { setting, sheets: keptSheets(world), species: ownSpecies(world), subclasses: ownSubclasses(world), backgrounds: ownBackgrounds(world), grounds: ownGrounds(world) };
   const sheets = keptSheets(world);
   const rests = lastRests(world);
   const rested = rests.long;
-  return { setting, sheets, species: ownSpecies(world), subclasses: ownSubclasses(world), backgrounds: ownBackgrounds(world), rested, holds: spellHolds(sheets, rested), picksHeld: pickHolds(sheets, rested, rests.any), pathsHeld: pathHolds(sheets, rested, rests.any) };
+  return { setting, sheets, species: ownSpecies(world), subclasses: ownSubclasses(world), backgrounds: ownBackgrounds(world), grounds: ownGrounds(world), rested, holds: spellHolds(sheets, rested), picksHeld: pickHolds(sheets, rested, rests.any), pathsHeld: pathHolds(sheets, rested, rests.any) };
 }
 
 // ---- the die ----------------------------------------------------------------------

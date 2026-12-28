@@ -5143,6 +5143,9 @@ button.fighter[aria-pressed="true"] {
   max-height: 30dvh;
   overflow-y: auto;
 }
+.fight-spells {
+  display: contents;
+}
 .fight-choice {
   display: grid;
   align-content: center;
@@ -5276,6 +5279,405 @@ button.fighter[aria-pressed="true"] {
   }
   .fight-log {
     border-top: var(--rule) solid var(--edge);
+  }
+}
+
+/* A fight on a map. On a PC the map has the middle of the window, with both sides on its left and what has happened
+   and what can be done on its right; on a phone both sides are one row, and the map has all the room that is left. */
+.fight-sides {
+  display: contents;
+}
+.fight[data-map] {
+  grid-template: auto minmax(0, 1fr) auto / minmax(200px, 250px) minmax(0, 1fr) minmax(320px, 420px);
+  grid-template-areas: "top top top" "sides map log" "sides map does";
+  gap: 0 24px;
+}
+.fight[data-map] > .fight-sides {
+  grid-area: sides;
+  display: block;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hair) transparent;
+}
+.fight[data-map] .fight-side {
+  overflow: visible;
+}
+.fight-map {
+  grid-area: map;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: var(--rule) solid var(--hair);
+}
+.fight-map > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.fight-map > svg:active {
+  cursor: grabbing;
+}
+.fight-map > svg:focus-visible {
+  outline: 2px solid var(--now);
+  outline-offset: -2px;
+}
+.fight-map g > *,
+.paper g > * {
+  vector-effect: non-scaling-stroke;
+}
+.map-grid {
+  stroke: var(--hair);
+  stroke-width: 1;
+  fill: none;
+}
+.map-wall {
+  fill: var(--hair);
+  stroke: var(--edge);
+  stroke-width: 1;
+}
+.map-tree {
+  fill: var(--field);
+  stroke: var(--edge);
+  stroke-width: 2;
+}
+.map-low {
+  fill: none;
+  stroke: var(--k4);
+  stroke-width: 1.5;
+}
+.map-rough {
+  stroke: var(--edge);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.map-lit {
+  fill: color-mix(in srgb, var(--now) 20%, var(--ground));
+}
+.map-far {
+  fill: color-mix(in srgb, var(--now) 7%, var(--ground));
+}
+.map-dim {
+  fill: var(--ground);
+  opacity: 0.62;
+}
+.map-zone {
+  fill: var(--k4);
+  opacity: 0.16;
+}
+.map-hatch {
+  stroke: var(--k4);
+  stroke-width: 0.05;
+  opacity: 0.7;
+}
+.map-zone-edge {
+  fill: none;
+  stroke: var(--k3);
+  stroke-width: 1.5;
+}
+.map-zone-name {
+  fill: var(--k2);
+  stroke: var(--ground);
+  stroke-width: 4;
+  paint-order: stroke;
+  font-family: var(--type);
+  font-size: var(--small);
+  text-anchor: middle;
+  pointer-events: none;
+}
+.map-area {
+  fill: var(--now);
+  opacity: 0.24;
+}
+.map-area-edge {
+  fill: none;
+  stroke: var(--now);
+  stroke-width: 3;
+}
+[data-wrong] > .map-area {
+  opacity: 0.08;
+}
+[data-wrong] > .map-area-edge {
+  stroke-dasharray: 5 6;
+}
+.map-struck {
+  fill: none;
+  stroke: var(--k4);
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+}
+.map-came,
+.map-way,
+.map-aim {
+  fill: none;
+  stroke: var(--now);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.map-came {
+  stroke: var(--k4);
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+}
+.map-aim {
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+.map-spot {
+  fill: none;
+  stroke: var(--now);
+  stroke-width: 3;
+}
+.map-piece circle,
+.map-piece path {
+  fill: var(--now);
+  stroke: var(--ground);
+  stroke-width: 2;
+}
+.map-piece text {
+  fill: var(--ground);
+  font-family: var(--type);
+  font-weight: var(--strong);
+  text-anchor: middle;
+}
+.map-piece[data-side="against"] path {
+  fill: var(--ground);
+  stroke: var(--now);
+}
+.map-piece[data-side="against"] text {
+  fill: var(--now);
+}
+.map-piece .map-turn {
+  fill: none;
+  stroke: var(--now);
+  stroke-dasharray: 4 3;
+}
+.map-piece[data-marked] > circle:first-of-type,
+.map-piece[data-marked] > path:first-of-type {
+  stroke: var(--now);
+  stroke-width: 8;
+  paint-order: stroke;
+}
+.map-piece[data-down] {
+  opacity: 0.45;
+}
+.map-piece .map-cross {
+  fill: none;
+  stroke: var(--k3);
+}
+.map-away {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.map-away > svg {
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+.map-away > svg > path {
+  fill: var(--now);
+}
+.map-away .map-lost {
+  fill: none;
+  stroke: var(--now);
+  stroke-width: 3;
+}
+.map-scale {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  margin: 0;
+  padding: 0 4px;
+  background: var(--ground);
+  color: var(--k3);
+  font-size: var(--small);
+  pointer-events: none;
+}
+.map-look {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: flex;
+  gap: 4px;
+}
+.map-look > button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: var(--rule) solid var(--edge);
+  border-radius: 3px;
+  background: var(--ground);
+  color: var(--k1);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+.map-look > button:hover {
+  border-color: var(--now);
+  color: var(--now);
+}
+/* Drawing a map of the world's own. */
+.paper {
+  max-height: 60vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: var(--rule) solid var(--hair);
+}
+.paper > svg {
+  display: block;
+  margin: 0 auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+.paper[data-looking] > svg {
+  touch-action: auto;
+  cursor: default;
+}
+.paper > svg:focus-visible {
+  outline: 2px solid var(--now);
+  outline-offset: -2px;
+}
+.paper-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.paper-tools > button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: var(--rule) solid var(--edge);
+  border-radius: 3px;
+  background: var(--ground);
+  color: var(--k1);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+.paper-tools > button[aria-pressed="true"] {
+  border-color: var(--now);
+  background: var(--now);
+  color: var(--ground);
+}
+[data-own-ground] {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.paper-small {
+  flex: none;
+  width: 56px;
+}
+.paper-small > svg {
+  display: block;
+  pointer-events: none;
+}
+.fight-offer {
+  display: grid;
+  gap: 10px;
+}
+.fight-offer > p {
+  margin: 0;
+  color: var(--k1);
+  font-size: var(--size-name);
+}
+.fight-offer b {
+  color: var(--now);
+}
+@media (max-width: 900px) {
+  .fight[data-map] {
+    grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
+    grid-template-areas: "top" "sides" "map" "log" "does";
+    gap: 0;
+  }
+  .fight[data-map] > .fight-sides {
+    display: flex;
+    gap: 6px;
+    overflow: auto hidden;
+    padding-bottom: 6px;
+  }
+  .fight[data-map] .fight-side {
+    flex: none;
+    max-height: none;
+  }
+  .fight[data-map] .fight-side > h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .fight[data-map] .fight-side > ul {
+    display: flex;
+    padding: 0;
+  }
+  .fight[data-map] .fighter {
+    width: 132px;
+    min-height: 48px;
+    padding: 5px 8px;
+  }
+  .fight[data-map] .fighter-name,
+  .fight[data-map] .fighter-words {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fight[data-map] .fight-log {
+    max-height: 4.4em;
+    border-top: 0;
+  }
+  .fight[data-map] .fight-log .beat,
+  .fight[data-map] .fight-log .event-line {
+    margin: 0;
+    padding: 4px 0;
+  }
+  .fight[data-map] .fight-does-now {
+    gap: 8px;
+    padding-top: 8px;
+  }
+  .fight[data-map] .fight-choices {
+    max-height: 26dvh;
+  }
+  /* Spells are one row that a finger slides, however many there are: the map needs the room. */
+  .fight[data-map] .fight-spells {
+    display: flex;
+    flex: none;
+    gap: 6px;
+    width: 100%;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .fight[data-map] .fight-spells > .fight-choice {
+    flex: none;
+  }
+  /* While something is aimed, the map keeps the room that the last words and the line to write on take otherwise. */
+  .fight[data-map][data-aiming] .fight-log,
+  .fight[data-map][data-aiming] .fight-talk,
+  .fight[data-map][data-aiming] .fight-less {
+    display: none;
+  }
+  /* A form needs the room to be read in: the map stands aside for as long as it is open. */
+  .fight[data-map][data-form] {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template-areas: "top" "log" "does";
+  }
+  .fight[data-map][data-form] > .fight-sides,
+  .fight[data-map][data-form] > .fight-map {
+    display: none;
+  }
+  .fight[data-map][data-form] .fight-log {
+    max-height: none;
   }
 }
 

@@ -28,6 +28,7 @@ import { keptOff, keptOffWhy } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
 import { charge, d4sNow, lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { checkFor, evenOut } from "./throw.ts";
+import { mapAim } from "./attack.ts";
 import { isOn, vitalsNow } from "./used.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -141,6 +142,9 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   // spells/spell-descriptions/find-familiar: "A familiar can't attack". A hold or a shove is an Unarmed Strike, "a melee attack".
   if (familiarLinks(world).has(person.id)) throw new UserError(noAttack(person.name), 409);
 
+  // rules-glossary/rules-definitions/unarmed-strike: "grapple, or shove a target within 5 feet of you".
+  const far = mapAim(world, storyId, person.id, target, { span: "" }, "melee");
+  if (far?.problem) throw new UserError(far.problem, 409);
   const before = stands(target.id);
   if (before.state === "dead") throw new UserError(`${target.name} is dead already.`, 409);
   const sheet = sheetIn(world, storyId, person.id);
@@ -170,7 +174,7 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   if (!save.success) {
     if (way.id === "grapple") gives.push({ what: "grappled", personId: target.id, who: target.name, by: person.id, source: GRAPPLE, until: "fight", bound: true, escape: dc });
     if (way.id === "prone") gives.push({ what: "prone", personId: target.id, who: target.name, by: person.id, source: way.name, until: "fight" });
-    if (way.id === "push") away.push({ personId: target.id });
+    if (way.id === "push") away.push({ personId: target.id, feet: 5 });
   }
   return write(`${said[0]} ${useSaveLine(save, ABILITY_NAME[save.ability])} ${save.success ? said[2] : said[1]}`, { saves: [save] }, { ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}) });
 }

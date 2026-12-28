@@ -56,6 +56,7 @@ import { bookEvents, hitDiceSpentIn, endureOf, fateOf, pagesNow, requireFull, sc
 import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownWants, ownStates, ownSteady } from "../../shared/rulebook-subplay.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { attackWith, strongestAttack } from "./attack.ts";
+import { coveredNow } from "./board.ts";
 import { hitsOf } from "./hits.ts";
 import { beginRoll, d20Of, dieOf, noTape, writeRoll } from "./dice.ts";
 import { blowOn, type Blow } from "./blow.ts";
@@ -153,7 +154,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     lastHit: blow?.event.taken ?? lastHitOf(events, person.id),
     ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), taken: blow.event.taken, kind: blow.event.kind, ...(blow.how ? { how: blow.how } : {}), ...(blow.past ? { past: true as const } : {}) } } : {}),
     ...(turn && hitsOf(world, storyId).used(person.id).includes(SPARED) ? { spared: true } : {}),
-    ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters", mine: turn.mine, done: turnDone(lines, person.id) ?? { hits: [], used: [] } }, used: hitsOf(world, storyId).used(person.id).filter((id) => id.startsWith(OWN)) } : {}),
+    ...(turn ? { fight: { moved: turn.left.feet > 0, covered: coveredNow(world, storyId, person.id) ?? stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters", mine: turn.mine, done: turnDone(lines, person.id) ?? { hits: [], used: [] } }, used: hitsOf(world, storyId).used(person.id).filter((id) => id.startsWith(OWN)) } : {}),
     ...companionOf(world, storyId, person.id, events),
     ...servedBy(world, storyId, person.id),
     ...pageOf(world, storyId, person.id, uses.resources),

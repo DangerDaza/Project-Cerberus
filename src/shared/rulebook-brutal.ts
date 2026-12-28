@@ -140,7 +140,7 @@ export function brutalDone(effects: readonly BrutalId[], by: { id: number; name:
   const base = { personId: target.id, who: target.name, by: by.id };
   const has = (id: BrutalId): boolean => effects.includes(id);
   if (has(FORCEFUL)) {
-    out.away.push({ personId: target.id });
+    out.away.push({ personId: target.id, feet: FORCEFUL_FEET });
     const half = Math.floor(Math.max(0, at.speed) / 2);
     let then = "";
     if (at.follow && half <= 0) then = ` ${by.name} cannot follow: their Speed is 0.`;
@@ -148,7 +148,7 @@ export function brutalDone(effects: readonly BrutalId[], by: { id: number; name:
       out.away.push({ personId: by.id, near: target.id });
       then = ` ${by.name} goes straight after them and stands beside them again, and nobody gets an Opportunity Attack for it.`;
     } else if (at.follow) {
-      out.away.push({ personId: by.id });
+      out.away.push({ personId: by.id, after: target.id, feet: half });
       then = ` ${by.name} goes up to ${half} feet straight after them, and nobody gets an Opportunity Attack for it.`;
     }
     out.says.push(`${FORCEFUL_NAME}: ${target.name} is driven ${FORCEFUL_FEET} feet back.${then}`);
