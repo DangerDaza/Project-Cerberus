@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { byHand, chooseMasteries, finished, json, makeFrom, makerPage, openSheet, openStory } from "./helpers.ts";
+import { byHand, chooseMasteries, finished, json, makeFrom, makerPage, openSheet, openStory, yesTakeAway } from "./helpers.ts";
 
 // The rule book: a world lists species of its own beside the book's nine, a
 // character made as one keeps what it was made from, experience is added
@@ -181,7 +181,8 @@ test("a world's own species, a character made as one, experience from jobs, and 
   await page.goto(`/#/world/${worldId}/rulebook`);
   await own.locator('[data-own-species-of="Mossling"]').click();
   const again = page.getByRole("dialog", { name: "Mossling" });
-  await again.locator("[data-own-species-remove]").click();
+  await again.getByRole("button", { name: "Take this species away" }).click();
+  await yesTakeAway(page);
   await expect(again).toHaveCount(0);
   await expect(own).toContainText("This world has only the rule book's species.");
   expect((await sheetsOf(request, worldId)).sheets[sam]!.vitals).toMatchObject({ hpMax: 30 });

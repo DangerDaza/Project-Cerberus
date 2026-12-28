@@ -6976,3 +6976,13 @@ button.track-value:hover {
 .goods-list > li > span {
   overflow-wrap: anywhere;
 }
+
+/* Why Save did not save. It stays at the foot of the screen until its own place
+   comes into sight, so that it is seen without the page being moved to it. */
+.sheet-error {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 8px 0;
+  background: var(--ground);
+}

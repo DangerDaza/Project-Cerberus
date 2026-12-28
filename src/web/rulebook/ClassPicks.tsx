@@ -9,7 +9,7 @@ import { optionWords } from "../../shared/rulebook-pitches.ts";
 import type { ClassPick } from "../../shared/rulebook-picks.ts";
 import type { SwapRule } from "../../shared/rulebook-mastery-swap.ts";
 import type { WeaponEntry } from "../../shared/rulebook.ts";
-import { Button } from "../ui.tsx";
+import { Button, Fold } from "../ui.tsx";
 import { WeaponPicks } from "./WeaponList.tsx";
 
 /** Any question asked this way: a class's, or a species' (BornPicks.tsx). */
@@ -117,12 +117,12 @@ export function ClassPicks<Id extends string>({
               </span>
             )}
             {pick.options.length > LONG && !reading ? (
-              <details className="maker-spells" open={!full} data-pick-fold>
+              <Fold className="maker-spells" startsOpen={!full} data-pick-fold>
                 <summary>
                   {pick.options.length} to choose from
                 </summary>
                 <div className="sheet-picks">{options}</div>
-              </details>
+              </Fold>
             ) : (
               <div className="sheet-picks">{options}</div>
             )}

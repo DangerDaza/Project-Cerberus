@@ -4,7 +4,7 @@
 // the app, one after another, slowly enough to follow. The server rolls and
 // keeps everything; this only asks and shows.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { UNARMED, attacksOf, damageWords, howOf, type AttackRequest } from "../../shared/rulebook-attack.ts";
 import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
@@ -36,6 +36,7 @@ import { EventMessage } from "../play/Transcript.tsx";
 import { StoryText } from "../play/StoryText.tsx";
 import { FullWord } from "../full.tsx";
 import { cx } from "../lib.ts";
+import { follows, spotOf, type Spot } from "../play/away.ts";
 import { Face } from "../pictures.tsx";
 import { Button, Spinner } from "../ui.tsx";
 import { AttackForm } from "./Attack.tsx";
@@ -72,6 +73,9 @@ export interface FightActions {
 }
 
 type Move = "attack" | "cast" | "features" | "more" | "end" | "attack-form" | "cast-form" | null;
+
+/** The moves whose form stands where the log is. */
+const FORMS: readonly Move[] = ["attack-form", "cast-form", "features", "more"];
 
 const SIDE_HEAD: Record<Side, string> = { with: "With you", against: "Against you" };
 
@@ -238,12 +242,22 @@ export function FightScreen({
     return () => window.clearTimeout(timer);
   }, [plays, turnKey, fight.turn, ask, act]);
 
-  // The newest line is always in sight.
+  // The newest line stays in sight for as long as the log stands at its foot. Scrolled up to read, it is left alone.
+  // A form that opens in the log's place is shown from its top, and the log comes back at its foot.
   const count = state.messages.length;
-  useEffect(() => {
+  const inForm = !held && FORMS.includes(move);
+  const foot = useRef(true);
+  const spot = useRef<Spot>({ top: 0, most: 0 });
+  useLayoutEffect(() => {
+    if (inForm && log.current) log.current.scrollTop = 0;
+    foot.current = true;
+  }, [inForm]);
+  useLayoutEffect(() => {
     const el = log.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [count, move, working]);
+    if (!el || inForm) return;
+    if (foot.current) el.scrollTop = el.scrollHeight;
+    spot.current = spotOf(el);
+  }, [count, move, working, inForm]);
 
   // Esc puts back whatever was pressed.
   useEffect(() => {
@@ -1020,7 +1034,16 @@ export function FightScreen({
       </header>
       {side("with")}
       {side("against")}
-      <div className="fight-log" ref={log}>
+      <div
+        className="fight-log"
+        ref={log}
+        onScroll={(e) => {
+          if (inForm || e.target !== e.currentTarget) return;
+          const now = spotOf(e.currentTarget);
+          foot.current = follows(foot.current, spot.current, now);
+          spot.current = now;
+        }}
+      >
         {form ?? (
           <div role="log" aria-label="What has happened">
             {before && (

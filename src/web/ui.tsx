@@ -1,7 +1,7 @@
 // The small pieces every screen is built from. There are no icons, no boxes
 // and no colour here: a thing you can do is a word, and a list is its lines.
 
-import { Children, Fragment, cloneElement, isValidElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { Children, Fragment, cloneElement, isValidElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type DetailsHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import { askToLeave, useLayers, useUnsavedCheck } from "./leaving.tsx";
 import { cx } from "./lib.ts";
 import { shownNumber, typedNumber } from "./number.ts";
@@ -154,6 +154,23 @@ export function Modal({
         {footer && <footer className="modal-foot">{footWords(footer, onClose, leave)}</footer>}
       </div>
     </dialog>
+  );
+}
+
+// ---- folds --------------------------------------------------------------------
+
+/**
+ * A part that folds. `startsOpen` is read once, when the fold first appears:
+ * after that only a press on its own heading opens or shuts it. Never work out
+ * whether a fold stands open from what has been chosen inside it, or it shuts
+ * under the hand that ticks the last one.
+ */
+export function Fold({ startsOpen, children, ...rest }: { startsOpen: boolean } & Omit<DetailsHTMLAttributes<HTMLDetailsElement>, "open">) {
+  const [open] = useState(startsOpen);
+  return (
+    <details {...rest} open={open}>
+      {children}
+    </details>
   );
 }
 

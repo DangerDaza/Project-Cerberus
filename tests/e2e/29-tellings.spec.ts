@@ -72,9 +72,7 @@ test("switched on in Settings, the turns you left are listed, and the story goes
   const secondTelling = await replies(page).allInnerTexts();
 
   // The word opens a short list that says what was left.
-  await expect(word(page)).toHaveAttribute("aria-pressed", "false");
   await word(page).click();
-  await expect(word(page)).toHaveAttribute("aria-pressed", "true");
   await expect(list(page).locator("li")).toHaveCount(1);
   await expect(list(page).locator("li")).toContainText(/2 turns, left (just now|a minute ago)\. It begins: “Sam opens the back door and calls the dog in\.”/);
 
@@ -101,7 +99,7 @@ test("switched on in Settings, the turns you left are listed, and the story goes
   await expect(has(page, "Sam dries the dog with the old towel.")).toHaveCount(0);
 });
 
-test("the list shuts on Escape and on its own word, and goes when a new scene begins", async ({ page, request }) => {
+test("the list opens over the story, shuts on Escape and on Close, and goes when a new scene begins", async ({ page, request }) => {
   await request.put("/api/tellings", { data: { on: true } });
   const story = await openStory(page, request);
   await say(page, "Sam hangs up his coat.");
@@ -114,7 +112,7 @@ test("the list shuts on Escape and on its own word, and goes when a new scene be
   await expect(list(page)).toHaveCount(0);
   await word(page).click();
   await expect(list(page)).toBeVisible();
-  await word(page).click();
+  await page.getByRole("dialog", { name: "Other tellings" }).getByRole("button", { name: "Close" }).click();
   await expect(list(page)).toHaveCount(0);
 
   // A new scene settles which telling happened: the other is no longer offered.

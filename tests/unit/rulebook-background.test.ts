@@ -6,7 +6,7 @@ import { attacksOf } from "../../src/shared/rulebook-attack.ts";
 import { backgroundEntry, backgroundFile, backgroundsIn, readBackground, readBackgroundFile, type OwnBackground } from "../../src/shared/rulebook-background.ts";
 import { featuresAt } from "../../src/shared/rulebook-classes.ts";
 import { askedOf, featTitle, takenBeside } from "../../src/shared/rulebook-feats.ts";
-import { characterOf } from "../../src/shared/rulebook-levels.ts";
+import { characterOf, grownChoices, levelUp } from "../../src/shared/rulebook-levels.ts";
 import { makerPlan, makeCharacter, startChoices } from "../../src/shared/rulebook-maker.ts";
 import { featsOf } from "../../src/shared/rulebook-hits.ts";
 import type { ArmorEntry, BackgroundEntry, ClassEntry, SpellEntry, WeaponEntry } from "../../src/shared/rulebook.ts";
@@ -239,12 +239,36 @@ describe("in a story", () => {
     expect(last(s)).toContain("makes something: Bucket.");
     expect(goodsOf(t.world, sam()).things.map((x) => x.name)).toContain("Bucket");
     expect(why(s, "feat-make")).not.toBe("");
+    // Taken back, it was never made.
+    t.play.undo(t.world, s);
+    expect(goodsOf(t.world, sam()).things.map((x) => x.name)).not.toContain("Bucket");
+    use(s, "feat-make", { choice: "smiths-tools-0" });
     takeRest(t.world, s, { kind: "short", people: [{ personId: sam() }] }, { writing: false });
     expect(goodsOf(t.world, sam()).things.map((x) => x.name)).toContain("Bucket");
     takeRest(t.world, s, { kind: "long", people: [{ personId: sam() }] }, { writing: false });
     expect(last(s)).toContain("falls apart: Bucket");
     expect(goodsOf(t.world, sam()).things.map((x) => x.name)).not.toContain("Bucket");
     expect(why(s, "feat-make")).toBe("");
+  });
+
+  it("has the very tool they chose in their starting equipment, and keeps it all through a new level", () => {
+    const own = { ...lamplighter, equipment: { ...lamplighter.equipment, things: ["Gaming Set (same as above)", "Rope"] } };
+    importBackgrounds(t.world, [{ name: "a", text: backgroundFile(own) }]);
+    const background = backgroundEntry(own);
+    const fighter = cls("fighter");
+    const plan = makerPlan(fighter, 1, background, null, makerBook);
+    const choices = { ...startChoices(plan), tools: [["dragonchess" as const]], equipment: plan.equipment.map((e) => e.options[0]!.key) };
+    const { sheet } = makeCharacter(fighter, 1, background, null, choices, makerBook, { full: true });
+    setSheet(t.world, sam(), { ...sheet, character: characterOf(fighter, 1, { id: background.id }, null, choices), remade: true } as never);
+    expect(goodsOf(t.world, sam()).things.map((x) => x.name)).toEqual(expect.arrayContaining(["Dragonchess", "Rope"]));
+    const before = keptSheet(t.world, sam());
+    const played = sheetOf(t.world, sam()).vitals!.hpMax;
+    expect(played).toBe(before.vitals!.hpMax + 3);
+    const up = levelUp(before, { cls: fighter, background, species: null, book: makerBook }, grownChoices(choices, makerPlan(fighter, 2, background, null, makerBook)), { full: true });
+    setSheet(t.world, sam(), up.sheet as never);
+    const con = Math.floor((sheet.scores.con - 10) / 2);
+    expect(sheetOf(t.world, sam()).vitals!.hpMax).toBe(played + 6 + con + 3);
+    expect(keptSheet(t.world, sam()).character).toMatchObject({ level: 2, background: "own-background:lamplighter" });
   });
 
   it("counts what a feat counts, and plays it on the next roll", async () => {

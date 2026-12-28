@@ -48,12 +48,10 @@ export function Days({ world }: { world: WorldDetail }) {
   const [without, setWithout] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
-  // What comes back stands at the top of the page and the button at its foot, so the page goes to it.
+  // What comes back stands at the top of the page and the button at its foot. The page is not moved to it: a line
+  // by the button says it has come, and a press on that goes there.
   const written = useRef<HTMLHeadingElement>(null);
   const [arrived, setArrived] = useState(0);
-  useEffect(() => {
-    if (arrived > 0) written.current?.focus();
-  }, [arrived]);
 
   const load = useCallback(async () => {
     try {
@@ -80,11 +78,12 @@ export function Days({ world }: { world: WorldDetail }) {
     setWriting(true);
     setError(null);
     setWithout([]);
+    setArrived(0);
     try {
       const got = await api.writeDays(world.id, picked);
       setDrafts((d) => [...d.filter((x) => !got.drafts.some((n) => n.personId === x.personId)), ...got.drafts]);
       setWithout(got.without);
-      if (got.drafts.length > 0) setArrived((n) => n + 1);
+      setArrived(got.drafts.length);
       setTicked(null);
     } catch (err) {
       setError(messageOf(err));
@@ -224,6 +223,17 @@ export function Days({ world }: { world: WorldDetail }) {
           </Button>
         </div>
       )}
+      <p className="fine" role="status" data-days-arrived>
+        {arrived > 0 && drafts.length > 0 && (
+          <>
+            {arrived === 1 ? "One day is written" : `${arrived} days are written`}, at the top of this page.{" "}
+            <Button small onClick={() => written.current?.focus()}>
+              Look at {arrived === 1 ? "it" : "them"}
+            </Button>
+          </>
+        )}
+        {without.length > 0 && ` Nothing that could be used came back for ${listed(without)}.`}
+      </p>
 
       {editing && open && (
         <DayForm
