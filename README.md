@@ -1992,7 +1992,11 @@ holds it to. Revivify brings back with 1 Hit Point whoever died within
 the last minute: in a fight no more than ten rounds ago, and outside
 one in the scene that is on with no rest since. At anybody else it is
 refused before the spell slot is spent, and the screens offer the dead
-for it. A card that a spell or a feature
+for it. Magic Weapon makes one nonmagical weapon a magic weapon for an
+hour: the app adds 1 to that weapon's attack rolls and damage rolls, 2
+with a level 3 to 5 spell slot and 3 with a higher one, asks which
+weapon when its wielder has several, and ends the first when its
+caster casts it again. A card that a spell or a feature
 ended comes back when that is taken back, with Undo or with "Take it
 back", so the spell slot or the pool never comes back alone; "Put it
 back" ends the card again. Protection from Poison, Protection

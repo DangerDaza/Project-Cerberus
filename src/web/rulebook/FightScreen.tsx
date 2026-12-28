@@ -5,7 +5,7 @@
 // keeps everything; this only asks and shows.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { UNARMED, attacksOf, damageWords, howOf, type AttackRequest } from "../../shared/rulebook-attack.ts";
+import { UNARMED, attacksOf, damageWords, howOf, type Attack, type AttackRequest } from "../../shared/rulebook-attack.ts";
 import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
@@ -30,7 +30,7 @@ import { SPEED_ZERO, givenWords, lastingAmount, lastingOf, type Given } from "..
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { giftTick, giftsLeft, hitDiceOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
-import { casterScene } from "../../shared/rulebook-spell-weapons.ts";
+import { casterScene, honedAttack, honedOn } from "../../shared/rulebook-spell-weapons.ts";
 import { droppedThisTurn, plainName } from "../../shared/rulebook-held.ts";
 import { NO_META, distantRange, metaAsked } from "../../shared/rulebook-metamagic.ts";
 import { cardOnWords, cardsOn, givenShort } from "../../shared/rulebook-short.ts";
@@ -1083,6 +1083,8 @@ export function FightScreen({
   })();
 
   /** What a pressed move needs to know before it is aimed. */
+  // Magic Weapon on the weapon an attack is made with: its numbers are shown as the app will roll them.
+  const spelt = (a: Attack): Pick<Attack, "bonus" | "damage"> => honedAttack(a, honedOn(lasting, fight.turn, a));
   const choices = ((): ReactNode => {
     if (move === "attack" && canMove) {
       return (
@@ -1094,8 +1096,8 @@ export function FightScreen({
               setHands("");
             }}>
               <b>{a.name}</b>
-              <span>
-                {signed(a.bonus)} to hit, {damageWords(a.damage)}
+              <span data-attack-numbers>
+                {signed(spelt(a).bonus)} to hit, {damageWords(spelt(a).damage)}
                 {masteryOf(sheet, a) && `, ${masteryOf(sheet, a)}`}
                 {mark !== 0 && planOf(mark, a, howOf(a, thrown ? "ranged" : "melee"))?.problem && ". Not from here"}
               </span>

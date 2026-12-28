@@ -108,6 +108,7 @@ import { spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-
 import { ENDS_ANY, cardOff, conditionWord, endedSays, endsKeeps, endsWhich, spellEnds, type Ended } from "../../shared/rulebook-restore.ts";
 import { SPARE_KEEPS, isSpare, spareWhy } from "../../shared/rulebook-spare.ts";
 import { REVIVE_KEEPS, deathAge, isRevivify, reviveWhy, type DeathAge, type DeathLine } from "../../shared/rulebook-revive.ts";
+import { ONLY_WEAPON, isMagicWeapon, magicWeaponBonus, plainWeapons, weaponFor } from "../../shared/rulebook-spell-weapons.ts";
 import { mapAim, pressedBy } from "./attack.ts";
 import { boardNow } from "./board.ts";
 import { areaFeet, castWhy, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
@@ -205,6 +206,13 @@ function endsView(entry: SpellEntry): Pick<SpellView, "ends" | "most" | "named" 
  */
 const spareView = (entry: SpellEntry): Pick<SpellView, "ends" | "most" | "named" | "dead"> =>
   isSpare(entry.name) ? { ends: SPARE_KEEPS, most: 1, named: true } : isRevivify(entry.name) ? { ends: REVIVE_KEEPS, most: 1, named: true, dead: true } : {};
+
+/**
+ * Magic Weapon is on one nonmagical weapon (src/shared/rulebook-spell-weapons.ts): the form offers the weapons of
+ * everybody in the scene, and whoever has only one needs none said.
+ */
+const weaponView = (entry: SpellEntry, weapons: () => string[]): Pick<SpellView, "choice"> =>
+  isMagicWeapon(entry.name) ? { choice: { what: "weapon", options: weapons(), none: ONLY_WEAPON } } : {};
 
 /** How long ago somebody died, read from every line of the story, or null when they are not dead. */
 export function diedAgo(world: WorldDb, storyId: number, personId: number): DeathAge | null {
@@ -338,6 +346,9 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
   /** How far each reaches, for a fight on a map to show. */
   const mapped = boardNow(world, storyId) !== null;
   const farOf = (entry: SpellEntry, level: number): Pick<SpellView, "far"> => (mapped ? { far: { range: rangeAt(entry, level), area: areaFeet(spellText(entry)) } } : {});
+  // The nonmagical weapons of everybody in the scene, by the book's names: what Magic Weapon can be on.
+  let armed: string[] | undefined;
+  const weapons = (): string[] => (armed ??= [...new Set(sceneIds(world, storyId).flatMap((id) => plainWeapons(sheetIn(world, storyId, id, uses).attacks ?? [])))].sort());
   const out: CastingView[] = [];
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
@@ -380,6 +391,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...wordView(entry),
         ...endsView(entry),
         ...spareView(entry),
+        ...weaponView(entry, weapons),
         ...wayView(cls?.own ? wayNow(world, storyId, person, entry) : null),
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
@@ -924,6 +936,14 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     const asked = typeof r.choice === "string" ? r.choice.trim().toLowerCase() : "";
     choice = kept.choice.options.find((o) => o.toLowerCase() === asked) ?? "";
     if (!choice) throw new UserError(`Say which ${kept.choice.what} ${entry.name} gives: ${kept.choice.options.join(", ")}.`);
+  }
+  // Magic Weapon: "You touch a nonmagical weapon." Which weapon of whoever it is cast on, or of its caster's when
+  // nobody is named, is settled before anything is spent (src/shared/rulebook-spell-weapons.ts). The line names it.
+  if (kept && isMagicWeapon(entry.name) && how !== "again" && targets.length <= 1) {
+    const wielder = targets[0] ?? caster;
+    const which = weaponFor(wielder.name, sheetIn(world, storyId, wielder.id).attacks ?? [], typeof r.choice === "string" ? r.choice : "");
+    if ("problem" in which) throw new UserError(which.problem, 409);
+    choice = which.weapon;
   }
   // A spell that ends a condition on whoever it is cast on (src/shared/rulebook-restore.ts; docs/rulebook.md R121).
   // "You touch a creature and end one condition on it": one creature, and which condition is settled before anything
@@ -1673,6 +1693,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     if (since) for (const [i, g] of gives.entries()) if (g.minutes !== undefined) gives[i] = { ...g, since };
     // A ward is met with a saving throw against its caster's spell save DC (src/server/rulebook/ward.ts).
     for (const [i, g] of gives.entries()) if (g.what === "warded") gives[i] = { ...g, amount: dc };
+    // Magic Weapon: the weapon it is on, and its bonus by the spell slot. "The spell ends early if you cast it
+    // again": one at a time from one caster, in a fight or out of one.
+    for (const [i, g] of gives.entries()) if (g.what === "honed") gives[i] = { ...g, amount: magicWeaponBonus(slot), word: choice, alone: true };
   }
   // An area the app keeps nothing of but where it is, for the map to show.
   const plainly = laid && !kept ? spellArea(entry.name)?.stays : undefined;

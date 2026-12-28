@@ -883,7 +883,8 @@ export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" |
   if (c.steered) return `Spell. ${c.who} moves ${c.spell}, cast before. ${c.steered}`;
   if (c.how === "again") return `Spell. ${c.who}'s ${c.spell}, cast before, works again${at}.`;
   // Command's word is spoken, not chosen for somebody.
-  const chose = !c.choice ? "" : c.spell === "Command" && commandWord(c.choice) ? `, with the word ${c.choice}` : `, for ${c.choice}`;
+  // Magic Weapon is on a weapon of whoever it is cast at, or of its caster's own.
+  const chose = !c.choice ? "" : c.spell === "Command" && commandWord(c.choice) ? `, with the word ${c.choice}` : c.spell === "Magic Weapon" ? `, on their ${c.choice}` : `, for ${c.choice}`;
   return `Spell. ${c.who} casts ${c.spell}${at}${chose}${c.how === "ritual" ? ", as a ritual" : ""}.`;
 }
 

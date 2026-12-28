@@ -76,6 +76,10 @@ const LETHARGY: readonly Leaves[] = [
   { what: "speed", until: "their-end", amount: "all" },
 ];
 
+/** What the form says the app keeps of Magic Weapon (src/shared/rulebook-spell-weapons.ts). */
+export const MAGIC_WEAPON_KEEPS =
+  "The weapon it is cast on is a magic weapon for an hour: the app adds 1 to its attack rolls and its damage rolls, 2 with a level 3 to 5 spell slot and 3 with a level 6 or higher one. Cast on nobody, it is on its caster's own weapon. Cast again by the same caster, the first one ends.";
+
 /** Protection from Energy: "Resistance to one damage type of your choice: Acid, Cold, Fire, Lightning, or Thunder." */
 export const ENERGIES = ["Acid", "Cold", "Fire", "Lightning", "Thunder"] as const;
 /** What it leaves with the type chosen: "Concentration, up to 1 hour". */
@@ -133,6 +137,10 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "You ward a creature within range." Whoever attacks them rolls for it then (src/server/rulebook/ward.ts).
   Sanctuary: { on: "target", leaves: [minute("warded", { shows: true })], most: 1 },
   "Shield of Faith": { on: "target", leaves: [long("ac", 10, { amount: 2 })], most: 1 },
+  // "You touch a nonmagical weapon. Until the spell ends, that weapon becomes a magic weapon with a +1 bonus to attack
+  // rolls and damage rolls." Duration: 1 hour. The casting says which weapon and how big the bonus is
+  // (src/shared/rulebook-spell-weapons.ts): cast on nobody, it is on a weapon of its caster's.
+  "Magic Weapon": { on: "target", leaves: [long("honed", 60, { amount: 1 })], most: 1, says: MAGIC_WEAPON_KEEPS },
   Sleep: { on: "fail", leaves: [{ what: "incapacitated", until: "their-end", again: true, hurt: true, then: [minute("unconscious", { hurt: true })] }] },
   // ---- level 2
   Barkskin: { on: "target", leaves: [long("ac-least", 60, { amount: 17 })], most: 1 },

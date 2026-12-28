@@ -160,6 +160,13 @@ export const GIVEN_IDS = [
    * them or would leave one of the two on them (src/server/rulebook/stance.ts, proof.ts, lean.ts).
    */
   "guarded",
+  /**
+   * The weapon named in `word` is a magic weapon while they wield it, with `amount` added to its attack rolls and
+   * damage rolls (Magic Weapon: "Until the spell ends, that weapon becomes a magic weapon with a +1 bonus to attack
+   * rolls and damage rolls."). It is no condition: an attack made with that weapon asks for it
+   * (src/shared/rulebook-spell-weapons.ts, src/server/rulebook/attack.ts).
+   */
+  "honed",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -244,7 +251,7 @@ export interface Given {
   minutes?: number;
   /** The story's time when it was given, for `minutes`. */
   since?: string;
-  /** For "commanded": the word they follow, one of the book's five. */
+  /** For "commanded": the word they follow, one of the book's five. For "honed": the weapon it is on, by the book's name. */
   word?: string;
   /**
    * They can take an action to make a Strength (Athletics) check against this, the spell save DC of whoever did it,
@@ -833,6 +840,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   resists: (g) => `${g.who} has Resistance to ${listed(g.kinds ?? []) || "one type of"} damage`,
   braced: (g) => `${g.who} has Advantage on saving throws to avoid or end the ${conditionName(g.against ?? "")} condition`,
   seared: (g) => `${g.source}'s fire is on ${g.who}`,
+  honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,
   guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
