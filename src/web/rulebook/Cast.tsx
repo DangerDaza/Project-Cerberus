@@ -42,6 +42,7 @@ import { cx } from "../lib.ts";
 import { Choice, Pick, ReadLine, leaning, pressedChoice, useFilled } from "./Filled.tsx";
 import { SEEN_KEEPS } from "../../shared/rulebook-sight.ts";
 import { kindKeeps, kindRule } from "../../shared/rulebook-kind.ts";
+import { onHit, onHitKeeps } from "../../shared/rulebook-on-hit.ts";
 import { SpellChooser } from "./SpellList.tsx";
 import { useSpellWords } from "./spellWords.ts";
 import { MetaTicks } from "./Metamagic.tsx";
@@ -169,7 +170,9 @@ export function CastForm({
   const steers = !!spell?.steers && !!fight && caster.holding === spell.name;
   const needsChoice = !!spell?.choice && !again && !plain;
   const chosen = spell?.choice?.options.includes(choice) ? choice : "";
-  const aimed = targets.filter((t) => people.some((p) => p.personId === t) && !((effect?.attack || onOther) && t === caster.personId));
+  // A spell cast as a blow lands names nobody: it is for the one who was hit (docs/rulebook.md R134).
+  const strike = spell && !again && !plain ? onHit(spell.name) : undefined;
+  const aimed = strike ? [] : targets.filter((t) => people.some((p) => p.personId === t) && !((effect?.attack || onOther) && t === caster.personId));
   const spent = bySlot && levels.length === 0;
   const noneLeft = !!spell && spell.how === "day" && spell.left <= 0 && !again;
   // Metamagic changes a spell as it is cast: there is none for one cast before.
@@ -195,7 +198,7 @@ export function CastForm({
   // Why no new spell is cast now, as the server would say it: a Rage, armour they lack training with, a Beast's form.
   // What a spell cast before still does is rolled all the same.
   const barred = again && !plain ? "" : (caster.barred ?? spell?.barred ?? "");
-  const ready = !!spell && !barred && !spent && !noneLeft && (!effect || aimed.length > 0) && !tooMany && (!needsChoice || chosen !== "" || !!spell.choice?.none) && (!onOther || (moving ? aimed.length === 1 : aimed.length > 0)) && (!spell.named || !!spell.held || plain || aimed.length > 0) && !meta?.problem;
+  const ready = !!spell && !barred && !spent && !noneLeft && (!effect || !!strike || aimed.length > 0) && !tooMany && (!needsChoice || chosen !== "" || !!spell.choice?.none) && (!onOther || (moving ? aimed.length === 1 : aimed.length > 0)) && (!spell.named || !!spell.held || plain || !!strike || aimed.length > 0) && !meta?.problem;
   // An Evoker's Overchannel, from Wizard level 14: for a spell that deals damage, cast with a spell slot of level 1 to 5.
   const mayOver = caster.overchannel !== undefined && bySlot && slotLevel >= 1 && slotLevel <= 5 && dice.damage.length > 0;
   const overNow = mayOver && over;
@@ -365,9 +368,15 @@ export function CastForm({
                   {shotTotal === 1 ? `One ${shots.one}: one creature.` : `${shotsWords(shots, shotTotal)[0]!.toUpperCase()}${shotsWords(shots, shotTotal).slice(1)}, at one creature or shared out.`}
                 </span>
               )}
+              {strike && (
+                <span className="field-hint" data-cast-strike-at>
+                  {" "}
+                  The one who was hit: nobody is ticked for it.
+                </span>
+              )}
             </span>
             <div className="row hp-ticks">
-              {people.map((p) => (
+              {(strike ? [] : people).map((p) => (
                 <label className="check" key={p.personId}>
                   <input
                     type="checkbox"
@@ -500,11 +509,13 @@ export function CastForm({
         </p>
       ) : (
         <p className="check-plan" data-cast-plan>
-          {will ? <b>{will} </b> : <b>The app casts it and rolls nothing. </b>}
+          {will ? <b>{will} </b> : strike?.dice ? <b>The app rolls its damage for the one who was hit. </b> : <b>The app casts it and rolls nothing. </b>}
           <span className="fine">
             {will
               ? "Anything else the spell does is in its own words, which the narrator is given."
-              : later && !plain
+              : strike?.dice && !later
+                ? "Anything else the spell does is in its own words, which the narrator is given."
+                : later && !plain
                 ? `Its saving throw comes ${spell.effect?.when === "end" ? "when the spell ends" : "later, in the moment the spell names"}: tick "It is already cast" then. What the spell does is in its own words, which the narrator is given.`
                 : spell.ends && !plain && !again
                   ? <span data-cast-ends>{spell.ends}</span>
@@ -524,6 +535,11 @@ export function CastForm({
           {kindRule(spell.name) && (
             <span className="fine" data-cast-kind>
               {kindKeeps(kindRule(spell.name)!)}{" "}
+            </span>
+          )}
+          {strike && (
+            <span className="fine" data-cast-strike>
+              {onHitKeeps(strike, { level: spell.level, slot: slotLevel })}{" "}
             </span>
           )}
           {spell.concentration && !again && !(spell.freeFrom > 0 && slotLevel >= spell.freeFrom) && (
@@ -581,7 +597,7 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
   const numbers: string[] = [castCost(c)];
   if (c.rolled.length > 0) numbers.push(`${c.results.some((r) => r.book?.type === "heal") ? "Healing" : "Damage, rolled once"}: ${damageNumbers(c.rolled)}.`);
   for (const r of c.results) {
-    if ((r.attack?.hit || r.sure) && r.damage.length > 0) numbers.push(`Damage to ${r.target}: ${damageNumbers(r.damage)}.`);
+    if ((r.attack?.hit || r.sure || r.strike) && r.damage.length > 0) numbers.push(`Damage to ${r.target}: ${damageNumbers(r.damage)}.`);
     if (r.book && r.stood) numbers.push(`${eventNumbers(r.book, r.stood)}.`);
     if (r.held && r.held.dice.length > 0) numbers.push(heldNumbers(r.held));
   }

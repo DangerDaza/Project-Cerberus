@@ -113,7 +113,7 @@ export const strikeWords = (a: Pick<AttackRoll, "hit" | "crit" | "image">): stri
 /** How a spell came out for one target: "saves, 12 Fire damage, is hurt". Empty when the app settled nothing for them. */
 export function castResultWords(r: CastResult): string {
   const struck = r.sure ? (r.sure.stopped ? `${r.sure.stopped} stops ${r.sure.count === 1 ? `the ${r.sure.one}` : `all ${r.sure.count} ${r.sure.one}s`}` : `${r.sure.count} ${r.sure.one}${r.sure.count === 1 ? "" : "s"}`) : "";
-  const met = r.attack ? (r.attack.image ? "hit a duplicate" : r.attack.hit ? (r.attack.crit ? "critical hit" : "hit") : "missed") : r.save ? (r.save.success ? "saves" : "fails the save") : struck;
+  const met = r.attack ? (r.attack.image ? "hit a duplicate" : r.attack.hit ? (r.attack.crit ? "critical hit" : "hit") : "missed") : r.save ? (r.save.success ? "saves" : "fails the save") : r.strike ? `with the hit${r.strike.crit ? ", a critical hit" : ""}` : struck;
   return [met, r.book ? didWords(r.book) : "", r.book && r.stood ? afterWords(r.stood) : "", r.ended ? endedShort(r.ended) : ""].filter((t) => t !== "").join(", ");
 }
 

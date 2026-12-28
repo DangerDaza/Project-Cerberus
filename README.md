@@ -1944,6 +1944,13 @@ rules that turn on a kind go by the sheet as well: Turn Undead offers
 and turns only who is an Undead, Divine Sense says who in the scene is
 a Celestial, a Fiend or an Undead, a Construct makes Shatter's saving
 throw with Disadvantage, and a Plant fails Blight's without a roll.
+A spell the book casts as a blow lands (Divine Smite, Searing Smite,
+Shining Smite, Ensnaring Strike) waits for that blow. It is refused
+until its caster has just hit, with a Melee weapon or an Unarmed Strike
+for the three smites and with any weapon for Ensnaring Strike; it goes
+at the one who was hit and nobody else; and the app rolls what it adds
+itself, twice the dice when the hit was a Critical Hit and, for Divine
+Smite, a die more against a Fiend or an Undead by their sheet.
 Sleet Storm is such an area too, and Difficult Terrain: a
 Dexterity saving throw as each turn begins in it, and for whoever goes
 in after somebody, or they fall Prone and the spell they are

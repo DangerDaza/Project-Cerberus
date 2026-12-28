@@ -229,7 +229,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       casting("Paladin", "Charisma", "One prepared spell can be replaced on the sheet after a Long Rest."),
       mastery("two"),
       n(2, "Fighting Style", ["choice", "sheet"], "One of the book's four, or Blessed Warrior for two Cleric cantrips, chosen in the steps. Archery adds 2 to their attacks with Ranged weapons and Defense adds 1 to their Armor Class in armour: both are put on the sheet. The app plays the other two in an attack's damage."),
-      n(2, "Paladin's Smite", ["spells", "counted"], "Divine Smite is always prepared, and once before a Long Rest it is cast without a spell slot. The steps put it on the sheet, and the app counts the free casting when it is cast."),
+      n(2, "Paladin's Smite", ["spells", "counted"], "Divine Smite is always prepared, and once before a Long Rest it is cast without a spell slot. The steps put it on the sheet, and the app counts the free casting when it is cast. It is cast straight after a hit of theirs, and the app rolls its damage with the casting."),
       n(3, "Channel Divinity", ["counted"], "Two uses. Under Features, Divine Sense tells the narrator they know where Celestials, Fiends and Undead are, and says who in the scene is one by their sheet. One use comes back with a Short Rest, all with a Long Rest."),
       subclassNote("Paladin", "Oath of Devotion"),
       improvement,

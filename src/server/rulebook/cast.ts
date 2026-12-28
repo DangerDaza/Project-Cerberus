@@ -74,6 +74,7 @@ import { heldOff } from "./proof.ts";
 import { cannotSee, unseenNow } from "./sight.ts";
 import { hiddenWords, hidesWords, isObscured, needsSight, unseenAttackerWhy, unseenSpell, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
 import { kindOf, kindRule, kindSaid, kindSave, wrongKind } from "../../shared/rulebook-kind.ts";
+import { hitDropped, hitFor, noHitWhy, notTheOneHit, onHit, onHitDamage, onHitSays, wrongHit, type Hit } from "../../shared/rulebook-on-hit.ts";
 import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
@@ -499,6 +500,16 @@ export function playViewSpells(world: WorldDb, storyId: number): RulebookPlay | 
  * concentrating on. The result goes into the story as a dice line, belongs to
  * the next reply, and comes off with Undo like any other roll.
  */
+/** The dice lines the narrator has not told of yet, in the scene that is on, oldest first. */
+function untoldLines(world: WorldDb, storyId: number): DiceRoll[] {
+  const lines: DiceRoll[] = [];
+  for (const m of world.pendingEvents(storyId)) {
+    if (m.kind === "scene") lines.length = 0;
+    if (m.kind === "dice" && m.data) lines.push(JSON.parse(m.data) as DiceRoll);
+  }
+  return lines;
+}
+
 export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
   // Find Familiar writes more than its line: the familiar itself, its sheet and its coming into the scene. They stand or fall together.
   const spell = raw && typeof raw === "object" ? (raw as Record<string, unknown>).spell : undefined;
@@ -637,6 +648,21 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     slot = picked.level;
   }
 
+  // A spell cast as a blow lands goes with that blow (src/shared/rulebook-on-hit.ts; docs/rulebook.md R134): "Bonus
+  // Action, which you take immediately after hitting a target with a Melee weapon or an Unarmed Strike"
+  // (spells/spell-descriptions/divine-smite). In a fight the moment lasts until its caster does anything else or the
+  // turn passes; outside one, until the narrator has told of the hit. Cast with nothing rolled, the app asks nothing.
+  const goesWith = r.plain === true || how === "again" || reaim ? undefined : onHit(entry.name);
+  let struckNow: Hit | undefined;
+  if (goesWith) {
+    const sceneLines = linesNow(world, storyId);
+    const found = hitFor(turnDone(sceneLines, caster.id) !== null ? sceneLines : untoldLines(world, storyId), caster.id);
+    if ("none" in found) throw new UserError(noHitWhy(entry.name, caster.name, found.none), 409);
+    const wrong = wrongHit(entry.name, goesWith, caster.name, found.hit);
+    if (wrong) throw new UserError(wrong, 409);
+    struckNow = found.hit;
+  }
+
   const read = r.plain === true ? null : effectOf(entry);
   // An area that stays where it was cast (src/shared/rulebook-area.ts): in a fight its saving throw is asked of whoever
   // starts a turn there, which the app rolls as that turn begins (area.ts), and nobody makes it at the casting.
@@ -743,6 +769,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   // What the app keeps of it for as long as it is held (src/shared/rulebook-held.ts). A spell of touch on "a willing
   // creature" that names nobody is on its caster.
   const rule = r.plain === true ? undefined : heldRule(entry.name);
+  // A spell cast as a blow lands is for the one who was hit: "The target takes an extra 2d8 Radiant damage from the attack."
+  if (struckNow) {
+    if (targetIds.some((t) => t !== struckNow.targetId)) throw new UserError(notTheOneHit(entry.name, struckNow.target), 409);
+    if (targetIds.length === 0) targetIds.push(struckNow.targetId);
+  }
   if (rule?.self && how !== "again" && targetIds.length === 0) targetIds.push(caster.id);
   if (targetIds.length > CAST_TARGETS_MOST) throw new UserError(`A casting takes at most ${CAST_TARGETS_MOST} targets at once.`);
   const targets = targetIds.map((t) => {
@@ -752,6 +783,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     return person;
   });
   if (effect && targets.length === 0) throw new UserError(`Say who ${entry.name} is cast at.`);
+  // The blow it would go with dropped them: its damage is the same blow's, and the app has no second blow to deal.
+  if (struckNow && targets[0]) {
+    const theirs = standingOf(events, targets[0].id, vitalsNow(world, storyId, targets[0].id).hpMax);
+    if (theirs.state !== "up") throw new UserError(hitDropped(entry.name, targets[0].name, theirs.state === "dead"), 409);
+  }
   if (effect?.attack && targets.some((t) => t.id === caster.id)) throw new UserError("Nobody attacks themselves.");
   if (OWN_ONLY.has(entry.name) && r.plain !== true && targets.some((t) => t.id !== caster.id)) throw new UserError(`${entry.name} is its caster's own: its range is Self.`);
   // rules-glossary/rules-definitions/charmed-condition: "You can't attack the charmer or target the charmer with
@@ -1173,6 +1209,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     }
     const result: CastResult = { targetId: target.id, target: target.name, damage: [] };
     let crit = false;
+    // What a spell cast as a blow lands adds to that blow (docs/rulebook.md R134): a die more for each spell slot level
+    // above its own, and Divine Smite's die more "if the target is a Fiend or an Undead", by their sheet.
+    const extra = goesWith && struckNow ? onHitDamage(entry.name, goesWith, { level: entry.level, slot, target: target.name, kind: kindOf(targetSheet) }) : null;
+    if (struckNow) result.strike = { with: struckNow.name, ...(struckNow.crit && extra && extra.parts.length > 0 ? { crit: true as const } : {}) };
     if (effect?.attack) {
       const attack: Attack = { name: entry.name, reach: effect.attack, span: entry.range, bonus, damage: dice.damage, rider: "" };
       // Hex and Hunter's Mark: "whenever you hit it with an attack roll", and a spell's attack roll is one.
@@ -1330,6 +1370,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         because,
       };
       result.damage = spared ? [] : evades ? (thrown.success ? [] : halved) : thrown.success ? (effect.half || stillHalf ? halved : []) : rolled;
+    } else if (struckNow && extra && extra.parts.length > 0) {
+      // "The target takes an extra 2d8 Radiant damage from the attack": it is the attack's damage, so the hit's
+      // Critical Hit rolls these dice twice as well (playing-the-game/damage-and-healing/critical-hits).
+      crit = struckNow.crit;
+      result.damage = rollDamage(extra.parts, crit, damageDie);
+      ownWhy.push(...extra.why);
     }
 
     // Once a turn, one target of a spell that deals the right damage takes more of it.
@@ -1646,6 +1692,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   };
   const parts: string[] = [castHead(made), metaTold(metaDone)];
   for (const res of results) {
+    if (res.strike) parts.push(onHitSays(made.who, res.strike));
     parts.push(castRollLine(made, res));
     if (res.book && res.stood) parts.push(eventLine(res.book, res.stood));
     else if (res.attack?.hit) parts.push("It does no damage of its own.");
