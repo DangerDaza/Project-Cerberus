@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { VoicesView } from "../../src/shared/voice.ts";
-import { json, openStory, replies } from "./helpers.ts";
+import { atRest, json, openStory, replies } from "./helpers.ts";
 
 // Cerberus's own voice, as a player meets it. The engine behind it here is a
 // stand-in that hums and writes a few small files (scripts/e2e-server.mjs
@@ -96,6 +96,7 @@ test("it is offered in Settings, and nothing is downloaded until the button unde
   await form.getByRole("button", { name: "Cancel" }).click();
 
   // It is all still so after the page is loaded again.
+  await atRest(page);
   await page.reload();
   await expect(card(page)).toHaveAttribute("data-own-voice", "here");
 });
