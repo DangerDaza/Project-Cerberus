@@ -21,7 +21,8 @@ import { PersonGoods } from "../rulebook/Goods.tsx";
 import { SHEET_TO_OPEN, SheetForm, SheetLines, WorldRulebook, classLine } from "../rulebook/WorldRulebook.tsx";
 import type { RulebookWorldView } from "../../shared/rulebook-play.ts";
 import { ago, isPickerTime } from "../lib.ts";
-import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
+import { Button, Field, Loading, Modal, Notice, ToldPick } from "../ui.tsx";
+import { presetSummary } from "./Presets.tsx";
 import { KeptLine } from "../starters.tsx";
 import { Start } from "./Start.tsx";
 import { storyBegunHere } from "../voice/byItself.ts";
@@ -997,23 +998,17 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
         <Field label="What is this world" hint="The narrator reads this before every reply, in every story set here.">
           <textarea value={premise} onChange={(e) => setPremise(e.target.value)} rows={6} />
         </Field>
-        <Field
+        <ToldPick
           label="Preset"
           hint={
             <>
               A way of writing, made and changed under <a href={href.settings("presets")}>Settings</a>. What you write in the box below is added to it, and wins where the two differ.
             </>
           }
-        >
-          <select value={known} onChange={(e) => setPresetId(e.target.value)}>
-            <option value="">None</option>
-            {app.presets.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </Field>
+          options={[{ id: "", name: "None", about: "The narrator writes in its usual way." }, ...app.presets.map((p) => ({ id: p.id, name: p.name, about: p.about || presetSummary(p) }))]}
+          value={known}
+          onPick={setPresetId}
+        />
         <Field label="How it should be written">
           <textarea value={style} onChange={(e) => setStyle(e.target.value)} rows={4} />
         </Field>

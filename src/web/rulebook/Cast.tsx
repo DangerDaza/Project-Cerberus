@@ -41,6 +41,7 @@ import { Button, Field, NumberInput } from "../ui.tsx";
 import { cx } from "../lib.ts";
 import { Choice, Pick, ReadLine, leaning, pressedChoice, useFilled } from "./Filled.tsx";
 import { SpellChooser } from "./SpellList.tsx";
+import { useSpellWords } from "./spellWords.ts";
 import { MetaTicks } from "./Metamagic.tsx";
 import { HeldNote, Told } from "./Told.tsx";
 
@@ -68,6 +69,7 @@ export function CastForm({
   /** Set on the screen over the story, which has a way out of its own. */
   over?: { onWhich: () => Promise<Which<FilledCast>> };
 }) {
+  const spellWords = useSpellWords();
   const casters = (book.casting ?? []).filter((c) => (book.standing ?? []).find((s) => s.personId === c.personId)?.standing.state === "up");
   const fight = book.fight ?? null;
   const [casterId, setCasterId] = useState((casters.find((c) => c.personId === fight?.turn) ?? casters[0])?.personId ?? 0);
@@ -267,7 +269,7 @@ export function CastForm({
                     {caster.spells
                       .filter((s) => s.level === level)
                       .map((s) => (
-                        <Choice key={s.name} name={s.name} {...(s.bookOnly ? { note: "Ritual" } : {})} picked={s.name === spell.name} onPick={() => setPicked(s.name)} />
+                        <Choice key={s.name} name={s.name} {...(s.bookOnly ? { note: "Ritual" } : {})} about={`${s.meta} ${spellWords.get(s.name) ?? ""}`.trim()} picked={s.name === spell.name} onPick={() => setPicked(s.name)} />
                       ))}
                   </div>
                 </section>

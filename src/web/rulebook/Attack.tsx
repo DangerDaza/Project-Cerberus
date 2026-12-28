@@ -40,7 +40,8 @@ import { giftsLeft, hitDiceOf, strikeOf, strikeTicks } from "../../shared/rulebo
 import { DIVINE_FAVOR, casterScene, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { markStrike } from "../../shared/rulebook-held.ts";
 import { canStrike } from "../../shared/rulebook-openings.ts";
-import { propertiesOf, riderOpen, weaponOf } from "../../shared/rulebook-mastery.ts";
+import { masteryOf, propertiesOf, riderOpen, weaponOf } from "../../shared/rulebook-mastery.ts";
+import { MASTERY_WORDS } from "../../shared/rulebook-picks.ts";
 import { isAnswer, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { hitWords } from "../../shared/rulebook-hits.ts";
 import { takesWhy, wielding } from "../../shared/rulebook-wield.ts";
@@ -86,6 +87,11 @@ export function AttackForm({
   const target = others.find((s) => s.personId === targetId) ?? others[0];
   const sheetOf = (personId: number | undefined): Sheet => (personId !== undefined ? book.sheets[personId] : undefined) ?? plainSheet();
   const attacks = attacksOf(sheetOf(attacker?.personId));
+  /** The mastery it is used with, and what that does. */
+  const aboutBlow = (a: (typeof attacks)[number]): { about?: string } => {
+    const mastery = masteryOf(sheetOf(attacker?.personId), a);
+    return mastery ? { about: `${mastery}: ${MASTERY_WORDS[mastery] ?? ""}` } : {};
+  };
   const [picked, setPicked] = useState("");
   const attack = attacks.find((a) => a.name === picked) ?? attacks[0]!;
   const [asked, setAsked] = useState<"melee" | "ranged">("melee");
@@ -234,7 +240,7 @@ export function AttackForm({
         <span className="field-label">With</span>
         <div className="attack-choices">
           {attacks.map((a) => (
-            <Choice key={a.name} name={a.name} note={`${signed(a.bonus)}, ${damageWords(a.damage)}`} picked={a.name === attack.name} onPick={() => setPicked(a.name)} />
+            <Choice key={a.name} name={a.name} note={`${signed(a.bonus)}, ${damageWords(a.damage)}`} {...aboutBlow(a)} picked={a.name === attack.name} onPick={() => setPicked(a.name)} />
           ))}
         </div>
       </div>

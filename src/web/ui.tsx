@@ -137,6 +137,65 @@ export function Field({
   );
 }
 
+export interface ToldOption<T extends string | number> {
+  id: T;
+  name: string;
+  /** What picking it does. */
+  about?: ReactNode;
+  /** The heading it stands under: options of one heading follow each other. */
+  under?: string;
+}
+
+/**
+ * One choice among a few, with what each does written beside it, so that every
+ * one can be read before any is picked. Use it instead of a drop-down wherever
+ * the name of an option does not say all of what it does. It never folds,
+ * moves or shortens itself when something is picked.
+ */
+export function ToldPick<T extends string | number>({
+  label,
+  hint,
+  options,
+  value,
+  onPick,
+  disabled,
+  ...data
+}: {
+  label: string;
+  hint?: ReactNode;
+  options: readonly ToldOption<T>[];
+  value: T;
+  onPick: (id: T) => void;
+  disabled?: boolean;
+  [data: `data-${string}`]: string | undefined;
+}) {
+  const id = useId();
+  return (
+    <fieldset className="field told-pick" role="radiogroup" aria-label={label} disabled={disabled} {...data}>
+      <legend className="field-label">{label}</legend>
+      {hint && <span className="field-hint">{hint}</span>}
+      <div className="told-options">
+        {options.map((o, i) => (
+          <Fragment key={o.id}>
+            {o.under && o.under !== options[i - 1]?.under && <span className="field-label told-under">{o.under}</span>}
+            <label className="pick told-option" data-told={o.id}>
+              <input type="radio" name={id} value={o.id} checked={o.id === value} onChange={() => onPick(o.id)} aria-label={o.name} aria-describedby={o.about ? `${id}-${i}` : undefined} />
+              <span className="pick-name">
+                {o.name}
+                {o.about && (
+                  <span className="field-hint" id={`${id}-${i}`}>
+                    {o.about}
+                  </span>
+                )}
+              </span>
+            </label>
+          </Fragment>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 /**
  * A whole number you can type, for a number the screen always holds. What is
  * typed is kept as typed while it is being typed, so the box can be emptied on

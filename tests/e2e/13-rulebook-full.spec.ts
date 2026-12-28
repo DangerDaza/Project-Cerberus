@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { choose, chosen, closeOver, finished, json, openRoll, openSheet, openStory, say } from "./helpers.ts";
+import { choose, chosen, closeOver, finished, json, openRoll, openSheet, openStory, say, told } from "./helpers.ts";
 
 // The rule book, the Full way: a world's switch has a third position, a sheet
 // says what a fight needs, and the app keeps Hit Points through a story.
@@ -34,9 +34,10 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   await expect(hpButton(page)).toHaveCount(0);
 
   await page.goto(`/#/world/${worldId}/rulebook`);
-  await field(page, "How this world is played").selectOption("light");
+  await told(page, "How this world is played", "light").click();
   // Light keeps no Hit Points: nothing of a fight is on the page or on a sheet.
-  await expect(page.locator("[data-full-words]")).toHaveCount(0);
+  // What Full brings can be read while it is not picked.
+  await expect(page.locator(`[data-told="full"]`)).toContainText("Death Saving Throws");
   await expect(page.locator("[data-own-may-die]")).toHaveCount(0);
   await expect(page.getByLabel("The narrator may ask for a roll")).toBeChecked();
   const sheet = await openSheet(page, worldId, "Sam Calloway");
@@ -44,8 +45,8 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   await sheet.getByRole("button", { name: "Cancel" }).click();
 
   await page.goto(`/#/world/${worldId}/rulebook`);
-  await field(page, "How this world is played").selectOption("full");
-  await expect(page.locator("[data-full-words]")).toContainText("Hit Points");
+  await told(page, "How this world is played", "full").click();
+  await expect(page.locator("[data-told=\"full\"]")).toContainText("Hit Points");
   // Your own character is not killed by the dice unless you say so.
   await expect(page.locator("[data-own-may-die]")).not.toBeChecked();
   await expect(page.getByLabel("The narrator may ask for a roll")).toBeChecked();

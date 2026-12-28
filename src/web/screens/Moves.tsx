@@ -25,7 +25,7 @@ import { api, messageOf, type SecondInput } from "../api.ts";
 import { go, href, useApp } from "../App.tsx";
 import { isPickerTime } from "../lib.ts";
 import { KeptLine } from "../starters.tsx";
-import { Button, Field, Loading, Modal, Notice, NumberInput } from "../ui.tsx";
+import { Button, Field, Loading, Modal, Notice, NumberInput, ToldPick } from "../ui.tsx";
 
 /** Loads how the world has moved, once, for whichever part of the page asks. */
 function useMoves(worldId: string): { moves: WorldMoves | null; error: string | null; setMoves: (m: WorldMoves) => void; reload: () => Promise<void> } {
@@ -655,15 +655,7 @@ function SecondForm({ world, onStarted, onClose }: { world: WorldDetail; onStart
             </select>
           </Field>
         </div>
-        <Field label="How it plays" hint={PRETEND_BLURB[kind]}>
-          <select value={kind} onChange={(e) => setKind(e.target.value as PretendKind)}>
-            {(Object.keys(PRETEND_LABEL) as PretendKind[]).map((k) => (
-              <option key={k} value={k}>
-                {PRETEND_LABEL[k]}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <ToldPick label="How it plays" options={(Object.keys(PRETEND_LABEL) as PretendKind[]).map((k) => ({ id: k, name: PRETEND_LABEL[k], about: PRETEND_BLURB[k] }))} value={kind} onPick={setKind} />
         <Field label="What that person wants" hint="The pretend player is told who it is, this, and its habits. Nothing else.">
           <textarea value={goal} onChange={(e) => setGoal(e.target.value)} rows={2} maxLength={400} required autoFocus />
         </Field>

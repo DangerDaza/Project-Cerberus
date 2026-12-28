@@ -41,6 +41,9 @@ export async function setNarratorModel(request: APIRequestContext, model: string
   await json(await request.put("/api/narrator", { data: { ...app.narrator, model } }));
 }
 
+/** One option of a choice that has what each does written beside it. */
+export const told = (scope: Page | Locator, label: string, option: string) => scope.getByRole("radiogroup", { name: label }).locator(`[data-told="${option}"] input`);
+
 export const composer = (page: Page) => page.getByRole("textbox", { name: /does or says/ });
 export const replies = (page: Page) => page.locator('article[aria-label="Narrator"]');
 /** The buttons under the story only appear once the narrator has finished. */

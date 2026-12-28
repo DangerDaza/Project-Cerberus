@@ -36,7 +36,7 @@ export function MetaTicks({
       </span>
       <div className="row hp-ticks">
         {asked.options.map((o) => (
-          <label className="check" key={o.id} title={o.does}>
+          <label className="check" key={o.id}>
             <input
               type="checkbox"
               checked={has(o.id)}
@@ -46,7 +46,7 @@ export function MetaTicks({
             />
             <span>
               {o.name}{" "}
-              <span className="field-hint">{o.why || (asked.free === o.id ? "For nothing this turn." : `${points(o.cost)}.`)}</span>
+              <span className="field-hint">{o.why || (asked.free === o.id ? "For nothing this turn." : `${points(o.cost)}.`)} {o.does}</span>
             </span>
           </label>
         ))}

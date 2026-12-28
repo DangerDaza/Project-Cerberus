@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
-import { composer, finished, json, openElse, openStory } from "./helpers.ts";
+import { composer, finished, json, openElse, openStory, told } from "./helpers.ts";
 
 // What a class keeps off someone (docs/rulebook.md R94). A raging Berserker is refused the Frightened card on the
 // page "Who is here", with the reason. A Monk of level 10 ends Charmed, Frightened or Poisoned on themself: under
@@ -69,7 +69,7 @@ test("a raging Berserker is refused the Frightened card by hand, with the reason
     await castRow(page, "Sarah").hover();
     await castRow(page, "Sarah").getByRole("button", { name: "Give Sarah a condition" }).click();
     const dialog = page.getByRole("dialog", { name: "Give Sarah a condition" });
-    await dialog.getByLabel("Condition").selectOption("book:Frightened");
+    await told(dialog, "Condition", "book:Frightened").check();
     await dialog.getByRole("button", { name: "Give it" }).click();
   };
   await give();
