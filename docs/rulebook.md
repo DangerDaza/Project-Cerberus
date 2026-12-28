@@ -1321,7 +1321,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
 199. Which creatures are Undead, how big a creature is (Trip) and whether a
     Rogue carries a Poisoner's Kit (Poison) are not on a sheet, and stay the
     player's to say. Where a push leaves someone is for the telling: the
-    app keeps no map.
+    app keeps no map. (Since R128 a sheet says what kind of creature
+    somebody is, and since R129 Turn Undead goes by it.)
 200. A world's own subclass takes the place of the one the book prints, and a
      character has one of the two.
 201. What it lets someone choose can be changed on the sheet at any time. The
@@ -9715,6 +9716,94 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R129. The rules that ask what kind of creature somebody is go by the sheet
+
+Since R128 a sheet says what kind of creature somebody is, and the
+rules that turn on it still asked the player. Turn Undead turned
+whoever was ticked, a Construct made Shatter's saving throw as anyone
+would, and Divine Sense named nobody. The owner: "we start with the
+rules as rigid as possible then make them lose not the other way
+around". Picks 909 to 916. Full worlds only; nothing new is kept.
+
+**The book.**
+
+- Turn Undead: "Each Undead of your choice within 30 feet of you must
+  make a Wisdom saving throw."
+- Sear Undead: "Each Undead that fails its saving throw against that
+  use of Turn Undead takes Radiant damage equal to the roll’s total."
+- Divine Sense: "you know the location of any creature of those types
+  within 60 feet of yourself, and you know its creature type."
+- Hurl Through Hell: "The target takes 8d10 Psychic damage if it isn’t
+  a Fiend"
+- Shatter: "A Construct has Disadvantage on the save."
+- Blight: "A Plant creature automatically fails the save."
+
+**A feature is told what each of them is** (pick 909; `kind` and
+`kindSaid` on a `UsePerson`, `peopleOf` in
+`src/server/rulebook/uses.ts`). Read from the sheet as the story plays
+them, so a Druid in a Beast's form is still what they were. Left out
+where the app does not know (R128, pick 900): such a one is held to
+nothing.
+
+**Turn Undead turns the Undead and nobody else** (pick 910; `TURNED`,
+`src/shared/rulebook-classes.ts`). Somebody chosen whose sheet makes
+them another kind is refused before anything is spent: no use of
+Channel Divinity, no action, no line, and nobody else chosen with
+them is turned either. The refusal is the one a spell gives (R128,
+pick 906): "Turn Undead is for an Undead, and Callum Reyes is a
+Beast." For a person whose sheet says nothing it goes on to say where
+a sheet says otherwise.
+
+**The form offers only who can be turned** (pick 911; `only` and
+`none` on a feature's question of the kind `targets`,
+`src/web/rulebook/Features.tsx`). Whoever is an Undead by their sheet,
+and whoever has a sheet that says no kind. With nobody left to tick
+the button stays off and the form says: "Nobody here is an Undead by
+their sheet: "Kind of creature" on a sheet says what somebody is."
+
+**A sheet that says no kind is turned on the player's word** (pick
+912). A sheet taken from a stat block before R128, or a subclass's
+companion. The line says so: "Dawn Reyes: no kind of creature is on
+that sheet, so that it is Undead is taken on their word." With every
+sheet saying a kind, the line leaves nothing to anybody's word.
+
+**Divine Sense says who is one** (pick 913; `SENSED`). In the line
+itself, which the narrator reads: "By their sheets, Walter Brask is
+an Undead and Callum Reyes is a Fiend.", or that nobody else in the
+scene is a Celestial, a Fiend or an Undead. A sheet that says no kind
+is named as the narrator's to tell, and so is where each of them
+is.
+
+**Hurl Through Hell asks the sheet whether it is a Fiend** (pick 914).
+The form's choice counts only where the sheet says no kind. Where the
+sheet and the form differ the line says which it went by: "By their
+sheet Walter Brask is a Fiend: no damage."
+
+**A Construct makes Shatter's saving throw with Disadvantage** (pick
+915; `KIND_SAVES`, `kindSave` in `src/shared/rulebook-kind.ts`,
+`castSpell`). Said beside the roll: "Shatter: Disadvantage for a
+Construct."
+
+**A Plant fails Blight's without a roll** (pick 916). The whole of
+the damage, and "Blight: a Plant fails without a roll." beside it. A
+Plant that a Sorcerer's Careful Spell chose still succeeds: what the
+caster chose for that one casting goes before what the spell says of
+every Plant.
+
+**The narrator** is taught nothing new in its rules. Divine Sense's
+line names a kind of creature, as Turn Undead's always has.
+
+**Not done.** Divine Smite's extra die against a Fiend or an Undead:
+the app does not roll Divine Smite's damage at all yet (pick 88), and
+that is the next piece. Protection from Evil and Good, Magic Circle,
+Hallow, Dispel Evil and Good and Antilife Shell keep nobody out by
+their kind. Banishment does not ask whether its target is of another
+plane. Holy Nimbus's Advantage against a Fiend or an Undead is still
+a tick. Detect Evil and Good is the narrator's to tell.
+
+Tests: `tests/unit/rulebook-kinds-asked.test.ts` (22),
+`tests/e2e/13-rulebook-kinds-asked.spec.ts`.
+
 ## R128. What kind of creature somebody is, and the spells for one kind only
 
 The app kept no kind of creature at all. Hold Person and Charm Person
@@ -9806,10 +9895,10 @@ would go on with something else, as with any other.
 
 **The narrator** is told nothing new, and no kind by name.
 
-**Not done.** Turn Undead still asks which of them are Undead, and
-Divine Smite's extra die against a Fiend or an Undead, Shatter's
-Disadvantage for a Construct and Protection from Evil and Good are
-still the player's to say: each can now ask the sheet. A sheet taken
+**Not done.** Turn Undead still asked which of them are Undead, and
+Shatter gave a Construct no Disadvantage, until R129. Divine Smite's
+extra die against a Fiend or an Undead and Protection from Evil and
+Good are still the player's to say. A sheet taken
 from a stat block before this says no kind until it is taken again or
 its page says one. A world's own species is taken as Humanoid like the
 book's. Calm Emotions is held to the kind of whoever is chosen, not

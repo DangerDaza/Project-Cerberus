@@ -1951,7 +1951,11 @@ Humanoid, a Beast, an Undead and so on: a stat block brings its own,
 anyone else is taken as a Humanoid, and "Kind of creature" on the
 sheet's page says otherwise. A spell the book has for one kind only is
 not cast at another, so Hold Person and Charm Person are refused at a
-Skeleton and Animal Friendship at a person, with nothing spent.
+Skeleton and Animal Friendship at a person, with nothing spent. The
+rules that turn on a kind go by the sheet as well: Turn Undead offers
+and turns only who is an Undead, Divine Sense says who in the scene is
+a Celestial, a Fiend or an Undead, a Construct makes Shatter's saving
+throw with Disadvantage, and a Plant fails Blight's without a roll.
 Sleet Storm is such an area too, and Difficult Terrain: a
 Dexterity saving throw as each turn begins in it, and for whoever goes
 in after somebody, or they fall Prone and the spell they are

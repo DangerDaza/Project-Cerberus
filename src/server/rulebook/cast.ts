@@ -73,7 +73,7 @@ import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { heldOff } from "./proof.ts";
 import { cannotSee, unseenNow } from "./sight.ts";
 import { hiddenWords, hidesWords, isObscured, needsSight, unseenAttackerWhy, unseenSpell, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
-import { kindOf, kindRule, kindSaid, wrongKind } from "../../shared/rulebook-kind.ts";
+import { kindOf, kindRule, kindSaid, kindSave, wrongKind } from "../../shared/rulebook-kind.ts";
 import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
@@ -462,6 +462,8 @@ const harderFor = <T extends { worse: string[] }>(lean: T, spell: string): T => 
 const foughtFor = <T extends { better: string[] }>(lean: T, why: string): T => (why ? { ...lean, better: [...lean.better, why] } : lean);
 /** What that Advantage says beside the roll. */
 export const foughtWhy = (spell: string, caster: string): string => `${spell}: Advantage, since ${caster}'s side is fighting them.`;
+/** Shatter: "A Construct has Disadvantage on the save." What the spell's own words make worse for one kind of creature. */
+const worseFor = <T extends { worse: string[] }>(lean: T, why: string): T => (why ? { ...lean, worse: [...lean.worse, why] } : lean);
 /** Ensnaring Strike: "A Large or larger creature has Advantage on this save." */
 export const LARGE_WHY = "Ensnaring Strike: Advantage for a Large or larger creature.";
 
@@ -1293,6 +1295,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       if (!shield) result.damage = empowerNow(Array.from({ length: count }, () => feebleNow(rollDamage(damageNow(), false, damageDie))).flat());
     } else if (effect?.save) {
       const theirs = conditionsFor(names(target.id), before);
+      // What the spell's own words make of this saving throw for a creature of their kind, by their sheet (docs/rulebook.md R129).
+      const ofTheirKind = kindSave(entry.name, kindOf(sheetIn(world, storyId, target.id)));
       const plan = planCheck(targetSheet, theirs, {
         kind: "save",
         againstSpell: true,
@@ -1301,13 +1305,16 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         raging: isOn(world, storyId, target.id, "rage"),
         ability: effect.save,
         skill: "",
-        lean: foughtFor(
+        lean: worseFor(
           foughtFor(
-            harderFor(rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true, by: caster.id, kinds: dice.damage.map((p) => p.kind) }), harder === target.id ? entry.name : ""),
-            kept?.fought && foes.has(target.id) ? foughtWhy(entry.name, caster.name) : "",
+            foughtFor(
+              harderFor(rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true, by: caster.id, kinds: dice.damage.map((p) => p.kind) }), harder === target.id ? entry.name : ""),
+              kept?.fought && foes.has(target.id) ? foughtWhy(entry.name, caster.name) : "",
+            ),
+            // spells/spell-descriptions/ensnaring-strike: "A Large or larger creature has Advantage on this save."
+            entry.name === "Ensnaring Strike" && sizesOver(sizedSheet(world, storyId, target.id), { size: "large" }) >= 0 ? LARGE_WHY : "",
           ),
-          // spells/spell-descriptions/ensnaring-strike: "A Large or larger creature has Advantage on this save."
-          entry.name === "Ensnaring Strike" && sizesOver(sizedSheet(world, storyId, target.id), { size: "large" }) >= 0 ? LARGE_WHY : "",
+          ofTheirKind?.how === "worse" ? ofTheirKind.why : "",
         ),
         advantage: r.advantage === true,
         disadvantage: r.disadvantage === true,
@@ -1322,6 +1329,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       // no damage if it would normally take half damage on a successful save."
       const spared = safe.has(target.id);
       if (spared) plan.because.push(`Careful Spell: they succeed without a roll${rolled.length > 0 ? ", and take no damage" : ""}.`);
+      // spells/spell-descriptions/blight: "A Plant creature automatically fails the save."
+      if (ofTheirKind?.how === "fails" && !spared && !plan.fails) {
+        plan.fails = ofTheirKind.why;
+        plan.because.push(ofTheirKind.why);
+      }
       // playing-the-game/combat/cover: "+2 bonus to AC and Dexterity saving throws", or +5. On a map, for what goes
       // out from its caster, and for an area from the point it goes out from.
       const fromCaster = areaFeet(spellText(entry)) === 0 || /^self/i.test(entry.range);
