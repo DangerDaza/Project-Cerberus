@@ -9696,12 +9696,14 @@ Piercing damage 4 times on the way."; the card of whoever stands in it;
 and the button, "Dash out of the spikes (4 × 2d4)".
 
 **For other threads.** `walks` on a spell's `Leaves` and on the `within`
-it leaves: `{ count, sides, kind, per }`. On a map Spike Growth needs
-its line in `SPELL_AREAS`, a Sphere with a radius of 20 feet, and its
-damage belongs to the feet walked there. Nothing of `gives` or `lifts`
-changed shape.
+it leaves: `{ count, sides, kind, per }`. On a map (R132) the spikes lie
+on their squares, a Sphere with a radius of 20 feet in `SPELL_AREAS`, and
+whoever stands in them has the same `within` on them. Nothing of `gives`
+or `lifts` changed shape.
 
-**Not done.** "The transformation of the ground is camouflaged to look
+**Not done.** On a map the spikes are Difficult Terrain and no more yet:
+the damage for the feet somebody walks in them there is not dealt, and
+is the next piece. "The transformation of the ground is camouflaged to look
 natural.": everybody is taken to know the spikes for what they are, and
 nobody takes a Search action for them. Travel that is not somebody's
 own way out or way in: a push, a shove (a commanded flight is R123). A move told
