@@ -744,6 +744,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
           existing={played.sheets[sheetOf.id]}
           own={played.species}
           subclasses={played.subclasses}
+          backgrounds={played.backgrounds}
           full={played.setting.mode === "full"}
           rested={played.rested?.[sheetOf.id]}
           hold={played.holds?.[sheetOf.id]}

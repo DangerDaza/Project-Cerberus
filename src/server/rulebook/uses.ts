@@ -51,8 +51,9 @@ import type { Apart } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { bookEvents, endureOf, fateOf, pagesNow, requireFull, sceneIds } from "./full.ts";
-import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownStates, ownSteady } from "../../shared/rulebook-subplay.ts";
+import { kitsUsed, packFor } from "./goods.ts";
+import { bookEvents, hitDiceSpentIn, endureOf, fateOf, pagesNow, requireFull, sceneIds } from "./full.ts";
+import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownWants, ownStates, ownSteady } from "../../shared/rulebook-subplay.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { attackWith, strongestAttack } from "./attack.ts";
 import { hitsOf } from "./hits.ts";
@@ -85,19 +86,19 @@ import { formOf, sheetIn, shapeNow } from "./shape.ts";
 
 // ---- what the play screen is told ----------------------------------------------------
 
-function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[], lines: readonly DiceRoll[]): UsePerson[] {
+function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[], lines: readonly DiceRoll[], hitDice: boolean): UsePerson[] {
   const out: UsePerson[] = [];
   const dice = heldNow(world, storyId);
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
     if (!person) continue;
-    const { hpMax: max } = vitalsOf(sheetOf(world, personId));
+    const { hpMax: max, hitDice: hd } = vitalsOf(sheetOf(world, personId));
     const { resist, immune, vulnerable } = vitalsNow(world, storyId, personId);
     const standing = standingOf(events, personId, max);
     const blow = blowOn(world, storyId, personId);
     const die = dice.find((d) => d.personId === personId);
     const conditions = [...new Set(countedConditions(world, storyId, personId).flatMap((c) => bookCondition(c.name)?.key ?? []))];
-    out.push({ personId, name: person.name, ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(die ? { die: die.sides, dieBy: die.by } : {}) });
+    out.push({ personId, name: person.name, ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(die ? { die: die.sides, dieBy: die.by } : {}), ...(hitDice && hd ? { hitDice: { die: hd.die, left: Math.max(0, hd.count - hitDiceSpentIn(world, storyId, personId)) } } : {}) });
   }
   return out;
 }
@@ -127,13 +128,15 @@ function studyOf(casting: Sheet["casting"]): UseNow["study"] {
   };
 }
 
-function nowOf(world: WorldDb, storyId: number, person: { id: number; name: string }, sheet: Sheet, uses: { state: UseState; resources: Resource[] }, events: readonly BookEvent[], lines: readonly DiceRoll[]): UseNow {
+function nowOf(world: WorldDb, storyId: number, person: { id: number; name: string }, sheet: Sheet, uses: { state: UseState; resources: Resource[]; cls: ClassState }, events: readonly BookEvent[], lines: readonly DiceRoll[]): UseNow {
   const casting = sheet.casting;
   const study = uses.resources.some((r) => r.id === "memorize-spell") ? studyOf(keptSheet(world, person.id).casting) : undefined;
   const turn = turnLeftNow(world, storyId, person.id);
   const blow = blowOn(world, storyId, person.id);
   const newest = parseJson<DiceRoll>(world.pendingEvents(storyId).findLast((e) => e.kind === "dice")?.data ?? "");
   const hit = world.pendingEvents(storyId).at(-1)?.kind === "dice" && newest?.attack?.hit && newest.book?.type === "damage" ? newest : null;
+  const wants = ownWants(uses.cls);
+  const pack = wants.pack ? packFor(world, person.id) : null;
   const holds = spellsHeld(world, storyId).find((h) => h.by === person.id);
   return {
     ...(hit ? { struck: { by: hit.attack!.personId, at: hit.attack!.targetId, kind: hit.attack!.damage[0]?.kind ?? "" } } : {}),
@@ -144,7 +147,8 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     left: leftOf(uses.resources, uses.state),
     on: uses.state.on,
     slots: casting ? slotsLeft(casting, castingOf(spellEvents(world, storyId), person.id)) : [],
-    people: peopleOf(world, storyId, events, lines),
+    people: peopleOf(world, storyId, events, lines, wants.hitDice),
+    ...(pack ? { ...(pack.kept ? { pack: pack.things } : {}), kits: kitsUsed(world, person.id) } : {}),
     did: lastingNow(world, storyId).flatMap((g) => (g.by === person.id ? [{ personId: g.personId, what: g.what }] : [])),
     lastHit: blow?.event.taken ?? lastHitOf(events, person.id),
     ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), taken: blow.event.taken, kind: blow.event.kind, ...(blow.how ? { how: blow.how } : {}), ...(blow.past ? { past: true as const } : {}) } } : {}),
@@ -652,6 +656,9 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     ...(out.spared ? { spared: out.spared } : {}),
     ...(out.drew ? { drew: out.drew } : {}),
     ...(out.dieOf === undefined ? {} : { dieOf: out.dieOf }),
+    ...(out.hitDieOf === undefined ? {} : { hitDieOf: out.hitDieOf }),
+    ...(out.kit ? { kit: out.kit } : {}),
+    ...(out.made ? { made: out.made } : {}),
     ...(out.order ? { order: { personId: out.order.personId, who: out.order.who, act: out.order.act, ...(out.order.helps === undefined ? {} : { helps: out.order.helps }), ...(out.order.own ? { own: true as const } : {}) } } : {}),
     // Who holds the Bardic Inspiration die now, and what the story's clock read: the hour it lasts is counted from there.
     ...(out.inspires ? { inspires: { ...out.inspires, since: scene.storyTime ?? "" } } : {}),
@@ -662,7 +669,10 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     ...(out.answeredFor ? { answeredFor: out.answeredFor } : {}),
     notes,
   };
-  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(lifts.length > 0 ? { lifts } : {}) };
+  // What it does to what they carry: a kit used up, a thing made.
+  const things = [...(out.emptied ? [{ name: out.kit!, count: -1 }] : []), ...(out.made ? [{ name: out.made, count: 1 }] : [])];
+  if (out.emptied) said.push(`That was the last of the ${out.kit}.`);
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...(things.length > 0 ? { goods: { personId: person.id, who: person.name, things, copper: 0 } } : {}), ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(lifts.length > 0 ? { lifts } : {}) };
   // What the line keeps, in words, for the player's screen.
   for (const g of gives) notes.push(givenWords(g));
   // What its damage ended, told with it (docs/rulebook.md R101): the user's own hiding, and a charm on whoever it reached.

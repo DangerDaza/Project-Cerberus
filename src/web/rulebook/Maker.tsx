@@ -8,7 +8,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { attackWords } from "../../shared/rulebook-attack.ts";
 import { BORN_KIN, bornOpen, type Born } from "../../shared/rulebook-born.ts";
-import { FEATS_FROM, featFrom, featsWith, takenBeside, type Feats } from "../../shared/rulebook-feats.ts";
+import { featFrom, featTitle, featsAsking, featsWith, takenBeside, type Feats } from "../../shared/rulebook-feats.ts";
 import { STANDARD_ARRAY, speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
 import {
   OWN_HIGH,
@@ -139,13 +139,11 @@ function Steps({ cls, level, background, species, full, subclasses, book, onTake
   const [feats, setFeats] = useState<Feats | undefined>(undefined);
   const plainCharacter = { ...characterOf(cls, level, background, species, choices), ...(born ? { born } : {}), ...(feats ? { feats } : {}) };
   const bornProps = { kin, background: background?.id ?? null, has: [...made.sheet.skills, ...made.sheet.tools], born, taken: takenBeside(plainCharacter, kin, "species") };
-  const featAsked = (full ? FEATS_FROM : [])
-    .filter((from) => featFrom(plainCharacter, from))
-    .map((from) => {
-      const props = { kin, background: background?.id ?? null, has: bornProps.has, born: featFrom(plainCharacter, from), feat: { from, character: plainCharacter } };
-      const title = from === "lessons" ? "Lessons of the First Ones" : `Magic Initiate, from being ${aOr(background?.name ?? "initiate")}`;
-      return { from, props, title, left: bornOpen(bornQuestions(props, book.spells), props.born) };
-    });
+  const featAsked = featsAsking(plainCharacter, full).map((from) => {
+    const props = { kin, background: background?.id ?? null, has: bornProps.has, born: featFrom(plainCharacter, from), feat: { from, character: plainCharacter } };
+    const title = featTitle(plainCharacter, from, background?.name);
+    return { from, props, title, left: bornOpen(bornQuestions(props, book.spells), props.born) };
+  });
   const bornLeft = bornOpen(bornQuestions(bornProps, book.spells), born);
   const taken: Taken = path ? { printed: false, ...path } : { printed: choices.subclass };
   const character = { ...plainCharacter, ...path };

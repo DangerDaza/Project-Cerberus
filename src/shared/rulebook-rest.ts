@@ -50,6 +50,10 @@ export interface RestResult {
   slots?: boolean;
   /** A Long Rest: the level of Exhaustion a card of theirs carries. The rest takes one off, and the card is changed by hand. */
   exhaustion?: number;
+  /** Heroic Inspiration somebody who rested with them gave them as it ended: who, and by which feature. */
+  heart?: { by: number; who: string; feature: string };
+  /** A Long Rest: what a feature of theirs had made, which falls apart as it ends. */
+  gone?: string[];
   /** What came back of their class's features, each in a few words: "Second Wind: 1 use back". Left out when nothing was spent. */
   back?: string[];
 }
@@ -100,7 +104,8 @@ export function hitDiceSpent(rests: readonly RestRoll[], personId: number): numb
 /** A line of the story, as far as Hit Point Dice go: a rest, or something used that spent some outside one. */
 export interface HitDiceLine {
   rest?: RestRoll;
-  use?: { personId: number; hitDice?: number };
+  /** `hitDieOf`: it spent one of this person's, whoever used it. */
+  use?: { personId: number; hitDice?: number; hitDieOf?: number };
 }
 
 /**
@@ -112,6 +117,7 @@ export function hitDiceGone(lines: readonly HitDiceLine[], personId: number): nu
   let spent = 0;
   for (const l of lines) {
     if (l.use?.personId === personId) spent += Math.max(0, l.use.hitDice ?? 0);
+    if (l.use?.hitDieOf === personId) spent += 1;
     const mine = l.rest?.results.find((r) => r.personId === personId);
     if (l.rest && mine) spent = l.rest.kind === "long" ? 0 : spent + mine.dice.length;
   }
@@ -171,6 +177,8 @@ export function restNumbers(kind: RestKind, r: RestResult): string {
   if (r.diceOf > 0) parts.push(kind === "long" ? `all ${r.diceOf} Hit Point Dice are back` : `${r.diceLeft} of ${r.diceOf} Hit Point Dice left`);
   if (r.slots) parts.push(kind === "long" ? "spell slots and the day's spells are back" : "Pact Magic slots are back");
   for (const line of r.back ?? []) parts.push(line);
+  if (r.heart) parts.push(`Heroic Inspiration from ${r.heart.who} (${r.heart.feature})`);
+  if (r.gone && r.gone.length > 0) parts.push(`what they had made falls apart: ${listed(r.gone)}`);
   if (r.exhaustion) parts.push(`Exhaustion ${r.exhaustion} is on their card, and a Long Rest takes one level off: change the card`);
   const text = parts
     .filter(Boolean)

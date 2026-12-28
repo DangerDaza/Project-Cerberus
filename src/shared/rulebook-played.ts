@@ -9,8 +9,8 @@
 // trace of the old one.
 
 import { bornResists, bornSpells, featSpells, lineageOf, MIND, type Born } from "./rulebook-born.ts";
-import { featsPlayed } from "./rulebook-feats.ts";
-import { withPath } from "./rulebook-subpath.ts";
+import { FEATS_FROM, featsPlayed, trainedBy } from "./rulebook-feats.ts";
+import { withGround, withPath } from "./rulebook-subpath.ts";
 import { classKeyOf, kinOf, speedBonus } from "./rulebook-classes.ts";
 import { INITIATIVE_HIGH, vitalsOf } from "./rulebook-full.ts";
 import { SKILLS, TOOLS, abilityModifier, type Sheet } from "./rulebook-play.ts";
@@ -36,7 +36,7 @@ const PLAIN_SPEED = 30;
 
 /** The sheet as it is played. `full`: the world keeps Hit Points, attacks and spells. */
 export function playedSheet(kept: Sheet, full: boolean): Sheet {
-  const sheet = withPath(kept, full);
+  const sheet = withGround(withPath(kept, full), full);
   const c = sheet.character;
   const { kin, born } = bornOf(sheet);
   // A Human's own feat and those of a background and an invocation are played alike.
@@ -45,7 +45,8 @@ export function playedSheet(kept: Sheet, full: boolean): Sheet {
   const out: Sheet = { ...sheet };
 
   // feats/feat-descriptions/origin-feats/skilled: "proficiency in any combination of three skills or tools of your choice".
-  const more = feats.flatMap((f) => (f.feat === "skilled" ? (f.trained ?? []) : []));
+  // What a feat of the world's own has them choose is theirs the same way.
+  const more = [...feats.flatMap((f) => (f.feat === "skilled" ? (f.trained ?? []) : [])), ...FEATS_FROM.flatMap((from) => trainedBy(c, from))];
   if (more.length > 0) {
     out.skills = SKILLS.map((s) => s.id).filter((id) => sheet.skills.includes(id) || more.includes(id));
     out.tools = TOOLS.map((t) => t.id).filter((id) => sheet.tools.includes(id) || more.includes(id));

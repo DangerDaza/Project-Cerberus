@@ -110,7 +110,7 @@ import { isOn, purseNow, useEvents, usesNow, vitalsNow } from "./used.ts";
 import { blowOn } from "./blow.ts";
 import { castsNow } from "./casts.ts";
 import { ownFormSpells } from "../../shared/rulebook-subclass.ts";
-import { SPELL_ANSWER, SPELL_PLUS, ownPoints, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, type OwnDone } from "../../shared/rulebook-subplay.ts";
+import { SPELL_ANSWER, SPELL_PLUS, ownPoints, ownRethrows, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, rethrown, rethrownWhy, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
 
 /** Whether someone may Overchannel: an Evoker of level 14 (classes/wizard/wizard-subclass-evoker/level-14-overchannel). */
@@ -1000,7 +1000,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   // classes/cleric/cleric-subclass-life-domain/level-17-supreme-healing: "don't roll those dice for the healing;
   // instead use the highest number possible for each die."
   const supreme = classKey === "cleric" && hasSub && level >= 17;
-  const healDie = supreme ? (sides: number): number => sides : die;
+  // A feat of the world's own can have a healing die that shows a 1 thrown again.
+  const mends = ownRethrows(classStateOf(sheet), "healing");
+  let mended = 0;
+  const healDie = supreme ? (sides: number): number => sides : mends ? rethrown(die, () => (mended += 1)) : die;
 
   // What a class adds to a spell's damage. On every damage roll of a cantrip: Potent Spellcasting
   // (classes/cleric/cleric-class-features/level-7-blessed-strikes and classes/druid/druid-class-features/level-7-elemental-fury,
@@ -1046,6 +1049,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   if (effect?.heal && dice.heal) {
     rolled = rollDamage([dice.heal], false, healDie);
     if (supreme && dice.heal.count > 0) ownWhy.push("Supreme Healing: every healing die counts as its highest number.");
+    if (mended > 0) ownWhy.push(rethrownWhy(mends, mended));
   }
   const halved = rolled.map((d) => ({ ...d, total: Math.floor(d.total / 2) }));
 

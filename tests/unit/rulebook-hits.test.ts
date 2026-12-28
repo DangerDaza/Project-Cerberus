@@ -3,12 +3,12 @@
 // Savage Attacker, what the book gives once a turn, a Barbarian's Reckless
 // Attack and Rage Damage. Each rule is held against the book's own sentence.
 
+import { bookFeat } from "../../src/shared/rulebook-background.ts";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Hono } from "hono";
 import type { AttackRoll, DamageRolled } from "../../src/shared/rulebook-attack.ts";
 import {
-  BACKGROUND_FEATS,
   GRIPS,
   ONCE_A_TURN,
   featsOf,
@@ -76,7 +76,7 @@ describe("what the app keeps of the book's tables", () => {
         .trim()
         .toLowerCase()
         .replace(/\s+/g, "-");
-    expect(BACKGROUND_FEATS).toEqual(Object.fromEntries(backgrounds.map((b) => [b.id.replace(/^background:/, ""), slug(b.feat)])));
+    for (const b of backgrounds) expect(bookFeat({ background: b.id })?.book, b.id).toBe(slug(b.feat));
   });
 
   it("goes by the book's own sentences", () => {

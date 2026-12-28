@@ -24,6 +24,7 @@ import type { Ability } from "./rulebook.ts";
 import { ABILITIES, ABILITY_NAME, SKILLS, abilityModifier } from "./rulebook-play.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import type { Sheet, SkillId } from "./rulebook-play.ts";
+import type { Thing } from "./rulebook-goods.ts";
 import type { Held } from "./rulebook-spells.ts";
 import type { HitAnswer } from "./rulebook-answers.ts";
 import type { Inspires } from "./rulebook-mend.ts";
@@ -560,13 +561,13 @@ export const CLASS_NOTES: Readonly<Record<ClassKey, ClassNotes>> = Object.fromEn
 ) as Record<ClassKey, ClassNotes>;
 
 /** What a class gives up to a level, in the order the levels bring it. With `sub`, the features of the book's subclass too. */
-export function featuresAt(cls: string, level: number, sub: boolean, mine?: OwnSubclass): FeatureNote[] {
+export function featuresAt(cls: string, level: number, sub: boolean, mine?: OwnSubclass, feat: readonly OwnSubclass["features"][number][] = []): FeatureNote[] {
   const key = classKeyOf(cls);
   if (!key) return [];
   const notes = CLASS_NOTES[key];
   const own = notes.own.filter((f) => f.level <= level);
   const more = mine?.cls === key ? mine.features.filter((f) => f.level <= level).map(ownNote) : sub ? notes.sub.features.filter((f) => f.level <= level) : [];
-  return [...own, ...more].sort((a, b) => a.level - b.level);
+  return [...own, ...more, ...feat.filter((f) => f.level <= level).map(ownNote)].sort((a, b) => a.level - b.level);
 }
 
 /** A feature of a subclass a world made for itself, as a note beside the book's. */
@@ -684,6 +685,10 @@ export interface ClassState {
   born?: Born;
   /** The subclass their world made for itself, when they took one in place of the book's. */
   own?: OwnSubclass;
+  /** The features of a feat the rule book does not print, which a background of their world gave them (rulebook-background.ts). */
+  feat?: readonly OwnSubclass["features"][number][];
+  /** The tools they are proficient with, for what is made with one. */
+  tools?: readonly string[];
   /** The Heavy armor they wear, by its name (src/shared/rulebook-armor.ts). Left out for none, or for a sheet that does not say what is worn. */
   heavy?: string;
   /** Their sheet says they wear armour or carry a Shield. */
@@ -701,7 +706,7 @@ export function kinOf(c: { species: string | null; kin?: string }): string | und
 }
 
 /** What a sheet says its character is, or nothing for a sheet that names no class of the book. */
-export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "proficiency" | "worn">): ClassState | null {
+export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "proficiency" | "worn"> & Partial<Pick<Sheet, "tools">>): ClassState | null {
   const c = sheet.character;
   if (!c || !classKeyOf(c.cls)) return null;
   const picks: Record<string, readonly string[] | undefined> = { ...(c.choices?.picks ?? (c.masteries ? { masteries: c.masteries } : {})) };
@@ -720,6 +725,8 @@ export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "profic
     ...(species ? { species } : {}),
     ...(c.born ? { born: c.born } : {}),
     ...(c.own ? { own: c.own } : {}),
+    ...(c.ground && "features" in c.ground.feat ? { feat: c.ground.feat.features } : {}),
+    ...(sheet.tools ? { tools: sheet.tools } : {}),
     ...(heavy ? { heavy } : {}),
     ...(clad(sheet) ? { clad: true as const } : {}),
   };
@@ -752,8 +759,10 @@ const hasSub = (s: ClassState): boolean => s.sub && s.level >= SUBCLASS_LEVEL;
  * "after-short" is for what is done as a Short Rest ends ("Whenever you finish
  * a Short Rest, you can study your spellbook"): there is none of it until a
  * Short Rest fills it, and a Long Rest empties it again.
+ * "given" is for what somebody else gives them: there is none of it until then,
+ * and no rest does anything to it.
  */
-export type Back = "short" | "long" | "one-short" | "state" | "after-short";
+export type Back = "short" | "long" | "one-short" | "state" | "after-short" | "given";
 
 export interface Resource {
   id: string;
@@ -780,6 +789,7 @@ export const BACK_WORDS: Readonly<Record<Back, string>> = {
   long: "All back with a Long Rest.",
   "one-short": "One back with a Short Rest, all with a Long Rest.",
   state: "All back the next time that begins, and with a Long Rest.",
+  given: "Somebody gives it to them.",
   "after-short": "It is there again when a Short Rest ends, until it is used or a Long Rest ends.",
 };
 
@@ -825,6 +835,9 @@ function speciesResources(s: ClassState, L: number): Resource[] {
       return [];
   }
 }
+
+/** Heroic Inspiration for somebody whose species does not bring it: there once somebody has given it to them. */
+export const GIVEN_INSPIRATION: Resource = { id: INSPIRATION, name: "Heroic Inspiration", feature: "Heroic Inspiration", max: 1, unit: "use", back: "given" };
 
 /** Everything a character of this class, level and species counts. */
 export function resourcesOf(s: ClassState): Resource[] {
@@ -1011,6 +1024,12 @@ export interface UseRoll {
   drew?: { from: string; n: number; all?: true };
   /** It threw the Bardic Inspiration die this person held, which is gone (rulebook-mend.ts). */
   dieOf?: number;
+  /** It threw and spent one Hit Point Die of this person. */
+  hitDieOf?: number;
+  /** The thing it took a use of. */
+  kit?: string;
+  /** The thing it made, theirs until their next Long Rest ends. */
+  made?: string;
   /** What their companion was told to do with it. */
   order?: CompanionOrder;
   /** A Bard's inspiring: who holds the Bardic Inspiration die now, and what the story's clock read (rulebook-mend.ts). */
@@ -1041,7 +1060,7 @@ export interface UseState {
 
 /** Reads what one person has spent and switched on back from everything that happened in the story. */
 export function usesOf(events: readonly UseEvent[], personId: number, resources: readonly Resource[], own: ReturnType<typeof ownStates> = {}): UseState {
-  const spent: Record<string, number> = Object.fromEntries(resources.filter((r) => r.empty || r.back === "after-short").map((r) => [r.id, r.max]));
+  const spent: Record<string, number> = Object.fromEntries(resources.filter((r) => r.empty || r.back === "after-short" || r.back === "given").map((r) => [r.id, r.max]));
   let on: string[] = [];
   let fell = false;
   const ending = (what: "fight" | "scene" | "short" | "long" | "roll"): void => {
@@ -1070,7 +1089,8 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
       ending(e.kind);
       for (const r of resources) {
         const now = spent[r.id] ?? 0;
-        if (r.back === "after-short") spent[r.id] = e.kind === "short" ? 0 : r.max;
+        if (r.back === "given") continue;
+        else if (r.back === "after-short") spent[r.id] = e.kind === "short" ? 0 : r.max;
         else if (r.empty) spent[r.id] = e.kind === "long" ? r.max : now;
         else if (e.kind === "long" || r.back === "short") spent[r.id] = 0;
         else if (r.back === "one-short") spent[r.id] = Math.max(0, now - 1);
@@ -1105,7 +1125,7 @@ export function backWords(resources: readonly Resource[], state: UseState, kind:
       if (kind === "short" && !r.tally) out.push(`${r.name}: ready, once`);
       continue;
     }
-    if (spent <= 0 || r.tally || r.empty) continue;
+    if (spent <= 0 || r.tally || r.empty || r.back === "given") continue;
     const back = kind === "long" || r.back === "short" ? spent : r.back === "one-short" ? 1 : 0;
     if (back > 0) out.push(`${r.name}: ${back >= spent ? "all" : countWords(r, back)} back`);
   }
@@ -1132,6 +1152,8 @@ export interface UsePerson {
   /** They hold a Bardic Inspiration die of this many sides (rulebook-mend.ts), and who gave it. */
   die?: number;
   dieBy?: number;
+  /** Their Hit Point Dice: the size of one, and how many are left. Left out with none on the sheet. */
+  hitDice?: { die: number; left: number };
 }
 
 /** How things stand when a feature is about to be used. */
@@ -1157,6 +1179,10 @@ export interface UseNow {
   did?: readonly { personId: number; what: string }[];
   /** The spells they have cast since this turn began. */
   casts?: readonly { spell: string; school: string; slot: boolean; level?: number; action?: boolean }[];
+  /** What they carry, where that was ever written down. */
+  pack?: readonly Thing[];
+  /** How often each thing that wears out has been used in this world: a Healer's Kit has ten uses. */
+  kits?: Readonly<Record<string, number>>;
   /** The dice a use of the subclass kept since a Long Rest that nothing has drawn yet, by its id. */
   kept?: Readonly<Record<string, readonly number[]>>;
   /** The newest line is an attack that hit and did damage: whose, at whom, and of what type. */
@@ -1303,6 +1329,13 @@ export interface UseOutcome {
   order?: CompanionOrder & { strikes?: number };
   /** Whose Bardic Inspiration die it threw, which is gone. */
   dieOf?: number;
+  /** Whose Hit Point Die it threw, which is spent. */
+  hitDieOf?: number;
+  /** The thing it took a use of. `emptied`: that was its last. */
+  kit?: string;
+  emptied?: true;
+  /** The thing it made, which they carry now. */
+  made?: string;
   /** Whose Reaction it takes, when that is not the one who uses it. */
   reacts?: number;
   /** Whose action it takes, in their own turn: whoever writes their name on a Warlock's page. */

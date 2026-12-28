@@ -164,6 +164,9 @@ export const listed = (items: readonly string[]): string => (items.length <= 1 ?
 /** "Silver Key", "3 torches". */
 export const thingWords = (t: Thing): string => (Math.abs(t.count) === 1 ? t.name : `${Math.abs(t.count)} ${t.name}`);
 
+/** Whether there is any of this thing among them. */
+export const packHas = (things: readonly Thing[], name: string): boolean => things.some((t) => t.count > 0 && thingKey(t.name) === thingKey(name));
+
 /** Everything in a list, in words, coins last. `told` is for the narrator. */
 export function goodsWords(g: Goods, told = false): string {
   const parts = g.things.map(thingWords);

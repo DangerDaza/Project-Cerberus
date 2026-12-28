@@ -13,6 +13,7 @@
 //    Large or smaller creature, it has the Prone condition"). The app shows
 //    that to the player and does not play it.
 
+import { groundStrikes } from "./rulebook-subpath.ts";
 import { readMultiattack } from "./rulebook-multiattack.ts";
 import { martialArtsEnded } from "./rulebook-armor.ts";
 import type { MasteryDone } from "./rulebook-mastery.ts";
@@ -355,8 +356,11 @@ const HEAVY_BY_APP = ": every attack with it is rolled with Disadvantage.";
  * target takes Bludgeoning damage equal to 1 plus your Strength modifier."
  * It is never kept on a sheet: everyone always has it.
  */
-export function unarmedStrike(sheet: Pick<Sheet, "scores" | "proficiency">): Attack {
+export function unarmedStrike(sheet: Pick<Sheet, "scores" | "proficiency"> & Partial<Pick<Sheet, "character">>): Attack {
   const modifier = abilityModifier(sheet.scores.str);
+  // A feat a background gave them can make it better, whatever they wear (rulebook-background.ts).
+  const taught = groundStrikes(sheet).find((a) => a.name.toLowerCase() === UNARMED.toLowerCase());
+  if (taught) return taught;
   return {
     name: UNARMED,
     reach: "melee",
@@ -380,8 +384,13 @@ export function attacksOf(sheet: Sheet): Attack[] {
   const bare = (a: Attack): boolean => a.name.toLowerCase() === UNARMED.toLowerCase();
   const ended = martialArtsEnded(sheet);
   if (ended) return [...own.filter((a) => !bare(a)), { ...unarmedStrike(sheet), rider: `They wear ${ended}: no Martial Arts, so this is the Unarmed Strike everyone has.` }];
-  return own.some(bare) ? [...own] : [...own, unarmedStrike(sheet)];
+  const mine = own.find(bare);
+  if (!mine) return [...own, unarmedStrike(sheet)];
+  // Of two ways to make it they have the one that hurts more: a Monk's Martial Arts, or what a feat taught them.
+  const taught = groundStrikes(sheet).find(bare);
+  return taught && meanOf(taught) > meanOf(mine) ? own.map((a) => (a === mine ? taught : a)) : [...own];
 }
+const meanOf = (a: Attack): number => a.damage.reduce((t, d) => t + (d.count * (d.sides + 1)) / 2 + d.plus, 0);
 
 // ---- what the book's conditions do to an attack -------------------------------------
 
