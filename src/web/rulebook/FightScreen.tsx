@@ -20,7 +20,7 @@ import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, squares
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { breakable, freeable } from "../../shared/rulebook-breakfree.ts";
 import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
-import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
+import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, noneWords, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
 import { commandHint } from "../../shared/rulebook-command.ts";
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
 import { bookCondition, plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
@@ -861,6 +861,8 @@ export function FightScreen({
     if (!canMove) return now?.own ? "You are down. End your turn." : "They are down.";
     // spells/spell-descriptions/command: they "follow the command on its next turn", and the turn holds nothing else.
     if (left.told) return commandHint(left.told.word, now?.name ?? "", now?.own === true, obeyed);
+    // spells/spell-descriptions/stinking-cloud: "the creature can't take an action or a Bonus Action."
+    if (left.none) return `No action this turn. ${now?.own ? "You" : "They"} can still move.`;
     if (move === "attack" && grabbing) return mark ? "" : grabbing === "grapple" ? "Press whom to grab." : "Press whom to shove.";
     if (move === "attack") return mark ? "" : "Press whom to attack.";
     if (area) return "";
@@ -1540,12 +1542,14 @@ export function FightScreen({
             ).map(([name, more, used]) => (
               <li key={name} data-used={used ? "true" : undefined} data-left={name}>
                 <span>{name}</span>
-                {used ? " used" : more && ` ${more}`}
+                {/* Taken from the turn (Stinking Cloud), not spent in it. */}
+                {used ? (left.none && (name === "Action" || name === "Bonus Action") ? " none" : " used") : more && ` ${more}`}
               </li>
             ))}
             {left.one && <li data-left="one">{oneWords(left.one)}</li>}
             {left.slow && <li data-left="slow">{slowWords(left.slow)}</li>}
             {left.told && <li data-left="told">{toldWords(left.told)}</li>}
+            {left.none && <li data-left="none">{noneWords(left.none)}</li>}
           </ul>
         )}
         {offered && !striking && !casting && !area ? null : choices}

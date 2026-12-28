@@ -46,6 +46,7 @@ export function givenShort(g: Given): string {
     hindered: "next attack worse",
     helped: "next attack better",
     "no-reaction": "no Reaction",
+    "no-action": "no action, no Bonus Action",
     marked: "open to the next attack",
     addled: "no Opportunity Attack",
     staggered: "next saving throw worse",

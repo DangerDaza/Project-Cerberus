@@ -7,7 +7,7 @@
 // on.
 
 import { rollLean } from "./lean.ts";
-import { attackCost, attacksWith, oneWhy } from "../../shared/rulebook-turn.ts";
+import { attackCost, attacksWith, noneWhy, oneWhy } from "../../shared/rulebook-turn.ts";
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
 import { lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { answersNow } from "./answer.ts";
@@ -471,6 +471,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     const left = turnLeftNow(world, storyId, id)?.left;
     // Held to one of the three (Abjure Foes), and it was not an action: getting up from the ground was their move.
     if (left?.one && left.one.had.length > 0 && !left.one.had.includes("action")) return `${me!.name} does nothing more. ${oneWhy(left.one)}`;
+    // No action and no Bonus Action this turn (Stinking Cloud): they got out with their move if they could, and that is all.
+    if (left?.none) return `${me!.name} does nothing more. ${noneWhy(left.none)}`;
     const begun = !!left && (left.attacked || left.actions <= 0);
     if (begun) return strike(pickTarget(state, id, foe, turnsOn(world, storyId, id), toldToStrike(world, storyId, id)), true);
     const falling = state.fighters.find((f) => f.side === me!.side && f.personId !== id && here.includes(f.personId) && stands(f.personId).state === "dying");

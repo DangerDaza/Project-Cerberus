@@ -22,7 +22,7 @@ const kept = { ...bookDice };
 const fists = { name: "Fists", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 4, plus: 2, kind: "Bludgeoning" }], rider: "" };
 const vitals = (initiative: number) => ({ hpMax: 60, ac: 10, speed: 30, initiative, resist: [], immune: [], vulnerable: [], deathSaves: false });
 const opts = { writing: false };
-const SPELLS = ["Fireball", "Web", "Moonbeam", "Spirit Guardians", "Spike Growth", "Entangle", "Burning Hands", "Mass Cure Wounds", "Fog Cloud", "Thunderwave"];
+const SPELLS = ["Fireball", "Web", "Moonbeam", "Spirit Guardians", "Spike Growth", "Entangle", "Burning Hands", "Mass Cure Wounds", "Fog Cloud", "Thunderwave", "Stinking Cloud"];
 const casting = { ability: "int", saveDc: 13, attack: 5, slots: [4, 4, 4, 4, 4], spells: SPELLS.map((name) => ({ name, how: "slot" })) };
 
 /** Sam casts, with Sally at his side; Walter is the one they fight. Sam goes first, then Walter, then Sally. */
@@ -172,6 +172,41 @@ describe("an area that stays", () => {
     walk({ x: 9, y: 6 });
     expect(walkOf(t.world, storyId, sam)!.feet).toBe(5);
     expect(inside("Fog Cloud")).toEqual([]);
+  });
+  it("asks nothing on the way into a cloud, and what a turn that began there left goes out of it with them", async () => {
+    await ready({ sam: { x: 9, y: 15 }, walter: { x: 9, y: 2 }, sally: { x: 9, y: 11 } });
+    bookDice.d20 = () => 2;
+    const line = cast("Stinking Cloud", { area: { x: 9, y: 5 } });
+    expect(line.cast?.results.some((x) => x.save)).toBeFalsy();
+    expect(inside("Stinking Cloud")).toEqual([walter]);
+    pass();
+    expect(has(walter, "no-action")).toBe(true);
+    pass();
+    walk({ x: 9, y: 8 }, { personId: sally });
+    expect(at(sally)).toEqual({ x: 9, y: 8 });
+    expect(inside("Stinking Cloud")).toEqual([walter, sally]);
+    expect(has(sally, "poisoned")).toBe(false);
+    for (let n = 0; n < 3; n++) pass();
+    expect(has(sally, "poisoned") && has(sally, "no-action")).toBe(true);
+    walk({ x: 9, y: 10 }, { personId: sally });
+    expect(inside("Stinking Cloud")).toEqual([walter]);
+    expect(has(sally, "poisoned") && has(sally, "no-action")).toBe(true);
+    pass();
+    expect(has(sally, "poisoned") || has(sally, "no-action")).toBe(false);
+  });
+  it("of a minute is over for everybody at once, whenever they came into it", async () => {
+    await ready({ sam: { x: 9, y: 15 }, walter: { x: 1, y: 1 }, sally: { x: 9, y: 11 } });
+    bookDice.d20 = () => 19;
+    // Nobody stands in it as it is cast, and Sally comes in rounds later.
+    cast("Stinking Cloud", { area: { x: 9, y: 5 } });
+    for (let n = 0; n < 5 * 3 + 2; n++) pass();
+    walk({ x: 9, y: 8 }, { personId: sally });
+    expect(inside("Stinking Cloud")).toEqual([sally]);
+    for (let n = 0; n < 4 * 3; n++) pass();
+    expect(inside("Stinking Cloud")).toEqual([sally]);
+    pass();
+    expect(mapView(t.world, storyId)!.zones).toEqual([]);
+    expect(inside("Stinking Cloud")).toEqual([]);
   });
   it("is as large as its spell slot makes it", async () => {
     await ready({ sam: { x: 9, y: 11 }, walter: { x: 1, y: 1 }, sally: { x: 1, y: 15 } });

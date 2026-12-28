@@ -37,27 +37,29 @@ export function areasFor(world: WorldDb, storyId: number, personId: number, boar
   return zones.map(({ given: g, squares }) => {
     const left = spared(world, storyId, g, personId);
     const speed = g.around && !left && !mine.some((x) => x.by === g.by && x.source === g.source) ? Math.max(0, vitalsNow(world, storyId, personId).speed) : 0;
-    return { ...viewOf({ given: g, squares }), asks: g.enters !== undefined && !left, slows: speed - Math.floor(speed / 2) };
+    return { ...viewOf({ given: g, squares }), asks: g.enters !== undefined && !g.enters.begins && !left, slows: speed - Math.floor(speed / 2) };
   });
 }
 
 /** What somebody who comes into an area has on them from then on. */
 function withinOf(world: WorldDb, storyId: number, g: Given, to: { id: number; name: string }): Given[] {
   const { at: _at, passed: _passed, ...rest } = g;
-  const within: Given = { ...rest, what: "within", personId: to.id, who: to.name, ...(g.around ? { out: spellArea(g.source)?.feet ?? g.out ?? 0 } : {}), ...(g.enters ? { enters: { ...g.enters, then: g.enters.then.map((t) => ({ ...t, personId: to.id, who: to.name })) } } : {}) };
+  // An area of a minute has for them only what it has left.
+  const within: Given = { ...rest, what: "within", personId: to.id, who: to.name, ...(g.until === "minute" ? { joins: g.personId } : {}), ...(g.around ? { out: spellArea(g.source)?.feet ?? g.out ?? 0 } : {}), ...(g.enters ? { enters: { ...g.enters, then: g.enters.then.map((t) => ({ ...t, personId: to.id, who: to.name })) } } : {}) };
   return [within, ...slowed(g, to, vitalsNow(world, storyId, to.id).speed)];
 }
 
 /**
  * What of an area goes with it when somebody is out of it. spells/spell-descriptions/web: "or have the Restrained
  * condition while in the webs or until it breaks free". Who fell in the grease lies there still when they are out of
- * it, and the plants of Entangle hold on wherever they were pulled from.
+ * it, and the plants of Entangle hold on wherever they were pulled from. What a failed saving throw left "until the end
+ * of the current turn" is theirs in the cloud or out of it (Stinking Cloud).
  */
 const liftsOf = (g: Given): Lift[] =>
   [
     "within" as const,
     ...(g.around ? (["speed"] as const) : []),
-    ...(g.enters?.then ?? []).filter((t) => t.what !== "prone").map((t) => t.what),
+    ...(g.enters?.then ?? []).filter((t) => t.what !== "prone" && t.until !== "turn").map((t) => t.what),
   ].map((what) => ({ personId: g.personId, what, by: g.by, source: g.source }));
 
 /** Somebody the squares take into an area, or out of one. */
@@ -99,7 +101,8 @@ export const crossed = (world: WorldDb, storyId: number, c: Crossing): Pick<Dice
 export function savesIn(world: WorldDb, storyId: number, c: Crossing): boolean {
   let stopped = false;
   for (const z of c.into) {
-    if (!z.given.enters || savedThisTurn(world, storyId, c.personId, z.given.source)) continue;
+    // spells/spell-descriptions/stinking-cloud: "Each creature that starts its turn in the Sphere". Coming in asks nothing.
+    if (!z.given.enters || z.given.enters.begins || savedThisTurn(world, storyId, c.personId, z.given.source)) continue;
     const g = standsIn(lastingNow(world, storyId), c.personId).find((x) => x.by === z.given.by && x.source === z.given.source);
     // An area whose spell a saving throw just ended (its caster was hurt) asks nothing more.
     if (!g) continue;

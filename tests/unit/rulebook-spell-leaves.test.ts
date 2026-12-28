@@ -88,6 +88,11 @@ describe("what the book says of each spell on the list", () => {
       "Any other creature's Speed is halved in the Emanation, and whenever the Emanation enters a creature's space and whenever a creature enters the Emanation or ends its turn there, the creature must make a Wisdom saving throw.",
       "On a failed save, the creature takes 3d8 Radiant damage (if you are good or neutral) or 3d8 Necrotic damage (if you are evil). On a successful save, the creature takes half as much damage. A creature makes this save only once per turn.",
     ],
+    "Stinking Cloud": [
+      "You create a 20-foot-radius Sphere of yellow, nauseating gas centered on a point within range.",
+      "Each creature that starts its turn in the Sphere must succeed on a Constitution saving throw or have the Poisoned condition until the end of the current turn.",
+      "While Poisoned in this way, the creature can't take an action or a Bonus Action.",
+    ],
     "Mage Armor": ["Until the spell ends, the target's base AC becomes 13 plus its Dexterity modifier.", "The spell ends early if the target dons armor."],
     Barkskin: ["Until the spell ends, the target's skin assumes a bark-like appearance, and the target has an Armor Class of 17 if its AC is lower than that."],
     "Ray of Sickness": ["On a hit, the target takes 2d8 Poison damage and has the Poisoned condition until the end of your next turn."],
@@ -631,6 +636,21 @@ describe("in a story", () => {
     const again = cast(storyId, "Hideous Laughter", [walter()], { again: true });
     expect(again.lifts).toEqual([{ personId: walter(), by: sam(), source: "Hideous Laughter" }]);
     expect(has(storyId, walter())).toEqual([]);
+  });
+
+  it("rolled again, a saving throw that fails leaves what they have as it is: nothing is put on them a second time", async () => {
+    people();
+    const storyId = await brawl();
+    const first = cast(storyId, "Hideous Laughter", [walter()]);
+    expect(first.gives!.map((g) => g.what)).toEqual(["prone", "incapacitated"]);
+    next(storyId);
+    next(storyId);
+    // He takes damage and the player rolls the saving throw again: a 10 fails, as the first did.
+    const again = cast(storyId, "Hideous Laughter", [walter()], { again: true });
+    expect(again.cast).toMatchObject({ how: "again", results: [{ save: { success: false } }] });
+    expect(again.gives).toBeUndefined();
+    expect(again.lifts).toBeUndefined();
+    expect(has(storyId, walter()).sort()).toEqual(["Incapacitated", "Prone"]);
   });
 
   it("Hypnotic Pattern ends for whoever takes damage; Slow takes Armor Class, half their Speed and their Reaction", async () => {
