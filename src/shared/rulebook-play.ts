@@ -448,6 +448,32 @@ export function bookCondition(name: string): { key: string; level: number } | un
   return { key, level };
 }
 
+/** rules-glossary/rules-definitions/exhaustion-condition: "Your Speed is reduced by a number of feet equal to 5 times your Exhaustion level." */
+export const EXHAUSTION_SLOWS = 5;
+
+/**
+ * The feet Exhaustion takes off somebody's Speed, from the names of the conditions that count on them. "This condition
+ * is cumulative": the levels of two cards count together, as they do for a roll (docs/rulebook.md R126).
+ */
+export function tiredFeet(names: readonly string[]): number {
+  let level = 0;
+  for (const name of names) {
+    const read = bookCondition(name);
+    if (read?.key === "exhaustion") level += read.level;
+  }
+  return level * EXHAUSTION_SLOWS;
+}
+
+/** The same in a few words, for the fight's screen beside what is left of a turn. */
+export const tiredWords = (feet: number): string => `Exhaustion: ${feet} feet off their Speed`;
+
+/**
+ * What Exhaustion does to somebody's Speed, for the screens of the cards in a world played the Full way, where the app
+ * counts Speed: of a card at its level, or of the condition before a level is chosen.
+ */
+export const tiredSpeed = (level?: number): string =>
+  level === undefined ? `Their Speed is ${EXHAUSTION_SLOWS} feet less for each level.` : `Their Speed is ${level * EXHAUSTION_SLOWS} feet less: ${EXHAUSTION_SLOWS} for each level.`;
+
 /**
  * The fifteen as cards a person can be given. The names are the book's. The
  * words are this app's: each condition written as what the person cannot do,

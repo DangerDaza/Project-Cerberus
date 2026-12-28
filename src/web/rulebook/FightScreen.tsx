@@ -19,7 +19,7 @@ import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-m
 import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, noneWords, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
 import { commandHint } from "../../shared/rulebook-command.ts";
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
-import { bookCondition, plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
+import { bookCondition, plainSheet, signed, tiredFeet, tiredWords, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
 import { OWN, SPARE, commandsQuick, strikeOrders, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { SPEED_ZERO, givenWords, lastingAmount, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
@@ -423,7 +423,9 @@ export function FightScreen({
   const how = howOf(attack, thrown ? "ranged" : "melee");
   const spent = left.actions <= 0 && left.attacks <= 0;
   const pinned = (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
-  const pace = pinned ? 0 : Math.max(0, vitalsOf(sheet).speed + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed") - slowedBy(stance, fight.turn));
+  // What Exhaustion takes off their Speed: 5 feet for each level (docs/rulebook.md R126).
+  const tired = tiredFeet(book.counted[fight.turn] ?? []);
+  const pace = pinned ? 0 : Math.max(0, vitalsOf(sheet).speed - tired + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed") - slowedBy(stance, fight.turn));
   const feet = feetLeft(left, pace);
   /** What the Dash action would make of it, for the way out of a spell's area. */
   const feetRunning = left.actions > 0 ? feetLeft({ ...left, dashes: left.dashes + 1 }, pace) : feet;
@@ -1148,6 +1150,7 @@ export function FightScreen({
               </li>
             ))}
             {left.one && <li data-left="one">{oneWords(left.one)}</li>}
+            {tired > 0 && <li data-left="tired">{tiredWords(tired)}</li>}
             {left.slow && <li data-left="slow">{slowWords(left.slow)}</li>}
             {left.told && <li data-left="told">{toldWords(left.told)}</li>}
             {left.none && <li data-left="none">{noneWords(left.none)}</li>}

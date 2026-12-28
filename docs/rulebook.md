@@ -9711,6 +9711,69 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R126. Exhaustion slows
+
+The app took 2 off every roll for each level of Exhaustion and left
+Speed alone: somebody at level 3 crossed a fight as fast as ever. The
+owner: "we start with the rules as rigid as possible then make them
+lose not the other way around". Picks 887 to 892. Full worlds only,
+since only there is Speed counted; nothing new is kept anywhere.
+
+**The book.**
+
+- Exhaustion: "Your Speed is reduced by a number of feet equal to 5
+  times your Exhaustion level."
+- The same: "This condition is cumulative. Each time you receive it,
+  you gain 1 Exhaustion level."
+- The Dash action: "The increase equals your Speed after applying any
+  modifiers."
+
+**5 feet off for each level, wherever Speed is counted** (pick 887;
+`tiredFeet` in `src/shared/rulebook-play.ts`, `vitalsNow` in
+`src/server/rulebook/used.ts`). Somebody with a Speed of 30 and an
+"Exhaustion 2" card has 20. Everything that asks their Speed asks
+that one place, so it holds for the feet of a turn, for the Dash
+action (which gives the slowed Speed again), for the way out of a
+spell's area and the way in after somebody, for a move a Command has
+them make, for a feature that costs feet, and for the fighters the
+app plays. Speed never goes below 0.
+
+**Two cards count together** (pick 888). "Exhaustion" and "Exhaustion
+3" on one person take 20 feet off, as they take 8 off a roll.
+
+**Held is still 0** (pick 889). Grappled, Restrained and the others
+that say "Your Speed is 0 and can't increase" leave it at 0 whatever
+else is on them.
+
+**The fight's screen says why** (pick 890;
+`src/web/rulebook/FightScreen.tsx`). The feet left of the turn are
+the slowed ones ("Move 20 feet"), and a line beside them says
+"Exhaustion: 10 feet off their Speed". Nobody else's turn is
+shorter, and theirs says nothing of it.
+
+**The card's page says it** (pick 891; `src/web/play/Conditions.tsx`).
+In a world played the Full way an Exhaustion card's page has "On
+Speed: Their Speed is 10 feet less: 5 for each level.", and the form
+that gives the card says "Their Speed is 5 feet less for each
+level." In Light the app counts no Speed, and says nothing of it.
+
+**The sheet is as it was** (pick 892). The card slows, not the sheet:
+their own page shows the Speed they have without it, and it is back
+the moment the card ends. A rest that takes a level off (R125) gives
+5 feet back, and Undo takes them away again.
+
+**The narrator** is told the feet somebody has left to move, as
+before, and never the condition's name.
+
+**Not done.** Somebody Exhaustion alone has brought to a Speed of 0
+still gets up from Prone: "If your Speed is 0, you can't right
+yourself" is asked of holds only. Outside a fight the app counts no
+feet, so the card slows nothing there. Level 6, at which the book
+says the creature dies, is not given.
+
+Tests: `tests/unit/rulebook-exhaustion-slows.test.ts` (16),
+`tests/e2e/13-rulebook-exhaustion-slows.spec.ts`.
+
 ## R125. A rest takes a level of Exhaustion off by itself
 
 A Long Rest named the Exhaustion card and left the change to the
@@ -9813,8 +9876,8 @@ deletes a line to make it again calls `cardsBack` first, as before.
 Nothing of `gives` or `lifts` changed.
 
 **Not done.** Exhaustion slows: "Your Speed is reduced by a number of
-feet equal to 5 times your Exhaustion level." The app does not count
-that in a fight yet, and it is next. Level 6, at which the book says
+feet equal to 5 times your Exhaustion level." That is R126. Level 6,
+at which the book says
 the creature dies, is still not given (the card stops at 5). The app
 gives nobody Exhaustion for hunger, thirst, a forced march or a night
 without sleep: those are the story's, and a card by hand. A sealed
