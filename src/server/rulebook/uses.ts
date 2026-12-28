@@ -408,7 +408,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   let unkept = false;
   const leave = (target: { id: number; name: string }, all: readonly Leaves[], save?: { ability: string; dc: number }, told = false): void => {
     // What they cannot have does not take hold of them (docs/rulebook.md R94): a raging Berserker is not frightened.
-    const { leaves, said: why } = heldOff(world, storyId, target, all);
+    const { leaves, said: why } = heldOff(world, storyId, target, all, person.id);
     if (!told) notes.push(...why);
     if (leaves.length === 0) return;
     if (!fighting) unkept = true;
@@ -512,7 +512,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     }
     // A failure that would leave only what they cannot have says that, in place of the feature's own words for it.
     const left = (save.success ? ask.leaves?.pass : ask.leaves?.fail) ?? [];
-    const off = heldOff(world, storyId, target, left);
+    const off = heldOff(world, storyId, target, left, person.id);
     const spared = off.said.length > 0 && off.leaves.length === 0;
     said.push(useSaveLine(save, ABILITY_NAME[ask.ability]), spared ? off.said.join(" ") : `${target.name} ${save.success ? ask.pass : ask.fail}.`);
     // rules: Evasion, for a Dexterity saving throw that would halve damage, and not while Incapacitated.

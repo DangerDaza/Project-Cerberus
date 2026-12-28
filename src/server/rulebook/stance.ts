@@ -4,7 +4,8 @@
 // because an attack and a spell ask it, and a fight is made of those.
 
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
-import { lastingDice, lastingLean, lastingOf, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
+import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
+import { guardLean, lastingDice, lastingGuard, lastingLean, lastingOf, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
 import { limitMissing, limitWhy, turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
@@ -15,6 +16,7 @@ import { UserError } from "../errors.ts";
 import { ownAims, ownBeside, ownPlain } from "../../shared/rulebook-subplay.ts";
 import { ownProof } from "./light.ts";
 import { usesNow } from "./used.ts";
+import { sheetIn } from "./shape.ts";
 
 /** The dice lines of the scene that is on, oldest first. */
 export function linesNow(world: WorldDb, storyId: number): DiceRoll[] {
@@ -105,7 +107,13 @@ export function d4sNow(world: WorldDb, storyId: number, personId: number, die: (
 /** What the next attack by someone against someone gains or loses, and why: by what was told and done in the fight. */
 export function leanNow(world: WorldDb, storyId: number, by: number, target: number, targetName: string, stance: Stance = stanceNow(world, storyId)): { better: string[]; worse: string[] } {
   const told = leanOf(stance, by, target, targetName);
-  const given = lastingLean(lastingNow(world, storyId), by, target, targetName);
+  const lasting = lastingNow(world, storyId);
+  const given = lastingLean(lasting, by, target, targetName);
+  // spells/spell-descriptions/protection-from-evil-and-good: "Creatures of those types have Disadvantage on attack
+  // rolls against the target." What kind somebody is, their sheet says; in a Beast's form, the Beast's.
+  const kind = lasting.some((g) => g.what === "guarded" && g.personId === target) ? kindOf(sheetIn(world, storyId, by)) : undefined;
+  const guard = lastingGuard(lasting, target, kind);
+  if (guard && kind) given.worse.push(guardLean(guard.source, targetName, aKind(kind)));
   const beside = besideLean(world, storyId, by, target, targetName, stance);
   const fight = fightOf(linesNow(world, storyId));
   const place = (id: number): number => fight?.fighters.findIndex((f) => f.personId === id) ?? -1;

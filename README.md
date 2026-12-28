@@ -2015,7 +2015,12 @@ back" ends the card again. Protection from Poison, Protection
 from Energy and Stoneskin give their Resistance by themselves: damage
 of that type is halved for as long as the spell lasts, and Protection
 from Poison ends a poisoning besides and gives Advantage on saving
-throws against being Poisoned. A Reaction that answers a hit is offered the
+throws against being Poisoned. Protection from Evil and Good is held
+to the six kinds of creature the book names, Aberrations, Celestials,
+Elementals, Fey, Fiends and Undead: their attack rolls against whoever
+it is on have Disadvantage, nothing of theirs leaves that person
+Charmed or Frightened, and a saving throw made again against what one
+of them already left has Advantage. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

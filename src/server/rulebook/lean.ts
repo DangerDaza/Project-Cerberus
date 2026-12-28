@@ -3,13 +3,15 @@
 
 import { hexedChecks } from "../../shared/rulebook-held.ts";
 import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
-import { feebleRollWhy, lastingBraced, lastingFeeble, lastingPenalty, lastingSaves } from "../../shared/rulebook-lasting.ts";
+import { kindOf } from "../../shared/rulebook-kind.ts";
+import { feebleRollWhy, lastingBraced, lastingFeeble, lastingGuardSave, lastingPenalty, lastingSaves } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, type RollLean } from "../../shared/rulebook-play.ts";
 import { ownBurdens, ownLeans, type LeanAt } from "../../shared/rulebook-subplay.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { countedConditions } from "./light.ts";
 import { heldNow } from "./hold.ts";
 import { lastingNow } from "./stance.ts";
+import { sheetIn } from "./shape.ts";
 import { usesNow } from "./used.ts";
 import { auraPlus } from "../../shared/rulebook-aura.ts";
 import { aurasNow } from "./aura.ts";
@@ -37,5 +39,9 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   // spells/spell-descriptions/protection-from-poison: "the target has Advantage on saving throws to avoid or end the
   // Poisoned condition".
   const braced = at.kind === "save" && at.against && at.against.length > 0 ? lastingBraced(lastingNow(world, storyId), personId, at.against) : [];
-  return { ...own, better: [...own.better, ...given.better, ...braced], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
+  // spells/spell-descriptions/protection-from-evil-and-good: "If the target is already possessed, Charmed, or
+  // Frightened by such a creature, the target has Advantage on any new saving throw against the relevant effect." A
+  // saving throw made again is asked for by the name of what left it.
+  const guarded = at.kind === "save" && at.label ? lastingGuardSave(lastingNow(world, storyId), personId, at.label, (id) => kindOf(sheetIn(world, storyId, id)), at.by) : [];
+  return { ...own, better: [...own.better, ...given.better, ...braced, ...guarded], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
 }

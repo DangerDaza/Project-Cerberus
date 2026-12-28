@@ -75,7 +75,7 @@ import { cannotSee, unseenNow } from "./sight.ts";
 import { hiddenWords, hidesWords, isObscured, needsSight, unseenAttackerWhy, unseenSpell, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
 import { kindOf, kindRule, kindSaid, kindSave, wrongKind } from "../../shared/rulebook-kind.ts";
 import { hitDropped, hitFor, noHitWhy, notTheOneHit, onHit, onHitDamage, onHitSays, wrongHit, type Hit } from "../../shared/rulebook-on-hit.ts";
-import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, lastingGuardSave, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
 import { sizesOver } from "../../shared/rulebook-grapple.ts";
@@ -1348,8 +1348,14 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         lean: worseFor(
           foughtFor(
             foughtFor(
-              harderFor(rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true, by: caster.id, kinds: dice.damage.map((p) => p.kind) }), harder === target.id ? entry.name : ""),
-              kept?.fought && foes.has(target.id) ? foughtWhy(entry.name, caster.name) : "",
+              foughtFor(
+                harderFor(rollLean(world, storyId, target.id, { kind: "save", ability: effect.save, against: againstOf(entry), spell: true, by: caster.id, kinds: dice.damage.map((p) => p.kind) }), harder === target.id ? entry.name : ""),
+                kept?.fought && foes.has(target.id) ? foughtWhy(entry.name, caster.name) : "",
+              ),
+              // spells/spell-descriptions/protection-from-evil-and-good: "the target has Advantage on any new saving
+              // throw against the relevant effect", for somebody this spell of this caster already left Charmed or
+              // Frightened.
+              lastingGuardSave(lastingNow(world, storyId), target.id, entry.name, (id) => kindOf(sheetIn(world, storyId, id)), caster.id)[0] ?? "",
             ),
             // spells/spell-descriptions/ensnaring-strike: "A Large or larger creature has Advantage on this save."
             entry.name === "Ensnaring Strike" && sizesOver(sizedSheet(world, storyId, target.id), { size: "large" }) >= 0 ? LARGE_WHY : "",
@@ -1559,7 +1565,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       // A heightened spell's target makes its saving throws again with Disadvantage as well.
       const theirs = save && harder === p.id ? { ...save, worse: true as const } : save;
       // What they cannot have does not take hold of them (docs/rulebook.md R94), in a fight or out of one.
-      const off = heldOff(world, storyId, p, leaves);
+      const off = heldOff(world, storyId, p, leaves, caster.id);
       unheld.push(...off.said);
       gives.push(...givenFrom(off.leaves, { personId: p.id, who: p.name, speed: vitalsNow(world, storyId, p.id).speed }, caster.id, entry.name, theirs, spell));
     };
@@ -1606,7 +1612,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     if (how !== "again" && kept.saved) {
       for (const res of results) {
         if (gone(res) || !res.save?.success) continue;
-        const off = heldOff(world, storyId, { id: res.targetId, name: res.target }, kept.saved);
+        const off = heldOff(world, storyId, { id: res.targetId, name: res.target }, kept.saved, caster.id);
         unheld.push(...off.said);
         gives.push(...givenFrom(off.leaves, { personId: res.targetId, who: res.target, speed: vitalsNow(world, storyId, res.targetId).speed }, caster.id, entry.name, undefined, { held: false }));
       }

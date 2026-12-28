@@ -153,6 +153,13 @@ export const GIVEN_IDS = [
    * their turns begins with, and the saving throw after it that ends the spell.
    */
   "seared",
+  /**
+   * They are protected against creatures of the kinds in `kinds` (Protection from Evil and Good: "Creatures of those
+   * types have Disadvantage on attack rolls against the target. The target also can't be possessed by or gain the
+   * Charmed or Frightened conditions from them."). It is no condition: it is asked wherever such a creature attacks
+   * them or would leave one of the two on them (src/server/rulebook/stance.ts, proof.ts, lean.ts).
+   */
+  "guarded",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -205,7 +212,7 @@ export interface Given {
   shows?: true;
   /** For "jinxed": the ability whose saving throws it is about. */
   ability?: string;
-  /** For "resists": the damage types they have Resistance to, by the book's names. */
+  /** For "resists": the damage types they have Resistance to, by the book's names. For "guarded": the kinds of creature they are protected against. */
   kinds?: readonly string[];
   /** For "braced": the condition their saving throws to avoid or end have Advantage on, by key. */
   against?: string;
@@ -680,6 +687,11 @@ export const lastingSaves = (on: readonly Given[], personId: number, caster?: nu
 /** "Bludgeoning, Piercing and Slashing". */
 const listed = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 const conditionName = (key: string): string => (key ? `${key[0]!.toUpperCase()}${key.slice(1)}` : "");
+/** "Aberrations, Celestials, Fey or Undead": the kinds of creature, in the plural as the book writes them. */
+const kindsListed = (kinds: readonly string[]): string => {
+  const each = kinds.map((k) => (/^(Fey|Undead)$/.test(k) ? k : `${k}s`));
+  return each.length <= 1 ? (each[0] ?? "creatures of some kinds") : `${each.slice(0, -1).join(", ")} or ${each.at(-1)}`;
+};
 
 /**
  * The damage types something left on someone gives them Resistance to, each once. "Multiple instances of Resistance
@@ -699,6 +711,33 @@ export const lastingBraced = (on: readonly Given[], personId: number, against: r
       .map((g) => `${g.source}: Advantage on a saving throw to avoid or end the ${conditionName(g.against!)} condition.`),
   ),
 ];
+
+/** What protects somebody against a creature of one kind now (Protection from Evil and Good), or nothing: of a kind the app does not know, nothing. */
+export const lastingGuard = (on: readonly Given[], personId: number, kind: string | undefined): Given | undefined =>
+  kind === undefined ? undefined : on.find((g) => g.what === "guarded" && g.personId === personId && (g.kinds ?? []).includes(kind));
+
+/** spells/spell-descriptions/protection-from-evil-and-good: "The target also can't be possessed by or gain the Charmed or Frightened conditions from them." */
+export const GUARD_OFF: readonly string[] = ["charmed", "frightened"];
+
+/** Why an attack roll against them by such a creature has Disadvantage. */
+export const guardLean = (source: string, targetName: string, aKind: string): string => `${source}: Disadvantage against ${targetName} for ${aKind}.`;
+
+/**
+ * Why a new saving throw of theirs has Advantage: "If the target is already possessed, Charmed, or Frightened by such
+ * a creature, the target has Advantage on any new saving throw against the relevant effect." `kindOf` says what kind
+ * of creature somebody is; `label` is what the saving throw is asked for by, which is the name of what did it, and
+ * `by` who did it, where the roll knows.
+ */
+export function lastingGuardSave(on: readonly Given[], personId: number, label: string, kindOf: (personId: number) => string | undefined, by?: number): string[] {
+  const out: string[] = [];
+  for (const g of on) {
+    if (g.personId !== personId || !GUARD_OFF.includes(g.what) || g.source !== label || (by !== undefined && g.by !== by)) continue;
+    const guard = lastingGuard(on, personId, kindOf(g.by));
+    const why = guard ? `${guard.source}: Advantage on a new saving throw against what left them ${conditionName(g.what)}.` : "";
+    if (why && !out.includes(why)) out.push(why);
+  }
+  return out;
+}
 
 /** What a saving throw of theirs loses outright, and why. spells/spell-descriptions/slow: "it takes a −2 penalty to AC and Dexterity saving throws". */
 export function lastingPenalty(on: readonly Given[], personId: number, ability: string): { amount: number; why: string } | null {
@@ -794,6 +833,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   resists: (g) => `${g.who} has Resistance to ${listed(g.kinds ?? []) || "one type of"} damage`,
   braced: (g) => `${g.who} has Advantage on saving throws to avoid or end the ${conditionName(g.against ?? "")} condition`,
   seared: (g) => `${g.source}'s fire is on ${g.who}`,
+  guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
