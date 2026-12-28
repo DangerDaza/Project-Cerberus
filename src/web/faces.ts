@@ -29,3 +29,5 @@ import "@fontsource/courier-prime/700.css";
 import "@fontsource/courier-prime/700-italic.css";
 // Headings only.
 import "@fontsource-variable/grenze-gotisch/wght.css";
+// The name on the front page, and nothing else.
+import "@fontsource/league-gothic/latin-400.css";

@@ -131,7 +131,7 @@ test("a Cerberus that already works on these worlds is shown, not doubled", asyn
   const { app, win } = await launch(42308, data);
   apps.push(app);
   await win.waitForURL("http://127.0.0.1:42320/**");
-  await win.getByRole("heading", { name: "Worlds" }).first().waitFor();
+  await win.getByRole("heading", { name: "Cerberus", level: 1 }).first().waitFor();
   // Nothing was started on the app's own port.
   expect(await answers(42308)).toBe(false);
 
@@ -231,7 +231,7 @@ test("when Cerberus cannot start, the window says why and can try again", async 
   rmSync(join(data, "app.db"), { recursive: true });
   await win.getByRole("link", { name: "Try again" }).click();
   await win.waitForURL("http://127.0.0.1:42316/**");
-  await win.getByRole("heading", { name: "Worlds" }).first().waitFor();
+  await win.getByRole("heading", { name: "Cerberus", level: 1 }).first().waitFor();
 });
 
 test("the window fetches nothing from the internet by itself", async () => {
@@ -250,9 +250,9 @@ test("the window fetches nothing from the internet by itself", async () => {
     });
   });
   await win.waitForURL("http://127.0.0.1:42318/**");
-  await win.getByRole("heading", { name: "Worlds" }).first().waitFor();
+  await win.getByRole("heading", { name: "Cerberus", level: 1 }).first().waitFor();
   await win.reload();
-  await win.getByRole("heading", { name: "Worlds" }).first().waitFor();
+  await win.getByRole("heading", { name: "Cerberus", level: 1 }).first().waitFor();
 
   const seen = await app.evaluate(() => (globalThis as unknown as { seen: string[] }).seen);
   expect(seen.length).toBeGreaterThan(0);
@@ -278,7 +278,7 @@ test("the settings a shortcut carries are read from the command line, and win", 
   apps.push(app);
 
   await win.waitForURL("http://127.0.0.1:42320/**");
-  await win.getByRole("heading", { name: "Worlds" }).first().waitFor();
+  await win.getByRole("heading", { name: "Cerberus", level: 1 }).first().waitFor();
   expect(note(data)?.port).toBe(42320);
   expect(await answers(42330)).toBe(false);
 });

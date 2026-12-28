@@ -112,6 +112,13 @@
   --qr-dark: #000000;
   --qr-light: #ffffff;
 
+  /* The front page: the inks its picture is printed in. The same in every theme. */
+  --intro-night: #04112b;
+  --intro-paper: #f6e8cb;
+  --intro-red: #ea4b2c;
+  --intro-press: #c4381b;
+  --type-intro: "League Gothic", "Arial Narrow", Impact, sans-serif;
+
   /* What is typed exactly as it stands: a prompt, a file's name, a key. The same in every theme. */
   --type-code: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
   --size-code: 13px;
@@ -6677,4 +6684,145 @@ button.track-value:hover {
 }
 .goods-list > li > span {
   overflow-wrap: anywhere;
+}
+
+/* ---- the front page ---------------------------------------------------------------- */
+
+/*
+ * A picture the size of the screen with the name, one button and a line of
+ * words on it. It is the one page that is not "only the words", by the
+ * owner's wish, so it has inks of its own (--intro-*) and leaves the theme's
+ * alone. The picture leaves its middle empty for the name.
+ */
+.intro {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: 0 clamp(18px, 3vw, 42px);
+  overflow: hidden;
+  background: var(--intro-night);
+  color: var(--intro-paper);
+}
+
+.intro-art {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0 30%;
+}
+
+/* The foot of the picture sinks into the night, so the words along it can be read. */
+.intro::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 190px;
+  background: linear-gradient(transparent, var(--intro-night) 72%);
+}
+
+.intro-top {
+  min-height: 44px;
+  text-align: right;
+}
+
+.intro .full-word {
+  color: var(--intro-paper);
+}
+
+.intro-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 12vh;
+  text-align: center;
+}
+
+.intro h1 {
+  font-family: var(--type-intro);
+  font-size: clamp(92px, min(17vw, 34vh), 300px);
+  font-weight: 400;
+  font-stretch: normal;
+  line-height: 0.95;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  color: var(--intro-red);
+}
+
+.intro-left {
+  min-height: 1.5em;
+  margin: 6px 0 18px;
+  max-width: 34em;
+}
+
+.intro-go {
+  min-height: 54px;
+  padding: 12px 38px;
+  border: 2px solid var(--intro-press);
+  border-radius: 999px;
+  background: var(--intro-press);
+  /* A thin line of paper just inside the edge, as a printed label has. */
+  box-shadow: inset 0 0 0 1.5px var(--intro-paper);
+  color: var(--intro-paper);
+  font: inherit;
+  font-weight: var(--strong);
+  cursor: pointer;
+}
+
+.intro-go:hover {
+  background: var(--intro-paper);
+  color: var(--intro-night);
+}
+
+.intro :focus-visible {
+  outline: max(2px, var(--focus-line)) solid var(--intro-paper);
+}
+
+.intro-words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 clamp(18px, 5vw, 76px);
+  padding: 8px 0 max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid color-mix(in srgb, var(--intro-paper) 45%, transparent);
+}
+
+.intro-words a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--intro-paper);
+  font-size: var(--small);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.intro-words a:hover,
+.intro-words small {
+  color: var(--intro-red);
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .intro-main {
+    justify-content: flex-start;
+    padding-top: 8vh;
+  }
+
+  .intro-words {
+    justify-content: space-evenly;
+    gap: 0 14px;
+  }
+
+  .intro-words a {
+    letter-spacing: 0.06em;
+  }
 }

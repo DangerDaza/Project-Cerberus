@@ -16,7 +16,7 @@ test("first start: connect an AI, begin the ready-made story, and read the openi
   // Only meaningful on a fresh install, which is what a full run starts with.
   const app = await json<AppState>(await request.get("/api/state"));
   test.skip(app.connections.length > 0, "An AI is already connected, so the first-start panel is not shown.");
-  await page.goto("/");
+  await page.goto("/#/");
   await expect(page.getByRole("heading", { name: "First, connect an AI to write the story" })).toBeVisible();
 
   await page.getByRole("button", { name: /The stand-in/ }).click();

@@ -184,7 +184,7 @@ test("at the PC: a password, one switch, and a code that reads as the address", 
   // A phone that scanned it is asked for the password, and is shown no Phone link of its own.
   const context = await browser.newContext({ ...devices["iPhone 14"], baseURL: copy.outside });
   const phone = await context.newPage();
-  await phone.goto("/");
+  await phone.goto("/#/");
   await expect(phone.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await phone.getByLabel("Password").fill(PASSWORD);
   await phone.getByRole("button", { name: "Sign in" }).click();
