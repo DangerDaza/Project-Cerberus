@@ -1787,7 +1787,11 @@ is left of a turn (action, Bonus Action, moving, Reaction) and refuses what the
 rules do not give, and weapon masteries happen by themselves. In the box at the
 bottom you tell the narrator anything else you do, such as getting behind a
 cart or giving first aid: it answers in short, the app rolls when the rules ask
-for it, and it counts. "Say it to your team instead" calls the line to them,
+for it, and it counts. Guarding yourself is the Dodge action, as the book has
+it: until your next turn attack rolls against you by anyone you can see have
+Disadvantage and your Dexterity saving throws have Advantage, neither while
+you are Incapacitated or your Speed is 0, and your card says that you guard
+yourself. "Say it to your team instead" calls the line to them,
 and one or two call back; someone told whom to go for goes for them. When it is over, the story gets a few sentences that say how it
 went, and the narrator reads those and not the rolls, which stay underneath
 as "Blow by blow". "Fight" under the line begins one yourself, on a screen
@@ -1802,7 +1806,10 @@ covers them; if your blade does not reach, you walk up first. The app measures
 every step, blow, shot and spell in 5-foot squares, and the enemies walk by the
 same rules. A spell with an area is laid on the ground: slide it with a finger
 or the mouse, see who is caught, and cast. Webs, grease and the like stay on
-their squares, for whoever walks in. A finger or the mouse moves the map, two fingers or the wheel make
+their squares, for whoever walks in. The spikes of a Spike Growth deal their
+2d4 for every square of them somebody steps onto: the way under the map says
+how many times before you walk it, and an enemy takes no way through them
+that could bring them down. A finger or the mouse moves the map, two fingers or the wheel make
 it larger. A fight without a map plays as before.
 
 Someone in a fight stands with you or against you, and can change sides while
@@ -2030,7 +2037,10 @@ until its caster has just hit, with a Melee weapon or an Unarmed Strike
 for the three smites and with any weapon for Ensnaring Strike; it goes
 at the one who was hit and nobody else; and the app rolls what it adds
 itself, twice the dice when the hit was a Critical Hit and, for Divine
-Smite, a die more against a Fiend or an Undead by their sheet.
+Smite, a die more against a Fiend or an Undead by their sheet. Searing
+Smite goes on burning in a fight: as each turn of whoever was hit
+begins the app deals its 1d6 Fire damage and then rolls their
+Constitution saving throw, and the first that succeeds ends the spell.
 Sleet Storm is such an area too, and Difficult Terrain: a
 Dexterity saving throw as each turn begins in it, and for whoever goes
 in after somebody, or they fall Prone and the spell they are
@@ -2042,14 +2052,35 @@ fighters stay off a way that could bring them down. Lesser Restoration
 ends one condition on whoever it is cast on, Blinded, Deafened,
 Paralyzed or Poisoned: what a line of the fight left on them goes, a
 card of that name is taken off them, and with more than one of the
-four on them the app asks which. A card that a spell or a feature
+four on them the app asks which. Spare the Dying makes whoever lies
+dying Stable: they make no more Death Saving Throws, and it is refused
+at anybody who is not dying before the action is spent. Its range is
+15 feet, and 30, 60 and 120 feet from levels 5, 11 and 17, which a map
+holds it to. Revivify brings back with 1 Hit Point whoever died within
+the last minute: in a fight no more than ten rounds ago, and outside
+one in the scene that is on with no rest since. At anybody else it is
+refused before the spell slot is spent, and the screens offer the dead
+for it. Magic Weapon makes one nonmagical weapon a magic weapon for an
+hour: the app adds 1 to that weapon's attack rolls and damage rolls, 2
+with a level 3 to 5 spell slot and 3 with a higher one, asks which
+weapon when its wielder has several, and ends the first when its
+caster casts it again. The Help action is a choice of the fight's
+screen: for the action it distracts one enemy within 5 feet, the next
+attack roll against that enemy by somebody else on the helper's side
+has Advantage, and it is over as the helper's next turn begins, used
+or not. A card that a spell or a feature
 ended comes back when that is taken back, with Undo or with "Take it
 back", so the spell slot or the pool never comes back alone; "Put it
 back" ends the card again. Protection from Poison, Protection
 from Energy and Stoneskin give their Resistance by themselves: damage
 of that type is halved for as long as the spell lasts, and Protection
 from Poison ends a poisoning besides and gives Advantage on saving
-throws against being Poisoned. A Reaction that answers a hit is offered the
+throws against being Poisoned. Protection from Evil and Good is held
+to the six kinds of creature the book names, Aberrations, Celestials,
+Elementals, Fey, Fiends and Undead: their attack rolls against whoever
+it is on have Disadvantage, nothing of theirs leaves that person
+Charmed or Frightened, and a saving throw made again against what one
+of them already left has Advantage. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

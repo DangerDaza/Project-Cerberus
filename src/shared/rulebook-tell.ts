@@ -7,6 +7,7 @@ import { besideOf, boardReader, type BoardLine, type OnMap } from "./rulebook-bo
 import type { Square } from "./rulebook-map.ts";
 import type { AttackRoll, Cover } from "./rulebook-attack.ts";
 import type { GiftDone } from "./rulebook-born.ts";
+import { HELP_ID } from "./rulebook-help.ts";
 import { BLINKS, lastingOf, pinned, type LastingLine } from "./rulebook-lasting.ts";
 import type { Order } from "./rulebook-subclass.ts";
 
@@ -47,7 +48,7 @@ export interface FightTell {
   says: string;
   places?: Place[];
   next?: NextAttack[];
-  /** Who does nothing but guard themselves: attacks against them have Disadvantage until their next turn. */
+  /** Who does nothing but guard themselves, the Dodge action: what that is worth is asked at each roll (`DODGE_WORDS`). */
   guard?: { personId: number; who: string }[];
   /**
    * Who moved: whose reach they left, and beside whom they stand now. `ran`: the app made the move for them (Command),
@@ -131,6 +132,8 @@ export interface StanceLine {
   tell?: FightTell;
   gift?: Pick<GiftDone, "personId" | "targetId" | "id">;
   use?: { personId: number; action: string; what?: string; order?: CompanionOrder; saves?: readonly { targetId?: number; success: boolean }[] };
+  /** What the line left on somebody: read here only for who did it from beside whom. */
+  gives?: readonly { what: string; personId: number; by: number }[];
   away?: readonly Apart[];
   board?: OnMap;
 }
@@ -143,6 +146,25 @@ export const FROM_HIDING = "Hidden: Advantage.";
 /** How many feet slower someone is for now. */
 export const slowedBy = (s: Stance, personId: number): number => (s.slowed.has(personId) ? 10 : 0) + (s.chilled.has(personId) ? 10 : 0);
 
+/** Under an attack roll at somebody who guards themselves (the Dodge action). */
+export const guardWhy = (who: string): string => `${who} guards themselves: Disadvantage.`;
+
+/**
+ * The Dodge action in words (docs/rulebook.md R138). rules-glossary/rules-definitions/dodge-action: "any attack roll
+ * made against you has Disadvantage if you can see the attacker, and you make Dexterity saving throws with
+ * Advantage", and "You lose these benefits if you have the Incapacitated condition or if your Speed is 0."
+ */
+export const DODGE_WORDS = {
+  /** What guarding themselves gives, after a name or "they". */
+  gives: "attack rolls against them by anyone they can see have Disadvantage, and their Dexterity saving throws have Advantage",
+  /** Under a Dexterity saving throw of theirs. */
+  save: (who: string): string => `${who} guards themselves: Advantage on a Dexterity saving throw.`,
+  /** Under an attack roll that has no Disadvantage for it; `why` is why, with no full stop. */
+  idle: (who: string, why: string): string => `${who}'s guard does not count here: ${why}.`,
+  helpless: (who: string): string => `${who} is Incapacitated`,
+  still: (who: string): string => `${who} has a Speed of 0`,
+} as const;
+
 /** What of it an attack roll against someone gains or loses, each with why. */
 export function leanOf(s: Stance, by: number, target: number, targetName: string): { better: string[]; worse: string[] } {
   const next = s.next.get(by);
@@ -154,7 +176,7 @@ export function leanOf(s: Stance, by: number, target: number, targetName: string
     worse: [
       ...(next === "disadvantage" ? ["What was done before it: Disadvantage."] : []),
       ...(s.sapped.has(by) ? ["Sap: Disadvantage on their next attack."] : []),
-      ...(s.guard.has(target) ? [`${targetName} guards themselves: Disadvantage.`] : []),
+      ...(s.guard.has(target) ? [guardWhy(targetName)] : []),
       ...(s.hidden.has(target) ? [`${targetName} is hidden: Disadvantage.`] : []),
     ],
   };
@@ -256,6 +278,8 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
     // Nobody is grabbed or shoved from farther than an arm's length, whatever came of it. A push parts them again below.
     const grabbed = roll.use && (GRAB_ACTIONS as readonly string[]).includes(roll.use.action) ? roll.use.saves?.[0] : undefined;
     if (grabbed?.targetId !== undefined && !(roll.use!.action === "push" && !grabbed.success)) link(roll.use!.personId, grabbed.targetId);
+    // rules-glossary/rules-definitions/help-action: "You momentarily distract an enemy within 5 feet of you".
+    if (roll.use?.action === HELP_ID) for (const g of roll.gives ?? []) if (g.what === "distracted") link(g.by, g.personId);
     if (roll.use?.action === "patient-defense") s.guard.add(roll.use.personId);
     if (roll.use && (roll.use.what === "Disengage" || roll.use.action === "patient-defense" || roll.use.action === "step-of-the-wind")) s.slips.add(roll.use.personId);
     if (roll.tell?.slips) s.slips.add(roll.tell.slips.personId);

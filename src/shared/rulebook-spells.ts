@@ -620,6 +620,17 @@ export function cantripTier(casterLevel: number): number {
 }
 
 /**
+ * How far a spell reaches for a caster of this level, in the book's own way of writing a range. Its own range, but
+ * for a cantrip whose upgrade is its range: spells/spell-descriptions/spare-the-dying, "The range doubles when you
+ * reach levels 5 (30 feet), 11 (60 feet), and 17 (120 feet)."
+ */
+export function rangeAt(entry: Pick<SpellEntry, "level" | "range" | "scaling">, casterLevel: number): string {
+  const feet = /^(\d+) feet$/.exec(entry.range.trim());
+  if (entry.level !== 0 || !feet || !/The range doubles when you reach levels 5/.test(entry.scaling ?? "")) return entry.range;
+  return `${Number(feet[1]) * 2 ** cantripTier(casterLevel)} feet`;
+}
+
+/**
  * The dice of one casting: the spell's own, with what a higher spell slot or
  * a cantrip's level adds, and the caster's spellcasting ability modifier put
  * in where the spell says "plus your spellcasting ability modifier".
@@ -872,7 +883,8 @@ export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" |
   if (c.steered) return `Spell. ${c.who} moves ${c.spell}, cast before. ${c.steered}`;
   if (c.how === "again") return `Spell. ${c.who}'s ${c.spell}, cast before, works again${at}.`;
   // Command's word is spoken, not chosen for somebody.
-  const chose = !c.choice ? "" : c.spell === "Command" && commandWord(c.choice) ? `, with the word ${c.choice}` : `, for ${c.choice}`;
+  // Magic Weapon is on a weapon of whoever it is cast at, or of its caster's own.
+  const chose = !c.choice ? "" : c.spell === "Command" && commandWord(c.choice) ? `, with the word ${c.choice}` : c.spell === "Magic Weapon" ? `, on their ${c.choice}` : `, for ${c.choice}`;
   return `Spell. ${c.who} casts ${c.spell}${at}${chose}${c.how === "ritual" ? ", as a ritual" : ""}.`;
 }
 
@@ -1114,7 +1126,7 @@ export interface SpellView {
   far?: { range: string; area: number };
   /** What the app keeps of it on people while a fight is on, in words. Left out for a spell it keeps nothing of. */
   keeps?: string;
-  /** What the app ends with it on whoever it is cast on, in words: a condition (src/shared/rulebook-restore.ts). */
+  /** What the app ends with it on whoever it is cast on, in words: a condition (src/shared/rulebook-restore.ts), their dying (src/shared/rulebook-spare.ts), or their death (src/shared/rulebook-revive.ts). */
   ends?: string;
   /** It is cast at "a creature you can see": the app refuses it at somebody its caster cannot see (src/shared/rulebook-sight.ts). */
   sees?: true;
@@ -1124,6 +1136,8 @@ export interface SpellView {
   more?: boolean;
   /** It must be cast on somebody named: with nobody named it is not its caster's. */
   named?: boolean;
+  /** It is cast at somebody who is dead, and the screens offer the dead for it (src/shared/rulebook-revive.ts). */
+  dead?: true;
   /** It throws several darts, rays or beams, to share out among those it is cast at (src/shared/rulebook-shots.ts). */
   shots?: Shots;
   /**

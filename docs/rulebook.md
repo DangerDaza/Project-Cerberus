@@ -2804,7 +2804,8 @@ stay in its text in the rule book; and one roll for a group of the same
 creature.
 
 A Stable creature's own waking after 1d4 hours
-is left to the player (heal them 1). A Hit Point maximum lowered by a
+is left to the player (heal them 1). Spare the Dying did nothing by
+itself until R139. A Hit Point maximum lowered by a
 draining effect is changed on the sheet by hand.
 
 Full has been played once with a real AI, by its own test of one fight, and
@@ -5609,8 +5610,8 @@ it plays its holder's turn.
 
 A hit's `holds` keeps something to whoever a spell of the holder's is on.
 
-Not played: the Advantage that Dodge gives on Dexterity saving throws, which
-the app plays for nobody, and which spells reach a companion besides.
+Not played: which spells reach a companion. The Advantage that Dodge gives
+on Dexterity saving throws was played for nobody until R138.
 
 Full worlds only; no new table and no new kind of line. An older Cerberus
 refuses a file with a companion in it, and says so.
@@ -9704,9 +9705,10 @@ on their squares, a Sphere with a radius of 20 feet in `SPELL_AREAS`, and
 whoever stands in them has the same `within` on them. Nothing of `gives`
 or `lifts` changed shape.
 
-**Not done.** On a map the spikes are Difficult Terrain and no more yet:
-the damage for the feet somebody walks in them there is not dealt, and
-is the next piece. "The transformation of the ground is camouflaged to look
+On a map every square of them somebody walks onto
+deals the damage as the step is taken (R136).
+
+**Not done.** "The transformation of the ground is camouflaged to look
 natural.": everybody is taken to know the spikes for what they are, and
 nobody takes a Search action for them. Travel that is not somebody's
 own way out or way in: a push, a shove (a commanded flight is R123). A move told
@@ -9717,6 +9719,654 @@ the app's own fighter is. Outside a fight nothing is kept of it.
 Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
+
+## R142. The Help action distracts one enemy, for one attack roll by an ally
+
+Help was something told to the narrator, who answered with a friend
+whose next attack came easier: against anybody, and for as long as
+that friend did not attack, however many rounds went by. The owner:
+"we start with the rules as rigid as possible then make them lose not
+the other way around". Picks 966 to 971. Full worlds only; no new kind
+of line, and nothing new is kept beside the story.
+
+**The book.**
+
+- The Help action: "You momentarily distract an enemy within 5 feet of
+  you, giving Advantage to the next attack roll by one of your allies
+  against that enemy. This benefit expires at the start of your next
+  turn."
+- Its other half, helping with an ability check: "The GM has final say
+  on whether your assistance is possible."
+
+**Taking it costs the action and leaves "distracted" on the enemy**
+(pick 966; `src/shared/rulebook-help.ts`, `helpOut` in
+`src/server/rulebook/help.ts`). It is asked for where a grab is,
+`POST .../book/grab` with `does: "help"`, and is one line with no die
+in it: "Sam Calloway takes the Help action and distracts Walter Brask.
+The next attack roll against Walter Brask by an ally of Sam Calloway's
+has Advantage, until Sam Calloway's next turn begins." It is for an
+enemy, somebody on another side of the fight: at one of their own the
+app refuses it, "Sarah is on Sam Calloway's side. The Help action
+distracts an enemy, for the next attack roll an ally makes against
+that enemy." Whoever is down, can take no action, or has spent their
+action is refused as for anything else that takes one.
+
+**Within 5 feet** (pick 967). On a map (R131) the squares say so, and
+from farther off it is refused as a grab is. Off a map, taking it is
+the player's word that they have walked up, as a blow by hand is, and
+the two stand within reach of each other from then on; whoever has a
+Speed of 0 is held to an enemy within their reach already.
+
+**The next attack roll against that enemy by an ally has Advantage,
+and uses it up** (pick 968; `lastingHelp` and the replay in
+`src/shared/rulebook-lasting.ts`, `leanNow` in
+`src/server/rulebook/stance.ts`). An ally is somebody else on the
+helper's side of the fight: not the helper, and nobody on another
+side. The roll says whose doing it is: "Help: Sam Calloway distracts
+Walter Brask. Advantage." A weapon's attack roll and a spell's count
+alike, hit or miss. A spell that asks for a saving throw is no attack
+roll and leaves it waiting. Two who distract the same enemy are both
+used up by the one roll, since Advantage is had once.
+
+**It expires as the helper's next turn starts** (pick 969), used or
+not. A turn that is passed over because the helper can take none is
+their turn all the same.
+
+**The fight's screen has it beside Grapple and Shove** (pick 970;
+`src/web/rulebook/FightScreen.tsx`): "Help", then "Press the enemy to
+distract." Only an enemy's card takes the press; on a map it walks up
+first, as a grab does. The enemy's card says "distracted" while it
+waits.
+
+**Told to the narrator, it is the same action** (pick 971;
+`src/server/rulebook/tellwords.ts`). The narrator is asked to put
+helping a friend in a fight under what the app does, with the enemy
+that friend is up against, and no longer to hand out an easier attack
+for it. The narrator may still say whose next attack is easier or
+harder by where they are or what has just happened (R52): that is the
+book's own call for the one who runs the game. The words it is given
+are part of its cached beginning and name no condition.
+
+**For other threads.** A new thing that lasts, `distracted`: on the
+enemy, `by` the helper, `until: "start"`, and used up by an attack
+roll of an ally of the helper's. `allied(sideOf, a, b)` and
+`lastingHelp(on, by, target, sideOf)` read it. `GrabRequest.does` may
+be `"help"`. A line of the fight may say whose turn was `skipped`,
+which the replay of what lasts now reads. A use line's `gives` is read
+by `stanceOf` for who stands beside whom. Nothing else of `gives` or
+`lifts` changed.
+
+**Not done.** The other half of the action, helping with an ability
+check: the book leaves it to whoever runs the game, and Advantage on a
+check is ticked on its form as before. A companion that is told to
+help (R79) still gives a named friend's next attack Advantage the old
+way. A familiar or another companion cannot take it from this screen,
+since it does only what it is told. The app's own fighters never take it. Whether the
+enemy can be distracted at all (one who cannot see or hear the helper)
+is not asked.
+
+Tests: `tests/unit/rulebook-help.test.ts` (22),
+`tests/e2e/13-rulebook-help.spec.ts`.
+
+## R141. Magic Weapon makes one weapon a magic weapon, with its bonus on both rolls
+
+The spell was cast and nothing came of it: the spell slot was spent
+and the bonus was the player's to add to every roll by hand. The
+owner: "we start with the rules as rigid as possible then make them
+lose not the other way around". Picks 960 to 965. Full worlds only; no
+new kind of line, and nothing new is kept beside the story.
+
+**The book.**
+
+- Magic Weapon: "You touch a nonmagical weapon. Until the spell ends,
+  that weapon becomes a magic weapon with a +1 bonus to attack rolls
+  and damage rolls. The spell ends early if you cast it again."
+- With a bigger spell slot: "The bonus increases to +2 with a level
+  3–5 spell slot. The bonus increases to +3 with a level 6+ spell
+  slot."
+- Combining Spell Effects: "the most potent effect—such as the highest
+  bonus—from those castings applies while their durations overlap."
+
+**Cast, it is on one weapon, and the app adds its bonus to that
+weapon's attack rolls and damage rolls** (pick 960;
+`src/shared/rulebook-spell-weapons.ts`, `castSpell` in
+`src/server/rulebook/cast.ts`, `src/server/rulebook/attack.ts`). The
+casting leaves a thing that lasts on whoever wields the weapon
+(`honed`, with the weapon's name by the book and the bonus). Every
+attack they make with that weapon has the bonus on its attack roll and
+on the weapon's own damage, and the roll says why: "Magic Weapon: +1
+to the attack roll and the damage roll." Extra damage that rides on
+the attack (a Smite, Sneak Attack) is not the weapon's damage roll and
+gets nothing. The same weapon held in two hands is that weapon still.
+A Critical Hit doubles the dice and not the bonus.
+
+**The bonus is by the spell slot** (pick 961; `magicWeaponBonus`): 1
+with a level 2 slot, 2 with a level 3 to 5 slot, 3 with a level 6 slot
+or higher.
+
+**Which weapon is settled before anything is spent** (pick 962;
+`weaponFor`). Cast on somebody, it is on a weapon of theirs; cast on
+nobody, on a weapon of its caster's. Whoever has one nonmagical weapon
+needs none said. With several the form asks which, and with none said
+the app refuses it: "Say which weapon of Sarah's Magic Weapon is on:
+Dagger, Shortbow." A sheet does not say what a weapon is made of, so
+the app's one sign of a magic weapon is a bonus written in its name,
+as the book names them: at a "Mace +1" it refuses, "Walter Brask's
+Mace +1 is a magic weapon already, and Magic Weapon is for a
+nonmagical weapon." A fist, a bite and a claw are no weapons: "Walter
+Brask has no nonmagical weapon for Magic Weapon to be on." It is for
+one creature's weapon, and on a map (R131) it is a spell of touch:
+whoever wields the weapon has to be within 5 feet.
+
+**It lasts an hour, and casting it again ends the first** (pick 963).
+It outlasts the fight it was cast in and is kept outside a fight, as
+Mage Armor is (R100): an hour of rest ends it, and so do the story's
+clock past the hour and the end of its scene. It asks no
+Concentration, so its caster going down ends nothing. Cast again by
+the same caster, on any weapon of anybody's, the earlier one ends with
+that casting, in a fight and out of one.
+
+**Two casters' Magic Weapons on one weapon do not add up** (pick 964;
+`honedOn`): the higher bonus counts. One caster's casting never ends
+another's.
+
+**The screens show it** (pick 965; `src/web/rulebook/FightScreen.tsx`,
+`src/web/rulebook/Attack.tsx`, `src/web/rulebook/Cast.tsx`). The form
+offers the nonmagical weapons of everybody in the scene, with "Their
+only weapon" first, and says what the app does with the spell before
+it is cast. The line names the weapon: "Sam Calloway casts Magic
+Weapon, on their Longsword." The wielder's card in a fight says "magic
+Longsword, +1", and where an attack's numbers are shown before it is
+rolled they are shown with the bonus in them.
+
+**The narrator** is taught nothing new: the spell's own words and the
+line that names the weapon are what it is given.
+
+**For other threads.** A new thing that lasts, `honed`: `word` is the
+weapon by the book's name and `amount` the bonus; it is given `alone`,
+so the same caster's next one takes its place. `spelledAttack` takes
+an optional `honed` number; `honedOn(lasting, personId, attack)` reads
+it. A spell's view of Magic Weapon carries a `choice` of weapons with
+`none`. Nothing else of `gives` or `lifts` changed.
+
+**Not done.** Two weapons of one name on a sheet cannot be told apart:
+the spell is on both. A weapon that is handed to somebody else does
+not take the spell with it, since the app does not know who holds
+what beyond their own sheet. That the weapon counts as magic for
+anything else (a creature that only magic weapons harm) is not played:
+the app has no such Resistance or Immunity of its own. Cast with
+"Only cast it: roll nothing" ticked, it is the player's as before.
+The app's own fighters never cast it.
+
+Tests: `tests/unit/rulebook-magic-weapon.test.ts` (28),
+`tests/unit/rulebook-spell-leaves.test.ts` (the list),
+`tests/e2e/13-rulebook-magic-weapon.spec.ts`.
+
+## R140. Revivify brings back whoever died within the last minute
+
+The spell was cast and nothing came of it: the spell slot was spent
+and the dead stayed dead until they were brought back by hand under
+Hit Points. On a fight's screen the dead could not be pressed for a
+spell at all, and the Cast panel did not list them. The owner: "we
+start with the rules as rigid as possible then make them lose not the
+other way around". Picks 954 to 959. Full worlds only; no new kind of
+line, and nothing new is kept.
+
+**The book.**
+
+- Revivify: "You touch a creature that has died within the last
+  minute. That creature revives with 1 Hit Point."
+- The Order of Combat: "A round represents about 6 seconds in the game
+  world."
+
+**Cast on somebody who died within the last minute, it brings them
+back with 1 Hit Point** (pick 954; `src/shared/rulebook-revive.ts`,
+`castSpell` in `src/server/rulebook/cast.ts`). It writes the event
+that bringing somebody back by hand writes (R23), inside the spell's
+own line, so Undo and "Take it back" give the spell slot back and
+leave them dead again. In a fight they take their turn when it comes.
+The narrator's line: "Walter Brask is brought back to life."
+
+**The last minute is ten rounds of a fight** (pick 955; `deathAge`).
+When they died is read from the story's lines, and nothing is kept
+for it. A round has gone by each time the turn they died on begins
+again or is passed over; the tenth time, the minute is over: "Walter
+Brask died 10 rounds ago, and Revivify is for a creature that has
+died within the last minute: ten rounds." When whoever had that turn
+is out of the fight, or the fight began after the death, the round's
+number counts, less the one that may not be over, so nobody is
+refused a moment too soon. The rounds of a fight that has ended stay
+counted.
+
+**Outside a fight it is the scene that is on, with no rest since**
+(pick 956). The story has no clock finer than its scenes. Whoever
+died before this scene began, or before a rest, died more than a
+minute ago: "Walter Brask died before this scene began, and Revivify
+is for a creature that has died within the last minute."
+
+**It is not cast at anybody else, and nothing is spent on them** (pick
+957; `reviveWhy`). Somebody alive, on their feet, dying or Stable:
+"Sarah is not dead, and Revivify is for a creature that has died
+within the last minute." It is for one creature, who has to be named.
+On a map (R131) it is a spell of touch: the body has to be within 5
+feet. Cast with "Only cast it: roll nothing" ticked, it is the
+player's as before.
+
+**The screens offer the dead for it** (pick 958; `dead` on a spell's
+view, `src/web/rulebook/FightScreen.tsx`, `src/web/rulebook/Cast.tsx`).
+On a fight's screen a dead fighter's card is pressed for this spell
+and for no other; the Cast panel lists the dead for it, and nobody
+else. Both say what the app does with it before it is cast.
+
+**The short line says it** (pick 959; `afterWords` in
+`src/shared/rulebook-short.ts`): "Sarah: comes back to life, badly
+hurt." where it said "gets up", for bringing somebody back by hand
+as well.
+
+**The narrator** is taught nothing new.
+
+**For other threads.** A spell's view may carry `dead: true`.
+`diedAgo(world, storyId, personId)` in `src/server/rulebook/cast.ts`
+answers how long ago somebody died, or null for the living;
+`deathAge` is its pure half. Nothing of `gives` or `lifts` changed.
+
+**Not done.** "a diamond worth 300+ GP, which the spell consumes": a
+sheet keeps no gold and no gems, so the diamond is not counted, and
+the form says so. "This spell can't revive a creature that has died
+of old age, nor does it restore any missing body parts.": the app
+knows neither. Within a scene and outside a fight no time is counted,
+so somebody who died there a while ago is still within the minute
+until a rest or a new scene. Raise Dead, Reincarnate, Resurrection
+and True Resurrection are cast and do nothing by themselves. The
+app's own fighters never cast it.
+
+Tests: `tests/unit/rulebook-revive.test.ts` (25),
+`tests/e2e/13-rulebook-revive.spec.ts`.
+
+## R139. Spare the Dying makes somebody dying Stable
+
+The cantrip was cast and nothing came of it: the app spent the action,
+wrote the line and left whoever lay dying as they were, to be made
+Stable by hand under Hit Points. The owner: "we start with the rules as
+rigid as possible then make them lose not the other way around". Picks
+949 to 953. Full worlds only; no new kind of line, and nothing new is
+kept.
+
+**The book.**
+
+- Spare the Dying: "Choose a creature within range that has 0 Hit
+  Points and isn't dead. The creature becomes Stable."
+- Its Cantrip Upgrade: "The range doubles when you reach levels 5 (30
+  feet), 11 (60 feet), and 17 (120 feet)."
+- Stable: "A creature is Stable if it has 0 Hit Points but isn't
+  required to make Death Saving Throws."
+- Stabilizing a Character: "A Stable creature doesn't make Death
+  Saving Throws even though it has 0 Hit Points, but it still has the
+  Unconscious condition. If the creature takes damage, it stops being
+  Stable and starts making Death Saving Throws again."
+
+**Cast on somebody who is dying, it makes them Stable** (pick 949;
+`src/shared/rulebook-spare.ts`, `castSpell` in
+`src/server/rulebook/cast.ts`). It is what first aid does (R23): the
+same event, with the spell's name in `by`, so a story from before it
+opens as it did. The Death Saving Throws they had made are behind
+them, their turn in a fight holds nothing and rolls none, and damage
+makes them dying again. The narrator's line: "Spare the Dying takes
+hold of Sarah: no longer dying, still unconscious."
+
+**It is not cast at anybody else, and nothing is spent on them** (pick
+950; `spareWhy`). Before the action is taken and before a line is
+written: somebody on their feet or knocked out ("Sarah is not at 0 Hit
+Points, and Spare the Dying is for somebody who is."), somebody Stable
+already, your own character at death's door among them ("Sarah is
+Stable already."), and the dead ("Walter Brask is dead, and Spare the
+Dying is for somebody at 0 Hit Points who is not."). It is for one
+creature, who has to be named. Cast with "Only cast it: roll
+nothing" ticked, it is the player's as before.
+
+**Its range is its caster's level's** (pick 951; `rangeAt` in
+`src/shared/rulebook-spells.ts`): 15 feet, and 30, 60 and 120 feet
+from levels 5, 11 and 17. On a map (R131) the squares hold it to that,
+with a Distant Spell's doubling on top; the form's heading says it,
+and so does what the narrator is told of the spell after it is cast.
+Every other spell has the range it had: the rule reads the upgrade's
+own sentence, and no other cantrip in the book has it.
+
+**The form says what the app does with it** (pick 952; `spareView`):
+in the place where Lesser Restoration says what it ends, on the Cast
+panel and on a fight's screen, and Cast waits until somebody is
+pressed.
+
+**The short line says it too** (pick 953; `afterWords` in
+`src/shared/rulebook-short.ts`): "Sarah: is Stable, no longer dying."
+where it said "is down", for first aid as well.
+
+**The narrator** is taught nothing new.
+
+**For other threads.** The `aid` event may carry `by`, the name of the
+spell that did it. `rangeAt(entry, casterLevel)`; `toldOf` takes the
+caster's level as its third argument. `isSpare`, `spareWhy`,
+`SPARE_KEEPS`. Nothing of `gives` or `lifts` changed.
+
+**Not done.** Off a map nobody's distance is known, so the range is
+held only on one, as every spell's is. The app's own fighters never
+cast it by themselves: they choose among what heals and what harms. A
+Stable creature's waking after 1d4 hours is left to the player, as
+R26 has it.
+
+Tests: `tests/unit/rulebook-spare.test.ts` (25),
+`tests/unit/rulebook-short.test.ts` (the short words),
+`tests/e2e/13-rulebook-spare.spec.ts`.
+
+## R138. The Dodge action as the book has it
+
+Whoever guarded themselves had Disadvantage on every attack roll against
+them, from anybody and in any state, and nothing else. R79 said so of
+the Advantage on Dexterity saving throws: the app played it for nobody.
+The owner: "we start with the rules as rigid
+as possible then make them lose not the other way around". Picks 944 to
+948. Full worlds only; no new kind of line, and nothing new is kept.
+
+**The book.**
+
+- Dodge: "If you take the Dodge action, you gain the following
+  benefits: until the start of your next turn, any attack roll made
+  against you has Disadvantage if you can see the attacker, and you
+  make Dexterity saving throws with Advantage."
+- "You lose these benefits if you have the Incapacitated condition or
+  if your Speed is 0."
+
+Who guards themselves is read from the fight's lines as before
+(`guard` on a stance, `src/shared/rulebook-tell.ts`): told the narrator
+in the box on the fight's screen, a Monk's Patient Defense, a companion
+told to, and whoever the app has guard. What that is worth is now asked
+at each roll (`src/server/rulebook/dodge.ts`).
+
+**A Dexterity saving throw of theirs has Advantage** (pick 944;
+`dodgesNow`, `rollLean` in `src/server/rulebook/lean.ts`). Every
+saving throw the app rolls asks there: a spell's, an area's, a
+feature's, a blow's, and one rolled by hand. The roll says why: "Sam
+Calloway guards themselves: Advantage on a Dexterity saving throw."
+No other ability's, and no check.
+
+**The Disadvantage is only against an attacker they can see** (pick
+945; `dodgeIdle`, `leanNow` in `src/server/rulebook/stance.ts`). Who
+sees whom is asked where a spell asks it (`cannotSee`, R117): not an
+attacker who is Invisible or hidden, not through a Heavily Obscured
+area, and nobody while they are Blinded themselves, unless Blindsight
+or Truesight sees all the same. The roll then says why the guard gave
+it nothing: "Sam Calloway's guard does not count here: Walter Brask is
+Invisible." Whatever Advantage the attacker has for not being seen
+stands with nothing against it.
+
+**Whoever is Incapacitated or has a Speed of 0 has nothing of it**
+(pick 946; `dodgeLost`). Incapacitated itself and the conditions that
+bring it (Paralyzed, Petrified, Stunned, Unconscious, so whoever is at
+0 Hit Points too); a Speed of 0 from Grappled, Restrained, a spell
+that holds them or Exhaustion. Neither the Disadvantage nor the
+Advantage then, and the attack roll says "Sam Calloway's guard does
+not count here: Sam Calloway has a Speed of 0."
+
+**The screen says who guards themselves** (pick 947;
+`src/web/rulebook/FightScreen.tsx`): ", guards themselves" on their
+card until their next turn begins, and not on somebody who is down.
+
+**The lines say the whole of it** (pick 948; `DODGE_WORDS.gives`). The
+line of a move told to the narrator and Patient Defense's own both
+say: "attack rolls against them by anyone they can see have
+Disadvantage, and their Dexterity saving throws have Advantage".
+
+**The narrator** is taught nothing new.
+
+**For other threads.** `leanNow` answers `notes` beside `better` and
+`worse`: what changes nothing about an attack roll and is said under it
+all the same. `guardWhy`, `DODGE_WORDS`; `dodgesNow`, `dodgeLost`,
+`dodgeIdle`. Nothing of `gives` or `lifts` changed.
+
+**Not done.** "You lose these benefits": the app asks at each roll, so
+somebody whose Speed is 0 for a moment and then is not has their guard
+again until their next turn. The Dodge action has no button of its own:
+it is told the narrator in the box. Whom the app has guard is as it
+was.
+
+Tests: `tests/unit/rulebook-dodge.test.ts` (14),
+`tests/e2e/13-rulebook-dodge.spec.ts`.
+
+## R137. Protection from Evil and Good is held to the kinds the book names
+
+The spell was cast and nothing of it was kept: the slot went, and an
+Undead struck whoever it was on as if it were not there. The owner:
+"we start with the rules as rigid as possible then make them lose not
+the other way around". Picks 938 to 943. Full worlds only; no new kind
+of line.
+
+**The book.**
+
+- "Until the spell ends, one willing creature you touch is protected
+  against creatures that are Aberrations, Celestials, Elementals, Fey,
+  Fiends, or Undead."
+- "Creatures of those types have Disadvantage on attack rolls against
+  the target."
+- "The target also can’t be possessed by or gain the Charmed or
+  Frightened conditions from them."
+- "If the target is already possessed, Charmed, or Frightened by such
+  a creature, the target has Advantage on any new saving throw against
+  the relevant effect."
+
+**It is on one person while it is held** (pick 938; the spell's line
+in `SPELLS`, `src/shared/rulebook-spell-leaves.ts`; `guarded` in
+`GIVEN_IDS`, `src/shared/rulebook-lasting.ts`). Ten minutes at most,
+in a fight and after it, and gone when its caster lets it go or loses
+their Concentration. The card says "protected from evil and good", and
+the line of the casting "Sarah: now protected from evil and good."
+
+**What somebody is, their sheet says** (pick 939; `kindOf`,
+`GUARDED_KINDS` in `src/shared/rulebook-kind.ts`). A stat block brings
+its kind, a character is a Humanoid, and "Kind of creature" on a
+sheet's page says otherwise (R128). Whoever the app does not know the
+kind of is held to nothing, as in R128.
+
+**An attack roll of theirs against the target has Disadvantage**
+(pick 940; `lastingGuard`, `guardLean`; `leanNow` in
+`src/server/rulebook/stance.ts`). A blow by hand, a shot and a spell's
+attack roll alike, with the reason in the roll: "Protection from Evil
+and Good: Disadvantage against Sarah for an Undead." It is one more
+reason among the roll's others, weighed as every Advantage and
+Disadvantage is.
+
+**Nothing of theirs leaves the target Charmed or Frightened** (pick
+941; `guardProof` in `src/server/rulebook/proof.ts`; `keptOff` and
+`heldOff` are told who would leave it). A spell, a feature's use, an
+area they hold and what a blow of theirs leaves besides its damage are
+asked the same way, and the line says why: "Sarah cannot be Charmed by
+an Undead: Protection from Evil and Good." Whatever else the spell or
+the blow does still happens: the damage, and any other condition. The
+same from somebody who is none of the six takes hold as before.
+
+**What one of them already left stays, and a new saving throw against
+it has Advantage** (pick 942; `lastingGuardSave`; `rollLean` in
+`src/server/rulebook/lean.ts`, and the spell's own saving throw in
+`src/server/rulebook/cast.ts`). The saving throw the app makes as a
+turn ends, and the spell rolled again by hand, name the reason:
+"Protection from Evil and Good: Advantage on a new saving throw
+against what left them Frightened." Against what a Humanoid left there
+is none.
+
+**The Cast form says what the app keeps** (pick 943; `GUARD_KEEPS`),
+before the slot is spent.
+
+**The narrator** is taught nothing new.
+
+**For other threads.** A new Given id, `guarded`, at the end of
+`GIVEN_IDS`; its `kinds` are kinds of creature here, not damage types.
+`keptOff` and `heldOff` take the giver as an optional last argument: a
+caller that leaves a condition on somebody for somebody else should
+pass it. `GUARDED_KINDS`, `GUARD_OFF`, `lastingGuard`, `guardLean`,
+`lastingGuardSave`. Nothing new is stored outside a dice line.
+
+**Not done.** Possession: the app has no line for it. A card given by
+hand or by the narrator has no giver the app knows, so it is put on
+all the same, and a saving throw rolled by hand on the roll's screen
+does not know what it is against. The target is not asked whether they
+are willing, and Touch is not held to reach. Magic Circle, Hallow and
+Dispel Evil and Good, which name the same kinds, are as they were.
+
+Tests: `tests/unit/rulebook-guarded.test.ts` (15),
+`tests/unit/rulebook-spell-leaves.test.ts` (the list),
+`tests/e2e/13-rulebook-guarded.spec.ts`.
+
+## R136. On a map Spike Growth hurts for every square of it somebody walks onto
+
+Since R119 the spikes hurt for every 5 feet somebody travels in them,
+and since R132 they lie on a map's squares. On a map they were
+Difficult Terrain and no more: somebody could walk the whole of them
+and take nothing. The owner: "we start with the rules as rigid as
+possible then make them lose not the other way around". Picks 932 to
+937. Full worlds only; no new kind of line.
+
+**The book.**
+
+- Spike Growth: "When a creature moves into or within the area, it
+  takes 2d4 Piercing damage for every 5 feet it travels."
+- "The area becomes Difficult Terrain for the duration."
+- "Each square represents 5 feet."
+
+**A step onto a square of the spikes is 5 feet travelled in them**
+(pick 932; `hurtsOf` and `hurts` on a `Way`,
+`src/shared/rulebook-board.ts`). From outside them or from another
+square of them, straight or on the slant. A step out of them onto open
+ground is none: the way in was counted as it was made.
+
+**The damage is dealt as the step is taken** (pick 933; `walkWay` in
+`src/server/rulebook/board.ts`, `squareHurt` in
+`src/server/rulebook/area.ts`). A walk through the spikes is told a
+stretch at a time: the walk to the square, then "Spike Growth: 2d4
+Piercing damage for 5 feet travelled in the spikes (1 of 2), 2 + 2 =
+4." A saving throw the same square asks on the way in comes first.
+Each square is damage of its own, so a spell they hold is tried at
+each, and whoever it brings down lies on that square with the feet
+spent as far as they got. Where it ends the walker's own Spike Growth
+the rest of the way is over the ground as it is then, and costs what
+that costs.
+
+**A way goes round the spikes where the feet allow it** (pick 934;
+`waysOf`). A square outside them is reached without a step in them
+where it can be, and the app's fighters who only come nearer take no
+square of them.
+
+**The screen says what a way costs before it is walked** (pick 935;
+`hurtsSays`, `src/web/rulebook/FightScreen.tsx`). Under the map: "Sam
+Calloway walks 30 feet, and has 0 left. On that way they take 2d4
+Piercing damage twice in the spikes." A blow that needs such a way
+says the same with it.
+
+**The app's own fighter takes no way that could bring them down**
+(pick 936; `fellsOn`). The dice at their most are held against their
+Hit Points and Temporary Hit Points, for a way to somebody (`spotFor`)
+and for the way out of the spikes (`stepsOut`). They shoot from where
+they stand if they can. One the way cannot bring down walks it and
+takes what it deals. Whoever is reached only through the spikes counts
+as guarded when the app picks whom to go for, as with webs (`guarded`
+in `src/server/rulebook/fight.ts`). The player's side is not held
+back, as in R119.
+
+**Take it back takes the whole walk** (pick 937; `linesToTakeBack`).
+The stretches of one walk and what each square dealt are one doing,
+however many lines they are.
+
+**A move told to the narrator** on a map is walked by the same
+`walkWay`, so it deals the same. **The narrator** is taught nothing
+new.
+
+**For other threads.** `hurts` on an `AreaMet` (what travelling a
+square of it deals) and on a `Way` (which steps come onto such a
+square, always there, empty for most); `hurtsOf`, `hurtsSays`,
+`worstOn`; `hurt` on a `StrikePlan`. A spell whose `Leaves` say
+`walks` needs nothing else for a map.
+
+**Not done.** Somebody made to walk by *Command* (R123) goes over the
+squares in one line and takes nothing for the spikes on the way. A
+push, a shove or a drag through them. Whoever is dragged along by the
+one who grapples them. The Cast form's words on getting out still give
+the feet and the count as without a map. The camouflage is as in R119.
+Outside a fight nothing is kept of it.
+
+Tests: `tests/unit/rulebook-spikes-map.test.ts` (13),
+`tests/unit/rulebook-zones.test.ts` (its Difficult Terrain test),
+`tests/e2e/47-battle-map-spikes.spec.ts`.
+
+## R135. Searing Smite keeps burning
+
+Since R134 the app rolls Searing Smite's fire as the blow lands. What
+the spell does after that was still by hand: a number under "Hit
+Points" as each turn began, and "It is already cast" for the saving
+throw. The owner: "we start with the rules as rigid as possible then
+make them lose not the other way around". Picks 926 to 931. Full
+worlds only; no new kind of line.
+
+**The book.**
+
+- Searing Smite: "At the start of each of its turns until the spell
+  ends, the target takes 1d6 Fire damage and then makes a Constitution
+  saving throw. On a failed save, the spell continues. On a successful
+  save, the spell ends."
+- "All the damage increases by 1d6 for each spell slot level above 1."
+- Its Duration is 1 minute, and nobody concentrates on it.
+
+**The casting leaves the fire on whoever was hit** (pick 926;
+`seared`, `src/shared/rulebook-lasting.ts`, and Searing Smite's line in
+`src/shared/rulebook-spell-leaves.ts`). For a minute, with the dice of
+the spell slot it was cast with and its caster's spell save DC. It is
+no condition and changes no roll. Their card on the fight's screen
+says "seared, burns each turn". Whoever the smite itself killed is
+left nothing.
+
+**As each of their turns begins the app deals the fire** (pick 927;
+`starts`, `turnBegins` in `src/server/rulebook/breakfree.ts`). 1d6, and
+one more for each spell slot level above 1, in a line of the app's
+own after the one that handed them the turn: "Searing Smite: 1d6 as
+their turn begins, 3." It goes through Resistance like any damage,
+and a spell they hold is tried by it.
+
+**Then they make the saving throw** (pick 928; `save` on `starts`,
+`saveAtStart`). Constitution against the caster's spell save DC, in a
+line of its own after the fire's. Under it: "Searing Smite goes on.",
+or "Searing Smite ends: nothing of it is left on Walter Brask.", and a
+success takes off them everything that casting left. The fire is
+dealt first either way, as the book has it. Whoever the fire killed
+makes no saving throw.
+
+**It is a saving throw like any other** (pick 929; `startAgain`,
+`checkAgain` in `src/server/rulebook/lasting.ts`). A die of it thrown
+again with Heroic Inspiration, or a failure mended, makes it again as
+the same saving throw, with what a success ends, and the fire is not
+dealt a second time. "Take it back" passes over both lines to the
+turn that was ended.
+
+**The forms say it before the spell is cast** (pick 930). The fight's
+screen: "Searing Smite's fire is on the target for a minute, taking
+1d6 Fire damage as each of their turns begins, and then making a
+Constitution saving throw against the caster's spell save DC that ends
+it on a success." The Cast form no longer sends the player to "It is
+already cast" for it in a fight.
+
+**"It is already cast" still rolls the saving throw by hand** (pick
+931). In a fight a success takes the fire off them, as with every
+spell rolled again (pick 215). It is left in for a turn the app did
+not see.
+
+**The narrator** is taught nothing new. The fire's line and the
+saving throw's line are told as every such line is, and "seared" is
+the screen's word, not one of the narrator's.
+
+**Not done.** Outside a fight there are no turns: nothing is kept of
+it there, and the fire and the saving throw are by hand as before. A
+fight that begins after the casting does not find it. Dousing the
+fire some other way is the narrator's to tell: the book names none.
+
+Tests: `tests/unit/rulebook-searing.test.ts` (18),
+`tests/unit/rulebook-spell-leaves.test.ts` (the list),
+`tests/e2e/13-rulebook-searing.spec.ts`.
 
 ## R134. The spells cast as a blow lands go with that blow
 
@@ -9820,9 +10470,9 @@ not roll. "It is already cast" asks for no hit either.
 **The narrator** is taught nothing new in its rules. The casting's
 line names the weapon of the hit, as the hit's own line does.
 
-**Not done.** Searing Smite's burning: its 1d6 as each of their turns
-begins and the saving throw that ends it are still "It is already
-cast" and a number under "Hit Points"; that is the next piece. The
+**Not done.** Searing Smite's burning, its 1d6 as each of their turns
+begins and the saving throw that ends it, was still "It is already
+cast" and a number under "Hit Points" until R135. The
 extra damage is a line of its own after the hit's, so somebody who
 holds a spell makes a saving throw for each, where the book has one
 blow. Smite of Protection (Paladin level 15) is still a note. An
@@ -10014,7 +10664,7 @@ would go on with something else, as with any other.
 **Not done.** Turn Undead still asked which of them are Undead, and
 Shatter gave a Construct no Disadvantage, until R129. Divine Smite's
 extra die against a Fiend or an Undead was the player's to say until
-R134, and Protection from Evil and Good still is. A sheet taken
+R134, and Protection from Evil and Good until R137. A sheet taken
 from a stat block before this says no kind until it is taken again or
 its page says one. A world's own species is taken as Humanoid like the
 book's. Calm Emotions is held to the kind of whoever is chosen, not
@@ -10898,6 +11548,9 @@ of the book's spells are (`SPELL_AREAS`, `src/shared/rulebook-zone.ts`).
 - **Fog Cloud and Darkness hide whoever stands in their squares** (R116):
   nobody sees them there and they see nobody, and somebody who cannot see
   a walker through the fog does not strike as they leave their reach.
+- **Spike Growth hurts for every square of it somebody walks onto** (R136),
+  dealt as each step is taken, and the screen says what a way through it
+  costs before it is walked.
 - Without a map everything is as before: people are pressed, and the *Leave*
   buttons are there.
 

@@ -11,6 +11,7 @@ import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
 import { canAct, damageTypeFrom, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
 import { holding } from "../../shared/rulebook-grapple.ts";
 import { ENFEEBLED_DIE, GIVEN_CONDITIONS, SPEED_ZERO, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { SQUARE_FEET } from "../../shared/rulebook-map.ts";
 import { givenFrom } from "../../shared/rulebook-leaves.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { afterWords, didWords } from "../../shared/rulebook-short.ts";
@@ -90,7 +91,7 @@ export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writ
   // Neither does what rides on it ("While Poisoned in this way"), which the spell as it is written says of each.
   const written = spellLeaves(g.source)?.leaves.find((l) => l.what === "within")?.enters?.leaves ?? [];
   const rides = (what: string) => written.find((w) => w.what === what)?.with;
-  const off = heldOff(world, storyId, { id: g.personId, name: g.who }, enters.then.map((t) => ({ what: t.what, until: t.until, ...(rides(t.what) ? { with: rides(t.what)! } : {}) })));
+  const off = heldOff(world, storyId, { id: g.personId, name: g.who }, enters.then.map((t) => ({ what: t.what, until: t.until, ...(rides(t.what) ? { with: rides(t.what)! } : {}) })), g.by);
   const then = enters.then.filter((t) => off.leaves.some((l) => l.what === t.what));
   const hurts = enters.hurts;
   // spells/spell-descriptions/sleet-storm: "or have the Prone condition and lose Concentration". The spell they hold,
@@ -383,7 +384,7 @@ export function comesOver(world: WorldDb, storyId: number, me: { id: number; nam
  *
  * `up`: they are on their feet at the end of the way.
  */
-function walkHurt(world: WorldDb, storyId: number, g: Given, feet: number): { up: boolean } {
+function walkHurt(world: WorldDb, storyId: number, g: Given, feet: number, on?: { from: number; of: number }): { up: boolean } {
   const walks = g.walks;
   const scene = world.currentScene(storyId);
   if (!walks || !scene) return { up: true };
@@ -393,7 +394,7 @@ function walkHurt(world: WorldDb, storyId: number, g: Given, feet: number): { up
     const feeble = lastingFeeble(lastingNow(world, storyId), g.by);
     const off = feeble ? dieOf(g.by, ENFEEBLED_DIE) : 0;
     const amount = Math.max(0, dice.reduce((a, b) => a + b, 0) - off);
-    const why = [walksWhy(g.source, dice, walks, n, times), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
+    const why = [walksWhy(g.source, dice, walks, on ? on.from + n - 1 : n, on ? on.of : times), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
     try {
       if (amount > 0) changeHitPoints(world, storyId, { personId: g.personId, action: "damage", amount, kind: walks.kind }, { writing: false, why, from: g.source });
       else {
@@ -407,6 +408,17 @@ function walkHurt(world: WorldDb, storyId: number, g: Given, feet: number): { up
     if (standingIn(world, storyId, g.personId).standing.state !== "up") return { up: false };
   }
   return { up: true };
+}
+
+/**
+ * On a map (docs/rulebook.md R136): the damage of one square travelled in such an area, which is 5 feet of it. `nth`
+ * of `of`: which of the way's squares in it this is. False when it brought them down.
+ */
+export function squareHurt(world: WorldDb, storyId: number, g: Given, nth: number, of: number): boolean {
+  if (!g.walks) return true;
+  const squares = Math.max(1, Math.floor(SQUARE_FEET / g.walks.per));
+  // What a square of it costs in feet of movement, so that the count of the way without a map comes to the same.
+  return walkHurt(world, storyId, g, SQUARE_FEET * (g.flat ? 1 : 2), { from: (nth - 1) * squares + 1, of: of * squares }).up;
 }
 
 /**
@@ -460,8 +472,9 @@ export function walksOut(world: WorldDb, storyId: number, state: FightState, me:
   let out = false;
   for (const g of standsIn(lastingNow(world, storyId), me.personId)) {
     if (g.out === undefined) continue;
-    // A way that could bring them down is not taken (docs/rulebook.md R119).
-    if (couldFell(world, storyId, me.personId, g, g.out)) continue;
+    // A way that could bring them down is not taken (docs/rulebook.md R119). On a map the squares of the way out say
+    // what it could do (board.ts, R136).
+    if (!boardNow(world, storyId) && couldFell(world, storyId, me.personId, g, g.out)) continue;
     const standing = standingView(world, storyId);
     const near = stanceNow(world, storyId).near.get(me.personId) ?? new Set<number>();
     // In an area around its caster, the caster and whoever else is in it are within a few steps: with one of them to

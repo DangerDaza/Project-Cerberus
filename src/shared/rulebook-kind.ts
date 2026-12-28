@@ -49,6 +49,9 @@ export function kindOf(sheet: Pick<Sheet, "kind" | "familiar" | "companion" | "c
   return "Humanoid";
 }
 
+/** spells/spell-descriptions/protection-from-evil-and-good: "protected against creatures that are Aberrations, Celestials, Elementals, Fey, Fiends, or Undead". */
+export const GUARDED_KINDS: readonly CreatureKind[] = ["Aberration", "Celestial", "Elemental", "Fey", "Fiend", "Undead"];
+
 /** Whether what a sheet is of is known from the sheet itself, and is not only what somebody is taken as. */
 export const kindSaid = (sheet: Pick<Sheet, "kind" | "familiar"> | undefined): boolean => sheet?.kind !== undefined || sheet?.familiar !== undefined;
 

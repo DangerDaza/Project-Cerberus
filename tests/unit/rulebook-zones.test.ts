@@ -162,9 +162,14 @@ describe("an area that stays", () => {
     expect(v.zones).toMatchObject([{ source: "Spike Growth", rough: true }]);
     const way = wayTo(waysOf(v.ground, v.walks[0]!, v.walks[0]!.feet), v.walks[0]!, { x: 9, y: 8 })!;
     expect(way.feet).toBe(30);
+    const before = texts().length;
     walk({ x: 9, y: 8 });
     expect(walkOf(t.world, storyId, sam)!.feet).toBe(0);
-    expect(texts().at(-1)).toMatch(/15 feet \(30 feet of movement\)/);
+    // Each square of the spikes is walked by itself, with what it deals told after it (R136).
+    const told = texts().slice(before);
+    expect(told.filter((x) => /walks 5 feet \(10 feet of movement\)/.test(x))).toHaveLength(3);
+    expect(told.filter((x) => /2d4 Piercing damage for 5 feet travelled in the spikes/.test(x))).toHaveLength(3);
+    expect(standingIn(t.world, storyId, sam).standing.hp).toBe(48);
     // The squares keep who stands in the spikes, with what travelling there costs (R119).
     expect(inside("Spike Growth")).toEqual([sam]);
     expect(lastingNow(t.world, storyId).find((g) => g.what === "within" && g.personId === sam)?.walks).toEqual({ count: 2, sides: 4, kind: "Piercing", per: 5 });
