@@ -63,8 +63,8 @@ describe("where a world stands", () => {
   it("a new story starts where the furthest one stands, and what is written is dated by the one played last", async () => {
     await startStory(t);
     await begin("2026-04-01T08:00");
-    const last = await begin("2026-03-10T08:00");
-    t.world.db.run("UPDATE stories SET last_played_at = '2999-01-01T00:00:00.000Z' WHERE id = ?", last);
+    await new Promise((done) => setTimeout(done, 5));
+    await begin("2026-03-10T08:00");
     expect(newStoryClock(t.world)).toBe("2026-04-01T08:00");
     expect(worldStands(t.world)).toBe("2026-03-10T08:00");
   });
@@ -72,7 +72,7 @@ describe("where a world stands", () => {
   it("a sealed story's clock is not used", async () => {
     await startStory(t);
     const sealed = await begin("2026-09-01T08:00");
-    t.world.db.run("UPDATE stories SET sealed = 1 WHERE id = ?", sealed);
+    t.world.setStorySealed(sealed, true);
     expect(newStoryClock(t.world)).toBe("2026-03-03T19:40");
   });
 

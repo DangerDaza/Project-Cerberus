@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { DaysView } from "../../src/shared/days.ts";
 import type { Person } from "../../src/shared/types.ts";
-import { backToStory, elseList, elseWord, finished, json, openElse, openStory, say } from "./helpers.ts";
+import { backToStory, elseList, elseWord, finished, json, openElse, openStory, say, throwAway } from "./helpers.ts";
 
 // Days of their own: where people usually are at an hour. Off until switched on in Settings.
 
@@ -88,6 +88,7 @@ test("a day written by hand is what the story's page, the narrator and the next 
   await expect(dialog.getByRole("button", { name: "Tick Old Ferris" })).toHaveCount(0);
   // At night the shop is nobody's, and the line under the list goes.
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await throwAway(page);
   await nextSceneAfter("It is 03:00, 1 days on.", "2026-03-05T03:00");
   await expect(dialog.locator("[data-would]")).toHaveCount(0);
   await dialog.getByRole("checkbox", { name: "Old Ferris" }).check();
