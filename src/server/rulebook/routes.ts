@@ -19,6 +19,8 @@
 //   DELETE /api/worlds/:world/rulebook/subclasses/:id  takes one out of the world
 //   POST   /api/worlds/:world/rulebook/backgrounds     brings background files in: { files: [{ name, text }] }
 //   DELETE /api/worlds/:world/rulebook/backgrounds/:id takes one out of the world
+//   POST   /api/worlds/:world/rulebook/grounds         keeps a map to fight on: { name, rows, begins }, with its id to draw over one
+//   DELETE /api/worlds/:world/rulebook/grounds/:id     takes one out of the world
 //   PUT    /api/worlds/:world/rulebook/species         the species this world made for itself: { species: [{ id, name, about, like, speed, traits }] }
 //   PUT    /api/worlds/:world/people/:id/sheet         write a person's sheet
 //   DELETE /api/worlds/:world/people/:id/sheet         take it away
@@ -43,6 +45,7 @@
 //   POST   /api/worlds/:world/stories/:story/book/opponents/fill  one request to an AI: which stat blocks the latest of the story calls for, and how many. Brings nobody in.
 //   POST   /api/worlds/:world/stories/:story/book/fight    a fight begins, the turn passes, the app plays a turn, someone joins or leaves, it ends: { do, fighters, fighter, personId }
 //   POST   /api/worlds/:world/stories/:story/book/fight/called/:id   the fight the narrator called is begun, or let go: { yes }
+//   POST   /api/worlds/:world/stories/:story/book/fight/walk         on a map, somebody of the player's walks to a square: { personId, to, dash, slips, blink }
 //   POST   /api/worlds/:world/stories/:story/book/fight/back         the player's last move in a fight is taken back, with what the enemies did after it
 //   POST   /api/worlds/:world/stories/:story/book/fight/talk         something is said to those beside you, and they answer: { text }
 //   POST   /api/worlds/:world/stories/:story/book/fight/tell         the narrator is told what the player does, answers in short, and the app does what comes of it: { text }
@@ -68,6 +71,7 @@ import { castSpell } from "./cast.ts";
 import { skipFightCall } from "./callfight.ts";
 import { grab } from "./grapple.ts";
 import { fightDo } from "./fight.ts";
+import { walkTo } from "./board.ts";
 import { finishFight, talkInFight } from "./fightask.ts";
 import { tellInFight } from "./tell.ts";
 import { fillOpponents } from "./filling.ts";
@@ -82,6 +86,7 @@ import { clearSheet, setSetting, setSheet, skipAsk, worldView } from "./light.ts
 import { addExperience } from "./levels.ts";
 import { setOwnSpecies } from "./species.ts";
 import { importBackgrounds, removeBackground } from "./backgrounds.ts";
+import { keepGround, removeGround } from "./grounds.ts";
 import { importSubclasses, removeSubclass } from "./subclasses.ts";
 
 /** What the addresses for playing by the book need. Left out, only the reading addresses are added. */
@@ -199,6 +204,18 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
   hono.delete("/api/worlds/:world/rulebook/backgrounds/:id", (c) => {
     const w = world(c);
     removeBackground(w, c.req.param("id"));
+    return c.json(worldView(w));
+  });
+
+  hono.post("/api/worlds/:world/rulebook/grounds", async (c) => {
+    const w = world(c);
+    keepGround(w, await body(c));
+    return c.json(worldView(w));
+  });
+
+  hono.delete("/api/worlds/:world/rulebook/grounds/:id", (c) => {
+    const w = world(c);
+    removeGround(w, c.req.param("id"));
     return c.json(worldView(w));
   });
 
@@ -342,6 +359,15 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     fightDo(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  // Somebody of the player's walks over the map a fight is on.
+  hono.post(`${base}/book/fight/walk`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    walkTo(w, s, await body(c), { writing: play.isWriting(w, s) });
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });

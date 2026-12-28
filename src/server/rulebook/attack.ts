@@ -83,6 +83,9 @@ import { cannotWalkUp } from "../../shared/rulebook-breakfree.ts";
 import { reachFeet, standsIn, walkFirst } from "../../shared/rulebook-area.ts";
 import { shotWhy } from "../../shared/rulebook-wield.ts";
 import { wieldingNow } from "./wield.ts";
+import { aimAt, standOf, type Aim } from "../../shared/rulebook-board.ts";
+import { feetApart } from "../../shared/rulebook-map.ts";
+import { boardNow } from "./board.ts";
 
 const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -177,7 +180,20 @@ function byHand(world: WorldDb, storyId: number, raw: unknown): { attacker: { id
   // A companion strikes at its holder's word, which was given a moment ago (tellToStrike).
   if (!turn.holder && "problem" in attackCost(turn.left, true, sheet, onSheet, target.id)) return null;
   if (charmersNow(world, storyId, attacker.id).includes(target.id)) return null;
+  // On a map they have walked up already, or the blow is refused for it.
+  if (mapAim(world, storyId, attacker.id, target, onSheet, "melee")?.problem) return null;
   return { attacker, target, reach: reachFeet(onSheet.span) };
+}
+
+/** What the map says of an attack: how far, past what, and why not. Null when the fight is on none. */
+export function mapAim(world: WorldDb, storyId: number, by: number, target: { id: number; name: string }, attack: Pick<Attack, "span">, how: "melee" | "ranged"): Aim | null {
+  const board = boardNow(world, storyId);
+  const from = board && standOf(board, by);
+  const to = board && standOf(board, target.id);
+  if (!board || !from || !to) return null;
+  const events = bookEvents(world, storyId);
+  const bodies = board.stands.filter((s) => standingOf(events, s.personId, vitalsNow(world, storyId, s.personId).hpMax).state !== "dead");
+  return aimAt(board.ground, from, to, attack, how, bodies, { target: target.name });
 }
 
 function attackOnce(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): DiceRoll {
@@ -365,8 +381,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const wild: string[] = [];
   if (turn && hits.reckless.has(attacker.id) && strength) wild.push("Reckless Attack: Advantage on their attacks made with Strength until their next turn begins.");
   if (hits.fighting && hits.reckless.has(target.id)) wild.push(wildAgainst(target.name));
+  // On a map the squares say how far it is, what stands in the way and who is beside whom (docs/rulebook.md R131).
+  // An Opportunity Attack is made at somebody who was within reach a moment ago.
+  const aim = mapAim(world, storyId, attacker.id, target, onSheet, how);
   const behind = how === "ranged" ? stance.places.get(target.id)?.cover : undefined;
-  const cover = COVERS.find((c) => c.id === r.cover)?.id ?? behind ?? "none";
+  const cover = aim ? (aim.problem ? "none" : aim.cover) : (COVERS.find((c) => c.id === r.cover)?.id ?? behind ?? "none");
   const lean = leanNow(world, storyId, attacker.id, target.id, target.name, stance);
   // What their class adds: Rage Damage, Sneak Attack and the like, each a tick of the panel.
   const theirs = usesNow(world, storyId, attacker.id);
@@ -410,9 +429,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     ...PLAIN_ATTACK,
     how,
     // A blow by hand is struck from beside them unless the player says it reached farther; a shot is not.
-    close: how === "ranged" && stance.near.get(attacker.id)?.has(target.id) ? true : typeof r.close === "boolean" ? r.close : how === "melee",
-    longRange: r.longRange === true,
-    crowded: r.crowded === true || (how === "ranged" && pressedBy(world, storyId, stance, attacker.id)),
+    close: aim ? aim.close : how === "ranged" && stance.near.get(attacker.id)?.has(target.id) ? true : typeof r.close === "boolean" ? r.close : how === "melee",
+    longRange: aim ? aim.longRange : r.longRange === true,
+    crowded: (!aim && r.crowded === true) || (how === "ranged" && pressedBy(world, storyId, stance, attacker.id)),
     cover,
     advantage: r.advantage === true || lean.better.length > 0 || wild.length > 0,
     disadvantage: r.disadvantage === true || lean.worse.length > 0 || weak.length > 0,
@@ -454,12 +473,19 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     plan = planned();
   }
   if (plan.cannot) throw new UserError(plan.cannot, 409);
+  if (aim?.problem && !back) throw new UserError(aim.problem, 409);
+  // equipment/weapons/mastery-properties/cleave: "against a second creature within 5 feet of the first".
+  if (aim && paid.spends?.costs.includes("cleave")) {
+    const board = boardNow(world, storyId)!;
+    const [first, second] = [standOf(board, turn?.left.cleave?.targetId ?? 0), standOf(board, target.id)];
+    if (first && second && feetApart(first, second) > 5) throw new UserError(`Cleave is for somebody within 5 feet of the one it hit, and ${target.name} is farther off.`, 409);
+  }
   // rules-glossary/rules-definitions/restrained-condition: "Your Speed is 0 and can't increase." With a Speed of 0
   // nobody walks up to strike (docs/rulebook.md R106): in a fight a blow by hand is for whoever is within their reach
   // already, which the app knows from the blows struck and the moves told. A blow outside their turn answers
   // somebody who is there, and one said to strike from farther off is the player's word for where they stand. It
   // comes after what the attack itself refuses, so that someone who cannot act at all is told that first.
-  if (turn && !back && madeHow === "melee" && r.close !== false && !stance.near.get(attacker.id)?.has(target.id) && vitalsNow(world, storyId, attacker.id).speed <= 0) {
+  if (!aim && turn && !back && madeHow === "melee" && r.close !== false && !stance.near.get(attacker.id)?.has(target.id) && vitalsNow(world, storyId, attacker.id).speed <= 0) {
     const near = [...(stance.near.get(attacker.id) ?? [])].filter((id) => here.includes(id)).map((id) => world.getPerson(id)?.name ?? "").filter(Boolean);
     throw new UserError(cannotWalkUp(attacker.name, target.name, near), 409);
   }
@@ -469,7 +495,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // In an area around its caster they walk up to the caster, and to whoever else is in it, without leaving it
   // (docs/rulebook.md R113).
   const inside =
-    turn && !back && madeHow === "melee" && r.close !== false && !stance.near.get(attacker.id)?.has(target.id) && !reachInside(world, storyId, attacker.id).has(target.id)
+    !aim && turn && !back && madeHow === "melee" && r.close !== false && !stance.near.get(attacker.id)?.has(target.id) && !reachInside(world, storyId, attacker.id).has(target.id)
       ? standsIn(lastingNow(world, storyId), attacker.id).find((g) => g.out !== undefined)
       : undefined;
   if (inside) throw new UserError(walkFirst(attacker.name, target.name, inside.source, inside.out ?? 0), 409);

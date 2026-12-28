@@ -126,23 +126,23 @@ const at = (more: Partial<Parameters<typeof brutalDone>[3]> = {}) => ({ fighting
 
 describe("what each effect comes to", () => {
   it("a Forceful Blow pushes the target away from everyone, and whoever follows stands beside them again", () => {
-    expect(brutalDone([FORCEFUL], by, target, at())).toEqual({ gives: [], away: [{ personId: sarah }], says: ["Forceful Blow: Sarah is driven 15 feet back."] });
+    expect(brutalDone([FORCEFUL], by, target, at())).toEqual({ gives: [], away: [{ personId: sarah, feet: 15 }], says: ["Forceful Blow: Sarah is driven 15 feet back."] });
     const followed = brutalDone([FORCEFUL], by, target, at({ follow: true }));
-    expect(followed.away).toEqual([{ personId: sarah }, { personId: sam, near: sarah }]);
+    expect(followed.away).toEqual([{ personId: sarah, feet: 15 }, { personId: sam, near: sarah }]);
     expect(followed.says).toEqual(["Forceful Blow: Sarah is driven 15 feet back. Sam Calloway goes straight after them and stands beside them again, and nobody gets an Opportunity Attack for it."]);
     // "You can then move up to half your Speed": half of 30 feet covers the 15, and half of 25 does not.
-    expect(brutalDone([FORCEFUL], by, target, at({ follow: true, speed: 30 })).away).toEqual([{ personId: sarah }, { personId: sam, near: sarah }]);
+    expect(brutalDone([FORCEFUL], by, target, at({ follow: true, speed: 30 })).away).toEqual([{ personId: sarah, feet: 15 }, { personId: sam, near: sarah }]);
     const short = brutalDone([FORCEFUL], by, target, at({ follow: true, speed: 25 }));
-    expect(short.away).toEqual([{ personId: sarah }, { personId: sam }]);
+    expect(short.away).toEqual([{ personId: sarah, feet: 15 }, { personId: sam, after: sarah, feet: 12 }]);
     expect(short.says[0]).toContain("Sam Calloway goes up to 12 feet straight after them");
     // After a thrown weapon the app does not know how far apart they stood.
-    expect(brutalDone([FORCEFUL], by, target, at({ follow: true, melee: false })).away).toEqual([{ personId: sarah }, { personId: sam }]);
+    expect(brutalDone([FORCEFUL], by, target, at({ follow: true, melee: false })).away).toEqual([{ personId: sarah, feet: 15 }, { personId: sam, after: sarah, feet: 20 }]);
     // "Your Speed is 0": nobody follows.
     const held = brutalDone([FORCEFUL], by, target, at({ follow: true, speed: 0 }));
-    expect(held.away).toEqual([{ personId: sarah }]);
+    expect(held.away).toEqual([{ personId: sarah, feet: 15 }]);
     expect(held.says[0]).toContain("Sam Calloway cannot follow: their Speed is 0.");
     // The push is no thing that lasts: it happens outside a fight as in one.
-    expect(brutalDone([FORCEFUL], by, target, at({ fighting: false })).away).toEqual([{ personId: sarah }]);
+    expect(brutalDone([FORCEFUL], by, target, at({ fighting: false })).away).toEqual([{ personId: sarah, feet: 15 }]);
   });
 
   it("a Hamstring Blow, a Staggering Blow and a Sundering Blow leave on the target what the book says, until the Barbarian's next turn begins", () => {
@@ -343,7 +343,7 @@ describe("in a story", () => {
     // 1d8 (a 4) + 3, and the Brutal Strike's 1d10 (a 4).
     expect(blow.attack).toMatchObject({ hit: true, mode: "normal", extras: ["reckless-attack", "brutal-strike", FORCEFUL] });
     expect(blow.attack!.because).toContain("Brutal Strike: 1d10 more, with a Forceful Blow.");
-    expect(blow.away).toEqual([{ personId: id("Sarah") }]);
+    expect(blow.away).toEqual([{ personId: id("Sarah"), feet: 15 }]);
     expect(blow.gives).toBeUndefined();
     expect(last(storyId)).toContain("Forceful Blow: Sarah is driven 15 feet back.");
     // The line's own words for the screen have it too.
@@ -360,7 +360,7 @@ describe("in a story", () => {
     next(storyId);
     const followed = strike(storyId, [FORCEFUL, FOLLOW]);
     expect(followed.attack!.extras).toEqual(["reckless-attack", "brutal-strike", FORCEFUL, FOLLOW]);
-    expect(followed.away).toEqual([{ personId: id("Sarah") }, { personId: id("Sam Calloway"), near: id("Sarah") }]);
+    expect(followed.away).toEqual([{ personId: id("Sarah"), feet: 15 }, { personId: id("Sam Calloway"), near: id("Sarah") }]);
     expect(last(storyId)).toContain("Sam Calloway goes straight after them and stands beside them again");
     expect(beside(storyId, "Sam Calloway", "Sarah")).toBe(true);
   });
