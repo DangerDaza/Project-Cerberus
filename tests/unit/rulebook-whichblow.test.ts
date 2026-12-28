@@ -34,6 +34,12 @@ describe("an attack, read", () => {
     expect(readAttack('<attack with="Dagger"/>', armed)?.fill?.attack).toBe("");
   });
 
+  it("is none when it names someone who makes no attack, such as a familiar", () => {
+    const owl = [...armed, { id: 3, name: "Mara Quist's familiar", has: [] }];
+    expect(readAttack('<attack who="Mara Quist\'s familiar" target="Tobias Renn"/>', owl)).toEqual({ fill: null, why: "Mara Quist's familiar makes no attack" });
+    expect(readAttack('<attack target="Mara Quist\'s familiar" with="Longsword"/>', owl)?.fill).toMatchObject({ personId: 1, targetId: 3 });
+  });
+
   it("says why there is none, and is not guessed at when it cannot be read", () => {
     expect(readAttack("<none>they are only talking</none>", armed)).toEqual({ fill: null, why: "they are only talking" });
     expect(readAttack("She swings.", armed)).toBeNull();

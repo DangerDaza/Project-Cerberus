@@ -16,6 +16,8 @@ import type { Shots } from "./rulebook-shots.ts";
 import type { Cost } from "./rulebook-turn.ts";
 import type { Ability, RuleStatBlock, SpellEntry } from "./rulebook.ts";
 import type { DamagePart, DamageRolled } from "./rulebook-attack.ts";
+import { commandWord } from "./rulebook-command.ts";
+import { imageSays, type ImageHit } from "./rulebook-image.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import { ABILITIES, ABILITY_NAME, abilityFrom, abilityModifier, signed, type RollMode, type Sheet } from "./rulebook-play.ts";
 
@@ -725,7 +727,8 @@ export type CastHow = "cantrip" | "slot" | "pact" | "will" | "day" | "ritual" | 
 export interface CastResult {
   targetId: number;
   target: string;
-  attack?: { how: "melee" | "ranged"; mode: RollMode; dice: number[]; bonus: number; penalty: number; ac: number; hit: boolean; crit: boolean; because: string[] };
+  /** `image`: the attack roll hit, and a duplicate of a Mirror Image was hit instead; `hit` is then false (docs/rulebook.md R103). */
+  attack?: { how: "melee" | "ranged"; mode: RollMode; dice: number[]; bonus: number; penalty: number; ac: number; hit: boolean; crit: boolean; because: string[]; image?: ImageHit };
   save?: { ability: Ability; mode: RollMode; dice: number[]; bonus: number; penalty: number; dc: number; success: boolean; because: string[] };
   /** The damage dealt to them before their defences: the dice as rolled, halved on a successful save where the spell says so. */
   damage: DamageRolled[];
@@ -752,6 +755,11 @@ export interface CastRoll {
   /** The level of the spell slot spent, or the level it was cast at. 0 for a cantrip. */
   slot: number;
   concentration: boolean;
+  /**
+   * It ended as it was cast, by its own words: everyone it was cast at made the saving throw (Ensnaring Strike's "On
+   * a successful save, the vines shrivel away, and the spell ends"). Nobody concentrates on it.
+   */
+  over?: true;
   /** The spell whose Concentration this casting ended, when they held another. */
   dropped: string;
   dc: number;
@@ -769,7 +777,20 @@ export interface CastRoll {
   moves?: true;
   /** A Sorcerer's Metamagic on this casting, an option each (src/shared/rulebook-metamagic.ts). */
   meta?: MetaDone[];
+  /**
+   * The spell failed as it was cast, and did nothing: by what, and the d100 that said so (Slow, and a spell with a
+   * Somatic component). What the casting cost is spent all the same.
+   */
+  fizzled?: { source: string; roll: number };
+  /**
+   * A ward turned the spell from whoever it was cast at, and it did nothing (Sanctuary; docs/rulebook.md R102). What
+   * the casting cost is spent; the line's own `turned` says what the same spell can still do at somebody else.
+   */
+  turned?: { target: string; source: string };
 }
+
+/** spells/spell-descriptions/slow: "there is a 25 percent chance the spell fails". A d100 of this or lower. */
+export const SLOW_FAILS = 25;
 
 /** What the screen sends to cast a spell. */
 export interface CastRequest {
@@ -817,12 +838,16 @@ const netWords = (net: number): string => (net === 0 ? "" : net > 0 ? `, plus ${
 const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /** The first sentence of a casting's line: "Spell. Mara casts Fireball at Sam Calloway and Sarah." */
-export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" | "choice" | "moves">): string {
+export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" | "choice" | "moves" | "fizzled" | "turned">): string {
+  if (c.fizzled) return `Spell. ${c.who} makes the gestures of ${c.spell} too slowly, and fails to cast it.`;
+  if (c.turned) return `Spell. ${c.who} ${c.how === "again" ? `turns ${c.spell}, cast before, on` : `casts ${c.spell} at`} ${c.turned.target}, and ${c.turned.source} keeps it from them: nothing is done to ${c.turned.target}.`;
   // Someone several rays were thrown at is named once.
   const at = c.results.length > 0 ? ` at ${list([...new Set(c.results.map((r) => r.target))])}` : "";
   if (c.moves) return `Spell. ${c.who}'s ${c.spell}, cast before, is now on ${list([...new Set(c.results.map((r) => r.target))])}.`;
   if (c.how === "again") return `Spell. ${c.who}'s ${c.spell}, cast before, works again${at}.`;
-  return `Spell. ${c.who} casts ${c.spell}${at}${c.choice ? `, for ${c.choice}` : ""}${c.how === "ritual" ? ", as a ritual" : ""}.`;
+  // Command's word is spoken, not chosen for somebody.
+  const chose = !c.choice ? "" : c.spell === "Command" && commandWord(c.choice) ? `, with the word ${c.choice}` : `, for ${c.choice}`;
+  return `Spell. ${c.who} casts ${c.spell}${at}${chose}${c.how === "ritual" ? ", as a ritual" : ""}.`;
 }
 
 /** The roll one target met: the spell attack against their Armor Class, or their saving throw. Empty when neither was rolled. */
@@ -832,6 +857,7 @@ export function castRollLine(c: Pick<CastRoll, "who" | "spell">, r: CastResult):
     const used = usedOf(a);
     const net = a.bonus - a.penalty;
     const head = `Attack roll for ${c.who} against ${r.target}, with ${c.spell}: d20 rolled ${used}${twoOf(a)}${netWords(net)}, total ${used + net} against Armor Class ${a.ac}.`;
+    if (a.image) return `${head} ${imageSays(r.target, a.image.left)}`;
     if (!a.hit) return `${head} ${used === 1 ? "A 1 on the die: it misses, whatever the total." : "It misses."}${r.damage.length > 0 ? " Even so, some of it reaches them: half the damage." : ""}`;
     if (used === 20) return `${head} A 20 on the die: a Critical Hit.`;
     return `${head} ${a.crit ? "It hits, and it is a Critical Hit." : "It hits."}`;
@@ -852,9 +878,10 @@ export function castRollLine(c: Pick<CastRoll, "who" | "spell">, r: CastResult):
 }
 
 /** What a casting says about the caster's own Concentration. Nothing of the new spell when it hurt them so much that they lost it at once. */
-export function castHolds(c: Pick<CastRoll, "personId" | "who" | "spell" | "concentration" | "dropped" | "results">): string {
+export function castHolds(c: Pick<CastRoll, "personId" | "who" | "spell" | "concentration" | "dropped" | "results" | "over">): string {
   const dropped = c.dropped ? `${c.who} is no longer concentrating on ${c.dropped}. It ends.` : "";
   const lost = c.results.some((r) => r.held?.personId === c.personId && !r.held.kept);
+  if (c.over) return [dropped, `${c.spell} takes no hold, and ends.`].filter((t) => t !== "").join(" ");
   return [dropped, c.concentration && !lost ? `${c.who} is concentrating on ${c.spell} now.` : ""].filter((t) => t !== "").join(" ");
 }
 

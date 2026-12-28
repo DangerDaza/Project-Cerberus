@@ -13,15 +13,45 @@ export interface Leaves {
   again?: true;
   /** Damage to them ends it. */
   hurt?: true;
+  /** Damage to them from whoever did it, or from someone on that one's side of a fight, ends it. */
+  allies?: true;
   /** It ends when whoever did it goes down or is kept from acting. */
   bound?: true;
+  /** An attack roll of theirs, damage they deal or a spell they cast ends it. */
+  shows?: true;
   /** When the saving throw made again fails, these take its place. */
   then?: readonly Leaves[];
+  /**
+   * It is theirs only while they have this condition from the same source: kept off whoever that is kept off, and
+   * taken off with it. Hypnotic Pattern: "While Charmed, the creature has the Incapacitated condition and a Speed of 0."
+   */
+  with?: GivenId;
+  /** What takes hold of them the moment it ends, while the fight is still on (Haste's wave of lethargy). */
+  after?: readonly Leaves[];
+  /** It lasts this many minutes of the story, past the fight and outside one (src/shared/rulebook-lasting.ts). */
+  minutes?: number;
+  /** The word it was given with (Command; src/shared/rulebook-command.ts). */
+  word?: string;
+  /** An action and a Strength (Athletics) check against the spell save DC of whoever did it ends it (src/shared/rulebook-breakfree.ts). */
+  breaks?: true;
+  /** Damage they take as each of their turns begins while it lasts; `more` dice for each spell slot level above the spell's own. */
+  starts?: { count: number; sides: number; kind: string; more?: number };
+  /**
+   * For "within", a spell's area that stays (src/shared/rulebook-area.ts): the saving throw each of their turns begins
+   * with there, against the spell save DC of whoever did it, and what a failed one leaves on them.
+   */
+  enters?: { ability: string; leaves: readonly Leaves[] };
+  /** For "within": the feet of movement that take them out of it. */
+  out?: number;
 }
 
 /** What a spell's casting adds to what it leaves: that it is a spell's, and the spell it lasts with while that is held. */
 export interface FromSpell {
   held: boolean;
+  /** The caster's spell save DC, for what is rolled against it later. */
+  dc?: number;
+  /** How many levels above the spell's own the spell slot was. */
+  above?: number;
 }
 
 /** What is left on one person by one use, as the line keeps it. */
@@ -36,9 +66,19 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.amount === "half" ? { amount: -Math.floor(to.speed / 2) } : l.amount === "all" ? { amount: -to.speed } : l.amount !== undefined ? { amount: l.amount } : {}),
     ...(l.again && save ? { save } : {}),
     ...(l.hurt ? { hurt: true as const } : {}),
+    ...(l.allies ? { allies: true as const } : {}),
     ...(l.bound ? { bound: true as const } : {}),
+    ...(l.shows ? { shows: true as const } : {}),
+    ...(l.minutes !== undefined ? { minutes: l.minutes } : {}),
+    ...(l.word !== undefined ? { word: l.word } : {}),
+    ...(l.breaks ? { breaks: spell?.dc ?? save?.dc ?? 0 } : {}),
+    ...(l.starts ? { starts: { count: l.starts.count + (l.starts.more ?? 0) * (spell?.above ?? 0), sides: l.starts.sides, kind: l.starts.kind } } : {}),
+    ...(l.enters ? { enters: { ability: l.enters.ability, dc: spell?.dc ?? save?.dc ?? 0, then: givenFrom(l.enters.leaves, to, by, source, undefined, spell) } } : {}),
+    ...(l.out !== undefined ? { out: l.out } : {}),
     ...(spell ? { cast: true as const, ...(spell.held ? { spell: source } : {}) } : {}),
     ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),
+    // What follows a spell's end is the spell's still, and is held by nobody: it lasts by its own rule.
+    ...(l.after ? { after: givenFrom(l.after, to, by, source, undefined, spell ? { held: false } : undefined) } : {}),
   }));
 }
 

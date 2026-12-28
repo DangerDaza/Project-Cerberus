@@ -16,6 +16,7 @@
 import { readMultiattack } from "./rulebook-multiattack.ts";
 import { martialArtsEnded } from "./rulebook-armor.ts";
 import type { MasteryDone } from "./rulebook-mastery.ts";
+import { imageSays, type ImageHit } from "./rulebook-image.ts";
 import type { Ability, RuleStatBlock, WeaponEntry } from "./rulebook.ts";
 import { hasFeature, withLuck } from "./rulebook-features.ts";
 import { damageAgainst, damageTypeFrom, type DamageType, type Standing, type Vitals } from "./rulebook-full.ts";
@@ -749,6 +750,20 @@ export function rollDamage(parts: readonly DamagePart[], crit: boolean, die: (si
 }
 
 /**
+ * A damage roll with a number taken off it: off its first lot, and off the next where the first does not hold it
+ * all. "If there's a penalty to the damage, it's possible to deal 0 damage but not negative damage"
+ * (playing-the-game/damage-and-healing/damage-rolls). The dice stay as they fell: the number goes off what is added.
+ */
+export function lessDamage(rolled: readonly DamageRolled[], off: number): DamageRolled[] {
+  let left = Math.max(0, off);
+  return rolled.map((r) => {
+    const take = Math.min(left, r.total);
+    left -= take;
+    return take > 0 ? { ...r, plus: r.plus - take, total: r.total - take } : r;
+  });
+}
+
+/**
  * What rolled damage comes to against someone: each type is taken through
  * their Immunity, Resistance and Vulnerability by itself, then added up.
  */
@@ -796,7 +811,7 @@ export interface AttackRoll {
   chance?: string;
   /** The class's ticks that counted in it, by id: what is once a turn is read back from here. */
   extras?: string[];
-  /** What the attack's own words did to whoever it hit, done by the app: held, or on the ground. */
+  /** What the attack's own words did to whoever it hit, done by the app: held, or on the ground. What a Barbarian's Brutal Strike effect did is told here too. */
   lays?: string;
   /** The feats that changed its damage: "savage-attacker", "great-weapon-fighting". */
   feats?: string[];
@@ -804,6 +819,11 @@ export interface AttackRoll {
   step?: string;
   /** The piece of ammunition the shot took, as their belongings name it ("Arrows"). What they carry is one less for every line that has it (docs/rulebook.md R81). */
   shot?: string;
+  /**
+   * The attack roll hit, and a duplicate of a Mirror Image was hit instead of the target (docs/rulebook.md R103).
+   * `hit` is then false: nothing a hit does was done, and nothing a miss sets off either.
+   */
+  image?: ImageHit;
 }
 
 /** What an attack request looks like when it reaches the server. */
@@ -835,6 +855,7 @@ export function attackLine(a: AttackRoll): string {
   const net = a.bonus - a.penalty;
   const bonus = net === 0 ? "" : net > 0 ? `, plus ${net}` : `, minus ${Math.abs(net)}`;
   const head = `Attack roll for ${a.who} against ${a.target}, with ${a.name}: d20 rolled ${used}${two}${bonus}, total ${used + net} against Armor Class ${a.ac}.`;
+  if (a.image) return `${head} ${imageSays(a.target, a.image.left)}`;
   if (!a.hit) return `${head} ${used === 1 ? "A 1 on the die: it misses, whatever the total." : "It misses."}`;
   if (used === 20) return `${head} A 20 on the die: a Critical Hit.`;
   return `${head} ${a.crit ? "It hits, and it is a Critical Hit." : "It hits."}`;

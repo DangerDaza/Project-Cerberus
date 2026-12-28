@@ -737,6 +737,8 @@ chosen without them and is one small place in the code:
 32. The Aura of Protection helps the Paladin's own saving throws. Whether an
     ally stands within 10 feet is a matter of where people are, which the app
     does not keep: for an ally, add the bonus by hand or ask for Advantage.
+    (Since R95 the player says who stands in it, and the app adds it: pick
+    511.)
 33. Magic Resistance gives Advantage on a saving throw the app rolls for a
     spell cast from "Cast". A saving throw asked for from "Check" is against
     whatever you say it is, so there you tick Advantage yourself.
@@ -1339,7 +1341,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     first, so the whole move gives nobody an opening.
 210. What a spell leaves on someone is kept only while a fight is on, as in
     pick 195: outside one there are no turns to end it with, and the spell's
-    words are for the telling, as before.
+    words are for the telling, as before. A spell of ten minutes or longer
+    is kept outside a fight too since R100 (pick 548).
 211. The app keeps it for the 25 spells of R64, those of spell levels 0 to 5
     whose own words leave a condition, a d4, Advantage or Disadvantage on
     attack rolls against someone, or a change to Armor Class or Speed. Every
@@ -1363,7 +1366,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     counts one spell once, the highest number, for Armor Class, Speed and
     the d4 of Bless and Bane. Different spells add together.
 217. A spell that lasts longer than a minute (Longstrider's hour, Shield of
-    Faith's ten minutes) lasts the fight. A minute is ten rounds (pick 197).
+    Faith's ten minutes) lasts the fight, and since R100 its own time past
+    it (picks 548, 549). A minute is ten rounds (pick 197).
 218. The d4 of Bless and Bane goes on every attack roll and saving throw the
     app rolls for them in a fight: weapon and spell attacks, saving throws
     against spells and features, the one that keeps Concentration, and one
@@ -1450,7 +1454,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     a feature or a species gives among them. A spell already cast is still
     rolled again.
 246. Mage Armor is refused on someone whose sheet says they wear armour. The
-    Armor Class it gives is still set by hand (R64).
+    Armor Class it gives was set by hand (R64) until R100, which has the app
+    work it out (picks 552, 553).
 247. A Rage is not entered in Heavy armor. One ending early because Heavy
     armor is put on is not played: that takes ten minutes, and a Rage lasts
     ten at most.
@@ -2307,6 +2312,445 @@ What people carry, fights with company, and ending a scene (R45, R46):
     answered once, for the first of them it would bring down.
 499. A dead Warlock's page protects nobody: "The book disappears ... if
     you die." The names are still there if the Warlock is brought back.
+500. A condition someone has Immunity to counts for no roll of theirs, and
+    the narrator is not told it of them. That is one place in the code,
+    the list of what counts for someone (`countedConditions`), and the
+    narrator's list reads the same answer.
+501. A card that names it is not given them by hand: the app refuses, with
+    the reason, as "Sarah cannot be Frightened while they rage: Mindless
+    Rage." Only Immunity that is their own class's refuses a card. Under
+    Heroism, which another holds on them for a minute, the card is given
+    and waits, as it did before.
+502. A spell or a feature that would leave the condition on them in a
+    fight leaves nothing, then or once the Immunity is over, and neither
+    does what the spell has ride on it. The saving throw is rolled as
+    ever, and the line says why nothing took hold. This holds under
+    Heroism too.
+503. A card they carry all the same, given before the level or left by an
+    older version, stays on their list and takes hold again when what
+    keeps it off is over: the Rage ended, the aura out. The app ends no
+    card on its own account, except the two the book ends as a Rage is
+    entered.
+504. A Paladin's aura is out while they have the Incapacitated condition,
+    by a card or by a line of a fight, and while they are at 0 Hit
+    Points, where they are Unconscious. The app knows nothing of who
+    stands within 10 feet of them, so the aura's Immunity is played for
+    the Paladin and stays the player's for their allies (until pick 511).
+505. Self-Restoration is done by the app as the Monk's own turn ends in a
+    fight, without being asked: "you can" is read as always wanted, since
+    it costs nothing. It takes the three in the order the book names
+    them, Charmed, then Frightened, then Poisoned, one a turn.
+506. The choice is the Monk's all the same: under Features, in their own
+    turn, they end the one they pick, and the turn's end then takes no
+    second. Outside a fight there are no turns, and it is used under
+    Features with no limit.
+507. Self-Restoration takes no action, so being kept from acting does not
+    stop it: a Monk held by Hypnotic Pattern frees themself as their turn
+    ends. At 0 Hit Points it is not done.
+508. What a spell has ride on a condition goes when the condition goes.
+    Hypnotic Pattern: "While Charmed, the creature has the Incapacitated
+    condition and a Speed of 0." Anything that ends that charm on someone
+    ends the other two with it.
+509. The rest of Self-Restoration, "forgoing food and drink doesn't give
+    you levels of Exhaustion", is left to the story: the app gives nobody
+    Exhaustion for hunger.
+510. The app gives a character the player plays no card of the mind by
+    hand (an older rule of the app's own), so their Immunity to Charmed
+    and Frightened shows in a fight's lines and in what a Rage ends.
+    Poisoned is a card of the body, and is refused them by hand.
+511. Who stands in a Paladin's aura is said by the player, since the app
+    keeps no map: under the Paladin's Features, "Aura of Protection: who
+    stands in it" ticks the allies within 10 feet of them, 30 from level
+    18 ("Your Aura of Protection is now a 30-foot Emanation."). What was
+    last said is how things stand, until it is said anew, "nobody stands
+    in it" is pressed, or the scene ends. This takes the place of pick 32
+    and of the end of pick 504.
+512. Saying it is nothing the Paladin does: it takes no action and nothing
+    of a turn, it is said in anyone's turn, and being kept from acting
+    does not stop it. At 0 Hit Points it is not said, and what was said
+    before stands.
+513. From then on the app adds the bonus to every saving throw it rolls
+    for each of them, wherever it is asked for: from Roll, by a spell, by
+    a feature, to keep Concentration, to end what a line of a fight left.
+    The roll's reasons say whose aura it was.
+514. A Death Saving Throw has it too: "Unlike other saving throws, this
+    one isn't tied to an ability score", so it is a saving throw. The 1
+    and the 20 are what the die shows, whatever is added: a 1 is two
+    failures and no success.
+515. The Paladin's own Death Saving Throw has nothing from their own aura,
+    and nobody has anything of it while the Paladin is down: at 0 Hit
+    Points they are Unconscious, so Incapacitated, and "The aura is
+    inactive while you have the Incapacitated condition."
+516. "a creature can benefit from only one Aura of Protection at a time;
+    the creature chooses which aura while in them." The app takes the
+    stronger for them, since nothing is lost by it. A Paladin who stands
+    in a stronger Paladin's aura has that one in place of their own, and
+    never both.
+517. Aura of Courage and Aura of Devotion reach the allies said to stand
+    in the aura as they reach the Paladin (picks 500 and 502), with one
+    difference: a card is still given such an ally by hand, and waits.
+    "If a Frightened ally enters the aura, that condition has no effect
+    on that ally while there": the app cannot tell a fear they walked in
+    with from one given them there, and they can walk out again.
+518. Who is an ally is the player's to say, except in a fight, where
+    nobody on the other side is one: the tick is refused, and someone
+    ticked before the fight began has nothing of the aura while they
+    fight against the Paladin. The dead are not ticked, and whoever
+    leaves the scene is out of the aura without a word.
+519. A Brutal Strike's effects are ticks of their own beside the attack,
+    under the Brutal Strike's tick, and count only with it: "you can cause
+    one Brutal Strike effect of your choice". "can": a Brutal Strike with
+    no effect ticked is its damage and nothing more. Ticked over what
+    their level lets go with one blow (one, or "two different Brutal
+    Strike effects" from level 17), the first in the book's order go and
+    the others are left out with a line, and the blow is still made. This
+    takes the place of what R43 left to the player.
+520. On a miss nothing of it happens, and nothing is done to somebody the
+    blow took from their feet. Outside a fight the line tells what the
+    effect did and nothing is kept, as with everything a blow leaves:
+    there are no turns for it to end with.
+521. Forceful Blow: "The target is pushed 15 feet straight away from
+    you." The app keeps no map, so pushed means beside nobody: not the
+    Barbarian, nor anyone else they stood beside, and a grip on them
+    ends. The book names no size for it, so there is none.
+522. "You can then move up to half your Speed straight toward the target
+    without provoking Opportunity Attacks." "can": a tick of its own,
+    "Follow the Forceful Blow". After a blow made hand to hand, with half
+    their Speed of 15 feet or more, they stand beside the target again
+    and beside nobody else, and nobody they left gets an Opportunity
+    Attack. With less, or after a thrown weapon (the app does not know
+    how far apart they stood), they are on their way and beside nobody.
+    With a Speed of 0 nobody follows. The move takes nothing from what
+    the turn has left to move with.
+523. Hamstring Blow: "A target can be affected by only one Hamstring Blow
+    at a time—the most recent one." A new one takes the place of an
+    older one on the same target whoever dealt it, and ends with the turn
+    of whoever dealt the newer. Anything else that slows them adds up
+    with it.
+524. Staggering Blow: "The target has Disadvantage on the next saving
+    throw it makes, and it can't make Opportunity Attacks until the start
+    of your next turn." The app reads the turn's end as belonging to the
+    Opportunity Attacks alone, as the Sundering Blow beside it puts its
+    own time first ("Before the start of your next turn, ..."): the
+    Disadvantage waits for the next saving throw for as long as the fight
+    lasts.
+525. The next saving throw is the next one of any kind the app rolls for
+    them: one asked for under Roll, a spell's, a feature's, a Topple's,
+    the one to hold on to a spell, one made again as a turn ends. One
+    that fails without a roll uses it up as well. A check is none, and a
+    Death Saving Throw is rolled as before and leaves it waiting.
+526. A saving throw the blow itself brings is that next one: the hit and
+    its effect come together, and "If two or more things happen at the
+    same time on a turn, the person at the game table—player or
+    GM—whose turn it is decides the order in which those things
+    happen." It is the Barbarian's turn and the Barbarian's effect, so
+    the app puts the effect first. Where the blow brings more than one,
+    the first the app rolls has it: a Topple's, then a subclass's own,
+    then the one to hold on to a spell.
+527. Sundering Blow: "the next attack roll made by another creature
+    against the target gains a +5 bonus to the roll." A spell's attack
+    roll is one. The Barbarian's own attack is not, and leaves it
+    waiting. "An attack roll can gain only one Sundering Blow bonus":
+    with two Barbarians' blows on one target the roll gains 5, and both
+    are used up by it.
+528. Instinctive Pounce: "As part of the Bonus Action you take to enter
+    your Rage, you can move up to half your Speed." In a fight the app
+    adds half their Speed to what the turn has left to move with, as it
+    does for a Fighter's Tactical Shift. It is an ordinary move: leaving
+    someone's reach with it brings their Opportunity Attack.
+529. A saving throw the app makes again for someone as their turn ends
+    ("At the end of each of the Frightened creature’s turns, the
+    creature repeats the save, ending the effect on itself on a
+    success.") is that same saving throw when it is mended, or a die of
+    it is thrown again: the line keeps what asked for it, a success made
+    that way ends what a success ends, and when the turn then passes the
+    app asks for nothing a second time. Before R97 such a roll, once
+    mended, ended nothing and was rolled once more.
+530. Countercharm: "you can take a Reaction to cause the save to be
+    rerolled, and the new roll has Advantage." It is the Bard's to
+    choose, so the app offers it at the failed roll beside "Let it
+    stand", as it offers every mending, and takes the Bard's Reaction
+    when it is pressed. In a fight it is offered only from a Bard on the
+    side of whoever failed. "within 30 feet of you": the app keeps no
+    map, and that is the player's to judge.
+531. "an effect that applies the Charmed or Frightened condition" is a
+    saving throw the app knows to be against either: a spell's, by its
+    own text (R55); a class feature's; the one made again as a turn ends
+    for either; one rolled under Roll with the tick; one the narrator
+    asks for and names so. A spell whose fright or charm hangs on a
+    choice the app does not read (Eyebite, Antipathy/Sympathy) is none
+    to the app, and nothing is offered for it.
+532. "the new roll has Advantage": every d20 of the saving throw is
+    thrown anew, two of them, and the higher counts. Disadvantage on the
+    roll cancels it: "If circumstances cause a roll to have both
+    Advantage and Disadvantage, the roll has neither of them, and you
+    roll one d20." Advantage the roll already had changes nothing. No
+    other die of the line is thrown again: a d4 of Bless stays, and so
+    does everyone else's saving throw against the same spell.
+533. "In terms of timing, a Reaction takes place immediately after its
+    trigger unless the Reaction’s description says otherwise." The
+    trigger is the failed saving throw, and by then the failure has done
+    what it does. A Bard whom that very failure left unable to take a
+    Reaction (a Hypnotic Pattern that holds them too) has no Countercharm
+    for it. The looser reading, that the roll made again undoes the
+    failure and so the Bard was never held, is not taken: the owner asked
+    for the rules as rigid as possible.
+534. "When you take a Reaction, you can’t take another one until the
+    start of your next turn." Where the app passed the turn right after
+    the roll, as it does for a saving throw made as a turn ends, whether
+    the Bard has a Reaction left is asked as the turn stood before it
+    passed: one that came back with the Bard's new turn is not there for
+    a roll made before it.
+535. What Intimidating Presence, Abjure Foes and Nature's Veil leave is
+    kept by the line that used them, in a fight: Frightened "for 1
+    minute" with the saving throw again as each turn ends; Frightened
+    "for 1 minute or until it takes any damage"; "the Invisible
+    condition until the end of your next turn". Outside a fight no turns
+    are counted, so nothing is kept and the line says so: the card is
+    given by hand there, as for every use that leaves something.
+536. Abjure Foes: "While Frightened in this way, a target can do only
+    one of the following on its turns: move, take an action, or take a
+    Bonus Action." The app keeps that with the fright and holds the
+    target to it: on their turn, once one of the three is had, the other
+    two are refused with the reason. A move is any foot of the turn's own
+    move; an action is whatever takes the action, with all that is part
+    of it (every attack of an Attack action, a Nick's and a Cleave's
+    among them); a Bonus Action is whatever takes it.
+537. "take an action" is one action. Action Surge and Haste give no
+    second one to someone held so: either would be more than one of the
+    three.
+538. A Reaction is none of the three, and is theirs as before. The book
+    takes Reactions away in so many words where it means to, as Slow
+    does: "it can’t take Reactions". Abjure Foes names three things and
+    does not.
+539. Getting up from the ground is the move: it takes "an amount of
+    movement equal to half your Speed (round down) to right yourself".
+    The app has everyone get up as their turn begins, so someone held to
+    one thing who began the turn on the ground has had their move, and
+    the turn holds only the rest of it.
+540. "While Frightened in this way": the limit is over when that fright
+    is, however it ended (the first damage, the minute, a Rage entered, a
+    Monk's own restoring), and someone the fright does not take hold of
+    is not held to one thing either.
+541. Slow: "it can take either an action or a Bonus Action, not both".
+    "An action" is one action, as in pick 537: Action Surge and Haste's
+    own action give no second one. The move is not named and stays
+    theirs, at half their Speed.
+542. "it can make only one attack if it takes the Attack action" is read
+    as it stands: on a turn with the Attack action there is one attack.
+    None of the further attacks the class gives, no extra attack of a
+    Light weapon (with Nick it is "part of the Attack action", without it
+    a Bonus Action they no longer have), no Cleave and no Horde Breaker's
+    attack after it. A stat block's Multiattack is made "as part of the
+    Attack action" and holds one attack too. A Flurry of Blows comes of a
+    Bonus Action with no Attack action, and its strikes are made.
+543. "there is a 25 percent chance the spell fails": a d100, and 25 or
+    lower fails. The spell was cast all the same, so what it took of the
+    turn, its spell slot or its casting for the day, and the Sorcery
+    Points of its Metamagic are spent. Empowered Spell is paid for when
+    it changes a die, and no die was thrown.
+544. A spell that fails so still began: "You lose Concentration on an
+    effect the moment you start casting a spell that requires
+    Concentration". Where the failed spell would have been held, the one
+    they held is let go of.
+545. Subtle Spell casts "without any Verbal, Somatic, or Material
+    components": there are no gestures to make too slowly, and nothing is
+    rolled. Rolling a spell's dice again on a later turn is no casting
+    and is not rolled for either.
+546. Haste: "When the spell ends" is however it ended while the fight is
+    on: let go of, Concentration lost, another held spell begun, the
+    minute over. "until the end of its next turn" is kept to the letter:
+    where the spell ends in the middle of their own turn, the rest of
+    that turn and the whole of the next are lost. A fight that ends takes
+    it with it, as everything a fight keeps.
+547. Haste's action "can be used to take only the Attack (one attack
+    only), Dash, Disengage, Hide, or Utilize action". The app spends
+    their own action first. Haste's pays for one attack, and for a Dash
+    or a Disengage told to the narrator once their own action is gone.
+548. Of the spells the app keeps (R64), one whose Duration is ten minutes
+    or longer is kept outside a fight as well, and past the end of one:
+    Mage Armor, Barkskin, Longstrider, Shield of Faith. A spell of a
+    minute or less still leaves nothing outside a fight (pick 210): there
+    are no rounds there to count its minute in.
+549. Its time is counted three ways, and the first to run out ends it. A
+    rest takes its own length off it, for everyone and not only for
+    those who rested: an hour for a Short Rest ("a 1-hour period of
+    downtime"), eight for a Long one ("at least 8 hours"). The story's
+    clock ends it where it tells the hour, read as each new scene begins
+    and as it stands now. Where the clock does not tell the hour as a new
+    scene begins, a spell of an hour or less ends with the scene it was
+    in, as a Bardic Inspiration die does (pick 253), and a longer one
+    goes on until rests have taken its time.
+550. What the beginning of a scene ended stays ended, whatever a later
+    clock says. At exactly its Duration a spell is still on; a minute
+    later it is over.
+551. The time is counted from the story's time as the spell was cast. A
+    casting in a scene with no time told has nothing to count from, and
+    goes by rests and scenes alone.
+552. Mage Armor: "the target's base AC becomes 13 plus its Dexterity
+    modifier". The book also says "If a rule gives you another base AC
+    calculation, you choose which calculation to use; you can't use more
+    than one." The app takes the higher of the sheet's own Armor Class
+    and Mage Armor's, since nobody would choose the lower. A Shield the
+    sheet says is carried, by someone trained with it, adds its 2 to
+    Mage Armor's number as to any base; on a sheet that does not say what
+    is worn, a Shield is only in the sheet's own number. What adds to
+    Armor Class (Shield of Faith, Shield, Haste) adds to either.
+553. "The spell ends early if the target dons armor": while the sheet
+    says armor is worn, Mage Armor counts for nothing. A sheet is no line
+    of the story, so the app cannot end the spell at that moment: armor
+    taken off again inside the eight hours has Mage Armor's number back.
+554. Barkskin: "the target has an Armor Class of 17 if its AC is lower
+    than that" is held against the whole of their Armor Class, with
+    everything else counted first. What would add to a lower number adds
+    nothing past 17.
+555. A new scene ends all Concentration (pick 20), so Shield of Faith
+    ends with its scene, however little time the new scene says has
+    gone by. Outside a fight it also ends as in one: let go of, another
+    held spell begun, Concentration lost.
+556. Extended Spell doubles the minutes kept, "to a maximum duration of 24
+    hours": a Sorcerer's Mage Armor outlasts one Long Rest.
+557. The Attack screen says the Armor Class the roll will be against as
+    the server has it now, in place of the sheet's, so what a spell or a
+    feature adds is in the number before the roll.
+558. Invisibility: "A creature you touch has the Invisible condition until
+    the spell ends." The app keeps it on whoever it is cast on for the
+    hour it is held, in a fight and outside one (R100), and on its caster
+    when nobody is named. "The spell ends early immediately after the
+    target makes an attack roll, deals damage, or casts a spell": the
+    attack roll itself is still made unseen, with Advantage, and the
+    hiding ends with its line, hit or miss. A spell rolled again is no
+    new casting, but damage from it is damage dealt. What a feature costs
+    its own user is no damage dealt.
+559. Cast with a higher spell slot on several, it ends for each of them
+    as they show themselves ("the target"). When the last of them has,
+    nobody is left for the spell to be held on, and its caster's
+    Concentration ends. That is read back from the lines; no line of its
+    own says it.
+560. Greater Invisibility lasts "up to 1 minute", and is kept in a fight
+    only, as every spell of a minute is (pick 210). Nothing they do ends
+    it.
+561. Charm Person and Charm Monster leave the Charmed condition for their
+    hour, Animal Friendship for its 24 hours, kept as R100 keeps what
+    lasts by the minute: a rest as long, the story's clock, or for the
+    two of an hour a new scene whose time is told in words ends it.
+562. The charm lasts "until you or your allies damage it": the caster's
+    own damage ends it wherever it is dealt. "Your allies" are whoever stands on the
+    caster's side of the fight that is on when the damage is dealt, as
+    the fight's own lines say it (who began on which side, who joined,
+    who changed sides). With no fight on the app knows no sides, and only
+    the caster's own damage ends it. Damage set by hand names nobody who
+    dealt it and ends nothing; neither does a miss.
+563. "It does so with Advantage if you or your allies are fighting it":
+    given when a fight is on, the caster is in it and the target is on
+    the other side. Animal Friendship's words have no such sentence, and
+    it gets none.
+564. "You can't attack the charmer or target the charmer with damaging
+    abilities or magical effects." The charmer is known where a line of
+    the story left the condition, since the line says who did it (these
+    three spells, Hypnotic Pattern, a feature of a world's own
+    subclass). There the app refuses any attack on the charmer, an
+    Opportunity Attack among them; a spell aimed at them that the app
+    rolls an attack roll, a saving throw or damage for; and a class
+    feature that would deal them damage. A spell that only helps the
+    charmer is cast as before. A Charmed condition set by hand names no
+    charmer, and stays the player's to hold to. Whoever is proof against
+    Charmed as they stand (R94) is held to nothing.
+565. The app's own turn for someone charmed passes the charmer over when
+    it picks whom to strike. With nobody else left it strikes at nobody,
+    and its line says they "will not raise a hand against" the charmer:
+    the narrator is told what they do, not the name of a condition.
+566. "You can make an Opportunity Attack when a creature that you can see
+    leaves your reach": whoever is Invisible as they leave, by a line or
+    by a condition set by hand, gives nobody that blow. No enemy strikes
+    at them as they move away, and the blow at a runner is refused.
+567. The line that ends one of these says so, for the player and the
+    narrator alike: "Invisibility ends for" whoever showed themselves,
+    "Charm Person ends on" whoever was damaged. Cast anew on the same
+    one by the same line, nothing is said to end.
+568. Every line of an earlier scene is read (pick 549's reading of the
+    whole story) only while something a line's doings can end still
+    lasts. As each scene begins with nothing lasting, nothing before it
+    is opened again.
+569. Sanctuary's saving throw is rolled by the app, inside the line of
+    the attack or the spell that is aimed at the warded one and before
+    anything else of it. It is the attacker's own Wisdom saving throw
+    against a spell, with everything that counts in one. It is asked of
+    "any creature": the one who cast the ward saves like anyone.
+570. A saving throw that fails is the whole line: no attack roll is made
+    and nothing is rolled for the spell. So nothing an attack roll ends
+    or uses up is touched by a turned attack. Mended or thrown again,
+    the line is made again from the start, and the attack goes on.
+571. To "lose the attack" is to have spent it: the turned line costs
+    what the attack costs, whether or not it then goes to somebody else.
+572. To "choose a new target" is to make the same attack, by its name on
+    the sheet, next at somebody it was not turned from: that costs
+    nothing more. Another attack or the next turn lets it go. Turned
+    again at the new target, it can still go to a third.
+573. At the warded one again it is a new attack, at an attack's cost and
+    with a new saving throw. An attack made for a Reaction that is
+    turned is lost: it was for whoever set it off.
+574. What counts as "a damaging spell" is one the app rolls a spell
+    attack or damage for at this casting. A spell that only asks a saving throw against
+    a condition, heals or helps is cast at the warded one as at anyone.
+575. A turned spell was cast: what it took of the turn, its spell slot
+    and its Metamagic are spent, and Concentration on an earlier spell
+    is let go of where the new one would have been held. Cast next at
+    somebody it was not turned from it is the same casting, at the
+    level it was cast at, for no spell slot and nothing more of the
+    turn.
+576. A casting that names several targets is turned whole when the
+    saving throw fails for a warded one among them, and goes to the
+    others for nothing. One saving throw for each warded target, not
+    one for each ray or dart.
+577. What counts among "areas of effect": a spell with no attack roll
+    whose own words name one of the six shapes (with a capital, as the book writes them), a
+    wall, a square or a radius. Disintegrate names a Cube only for the
+    thing it can destroy and is aimed at one target. A spell attack is
+    always aimed, whatever light it sheds.
+578. The app's own turn sends a turned attack or spell to the next of
+    the other side it was not turned from. With nobody else, it is
+    lost, and attacks the turn still holds are tried again at the
+    warded one.
+579. A turned casting shows its caster to whatever ends when they cast a
+    spell; a turned attack shows nobody. Either is a saving throw of
+    theirs for whatever waits for their next one.
+580. A class feature that deals damage with no attack roll and no spell
+    is not turned by a ward: the book names an attack roll and a
+    damaging spell.
+581. Mirror Image's d6s are thrown by the app inside the line of the
+    attack, as soon as its attack roll is a hit and before anything a
+    hit does. They come before a Reaction can answer the hit: a
+    duplicate that takes it leaves no hit to answer, and when every d6
+    is under 3 the hit stands and is answered as any other.
+582. The d6s are the dice of whoever has the duplicates. Their Heroic
+    Inspiration can throw one of them again, and the attack is then
+    made again from the start with that die changed.
+583. "one of the duplicates is hit instead of you": the line is neither
+    a hit on them nor a miss. Nothing a hit does is done (damage, a
+    Critical Hit, a mastery, what a spell leaves on a hit, what the
+    attacker spends on a hit), and nothing a miss sets off happens
+    either (Graze, a spell's half damage on a miss, a blow that answers
+    being missed). The attack roll itself succeeded, so there is no
+    failed roll for the attacker to mend.
+584. A casting with several attack rolls is settled one roll after the
+    other, in the order the app makes them: each that hits throws for
+    the duplicates the ones before it left.
+585. Only an attack roll meets the duplicates. A saving throw, an area
+    and a dart that cannot miss go past them: "The duplicates otherwise
+    ignore all other damage and effects."
+586. Who the spell does nothing against: an attacker the app counts as
+    Blinded when the roll is made; a sheet with "Blindsight or
+    Truesight" ticked, which a sheet filled from a stat block has when
+    its Senses line names either; a Ranger from level 18 (Feral
+    Senses); a Warlock who chose Witch Sight. The sense counts whatever
+    its range and the distance: the app keeps no distances.
+587. The duplicates that are left are kept by the lines themselves: the
+    line that destroys one gives the rest in the place of what the
+    casting gave, and the minute goes on counting from the casting. Cast
+    again while some stand, there are three.
+588. The app's own turn strikes at someone with duplicates as at anyone:
+    it does not go round them.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -2317,7 +2761,9 @@ Resistance to all damage; a Heavy weapon's Disadvantage for the weak, which
 the sheet names as a note; ammunition; and the six attacks in the book that
 have no bonus of their own because they use a spell attack modifier or hit
 without a roll. (Since R81 the app gives a Heavy weapon's Disadvantage
-itself and takes a piece of ammunition for each shot.)
+itself and takes a piece of ammunition for each shot. Since R101 it
+refuses a Charmed creature's attack on its charmer, where a line of the
+story says who charmed them.)
 
 Not played by the app in a fight: positions and distance on a map (who is
 within reach is known from blows, R58), the Ready action, one roll for a group of identical creatures, and Initiative scores
@@ -2658,10 +3104,11 @@ blocks that print it and Evasion in the one that does.
 **Where a sheet gets them.** A sheet started from a class and level gets the
 features that class gives for certain at that level, and a Gnome's or a
 Halfling's own. A sheet taken from a stat block gets Magic Resistance or
-Evasion when its traits name one. Or they are ticked: the sheet's form has
+Evasion when its traits name one, and Blindsight or Truesight when its
+Senses line does (R103). Or they are ticked: the sheet's form has
 "Features that change a roll", each with where it comes from and what it
 does. A world played the Light way shows the fourteen that change a check or a
-saving throw; Full shows all twenty-one.
+saving throw; Full shows all twenty-three.
 
 **Only a 20 hits whatever the Armor Class.** With Improved Critical a 19 is
 a Critical Hit when it hits. A 19 that does not reach the Armor Class is a
@@ -3320,7 +3767,8 @@ Sorcerer's Summon Dragon. From level 10 a Bard is offered the Cleric's,
 Druid's and Wizard's spells beside their own.
 
 **Still the player's.** What turns on where people stand, on whose turn it
-is, or on a judgment of the story, as before: a Brutal Strike's and a
+is, or on a judgment of the story, as before: a Brutal Strike's (the app
+carries them out since R96) and a
 Cunning Strike's own effects after the roll, the auras of a Paladin (their
 bonus to saving throws is typed into the roll's box), a Monk's and a
 Rogue's movement, Extra Attack's further attacks (press Attack again),
@@ -4085,7 +4533,8 @@ the Poisoned condition for 1 minute. At the end of each of its turns, the
 Poisoned target repeats the save, ending the effect on itself on a success."
 The app rolls that saving throw as each of the target's turns passes
 (`savesAtTurnEnd` in `src/server/rulebook/lasting.ts`), in a line like any
-other saving throw, and a success lifts it. Trip leaves the target Prone
+other saving throw, and a success lifts it. (Since R97 the line keeps
+what asked for it, so the same holds when it is mended.) Trip leaves the target Prone
 until its own turn begins, as the app has everyone get up. Of the Devious
 Strikes, Knock Out ("Unconscious ... for 1 minute or until it takes any
 damage", with the saving throw again) and Obscure ("Blinded ... until the end
@@ -4261,15 +4710,19 @@ and each kind of ending in a fight) and
 `tests/e2e/13-rulebook-spells-held.spec.ts` (desk and phone).
 
 Still the player's (Shield against the very attack that set it off is R70):
-a Death Saving Throw with Bless (pick 218); the Strength (Athletics) check to break free of
-Entangle or Ensnaring Strike; what kind of creature a spell works on (Hold
+a Death Saving Throw with Bless (pick 218); what kind of creature a spell works on (Hold
 Person's Humanoid, Sleep and those that do not sleep); an area that stays
 (Web, Stinking Cloud, Spirit Guardians, Grease after its first moment);
-Slow's penalty to Dexterity saving throws and its one action a turn; Fear's
-Dash away and its saving throw out of sight; spells whose effect is a
-choice or a tale (Charm Person, Command, Haste, Invisibility, Mage Armor,
-Barkskin); and anything outside a fight (pick 210). An enemy the app plays
-never spends its action to break free.
+Fear's Dash away and its saving throw out of sight; spells whose effect is
+a choice or a tale (Command); and a spell of a
+minute or less outside a fight (pick 210). The Strength (Athletics)
+check to break free of Entangle or Ensnaring Strike, the vines' damage as
+a turn begins, and what an enemy the app plays does while it is held are
+R106. Slow's penalty to Dexterity saving
+throws, what it leaves of a turn, and Haste are R99. Mage Armor, Barkskin
+and what a spell of ten minutes or longer leaves outside a fight are R100.
+Invisibility, Greater Invisibility, Charm Person, Charm Monster and Animal
+Friendship are R101.
 
 ## R65. Blows changed after the roll, and what follows a spell
 
@@ -4584,10 +5037,11 @@ phone).
 Still the player's: training from a world's own subclass (pick 241), which
 until then is best left unsaid on such a sheet; the Speed a class adds when
 armour changes after the sheet was made (pick 248), a Monk's Unarmored
-Movement among it; the numbers of a Monk weapon in armour (pick 249); Mage
-Armor's own Armor Class; armour that is more than its line in the
+Movement among it; the numbers of a Monk weapon in armour (pick 249);
+armour that is more than its line in the
 table, by the Armor Class box; and the minutes it takes to put armour on or
-take it off, which are the telling's.
+take it off, which are the telling's. Mage Armor's own Armor Class is the
+app's since R100.
 
 ## R72. A roll of one's own that failed, mended the moment it fails
 
@@ -4680,6 +5134,10 @@ Still the player's: a roll the app settles inside a move told to the
 narrator, a Death Saving Throw and Initiative (pick 258); a second mending
 of one roll (pick 251); and, until R76, a world's own subclass that adds to a
 failed check or makes a saving throw again.
+
+(Since R97 a Bard's Countercharm is a seventh way, somebody else's as often
+as one's own, and a saving throw made again as a turn ends is mended as that
+same saving throw.)
 
 ## R73. The spells of the first levels the app left to the player
 
@@ -5816,6 +6274,12 @@ Tested by `tests/unit/rulebook-openings.test.ts` and
 `tests/e2e/43-last-panels-screens.spec.ts` (each filled in and done with one
 press, no request counted, and all four on a phone).
 
+The Attack screen offers nobody who cannot attack: a familiar (R91) is left
+out of who attacks, but for one that serves a Warlock with Pact of the Chain
+(R92), and can still be attacked. The AI that reads the story for the screen
+is told the same. Lifedrinker's Hit Point Die (R93) is offered there only
+while one is left, with how many.
+
 ## R91. A familiar, played by the app
 
 Find Familiar was a spell the app cast and did nothing more about: the
@@ -6066,3 +6530,1642 @@ Orc's own endurance kept, and whose action a name takes in a fight) and
 
 With these, no Warlock feature is marked "Yours to call" but the Epic Boon
 of level 19.
+
+## R94. What a class keeps off someone
+
+Five class notes ended in something for the player to do. Mindless Rage:
+"Take those cards off them when they rage." Nature's Ward: "They cannot be
+Poisoned: leave that card off them." Self-Restoration: "take the card off."
+Aura of Courage and Aura of Devotion: "Leave that card off them while they
+are in it." The owner: "we start with the rules as rigid as possible then
+make them lose not the other way around". Picks 500 to 510. Full worlds
+only; no new table and no new kind of line.
+
+**Who is proof against what** (`classProof` in
+`src/shared/rulebook-proof.ts`, `proofNow` in
+`src/server/rulebook/proof.ts`).
+
+- Mindless Rage, a Berserker of level 6: "You have Immunity to the Charmed
+  and Frightened conditions while your Rage is active. If you're Charmed or
+  Frightened when you enter your Rage, the condition ends on you."
+- Nature's Ward, a Land Druid of level 10: "You are immune to the Poisoned
+  condition".
+- Aura of Courage, a Paladin of level 10: "You and your allies have
+  Immunity to the Frightened condition while in your Aura of Protection."
+- Aura of Devotion, a Paladin of level 7 with the Oath of Devotion: "You
+  and your allies have Immunity to the Charmed condition while in your
+  Aura of Protection."
+- Aura of Protection: "The aura is inactive while you have the
+  Incapacitated condition."
+
+**What the app does with it.** Four things, each read from the one answer
+to "what is this person proof against now":
+
+- It counts for no roll. `countedConditions` in
+  `src/server/rulebook/light.ts` leaves out what they are proof against,
+  and every roll reads that list. `allConditions` beside it is the list
+  before anything is left out.
+- The narrator is not told it (`takesHold`, read in `src/server/play.ts`,
+  `fightask.ts` and `tell.ts`): a raging Berserker is not played as
+  frightened.
+- The card is not given by hand (`cardRefused`, asked by the card's
+  address in `src/server/app.ts`): the answer is 409 with the reason, as
+  "Sam Calloway cannot be Poisoned: Nature's Ward." The form that gives a
+  card covers the page's own notice, so it now says what was refused
+  itself, above its buttons (`said` in `src/web/play/Conditions.tsx`);
+  that goes for every refusal of a card, in any world.
+- A line of a fight does not leave it (`heldOff`, asked by `useFeature`
+  in `src/server/rulebook/uses.ts` and by `castSpell` in
+  `src/server/rulebook/cast.ts`). The saving throw is rolled, the line
+  keeps nothing for them, and it says "Sam Calloway cannot be Charmed
+  while they rage: Mindless Rage." Where that was all a failed saving
+  throw against a feature would have done, the sentence stands in place
+  of the feature's own words for failing.
+
+**Entering a Rage** (the Rage action in `src/shared/rulebook-classes.ts`).
+For a Berserker of level 6 the line that enters the Rage takes Charmed and
+Frightened off them, cards and what a fight's lines left alike, through
+the `lifts` a use already has. The line reads "Sam Calloway enters a Rage,
+and their fear is gone.", and a note says what the Rage keeps off while it
+lasts. The words name no condition, since the narrator reads them.
+
+**Self-Restoration** (`self-restoration` among the actions,
+`restoresAtTurnEnd` in `src/server/rulebook/restore.ts`, called by
+`passTurn` in `src/server/rulebook/fight.ts`). "Through sheer force of
+will, you can remove one of the following conditions from yourself at the
+end of each of your turns: Charmed, Frightened, or Poisoned." As the turn
+of a Monk of level 10 ends in a fight, the app uses it for them when one
+of the three counts for them, taking the first in the book's order. The
+line reads "Sam Calloway gathers their will and masters their fear
+(Self-Restoration)." Under Features it asks which, in their own turn, and
+then says "This turn has had it." A new flag on an action, `still`, marks
+what takes no action of any kind: being kept from acting does not stop it.
+
+**What rides on a condition** (`with` on a spell's leavings in
+`src/shared/rulebook-leaves.ts`, `ridersOf` in
+`src/shared/rulebook-spell-leaves.ts`). Hypnotic Pattern's Incapacitated
+condition and Speed of 0 are marked as riding on its charm: they are kept
+off whoever the charm is kept off, and a use that lifts the charm lifts
+them from the same spell.
+
+**The notes.** Mindless Rage is "roll". Nature's Ward is "sheet" and
+"roll". Self-Restoration is "turn" and "story". Aura of Courage and Aura
+of Devotion are "roll" and "yours": the Paladin's own is played, and their
+allies in the aura are still the player's (until R95).
+
+**Not done.** A Paladin's allies, and the bonus the aura gives their
+saving throws: the app does not know who stands in it (R95 has the player
+say it). A Frightened creature fleeing from Fear and a Charmed one not
+attacking its charmer are the narrator's, as before.
+
+Tests: `tests/unit/rulebook-proof.test.ts` (24),
+`tests/e2e/13-rulebook-proof.spec.ts` (3).
+
+## R95. A Paladin's aura for the allies who stand in it
+
+Three class notes still ended in something for the player to do. Aura of
+Protection: "Allies within 10 feet add it too: that is yours to add when
+one of them rolls." Aura of Courage and Aura of Devotion: "leave that card
+off them while they are in it." The owner: "we start with the rules as
+rigid as possible then make them lose not the other way around". Picks
+511 to 518. Full worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Aura of Protection, a Paladin of level 6: "You radiate a protective,
+  unseeable aura in a 10-foot Emanation that originates from you. The aura
+  is inactive while you have the Incapacitated condition."
+- "You and your allies in the aura gain a bonus to saving throws equal to
+  your Charisma modifier (minimum bonus of +1)."
+- "If another Paladin is present, a creature can benefit from only one
+  Aura of Protection at a time; the creature chooses which aura while in
+  them."
+- Aura of Courage, level 10: "If a Frightened ally enters the aura, that
+  condition has no effect on that ally while there." Aura of Devotion says
+  the same of Charmed.
+- Aura Expansion, level 18: "Your Aura of Protection is now a 30-foot
+  Emanation."
+
+**Who stands in it** (`aura` and `aura-clear` among the actions in
+`src/shared/rulebook-classes.ts`; `auraNames` in
+`src/shared/rulebook-aura.ts`; `aurasNow` in
+`src/server/rulebook/aura.ts`). The app keeps no map, so the player says
+it. Under the Paladin's Features, "Aura of Protection: who stands in it"
+lists everyone else in the scene with a tick each; the line reads "Sarah
+and Walter Brask stand within 10 feet of Sam Calloway, in their Aura of
+Protection." and keeps the list on its use (`aura`, a new optional field).
+The newest such line of the scene is the whole of it, so ticking anew
+replaces it, and "Aura of Protection: nobody stands in it" empties it. A
+new scene begins with nobody in it. Where the Features say what is on,
+they say "Aura of Protection (Sarah stands in it)".
+
+**When it is up.** `aurasNow` answers every aura that is up: a Paladin of
+level 6 or more in the scene, not Incapacitated by a card or by a line of
+a fight, and on their feet. It leaves out of each whoever has left the
+scene and, in a fight that is on, whoever fights on the other side.
+
+**The bonus** (`auraPlus`, asked by `rollLean` in
+`src/server/rulebook/lean.ts`, which every saving throw the app rolls
+goes through). An ally's saving throw gets the Paladin's Charisma
+modifier, at least 1, and its reasons say "Aura of Protection (Sam
+Calloway): +3." The Paladin's own bonus was in their rolls already. A
+Paladin who stands in a stronger Paladin's aura gets what it is stronger
+by: "Aura of Protection (Sam Calloway's, in place of their own): +2 more."
+
+**A Death Saving Throw** (`rollDeathSave` in `src/server/rulebook/full.ts`,
+`deathSaveTotal` in `src/shared/rulebook-full.ts`). The event has a new
+optional field, `plus`, with the amount and whose aura it is, and the line
+reads "Death Saving Throw for Sarah: d20 rolled 8, plus 3 for Sam
+Calloway's Aura of Protection, total 11. Succeeded." A 1 on the die is two
+failures whatever the total: until now nothing could lift a 1 to 10, and
+the code had not needed to say so.
+
+**What it keeps off them** (`auraProof`, asked by `proofNow` in
+`src/server/rulebook/proof.ts`). For an ally in the aura of a Paladin
+with Aura of Courage, Frightened counts for no roll, the narrator is not
+told it, and a spell or a feature in a fight leaves none on them: "Sarah
+cannot be Frightened while they stand in Sam Calloway's aura: Aura of
+Courage." Aura of Devotion does the same for Charmed, and for what
+Hypnotic Pattern has ride on its charm. A card given by hand is given and
+waits, as under Heroism.
+
+**The notes.** Aura of Protection, Aura of Courage and Aura of Devotion
+are "roll" and no longer "yours". Aura Expansion stays "story": it is how
+far off an ally can be said to stand.
+
+**Not done.** The Roll screen's line of what a saving throw will add,
+shown before it is rolled, has the roller's own numbers only: an ally's
+bonus from the aura is in the roll and in its reasons. Smite of
+Protection (Half Cover in the aura) and Holy Nimbus are still the
+player's.
+
+**The foot of a screen.** This use's name is long, and on a phone it
+showed a fault in the foot every rule book screen shares (R90): a long
+button pressed the words beside it into a column one letter wide, and the
+foot grew over the whole screen. The foot now wraps: a button that does
+not fit beside its words stands under them. On a wide screen nothing looks
+different.
+
+Tests: `tests/unit/rulebook-aura.test.ts` (30),
+`tests/e2e/13-rulebook-aura.spec.ts` (3; the one on a phone measures the
+foot).
+
+## R96. A Barbarian's Brutal Strike effects, and Instinctive Pounce
+
+Four class notes of the Barbarian still ended in something for the player
+to say. Brutal Strike: "Its effect, a Forceful Blow or a Hamstring Blow,
+is yours to say." Improved Brutal Strike: "Which one happens is yours to
+say." and "Which two is yours to say." Instinctive Pounce: "Say it in
+what you write." The owner: "we start with the rules as rigid as possible
+then make them lose not the other way around". Picks 519 to 528. Full
+worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Brutal Strike, level 9: "If the chosen attack roll hits, the target
+  takes an extra 1d10 damage of the same type dealt by the weapon or
+  Unarmed Strike, and you can cause one Brutal Strike effect of your
+  choice."
+- "***Forceful Blow.*** The target is pushed 15 feet straight away from
+  you. You can then move up to half your Speed straight toward the target
+  without provoking Opportunity Attacks."
+- "***Hamstring Blow.*** The target’s Speed is reduced by 15 feet until
+  the start of your next turn. A target can be affected by only one
+  Hamstring Blow at a time—the most recent one."
+- Improved Brutal Strike, level 13: "***Staggering Blow.*** The target
+  has Disadvantage on the next saving throw it makes, and it can’t make
+  Opportunity Attacks until the start of your next turn."
+- "***Sundering Blow.*** Before the start of your next turn, the next
+  attack roll made by another creature against the target gains a +5
+  bonus to the roll. An attack roll can gain only one Sundering Blow
+  bonus."
+- Level 17: "you can use two different Brutal Strike effects whenever you
+  use your Brutal Strike feature."
+- Instinctive Pounce, level 7: "As part of the Bonus Action you take to
+  enter your Rage, you can move up to half your Speed."
+
+**The ticks** (`BRUTAL_EFFECTS` and `brutalAsk` in
+`src/shared/rulebook-brutal.ts`; `strikeTicks` and `strikeOf` in
+`src/shared/rulebook-strikes.ts`; `heldTicks` in
+`src/shared/rulebook-hits.ts`). Under "Brutal Strike" the attack now
+lists "Forceful Blow", "Follow the Forceful Blow" and "Hamstring Blow",
+and from level 13 "Staggering Blow" and "Sundering Blow". They count only
+with the Brutal Strike: ticked without it, or with one the rules left out
+(no Reckless Attack, a second one in the turn), they are dropped with it.
+The reason beside the damage reads "Brutal Strike: 1d10 more, with a
+Forceful Blow."; one effect too many reads "Hamstring Blow was left out:
+one effect goes with a Brutal Strike." An effect ticked with no Brutal
+Strike reads "A Brutal Strike's effect was left out: it goes with a
+Brutal Strike, and that was not ticked." The ticks that counted are kept
+with the attack, as every tick is.
+
+**What each comes to** (`brutalDone`, called by
+`src/server/rulebook/attack.ts` once the damage is dealt and the target
+still stands). A Forceful Blow puts the target on the line's `away`, the
+field a push by a subclass already uses, and whoever follows on it too,
+beside the target. The sentence for each effect is put with what the
+blow laid on its target (`lays` on the attack), so the fight's screen and
+the story's line both tell it. A Hamstring Blow, a Staggering Blow and a
+Sundering Blow are things given on the line's `gives`, read back by
+`src/shared/rulebook-lasting.ts`:
+
+- Hamstring Blow: Speed, −15, until the Barbarian's next turn begins,
+  with a new flag `single`, by which a newer one takes the place of an
+  older one whoever dealt it. Speed already goes by what is given, on the
+  server and on the fight's screen.
+- Staggering Blow: a new thing given, `staggered`, while the fight lasts,
+  and `addled` (no Opportunity Attack, which an Open Hand Monk's Addle
+  already gives) until the Barbarian's next turn begins.
+- Sundering Blow: a new thing given, `sundered`, with the amount 5, until
+  the Barbarian's next turn begins.
+
+**The next saving throw** (`lastingSaves`, `savedIn`). `rollLean` in
+`src/server/rulebook/lean.ts`, which every saving throw the app rolls
+goes through, already asks `lastingSaves`: a `staggered` there is
+"Staggering Blow: Disadvantage on their next saving throw." `savedIn`
+names everyone who made a saving throw in a line, in each of the six ways
+a line keeps one, and such a line uses the `staggered` up. A saving throw
+the blow itself brings has the Disadvantage at once and nothing is kept
+for later: the Topple's, a subclass's own, and the one to hold on to a
+spell (`holdCheck` in `src/server/rulebook/hold.ts` takes the reason as a
+new argument). The line then reads "Staggering Blow: Sarah makes no
+Opportunity Attack until Sam Calloway's next turn."
+
+**The next attack roll** (`lastingPlus`). An attack with a weapon
+(`attack.ts`) and a spell's attack roll (`cast.ts`) ask it beside Bless
+and Bane: the roll gains 5 and says "Sundering Blow: +5 on the next
+attack roll against Sarah." Any attack roll at the target by somebody
+other than the Barbarian uses it up, hit or miss. A spell with several
+attack rolls at one target has it on the first.
+
+**Instinctive Pounce** (`useGives` in `src/shared/rulebook-turn.ts`).
+Entering a Rage at level 7 or more gives the turn half their Speed, the
+way Second Wind does for a Fighter of level 5, and the Rage's note says
+so.
+
+**The notes.** Instinctive Pounce is "turn"; Brutal Strike and both
+Improved Brutal Strikes are "roll". None of the four is "yours" any more.
+
+**Not done.** A Death Saving Throw neither has nor uses up a Staggering
+Blow's Disadvantage. The Roll screen's line of what a saving throw will
+add, shown before it is rolled, does not know of it; the roll and its
+reasons do. A push does not know of walls or edges: there is no map.
+
+Tests: `tests/unit/rulebook-brutal.test.ts` (21),
+`tests/e2e/13-rulebook-brutal.spec.ts` (3).
+
+## R97. Countercharm, a turn's-end saving throw that is mended, and three states the app keeps
+
+Four class features still left something to the player that the app can
+do. A Bard's Countercharm was the player's whole: "Roll it again under
+Roll, with Advantage ticked." A Berserker's Intimidating Presence and a
+Paladin's Abjure Foes rolled their saving throws and then said "Give each
+one that failed the Frightened card.", and a Ranger's Nature's Veil "Give
+them the Invisible card until the end of their next turn." The owner:
+"we start with the rules as rigid as possible then make them lose not the
+other way around". Picks 529 to 535. Full worlds only; no new table and no
+new kind of line.
+
+**The book.**
+
+- Countercharm, level 7: "If you or a creature within 30 feet of you
+  fails a saving throw against an effect that applies the Charmed or
+  Frightened condition, you can take a Reaction to cause the save to be
+  rerolled, and the new roll has Advantage."
+- Intimidating Presence, level 14: "On a failed save, a creature has the
+  Frightened condition for 1 minute. At the end of each of the Frightened
+  creature’s turns, the creature repeats the save, ending the effect on
+  itself on a success."
+- Abjure Foes, level 9: "Each target must succeed on a Wisdom saving
+  throw or have the Frightened condition for 1 minute or until it takes
+  any damage."
+- Nature’s Veil, level 14: "As a Bonus Action, you can give yourself the
+  Invisible condition until the end of your next turn."
+- Advantage and Disadvantage: "If circumstances cause a roll to have both
+  Advantage and Disadvantage, the roll has neither of them, and you roll
+  one d20."
+- Reactions: "When you take a Reaction, you can’t take another one until
+  the start of your next turn." and "In terms of timing, a Reaction takes
+  place immediately after its trigger unless the Reaction’s description
+  says otherwise."
+
+**A fault found on the way** (pick 529). The app makes a saving throw
+again for someone as their turn ends, and a success ends what was left on
+them (R62). When such a roll failed and was then mended (a Fighter's
+Indomitable, a Bardic Inspiration die) or had a die thrown again (Heroic
+Inspiration), the roll made in its place was a plain saving throw: a
+success ended nothing, and when the turn passed again the app rolled the
+saving throw a third time. Now the check keeps what asked for it, a new
+optional field `due` (`{ by, source }`: who left it on them, and with
+what). `checkAgain` in `src/server/rulebook/lasting.ts` makes a line with
+`due` again as that very saving throw, with what it lifts and what a
+failure leaves, and `savesOf` there skips a saving throw the story's
+newest lines already hold, so nothing is asked twice.
+
+**Countercharm** (`counterCharm` in `src/shared/rulebook-mend.ts`;
+`mendersNow` in `src/server/rulebook/menders.ts`). It is one more way to
+mend a roll (R72), and the first that is as often somebody else's as
+one's own. The moment a saving throw against a charm or a fright fails,
+every Bard of level 7 or more in the scene who can take a Reaction is
+looked for, the one who failed among them, and the offer reads
+"Countercharm: roll it again with Advantage, Sarah's Reaction" (for the
+Bard's own saving throw: "their Reaction"). The story page's strip and
+the fight's screen show it as they show every mending, with no change to
+either. Pressed, the line is made again in place and says "Countercharm
+(Sarah's Reaction): Sam Calloway makes the Wisdom saving throw again with
+Advantage, and holds after all." or "... and fails it again." In a fight
+the Bard's Reaction is spent until their own turn begins, and the next
+such saving throw has nothing to answer it.
+
+Not offered: for a check, an attack roll or a saving throw against
+anything else; for one that held; from a Bard below level 7, one who is
+down, one who can take no action, or one whose Reaction is spent; in a
+fight, from a Bard on the other side.
+
+**What the roll is against** (pick 531). A saving throw already carried
+what it was made to avoid or to end (R55), for a Halfling's, an Elf's and
+a Dwarf's Advantage. `planCheck` in `src/shared/rulebook-play.ts` now
+hands that on (`against` on the plan), `checkFor` in
+`src/server/rulebook/throw.ts` puts it with the roll as the dice tape
+remembers it, and a way to mend can name what it answers (`against` on a
+`Mender`). A saving throw made again as a turn ends is against whatever
+it would end.
+
+**The new roll** (pick 532; `rollBegins` in `src/server/rulebook/dice.ts`,
+`checkFor`). Until now a roll made again took its d20 afresh and every
+other die from the tape. With Advantage the count of d20s can change, so
+while such a roll is made again every d20 of that person is thrown fresh
+and none is taken from the tape; the roll's reasons gain "Countercharm:
+the roll is made again, and the new roll has Advantage." Disadvantage on
+the roll leaves one die and the reason "Advantage and Disadvantage
+cancel: one die." (`worse` on the plan says the roll had Disadvantage
+from anything at all, whether or not Advantage had already cancelled it.)
+
+**Whether a Reaction is left** (pick 534). `turnLeftNow` in
+`src/server/rulebook/stance.ts` takes one more argument, how many of the
+newest lines to leave out, and `mendView` and `mendRoll` in
+`src/server/rulebook/mend.ts` say whether the turn passed right after the
+roll.
+
+**Three states kept by the line** (pick 535; `CLASS_USES` in
+`src/shared/rulebook-classes.ts`, with the `leaves` of R62). Intimidating
+Presence leaves Frightened for a minute on each one who failed, with the
+saving throw against the Barbarian's DC made again as each of their
+turns ends: the app rolls it, a success lifts it, and Countercharm can
+answer that roll too. Abjure Foes leaves Frightened for a minute or until
+the first damage, which the app lifts with the blow. Nature's Veil leaves
+Invisible on the Ranger through the end of their next turn: attack rolls
+against them have Disadvantage and theirs have Advantage, as for anyone
+Invisible. Outside a fight nothing is kept, and the line
+says "No fight is on, so no turns count how long it lasts: give the card
+by hand if it should."
+
+**The notes.** Countercharm is "roll". Intimidating Presence and Nature's
+Veil are "counted" and "roll". Abjure Foes is "counted", "roll" and still
+"yours" for one sentence, below.
+
+**Not done.** Abjure Foes: "While Frightened in this way, a target can do
+only one of the following on its turns: move, take an action, or take a
+Bonus Action." The app does not hold a target to that yet; the use's line
+tells the player to. (Since R98 it does.) Only the newest line can be mended (R72): of two
+saving throws made as one turn ends, the last alone can be answered, and
+a roll mended once is not mended again, so a Countercharm and a Bardic
+Inspiration die do not both go on one roll. An enemy's failed saving
+throw with a Bard on its side is offered to the player like any other,
+who lets it stand or not. The Roll screen's line of what a saving throw
+will add, shown before it is rolled, knows nothing of it. "within 30
+feet" is not measured: there is no map.
+
+Tests: `tests/unit/rulebook-countercharm.test.ts` (23),
+`tests/e2e/13-rulebook-countercharm.spec.ts` (2).
+
+## R98. Abjure Foes: one of three things on their turn
+
+R97 left one sentence of Abjure Foes to the player: "On its turn each one
+that failed can only move, take an action or take a Bonus Action: hold
+them to that." The owner: "we start with the rules as rigid as possible
+then make them lose not the other way around". Picks 536 to 540. Full
+worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Abjure Foes, level 9: "While Frightened in this way, a target can do
+  only one of the following on its turns: move, take an action, or take a
+  Bonus Action."
+- Your turn: "On your turn, you can move a distance up to your Speed and
+  take one action."
+- Prone: "Your only movement options are to crawl or to spend an amount
+  of movement equal to half your Speed (round down) to right yourself and
+  thereby end the condition."
+- Slow, for what the book says when it takes Reactions away: "it can’t
+  take Reactions".
+
+**Kept with the fright** (`one-thing` in `src/shared/rulebook-lasting.ts`).
+A failed saving throw against Abjure Foes now leaves two things on the
+line's `gives`: Frightened, as in R97, and a new thing given, `one-thing`,
+for the same minute and ended by the same first damage. `lastingOf` drops
+a `one-thing` whose fright (same person, same giver, same source) is no
+longer there, so the limit ends with the fright however that ended. The
+feature names the fright as what it rides on (`with` on what it leaves,
+R94), so someone the fright does not take hold of gets neither. On their
+card the fight's screen says "one thing a turn".
+
+**What a turn has had** (`thingsHad`, `thingsOf` in
+`src/shared/rulebook-turn.ts`). What a turn has left gains `acted`: an
+action was taken. A move is feet walked or getting up from the ground; an
+action is a line that costs "action", "magic", "attack" or "haste"; a
+Bonus Action is one that costs "bonus". A strike a Flurry gave, a Nick, a
+Cleave and a Horde Breaker's attack follow from what the turn has had and
+take none of the three. A Reaction and a spell slot are none either.
+
+**The other two are not there** (`heldToOne`, inside `turnsLeft`). For
+someone held to one thing, what `turnsLeft` answers is narrowed once one
+of the three is had: after a move no action, no attack and no Bonus
+Action; after an action no Bonus Action, no further action (an Attack
+action's own attacks go on) and no move; after a Bonus Action no action
+and no move. `one` on what is left says by what they are held, which they
+have had, and the turn as it stood before (`plain`). Because the server
+and the fight's screen both read `turnsLeft`, every check that was there
+already refuses the rest: an attack, a spell, a feature, a grip, a told
+move, the Bonus Action that keeps a Rage up.
+
+**The reason is said** (`charge` in `src/server/rulebook/stance.ts`;
+`oneWhy`, `oneMissing`). Where the limit alone is in the way, the refusal
+is "Walter Brask: Abjure Foes: on their turn they can only move, take an
+action or take a Bonus Action, one of the three, and they have taken an
+action." (or "they have moved", "they have taken a Bonus Action",
+"getting up from the ground was their move"). What the turn would not
+hold anyway is refused in its own words, as before. A move told to the
+narrator that takes two of the three in one breath is refused whole,
+"... and this is two of them." (`src/server/rulebook/tell.ts`), and the
+narrator is told beforehand that the turn holds one of the three: in
+plain words, with no name of a condition.
+
+**The app's own turn for an enemy** (`playTurn` in
+`src/server/rulebook/fight.ts`). It takes the action: the attacks of the
+Attack action or a spell, and no second Light weapon's attack for the
+Bonus Action. One who got up from the ground as the turn began does
+nothing more, and the turn's line says why.
+
+**On the fight's screen** (`src/web/rulebook/FightScreen.tsx`). The list
+of what the turn has left gains one line, "Abjure Foes: only one of the
+action, the Bonus Action and the move" (`oneWords`), and shows the other
+two as used once one is had.
+
+**The note.** Abjure Foes is "counted", "roll" and "turn". It is no
+longer "yours".
+
+**Not done.** Movement that is part of something else is not counted as
+the move: following a Forceful Blow, a Champion's step after a Critical
+Hit. Someone held to one thing cannot choose to stay on the ground: the
+app gets everyone up. A fright that stops counting later without ending
+(an aura they come to stand in, Heroism cast on them after) still holds
+them to one thing. Slow's "either an action or a Bonus Action, not both"
+is R99.
+
+Tests: `tests/unit/rulebook-abjure.test.ts` (18),
+`tests/e2e/13-rulebook-abjure.spec.ts` (2).
+
+## R99. Slow and Haste, whole
+
+R64 kept three of the things Slow leaves (Speed, Armor Class, Reactions)
+and left the rest to the player, with everything of Haste but twice the
+Speed and one attack more (R53). The owner: "we start with the rules as
+rigid as possible then make them lose not the other way around". Picks
+541 to 547. Full worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Slow: "An affected target’s Speed is halved, it takes a −2 penalty to
+  AC and Dexterity saving throws, and it can’t take Reactions. On its
+  turns, it can take either an action or a Bonus Action, not both, and it
+  can make only one attack if it takes the Attack action. If it casts a
+  spell with a Somatic component, there is a 25 percent chance the spell
+  fails as a result of the target making the spell’s gestures too
+  slowly."
+- Haste: "Until the spell ends, the target’s Speed is doubled, it gains a
+  +2 bonus to Armor Class, it has Advantage on Dexterity saving throws,
+  and it gains an additional action on each of its turns. That action can
+  be used to take only the Attack (one attack only), Dash, Disengage,
+  Hide, or Utilize action." "When the spell ends, the target is
+  Incapacitated and has a Speed of 0 until the end of its next turn, as a
+  wave of lethargy washes over it."
+- Multiattack: "This entry details the attacks a creature can make, as
+  well as any additional abilities it can use, as part of the Attack
+  action."
+- Nick: "When you make the extra attack of the Light property, you can
+  make it as part of the Attack action instead of as a Bonus Action."
+- Concentration: "You lose Concentration on an effect the moment you
+  start casting a spell that requires Concentration or activate another
+  effect that requires Concentration."
+- Subtle Spell: "When you cast a spell, you can spend 1 Sorcery Point to
+  cast it without any Verbal, Somatic, or Material components, except
+  Material components that are consumed by the spell or that have a cost
+  specified in the spell."
+
+**Kept with Slow** (`slowed` in `src/shared/rulebook-lasting.ts`). A
+failed saving throw against Slow now leaves four things on the line's
+`gives`: half Speed, 2 less Armor Class and no Reactions, as in R64, and
+a new thing given, `slowed`. It lasts the same minute, is held by the
+same Concentration, and ends with the same saving throw made again as
+each of their turns ends. On their card the fight's screen says "slowed".
+
+**2 off a Dexterity saving throw** (`lastingPenalty`; `rollLean` in
+`src/server/rulebook/lean.ts`). Every saving throw the app rolls goes
+through `rollLean`. For someone slowed it takes 2 off a Dexterity saving
+throw, as a number on the roll with its reason: "Slow: 2 less on a
+Dexterity saving throw." The saving throw that ends Slow is a Wisdom one
+and loses nothing.
+
+**An action or a Bonus Action** (`heldSlow` inside `turnsLeft`, and
+`slow` on what a turn has left, in `src/shared/rulebook-turn.ts`). Once
+an action is taken the Bonus Action is not there, nor a further action
+(Action Surge's, Haste's), nor a further attack: the Attack action's
+other attacks, the other Light weapon whether it would take a Bonus
+Action or a Nick, a Cleave, a Horde Breaker's attack. Once a Bonus Action
+is taken there is no action and no attack with one. The move is theirs
+beside either. As in R98 the server and the fight's screen both read
+`turnsLeft`, so every check that was there already refuses the rest.
+
+**The reason is said** (`limitWhy`, `limitMissing`, which ask R98's limit
+first and then this one; `charge` in `src/server/rulebook/stance.ts`).
+Where the limit alone is in the way, the refusal is "Walter Brask: Slow:
+on their turn they can take an action or a Bonus Action, not both, and
+make one attack with an Attack action, and they have taken their action."
+(or "they have taken their Bonus Action"). A move told to the narrator
+that would take both in one breath is refused whole, "... and this takes
+both." (`src/server/rulebook/tell.ts`). While both are still there the
+narrator is told "This turn they can take their action or their Bonus
+Action, not both.": in plain words, with no name of a condition.
+
+**The app's own turn for an enemy** (`playTurn` in
+`src/server/rulebook/fight.ts`). It asks what the turn has left before
+each attack, so a slowed enemy makes one attack where its Multiattack or
+its two weapons would have made more.
+
+**A spell with gestures** (`castOnce` in `src/server/rulebook/cast.ts`;
+`SLOW_FAILS`; `fizzled` on a cast). When someone slowed casts a spell
+whose Components hold an S, the app rolls a d100 after every check that
+could refuse the casting and before any other die. On 25 or lower the
+spell fails. The line says "Walter Brask makes the gestures of Fireball
+too slowly, and fails to cast it. Nothing comes of the spell." It names
+nobody as struck, leaves nothing on anyone, and holds `fizzled` with what
+was rolled. What the spell took of the turn, its spell slot or its
+casting for the day, and the Sorcery Points of its Metamagic are spent.
+Where the spell would have been held, a spell they held is let go of. On
+26 or higher the spell is cast, and its line says what was rolled. A
+spell with no S in its Components (Vicious Mockery, Misty Step) and one
+cast with Subtle Spell roll nothing. The two readers that go by a spell's
+name alone (who a Misty Step takes out of a grip) pass over a casting
+that failed.
+
+**Kept with Haste** (`hasted`). In a fight Haste now leaves two things on
+its target for the minute it is held: 2 more Armor Class, and `hasted`,
+which gives Advantage on Dexterity saving throws (`lastingSaves`) and
+carries what follows its end. Twice their Speed and one attack more were
+the turn's already; they now end when the minute does, too.
+
+**Its action** (`src/server/rulebook/tell.ts`). Haste's action already
+paid for one attack. It now also pays for a Dash or a Disengage told to
+the narrator once their own action is gone: the line costs "haste", and
+the narrator is told "One more action is theirs this turn, for running or
+slipping away only."
+
+**The turn it takes** (`after` on a thing given; `lastingOf`).
+`hasted` carries `after`: Incapacitated and a Speed of 0 until the end of
+their next turn. `lastingOf` puts what is in `after` on them the moment
+the thing that carries it goes while the fight is on, however it went:
+let go of, Concentration lost to a blow, another held spell begun, the
+minute over. When the fight itself ends nothing follows. `Leaves.after`
+in `src/shared/rulebook-leaves.ts` is how a spell's list says so, and
+what follows is tied to no Concentration.
+
+**On the fight's screen** (`src/web/rulebook/FightScreen.tsx`). The list
+of what the turn has left gains one line, "Slow: the action or the Bonus
+Action, not both, and one attack" (`slowWords`), and shows the Bonus
+Action as used once the action is taken. A card says "slowed" or
+"hasted".
+
+**The tests' stand-in AI** (`src/server/ai/standin.ts`) reads "dash" in a
+told move as the Dash action.
+
+**Not done.** Hide and Utilize with Haste's action: the reader of a told
+move does not say which action a move is, so those take their own action
+as before. Someone proof against Incapacitated is still left so when
+Haste ends. Haste cast before the fight began leaves nothing, as
+everything in R64 (pick 210), and outside a fight a slowed caster's spell
+is not rolled for, since nothing lasts there. Whether Slow's targets
+stand in its Cube is the player's to know.
+
+Tests: `tests/unit/rulebook-slow-haste.test.ts` (46),
+`tests/e2e/13-rulebook-slow-haste.spec.ts` (2).
+
+## R100. A spell that lasts hours: Mage Armor, Barkskin, and what is kept outside a fight
+
+R64 kept what a spell leaves only while a fight was on (pick 210), had a
+longer spell last the fight and no longer (pick 217), and left Mage Armor
+and Barkskin to the player as "a tale". So a Wizard who cast Mage Armor
+in the morning had to change their own Armor Class by hand, and
+Longstrider cast before a fight gave nothing in it. The owner: "we start
+with the rules as rigid as possible then make them lose not the other
+way around". Picks 548 to 557. Full worlds only; no new table and no new
+kind of line.
+
+**The book.**
+
+- Mage Armor (8 hours): "You touch a willing creature who isn’t wearing
+  armor. Until the spell ends, the target’s base AC becomes 13 plus its
+  Dexterity modifier. The spell ends early if the target dons armor."
+- Barkskin (1 hour): "Until the spell ends, the target’s skin assumes a
+  bark-like appearance, and the target has an Armor Class of 17 if its AC
+  is lower than that."
+- Longstrider (1 hour): "The target’s Speed increases by 10 feet until
+  the spell ends."
+- Shield of Faith (Concentration, up to 10 minutes): "granting it a +2
+  bonus to AC for the duration."
+- Armor Class: "If a rule gives you another base AC calculation, you
+  choose which calculation to use; you can’t use more than one."
+- Short Rest: "A Short Rest is a 1-hour period of downtime". Long Rest:
+  "A Long Rest is a period of extended downtime—at least 8 hours—available
+  to any creature."
+- Extended Spell: "you can spend 1 Sorcery Point to double its duration
+  to a maximum duration of 24 hours."
+
+**Minutes on what a line keeps** (`minutes` and `since` on a thing given,
+`src/shared/rulebook-lasting.ts`; `Leaves.minutes` in
+`src/shared/rulebook-leaves.ts`). A spell's entry in
+`src/shared/rulebook-spell-leaves.ts` says its Duration in minutes where
+that is ten or more: Shield of Faith 10, Longstrider and Barkskin 60,
+Mage Armor 480. A test holds each number against the spell's own
+Duration. The line of the casting keeps the thing as before, now with
+those minutes and the story's time as it was cast.
+
+**Kept outside a fight, and past one** (`lastingOf`; `castOnce` in
+`src/server/rulebook/cast.ts`). A casting with no fight on used to drop
+everything it would leave. It now keeps what has minutes. `lastingOf`
+takes such a thing from a line outside a fight, and does not empty it out
+when a fight begins or ends. Nothing else changes: a spell of a minute or
+less leaves nothing outside a fight, and what a fight keeps without
+minutes ends with the fight.
+
+**What ends it** (pick 549).
+
+- A rest: `lastingOf` reads a rest line's kind, and takes 60 or 480
+  minutes off everything kept by the minute, on everyone. What has no
+  time left is over. Barkskin ends with one Short Rest, Mage Armor with a
+  Long Rest or eight Short ones.
+- The story's clock, where it tells the hour. The server hands
+  `lastingOf` the place of each new scene with the time that scene began
+  (`SceneMark`), and the clock as it stands now. Past its Duration, the
+  thing is over, and stays over.
+- A new scene whose time is told in words: what lasts an hour or less
+  ends with the scene it was in; Mage Armor goes on.
+- Concentration: a new scene ends it (pick 20), and so does letting go,
+  beginning another held spell or losing it to a blow, outside a fight as
+  in one.
+- Undo takes the line and all it left.
+
+**Read from the whole story** (`lastingNow` in
+`src/server/rulebook/stance.ts`). What lasts was read from the scene that
+is on. It is now read from every scene, but of an earlier scene only the
+lines that left something by the minute and the rests after them are
+opened at all, so a long story costs no more than before.
+
+**Armor Class** (`vitalsNow` in `src/server/rulebook/used.ts`;
+`lastingBase`, `lastingLeast`). Two new things a line can give: `ac-base`
+(Mage Armor: a base of 13 and the Dexterity modifier) and `ac-least`
+(Barkskin: 17 at least). Armor Class as it stands now is the highest of
+the sheet's own, a subclass's own and Mage Armor's base (with the Shield
+the sheet says is carried), then what adds to it (Shield of Faith, Shield,
+Haste, Slow), and then no lower than Barkskin's 17. With armor on the
+sheet Mage Armor counts for nothing (pick 553). Every attack the app
+rolls against someone already asked `vitalsNow`, so each one rolls
+against that number and says it on its line.
+
+**On the page** (`lasting` and `acNow` in the play view,
+`src/shared/rulebook-play.ts`, filled in `playViewSpells`). The fight's
+screen reads what lasts from the fight's own lines, which do not hold a
+spell cast before it began. The server now sends what lasts by the minute,
+and the screen puts it with its own: a card says "base Armor Class 13",
+"Armor Class at least 17" or "Speed +10", and Longstrider's ten feet are
+in the move the turn has left. The server also sends everyone's Armor
+Class as it stands now, and the Attack screen's "against Armor Class"
+says that number in place of the sheet's (one line in
+`src/web/rulebook/Attack.tsx`, pick 557). The casting form's words on
+what the app keeps end, for these four, "It is kept outside a fight too,
+until a rest as long, the story's clock or the end of its scene is past
+its time."
+
+**Extended Spell** (`longer` in `src/server/rulebook/cast.ts`) doubles
+the minutes kept, up to a day.
+
+**For a world's own subclass.** `ac-base` and `ac-least` are things a
+subclass file can name like any other; from a file they last as its
+`until` says, with no minutes.
+
+**Not done.** Armor put on does not end Mage Armor for good (pick 553).
+A spell of a minute or less cast before a fight still leaves nothing in
+it (Bless, Haste). The app does not move the story's clock for a spell:
+it reads the clock the scenes give. Invisibility, Charm Person and Animal
+Friendship last hours too, and are R101.
+
+Tests: `tests/unit/rulebook-lasting-hours.test.ts` (43),
+`tests/e2e/13-rulebook-lasting-hours.spec.ts` (2).
+
+## R101. Invisibility and the charm spells: kept, ended as the book says, and held to
+
+R64 left Charm Person and Invisibility to the player as "a choice or a
+tale": the app rolled Charm Person's saving throw and kept nothing of it,
+and rolled nothing at all for Invisibility. A Charmed creature not
+attacking its charmer was on the list of what the app does not play. The
+owner: "we start with the rules as rigid as possible then make them lose
+not the other way around". Picks 558 to 568. Full worlds only; no new
+table and no new kind of line.
+
+**The book.**
+
+- Invisibility (Concentration, up to 1 hour): "A creature you touch has
+  the Invisible condition until the spell ends. The spell ends early
+  immediately after the target makes an attack roll, deals damage, or
+  casts a spell." "You can target one additional creature for each spell
+  slot level above 2."
+- Greater Invisibility (Concentration, up to 1 minute): "A creature you
+  touch has the Invisible condition until the spell ends."
+- Charm Person and Charm Monster (1 hour): "makes a Wisdom saving throw.
+  It does so with Advantage if you or your allies are fighting it. On a
+  failed save, the target has the Charmed condition until the spell ends
+  or until you or your allies damage it."
+- Animal Friendship (24 hours): "The target must succeed on a Wisdom
+  saving throw or have the Charmed condition for the duration. If you or
+  one of your allies deals damage to the target, the spells ends."
+- Charmed: "You can’t attack the charmer or target the charmer with
+  damaging abilities or magical effects."
+- Invisible: "Attack rolls against you have Disadvantage, and your attack
+  rolls have Advantage." "If you’re Invisible when you roll Initiative,
+  you have Advantage on the roll."
+- Opportunity Attacks: "You can make an Opportunity Attack when a
+  creature that you can see leaves your reach."
+
+**Five more spells the app keeps** (`src/shared/rulebook-spell-leaves.ts`,
+35 now). Invisibility leaves `invisible` for 60 minutes, held, with
+`shows`; Greater Invisibility `invisible` for a minute; Charm Person and
+Charm Monster `charmed` for 60 minutes with `allies` and the flag
+`fought`; Animal Friendship `charmed` for 1,440 minutes with `allies`.
+The three charm spells take hold on a failed saving throw, which the app
+already rolled. The conditions count in every roll as any condition a
+line left does (R64): an attack on someone Invisible has Disadvantage,
+their own has Advantage, and they roll Initiative with Advantage.
+
+**Two new ways a thing ends** (`src/shared/rulebook-lasting.ts`,
+`Leaves.shows` and `Leaves.allies` in `src/shared/rulebook-leaves.ts`).
+
+- `shows` was on a thing given already and is now something a spell can
+  say: it ends when whoever has it attacks, casts a spell or deals
+  damage (`shownIn`, picks 558 and 559). The line that hides its own
+  caster does not end what it gives.
+- `allies` is new: it ends when whoever did it, or someone on their side
+  of the fight that is on, deals damage to whoever has it (`brokenBy`,
+  pick 562). `lastingOf` now reads the sides from the fight's own lines
+  (`sidesAfter`: who began on which side, who joined, who changed sides,
+  who left) and forgets them when a fight or a scene ends. Who dealt a
+  line's damage is its attacker, its caster or whoever used the feature
+  (`dealtBy`).
+
+Both are kept outside a fight for the three spells that last by the
+minute, with everything R100 ends such a thing by: a rest as long, the
+story's clock, a new scene. Invisibility is held, so a new scene, letting
+go, another held spell or Concentration lost ends it as well.
+
+**Concentration ends with the last one seen** (`spellEvents` in
+`src/server/rulebook/hold.ts`, pick 559). Read back from the lines: for
+each caster, who is still under a held spell that `shows` ends. When a
+line shows the last of them, the caster holds nothing after it. A new
+held spell cast by whoever was hidden is theirs to hold: the ending comes
+before that line's own casting.
+
+**Advantage when fought** (`castOnce` in `src/server/rulebook/cast.ts`,
+pick 563). A spell with `fought` gives the target's saving throw
+Advantage when the caster is in the fight that is on and the target is on
+its other side, with the reason beside the roll: "Charm Person:
+Advantage, since Sam Calloway's side is fighting them."
+
+**Held to not harming the charmer** (`src/server/rulebook/charmed.ts`,
+picks 564 and 565). `charmersNow` says who has someone Charmed by a line
+of the story, unless they are proof against the condition as they stand.
+The attack (`makeAttack`), the casting (`castOnce`, for a spell the app
+rolls an attack roll, a saving throw or damage for) and a feature's
+damage (`touch` in `src/server/rulebook/uses.ts`) are refused against
+any of them, with the reason: "Walter Brask is Charmed by Sam Calloway,
+and cannot attack them." Nothing is written and nothing is spent. The
+app's own turn for a fighter (`playTurn` in `src/server/rulebook/fight.ts`)
+passes their charmers over when it picks a target; with nobody else
+standing its line reads "Walter Brask will not raise a hand against Sam
+Calloway." An Opportunity Attack the app would make for them at their
+charmer is refused the same way, and the move goes on.
+
+**Nobody gets an Opportunity Attack on someone Invisible** (pick 566;
+one line in `src/server/rulebook/tell.ts`, one refusal in `makeAttack`).
+
+**The line says what it ended** (`showsSays`, `breaksSays`; pick 567).
+An attack's line carries it with what the blow laid on its target
+(`lays`), a casting's with its own notes, a feature's in its words: "Sam
+Calloway hits Sarah with Dagger. 5 Piercing damage. Sarah is hurt.
+Invisibility ends for Sam Calloway. Charm Person ends on Sarah."
+
+**The casting form** says what the app keeps, as for every spell on the
+list, and for these: "It is kept outside a fight too, for as long as it
+is held: a new scene ends it, and so does a rest or the story's clock
+past its time" (Invisibility); "They make the saving throw with Advantage
+while Sam Calloway's side is fighting them. While it lasts the app
+refuses their attacks on Sam Calloway, and a spell or feature of theirs
+that would harm Sam Calloway" (Charm Person).
+
+**Reading the story** (`lastingNow` in `src/server/rulebook/stance.ts`,
+pick 568). R100 read every line after a thing that a line's doings can
+end, for the rest of the story. It now stops again: as each scene begins
+it looks at what still lasts, reads on whole only while such a thing is
+among it, and with nothing lasting leaves everything before unread.
+
+**For a world's own subclass.** `shows` and `allies` are not yet things
+a subclass file can say. A feature of one that leaves `charmed` names
+its user as the charmer, and its target is held to pick 564 like anyone.
+
+**Not done.** "The Charmed creature is Friendly to you" and "the target
+knows it was Charmed by you" are the narrator's to tell, from the spell's
+own words. "The charmer has Advantage on any ability check to interact
+with you socially" is the "How the moment leans" choice, since a check
+names nobody it is made at. Charm Person's Humanoid and Animal
+Friendship's Beast are not checked, as Hold Person's Humanoid is not
+(R64). "If a creature can somehow see you, you don't gain this benefit
+against that creature", and an effect that "requires its target to be
+seen", are the player's. Outside a fight an ally's damage does not end a
+charm (pick 562). A spell of a minute cast with no fight on still leaves
+nothing (Greater Invisibility, pick 560).
+
+Tests: `tests/unit/rulebook-hidden-charmed.test.ts` (58),
+`tests/unit/rulebook-fight-called.test.ts` (three more),
+`tests/e2e/13-rulebook-hidden-charmed.spec.ts` (2).
+
+## R102. Sanctuary: the ward, the saving throw before an attack, and the attack that goes elsewhere
+
+Sanctuary was a casting that rolled nothing, with its saving throw left
+for the player to roll by hand ("It is already cast") each time somebody
+struck at the warded one, and what a failure meant left to be told. The
+owner: "we start with the rules as rigid as possible then make them lose
+not the other way around". Picks 569 to 580. Full worlds only; no new
+table and no new kind of line.
+
+**The book.**
+
+- Sanctuary (Bonus Action, 1 minute): "You ward a creature within range.
+  Until the spell ends, any creature who targets the warded creature
+  with an attack roll or a damaging spell must succeed on a Wisdom
+  saving throw or either choose a new target or lose the attack or
+  spell. This spell doesn’t protect the warded creature from areas of
+  effect. The spell ends if the warded creature makes an attack roll,
+  casts a spell, or deals damage."
+- Area of Effect: "The descriptions of many spells and other features
+  specify that they have an area of effect, which typically has one of
+  six shapes." Cone, Cube, Cylinder, Emanation, Line, Sphere.
+
+**The ward** (`src/shared/rulebook-spell-leaves.ts`, 36 spells now; the
+new thing a line keeps is `warded` in `src/shared/rulebook-lasting.ts`).
+Sanctuary leaves `warded` on whoever it is cast on, or on its caster
+when nobody is named, for its minute, with `shows`: it ends when the
+warded one attacks, casts a spell or deals damage, as R101's Invisibility
+does, and the line that ends it says "Sanctuary ends for Sarah." The
+casting's line puts the caster's spell save DC in `amount`. On a card it
+reads "warded".
+
+**The saving throw comes first** (`src/server/rulebook/ward.ts`, picks
+569 and 570). `wardSave` rolls the Wisdom saving throw of whoever aims,
+with everything that counts in a saving throw of theirs against a spell:
+their modifier and proficiency, conditions, Bless and Bane, what a class
+or a species gives. It is rolled inside the line of the attack or the
+spell it is for (`checkFor`), before anything else of that line, so a
+failure can be mended like any roll: thrown again with Heroic
+Inspiration, the whole attack is made again from the start.
+
+- Succeeded, it is a reason on the line: "Sanctuary on Sarah: a Wisdom
+  saving throw of 15 against 14 succeeds, and it goes on."
+- Failed, it is the whole line (`turnedAttack`; `DiceRoll.turned`). For
+  an attack the line is a saving throw's (`check`), with no attack roll
+  in it: "Saving throw for Walter Brask, Wisdom, against: Sanctuary.
+  Difficulty: 14. d20 rolled 10, total 10. Failed. Sanctuary keeps
+  Walter Brask from striking at Sarah: nothing is done to Sarah." No
+  attack roll was made, so nothing an attack roll ends or uses up is
+  touched.
+
+**"either choose a new target or lose the attack"**
+(`src/shared/rulebook-turn.ts`, picks 571 to 573). The turned line costs
+what the attack costs (`spends`). `turnsLeft` keeps what was turned and
+from whom (`TurnLeft.turned`) until their next attack, their next spell
+or their next turn. `attackCost` gives the same attack, at somebody it
+was not turned from, for nothing (`reaimed`): it is made in full, with
+the reason "It is the attack that was turned from somebody else, made at
+Sam Calloway instead: nothing more of the turn." At the warded one again
+it is a new attack at an attack's cost, with a new saving throw. An
+attack made for a Reaction (an Opportunity Attack) that is turned is
+lost with the Reaction.
+
+**A spell** (`castOnce` in `src/server/rulebook/cast.ts`, picks 574 to
+577). A casting the app rolls a spell attack or damage for, aimed at
+someone warded, takes the caster's saving throw first, once for each
+warded target. Failed, the line is the casting with nothing rolled
+(`CastRoll.turned`, on the pattern of R99's spell that fails): "Sam
+Calloway casts Fire Bolt at Sarah, and Sanctuary keeps it from them:
+nothing is done to Sarah." What it took of the turn and its spell slot
+are spent, a spell that was held is let go of where this one would have
+been held, and nothing is held. Cast next at somebody it was not turned
+from, it is the same casting: no spell slot, nothing more of the turn,
+and the level it was cast at. A spell with no attack roll that fills an
+area is not turned (`fillsArea`: one of the six shapes, a wall, a square
+or a radius in the spell's own words), and neither is a spell that does
+no damage.
+
+**The app's own turns** (`playTurn` in `src/server/rulebook/fight.ts`,
+pick 578). A fighter the app plays whose attack is turned makes it at
+the next of the other side it was not turned from; with nobody else to
+strike it is lost, and whatever attacks the turn still holds are tried
+again. A spell of theirs that is turned is cast once more at somebody
+else.
+
+**The fight's screen** (`src/web/rulebook/FightScreen.tsx`). The line
+under "Your turn" says "The attack with Dagger was turned. Attack
+somebody else with it, or let it go." (or the spell's name, "Cast it at
+somebody else"). The attack is left to press with the action used, and
+the spell with no time and no spell slot left for another.
+
+**What counts as their saving throw** (`savedIn`, `rolledIn` in
+`src/shared/rulebook-lasting.ts`). A turned line is a saving throw of
+whoever aimed, for anything that waits for their next one. A turned
+casting still shows its caster (they cast a spell); a turned attack
+shows nobody, since no attack roll was made (pick 579).
+
+**Not done.** Outside a fight Sanctuary leaves nothing, as every spell
+of a minute (pick 210), and its saving throw can still be rolled by hand
+with "It is already cast". A class feature that deals damage with no
+attack roll and no spell is not turned (pick 580). A second creature a
+swing also catches, for a subclass of the world's own, takes no saving
+throw of the attacker's: no attack roll is made at them. A Chain
+Warlock's familiar whose attack is turned loses it (R92: it was one of
+the Warlock's attacks). The Attack screen outside the fight's screen
+does not say beforehand that a saving throw comes first. A spell whose
+rays or darts go to several is turned whole by one warded target, not
+ray by ray (pick 576). Mirror Image is R103; Command, Ray of
+Enfeeblement and Web are next.
+
+Tests: `tests/unit/rulebook-warded.test.ts` (46),
+`tests/unit/rulebook-spell-leaves.test.ts` (Sanctuary's sentences),
+`tests/e2e/13-rulebook-warded.spec.ts` (2).
+
+## R103. Mirror Image: the duplicates, the d6 for each, and the one that is hit instead
+
+Mirror Image was a casting that rolled nothing and kept nothing: whether
+a hit struck a duplicate was the player's to roll and to tell. The owner:
+"we start with the rules as rigid as possible then make them lose not
+the other way around". Picks 581 to 588. Full worlds only; no new table
+and no new kind of line.
+
+**The book.**
+
+- Mirror Image (Action, Self, 1 minute, no Concentration): "Three
+  illusory duplicates of yourself appear in your space."
+- "Each time a creature hits you with an attack roll during the spell’s
+  duration, roll a d6 for each of your remaining duplicates. If any of
+  the d6s rolls a 3 or higher, one of the duplicates is hit instead of
+  you, and the duplicate is destroyed. The duplicates otherwise ignore
+  all other damage and effects. The spell ends when all three duplicates
+  are destroyed."
+- "A creature is unaffected by this spell if it has the Blinded
+  condition, Blindsight, or Truesight."
+- Blindsight: "If you have Blindsight, you can see within a specific
+  range without relying on physical sight."
+- Truesight: "Visual illusions appear transparent to you, and you
+  automatically succeed on saving throws against them."
+- A Ranger's Feral Senses, level 18: "Your connection to the forces of
+  nature grants you Blindsight with a range of 30 feet." A Warlock's
+  Witch Sight: "You have Truesight with a range of 30 feet."
+
+**The duplicates** (`src/shared/rulebook-spell-leaves.ts`, 37 spells
+now; the new thing a line keeps is `duplicates` in
+`src/shared/rulebook-lasting.ts`, with how many in `amount`). The
+casting leaves three on its caster for its minute, in a fight. A card
+reads "3 duplicates", and the Cast screen says beforehand what the app
+keeps: "Sam Calloway has 3 illusory duplicates (an attack roll that hits
+them throws a d6 for each, and on a 3 or higher a duplicate is hit
+instead and is destroyed) for a minute."
+
+**An attack roll that hits** (`makeAttack` in
+`src/server/rulebook/attack.ts`, `src/server/rulebook/image.ts`, picks
+581 to 583). As soon as the roll is a hit, and before anything a hit
+does, `imageThrow` throws a d6 for each duplicate that is left. They are
+the dice of whoever has the duplicates. The words and numbers are in
+`src/shared/rulebook-image.ts`.
+
+- A 3 or higher on any of them: a duplicate is hit instead. The line
+  keeps the attack roll as it fell and `AttackRoll.image` (the d6s, how
+  many are left, the spell), with `hit` false: no damage, no Critical
+  Hit, no mastery, nothing the attacker spends on a hit, and nothing a
+  miss sets off either (no Graze, no blow that answers being missed).
+  The narrator reads: "Attack roll for Walter Brask against Sam
+  Calloway, with Fists: d20 rolled 10, plus 5, total 15 against Armor
+  Class 12. It strikes a duplicate of Sam Calloway, which is destroyed:
+  nothing is done to Sam Calloway." The screens say "Walter Brask hits a
+  duplicate of Sam Calloway with Fists."
+- Every d6 under 3: the hit is their own, with the d6s among its
+  reasons ("None is 3 or higher: the hit is Sam Calloway's own."), and
+  it is answered like any hit. Made again for Shield, the same d6s
+  stand.
+- A roll that misses throws nothing.
+
+**What is left** (`imageKept`, pick 587). The line that destroys a
+duplicate gives the rest in the place of what the casting gave
+(`gives`, with `passed`, so the minute counts on from the casting), and
+the line that destroys the last one ends the spell (`lifts`), saying
+"That was the last of the duplicates." An attack's line can now carry
+`lifts`.
+
+**A spell** (`castOnce` in `src/server/rulebook/cast.ts`, picks 584 and
+585). A spell attack that hits meets the duplicates like a weapon's
+(`CastResult.attack.image`). Scorching Ray's rays are settled one after
+the other: each that hits throws for the duplicates the rays before it
+left, and the casting's line gives what is left once. A spell's half
+damage on a miss is not dealt when a duplicate took the ray, and nothing
+the spell leaves on a hit is left. A saving throw, an area and Magic
+Missile go past the duplicates.
+
+**Who it does nothing against** (`unfooled` in
+`src/server/rulebook/image.ts`, pick 586). No d6 is thrown, and the
+line says why ("Mirror Image does nothing against Walter Brask, who is
+Blinded."), for an attacker the app counts as Blinded, one whose sheet
+has the new feature "Blindsight or Truesight" (`true-senses` in
+`src/shared/rulebook-features.ts`, twenty-three features now), a Ranger
+of level 18 or higher and a Warlock with Witch Sight. A sheet filled
+from a stat block has the feature when the stat block's Senses line
+names either sense (`featuresFromStatBlock`): 99 of the book's 336 stat
+blocks do. The sheet's form has the tick for anyone else.
+
+**The app's own turns** (pick 588). A fighter the app plays strikes at
+someone with duplicates as at anyone.
+
+**Not done.** Outside a fight Mirror Image leaves nothing, as every
+spell of a minute (pick 210). The app keeps no distances, so a sense
+counts whatever its range: a wyrmling's Blindsight of 10 feet as a
+Balor's Truesight of 120. A sheet filled from a stat block before this
+piece has no "Blindsight or Truesight" until it is filled again or
+ticked. The spell True Seeing and the Epic Boon of Truesight are not
+kept by the app: tick the feature for whoever has one. The Attack
+screen does not say beforehand that the target has duplicates; the
+fight's cards do. Command is R104; Ray of Enfeeblement and Web are
+next.
+
+Tests: `tests/unit/rulebook-image.test.ts` (33),
+`tests/unit/rulebook-spell-leaves.test.ts` (Mirror Image's sentences),
+`tests/unit/rulebook-features.test.ts` (the new feature's sentence),
+`tests/e2e/13-rulebook-image.spec.ts` (2).
+
+## R104. Command: the word chosen at the casting, and the turn the app holds to it
+
+Command was a saving throw and nothing more: which word was spoken, and
+what whoever failed did with their next turn, was the player's to tell.
+The owner: "we start with the rules as rigid as possible then make them
+lose not the other way around". Picks 589 to 599. Full worlds only; no
+new table and no new kind of line.
+
+**The book.**
+
+- Command (Action, 60 feet, Instantaneous): "You speak a one-word
+  command to a creature you can see within range. The target must
+  succeed on a Wisdom saving throw or follow the command on its next
+  turn. Choose the command from these options:"
+- "Approach. The target moves toward you by the shortest and most
+  direct route, ending its turn if it moves within 5 feet of you."
+- "Drop. The target drops whatever it is holding and then ends its
+  turn."
+- "Flee. The target spends its turn moving away from you by the fastest
+  available means."
+- "Grovel. The target has the Prone condition and then ends its turn."
+- "Halt. On its turn, the target doesn’t move and takes no action or
+  Bonus Action."
+- "Using a Higher-Level Spell Slot. You can affect one additional
+  creature for each spell slot level above 1."
+- The Dash action: "When you take the Dash action, you gain extra
+  movement for the current turn. The increase equals your Speed after
+  applying any modifiers."
+- Opportunity Attacks: "You can make an Opportunity Attack when a
+  creature that you can see leaves your reach using its action, its
+  Bonus Action, its Reaction, or one of its speeds."
+- The Attack action: "You can either equip or unequip one weapon when
+  you make an attack as part of this action." and "Equipping a weapon
+  includes drawing it from a sheath or picking it up."
+- The Incapacitated condition: "You can’t take any action, Bonus
+  Action, or Reaction."
+
+**The word** (`src/shared/rulebook-command.ts`,
+`src/shared/rulebook-spell-leaves.ts`, 38 spells now; picks 589 and
+590). The Cast screens ask for it beside the spell slot, in the book's
+order: Approach, Drop, Flee, Grovel, Halt. Without one of the five the
+spell is not cast ("Say which command Command gives: Approach, Drop,
+Flee, Grovel, Halt."), and the screens say beforehand what the app
+keeps. One word is for the whole casting: with a higher spell slot,
+every target hears the same one. The line says it: "Sam Calloway casts
+Command at Walter Brask, with the word Flee."
+
+Whoever fails the Wisdom saving throw has the word on them (the new
+thing a line keeps is `commanded` in `src/shared/rulebook-lasting.ts`,
+with the word in `word`). It waits until their next turn begins, is on
+them for that turn alone, and is gone with it. A card reads "told to
+flee next turn" and then "told to flee". Commanded again by the same
+caster, the newer word stands.
+
+**The turn it is for** (`src/shared/rulebook-turn.ts`, pick 591). It
+holds nothing of theirs but a Reaction, whichever the word: no action,
+no Bonus Action, no attack, no spell and no move of their own choosing.
+The fight screen shows only "End turn" for someone on the player's
+side, with "You were told to halt. End the turn." over it, and anything
+asked for all the same is refused with the reason: "Sam Calloway:
+Command: they follow the command Halt this turn, and nothing else fits
+in it but a Reaction. They do not move, and take no action or Bonus
+Action."
+
+**The app does what the word says** (`src/server/rulebook/command.ts`,
+called from `src/server/rulebook/fight.ts`; pick 598). Once in that
+turn, before it passes: when the app plays the turn of a fighter it
+plays, and when the player ends the turn of someone on their side,
+their own character too. The line is one of the fight's own, a move
+told, with `obeys` on it (`src/shared/rulebook-tell.ts`).
+
+- Halt: "Walter Brask follows Sam Calloway's command to halt: they do
+  not move, and take no action or Bonus Action."
+- Drop (pick 592): a line says that what they held is on the ground,
+  and the turn ends. Nothing is taken off a sheet: by the Attack
+  action's own sentence a weapon is picked up again with the next
+  attack, so what Drop costs is that turn.
+- Grovel: they are Prone until their next turn begins, when getting up
+  takes half their Speed as it does for anyone. Someone who cannot be
+  made Prone (R94) is not, and the line says why.
+- Flee (pick 593): the Dash action and every foot the turn holds, away
+  from everyone they stood beside. "Walter Brask follows Sam Calloway's
+  command to flee: they spend the turn moving away from Sam Calloway as
+  fast as they can, 60 feet with the Dash action." Someone who can take
+  no action, Stunned for one, has only their feet: 30 of them, and the
+  line leaves the Dash out.
+- Approach (pick 594): the app keeps no distances, so the walk is taken
+  to bring them within 5 feet of whoever commanded them. They are
+  beside the caster after it and beside nobody they stood with before,
+  and the turn ends. Within 5 feet already, or with the caster gone
+  from the fight, the line says so and the turn ends.
+- Whoever they hold in a grapple is let go as they move (pick 595).
+  Someone whose Speed is 0, who is held in a grapple, or who has no
+  feet left goes nowhere: the line says why, and they do nothing else
+  (pick 597).
+
+**The blows as they go** (pick 596). Leaving somebody's reach by one's
+own Speed gives them an Opportunity Attack, by a command as by choice.
+An enemy beside someone of the player's side who moves away strikes at
+once, as it does at any move told (R58), until one of them brings the
+runner down. When it is an enemy who moves away, the line has
+`moved.ran`, the turn waits, and the fight screen says "Walter Brask
+moves out of reach. Strike as they go, or end their turn." with "Strike
+at Walter Brask as they run" for whoever they left who has a Reaction
+and a melee attack. The blow spends the Reaction; once it is made or
+let go, the turn passes. Nobody has an opening at someone who is
+Invisible or out of sight, and a familiar is not offered one.
+
+**Who follows nothing** (pick 599). Someone who is down when that turn
+comes does nothing, and the word is gone with the turn. Outside a fight
+there are no turns: the casting's line says the word and nothing is
+kept, as with everything the app counts in turns.
+
+**Beside the rest.** "Take it back" goes to what the player did last:
+what a command had an enemy do is not counted as the player's telling.
+The narrator is taught nothing new: it reads the lines.
+
+**On a phone.** A spell slot, a word and the Cast button did not fit
+side by side: the button was squeezed off the edge. The button now goes
+under the two lists when there is no room (`.fight-cast` in
+`src/web/styles.css`), for every spell that has both.
+
+**Not done.** The app keeps no distances: Approach always arrives, and
+Flee always gets out of reach. A Reaction to an enemy's Opportunity
+Attack on a commanded runner is not offered, as with any move told. A
+feature that gives the Dash as a Bonus Action is not added to a Flee.
+Only the book's five words are taken. Ray of Enfeeblement is R105; Web
+is next.
+
+Tests: `tests/unit/rulebook-command.test.ts` (36),
+`tests/unit/rulebook-spell-leaves.test.ts` (Command's sentence),
+`tests/e2e/13-rulebook-command.spec.ts` (3).
+
+## R105. Ray of Enfeeblement: Strength made worse, a d8 off every damage roll, and the saving throw again
+
+Ray of Enfeeblement was a saving throw and nothing more: the
+Disadvantage and the d8 it leaves were the player's to remember at every
+roll. The owner: "we start with the rules as rigid as possible then make
+them lose not the other way around". Picks 600 to 607. Full worlds only;
+no new table and no new kind of line.
+
+**The book.**
+
+- Ray of Enfeeblement (Action, 60 feet, Concentration, up to 1 minute):
+  "The target must make a Constitution saving throw. On a successful
+  save, the target has Disadvantage on the next attack roll it makes
+  until the start of your next turn."
+- "On a failed save, the target has Disadvantage on Strength-based D20
+  Tests for the duration. During that time, it also subtracts 1d8 from
+  all its damage rolls. The target repeats the save at the end of each
+  of its turns, ending the spell on a success."
+- D20 Test: "D20 Tests encompass the three main d20 rolls of the game:
+  ability checks, attack rolls, and saving throws."
+- Damage rolls: "If there’s a penalty to the damage, it’s possible to
+  deal 0 damage but not negative damage." and "a fixed damage amount
+  that doesn’t use a roll".
+- Combining spell effects: "the effects of the same spell cast multiple
+  times don’t combine."
+
+**What a failed saving throw leaves** (`src/shared/rulebook-spell-leaves.ts`,
+39 spells now; the new thing a line keeps is `enfeebled` in
+`src/shared/rulebook-lasting.ts`). It lasts the spell's minute of a
+fight, for as long as the caster holds the spell. A card reads
+"enfeebled, -1d8 damage", and the Cast screens say beforehand what the
+app keeps.
+
+- **A roll made with Strength has Disadvantage** (pick 600), with the
+  reason in its line: "Ray of Enfeeblement: Disadvantage on a roll made
+  with Strength." A Strength check and a Strength saving throw
+  (`rollLean` in `src/server/rulebook/lean.ts`, which every check and
+  saving throw of the app reads), and an attack roll the app counts as
+  made with Strength (`withStrength` in `src/shared/rulebook-hits.ts`,
+  as for Reckless Attack: one of the book's weapons by its own ability,
+  the better of the two where either may be used, an Unarmed Strike, and
+  any other blow by hand). A shot, a spell attack, and a blow a spell
+  has them make with another ability are not.
+- **A d8 comes off every damage roll of theirs** (picks 601 to 604).
+  They throw it, once for each damage roll: once for the whole of a
+  blow's damage, the weapon's dice with whatever is added to them
+  (`src/server/rulebook/attack.ts`); once for each roll a spell makes,
+  one for a spell with a saving throw and one for each ray or dart
+  (`src/server/rulebook/cast.ts`); once for a feature's own damage that
+  a saving throw halves or avoids, a Dragonborn's breath for one
+  (`src/server/rulebook/uses.ts`); and once for a swing that carries on
+  into a second target (pick 607). The line says "Ray of Enfeeblement: 1d8 off the
+  damage roll, a 3." A Critical Hit doubles the attack's damage dice,
+  and the d8 is none of them. The damage can come to 0 and no lower
+  (`lessDamage` in `src/shared/rulebook-attack.ts`: the dice stay as
+  they fell, and the number goes off what is added). A fixed amount of
+  damage with no dice in it is no damage roll, and nothing comes off it.
+- **The saving throw again** as each of their turns ends, rolled by the
+  app as for Hold Person: a success ends the spell on them.
+- The same spell on them from two casters counts once: one d8
+  (pick 605).
+
+**What a saving throw that succeeds leaves** (pick 606;
+`SpellLeaves.saved`, new). Disadvantage on their next attack roll,
+whatever it is made with ("next attack worse" on their card). That roll
+uses it up, and unused it is gone when the caster's next turn begins.
+It is the casting's and not the spell's hold on them: it does not end
+with the caster's Concentration, and a saving throw made again at the
+end of a turn leaves none.
+
+**Outside a fight** nothing is kept, as with every spell of a minute
+(pick 210).
+
+**Not done.** A feature's damage that is a set amount with no saving
+throw, and damage a feature deals back, are not reduced. The Attack
+screen does not say beforehand that the attacker is enfeebled; the
+fight's cards and the roll's own line do. Breaking free of Entangle and
+Ensnaring Strike is R106; Web and the areas that stay are next.
+
+Tests: `tests/unit/rulebook-enfeebled.test.ts` (25),
+`tests/unit/rulebook-spell-leaves.test.ts` (the spell's sentences),
+`tests/e2e/13-rulebook-enfeebled.spec.ts` (2).
+
+## R106. Held in place by a spell: the check that breaks free, the vines' damage, and a Speed of 0
+
+Entangle and Ensnaring Strike left Restrained and nothing more. The check
+that breaks them was the player's to roll, the vines' damage was theirs
+to remember as every turn began, an enemy the app played never tried to
+get free, and whoever was held still walked up to strike whom they
+liked. The owner: "we start with the rules as rigid as possible then make
+them lose not the other way around". Picks 608 to 618. Full worlds only;
+no new table and no new kind of line.
+
+**The book.**
+
+- Entangle (Action, 90 feet, Concentration, up to 1 minute): "Each
+  creature (other than you) in the area when you cast the spell must
+  succeed on a Strength saving throw or have the Restrained condition
+  until the spell ends. A Restrained creature can take an action to make
+  a Strength (Athletics) check against your spell save DC. On a success,
+  it frees itself from the grasping plants and is no longer Restrained
+  by them."
+- Ensnaring Strike (a Bonus Action after a hit with a weapon,
+  Concentration, up to 1 minute): "As you hit the target, grasping vines
+  appear on it, and it makes a Strength saving throw. A Large or larger
+  creature has Advantage on this save. On a failed save, the target has
+  the Restrained condition until the spell ends. On a successful save,
+  the vines shrivel away, and the spell ends."
+- "While Restrained, the target takes 1d6 Piercing damage at the start
+  of each of its turns. The target or a creature within reach of it can
+  take an action to make a Strength (Athletics) check against your spell
+  save DC. On a success, the spell ends."
+- "The damage increases by 1d6 for each spell slot level above 1."
+- Restrained: "Your Speed is 0 and can’t increase." and "Attack rolls
+  against you have Advantage, and your attack rolls have Disadvantage."
+
+**Breaking free** (`src/server/rulebook/breakfree.ts`,
+`src/shared/rulebook-breakfree.ts`). The Restrained a casting leaves
+keeps the number to break it against (`breaks`, new: the caster's spell
+save DC as it was at the casting), and the Cast screens say so
+beforehand: "with an action and a Strength (Athletics) check against the
+caster's spell save DC to break free".
+
+- **In their own turn, with their action** (pick 608). The fight's
+  screen offers whoever is held "Break free of Entangle" beside Attack.
+  The app rolls Strength (Athletics) against the number and the line
+  says how it went: "Walter Brask strains to break free of Entangle. ...
+  Failed. Entangle holds." or "... Succeeded. Walter Brask is free."
+  Failed or not, the action is spent.
+- **Entangle is broken by whoever it holds, and by nobody for them**
+  (pick 609): "A Restrained creature can take an action". A success
+  frees them alone. The spell goes on for everyone else it holds, and
+  its caster keeps concentrating on it.
+- **Ensnaring Strike can be broken by somebody else** (pick 610): "The
+  target or a creature within reach of it". Someone on the held one's
+  side of the fight is offered "Free Sam Calloway of Ensnaring Strike"
+  in their own turn, for their action. The app knows who stands beside
+  whom only between enemies, so asking is the player's word that they
+  are within reach. Nobody on the other side makes the check for them:
+  "Walter Brask fights against Sam Calloway, and frees them of nothing."
+- **With Ensnaring Strike a success ends the spell** (pick 611). The
+  line says "Ensnaring Strike ends.", and its caster concentrates on it
+  no longer.
+- A companion that is held tries at its holder's Bonus Action, as it
+  gets free of a grip (R82).
+- Outside a fight there is no action to take for it, and nothing of a
+  spell of a minute is kept there (pick 210): "Walter Brask is not in a
+  fight. Outside one, tell it in the story, and a check settles it."
+
+**Ensnaring Strike's vines.**
+
+- **The damage as each of their turns begins** (pick 612; `starts` on
+  what the casting left, new). The app rolls it with the caster's dice
+  and writes it as a line of its own, right after the line that began
+  the turn and before anything they do: "Walter Brask takes 3 Piercing
+  damage from Ensnaring Strike", with the reason "Ensnaring Strike: 1d6
+  as their turn begins, 3." A spell slot above level 1 adds a d6 for
+  each level. It is damage like any other: their Resistance halves it,
+  and they make the saving throw to keep a spell they concentrate on.
+  What comes off an enfeebled caster's damage rolls comes off this one
+  (R105); when nothing is left the line says "It does Walter Brask no
+  harm."
+- **That line is the app's doing, not the player's** (pick 613; `began`
+  on the line, new). "Take it back" passes over it to the line before
+  and takes it away with the turn that began. A die of it thrown again
+  with Heroic Inspiration makes the same line again, with the same
+  damage from the same vines.
+- **A Large or larger creature has Advantage on the saving throw**
+  (pick 614), with the reason in its line: "Ensnaring Strike: Advantage
+  for a Large or larger creature." Their size is read as for a Grapple
+  (R82): the sheet's, and Large for a Goliath in their Large Form.
+- **A saving throw that succeeds ends the spell at once** (pick 615;
+  `over` on the casting, new). The line says "Ensnaring Strike takes no
+  hold, and ends." Nobody concentrates on it, the Bonus Action and the
+  spell slot are spent all the same, and a spell its caster held before
+  is let go of as with any casting that needs Concentration.
+
+**A Speed of 0** (`src/server/rulebook/attack.ts`). Nobody whose Speed
+is 0 walks up to strike.
+
+- **A blow by hand is for whoever is within their reach already**
+  (pick 616). In a fight, in their own turn, a melee attack at anybody
+  else is refused before anything is rolled or spent: "Walter Brask's
+  Speed is 0, and Sam Calloway is not within their reach. Within reach:
+  Sarah." Who is within reach is what the fight's cards show: whoever
+  struck them or was struck by them by hand, and whoever a move told to
+  the narrator brought beside them (R58). It holds for every Speed of 0,
+  whatever made it so: Restrained, a grip, or the turn Haste costs when
+  it ends. Someone who cannot act at all is told that first.
+- **What still reaches** (pick 617). A shot and a spell are not refused.
+  Neither is a blow made with "Within 5 feet of the target" unticked on
+  the Attack screen, which the fight's screen has under "Cover, range
+  and the rest": that is the player's word for a weapon that strikes
+  from farther off. An Opportunity Attack and a blow struck back answer
+  somebody who is there. Outside a fight nobody's place is kept, and
+  nothing is refused.
+
+**An enemy the app plays** (pick 618; `playTurn` in
+`src/server/rulebook/fight.ts`) holds to the same. With a Speed of 0 and
+somebody within reach it strikes that one, whoever else it was after.
+With nobody within reach it uses what reaches, a ranged attack on its
+sheet or a spell. With nothing that reaches, its action goes to the
+check that breaks what holds it. With none of that the line says "Walter
+Brask cannot move, and nobody is within their reach.", and its turn
+passes.
+
+**Not done.** An enemy the app plays does not spend its action to free
+a friend of Ensnaring Strike, and does not throw a weapon it holds at
+somebody out of reach. A spell with a range of touch is not
+refused for a caster who cannot move. Once the vines' line stands after
+a turn that passed, a die of the line before it cannot be thrown again,
+as with a Death Saving Throw made as a turn begins. Entangle's Difficult
+Terrain, and anyone who walks into the plants after the casting, are not
+played. Web is R107.
+
+Tests: `tests/unit/rulebook-breakfree.test.ts` (37),
+`tests/unit/rulebook-spell-leaves.test.ts` (the spells' sentences),
+`tests/e2e/13-rulebook-breakfree.spec.ts` (3).
+
+## R107. Web: who stands in the webs, the saving throw as a turn begins there, and the way out
+
+Web rolled a Dexterity saving throw at the casting and kept nothing.
+That somebody was Restrained, the saving throw of every turn that began
+in the webs, the check that breaks free and the feet the webs cost were
+all the player's to remember. The owner: "we start with the rules as
+rigid as possible then make them lose not the other way around". Picks
+619 to 632. Full worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Web (Action, 60 feet, Concentration, up to 1 hour): "You conjure a
+  mass of sticky webbing at a point within range. The webs fill a
+  20-foot Cube there for the duration. The webs are Difficult Terrain,
+  and the area within them is Lightly Obscured."
+- "The first time a creature enters the webs on a turn or starts its
+  turn there, it must succeed on a Dexterity saving throw or have the
+  Restrained condition while in the webs or until it breaks free."
+- "A creature Restrained by the webs can take an action to make a
+  Strength (Athletics) check against your spell save DC. If it succeeds,
+  it is no longer Restrained."
+- Difficult Terrain: "If a space is Difficult Terrain, every foot of
+  movement in that space costs 1 extra foot. For example, moving 5 feet
+  through Difficult Terrain costs 10 feet of movement."
+- Opportunity Attacks: "You can make an Opportunity Attack when a
+  creature that you can see leaves your reach using its action, its
+  Bonus Action, its Reaction, or one of its speeds." and "The attack
+  occurs right before the creature leaves your reach."
+- Restrained: "Your Speed is 0 and can’t increase."
+
+**Who stands in the webs** (`src/shared/rulebook-area.ts`,
+`src/server/rulebook/cast.ts`). The app has no map, so a casting says
+who is in the Cube, and a line of the fight keeps that they are
+(`within`, new) until they get out or the spell ends.
+
+- **In a fight nobody makes the saving throw at the casting** (pick
+  619). The spell asks for it of whoever "enters the webs on a turn or
+  starts its turn there", and being there when they appear is neither.
+  Whoever the caster names stands in the webs. The line says "Sam
+  Calloway and Sarah stand in the webs: a Dexterity saving throw as each
+  of their turns begins there.", and each of their cards says "in the
+  webs". The Cast screens say it before the casting: "In a fight nobody
+  makes the saving throw at the casting. Whoever it is cast around
+  stands in the webs while Web is held, and makes a Dexterity saving
+  throw as each of their turns begins there. On a failed one they are
+  Restrained while they are there, until an action and a Strength
+  (Athletics) check against the caster's spell save DC breaks them free.
+  Getting out takes 20 feet of movement."
+- **Cast around nobody** (pick 620), the line says "Nobody stands in the
+  webs.", and their caster does not stand in them either. The spell is
+  held all the same.
+- **The saving throw is not asked for by hand in a fight.** Asking the
+  app to roll the saving throw of a Web that is cast already is refused:
+  "The app rolls Web's saving throw itself, as the turn of whoever
+  stands in the webs begins."
+- **Outside a fight** (pick 621) there are no turns to begin. The
+  Dexterity saving throw is rolled at the casting as before, and nothing
+  is kept.
+- **When Web ends**, by its caster letting go of it or losing
+  Concentration, nobody stands in the webs and nobody is held by them.
+
+**As a turn begins there** (`src/server/rulebook/area.ts`, called from
+`turnBegins`, R106).
+
+- **The app rolls the Dexterity saving throw** (pick 622) against the
+  caster's spell save DC as it was at the casting. It is a line of its
+  own, after the line that began the turn and before anything they do:
+  "Saving throw for Walter Brask, Dexterity, against: Web, as their turn
+  begins in the webs." A failure leaves them Restrained by Web, with the
+  number to break free against, and the line says so under its dice:
+  "Walter Brask is Restrained in the webs, until an action and a
+  Strength (Athletics) check breaks them free." After a success it says
+  "Nothing holds Walter Brask, who stands in the webs still."
+- **Every turn that begins there** (pick 623). Whoever succeeded makes
+  it again as their next turn begins in the webs. Whoever the webs hold
+  already makes none: "or until it breaks free" is the only way out of
+  that.
+- It is a saving throw against a spell: Magic Resistance gives
+  Advantage on it. Somebody who cannot be Restrained (R94) has nothing
+  to roll for. A companion makes its own as the turn it acts in begins.
+- **That line is the app's doing** (pick 624; `began`, R106). "Take it
+  back" passes over it. Its die thrown again with Heroic Inspiration
+  makes the same line again with what the new roll leaves: a failure
+  that becomes a success leaves nothing on them, and the other way
+  round they are Restrained.
+
+**Breaking free** (pick 625; R106). The fight's screen offers whoever
+the webs hold "Break free of Web" beside Attack: their action, and
+Strength (Athletics) against the spell save DC. Only they can make it
+for themselves. A success takes the Restrained off and nothing else:
+they stand in the webs still, and if their turn ends there the saving
+throw is theirs again as the next one begins.
+
+**Getting out** (`leaveArea` in `src/server/rulebook/area.ts`, through
+the address that breaks free: `does: "leave"`).
+
+- **It costs 20 feet of movement** (pick 626). "The webs fill a 20-foot
+  Cube": from its middle it is 10 feet to the edge, and "every foot of
+  movement in that space costs 1 extra foot". With no map the app takes
+  that longest way for everyone. In their own turn the fight's screen
+  offers "Leave the webs" beside Attack, and the line says "Sam Calloway
+  gets out of the webs: 20 feet of movement, since every foot there
+  costs 1 extra." They stand in the webs no longer, and their next turn
+  begins with no saving throw.
+- **Whoever the webs hold goes nowhere** (pick 627): "Your Speed is 0
+  and can’t increase." The button waits ("They cannot move now"), and
+  asked anyway the app says "Restrained: Sarah cannot move, and stays in
+  the webs. An action and a Strength (Athletics) check break free." Free
+  of the hold, the feet of the same turn take them out.
+- **With too few feet left, the Dash action** (pick 628). "Getting out
+  of the webs takes 20 feet of movement (every foot there costs 1
+  extra), and Sarah has 15 left this turn. The Dash action gives more."
+  The screen then offers "Dash out of the webs", which spends their
+  action as well: "Sarah gets out of the webs with the Dash action: 20
+  feet of movement, since every foot there costs 1 extra." Where the
+  Dash action is not enough either, the app says only how far they get,
+  and they stay. With feet enough the action is never taken.
+- **Whoever they walk away from strikes as they go** (pick 629). An
+  enemy who stands within their reach, can act and has a Reaction makes
+  an Opportunity Attack, "right before the creature leaves your reach":
+  "Sarah makes for the edge of the webs.", then the attack, then the
+  line that says they are out. Brought down by that blow, they do not
+  get out: "Sarah is brought down before they get out." The feet are
+  spent either way. As at any other move, nobody strikes at someone who
+  took the Disengage action or whom they cannot see. All of it is the
+  one thing the player did, and "Take it back" takes all of it off.
+- Somebody who holds another in a grip lets go first: "dragging somebody
+  through the webs costs more than the app counts."
+- It is for their own turn, for whoever stands there, and for the
+  player's side: "It is not their turn yet.", "Sam Calloway stands in no
+  spell's area that the app keeps.", "Walter Brask is not on the
+  player's side: the app plays their turn." A companion that stands in
+  the webs is offered its own way out in its holder's turn, with its own
+  feet.
+
+**From inside the webs.**
+
+- **Nobody walks up to strike** (pick 630; `src/server/rulebook/attack.ts`).
+  The app does not know how far through the webs a walk goes, so a blow
+  by hand is for whoever is within their reach already, as with a Speed
+  of 0 (R106). At anybody else it is refused before anything is rolled
+  or spent: "Sarah stands in the webs, and Walter Brask is not within
+  their reach. Get out first ("Leave the webs", 20 feet of movement), or
+  use a shot, a spell or a weapon that strikes from farther off". A
+  shot and a spell still reach, and so does a blow with "Within 5 feet
+  of the target" unticked.
+- **A move told to the narrator waits** (pick 631;
+  `src/server/rulebook/tell.ts`): "Sam Calloway stands in the webs,
+  where every foot of movement costs 1 extra. Get out first: "Leave the
+  webs" on the fight's screen takes 20 feet of movement." Out of them, a
+  told move is counted by the feet the turn has left, as any other.
+
+**A fighter the app plays** (pick 632; `walksOut`, and `playTurn` in
+`src/server/rulebook/fight.ts`).
+
+- Free to move, with nobody of the other side within their reach, they
+  get out first and then do what they would have done: walk up and
+  strike.
+- With somebody within their reach who can act, they strike from where
+  they stand and stay in the webs. So nobody is ever left to make an
+  Opportunity Attack in a turn the app plays, and no such turn has to
+  wait for the player.
+- Held by the webs with nothing that reaches anybody, their action goes
+  to the check (R106). Free again, they get out with the feet of the
+  same turn.
+- Too slow to walk out, and with nothing that reaches, they run out
+  with the Dash action. With something to shoot with they shoot from
+  inside instead. With neither, the line says "Walter Brask does not get
+  out of the webs this turn, and nobody is within their reach."
+- Their way out is the app's doing: "Take it back" goes to what the
+  player did before it.
+
+**Not done.** Walking into the webs after the casting: nobody is taken
+to enter them later, and a melee attacker who walks up to somebody
+inside them stays outside. That, with Grease and the other areas that
+stay, is next. Fire: "The webs are flammable. Any 5-foot Cube of webs
+exposed to fire burns away in 1 round, dealing 2d4 Fire damage to any
+creature that starts its turn in the fire." Lightly Obscured: "You have
+Disadvantage on Wisdom (Perception) checks to see something in a Lightly
+Obscured space." Webs that are not anchored: "the web collapses on
+itself, and the spell ends at the start of your next turn." Somebody
+pushed, dragged or carried out of the webs stands in them still, and so
+does somebody a Command (R104) makes run or approach. A Web
+cast outside a fight, or before one begins, leaves nobody in it when the
+fight starts. A fighter the app plays with an enemy within reach never
+leaves, and the companion of one is not walked out. Once the saving
+throw's line stands after a turn that passed, a die of the line before
+it cannot be thrown again, as with the vines (R106).
+
+Tests: `tests/unit/rulebook-webs.test.ts` (47),
+`tests/unit/rulebook-spell-leaves.test.ts` (Web's sentences),
+`tests/e2e/13-rulebook-webs.spec.ts` (3).

@@ -13,6 +13,7 @@ import type { Standing } from "../../shared/rulebook-full.ts";
 import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
 import { planCheck, type RollLean } from "../../shared/rulebook-play.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
+import { shownIn } from "../../shared/rulebook-lasting.ts";
 import { SMITE } from "../../shared/rulebook-strikes.ts";
 import { castingOf, concentrationDc, heldSpells, type CastingState, type Held, type HeldSpell, type SpellEvent } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -23,17 +24,35 @@ import { checkFor, evenOut } from "./throw.ts";
 import { d4sNow } from "./stance.ts";
 import { sheetIn } from "./shape.ts";
 
-/** Everything that changed anyone's spellcasting in a story, in the order it happened. A new scene ends all Concentration. */
+/**
+ * Everything that changed anyone's spellcasting in a story, in the order it happened. A new scene ends all
+ * Concentration. So does the last one under a held spell showing themselves, where the spell's words end it with that
+ * (spells/spell-descriptions/invisibility: "The spell ends early immediately after the target makes an attack roll,
+ * deals damage, or casts a spell"): nobody is left for it to be held on.
+ */
 export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
   const events: SpellEvent[] = [];
+  // By caster: who is still under the spell they hold, of those whose own doings end it for them.
+  const unseen = new Map<number, Set<number>>();
   for (const m of world.listMessages(storyId)) {
     if (m.kind === "scene") {
       events.push({ type: "scene" });
+      unseen.clear();
       continue;
     }
     if (m.kind !== "dice") continue;
     const d = parseJson<DiceRoll>(m.data);
     if (!d) continue;
+    const from = events.length;
+    if (unseen.size > 0) {
+      // Before the line's own casting: a spell cast by whoever was hidden is a new one, and is theirs to hold.
+      const shown = shownIn(d);
+      for (const [by, under] of unseen) {
+        const before = under.size;
+        for (const id of shown) under.delete(id);
+        if (under.size === 0 && before > 0) events.push({ type: "lost", personId: by });
+      }
+    }
     if (d.cast) {
       const c = d.cast;
       const heightened = c.meta?.find((m) => m.id === "heightened-spell")?.on?.[0];
@@ -50,6 +69,8 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
         ...(heightened !== undefined ? { heightened } : {}),
       });
       for (const r of c.results) if (r.held && !r.held.kept) events.push({ type: "lost", personId: r.held.personId });
+      // A spell that ended as it was cast is held by nobody, and what its caster held before it is gone all the same.
+      if (c.over) events.push({ type: "lost", personId: c.personId });
     }
     if (d.held && !d.held.kept) events.push({ type: "lost", personId: d.held.personId });
     // classes/warlock/eldritch-invocation-options/eldritch-smite: "you can expend a Pact Magic spell slot". The hit's own line keeps that it was.
@@ -60,6 +81,9 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
       for (const x of d.use.slots ?? []) events.push({ type: "slots", personId: d.use.personId, level: x.level, by: x.by, pact: x.pact === true });
       for (const r of d.use.results ?? []) if (r.held && !r.held.kept) events.push({ type: "lost", personId: r.held.personId });
     }
+    // Whose held spell the line ended or replaced has nobody under it any more; then come those it put under one.
+    for (const e of events.slice(from)) if (e.type === "lost" || (e.type === "rest" && e.kind === "long") || (e.type === "cast" && e.concentration && e.how !== "again")) unseen.delete(e.personId);
+    for (const g of d.gives ?? []) if (g.shows && g.spell !== undefined) unseen.set(g.by, (unseen.get(g.by) ?? new Set<number>()).add(g.personId));
   }
   return events;
 }
@@ -94,6 +118,8 @@ export function holdCheck(
   taken: number,
   after: Pick<Standing, "state">,
   events = spellEvents(world, storyId),
+  /** What the blow itself puts on this saving throw before any line keeps it: a Staggering Blow's Disadvantage. */
+  worse: readonly string[] = [],
 ): Held | undefined {
   const spell = castingOf(events, person.id).holding;
   if (!spell) return undefined;
@@ -109,7 +135,8 @@ export function holdCheck(
   // classes/warlock/eldritch-invocation-options/eldritch-mind: "You have Advantage on Constitution saving throws that
   // you make to maintain Concentration."
   const mind = theirs !== null && classKeyOf(theirs.cls) === "warlock" && (theirs.picks?.invocations ?? []).includes("eldritch-mind");
-  const lean = steadied(rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), extended ? spell : "");
+  const leant = steadied(rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), extended ? spell : "");
+  const lean = worse.length > 0 ? { ...leant, worse: [...leant.worse, ...worse] } : leant;
   const plan = planCheck(
     sheetIn(world, storyId, person.id),
     countedConditions(world, storyId, person.id).map((c) => c.name),

@@ -90,13 +90,14 @@ const SENTENCES: Record<FeatureId, string> = {
   "dwarven-resilience": "You also have Advantage on saving throws you make to avoid or end the Poisoned condition.",
   "powerful-build": "***Powerful Build.*** You have Advantage on any ability check you make to end the Grappled condition.",
   "magic-resistance": "",
+  "true-senses": "A creature is unaffected by this spell if it has the Blinded condition, Blindsight, or Truesight.",
 };
 
 describe("what the book says of each feature", () => {
   it("has the sentence the code follows, in the section the feature names", () => {
-    expect(all).toHaveLength(22);
-    expect(FEATURES_MOST).toBe(22);
-    expect(new Set(all.map((f) => f.id)).size).toBe(22);
+    expect(all).toHaveLength(23);
+    expect(FEATURES_MOST).toBe(23);
+    expect(new Set(all.map((f) => f.id)).size).toBe(23);
     for (const f of all) {
       if (f.id === "magic-resistance") continue;
       expect(words(f.section), f.name).toContain(SENTENCES[f.id as FeatureId]);

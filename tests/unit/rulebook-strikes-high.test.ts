@@ -43,8 +43,10 @@ describe("what a class adds to an attack at levels 6 to 20", () => {
   it("offers each tick from the level the book gives it, to the one who has it", () => {
     // A Barbarian's Brutal Strike from level 9, raging or not: it goes with a Reckless Attack.
     expect(ticks(state("barbarian", 8))).toEqual(["reckless-attack"]);
-    expect(ticks(state("barbarian", 9))).toEqual(["reckless-attack", "brutal-strike"]);
-    expect(ticks(state("barbarian", 9, { sub: true }), ["rage"])).toEqual(["reckless-attack", "rage-damage", "frenzy", "brutal-strike"]);
+    // Its effects are ticks of their own from the same level (tests/unit/rulebook-brutal.test.ts).
+    const effects = ["brutal-forceful", "brutal-follow", "brutal-hamstring"];
+    expect(ticks(state("barbarian", 9))).toEqual(["reckless-attack", "brutal-strike", ...effects]);
+    expect(ticks(state("barbarian", 9, { sub: true }), ["rage"])).toEqual(["reckless-attack", "rage-damage", "frenzy", "brutal-strike", ...effects]);
     // A Rogue's Cunning Strike effects, in the order they are paid for.
     expect(ticks(state("rogue", 10))).toEqual(["sneak-attack", "cunning-strike"]);
     expect(ticks(state("rogue", 11))).toEqual(["sneak-attack", "cunning-strike", "cunning-strike-2"]);
@@ -87,11 +89,11 @@ describe("what a class adds to an attack at levels 6 to 20", () => {
     expect(brutal).toContain("you can forgo any Advantage on one Strength-based attack roll of your choice on your turn. The chosen attack roll mustn't have Disadvantage.");
     expect(brutal).toContain("the target takes an extra 1d10 damage of the same type dealt by the weapon or Unarmed Strike");
     expect(words("classes/barbarian/barbarian-class-features/level-17-improved-brutal-strike")).toContain("The extra damage of your Brutal Strike increases to 2d10. In addition, you can use two different Brutal Strike effects");
-    expect(hit(state("barbarian", 9), [], ["brutal-strike"])).toEqual({ toHit: 0, damage: [part(1, 10, "Slashing")], hitWhy: [], damageWhy: ["Brutal Strike: 1d10 more, and one of its effects, yours to say."], forgo: true });
+    expect(hit(state("barbarian", 9), [], ["brutal-strike"])).toEqual({ toHit: 0, damage: [part(1, 10, "Slashing")], hitWhy: [], damageWhy: ["Brutal Strike: 1d10 more, and none of its effects: none was ticked."], forgo: true });
     expect(hit(state("barbarian", 16), [], ["brutal-strike"]).damage).toEqual([part(1, 10, "Slashing")]);
     const improved = hit(state("barbarian", 17), [], ["brutal-strike"]);
     expect(improved.damage).toEqual([part(2, 10, "Slashing")]);
-    expect(improved.damageWhy).toEqual(["Brutal Strike: 2d10 more, and two of its effects, yours to say."]);
+    expect(improved.damageWhy).toEqual(["Brutal Strike: 2d10 more, and none of its effects: none was ticked."]);
     expect(hit(state("barbarian", 8), [], ["brutal-strike"]).forgo).toBeUndefined();
   });
 

@@ -206,6 +206,14 @@ export const FEATURES = [
     does: "Advantage on a saving throw against a spell.",
     full: true,
   },
+  {
+    id: "true-senses",
+    name: "Blindsight or Truesight",
+    from: "A stat block's Senses",
+    section: "spells/spell-descriptions/mirror-image",
+    does: "Mirror Image's duplicates do nothing against their attack rolls.",
+    full: true,
+  },
 ] as const satisfies readonly Feature[];
 
 export type FeatureId = (typeof FEATURES)[number]["id"];
@@ -245,12 +253,17 @@ export function featuresFor(classId: string, level: number, speciesId: string | 
   return out;
 }
 
-/** The features a stat block's own traits name: Magic Resistance and Evasion are the two the book prints. */
-export function featuresFromStatBlock(block: { sections: readonly { entries: readonly { name: string }[] }[] } | null | undefined): FeatureId[] {
+/**
+ * The features a stat block's own traits name: Magic Resistance and Evasion are the two the book prints. `senses` is
+ * the stat block's Senses line ("Blindsight 60 ft.; Passive Perception 6"): Blindsight or Truesight there is a
+ * feature too. The app keeps no distances, so how far the sense reaches is not kept.
+ */
+export function featuresFromStatBlock(block: { sections: readonly { entries: readonly { name: string }[] }[] } | null | undefined, senses = ""): FeatureId[] {
   const names = new Set((block?.sections ?? []).flatMap((s) => s.entries.map((e) => e.name.replace(/\s*\(.*$/, "").trim())));
   const out: FeatureId[] = [];
   if (names.has("Evasion")) out.push("evasion");
   if (names.has("Magic Resistance")) out.push("magic-resistance");
+  if (/\b(?:Blindsight|Truesight)\b/.test(senses)) out.push("true-senses");
   return out;
 }
 

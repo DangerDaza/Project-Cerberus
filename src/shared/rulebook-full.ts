@@ -399,6 +399,8 @@ export type BookEvent =
       page?: { by: number; who: string };
       /** What a Resistance held on them took off it, already out of `taken`: 1d4, once a turn (src/shared/rulebook-held.ts). */
       eased?: number;
+      /** What dealt it, where the app did so by itself and no attack or spell stands in the same line: a spell's name. */
+      from?: string;
     }
   | { type: "heal"; personId: number; who: string; amount: number; max: number }
   | { type: "temp"; personId: number; who: string; amount: number }
@@ -414,6 +416,8 @@ export type BookEvent =
       lucky?: boolean;
       /** What Exhaustion takes off the roll. Left out when it takes nothing. */
       off?: number;
+      /** What a Paladin's Aura of Protection they are said to stand in adds to the roll, and whose it is (rulebook-aura.ts). Left out when they stand in none. */
+      plus?: { amount: number; by: string };
       /**
        * A Champion's Defy Death: both dice of the Advantage as they fell. `rolled` is then the one that counts, and
        * is 20 when the higher was 18 or 19 ("when you roll 18-20 on a Death Saving Throw, you gain the benefit of
@@ -529,10 +533,13 @@ export function onceEndured(seen: Endured, before: Standing, made: BookEvent): B
 /** Whose Book of Shadows it is, as the line of a blow says it: their own, or a Warlock's by name. */
 const pageWords = (e: { personId: number; page?: { by: number; who: string } }): string => (e.page?.by === e.personId ? "their own Book of Shadows" : `${e.page?.who}'s Book of Shadows`);
 
-/** A Death Saving Throw's total: the die, less what Exhaustion takes off a D20 Test. */
-export function deathSaveTotal(e: { rolled: number; off?: number }): number {
-  return e.rolled - (e.off ?? 0);
+/** A Death Saving Throw's total: the die, less what Exhaustion takes off a D20 Test, and with what a Paladin's aura adds to a saving throw. */
+export function deathSaveTotal(e: { rolled: number; off?: number; plus?: { amount: number } }): number {
+  return e.rolled - (e.off ?? 0) + (e.plus?.amount ?? 0);
 }
+
+/** Whether it succeeded: "If the roll is 10 or higher, you succeed." A 1 on the die never does, whatever is added: "you suffer two failures". */
+const deathSaved = (e: { rolled: number; off?: number; plus?: { amount: number } }): boolean => e.rolled !== 1 && deathSaveTotal(e) >= 10;
 
 /**
  * How someone stands after one more thing has happened to them. Every branch
@@ -586,8 +593,9 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
       // "If you roll a 20 on the d20, you regain 1 Hit Point."
       if (e.rolled === 20) return { ...s, hp: 1, state: "up", successes: 0, failures: 0 };
       // "If the roll is 10 or higher, you succeed", and a D20 Test's roll "is reduced by 2 times your Exhaustion
-      // level". The 1 and the 20 are what the die itself shows. A 1 is two failures.
-      const saved = deathSaveTotal(e) >= 10;
+      // level". It is a saving throw ("Unlike other saving throws, this one isn't tied to an ability score"), so an
+      // Aura of Protection they stand in adds to it. The 1 and the 20 are what the die itself shows. A 1 is two failures.
+      const saved = deathSaved(e);
       const successes = s.successes + (saved ? 1 : 0);
       const failures = s.failures + (e.rolled === 1 ? 2 : saved ? 0 : 1);
       if (failures >= 3) return wouldDie(s, e.fate);
@@ -739,7 +747,8 @@ export function eventLine(e: BookEvent, stood: Stood): string {
     case "set":
       return `Set by the player: ${e.who} is now ${now}.`;
     case "death-save": {
-      const off = e.off ? `, minus ${e.off} for Exhaustion, total ${deathSaveTotal(e)}` : "";
+      const sums = [...(e.off ? [`minus ${e.off} for Exhaustion`] : []), ...(e.plus ? [`plus ${e.plus.amount} for ${e.plus.by}'s Aura of Protection`] : [])];
+      const off = sums.length > 0 ? `, ${sums.join(", ")}, total ${deathSaveTotal(e)}` : "";
       const high = e.dice && e.dice.length > 1 ? Math.max(...e.dice) : 0;
       const fell = high > 0 ? `${e.dice!.join(" and ")} with Advantage (Defy Death)${high >= 18 && high < 20 ? `, and ${high} counts as a 20` : ""}` : `${e.rolled}`;
       const head = `Death Saving Throw for ${e.who}: d20 rolled ${fell}${e.lucky ? " (Luck: a 1 was rolled again)" : ""}${off}.`;
@@ -748,7 +757,7 @@ export function eventLine(e: BookEvent, stood: Stood): string {
       if (after.state === "stable") {
         return after.spared ? `${head} Failed. ${e.who} does not die: unconscious, at death's door, and no longer dying.` : `${head} Succeeded. ${e.who} is no longer dying: unconscious, and stable.`;
       }
-      return `${head} ${deathSaveTotal(e) >= 10 ? "Succeeded" : "Failed"}. ${e.who} is still unconscious and dying.`;
+      return `${head} ${deathSaved(e) ? "Succeeded" : "Failed"}. ${e.who} is still unconscious and dying.`;
     }
     case "aid":
       if (e.rested) return `${e.who} comes round. ${e.who} is now ${now}.`;

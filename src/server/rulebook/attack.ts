@@ -18,6 +18,7 @@ import {
   conditionsFor,
   damageTaken,
   howOf,
+  lessDamage,
   planAttack,
   rollDamage,
   type Attack,
@@ -29,7 +30,7 @@ import {
 import { applyEvent, damageAgainst, eventLine, standingOf, vitalsOf, type BookEvent, type Stood, type Standing } from "../../shared/rulebook-full.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
-import type { Sheet } from "../../shared/rulebook-play.ts";
+import type { RollLean, Sheet } from "../../shared/rulebook-play.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookEvents, fateOf, hitDiceSpentIn, requireFull, sceneIds } from "./full.ts";
@@ -54,19 +55,27 @@ import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type 
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates, type UseRoll } from "../../shared/rulebook-classes.ts";
-import { attackCost, attacksWith, ledCost, barelyWhy, cantripCost, critStep, loadingWhy, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack, type Spends } from "../../shared/rulebook-turn.ts";
+import { attackCost, attacksWith, ledCost, barelyWhy, cantripCost, critStep, loadingWhy, missing, openingCost, lastStriker, reaimed, spellCost, strikeAtBlow, strikeAtMiss, strikeBack, type Spends } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
+import { passedWhy, turnedAttack, wardOn, wardSave } from "./ward.ts";
+import { imageKept, imageOn, imageThrow, unfooled, type ImageThrown } from "./image.ts";
+import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
-import type { Given } from "../../shared/rulebook-lasting.ts";
+import { ENFEEBLED_DIE, feebleDamageWhy, feebleRollWhy, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
+import { slowedBy } from "../../shared/rulebook-tell.ts";
 import { OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
 import { useFeature } from "./uses.ts";
 import { sizedSheet } from "./grapple.ts";
+import { cannotWalkUp } from "../../shared/rulebook-breakfree.ts";
+import { standsIn, walkFirst } from "../../shared/rulebook-area.ts";
 import { shotWhy } from "../../shared/rulebook-wield.ts";
 import { wieldingNow } from "./wield.ts";
 
@@ -181,6 +190,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (!here.includes(attacker.id)) throw new UserError(`${attacker.name} is not in the scene.`);
   if (!here.includes(target.id)) throw new UserError(`${target.name} is not in the scene.`);
   if (attacker.id === target.id) throw new UserError("Nobody attacks themselves. Deal that damage from \"Hit Points\".");
+  // rules-glossary/rules-definitions/charmed-condition: "You can't attack the charmer".
+  if (charmersNow(world, storyId, attacker.id).includes(target.id)) throw new UserError(charmedWhy(attacker.name, target.name, "attack them"), 409);
 
   const sheet = sheetIn(world, storyId, attacker.id);
   // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal."
@@ -219,6 +230,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const runs = stance.ran.get(target.id)?.has(attacker.id) === true;
   const chance = opts.chance ?? (r.back !== true ? "" : runs ? `An Opportunity Attack, as ${target.name} turns to run.` : `${attacker.name} strikes back at once.`);
   const back = chance !== "";
+  // playing-the-game/combat/opportunity-attacks: "You can make an Opportunity Attack when a creature that you can see
+  // leaves your reach". Whoever is Invisible as they run gives no opening.
+  if (r.back === true && runs && !opts.chance && countedConditions(world, storyId, target.id).some((c) => bookCondition(c.name)?.key === "invisible")) {
+    throw new UserError(`${target.name} is Invisible, and an Opportunity Attack is for someone ${attacker.name} can see leave.`, 409);
+  }
   // What goes with a companion's attack is its holder's: they have it, pay for it, and have it once a turn.
   const keeper = (sheet.companion && world.getPerson(sheet.companion.of)) || attacker;
   const led = keeper !== attacker;
@@ -289,6 +305,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const { swung, shillelagh } = spelled;
   const spellWhy = spelled.why;
   const strength = swung === null && withStrength(sheet, onSheet, how);
+  // spells/spell-descriptions/ray-of-enfeeblement: "the target has Disadvantage on Strength-based D20 Tests for the
+  // duration. During that time, it also subtracts 1d8 from all its damage rolls."
+  const enfeebled = favors.find((g) => g.what === "enfeebled");
+  const weak: string[] = enfeebled && strength ? [feebleRollWhy(enfeebled.source)] : [];
   const wild: string[] = [];
   if (turn && hits.reckless.has(attacker.id) && strength) wild.push("Reckless Attack: Advantage on their attacks made with Strength until their next turn begins.");
   if (hits.fighting && hits.reckless.has(target.id)) wild.push(wildAgainst(target.name));
@@ -342,7 +362,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     crowded: r.crowded === true || (how === "ranged" && pressedBy(world, storyId, stance, attacker.id)),
     cover,
     advantage: r.advantage === true || lean.better.length > 0 || wild.length > 0,
-    disadvantage: r.disadvantage === true || lean.worse.length > 0,
+    disadvantage: r.disadvantage === true || lean.worse.length > 0 || weak.length > 0,
     fearOutOfSight: r.fearOutOfSight === true,
     // Whoever holds them is known when a line of the fight says so; a card alone does not say who it is.
     onGrappler: grips.length > 0 ? grips.every((g) => g.by === target.id) : r.onGrappler === true,
@@ -374,10 +394,45 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     plan = planned();
   }
   if (plan.cannot) throw new UserError(plan.cannot, 409);
+  // rules-glossary/rules-definitions/restrained-condition: "Your Speed is 0 and can't increase." With a Speed of 0
+  // nobody walks up to strike (docs/rulebook.md R106): in a fight a blow by hand is for whoever is within their reach
+  // already, which the app knows from the blows struck and the moves told. A blow outside their turn answers
+  // somebody who is there, and one said to strike from farther off is the player's word for where they stand. It
+  // comes after what the attack itself refuses, so that someone who cannot act at all is told that first.
+  if (turn && !back && madeHow === "melee" && r.close !== false && !stance.near.get(attacker.id)?.has(target.id) && vitalsNow(world, storyId, attacker.id).speed <= 0) {
+    const near = [...(stance.near.get(attacker.id) ?? [])].filter((id) => here.includes(id)).map((id) => world.getPerson(id)?.name ?? "").filter(Boolean);
+    throw new UserError(cannotWalkUp(attacker.name, target.name, near), 409);
+  }
+  // rules-glossary/rules-definitions/difficult-terrain: "every foot of movement in that space costs 1 extra foot." Whoever
+  // stands in a spell's area that stays walks up to nobody from inside it for nothing (docs/rulebook.md R107): they
+  // get out first, which the fight's screen has a button for, or strike who is within their reach already.
+  const inside = turn && !back && madeHow === "melee" && r.close !== false && !stance.near.get(attacker.id)?.has(target.id) ? standsIn(lastingNow(world, storyId), attacker.id).find((g) => g.out !== undefined) : undefined;
+  if (inside) throw new UserError(walkFirst(attacker.name, target.name, inside.source, inside.out ?? 0), 409);
+  // spells/spell-descriptions/sanctuary: "any creature who targets the warded creature with an attack roll or a
+  // damaging spell must succeed on a Wisdom saving throw or either choose a new target or lose the attack or spell".
+  // It is rolled before anything of the attack is: one that fails is the whole line, at what the attack costs, and
+  // the same attack at somebody else next costs nothing more (docs/rulebook.md R102).
+  const ward = wardOn(world, storyId, target.id);
+  if (ward) {
+    const saved = wardSave(world, storyId, attacker, ward);
+    if (!saved.check.success) {
+      const out = turnedAttack(saved, { personId: attacker.id, who: attacker.name, targetId: target.id, target: target.name, source: ward.source, by: ward.by, kind: "attack", name: onSheet.name }, paid);
+      return { roll: out.roll, text: `${chance ? `${chance} ` : ""}${out.text}`, sceneId: scene.id, drawn: diceSoFar().map((d): [number, number] => [d.sides, d.n]) };
+    }
+    plan.because.push(passedWhy(ward.source, saved, target.name));
+  }
+  if (paid.spends && paid.spends.costs.length === 0 && turn && reaimed(turn.left, "attack", onSheet.name, [target.id])) plan.because.push(`It is the attack that was turned from somebody else, made at ${target.name} instead: nothing more of the turn.`);
   // Bless and Bane: a d4 on the attack roll, or off it (docs/rulebook.md R64).
   const d4 = d4sNow(world, storyId, attacker.id, (sides) => dieOf(attacker.id, sides));
   plan.bonus += d4.plus;
   plan.because.push(...d4.because);
+  // classes/barbarian/barbarian-class-features/level-13-improved-brutal-strike, Sundering Blow, left on whoever is
+  // attacked: "the next attack roll made by another creature against the target gains a +5 bonus to the roll".
+  const sundered = lastingPlus(lastingHere, attacker.id, target.id, target.name);
+  if (sundered) {
+    plan.bonus += sundered.amount;
+    plan.because.push(sundered.why);
+  }
   // A Bard's Cutting Words: "subtract the number rolled from the creature's roll".
   const answer = opts.again?.answer;
   if (answer?.off) {
@@ -417,6 +472,26 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       ownWhy.push(`${h.name}: ${diceShape(h.dice!)}, ${more} more on the roll, ${thrown.total} against ${plan.ac}.`);
     }
   }
+  // spells/spell-descriptions/mirror-image: "Each time a creature hits you with an attack roll during the spell's
+  // duration, roll a d6 for each of your remaining duplicates. If any of the d6s rolls a 3 or higher, one of the
+  // duplicates is hit instead of you, and the duplicate is destroyed. The duplicates otherwise ignore all other
+  // damage and effects." Thrown as soon as the roll is a hit, before anything a hit does and before a Reaction can
+  // answer it. Struck, the line does nothing a hit does, and nothing a miss sets off either (docs/rulebook.md R103).
+  const duplicates = thrown.hit ? imageOn(world, storyId, target.id) : undefined;
+  let image: ImageThrown | undefined;
+  if (duplicates) {
+    const how = unfooled(world, storyId, attacker.id);
+    if (how) ownWhy.push(unfooledWhy(duplicates.source, attacker.name, how));
+    else {
+      image = imageThrow(duplicates, target);
+      ownWhy.push(image.why);
+      if (image.struck) {
+        thrown.hit = false;
+        thrown.crit = false;
+      }
+    }
+  }
+  const mirrored = image?.struck === true;
   let baseKind = ownDamage[0]?.kind ?? "";
   const waiting = lastingNow(world, storyId).filter((g) => g.dice && ((g.what === "feinted" && g.by === attacker.id && g.personId === target.id) || (g.what === "more" && g.personId === attacker.id && how === "melee")));
   const ownDice: DamagePart[] = [];
@@ -479,6 +554,22 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     }
     rolled = [kept.rolled, ...rolled.slice(1)];
   }
+  // The d8 is thrown once for the whole damage roll of the blow, and is theirs to throw. A Critical Hit doubles the
+  // attack's damage dice, and this is none of them. "A fixed damage amount that doesn't use a roll"
+  // (playing-the-game/damage-and-healing/damage-rolls) is no damage roll, and nothing comes off it.
+  if (enfeebled && rolled.some((d) => d.dice.length > 0)) {
+    const off = dieOf(attacker.id, ENFEEBLED_DIE);
+    rolled = lessDamage(rolled, off);
+    ownWhy.push(feebleDamageWhy(enfeebled.source, off));
+  }
+  // A Staggering Blow's Disadvantage is on the first saving throw the blow itself brings, once the blow has landed
+  // on somebody who still stands: its Topple's, a subclass's, or the one to hold on to a spell (docs/rulebook.md R96).
+  let staggerWaits = false;
+  const withStagger = (lean: RollLean): RollLean => {
+    if (!staggerWaits) return lean;
+    staggerWaits = false;
+    return { ...lean, worse: [...lean.worse, STAGGERED_WHY] };
+  };
   // A saving throw that decides whether the whole blow is doubled comes before what it does is reckoned.
   const early = new Map<string, Saved>();
   for (const x of thrown.hit ? riders : []) {
@@ -491,7 +582,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   }
   // The ticks that counted, kept with the line: what is once a turn is read back from them.
   const offered = strikeTicks(theirs?.cls ?? null, theirs?.state.on ?? [], how, strikeScene).map((t) => t.id as string);
-  const counted = [...new Set(ticked.map((t) => t.split(":")[0] ?? "").filter((t) => offered.includes(t)))].filter((t) => thrown.hit || t === RECKLESS || t === "brutal-strike" || t === "true-strike");
+  const counted = [...new Set(ticked.map((t) => t.split(":")[0] ?? "").filter((t) => offered.includes(t)))]
+    .filter((t) => thrown.hit || t === RECKLESS || t === "brutal-strike" || t === "true-strike")
+    // Of a Brutal Strike's effects, the ones that go with it: one, or two from level 17.
+    .filter((t) => !isBrutalTick(t) || (t === FOLLOW ? strike.brutal?.follow === true : strike.brutal?.effects.includes(t as BrutalId) === true));
   counted.push(...riders.map((x) => x.id));
   // A stat block's own words that the app sees to: "it has the Grappled condition (escape DC 13)", "it has the Prone condition".
   const laid = thrown.hit && turn ? riderDone(riderOpen(attack.rider)) : null;
@@ -513,6 +607,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       ...lean.better,
       ...wild,
       ...lean.worse,
+      ...weak,
       ...plan.because.filter((b) => !(b === "Advantage, as asked." && r.advantage !== true) && !(b === "Disadvantage, as asked." && r.disadvantage !== true)),
       ...(barely ? [barely] : []),
       ...spellWhy,
@@ -532,6 +627,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     rider: thrown.hit ? (laid?.left ?? riderOpen(attack.rider)) : "",
     ...(chance ? { chance } : {}),
     ...(wield.shot ? { shot: wield.shot.thing } : {}),
+    ...(image?.image ? { image: image.image } : {}),
   };
 
   const step = critStep(paid.spends, thrown.crit, sheet.features);
@@ -544,7 +640,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const theirMastery = masteryOf(sheet, onSheet);
   const mastery = theirMastery && (swapped ?? theirMastery);
   // equipment/weapons/mastery-properties/graze: on a miss, "damage to that creature equal to the ability modifier you used".
-  const grazed = mastery === "Graze" && !thrown.hit && modifier > 0 && onSheet.damage[0] ? [{ sides: 0, kind: ownDamage[0]!.kind, plus: modifier, dice: [], total: modifier }] : [];
+  const grazed = mastery === "Graze" && !thrown.hit && !mirrored && modifier > 0 && onSheet.damage[0] ? [{ sides: 0, kind: ownDamage[0]!.kind, plus: modifier, dice: [], total: modifier }] : [];
   const whole = thrown.hit ? rolled : grazed;
   // Uncanny Dodge halves a hit's damage and Deflect Attacks takes a number off it, before the target's defences.
   const less = answer && thrown.hit && (answer.halve || answer.less) ? lessened(whole, answer) : undefined;
@@ -602,6 +698,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
 
   const dealtAny = event?.type === "damage" && event.taken > 0;
   const stands = (stood?.after ?? before).state === "up";
+  // classes/barbarian/barbarian-class-features/level-9-brutal-strike: "and you can cause one Brutal Strike effect of
+  // your choice". Nothing of it is done to somebody the blow took from their feet.
+  const brutal = thrown.hit && stands ? strike.brutal : undefined;
+  staggerWaits = brutal?.effects.includes(STAGGERING) === true;
   const did = mastery ? masteryDone(mastery, { hit: thrown.hit, how, dealt: dealtAny, stands, grazed: grazed.length > 0 }) : undefined;
   if (did) made.mastery = did;
 
@@ -621,7 +721,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
         raging: usesNow(world, storyId, target!.id)?.state.on.includes("rage") ?? false,
         ability: "con",
         skill: "",
-        lean: rollLean(world, storyId, target!.id, { kind: "save", ability: "con", against: ["prone"] }),
+        lean: withStagger(rollLean(world, storyId, target!.id, { kind: "save", ability: "con", against: ["prone"] })),
         advantage: false,
         disadvantage: false,
         needsSight: false,
@@ -641,6 +741,13 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
 
   // What a subclass of the world's own does to whoever was hit: a saving throw, and what follows from it.
   const gives: Given[] = [];
+  const lifts: Lift[] = [];
+  // A duplicate that was destroyed: the ones that are left, or the spell's end with the last.
+  if (mirrored && duplicates) {
+    const kept = imageKept(duplicates, image!.left);
+    gives.push(...kept.gives);
+    lifts.push(...kept.lifts);
+  }
   // classes/warlock/eldritch-invocation-options/eldritch-smite: "and you can give the target the Prone condition if it is Huge or smaller".
   const smote = thrown.hit && strike.smite && counted.includes(SMITE) ? strike.smite : undefined;
   // classes/warlock/eldritch-invocation-options/lifedrinker: "and you can expend one of your Hit Point Dice to roll it and regain a
@@ -718,7 +825,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       against,
       ability: x.x.save.ability,
       skill: "",
-      lean: rollLean(world, storyId, target!.id, { kind: "save", ability: x.x.save.ability, against }),
+      lean: withStagger(rollLean(world, storyId, target!.id, { kind: "save", ability: x.x.save.ability, against })),
       advantage: false,
       disadvantage: false,
       needsSight: false,
@@ -738,8 +845,29 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const ownSays = done.map((d) => d.says).filter((x) => x !== "").join(" ");
 
   // Hurt while concentrating on a spell: a saving throw to keep it, in the same line.
-  const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after) : undefined;
-  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${drankSays ? ` ${drankSays}` : ""}${made.step ? ` ${made.step}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after, undefined, staggerWaits ? [STAGGERED_WHY] : []) : undefined;
+  if (held && held.dice.length > 0) staggerWaits = false;
+  // What the Brutal Strike's effects come to: who was pushed and who followed, and what lasts on whoever was hit.
+  const brutalDid = brutal
+    ? brutalDone(brutal.effects, attacker, target, {
+        fighting: turn !== null,
+        melee: how === "melee",
+        speed: Math.max(0, vitalsNow(world, storyId, attacker.id).speed - slowedBy(stance, attacker.id)),
+        follow: brutal.follow,
+        staggered: brutal.effects.includes(STAGGERING) && !staggerWaits,
+      })
+    : undefined;
+  if (brutalDid) {
+    gives.push(...brutalDid.gives);
+    away.push(...brutalDid.away);
+  }
+  const brutalSays = brutalDid?.says.join(" ") ?? "";
+  // Told with what the blow laid on whoever it hit, so every screen that shows the one shows the other.
+  if (brutalSays) made.lays = made.lays ? `${made.lays} ${brutalSays}` : brutalSays;
+  // What the blow ended, told the same way: a hiding the attack roll gave up, a charm its damage broke (docs/rulebook.md R101).
+  const endsSays = [...showsSays(world, storyId, attacker), ...(dealtAny ? breaksSays(world, storyId, attacker.id, target) : [])].join(" ");
+  if (endsSays) made.lays = made.lays ? `${made.lays} ${endsSays}` : endsSays;
+  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${brutalSays ? ` ${brutalSays}` : ""}${drankSays ? ` ${drankSays}` : ""}${made.step ? ` ${made.step}` : ""}${endsSays ? ` ${endsSays}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,
@@ -754,6 +882,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     ...(own_.length > 0 ? { own: own_ } : {}),
     ...(drank ? { use: drank } : {}),
     ...(gives.length > 0 ? { gives } : {}),
+    ...(lifts.length > 0 ? { lifts } : {}),
     ...(away.length > 0 ? { away } : {}),
     ...(held ? { held } : {}),
   };
@@ -778,12 +907,15 @@ function sweep(world: WorldDb, storyId: number, sceneId: number, by: { id: numbe
   const before = standingOf(bookEvents(world, storyId), second.id, v.hpMax);
   if (before.state === "dead" || !(sure || total >= v.ac)) return start(`${by.name}'s swing carries on toward ${second.name}, and does not touch them.`);
   const dice = Array.from({ length: x.dice!.count }, () => dieOf(by.id, x.dice!.sides));
-  const amount = Math.max(0, dice.reduce((a, b) => a + b, 0) + x.dice!.plus);
+  // It is a damage roll of its own: someone enfeebled takes their d8 off it as well.
+  const feeble = lastingFeeble(lastingNow(world, storyId), by.id);
+  const off = feeble ? dieOf(by.id, ENFEEBLED_DIE) : 0;
+  const amount = Math.max(0, dice.reduce((a, b) => a + b, 0) + x.dice!.plus - off);
   const { taken, because } = damageAgainst(v, amount, kind);
   const event: BookEvent = { type: "damage", personId: second.id, who: second.name, amount, kind, taken, crit: false, knockOut: false, max: v.hpMax, fate: fateOf(world, storyId, second.id), because, ...endureOf(world, storyId, second.id) };
   const stood = { before, after: applyEvent(before, event), max: v.hpMax };
   const held = holdCheck(world, storyId, second, taken, stood.after);
-  start(`${by.name}'s swing carries on into ${second.name}. ${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, [{ book: event, stood, ...(held ? { held } : {}) }], dice, amount);
+  start(`${by.name}'s swing carries on into ${second.name}. ${feeble ? `${feebleDamageWhy(feeble.source, off)} ` : ""}${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, [{ book: event, stood, ...(held ? { held } : {}) }], dice, amount);
 }
 
 /**

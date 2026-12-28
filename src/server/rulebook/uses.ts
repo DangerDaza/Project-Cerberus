@@ -14,11 +14,13 @@ import { ATTACK_EFFECTS, conditionsFor } from "../../shared/rulebook-attack.ts";
 import {
   BACK_WORDS,
   actionsOf,
+  classStateOf,
   leftOf,
   resourcesOf,
   SPECIES_STATES,
   stateName,
   usableDown,
+  usableStill,
   useAction,
   useSaveLine,
   type Resource,
@@ -39,8 +41,9 @@ import { hasFeature } from "../../shared/rulebook-features.ts";
 import { ABILITY_NAME, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { rageAtTurnEnd } from "../../shared/rulebook-rage.ts";
-import { givenWords, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { ENFEEBLED_DIE, feebleDamageWhy, givenWords, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
+import { ridersOf } from "../../shared/rulebook-spell-leaves.ts";
 import { endCondition } from "../rules/conditions.ts";
 import { rageNow } from "./rage.ts";
 import { castingOf, heldLine, slotsLeft, type Held } from "../../shared/rulebook-spells.ts";
@@ -67,6 +70,11 @@ import { bookPartRest } from "./rest.ts";
 import { feetLeft, missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import { fightOf } from "../../shared/rulebook-fight.ts";
 import { charge, d4sNow, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
+import { heldOff } from "./proof.ts";
+import { auraOf, aurasNow, foesOf } from "./aura.ts";
+import { AURA, AURA_LEVEL, listed } from "../../shared/rulebook-aura.ts";
+import { auraKeeps } from "../../shared/rulebook-proof.ts";
 import { checkFor, evenOut } from "./throw.ts";
 import { heldNow } from "./menders.ts";
 import { castsNow } from "./casts.ts";
@@ -145,10 +153,19 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     ...companionOf(world, storyId, person.id, events),
     ...servedBy(world, storyId, person.id),
     ...pageOf(world, storyId, person.id, uses.resources),
+    ...auraIn(world, storyId, person.id, sheet, lines),
     casts: castsNow(world, storyId, person.id, turn !== null, lines),
     kept: keptDice(world, storyId, person.id),
     ...(study ? { study } : {}),
   };
+}
+
+/** Who is said to stand in a Paladin's aura, and in a fight who is no ally of theirs: what the use that says it reads. */
+function auraIn(world: WorldDb, storyId: number, holderId: number, sheet: Sheet, lines: readonly DiceRoll[]): Pick<UseNow, "aura" | "foes"> {
+  const cls = classStateOf(sheet);
+  if (!cls || !auraKeeps(cls).paladin || cls.level < AURA_LEVEL) return {};
+  const foes = foesOf(lines, holderId);
+  return { aura: auraOf(world, storyId, holderId, lines).map((personId) => ({ personId, name: world.getPerson(personId)?.name ?? "Someone" })), ...(foes.length > 0 ? { foes } : {}) };
 }
 
 /** The names on a Warlock's page, in the order they were written: what their Gift of the Protectors keeps. */
@@ -191,6 +208,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
     if (!person || !uses) continue;
     const sheet = sheetOf(world, personId);
     const now = nowOf(world, storyId, person, sheet, uses, events, lines);
+    const auras = now.aura && now.aura.length > 0 ? aurasNow(world, storyId, lines) : [];
     const turn = turnLeftNow(world, storyId, personId);
     // On the turn a Rage lasts to the end of: whether anything has kept it up yet.
     const rage = uses.state.on.includes("rage") ? rageNow(world, storyId, fight, personId, uses.cls.level, lines) : null;
@@ -207,7 +225,11 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
       title: `Level ${uses.cls.level} ${classWord(uses.cls.cls)}`,
       // Something only kept count of (how often Relentless Rage was used) is not a thing to run out of, and is not listed.
       counted: uses.resources.filter((r) => !r.tally).map((r) => ({ id: r.id, name: r.name, left: now.left[r.id] ?? 0, max: r.max, unit: r.unit, back: BACK_WORDS[r.back] })),
-      on: uses.state.on.map((id) => ({ id, name: stateName(id, ownStates(uses.cls)), ...(id === "rage" && rageNote ? { note: rageNote } : id === "wild-shape" && shape ? { note: `as ${/^[aeiou]/i.test(shape.name) ? "an" : "a"} ${shape.name}` } : {}) })),
+      on: [
+        ...uses.state.on.map((id) => ({ id, name: stateName(id, ownStates(uses.cls)), ...(id === "rage" && rageNote ? { note: rageNote } : id === "wild-shape" && shape ? { note: `as ${/^[aeiou]/i.test(shape.name) ? "an" : "a"} ${shape.name}` } : {}) })),
+        // Who is said to stand in a Paladin's aura, which is not a thing switched on: it is told here all the same, where the player looks for how things stand.
+        ...(now.aura && now.aura.length > 0 ? [{ id: AURA, name: "Aura of Protection", note: `${listed(now.aura.map((a) => a.name))} ${now.aura.length === 1 ? "stands" : "stand"} in it${auras.some((a) => a.by === personId) ? "" : ", and it is out while they have the Incapacitated condition"}` }] : []),
+      ],
       actions,
       ...(once.length > 0 ? { used: once } : {}),
     });
@@ -302,7 +324,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   const atZero = usableDown(typeof r.action === "string" ? r.action : "") || ((parries || rises) && own.state !== "up");
   if (own.state !== "up" && !atZero) throw new UserError(`${person.name} is down, and can do nothing until they are on their feet again.`, 409);
   // rules-glossary/rules-definitions/incapacitated: no action, Bonus Action or Reaction.
-  const stuck = atZero ? undefined : names(person.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
+  const stuck = atZero || usableStill(typeof r.action === "string" ? r.action : "") ? undefined : names(person.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);
 
   const now: UseNow = { ...nowOf(world, storyId, person, sheet, uses, events, linesNow(world, storyId)), ...(opts.answering ? { answering: true as const } : {}) };
@@ -375,7 +397,10 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   const gives: Given[] = [...(out.given ?? [])];
   const away: Apart[] = [...(out.away ?? [])];
   let unkept = false;
-  const leave = (target: { id: number; name: string }, leaves: readonly Leaves[], save?: { ability: string; dc: number }): void => {
+  const leave = (target: { id: number; name: string }, all: readonly Leaves[], save?: { ability: string; dc: number }, told = false): void => {
+    // What they cannot have does not take hold of them (docs/rulebook.md R94): a raging Berserker is not frightened.
+    const { leaves, said: why } = heldOff(world, storyId, target, all);
+    if (!told) notes.push(...why);
     if (leaves.length === 0) return;
     if (!fighting) unkept = true;
     else gives.push(...givenFrom(leaves, { personId: target.id, who: target.name, speed: vitalsNow(world, storyId, target.id).speed }, person.id, source, save));
@@ -384,7 +409,13 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   // Relentless Endurance answers once: a second blow inside this one line finds it spent. So does a Warlock's page,
   // for everyone whose name is on it.
   const endured = noneEndured();
+  // rules-glossary/rules-definitions/charmed-condition: "You can't ... target the charmer with damaging abilities".
+  let dear: number[] | undefined;
   const touch = (target: { id: number; name: string }, made: BookEvent, words?: (after: Standing, max: number) => string): void => {
+    if (made.type === "damage" && target.id !== person.id) {
+      dear ??= charmersNow(world, storyId, person.id);
+      if (dear.includes(target.id)) throw new UserError(charmedWhy(person.name, target.name, `use ${out.name.split(":")[0]} to hurt them`), 409);
+    }
     const max = maxOf(target.id);
     const before = stands(target.id);
     const event = onceEndured(endured, before, made);
@@ -416,7 +447,14 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     said.push(familiarComes({ holder: person.name, name: served.name, form: served.form, how: served.how }));
   }
 
-  for (const ask of [...out.saves, ...(out.foe?.save ? [out.foe.save] : [])]) {
+  // spells/spell-descriptions/ray-of-enfeeblement: "it also subtracts 1d8 from all its damage rolls". A feature's own
+  // damage, rolled once for everyone it catches, loses one d8 of theirs.
+  const asked = [...out.saves, ...(out.foe?.save ? [out.foe.save] : [])];
+  const feeble = asked.some((s) => s.damage) ? lastingFeeble(lastingNow(world, storyId), person.id) : undefined;
+  const feebleOff = feeble ? dieOf(person.id, ENFEEBLED_DIE) : 0;
+  if (feeble) said.push(feebleDamageWhy(feeble.source, feebleOff));
+  const wholeOf = (amount: number): number => Math.max(0, amount - feebleOff);
+  for (const ask of asked) {
     const target = world.getPerson(ask.target);
     if (!target || !inScene.includes(target.id)) throw new UserError("Everyone it is used on has to be in the scene.");
     const before = stands(target.id);
@@ -463,19 +501,24 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       gives.push(...(ask.gives ?? []));
       away.push(...(ask.away ?? []));
     }
-    said.push(useSaveLine(save, ABILITY_NAME[ask.ability]), `${target.name} ${save.success ? ask.pass : ask.fail}.`);
+    // A failure that would leave only what they cannot have says that, in place of the feature's own words for it.
+    const left = (save.success ? ask.leaves?.pass : ask.leaves?.fail) ?? [];
+    const off = heldOff(world, storyId, target, left);
+    const spared = off.said.length > 0 && off.leaves.length === 0;
+    said.push(useSaveLine(save, ABILITY_NAME[ask.ability]), spared ? off.said.join(" ") : `${target.name} ${save.success ? ask.pass : ask.fail}.`);
     // rules: Evasion, for a Dexterity saving throw that would halve damage, and not while Incapacitated.
     const theirs = conditionsFor(names(target.id), before);
     const evades = ask.damage?.onPass === "half" && ask.ability === "dex" && hasFeature(sheetIn(world, storyId, target.id).features, "evasion") && !incapacitated(theirs);
     if (evades) save.because.push(save.success ? "Evasion: no damage on a success." : "Evasion: half the damage on a failure.");
-    const amount = !ask.damage ? 0 : evades ? (save.success ? 0 : Math.floor(ask.damage.amount / 2)) : save.success ? (ask.damage.onPass === "half" ? Math.floor(ask.damage.amount / 2) : 0) : ask.damage.amount;
+    const whole = ask.damage ? wholeOf(ask.damage.amount) : 0;
+    const amount = !ask.damage ? 0 : evades ? (save.success ? 0 : Math.floor(whole / 2)) : save.success ? (ask.damage.onPass === "half" ? Math.floor(whole / 2) : 0) : whole;
     if (ask.damage && amount > 0) {
       const { taken, because } = damageAgainst(vitalsNow(world, storyId, target.id), amount, ask.damage.kind);
       touch(target, { type: "damage", personId: target.id, who: target.name, amount, kind: ask.damage.kind, taken, crit: false, knockOut: false, max: maxOf(target.id), fate: fateOf(world, storyId, target.id), because, ...endureOf(world, storyId, target.id) });
     }
     // Hit Points a success brings: Relentless Rage sets a Barbarian at 0 to twice their level.
     if (ask.heal && ask.heal > 0 && save.success) touch(target, { type: "heal", personId: target.id, who: target.name, amount: ask.heal, max: maxOf(target.id) });
-    leave(target, (save.success ? ask.leaves?.pass : ask.leaves?.fail) ?? [], { ability: ask.ability, dc: ask.dc });
+    leave(target, left, { ability: ask.ability, dc: ask.dc }, spared);
   }
 
   for (const g of out.gives ?? []) {
@@ -490,7 +533,11 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   for (const l of out.lifts ?? []) {
     const target = world.getPerson(l.target);
     if (!target || !inScene.includes(target.id)) throw new UserError("Everyone it is used on has to be in the scene.");
-    for (const what of l.what) lifts.push({ personId: target.id, what });
+    for (const what of l.what) {
+      lifts.push({ personId: target.id, what });
+      // What a spell has ride on it goes with it: "While Charmed, the creature has the Incapacitated condition and a Speed of 0."
+      for (const g of lastingNow(world, storyId)) if (g.personId === target.id && g.what === what) for (const rider of ridersOf(g.source, what)) lifts.push({ personId: target.id, what: rider, source: g.source });
+    }
     const cards = countedConditions(world, storyId, target.id).filter((c) => c.id !== undefined && l.what.some((w) => w === bookCondition(c.name)?.key));
     for (const c of cards) if (endCondition(world.rules.open, c.id!, { reason: `${out.name}.`, quote: "", until: scene.storyTime ?? "", origin: "player" })) notes.push(`The ${c.name.trim()} card is taken off ${target.name}.`);
   }
@@ -609,6 +656,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     // Who holds the Bardic Inspiration die now, and what the story's clock read: the hour it lasts is counted from there.
     ...(out.inspires ? { inspires: { ...out.inspires, since: scene.storyTime ?? "" } } : {}),
     ...(out.page ? { page: out.page } : {}),
+    ...(out.aura ? { aura: out.aura } : {}),
     ...(missed ? { turned: true as const } : {}),
     ...(out.answered ? { answered: out.answered } : {}),
     ...(out.answeredFor ? { answeredFor: out.answeredFor } : {}),
@@ -617,6 +665,9 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}), ...(lifts.length > 0 ? { lifts } : {}) };
   // What the line keeps, in words, for the player's screen.
   for (const g of gives) notes.push(givenWords(g));
+  // What its damage ended, told with it (docs/rulebook.md R101): the user's own hiding, and a charm on whoever it reached.
+  const harmed = [...new Set(results.flatMap((res) => (res.book.type === "damage" && res.book.taken > 0 && res.book.personId !== person.id ? [res.book.personId] : [])))];
+  if (harmed.length > 0) said.push(...showsSays(world, storyId, person), ...harmed.flatMap((id) => breaksSays(world, storyId, person.id, { id, name: world.getPerson(id)?.name ?? "" })));
   // classes/barbarian/barbarian-class-features/level-1-rage: "You can't maintain Concentration". Entering a Rage lets go
   // of the spell they held, in a line of its own before the Rage's, as letting go of one by choice is written.
   const holding = out.on === "rage" ? castingOf(spellsNow, person.id).holding : "";

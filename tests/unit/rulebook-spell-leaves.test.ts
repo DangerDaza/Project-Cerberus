@@ -36,11 +36,31 @@ describe("what the book says of each spell on the list", () => {
     "Ray of Frost": ["On a hit, it takes 1d8 Cold damage, and its Speed is reduced by 10 feet until the start of your next turn."],
     "Shocking Grasp": ["On a hit, the target takes 1d8 Lightning damage, and it can't make Opportunity Attacks until the start of its next turn."],
     "Vicious Mockery": ["The target must succeed on a Wisdom saving throw or take 1d6 Psychic damage and have Disadvantage on the next attack roll it makes before the end of its next turn."],
+    "Animal Friendship": ["The target must succeed on a Wisdom saving throw or have the Charmed condition for the duration.", "If you or one of your allies deals damage to the target, the spells ends."],
+    "Charm Person": [
+      "One Humanoid you can see within range makes a Wisdom saving throw. It does so with Advantage if you or your allies are fighting it.",
+      "On a failed save, the target has the Charmed condition until the spell ends or until you or your allies damage it.",
+    ],
+    "Charm Monster": [
+      "One creature you can see within range makes a Wisdom saving throw. It does so with Advantage if you or your allies are fighting it.",
+      "On a failed save, the target has the Charmed condition until the spell ends or until you or your allies damage it.",
+    ],
+    Invisibility: ["A creature you touch has the Invisible condition until the spell ends. The spell ends early immediately after the target makes an attack roll, deals damage, or casts a spell."],
+    "Greater Invisibility": ["A creature you touch has the Invisible condition until the spell ends."],
     Bane: ["Up to three creatures of your choice", "Whenever a target that fails this save makes an attack roll or a saving throw before the spell ends, the target must subtract 1d4 from the attack roll or save."],
     Bless: ["You bless up to three creatures within range. Whenever a target makes an attack roll or a saving throw before the spell ends, the target adds 1d4 to the attack roll or save."],
     "Color Spray": ["must succeed on a Constitution saving throw or have the Blinded condition until the end of your next turn."],
-    "Ensnaring Strike": ["On a failed save, the target has the Restrained condition until the spell ends."],
-    Entangle: ["must succeed on a Strength saving throw or have the Restrained condition until the spell ends."],
+    Command: ["You speak a one-word command to a creature you can see within range. The target must succeed on a Wisdom saving throw or follow the command on its next turn."],
+    "Ensnaring Strike": [
+      "On a failed save, the target has the Restrained condition until the spell ends.",
+      "While Restrained, the target takes 1d6 Piercing damage at the start of each of its turns.",
+      "The target or a creature within reach of it can take an action to make a Strength (Athletics) check against your spell save DC. On a success, the spell ends.",
+      "The damage increases by 1d6 for each spell slot level above 1.",
+    ],
+    Entangle: [
+      "must succeed on a Strength saving throw or have the Restrained condition until the spell ends.",
+      "A Restrained creature can take an action to make a Strength (Athletics) check against your spell save DC. On a success, it frees itself from the grasping plants and is no longer Restrained by them.",
+    ],
     "Faerie Fire": ["Each creature in the Cube is also outlined if it fails a Dexterity saving throw.", "Attack rolls against an affected creature or object have Advantage if the attacker can see it."],
     Grease: ["each creature standing in its area must succeed on a Dexterity saving throw or have the Prone condition."],
     "Guiding Bolt": ["On a hit, it takes 4d6 Radiant damage, and the next attack roll made against it before the end of your next turn has Advantage."],
@@ -51,7 +71,13 @@ describe("what the book says of each spell on the list", () => {
       "On a successful save, the spell ends.",
     ],
     Longstrider: ["You touch a creature. The target's Speed increases by 10 feet until the spell ends."],
+    "Mage Armor": ["Until the spell ends, the target's base AC becomes 13 plus its Dexterity modifier.", "The spell ends early if the target dons armor."],
+    Barkskin: ["Until the spell ends, the target's skin assumes a bark-like appearance, and the target has an Armor Class of 17 if its AC is lower than that."],
     "Ray of Sickness": ["On a hit, the target takes 2d8 Poison damage and has the Poisoned condition until the end of your next turn."],
+    Sanctuary: [
+      "You ward a creature within range. Until the spell ends, any creature who targets the warded creature with an attack roll or a damaging spell must succeed on a Wisdom saving throw or either choose a new target or lose the attack or spell.",
+      "The spell ends if the warded creature makes an attack roll, casts a spell, or deals damage.",
+    ],
     Shield: ["Until the start of your next turn, you have a +5 bonus to AC"],
     "Shield of Faith": ["A shimmering field surrounds a creature of your choice within range, granting it a +2 bonus to AC for the duration."],
     Sleep: [
@@ -64,11 +90,26 @@ describe("what the book says of each spell on the list", () => {
       "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",
     ],
     Blur: ["For the duration, any creature has Disadvantage on attack rolls against you."],
+    "Mirror Image": [
+      "Three illusory duplicates of yourself appear in your space.",
+      "Each time a creature hits you with an attack roll during the spell's duration, roll a d6 for each of your remaining duplicates.",
+      "If any of the d6s rolls a 3 or higher, one of the duplicates is hit instead of you, and the duplicate is destroyed.",
+      "The spell ends when all three duplicates are destroyed.",
+    ],
     "Divine Favor": ["Until the spell ends, your attacks with weapons deal an extra 1d4 Radiant damage on a hit."],
     Shillelagh: ["A Club or Quarterstaff you are holding is imbued with nature's power. For the duration, you can use your spellcasting ability instead of Strength for the attack and damage rolls of melee attacks using that weapon, and the weapon's damage die becomes a d8."],
     "Hold Person": [
       "Choose a Humanoid that you can see within range. The target must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration.",
       "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",
+    ],
+    "Ray of Enfeeblement": [
+      "On a successful save, the target has Disadvantage on the next attack roll it makes until the start of your next turn.",
+      "On a failed save, the target has Disadvantage on Strength-based D20 Tests for the duration. During that time, it also subtracts 1d8 from all its damage rolls. The target repeats the save at the end of each of its turns, ending the spell on a success.",
+    ],
+    Web: [
+      "The webs fill a 20-foot Cube there for the duration. The webs are Difficult Terrain, and the area within them is Lightly Obscured.",
+      "The first time a creature enters the webs on a turn or starts its turn there, it must succeed on a Dexterity saving throw or have the Restrained condition while in the webs or until it breaks free.",
+      "A creature Restrained by the webs can take an action to make a Strength (Athletics) check against your spell save DC. If it succeeds, it is no longer Restrained.",
     ],
     "Shining Smite": ["The target hit by the strike", "Until the spell ends, the target sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage"],
     Fear: ["must succeed on a Wisdom saving throw or drop whatever it is holding and have the Frightened condition for the duration."],
@@ -76,9 +117,15 @@ describe("what the book says of each spell on the list", () => {
       "must succeed on a Wisdom saving throw or have the Charmed condition for the duration. While Charmed, the creature has the Incapacitated condition and a Speed of 0.",
       "The spell ends for an affected creature if it takes any damage",
     ],
+    Haste: [
+      "Choose a willing creature that you can see within range.",
+      "Until the spell ends, the target's Speed is doubled, it gains a +2 bonus to Armor Class, it has Advantage on Dexterity saving throws, and it gains an additional action on each of its turns.",
+      "When the spell ends, the target is Incapacitated and has a Speed of 0 until the end of its next turn, as a wave of lethargy washes over it.",
+    ],
     Slow: [
       "up to six creatures of your choice",
       "An affected target's Speed is halved, it takes a -2 penalty to AC and Dexterity saving throws, and it can't take Reactions.",
+      "On its turns, it can take either an action or a Bonus Action, not both, and it can make only one attack if it takes the Attack action.",
       "An affected target repeats the save at the end of each of its turns, ending the spell on itself on a success.",
     ],
     "Hold Monster": [
@@ -92,12 +139,22 @@ describe("what the book says of each spell on the list", () => {
     for (const [name, said] of Object.entries(SAID)) for (const s of said) expect(words(name), `${name}: ${s}`).toContain(s);
   });
 
-  it("lasts as long as the spell's Duration: a minute for a spell of up to a minute, the fight for a longer one", () => {
+  it("lasts as long as the spell's Duration: a minute for a spell of up to a minute, and its own minutes for a longer one", () => {
+    // "Concentration, up to 10 minutes", "1 hour", "8 hours", in minutes.
+    const minutesOf = (duration: string): number => {
+      const m = /(\d+) (minute|hour)s?$/.exec(duration) ?? fail(`no time in ${duration}`);
+      return Number(m[1]) * (m[2] === "hour" ? 60 : 1);
+    };
     for (const [name, l] of Object.entries(SPELL_LEAVES)) {
       const duration = entryOf(name).duration;
-      for (const leave of [...l.leaves, ...l.leaves.flatMap((x) => x.then ?? [])]) {
+      for (const leave of [...l.leaves, ...l.leaves.flatMap((x) => x.then ?? []), ...l.leaves.flatMap((x) => x.enters?.leaves ?? [])]) {
         if (leave.until === "minute") expect(duration, name).toMatch(/^(Concentration, up to )?1 minute$/);
-        if (leave.until === "fight") expect(duration, name).toMatch(/(10 minutes|1 hour)$/);
+        // Longer than a minute: it outlasts the fight, and says for how long. An area that stays is kept only in a
+        // fight, where the turns are that begin in it: it lasts the fight, and says no minutes.
+        if (leave.until === "fight" && !l.area) expect(leave.minutes, name).toBe(minutesOf(duration));
+        if (leave.until === "fight" && l.area) expect(minutesOf(duration), name).toBeGreaterThan(1);
+        if (l.area) expect(leave.minutes, name).toBeUndefined();
+        if (leave.minutes !== undefined) expect(leave.until, name).toBe("fight");
       }
       // What ends with a turn is said in the spell's own sentence, read above; such a spell is over at once or in a round.
       if (l.leaves.every((x) => x.until !== "minute" && x.until !== "fight") && name !== "Sleep" && name !== "Grease") expect(duration, name).toMatch(/^(Instantaneous|1 round)$/);
@@ -106,7 +163,7 @@ describe("what the book says of each spell on the list", () => {
 
   it("is for as many creatures as the spell says, with one more for each spell slot level above its own where it says so", () => {
     for (const [name, l] of Object.entries(SPELL_LEAVES)) {
-      const more = /one additional (creature|Humanoid) for each spell slot level above/.test(words(name));
+      const more = /one additional (creature|Humanoid|Beast) for each spell slot level above/.test(words(name));
       expect(!!l.more, name).toBe(more);
     }
     expect(spellMost("Bless", 1, 1)).toBe(3);
@@ -124,7 +181,10 @@ describe("what the book says of each spell on the list", () => {
       if (l.on === "fail") expect(effect?.save, name).toBeTruthy();
       if (l.on === "fail") expect(effect?.when, name).toBe("cast");
       if (l.on === "hit") expect(effect?.attack, name).toBeTruthy();
-      if (l.on === "target" || l.on === "self") expect(effect, name).toBeNull();
+      // Nothing is rolled as it is cast. Sanctuary's saving throw is made later, by whoever attacks its target (ward.ts).
+      if ((l.on === "target" || l.on === "self") && !l.area) expect(effect === null || effect.when === "later", name).toBe(true);
+      // An area that stays: the saving throw the app rolls at the casting outside a fight is the one a turn begins with in one.
+      if (l.area) expect(effect?.save, name).toBe(l.leaves.find((x) => x.enters)?.enters?.ability);
       // What is made again is the spell's own saving throw.
       if (l.leaves.some((x) => x.again)) expect(effect?.save, name).toBeTruthy();
     }
@@ -164,7 +224,7 @@ describe("what a line keeps of a spell", () => {
 
   it("Speed halved and Speed of 0 are worked out from the Speed they have", () => {
     const slowed = givenFrom(SPELL_LEAVES.Slow!.leaves, to, ann, "Slow", { ability: "wis", dc: 14 }, { held: true });
-    expect(slowed.map((g) => [g.what, g.amount])).toEqual([["speed", -15], ["ac", -2], ["no-reaction", undefined]]);
+    expect(slowed.map((g) => [g.what, g.amount])).toEqual([["speed", -15], ["ac", -2], ["no-reaction", undefined], ["slowed", undefined]]);
     const stilled = givenFrom(SPELL_LEAVES["Hypnotic Pattern"]!.leaves, to, ann, "Hypnotic Pattern", { ability: "wis", dc: 14 }, { held: true });
     expect(stilled.map((g) => [g.what, g.amount, g.hurt])).toEqual([["charmed", undefined, true], ["incapacitated", undefined, true], ["speed", -30, true]]);
   });
@@ -241,7 +301,8 @@ describe("what a line keeps of a spell", () => {
     expect(of("Bane", 1)).toEqual(["baned, -1d4"]);
     expect(of("Faerie Fire", 1)).toEqual(["outlined, easier to hit"]);
     expect(of("Shield of Faith", 1)).toEqual(["Armor Class +2"]);
-    expect(of("Slow", 1)).toEqual(["Speed \u221215", "Armor Class \u22122", "no Reaction"]);
+    expect(of("Slow", 1)).toEqual(["Speed \u221215", "Armor Class \u22122", "no Reaction", "slowed"]);
+    expect(of("Haste", 1)).toEqual(["Armor Class +2", "hasted"]);
   });
 });
 
@@ -564,7 +625,7 @@ describe("in a story", () => {
     expect(vitalsNow(t.world, storyId, walter()).speed).toBe(30);
     round(storyId);
     const slowed = cast(storyId, "Slow", [walter()]);
-    expect(slowed.gives!.map((g) => [g.what, g.amount])).toEqual([["speed", -15], ["ac", -2], ["no-reaction", undefined]]);
+    expect(slowed.gives!.map((g) => [g.what, g.amount])).toEqual([["speed", -15], ["ac", -2], ["no-reaction", undefined], ["slowed", undefined]]);
     expect(vitalsNow(t.world, storyId, walter())).toMatchObject({ speed: 15, ac: 8 });
   });
 

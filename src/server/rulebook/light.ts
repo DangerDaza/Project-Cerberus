@@ -82,7 +82,8 @@ import { lastingConditions, type Given, type Lift } from "../../shared/rulebook-
 import type { SpellEntry } from "../../shared/rulebook.ts";
 import { d4sNow, lastingNow } from "./stance.ts";
 import { heldNow } from "./hold.ts";
-import { guided, heldProof } from "../../shared/rulebook-held.ts";
+import { guided } from "../../shared/rulebook-held.ts";
+import { proofNow } from "./proof.ts";
 import { checkFor, evenOut } from "./throw.ts";
 import { srd } from "./library.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
@@ -565,15 +566,22 @@ export type Counted = Pick<Condition, "name"> & Partial<Condition>;
  * have been cut apart.
  */
 export function countedConditions(world: WorldDb, storyId: number, personId: number): Counted[] {
+  const all = allConditions(world, storyId, personId);
+  if (all.length === 0) return all;
+  // What does not take hold of them: Heroism's "immune to the Frightened condition", and what a feature of their
+  // own class keeps off them (a raging Berserker, a Land Druid, a Paladin in their own aura: proof.ts).
+  const proof = proofNow(world, storyId, personId, all.map((c) => c.name)).map((p) => p.key);
+  return proof.length > 0 ? all.filter((c) => !proof.includes(bookCondition(c.name)?.key ?? "")) : all;
+}
+
+/** Every condition on someone in one story, before any they are proof against is left out. */
+export function allConditions(world: WorldDb, storyId: number, personId: number): Counted[] {
   const apart = !linked(world);
   const clock = world.currentScene(storyId)?.storyTime ?? "";
   const cards = listConditions(world.rules.open, { personId }).filter((c) => countsAt(c, storyId, clock) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId));
   // What a line of the fight left on them until a turn comes round. A card that says the same already says it.
   const lines = getSetting(world).mode === "full" ? lastingConditions(lastingNow(world, storyId), personId) : [];
   const more = lines.filter((key) => !cards.some((c) => bookCondition(c.name)?.key === key)).map((key) => ({ name: `${key[0]!.toUpperCase()}${key.slice(1)}` }));
-  // What a spell held on them keeps from counting: Heroism's "immune to the Frightened condition" (src/shared/rulebook-held.ts).
-  const proof = getSetting(world).mode === "full" ? heldProof(heldNow(world, storyId), personId) : [];
-  if (proof.length > 0) return [...cards, ...more].filter((c) => !proof.includes(bookCondition(c.name)?.key ?? ""));
   return [...cards, ...more];
 }
 
@@ -622,6 +630,14 @@ export function rollCheck(
     lifts?: (success: boolean) => Lift[];
     /** What the roll's line leaves on someone in a fight, by how it came out: what a failed second saving throw brings. */
     gives?: (success: boolean) => Given[];
+    /** It is the saving throw something left on them asks for again as their turn ends: who did that, and with what (lasting.ts). */
+    due?: { by: number; source: string };
+    /** The app rolls it as their turn begins, with no one asking (area.ts): "Take it back" passes over its line. */
+    began?: true;
+    /** It is a saving throw against a spell. */
+    spell?: true;
+    /** What comes of it, said under its line with its reasons (area.ts). */
+    comes?: (success: boolean) => string[];
   },
 ): DiceRoll {
   const story = world.getStory(storyId);
@@ -652,7 +668,7 @@ export function rollCheck(
   const { plan, ability } = planCheckBest(
     sheet,
     opts.counting?.(person.id, names) ?? names,
-    { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false, unworn: getSetting(world).mode !== "full", ...(opts.leaning ? { lean: opts.leaning(input) } : {}) },
+    { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false, unworn: getSetting(world).mode !== "full", ...(opts.spell ? { againstSpell: true } : {}), ...(opts.leaning ? { lean: opts.leaning(input) } : {}) },
     input.dc,
   );
   if (opts.settles) noTape();
@@ -691,9 +707,10 @@ export function rollCheck(
     proficiency: plan.proficiency,
     penalty: plan.penalty,
     success: thrown.success,
-    because: [...plan.because, ...thrown.notes],
+    because: [...plan.because, ...thrown.notes, ...(opts.comes?.(thrown.success) ?? [])],
     askId,
     ...(input.against && input.against.length > 0 ? { against: input.against } : {}),
+    ...(opts.due ? { due: opts.due } : {}),
   };
   const roll: DiceRoll = {
     label: input.label,
@@ -703,6 +720,7 @@ export function rollCheck(
     total: thrown.total,
     check,
     ...(added ? { own: [added.own] } : {}),
+    ...(opts.began ? { began: true as const } : {}),
   };
   const lifts = opts.lifts?.(thrown.success) ?? [];
   if (lifts.length > 0) roll.lifts = lifts;

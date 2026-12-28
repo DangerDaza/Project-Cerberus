@@ -43,12 +43,22 @@ export interface FightTell {
   next?: NextAttack[];
   /** Who does nothing but guard themselves: attacks against them have Disadvantage until their next turn. */
   guard?: { personId: number; who: string }[];
-  /** Who moved: whose reach they left, and beside whom they stand now. */
-  moved?: { personId: number; left: number[]; near: number[] };
+  /**
+   * Who moved: whose reach they left, and beside whom they stand now. `ran`: the app made the move for them (Command),
+   * and whoever they left may strike as they go, as at someone who runs from the fight.
+   */
+  moved?: { personId: number; left: number[]; near: number[]; ran?: true };
+  /** The line says someone followed a one-word command in their turn (Command; src/server/rulebook/command.ts): who, and the word. */
+  obeys?: { personId: number; word: string };
   /** Who took the Disengage action: their moving gives nobody an opening this turn. */
   slips?: { personId: number; who: string };
   /** What the app could not do of it, each a sentence for the player. */
   missed?: string[];
+  /**
+   * The line begins somebody's way out of a spell's area that stays (src/server/rulebook/area.ts): who, and whose
+   * spell. The move is the app's, made at a button or for its own fighter, and no word of it was typed.
+   */
+  out?: { personId: number; by: number; source: string };
 }
 
 /** The same as one line of the story. */
@@ -106,7 +116,7 @@ export interface CompanionOrder {
 export interface StanceLine {
   fight?: FightEvent;
   attack?: Pick<AttackRoll, "personId"> & Partial<Pick<AttackRoll, "targetId" | "mastery" | "how">>;
-  cast?: { personId: number; spell?: string; results: readonly { targetId: number; attack?: unknown }[] };
+  cast?: { personId: number; spell?: string; fizzled?: unknown; results: readonly { targetId: number; attack?: unknown }[] };
   tell?: FightTell;
   gift?: Pick<GiftDone, "personId" | "targetId" | "id">;
   use?: { personId: number; action: string; what?: string; order?: CompanionOrder; saves?: readonly { targetId?: number; success: boolean }[] };
@@ -193,7 +203,7 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       if (struck.includes(s.vex.get(by)?.targetId)) s.vex.delete(by);
     }
     const target = roll.attack?.targetId;
-    if (roll.cast && BLINKS.has(roll.cast.spell ?? "")) part(roll.cast.personId);
+    if (roll.cast && !roll.cast.fizzled && BLINKS.has(roll.cast.spell ?? "")) part(roll.cast.personId);
     if (roll.cast?.spell === "Shocking Grasp") for (const r of roll.cast.results) if ((r.attack as { hit?: boolean } | undefined)?.hit) s.numb.add(r.targetId);
     if (by !== undefined && target !== undefined) {
       // One who ran is struck at from behind, and nobody stands beside them after it.
@@ -233,6 +243,7 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
     if (roll.use && (roll.use.what === "Disengage" || roll.use.action === "patient-defense" || roll.use.action === "step-of-the-wind")) s.slips.add(roll.use.personId);
     if (roll.tell?.slips) s.slips.add(roll.tell.slips.personId);
     if (roll.tell?.moved) {
+      if (roll.tell.moved.ran) s.ran.set(roll.tell.moved.personId, new Set(roll.tell.moved.left));
       part(roll.tell.moved.personId, roll.tell.moved.left);
       for (const n of roll.tell.moved.near) link(roll.tell.moved.personId, n);
     }

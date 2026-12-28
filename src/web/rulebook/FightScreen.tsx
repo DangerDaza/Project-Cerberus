@@ -13,8 +13,11 @@ import { QUICK_ATTACK, chainTicks, chainWhy, hasChain, isInvested } from "../../
 import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
+import { areaOf, standsIn } from "../../shared/rulebook-area.ts";
+import { breakable, freeable } from "../../shared/rulebook-breakfree.ts";
 import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
-import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, spellCost, strikeAtBlow, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
+import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
+import { commandHint } from "../../shared/rulebook-command.ts";
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
 import { bookCondition, plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
@@ -167,7 +170,9 @@ export function FightScreen({
   const shown = lines.filter((m) => !onlyPasses(m));
   const stance = stanceOf(lines.map((m) => m.dice));
   /** What a line of this fight left on somebody until a turn comes round. */
-  const lasting = lastingOf(lines.map((m) => m.dice));
+  // What a spell left by the minute comes from the server: it may have been cast before this fight began.
+  const fought = lastingOf(lines.map((m) => m.dice));
+  const lasting = book.lasting ? [...book.lasting, ...fought.filter((g) => g.minutes === undefined)] : fought;
   const held = busy || working !== "";
   const begun = lines[0]?.dice?.fight;
   const why = begun?.type === "start" ? (begun.why ?? "") : "";
@@ -201,10 +206,24 @@ export function FightScreen({
     setMetaOn([]);
   }, [turnKey]);
 
+  // What is left of each turn.
+  const leftOf = turnsLeft(lines.map((m) => m.dice));
+  /** Blows for a Reaction at an enemy who runs, or who moves away because a command told them to, whoever's turn it is. */
+  const chances = [...stance.ran].flatMap(([gone, past]) =>
+    fight.fighters.flatMap((f) => {
+      const blow = attacksOf(book.sheets[f.personId] ?? plainSheet()).find((a) => a.reach !== "ranged");
+      const at = stands(gone);
+      return f.side === "with" && !book.sheets[f.personId]?.familiar && past.has(f.personId) && up(f.personId) && up(gone) && blow && at && leftOf(f.personId).reaction ? [{ by: f, blow, at: { personId: gone, name: at.name }, words: "as they run", tick: null }] : [];
+    }),
+  );
+  // An enemy who follows a command moved out of somebody's reach in their own turn (docs/rulebook.md R104): the turn
+  // waits for the blow that may follow them, or for the player to let them go.
+  const flees = !mine && chances.some((c) => c.at.personId === fight.turn);
+
   // The enemies' turns. They wait while something is being said or written.
   const typing = line.trim() !== "";
   const { fight: ask } = actions;
-  const plays = !!now && !mine && !over && !waits && !mending && !held && !typing && move === null && stuck !== turnKey;
+  const plays = !!now && !mine && !over && !waits && !mending && !held && !typing && move === null && stuck !== turnKey && !flees;
   useEffect(() => {
     if (!plays) return;
     const timer = window.setTimeout(
@@ -263,16 +282,10 @@ export function FightScreen({
   const sheet = book.sheets[fight.turn] ?? plainSheet();
   const attacks = attacksOf(sheet);
   // What is left of the turn, and what of it an attack would take.
-  const leftOf = turnsLeft(lines.map((m) => m.dice));
   const left = leftOf(fight.turn);
-  /** Blows for a Reaction: at an enemy who runs, and those that a Barbarian's Retaliation can still answer, whoever's turn it is. */
-  const chances = [...stance.ran].flatMap(([gone, past]) =>
-    fight.fighters.flatMap((f) => {
-      const blow = attacksOf(book.sheets[f.personId] ?? plainSheet()).find((a) => a.reach !== "ranged");
-      const at = stands(gone);
-      return f.side === "with" && !book.sheets[f.personId]?.familiar && past.has(f.personId) && up(f.personId) && up(gone) && blow && at && leftOf(f.personId).reaction ? [{ by: f, blow, at: { personId: gone, name: at.name }, words: "as they run", tick: null }] : [];
-    }),
-  );
+  /** Whether whoever follows a command this turn has done so: the line that says it is there. */
+  const obeyed = lines.slice(lastTurn + 1).some((m) => m.dice?.tell?.obeys?.personId === fight.turn);
+  /** Blows that a Barbarian's Retaliation can still answer, whoever's turn it is. */
   const answers = over
     ? []
     : fight.fighters
@@ -335,6 +348,19 @@ export function FightScreen({
       setMove(null);
       setHands("");
     });
+  /** What a spell holds the one whose turn it is with, and whom of their side beside them they could free, where the spell lets another try (docs/rulebook.md R106). */
+  const holds = breakable(lasting, fight.turn);
+  const frees = freeable(lasting, fight.fighters.filter((f) => f.side === now?.side && f.personId !== fight.turn).map((f) => f.personId));
+  const breakOut = (personId: number, g: Given): void =>
+    void act("move", () => actions.grab({ personId, targetId: g.personId, does: "break", by: g.by, source: g.source })).then((ok) => {
+      if (ok) setMove(null);
+    });
+  /** The areas of spells that the one whose turn it is stands in, and the way out of one (docs/rulebook.md R107). */
+  const areas = standsIn(lasting, fight.turn).filter((g) => g.out !== undefined);
+  const getOut = (personId: number, g: Given, dash: boolean): void =>
+    void act("move", () => actions.grab({ personId, targetId: personId, does: "leave", by: g.by, source: g.source, ...(dash ? { dash: true } : {}) })).then((ok) => {
+      if (ok) setMove(null);
+    });
   // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal."
   const strikes = sheet.familiar ? [] : attacks.filter((a) => !cannot(a));
   const usesOfTurn = (book.uses ?? []).find((u) => u.personId === fight.turn);
@@ -358,7 +384,10 @@ export function FightScreen({
   const how = howOf(attack, thrown ? "ranged" : "melee");
   const spent = left.actions <= 0 && left.attacks <= 0;
   const pinned = (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
-  const feet = feetLeft(left, pinned ? 0 : Math.max(0, vitalsOf(sheet).speed + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed") - slowedBy(stance, fight.turn)));
+  const pace = pinned ? 0 : Math.max(0, vitalsOf(sheet).speed + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed") - slowedBy(stance, fight.turn));
+  const feet = feetLeft(left, pace);
+  /** What the Dash action would make of it, for the way out of a spell's area. */
+  const feetRunning = left.actions > 0 ? feetLeft({ ...left, dashes: left.dashes + 1 }, pace) : feet;
   /** Cleave gives one attack more, and never at who was just hit. */
   const reaches = (a: (typeof attacks)[number], target: number): boolean => !!pet || !("problem" in attackCost(left, true, sheet, a, target));
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
@@ -392,11 +421,14 @@ export function FightScreen({
   const castsNow = lines.slice(lastTurn + 1).flatMap((m) => (m.dice?.cast?.personId === fight.turn && m.dice.cast.how !== "again" ? [m.dice.cast] : []));
   /** A spell in place of attacks, for whoever a subclass of the world's own lets do that. */
   const instead = (s: SpellView): boolean => !left.quick && ((s.how === "cantrip" && cantripCost(left, sheet, s.castingTime, hadCantrip) !== null) || warcastCost(left, sheet, s.castingTime, s.level, takesSlot(s)) !== null);
+  /** A ward turned this spell from somebody this turn (docs/rulebook.md R102): at somebody else it is the same casting, and takes nothing more. */
+  const sameCast = (s: SpellView): boolean => left.turned?.kind === "spell" && left.turned.name === plainName(s.name);
   /** A spell the turn has no room for, by its casting time and its slot, or by the other way they have to cast it. */
   const noTime = (s: SpellView): string => {
     // A Rage, armour they lack training with, a Beast's form: no new spell, as the server would say it.
     const barred = movesNow(s) ? "" : (caster?.barred ?? s.barred ?? "");
     if (barred) return barred;
+    if (sameCast(s)) return "";
     if (isLong(s.castingTime)) return "It takes too long for a fight.";
     // spells/spell-descriptions/hex: "you can take a Bonus Action on a later turn to curse a new creature".
     if (movesNow(s) && plainName(s.name) === "Hex" && (caster?.on ?? []).some((id) => droppedThisTurn(lines.map((m) => m.dice), id))) return "Hex moves on a later turn than the one its creature dropped in.";
@@ -407,7 +439,7 @@ export function FightScreen({
     if (s.way?.costs) return missing(left, true, s.way.costs.filter((c) => c !== "slot" || takesSlot(s)));
     return instead(s) ? "" : missing(left, true, spellCost(left, s.castingTime, takesSlot(s)));
   };
-  const noneLeft = (s: SpellView): boolean => (s.how === "day" && s.left <= 0) || (takesSlot(s) && slotsFor(s).length === 0);
+  const noneLeft = (s: SpellView): boolean => !sameCast(s) && ((s.how === "day" && s.left <= 0) || (takesSlot(s) && slotsFor(s).length === 0));
   const moving = !!spell && movesNow(spell);
   const needsChoice = !!spell?.choice && !moving;
   const choiceNow = needsChoice && spell.choice!.options.includes(chosen) ? chosen : "";
@@ -577,8 +609,11 @@ export function FightScreen({
     if (over === "won") return "Nobody against you is still standing.";
     if (over === "lost") return "Nobody on your side is still standing.";
     if (waits && offer) return `${offer.words} A Reaction can answer it.`;
+    if (flees) return `${now?.name ?? "They"} moves out of reach. Strike as they go, or end their turn.`;
     if (!mine) return typing ? "They wait until you have said it." : stuck === turnKey ? "The app could not play this turn." : "They make their move.";
     if (!canMove) return now?.own ? "You are down. End your turn." : "They are down.";
+    // spells/spell-descriptions/command: they "follow the command on its next turn", and the turn holds nothing else.
+    if (left.told) return commandHint(left.told.word, now?.name ?? "", now?.own === true, obeyed);
     if (move === "attack" && grabbing) return grabbing === "grapple" ? "Press whom to grab." : "Press whom to shove.";
     if (move === "attack") return "Press whom to attack.";
     if (move === "cast" && spell && moving) return "The creature it is on is down. Press the one it moves to, then move it.";
@@ -588,6 +623,8 @@ export function FightScreen({
     }
     if (move === "cast" && spell) return atOnce ? "Press whom to cast it at." : rolls ? "Press everyone it is for, then cast it." : "Press whom it is for, if anyone, then cast it.";
     if (move === "cast") return "Which spell?";
+    // spells/spell-descriptions/sanctuary: "either choose a new target or lose the attack or spell".
+    if (left.turned) return left.turned.kind === "attack" ? `The attack with ${left.turned.name} was turned. Attack somebody else with it, or let it go.` : `${left.turned.name} was turned. Cast it at somebody else, or let it go.`;
     if (left.attacks > 0) return `${left.attacks === 1 ? "One more attack" : `${left.attacks} more attacks`} this turn. Press whom to attack.`;
     if (left.strikes > 0) return `${left.strikes === 1 ? "One Unarmed Strike" : `${left.strikes} Unarmed Strikes`} left. Press whom to strike.`;
     const told = pets.find((p) => p.left.strikes > 0);
@@ -665,9 +702,13 @@ export function FightScreen({
           </Button>
           {endTurn(false)}
         </div>
+      ) : flees ? (
+        <div className="fight-moves">{endTurn(false)}</div>
       ) : null;
     }
     if (!canMove) return <div className="fight-moves">{endTurn(true)}</div>;
+    // Whoever follows a command has nothing to choose: ending the turn does what the word says.
+    if (left.told) return <div className="fight-moves">{endTurn(true)}</div>;
     return (
       <div className="fight-moves">
         <Button look={spent || (move !== null && move !== "attack") ? undefined : "primary"} disabled={held || (strikes.length === 0 && ready.length === 0)} aria-pressed={move === "attack"} onClick={pressed("attack")}>
@@ -688,6 +729,43 @@ export function FightScreen({
             Get free of {nameOf(g.by)}
           </Button>
         ))}
+        {holds.map((g) => (
+          <Button key={`break/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: a Strength (Athletics) check against ${g.breaks}`} onClick={() => breakOut(fight.turn, g)} data-grab="break">
+            Break free of {g.source}
+          </Button>
+        ))}
+        {frees.map((g) => (
+          <Button key={`free/${g.personId}/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: a Strength (Athletics) check against ${g.breaks}, to free ${nameOf(g.personId)}`} onClick={() => breakOut(fight.turn, g)} data-grab="break-other">
+            Free {nameOf(g.personId)} of {g.source}
+          </Button>
+        ))}
+        {areas.map((g) => {
+          const need = g.out ?? 0;
+          const runs = feet < need && feetRunning >= need;
+          const why = pinned ? "They cannot move now" : feet >= need ? `${need} feet of movement: every foot there costs 1 extra` : runs ? `The Dash action and ${need} feet of movement: every foot there costs 1 extra` : `${need} feet of movement, and ${feet} are left this turn`;
+          return (
+            <Button key={`leave/${g.by}/${g.source}`} disabled={held || pinned || (feet < need && !runs)} title={why} onClick={() => getOut(fight.turn, g, runs)} data-grab={runs ? "leave-dash" : "leave"}>
+              {runs ? `Dash out of ${areaOf(g.source)}` : `Leave ${areaOf(g.source)}`}
+            </Button>
+          );
+        })}
+        {pets.flatMap((p) =>
+          standsIn(lasting, p.f.personId)
+            .filter((g) => g.out !== undefined)
+            .map((g) => (
+              <Button key={`leave/${p.f.personId}/${g.by}/${g.source}`} disabled={held} title={`${g.out} feet of ${p.f.name}'s movement: every foot there costs 1 extra`} onClick={() => getOut(p.f.personId, g, false)} data-grab="companion-leave">
+                {p.f.name}: leave {areaOf(g.source)}
+              </Button>
+            )),
+        )}
+        {commandsQuick(classStateOf(sheet)) &&
+          pets.flatMap((p) =>
+            breakable(lasting, p.f.personId).map((g) => (
+              <Button key={`break/${p.f.personId}/${g.by}/${g.source}`} disabled={held || !left.bonus || p.left.actions <= 0} title={`A Bonus Action: ${p.f.name} makes a Strength (Athletics) check against ${g.breaks}`} onClick={() => breakOut(p.f.personId, g)} data-grab="companion-break">
+                {p.f.name}: break free of {g.source}
+              </Button>
+            )),
+          )}
         {commandsQuick(classStateOf(sheet)) &&
           pets.flatMap((p) =>
             heldBy(lasting, p.f.personId).map((g) => (
@@ -982,6 +1060,9 @@ export function FightScreen({
                 {used ? " used" : more && ` ${more}`}
               </li>
             ))}
+            {left.one && <li data-left="one">{oneWords(left.one)}</li>}
+            {left.slow && <li data-left="slow">{slowWords(left.slow)}</li>}
+            {left.told && <li data-left="told">{toldWords(left.told)}</li>}
           </ul>
         )}
         {choices}

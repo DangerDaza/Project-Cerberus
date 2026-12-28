@@ -7,11 +7,20 @@
 // on.
 
 import { rollLean } from "./lean.ts";
-import { attackCost, attacksWith } from "../../shared/rulebook-turn.ts";
+import { attackCost, attacksWith, oneWhy } from "../../shared/rulebook-turn.ts";
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
 import { lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { answersNow } from "./answer.ts";
+import { walksOut } from "./area.ts";
+import { commandNow, obey } from "./command.ts";
+import { turnBegins } from "./breakfree.ts";
+import { grab } from "./grapple.ts";
+import { areaOf, standsIn } from "../../shared/rulebook-area.ts";
+import { breakable } from "../../shared/rulebook-breakfree.ts";
+import type { Given } from "../../shared/rulebook-lasting.ts";
+import { charmersNow, sparesWords } from "./charmed.ts";
 import { ragesAtTurnEnd } from "./rage.ts";
+import { restoresAtTurnEnd } from "./restore.ts";
 import { savesAtTurnEnd } from "./lasting.ts";
 import { ATTACK_EFFECTS, attacksOf, conditionsFor, type Attack, type AttackRoll, type DamagePart } from "../../shared/rulebook-attack.ts";
 import {
@@ -64,7 +73,7 @@ import { beginRoll, writeRoll } from "./dice.ts";
 import { READY, readied, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { addToRoll } from "./full.ts";
 import { d20For } from "./throw.ts";
-import { usesNow } from "./used.ts";
+import { usesNow, vitalsNow } from "./used.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
 
@@ -196,13 +205,15 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
     label: "",
     sides: book ? 20 : 0,
     rolled: book?.rolled ?? 0,
-    bonus: book?.off ? -book.off : 0,
+    bonus: book ? deathSaveTotal(book) - book.rolled : 0,
     total: book ? deathSaveTotal(book) : 0,
     fight,
     ...(book && stood ? { book, stood } : gain ? gain : {}),
     ...(owns.length > 0 ? { own: owns } : {}),
   };
   writeRoll(world, { storyId, sceneId, text, data: roll });
+  // What lasts on whoever the turn was handed to does what it does as a turn begins (breakfree.ts).
+  if (turnTo !== null) turnBegins(world, storyId);
   return roll;
 }
 
@@ -218,6 +229,8 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   ragesAtTurnEnd(world, storyId, sceneId, state);
   // A saving throw that is made again as a turn ends is made now (lasting.ts).
   savesAtTurnEnd(world, storyId, state);
+  // A Monk ends Charmed, Frightened or Poisoned on themself as their turn ends (restore.ts).
+  restoresAtTurnEnd(world, storyId, state);
   // A companion that was told nothing does no more than Dodge.
   const guards = [...ledBy(state, state.turn).filter((f) => noTurn(f.personId) === "led" && (turnLeftNow(world, storyId, f.personId)?.left.actions ?? 0) > 0).map((f) => ({ personId: f.personId, who: f.name })), ...also];
   write(world, storyId, sceneId, { type: "turn", ...next, note, ...(guards.length > 0 ? { guards } : {}) }, next.turn);
@@ -329,10 +342,39 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   const here = sceneIds(world, storyId);
   const stands = (id: number) => standingIn(world, storyId, id, bookEvents(world, storyId)).standing;
   const up = (id: number): boolean => here.includes(id) && canAct(stands(id));
+  // rules-glossary/rules-definitions/charmed-condition: "You can't attack the charmer". Whoever has them charmed is
+  // passed over when the app picks whom they strike.
+  const dear = charmersNow(world, storyId, me.personId);
+  const free = (id: number): boolean => up(id) && !dear.includes(id);
+  // rules-glossary/rules-definitions/restrained-condition: "Your Speed is 0 and can't increase." Whoever cannot move
+  // strikes only who is within their reach (docs/rulebook.md R106). With nobody there, only what reaches from where
+  // they stand is tried: a shot or a spell, and failing those the action goes on breaking free of what holds them.
+  // spells/spell-descriptions/web: whoever "starts its turn there" makes the saving throw again. Free to move, and
+  // with nobody they fight within their reach, the app's fighter gets out before anything else (area.ts,
+  // docs/rulebook.md R107). Whoever stays in it strikes from where they stand, as someone who cannot move does.
+  const leaves = up(me.personId) && !commandNow(world, storyId, me.personId) && !familiarLinks(world).has(me.personId);
+  if (leaves) walksOut(world, storyId, state, me, false);
+  const inside = (): Given | undefined => standsIn(lastingNow(world, storyId), me.personId).find((g) => g.out !== undefined);
+  const stuck = up(me.personId) && (vitalsNow(world, storyId, me.personId).speed <= 0 || inside() !== undefined);
+  const near = stuck ? new Set(stanceNow(world, storyId).near.get(me.personId) ?? []) : new Set<number>();
+  const close = stuck && state.fighters.some((f) => f.side !== me.side && free(f.personId) && near.has(f.personId));
+  const far = stuck && !close;
+  const foe = (id: number): boolean => free(id) && (!close || near.has(id));
+  const reaches = (a: Attack): boolean => !far || a.reach === "ranged";
+  const spares = (): string => {
+    const one = state.fighters.find((f) => f.side !== me.side && up(f.personId) && dear.includes(f.personId));
+    return one ? sparesWords(me.name, one.name) : "";
+  };
   // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal." Played
   // by the app it takes the one that keeps it whole, and guards itself until its next turn.
-  const serves = up(me.personId) && familiarLinks(world).has(me.personId);
-  const did = serves ? familiarGuards(me.name) : up(me.personId) ? act() : `${me.name} cannot act this turn.`;
+  // spells/spell-descriptions/command: they "follow the command on its next turn", and that is all the turn holds
+  // (docs/rulebook.md R104). The app does it; where somebody may strike as they go, the turn waits for that first.
+  const told = up(me.personId) ? commandNow(world, storyId, me.personId) : undefined;
+  if (told && obey(world, storyId, state, me, told)) return;
+  const serves = !told && up(me.personId) && familiarLinks(world).has(me.personId);
+  const did = told ? "" : serves ? familiarGuards(me.name) : up(me.personId) ? act() : `${me.name} cannot act this turn.`;
+  // Whoever broke free with their action has their feet still, and gets out with them.
+  if (leaves && did !== WAITS && up(me.personId)) walksOut(world, storyId, state, me, false);
   const note = did !== WAITS && up(me.personId) ? companions(did) : did;
   // A hit that someone of the player's side can answer with a Reaction waits for them (answer.ts): the turn is not
   // passed, and asked to play it again the app carries on with what the turn has left.
@@ -363,26 +405,30 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     const id = me!.personId;
     // They have attacked this turn already: the app stopped at a hit, and now carries on.
     const left = turnLeftNow(world, storyId, id)?.left;
+    // Held to one of the three (Abjure Foes), and it was not an action: getting up from the ground was their move.
+    if (left?.one && left.one.had.length > 0 && !left.one.had.includes("action")) return `${me!.name} does nothing more. ${oneWhy(left.one)}`;
     const begun = !!left && (left.attacked || left.actions <= 0);
-    if (begun) return strike(pickTarget(state, id, up, turnsOn(world, storyId, id), toldToStrike(world, storyId, id)), true);
+    if (begun) return strike(pickTarget(state, id, foe, turnsOn(world, storyId, id), toldToStrike(world, storyId, id)), true);
     const falling = state.fighters.find((f) => f.side === me!.side && f.personId !== id && here.includes(f.personId) && stands(f.personId).state === "dying");
     const heals = falling ? castable(world, storyId, id, "heal").sort((a, b) => a.level - b.level) : [];
     if (falling && heals[0] && cast(heals[0], falling.personId)) return "";
 
     const struckBy = turnsOn(world, storyId, id);
     const told = toldToStrike(world, storyId, id);
-    const target = pickTarget(state, id, up, struckBy, told);
-    if (!target) return `${me!.name} has nobody left standing to attack.`;
+    const target = pickTarget(state, id, foe, struckBy, told);
+    if (!target) return spares() || `${me!.name} has nobody left standing to attack.`;
     const sheet = sheetIn(world, storyId, id);
     // What they cannot use as they stand (a bow with a Shield on, or with nothing left to shoot) is passed over (wield.ts).
-    const attack = attacksOf(sheet).find((a) => wieldable(world, { id, name: me!.name }, sheet, a)) ?? attacksOf(sheet)[0]!;
+    const theirs = attacksOf(sheet).filter(reaches);
+    const attack = theirs.find((a) => wieldable(world, { id, name: me!.name }, sheet, a)) ?? theirs[0];
     // With somebody at arm's length a shot has Disadvantage, and is worth less.
     const pressed = pressedBy(world, storyId, stanceNow(world, storyId), id);
-    const worth = (a: Attack): number => average(a.damage) * (pressed && a.reach === "ranged" ? LANDS * LANDS : LANDS);
+    const worth = (a: Attack): number => (reaches(a) ? average(a.damage) * (pressed && a.reach === "ranged" ? LANDS * LANDS : LANDS) : 0);
     const ofName = (name: string): Attack => attacksOf(sheet).find((a) => a.name === name)!;
     // A stat block's Multiattack, the way of making it that is worth most. Everyone else attacks as often as their class gives them.
-    const multi = bestOf(readMultiattack(sheet.multiattack, sheet.attacks ?? []), (name) => worth(ofName(name))).map(ofName);
-    const planned: Attack[] = multi.length > 0 ? multi : Array.from({ length: attacksWith(sheet, attack) }, () => attack);
+    const ways = bestOf(readMultiattack(sheet.multiattack, sheet.attacks ?? []), (name) => worth(ofName(name))).map(ofName);
+    const multi = ways.every(reaches) ? ways : [];
+    const planned: Attack[] = multi.length > 0 ? multi : attack ? Array.from({ length: attacksWith(sheet, attack) }, () => attack) : [];
     const blows = planned.reduce((sum, a) => sum + worth(a), 0);
     const spells = castable(world, storyId, id, "harm");
     const plain = strongest(spells.filter((s) => !s.costs || s.free));
@@ -390,6 +436,22 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     const best = Math.max(blows, plain?.worth ?? 0);
     if (dear && dear.worth > best && stands(target.personId).hp > best && cast(dear, target.personId)) return "";
     if (plain && plain.worth > blows && cast(plain, target.personId)) return "";
+    if (planned.length === 0) {
+      // Nothing of theirs reaches anybody. What a Strength (Athletics) check breaks, they strain at (breakfree.ts).
+      const hold = breakable(lastingNow(world, storyId), id)[0];
+      if (hold) {
+        try {
+          grab(world, storyId, { personId: id, targetId: id, does: "break", by: hold.by, source: hold.source }, opts);
+          return "";
+        } catch (err) {
+          if (!(err instanceof UserError)) throw err;
+        }
+      }
+      // Nothing holds them, and nothing of theirs reaches: the action goes on running out of what they stand in.
+      const area = inside();
+      if (area && walksOut(world, storyId, state, me!, true)) return "";
+      return area && vitalsNow(world, storyId, id).speed > 0 ? `${me!.name} does not get out of ${areaOf(area.source)} this turn, and nobody is within their reach.` : `${me!.name} cannot move, and nobody is within their reach.`;
+    }
     return strike(target, false, planned);
   }
 
@@ -400,7 +462,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
    */
   function strike(target: Fighter | undefined, more: boolean, planned: readonly Attack[] = []): string {
     const id = me!.personId;
-    if (!target) return more ? "" : `${me!.name} has nobody left standing to attack.`;
+    if (!target) return more ? "" : spares() || `${me!.name} has nobody left standing to attack.`;
     const sheet = sheetIn(world, storyId, id);
     const struckBy = turnsOn(world, storyId, id);
     const told = toldToStrike(world, storyId, id);
@@ -414,17 +476,21 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
         const cost = now ? attackCost(now.left, true, sheet, a) : null;
         // Who has shot a crossbow does not run in to use up the rest of their attacks: only another shot follows it.
         const reloads = (now?.left.shot.length ?? 0) > 0 && a.reach !== "ranged";
-        return cost && !("problem" in cost) && !cost.costs.includes("cleave") && !cost.costs.includes("horde") && !(reloads && cost.costs.includes("attack")) && wieldable(world, { id, name: me!.name }, sheet, a);
+        return reaches(a) && cost && !("problem" in cost) && !cost.costs.includes("cleave") && !cost.costs.includes("horde") && !(reloads && cost.costs.includes("attack")) && wieldable(world, { id, name: me!.name }, sheet, a);
       });
       // A Multiattack that was stopped at a hit goes on with what it still holds, never a second one: of that, what is worth most.
       const under = (now?.left.multi.length ?? 0) > 0;
       // With no hand free for the weapon, or one that has to be loaded again, they go on with something else they have.
       const want = planned[n];
       const able = want && ((n === 0 && fits.length === 0) || fits.some((a) => a.name === want.name));
-      const weapon = able ? want : under ? fits.reduce<Attack | undefined>((best, a) => (!best || worth(a) > worth(best) ? a : best), undefined) : fits[0];
+      // A ward turned their last attack from somebody (docs/rulebook.md R102): the same attack goes to somebody else,
+      // which costs nothing more. With nobody else to strike it is lost, and what the turn still holds is tried again.
+      const kept = now?.left.turned?.kind === "attack" ? now.left.turned : undefined;
+      const turned = kept ? fits.find((a) => a.name === kept.name) : undefined;
+      const weapon = turned ?? (able ? want : under ? fits.reduce<Attack | undefined>((best, a) => (!best || worth(a) > worth(best) ? a : best), undefined) : fits[0]);
       if (!weapon) break;
       // Whoever is down is left alone: the next blow goes to the next of them.
-      const at = n === 0 ? target : pickTarget(state, id, up, struckBy, told);
+      const at = kept ? (pickTarget(state, id, (x) => foe(x) && !kept.from.includes(x), struckBy, told) ?? pickTarget(state, id, foe, struckBy, told)) : n === 0 ? target : pickTarget(state, id, foe, struckBy, told);
       if (!at) break;
       try {
         attackWith(world, storyId, { personId: id, targetId: at.personId, attack: weapon.name, how: weapon.reach === "ranged" ? "ranged" : "melee" }, opts);
@@ -441,7 +507,18 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   /** Casts one of theirs. False when the book says they cannot after all. */
   function cast(s: Castable, targetId: number): boolean {
     try {
-      castSpell(world, storyId, { personId: me!.personId, spell: s.spell, targets: [targetId], ...(s.free ? { free: true } : {}) }, opts);
+      const made = castSpell(world, storyId, { personId: me!.personId, spell: s.spell, targets: [targetId], ...(s.free ? { free: true } : {}) }, opts);
+      // A ward turned it from them (docs/rulebook.md R102): it goes to somebody else, or is lost.
+      const from = made.turned?.targetId;
+      const other = from === undefined ? undefined : pickTarget(state, me!.personId, (x) => foe(x) && x !== from, turnsOn(world, storyId, me!.personId), toldToStrike(world, storyId, me!.personId));
+      if (other) {
+        try {
+          castSpell(world, storyId, { personId: me!.personId, spell: s.spell, targets: [other.personId], ...(s.free ? { free: true } : {}) }, opts);
+        } catch (err) {
+          // It could not be cast at them after all: the spell is lost, and the turn has had it.
+          if (!(err instanceof UserError)) throw err;
+        }
+      }
       return true;
     } catch (err) {
       if (!(err instanceof UserError)) throw err;
@@ -498,9 +575,15 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
   // Two screens may each ask for the same turn. The second finds it passed, and nobody loses theirs.
   if ((r.do === "next" || r.do === "play") && r.personId !== undefined && r.personId !== state.turn) throw new UserError("That turn has passed already.", 409);
   switch (r.do) {
-    case "next":
+    case "next": {
+      // Whoever follows a command does it before their turn passes, the player's own character too (command.ts). A
+      // hit that a Reaction can answer, or a blow somebody may strike as they go, keeps the turn for now.
+      const me = state.fighters.find((f) => f.personId === state.turn);
+      const told = me && canAct(standingIn(world, storyId, me.personId).standing) ? commandNow(world, storyId, me.personId) : undefined;
+      if (me && told && obey(world, storyId, state, me, told)) return;
       passTurn(world, storyId, scene.id, state, "");
       return;
+    }
     case "play":
       playTurn(world, storyId, scene.id, state, opts);
       return;
@@ -632,8 +715,10 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
     // A blow struck back in an enemy's turn is the player's doing too, and so is a Reaction that answered a hit (answer.ts).
     const reacted = roll?.cast?.personId ?? roll?.use?.personId;
     const back = (roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with") || (reacted !== undefined && state?.fighters.find((f) => f.personId === reacted)?.side === "with");
-    if (roll?.fight?.type !== "start" && i > within && (roll?.talk || roll?.tell || back || turn?.side === "with")) last = i;
-    if (roll?.tell?.you) within = i + linesOfTell(world, storyId, m.id) - 1;
+    // A command an enemy followed is the app's doing, not the player's, and so are what a turn's beginning did and
+    // the way out of a spell's area that the app's own fighter took (area.ts).
+    if (roll?.fight?.type !== "start" && i > within && !roll?.began && (roll?.talk || (roll?.tell && !roll.tell.obeys && !roll.tell.out) || back || turn?.side === "with")) last = i;
+    if (roll?.tell?.you || roll?.tell?.out) within = i + linesOfTell(world, storyId, m.id) - 1;
     if (roll?.fight) state = applyFight(state, roll.fight);
   });
   return last < 0 ? 0 : pending.length - last;

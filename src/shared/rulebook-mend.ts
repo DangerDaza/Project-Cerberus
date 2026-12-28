@@ -22,6 +22,10 @@
 //   expend 1 Focus Point to reroll it, and you must use the new roll."
 //   Seeking Spell: "If you make an attack roll for a spell and miss, you can
 //   spend 1 Sorcery Point to reroll the d20, and you must use the new roll."
+//   Countercharm: "If you or a creature within 30 feet of you fails a saving
+//   throw against an effect that applies the Charmed or Frightened condition,
+//   you can take a Reaction to cause the save to be rerolled, and the new roll
+//   has Advantage." (docs/rulebook.md R97)
 //
 // So the app offers it while the line with the failed roll is the newest thing
 // in the story. With it chosen the app takes that line back and makes it again
@@ -46,6 +50,8 @@ export interface Tested {
   ok: boolean;
   /** How far short of the number it needed it fell. */
   short: number;
+  /** A saving throw: the conditions it was made to avoid or to end, by key. Left out of a roll against none. */
+  against?: readonly string[];
   /**
    * Nothing added would change it: "If you roll a 1 on the d20 (a "natural 1")
    * for an attack roll, the attack misses regardless of any modifiers or the
@@ -54,7 +60,7 @@ export interface Tested {
   flat?: true;
 }
 
-export const MEND_IDS = ["bardic-inspiration", "tactical-mind", "peerless-skill", "indomitable", "disciplined-survivor", "seeking-spell"] as const;
+export const MEND_IDS = ["bardic-inspiration", "tactical-mind", "peerless-skill", "indomitable", "disciplined-survivor", "seeking-spell", "countercharm"] as const;
 /** One of the book's, or one of a subclass of the world's own, by "own-" and its id (rulebook-subplay.ts). */
 export type MendId = (typeof MEND_IDS)[number] | `own-${string}`;
 
@@ -84,6 +90,10 @@ export interface Mender {
   reaction?: true;
   /** Only for a check with their Proficiency Bonus in it. */
   skilled?: true;
+  /** The new roll has Advantage. */
+  better?: true;
+  /** Only for a saving throw against something that leaves one of these conditions, by key. */
+  against?: readonly string[];
 }
 
 /** What a line made again keeps of how it was mended. */
@@ -106,6 +116,8 @@ export interface Mended {
   by?: number;
   /** It took a Reaction. */
   reaction?: true;
+  /** The new roll had Advantage. */
+  better?: true;
   /** Whether the roll succeeded after all. */
   made: boolean;
 }
@@ -133,7 +145,8 @@ export interface MendRequest {
 }
 
 /** Whether a roll is one this way can still change. */
-const fits = (t: Tested, who: number, m: Mender): boolean => t.who === who && !t.ok && t.count > 0 && m.kinds.includes(t.kind) && (m.anew === true || (!t.flat && t.short > 0));
+const fits = (t: Tested, who: number, m: Mender): boolean =>
+  t.who === who && !t.ok && t.count > 0 && m.kinds.includes(t.kind) && (m.anew === true || (!t.flat && t.short > 0)) && (!m.against || (t.against ?? []).some((a) => m.against!.includes(a)));
 
 /**
  * The roll of someone's on a line that a way of mending is for, by its place
@@ -158,12 +171,15 @@ export const failedWords = (name: string, t: Pick<Tested, "kind" | "what" | "sho
 export function mendLabel(m: Mender): string {
   if (m.id === "bardic-inspiration") return `Add the Bardic Inspiration die (1d${m.die})`;
   if (m.die) return `${m.name}: add 1d${m.die}${m.plus ? ` + ${m.plus}` : ""}${m.by !== undefined && m.from ? `, from ${m.from}` : ""}`;
-  return `${m.name}: roll it again${m.plus ? ` with ${m.plus} more` : ""}${m.spell && m.spent ? `, for ${m.spent.by} Sorcery Point` : ""}`;
+  // Whose Reaction it takes is said where the new roll has Advantage: a Bard's Countercharm, for themselves or for somebody else.
+  const takes = m.better && m.reaction ? (m.by !== undefined && m.from ? `, ${m.from}'s Reaction` : ", their Reaction") : "";
+  return `${m.name}: roll it again${m.better ? " with Advantage" : ""}${m.plus ? ` with ${m.plus} more` : ""}${m.spell && m.spent ? `, for ${m.spent.by} Sorcery Point` : ""}${takes}`;
 }
 
 /** What a line says once one of its rolls was mended. */
 export function mendWords(m: Mended): string {
   if (m.anew && m.kind === "attack") return `${m.name}: ${m.who} makes ${m.what} again, and ${m.made ? "it hits after all" : "it misses again"}.`;
+  if (m.anew && m.better) return `${m.name}${m.reaction ? (m.from ? ` (${m.from}'s Reaction)` : " (their Reaction)") : ""}: ${m.who} makes ${m.what} again with Advantage, and ${m.made ? "holds after all" : "fails it again"}.`;
   if (m.anew) return `${m.name}: ${m.who} makes ${m.what} again${m.plus ? ` with ${m.plus} more` : ""}, and ${m.made ? "holds after all" : "fails it again"}.`;
   const end = m.kind === "attack" ? (m.made ? "it hits after all" : "it still misses") : m.made ? "it succeeds after all" : "it still fails";
   const die = m.die ? `a ${m.die.n} (1d${m.die.sides}${m.plus > m.die.n ? ` + ${m.plus - m.die.n}` : ""}${m.from ? `, given by ${m.from}` : ""})` : `${m.plus}`;
@@ -247,6 +263,21 @@ export function mendersOf(cls: { key: string | null; level: number; sub: boolean
   if (cls.key === "monk" && cls.level >= 14 && has("focus")) out.push({ id: "disciplined-survivor", name: "Disciplined Survivor", kinds: ["save"], anew: true, spent: { id: "focus", by: 1 } });
   if (cls.key === "sorcerer" && cls.level >= 2 && cls.meta?.includes("seeking-spell") && has("sorcery-points")) out.push({ id: "seeking-spell", name: "Seeking Spell", kinds: ["attack"], anew: true, spent: { id: "sorcery-points", by: 1 }, spell: true });
   return out;
+}
+
+/** The level a Bard has Countercharm from. */
+export const COUNTERCHARM_LEVEL = 7;
+/** The conditions Countercharm answers a failed saving throw against. */
+export const COUNTERCHARM_AGAINST = ["charmed", "frightened"] as const;
+
+/**
+ * A Bard's Countercharm, for their own saving throw or somebody else's: the saving throw is made again with
+ * Advantage, for the Bard's Reaction. Null for anyone who has none. Whether they can take a Reaction now is for
+ * whoever asks (src/server/rulebook/menders.ts).
+ */
+export function counterCharm(cls: { key: string | null; level: number } | null): Mender | null {
+  if (!cls || cls.key !== "bard" || cls.level < COUNTERCHARM_LEVEL) return null;
+  return { id: "countercharm", name: "Countercharm", kinds: ["save"], anew: true, better: true, reaction: true, against: COUNTERCHARM_AGAINST };
 }
 
 /** "A d6 from Sarah, for one roll of theirs that fails within the hour." */

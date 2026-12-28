@@ -5,41 +5,83 @@
 // Poisoned target repeats the save, ending the effect on itself on a success."
 // Each is a saving throw like any other, in a line of its own, so the narrator
 // is told and Undo takes it back. A success carries what it lifts.
+//
+// The line keeps which of them it was (`due` on its check). A roll that failed
+// can be mended the moment it fails, and the line is then made again: it is
+// made again as this very saving throw, with what it lifts, and when the turn
+// passes again nothing is asked for a second time.
 
 import { ledBy, type FightState } from "../../shared/rulebook-fight.ts";
-import { GIVEN_CONDITIONS, savesDue } from "../../shared/rulebook-lasting.ts";
+import { GIVEN_CONDITIONS, savesDue, type SaveDue } from "../../shared/rulebook-lasting.ts";
+import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { areaAgain } from "./area.ts";
 import { rollCheckNow, standingIn } from "./full.ts";
-import { lastingNow } from "./stance.ts";
+import { lastingNow, linesNow } from "./stance.ts";
 
 /** The saving throws the end of the turn that is on asks of whoever has it, and of a companion who acts in it. Called before the turn passes. */
 export function savesAtTurnEnd(world: WorldDb, storyId: number, state: FightState): void {
   for (const personId of [state.turn, ...ledBy(state, state.turn).map((f) => f.personId)]) savesOf(world, storyId, personId);
 }
 
+/**
+ * The saving throws of a turn's end that were made already: the story's newest lines, for as long as each is one.
+ * There are some only when the turn passes a second time, after one of them was mended or had a die thrown again.
+ */
+function madeAlready(world: WorldDb, storyId: number): { personId: number; by: number; source: string }[] {
+  const made: { personId: number; by: number; source: string }[] = [];
+  const lines = linesNow(world, storyId);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const c = lines[i]!.check;
+    if (!c?.due) break;
+    made.push({ personId: c.personId, ...c.due });
+  }
+  return made;
+}
+
+/** One of them, rolled: what a success lifts, and what a failure puts in its place. */
+function rollDue(world: WorldDb, storyId: number, personId: number, d: SaveDue, opts: { writing: boolean }): DiceRoll {
+  const against = d.what.filter((w) => (GIVEN_CONDITIONS as readonly string[]).includes(w));
+  return rollCheckNow(
+    world,
+    storyId,
+    { personId, kind: "save", ability: d.ability, dc: d.dc, label: d.source, against },
+    {
+      writing: opts.writing,
+      due: { by: d.by, source: d.source },
+      // What it ends on a success: everything that one use left on them. Where a failure brings something worse
+      // in its place (Sleep: "If the target fails the second save, the target has the Unconscious condition"),
+      // what waited on the saving throw goes and that comes.
+      lifts: (success) => (success ? [{ personId, by: d.by, source: d.source }] : d.then.length > 0 ? d.what.map((what) => ({ personId, by: d.by, source: d.source, what })) : []),
+      gives: (success) => (success ? [] : d.then),
+    },
+  );
+}
+
 function savesOf(world: WorldDb, storyId: number, personId: number): void {
   const due = savesDue(lastingNow(world, storyId), personId);
   if (due.length === 0 || standingIn(world, storyId, personId).standing.state === "dead") return;
+  const made = madeAlready(world, storyId);
   for (const d of due) {
-    const against = d.what.filter((w) => (GIVEN_CONDITIONS as readonly string[]).includes(w));
+    if (made.some((m) => m.personId === personId && m.by === d.by && m.source === d.source)) continue;
     try {
-      rollCheckNow(
-        world,
-        storyId,
-        { personId, kind: "save", ability: d.ability, dc: d.dc, label: d.source, against },
-        {
-          writing: false,
-          // What it ends on a success: everything that one use left on them. Where a failure brings something worse
-          // in its place (Sleep: "If the target fails the second save, the target has the Unconscious condition"),
-          // what waited on the saving throw goes and that comes.
-          lifts: (success) => (success ? [{ personId, by: d.by, source: d.source }] : d.then.length > 0 ? d.what.map((what) => ({ personId, by: d.by, source: d.source, what })) : []),
-          gives: (success) => (success ? [] : d.then),
-        },
-      );
+      rollDue(world, storyId, personId, d, { writing: false });
     } catch (err) {
       // Whoever is no longer in the scene rolls nothing, and the turn passes all the same.
       if (!(err instanceof UserError)) throw err;
     }
   }
+}
+
+/**
+ * A check's line made again from what was asked for (inspire.ts, mend.ts). One that was a saving throw of a turn's end
+ * is made again as that: the line it takes the place of is gone by now, so what it was for is due once more.
+ */
+export function checkAgain(world: WorldDb, storyId: number, request: unknown, opts: { writing: boolean }, was?: DiceRoll): DiceRoll {
+  const c = was?.check;
+  const d = c?.due ? savesDue(lastingNow(world, storyId), c.personId).find((x) => x.by === c.due!.by && x.source === c.due!.source) : undefined;
+  if (c && d) return rollDue(world, storyId, c.personId, d, opts);
+  // One a turn began with in a spell's area is made again as that, with what a failure leaves (area.ts).
+  return (was?.began ? areaAgain(world, storyId, request, opts) : null) ?? rollCheckNow(world, storyId, request, opts);
 }

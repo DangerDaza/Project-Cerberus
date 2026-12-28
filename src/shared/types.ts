@@ -391,7 +391,7 @@ import type { GiftDone } from "./rulebook-born.ts";
 import type { Tape } from "./rulebook-inspire.ts";
 import type { Mended } from "./rulebook-mend.ts";
 import type { Apart, FightTell } from "./rulebook-tell.ts";
-import type { Spends } from "./rulebook-turn.ts";
+import type { Spends, Turned } from "./rulebook-turn.ts";
 import type { RestRoll } from "./rulebook-rest.ts";
 import type { GoodsChange } from "./rulebook-goods.ts";
 import type { UseRoll } from "./rulebook-classes.ts";
@@ -512,6 +512,8 @@ export interface DiceRoll {
   tell?: FightTell;
   /** In a fight: what the line cost of someone's turn. */
   spends?: Spends;
+  /** A ward turned the attack or the spell this line was to be from whoever it was aimed at. The saving throw that failed is in `check`, or with the spell in `cast`. */
+  turned?: Turned;
   /** Beside an attack or a spell of a Goliath's that hit: the giant's gift that went with it. One use is read back from here. */
   gift?: GiftDone;
   /** What of a subclass of the world's own went with it: what that spent, and how its saving throws came out. */
@@ -528,6 +530,11 @@ export interface DiceRoll {
   mended?: Mended;
   /** What it took off anyone of what earlier lines left on them. */
   lifts?: Lift[];
+  /**
+   * The app did this as somebody's turn began (what a spell that holds them does to them then): it is nobody's doing,
+   * so "Take it back" does not stop at it (src/server/rulebook/breakfree.ts).
+   */
+  began?: true;
   /** On an attack's line: what was asked and the dice it drew, so the same attack can be made again when a Reaction answers it (src/shared/rulebook-answers.ts). */
   again?: Again;
   /** On an attack's line: the Reaction that answered it. It stands as it is, and is not answered twice. */

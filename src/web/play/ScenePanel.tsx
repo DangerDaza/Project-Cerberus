@@ -30,7 +30,7 @@ export interface SceneActions {
   track: TrackActions;
 }
 
-export function ScenePanel({ state, busy, actions }: { state: PlayState; busy: boolean; actions: SceneActions }) {
+export function ScenePanel({ state, busy, actions, said }: { state: PlayState; busy: boolean; actions: SceneActions; /** What the page said when something was refused, for a dialog that covers it. */ said?: string | null }) {
   const [editingScene, setEditingScene] = useState(false);
   const [bringing, setBringing] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -109,7 +109,7 @@ export function ScenePanel({ state, busy, actions }: { state: PlayState; busy: b
                 isPlayer={isPlayer}
                 busy={busy}
                 conditions={state.conditions.filter((x) => x.personId === person.id)}
-                conditionActions={actions.conditions}
+                conditionActions={said ? { ...actions.conditions, said } : actions.conditions}
                 arc={state.arcs.find((a) => a.personId === person.id)}
                 phaseActions={actions.phases}
                 covers={state.covers.filter((x) => x.personId === person.id)}

@@ -3,7 +3,7 @@
 
 import { hexedChecks } from "../../shared/rulebook-held.ts";
 import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
-import { lastingSaves } from "../../shared/rulebook-lasting.ts";
+import { feebleRollWhy, lastingFeeble, lastingPenalty, lastingSaves } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, type RollLean } from "../../shared/rulebook-play.ts";
 import { ownBurdens, ownLeans, type LeanAt } from "../../shared/rulebook-subplay.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -11,6 +11,8 @@ import { countedConditions } from "./light.ts";
 import { heldNow } from "./hold.ts";
 import { lastingNow } from "./stance.ts";
 import { usesNow } from "./used.ts";
+import { auraPlus } from "../../shared/rulebook-aura.ts";
+import { aurasNow } from "./aura.ts";
 
 export function rollLean(world: WorldDb, storyId: number, personId: number, at: LeanAt): RollLean {
   const uses = usesNow(world, storyId, personId);
@@ -23,5 +25,14 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   // classes/sorcerer/metamagic-options/heightened-spell: "Disadvantage on saves against the spell", so on the ones
   // it has its target make again as well. Such a saving throw is asked for by the spell's name.
   const heightened = at.kind === "save" && at.label ? lastingNow(world, storyId).filter((g) => g.personId === personId && g.save?.worse && g.source === at.label).slice(0, 1).map((g) => META_WORDS.harder(g.source)) : [];
-  return { ...own, better: [...own.better, ...given.better], worse: [...given.worse, ...burdens, ...hexed, ...heightened] };
+  // classes/paladin/paladin-class-features/level-6-aura-of-protection: "You and your allies in the aura gain a bonus
+  // to saving throws equal to your Charisma modifier". The Paladin's own is in the roll already; this is an ally's.
+  const aura = at.kind === "save" ? auraPlus(aurasNow(world, storyId), personId) : undefined;
+  // spells/spell-descriptions/slow: "it takes a −2 penalty to AC and Dexterity saving throws".
+  const slowed = at.kind === "save" ? lastingPenalty(lastingNow(world, storyId), personId, at.ability) : null;
+  // spells/spell-descriptions/ray-of-enfeeblement: "the target has Disadvantage on Strength-based D20 Tests for the
+  // duration": a Strength check and a Strength saving throw here, an attack made with Strength in attack.ts.
+  const feeble = (at.kind === "check" || at.kind === "save") && at.ability === "str" ? lastingFeeble(lastingNow(world, storyId), personId) : undefined;
+  const weak = feeble ? [feebleRollWhy(feeble.source)] : [];
+  return { ...own, better: [...own.better, ...given.better], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
 }

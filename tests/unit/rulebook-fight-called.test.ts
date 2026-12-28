@@ -10,6 +10,7 @@ import type { PlayState, StoryMessage } from "../../src/shared/types.ts";
 import { createApp } from "../../src/server/app.ts";
 import { edited } from "../../src/server/edited.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
+import { castSpell } from "../../src/server/rulebook/cast.ts";
 import { blockFor } from "../../src/server/rulebook/callfight.ts";
 import { fightDo, fightNow, linesToTakeBack, writeTalk } from "../../src/server/rulebook/fight.ts";
 import { plainFought, readFought, readTalk, TALK_RULES } from "../../src/server/rulebook/fightwords.ts";
@@ -18,7 +19,7 @@ import { changeGoods, goodsOf } from "../../src/server/rulebook/goods.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, listSheets, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
 import { useFeature } from "../../src/server/rulebook/uses.ts";
-import { stanceNow, turnLeftNow } from "../../src/server/rulebook/stance.ts";
+import { lastingNow, stanceNow, turnLeftNow } from "../../src/server/rulebook/stance.ts";
 import { readTell } from "../../src/server/rulebook/tellwords.ts";
 import { stanceOf } from "../../src/shared/rulebook-tell.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
@@ -472,6 +473,62 @@ describe("a called fight in a story", () => {
     const fell = await tell("I get behind the gate");
     expect(fell.at(-1)!.text).toContain("brought down before they get away");
     expect(stanceNow(t.world, storyId).places.get(sam())?.place).not.toBe("behind the gate");
+  });
+
+  /** Sarah hides someone with Greater Invisibility, when her turn comes. */
+  const hides = (storyId: number, who: number): void => {
+    const spells = ["Greater Invisibility"].map((name) => ({ name, per: 0, asLevel: 0 }));
+    setSheet(t.world, sarah(), { ...listSheets(t.world)[sarah()]!, scores: { str: 10, dex: 10, con: 10, int: 10, wis: 16, cha: 10 }, proficiency: 3, casting: { ability: "wis", level: 9, slots: [4, 4, 4, 4, 4], pact: null, dc: null, attack: null, spells } });
+    for (let n = 0; n < 6 && fightOf(storyId)!.turn !== sarah(); n++) act(storyId, { do: "next" });
+    castSpell(t.world, storyId, { personId: sarah(), spell: "Greater Invisibility", targets: [who] }, { writing: false });
+  };
+
+  it("gives no enemy a blow at someone Invisible who leaves their reach", async () => {
+    // playing-the-game/combat/opportunity-attacks: "You can make an Opportunity Attack when a creature that you can see leaves your reach."
+    const storyId = await brawl();
+    attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists" }, { writing: false });
+    expect(stanceNow(t.world, storyId).near.get(sam())?.has(walter())).toBe(true);
+    hides(storyId, sam());
+    [1, 2].forEach(() => act(storyId, { do: "next" }));
+    expect(fightOf(storyId)!.turn).toBe(sam());
+    const before = state(storyId).messages.length;
+    const { status, json } = await post(storyId, "/tell", { text: "I get behind the cart" });
+    expect(status).toBe(200);
+    // Seen, this move cost a blow (the test above): unseen, it is only told.
+    expect((json.messages as StoryMessage[]).slice(before).map((m) => (m.dice?.attack ? "blow" : "told"))).toEqual(["told"]);
+    expect(stanceNow(t.world, storyId).near.get(sam())?.has(walter())).not.toBe(true);
+  });
+
+  it("offers nobody a blow at an enemy who runs unseen", async () => {
+    const storyId = await brawl();
+    act(storyId, { do: "end" });
+    await say(storyId, "This comes to blows: against Walter Brask, Goblin Warrior; beside Sarah; for a brawl in the yard.");
+    for (let n = 0; n < 6 && fightOf(storyId)!.turn !== sam(); n++) act(storyId, { do: "next" });
+    attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists" }, { writing: false });
+    hides(storyId, walter());
+    fightDo(t.world, storyId, { do: "leave", personId: walter() }, { writing: false, ran: true });
+    expect(fightOf(storyId)!.fighters.some((f) => f.personId === walter())).toBe(false);
+    expect(() => attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists", back: true }, { writing: false })).toThrow("Walter Brask is Invisible, and an Opportunity Attack is for someone Sam Calloway can see leave.");
+  });
+
+  it("has an enemy make no Opportunity Attack at whoever charmed them", async () => {
+    // rules-glossary/rules-definitions/charmed-condition: "You can't attack the charmer or target the charmer with damaging abilities or magical effects."
+    const storyId = await brawl();
+    const spells = ["Charm Person"].map((name) => ({ name, per: 0, asLevel: 0 }));
+    setSheet(t.world, sam(), { ...listSheets(t.world)[sam()]!, scores: { str: 10, dex: 10, con: 10, int: 10, wis: 16, cha: 10 }, proficiency: 3, casting: { ability: "wis", level: 3, slots: [4, 2], pact: null, dc: null, attack: null, spells } });
+    attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists" }, { writing: false });
+    [1, 2, 3].forEach(() => act(storyId, { do: "next" }));
+    expect(fightOf(storyId)!.turn).toBe(sam());
+    castSpell(t.world, storyId, { personId: sam(), spell: "Charm Person", targets: [walter()] }, { writing: false });
+    expect(lastingNow(t.world, storyId).some((g) => g.what === "charmed" && g.personId === walter() && g.by === sam())).toBe(true);
+    expect(stanceNow(t.world, storyId).near.get(sam())?.has(walter())).toBe(true);
+    const before = state(storyId).messages.length;
+    const { status, json } = await post(storyId, "/tell", { text: "I get behind the cart" });
+    expect(status).toBe(200);
+    // Uncharmed, this move cost a blow (two tests above): charmed, he lets them go.
+    expect((json.messages as StoryMessage[]).slice(before).some((m) => m.dice?.attack)).toBe(false);
+    expect(stanceNow(t.world, storyId).near.get(sam())?.has(walter())).not.toBe(true);
+    expect(lastingNow(t.world, storyId).some((g) => g.what === "charmed" && g.personId === walter())).toBe(true);
   });
 
   it("does a hold the player tells it: whoever is held stays where they are, and nobody is held by a word alone", async () => {

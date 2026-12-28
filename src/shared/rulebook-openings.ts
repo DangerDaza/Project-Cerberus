@@ -4,8 +4,10 @@
 // Nothing happens until the button on the screen is pressed.
 
 import { DAMAGE_HIGH, DAMAGE_TYPES, type DamageType, type HpAction, type StandingView } from "./rulebook-full.ts";
-import type { UsesView } from "./rulebook-classes.ts";
+import { classStateOf, type UsesView } from "./rulebook-classes.ts";
+import { hasChain } from "./rulebook-familiar.ts";
 import { thingKey, type GoodsView } from "./rulebook-goods.ts";
+import type { Sheet } from "./rulebook-play.ts";
 import type { RestKind, RestView } from "./rulebook-rest.ts";
 import { minuteOfDay } from "./time.ts";
 
@@ -106,6 +108,16 @@ export function fillRest(people: readonly RestView[], opts: { line: string; stor
   if (minute !== null && (minute >= NIGHT_FROM || minute < NIGHT_TO)) return pick("long", "It is night in the story.");
   if (hurt.length > 0 && hurt.every((p) => (p.hitDice?.left ?? 0) === 0)) return pick("long", "Nobody who is hurt has a Hit Point Die left to spend.");
   return pick("short", minute === null ? "" : "It is not night yet in the story.");
+}
+
+// ---- Attack ----------------------------------------------------------------------------
+
+/** Whether an attack can be theirs at all. A familiar makes none, but for one that serves a Warlock with Pact of the Chain. */
+export function canStrike(sheets: Readonly<Record<number, Sheet>>, personId: number): boolean {
+  const link = sheets[personId]?.familiar;
+  if (!link) return true;
+  const holder = sheets[link.of];
+  return !!holder && hasChain(classStateOf(holder));
 }
 
 // ---- Features --------------------------------------------------------------------------

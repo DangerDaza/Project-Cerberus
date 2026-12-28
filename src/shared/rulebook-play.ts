@@ -28,6 +28,7 @@ import type { Casting, CastingView } from "./rulebook-spells.ts";
 import type { SpellHold } from "./rulebook-spell-swap.ts";
 import type { PickHold } from "./rulebook-pick-swap.ts";
 import type { PathHold } from "./rulebook-path-swap.ts";
+import type { Given } from "./rulebook-lasting.ts";
 
 // ---- the switch -------------------------------------------------------------------
 
@@ -549,6 +550,12 @@ export interface CheckRoll {
   askId: number | null;
   /** The conditions it was made to avoid or to end, by key. Left out of a roll against none. */
   against?: string[];
+  /**
+   * It is the saving throw something left on them asks for again as their turn ends: who did that, and with what
+   * (src/server/rulebook/lasting.ts). Made again to mend it, the line lifts what it lifted, and the turn that passes
+   * again does not ask for it a second time.
+   */
+  due?: { by: number; source: string };
 }
 
 /**
@@ -624,6 +631,10 @@ export interface CheckPlan {
   least: number;
   /** Luck: a 1 on the d20 is rolled again. */
   lucky: boolean;
+  /** The conditions the roll is made to avoid or to end, by key. Left out of a roll against none. */
+  against?: readonly string[];
+  /** Something gives it Disadvantage, whether or not Advantage cancels that: what a new roll "with Advantage" must know (rulebook-mend.ts). */
+  worse?: true;
 }
 
 /**
@@ -850,7 +861,24 @@ export function planCheck(
   const mode: RollMode = better && worse ? "normal" : better ? "advantage" : worse ? "disadvantage" : "normal";
   if (better && worse) because.push("Advantage and Disadvantage cancel: one die.");
   if (fails) because.push(fails);
-  return { modifier, proficiency, expert, byTool: withTool && !inSkill, penalty, mode, fails, because, jack, extra, floor, ...(floor > 0 ? { floorName } : {}), least, lucky: has("luck") };
+  return {
+    modifier,
+    proficiency,
+    expert,
+    byTool: withTool && !inSkill,
+    penalty,
+    mode,
+    fails,
+    because,
+    jack,
+    extra,
+    floor,
+    ...(floor > 0 ? { floorName } : {}),
+    least,
+    lucky: has("luck"),
+    ...(against.length > 0 ? { against } : {}),
+    ...(worse ? { worse: true as const } : {}),
+  };
 }
 
 /**
@@ -1010,6 +1038,13 @@ export interface RulebookPlay {
   uses?: UsesView[];
   /** In a fight: the hit that just landed on someone of the player's side, and the Reactions that can answer it before anything else happens. Left out when there is none. */
   answer?: AnswerOffer;
+  /**
+   * In a world played the Full way: what a spell left on anyone by the minute and still lasts, in a fight or out of
+   * one (src/shared/rulebook-lasting.ts). A fight's own lines do not hold what was cast before it began.
+   */
+  lasting?: Given[];
+  /** And the Armor Class of everyone in the scene as it stands now, by person id: what an attack against them rolls against. */
+  acNow?: Record<number, number>;
 }
 
 /** A world's Rule book page. */

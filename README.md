@@ -1685,7 +1685,7 @@ a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
 neither is taken while a fight is on. A sheet can also list the features of a
 class, a species or a stat block that are always on and change a roll, such
 as Reliable Talent, Danger Sense, Evasion, Improved Critical or a Halfling's
-Luck. There are twenty-one, each applied by the app wherever the book says it
+Luck. There are twenty-three, each applied by the app wherever the book says it
 applies and named in the roll's own line; a sheet started from a class or a
 stat block ticks its own.
 
@@ -1814,11 +1814,74 @@ until the Monk's next turn begins, Poisoned from a Rogue's Cunning Strike
 until the saving throw the app rolls as each of the target's turns ends
 succeeds, Frightened and Incapacitated from Turn Undead until damage, and a
 Paladin's Lay On Hands takes Poisoned off. What a spell leaves is kept the
-same way for 25 spells: Hold Person's Paralyzed with its saving throw made
+same way for 39 spells: Hold Person's Paralyzed with its saving throw made
 again as each turn ends, Sleep, Entangle, Hideous Laughter, Faerie Fire and
 Guiding Bolt's Advantage, Shield and Shield of Faith in Armor Class, and the
 d4 of Bless and Bane on attack rolls and saving throws, each for as many
-creatures as the spell says. A Reaction that answers a hit is offered the
+creatures as the spell says. Slow and Haste are kept whole. Someone slowed
+takes 2 off Dexterity saving throws, has an action or a Bonus Action on
+their turn and not both, makes one attack with an Attack action, and fails
+one time in four at a spell that needs gestures, which is spent all the
+same. Someone hasted has 2 more Armor Class, Advantage on Dexterity saving
+throws and one action more for an attack, a Dash or a Disengage, and loses
+their next turn when the spell ends. A spell that lasts ten minutes or
+longer is kept outside a fight too, and past the end of one: Mage Armor
+makes an Armor Class of 13 and the Dexterity modifier for eight hours,
+Barkskin one of 17 for an hour where it was lower, Longstrider adds its 10
+feet and Shield of Faith its 2, and every attack rolls against the number
+as it stands. A rest as long as its time, the story's clock where the
+scenes tell the hour, or the end of its scene for a spell of an hour or
+less ends it. Invisibility hides whoever it is cast on until they attack,
+cast a spell or deal damage, and its caster's Concentration ends when the
+last of them has shown themselves. Charm Person, Charm Monster and Animal
+Friendship leave their charm until the caster, or someone on the caster's
+side of a fight, damages whoever is charmed; the saving throw has
+Advantage when that side is already fighting them. For as long as a charm
+lasts the app refuses the charmed one's attacks on whoever charmed them,
+and a spell or a feature of theirs that would harm that one, and in its
+own turn for them it strikes at somebody else or at nobody. Nobody gets an
+Opportunity Attack on someone Invisible. Sanctuary wards whoever it is cast
+on for a minute of a fight: whoever aims an attack roll or a damaging spell
+at them makes a Wisdom saving throw first, which the app rolls, and when it
+fails the attack or the spell does nothing, is spent, and can go to
+somebody else for nothing more. An area still reaches them, and their own
+attack, spell or damage ends the ward. Mirror Image leaves three duplicates
+for a minute of a fight: when an attack roll hits whoever has them the app
+throws a d6 for each, and on a 3 or higher a duplicate is hit instead and
+is destroyed, with nothing done to them. It does nothing against an
+attacker who is Blinded or has Blindsight or Truesight. Command is cast
+with one of the book's five words, chosen on the Cast screen. Whoever fails
+the Wisdom saving throw has that word on them for their next turn, and the
+app holds the turn to it: nothing else fits in it but a Reaction, and the
+app does what the word says, a line for Halt and Drop, Prone for Grovel,
+the run with the Dash action for Flee and the walk up to the caster for
+Approach. Whoever they move away from gets an Opportunity Attack: an enemy
+makes it at once, and you are offered yours before their turn passes. Ray
+of Enfeeblement is kept whole as well. Whoever fails its saving throw rolls
+every attack, check and saving throw made with Strength with Disadvantage
+and takes a d8 off every damage roll, a weapon's, a spell's or a breath's,
+down to 0 and no lower, with the saving throw made again as each of their
+turns ends. Whoever succeeds has Disadvantage on their next attack roll
+until the caster's next turn begins. Whoever Entangle or Ensnaring Strike
+holds is offered the check that breaks it on the fight's screen, in their
+own turn and for their action: Strength (Athletics) against the caster's
+spell save DC, rolled by the app. With Ensnaring Strike somebody on their
+side can make it for them, a success ends the spell, the vines' d6 is
+dealt by the app as each of their turns begins, and a saving throw that
+succeeds at the casting ends the spell at once. Nobody whose Speed is 0
+walks up to strike: a blow by hand is for whoever is within their reach
+already, and an enemy the app plays strikes that one, shoots or casts
+when it can, and otherwise strains to break free. Web is kept as the
+book has it. In a fight nobody makes its saving throw at the casting:
+whoever it is cast around stands in the webs, and the app rolls the
+Dexterity saving throw as each of their turns begins there. A failure
+leaves them Restrained until their action and a Strength (Athletics)
+check break them free. Getting out is a button on the fight's screen
+and costs 20 feet of movement, since every foot in the webs costs 1
+extra, with the Dash action where the feet do not reach and an
+Opportunity Attack from whoever they walk away from. From inside,
+nobody walks up to strike, and an enemy the app plays gets out by
+itself when it can. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll
@@ -1926,7 +1989,38 @@ pact weapon: 1d6 more Necrotic, Psychic or Radiant damage once a turn, and
 a Hit Point Die spent on the same hit to heal. Gift of the Protectors is
 under Features, where a name is written on the page of the Book of Shadows
 or erased from it: the blow that would bring someone on the page to 0 Hit
-Points leaves them at 1, once before the Warlock's Long Rest. A feature
+Points leaves them at 1, once before the Warlock's Long Rest. What a class
+keeps off someone is kept off them: a Berserker of level 6 cannot be
+Charmed or Frightened while they rage, and entering the Rage ends either;
+a Land Druid of level 10 cannot be Poisoned; a Paladin of level 10 cannot
+be Frightened, nor Charmed with the Oath of Devotion, while their aura is
+up. Such a card is not given them, a spell or a feature in a fight does
+not leave it on them, and one they carry all the same counts for no roll
+and is not told to the narrator. A Monk of level 10 ends Charmed,
+Frightened or Poisoned on themself as each of their turns ends. A
+Paladin's aura reaches their allies: under Features the player ticks who
+stands in it, and from then on the app adds the Paladin's Charisma
+modifier to every saving throw it rolls for them, a Death Saving Throw
+among them, and their fear (and a charm, with the Oath of Devotion) does
+not count while they stand there. A Barbarian's Brutal Strike has its
+effects as ticks beside the attack, and the app carries out the one that
+is ticked: a Forceful Blow pushes the target away from everyone (and one
+more tick has the Barbarian follow, with no Opportunity Attack), a
+Hamstring Blow takes 15 feet off their Speed, a Staggering Blow has their
+next saving throw rolled with Disadvantage and keeps their Opportunity
+Attacks off, and a Sundering Blow adds 5 to the next attack roll somebody
+else makes against them. From level 7, entering a Rage adds half their
+Speed to how far they can move that turn. A Bard's Countercharm, from
+level 7, is offered the moment a saving throw against a charm or a fright
+fails, their own or somebody else's: it takes the Bard's Reaction, and the
+saving throw is made again with Advantage. A Berserker's Intimidating
+Presence and a Paladin's Abjure Foes leave Frightened on whoever fails,
+and a Ranger's Nature's Veil leaves them Invisible, for as long as the
+book says: in a fight the app keeps it, rolls the saving throw again as a
+turn ends where the book has one, and ends it. Someone Abjure Foes
+frightened can only move, take an action or take a Bonus Action on their
+turn: once one of the three is had the app refuses the other two and says
+why, and it plays an enemy's turn the same way. A feature
 that a
 fight's turn plays (Extra Attack, Action Surge, the Unarmed Strike of
 Martial Arts, Fast Hands) is marked "In a fight's turn" on the sheet. A

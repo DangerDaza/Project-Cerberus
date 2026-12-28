@@ -36,9 +36,10 @@ import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { ABILITY_NAME, bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import type { Ability, WeaponEntry } from "../../shared/rulebook.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
-import { giftsLeft, strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { giftsLeft, hitDiceOf, strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { DIVINE_FAVOR, casterScene, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { markStrike } from "../../shared/rulebook-held.ts";
+import { canStrike } from "../../shared/rulebook-openings.ts";
 import { propertiesOf, riderOpen, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { isAnswer, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { hitWords } from "../../shared/rulebook-hits.ts";
@@ -73,9 +74,10 @@ export function AttackForm({
   // In a fight the panel opens on whoever's turn it is, aimed at the first of the other side still standing.
   const fight = book.fight ?? null;
   const sideOf = (personId: number | undefined): string | undefined => fight?.fighters.find((f) => f.personId === personId)?.side;
-  const turn = fight ? alive.find((s) => s.personId === fight.turn && s.standing.state === "up") : undefined;
-  const [attackerId, setAttackerId] = useState((turn ?? alive[0])?.personId ?? 0);
-  const attacker = alive.find((s) => s.personId === attackerId) ?? alive[0];
+  const strikers = alive.filter((s) => canStrike(book.sheets, s.personId));
+  const turn = fight ? strikers.find((s) => s.personId === fight.turn && s.standing.state === "up") : undefined;
+  const [attackerId, setAttackerId] = useState((turn ?? strikers[0])?.personId ?? 0);
+  const attacker = strikers.find((s) => s.personId === attackerId) ?? strikers[0];
   const others = alive.filter((s) => s.personId !== attacker?.personId);
   const foe = fight
     ? fight.fighters.map((f) => others.find((s) => s.personId === f.personId)).find((s) => s && s.standing.state === "up" && sideOf(s.personId) !== sideOf(attacker?.personId))
@@ -125,7 +127,7 @@ export function AttackForm({
   const switchedOn = (book.uses ?? []).find((u) => u.personId === attacker?.personId)?.on.map((o) => o.id) ?? [];
   const usesOf = (book.uses ?? []).find((u) => u.personId === attacker?.personId);
   const caster = (book.casting ?? []).find((c) => c.personId === attacker?.personId);
-  const strikeScene = { gifts: giftsLeft(usesOf), attack: attack.name, ...casterScene(caster) };
+  const strikeScene = { gifts: giftsLeft(usesOf), attack: attack.name, ...casterScene(caster), ...(attacker ? hitDiceOf(book, attacker.personId) : {}) };
   // What a subclass of the world's own lets go with it, but for what answers a miss, which is not an attack of their turn.
   // What goes with a companion's attack is its holder's, in its holder's turn.
   const keeperId = sheetOf(attacker?.personId).companion?.of ?? attacker?.personId;
@@ -185,7 +187,7 @@ export function AttackForm({
   const carried = (book.goods ?? []).find((g) => g.personId === attacker?.personId);
   const wield = attacker ? wielding(sheetOf(attacker.personId), attack, how, attacker.name, { kept: carried?.kept === true, things: carried?.things ?? [] }) : null;
   const plan = target
-    ? planAttack(made, own, theirs, vitalsOf(sheetOf(target.personId)).ac, input, {
+    ? planAttack(made, own, theirs, book.acNow?.[target.personId] ?? vitalsOf(sheetOf(target.personId)).ac, input, {
         features: attacker ? sheetOf(attacker.personId).features : undefined,
         targetFeatures: sheetOf(target.personId).features,
         untrained: attacker ? hindersOf(sheetOf(attacker.personId)).untrained : "",
@@ -227,7 +229,7 @@ export function AttackForm({
   return (
     <form ref={ref} className={cx("form attack-form", alone && "popover")} aria-label="Attack" onSubmit={submit} onChange={touched} onClickCapture={(e) => pressedChoice(e) && touched()}>
       <ReadLine reading={reading} what="attack" press="Roll the attack" />
-      <Pick label="Who attacks" options={alive.map((s) => ({ id: s.personId, name: s.name }))} value={attacker?.personId} onPick={setAttackerId} />
+      <Pick label="Who attacks" options={strikers.map((s) => ({ id: s.personId, name: s.name }))} value={attacker?.personId} onPick={setAttackerId} />
       <Pick label="Whom" options={others.map((s) => ({ id: s.personId, name: s.name }))} value={target?.personId} onPick={setTargetId} />
       <div className="pick-one" role="group" aria-label="With">
         <span className="field-label">With</span>

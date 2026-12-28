@@ -5,6 +5,8 @@
 // Nothing here is sent to an AI: what the narrator reads is the line itself, unchanged.
 
 import type { AttackRoll } from "./rulebook-attack.ts";
+import { areaOf } from "./rulebook-area.ts";
+import { commandShort } from "./rulebook-command.ts";
 import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
 import type { Given } from "./rulebook-lasting.ts";
 import { ABILITY_NAME, signed } from "./rulebook-play.ts";
@@ -20,11 +22,11 @@ export function afterWords(stood: Stood): string {
   return before.state === "up" ? `is ${how}` : `gets up, ${how}`;
 }
 
-/** What it took or gave: "6 Slashing damage", "no harm", "8 healed". Empty for what is neither. */
+/** What it took or gave: "6 Slashing damage", "3 Piercing damage from Ensnaring Strike", "no harm", "8 healed". Empty for what is neither. */
 export function didWords(e: BookEvent): string {
   if (e.type === "heal") return `${e.amount} healed`;
   if (e.type !== "damage") return "";
-  return e.taken <= 0 ? "no harm" : `${e.taken}${e.kind ? ` ${e.kind}` : ""} damage`;
+  return `${e.taken <= 0 ? "no harm" : `${e.taken}${e.kind ? ` ${e.kind}` : ""} damage`}${e.from ? ` from ${e.from}` : ""}`;
 }
 
 /** What lasts on somebody, in a word or two: for their card in a fight, and for the short line that left it. */
@@ -32,6 +34,10 @@ export function givenShort(g: Given): string {
   if (g.what === "grappled" && g.escape !== undefined) return "held";
   if (g.what === "ac") return `Armor Class ${signed(g.amount ?? 0)}`;
   if (g.what === "speed") return (g.amount ?? 0) <= -200 ? "cannot move" : `Speed ${signed(g.amount ?? 0)}`;
+  if (g.what === "ac-base") return `base Armor Class ${g.amount ?? 0}`;
+  if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
+  if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
+  if (g.what === "commanded") return commandShort(g.word, g.until !== "turn");
   const words: Partial<Record<Given["what"], string>> = {
     goaded: "goaded",
     open: "open to the next blow",
@@ -42,8 +48,16 @@ export function givenShort(g: Given): string {
     "no-reaction": "no Reaction",
     marked: "open to the next attack",
     addled: "no Opportunity Attack",
+    staggered: "next saving throw worse",
+    sundered: "next attack against them +5",
+    "one-thing": "one thing a turn",
+    slowed: "slowed",
+    hasted: "hasted",
+    warded: "warded",
     blessed: "blessed, +1d4",
     baned: "baned, -1d4",
+    enfeebled: "enfeebled, -1d8 damage",
+    within: `in ${areaOf(g.source)}`,
     lit: "outlined, easier to hit",
     blurred: "blurred, harder to hit",
     bold: "better at attacks",
@@ -60,12 +74,12 @@ export function givenShort(g: Given): string {
 }
 
 /** What an attack did: "hits", "misses", "lands a critical hit on". */
-export const strikeWords = (a: Pick<AttackRoll, "hit" | "crit">): string => (a.hit ? (a.crit ? "lands a critical hit on" : "hits") : "misses");
+export const strikeWords = (a: Pick<AttackRoll, "hit" | "crit" | "image">): string => (a.image ? "hits a duplicate of" : a.hit ? (a.crit ? "lands a critical hit on" : "hits") : "misses");
 
 /** How a spell came out for one target: "saves, 12 Fire damage, is hurt". Empty when the app settled nothing for them. */
 export function castResultWords(r: CastResult): string {
   const struck = r.sure ? (r.sure.stopped ? `${r.sure.stopped} stops ${r.sure.count === 1 ? `the ${r.sure.one}` : `all ${r.sure.count} ${r.sure.one}s`}` : `${r.sure.count} ${r.sure.one}${r.sure.count === 1 ? "" : "s"}`) : "";
-  const met = r.attack ? (r.attack.hit ? (r.attack.crit ? "critical hit" : "hit") : "missed") : r.save ? (r.save.success ? "saves" : "fails the save") : struck;
+  const met = r.attack ? (r.attack.image ? "hit a duplicate" : r.attack.hit ? (r.attack.crit ? "critical hit" : "hit") : "missed") : r.save ? (r.save.success ? "saves" : "fails the save") : struck;
   return [met, r.book ? didWords(r.book) : "", r.book && r.stood ? afterWords(r.stood) : ""].filter((t) => t !== "").join(", ");
 }
 

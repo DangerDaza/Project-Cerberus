@@ -47,10 +47,20 @@ export function checkFor(world: WorldDb, storyId: number, personId: number, plan
     plan.extra += mend.plus;
     plan.because.push(mend.why);
   }
+  // "the new roll has Advantage": with Disadvantage on the roll as well, the two cancel, however many of each there
+  // are (playing-the-game/d20-tests/advantage-disadvantage/they-dont-stack).
+  if (mend?.better && !plan.fails) {
+    if (plan.worse && plan.mode === "disadvantage") plan.because.push("Advantage and Disadvantage cancel: one die.");
+    plan.mode = plan.worse ? "normal" : "advantage";
+    // Whoever's next roll is to have neither has neither. The reason is said once.
+    const said = plan.because.length;
+    evenOut(world, storyId, personId, plan);
+    if (plan.because.length > said && plan.because.indexOf(plan.because[said]!) < said) plan.because.pop();
+  }
   const from = diceSoFar().length;
   const thrown = throwCheck(plan, dc, d20For(world, storyId, personId, plan.because));
   const what = named.kind === "save" ? `the ${ABILITY_NAME[named.ability]} saving throw` : `the ${checkName(named.ability, named.skill ?? "", named.tool ?? "")} check`;
-  rollEnds({ who: personId, kind: named.kind, what, ok: thrown.success, short: dc - thrown.total }, from);
+  rollEnds({ who: personId, kind: named.kind, what, ok: thrown.success, short: dc - thrown.total, ...(named.kind === "save" && plan.against && plan.against.length > 0 ? { against: plan.against } : {}) }, from);
   return thrown;
 }
 

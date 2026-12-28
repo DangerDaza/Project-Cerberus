@@ -12,11 +12,12 @@ import { PAGE } from "../../shared/rulebook-page.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { DAMAGE_TYPES, endures, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
-import { SPEED_ZERO, lastingAmount, rolledIn } from "../../shared/rulebook-lasting.ts";
+import { SPEED_ZERO, lastingAmount, lastingBase, lastingLeast, rolledIn } from "../../shared/rulebook-lasting.ts";
+import { SHIELD_BONUS, armorNamed, trainingOf } from "../../shared/rulebook-armor.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { hitsOf } from "./hits.ts";
 import { OWN, ownGiven, ownStates, type Purse } from "../../shared/rulebook-subplay.ts";
-import { INCAPACITATING, bookCondition } from "../../shared/rulebook-play.ts";
+import { INCAPACITATING, abilityModifier, bookCondition } from "../../shared/rulebook-play.ts";
 import { hoursBetween } from "../../shared/time.ts";
 import { countedConditions, sheetOf } from "./light.ts";
 import { sheetIn } from "./shape.ts";
@@ -136,12 +137,20 @@ export function isOn(world: WorldDb, storyId: number, personId: number, id: stri
  */
 export function vitalsNow(world: WorldDb, storyId: number, personId: number, events?: UseEvent[]): Vitals {
   // In a Beast's form the Armor Class, the Speed and what is resisted are the Beast's (shape.ts).
-  const vitals = vitalsOf(sheetIn(world, storyId, personId, events));
+  const sheet = sheetIn(world, storyId, personId, events);
+  const vitals = vitalsOf(sheet);
   const now = usesNow(world, storyId, personId, events);
   const on = now?.state.on ?? [];
   const given = lastingNow(world, storyId);
   const own = ownGiven(now?.cls, openingNow(world, storyId) ? [...on, "opening"] : on);
-  const ac = Math.max(vitals.ac, own.acLeast) + own.ac + lastingAmount(given, personId, "ac");
+  // spells/spell-descriptions/mage-armor: "the target's base AC becomes 13 plus its Dexterity modifier", and "The spell
+  // ends early if the target dons armor": with armor on the sheet it counts for nothing. A Shield is no armor, and
+  // still adds its 2. Where the sheet's own Armor Class is higher (a Barbarian's Unarmored Defense), that one stands.
+  const base = lastingBase(given, personId);
+  const unarmored = base > 0 && !armorNamed(sheet.worn?.armor ?? "") ? base + abilityModifier(sheet.scores.dex) + (sheet.worn?.shield && trainingOf(sheet).shield ? SHIELD_BONUS : 0) : 0;
+  // spells/spell-descriptions/barkskin: "the target has an Armor Class of 17 if its AC is lower than that", whatever
+  // else it comes to.
+  const ac = Math.max(Math.max(vitals.ac, own.acLeast, unarmored) + own.ac + lastingAmount(given, personId, "ac"), lastingLeast(given, personId));
   const more = new Set<DamageType>(own.resist);
   if (on.includes("rage")) for (const kind of ["Bludgeoning", "Piercing", "Slashing"] as const) more.add(kind);
   if (on.includes("superior-defense")) for (const kind of DAMAGE_TYPES) if (kind !== "Force") more.add(kind);

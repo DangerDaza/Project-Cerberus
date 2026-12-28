@@ -2054,6 +2054,8 @@ details[open] > summary {
   position: sticky;
   bottom: 0;
   display: flex;
+  /* A long button goes under the words beside it, so that they are never pressed into a column one letter wide. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--words);
@@ -2079,6 +2081,7 @@ details[open] > summary {
 }
 
 .roll-now-what {
+  flex: 1 1 10em;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -2086,6 +2089,7 @@ details[open] > summary {
 .roll-now > .btn,
 .roll-now > .row {
   flex: none;
+  max-width: 100%;
 }
 
 /* The story asks you something: a debt paid, a promise kept. */
@@ -4869,6 +4873,8 @@ button.fighter[aria-pressed="true"] {
 .fight-cast {
   flex: 1 0 100%;
   display: flex;
+  /* A slot, a choice and the button do not fit side by side on a phone: the button goes under them. */
+  flex-wrap: wrap;
   gap: 8px;
 }
 .fight-cast > select {

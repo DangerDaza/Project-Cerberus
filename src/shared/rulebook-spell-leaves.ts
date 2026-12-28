@@ -3,11 +3,19 @@
 // the casting keeps it (src/shared/rulebook-lasting.ts) and the app ends it: with a turn, with the minute, with the
 // spell being let go, with damage, or with the saving throw the spell has made again.
 //
+// A spell that lasts ten minutes or longer says how many minutes (`long`): the line keeps it outside a fight too, and
+// past the end of one, until a rest, the story's clock or the end of its scene is past its time. What a spell's own
+// words end it with goes with it there: an attack by whoever is Invisible, damage from the side of whoever charmed them.
+//
 // Every entry is held against the spell's sentence in the book by tests/unit/rulebook-spell-leaves.test.ts. A spell
 // that is not here is still cast, rolled and told as before.
 
-import { givenWords } from "./rulebook-lasting.ts";
+import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
+import { areaKeeps } from "./rulebook-area.ts";
+import { givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
+
+const ABILITY_WORDS: Readonly<Record<string, string>> = { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" };
 
 export interface SpellLeaves {
   /**
@@ -22,11 +30,38 @@ export interface SpellLeaves {
   more?: true;
   /** Cast on someone with no roll, it has to be said on whom: it follows a hit on them. */
   named?: true;
+  /** Its saving throw is made with Advantage by someone the caster's side is fighting: "It does so with Advantage if you or your allies are fighting it." */
+  fought?: true;
+  /**
+   * What is chosen with the casting, where what it leaves hangs on the choice: the options, and what the spell leaves
+   * with each. One choice is for everyone the casting is for.
+   */
+  choice?: { what: string; options: readonly string[]; leaves: (choice: string) => readonly Leaves[] };
+  /** What the form says the app keeps, in place of the words of each thing left. */
+  says?: string;
+  /** What a saving throw that succeeds leaves on them all the same, at the casting and not when it is made again. */
+  saved?: readonly Leaves[];
+  /** "On a successful save, the vines shrivel away, and the spell ends": cast at people who all made the saving throw, it is over at once, and nobody concentrates on it. */
+  endsSaved?: true;
+  /**
+   * It fills an area that stays where it was cast (src/shared/rulebook-area.ts). In a fight nobody makes its saving
+   * throw at the casting: whoever it is cast around stands in the area, and the spell asks for the saving throw as
+   * each of their turns begins there. Outside a fight the saving throw is made at the casting, and nothing is kept.
+   */
+  area?: true;
 }
 
 const minute = (what: Leaves["what"], more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
+/** For a spell of ten minutes or longer: its Duration in minutes. In a fight it outlasts the fight. */
+const long = (what: Leaves["what"], minutes: number, more: Partial<Leaves> = {}): Leaves => ({ what, until: "fight", minutes, ...more });
 
-/** By the spell's name in the book. "minute" is a spell of "up to 1 minute"; one that lasts longer lasts the fight. */
+/** Haste: "When the spell ends, the target is Incapacitated and has a Speed of 0 until the end of its next turn, as a wave of lethargy washes over it." */
+const LETHARGY: readonly Leaves[] = [
+  { what: "incapacitated", until: "their-end" },
+  { what: "speed", until: "their-end", amount: "all" },
+];
+
+/** By the spell's name in the book. "minute" is a spell of "up to 1 minute"; one that lasts longer says its minutes. */
 export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // ---- cantrips
   "Ray of Frost": { on: "hit", leaves: [{ what: "speed", until: "start", amount: -10 }], most: 1 },
@@ -34,30 +69,51 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   "Shocking Grasp": { on: "hit", leaves: [{ what: "addled", until: "their-start" }], most: 1 },
   "Vicious Mockery": { on: "fail", leaves: [{ what: "hindered", until: "their-end" }], most: 1 },
   // ---- level 1
+  "Animal Friendship": { on: "fail", leaves: [long("charmed", 24 * 60, { allies: true })], most: 1, more: true },
   Bane: { on: "fail", leaves: [minute("baned")], most: 3, more: true },
   Bless: { on: "target", leaves: [minute("blessed")], most: 3, more: true },
+  "Charm Person": { on: "fail", leaves: [long("charmed", 60, { allies: true })], most: 1, more: true, fought: true },
   "Divine Favor": { on: "self", leaves: [minute("favored")] },
   "Color Spray": { on: "fail", leaves: [{ what: "blinded", until: "end" }] },
-  "Ensnaring Strike": { on: "fail", leaves: [minute("restrained")], most: 1 },
-  Entangle: { on: "fail", leaves: [minute("restrained")] },
+  // "The target must succeed on a Wisdom saving throw or follow the command on its next turn." The word is chosen with
+  // the casting, and the turn is held to it (src/shared/rulebook-command.ts, src/shared/rulebook-turn.ts).
+  Command: { on: "fail", leaves: commandLeaves(), most: 1, more: true, choice: { what: "command", options: COMMANDS, leaves: commandLeaves }, says: COMMAND_KEEPS },
+  "Ensnaring Strike": { on: "fail", leaves: [minute("restrained", { breaks: true, starts: { count: 1, sides: 6, kind: "Piercing", more: 1 } })], most: 1, endsSaved: true },
+  Entangle: { on: "fail", leaves: [minute("restrained", { breaks: true })] },
   "Faerie Fire": { on: "fail", leaves: [minute("lit")] },
   Grease: { on: "fail", leaves: [{ what: "prone", until: "their-start" }] },
   "Guiding Bolt": { on: "hit", leaves: [{ what: "marked", until: "end" }], most: 1 },
   "Hideous Laughter": { on: "fail", leaves: [minute("prone", { again: true }), minute("incapacitated", { again: true })], most: 1, more: true },
-  Longstrider: { on: "target", leaves: [{ what: "speed", until: "fight", amount: 10 }], most: 1, more: true },
+  Longstrider: { on: "target", leaves: [long("speed", 60, { amount: 10 })], most: 1, more: true },
+  "Mage Armor": { on: "target", leaves: [long("ac-base", 480, { amount: 13 })], most: 1 },
   "Ray of Sickness": { on: "hit", leaves: [{ what: "poisoned", until: "end" }], most: 1 },
   Shield: { on: "self", leaves: [{ what: "ac", until: "start", amount: 5 }] },
-  "Shield of Faith": { on: "target", leaves: [{ what: "ac", until: "fight", amount: 2 }], most: 1 },
+  // "You ward a creature within range." Whoever attacks them rolls for it then (src/server/rulebook/ward.ts).
+  Sanctuary: { on: "target", leaves: [minute("warded", { shows: true })], most: 1 },
+  "Shield of Faith": { on: "target", leaves: [long("ac", 10, { amount: 2 })], most: 1 },
   Sleep: { on: "fail", leaves: [{ what: "incapacitated", until: "their-end", again: true, hurt: true, then: [minute("unconscious", { hurt: true })] }] },
   // ---- level 2
+  Barkskin: { on: "target", leaves: [long("ac-least", 60, { amount: 17 })], most: 1 },
   "Blindness/Deafness": { on: "fail", leaves: [minute("blinded", { again: true })], most: 1, more: true },
   Blur: { on: "self", leaves: [minute("blurred")] },
+  "Mirror Image": { on: "self", leaves: [minute("duplicates", { amount: 3 })] },
   "Hold Person": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
+  // "On a successful save, the target has Disadvantage on the next attack roll it makes until the start of your next turn."
+  "Ray of Enfeeblement": { on: "fail", leaves: [minute("enfeebled", { again: true })], most: 1, saved: [{ what: "hindered", until: "start" }] },
+  // "The first time a creature enters the webs on a turn or starts its turn there, it must succeed on a Dexterity
+  // saving throw or have the Restrained condition while in the webs or until it breaks free." Up to an hour: longer
+  // than a fight. Out: 10 feet from the middle of "a 20-foot Cube" to its edge, and "The webs are Difficult Terrain".
+  Web: { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 20, enters: { ability: "dex", leaves: [{ what: "restrained", until: "fight", breaks: true }] } }] },
+  Invisibility: { on: "target", leaves: [long("invisible", 60, { shows: true })], most: 1, more: true },
   "Shining Smite": { on: "target", leaves: [minute("lit")], most: 1, named: true },
   // ---- level 3
   Fear: { on: "fail", leaves: [minute("frightened")] },
-  "Hypnotic Pattern": { on: "fail", leaves: [minute("charmed", { hurt: true }), minute("incapacitated", { hurt: true }), minute("speed", { amount: "all", hurt: true })] },
-  Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true })], most: 6 },
+  "Hypnotic Pattern": { on: "fail", leaves: [minute("charmed", { hurt: true }), minute("incapacitated", { hurt: true, with: "charmed" }), minute("speed", { amount: "all", hurt: true, with: "charmed" })] },
+  Haste: { on: "target", leaves: [minute("ac", { amount: 2 }), minute("hasted", { after: LETHARGY })], most: 1 },
+  Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true }), minute("slowed", { again: true })], most: 6 },
+  // ---- level 4
+  "Charm Monster": { on: "fail", leaves: [long("charmed", 60, { allies: true })], most: 1, more: true, fought: true },
+  "Greater Invisibility": { on: "target", leaves: [minute("invisible")], most: 1 },
   // ---- level 5
   "Hold Monster": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
 };
@@ -66,6 +122,9 @@ const byName = new Map(Object.entries(SPELL_LEAVES).map(([name, l]) => [name.toL
 
 /** What a spell leaves, by its name; nothing for a spell the app does not keep anything of. */
 export const spellLeaves = (name: string): SpellLeaves | undefined => byName.get(name.trim().toLowerCase());
+
+/** What a spell of this name has ride on a condition it leaves: taken off whoever that condition is taken off. */
+export const ridersOf = (name: string, what: GivenId): GivenId[] => (spellLeaves(name)?.leaves ?? []).filter((l) => l.with === what).map((l) => l.what);
 
 /** The most creatures a casting with this spell slot is for; 0 when the spell names no number. */
 export function spellMost(name: string, spellLevel: number, slot: number): number {
@@ -88,6 +147,9 @@ const WHEN: Readonly<Record<SpellLeaves["on"], string>> = {
 export function spellKeeps(name: string, caster: string, held: boolean): string {
   const l = spellLeaves(name);
   if (!l) return "";
+  if (l.says) return l.says;
+  const within = l.area ? l.leaves.find((leave) => leave.what === "within" && leave.enters) : undefined;
+  if (within?.enters) return areaKeeps(name, ABILITY_WORDS[within.enters.ability] ?? "", within.out ?? 0, within.enters.leaves.some((x) => x.breaks), held);
   const who = l.on === "self" ? caster : "the target";
   const Who = `${who[0]!.toUpperCase()}${who.slice(1)}`;
   const said = l.leaves.map((leave) => {
@@ -98,5 +160,6 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
     return words;
   });
   const then = l.leaves.flatMap((leave) => leave.then ?? []).map((t) => givenWords(givenFrom([t], { personId: 0, who, speed: 0 }, 0, name, undefined, { held })[0]!));
-  return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}`;
+  const saved = (l.saved ?? []).map((s) => givenWords(givenFrom([s], { personId: 0, who, speed: 0 }, 0, name, undefined, { held: false })[0]!));
+  return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}${saved.length > 0 ? ` On a successful one: ${saved.join(" ")}` : ""}${l.endsSaved ? ` On a successful one ${name} ends.` : ""}`;
 }

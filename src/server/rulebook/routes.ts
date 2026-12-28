@@ -47,7 +47,7 @@
 //   POST   /api/worlds/:world/stories/:story/book/fight/finish       the fight is over, and is told in short: { outcome, words }
 //   POST   /api/worlds/:world/stories/:story/experience    add to the Experience Points of the player's own character: { amount, why } or { fight: true, shared }
 //   POST   /api/worlds/:world/stories/:story/book/attack   roll one attack: { personId, targetId, attack, how, close, longRange, crowded, cover, advantage, disadvantage, fearOutOfSight, onGrappler, knockOut }
-//   POST   /api/worlds/:world/stories/:story/book/grab     somebody is grabbed or shoved in place of a blow, gets free, or is let go: { personId, targetId, does }
+//   POST   /api/worlds/:world/stories/:story/book/grab     somebody is grabbed or shoved in place of a blow, gets free, is let go, breaks free of a spell or walks out of a spell's area: { personId, targetId, does, by, source, dash }
 //   POST   /api/worlds/:world/stories/:story/book/answer   a Reaction answers the hit that just landed in a fight, and the attack is made again with it: { answer, personId }
 //   POST   /api/worlds/:world/stories/:story/book/mend     a roll of someone's that just failed is mended, and its line made again: { messageId, personId, how }
 

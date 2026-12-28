@@ -4,11 +4,12 @@
 // because an attack and a spell ask it, and a fight is made of those.
 
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
-import { lastingDice, lastingLean, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
+import { lastingDice, lastingLean, lastingOf, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
 import { leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
-import { turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
-import type { DiceRoll } from "../../shared/types.ts";
-import type { WorldDb } from "../db/worlddb.ts";
+import { limitMissing, limitWhy, turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
+import type { DiceRoll, SceneEventData } from "../../shared/types.ts";
+import { hoursBetween } from "../../shared/time.ts";
+import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { ownAims, ownBeside, ownPlain } from "../../shared/rulebook-subplay.ts";
 import { usesNow } from "./used.ts";
@@ -31,8 +32,44 @@ function fightOf(lines: readonly DiceRoll[]): FightState | null {
   return fight;
 }
 
-/** What the lines of the fight left on people until a turn comes round. */
-export const lastingNow = (world: WorldDb, storyId: number): Given[] => lastingOf(linesNow(world, storyId));
+/**
+ * What the lines of the fight left on people until a turn comes round, and what a line of the story left on them by
+ * the minute: that is read from every scene, since it outlasts the one it was given in.
+ */
+export function lastingNow(world: WorldDb, storyId: number): Given[] {
+  const clock = world.currentScene(storyId)?.storyTime ?? "";
+  const messages = world.listMessages(storyId);
+  let from = 0;
+  for (const [i, m] of messages.entries()) if (m.kind === "scene") from = i;
+  // Of the scenes before this one only the lines that left something by the minute matter, and the rests that wore
+  // it down: the others are not read at all, so a long story costs no more than its last scene. Should one of those
+  // things be ended by what a line does (damage, an attack of theirs), every line is read for as long as it lasts.
+  const lines: (DiceRoll | SceneMark)[] = [];
+  const hours = (since: string, at?: string): number | null => hoursBetween(since, at ?? clock);
+  let whole = false;
+  for (const [i, m] of messages.entries()) {
+    if (m.kind === "scene") {
+      if (lines.length === 0) continue;
+      // With the story's time as that scene began, which its own line holds.
+      lines.push({ newScene: parseJson<SceneEventData>(m.data)?.start?.storyTime ?? "" });
+      // With nothing left as a scene begins, nothing before it matters any more; and every line is read on only while
+      // something a line's doings can end is still there.
+      const still = lastingOf(lines, hours);
+      if (still.length === 0) lines.length = 0;
+      whole = still.some(endsByDoing);
+      continue;
+    }
+    if (m.kind !== "dice" || !m.data) continue;
+    if (i < from && !whole && !m.data.includes('"minutes"') && !(lines.length > 0 && m.data.includes('"rest"'))) continue;
+    const d = JSON.parse(m.data) as DiceRoll;
+    if (i < from && (d.gives ?? []).some(endsByDoing)) whole = true;
+    lines.push(d);
+  }
+  return lastingOf(lines, hours);
+}
+
+/** Whether something that lasts by the minute can be ended by what a later line does: then no line after it may be left unread. */
+const endsByDoing = (g: Given): boolean => g.minutes !== undefined && !!(g.hurt || g.allies || g.shows || g.bound || g.save);
 
 /**
  * The d4s that something left on someone puts on an attack roll or a saving throw of theirs, rolled here: "the target
@@ -102,9 +139,17 @@ export const openingNow = (world: WorldDb, storyId: number): boolean => fightOf(
 
 export const stanceNow = (world: WorldDb, storyId: number): Stance => stanceOf(linesNow(world, storyId));
 
-/** What someone has left in the fight that is on, or null when none is, or they are not in it: then nothing is counted. */
-export function turnLeftNow(world: WorldDb, storyId: number, personId: number): { left: TurnLeft; mine: boolean; /** Whose turn it is that they act in, for a companion. */ holder?: { id: number; name: string } } | null {
-  const lines = linesNow(world, storyId);
+/**
+ * What someone has left in the fight that is on, or null when none is, or they are not in it: then nothing is counted.
+ * `before`: as it stood before that many of the newest lines, for a roll that is mended after the turn passed (menders.ts).
+ */
+export function turnLeftNow(
+  world: WorldDb,
+  storyId: number,
+  personId: number,
+  before = 0,
+): { left: TurnLeft; mine: boolean; /** Whose turn it is that they act in, for a companion. */ holder?: { id: number; name: string } } | null {
+  const lines = before > 0 ? linesNow(world, storyId).slice(0, -before) : linesNow(world, storyId);
   const fight = fightOf(lines);
   const me = fight?.fighters.find((f) => f.personId === personId);
   if (!fight || !me) return null;
@@ -120,6 +165,12 @@ export function charge(world: WorldDb, storyId: number, person: { id: number; na
   const now = turnLeftNow(world, storyId, person.id);
   if (!now) return {};
   const cost = ask(now);
-  if ("problem" in cost) throw new UserError(`${person.name}: ${cost.problem}`, 409);
+  // A limit on their turn (Abjure Foes, Slow): where that alone is in the way, that is the reason said.
+  if ("problem" in cost) {
+    const limit = now.mine ? limitWhy(now.left, (left) => !("problem" in ask({ ...now, left }))) : "";
+    throw new UserError(`${person.name}: ${limit || cost.problem}`, 409);
+  }
+  const two = now.mine ? limitMissing(now.left, cost) : "";
+  if (two) throw new UserError(`${person.name}: ${two}`, 409);
   return { spends: { personId: person.id, ...cost } };
 }
