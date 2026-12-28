@@ -31,6 +31,8 @@ import { failures } from "./ai/failures.ts";
 import { estimateCostUsd } from "./ai/pricing.ts";
 import { AiError, type Prompt } from "./ai/types.ts";
 import type { AppDb } from "./db/appdb.ts";
+import { markOpened, openedWithIntro, openingsOf } from "./intros.ts";
+import { loreOf } from "./lore/loredb.ts";
 import { parseJson, type MessageRow, type TurnRow, type VariantFacts, type VariantRow, type WorldDb } from "./db/worlddb.ts";
 import { UserError } from "./errors.ts";
 import { Meaning, type MeaningOptions } from "./memory/fingerprints.ts";
@@ -704,6 +706,7 @@ export class Play {
       storyCastIds: world.storyCastIds(storyId),
       playerId: story.player_id,
       opening: story.opening,
+      openingTold: openedWithIntro(world, storyId) && history.some((m) => m.role === "narrator"),
       scenes,
       history: readBack,
       presentIds,
@@ -1061,8 +1064,11 @@ export class Play {
     const player = world.getPerson(input.playerId);
     if (!player) throw new UserError("Choose who you play.");
     if (!input.title.trim()) throw new UserError("Give the story a title.");
-    return world.db.transaction(() => {
-      const story = world.createStory(input.title, input.playerId, input.opening);
+    // Opened with an intro, the words are there already: the picked one, and the others it came with as further versions.
+    const words = input.introId === undefined ? null : openingsOf(world, input.introId, player.name);
+    const { storyId, turnId } = world.db.transaction(() => {
+      const story = world.createStory(input.title, input.playerId, words?.[0] ?? input.opening);
+      if (input.bookIds?.length) loreOf(world).setForStory(story.id, input.bookIds);
       const scene = world.createScene(story.id, input.scene);
       const ids = [input.playerId, ...input.castIds.filter((id) => id !== input.playerId && world.getPerson(id))];
       for (const id of ids) world.setCastMember(scene.id, id, true, "");
@@ -1070,9 +1076,22 @@ export class Play {
       const data: SceneEventData = { sceneId: scene.id, prevSceneId: null, presentAtStart: ids, start: startOf(scene) };
       world.addMessage({ storyId: story.id, sceneId: scene.id, turnId: turn.id, role: "event", kind: "scene", data });
       const message = world.addMessage({ storyId: story.id, sceneId: scene.id, turnId: turn.id, role: "narrator" });
-      this.startReply(world, story.id, message, turn);
-      return story.id;
+      if (words) this.openWith(world, story.id, message, turn, words);
+      else this.startReply(world, story.id, message, turn);
+      return { storyId: story.id, turnId: turn.id };
     });
+    if (words) this.notes.afterReply(world, storyId, turnId);
+    return storyId;
+  }
+
+  /** The story's first reply, as it was written beforehand. No narrator is asked for it. */
+  private openWith(world: WorldDb, storyId: number, message: MessageRow, turn: TurnRow, words: readonly string[]): void {
+    const ids = words.map((text) => world.addVariant({ messageId: message.id, text, status: "done" }).id);
+    world.activateVariant(message.id, ids[0]!);
+    this.applyAutoCast(world, storyId, turn.id, words[0]!);
+    markOpened(world, storyId);
+    world.touchStory(storyId);
+    this.app.setSetting("lastPlayed", { worldId: world.id, storyId });
   }
 
   /**

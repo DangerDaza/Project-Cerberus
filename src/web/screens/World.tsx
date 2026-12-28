@@ -13,6 +13,9 @@ import { loreApi } from "../lore/api.ts";
 import { shrinkPicture } from "../pictures.tsx";
 import { Days } from "../days/Days.tsx";
 import { WouldBeHere } from "../days/Would.tsx";
+import { introWords } from "../../shared/stintro.ts";
+import { IntroPick, Intros, type Opens } from "../intros/Intros.tsx";
+import { StoryBooks, StoryBooksPick, useLoreView } from "../lore/StoryBooks.tsx";
 import { Material } from "./Material.tsx";
 import { Memory } from "./Memory.tsx";
 import { Happened, Plots, SecondStory } from "./Moves.tsx";
@@ -164,6 +167,7 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
   const [starting, setStarting] = useState(false);
   const [changing, setChanging] = useState<StorySummary | null>(null);
   const [deleting, setDeleting] = useState<StorySummary | null>(null);
+  const [booksOf, setBooksOf] = useState<StorySummary | null>(null);
   const names = new Map(world.people.map((p) => [p.id, p.name]));
 
   return (
@@ -227,6 +231,9 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
               >
                 Save as a file
               </Button>
+              <Button small onClick={() => setBooksOf(s)} aria-label={`Lorebooks for ${s.title}`}>
+                Lorebooks
+              </Button>
               <Button small onClick={() => setChanging(s)} aria-label={`Rename or delete ${s.title}`}>
                 Rename or delete
               </Button>
@@ -235,11 +242,13 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
         </div>
       )}
 
+      <Intros world={world} onChange={onChange} />
       <ChatImport world={world} onChange={onChange} />
 
       <DeletedList title="Deleted stories" things={world.deleted.stories} onPutBack={async (id) => onChange(await api.restoreStory(world.id, id))} />
 
-      {starting && <NewStory world={world} onClose={() => setStarting(false)} />}
+      {starting && <NewStory world={world} onWorld={onChange} onClose={() => setStarting(false)} />}
+      {booksOf && <StoryBooks worldId={world.id} story={booksOf} onClose={() => setBooksOf(null)} />}
       {changing && (
         <StoryForm
           worldId={world.id}
@@ -332,7 +341,7 @@ function StoryForm({
   );
 }
 
-function NewStory({ world, onClose }: { world: WorldDetail; onClose: () => void }) {
+function NewStory({ world, onWorld, onClose }: { world: WorldDetail; onWorld: (w: WorldDetail) => void; onClose: () => void }) {
   // The ready-made story is offered only while the world has none, so a second
   // story never starts as a copy of the first.
   const suggested = world.stories.length === 0 ? world.suggestedStory : null;
@@ -349,22 +358,29 @@ function NewStory({ world, onClose }: { world: WorldDetail; onClose: () => void 
     world.people.filter((p) => suggested?.castNames.includes(p.name)).map((p) => p.id),
   );
   const [opening, setOpening] = useState(suggested?.opening ?? "");
+  const [opens, setOpens] = useState<Opens>({ introId: null, asIs: true });
+  const lore = useLoreView(world.id);
+  const [bookIds, setBookIds] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const others = world.people.filter((p) => p.id !== playerId);
+  const nameOf = (id: number): string => world.people.find((p) => p.id === id)?.name ?? "";
 
   async function begin(e: FormEvent): Promise<void> {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    const intro = world.intros.find((i) => i.id === opens.introId);
     try {
       const { storyId } = await api.createStory(world.id, {
         title: title.trim() || "Untitled story",
         playerId,
         scene: { place, storyTime, weather },
         castIds: castIds.filter((id) => id !== playerId),
-        opening,
+        opening: intro && !opens.asIs ? introWords(intro, { playerName: nameOf(playerId), people: world.people.map((p) => p.name) }) : opening,
+        ...(intro && opens.asIs ? { introId: intro.id } : {}),
+        bookIds,
       });
       storyBegunHere(world.id, storyId);
       go(href.story(world.id, storyId));
@@ -444,12 +460,27 @@ function NewStory({ world, onClose }: { world: WorldDetail; onClose: () => void 
           <WouldBeHere worldId={world.id} places={world.places} people={others} scene={{ place, storyTime }} picked={castIds} onChange={setCastIds} />
         )}
 
-        <Field
-          label="How it opens"
-          hint="A line or two on the moment the story starts in. The narrator writes the opening from this. Leave it empty for an ordinary moment in that place."
+        <IntroPick
+          world={world}
+          playerName={nameOf(playerId)}
+          value={opens}
+          onPick={(next, intro) => {
+            setOpens(next);
+            // Whoever's card it came on is there when it begins. The tick shows it, and can be taken off.
+            const theirs = intro?.from ? others.find((p) => p.name.toLowerCase() === intro.from.toLowerCase()) : undefined;
+            if (theirs) setCastIds((was) => (was.includes(theirs.id) ? was : [...was, theirs.id]));
+          }}
+          onWorld={onWorld}
         >
-          <textarea value={opening} onChange={(e) => setOpening(e.target.value)} rows={3} />
-        </Field>
+          <Field
+            label="How it opens"
+            hint="A line or two on the moment the story starts in. The narrator writes the opening from this. Leave it empty for an ordinary moment in that place."
+          >
+            <textarea value={opening} onChange={(e) => setOpening(e.target.value)} rows={3} />
+          </Field>
+        </IntroPick>
+        {lore.view && <StoryBooksPick worldId={world.id} storyId={null} view={lore.view} picked={bookIds} onPick={setBookIds} onView={lore.setView} />}
+        {lore.error && <Notice>The lorebooks could not be read: {lore.error}</Notice>}
         {error && <Notice>{error}</Notice>}
       </form>
     </Modal>

@@ -446,6 +446,8 @@ export const GUIDE: GuideGroup[] = [
           { h: "The page" },
           { p: "A world's *Lorebooks* page has three panels: the books, the entries of the book you picked, and the entry you picked. The books are in folders by where they are in use: the whole world, one story, or one person, in which case the book is told while they are in the scene. A book in use for nothing is on the shelf, and nothing in it is told. There is no Save button: an entry is written a moment after you stop typing." },
           { p: "*Try a line* shows which entries a sentence would bring in, and why, without playing anything." },
+          { h: "Books for one story" },
+          { p: "The form for a new story lists the world's books. The ones you tick are on whenever that story is played, from its first reply, and *Bring in a lorebook* there takes a file and ticks it. *Lorebooks*, beside a story in the list, changes this later. A book in use for the whole world is on in every story and needs no tick." },
           { h: "Who knows it" },
           { p: "An entry can say who knows it: anyone, only the people you tick, or nobody in the story. For nobody, the narrator is told that the entry is there to shape what happens and that no one may say it. An entry can also be kept to the replies in which someone is, or is not, in the scene." },
           { h: "Lore and memory" },
@@ -464,9 +466,20 @@ export const GUIDE: GuideGroup[] = [
         body: [
           { p: "On a world's *People* page, *Bring in a SillyTavern character* takes a card: the PNG picture SillyTavern exports, or a JSON file. It opens the ordinary person form already filled in, with a few lines above it that say what came from where. Nothing is saved until you press Save, so a card can be looked at and dropped." },
           { p: "A card keeps everything about a character in one description. Here that goes under what the narrator should know, and the card's example talk becomes a few lines in their voice. How they look, what they want and what they will not do are left for you to fill in." },
-          { p: "A card's first message, its scenario and its maker's notes go into your own notes, which no AI reads. A card's own instructions for the AI are not brought in at all." },
+          { p: "A card's first message, its scenario and its maker's notes go into your own notes, which no AI reads. To open a story with the first message, bring the card in as a story intro too. A card's own instructions for the AI are not brought in at all." },
           { p: "A card that carries a lorebook brings it along: once the person is saved, the book comes in as a book of its own, in use for that person." },
           { where: "A world's *People* page." },
+        ],
+      },
+      {
+        id: "intros",
+        title: "Story intros",
+        line: "A ready-written beginning that a story opens with.",
+        body: [
+          { p: "Under a world's stories, *Bring in intros* takes a SillyTavern character card, with its first message and every other one on it, or a plain text file as one intro. *Write an intro* makes one by hand. The world keeps them all, to use as often as you like." },
+          { p: "The form for a new story lists them. *Word for word* opens the story with exactly those words and the name of whoever you play filled in, and no narrator is asked for anything. The other intros from the same card come along as versions, to switch between until you write your first line. *The narrator writes from it* has the narrator tell the same beginning in its own words." },
+          { p: "If the card's character lives in the world, they are ticked as being there, and the lines the intro gives them are theirs. Deleting an intro changes no story that opened with it." },
+          { where: "A world's *Stories* page, and the form for a new story." },
         ],
       },
       {

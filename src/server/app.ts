@@ -59,6 +59,8 @@ import type { ChangesPage } from "../shared/world.ts";
 import { Play, UserError } from "./play.ts";
 import { loreRoutes } from "./lore/routes.ts";
 import { chatRoutes } from "./chatimport.ts";
+import { introRoutes, listIntros } from "./intros.ts";
+import { INTRO_LIMITS } from "../shared/stintro.ts";
 import type { ConditionInput, ConditionRank, ClueInput, CoverInput, HeadsTuning, MaterialView, PhaseCard, RumourInput, Seen } from "../shared/rules.ts";
 import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
 import { listArcs, toArc } from "./rules/phases.ts";
@@ -1178,6 +1180,7 @@ export function createApp(deps: AppDeps): Hono {
     stories: w.listStories(),
     deleted: w.listDeleted(),
     suggestedStory: parseJson<SuggestedStory>(w.getMeta("suggested_story") || null),
+    intros: listIntros(w),
     kept: keptOf(w),
   });
 
@@ -1781,7 +1784,10 @@ export function createApp(deps: AppDeps): Hono {
       playerId: int(b, "playerId"),
       scene: sceneInput(sceneBody),
       castIds: intList(b, "castIds"),
-      opening: str(b, "opening", 8000),
+      // A whole intro can stand here, for the narrator to write its own beginning from.
+      opening: str(b, "opening", INTRO_LIMITS.text),
+      ...(b.introId === undefined || b.introId === null ? {} : { introId: int(b, "introId") }),
+      bookIds: intList(b, "bookIds"),
     });
     return c.json({ storyId });
   });
@@ -2172,6 +2178,7 @@ export function createApp(deps: AppDeps): Hono {
   // The world's lorebooks have their addresses in a file of their own.
   loreRoutes(hono, { world, id, otherWorld: (worldId) => worlds.get(worldId), lore: play.lore });
   chatRoutes(hono, { world, id, notes: play.notes, fullWorld });
+  introRoutes(hono, { world, id, fullWorld });
   // Voices: reading a story aloud. Everything about them is in src/server/voice.
   voiceRoutes(hono, { app: appDb, play, builtin: deps.builtinVoice ?? new BuiltinVoice({ modelsDir: null }), outside, atPc, world, id });
 

@@ -32,8 +32,14 @@ export const loreApi = {
   createBook: (worldId: string, input: { name: string; about: string; links: LoreLink[] }) => request<Both>("POST", `${at(worldId)}/books`, input),
   /** A SillyTavern lorebook, or a character card that carries one, sent as the file itself. */
   /** A lorebook file or a card. With a person named, the book that comes in is put to use for them. */
-  importFile: (worldId: string, file: File, forPersonId?: number) =>
-    request<Both>("POST", `${at(worldId)}/import?name=${encodeURIComponent(file.name)}${forPersonId === undefined ? "" : `&person=${forPersonId}`}`, file),
+  importFile: (worldId: string, file: File, forPersonId?: number, forStory?: number | "new") =>
+    request<Both>(
+      "POST",
+      `${at(worldId)}/import?name=${encodeURIComponent(file.name)}${forPersonId === undefined ? "" : `&person=${forPersonId}`}${forStory === undefined ? "" : `&story=${forStory}`}`,
+      file,
+    ),
+  /** Exactly these books are set to the story. */
+  setForStory: (worldId: string, storyId: number, bookIds: readonly number[]) => request<LoreView>("PUT", `${at(worldId)}/stories/${storyId}`, { bookIds }),
   changeBook: (worldId: string, bookId: number, change: { name?: string; about?: string; enabled?: boolean; links?: LoreLink[] }) =>
     request<Both>("PATCH", `${at(worldId)}/books/${bookId}`, change),
   deleteBook: (worldId: string, bookId: number) => request<LoreView>("DELETE", `${at(worldId)}/books/${bookId}`),
