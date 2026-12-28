@@ -493,20 +493,22 @@ function LeaveQuestion() {
   const asked = useLeaveQuestion();
   if (!asked) return null;
   return (
-    <Modal
-      title="Leave without saving?"
-      onClose={asked.stay}
-      footer={
-        <>
-          <Button onClick={asked.stay}>Keep writing</Button>
-          <Button look="danger" onClick={asked.leave}>
-            Throw it away
-          </Button>
-        </>
-      }
-    >
-      <p>What you changed here is not saved. If you leave now, it is gone.</p>
-    </Modal>
+    <div className="pressable">
+      <Modal
+        title="Leave without saving?"
+        onClose={asked.stay}
+        footer={
+          <>
+            <Button onClick={asked.stay}>Keep writing</Button>
+            <Button look="danger" onClick={asked.leave}>
+              Throw it away
+            </Button>
+          </>
+        }
+      >
+        <p>What you changed here is not saved. If you leave now, it is gone.</p>
+      </Modal>
+    </div>
   );
 }
 
