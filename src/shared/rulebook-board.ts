@@ -194,6 +194,18 @@ export interface WalkView {
   blink?: number;
 }
 
+/** Somebody of the player's side walks to a square. */
+export interface WalkRequest {
+  personId: number;
+  to: Square;
+  /** They take the Dash action for it. */
+  dash?: boolean;
+  /** They take the Disengage action first. */
+  slips?: boolean;
+  /** Where they stand after a jump in a blink, which takes no feet. */
+  blink?: boolean;
+}
+
 /** What the fight screen draws of a map. */
 export interface MapView {
   ground: Ground;

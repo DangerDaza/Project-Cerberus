@@ -70,6 +70,7 @@ import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../s
 import type { AttackRequest } from "../shared/rulebook-attack.ts";
 import type { Goods, GoodsRequest } from "../shared/rulebook-goods.ts";
 import type { FightRequest, Outcome } from "../shared/rulebook-fight.ts";
+import type { WalkRequest } from "../shared/rulebook-board.ts";
 import type { FilledAttack, FilledCast, Which } from "../shared/rulebook-whichblow.ts";
 import type { WhichRoll } from "../shared/rulebook-whichroll.ts";
 import type { OpponentsFilled, OpponentsRequest } from "../shared/rulebook-encounter.ts";
@@ -430,6 +431,8 @@ export const api = {
   answerGoods: (worldId: string, storyId: number, offerId: number, yes: boolean) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/goods/offers/${offerId}`, { yes }),
   /** One thing in a fight: it begins, the turn passes, the app plays a turn, someone joins or leaves, it ends. */
   bookFight: (worldId: string, storyId: number, input: FightRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight`, input),
+  /** Somebody of the player's walks to a square of the map a fight is on. */
+  bookWalk: (worldId: string, storyId: number, input: WalkRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/walk`, input),
   /** The fight the narrator called is begun, or let go. */
   bookFightCalled: (worldId: string, storyId: number, callId: number, yes: boolean) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/called/${callId}`, { yes }),
   /** The player's last move in a fight, taken back. */

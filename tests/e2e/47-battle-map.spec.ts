@@ -1,0 +1,288 @@
+import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
+import { ensureConnected, finished, json, newStreet } from "./helpers.ts";
+
+// A fight on a map (docs/rulebook.md R131): a press shows how something would go, and the button under the map does it.
+//
+// The test server's d20 always comes up 12 and every other die 3.
+
+const PICTURES = process.env.CERBERUS_PICTURES;
+const screen = (page: Page) => page.locator("[data-fight-screen]");
+const map = (page: Page) => page.locator("[data-fight-map]");
+const piece = (page: Page, name: string) => page.locator(`[data-token="${name}"]`);
+const card = (page: Page, name: string) => page.locator(`[data-fighter-card="${name}"]`);
+const button = (page: Page, name: string | RegExp) => screen(page).getByRole("button", typeof name === "string" ? { name, exact: true } : { name });
+const go = (page: Page) => page.locator("[data-map-go]");
+const turn = (page: Page) => page.locator("[data-fight-turn]");
+
+const vitals = { speed: 30, resist: [], immune: [], vulnerable: [], deathSaves: false };
+const longsword = { name: "Longsword", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 8, plus: 3, kind: "Slashing" }], rider: "" };
+const bow = { name: "Shortbow", reach: "ranged", span: "range 80/320 ft.", bonus: 4, damage: [{ count: 1, sides: 6, plus: 2, kind: "Piercing" }], rider: "" };
+
+type At = { worldId: string; storyId: number; id: (name: string) => number };
+
+/** Sam against Walter, who is hard to bring down, with Sarah beside Sam: Sam acts first, then Sarah, then Walter. */
+async function ready(request: APIRequestContext): Promise<At> {
+  await ensureConnected(request);
+  const world: WorldDetail = await newStreet(request);
+  const id = (name: string): number => world.people.find((p) => p.name === name)!.id;
+  const { storyId } = await json<{ storyId: number }>(
+    await request.post(`/api/worlds/${world.id}/stories`, {
+      data: { title: "A quiet night", playerId: id("Sam Calloway"), scene: { place: "The yard behind the house", storyTime: "2026-03-03T19:40", weather: "Rain" }, castIds: [id("Sarah"), id("Walter Brask")], opening: "Sam gets home from a late shift." },
+    }),
+  );
+  const at = { worldId: world.id, storyId };
+  await json(await request.put(`/api/worlds/${at.worldId}/rulebook`, { data: { mode: "full" } }));
+  const casting = { ability: "wis", level: 3, slots: [2, 2, 0, 0, 0, 0, 0, 0, 0], pact: null, dc: null, attack: null, spells: [{ name: "Fire Bolt", per: null }, { name: "Cure Wounds", per: null }, { name: "Misty Step", per: null }] };
+  const sheets = { "Sam Calloway": { hpMax: 24, ac: 15, initiative: 9, attacks: [longsword, bow], casting }, Sarah: { hpMax: 16, ac: 14, initiative: 8, attacks: [longsword] }, "Walter Brask": { hpMax: 60, ac: 12, initiative: -5, attacks: [longsword] } };
+  for (const [name, { hpMax, ac, initiative, ...rest }] of Object.entries(sheets)) await json(await request.put(`/api/worlds/${at.worldId}/people/${id(name)}/sheet`, { data: { vitals: { ...vitals, hpMax, ac, initiative }, ...rest } }));
+  return { ...at, id };
+}
+
+async function fight(page: Page, request: APIRequestContext, at: At, ground?: string): Promise<PlayState> {
+  // The opening is written first.
+  await page.goto(`/#/world/${at.worldId}/story/${at.storyId}`);
+  await finished(page);
+  const state = await json<PlayState>(
+    await request.post(`/api/worlds/${at.worldId}/stories/${at.storyId}/book/fight`, {
+      data: { do: "start", ...(ground ? { ground } : {}), fighters: [{ personId: at.id("Sam Calloway"), side: "with", surprised: false }, { personId: at.id("Sarah"), side: "with", surprised: false }, { personId: at.id("Walter Brask"), side: "against", surprised: false }] },
+    }),
+  );
+  await page.goto(`/#/world/${at.worldId}/story/${at.storyId}/fight`);
+  await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await expect(turn(page)).toHaveText("Your turn");
+  await expect(page.locator(".wipe")).toHaveCount(0);
+  return state;
+}
+
+/** Where a square is on the screen. */
+async function spotOf(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
+  const [cell, left, top] = await Promise.all(["data-cell", "data-left", "data-top"].map(async (a) => Number(await map(page).getAttribute(a))));
+  const box = (await map(page).locator("> svg").boundingBox())!;
+  return { x: box.x + (x + 0.5 - left!) * cell!, y: box.y + (y + 0.5 - top!) * cell! };
+}
+
+async function press(page: Page, x: number, y: number): Promise<void> {
+  const p = await spotOf(page, x, y);
+  await page.mouse.click(p.x, p.y);
+}
+
+const placeOf = async (p: Locator): Promise<[number, number]> => (await p.getAttribute("data-at"))!.split(",").map(Number) as [number, number];
+const picture = async (page: Page, name: string): Promise<void> => {
+  if (PICTURES) await page.screenshot({ path: `${PICTURES}/${name}.png` });
+};
+
+test("on a PC: a square is pressed, the way shows, and the button walks it; a far enemy is walked up to and struck", async ({ page, request }) => {
+  const at = await ready(request);
+  await fight(page, request, at, "yard");
+  await expect(map(page)).toBeVisible();
+  const [x, y] = await placeOf(piece(page, "Sam Calloway"));
+  await picture(page, "pc-1-your-turn");
+
+  // The first press only shows.
+  await press(page, x, y - 3);
+  await expect(page.locator("[data-map-walk]")).toContainText("Sam Calloway walks 15 feet, and has 15 left.");
+  expect(await placeOf(piece(page, "Sam Calloway"))).toEqual([x, y]);
+  await picture(page, "pc-2-a-walk");
+  // Cancel puts it back, and so does Esc.
+  await button(page, "Cancel").click();
+  await expect(page.locator("[data-map-walk]")).toHaveCount(0);
+  await press(page, x, y - 3);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-map-walk]")).toHaveCount(0);
+
+  await press(page, x, y - 3);
+  await go(page).click();
+  await expect(piece(page, "Sam Calloway")).toHaveAttribute("data-at", `${x},${y - 3}`);
+  await expect(page.locator('[data-left="Move"]')).toContainText("15 feet");
+  await expect(page.locator("[data-map-walk]")).toHaveCount(0);
+
+  // Whoever is pressed next is walked up to, where the feet allow it.
+  await piece(page, "Walter Brask").click();
+  const offer = page.locator("[data-map-strike]");
+  await expect(offer).toBeVisible();
+  await picture(page, "pc-3-an-attack");
+  await go(page).click();
+  await expect(card(page, "Walter Brask")).not.toContainText("Unhurt");
+
+  // Taken back, a step at a time, he is whole again.
+  await button(page, "Take it back").click();
+  await expect(card(page, "Walter Brask")).toContainText("Unhurt");
+});
+
+test("the arrow keys pick a square and Enter goes there", async ({ page, request }) => {
+  const at = await ready(request);
+  await fight(page, request, at, "open");
+  const [x, y] = await placeOf(piece(page, "Sam Calloway"));
+  await map(page).locator("> svg").focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator("[data-map-walk]")).toContainText("walks 10 feet");
+  await page.keyboard.press("Enter");
+  await expect(piece(page, "Sam Calloway")).toHaveAttribute("data-at", `${x - 2},${y}`);
+});
+
+test("leaving somebody's reach says who may strike, and the Disengage action takes that away", async ({ page, request }) => {
+  const at = await ready(request);
+  await fight(page, request, at, "open");
+  // Walter's own turn brings him up to somebody.
+  await button(page, "End turn").click();
+  await expect(turn(page)).toHaveText("Sarah's turn");
+  await button(page, "End turn").click();
+  await expect(turn(page)).toHaveText("Your turn", { timeout: 15_000 });
+  const [wx, wy] = await placeOf(piece(page, "Walter Brask"));
+  const [x, y] = await placeOf(piece(page, "Sam Calloway"));
+  await picture(page, "pc-4-they-came");
+  // Beside him first, if he went for Sarah.
+  if (Math.max(Math.abs(wx - x), Math.abs(wy - y)) > 1) {
+    await piece(page, "Walter Brask").click();
+    await go(page).click();
+    await expect(card(page, "Walter Brask")).not.toContainText("Unhurt");
+  }
+  const [sx, sy] = await placeOf(piece(page, "Sam Calloway"));
+  const awayY = sy >= wy ? sy + 2 : sy - 2;
+  await press(page, sx, awayY);
+  await expect(page.locator("[data-map-past]")).toContainText("Walter Brask may strike as they leave their reach.");
+  await picture(page, "pc-5-who-may-strike");
+  await page.locator("[data-map-slips]").click();
+  await expect(page.locator("[data-map-past]")).toHaveCount(0);
+  await page.locator("[data-map-slips]").click();
+  await expect(page.locator("[data-map-past]")).toHaveCount(1);
+  await go(page).click();
+  await expect(screen(page).locator(".fight-log")).toContainText(/Walter Brask (hits|misses) Sam Calloway/);
+});
+
+test("a shot says its cover and distance, and a spell its range", async ({ page, request }) => {
+  const at = await ready(request);
+  await fight(page, request, at, "yard");
+  await button(page, "Attack").click();
+  await screen(page).getByRole("button", { name: /^Shortbow/ }).click();
+  await piece(page, "Walter Brask").click();
+  await expect(page.locator("[data-map-strike]")).toContainText("feet away");
+  await button(page, "Cancel").click();
+
+  await button(page, "Cast").click();
+  await screen(page).getByRole("button", { name: /^Fire Bolt/ }).click();
+  await piece(page, "Walter Brask").click();
+  await expect(page.locator("[data-map-cast]")).toContainText("feet away");
+  await picture(page, "pc-6-a-spell");
+  await go(page).click();
+  await expect(card(page, "Walter Brask")).not.toContainText("Unhurt");
+});
+
+test("Cure Wounds is refused from too far, in words, before it is cast", async ({ page, request }) => {
+  const at = await ready(request);
+  await fight(page, request, at, "yard");
+  const [x, y] = await placeOf(piece(page, "Sam Calloway"));
+  const [sx, sy] = await placeOf(piece(page, "Sarah"));
+  // Away from Sarah first.
+  await press(page, x + (sx > x ? -4 : 4), y);
+  await go(page).click();
+  await expect(page.locator("[data-map-walk]")).toHaveCount(0);
+  await button(page, "Cast").click();
+  await screen(page).getByRole("button", { name: /^Cure Wounds/ }).click();
+  await press(page, sx, sy);
+  await expect(turn(page).locator("..")).toContainText("this spell reaches 5 feet");
+  await expect(button(page, "Cast Cure Wounds")).toBeDisabled();
+});
+
+test("after Misty Step the player says which square they are on, and it takes none of their feet", async ({ page, request }) => {
+  const at = await ready(request);
+  await fight(page, request, at, "open");
+  const [x, y] = await placeOf(piece(page, "Sam Calloway"));
+  await button(page, "Cast").click();
+  await screen(page).getByRole("button", { name: /^Misty Step/ }).click();
+  await button(page, "Cast Misty Step").click();
+  await expect(button(page, "Stay where they were")).toBeVisible();
+  await press(page, x - 5, y);
+  await expect(go(page)).toHaveText("Stand here");
+  await go(page).click();
+  await expect(piece(page, "Sam Calloway")).toHaveAttribute("data-at", `${x - 5},${y}`);
+  await expect(page.locator('[data-left="Move"]')).toContainText("30 feet");
+});
+
+test("a fight without a map goes onto one, the next one starts on it, and it comes off again", async ({ page, request }) => {
+  const at = await ready(request);
+  await fight(page, request, at);
+  await expect(map(page)).toHaveCount(0);
+  await button(page, "Put it on a map").click();
+  // Every ground says what it is before one is picked.
+  await expect(screen(page).locator('[data-told="ford"]')).toContainText("A shallow river across the middle");
+  await screen(page).locator('[data-told="ford"]').click();
+  await button(page, "Put the fight on it").click();
+  await expect(map(page)).toHaveAttribute("data-fight-map", "ford");
+  const state = await json<PlayState>(await request.get(`/api/worlds/${at.worldId}/stories/${at.storyId}`));
+  expect(state.rulebook?.lastGround).toBe("ford");
+  await button(page, "Change the map").click();
+  await screen(page).locator('[data-told="none"]').click();
+  await button(page, "Go on without a map").click();
+  await expect(map(page)).toHaveCount(0);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+  test("the map has room, a finger walks and strikes, drags and pinches it, and nothing moves by itself", async ({ page, request }) => {
+    const at = await ready(request);
+    await fight(page, request, at, "yard");
+    const box = (await map(page).boundingBox())!;
+    expect(box.width).toBeGreaterThan(330);
+    expect(box.height).toBeGreaterThan(300);
+    // The page itself never scrolls sideways.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await picture(page, "phone-1-your-turn");
+    const [x, y] = await placeOf(piece(page, "Sam Calloway"));
+    const view = async () => Promise.all(["data-cell", "data-left", "data-top"].map((a) => map(page).getAttribute(a)));
+    const before = await view();
+
+    const p = await spotOf(page, x, y - 3);
+    await page.touchscreen.tap(p.x, p.y);
+    await expect(page.locator("[data-map-walk]")).toContainText("walks 15 feet");
+    await picture(page, "phone-2-a-walk");
+    await go(page).tap();
+    await expect(piece(page, "Sam Calloway")).toHaveAttribute("data-at", `${x},${y - 3}`);
+    expect(await view()).toEqual(before);
+
+    // Whoever is out of sight has a mark at the edge, and a press on it goes there.
+    const gone = page.locator(".map-away");
+    if ((await gone.count()) > 0) {
+      await gone.first().tap();
+      expect(await view()).not.toEqual(before);
+    }
+    await button(page, "All").tap();
+    await expect(gone).toHaveCount(0);
+    const w = await placeOf(piece(page, "Walter Brask"));
+    const q = await spotOf(page, w[0], w[1]);
+    await page.touchscreen.tap(q.x, q.y);
+    await expect(page.locator("[data-map-strike]")).toBeVisible();
+    expect((await map(page).boundingBox())!.height).toBeGreaterThan(280);
+    await picture(page, "phone-3-an-attack");
+    await button(page, "Cancel").tap();
+
+    // One finger moves the map and two make it larger, by the browser's own touches.
+    const touch = await page.context().newCDPSession(page);
+    const send = (type: string, points: [number, number][]) => touch.send("Input.dispatchTouchEvent", { type: type as "touchStart", touchPoints: points.map(([px, py], id) => ({ x: px, y: py, id })) });
+    const [mx, my] = [box.x + box.width / 2, box.y + box.height / 2];
+    await button(page, /^Find/).tap();
+    const still = await view();
+    await send("touchStart", [[mx, my]]);
+    await send("touchMove", [[mx + 30, my + 40]]);
+    await send("touchMove", [[mx + 50, my + 60]]);
+    await send("touchEnd", []);
+    const dragged = await view();
+    expect(dragged[0]).toBe(still[0]);
+    expect(dragged.slice(1)).not.toEqual(still.slice(1));
+    await expect(page.locator("[data-map-walk]")).toHaveCount(0);
+    await send("touchStart", [[mx - 30, my], [mx + 30, my]]);
+    await send("touchMove", [[mx - 50, my], [mx + 50, my]]);
+    await send("touchMove", [[mx - 70, my], [mx + 70, my]]);
+    await send("touchEnd", []);
+    expect(Number((await view())[0])).toBeGreaterThan(Number(dragged[0]) * 1.5);
+
+    // A form has the room of the map for as long as it is open.
+    await button(page, "Who is in it").tap();
+    await expect(map(page)).toBeHidden();
+    await button(page, "Close").tap();
+    await expect(map(page)).toBeVisible();
+  });
+});

@@ -219,6 +219,7 @@ export function Play({
             throw err;
           }),
         ),
+      walk: (input) => act(() => api.bookWalk(worldId, storyId, input)),
       attack: (input) => act(() => api.bookAttack(worldId, storyId, input)),
       cast: (input) => act(() => api.bookCast(worldId, storyId, input)),
       use: (input) => act(() => api.bookUse(worldId, storyId, input)),

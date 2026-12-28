@@ -1,0 +1,431 @@
+// The map of a fight: the ground, everyone's place on it, and what a press on
+// a square or on somebody would do. It only draws and hears; what is pressed
+// is the fight screen's to know, and every rule is in src/shared/rulebook-board.ts.
+//
+// A finger moves the map and two make it larger or smaller; on a PC the mouse
+// drags it and its wheel does the rest. The map never moves by itself: whoever
+// is out of sight has a mark at the edge, and a press on that goes to them.
+
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import type { MapView, Way } from "../../shared/rulebook-board.ts";
+import type { Side } from "../../shared/rulebook-fight.ts";
+import { GROUNDS } from "../../shared/rulebook-grounds.ts";
+import { heightOf, sameSquare, squaresOf, terrainAt, widthOf, wideOf, type Ground, type Square, type Stand } from "../../shared/rulebook-map.ts";
+import { Button, ToldPick } from "../ui.tsx";
+
+/** Somebody on the map, as the screen draws them. */
+export interface Token {
+  personId: number;
+  name: string;
+  /** Two or three letters that tell them apart. */
+  short: string;
+  side: Side;
+  turn: boolean;
+  down: boolean;
+  /** They are what is being aimed at. */
+  marked: boolean;
+}
+
+/** What a square is lit for. */
+export type Lit = "walk" | "dash" | "blink";
+
+const SMALLEST = 20;
+const LARGEST = 96;
+/** The least a square is drawn at when the map opens: a finger still finds one. */
+const FINGER = 38;
+/** And where a mouse does the pressing. */
+const MOUSE = 26;
+/** Whoever is out of sight is marked under the buttons at the top of the map, and never beneath them. */
+const UNDER_BUTTONS = 74;
+/** How far a press may slip and still be a press, in pixels. */
+const SLIP = 9;
+
+/** The letters somebody goes by on a map: "You", "G1" for Goblin 1, and as much of a name as tells it from the others. */
+export function shortNames(people: readonly { personId: number; name: string; own: boolean }[]): Map<number, string> {
+  const out = new Map<number, string>();
+  const plain = people.map((p) => {
+    const words = p.name.trim().split(/\s+/);
+    const count = /^\d+$/.test(words.at(-1) ?? "") && words.length > 1 ? words.pop()! : "";
+    return { ...p, count, words };
+  });
+  const used = new Set<string>();
+  for (const p of plain) {
+    const [first = "", ...rest] = p.words;
+    const initials = [first, ...rest].map((w) => w[0]?.toUpperCase() ?? "").join("").slice(0, 2);
+    // "Goblin Warrior" and "Goblin Warrior 2" are G and G2 to each other: a number is what tells them apart.
+    const twin = p.count !== "" || plain.some((o) => o !== p && o.count !== "" && o.words.join(" ") === p.words.join(" "));
+    const tries = p.own ? ["You"] : twin ? [`${initials}${p.count || 1}`] : [first.slice(0, 3), initials, first.slice(0, 4)];
+    let short = tries.find((t) => t !== "" && !used.has(t)) ?? "";
+    for (let n = 2; short === ""; n++) if (!used.has(`${initials}${n}`)) short = `${initials}${n}`;
+    used.add(short);
+    out.set(p.personId, short);
+  }
+  return out;
+}
+
+/** The ground itself: it changes only when the fight goes to another. */
+const Drawn = memo(function Drawn({ ground }: { ground: Ground }) {
+  const all = Array.from({ length: widthOf(ground) * heightOf(ground) }, (_, i) => ({ x: i % widthOf(ground), y: Math.floor(i / widthOf(ground)) }));
+  const of = (kind: string): Square[] => all.filter((s) => terrainAt(ground, s) === kind);
+  const dots = [[0.22, 0.25], [0.6, 0.2], [0.4, 0.55], [0.8, 0.6], [0.2, 0.8]] as const;
+  return (
+    <g>
+      <path className="map-grid" d={[...Array.from({ length: widthOf(ground) + 1 }, (_, x) => `M${x} 0V${heightOf(ground)}`), ...Array.from({ length: heightOf(ground) + 1 }, (_, y) => `M0 ${y}H${widthOf(ground)}`)].join("")} />
+      <path className="map-rough" d={of("~").flatMap((s) => dots.map(([x, y]) => `M${s.x + x} ${s.y + y}h0`)).join("")} />
+      <path className="map-wall" d={of("#").map((s) => `M${s.x} ${s.y}h1v1h-1z`).join("")} />
+      {of("T").map((s) => (
+        <circle key={`${s.x},${s.y}`} className="map-tree" cx={s.x + 0.5} cy={s.y + 0.5} r={0.46} />
+      ))}
+      <path className="map-low" d={of("o").map((s) => `M${s.x + 0.14} ${s.y + 0.14}h.72v.72h-.72zl.72 .72`).join("")} />
+    </g>
+  );
+});
+
+interface View {
+  /** Pixels to a square. */
+  cell: number;
+  /** The place on the ground that is at the top left of the window. */
+  x: number;
+  y: number;
+}
+
+const clamp = (n: number, low: number, high: number): number => Math.max(low, Math.min(high, n));
+
+export function FightMap({
+  map,
+  tokens,
+  focus,
+  lit,
+  dim,
+  way,
+  walker,
+  spot,
+  aim,
+  came,
+  onSquare,
+  onPerson,
+  onEnter,
+}: {
+  map: MapView;
+  tokens: readonly Token[];
+  /** Whom the map opens on, and whom "Find" goes to. */
+  focus: number;
+  lit: ReadonlyMap<string, Lit>;
+  /** Squares out of reach of what is being aimed. */
+  dim: ReadonlySet<string>;
+  way: Way | null;
+  /** Whoever that way is for. */
+  walker: Stand | null;
+  /** The square that was pressed. */
+  spot: Square | null;
+  /** From whom to whom something goes, once somebody is aimed at. */
+  aim: { from: Square; to: number } | null;
+  /** The ways the last to move took. */
+  came: readonly (readonly Square[])[];
+  onSquare: (s: Square) => void;
+  onPerson: (personId: number) => void;
+  /** The Enter key: does what the button under the map does. */
+  onEnter: () => void;
+}) {
+  const { ground, stands } = map;
+  const [wide, high] = [widthOf(ground), heightOf(ground)];
+  const box = useRef<HTMLDivElement>(null);
+  const svg = useRef<SVGSVGElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [view, setView] = useState<View | null>(null);
+  const at = view ?? { cell: FINGER, x: 0, y: 0 };
+
+  const placeOf = useCallback((id: number): { x: number; y: number; r: number } | null => {
+    const s = stands.find((x) => x.personId === id);
+    return s ? { x: s.x + wideOf(s.size) / 2, y: s.y + wideOf(s.size) / 2, r: wideOf(s.size) / 2 } : null;
+  }, [stands]);
+  /** A view with the edge of the ground no farther in than the middle of the window. */
+  const kept = useCallback((v: View): View => {
+    const [w, h] = [size.w / v.cell, size.h / v.cell];
+    return { ...v, x: clamp(v.x, -w / 2, wide - w / 2), y: clamp(v.y, -h / 2, high - h / 2) };
+  }, [size, wide, high]);
+  const around = useCallback((id: number, cell: number): View => {
+    const p = placeOf(id) ?? { x: wide / 2, y: high / 2 };
+    // Not past an edge when there is ground to show on the other side.
+    const fit = (mid: number, all: number, long: number): number => (all <= long ? (all - long) / 2 : clamp(mid - long / 2, 0, all - long));
+    return { cell, x: fit(p.x, wide, size.w / cell), y: fit(p.y, high, size.h / cell) };
+  }, [placeOf, size, wide, high]);
+  const whole = Math.min(size.w / (wide + 0.3), size.h / (high + 0.3));
+
+  // The window it has. A size that changes leaves the top left where it is, so nothing slides.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const look = (): void => {
+      if (el.clientWidth > 0 && el.clientHeight > 0) setSize({ w: el.clientWidth, h: el.clientHeight });
+    };
+    look();
+    const seen = new ResizeObserver(look);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+  // It opens once, on all of the ground where a finger can still find a square, and otherwise on whoever acts.
+  const opened = useRef("");
+  useLayoutEffect(() => {
+    if (size.w === 0 || opened.current === ground.name) return;
+    opened.current = ground.name;
+    setView(around(focus, clamp(whole, window.matchMedia("(pointer: coarse)").matches ? FINGER : MOUSE, LARGEST)));
+  }, [size, ground.name, around, focus, whole]);
+
+  const zoom = useCallback((times: number, px?: number, py?: number): void => {
+    setView((v) => {
+      if (!v) return v;
+      const [mx, my] = [px ?? size.w / 2, py ?? size.h / 2];
+      const cell = clamp(v.cell * times, SMALLEST, LARGEST);
+      return kept({ cell, x: v.x + mx / v.cell - mx / cell, y: v.y + my / v.cell - my / cell });
+    });
+  }, [kept, size]);
+  useEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent): void => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      zoom(Math.exp(-clamp(e.deltaY, -120, 120) / 600), e.clientX - r.left, e.clientY - r.top);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [zoom]);
+
+  // ---- fingers and the mouse ------------------------------------------------------------
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const from = useRef({ x: 0, y: 0 });
+  const slipped = useRef(false);
+  const spotOf = (e: PointerEvent): { x: number; y: number } => {
+    const r = svg.current!.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const onDown = (e: PointerEvent<SVGSVGElement>): void => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const p = spotOf(e);
+    fingers.current.set(e.pointerId, p);
+    if (fingers.current.size === 1) {
+      from.current = p;
+      slipped.current = false;
+    } else slipped.current = true;
+  };
+  const onMove = (e: PointerEvent): void => {
+    const was = fingers.current.get(e.pointerId);
+    if (!was) return;
+    const p = spotOf(e);
+    if (!slipped.current && Math.hypot(p.x - from.current.x, p.y - from.current.y) < SLIP) return;
+    const start = slipped.current ? was : from.current;
+    slipped.current = true;
+    fingers.current.set(e.pointerId, p);
+    const other = [...fingers.current].find(([id]) => id !== e.pointerId)?.[1];
+    if (other) {
+      const [a, b] = [Math.hypot(was.x - other.x, was.y - other.y), Math.hypot(p.x - other.x, p.y - other.y)];
+      setView((v) => v && kept({ ...v, x: v.x - (p.x - was.x) / 2 / v.cell, y: v.y - (p.y - was.y) / 2 / v.cell }));
+      zoom(b / Math.max(1, a), (p.x + other.x) / 2, (p.y + other.y) / 2);
+      return;
+    }
+    setView((v) => v && kept({ ...v, x: v.x - (p.x - start.x) / v.cell, y: v.y - (p.y - start.y) / v.cell }));
+  };
+  const onUp = (e: PointerEvent): void => {
+    if (!fingers.current.delete(e.pointerId) || slipped.current || fingers.current.size > 0) return;
+    const p = spotOf(e);
+    const [x, y] = [at.x + p.x / at.cell, at.y + p.y / at.cell];
+    const square = { x: Math.floor(x), y: Math.floor(y) };
+    const on = stands.filter((s) => tokens.some((t) => t.personId === s.personId) && squaresOf(s, s.size).some((q) => sameSquare(q, square)));
+    // Whoever still stands comes before whoever lies on the same square.
+    const who = on.find((s) => !tokens.find((t) => t.personId === s.personId)!.down) ?? on[0];
+    if (who) return onPerson(who.personId);
+    if (lit.has(`${square.x},${square.y}`)) return onSquare(square);
+    // A finger that comes down just beside somebody means them.
+    const near = tokens
+      .flatMap((t) => {
+        const c = placeOf(t.personId);
+        return c ? [{ id: t.personId, off: (Math.hypot(c.x - x, c.y - y) - c.r) * at.cell }] : [];
+      })
+      .sort((a, b) => a.off - b.off)[0];
+    if (near && near.off < 12) return onPerson(near.id);
+    onSquare(square);
+  };
+  const onCancel = (e: PointerEvent): void => {
+    fingers.current.delete(e.pointerId);
+    slipped.current = true;
+  };
+
+  /** The arrow keys go from square to square, and Enter does what is offered. */
+  const onKey = (e: KeyboardEvent): void => {
+    const by = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key];
+    if (e.key === "Enter") {
+      e.preventDefault();
+      onEnter();
+      return;
+    }
+    if (!by) return;
+    e.preventDefault();
+    const start = spot ?? stands.find((s) => s.personId === (aim?.to ?? focus)) ?? { x: 0, y: 0 };
+    const to = { x: clamp(start.x + by[0], 0, wide - 1), y: clamp(start.y + by[1], 0, high - 1) };
+    const on = stands.find((s) => tokens.some((t) => t.personId === s.personId && !t.down) && squaresOf(s, s.size).some((q) => sameSquare(q, to)));
+    if (on && on.personId !== focus) onPerson(on.personId);
+    else onSquare(to);
+  };
+
+  // ---- the drawing -----------------------------------------------------------------------
+  const { cell } = at;
+  const px = (x: number): number => x * cell;
+  const me = stands.find((s) => s.personId === focus);
+  const lineOf = (from: readonly Square[], half: number): string => from.map((s) => `${s.x + 0.5 + half},${s.y + 0.5 + half}`).join(" ");
+  const target = aim && placeOf(aim.to);
+  const lits = useMemo(() => {
+    const by = (kind: Lit): string => [...lit].flatMap(([key, k]) => (k === kind ? [key.split(",")] : [])).map(([x, y]) => `M${Number(x) + 0.04} ${Number(y) + 0.04}h.92v.92h-.92z`).join("");
+    return { walk: by("walk") + by("blink"), dash: by("dash") };
+  }, [lit]);
+  const dimmed = useMemo(() => [...dim].map((key) => key.split(",")).map(([x, y]) => `M${x} ${y}h1v1h-1z`).join(""), [dim]);
+
+  /** Whoever is out of sight, at the edge nearest to them. */
+  const away = tokens.flatMap((t) => {
+    const p = placeOf(t.personId);
+    if (!p || t.down || !view) return [];
+    const [x, y] = [(p.x - at.x) * cell, (p.y - at.y) * cell];
+    if (x > 0 && y > 0 && x < size.w && y < size.h) return [];
+    return [{ t, x: clamp(x, 24, size.w - 24), y: clamp(y, UNDER_BUTTONS, size.h - 24), turn: (Math.atan2(y - clamp(y, UNDER_BUTTONS, size.h - 24), x - clamp(x, 24, size.w - 24)) * 180) / Math.PI }];
+  });
+
+  return (
+    <div className="fight-map" ref={box} data-fight-map={ground.id ?? ""} data-cell={cell} data-left={at.x} data-top={at.y}>
+      <svg
+        ref={svg}
+        width={size.w}
+        height={size.h}
+        tabIndex={0}
+        role="group"
+        aria-label={`The map: ${ground.name}. The arrow keys pick a square, and Enter does what is offered under the map.`}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onCancel}
+        onKeyDown={onKey}
+      >
+        <g transform={`translate(${-px(at.x)} ${-px(at.y)}) scale(${cell})`}>
+          <path className="map-lit" d={lits.walk} />
+          <path className="map-far" d={lits.dash} />
+          <Drawn ground={ground} />
+          <path className="map-dim" d={dimmed} />
+          {!way && came.map((path, i) => <polyline key={i} className="map-came" points={lineOf(path, 0)} />)}
+          {way && walker && <polyline className="map-way" points={lineOf([walker, ...way.path], (wideOf(walker.size) - 1) / 2)} />}
+          {way && walker && <rect className="map-spot" x={way.to.x + 0.06} y={way.to.y + 0.06} width={wideOf(walker.size) - 0.12} height={wideOf(walker.size) - 0.12} data-map-ends={`${way.to.x},${way.to.y}`} />}
+          {spot && !way && <rect className="map-spot" x={spot.x + 0.06} y={spot.y + 0.06} width={0.88} height={0.88} data-map-spot={`${spot.x},${spot.y}`} />}
+          {aim && target && <line className="map-aim" x1={aim.from.x} y1={aim.from.y} x2={target.x} y2={target.y} />}
+        </g>
+        <g transform={`translate(${-px(at.x)} ${-px(at.y)})`}>
+          {[...tokens]
+            .sort((a, b) => Number(b.down) - Number(a.down))
+            .map((t) => {
+              const p = placeOf(t.personId);
+              return p && <Piece key={t.personId} t={t} x={px(p.x)} y={px(p.y)} r={px(p.r) * 0.78} square={stands.find((s) => s.personId === t.personId)!} />;
+            })}
+        </g>
+      </svg>
+      {away.map(({ t, x, y, turn }) => (
+        <button key={t.personId} type="button" className="map-away" style={{ left: x, top: y }} aria-label={`${t.name} is out of sight: go there`} onClick={() => setView(around(t.personId, cell))} data-side={t.side}>
+          <svg viewBox="-22 -22 44 44" aria-hidden="true">
+            <path d="M21 0L14 -5V5z" transform={`rotate(${turn})`} />
+            <Piece t={t} x={0} y={0} r={12} />
+          </svg>
+        </button>
+      ))}
+      <p className="map-scale">1 square is 5 feet</p>
+      <div className="map-look" role="group" aria-label="The view of the map">
+        <button type="button" aria-label="Closer" onClick={() => zoom(1.3)}>
+          +
+        </button>
+        <button type="button" aria-label="Farther" onClick={() => zoom(1 / 1.3)}>
+          −
+        </button>
+        <button type="button" onClick={() => setView({ cell: clamp(whole, SMALLEST, LARGEST), x: (wide - size.w / clamp(whole, SMALLEST, LARGEST)) / 2, y: (high - size.h / clamp(whole, SMALLEST, LARGEST)) / 2 })}>
+          All
+        </button>
+        {me && (
+          <button type="button" onClick={() => setView(around(focus, Math.max(cell, FINGER)))}>
+            Find {tokens.find((t) => t.personId === focus)?.short ?? "them"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Somebody: a round piece for the player's side and a pointed one for the other, so that no colour is needed. */
+function Piece({ t, x, y, r, square }: { t: Token; x: number; y: number; r: number; square?: Square }): ReactNode {
+  const point = r * 1.18;
+  return (
+    <g
+      className="map-piece"
+      transform={`translate(${x} ${y})`}
+      data-side={t.side}
+      data-down={t.down ? "" : undefined}
+      data-marked={t.marked ? "" : undefined}
+      data-token={square ? t.name : undefined}
+      data-at={square ? `${square.x},${square.y}` : undefined}
+    >
+      <title>{t.name}</title>
+      {t.side === "with" ? <circle r={r} /> : <path d={`M0 ${-point}L${point} 0L0 ${point}L${-point} 0z`} />}
+      {t.turn && <circle className="map-turn" r={r * 1.26} />}
+      <text fontSize={Math.max(9, r * (t.short.length > 2 ? 0.74 : 0.86))} dy="0.35em">
+        {t.short}
+      </text>
+      {t.down && <path className="map-cross" d={`M${-r} ${-r}L${r} ${r}`} />}
+    </g>
+  );
+}
+
+const NO_MAP = "none";
+
+/** Where a fight is fought: every ground with what it is, to read before one is picked. */
+export function GroundPick({ value, onPick, disabled }: { value: string; onPick: (id: string) => void; disabled?: boolean }) {
+  return (
+    <ToldPick
+      label="Where it is fought"
+      options={[
+        { id: NO_MAP, name: "No map", about: "Distances are told in words, and you say who stands beside whom." },
+        ...GROUNDS.map((g) => ({ id: g.id, name: g.name, about: g.says })),
+      ]}
+      value={value}
+      onPick={onPick}
+      disabled={disabled ?? false}
+      data-ground-pick=""
+    />
+  );
+}
+
+/** While a fight is on: it goes onto a map, onto another, or on without one. */
+export function GroundForm({ ground, onDo, onClose }: { ground: string; onDo: (id: string) => Promise<boolean>; onClose: () => void }) {
+  const now = ground || NO_MAP;
+  const [picked, setPicked] = useState(now);
+  const [working, setWorking] = useState(false);
+  return (
+    <form
+      className="form popover"
+      aria-label="The map"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (picked === now) return;
+        setWorking(true);
+        void onDo(picked).then((ok) => {
+          setWorking(false);
+          if (ok) onClose();
+        });
+      }}
+    >
+      <p className="muted">
+        {ground ? "On another map everyone starts afresh on their own side of it, and whoever stands beside an enemy still does. Take it back puts them where they were." : "Everyone is put on their own side of it, and whoever stands beside an enemy still does. After that the app measures every step, blow and shot."}
+      </p>
+      <GroundPick value={picked} onPick={setPicked} disabled={working} />
+      <div className="row">
+        <Button look="primary" type="submit" disabled={working || picked === now}>
+          {picked === NO_MAP ? (ground ? "Go on without a map" : "No map is on") : picked === now ? "The fight is on this one" : "Put the fight on it"}
+        </Button>
+        <Button onClick={onClose}>Close</Button>
+      </div>
+    </form>
+  );
+}
