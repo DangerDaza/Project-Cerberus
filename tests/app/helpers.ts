@@ -59,7 +59,7 @@ export async function launch(port: number, data = emptyData(), more: Record<stri
 export async function open(port: number, data = emptyData(), more: Record<string, string> = {}): Promise<Opened> {
   const opened = await launch(port, data, more);
   await opened.win.waitForURL(`http://127.0.0.1:${port}/**`);
-  await opened.win.getByRole("heading", { name: "Worlds" }).first().waitFor();
+  await opened.win.getByRole("heading", { name: "Cerberus", level: 1 }).first().waitFor();
   return opened;
 }
 

@@ -94,7 +94,7 @@ test("a signed-in phone can open every page, is refused nothing, and can press e
   // The red wipe is left out, as on a phone that asks for less motion, so that a page shows at once.
   const context = await browser.newContext({ ...devices["iPhone 14"], baseURL: OUTSIDE, reducedMotion: "reduce" });
   const page = await context.newPage();
-  await page.goto("/");
+  await page.goto("/#/");
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Worlds" })).toBeVisible();

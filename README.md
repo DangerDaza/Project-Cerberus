@@ -305,6 +305,21 @@ Two things to know about Claude with an API key:
   the story is not left with a hole. The reply is marked with the model that
   wrote it. You can turn this off on the connection.
 
+## The front page
+
+Cerberus opens on its name in red slabs on black. **Continue where you left
+off** goes straight back to the story you last played, which is named over the
+button; where no story has been played yet it reads **Choose a world** and
+goes to the list of worlds. Along the bottom are the words for everywhere
+else, and each opens its page as it always was. **Front page**, last in the
+list of words on those pages, leads back. The address `/` is the front page
+and `/#/` is the list of worlds, so an old bookmark still works.
+
+The name is two drawings in `src/web/intro/`, one line for a wide screen and
+two for an upright one, over a grain (`texture.webp`). The few colours are the
+`--intro-*` names in the stylesheet, the same in every theme; the drawings
+carry the same red written out, so change both together.
+
 ## The screens
 
 A story is one column of words, laid out in rows. Out of the box it is on

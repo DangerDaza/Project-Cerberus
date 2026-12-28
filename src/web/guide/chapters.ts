@@ -123,7 +123,7 @@ export const GUIDE: GuideGroup[] = [
           { p: "*Find in the story* lists every line that has a word, a name or a few words in a row, the newest first. Press one and the story opens at that line, with the words marked in it." },
           { h: "Colour" },
           { p: "Whatever theme is on, the app is one ground and a few greys of ink. Colour means one thing: a head changed the story. Words Evil caused are red and words Chaos caused are blue." },
-          { where: "Open a story from its world's *Stories* page. *Continue* on the Worlds page goes back to the one you left off in." },
+          { where: "Open a story from its world's *Stories* page. *Continue where you left off* on the front page, and *Continue* on the Worlds page, go back to the one you left off in." },
         ],
       },
       {
