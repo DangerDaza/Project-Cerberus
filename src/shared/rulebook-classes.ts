@@ -35,6 +35,7 @@ import { OWN, ownActions, ownResources, ownStates } from "./rulebook-subplay.ts"
 import { formsKnown, shapeHours } from "./rulebook-shape.ts";
 import { CHAIN_RESISTANCE, FAMILIAR_FORMS, castAgain, chainGuards, hasInvestment } from "./rulebook-familiar.ts";
 import { PAGE, PAGE_ERASE, PAGE_WRITE, cannotWrite, hasPage, pageErased, pageGuards, pageRoom, pageWrote, type PageChange } from "./rulebook-page.ts";
+import { RESTORES, SELF_RESTORATION, SELF_RESTORATION_LEVEL, cardName, ragesMindless, restorable, type Restored } from "./rulebook-proof.ts";
 
 export { CLASS_KEYS, type ClassKey };
 
@@ -356,7 +357,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
       n(20, "Primal Champion", ["sheet"], "Strength and Constitution are each 4 higher, to no more than 25. The steps add it."),
     ],
     sub: [
-      n(6, "Mindless Rage", ["yours"], "While raging they cannot be Charmed or Frightened, and entering a Rage ends either. Take those cards off them when they rage."),
+      n(6, "Mindless Rage", ["roll"], "While raging they cannot be Charmed or Frightened. Entering a Rage ends either on them. While it lasts neither card is given them, neither counts for a roll, and the narrator is not told either."),
       n(10, "Retaliation", ["roll"], "A Reaction when a creature within 5 feet damages them: one melee attack against it. The fight's screen offers it after the blow."),
       n(14, "Intimidating Presence", ["counted"], "Once before a Long Rest, or again for a use of Rage: under Features each creature chosen within 30 feet makes a Wisdom saving throw against DC 8 plus their Strength modifier and Proficiency Bonus, rolled by the app. One that fails is Frightened for a minute."),
     ],
@@ -397,7 +398,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
     ],
     sub: [
       n(6, "Natural Recovery", ["counted"], "Once before a Long Rest, one of their Circle spells is cast without a spell slot: under Features the app gives one more slot of its level for it. And once before a Long Rest, after a Short Rest, spent spell slots come back there, with levels that add up to no more than half their Druid level, rounded up, and none of level 6 or higher."),
-      n(10, "Nature's Ward", ["sheet", "yours"], "Resistance to the damage of their land: Fire for arid, Cold for polar, Lightning for temperate, Poison for tropical. The steps put it on the sheet, and the app halves that damage. They cannot be Poisoned: leave that card off them."),
+      n(10, "Nature's Ward", ["sheet", "roll"], "Resistance to the damage of their land: Fire for arid, Cold for polar, Lightning for temperate, Poison for tropical. The steps put it on the sheet, and the app halves that damage. They cannot be Poisoned: that card is not given them, and one they have does not count."),
       n(14, "Nature's Sanctuary", ["counted", "yours"], "Spends a use of Wild Shape under Features: spectral trees and vines fill a 15-foot Cube within 120 feet for a minute. Half Cover for them and their allies there is a choice on an attack against them, and the allies' Resistance is yours to apply."),
     ],
   },
@@ -423,7 +424,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
       n(7, "Evasion", ["roll"], "Where a spell's Dexterity saving throw halves its damage, they take none on a success and half on a failure, unless Incapacitated. The app does so when the spell is cast."),
       n(9, "Acrobatic Movement", ["story"], "With no armour and no Shield they move along walls and across liquids on their turn without falling. For the story."),
       n(10, "Heightened Focus", ["counted"], "Flurry of Blows makes three Unarmed Strikes, Patient Defense also gives Temporary Hit Points of two rolls of their Martial Arts die, which the app rolls, and Step of the Wind can carry a willing creature along."),
-      n(10, "Self-Restoration", ["yours"], "At the end of each of their turns they can end Charmed, Frightened or Poisoned on themself: take the card off. Going without food and drink gives them no Exhaustion."),
+      n(10, "Self-Restoration", ["turn", "story"], "As each of their turns ends in a fight, the app ends Charmed, Frightened or Poisoned on them, one a turn and in that order. Under Features they choose which before the turn is ended, and outside a fight it is used there. Going without food and drink gives them no Exhaustion, which is for the story."),
       n(13, "Deflect Energy", ["counted"], "Deflect Attacks now works against a hit of any damage type, and a blow turned on someone else keeps that type."),
       n(14, "Disciplined Survivor", ["sheet", "counted"], "Proficient in every saving throw: the steps put it on the sheet. The moment a saving throw of theirs fails, the app offers to roll it again for a Focus Point, and the new roll stands."),
       n(15, "Perfect Focus", ["counted"], "When Initiative is rolled and Uncanny Metabolism is not used, with 3 Focus Points or fewer left: under Features they are back to 4."),
@@ -441,14 +442,14 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
     own: [
       n(6, "Aura of Protection", ["roll", "yours"], "Their Charisma modifier, at least 1, on their own saving throws, in every roll the app makes for them, unless Incapacitated. Allies within 10 feet add it too: that is yours to add when one of them rolls."),
       n(9, "Abjure Foes", ["counted"], "Spends a use of Channel Divinity under Features: as many creatures as their Charisma modifier, at least one, each make a Wisdom saving throw against their spell save DC, rolled by the app. One that fails is Frightened for a minute or until it takes damage, and can only move, act or take a Bonus Action on its turn."),
-      n(10, "Aura of Courage", ["yours"], "They and their allies in the aura cannot be Frightened. Leave that card off them while they are in it."),
+      n(10, "Aura of Courage", ["roll", "yours"], "They cannot be Frightened unless they are Incapacitated: that card is not given them, and one they have does not count. Their allies in the aura cannot be either: leave that card off them while they are in it."),
       n(11, "Radiant Strikes", ["roll"], "A hit with a Melee weapon or an Unarmed Strike deals 1d8 more Radiant damage: a tick on the attack, ticked from the start for an attack made hand to hand."),
       n(14, "Restoring Touch", ["counted"], "With Lay On Hands, 5 Hit Points of the pool for each also end Blinded, Charmed, Deafened, Frightened, Paralyzed or Stunned on the creature touched: under Features. The app takes off those they have, in that order, as many as are asked for."),
       n(18, "Aura Expansion", ["story"], "The Aura of Protection reaches 30 feet. For the story, and for what you add to an ally's roll."),
       epicBoon,
     ],
     sub: [
-      n(7, "Aura of Devotion", ["yours"], "They and their allies in the aura cannot be Charmed. Leave that card off them while they are in it."),
+      n(7, "Aura of Devotion", ["roll", "yours"], "They cannot be Charmed unless they are Incapacitated: that card is not given them, and one they have does not count. Their allies in the aura cannot be either: leave that card off them while they are in it."),
       n(15, "Smite of Protection", ["yours"], "After they cast Divine Smite, they and their allies in the aura are behind Half Cover until the start of their next turn: choose Half Cover on attacks made against them."),
       n(20, "Holy Nimbus", ["counted", "yours"], "Once before a Long Rest, or again for a level 5 spell slot: under Features, for ten minutes. An enemy that starts its turn in the aura takes Radiant damage equal to their Charisma modifier plus their Proficiency Bonus, dealt there by the app. Advantage on a saving throw a Fiend or an Undead forces on them is yours to tick."),
     ],
@@ -1303,6 +1304,8 @@ export interface ActionDef {
   blocked?: (s: ClassState, now: UseNow, L: number) => string;
   /** It is used at 0 Hit Points: Relentless Rage, and Stone's Endurance against the blow that brought them there. Everything else needs them on their feet. */
   down?: true;
+  /** It takes no action, Bonus Action or Reaction, and nothing they do: being kept from acting does not stop it. A Monk's Self-Restoration. */
+  still?: true;
   run: (r: Run) => Ran | { problem: string };
 }
 
@@ -1358,6 +1361,13 @@ const breathDice = (level: number): number => (level >= 17 ? 4 : level >= 11 ? 3
 /** What a dragon's breath is, by its damage type, for the narrator. */
 const BREATH: Readonly<Partial<Record<DamageType | "", string>>> = { Acid: "a spray of acid", Lightning: "crackling lightning", Fire: "a roar of fire", Poison: "a cloud of poison", Cold: "a freezing blast" };
 const subOf = (key: ClassKey, from = SUBCLASS_LEVEL) => (s: ClassState, L: number): boolean => classKeyOf(s.cls) === key && hasSub(s) && L >= from;
+
+/** The book's conditions on whoever uses something, by key. */
+const conditionsOf = (now: UseNow): readonly string[] => now.people.find((p) => p.personId === now.personId)?.conditions ?? [];
+/** What a Berserker's Rage ends as it is entered, as the narrator reads it: never by the condition's name. */
+const RAGED_OFF: Readonly<Record<"charmed" | "frightened", string>> = { charmed: "the charm on them is broken", frightened: "their fear is gone" };
+/** What a Monk's Self-Restoration ends, as the narrator reads it. */
+const WILLED_OFF: Readonly<Record<Restored, string>> = { charmed: "breaks the charm on them", frightened: "masters their fear", poisoned: "drives the poison out of their blood" };
 
 /** A reaction that takes some of a hit back: Deflect Attacks, Slow Fall, Uncanny Dodge. */
 const hitAsk = (now: UseNow, label: string): Ask[] => [{ kind: "amount", label, min: 1, max: 999, start: now.lastHit }];
@@ -1456,11 +1466,20 @@ const ACTIONS: readonly ActionDef[] = [
     says: (_s, L) => `A Bonus Action, with no Heavy armor on. Until it ends: half damage from Bludgeoning, Piercing and Slashing, ${signed(rageDamage(L)).replace(" ", "")} damage on a hit made with Strength, and Advantage on Strength checks and saving throws. No spells, and no Concentration.`,
     // "You can enter it as a Bonus Action if you aren't wearing Heavy armor."
     blocked: (s, now) => (now.on.includes("rage") ? "They are raging already." : s.heavy ? `They wear ${s.heavy}, and a Rage is not entered in Heavy armor.` : ""),
-    run: ({ now }) => ({
-      on: "rage",
-      line: `${now.who} enters a Rage.`,
-      notes: ["In a fight it lasts to the end of their next turn. Each turn in which they attack an enemy or make one roll a saving throw keeps it up for another; a turn with neither takes their Bonus Action for it, and with that spent the Rage ends. It also ends when they are knocked out or cannot act, with the fight, a rest or a new scene, or when you end it."],
-    }),
+    run: ({ s, now }) => {
+      // classes/barbarian/barbarian-subclass-path-of-the-berserker/level-6-mindless-rage: "If you're Charmed or
+      // Frightened when you enter your Rage, the condition ends on you."
+      const ended = ragesMindless(s) ? (["charmed", "frightened"] as const).filter((key) => conditionsOf(now).includes(key)) : [];
+      return {
+        on: "rage",
+        line: `${now.who} enters a Rage${ended.length > 0 ? `, and ${ended.map((key) => RAGED_OFF[key]).join(" and ")}` : ""}.`,
+        notes: [
+          "In a fight it lasts to the end of their next turn. Each turn in which they attack an enemy or make one roll a saving throw keeps it up for another; a turn with neither takes their Bonus Action for it, and with that spent the Rage ends. It also ends when they are knocked out or cannot act, with the fight, a rest or a new scene, or when you end it.",
+          ...(ragesMindless(s) ? ["Mindless Rage: while it lasts they cannot be Charmed or Frightened. Neither card is given them, and neither counts."] : []),
+        ],
+        ...(ended.length > 0 ? { lifts: [{ target: now.personId, what: [...ended] }] } : {}),
+      };
+    },
   },
   {
     id: "rage-end",
@@ -1969,6 +1988,30 @@ const ACTIONS: readonly ActionDef[] = [
       if (!(hit >= 1)) return { problem: "Say how much damage the fall dealt." };
       const off = Math.min(hit, 5 * L);
       return { effects: [{ type: "back", target: now.personId, amount: off }], line: `${now.who} slows their fall${off >= hit ? " and lands unhurt" : " and lands less hard than they might have"}.`, notes: [`${off} of the fall's ${hit} damage is given back.`] };
+    },
+  },
+  {
+    // classes/monk/monk-class-features/level-10-self-restoration: "you can remove one of the following conditions
+    // from yourself at the end of each of your turns: Charmed, Frightened, or Poisoned."
+    id: SELF_RESTORATION,
+    name: "Self-Restoration",
+    feature: "Self-Restoration",
+    has: is("monk", SELF_RESTORATION_LEVEL),
+    still: true,
+    says: () => "As their turn ends: one of Charmed, Frightened or Poisoned ends on them. In a fight the app does it by itself as the turn is ended, in that order. Used here before then, the choice is theirs.",
+    asks: (_s, now) => [{ kind: "choice", label: "Which ends", options: restorable(conditionsOf(now)).map((key) => ({ id: key, name: cardName(key) })) }],
+    blocked: (_s, now) =>
+      restorable(conditionsOf(now)).length === 0
+        ? "They are not Charmed, Frightened or Poisoned."
+        : now.fight && !now.fight.mine
+          ? "It is theirs as their own turn ends."
+          : now.fight?.done && timesUsed(now.fight.done, SELF_RESTORATION) > 0
+            ? "This turn has had it."
+            : "",
+    run: ({ now, input }) => {
+      const which = restorable(conditionsOf(now)).find((key) => key === input.choice);
+      if (!which) return { problem: `Say which ends: ${RESTORES.map(cardName).join(", ")}.` };
+      return { lifts: [{ target: now.personId, what: [which] }], line: `${now.who} gathers their will and ${WILLED_OFF[which]} (Self-Restoration).` };
     },
   },
   {
@@ -3175,6 +3218,9 @@ export function useAction(s: ClassState, now: UseNow, id: string, input: UseInpu
 
 /** Whether something is used at 0 Hit Points, where everything else needs them on their feet. */
 export const usableDown = (id: string): boolean => ACTIONS.some((a) => a.id === id && a.down === true);
+
+/** Whether something is used by someone kept from acting: it takes no action of any kind. */
+export const usableStill = (id: string): boolean => ACTIONS.some((a) => a.id === id && a.still === true);
 
 /** The ids of everything that can be used by some class at some level. For tests and for reading what a screen sent. */
 export const ACTION_IDS: readonly string[] = ACTIONS.map((a) => a.id);

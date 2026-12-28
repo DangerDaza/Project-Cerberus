@@ -77,6 +77,7 @@ import { srd } from "./rulebook/library.ts";
 import { bookPartGoods, goodsLines, takeGoods, withGoods } from "./rulebook/goods.ts";
 import { sheetLines } from "./rulebook/told.ts";
 import { takeAsk } from "./rulebook/light.ts";
+import { takesHold } from "./rulebook/proof.ts";
 import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
 import { getLeftOff, leftOffOf } from "./leftoff.ts";
 import { canPutBack, keepStack, standing, undoneStack, type CastBefore, type Undone } from "./putback.ts";
@@ -615,8 +616,11 @@ export class Play {
       const runId = held === null || held.runs.size === 0 ? null : (world.rules.all.get(entryId)?.runId ?? null);
       return runId !== null && held!.runs.has(runId);
     };
+    // By the rule book, a condition someone is proof against does not take hold of them (a raging Berserker is not
+    // frightened): the narrator is not told it (rulebook/proof.ts).
+    const holds = takesHold(world, storyId);
     const inForce = listConditions(world.rules.all).filter(
-      (c) => presentIds.includes(c.personId) && countsAt(c, storyId, scene.storyTime) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId) && !waits(c.id),
+      (c) => presentIds.includes(c.personId) && countsAt(c, storyId, scene.storyTime) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId) && !waits(c.id) && holds(c),
     );
     const conditions = conditionLines(present, inForce, story.player_id);
     const now = phaseLines(present, arcs);

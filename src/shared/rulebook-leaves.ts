@@ -17,6 +17,11 @@ export interface Leaves {
   bound?: true;
   /** When the saving throw made again fails, these take its place. */
   then?: readonly Leaves[];
+  /**
+   * It is theirs only while they have this condition from the same source: kept off whoever that is kept off, and
+   * taken off with it. Hypnotic Pattern: "While Charmed, the creature has the Incapacitated condition and a Speed of 0."
+   */
+  with?: GivenId;
 }
 
 /** What a spell's casting adds to what it leaves: that it is a spell's, and the spell it lasts with while that is held. */

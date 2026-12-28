@@ -1886,7 +1886,15 @@ pact weapon: 1d6 more Necrotic, Psychic or Radiant damage once a turn, and
 a Hit Point Die spent on the same hit to heal. Gift of the Protectors is
 under Features, where a name is written on the page of the Book of Shadows
 or erased from it: the blow that would bring someone on the page to 0 Hit
-Points leaves them at 1, once before the Warlock's Long Rest. A feature
+Points leaves them at 1, once before the Warlock's Long Rest. What a class
+keeps off someone is kept off them: a Berserker of level 6 cannot be
+Charmed or Frightened while they rage, and entering the Rage ends either;
+a Land Druid of level 10 cannot be Poisoned; a Paladin of level 10 cannot
+be Frightened, nor Charmed with the Oath of Devotion, while their aura is
+up. Such a card is not given them, a spell or a feature in a fight does
+not leave it on them, and one they carry all the same counts for no roll
+and is not told to the narrator. A Monk of level 10 ends Charmed,
+Frightened or Poisoned on themself as each of their turns ends. A feature
 that a
 fight's turn plays (Extra Attack, Action Surge, the Unarmed Strike of
 Martial Arts, Fast Hands) is marked "In a fight's turn" on the sheet. A

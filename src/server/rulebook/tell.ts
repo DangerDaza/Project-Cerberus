@@ -7,6 +7,7 @@
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classKeyOf, classStateOf, fastHands } from "../../shared/rulebook-classes.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
+import { takesHold } from "./proof.ts";
 import { ledBy } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, missing, stepFeet, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
@@ -92,7 +93,8 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const speedOf = (id: number): number => Math.max(0, vitalsNow(world, storyId, id).speed - slowedBy(stance, id));
   const ledWords = led.map((f) => ` ${f.name} acts in the same turn, and has ${feetLeft(turnsLeft(lines.map((l) => l.roll))(f.personId), speedOf(f.personId))} feet of moving of its own. When it is ${f.name} who moves, write "mover": "${f.name}", with "feet" and "near" for them and "uses" "none". What else ${f.name} does is told it under "Features", or is an attack.`).join("");
   const time = world.currentScene(storyId)?.storyTime ?? "";
-  const inForce = listConditions(world.rules.open).filter((c) => state.fighters.some((f) => f.personId === c.personId) && countsAt(c, storyId, time));
+  const holds = takesHold(world, storyId);
+  const inForce = listConditions(world.rules.open).filter((c) => state.fighters.some((f) => f.personId === c.personId) && countsAt(c, storyId, time) && holds(c));
   const all = world.listMessages(storyId);
   const from = all.findLastIndex((m) => m.kind === "dice" && !!m.data && (JSON.parse(m.data) as DiceRoll).fight?.type === "start");
   const query = {
