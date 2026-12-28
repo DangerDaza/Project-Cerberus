@@ -310,6 +310,82 @@ test("Sleep is for whom its caster chooses of those in it", async ({ page, reque
   await expect(offer).toHaveCount(0);
 });
 
+/** Where a square of the sheet a map is drawn on is on the screen. */
+async function onPaper(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
+  const paper = page.locator("[data-paper]");
+  const cell = Number(await paper.getAttribute("data-paper"));
+  const box = (await paper.boundingBox())!;
+  return { x: box.x + (x + 0.5) * cell, y: box.y + (y + 0.5) * cell };
+}
+const letters = async (page: Page): Promise<string[]> => (await page.locator("[data-paper]").getAttribute("data-rows"))!.split("/");
+
+test("a fight goes on a map drawn from the story, which is drawn again, kept for the world and offered next time", async ({ page, request }) => {
+  const at = await ready(request);
+  await fight(page, request, at, "story");
+  await expect(map(page)).toBeVisible();
+  await picture(page, "pc-10-from-the-story");
+  await button(page, "Change the map").click();
+  const form = page.getByRole("form", { name: "The map" });
+  await expect(form).toContainText('The fight is on "The yard behind the house", drawn from the story.');
+  await form.getByRole("button", { name: "Keep this map for the world" }).click();
+  await expect(form).toContainText('Kept as "The yard behind the house".');
+  await form.getByRole("button", { name: "Draw it again" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(map(page)).toBeVisible();
+  await button(page, "Change the map").click();
+  await expect(form.getByRole("radio", { name: "The yard behind the house" })).toBeVisible();
+});
+
+test("a map of the world's own is drawn, asks before it is lost, and is changed and taken out", async ({ page, request }) => {
+  const at = await ready(request);
+  await page.goto(`/#/world/${at.worldId}/rulebook`);
+  const section = page.locator("[data-own-grounds]");
+  await section.getByRole("button", { name: "Draw a map" }).click();
+  const dialog = page.getByRole("dialog", { name: "Draw a map" });
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toContainText("Give the map a name.");
+  await dialog.getByLabel("Name").fill("The mill");
+  // A wall is drawn with a drag, without gaps, and Undo takes the whole stroke back.
+  await page.locator("[data-paper]").scrollIntoViewIfNeeded();
+  const [a, b] = [await onPaper(page, 2, 6), await onPaper(page, 12, 6)];
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 3 });
+  await page.mouse.up();
+  expect((await letters(page))[6]).toBe("..###########.....");
+  await dialog.getByRole("button", { name: "Undo" }).click();
+  expect((await letters(page))[6]).toBe("..................");
+  // Left halfway, it asks.
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Leave without saving?")).toBeVisible();
+  await page.getByRole("button", { name: /keep|stay/i }).click();
+  await expect(dialog.getByLabel("Name")).toHaveValue("The mill");
+  // From words, then with a side moved.
+  await dialog.getByText("Start from something").click();
+  await dialog.getByLabel("A place in your own words").fill("A great hall with pillars and tables");
+  await dialog.getByRole("button", { name: "Draw it from these words" }).click();
+  expect((await letters(page))[0]).toContain("####");
+  await dialog.getByText("Start from something").click();
+  await page.locator("[data-paper]").scrollIntoViewIfNeeded();
+  await picture(page, "pc-11-drawing-a-map");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(section.locator('[data-own-ground="The mill"]')).toContainText("20 squares by 16");
+  await section.scrollIntoViewIfNeeded();
+  await picture(page, "pc-12-maps-of-this-world");
+
+  // It is offered where a fight begins.
+  const state = await json<{ grounds: { id: string }[] }>(await request.get(`/api/worlds/${at.worldId}/rulebook`));
+  await fight(page, request, at, state.grounds[0]!.id);
+  await expect(map(page)).toBeVisible();
+
+  await page.goto(`/#/world/${at.worldId}/rulebook`);
+  await section.locator('[data-own-ground="The mill"]').click();
+  await page.getByRole("button", { name: "Take it out of this world" }).click();
+  await page.getByRole("button", { name: "Take it out", exact: true }).click();
+  await expect(section).toContainText("This world has no maps of its own yet.");
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 
@@ -408,8 +484,10 @@ test.describe("on a phone", () => {
     // Out of sight, it has a mark of its own at the edge that goes to it.
     // The browser takes a tap that follows two fingers at once for a part of what they did.
     await page.waitForTimeout(600);
-    await page.locator("[data-map-lost]").tap();
-    await expect(page.locator("[data-map-lost]")).toHaveCount(0);
+    await expect(async () => {
+      if (await page.locator("[data-map-lost]").count()) await page.locator("[data-map-lost]").tap();
+      await expect(page.locator("[data-map-lost]")).toHaveCount(0, { timeout: 1000 });
+    }).toPass();
     await button(page, "All").tap();
     const [wx, wy] = await placeOf(piece(page, "Walter Brask"));
     const p = await spotOf(page, wx, wy);
@@ -418,5 +496,36 @@ test.describe("on a phone", () => {
     await picture(page, "phone-5-a-circle-put");
     await go(page).tap();
     await expect(card(page, "Walter Brask")).not.toContainText("Unhurt");
+  });
+
+  test("a map is drawn with a finger, and Look around draws nothing", async ({ page, request }) => {
+    const at = await ready(request);
+    await page.goto(`/#/world/${at.worldId}/rulebook`);
+    await page.locator("[data-own-grounds]").getByRole("button", { name: "Draw a map" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Draw a map" });
+    await dialog.getByLabel("Name").fill("The mill");
+    await page.locator("[data-paper]").scrollIntoViewIfNeeded();
+    const touch = await page.context().newCDPSession(page);
+    const drag = async (from: [number, number], to: [number, number]): Promise<void> => {
+      const [a, b] = [await onPaper(page, ...from), await onPaper(page, ...to)];
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: a.x, y: a.y, id: 1 }] });
+      for (const n of [0.4, 0.7, 1]) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: a.x + (b.x - a.x) * n, y: a.y + (b.y - a.y) * n, id: 1 }] });
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    await drag([3, 4], [3, 9]);
+    await expect.poll(async () => (await letters(page)).map((r) => r[3]).join("")).toBe("....######......");
+    await picture(page, "phone-6-drawing-a-map");
+    // As above: the browser swallows a tap that comes straight after touches sent by hand.
+    const look = dialog.getByRole("button", { name: "Look around" });
+    await expect(async () => {
+      await look.tap();
+      await expect(look).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+    }).toPass();
+    await drag([6, 4], [6, 9]);
+    expect((await letters(page)).join("").replace(/\./g, "")).toBe("######");
+    // The page itself never slides sideways.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await dialog.getByRole("button", { name: "Save" }).tap();
+    await expect(page.locator('[data-own-ground="The mill"]')).toBeVisible();
   });
 });

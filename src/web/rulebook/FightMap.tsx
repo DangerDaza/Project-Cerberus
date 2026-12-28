@@ -13,10 +13,13 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { MapView, Way } from "../../shared/rulebook-board.ts";
 import type { Side } from "../../shared/rulebook-fight.ts";
-import { GROUNDS } from "../../shared/rulebook-grounds.ts";
+import { STORY_GROUND } from "../../shared/rulebook-ground-make.ts";
+import { GROUNDS, groundOf } from "../../shared/rulebook-grounds.ts";
 import { heightOf, sameSquare, squaresOf, terrainAt, widthOf, wideOf, type Ground, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import type { AreaView } from "../../shared/rulebook-zone.ts";
-import { Button, ToldPick } from "../ui.tsx";
+import { asReady, type OwnGround } from "../../shared/rulebook-own-ground.ts";
+import { api, messageOf } from "../api.ts";
+import { Button, Notice, ToldPick } from "../ui.tsx";
 
 /** Somebody on the map, as the screen draws them. */
 export interface Token {
@@ -69,7 +72,7 @@ export function shortNames(people: readonly { personId: number; name: string; ow
 }
 
 /** The ground itself: it changes only when the fight goes to another. */
-const Drawn = memo(function Drawn({ ground }: { ground: Ground }) {
+export const Drawn = memo(function Drawn({ ground }: { ground: Ground }) {
   const all = Array.from({ length: widthOf(ground) * heightOf(ground) }, (_, i) => ({ x: i % widthOf(ground), y: Math.floor(i / widthOf(ground)) }));
   const of = (kind: string): Square[] => all.filter((s) => terrainAt(ground, s) === kind);
   const dots = [[0.22, 0.25], [0.6, 0.2], [0.4, 0.55], [0.8, 0.6], [0.2, 0.8]] as const;
@@ -494,13 +497,18 @@ function Piece({ t, x, y, r, square }: { t: Token; x: number; y: number; r: numb
 
 const NO_MAP = "none";
 
+/** What a ground is called where one is picked. */
+export const groundName = (id: string, own: readonly OwnGround[]): string => (id === STORY_GROUND ? "as the story tells it" : (groundOf(id) ?? own.find((g) => g.id === id))?.name ?? "no map");
+
 /** Where a fight is fought: every ground with what it is, to read before one is picked. */
-export function GroundPick({ value, onPick, disabled }: { value: string; onPick: (id: string) => void; disabled?: boolean }) {
+export function GroundPick({ value, own, onPick, disabled }: { value: string; own: readonly OwnGround[]; onPick: (id: string) => void; disabled?: boolean }) {
   return (
     <ToldPick
       label="Where it is fought"
       options={[
         { id: NO_MAP, name: "No map", about: "Distances are told in words, and you say who stands beside whom." },
+        { id: STORY_GROUND, name: "As the story tells it", about: "Drawn from the words of the scene and of what was told last: the kind of place, its size and what stands in it." },
+        ...own.map((g) => ({ id: g.id, name: g.name, about: asReady(g).says })),
         ...GROUNDS.map((g) => ({ id: g.id, name: g.name, about: g.says })),
       ]}
       value={value}
@@ -512,17 +520,37 @@ export function GroundPick({ value, onPick, disabled }: { value: string; onPick:
 }
 
 /** While a fight is on: it goes onto a map, onto another, or on without one. */
-export function GroundForm({ ground, onDo, onClose }: { ground: string; onDo: (id: string) => Promise<boolean>; onClose: () => void }) {
-  const now = ground || NO_MAP;
+export function GroundForm({ worldId, ground, own, onDo, onClose }: { worldId: string; ground: Ground | undefined; own: readonly OwnGround[]; onDo: (id: string) => Promise<boolean>; onClose: () => void }) {
+  const now = ground?.id ?? NO_MAP;
   const [picked, setPicked] = useState(now);
   const [working, setWorking] = useState(false);
+  const [kept, setKept] = useState<{ ok: boolean; says: string } | null>(null);
+  // Another drawing from the story can always be asked for.
+  const same = picked === now && picked !== STORY_GROUND;
+
+  async function keep(from: Ground): Promise<void> {
+    if (!from.begins) return;
+    setWorking(true);
+    const taken = new Set(own.map((g) => g.name.toLowerCase()));
+    let name = from.name.slice(0, 56);
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${from.name.slice(0, 56)} ${n}`;
+    try {
+      await api.keepGround(worldId, { name, rows: from.rows, begins: from.begins });
+      setKept({ ok: true, says: `Kept as "${name}". It can be changed on this world's Rule book page.` });
+    } catch (err) {
+      setKept({ ok: false, says: messageOf(err) });
+    } finally {
+      setWorking(false);
+    }
+  }
+
   return (
     <form
       className="form popover"
       aria-label="The map"
       onSubmit={(e) => {
         e.preventDefault();
-        if (picked === now) return;
+        if (same) return;
         setWorking(true);
         void onDo(picked).then((ok) => {
           setWorking(false);
@@ -533,10 +561,21 @@ export function GroundForm({ ground, onDo, onClose }: { ground: string; onDo: (i
       <p className="muted">
         {ground ? "On another map everyone starts afresh on their own side of it, and whoever stands beside an enemy still does. Take it back puts them where they were." : "Everyone is put on their own side of it, and whoever stands beside an enemy still does. After that the app measures every step, blow and shot."}
       </p>
-      <GroundPick value={picked} onPick={setPicked} disabled={working} />
+      {ground?.id === STORY_GROUND && (
+        <div className="stack">
+          <p>The fight is on "{ground.name}", drawn from the story.</p>
+          {kept && <Notice kind={kept.ok ? "ok" : "error"}>{kept.says}</Notice>}
+          {!kept?.ok && (
+            <Button onClick={() => void keep(ground)} disabled={working} data-ground-keep>
+              Keep this map for the world
+            </Button>
+          )}
+        </div>
+      )}
+      <GroundPick own={own} value={picked} onPick={setPicked} disabled={working} />
       <div className="row">
-        <Button look="primary" type="submit" disabled={working || picked === now}>
-          {picked === NO_MAP ? (ground ? "Go on without a map" : "No map is on") : picked === now ? "The fight is on this one" : "Put the fight on it"}
+        <Button look="primary" type="submit" disabled={working || same}>
+          {picked === NO_MAP ? (ground ? "Go on without a map" : "No map is on") : picked !== now ? "Put the fight on it" : same ? "The fight is on this one" : "Draw it again"}
         </Button>
         <Button onClick={onClose}>Close</Button>
       </div>

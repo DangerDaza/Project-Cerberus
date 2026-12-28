@@ -5320,7 +5320,8 @@ button.fighter[aria-pressed="true"] {
   outline: 2px solid var(--now);
   outline-offset: -2px;
 }
-.fight-map g > * {
+.fight-map g > *,
+.paper g > * {
   vector-effect: non-scaling-stroke;
 }
 .map-grid {
@@ -5518,6 +5519,63 @@ button.fighter[aria-pressed="true"] {
 .map-look > button:hover {
   border-color: var(--now);
   color: var(--now);
+}
+/* Drawing a map of the world's own. */
+.paper {
+  max-height: 60vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: var(--rule) solid var(--hair);
+}
+.paper > svg {
+  display: block;
+  margin: 0 auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+.paper[data-looking] > svg {
+  touch-action: auto;
+  cursor: default;
+}
+.paper > svg:focus-visible {
+  outline: 2px solid var(--now);
+  outline-offset: -2px;
+}
+.paper-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.paper-tools > button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: var(--rule) solid var(--edge);
+  border-radius: 3px;
+  background: var(--ground);
+  color: var(--k1);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+.paper-tools > button[aria-pressed="true"] {
+  border-color: var(--now);
+  background: var(--now);
+  color: var(--ground);
+}
+[data-own-ground] {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.paper-small {
+  flex: none;
+  width: 56px;
+}
+.paper-small > svg {
+  display: block;
+  pointer-events: none;
 }
 .fight-offer {
   display: grid;

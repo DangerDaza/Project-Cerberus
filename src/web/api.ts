@@ -1,5 +1,6 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
+import type { OwnGround } from "../shared/rulebook-own-ground.ts";
 import type { DayLineInput, DaysIdeas, DaysView, HourView } from "../shared/days.ts";
 import type { WaysView } from "../shared/fresh.ts";
 import type { SeedAnswer, SeedKeep, SeedKept } from "../shared/seeds.ts";
@@ -401,6 +402,9 @@ export const api = {
   /** The same for files of backgrounds. */
   importBackgrounds: (worldId: string, files: { name: string; text: string }[]) => call<RulebookWorldView>("POST", `${worldPath(worldId)}/rulebook/backgrounds`, { files }),
   removeBackground: (worldId: string, id: string) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/rulebook/backgrounds/${encodeURIComponent(id)}`),
+  /** Keeps a map to fight on: as another, or over the one whose id it has. */
+  keepGround: (worldId: string, ground: Omit<OwnGround, "id"> & { id?: string }) => call<RulebookWorldView>("POST", `${worldPath(worldId)}/rulebook/grounds`, ground),
+  removeGround: (worldId: string, id: string) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/rulebook/grounds/${encodeURIComponent(id)}`),
   /** Adds to the Experience Points of the player's own character: a number, or what the opponents who are down are worth. */
   addExperience: (worldId: string, storyId: number, input: ExperienceRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/experience`, input),
   /** Roll a check. With `askId` it answers the narrator's request, whose own terms are used. */

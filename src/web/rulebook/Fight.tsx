@@ -16,8 +16,8 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { Told } from "./Told.tsx";
 import { cx } from "../lib.ts";
 import { Button, Field, Fold } from "../ui.tsx";
-import { groundOf } from "../../shared/rulebook-grounds.ts";
-import { GroundPick } from "./FightMap.tsx";
+import type { OwnGround } from "../../shared/rulebook-own-ground.ts";
+import { GroundPick, groundName } from "./FightMap.tsx";
 import { HowHard, Opponents } from "./Opponents.tsx";
 
 const SIDE_NAME: Record<Side, string> = { with: "With you", against: "Against you" };
@@ -122,7 +122,7 @@ export function FightForm({
   return fight ? (
     <FightOn ref={ref} fight={fight} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={alone ? onClose : undefined} />
   ) : (
-    <FightStart ref={ref} ground={book.lastGround || "none"} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={alone ? onClose : undefined} line={over?.line ?? ""} />
+    <FightStart ref={ref} ground={book.lastGround || "none"} grounds={book.grounds ?? []} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={alone ? onClose : undefined} line={over?.line ?? ""} />
   );
 }
 
@@ -152,7 +152,10 @@ function FightStart({
   onClose,
   line,
   ground: before,
+  grounds,
 }: {
+  /** The maps the world has of its own. */
+  grounds: readonly OwnGround[];
   ref: Ref<HTMLFormElement>;
   /** The side each person was last on. */
   last: Record<number, Side>;
@@ -285,8 +288,8 @@ function FightStart({
         );
       })}
       <Fold startsOpen={false} className="roll-fold" data-fight-ground>
-        <summary>Where it is fought: {groundOf(ground)?.name ?? "no map"}</summary>
-        <GroundPick value={ground} onPick={setGround} disabled={working} />
+        <summary>Where it is fought: {groundName(ground, grounds)}</summary>
+        <GroundPick own={grounds} value={ground} onPick={setGround} disabled={working} />
       </Fold>
       {onClose && (
         <div className="row">

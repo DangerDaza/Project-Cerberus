@@ -35,6 +35,8 @@ export interface Ground {
   id?: string;
   name: string;
   rows: string[];
+  /** About where each side begins, on a ground that is none of the ready-made ones: whoever joins later comes there. */
+  begins?: Record<"with" | "against", Square>;
 }
 
 /** Somebody's place: the top left square of the space they take up. */

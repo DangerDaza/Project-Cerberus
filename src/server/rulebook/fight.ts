@@ -79,6 +79,7 @@ import { wieldable } from "./wield.ts";
 import { boardNow, groundAsked, groundBefore, joinsAt, layOut, mapView, runsNearer, setGround, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
 import { areaFeet, type OnMap } from "../../shared/rulebook-board.ts";
 import { settleAreas } from "./zones.ts";
+import { ownGrounds } from "./grounds.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
 export function fightEvents(world: WorldDb, storyId: number): FightEvent[] {
@@ -626,7 +627,7 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
       const person = holder && here.includes(id) && !list.some((f) => f.personId === id) && list.length < FIGHTERS_MOST ? world.getPerson(id) : undefined;
       if (holder && person) list.push({ personId: id, name: person.name, side: holder.side, surprised: holder.surprised });
     }
-    const ground = groundAsked(r.ground);
+    const ground = groundAsked(world, storyId, r.ground, called?.why);
     if (list.length < 2) throw new UserError("A fight needs at least two people in it.");
     if (list.length > FIGHTERS_MOST) throw new UserError(`A fight holds ${FIGHTERS_MOST} people at most.`);
     const owns: OwnDone[] = [];
@@ -852,5 +853,5 @@ export function bookPartFight(world: WorldDb): string {
 export function playViewFight(world: WorldDb, storyId: number): RulebookPlay | null {
   const view = playViewFull(world, storyId);
   if (!view || view.mode !== "full") return view;
-  return { ...view, fight: fightNow(world, storyId), fightCall: openFightCall(world, storyId), sides: sidesBefore(world), map: mapView(world, storyId), lastGround: groundBefore(world) };
+  return { ...view, fight: fightNow(world, storyId), fightCall: openFightCall(world, storyId), sides: sidesBefore(world), map: mapView(world, storyId), lastGround: groundBefore(world), grounds: ownGrounds(world) };
 }

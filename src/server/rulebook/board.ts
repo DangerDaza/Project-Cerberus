@@ -13,6 +13,9 @@ import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { dragCost, handsWhy, holding } from "../../shared/rulebook-grapple.ts";
 import { GROUNDS, groundOf, type ReadyGround } from "../../shared/rulebook-grounds.ts";
+import { STORY_GROUND, groundFromWords, type PlaceWords } from "../../shared/rulebook-ground-make.ts";
+import { asReady } from "../../shared/rulebook-own-ground.ts";
+import { ownGrounds } from "./grounds.ts";
 import { SPEED_ZERO, type Given } from "../../shared/rulebook-lasting.ts";
 import { isIn, walkedGround, zonesOf, type Zone } from "../../shared/rulebook-zone.ts";
 import { costOf, coverOf, feetApart, freeNear, keyOf, reachOf, sameSquare, squaresApart, terrainAt, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
@@ -44,13 +47,13 @@ const keyed = (names: readonly { name: string }[]): string[] => names.map((c) =>
 // ---- putting a fight on a ground
 
 /** What of a ready-made ground a line keeps. */
-const drawn = (g: ReadyGround): Ground => ({ id: g.id, name: g.name, rows: [...g.rows] });
+const drawn = (g: ReadyGround): Ground => ({ id: g.id, name: g.name, rows: [...g.rows], ...(groundOf(g.id) ? {} : { begins: g.begins }) });
 
 const sizeOf = (world: WorldDb, storyId: number, personId: number): Stand["size"] => sizedSheet(world, storyId, personId).size ?? "medium";
 
 /** A free place for somebody who comes to a ground: near where their side begins, and beside nobody they fight. */
 function placeFor(ground: Ground, side: Side, me: Pick<Stand, "personId" | "size">, there: readonly Stand[], foes: readonly number[]): Stand | null {
-  const from = groundOf(ground.id)?.begins[side] ?? there.find((s) => !foes.includes(s.personId)) ?? { x: 0, y: 0 };
+  const from = (ground.begins ?? groundOf(ground.id)?.begins)?.[side] ?? there.find((s) => !foes.includes(s.personId)) ?? { x: 0, y: 0 };
   const apart = (at: Square): boolean => there.every((s) => !foes.includes(s.personId) || squaresApart({ ...at, size: me.size }, s) > 1);
   const open = (at: Square): boolean => apart(at) && terrainAt(ground, at) === ".";
   const at = freeNear(ground, from, me.size, there, open) ?? freeNear(ground, from, me.size, there);
@@ -81,28 +84,46 @@ export function joinsAt(world: WorldDb, storyId: number, state: FightState, f: F
   return place ? { stands: [place] } : undefined;
 }
 
-/** The ground asked for by its name in GROUNDS, or undefined for none. A UserError for one that is not there. */
-export function groundAsked(raw: unknown): ReadyGround | undefined {
+/** What the story says of the place it is at now, for a ground drawn from it. */
+function placeWords(world: WorldDb, storyId: number, why: string): PlaceWords {
+  const called = why || linesNow(world, storyId).flatMap((l) => (l.fight?.type === "start" ? [l.fight.why ?? ""] : [])).at(-1) || "";
+  const told = world.listMessages(storyId).findLast((m) => m.role === "narrator")?.text ?? "";
+  return { place: world.currentScene(storyId)?.place ?? "", why: called, told: told.slice(-1500) };
+}
+
+/** The ground drawn from the story's words as they are now. Each time a story is drawn from, it is another drawing. */
+export function storyGround(world: WorldDb, storyId: number, why = ""): ReadyGround {
+  const before = world.listMessages(storyId).filter((m) => m.kind === "dice" && String(m.data).includes('"ground":{"id":"story"')).length;
+  return groundFromWords(placeWords(world, storyId, why), `${storyId}/${before}`);
+}
+
+/**
+ * The ground asked for: one of the ready-made ones, one of the world's own, or the one drawn from the story. Undefined
+ * for none, and a UserError for one that is not there.
+ */
+export function groundAsked(world: WorldDb, storyId: number, raw: unknown, why = ""): ReadyGround | undefined {
   if (raw === undefined || raw === null || raw === "" || raw === "none") return undefined;
-  const ground = groundOf(raw);
-  if (!ground) throw new UserError(`There is no such map. There are ${GROUNDS.map((g) => g.name).join(", ")}.`);
+  const own = ownGrounds(world);
+  const ground = raw === STORY_GROUND ? storyGround(world, storyId, why) : (groundOf(raw) ?? own.filter((g) => g.id === raw).map(asReady)[0]);
+  if (!ground) throw new UserError(`There is no such map. There are ${[...GROUNDS, ...own].map((g) => g.name).join(", ")}.`);
   return ground;
 }
 
-/** The ground the world's last fight was on, or "" when it was on none: what the next one is offered. */
+/** The ground the world's last fight was on, or "" when it was on none: what the next one is offered. After a map that is no longer the world's, it is one drawn from the story. */
 export function groundBefore(world: WorldDb): string {
   const row = world.db.get<{ data: string | null }>(
     "SELECT data FROM messages WHERE kind = 'dice' AND undone_at IS NULL AND (instr(data, '\"ground\":') > 0 OR instr(data, '\"type\":\"start\"') > 0) ORDER BY id DESC LIMIT 1",
   );
-  return parseJson<DiceRoll>(row?.data ?? "")?.board?.ground?.id ?? "";
+  const id = parseJson<DiceRoll>(row?.data ?? "")?.board?.ground?.id ?? "";
+  return id === "" || groundOf(id) || ownGrounds(world).some((g) => g.id === id) ? id : STORY_GROUND;
 }
 
 /** The fight that is on is put on a map, on another, or on none: `{ ground }`. */
 export function setGround(world: WorldDb, storyId: number, state: FightState, raw: unknown): void {
-  const ground = groundAsked(raw);
+  const ground = groundAsked(world, storyId, raw);
   const now = boardNow(world, storyId);
   if (!ground && !now) throw new UserError("The fight is on no map.", 409);
-  if (ground && now?.ground.id === ground.id) throw new UserError(`The fight is on "${ground.name}" already.`, 409);
+  if (ground && ground.id !== STORY_GROUND && now?.ground.id === ground.id) throw new UserError(`The fight is on "${ground.name}" already.`, 409);
   const on = ground ? layOut(world, storyId, ground, state.fighters, stanceNow(world, storyId).near) : undefined;
   const areas = laidAgain(world, storyId, { ground: on?.ground ?? { name: "", rows: [] }, stands: on?.stands ?? [], blinks: new Map() });
   writeMove(world, storyId, { who: "", you: "", says: ground ? `The fight is on a map now: ${ground.name}.` : "The fight goes on without a map." }, { board: on ?? { ground: null }, ...areas });

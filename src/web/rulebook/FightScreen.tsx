@@ -54,7 +54,7 @@ import { useSpellWords } from "./spellWords.ts";
 import { MASTERY_WORDS } from "../../shared/rulebook-picks.ts";
 
 /** Whether a finger does the pressing. */
-const FINGERS = window.matchMedia("(pointer: coarse)").matches;
+const FINGERS = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 /** The Metamagic options that ask something besides (who is kept safe, whose saving throw, which damage type): they are on the whole Cast form. */
 const SAID: readonly string[] = ["careful-spell", "heightened-spell", "transmuted-spell"];
 /** How long a turn the app plays waits, so that the one before it can be read. */
@@ -1282,7 +1282,7 @@ export function FightScreen({
     if (move === "attack-form") return <AttackForm book={book} onAttack={actions.attack} onClose={close} />;
     if (move === "cast-form") return <CastForm book={book} onCast={actions.cast} onClose={close} />;
     if (move === "features") return <FeaturesForm book={book} onUse={actions.use} onClose={close} />;
-    if (move === "ground") return <GroundForm ground={map?.ground.id ?? ""} onDo={(ground) => actions.fight({ do: "map", ground })} onClose={close} />;
+    if (move === "ground") return <GroundForm worldId={worldId} ground={map?.ground} own={book.grounds ?? []} onDo={(ground) => actions.fight({ do: "map", ground })} onClose={close} />;
     if (move === "more") return <FightForm book={book} onDo={actions.fight} onOpponents={actions.opponents} onClose={close} />;
     return null;
   })();

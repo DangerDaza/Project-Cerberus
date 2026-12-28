@@ -23,7 +23,7 @@ import { UserError } from "../errors.ts";
 import { fightDo, fightNow, sidesBefore } from "./fight.ts";
 import { sceneIds, standingIn } from "./full.ts";
 import { groundBefore } from "./board.ts";
-import { groundFor } from "../../shared/rulebook-grounds.ts";
+import { STORY_GROUND } from "../../shared/rulebook-ground-make.ts";
 import { getSetting, hasSheet, listSheets, setSheet } from "./light.ts";
 import type { Rulebook } from "./library.ts";
 import type { OpponentsDeps } from "./opponents.ts";
@@ -270,7 +270,7 @@ export function startCalledFight(world: WorldDb, storyId: number, id: number, op
       const name = plain(world.getPerson(personId)?.name ?? "");
       return { personId, side: s, surprised: caught.some((n) => n === oneOf(name) || n === first(name) || isOneOf(world.getPerson(personId)?.name ?? "", n)) };
     });
-    // In a world whose last fight was on a map this one is too, on the ground its words come nearest to.
-    fightDo(world, storyId, { do: "start", fighters, ...(groundBefore(world) ? { ground: groundFor(why).id } : {}) }, { ...opts, called: { id, why } });
+    // In a world whose last fight was on a map this one is too, on a ground drawn from what was told.
+    fightDo(world, storyId, { do: "start", fighters, ...(groundBefore(world) ? { ground: STORY_GROUND } : {}) }, { ...opts, called: { id, why } });
   });
 }

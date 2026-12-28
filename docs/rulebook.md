@@ -9049,7 +9049,7 @@ code that follows it, and `tests/unit/rulebook-map.test.ts` finds each in
   Difficult Terrain without** (806).
 
 The shapes of spells' areas (`areaSquares`) are written and tested here,
-and nothing uses them yet: they are the map's next step.
+and R132 puts them on the map.
 
 ## R131. A fight on a map: where everyone stands, and the screen that shows it
 
@@ -9103,7 +9103,7 @@ open ground, a yard, a road through trees, a tavern room, a ford, a cave.
   strike or shoot from, and take the Dash action when they cannot. They
   never walk a way that gives somebody an Opportunity Attack (814).
 - **Whoever a spell's area could catch from a point within range is let be
-  named in it** (815): where the area lies is not on the map yet.
+  named in it** (815), for a spell whose area is not aimed (R132).
 
 **The screen** (`src/web/rulebook/FightMap.tsx`, `FightScreen.tsx`).
 
@@ -9132,11 +9132,95 @@ has `feet` (how far) and `after` (straight after whom) for the map to move
 somebody by: a new push should say its feet. A spell's view has `far` in a
 fight on a map.
 
-**Not done.** A spell's area on the map, for aiming it and for who walks in
-and out: next. Grounds from the story's own words, and drawing one's own:
-after that. Squares lit by who can be seen, light and darkness, heights,
-flying. A mount. Whoever is carried into an area that stays by a push.
+**Not done.** Squares lit by who can be seen, light and darkness, heights,
+flying, a mount. Spells' areas are R132 and other grounds R133.
 
 Tests: `tests/unit/rulebook-map.test.ts` (37),
 `tests/unit/rulebook-board.test.ts` (21),
 `tests/e2e/47-battle-map.spec.ts` (8).
+
+## R132. A spell's area on the map: aimed, and walked into and out of
+
+The owner, 28 December: "also range of effects and spells", and of the pull
+request that had the map: "Finish it fully before merge". On a map a spell
+with an area is aimed at the ground, and the squares say who is in it. Forty-one
+of the book's spells are (`SPELL_AREAS`, `src/shared/rulebook-zone.ts`).
+
+- **The squares decide who is caught**, friend or enemy, by the book's
+  measures for a Sphere, a Cylinder, a Cone, a Cube, a Line and a square on
+  the ground. A wall between the point and somebody covers them.
+- **An area that stays is on the ground**, in its squares, with its name.
+  Whoever walks, is shoved or is put into one is in it from then on, makes
+  its saving throw where the spell asks for one on the way in, and whoever
+  leaves its squares is out. A walk stops where that saving throw holds
+  them. Its feet cost what the book says there.
+- **Spirit Guardians goes with its caster**, and whoever it comes over is in
+  it.
+- Without a map everything is as before: people are pressed, and the *Leave*
+  buttons are there.
+
+**Picks.**
+
+- **A point goes to the nearest corner of the squares** (822), and a square
+  area with an odd number of squares to a side lies on whole squares.
+- **A square is in an area when its middle is** (823).
+- **A Cube goes out from one of its caster's four sides** (824).
+- **A press puts the area there and a drag slides it** (825): a finger from
+  anywhere on the map, the mouse from the area itself. Two fingers still move
+  the map. The big button casts it. The arrow keys slide it too.
+- **Where a spell says "creatures of your choice", whoever is caught is
+  ticked** and can be let off (826).
+- **An area out of sight has a mark at the edge** that goes to it (827).
+- **On a phone a caster's spells are one row that slides** (828), for the map
+  to have the room.
+
+**For other threads.** `src/server/rulebook/zones.ts` settles who is in what
+(`settleAreas`) after every walk, shove, spell and turn. It writes the same
+`within` and the same lift as without a map, so once-a-turn, Concentration
+and *Take it back* hang on what they did. A new spell with an area needs a
+line in `SPELL_AREAS`, and nothing else for the map.
+
+**Not done.** Spells still aimed at people: Meteor Swarm, Delayed Blast
+Fireball, Call Lightning, Flaming Sphere, Gust of Wind, Earthquake, Reverse
+Gravity, Daylight, Plant Growth. Fog Cloud and Darkness are drawn and hide
+nobody. Somebody made to walk by *Command* meets only the areas on the square
+they end on. Two areas of one spell by one caster are kept as one.
+
+Tests: `tests/unit/rulebook-zones.test.ts` (15), and the areas in
+`tests/unit/rulebook-map.test.ts` and `tests/e2e/47-battle-map.spec.ts`.
+
+## R133. Grounds from the story's words, and a world's own
+
+The last of the map's plan that needs no real AI.
+
+- **"As the story tells it"** draws a ground from the scene's place, what the
+  fight is called and what the narrator told last
+  (`src/shared/rulebook-ground-make.ts`). The words pick the kind of place,
+  its size and what stands in it, and the app draws it. No AI is asked, and
+  the narrator never handles a square.
+- **Maps of this world** on the world's *Rule book* page are drawn by hand
+  (`src/web/rulebook/Grounds.tsx`), from an empty sheet, a ready ground or a
+  few words, by mouse, finger or keyboard. They are offered wherever a fight
+  begins. One drawn from the story can be kept from *Change the map*.
+- **A fight holds its ground whole.** A map drawn over or taken out of the
+  world changes no fight.
+- A drawing is refused, with the reason, where a side would begin in a wall
+  or could not get to the other.
+
+**Picks.**
+
+- **The place's own name comes first**, then the fight's, then the last place
+  the narrator named (829). Where none says what it is, it is open ground.
+- **Both sides always begin some way apart with a way between them** (830):
+  where the drawing shuts one off, a gap is opened.
+- **Asked for again, it is another drawing** (831) of the same words.
+- **A fight the narrator calls is drawn from the story** where the world's
+  last fight was on a map (832). R131 had the nearest ready ground.
+- **A map has 6 to 30 squares to a side, and a world up to 40 maps** (833).
+- **The words are English** (834), as the rest of the app's readers are.
+
+Kept in the world's meta (`rulebook_grounds`): no new table and no new kind
+of event.
+
+Tests: `tests/unit/rulebook-grounds.test.ts` (8),
+`tests/e2e/47-battle-map.spec.ts` (15 with R131's and R132's).
