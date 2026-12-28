@@ -252,6 +252,8 @@ export interface Given {
      * starts its turn in the Sphere must succeed on a Constitution saving throw").
      */
     begins?: true;
+    /** A failed one ends their Concentration (Sleet Storm: "or have the Prone condition and lose Concentration"). */
+    drops?: true;
   };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
@@ -771,7 +773,7 @@ export function givenWords(g: Given): string {
       g.enters
         ? `${g.enters.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.enters.ability] ?? ""} saving throw against ${g.enters.dc || "the caster's spell save DC"} as each of their turns ${g.enters.when === "end" ? "ends" : "begins"} there${
             g.enters.hurts ? `, for ${g.enters.hurts.count}d${g.enters.hurts.sides} ${g.enters.hurts.kind} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
-          }`
+          }${g.enters.drops ? " (a failed one ends their Concentration)" : ""}`
         : "",
       g.out !== undefined ? `${g.out} feet of movement to get out` : "",
     ].filter(Boolean);

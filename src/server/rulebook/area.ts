@@ -6,7 +6,7 @@
 // (src/shared/rulebook-tell.ts), which takes that off them again.
 
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { AROUND_STEP, areaOf, beginsCame, beginsLabel, caught, comesOverWords, endsLabel, entersLabel, goesInWords, heldIn, hurtsWhy, leavesWords, noHarm, notIn, notStruck, standsIn, tooFar, tooFarIn, turnCame, walkInFeet } from "../../shared/rulebook-area.ts";
+import { AROUND_STEP, areaOf, beginsCame, beginsLabel, caught, comesOverWords, dropsCame, endsLabel, entersLabel, goesInWords, heldIn, hurtsWhy, leavesWords, noHarm, notIn, notStruck, standsIn, tooFar, tooFarIn, turnCame, walkInFeet } from "../../shared/rulebook-area.ts";
 import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
 import { canAct, damageTypeFrom, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
 import { holding } from "../../shared/rulebook-grapple.ts";
@@ -24,6 +24,7 @@ import { UserError } from "../errors.ts";
 import { dieOf } from "./dice.ts";
 import { fightNow, markTell } from "./fight.ts";
 import { hurtNow, requireFull, rollCheckNow, sceneIds, standingIn, standingView } from "./full.ts";
+import { castingNow } from "./hold.ts";
 import { countedConditions } from "./light.ts";
 import { heldOff } from "./proof.ts";
 import { unseenNow } from "./sight.ts";
@@ -92,7 +93,10 @@ export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writ
   const off = heldOff(world, storyId, { id: g.personId, name: g.who }, enters.then.map((t) => ({ what: t.what, until: t.until, ...(rides(t.what) ? { with: rides(t.what)! } : {}) })));
   const then = enters.then.filter((t) => off.leaves.some((l) => l.what === t.what));
   const hurts = enters.hurts;
-  if (then.length === 0 && !hurts) return null;
+  // spells/spell-descriptions/sleet-storm: "or have the Prone condition and lose Concentration". The spell they hold,
+  // which a failed saving throw ends; for an area that deals damage, the damage's own saving throw answers for it.
+  const drops = enters.drops && !hurts ? castingNow(world, storyId, g.personId).holding : "";
+  if (then.length === 0 && !hurts && !drops) return null;
   const against = then.map((t) => t.what as string).filter((w) => (GIVEN_CONDITIONS as readonly string[]).includes(w));
   return rollCheckNow(
     world,
@@ -119,7 +123,7 @@ export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writ
       gives: (success) => (success ? [] : then),
       comes: (success) => [
         // An area that only deals damage holds nobody: its line says the damage, and no more.
-        ...(then.length > 0 || !hurts
+        ...(then.length > 0 || (!hurts && (success || !drops))
           ? [
               // What lasts only the turn it began in says so, and what that turn does not hold (Stinking Cloud).
               then.every((t) => t.until === "turn")
@@ -129,7 +133,15 @@ export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writ
           : []),
         ...(entering && !success && then.length > 0 ? [notStruck(g.who)] : []),
       ],
-      ...(hurts ? { hurts: (success: boolean) => areaHurt(world, storyId, g, hurts, success) } : {}),
+      ...(hurts
+        ? { hurts: (success: boolean) => areaHurt(world, storyId, g, hurts, success) }
+        : drops
+          ? {
+              // It ends with no saving throw of its own: the one that failed was it.
+              hurts: (success: boolean) =>
+                success ? null : { held: { personId: g.personId, who: g.who, spell: drops, why: "fell" as const, mode: "normal" as const, dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] }, says: [dropsCame(g.who, drops, g.source)] },
+            }
+          : {}),
     },
   );
 }

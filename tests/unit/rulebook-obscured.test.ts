@@ -62,15 +62,18 @@ describe("what the book says", () => {
     expect(words("rules-glossary/rules-definitions/blinded-condition")).toContain("You can't see and automatically fail any ability check that requires sight.");
   });
 
-  it("the three spells whose area is Heavily Obscured, each in its own words", () => {
+  it("the four spells whose area is Heavily Obscured, each in its own words", () => {
     expect(spell("spell:fog-cloud")).toContain("You create a 20-foot-radius Sphere of fog centered on a point within range. The Sphere is Heavily Obscured.");
     expect(spell("spell:fog-cloud")).toContain("The fog's radius increases by 20 feet for each spell slot level above 1.");
     expect(spell("spell:stinking-cloud")).toContain("The cloud is Heavily Obscured.");
     expect(spell("spell:darkness")).toContain("For the duration, magical Darkness spreads from a point within range and fills a 15-foot-radius Sphere. Darkvision can't see through it, and nonmagical light can't illuminate it.");
-    expect(Object.keys(OBSCURED).sort()).toEqual([DARK, FC, SC]);
+    // Sleet Storm came with docs/rulebook.md R118.
+    expect(spell("spell:sleet-storm")).toContain("The area is Heavily Obscured, and exposed flames in the area are doused.");
+    expect(Object.keys(OBSCURED).sort()).toEqual([DARK, FC, "Sleet Storm", SC]);
     expect(OBSCURED[DARK]).toEqual({ dark: true });
     expect(OBSCURED[FC]).toEqual({});
     expect(OBSCURED[SC]).toEqual({});
+    expect(OBSCURED["Sleet Storm"]).toEqual({});
     expect(isObscured("Web")).toBe(false);
     // Web's own area is only Lightly Obscured, which hides nobody.
     expect(spell("spell:web")).toContain("the area within them is Lightly Obscured");
