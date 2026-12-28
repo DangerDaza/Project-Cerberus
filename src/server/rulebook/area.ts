@@ -6,7 +6,7 @@
 // (src/shared/rulebook-tell.ts), which takes that off them again.
 
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { AROUND_STEP, areaOf, beginsCame, beginsLabel, caught, comesOverWords, endsLabel, entersLabel, goesInWords, heldIn, hurtsWhy, leavesWords, noHarm, notIn, notStruck, standsIn, tooFar, tooFarIn, walkInFeet } from "../../shared/rulebook-area.ts";
+import { AROUND_STEP, areaOf, beginsCame, beginsLabel, caught, comesOverWords, endsLabel, entersLabel, goesInWords, heldIn, hurtsWhy, leavesWords, noHarm, notIn, notStruck, standsIn, tooFar, tooFarIn, turnCame, walkInFeet } from "../../shared/rulebook-area.ts";
 import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
 import { canAct, damageTypeFrom, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
 import { holding } from "../../shared/rulebook-grapple.ts";
@@ -84,7 +84,10 @@ function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: bo
   const mark = { by: g.by, source: g.source };
   if (standingIn(world, storyId, g.personId).standing.state === "dead") return null;
   // What they cannot have does not take hold of them (docs/rulebook.md R94), and then there is nothing to roll for.
-  const off = heldOff(world, storyId, { id: g.personId, name: g.who }, enters.then.map((t) => ({ what: t.what, until: t.until })));
+  // Neither does what rides on it ("While Poisoned in this way"), which the spell as it is written says of each.
+  const written = spellLeaves(g.source)?.leaves.find((l) => l.what === "within")?.enters?.leaves ?? [];
+  const rides = (what: string) => written.find((w) => w.what === what)?.with;
+  const off = heldOff(world, storyId, { id: g.personId, name: g.who }, enters.then.map((t) => ({ what: t.what, until: t.until, ...(rides(t.what) ? { with: rides(t.what)! } : {}) })));
   const then = enters.then.filter((t) => off.leaves.some((l) => l.what === t.what));
   const hurts = enters.hurts;
   if (then.length === 0 && !hurts) return null;
@@ -114,7 +117,14 @@ function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: bo
       gives: (success) => (success ? [] : then),
       comes: (success) => [
         // An area that only deals damage holds nobody: its line says the damage, and no more.
-        ...(then.length > 0 || !hurts ? [beginsCame(g.who, g.source, success, against.map((w) => `${w[0]!.toUpperCase()}${w.slice(1)}`), then.some((t) => t.breaks !== undefined), entering)] : []),
+        ...(then.length > 0 || !hurts
+          ? [
+              // What lasts only the turn it began in says so, and what that turn does not hold (Stinking Cloud).
+              then.every((t) => t.until === "turn")
+                ? turnCame(g.who, g.source, success, against.map((w) => `${w[0]!.toUpperCase()}${w.slice(1)}`), then.some((t) => t.what === "no-action"))
+                : beginsCame(g.who, g.source, success, against.map((w) => `${w[0]!.toUpperCase()}${w.slice(1)}`), then.some((t) => t.breaks !== undefined), entering),
+            ]
+          : []),
         ...(entering && !success && then.length > 0 ? [notStruck(g.who)] : []),
       ],
       ...(hurts ? { hurts: (success: boolean) => areaHurt(world, storyId, g, hurts, success) } : {}),
@@ -267,12 +277,15 @@ export function walkIn(world: WorldDb, storyId: number, me: { id: number; name: 
     });
     // They stand in it as whoever it was cast around does, nearer its edge: what it asks of them is the same.
     // Where the area is around the one they came for, they stand in it as anybody does who came into it.
-    const mine: Given = { ...g, what: "within", personId: me.id, who: me.name, out: need, ...(g.enters ? { enters: { ...g.enters, then: g.enters.then.map((t) => ({ ...t, personId: me.id, who: me.name })) } } : {}) };
+    // An area of a minute has for them only what it has left for whoever stood in it already.
+    const mine: Given = { ...g, what: "within", personId: me.id, who: me.name, out: need, ...(g.until === "minute" ? { joins: target.id } : {}), ...(g.enters ? { enters: { ...g.enters, then: g.enters.then.map((t) => ({ ...t, personId: me.id, who: me.name })) } } : {}) };
     const tell: FightTell = { who: "", you: "", says: goesInWords(me.name, target.name, g.source, need, g.flat), moved: { personId: me.id, left: [], near: [target.id] }, into: { personId: me.id, by: g.by, source: g.source } };
     const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...(paid.spends ? { spends: paid.spends } : {}), gives: [mine, ...slowed(g, me, speed)] };
     const id = world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: roll }).id;
     first ??= id;
-    if (savedThisTurn(world, storyId, me.id, g.source)) continue;
+    // spells/spell-descriptions/stinking-cloud: "Each creature that starts its turn in the Sphere". Coming into it
+    // asks nothing of them.
+    if (g.enters?.begins || savedThisTurn(world, storyId, me.id, g.source)) continue;
     const saved = areaSave(world, storyId, mine, { writing: opts.writing, entering: true });
     // A failure stops them where it leaves something on them (held in the webs, on the ground in the grease). The
     // damage of an area that only hurts stops nobody who is still on their feet after it.
@@ -420,7 +433,11 @@ function walkOut(world: WorldDb, storyId: number, fight: FightState, me: Fighter
   const open = me.side !== "with" || unseen || free > 0 || stance.slips.has(me.personId) ? [] : beside.filter((id) => sideOf(id) !== undefined && sideOf(id) !== me.side && up(id) && !stance.numb.has(id));
 
   const out = { personId: me.personId, by: g.by, source: g.source };
-  const lifts: Lift[] = [{ personId: me.personId, by: g.by, source: g.source }];
+  // Everything the area left on them goes with it, but for what a failed saving throw left "until the end of the
+  // current turn": that is theirs in the cloud or out of it (Stinking Cloud).
+  const theirs = lasting.filter((x) => x.personId === me.personId && x.by === g.by && x.source === g.source);
+  const stays = theirs.filter((x) => x.what !== "within" && x.until === "turn");
+  const lifts: Lift[] = stays.length === 0 ? [{ personId: me.personId, by: g.by, source: g.source }] : [...new Set(theirs.filter((x) => !stays.includes(x)).map((x) => x.what))].map((what) => ({ personId: me.personId, by: g.by, source: g.source, what }));
   const write = (tell: FightTell, more: Pick<DiceRoll, "spends" | "lifts"> = {}): { id: number; roll: DiceRoll } => {
     const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...more };
     return { id: world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: roll }).id, roll };

@@ -8934,11 +8934,177 @@ without striking. Enemies designated one by one. A saving throw made on
 the way in, or as the spirits come over somebody, is followed by the
 blow, so it is not offered a die thrown again. A fight that begins while
 the spell is already held has no spirits until it is cast again.
-Stinking Cloud, Sleet Storm and Spike Growth are next.
+Stinking Cloud is R114.
 
 Tests: `tests/unit/rulebook-spirit-guardians.test.ts` (47),
 `tests/unit/rulebook-spell-leaves.test.ts` (its sentences),
 `tests/e2e/13-rulebook-spirit-guardians.spec.ts` (3).
+
+## R114. Stinking Cloud: the saving throw as a turn begins in the cloud, and a turn with no action and no Bonus Action
+
+Stinking Cloud rolled its Constitution saving throw once, at the
+casting, and kept nothing: who stood in the cloud, the saving throw of
+each turn that begins there and the turn a failed one takes away were
+left to be worked out by hand. The owner: "we start with the rules as
+rigid as possible then make them lose not the other way around". Picks
+759 to 769. Full worlds only; no new table and no new kind of line.
+
+**The book.**
+
+- Stinking Cloud (Action, 90 feet, Concentration, up to 1 minute): "You
+  create a 20-foot-radius Sphere of yellow, nauseating gas centered on a
+  point within range. The cloud is Heavily Obscured."
+- "Each creature that starts its turn in the Sphere must succeed on a
+  Constitution saving throw or have the Poisoned condition until the end
+  of the current turn. While Poisoned in this way, the creature can't
+  take an action or a Bonus Action."
+- Poisoned: "You have Disadvantage on attack rolls and ability checks."
+- Incapacitated, which the cloud's sentence stops short of: "You can't
+  take any action, Bonus Action, or Reaction."
+- A Sphere: "The effect that creates a Sphere specifies the distance it
+  extends as the radius of the Sphere."
+- Concentration: "The creator can end Concentration at any time (no
+  action required)."
+
+**The casting** (`src/shared/rulebook-spell-leaves.ts`,
+`src/server/rulebook/cast.ts`). It is Web's way of keeping an area
+(R107).
+
+- **In a fight nobody makes the saving throw as it is cast** (pick 759).
+  The spell asks it of "Each creature that starts its turn in the
+  Sphere", and of nobody else.
+- **Whoever it is cast around stands in the cloud** (pick 760). With no
+  map the casting says who is in the Sphere: whoever the caster names,
+  friend or enemy, and the caster too if they are named. The line says
+  "Walter Brask and Callum Reyes stand in the cloud: a Constitution
+  saving throw as each of their turns begins there.", and each of their
+  cards says "in the cloud". Nobody is slower for it: the gas is no
+  Difficult Terrain.
+- **While Stinking Cloud is held.** When its caster holds another spell
+  or lets go of this one, the cloud is gone from everybody, with what it
+  left on them.
+- **For its minute, and no longer.** "A round represents about 6 seconds
+  in the game world.", and a minute is ten of them (pick 197): ten rounds
+  on, as its caster's turn comes round, the cloud is gone and asks
+  nothing more.
+- The Cast screens say it before the casting: "In a fight nobody makes
+  the saving throw at the casting. Whoever it is cast around stands in
+  the cloud while Stinking Cloud is held, and makes a Constitution
+  saving throw as each of their turns begins there. On a failed one they
+  are Poisoned until that turn ends, and can take no action and no Bonus
+  Action in it; their move is theirs still. Coming into the cloud asks
+  no saving throw. Getting out takes 20 feet of movement."
+- Rolled again by hand in a fight it is refused: "The app rolls Stinking
+  Cloud's saving throw itself, as the turn of whoever stands in the
+  cloud begins."
+- **Outside a fight** the saving throw is rolled at the casting as
+  before, and nothing is kept: there is no turn for it to take.
+
+**As a turn begins there** (pick 761; `areaBegins` in
+`src/server/rulebook/area.ts`). The app rolls the saving throw as it
+hands the turn over: "Stinking Cloud, as their turn begins in the
+cloud", against the caster's spell save DC.
+
+- **A failed one** leaves them Poisoned until that turn ends, and the
+  line says "Walter Brask is Poisoned until this turn ends, and can take
+  no action and no Bonus Action in it. Their move is theirs still."
+  Their card says "poisoned" and "no action, no Bonus Action".
+- **A successful one** leaves nothing: "The cloud does nothing to Walter
+  Brask this turn. They stand in it still." Whoever stays makes it again
+  as their next turn begins there.
+- It is a saving throw against a spell, to avoid the Poisoned condition:
+  a Dwarf has Advantage on it, and so does whoever has Magic Resistance.
+- **Whoever cannot be Poisoned makes none** (pick 762). Nothing of it
+  would take hold of them, and what rides on the poisoning does not
+  either: "While Poisoned in this way".
+- "Take it back" does not stop at the saving throw, and a die thrown
+  again with Heroic Inspiration makes the same line again, with what it
+  leaves or gives back.
+
+**A turn with no action and no Bonus Action** (pick 763;
+`src/shared/rulebook-turn.ts`). `no-action` is a new `what` of something
+that lasts on somebody, given with the Poisoned and gone with it.
+
+- The turn holds no attack, no spell that takes an action or a Bonus
+  Action, no Dash, and none of the strikes a Bonus Action would give.
+  Asked for, each is refused with the reason: "Stinking Cloud: they can
+  take no action and no Bonus Action this turn. Their move is theirs
+  still."
+- **Their move stays, and so does their Reaction** (pick 764). The
+  cloud's sentence names an action and a Bonus Action, where
+  Incapacitated names a Reaction too, and it says nothing of Speed.
+- Poisoned, they have Disadvantage on an ability check made in that
+  turn.
+- **What rides on the poisoning goes with it** (pick 765). When
+  something ends the Poisoned condition before the turn is over, the
+  turn is whole again.
+- The fight's screen says "No action this turn. You can still move.",
+  lists "Action none" and "Bonus Action none" in what the turn has left,
+  and under it "Stinking Cloud: no action and no Bonus Action this
+  turn". Attack is greyed out; "Leave the cloud" and "End turn" are not.
+
+**Coming into the cloud** (pick 766; `walkIn`, R109). It asks no saving
+throw: the spell has no word for whoever enters, where Web has. Whoever
+walks up to strike somebody in the cloud with a blow by hand goes in for
+15 feet, or 10 with a reach of 10 feet, a foot for a foot: "Sarah goes
+into the cloud after Walter Brask: 15 feet of movement." They stand in
+the cloud from then on, and make the saving throw as their next turn
+begins there. A shot or a spell from outside takes nobody in.
+
+**The minute is the spell's** (pick 769; `joins` in
+`src/shared/rulebook-lasting.ts`). Whoever comes into an area of a
+minute after it was made has what is left of that minute, not a minute
+of their own: the cloud is gone for everybody at once. The line that
+takes them in names whom they came in beside, and theirs ends when that
+one's would have. The same holds now for Entangle's plants and Grease,
+and for a Moonbeam that is moved onto somebody new while somebody stood
+in it: moved, it is the same spell still.
+
+**Getting out** (pick 767; `leaveArea`, R107). It is 20 feet from the
+middle of a 20-foot-radius Sphere to its edge, and with no map the app
+takes the longest way for everyone: 20 feet of movement, a foot for a
+foot, or what they walked in for. "Leave the cloud" stands beside Attack
+on the fight's screen. Whoever failed is Poisoned still when they are
+out, and has no action until that turn ends: the spell says "until the
+end of the current turn", not while they are in the cloud. With too few
+feet the Dash action is no help to them, since it is an action. Whoever
+they walk away from may strike as they go.
+
+**A fighter the app plays** (pick 768). With nobody they fight within
+their reach they get out with their move, as out of the webs, whether
+they failed or not. With somebody there they stay. Whoever failed does
+nothing more, and the line says why: "Walter Brask does nothing more.
+Stinking Cloud: they can take no action and no Bonus Action this turn.
+Their move is theirs still." A caster the app plays does not cast it by
+itself: it casts what deals damage or heals. Cast for them from the
+fight's screen, it is played the same.
+
+**For other threads.** `no-action` is a new `what` among what lasts on
+somebody, and `enters.begins` a new optional field on a `within`:
+neither is a new kind of line. `TurnLeft.none` says a turn holds no
+action and no Bonus Action, and by what; `limitWhy` and `limitMissing`
+know it. The lift of a way out names `what: "within"` where something
+the area left lasts "until the end of the current turn", so that it
+stays on them. `areaSave` reads what rides on what from the spell as it
+is written. `joins` is a new optional field on a `within` of a minute:
+the person they came in beside, whose round theirs takes.
+
+**Not done.** "The cloud is Heavily Obscured": nobody is harder to see
+or to hit for standing in it yet; that is next, with Fog Cloud. A strong
+wind that disperses the cloud: its caster stops concentrating, or the
+narrator is told. A stat block's own Immunity to the Poisoned condition
+is not read yet, only a class's: a Skeleton makes the saving throw.
+Somebody pushed, dragged or carried into or out of the cloud. A fight
+that begins while the spell is already held has no cloud until it is
+cast again. After its minute the app still names the spell as held, as
+it does for every spell of a minute: letting go of it is its caster's. A
+Moonbeam moved while nobody stood in it begins its minute anew, since
+nothing kept its round. Sleet Storm and Spike Growth are next.
+
+Tests: `tests/unit/rulebook-stinking-cloud.test.ts` (36),
+`tests/unit/rulebook-moonbeam.test.ts` (a moved beam's minute),
+`tests/unit/rulebook-spell-leaves.test.ts` (its sentences),
+`tests/e2e/13-rulebook-stinking-cloud.spec.ts` (3).
 
 ## R120. Making a character is pages, one question at a time
 

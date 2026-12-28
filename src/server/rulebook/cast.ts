@@ -1406,7 +1406,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       for (const g of stoodIn) if (!staying.includes(g)) lifts.push({ personId: g.personId, what: "within", by: caster.id, source: entry.name });
       for (const t of targets) {
         if (results.some((res) => res.targetId === t.id && gone(res))) continue;
-        gives.push(...givenFrom(kept.stands, { personId: t.id, who: t.name, speed: vitalsNow(world, storyId, t.id).speed }, caster.id, entry.name, undefined, spell));
+        const stands = givenFrom(kept.stands, { personId: t.id, who: t.name, speed: vitalsNow(world, storyId, t.id).speed }, caster.id, entry.name, undefined, spell);
+        // Moved, it is the same spell still: its minute goes on from where it stood, where somebody stood in it.
+        gives.push(...stands.map((g) => (g.until === "minute" && stoodIn.length > 0 ? { ...g, joins: stoodIn[0]!.personId } : g)));
       }
     } else if (how === "again") {
       // Rolled again, a saving throw that succeeds ends the spell on them; one that fails takes hold of whoever it had not.

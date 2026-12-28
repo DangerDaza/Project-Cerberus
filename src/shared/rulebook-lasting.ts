@@ -32,6 +32,12 @@ export const GIVEN_IDS = [
   "helped",
   /** They can take no Reaction. */
   "no-reaction",
+  /**
+   * They can take no action and no Bonus Action; their move and their Reaction are theirs still (Stinking Cloud:
+   * "While Poisoned in this way, the creature can't take an action or a Bonus Action."). It rides on the Poisoned
+   * that came with it, and goes when that goes (src/shared/rulebook-turn.ts).
+   */
+  "no-action",
   /** All their attack rolls have Advantage, and all their saving throws. */
   "bold",
   "steeled",
@@ -233,6 +239,11 @@ export interface Given {
     hurts?: { count: number; sides: number; kind: string; half?: true };
     /** "A creature makes this save only once per turn." */
     once?: true;
+    /**
+     * It is asked only of whoever starts a turn there, and never on the way in (Stinking Cloud: "Each creature that
+     * starts its turn in the Sphere must succeed on a Constitution saving throw").
+     */
+    begins?: true;
   };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
@@ -243,6 +254,11 @@ export interface Given {
    * within 15 feet of its caster and of everybody else in it, and walks up to any of them without leaving it.
    */
   around?: true;
+  /**
+   * For "within" in an area of a minute: they came into it after it was made, beside this one who stood in it
+   * already, and theirs has only as long as that one's had left. A spell's minute is over for everybody at once.
+   */
+  joins?: number;
 }
 
 /** What a line takes off someone: everything given that fits every part named. */
@@ -468,6 +484,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     }
     // What something leaves behind as it ends: looked for once the line has ended what it ends.
     const leaving = on.filter((g) => g.after !== undefined);
+    // Who stood in which area before the line took anybody out of one: whoever joins them takes their round.
+    const was = on;
     // Whoever's turn begins, and the companions who act in it.
     const turn = takers(f);
     if (f && turn.length > 0) {
@@ -534,11 +552,14 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
             x.what === g.what &&
             ((x.by === g.by && ((x.personId === g.personId && x.source === g.source) || (g.alone === true && x.alone === true))) || (g.single === true && x.single === true && x.personId === g.personId && x.source === g.source)),
         );
-        on = [...on.filter((x) => !last.includes(x)), { ...g, begun: false, round: (g.passed ? last.at(-1)?.round : undefined) ?? round }];
+        const joined = g.joins === undefined ? undefined : was.find((x) => x.what === "within" && x.personId === g.joins && x.by === g.by && x.source === g.source)?.round;
+        on = [...on.filter((x) => !last.includes(x)), { ...g, begun: false, round: (g.passed ? last.at(-1)?.round : undefined) ?? joined ?? round }];
       }
     }
     // "While Frightened in this way": what rides on a fright goes with it, however that ended.
     if (on.some((g) => g.what === "one-thing")) on = on.filter((g) => g.what !== "one-thing" || on.some((h) => h.what === "frightened" && h.personId === g.personId && h.by === g.by && h.source === g.source));
+    // "While Poisoned in this way": and so with what rides on a poisoning.
+    if (on.some((g) => g.what === "no-action")) on = on.filter((g) => g.what !== "no-action" || on.some((h) => h.what === "poisoned" && h.personId === g.personId && h.by === g.by && h.source === g.source));
   }
   // And by the story's clock as it stands now, which can move within a scene.
   const over = (g: Kept): boolean => {
@@ -675,6 +696,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   hindered: (g) => `${g.who}'s next attack has Disadvantage`,
   helped: (g) => `${g.who}'s next attack has Advantage`,
   "no-reaction": (g) => `${g.who} can take no Reaction`,
+  "no-action": (g) => `${g.who} can take no action and no Bonus Action`,
   bold: (g) => `${g.who} has Advantage on attacks`,
   steeled: (g) => `${g.who} has Advantage on saving throws`,
   exposed: (g) => `attacks against ${g.who} have Advantage`,
