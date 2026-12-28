@@ -8,6 +8,7 @@
 // the spell it hangs on being let go, whoever did it going down, and a line that lifts it (a saving throw made again
 // that succeeds, a Paladin's hands).
 
+import { areaOf } from "./rulebook-area.ts";
 import { commandWords } from "./rulebook-command.ts";
 import { turnTakers } from "./rulebook-fight.ts";
 
@@ -111,6 +112,12 @@ export const GIVEN_IDS = [
    * also subtracts 1d8 from all its damage rolls.").
    */
   "enfeebled",
+  /**
+   * They stand in the area of a spell that stays where it was cast (Web; src/shared/rulebook-area.ts). `enters` is the
+   * saving throw each of their turns begins with there and what a failure leaves on them, and `out` the feet of
+   * movement that take them out of it. It is no condition and changes no roll: it says where they are.
+   */
+  "within",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -201,6 +208,14 @@ export interface Given {
   breaks?: number;
   /** Damage they take as each of their turns begins while it lasts (Ensnaring Strike's vines). */
   starts?: { count: number; sides: number; kind: string };
+  /**
+   * For "within": the saving throw they make as each of their turns begins there, against the spell save DC of whoever
+   * did it, and what a failure leaves on them (Web: "starts its turn there, it must succeed on a Dexterity saving
+   * throw or have the Restrained condition while in the webs or until it breaks free").
+   */
+  enters?: { ability: string; dc: number; then: readonly Given[] };
+  /** For "within": the feet of movement that take them out of it. */
+  out?: number;
 }
 
 /** What a line takes off someone: everything given that fits every part named. */
@@ -657,6 +672,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   duplicates: (g) => `${g.who} has ${g.amount ?? 0} illusory duplicate${g.amount === 1 ? "" : "s"} (an attack roll that hits them throws a d6 for each, and on a 3 or higher a duplicate is hit instead and is destroyed)`,
   commanded: (g) => commandWords(g.who, g.word, g.until !== "turn"),
   enfeebled: (g) => `${g.who} has Disadvantage on attack rolls, checks and saving throws made with Strength, and takes 1d${ENFEEBLED_DIE} off every damage roll`,
+  within: (g) => `${g.who} stands in ${areaOf(g.source)}`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
@@ -684,6 +700,14 @@ export function givenWords(g: Given): string {
   if (g.escape !== undefined) return `${what} until they get free, against ${g.escape}, or are let go.`;
   // A command says its own turn, and what that turn holds.
   if (g.what === "commanded") return what;
+  // Where they stand, and what standing there asks of them.
+  if (g.what === "within") {
+    const asks = [
+      g.enters ? `${g.enters.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.enters.ability] ?? ""} saving throw against ${g.enters.dc || "the caster's spell save DC"} as each of their turns begins there` : "",
+      g.out !== undefined ? `${g.out} feet of movement to get out` : "",
+    ].filter(Boolean);
+    return `${what}${g.spell ? ` while ${g.spell} is held` : ""}${asks.length > 0 ? `: ${asks.join(", and ")}` : ""}.`;
+  }
   const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.minutes !== undefined ? minutesWords(g.minutes) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
   return s[0]!.toUpperCase() + s.slice(1);
 }

@@ -632,6 +632,12 @@ export function rollCheck(
     gives?: (success: boolean) => Given[];
     /** It is the saving throw something left on them asks for again as their turn ends: who did that, and with what (lasting.ts). */
     due?: { by: number; source: string };
+    /** The app rolls it as their turn begins, with no one asking (area.ts): "Take it back" passes over its line. */
+    began?: true;
+    /** It is a saving throw against a spell. */
+    spell?: true;
+    /** What comes of it, said under its line with its reasons (area.ts). */
+    comes?: (success: boolean) => string[];
   },
 ): DiceRoll {
   const story = world.getStory(storyId);
@@ -662,7 +668,7 @@ export function rollCheck(
   const { plan, ability } = planCheckBest(
     sheet,
     opts.counting?.(person.id, names) ?? names,
-    { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false, unworn: getSetting(world).mode !== "full", ...(opts.leaning ? { lean: opts.leaning(input) } : {}) },
+    { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false, unworn: getSetting(world).mode !== "full", ...(opts.spell ? { againstSpell: true } : {}), ...(opts.leaning ? { lean: opts.leaning(input) } : {}) },
     input.dc,
   );
   if (opts.settles) noTape();
@@ -701,7 +707,7 @@ export function rollCheck(
     proficiency: plan.proficiency,
     penalty: plan.penalty,
     success: thrown.success,
-    because: [...plan.because, ...thrown.notes],
+    because: [...plan.because, ...thrown.notes, ...(opts.comes?.(thrown.success) ?? [])],
     askId,
     ...(input.against && input.against.length > 0 ? { against: input.against } : {}),
     ...(opts.due ? { due: opts.due } : {}),
@@ -714,6 +720,7 @@ export function rollCheck(
     total: thrown.total,
     check,
     ...(added ? { own: [added.own] } : {}),
+    ...(opts.began ? { began: true as const } : {}),
   };
   const lifts = opts.lifts?.(thrown.success) ?? [];
   if (lifts.length > 0) roll.lifts = lifts;

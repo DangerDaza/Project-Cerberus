@@ -17,6 +17,7 @@ import { missing } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { areaBegins } from "./area.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, changeHitPoints, requireFull, sceneIds } from "./full.ts";
@@ -81,8 +82,9 @@ export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: {
   const caster = world.getPerson(hold.by);
   const ends = check.success && rule.ends === true && castingOf(spellEvents(world, storyId), hold.by).holding === hold.source;
   const stopped: Held | undefined = ends ? { personId: hold.by, who: caster?.name ?? "", spell: hold.source, why: "stopped", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] } : undefined;
-  // Everything that casting left on them goes with it.
-  const lifts: Lift[] = check.success ? on.filter((g) => g.personId === held.id && g.by === hold.by && g.source === hold.source).map((g) => ({ personId: held.id, what: g.what, by: g.by, source: g.source })) : [];
+  // Everything that casting left on them goes with it, but not where they stand: free of the webs' hold, they are in
+  // the webs still (src/shared/rulebook-area.ts).
+  const lifts: Lift[] = check.success ? on.filter((g) => g.personId === held.id && g.by === hold.by && g.source === hold.source && g.what !== "within").map((g) => ({ personId: held.id, what: g.what, by: g.by, source: g.source })) : [];
   const use: UseRoll = { personId: person.id, who: person.name, action: BREAK_FREE_ID, name: BREAK_FREE, spent: [], notes: [], saves: [check] };
   const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(lifts.length > 0 ? { lifts } : {}), ...(stopped ? { held: stopped } : {}) };
   writeRoll(world, { storyId, sceneId: scene.id, text: `${breakTries(person.name, held.name, hold.source)} ${useSaveLine(check, ABILITY_NAME[check.ability])} ${breakCame(held.name, hold.source, check.success, rule.ends === true)}`, data });
@@ -99,6 +101,8 @@ export function turnBegins(world: WorldDb, storyId: number): void {
   if (!fight) return;
   for (const personId of [fight.turn, ...ledBy(fight, fight.turn).map((f) => f.personId)]) {
     for (const g of lastingNow(world, storyId).filter((x) => x.personId === personId && x.starts !== undefined)) hurtAtStart(world, storyId, g);
+    // Web: "starts its turn there, it must succeed on a Dexterity saving throw" (area.ts).
+    areaBegins(world, storyId, personId);
   }
 }
 

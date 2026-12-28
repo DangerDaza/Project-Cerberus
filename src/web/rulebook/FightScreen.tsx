@@ -13,6 +13,7 @@ import { QUICK_ATTACK, chainTicks, chainWhy, hasChain, isInvested } from "../../
 import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
+import { areaOf, standsIn } from "../../shared/rulebook-area.ts";
 import { breakable, freeable } from "../../shared/rulebook-breakfree.ts";
 import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
 import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
@@ -354,6 +355,12 @@ export function FightScreen({
     void act("move", () => actions.grab({ personId, targetId: g.personId, does: "break", by: g.by, source: g.source })).then((ok) => {
       if (ok) setMove(null);
     });
+  /** The areas of spells that the one whose turn it is stands in, and the way out of one (docs/rulebook.md R107). */
+  const areas = standsIn(lasting, fight.turn).filter((g) => g.out !== undefined);
+  const getOut = (personId: number, g: Given, dash: boolean): void =>
+    void act("move", () => actions.grab({ personId, targetId: personId, does: "leave", by: g.by, source: g.source, ...(dash ? { dash: true } : {}) })).then((ok) => {
+      if (ok) setMove(null);
+    });
   // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal."
   const strikes = sheet.familiar ? [] : attacks.filter((a) => !cannot(a));
   const usesOfTurn = (book.uses ?? []).find((u) => u.personId === fight.turn);
@@ -377,7 +384,10 @@ export function FightScreen({
   const how = howOf(attack, thrown ? "ranged" : "melee");
   const spent = left.actions <= 0 && left.attacks <= 0;
   const pinned = (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
-  const feet = feetLeft(left, pinned ? 0 : Math.max(0, vitalsOf(sheet).speed + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed") - slowedBy(stance, fight.turn)));
+  const pace = pinned ? 0 : Math.max(0, vitalsOf(sheet).speed + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed") - slowedBy(stance, fight.turn));
+  const feet = feetLeft(left, pace);
+  /** What the Dash action would make of it, for the way out of a spell's area. */
+  const feetRunning = left.actions > 0 ? feetLeft({ ...left, dashes: left.dashes + 1 }, pace) : feet;
   /** Cleave gives one attack more, and never at who was just hit. */
   const reaches = (a: (typeof attacks)[number], target: number): boolean => !!pet || !("problem" in attackCost(left, true, sheet, a, target));
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
@@ -729,6 +739,25 @@ export function FightScreen({
             Free {nameOf(g.personId)} of {g.source}
           </Button>
         ))}
+        {areas.map((g) => {
+          const need = g.out ?? 0;
+          const runs = feet < need && feetRunning >= need;
+          const why = pinned ? "They cannot move now" : feet >= need ? `${need} feet of movement: every foot there costs 1 extra` : runs ? `The Dash action and ${need} feet of movement: every foot there costs 1 extra` : `${need} feet of movement, and ${feet} are left this turn`;
+          return (
+            <Button key={`leave/${g.by}/${g.source}`} disabled={held || pinned || (feet < need && !runs)} title={why} onClick={() => getOut(fight.turn, g, runs)} data-grab={runs ? "leave-dash" : "leave"}>
+              {runs ? `Dash out of ${areaOf(g.source)}` : `Leave ${areaOf(g.source)}`}
+            </Button>
+          );
+        })}
+        {pets.flatMap((p) =>
+          standsIn(lasting, p.f.personId)
+            .filter((g) => g.out !== undefined)
+            .map((g) => (
+              <Button key={`leave/${p.f.personId}/${g.by}/${g.source}`} disabled={held} title={`${g.out} feet of ${p.f.name}'s movement: every foot there costs 1 extra`} onClick={() => getOut(p.f.personId, g, false)} data-grab="companion-leave">
+                {p.f.name}: leave {areaOf(g.source)}
+              </Button>
+            )),
+        )}
         {commandsQuick(classStateOf(sheet)) &&
           pets.flatMap((p) =>
             breakable(lasting, p.f.personId).map((g) => (

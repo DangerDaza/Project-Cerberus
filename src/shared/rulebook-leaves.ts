@@ -36,6 +36,13 @@ export interface Leaves {
   breaks?: true;
   /** Damage they take as each of their turns begins while it lasts; `more` dice for each spell slot level above the spell's own. */
   starts?: { count: number; sides: number; kind: string; more?: number };
+  /**
+   * For "within", a spell's area that stays (src/shared/rulebook-area.ts): the saving throw each of their turns begins
+   * with there, against the spell save DC of whoever did it, and what a failed one leaves on them.
+   */
+  enters?: { ability: string; leaves: readonly Leaves[] };
+  /** For "within": the feet of movement that take them out of it. */
+  out?: number;
 }
 
 /** What a spell's casting adds to what it leaves: that it is a spell's, and the spell it lasts with while that is held. */
@@ -66,6 +73,8 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.word !== undefined ? { word: l.word } : {}),
     ...(l.breaks ? { breaks: spell?.dc ?? save?.dc ?? 0 } : {}),
     ...(l.starts ? { starts: { count: l.starts.count + (l.starts.more ?? 0) * (spell?.above ?? 0), sides: l.starts.sides, kind: l.starts.kind } } : {}),
+    ...(l.enters ? { enters: { ability: l.enters.ability, dc: spell?.dc ?? save?.dc ?? 0, then: givenFrom(l.enters.leaves, to, by, source, undefined, spell) } } : {}),
+    ...(l.out !== undefined ? { out: l.out } : {}),
     ...(spell ? { cast: true as const, ...(spell.held ? { spell: source } : {}) } : {}),
     ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),
     // What follows a spell's end is the spell's still, and is held by nobody: it lasts by its own rule.

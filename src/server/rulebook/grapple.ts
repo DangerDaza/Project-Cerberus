@@ -17,6 +17,7 @@ import { attackCost, missing, type Spends } from "../../shared/rulebook-turn.ts"
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { leaveArea } from "./area.ts";
 import { breakFree } from "./breakfree.ts";
 import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
@@ -80,6 +81,8 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   // Breaking what a spell holds someone with is asked for here too (breakfree.ts), so its line is made again as these are.
   if (r.does === "break") return breakFree(world, storyId, raw, opts);
+  // So is walking out of a spell's area (area.ts): a move, with no die in it.
+  if (r.does === "leave") return leaveArea(world, storyId, raw, opts);
   const way = GRABS.find((g) => g.id === r.does);
   const scene = world.currentScene(storyId);
   const person = world.getPerson(whole(r.personId));

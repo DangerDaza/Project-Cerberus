@@ -75,6 +75,7 @@ import { sheetIn } from "./shape.ts";
 import { useFeature } from "./uses.ts";
 import { sizedSheet } from "./grapple.ts";
 import { cannotWalkUp } from "../../shared/rulebook-breakfree.ts";
+import { standsIn, walkFirst } from "../../shared/rulebook-area.ts";
 import { shotWhy } from "../../shared/rulebook-wield.ts";
 import { wieldingNow } from "./wield.ts";
 
@@ -402,6 +403,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     const near = [...(stance.near.get(attacker.id) ?? [])].filter((id) => here.includes(id)).map((id) => world.getPerson(id)?.name ?? "").filter(Boolean);
     throw new UserError(cannotWalkUp(attacker.name, target.name, near), 409);
   }
+  // rules-glossary/rules-definitions/difficult-terrain: "every foot of movement in that space costs 1 extra foot." Whoever
+  // stands in a spell's area that stays walks up to nobody from inside it for nothing (docs/rulebook.md R107): they
+  // get out first, which the fight's screen has a button for, or strike who is within their reach already.
+  const inside = turn && !back && madeHow === "melee" && r.close !== false && !stance.near.get(attacker.id)?.has(target.id) ? standsIn(lastingNow(world, storyId), attacker.id).find((g) => g.out !== undefined) : undefined;
+  if (inside) throw new UserError(walkFirst(attacker.name, target.name, inside.source, inside.out ?? 0), 409);
   // spells/spell-descriptions/sanctuary: "any creature who targets the warded creature with an attack roll or a
   // damaging spell must succeed on a Wisdom saving throw or either choose a new target or lose the attack or spell".
   // It is rolled before anything of the attack is: one that fails is the whole line, at what the attack costs, and

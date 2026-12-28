@@ -106,6 +106,11 @@ describe("what the book says of each spell on the list", () => {
       "On a successful save, the target has Disadvantage on the next attack roll it makes until the start of your next turn.",
       "On a failed save, the target has Disadvantage on Strength-based D20 Tests for the duration. During that time, it also subtracts 1d8 from all its damage rolls. The target repeats the save at the end of each of its turns, ending the spell on a success.",
     ],
+    Web: [
+      "The webs fill a 20-foot Cube there for the duration. The webs are Difficult Terrain, and the area within them is Lightly Obscured.",
+      "The first time a creature enters the webs on a turn or starts its turn there, it must succeed on a Dexterity saving throw or have the Restrained condition while in the webs or until it breaks free.",
+      "A creature Restrained by the webs can take an action to make a Strength (Athletics) check against your spell save DC. If it succeeds, it is no longer Restrained.",
+    ],
     "Shining Smite": ["The target hit by the strike", "Until the spell ends, the target sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage"],
     Fear: ["must succeed on a Wisdom saving throw or drop whatever it is holding and have the Frightened condition for the duration."],
     "Hypnotic Pattern": [
@@ -142,10 +147,13 @@ describe("what the book says of each spell on the list", () => {
     };
     for (const [name, l] of Object.entries(SPELL_LEAVES)) {
       const duration = entryOf(name).duration;
-      for (const leave of [...l.leaves, ...l.leaves.flatMap((x) => x.then ?? [])]) {
+      for (const leave of [...l.leaves, ...l.leaves.flatMap((x) => x.then ?? []), ...l.leaves.flatMap((x) => x.enters?.leaves ?? [])]) {
         if (leave.until === "minute") expect(duration, name).toMatch(/^(Concentration, up to )?1 minute$/);
-        // Longer than a minute: it outlasts the fight, and says for how long.
-        if (leave.until === "fight") expect(leave.minutes, name).toBe(minutesOf(duration));
+        // Longer than a minute: it outlasts the fight, and says for how long. An area that stays is kept only in a
+        // fight, where the turns are that begin in it: it lasts the fight, and says no minutes.
+        if (leave.until === "fight" && !l.area) expect(leave.minutes, name).toBe(minutesOf(duration));
+        if (leave.until === "fight" && l.area) expect(minutesOf(duration), name).toBeGreaterThan(1);
+        if (l.area) expect(leave.minutes, name).toBeUndefined();
         if (leave.minutes !== undefined) expect(leave.until, name).toBe("fight");
       }
       // What ends with a turn is said in the spell's own sentence, read above; such a spell is over at once or in a round.
@@ -174,7 +182,9 @@ describe("what the book says of each spell on the list", () => {
       if (l.on === "fail") expect(effect?.when, name).toBe("cast");
       if (l.on === "hit") expect(effect?.attack, name).toBeTruthy();
       // Nothing is rolled as it is cast. Sanctuary's saving throw is made later, by whoever attacks its target (ward.ts).
-      if (l.on === "target" || l.on === "self") expect(effect === null || effect.when === "later", name).toBe(true);
+      if ((l.on === "target" || l.on === "self") && !l.area) expect(effect === null || effect.when === "later", name).toBe(true);
+      // An area that stays: the saving throw the app rolls at the casting outside a fight is the one a turn begins with in one.
+      if (l.area) expect(effect?.save, name).toBe(l.leaves.find((x) => x.enters)?.enters?.ability);
       // What is made again is the spell's own saving throw.
       if (l.leaves.some((x) => x.again)) expect(effect?.save, name).toBeTruthy();
     }

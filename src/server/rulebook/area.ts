@@ -1,0 +1,200 @@
+// A spell's area that stays where it was cast, in a fight of a world played the Full way: the saving throw of whoever
+// starts a turn there, and getting out of it (src/shared/rulebook-area.ts, docs/rulebook.md R107).
+//
+// Nothing new is kept. Who stands in an area is something a casting's line left on them; the saving throw is a check's
+// line of the usual kind, marked as the turn's beginning's; and walking out is a move told, one of the fight's own lines
+// (src/shared/rulebook-tell.ts), which takes that off them again.
+
+import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
+import { areaOf, beginsCame, beginsLabel, caught, heldIn, leavesWords, notIn, standsIn, tooFar } from "../../shared/rulebook-area.ts";
+import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
+import { canAct } from "../../shared/rulebook-full.ts";
+import { holding } from "../../shared/rulebook-grapple.ts";
+import { GIVEN_CONDITIONS, SPEED_ZERO, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { bookCondition } from "../../shared/rulebook-play.ts";
+import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
+import { feetLeft, stepFeet, type Spends } from "../../shared/rulebook-turn.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import type { WorldDb } from "../db/worlddb.ts";
+import { UserError } from "../errors.ts";
+import { fightNow, markTell } from "./fight.ts";
+import { requireFull, rollCheckNow, sceneIds, standingIn, standingView } from "./full.ts";
+import { countedConditions } from "./light.ts";
+import { heldOff } from "./proof.ts";
+import { charge, lastingNow, stanceNow } from "./stance.ts";
+import { opening } from "./tell.ts";
+import { vitalsNow } from "./used.ts";
+
+const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
+
+// ---- the saving throw as a turn begins there
+
+/**
+ * A turn has just begun for somebody: every area they stand in asks its saving throw of them, unless it holds them
+ * already. spells/spell-descriptions/web: "The first time a creature enters the webs on a turn or starts its turn
+ * there, it must succeed on a Dexterity saving throw or have the Restrained condition while in the webs or until it
+ * breaks free."
+ */
+export function areaBegins(world: WorldDb, storyId: number, personId: number): void {
+  for (const g of standsIn(lastingNow(world, storyId), personId)) {
+    try {
+      areaSave(world, storyId, g, { writing: false });
+    } catch (err) {
+      // Whoever is no longer in the scene rolls nothing, and the turn goes on.
+      if (!(err instanceof UserError)) throw err;
+    }
+  }
+}
+
+/** One of them, rolled: a check's line that leaves on them what a failure brings. Null when nothing is asked of them. */
+function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: boolean }): DiceRoll | null {
+  const enters = g.enters;
+  if (!enters || caught(lastingNow(world, storyId), g)) return null;
+  if (standingIn(world, storyId, g.personId).standing.state === "dead") return null;
+  // What they cannot have does not take hold of them (docs/rulebook.md R94), and then there is nothing to roll for.
+  const off = heldOff(world, storyId, { id: g.personId, name: g.who }, enters.then.map((t) => ({ what: t.what, until: t.until })));
+  const then = enters.then.filter((t) => off.leaves.some((l) => l.what === t.what));
+  if (then.length === 0) return null;
+  const against = then.map((t) => t.what as string).filter((w) => (GIVEN_CONDITIONS as readonly string[]).includes(w));
+  return rollCheckNow(
+    world,
+    storyId,
+    // `began` stays with what was asked for, so the line is made again as what it was (areaAgain).
+    { personId: g.personId, kind: "save", ability: enters.ability, dc: enters.dc, label: beginsLabel(g.source), against, began: { by: g.by, source: g.source } },
+    {
+      writing: opts.writing,
+      began: true,
+      spell: true,
+      gives: (success) => (success ? [] : then),
+      comes: (success) => [beginsCame(g.who, g.source, success, against.map((w) => `${w[0]!.toUpperCase()}${w.slice(1)}`), then.some((t) => t.breaks !== undefined))],
+    },
+  );
+}
+
+/**
+ * The saving throw of a turn's beginning, made again from what was asked for (lasting.ts `checkAgain`): the line it
+ * takes the place of is gone by now, so the area asks it of them once more. Null when the request was no such roll,
+ * or they stand there no longer.
+ */
+export function areaAgain(world: WorldDb, storyId: number, request: unknown, opts: { writing: boolean }): DiceRoll | null {
+  const r = (request && typeof request === "object" ? request : {}) as { personId?: unknown; began?: { by?: unknown; source?: unknown } };
+  if (!r.began || typeof r.began !== "object") return null;
+  const g = standsIn(lastingNow(world, storyId), whole(r.personId)).find((x) => x.by === r.began!.by && x.source === r.began!.source);
+  return g ? areaSave(world, storyId, g, opts) : null;
+}
+
+// ---- getting out
+
+/**
+ * Somebody walks out of an area they stand in, in their own turn: `{ personId, by?, source?, dash? }`, whose spell
+ * it is where they stand in more than one, and whether the Dash action may pay for the way where their feet do not.
+ * Whoever they walk away from may strike as they go, as at anyone who leaves their reach.
+ */
+export function leaveArea(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+  if (!world.getStory(storyId)) throw new UserError("That story doesn't exist in this world.", 404);
+  requireFull(world);
+  if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const person = world.getPerson(whole(r.personId));
+  if (!person) throw new UserError("Say who gets out.", 404);
+  if (!sceneIds(world, storyId).includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
+  const fight = fightNow(world, storyId);
+  const me = fight?.fighters.find((f) => f.personId === person.id);
+  if (!fight || !me) throw new UserError(`${person.name} is not in a fight. Outside one, tell it in the story.`, 409);
+  // The app plays the other side's turns, and gets its own fighters out (walksOut).
+  if (me.side !== "with") throw new UserError(`${person.name} is not on the player's side: the app plays their turn.`, 409);
+  const by = whole(r.by);
+  const source = typeof r.source === "string" ? r.source.trim() : "";
+  const g = standsIn(lastingNow(world, storyId), person.id).find((x) => (Number.isNaN(by) || x.by === by) && (source === "" || x.source === source));
+  if (!g) throw new UserError(notIn(person.name), 409);
+  const state = standingIn(world, storyId, person.id).standing.state;
+  if (state !== "up") throw new UserError(`${person.name} is ${state === "dead" ? "dead" : "down, and goes nowhere until they are on their feet again"}.`, 409);
+  const walked = walkOut(world, storyId, fight, me, g, r.dash === true);
+  if ("problem" in walked) throw new UserError(walked.problem, 409);
+  return walked.roll;
+}
+
+/**
+ * The app's own fighter gets out of what they stand in, when they can and nobody they fight stands within their
+ * reach: with someone there they strike where they stand, and so nobody is left to strike at them as they go.
+ * `dash`: with the Dash action where their feet alone do not take them out, which is for a turn that holds nothing
+ * better to do with the action. True when they got out of something.
+ */
+export function walksOut(world: WorldDb, storyId: number, state: FightState, me: Fighter, dash: boolean): boolean {
+  let out = false;
+  for (const g of standsIn(lastingNow(world, storyId), me.personId)) {
+    if (g.out === undefined) continue;
+    const standing = standingView(world, storyId);
+    const near = stanceNow(world, storyId).near.get(me.personId) ?? new Set<number>();
+    const pressed = state.fighters.some((f) => f.side !== me.side && near.has(f.personId) && standing.some((s) => s.personId === f.personId && canAct(s.standing)));
+    if (pressed || holding(lastingNow(world, storyId), me.personId).length > 0) return out;
+    try {
+      if ("roll" in walkOut(world, storyId, state, me, g, dash)) out = true;
+    } catch (err) {
+      // What their turn does not hold is left, and they do what they can from where they stand.
+      if (!(err instanceof UserError)) throw err;
+    }
+  }
+  return out;
+}
+
+/** The move itself, with the lines that tell it. A problem in words when they cannot make it. */
+function walkOut(world: WorldDb, storyId: number, fight: FightState, me: Fighter, g: Given, dash: boolean): { roll: DiceRoll } | { problem: string } {
+  const scene = world.currentScene(storyId);
+  if (!scene) return { problem: "There is no scene for it." };
+  const need = g.out ?? 0;
+  const counted = countedConditions(world, storyId, me.personId);
+  // "Your Speed is 0 and can't increase": whoever is held goes nowhere.
+  const stuck = counted.find((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? ""));
+  if (stuck) return { problem: heldIn(me.name, g.source, stuck.name.trim()) };
+  const lasting = lastingNow(world, storyId);
+  const held = holding(lasting, me.personId);
+  if (held.length > 0) return { problem: `${me.name} holds ${held.map((h) => h.who).join(" and ")}. Let go first: dragging somebody through ${areaOf(g.source)} costs more than the app counts.` };
+  const speed = vitalsNow(world, storyId, me.personId).speed;
+  // The Dash action is an action: not for whoever can take none.
+  const numbed = counted.some((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);
+  let free = 0;
+  const paid = charge(world, storyId, { id: me.personId, name: me.name }, ({ left, mine }) => {
+    if (!mine) return { problem: "It is not their turn yet." };
+    // A Champion's step after a Critical Hit is walked first, and is none of the turn's own feet.
+    free = stepFeet(left, speed);
+    const feet = Math.max(0, need - free);
+    const have = feetLeft(left, speed);
+    if (have >= need) return { costs: [], feet };
+    const more = left.actions > 0 && !numbed && feetLeft({ ...left, dashes: left.dashes + 1 }, speed) >= need;
+    if (dash && more) return { costs: ["action"], feet, dash: true };
+    return { problem: tooFar(me.name, g.source, need, have, more) };
+  });
+  const spends: Spends | undefined = paid.spends;
+  const ran = spends?.dash === true;
+
+  const stance = stanceNow(world, storyId);
+  const beside = [...(stance.near.get(me.personId) ?? [])];
+  const standing = standingView(world, storyId);
+  const up = (id: number): boolean => standing.some((s) => s.personId === id && canAct(s.standing));
+  const sideOf = (id: number): string | undefined => fight.fighters.find((f) => f.personId === id)?.side;
+  // rules-glossary/rules-definitions/opportunity-attacks: "You can make an Opportunity Attack when a creature that you can see
+  // leaves your reach". Not at whoever is Invisible or hidden, took the Disengage action, or walks a step that gives no opening.
+  const unseen = counted.some((c) => bookCondition(c.name)?.key === "invisible") || stance.hidden.has(me.personId);
+  // The other side's fighters are the app's, and go only when nobody stands there to strike (walksOut).
+  const open = me.side !== "with" || unseen || free > 0 || stance.slips.has(me.personId) ? [] : beside.filter((id) => sideOf(id) !== undefined && sideOf(id) !== me.side && up(id) && !stance.numb.has(id));
+
+  const out = { personId: me.personId, by: g.by, source: g.source };
+  const lifts: Lift[] = [{ personId: me.personId, by: g.by, source: g.source }];
+  const write = (tell: FightTell, more: Pick<DiceRoll, "spends" | "lifts"> = {}): { id: number; roll: DiceRoll } => {
+    const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...more };
+    return { id: world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: roll }).id, roll };
+  };
+  const moved = { personId: me.personId, left: beside, near: [] };
+  const says = leavesWords(me.name, g.source, need, ran);
+  if (open.length === 0) return { roll: write({ who: "", you: "", says, moved, out }, { ...(spends ? { spends } : {}), lifts }).roll };
+
+  // The blow comes "right before the creature leaves your reach": the feet are spent, and they are out only if they
+  // are still on their feet after it.
+  const first = write({ who: "", you: "", says: `${me.name} makes for the edge of ${areaOf(g.source)}.`, out }, spends ? { spends } : {});
+  let stopped = false;
+  for (const id of open) if (!stopped) stopped = opening(world, storyId, id, me.personId, me.name);
+  const last = stopped ? write({ who: "", you: "", says: `${me.name} is brought down before they get out.` }) : write({ who: "", you: "", says, moved }, { lifts });
+  markTell(world, storyId, first.id, world.listMessages(storyId).filter((m) => m.id >= first.id).length);
+  return { roll: last.roll };
+}
