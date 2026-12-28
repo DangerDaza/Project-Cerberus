@@ -5137,6 +5137,9 @@ button.fighter[aria-pressed="true"] {
   max-height: 30dvh;
   overflow-y: auto;
 }
+.fight-spells {
+  display: contents;
+}
 .fight-choice {
   display: grid;
   align-content: center;
@@ -5355,6 +5358,51 @@ button.fighter[aria-pressed="true"] {
   fill: var(--ground);
   opacity: 0.62;
 }
+.map-zone {
+  fill: var(--k4);
+  opacity: 0.16;
+}
+.map-hatch {
+  stroke: var(--k4);
+  stroke-width: 0.05;
+  opacity: 0.7;
+}
+.map-zone-edge {
+  fill: none;
+  stroke: var(--k3);
+  stroke-width: 1.5;
+}
+.map-zone-name {
+  fill: var(--k2);
+  stroke: var(--ground);
+  stroke-width: 4;
+  paint-order: stroke;
+  font-family: var(--type);
+  font-size: var(--small);
+  text-anchor: middle;
+  pointer-events: none;
+}
+.map-area {
+  fill: var(--now);
+  opacity: 0.24;
+}
+.map-area-edge {
+  fill: none;
+  stroke: var(--now);
+  stroke-width: 3;
+}
+[data-wrong] > .map-area {
+  opacity: 0.08;
+}
+[data-wrong] > .map-area-edge {
+  stroke-dasharray: 5 6;
+}
+.map-struck {
+  fill: none;
+  stroke: var(--k4);
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+}
 .map-came,
 .map-way,
 .map-aim {
@@ -5431,6 +5479,11 @@ button.fighter[aria-pressed="true"] {
 }
 .map-away > svg > path {
   fill: var(--now);
+}
+.map-away .map-lost {
+  fill: none;
+  stroke: var(--now);
+  stroke-width: 3;
 }
 .map-scale {
   position: absolute;
@@ -5531,6 +5584,18 @@ button.fighter[aria-pressed="true"] {
   }
   .fight[data-map] .fight-choices {
     max-height: 26dvh;
+  }
+  /* Spells are one row that a finger slides, however many there are: the map needs the room. */
+  .fight[data-map] .fight-spells {
+    display: flex;
+    flex: none;
+    gap: 6px;
+    width: 100%;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .fight[data-map] .fight-spells > .fight-choice {
+    flex: none;
   }
   /* While something is aimed, the map keeps the room that the last words and the line to write on take otherwise. */
   .fight[data-map][data-aiming] .fight-log,

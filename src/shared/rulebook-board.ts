@@ -9,9 +9,10 @@ import type { AttackRoll, Cover } from "./rulebook-attack.ts";
 import { reachFeet } from "./rulebook-area.ts";
 import type { FightEvent, FightState } from "./rulebook-fight.ts";
 import { BLINKS } from "./rulebook-lasting.ts";
-import { SQUARE_FEET, coverOf, drivenFrom, feetApart, freeNear, leavesReach, pathTo, reachOf, sameSquare, squaresApart, wideOf, type Ground, type Other, type Square, type Stand, type Step, type Walker } from "./rulebook-map.ts";
+import { SQUARE_FEET, coverOf, drivenFrom, feetApart, freeNear, leavesReach, pathTo, reachOf, sameSquare, squaresApart, wideOf, type AreaAt, type Ground, type Other, type Square, type Stand, type Step, type Walker } from "./rulebook-map.ts";
 import type { Apart } from "./rulebook-tell.ts";
 import type { Cost } from "./rulebook-turn.ts";
+import { isIn, walkedGround, type AreaMet, type AreaView } from "./rulebook-zone.ts";
 
 /** What a line of a fight says of the map. */
 export interface OnMap {
@@ -19,6 +20,8 @@ export interface OnMap {
   ground?: Ground | null;
   /** Whoever stands somewhere else after it. With a ground: everyone. */
   stands?: Stand[];
+  /** A casting's area, where it was put (docs/rulebook.md R132). */
+  area?: AreaAt;
 }
 
 /** What of a line the board is read from. */
@@ -190,6 +193,8 @@ export interface WalkView {
   bodies: Stand[];
   /** Why they cannot walk at all. */
   cannot: string;
+  /** The areas of spells that stay, as they meet them. */
+  areas: AreaMet[];
   /** How many feet away they may appear, after a jump in a blink. */
   blink?: number;
 }
@@ -212,6 +217,8 @@ export interface MapView {
   stands: Stand[];
   /** For whoever acts now on the player's side, their companion among them. */
   walks: WalkView[];
+  /** The areas of spells that stay. */
+  zones: AreaView[];
 }
 
 export interface Way {
@@ -220,22 +227,55 @@ export interface Way {
   feet: number;
   /** Whose reach it leaves, and at which step. */
   past: { personId: number; step: number }[];
+  /** The areas it goes into that ask something of whoever comes in, and at which step. */
+  into: { by: number; source: string; step: number }[];
 }
 
-type Walks = Pick<WalkView, "walker" | "others" | "strikers">;
+type Walks = Pick<WalkView, "walker" | "others" | "strikers"> & Partial<Pick<WalkView, "areas" | "feet">>;
 
-/** Every square in reach by a way that gives nobody an opening, and every square in reach at all. */
-export function waysOf(ground: Ground, w: Walks, feet: number): { safe: Map<string, Step>; any: Map<string, Step> } {
-  const any = reachOf(ground, w.walker, w.others, feet);
-  if (w.strikers.length === 0) return { safe: any, any };
-  return { any, safe: reachOf(ground, w.walker, w.others, feet, (from, to) => leavesReach({ ...w.walker, ...from }, [to], w.strikers).length > 0) };
+/** The squares in reach: by a way that goes into no area and gives nobody an opening, by one that gives nobody an opening, and at all. */
+export interface Ways {
+  clean: Map<string, Step>;
+  safe: Map<string, Step>;
+  any: Map<string, Step>;
 }
 
-/** The way to a square: one that gives nobody an opening where the feet allow it, and otherwise the shortest. Null where they cannot get there. */
-export function wayTo(ways: ReturnType<typeof waysOf>, w: Walks, to: Square): Way | null {
-  for (const reach of [ways.safe, ways.any]) {
+/**
+ * Every square in reach with so many feet, in the three ways there are. Where an area halves the Speed of whoever is in
+ * it (Spirit Guardians), nobody goes farther in it than that leaves them.
+ */
+export function waysOf(ground: Ground, w: Walks, feet: number): Ways {
+  const areas = (w.areas ?? []).map((a) => ({ ...a, in: new Set(a.squares) }));
+  const walked = walkedGround(ground, areas);
+  const on = (s: Square): Stand => ({ personId: w.walker.personId, size: w.walker.size, x: s.x, y: s.y });
+  // With the Dash action the Speed that was halved counts a second time.
+  const slows = areas.filter((a) => a.slows > 0).map((a) => ({ in: a.in, most: feet - a.slows * (feet > (w.feet ?? feet) ? 2 : 1) }));
+  const slowed = (to: Square, spent: number): boolean => slows.some((a) => spent > a.most && isIn(a.in, on(to)));
+  const asks = areas.filter((a) => a.asks);
+  const enters = (from: Square, to: Square): boolean => asks.some((a) => isIn(a.in, on(to)) && !isIn(a.in, on(from)));
+  const opens = (from: Square, to: Square): boolean => leavesReach({ ...w.walker, ...from }, [to], w.strikers).length > 0;
+  const any = reachOf(walked, w.walker, w.others, feet, slows.length > 0 ? (_, to, spent) => slowed(to, spent) : undefined);
+  const safe = w.strikers.length === 0 ? any : reachOf(walked, w.walker, w.others, feet, (from, to, spent) => opens(from, to) || slowed(to, spent));
+  const clean = asks.length === 0 ? safe : reachOf(walked, w.walker, w.others, feet, (from, to, spent) => enters(from, to) || (w.strikers.length > 0 && opens(from, to)) || slowed(to, spent));
+  return { clean, safe, any };
+}
+
+/** Which areas a way goes into, and at which step. */
+export function entersOf(w: Walks, path: readonly Square[]): Way["into"] {
+  const on = (s: Square): Stand => ({ personId: w.walker.personId, size: w.walker.size, x: s.x, y: s.y });
+  return (w.areas ?? [])
+    .filter((a) => a.asks)
+    .flatMap((a) => {
+      const squares = new Set(a.squares);
+      return path.flatMap((to, step) => (isIn(squares, on(to)) && !isIn(squares, on(path[step - 1] ?? w.walker)) ? [{ by: a.by, source: a.source, step }] : []));
+    });
+}
+
+/** The way to a square: into no area and past nobody who strikes where the feet allow it, and otherwise the shortest. Null where they cannot get there. */
+export function wayTo(ways: Ways, w: Walks, to: Square): Way | null {
+  for (const reach of [ways.clean, ways.safe, ways.any]) {
     const path = pathTo(reach, to);
-    if (path && path.length > 0) return { to, path, feet: reach.get(`${to.x},${to.y}`)!.feet, past: leavesReach(w.walker, path, w.strikers) };
+    if (path && path.length > 0) return { to, path, feet: reach.get(`${to.x},${to.y}`)!.feet, past: leavesReach(w.walker, path, w.strikers), into: entersOf(w, path) };
   }
   return null;
 }
@@ -244,20 +284,20 @@ export function wayTo(ways: ReturnType<typeof waysOf>, w: Walks, to: Square): Wa
  * The best place to strike at somebody from. `good`: what a place is worth less by, in feet, or null where nothing can
  * be done from it. The place they stand on counts as one that costs nothing.
  */
-export function bestSpot(ways: ReturnType<typeof waysOf>, w: Walks, good: (at: Stand) => number | null, risky = true): Way | null {
-  let best: { step: Step; worth: number; safe: boolean } | undefined;
-  for (const [safe, reach] of [[true, ways.safe], [false, ways.any]] as const) {
-    if (!safe && (!risky || best)) break;
+export function bestSpot(ways: Ways, w: Walks, good: (at: Stand) => number | null, risky = true): Way | null {
+  let best: { step: Step; worth: number } | undefined;
+  for (const reach of risky ? [ways.clean, ways.safe, ways.any] : [ways.clean, ways.safe]) {
+    if (best) break;
     for (const step of reach.values()) {
       if (step.taken || (best && step.feet >= best.worth)) continue;
       const less = good({ personId: w.walker.personId, size: w.walker.size, x: step.x, y: step.y });
       if (less === null || (best && step.feet + less >= best.worth)) continue;
-      best = { step, worth: step.feet + less, safe };
+      best = { step, worth: step.feet + less };
     }
   }
   if (!best) return null;
   const to = { x: best.step.x, y: best.step.y };
-  return best.step.from === null ? { to, path: [], feet: 0, past: [] } : wayTo(ways, w, to);
+  return best.step.from === null ? { to, path: [], feet: 0, past: [], into: [] } : wayTo(ways, w, to);
 }
 
 /** How somebody could strike at another from the map as it stands. */
@@ -279,7 +319,7 @@ const HALF_HIDDEN = 10;
  * from the nearest place their feet get them to. A shot is taken from where they stand: where else to shoot from is
  * theirs to choose. `foes`: who is on the other side.
  */
-export function strikePlan(ground: Ground, w: WalkView, ways: ReturnType<typeof waysOf>, target: Stand, attack: { span: string }, how: "melee" | "ranged", foes: ReadonlySet<number>, names: { target: string }): StrikePlan {
+export function strikePlan(ground: Ground, w: WalkView, ways: Ways, target: Stand, attack: { span: string }, how: "melee" | "ranged", foes: ReadonlySet<number>, names: { target: string }): StrikePlan {
   const from = (at: Stand): Aim => aimAt(ground, at, target, attack, how, w.bodies, names);
   const crowded = how === "ranged" && w.others.some((o) => foes.has(o.personId) && !o.helpless && squaresApart(w.walker, o) <= 1);
   const here = from(w.walker);
@@ -312,11 +352,11 @@ export function lastMoved(lines: readonly ((BoardLine & { tell?: { moved?: { per
 }
 
 /** The line of a walk. `beside`: who of the other side they end beside. `feet`: what it cost them, where that is more than the way is long. */
-export function walkWords(who: string, long: number, beside: readonly string[], how: { dash?: boolean; crawls?: boolean; drags?: readonly string[]; feet?: number } = {}): string {
+export function walkWords(who: string, long: number, beside: readonly string[], how: { dash?: boolean; crawls?: boolean; drags?: readonly string[]; feet?: number; /** Into and out of which areas it takes them. */ ends?: readonly string[] } = {}): string {
   const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
   const goes = how.crawls ? "crawls" : how.dash ? "runs" : "walks";
   const cost = (how.feet ?? 0) > long ? ` (${how.feet} feet of movement)` : "";
-  return `${who} ${goes} ${long} feet${cost}${how.drags?.length ? `, dragging ${list(how.drags)} along` : ""}${beside.length > 0 ? `, and stands beside ${list(beside)}` : ""}.`;
+  return `${who} ${goes} ${long} feet${cost}${how.drags?.length ? `, dragging ${list(how.drags)} along` : ""}${how.ends?.length ? `, ${how.ends.join(" and ")}` : ""}${beside.length > 0 ? `, and stands beside ${list(beside)}` : ""}.`;
 }
 
 /** How far a spell's words let it reach, in feet: from "60 feet", "Touch", "Self", "1 mile". Null where nothing is counted ("Self", "Sight", "Unlimited"). */

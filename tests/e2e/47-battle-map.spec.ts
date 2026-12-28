@@ -33,7 +33,7 @@ async function ready(request: APIRequestContext): Promise<At> {
   );
   const at = { worldId: world.id, storyId };
   await json(await request.put(`/api/worlds/${at.worldId}/rulebook`, { data: { mode: "full" } }));
-  const casting = { ability: "wis", level: 3, slots: [2, 2, 0, 0, 0, 0, 0, 0, 0], pact: null, dc: null, attack: null, spells: [{ name: "Fire Bolt", per: null }, { name: "Cure Wounds", per: null }, { name: "Misty Step", per: null }] };
+  const casting = { ability: "wis", level: 3, slots: [2, 2, 0, 0, 0, 0, 0, 0, 0], pact: null, dc: null, attack: null, spells: [{ name: "Fire Bolt", per: null }, { name: "Cure Wounds", per: null }, { name: "Misty Step", per: null }, { name: "Burning Hands", per: null }, { name: "Web", per: null }, { name: "Sleep", per: null }, { name: "Shatter", per: null }] };
   const sheets = { "Sam Calloway": { hpMax: 24, ac: 15, initiative: 9, attacks: [longsword, bow], casting }, Sarah: { hpMax: 16, ac: 14, initiative: 8, attacks: [longsword] }, "Walter Brask": { hpMax: 60, ac: 12, initiative: -5, attacks: [longsword] } };
   for (const [name, { hpMax, ac, initiative, ...rest }] of Object.entries(sheets)) await json(await request.put(`/api/worlds/${at.worldId}/people/${id(name)}/sheet`, { data: { vitals: { ...vitals, hpMax, ac, initiative }, ...rest } }));
   return { ...at, id };
@@ -219,6 +219,97 @@ test("a fight without a map goes onto one, the next one starts on it, and it com
   await expect(map(page)).toHaveCount(0);
 });
 
+const squaresOf = async (page: Page): Promise<string[]> => ((await page.locator("[data-map-area]").getAttribute("data-map-area")) ?? "").split(" ");
+
+test("a circle is put on the map: it says who is in it, a press and a drag move it, and the server catches the same people", async ({ page, request }) => {
+  const at = await ready(request);
+  await fight(page, request, at, "open");
+  await button(page, "Cast").click();
+  await screen(page).getByRole("button", { name: /^Shatter/ }).click();
+  const offer = page.locator("[data-map-aim]");
+  // It opens where it catches an enemy and none of theirs.
+  await expect(offer).toContainText("10-foot-radius Sphere");
+  await expect(offer).toContainText("It catches Walter Brask.");
+  expect(await squaresOf(page)).toHaveLength(12);
+  await picture(page, "pc-7-a-circle");
+  // On their own side it says so.
+  const [sx, sy] = await placeOf(piece(page, "Sarah"));
+  await press(page, sx, sy);
+  await expect(page.locator("[data-map-own]")).toContainText("Sarah");
+  // Where nobody stands it cannot be cast.
+  await press(page, 15, 13);
+  await expect(offer).toContainText("Nobody stands in it there.");
+  await expect(go(page)).toBeDisabled();
+  // The mouse slides it, and the map stays where it is.
+  const view = async () => Promise.all(["data-cell", "data-left", "data-top"].map((a) => map(page).getAttribute(a)));
+  const before = await view();
+  const was = await squaresOf(page);
+  const [a, b] = [await spotOf(page, 15, 13), await spotOf(page, 12, 10)];
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 5 });
+  await page.mouse.up();
+  expect(await view()).toEqual(before);
+  const now = await squaresOf(page);
+  expect(now).toEqual(was.map((k) => k.split(",").map(Number)).map(([x, y]) => `${x! - 3},${y! - 3}`).sort());
+  // And the arrow keys, a square at a time.
+  await map(page).locator("> svg").focus();
+  await page.keyboard.press("ArrowLeft");
+  expect(await squaresOf(page)).toEqual(now.map((k) => k.split(",").map(Number)).map(([x, y]) => `${x! - 1},${y}`).sort());
+
+  await piece(page, "Walter Brask").click();
+  await expect(offer).toContainText("It catches Walter Brask.");
+  await go(page).click();
+  await expect(card(page, "Walter Brask")).not.toContainText("Unhurt");
+  await expect(card(page, "Sarah")).toContainText("Unhurt");
+  await expect(page.locator("[data-map-struck]")).toHaveCount(1);
+  await button(page, "Take it back").click();
+  await expect(card(page, "Walter Brask")).toContainText("Unhurt");
+});
+
+test("webs stay on the ground, a way into them says so, and the cone goes out from its caster", async ({ page, request }) => {
+  const at = await ready(request);
+  await fight(page, request, at, "open");
+  const [x, y] = await placeOf(piece(page, "Sam Calloway"));
+  await button(page, "Cast").click();
+  await screen(page).getByRole("button", { name: /^Burning Hands/ }).click();
+  await press(page, x, y - 3);
+  const cone = await squaresOf(page);
+  expect(cone).toContain(`${x},${y - 1}`);
+  expect(cone).not.toContain(`${x},${y}`);
+  await picture(page, "pc-8-a-cone");
+  await press(page, x - 3, y);
+  expect(await squaresOf(page)).toContain(`${x - 1},${y}`);
+
+  await screen(page).getByRole("button", { name: /^Web/ }).click();
+  await press(page, x, y - 4);
+  await expect(page.locator("[data-map-aim]")).toContainText("Nobody stands in it");
+  await go(page).click();
+  await expect(page.locator('[data-map-zone="Web"]')).toHaveCount(1);
+  await press(page, x, y - 4);
+  await expect(page.locator("[data-map-walk]")).toContainText("That way goes into the webs.");
+  await picture(page, "pc-9-webs");
+  await go(page).click();
+  await expect(screen(page).locator(".fight-log")).toContainText("into the webs");
+});
+
+test("Sleep is for whom its caster chooses of those in it", async ({ page, request }) => {
+  const at = await ready(request);
+  await fight(page, request, at, "open");
+  const [x, y] = await placeOf(piece(page, "Sarah"));
+  await button(page, "Cast").click();
+  await screen(page).getByRole("button", { name: /^Sleep/ }).click();
+  await press(page, x, y - 1);
+  const offer = page.locator("[data-map-aim]");
+  await expect(offer).toContainText("It leaves");
+  await expect(go(page)).toBeDisabled();
+  await piece(page, "Sarah").click();
+  await expect(offer).toContainText("It catches Sarah.");
+  await expect(go(page)).toBeEnabled();
+  await button(page, "Cancel").click();
+  await expect(offer).toHaveCount(0);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 
@@ -284,5 +375,48 @@ test.describe("on a phone", () => {
     await expect(map(page)).toBeHidden();
     await button(page, "Close").tap();
     await expect(map(page)).toBeVisible();
+  });
+
+  test("a finger slides a spell's area, two still move the map, and the button casts it", async ({ page, request }) => {
+    const at = await ready(request);
+    await fight(page, request, at, "yard");
+    await button(page, "Cast").tap();
+    await screen(page).getByRole("button", { name: /^Shatter/ }).tap();
+    await expect(page.locator("[data-map-aim]")).toContainText("Two fingers move the map.");
+    const box = (await map(page).boundingBox())!;
+    expect(box.height).toBeGreaterThan(240);
+    await picture(page, "phone-4-a-circle");
+    const view = async () => Promise.all(["data-cell", "data-left", "data-top"].map((a) => map(page).getAttribute(a)));
+    const [before, was] = [await view(), await squaresOf(page)];
+    const touch = await page.context().newCDPSession(page);
+    const send = (type: string, points: [number, number][]) => touch.send("Input.dispatchTouchEvent", { type: type as "touchStart", touchPoints: points.map(([px, py], id) => ({ x: px, y: py, id })) });
+    const [mx, my] = [box.x + box.width / 2, box.y + box.height - 60];
+    const cell = Number(before[0]);
+    await send("touchStart", [[mx, my]]);
+    await send("touchMove", [[mx - cell, my]]);
+    await send("touchMove", [[mx - 2 * cell, my]]);
+    await send("touchEnd", []);
+    expect(await view()).toEqual(before);
+    const now = await squaresOf(page);
+    expect(now).not.toEqual(was);
+    await send("touchStart", [[mx - 30, my], [mx + 30, my]]);
+    await send("touchMove", [[mx - 30, my - 40], [mx + 30, my - 40]]);
+    await send("touchMove", [[mx - 30, my - 80], [mx + 30, my - 80]]);
+    await send("touchEnd", []);
+    expect(await view()).not.toEqual(before);
+    expect(await squaresOf(page)).toEqual(now);
+    // Out of sight, it has a mark of its own at the edge that goes to it.
+    // The browser takes a tap that follows two fingers at once for a part of what they did.
+    await page.waitForTimeout(600);
+    await page.locator("[data-map-lost]").tap();
+    await expect(page.locator("[data-map-lost]")).toHaveCount(0);
+    await button(page, "All").tap();
+    const [wx, wy] = await placeOf(piece(page, "Walter Brask"));
+    const p = await spotOf(page, wx, wy);
+    await page.touchscreen.tap(p.x, p.y);
+    await expect(page.locator("[data-map-aim]")).toContainText("It catches Walter Brask.");
+    await picture(page, "phone-5-a-circle-put");
+    await go(page).tap();
+    await expect(card(page, "Walter Brask")).not.toContainText("Unhurt");
   });
 });

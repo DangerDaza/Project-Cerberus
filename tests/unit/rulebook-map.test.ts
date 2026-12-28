@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { aimAt, areaFeet, besideOf, bestSpot, boardOf, castWhy, rangeOf, shovedBy, spellFeet, walkWords, waysOf, wayTo, type Board } from "../../src/shared/rulebook-board.ts";
 import { GROUNDS, groundFor } from "../../src/shared/rulebook-grounds.ts";
 import { areaSquares, clearLine, costOf, coverOf, drivenFrom, feetApart, fits, freeNear, heightOf, keyOf, leavesReach, pathTo, reachOf, squaresApart, squaresOf, terrainAt, widthOf, type Ground, type Other, type Stand, type Walker } from "../../src/shared/rulebook-map.ts";
+import { SPELL_AREAS, areaAt, areaWhy, bestArea, isIn, squaresIn } from "../../src/shared/rulebook-zone.ts";
+import { spellNamed, spellText } from "../../src/server/rulebook/library.ts";
 import type { CreatureSize } from "../../src/shared/rulebook-play.ts";
 
 const plain = (rows: string[]): Ground => ({ name: "", rows });
@@ -24,7 +26,7 @@ const book = readdirSync("rulebooks/srd-5.2.1/sections")
 
 describe("the book's words", () => {
   it("are quoted as they stand in it", () => {
-    const quotes = ["src/shared/rulebook-map.ts", "src/shared/rulebook-board.ts", "src/server/rulebook/board.ts"].flatMap((f) => {
+    const quotes = ["src/shared/rulebook-map.ts", "src/shared/rulebook-board.ts", "src/shared/rulebook-zone.ts", "src/server/rulebook/board.ts", "src/server/rulebook/zones.ts"].flatMap((f) => {
       const comments = readFileSync(f, "utf8")
         .split("\n")
         .filter((l) => /^\s*(\/\/|\/?\*)/.test(l))
@@ -278,5 +280,49 @@ describe("the ready-made grounds", () => {
   });
   it("give no clear line through a wall", () => {
     expect(clearLine(plain(["..#.."]), { x: 0.5, y: 0.5 }, { x: 4.5, y: 0.5 })).toBe(false);
+  });
+});
+
+describe("the area of a spell", () => {
+  it("is what its own words in the book say it is", () => {
+    for (const [name, a] of Object.entries(SPELL_AREAS)) {
+      const entry = spellNamed(name)!;
+      expect(entry, name).toBeTruthy();
+      const text = spellText(entry).replace(/’/g, "'");
+      const words =
+        a.shape === "line"
+          ? new RegExp(`${a.feet}-foot-long, ${a.wide}-foot-wide Line|${a.wide}-foot-wide, ${a.feet}-foot-long Line`)
+          : a.shape === "sphere" || a.shape === "cylinder"
+            ? new RegExp(`${a.feet}-foot(-radius| radius)`)
+            : a.shape === "square"
+              ? new RegExp(`${a.feet}-foot(-| )(square|Cube)`)
+              : new RegExp(`${a.feet}-foot(-| )${a.shape}`, "i");
+      expect(text, name).toMatch(words);
+      expect(/^self/i.test(entry.range), name).toBe(a.self === true);
+      expect(/creatures? of your choice (in|that you can see) |Choose up to|designate creatures/i.test(text), name).toBe(a.choose === true);
+      if (a.stays) expect(/Difficult Terrain/.test(text), name).toBe(a.stays === "rough");
+    }
+  });
+  it("is put on a corner, and a Line, a Cone and a Cube go out from their caster", () => {
+    const me = at(5, 5);
+    expect(areaAt(SPELL_AREAS.Fireball!, me, { x: 7.4, y: 2.6 })).toMatchObject({ shape: "sphere", from: { x: 7, y: 3 } });
+    expect(squaresIn(open, areaAt(SPELL_AREAS.Thunderwave!, me, { x: 5.6, y: 1 })).size).toBe(9);
+    expect([...squaresIn(open, areaAt(SPELL_AREAS["Burning Hands"]!, me, { x: 5.5, y: 0 }))].every((k) => Number(k.split(",")[1]) < 5)).toBe(true);
+    // Never its caster: they are not in what goes out from them.
+    for (const name of ["Burning Hands", "Lightning Bolt", "Thunderwave", "Cone of Cold"])
+      for (let n = 0; n < 24; n++) expect(isIn(squaresIn(open, areaAt(SPELL_AREAS[name]!, me, { x: 5.5 + Math.cos(n / 4) * 3, y: 5.5 + Math.sin(n / 4) * 3 })), me), `${name} ${n}`).toBe(false);
+  });
+  it("is refused beyond its range and behind a wall", () => {
+    const walled = plain(["......", "######", "......"]);
+    expect(areaWhy(open, at(0, 0), SPELL_AREAS.Shatter!, areaAt(SPELL_AREAS.Shatter!, at(0, 0), { x: 11, y: 11 }), 40)).toMatch(/50 feet away, and the spell reaches 40/);
+    expect(areaWhy(walled, at(0, 0), SPELL_AREAS.Shatter!, areaAt(SPELL_AREAS.Shatter!, at(0, 0), { x: 3, y: 3 }), 60)).toMatch(/Something solid/);
+    expect(areaWhy(walled, at(0, 0), SPELL_AREAS.Shatter!, areaAt(SPELL_AREAS.Shatter!, at(0, 0), { x: 3, y: 1 }), 60)).toBe("");
+  });
+  it("finds the place that catches who it is for and spares the rest", () => {
+    const [foe, foe2, friend] = [at(6, 6, "medium", 2), at(8, 6, "medium", 3), at(5, 6, "medium", 4)];
+    const best = bestArea(open, at(0, 0), SPELL_AREAS.Shatter!, 60, [foe], [foe, foe2], [friend])!;
+    const squares = squaresIn(open, best);
+    expect([foe, foe2, friend].map((s) => isIn(squares, s))).toEqual([true, true, false]);
+    expect(bestArea(open, at(0, 0), SPELL_AREAS["Burning Hands"]!, null, [foe], [foe], [])).toBeNull();
   });
 });

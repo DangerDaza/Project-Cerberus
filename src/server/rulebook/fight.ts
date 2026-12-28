@@ -78,6 +78,7 @@ import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
 import { boardNow, groundAsked, groundBefore, joinsAt, layOut, mapView, runsNearer, setGround, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
 import { areaFeet, type OnMap } from "../../shared/rulebook-board.ts";
+import { settleAreas } from "./zones.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
 export function fightEvents(world: WorldDb, storyId: number): FightEvent[] {
@@ -225,6 +226,8 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   const from = state.fighters.findIndex((f) => f.personId === state.turn);
   const noTurn = noTurnIn(world, storyId, state.fighters);
   // Passing it is a line of its own, whatever the turn held.
+  // Whoever a blow drove into a spell's area while a Reaction to it was waited for (docs/rulebook.md R132).
+  settleAreas(world, storyId);
   beginRoll("fight", { do: "next" });
   const next = nextUp(state.fighters, from, state.round, noTurn, state.again);
   if (!next) throw new UserError("Nobody left in the fight can take a turn. End the fight.", 409);
@@ -349,6 +352,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   const me = state.fighters.find((f) => f.personId === state.turn);
   if (!me) throw new UserError("Nobody has the turn. Pass it on, or end the fight.", 409);
   if (me.own) throw new UserError("The app does not play your own character. Make their move yourself, then pass the turn.", 409);
+  settleAreas(world, storyId);
   const here = sceneIds(world, storyId);
   const stands = (id: number) => standingIn(world, storyId, id, bookEvents(world, storyId)).standing;
   const up = (id: number): boolean => here.includes(id) && canAct(stands(id));
@@ -376,8 +380,6 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // have to go into a spell's area for is left alone while somebody else can be reached without it; with nobody
   // else, they go in after them as anyone does (area.ts, docs/rulebook.md R109).
   const byHand = attacksOf(sheetIn(world, storyId, me.personId)).find((a) => a.reach !== "ranged");
-  const guarded = (id: number): boolean => byHand !== undefined && waysIn(world, storyId, me.personId, id, reachFeet(byHand.span)).length > 0;
-  const open = state.fighters.some((f) => f.side !== me.side && free(f.personId) && (!close || near.has(f.personId)) && !guarded(f.personId));
   /** On a map: whether there is a place they can get to now from which this can be done to somebody. */
   const spot = (at: number, a: Attack): boolean => !!spotFor(world, storyId, me.personId, at, { attack: a }, viewNow());
   const spellSpot = (at: number, name: string): boolean => !onMap || !!spotFor(world, storyId, me.personId, at, spellWants(name), viewNow());
@@ -397,6 +399,9 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     seen!.can.set(id, can);
     return can;
   };
+  // On a map, somebody none of theirs gets at but by going into an area for it.
+  const guarded = (id: number): boolean => (onMap ? gets(id) && !attacksOf(sheetIn(world, storyId, me.personId)).some((a) => spotFor(world, storyId, me.personId, id, { attack: a }, viewNow())?.into.length === 0) : byHand !== undefined && waysIn(world, storyId, me.personId, id, reachFeet(byHand.span)).length > 0);
+  const open = state.fighters.some((f) => f.side !== me.side && free(f.personId) && (!close || near.has(f.personId)) && (!onMap || gets(f.personId)) && !guarded(f.personId));
   const picked = (id: number): boolean => free(id) && (!close || near.has(id)) && (!open || !guarded(id));
   // Whoever they can get at now comes before whoever they would have to run to.
   const foe = (id: number): boolean => picked(id) && (!onMap || gets(id) || !state.fighters.some((f) => f.side !== me.side && picked(f.personId) && gets(f.personId)));
@@ -661,6 +666,7 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
         const [led] = ledFighter(world, storyId, holder);
         if (!led) throw new UserError(`${input.name} cannot fight now.`, 409);
         write(world, storyId, scene.id, { type: "join", fighter: led }, null, [], joinsAt(world, storyId, state, led));
+        settleAreas(world, storyId);
         return;
       }
       const owns: OwnDone[] = [];
@@ -674,6 +680,7 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
         const familiar = rollInitiative(world, storyId, { personId: id, name: person.name, side: fighter.side, surprised: false });
         write(world, storyId, scene.id, { type: "join", fighter: familiar }, null, [], joinsAt(world, storyId, state, familiar));
       }
+      settleAreas(world, storyId);
       return;
     }
     case "leave": {

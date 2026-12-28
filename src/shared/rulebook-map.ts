@@ -140,9 +140,9 @@ export function stepCost(g: Ground, me: Walker, others: readonly Other[], from: 
 
 /**
  * Every square somebody can get to with so many feet, and what each costs. `avoid`: a step that is not to be made,
- * for whoever goes round what would strike at them.
+ * for whoever goes round what would strike at them; `spent` is what the way has cost once it is made.
  */
-export function reachOf(g: Ground, me: Walker, others: readonly Other[], feet: number, avoid?: (from: Square, to: Square) => boolean): Map<string, Step> {
+export function reachOf(g: Ground, me: Walker, others: readonly Other[], feet: number, avoid?: (from: Square, to: Square, spent: number) => boolean): Map<string, Step> {
   const best = new Map<string, Step>([[keyOf(me), { x: me.x, y: me.y, feet: 0, from: null, taken: false }]]);
   const open: Step[] = [...best.values()];
   /** How long the way to a square is on paper. */
@@ -160,7 +160,7 @@ export function reachOf(g: Ground, me: Walker, others: readonly Other[], feet: n
       const key = keyOf(to);
       if (done.has(key)) continue;
       const cost = stepCost(g, me, others, at, to);
-      if (cost === null || at.feet + cost > feet || avoid?.(at, to)) continue;
+      if (cost === null || at.feet + cost > feet || avoid?.(at, to, at.feet + cost)) continue;
       const was = best.get(key);
       // Of two ways that cost the same the straighter one is walked: a diagonal is kept for where it saves something.
       const far = long.get(from)! + Math.hypot(d.x, d.y);
@@ -296,17 +296,22 @@ const middleOf = (s: Square): Square => ({ x: s.x + 0.5, y: s.y + 0.5 });
  * target's, and the share of them that is stopped is the share that is covered. Of an attacker's squares the one that
  * sees most counts. What is solid stops a line whole; a creature or something low gives half at the most.
  */
-export function coverOf(g: Ground, from: Space, to: Space, between: readonly Stand[] = []): Cover {
+export const coverOf = (g: Ground, from: Space, to: Space, between: readonly Stand[] = []): Cover => coverPast(g, squaresOf(from, from.size).map(middleOf), squaresOf(from, from.size), to, between);
+
+/** The same from the point a spell's area goes out from: what stands between it and somebody covers them from the spell. */
+export const coverFrom = (g: Ground, point: Square, to: Space, between: readonly Stand[] = []): Cover => coverPast(g, [point], [], to, between);
+
+function coverPast(g: Ground, eyes: readonly Square[], mine: readonly Square[], to: Space, between: readonly Stand[]): Cover {
   const rank: Readonly<Record<Cover, number>> = { none: 0, half: 1, "three-quarters": 2, total: 3 };
-  const [mine, theirs] = [squaresOf(from, from.size), squaresOf(to, to.size)];
+  const theirs = squaresOf(to, to.size);
   const own = new Set([...mine, ...theirs].map(keyOf));
   const bodies = new Set(between.flatMap((b) => squaresOf(b, b.size).map(keyOf)));
   const corners = theirs.flatMap(cornersOf);
   let best: Cover = "total";
-  for (const m of mine) {
+  for (const eye of eyes) {
     let [hard, soft] = [0, 0];
     for (const c of corners) {
-      const met = crossed(middleOf(m), c).filter((s) => !own.has(keyOf(s)));
+      const met = crossed(eye, c).filter((s) => !own.has(keyOf(s)));
       if (met.some((s) => solidAt(g, s))) hard += 1;
       else if (met.some((s) => terrainAt(g, s) === "o" || bodies.has(keyOf(s)))) soft += 1;
     }
@@ -322,19 +327,20 @@ export const clearLine = (g: Ground, a: Square, b: Square): boolean => !crossed(
 
 // ---- the shapes of spells ---------------------------------------------------------------------
 //
-// rules-glossary/rules-definitions/area-of-effect. Nothing on the screen draws these yet: they are here so that the
-// squares are settled once, and tested against the book, before a spell is aimed with them.
+// rules-glossary/rules-definitions/area-of-effect. Which spell has which, and where one may be put, is in
+// rulebook-zone.ts.
 
-export type AreaShape = "cone" | "cube" | "cylinder" | "emanation" | "line" | "sphere";
+/** "square": a square on the ground, or a Cube that is put somewhere and not cast from its caster's hands, by its middle. */
+export type AreaShape = "cone" | "cube" | "cylinder" | "emanation" | "line" | "sphere" | "square";
 
 export interface AreaAt {
   shape: AreaShape;
-  /** The Cone's length, the Cube's side, the Line's length, the radius of a Sphere or a Cylinder, how far an Emanation goes. */
+  /** The Cone's length, the Cube's or the square's side, the Line's length, the radius of a Sphere or a Cylinder, how far an Emanation goes. */
   feet: number;
   /** A Line's width. 5 feet when left out. */
   wide?: number;
   /**
-   * The point of origin, in squares and parts of a square: a corner for a Sphere or a Cylinder, the point on the
+   * The point of origin, in squares and parts of a square: a corner for a Sphere or a Cylinder, the middle of a square, the point on the
    * caster's edge a Cone, a Cube or a Line goes out from. For an Emanation the space it goes out from.
    */
   from: Square & { size?: CreatureSize };
@@ -368,6 +374,8 @@ export function areaSquares(g: Ground, a: AreaAt): Square[] {
       case "sphere":
       case "cylinder":
         return Math.hypot(px, py) <= long + slack;
+      case "square":
+        return Math.abs(px) <= long / 2 && Math.abs(py) <= long / 2;
       // "A Cone's width at any point along its length is equal to that point's distance from the point of origin."
       case "cone":
         return along > 0 && along <= long + slack && across <= along / 2 + slack;

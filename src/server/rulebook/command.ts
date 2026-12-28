@@ -29,6 +29,7 @@ import { besideOf, standOf } from "../../shared/rulebook-board.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { opening } from "./tell.ts";
+import { settleAreas } from "./zones.ts";
 import { vitalsNow } from "./used.ts";
 
 /** The command someone follows in the turn that is on: the word is on them for that turn alone. */
@@ -142,5 +143,7 @@ function follow(world: WorldDb, storyId: number, state: FightState, me: Fighter,
   const may = foes.filter((id) => sideOf(id) === "with" && !links.has(id) && turnLeftNow(world, storyId, id)?.left.reaction === true && attacksOf(sheetIn(world, storyId, id)).some((a) => a.reach !== "ranged"));
   const strikes = me.side === "with" ? foes.length > 0 : may.length > 0;
   write({ who: "", you: "", says: says({ feet: board ? (way?.path.length ?? 0) * 5 : feet, ...(COMMAND_MOVES[word].dash && !dash ? { dash: false } : {}) }), moved: { personId: me.personId, left, near, ...(way ? { path: way.path } : {}), ...(strikes ? { ran: true as const } : {}) }, obeys }, { spends, ...(stand ? { board: { stands: [stand] } } : {}), ...(lifts.length > 0 ? { lifts } : {}) });
+  // The squares they end on may lie in a spell's area, or out of the one they stood in (docs/rulebook.md R132).
+  if (board && stand) settleAreas(world, storyId);
   return may;
 }

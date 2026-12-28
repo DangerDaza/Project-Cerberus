@@ -6,21 +6,23 @@
 // none that would give anybody an opening.
 
 import { ATTACK_EFFECTS, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
-import { moveFirst, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
+import { areaOf, reachFeet } from "../../shared/rulebook-area.ts";
 import { aimAt, besideOf, bestSpot, boardOf, spellFeet, standOf, walkWords, waysOf, wayTo, type Board, type MapView, type OnMap, type WalkView, type Way } from "../../shared/rulebook-board.ts";
 import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { dragCost, handsWhy, holding } from "../../shared/rulebook-grapple.ts";
 import { GROUNDS, groundOf, type ReadyGround } from "../../shared/rulebook-grounds.ts";
-import { SPEED_ZERO } from "../../shared/rulebook-lasting.ts";
-import { coverOf, feetApart, freeNear, keyOf, reachOf, sameSquare, squaresApart, terrainAt, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
+import { SPEED_ZERO, type Given } from "../../shared/rulebook-lasting.ts";
+import { isIn, walkedGround, zonesOf, type Zone } from "../../shared/rulebook-zone.ts";
+import { costOf, coverOf, feetApart, freeNear, keyOf, reachOf, sameSquare, squaresApart, terrainAt, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { slowedBy, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, stepFeet, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { spared } from "./area.ts";
 import { fightNow, markTell } from "./fight.ts";
 import { requireFull, sceneIds, standingView } from "./full.ts";
 import { sizedSheet } from "./grapple.ts";
@@ -30,6 +32,7 @@ import { charge, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.t
 import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
 import { wieldable } from "./wield.ts";
+import { areasFor, crossed, crossings, laidAgain, savesIn, settleAreas, zoneViews, zonesNow } from "./zones.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -100,11 +103,15 @@ export function setGround(world: WorldDb, storyId: number, state: FightState, ra
   const now = boardNow(world, storyId);
   if (!ground && !now) throw new UserError("The fight is on no map.", 409);
   if (ground && now?.ground.id === ground.id) throw new UserError(`The fight is on "${ground.name}" already.`, 409);
-  writeMove(world, storyId, { who: "", you: "", says: ground ? `The fight is on a map now: ${ground.name}.` : "The fight goes on without a map." }, { board: ground ? layOut(world, storyId, ground, state.fighters, stanceNow(world, storyId).near) : { ground: null } });
+  const on = ground ? layOut(world, storyId, ground, state.fighters, stanceNow(world, storyId).near) : undefined;
+  const areas = laidAgain(world, storyId, { ground: on?.ground ?? { name: "", rows: [] }, stands: on?.stands ?? [], blinks: new Map() });
+  writeMove(world, storyId, { who: "", you: "", says: ground ? `The fight is on a map now: ${ground.name}.` : "The fight goes on without a map." }, { board: on ?? { ground: null }, ...areas });
+  // Nobody has gone anywhere, so nobody makes a saving throw for where the squares have them.
+  settleAreas(world, storyId, { quiet: true });
 }
 
 /** One line of it, as every move told in a fight is written. Answers its number. */
-function writeMove(world: WorldDb, storyId: number, tell: FightTell, more: Pick<DiceRoll, "spends" | "lifts" | "board">): number {
+function writeMove(world: WorldDb, storyId: number, tell: FightTell, more: Pick<DiceRoll, "spends" | "gives" | "lifts" | "board">): number {
   const scene = world.currentScene(storyId);
   if (!scene) throw new UserError("That story has no scene to fight in.", 404);
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...more };
@@ -138,18 +145,15 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const prone = stance.prone.has(personId) || keyed(mine).includes("prone");
   const fears = lasting.filter((g) => g.what === "frightened" && g.personId === personId).flatMap((g) => standOf(board, g.by) ?? []);
   const stuck = mine.find((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? ""));
-  const inside = standsIn(lasting, personId).find((g) => g.out !== undefined);
   const cannot = !up(personId)
     ? `${me.name} is down, and goes nowhere.`
     : stuck
       ? `${stuck.name.trim()}: ${me.name} cannot move.`
-      : inside
-        ? moveFirst(me.name, inside.source, inside.out ?? 0, inside.flat)
-        : !turn?.mine
-          ? "It is not their turn yet."
-          : turn.left.told
-            ? `${me.name} follows a command this turn, and does nothing else.`
-            : "";
+      : !turn?.mine
+        ? "It is not their turn yet."
+        : turn.left.told
+          ? `${me.name} follows a command this turn, and does nothing else.`
+          : "";
   const left = turn?.left;
   const feet = left && !cannot ? feetLeft(left, speed) : 0;
   const dashed = left && !cannot ? feetLeft({ ...left, dashes: left.dashes + 1 }, speed) : 0;
@@ -172,6 +176,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
     strikers: strikersAt(world, storyId, fight, me, board, up, held.map((h) => h.personId)),
     bodies: board.stands.filter((s) => s.personId !== personId && !["dead", "gone"].includes(stateOf(s.personId))),
     cannot,
+    areas: areasFor(world, storyId, personId, board),
     ...(blink !== undefined ? { blink } : {}),
   };
 }
@@ -215,7 +220,7 @@ export function mapView(world: WorldDb, storyId: number): MapView | null {
   const fight = fightNow(world, storyId);
   if (!board || !fight) return null;
   const now = fight.fighters.filter((f) => f.personId === fight.turn || f.of === fight.turn);
-  return { ground: board.ground, stands: board.stands, walks: now.flatMap((f) => (f.side === "with" ? (walkOf(world, storyId, f.personId, board) ?? []) : [])) };
+  return { ground: board.ground, stands: board.stands, walks: now.flatMap((f) => (f.side === "with" ? (walkOf(world, storyId, f.personId, board) ?? []) : [])), zones: zoneViews(world, storyId, board) };
 }
 
 // ---- the walk
@@ -239,6 +244,25 @@ export interface WalkHow {
   slips?: boolean;
 }
 
+/** After how many steps of a way somebody comes into an area: whoever walks, or whoever an area around them comes over. */
+function meetsAt(world: WorldDb, storyId: number, board: Board, fight: FightState, me: Stand, path: readonly Square[]): number[] {
+  const zones = zonesNow(world, storyId, board).filter((z) => z.given.out !== undefined);
+  if (zones.length === 0) return [];
+  const all = (at: Square): Zone[] => zonesOf(zones.map((z) => z.given), { ...board, stands: [...board.stands.filter((s) => s.personId !== me.personId), { ...me, ...at }] });
+  const caught = (at: Square): Set<string> => new Set(all(at).flatMap((z) => fight.fighters.flatMap((f) => {
+    const s = f.personId === me.personId ? { ...me, ...at } : standOf(board, f.personId);
+    return s && isIn(z.squares, s) && !spared(world, storyId, z.given, f.personId) ? [`${f.personId}/${z.given.by}/${z.given.source}`] : [];
+  })));
+  const out: number[] = [];
+  let was = caught(me);
+  path.forEach((to, i) => {
+    const is = caught(to);
+    if ([...is].some((k) => !was.has(k))) out.push(i + 1);
+    was = is;
+  });
+  return out;
+}
+
 /** Walks somebody along a way. True when they got there. A UserError when their turn does not hold it. */
 export function walkWay(world: WorldDb, storyId: number, personId: number, way: Way, how: WalkHow = {}): boolean {
   const board = boardNow(world, storyId);
@@ -247,23 +271,26 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
   const me = fight?.fighters.find((f) => f.personId === personId);
   if (!board || !v || !fight || !me) throw new UserError("They are on no map.", 409);
   if (way.path.length === 0) return true;
-  const speed = Math.max(0, vitalsNow(world, storyId, personId).speed - slowedBy(stanceNow(world, storyId), personId));
   const runs = way.feet > v.feet;
   const costs: Cost[] = [];
   const quick = [...v.hurry];
   if (how.slips) costs.push(...quick.splice(0, 1));
   if (runs) costs.push(...quick.splice(0, 1));
   if (costs.length < (how.slips ? 1 : 0) + (runs ? 1 : 0)) throw new UserError(`${me.name} has nothing left this turn to ${how.slips ? "take the Disengage action" : "take the Dash action"} with.`, 409);
-  // A Champion's step after a Critical Hit is walked first, and is none of the turn's own feet.
-  const spends: Spends | undefined = charge(world, storyId, { id: personId, name: me.name }, ({ left, mine }) => (mine ? { costs, feet: Math.max(0, way.feet - stepFeet(left, speed)), ...(runs ? { dash: true as const } : {}) } : { problem: "It is not their turn yet." })).spends;
+  /** What each step of it costs. Whoever is stopped on the way has spent the feet as far as they got. */
+  const each = costOf(walkedGround(board.ground, v.areas), v.walker, v.others, way.path) ?? way.path.map(() => way.feet / way.path.length);
   const held = holding(lastingNow(world, storyId), personId).flatMap((h) => standOf(board, h.personId) ?? []);
   const nameOf = (id: number): string => fight.fighters.find((f) => f.personId === id)?.name ?? "";
   const past = how.slips ? [] : way.past;
+  const meets = meetsAt(world, storyId, board, fight, standOf(board, personId)!, way.path);
 
   let first: number | undefined;
   let from: Stand = standOf(board, personId)!;
-  /** One stretch of it, as a line. The first pays for the whole way. */
-  const goes = (path: readonly Square[], last: boolean): void => {
+  let done = 0;
+  /** One stretch of it, as a line that pays for it. False when what they came into on it stops them there. */
+  const goes = (to: number, last: boolean): boolean => {
+    const path = way.path.slice(done, to);
+    const feet = each.slice(done, to).reduce((a, b) => a + b, 0);
     const now = boardNow(world, storyId)!;
     const end: Stand = path.length > 0 ? { ...from, ...path.at(-1)! } : from;
     const pulled = path.length > 0 ? draggedTo(now.ground, from, path, held, now.stands.filter((s) => s.personId !== personId)) : [];
@@ -271,38 +298,74 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
     const after: Board = { ...now, stands: [...now.stands.filter((s) => !stands.some((x) => x.personId === s.personId)), ...stands] };
     const beside = (b: Board): number[] => [...(besideOf(b, fight.fighters).get(personId) ?? [])];
     const [was, is] = [beside(now), beside(after)];
+    // The squares take them into a spell's area, or out of one: the line of the walk has it on them.
+    const cross = path.length > 0 ? crossings(world, storyId, after).find((c) => c.personId === personId) : undefined;
+    const ends = [...(cross ? cross.out.map((g) => `out of ${areaOf(g.source)}`) : []), ...(cross ? cross.into.map((z) => `into ${areaOf(z.given.source)}`) : [])];
     const says =
       path.length > 0
-        ? walkWords(me.name, path.length * 5, last ? is.map(nameOf) : [], { dash: runs, crawls: v.walker.crawls === true, drags: held.map((h) => nameOf(h.personId)), feet: first === undefined && past.length === 0 ? way.feet : 0 })
+        ? walkWords(me.name, path.length * 5, last ? is.map(nameOf) : [], { dash: runs, crawls: v.walker.crawls === true, drags: held.map((h) => nameOf(h.personId)), feet, ends })
         : `${me.name} makes to leave ${past.map((p) => nameOf(p.personId)).join(" and ")}.`;
+    // A Champion's step after a Critical Hit is walked first, and is none of the turn's own feet.
+    const speed = Math.max(0, vitalsNow(world, storyId, personId).speed - slowedBy(stanceNow(world, storyId), personId));
+    const spends: Spends | undefined = charge(world, storyId, { id: personId, name: me.name }, ({ left, mine }) => (mine ? { costs: first === undefined ? costs : [], feet: Math.max(0, feet - stepFeet(left, speed)), ...(runs && first === undefined ? { dash: true as const } : {}) } : { problem: "It is not their turn yet." })).spends;
     const id = writeMove(
       world,
       storyId,
       { who: "", you: "", says, moved: { personId, left: was.filter((x) => !is.includes(x)), near: is.filter((x) => !was.includes(x)), path: [...path] }, ...(how.slips && first === undefined ? { slips: { personId, who: me.name } } : {}) },
-      { ...(first === undefined && spends ? { spends } : {}), ...(stands.length > 0 ? { board: { stands } } : {}) },
+      { ...(spends ? { spends } : {}), ...(stands.length > 0 ? { board: { stands } } : {}), ...(cross ? crossed(world, storyId, cross) : {}) },
     );
     first ??= id;
     from = end;
+    done = to;
+    const stopped = cross ? savesIn(world, storyId, cross) : false;
+    // Whoever they drag, and whoever an area around them comes over.
+    if (path.length > 0) settleAreas(world, storyId);
+    return !stopped;
   };
-  let done = 0;
+  /** Whether they can go on from where they are. */
+  const able = (): boolean => {
+    const now = standOf(boardNow(world, storyId) ?? board, personId);
+    return !!now && sameSquare(now, from) && vitalsNow(world, storyId, personId).speed > 0 && standingView(world, storyId).some((s) => s.personId === personId && canAct(s.standing));
+  };
   let there = true;
-  for (const step of [...new Set(past.map((p) => p.step))].sort((a, b) => a - b)) {
-    // "The attack occurs right before it leaves your reach": they are on the square before as the blow falls.
-    if (step > done || first === undefined) goes(way.path.slice(done, step), false);
-    done = step;
-    for (const p of past.filter((x) => x.step === step)) {
+  // "The attack occurs right before it leaves your reach": they are on the square before as the blow falls. An area is
+  // met on the first of its squares.
+  const breaks = [...new Set([...past.map((p) => p.step), ...meets, way.path.length])].sort((a, b) => a - b);
+  for (const at of breaks) {
+    const opens = past.filter((p) => p.step === at);
+    if ((at > done || first === undefined) && (at > done || opens.length > 0)) there = goes(at, at === way.path.length) && (at === way.path.length || able());
+    // What they came into says what stopped them, and stays the last word of it: the roll may still be mended.
+    if (!there) break;
+    for (const p of opens) {
       const down = opening(world, storyId, p.personId, personId, me.name);
-      const now = standOf(boardNow(world, storyId) ?? board, personId);
       // Brought down, held or driven off their way, they get no farther.
-      if (down || !now || !sameSquare(now, from) || vitalsNow(world, storyId, personId).speed <= 0) there = false;
+      if (down || !able()) there = false;
       if (!there) break;
     }
-    if (!there) break;
+    if (!there) {
+      writeMove(world, storyId, { who: "", you: "", says: `${me.name} gets no farther.`, moved: { personId, left: [], near: [], path: [] } }, {});
+      break;
+    }
   }
-  if (there) goes(way.path.slice(done), true);
-  else writeMove(world, storyId, { who: "", you: "", says: `${me.name} gets no farther.`, moved: { personId, left: [], near: [], path: [] } }, {});
   markTell(world, storyId, first!, world.listMessages(storyId).filter((m) => m.id >= first!).length);
   return there;
+}
+
+/**
+ * Somebody walks out of an area to the nearest square that is not in it (area.ts): into no other where there is a
+ * choice, and past nobody who would strike for whoever the app plays. The last line of it, or null when they cannot.
+ */
+export function stepsOut(world: WorldDb, storyId: number, personId: number, g: Given, dash: boolean): DiceRoll | null {
+  const board = boardNow(world, storyId);
+  const v = walkOf(world, storyId, personId, board);
+  const zone = board && zonesNow(world, storyId, board).find((z) => z.given.by === g.by && z.given.source === g.source);
+  if (!board || !v || !zone || v.cannot) return null;
+  const mine = fightNow(world, storyId)?.fighters.find((f) => f.personId === personId)?.side === "with";
+  const free = (at: Stand): number | null => (isIn(zone.squares, at) ? null : 0);
+  const way = bestSpot(waysOf(board.ground, v, v.feet), v, free, mine) ?? (dash && v.hurry.length > 0 ? bestSpot(waysOf(board.ground, v, v.dashed), v, free, mine) : null);
+  if (!way) return null;
+  walkWay(world, storyId, personId, way, { dash });
+  return linesNow(world, storyId).at(-1) as DiceRoll;
 }
 
 /** Whether a walk of theirs can go to the end of a way with what their turn holds, and how: with their feet, or with a Dash. */
@@ -352,6 +415,7 @@ function blinkTo(world: WorldDb, storyId: number, person: { id: number; name: st
   if (feetApart(v.walker, end) > v.blink) throw new UserError(`That is ${feetApart(v.walker, end)} feet away, and it reaches ${v.blink}.`, 409);
   if (coverOf(board.ground, v.walker, end) === "total") throw new UserError(`${person.name} cannot see that square from there.`, 409);
   writeMove(world, storyId, { who: "", you: "", says: `${person.name} stands ${feetApart(v.walker, end)} feet from where they were.`, moved: { personId: person.id, left: [], near: [], path: [] } }, { board: { stands: [end] } });
+  settleAreas(world, storyId);
 }
 
 /**
@@ -439,7 +503,7 @@ export function nearerWay(board: Board, v: WalkView, target: Stand, feet: number
     const d = from ? worth(b) - worth(a) : worth(a) - worth(b);
     return d < 0 || (d === 0 && a.feet < b.feet);
   };
-  for (const s of (risky ? ways.any : ways.safe).values()) if (!s.taken && (!from || worth(s) < Number.POSITIVE_INFINITY) && (!best || better(s, best))) best = s;
+  for (const s of (risky ? ways.any : ways.clean).values()) if (!s.taken && (!from || worth(s) < Number.POSITIVE_INFINITY) && (!best || better(s, best))) best = s;
   if (!best || best.from === null) return null;
   return wayTo(ways, v, best);
 }

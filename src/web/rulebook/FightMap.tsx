@@ -5,12 +5,17 @@
 // A finger moves the map and two make it larger or smaller; on a PC the mouse
 // drags it and its wheel does the rest. The map never moves by itself: whoever
 // is out of sight has a mark at the edge, and a press on that goes to them.
+//
+// While a spell's area is being aimed, a press puts it there and a drag slides
+// it: a finger anywhere on the map, the mouse on the area itself. Two fingers
+// still move the map.
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { MapView, Way } from "../../shared/rulebook-board.ts";
 import type { Side } from "../../shared/rulebook-fight.ts";
 import { GROUNDS } from "../../shared/rulebook-grounds.ts";
 import { heightOf, sameSquare, squaresOf, terrainAt, widthOf, wideOf, type Ground, type Square, type Stand } from "../../shared/rulebook-map.ts";
+import type { AreaView } from "../../shared/rulebook-zone.ts";
 import { Button, ToldPick } from "../ui.tsx";
 
 /** Somebody on the map, as the screen draws them. */
@@ -81,6 +86,53 @@ const Drawn = memo(function Drawn({ ground }: { ground: Ground }) {
   );
 });
 
+/** The edge round some squares, and the squares themselves. */
+function edgeOf(squares: ReadonlySet<string>): string {
+  return [...squares]
+    .map((key) => key.split(",").map(Number) as [number, number])
+    .flatMap(([x, y]) => [
+      squares.has(`${x},${y - 1}`) ? "" : `M${x} ${y}h1`,
+      squares.has(`${x},${y + 1}`) ? "" : `M${x} ${y + 1}h1`,
+      squares.has(`${x - 1},${y}`) ? "" : `M${x} ${y}v1`,
+      squares.has(`${x + 1},${y}`) ? "" : `M${x + 1} ${y}v1`,
+    ])
+    .join("");
+}
+const fillOf = (squares: Iterable<string>): string => [...squares].map((key) => key.split(",")).map(([x, y]) => `M${x} ${y}h1v1h-1z`).join("");
+
+/** The areas of spells that stay on the ground: hatched where they are Difficult Terrain. */
+const Zones = memo(function Zones({ zones }: { zones: readonly AreaView[] }) {
+  return (
+    <g>
+      <defs>
+        <pattern id="map-hatch" width="0.3" height="0.3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <path className="map-hatch" d="M0 0V0.3" />
+        </pattern>
+      </defs>
+      {zones.map((z) => (
+        <g key={`${z.by}/${z.source}`} data-map-zone={z.source}>
+          <path className="map-zone" d={fillOf(z.squares)} />
+          {z.rough && <path fill="url(#map-hatch)" d={fillOf(z.squares)} />}
+          <path className="map-zone-edge" d={edgeOf(new Set(z.squares))} />
+        </g>
+      ))}
+    </g>
+  );
+});
+
+/** The area of a spell that is about to be cast, and how it is put somewhere else. */
+export interface Aiming {
+  squares: ReadonlySet<string>;
+  /** Where it goes: the point it is put on, or goes toward. */
+  point: Square;
+  /** Beyond its range, or behind something. */
+  wrong: boolean;
+  /** Left out when it cannot be put anywhere else: it is about its caster. */
+  onPoint?: (p: Square) => void;
+  /** Whether a press on somebody in it says if it is for them. */
+  people: boolean;
+}
+
 interface View {
   /** Pixels to a square. */
   cell: number;
@@ -101,6 +153,8 @@ export function FightMap({
   walker,
   spot,
   aim,
+  aiming = null,
+  struck,
   came,
   onSquare,
   onPerson,
@@ -120,6 +174,9 @@ export function FightMap({
   spot: Square | null;
   /** From whom to whom something goes, once somebody is aimed at. */
   aim: { from: Square; to: number } | null;
+  aiming?: Aiming | null;
+  /** Where the last spell cast went off, when it left nothing there. */
+  struck: ReadonlySet<string> | null;
   /** The ways the last to move took. */
   came: readonly (readonly Square[])[];
   onSquare: (s: Square) => void;
@@ -196,6 +253,8 @@ export function FightMap({
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const from = useRef({ x: 0, y: 0 });
   const slipped = useRef(false);
+  /** The point the area was on as the finger came down that slides it. Null when the drag moves the map. */
+  const slides = useRef<Square | null>(null);
   const spotOf = (e: PointerEvent): { x: number; y: number } => {
     const r = svg.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -208,7 +267,12 @@ export function FightMap({
     if (fingers.current.size === 1) {
       from.current = p;
       slipped.current = false;
-    } else slipped.current = true;
+      const on = `${Math.floor(at.x + p.x / at.cell)},${Math.floor(at.y + p.y / at.cell)}`;
+      slides.current = aiming?.onPoint && (e.pointerType !== "mouse" || aiming.squares.has(on)) ? aiming.point : null;
+    } else {
+      slipped.current = true;
+      slides.current = null;
+    }
   };
   const onMove = (e: PointerEvent): void => {
     const was = fingers.current.get(e.pointerId);
@@ -225,6 +289,11 @@ export function FightMap({
       zoom(b / Math.max(1, a), (p.x + other.x) / 2, (p.y + other.y) / 2);
       return;
     }
+    const slid = slides.current;
+    if (slid) {
+      aiming?.onPoint?.({ x: clamp(slid.x + (p.x - from.current.x) / at.cell, 0, wide), y: clamp(slid.y + (p.y - from.current.y) / at.cell, 0, high) });
+      return;
+    }
     setView((v) => v && kept({ ...v, x: v.x - (p.x - start.x) / v.cell, y: v.y - (p.y - start.y) / v.cell }));
   };
   const onUp = (e: PointerEvent): void => {
@@ -235,6 +304,7 @@ export function FightMap({
     const on = stands.filter((s) => tokens.some((t) => t.personId === s.personId) && squaresOf(s, s.size).some((q) => sameSquare(q, square)));
     // Whoever still stands comes before whoever lies on the same square.
     const who = on.find((s) => !tokens.find((t) => t.personId === s.personId)!.down) ?? on[0];
+    if (aiming && !(who && aiming.people)) return aiming.onPoint?.({ x: clamp(x, 0, wide), y: clamp(y, 0, high) });
     if (who) return onPerson(who.personId);
     if (lit.has(`${square.x},${square.y}`)) return onSquare(square);
     // A finger that comes down just beside somebody means them.
@@ -262,6 +332,10 @@ export function FightMap({
     }
     if (!by) return;
     e.preventDefault();
+    if (aiming) {
+      aiming.onPoint?.({ x: clamp(aiming.point.x + by[0], 0, wide), y: clamp(aiming.point.y + by[1], 0, high) });
+      return;
+    }
     const start = spot ?? stands.find((s) => s.personId === (aim?.to ?? focus)) ?? { x: 0, y: 0 };
     const to = { x: clamp(start.x + by[0], 0, wide - 1), y: clamp(start.y + by[1], 0, high - 1) };
     const on = stands.find((s) => tokens.some((t) => t.personId === s.personId && !t.down) && squaresOf(s, s.size).some((q) => sameSquare(q, to)));
@@ -279,7 +353,7 @@ export function FightMap({
     const by = (kind: Lit): string => [...lit].flatMap(([key, k]) => (k === kind ? [key.split(",")] : [])).map(([x, y]) => `M${Number(x) + 0.04} ${Number(y) + 0.04}h.92v.92h-.92z`).join("");
     return { walk: by("walk") + by("blink"), dash: by("dash") };
   }, [lit]);
-  const dimmed = useMemo(() => [...dim].map((key) => key.split(",")).map(([x, y]) => `M${x} ${y}h1v1h-1z`).join(""), [dim]);
+  const dimmed = useMemo(() => fillOf(dim), [dim]);
 
   /** Whoever is out of sight, at the edge nearest to them. */
   const away = tokens.flatMap((t) => {
@@ -290,6 +364,20 @@ export function FightMap({
     return [{ t, x: clamp(x, 24, size.w - 24), y: clamp(y, UNDER_BUTTONS, size.h - 24), turn: (Math.atan2(y - clamp(y, UNDER_BUTTONS, size.h - 24), x - clamp(x, 24, size.w - 24)) * 180) / Math.PI }];
   });
 
+  /** The area being aimed, when no part of it is in sight. */
+  const lost = ((): { x: number; y: number; turn: number; mid: Square } | null => {
+    if (!aiming || !view || aiming.squares.size === 0) return null;
+    const all = [...aiming.squares].map((key) => key.split(",").map(Number) as [number, number]);
+    if (all.some(([x, y]) => (x + 1 - at.x) * cell > 8 && (y + 1 - at.y) * cell > UNDER_BUTTONS - 20 && (x - at.x) * cell < size.w - 8 && (y - at.y) * cell < size.h - 8)) return null;
+    const mid = { x: all.reduce((n, [x]) => n + x + 0.5, 0) / all.length, y: all.reduce((n, [, y]) => n + y + 0.5, 0) / all.length };
+    const [x, y] = [(mid.x - at.x) * cell, (mid.y - at.y) * cell];
+    const edge = { x: clamp(x, 24, size.w - 24), y: clamp(y, UNDER_BUTTONS, size.h - 24) };
+    const turn = (Math.atan2(y - edge.y, x - edge.x) * 180) / Math.PI;
+    // Beside whoever has a mark there already.
+    while (away.some((a) => Math.hypot(a.x - edge.x, a.y - edge.y) < 44) && edge.x > 68) edge.x -= 46;
+    return { ...edge, turn, mid };
+  })();
+
   return (
     <div className="fight-map" ref={box} data-fight-map={ground.id ?? ""} data-cell={cell} data-left={at.x} data-top={at.y}>
       <svg
@@ -298,7 +386,7 @@ export function FightMap({
         height={size.h}
         tabIndex={0}
         role="group"
-        aria-label={`The map: ${ground.name}. The arrow keys pick a square, and Enter does what is offered under the map.`}
+        aria-label={`The map: ${ground.name}. The arrow keys pick a square, and Enter does what is offered under the map.${aiming ? " While an area is aimed, they move it." : ""}`}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -309,7 +397,15 @@ export function FightMap({
           <path className="map-lit" d={lits.walk} />
           <path className="map-far" d={lits.dash} />
           <Drawn ground={ground} />
+          <Zones zones={map.zones} />
           <path className="map-dim" d={dimmed} />
+          {!aiming && struck && <path className="map-struck" d={edgeOf(struck)} data-map-struck />}
+          {aiming && (
+            <g data-map-area={[...aiming.squares].sort().join(" ")} data-wrong={aiming.wrong ? "" : undefined}>
+              <path className="map-area" d={fillOf(aiming.squares)} />
+              <path className="map-area-edge" d={edgeOf(aiming.squares)} />
+            </g>
+          )}
           {!way && came.map((path, i) => <polyline key={i} className="map-came" points={lineOf(path, 0)} />)}
           {way && walker && <polyline className="map-way" points={lineOf([walker, ...way.path], (wideOf(walker.size) - 1) / 2)} />}
           {way && walker && <rect className="map-spot" x={way.to.x + 0.06} y={way.to.y + 0.06} width={wideOf(walker.size) - 0.12} height={wideOf(walker.size) - 0.12} data-map-ends={`${way.to.x},${way.to.y}`} />}
@@ -317,6 +413,16 @@ export function FightMap({
           {aim && target && <line className="map-aim" x1={aim.from.x} y1={aim.from.y} x2={target.x} y2={target.y} />}
         </g>
         <g transform={`translate(${-px(at.x)} ${-px(at.y)})`}>
+          {map.zones.map((z) => {
+            const all = z.squares.map((key) => key.split(",").map(Number) as [number, number]);
+            const top = Math.min(...all.map(([, y]) => y));
+            const row = all.filter(([, y]) => y === top).map(([x]) => x);
+            return all.length > 0 && (
+              <text key={`${z.by}/${z.source}`} className="map-zone-name" x={px((Math.min(...row) + Math.max(...row) + 1) / 2)} y={px(top) + (top === 0 ? 13 : -4)}>
+                {z.source}
+              </text>
+            );
+          })}
           {[...tokens]
             .sort((a, b) => Number(b.down) - Number(a.down))
             .map((t) => {
@@ -333,6 +439,14 @@ export function FightMap({
           </svg>
         </button>
       ))}
+      {lost && (
+        <button type="button" className="map-away" style={{ left: lost.x, top: lost.y }} aria-label="The area is out of sight: go there" onClick={() => setView((v) => v && kept({ ...v, x: lost.mid.x - size.w / v.cell / 2, y: lost.mid.y - size.h / v.cell / 2 }))} data-map-lost>
+          <svg viewBox="-22 -22 44 44" aria-hidden="true">
+            <path d="M21 0L14 -5V5z" transform={`rotate(${lost.turn})`} />
+            <rect className="map-lost" x={-9} y={-9} width={18} height={18} />
+          </svg>
+        </button>
+      )}
       <p className="map-scale">1 square is 5 feet</p>
       <div className="map-look" role="group" aria-label="The view of the map">
         <button type="button" aria-label="Closer" onClick={() => zoom(1.3)}>

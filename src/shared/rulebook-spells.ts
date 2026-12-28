@@ -802,6 +802,12 @@ export interface CastRequest {
   slot?: number;
   /** Who it is cast at, for a spell the app rolls for. */
   targets?: number[];
+  /**
+   * In a fight on a map, for a spell with an area of its own (src/shared/rulebook-zone.ts): the point it is put on, or
+   * goes toward, in squares and parts of one. Everyone in it is what it is cast at; `targets` then says whom of them it
+   * is for, where its words let the caster choose. Left out, the app puts it where it catches whoever is named.
+   */
+  area?: { x: number; y: number };
   /** Cast as a Ritual: no spell slot (spells/casting-spells/spell-level/casting-without-slots). */
   ritual?: boolean;
   /** Cast without a spell slot, as a feature lets them so many times before a Long Rest (a Paladin's Divine Smite, a Ranger's Hunter's Mark). */

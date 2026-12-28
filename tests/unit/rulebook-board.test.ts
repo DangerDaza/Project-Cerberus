@@ -246,7 +246,7 @@ describe("a spell on a map", () => {
   it("is refused beyond its range, and cast within it", async () => {
     await ready(caster(["Magic Missile", "Burning Hands"]), {}, { sam: { x: 9, y: 11 }, walter: { x: 9, y: 4 } });
     const cast = (spell: string): DiceRoll => castSpell(t.world, storyId, { personId: sam, spell, targets: [walter] }, opts);
-    expect(() => cast("Burning Hands")).toThrow(/35 feet away, and this spell reaches 15 feet/);
+    expect(() => cast("Burning Hands")).toThrow(/15-foot Cone, and from here none catches Walter Brask/);
     cast("Magic Missile");
     expect(linesNow(t.world, storyId).some((l) => l.cast?.spell === "Magic Missile")).toBe(true);
   });
