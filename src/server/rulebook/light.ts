@@ -327,6 +327,15 @@ export function sheetOf(world: WorldDb, personId: number): Sheet {
   return playedSheet(keptSheet(world, personId), getSetting(world).mode === "full");
 }
 
+/**
+ * The conditions their own sheet says never take hold of them (a stat block's Immunity), read straight off what is
+ * kept: asked for every line that lasts on somebody, so nothing else of the sheet is worked out for it.
+ */
+export function ownProof(world: WorldDb, personId: number): readonly string[] {
+  const proof = world.rules.open.list<{ vitals?: { proof?: unknown } }>(SHEET, { personId }).at(-1)?.body.vitals?.proof;
+  return Array.isArray(proof) ? proof.filter((x): x is string => typeof x === "string") : [];
+}
+
 /** One person's sheet as it is kept, to be changed and saved again. */
 export function keptSheet(world: WorldDb, personId: number): Sheet {
   const entry = world.rules.open.list<Sheet>(SHEET, { personId }).at(-1);

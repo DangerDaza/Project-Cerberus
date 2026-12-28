@@ -13,6 +13,7 @@ import type { CastRoll, Held } from "./rulebook-spells.ts";
 import { loads, masteryOf, pactWeaponIs, weaponOf } from "./rulebook-mastery.ts";
 import { holds, mostWith, readMultiattack } from "./rulebook-multiattack.ts";
 import { lastingOf, pinned, type Given, type LastingLine } from "./rulebook-lasting.ts";
+import { takingHold } from "./rulebook-proof.ts";
 import { ownAttacks, ownBonusStrike, ownCantrip, ownWarcast } from "./rulebook-subplay.ts";
 import { turnTakers, type FightEvent } from "./rulebook-fight.ts";
 import type { Sheet } from "./rulebook-play.ts";
@@ -347,7 +348,9 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
 }
 
 /** What everyone in the fight has left, by person. Someone not in it is who has done nothing yet. */
-export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; turned?: Turned; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string }; mended?: { personId: number; by?: number; reaction?: true } } | null)[]): (personId: number) => TurnLeft {
+export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; turned?: Turned; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string }; mended?: { personId: number; by?: number; reaction?: true } } | null)[], own?: (personId: number) => readonly string[] | undefined): (personId: number) => TurnLeft {
+  // What lasts on somebody, without the conditions their own sheet keeps off them (`own`, src/shared/rulebook-proof.ts).
+  const lastingIn = (some: readonly unknown[]): Given[] => (own ? takingHold(lastingOf(some as (LastingLine | null)[]), own) : lastingOf(some as (LastingLine | null)[]));
   const left = new Map<number, TurnLeft>();
   const down = new Set<number>();
   /** Whom each caster keeps Haste on, and whether the casting's own line keeps what it left (it was cast in a fight). */
@@ -427,7 +430,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
         const hurtBy = left.get(who)?.hurtBy ?? [];
         const missedBy = left.get(who)?.missedBy ?? [];
         // Someone held stays where they are, on the ground: "If your Speed is 0, you can't right yourself."
-        const rises = down.has(who) && !pinned(lastingOf(lines.slice(0, at + 1) as (LastingLine | null)[]), who) && down.delete(who);
+        const rises = down.has(who) && !pinned(lastingIn(lines.slice(0, at + 1)), who) && down.delete(who);
         left.set(who, { ...FRESH, kept: (left.get(who) ?? FRESH).reaction, gotUp: rises, ...([...haste.values()].some((h) => h.to === who) ? { hasted: true, haste: true } : {}), hurtBy, missedBy, late: hurtBy.length + missedBy.length > 0 });
       }
     }
@@ -436,7 +439,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
   // a Haste that has run out with its minute, which the lines above do not see, a command they follow this turn, and
   // a turn that holds no action and no Bonus Action (Stinking Cloud).
   const limits: ReadonlySet<string> = new Set(["one-thing", "slowed", "hasted", "commanded", "no-action"]);
-  const lasting = lines.some((l) => ((l as LastingLine | null)?.gives ?? []).some((g) => limits.has(g.what))) ? lastingOf(lines as (LastingLine | null)[]).filter((g) => limits.has(g.what)) : [];
+  const lasting = lines.some((l) => ((l as LastingLine | null)?.gives ?? []).some((g) => limits.has(g.what))) ? lastingIn(lines).filter((g) => limits.has(g.what)) : [];
   const on = (personId: number, what: string): Given | undefined => lasting.find((g) => g.what === what && g.personId === personId);
   return (personId) => {
     let now = left.get(personId) ?? FRESH;

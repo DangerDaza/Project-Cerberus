@@ -36,8 +36,11 @@ import {
   INITIATIVE_HIGH,
   INITIATIVE_LOW,
   SPEED_HIGH,
+  CONDITION_KEYS,
+  conditionName,
   ownVitals,
   plainVitals,
+  proofWords,
   vitalsOf,
   vitalsWords,
   type DamageType,
@@ -727,6 +730,8 @@ export function SheetForm({
   const [resist, setResist] = useState<DamageType[]>(startVitals.resist);
   const [immune, setImmune] = useState<DamageType[]>(startVitals.immune);
   const [vulnerable, setVulnerable] = useState<DamageType[]>(startVitals.vulnerable);
+  // The conditions that never take hold of them: a stat block's Immunity, or ticked by hand.
+  const [proof, setProof] = useState<string[]>(startVitals.proof ?? []);
   const [deathSaves, setDeathSaves] = useState(startVitals.deathSaves);
   // Hit Point Dice, spent in a Short Rest: how many, and of what size. None is 0.
   const [hitDice, setHitDice] = useState(String(startVitals.hitDice?.count ?? 0));
@@ -816,6 +821,7 @@ export function SheetForm({
     setResist(v.resist);
     setImmune(v.immune);
     setVulnerable(v.vulnerable);
+    setProof(v.proof ?? []);
     setDeathSaves(v.deathSaves);
     setHitDice(String(v.hitDice?.count ?? 0));
     setHitDie(v.hitDice?.die ?? 8);
@@ -913,6 +919,7 @@ export function SheetForm({
     };
     if (full) {
       sheet.vitals = { hpMax: numberOf(hpMax), ac: numberOf(ac), speed: numberOf(speed), initiative: signedOf(initiative), resist, immune, vulnerable, deathSaves };
+      if (proof.length > 0) sheet.vitals.proof = CONDITION_KEYS.filter((k) => proof.includes(k));
       if (numberOf(hitDice) > 0) sheet.vitals.hitDice = { count: numberOf(hitDice), die: hitDie };
     } else if (kept) {
       sheet.vitals = kept;
@@ -1510,12 +1517,13 @@ export function SheetForm({
             />
             <details className="sheet-damage" data-sheet-damage>
               <summary>
-                <span className="field-label">Damage they shrug off, or that hurts them more</span>
+                <span className="field-label">Damage and conditions they shrug off, or damage that hurts them more</span>
                 <span className="fine">
                   {[
                     resist.length > 0 ? `Resists ${resist.join(", ")}` : "",
                     immune.length > 0 ? `Immune to ${immune.join(", ")}` : "",
                     vulnerable.length > 0 ? `Vulnerable to ${vulnerable.join(", ")}` : "",
+                    proof.length > 0 ? proofWords(CONDITION_KEYS.filter((k) => proof.includes(k))) : "",
                   ]
                     .filter(Boolean)
                     .join(". ") || "None"}
@@ -1543,6 +1551,21 @@ export function SheetForm({
                   </div>
                 </div>
               ))}
+              <div className="sheet-tool-group" role="group" aria-label="Conditions that never take hold" data-sheet-proof>
+                <span className="fine">Conditions that never take hold</span>
+                <span className="field-hint" style={{ display: "block" }}>
+                  A condition ticked here does not affect them in any way: a spell, a blow or a grip that would leave it on them leaves nothing, and
+                  the line says why. A stat block from the rule book brings its own.
+                </span>
+                <div className="sheet-picks">
+                  {CONDITION_KEYS.map((k) => (
+                    <label key={k} className="pick">
+                      <input type="checkbox" checked={proof.includes(k)} onChange={(e) => setProof(e.target.checked ? [...proof, k] : proof.filter((x) => x !== k))} />
+                      <span className="pick-name">{conditionName(k)}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
             </details>
             <label className="check">
               <input type="checkbox" checked={deathSaves} onChange={(e) => setDeathSaves(e.target.checked)} data-death-saves />
