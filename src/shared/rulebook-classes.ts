@@ -488,7 +488,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
       n(13, "Relentless Hunter", ["roll"], "Damage cannot break their Concentration on Hunter's Mark: the app asks no saving throw to keep it."),
       n(14, "Nature's Veil", ["counted", "roll"], "As many times before a Long Rest as their Wisdom modifier, at least once: under Features they are Invisible until the end of their next turn. In a fight the app keeps that on them until then."),
       n(17, "Precise Hunter", ["roll"], "Advantage on attack rolls against the creature marked by their Hunter's Mark: the app knows whom the mark is on, and rolls those attacks with Advantage."),
-      n(18, "Feral Senses", ["story"], "Blindsight within 30 feet. For the story."),
+      n(18, "Feral Senses", ["roll", "story"], "Blindsight within 30 feet. A Mirror Image's duplicates do nothing against their attack rolls: the app throws no d6 for them. The rest is for the story."),
       epicBoon,
       n(20, "Foe Slayer", ["roll"], "Their Hunter's Mark adds a d10 to a hit in place of a d6: the app rolls it."),
     ],

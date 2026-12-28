@@ -93,6 +93,11 @@ export const GIVEN_IDS = [
    * `amount`, or it goes to somebody else or is lost (Sanctuary; src/server/rulebook/ward.ts).
    */
   "warded",
+  /**
+   * `amount` illusory duplicates stand around them: an attack roll that hits them throws a d6 for each, and on a 3
+   * or higher a duplicate is hit instead and is destroyed (Mirror Image; src/shared/rulebook-image.ts).
+   */
+  "duplicates",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -614,6 +619,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   hasted: (g) => `${g.who} has Advantage on Dexterity saving throws, twice their Speed and one action more on their turn, and loses their next turn when it ends`,
   "ac-base": (g) => `${g.who}, wearing no armor, has a base Armor Class of ${g.amount ?? 0} plus their Dexterity modifier`,
   "ac-least": (g) => `${g.who} has an Armor Class of at least ${g.amount ?? 0}`,
+  duplicates: (g) => `${g.who} has ${g.amount ?? 0} illusory duplicate${g.amount === 1 ? "" : "s"} (an attack roll that hits them throws a d6 for each, and on a 3 or higher a duplicate is hit instead and is destroyed)`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {

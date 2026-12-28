@@ -81,6 +81,12 @@ describe("what the book says of each spell on the list", () => {
       "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",
     ],
     Blur: ["For the duration, any creature has Disadvantage on attack rolls against you."],
+    "Mirror Image": [
+      "Three illusory duplicates of yourself appear in your space.",
+      "Each time a creature hits you with an attack roll during the spell's duration, roll a d6 for each of your remaining duplicates.",
+      "If any of the d6s rolls a 3 or higher, one of the duplicates is hit instead of you, and the duplicate is destroyed.",
+      "The spell ends when all three duplicates are destroyed.",
+    ],
     "Divine Favor": ["Until the spell ends, your attacks with weapons deal an extra 1d4 Radiant damage on a hit."],
     Shillelagh: ["A Club or Quarterstaff you are holding is imbued with nature's power. For the duration, you can use your spellcasting ability instead of Strength for the attack and damage rolls of melee attacks using that weapon, and the weapon's damage die becomes a d8."],
     "Hold Person": [

@@ -16,6 +16,7 @@ import type { Shots } from "./rulebook-shots.ts";
 import type { Cost } from "./rulebook-turn.ts";
 import type { Ability, RuleStatBlock, SpellEntry } from "./rulebook.ts";
 import type { DamagePart, DamageRolled } from "./rulebook-attack.ts";
+import { imageSays, type ImageHit } from "./rulebook-image.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import { ABILITIES, ABILITY_NAME, abilityFrom, abilityModifier, signed, type RollMode, type Sheet } from "./rulebook-play.ts";
 
@@ -725,7 +726,8 @@ export type CastHow = "cantrip" | "slot" | "pact" | "will" | "day" | "ritual" | 
 export interface CastResult {
   targetId: number;
   target: string;
-  attack?: { how: "melee" | "ranged"; mode: RollMode; dice: number[]; bonus: number; penalty: number; ac: number; hit: boolean; crit: boolean; because: string[] };
+  /** `image`: the attack roll hit, and a duplicate of a Mirror Image was hit instead; `hit` is then false (docs/rulebook.md R103). */
+  attack?: { how: "melee" | "ranged"; mode: RollMode; dice: number[]; bonus: number; penalty: number; ac: number; hit: boolean; crit: boolean; because: string[]; image?: ImageHit };
   save?: { ability: Ability; mode: RollMode; dice: number[]; bonus: number; penalty: number; dc: number; success: boolean; because: string[] };
   /** The damage dealt to them before their defences: the dice as rolled, halved on a successful save where the spell says so. */
   damage: DamageRolled[];
@@ -847,6 +849,7 @@ export function castRollLine(c: Pick<CastRoll, "who" | "spell">, r: CastResult):
     const used = usedOf(a);
     const net = a.bonus - a.penalty;
     const head = `Attack roll for ${c.who} against ${r.target}, with ${c.spell}: d20 rolled ${used}${twoOf(a)}${netWords(net)}, total ${used + net} against Armor Class ${a.ac}.`;
+    if (a.image) return `${head} ${imageSays(r.target, a.image.left)}`;
     if (!a.hit) return `${head} ${used === 1 ? "A 1 on the die: it misses, whatever the total." : "It misses."}${r.damage.length > 0 ? " Even so, some of it reaches them: half the damage." : ""}`;
     if (used === 20) return `${head} A 20 on the die: a Critical Hit.`;
     return `${head} ${a.crit ? "It hits, and it is a Critical Hit." : "It hits."}`;

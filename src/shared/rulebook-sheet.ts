@@ -146,7 +146,7 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
   // So is its Spellcasting: the ability, the numbers it states and its spells by how often each is cast.
   const cast = asPrinted ? castingFromStatBlock(asPrinted) : { notes: [] };
   // And the traits of its that are always on and change a roll: Magic Resistance and Evasion are the two the app plays.
-  const features = featuresFromStatBlock(asPrinted);
+  const features = featuresFromStatBlock(asPrinted, block.fields.Senses);
   // What it is worth as an opponent: the Challenge Rating and XP of its own Challenge line. Its XP in a lair is not taken.
   const rating = block.challenge.rating;
   const challenge = rating !== undefined && CHALLENGE_RATINGS.includes(rating) && block.challenge.xp !== undefined ? { rating, xp: block.challenge.xp } : undefined;
