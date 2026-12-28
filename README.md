@@ -1854,7 +1854,15 @@ the saving throw at once. After a success the blow falls; a failure
 holds them there with the blow still theirs to strike, with
 Disadvantage. A weapon that reaches 10 feet, a shot, and any blow at
 somebody in the grease strike from the edge. An enemy the app plays
-goes for somebody outside the webs first. A Reaction that answers a hit is offered the
+goes for somebody outside the webs first. Moonbeam's beam stays while
+its caster holds the spell. Everybody it comes down on makes the
+Constitution saving throw for its damage and stands in the beam, and as
+each of their turns ends there the app rolls the saving throw and the
+damage again in one line, half on a success and never twice in one
+turn. Getting out costs 5 feet of movement. On a later turn its caster
+moves the beam from the fight's screen for a Magic action and no spell
+slot: whoever it moves onto makes the saving throw, and whoever it left
+stands in it no more. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

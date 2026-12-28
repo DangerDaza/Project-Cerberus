@@ -23,6 +23,7 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
   Web: "the webs",
   Grease: "the grease",
   Entangle: "the plants",
+  Moonbeam: "the beam",
 };
 
 /** "the webs"; for a spell with no name of its own for it, "the area of" the spell. */
@@ -66,20 +67,20 @@ export const standsWords = (names: readonly string[], source: string, ability: s
 export const standsPlain = (names: readonly string[], source: string): string =>
   names.length === 0 ? `Nobody stands in ${areaOf(source)}.` : `${list(names)} ${names.length === 1 ? "stands" : "stand"} in ${areaOf(source)}, where every foot of movement costs 1 extra.`;
 
-/** The line of somebody who walks out. */
-export const leavesWords = (who: string, source: string, feet: number, dash: boolean): string =>
-  `${who} gets out of ${areaOf(source)}${dash ? " with the Dash action" : ""}: ${feet} feet of movement, since every foot there costs 1 extra.`;
+/** The line of somebody who walks out. `flat`: the area is no Difficult Terrain, and a foot there costs a foot. */
+export const leavesWords = (who: string, source: string, feet: number, dash: boolean, flat = false): string =>
+  `${who} gets out of ${areaOf(source)}${dash ? " with the Dash action" : ""}: ${feet} feet of movement${flat ? "" : ", since every foot there costs 1 extra"}.`;
 
 /** Why somebody cannot walk out now: what holds them, or the feet their turn has left. */
 export const heldIn = (who: string, source: string, condition: string, breaks = true): string =>
   `${condition}: ${who} cannot move, and stays in ${areaOf(source)}.${breaks ? " An action and a Strength (Athletics) check break free." : ""}`;
-export const tooFar = (who: string, source: string, need: number, left: number, dash: boolean): string =>
-  `Getting out of ${areaOf(source)} takes ${need} feet of movement (every foot there costs 1 extra), and ${who} has ${left} left this turn.${dash ? " The Dash action gives more." : ""}`;
+export const tooFar = (who: string, source: string, need: number, left: number, dash: boolean, flat = false): string =>
+  `Getting out of ${areaOf(source)} takes ${need} feet of movement${flat ? "" : " (every foot there costs 1 extra)"}, and ${who} has ${left} left this turn.${dash ? " The Dash action gives more." : ""}`;
 export const notIn = (who: string): string => `${who} stands in no spell's area that the app keeps.`;
 
 /** Why a move told to the narrator has to wait: the app does not know how far through the area it goes. */
-export const moveFirst = (who: string, source: string, out: number): string =>
-  `${who} stands in ${areaOf(source)}, where every foot of movement costs 1 extra. Get out first: "Leave ${areaOf(source)}" on the fight's screen takes ${out} feet of movement.`;
+export const moveFirst = (who: string, source: string, out: number, flat = false): string =>
+  `${who} stands in ${areaOf(source)}${flat ? "" : ", where every foot of movement costs 1 extra"}. Get out first: "Leave ${areaOf(source)}" on the fight's screen takes ${out} feet of movement.`;
 
 /** Why a blow by hand at somebody out of reach has to wait. */
 export const walkFirst = (who: string, target: string, source: string, out: number): string =>
@@ -104,18 +105,18 @@ export const reachFeet = (span: string): number => {
  * leave. 0 when the blow is struck from its edge: at somebody in a 10-foot square with a reach of 5 feet, or at
  * somebody in a 20-foot Cube with a reach of 10.
  */
-export const walkInFeet = (out: number, reach: number): number => Math.max(0, out - 2 * reach);
+export const walkInFeet = (out: number, reach: number, flat = false): number => Math.max(0, flat ? out - reach : out - 2 * reach);
 
 /** What the saving throw of whoever comes into an area is against, as its line says it. */
 export const entersLabel = (source: string): string => `${source}, as they enter ${areaOf(source)}`;
 
 /** The line of somebody who walks in to strike. */
-export const goesInWords = (who: string, target: string, source: string, feet: number): string =>
-  `${who} goes into ${areaOf(source)} after ${target}: ${feet} feet of movement, since every foot there costs 1 extra.`;
+export const goesInWords = (who: string, target: string, source: string, feet: number, flat = false): string =>
+  `${who} goes into ${areaOf(source)} after ${target}: ${feet} feet of movement${flat ? "" : ", since every foot there costs 1 extra"}.`;
 
 /** Why they cannot: the feet their turn has left. */
-export const tooFarIn = (who: string, target: string, source: string, need: number, left: number): string =>
-  `${target} stands in ${areaOf(source)}, and going in after them takes ${need} feet of movement (every foot there costs 1 extra). ${who} has ${left} left this turn. A shot, a spell or a weapon that strikes from farther off still reaches.`;
+export const tooFarIn = (who: string, target: string, source: string, need: number, left: number, flat = false): string =>
+  `${target} stands in ${areaOf(source)}, and going in after them takes ${need} feet of movement${flat ? "" : " (every foot there costs 1 extra)"}. ${who} has ${left} left this turn. A shot, a spell or a weapon that strikes from farther off still reaches.`;
 
 /** Under a saving throw that failed on the way in: the blow they went in for is still theirs to make. */
 export const notStruck = (who: string): string => `${who} has not struck yet.`;
@@ -127,8 +128,50 @@ export const noAgain = (source: string, when: "start" | "end" = "start"): string
  * What the form of a spell says besides, when its saving throw is made at the casting and whoever it was cast around
  * stands in its area afterwards (Grease).
  */
-export const standsKeeps = (source: string, ability: string, out: number, held: boolean): string =>
-  `Whoever it is cast around stands in ${areaOf(source)} ${held ? `while ${source} is held` : "for a minute"}, and makes the ${ability} saving throw again as each of their turns ends there. Getting out takes ${out} feet of movement.`;
+export const standsKeeps = (source: string, ability: string, out: number, held: boolean, hurts?: { half?: true }): string =>
+  `Whoever it is cast around stands in ${areaOf(source)} ${held ? `while ${source} is held` : "for a minute"}, and makes the ${ability} saving throw again as each of their turns ends there${
+    hurts ? `, for the spell's damage again${hurts.half ? " or half of it on a success" : ""}` : ""
+  }. Getting out takes ${out} feet of movement.`;
+
+// ---- an area whose saving throw is for damage (docs/rulebook.md R112)
+//
+// spells/spell-descriptions/moonbeam: "On a failed save, a creature takes 2d10 Radiant damage". "On a successful
+// save, a creature takes half as much damage only. A creature also makes this save when the spell's area moves into
+// its space and when it enters the spell's area or ends its turn there. A creature makes this save only once per
+// turn." The damage is thrown with the saving throw and stands in the saving throw's own line.
+
+/** The damage dice of an area's saving throw, as the reason under its line: `halved` is what a success leaves of them. */
+export const hurtsWhy = (source: string, dice: readonly number[], sides: number, kind: string, halved?: number): string =>
+  `${source}: ${dice.length}d${sides} ${kind} damage, ${dice.join(" + ")}${dice.length > 1 ? ` = ${dice.reduce((a, b) => a + b, 0)}` : ""}${halved !== undefined ? `, and half of it after a saving throw that succeeded: ${halved}` : ""}.`;
+
+/** Under such a line when nothing is left of the damage. */
+export const noHarm = (who: string): string => `It does ${who} no harm.`;
+
+// ---- an area its caster moves (docs/rulebook.md R112)
+//
+// spells/spell-descriptions/moonbeam: "Until the spell ends, Dim Light fills the Cylinder, and you can take a Magic
+// action on later turns to move the Cylinder up to 60 feet." "A creature also makes this save when the spell's area
+// moves into its space". With no map, whoever moves it says who it is on afterwards.
+
+/** What the form says of it before the casting. */
+export const steersKeeps = (source: string): string =>
+  `On a later turn, casting ${source} again from the fight's screen moves ${areaOf(source)} for a Magic action: it is on whoever is pressed then, and whoever it moves onto makes the saving throw.`;
+
+/** The line under the move: who it is on now, and who stands in it no more. */
+export const steersWords = (source: string, onto: readonly string[], kept: readonly string[], off: readonly string[]): string =>
+  [
+    `${areaOf(source)[0]!.toUpperCase()}${areaOf(source).slice(1)} moves onto ${list(onto)}.`,
+    kept.length > 0 ? `${list(kept)} ${kept.length === 1 ? "stands" : "stand"} in it still, and ${kept.length === 1 ? "makes" : "make"} no saving throw for the move.` : "",
+    off.length > 0 ? `${list(off)} ${off.length === 1 ? "stands" : "stand"} in it no more.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+/** Why it does not move in the turn it was cast in. */
+export const steerLater = (who: string, source: string): string => `${who} cast ${source} this turn, and ${areaOf(source)} moves "on later turns". Wait for their next turn.`;
+/** Why a move that names nobody new is none. */
+export const steerNowhere = (source: string, kept: readonly string[]): string =>
+  kept.length > 0 ? `${areaOf(source)[0]!.toUpperCase()}${areaOf(source).slice(1)} is on ${list(kept)} already. Say who it moves onto.` : `Say who ${areaOf(source)} moves onto.`;
 
 /** The same for an area that asks no saving throw again (Entangle). */
 export const standsOnly = (source: string, out: number, held: boolean): string =>

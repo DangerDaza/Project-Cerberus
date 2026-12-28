@@ -159,6 +159,8 @@ export function CastForm({
   // another creature, and is put on a new one when that one has dropped.
   const onOther = !!spell?.held && !!spell.named && !plain;
   const moving = !!spell?.moves && again && !plain;
+  // Held in a fight, a spell whose area its caster moves (Moonbeam) is moved by rolling it again (docs/rulebook.md R112).
+  const steers = !!spell?.steers && !!fight && caster.holding === spell.name;
   const needsChoice = !!spell?.choice && !again && !plain;
   const chosen = spell?.choice?.options.includes(choice) ? choice : "";
   const aimed = targets.filter((t) => people.some((p) => p.personId === t) && !((effect?.attack || onOther) && t === caster.personId));
@@ -442,7 +444,10 @@ export function CastForm({
             {spell.effect && (
               <label className="check">
                 <input type="checkbox" checked={again && !plain} onChange={(e) => setAgain(e.target.checked)} disabled={plain} />
-                <span>It is already cast: only roll it again</span>
+                <span>
+                  {steers ? "It is already cast: move it" : "It is already cast: only roll it again"}
+                  {steers && <span className="field-hint">A Magic action, on a later turn than the one it was cast in. It is on whoever is ticked then, and whoever it moves onto makes the saving throw.</span>}
+                </span>
               </label>
             )}
             {spell.moves && caster.holding === spell.name && (
@@ -520,7 +525,7 @@ export function CastForm({
         </div>
         <div className="row">
         <Button look="primary" type="submit" disabled={working || reading === "asking" || !ready}>
-          {moving ? "Move it" : again && !plain ? "Roll it again" : "Cast it"}
+          {moving || (steers && again && !plain) ? "Move it" : again && !plain ? "Roll it again" : "Cast it"}
         </Button>
         {caster.holding && (
           <Button

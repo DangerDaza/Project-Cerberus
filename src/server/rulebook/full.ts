@@ -23,6 +23,7 @@ import {
   type HpAction,
   type Standing,
   type StandingView,
+  type Stood,
 } from "../../shared/rulebook-full.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
 import { auraPlus } from "../../shared/rulebook-aura.ts";
@@ -32,7 +33,7 @@ import { BOOK_EFFECTS, bookCondition, type RulebookPlay } from "../../shared/rul
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { heldLine } from "../../shared/rulebook-spells.ts";
+import { heldLine, type Held } from "../../shared/rulebook-spells.ts";
 import { holdCheck } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
 import { bookDice, bookPart, companionLinks, countedConditions, familiarLinks, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
@@ -224,7 +225,17 @@ export function rollCheckNow(
   world: WorldDb,
   storyId: number,
   raw: unknown,
-  opts: { writing: boolean; settles?: boolean; lifts?: (success: boolean) => Lift[]; gives?: (success: boolean) => Given[]; due?: { by: number; source: string }; began?: true; spell?: true; comes?: (success: boolean) => string[] },
+  opts: {
+    writing: boolean;
+    settles?: boolean;
+    lifts?: (success: boolean) => Lift[];
+    gives?: (success: boolean) => Given[];
+    due?: { by: number; source: string };
+    began?: true;
+    spell?: true;
+    comes?: (success: boolean) => string[];
+    hurts?: (success: boolean) => { book?: BookEvent; stood?: Stood; held?: Held; says: string[] } | null;
+  },
 ): DiceRoll {
   const full = getSetting(world).mode === "full";
   return rollCheck(world, storyId, raw, {
@@ -261,6 +272,56 @@ export function addToRoll(world: WorldDb, storyId: number, person: { id: number;
 // ---- changing Hit Points -------------------------------------------------------------
 
 const count = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
+
+/** Damage to someone as the rule book counts it: what gets through what they resist, and what Resistance held on them takes off. */
+function damageTo(
+  world: WorldDb,
+  storyId: number,
+  person: { id: number; name: string },
+  vitals: ReturnType<typeof vitalsNow>,
+  amount: number,
+  kind: DamageType | "",
+  more: { why?: readonly string[]; from?: string; crit?: boolean; knockOut?: boolean },
+): Extract<BookEvent, { type: "damage" }> {
+  const dealt = damageAgainst(vitals, amount, kind);
+  // Resistance held on them takes 1d4 off damage of the type chosen with it (src/shared/rulebook-held.ts).
+  const ease = kind ? easeNow(world, storyId, person, [{ sides: 0, kind, plus: amount, dice: [], total: amount }], dealt.taken) : null;
+  const taken = ease?.taken ?? dealt.taken;
+  const because = [...(more.why ?? []), ...dealt.because, ...(ease?.because ?? [])];
+  return {
+    type: "damage",
+    personId: person.id,
+    who: person.name,
+    amount,
+    kind,
+    taken,
+    crit: more.crit === true,
+    knockOut: more.knockOut === true,
+    max: vitals.hpMax,
+    fate: fateOf(world, storyId, person.id),
+    because,
+    ...(ease?.eased ? { eased: ease.eased } : {}),
+    ...(more.from ? { from: more.from } : {}),
+    ...endureOf(world, storyId, person.id),
+  };
+}
+
+/**
+ * Damage the app deals inside another line (a spell's area with its saving throw, area.ts): what it does to them,
+ * how they stand after it, and what becomes of a spell they hold. Nothing is written: the line that asked keeps it.
+ */
+export function hurtNow(world: WorldDb, storyId: number, personId: number, amount: number, kind: DamageType | "", more: { why?: readonly string[]; from?: string }): { book: BookEvent; stood: Stood; held?: Held } | null {
+  const person = world.getPerson(personId);
+  if (!person || !(amount >= 1 && amount <= DAMAGE_HIGH)) return null;
+  const vitals = vitalsNow(world, storyId, person.id);
+  const max = vitals.hpMax;
+  const before = standingOf(bookEvents(world, storyId), person.id, max);
+  if (before.state === "dead") return null;
+  const book = damageTo(world, storyId, person, vitals, amount, kind, more);
+  const after = applyEvent(before, book);
+  const held = holdCheck(world, storyId, person, book.taken, after);
+  return { book, stood: { before, after, max }, ...(held ? { held } : {}) };
+}
 
 /**
  * Do one thing to someone's Hit Points. It goes into the story as a dice
@@ -321,12 +382,7 @@ export function changeHitPoints(
         if (!named) throw new UserError(`"${r.kind}" is not one of the rule book's damage types.`);
         kind = named;
       }
-      const dealt = damageAgainst(vitals, amount, kind);
-      // Resistance held on them takes 1d4 off damage of the type chosen with it (src/shared/rulebook-held.ts).
-      const ease = kind ? easeNow(world, storyId, person, [{ sides: 0, kind, plus: amount, dice: [], total: amount }], dealt.taken) : null;
-      const taken = ease?.taken ?? dealt.taken;
-      const because = [...(opts.why ?? []), ...dealt.because, ...(ease?.because ?? [])];
-      event = { type: "damage", personId: person.id, who, amount, kind, taken, crit: r.crit === true, knockOut: r.knockOut === true, max, fate, because, ...(ease?.eased ? { eased: ease.eased } : {}), ...(opts.from ? { from: opts.from } : {}), ...endureOf(world, storyId, person.id) };
+      event = damageTo(world, storyId, person, vitals, amount, kind, { ...(opts.why ? { why: opts.why } : {}), ...(opts.from ? { from: opts.from } : {}), crit: r.crit === true, knockOut: r.knockOut === true });
       break;
     }
     case "heal":

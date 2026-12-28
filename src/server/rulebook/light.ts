@@ -60,7 +60,7 @@ import {
 } from "../../shared/rulebook-play.ts";
 import type { Ability } from "../../shared/rulebook.ts";
 import { readAttacks } from "../../shared/rulebook-attack.ts";
-import { readVitals } from "../../shared/rulebook-full.ts";
+import { eventLine, readVitals, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
 import { readChallenge } from "../../shared/rulebook-encounter.ts";
 import { readCharacter, readExperience, type Character, type OwnSpecies } from "../../shared/rulebook-levels.ts";
 import { bornProblem, bornSettled, featProblem } from "../../shared/rulebook-born-swap.ts";
@@ -86,7 +86,7 @@ import { guided } from "../../shared/rulebook-held.ts";
 import { proofNow } from "./proof.ts";
 import { checkFor, evenOut } from "./throw.ts";
 import { srd } from "./library.ts";
-import { readCasting } from "../../shared/rulebook-spells.ts";
+import { heldLine, readCasting, type Held } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { now } from "../db/sqlite.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
@@ -638,6 +638,11 @@ export function rollCheck(
     spell?: true;
     /** What comes of it, said under its line with its reasons (area.ts). */
     comes?: (success: boolean) => string[];
+    /**
+     * Damage the saving throw is for, thrown with it and kept in its own line (area.ts): what it did to them, what
+     * became of a spell they hold, and the words under the line. One line, so that a die of it can be thrown again.
+     */
+    hurts?: (success: boolean) => { book?: BookEvent; stood?: Stood; held?: Held; says: string[] } | null;
   },
 ): DiceRoll {
   const story = world.getStory(storyId);
@@ -693,6 +698,7 @@ export function rollCheck(
   }
   evenOut(world, storyId, person.id, plan);
   const thrown = checkFor(world, storyId, person.id, plan, input.dc, { kind: input.kind, ability, skill: input.skill, tool: input.tool ?? "" });
+  const hurt = opts.hurts?.(thrown.success) ?? null;
   const check: CheckRoll = {
     personId: person.id,
     who: person.name,
@@ -707,7 +713,7 @@ export function rollCheck(
     proficiency: plan.proficiency,
     penalty: plan.penalty,
     success: thrown.success,
-    because: [...plan.because, ...thrown.notes, ...(opts.comes?.(thrown.success) ?? [])],
+    because: [...plan.because, ...thrown.notes, ...(opts.comes?.(thrown.success) ?? []), ...(hurt?.says ?? [])],
     askId,
     ...(input.against && input.against.length > 0 ? { against: input.against } : {}),
     ...(opts.due ? { due: opts.due } : {}),
@@ -721,12 +727,16 @@ export function rollCheck(
     check,
     ...(added ? { own: [added.own] } : {}),
     ...(opts.began ? { began: true as const } : {}),
+    ...(hurt?.book && hurt.stood ? { book: hurt.book, stood: hurt.stood } : {}),
+    ...(hurt?.held ? { held: hurt.held } : {}),
   };
   const lifts = opts.lifts?.(thrown.success) ?? [];
   if (lifts.length > 0) roll.lifts = lifts;
   const gives = opts.gives?.(thrown.success) ?? [];
   if (gives.length > 0) roll.gives = gives;
-  writeRoll(world, { storyId, sceneId: scene.id, text: checkLine(roll), data: roll });
+  // What the damage did is told in the same line, as a blow's is in the attack's.
+  const told = `${checkLine(roll)}${hurt?.book && hurt.stood ? ` ${eventLine(hurt.book, hurt.stood)}` : ""}${hurt?.held ? ` ${heldLine(hurt.held)}` : ""}`;
+  writeRoll(world, { storyId, sceneId: scene.id, text: told, data: roll });
   return roll;
 }
 

@@ -19,7 +19,7 @@ import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { ABILITY_NAME, abilityModifier, bookCondition, incapacitated, largeOrSmaller, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
-import { noAgain, standsPlain, standsWords } from "../../shared/rulebook-area.ts";
+import { noAgain, standsPlain, standsWords, steerLater, steerNowhere, steersWords } from "../../shared/rulebook-area.ts";
 import {
   SLOW_FAILS,
   castCost,
@@ -150,7 +150,7 @@ export function againstOf(entry: SpellEntry): string[] {
 }
 
 /** What the form is told the app keeps of a spell in a fight, and for how many creatures it is. */
-function keepsOf(entry: SpellEntry, caster: string): Pick<SpellView, "keeps" | "most" | "more" | "named"> {
+function keepsOf(entry: SpellEntry, caster: string): Pick<SpellView, "keeps" | "most" | "more" | "named" | "steers"> {
   const kept = spellLeaves(entry.name);
   if (!kept) return {};
   // What lasts by the minute is kept outside a fight as well: the form says "In a fight" before these words.
@@ -160,7 +160,7 @@ function keepsOf(entry: SpellEntry, caster: string): Pick<SpellView, "keeps" | "
   // keeps them from (rules-glossary/rules-definitions/charmed-condition), which the app holds them to.
   const fought = kept.fought ? ` They make the saving throw with Advantage while ${caster}'s side is fighting them.` : "";
   const spares = kept.leaves.some((l) => l.what === "charmed") ? ` While it lasts the app refuses their attacks on ${caster}, and a spell or feature of theirs that would harm ${caster}.` : "";
-  return { keeps: `${spellKeeps(entry.name, caster, entry.concentration)}${outside}${fought}${spares}`, ...(kept.most ? { most: kept.most } : {}), ...(kept.more ? { more: true } : {}), ...(kept.named ? { named: true } : {}) };
+  return { keeps: `${spellKeeps(entry.name, caster, entry.concentration)}${outside}${fought}${spares}`, ...(kept.most ? { most: kept.most } : {}), ...(kept.more ? { more: true } : {}), ...(kept.named ? { named: true } : {}), ...(kept.steers ? { steers: true as const } : {}) };
 }
 const shotsView = (entry: SpellEntry): Pick<SpellView, "shots"> => (spellShots(entry.name) ? { shots: spellShots(entry.name)! } : {});
 /** What the form is told of a spell the app keeps for as long as it is held (src/shared/rulebook-held.ts). */
@@ -623,7 +623,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   if (stays && how === "again") throw new UserError(noAgain(entry.name), 409);
   // Grease: its saving throw is made at the casting, and again by whoever ends a turn in it, which the app rolls then.
   const standsIn = r.plain !== true && turnDone(linesNow(world, storyId), caster.id) !== null ? spellLeaves(entry.name)?.stands?.find((s) => s.what === "within" && s.enters) : undefined;
-  if (standsIn && how === "again") throw new UserError(noAgain(entry.name, "end"), 409);
+  // Moonbeam: "you can take a Magic action on later turns to move the Cylinder up to 60 feet." Rolled again in a
+  // fight, the spell is that move, and its saving throw is that of whoever "the spell's area moves into" the space of.
+  const steering = !!standsIn && how === "again" && spellLeaves(entry.name)?.steers === true;
+  if (standsIn && how === "again" && !steering) throw new UserError(noAgain(entry.name, "end"), 409);
   // A saving throw the spell asks for later is not made at the casting.
   const effect = stays ? null : how === "again" || read?.when === "cast" ? read : null;
   // Hex and Hunter's Mark: "If the target drops to 0 Hit Points before this spell ends, you can take a Bonus Action"
@@ -660,6 +663,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   // classes/sorcerer/metamagic-options/quickened-spell: "You can't modify a spell in this way if you've already cast a
   // level 1+ spell on the current turn, nor can you cast a level 1+ spell on this turn after modifying a spell in this way."
   const turnCasts = reckless.fighting ? reckless.casts(caster.id) : [];
+  if (steering && turnCasts.some((c) => c.spell === entry.name)) throw new UserError(steerLater(caster.name, entry.name), 409);
   if (bent("quickened-spell") && turnCasts.some((c) => c.of >= 1)) {
     throw new UserError(`${caster.name} has cast a spell of level 1 or higher this turn, and Quickened Spell is not for a spell after that.`, 409);
   }
@@ -705,7 +709,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
 
   // Who it is cast at.
   const namedIds = Array.isArray(r.targets) ? r.targets.map(id) : [];
-  const targetIds = [...new Set(namedIds)];
+  // Whoever the area stood on already and is named again stays in it: it did not move into their space, and they make
+  // no saving throw for the move. The rest of those named are whom it moves onto.
+  const stoodIn = steering ? lastingNow(world, storyId).filter((g) => g.what === "within" && g.by === caster.id && g.source === entry.name) : [];
+  const staying = stoodIn.filter((g) => namedIds.includes(g.personId));
+  const targetIds = [...new Set(namedIds)].filter((t) => !staying.some((g) => g.personId === t));
+  if (steering && targetIds.length === 0) throw new UserError(steerNowhere(entry.name, staying.map((g) => g.who)), 409);
   // What the app keeps of it for as long as it is held (src/shared/rulebook-held.ts). A spell of touch on "a willing
   // creature" that names nobody is on its caster.
   const rule = r.plain === true ? undefined : heldRule(entry.name);
@@ -1386,7 +1395,14 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       gives.push(...givenFrom(off.leaves, { personId: p.id, who: p.name, speed: vitalsNow(world, storyId, p.id).speed }, caster.id, entry.name, theirs, spell));
     };
     const gone = (res: CastResult): boolean => res.stood?.after.state === "dead";
-    if (how === "again") {
+    if (steering && kept.stands) {
+      // The area moves: whoever it was on and is not named stands in it no more, and whoever it moved onto does now.
+      for (const g of stoodIn) if (!staying.includes(g)) lifts.push({ personId: g.personId, what: "within", by: caster.id, source: entry.name });
+      for (const t of targets) {
+        if (results.some((res) => res.targetId === t.id && gone(res))) continue;
+        gives.push(...givenFrom(kept.stands, { personId: t.id, who: t.name, speed: vitalsNow(world, storyId, t.id).speed }, caster.id, entry.name, undefined, spell));
+      }
+    } else if (how === "again") {
       // Rolled again, a saving throw that succeeds ends the spell on them; one that fails takes hold of whoever it had not.
       const had = lastingNow(world, storyId);
       for (const res of results) {
@@ -1435,6 +1451,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     lifts.push(...after.lifts);
   }
   ownWhy.push(...unheld);
+  const steered = steering ? steersWords(entry.name, targets.map((t) => t.name), staying.map((g) => g.who), stoodIn.filter((g) => !staying.includes(g)).map((g) => g.who)) : "";
   if (stays) ownWhy.push(standsWords(targets.map((t) => t.name), entry.name, ABILITY_NAME[spellLeaves(entry.name)?.leaves.find((l) => l.enters)?.enters?.ability as Ability] ?? ""));
   if (standsIn?.enters) {
     const there = gives.filter((g) => g.what === "within" && g.by === caster.id && g.source === entry.name).map((g) => g.who);
@@ -1505,6 +1522,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     ...(choice ? { choice } : {}),
     ...(came ? { familiar: { personId: came.id, form: came.form } } : {}),
     ...(moving ? { moves: true as const } : {}),
+    ...(steered ? { steered } : {}),
     ...(metaDone.length > 0 ? { meta: metaDone } : {}),
   };
   const parts: string[] = [castHead(made), metaTold(metaDone)];

@@ -11,7 +11,7 @@
 // that is not here is still cast, rolled and told as before.
 
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
-import { areaKeeps, standsKeeps, standsOnly } from "./rulebook-area.ts";
+import { areaKeeps, standsKeeps, standsOnly, steersKeeps } from "./rulebook-area.ts";
 import { givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 
@@ -56,6 +56,12 @@ export interface SpellLeaves {
    * on that save or fall Prone".
    */
   stands?: readonly Leaves[];
+  /**
+   * Its caster moves the area on a later turn, for what the spell's words say that takes (Moonbeam: "you can take a
+   * Magic action on later turns to move the Cylinder up to 60 feet"). In a fight the spell rolled again is that move:
+   * it is on whoever is named from then on, and whoever it moved onto makes its saving throw.
+   */
+  steers?: true;
 }
 
 const minute = (what: Leaves["what"], more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
@@ -114,6 +120,16 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   "Blindness/Deafness": { on: "fail", leaves: [minute("blinded", { again: true })], most: 1, more: true },
   Blur: { on: "self", leaves: [minute("blurred")] },
   "Mirror Image": { on: "self", leaves: [minute("duplicates", { amount: 3 })] },
+  // "A silvery beam of pale light shines down in a 5-foot-radius, 40-foot-high Cylinder centered on a point within
+  // range." Its saving throw and damage are the casting's own ("When the Cylinder appears, each creature in it makes a
+  // Constitution saving throw"), and again those of whoever "ends its turn there". It is 5 feet from its middle to its
+  // edge, and the beam is no Difficult Terrain: 5 feet of movement take somebody out.
+  Moonbeam: {
+    on: "fail",
+    leaves: [],
+    stands: [{ what: "within", until: "minute", out: 5, flat: true, enters: { ability: "con", when: "end", leaves: [], hurts: { count: 2, sides: 10, kind: "Radiant", half: true, more: 1 }, once: true } }],
+    steers: true,
+  },
   "Hold Person": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
   // "On a successful save, the target has Disadvantage on the next attack roll it makes until the start of your next turn."
   "Ray of Enfeeblement": { on: "fail", leaves: [minute("enfeebled", { again: true })], most: 1, saved: [{ what: "hindered", until: "start" }] },
@@ -179,6 +195,8 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
   const then = l.leaves.flatMap((leave) => leave.then ?? []).map((t) => givenWords(givenFrom([t], { personId: 0, who, speed: 0 }, 0, name, undefined, { held })[0]!));
   const saved = (l.saved ?? []).map((s) => givenWords(givenFrom([s], { personId: 0, who, speed: 0 }, 0, name, undefined, { held: false })[0]!));
   const stands = l.stands?.find((s) => s.what === "within");
-  const stays = stands?.enters ? ` ${standsKeeps(name, ABILITY_WORDS[stands.enters.ability] ?? "", stands.out ?? 0, held)}` : stands ? ` ${standsOnly(name, stands.out ?? 0, held)}` : "";
+  const stays = stands?.enters ? ` ${standsKeeps(name, ABILITY_WORDS[stands.enters.ability] ?? "", stands.out ?? 0, held, stands.enters.hurts)}` : stands ? ` ${standsOnly(name, stands.out ?? 0, held)}` : "";
+  // A spell that leaves nothing but where they stand says only that.
+  if (l.leaves.length === 0 && !l.saved && !l.endsSaved) return `${stays.trim()}${l.steers ? ` ${steersKeeps(name)}` : ""}`;
   return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}${saved.length > 0 ? ` On a successful one: ${saved.join(" ")}` : ""}${l.endsSaved ? ` On a successful one ${name} ends.` : ""}${stays}`;
 }

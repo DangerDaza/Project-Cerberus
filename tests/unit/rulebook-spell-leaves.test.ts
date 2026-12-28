@@ -76,6 +76,12 @@ describe("what the book says of each spell on the list", () => {
       "On a successful save, the spell ends.",
     ],
     Longstrider: ["You touch a creature. The target's Speed increases by 10 feet until the spell ends."],
+    Moonbeam: [
+      "When the Cylinder appears, each creature in it makes a Constitution saving throw. On a failed save, a creature takes 2d10 Radiant damage",
+      "On a successful save, a creature takes half as much damage only.",
+      "A creature also makes this save when the spell's area moves into its space and when it enters the spell's area or ends its turn there. A creature makes this save only once per turn.",
+      "you can take a Magic action on later turns to move the Cylinder up to 60 feet.",
+    ],
     "Mage Armor": ["Until the spell ends, the target's base AC becomes 13 plus its Dexterity modifier.", "The spell ends early if the target dons armor."],
     Barkskin: ["Until the spell ends, the target's skin assumes a bark-like appearance, and the target has an Armor Class of 17 if its AC is lower than that."],
     "Ray of Sickness": ["On a hit, the target takes 2d8 Poison damage and has the Poisoned condition until the end of your next turn."],
@@ -163,7 +169,8 @@ describe("what the book says of each spell on the list", () => {
         if (leave.minutes !== undefined) expect(leave.until, name).toBe("fight");
       }
       // What ends with a turn is said in the spell's own sentence, read above; such a spell is over at once or in a round.
-      if (l.leaves.every((x) => x.until !== "minute" && x.until !== "fight") && name !== "Sleep" && name !== "Grease") expect(duration, name).toMatch(/^(Instantaneous|1 round)$/);
+      // A spell that leaves nothing but where they stand (Moonbeam) lasts as long as that does, checked above.
+      if (l.leaves.length > 0 && l.leaves.every((x) => x.until !== "minute" && x.until !== "fight") && name !== "Sleep" && name !== "Grease") expect(duration, name).toMatch(/^(Instantaneous|1 round)$/);
     }
   });
 

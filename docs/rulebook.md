@@ -8429,7 +8429,8 @@ to be within each other's reach. A fighter the app plays whose first
 attack is by hand goes in when everybody stands inside, where shooting
 from outside would serve it better. The fight's screen gives no warning
 before a press takes somebody in; "Take it back" undoes it. The other
-areas that stay (Moonbeam, Spirit Guardians, Stinking Cloud) are next.
+areas that stay: Moonbeam is R112; Spirit Guardians and Stinking Cloud
+are next.
 
 Tests: `tests/unit/rulebook-walk-in.test.ts` (32),
 `tests/e2e/13-rulebook-walk-in.spec.ts` (4).
@@ -8536,3 +8537,156 @@ Tests: `tests/unit/rulebook-entangle.test.ts` (21),
 `tests/unit/rulebook-breakfree.test.ts` and
 `tests/unit/rulebook-spell-leaves.test.ts` (Entangle's sentences),
 `tests/e2e/13-rulebook-entangle.spec.ts` (3).
+
+## R112. Moonbeam: the saving throw and its damage as a turn ends in the beam, and the beam's move
+
+Moonbeam rolled its Constitution saving throw and its damage once, at
+the casting, and kept nothing of the beam. Every saving throw after
+that, for whoever ended a turn in it and whoever it was moved onto, was
+left to be rolled by hand, with the damage after it. The owner: "we
+start with the rules as rigid as possible then make them lose not the
+other way around". Picks 731 to 743. Full worlds only; no new table and
+no new kind of line.
+
+**The book.**
+
+- Moonbeam (Action, 120 feet, Concentration, up to 1 minute): "A silvery
+  beam of pale light shines down in a 5-foot-radius, 40-foot-high
+  Cylinder centered on a point within range. Until the spell ends, Dim
+  Light fills the Cylinder, and you can take a Magic action on later
+  turns to move the Cylinder up to 60 feet."
+- "When the Cylinder appears, each creature in it makes a Constitution
+  saving throw. On a failed save, a creature takes 2d10 Radiant damage"
+- "On a successful save, a creature takes half as much damage only. A
+  creature also makes this save when the spell's area moves into its
+  space and when it enters the spell's area or ends its turn there. A
+  creature makes this save only once per turn."
+- "The damage increases by 1d10 for each spell slot level above 2."
+- Half damage: "Many saving throw effects deal half damage (round down)
+  to a target when the target succeeds on the saving throw."
+
+**Who stands in the beam** (`src/shared/rulebook-spell-leaves.ts`,
+`src/server/rulebook/cast.ts`). It is Grease's way of keeping an area
+(R108, `stands` with `enters`), with damage for its saving throw.
+
+- **Everybody it is cast around makes the saving throw for its damage as
+  before, and stands in the beam whatever that came to** (pick 731).
+  With no map the casting says who is in the Cylinder: whoever the
+  caster names. In a fight the line says "Sarah and Walter Brask stand
+  in the beam: a Constitution saving throw as each of their turns ends
+  there.", and each of their cards says "in the beam". Its caster stands
+  outside it unless they name themselves.
+- **While Moonbeam is held.** When its caster holds another spell or
+  loses their hold on this one, nobody stands in the beam any more. A
+  minute on it is gone all the same.
+- The Cast screens say it before the casting: "Whoever it is cast around
+  stands in the beam while Moonbeam is held, and makes the Constitution
+  saving throw again as each of their turns ends there, for the spell's
+  damage again or half of it on a success. Getting out takes 5 feet of
+  movement. On a later turn, casting Moonbeam again from the fight's
+  screen moves the beam for a Magic action: it is on whoever is pressed
+  then, and whoever it moves onto makes the saving throw."
+- **Outside a fight** the saving throw is made at the casting as before,
+  nothing is kept, and the spell is rolled again by hand as before.
+
+**As a turn ends there** (`areaEnds`, `areaHurt` in
+`src/server/rulebook/area.ts`).
+
+- **The app rolls the saving throw and the damage, before the turn
+  passes** (pick 732): "Moonbeam, as their turn ends in the beam". A
+  failed saving throw deals the 2d10, a successful one half of them,
+  rounded down.
+- **One line holds both** (pick 733). The line of the saving throw
+  carries the damage, how they stand after it, and the saving throw for
+  a spell they hold: "Moonbeam: 2d10 Radiant damage, 3 + 8 = 11, and
+  half of it after a saving throw that succeeded: 5." and "Sarah takes 5
+  Radiant damage from Moonbeam and is hurt." So "Take it back" takes
+  both back together, and a die thrown again with Heroic Inspiration
+  makes the same line again: the dice of the damage stand, and a saving
+  throw that now succeeds halves them. Whatever else makes a failed
+  saving throw again goes the same road (`checkAgain`).
+- **The dice are its caster's** (pick 734): a d10 more for each level of
+  the spell slot it was cast with, and Ray of Enfeeblement's d8 off
+  (R105) while its caster is enfeebled. What a class adds to one damage
+  roll of a spell at its casting is not added here.
+- **What they resist counts** as with any damage: Resistance halves what
+  gets through, Immunity lets none through, and the line says which.
+- **The damage is its caster's doing** (pick 735): what lasts on
+  somebody until its caster or their side damages them ends with it.
+- **"only once per turn"** (pick 736). Whoever made the saving throw
+  already in the turn that is on, at the casting or for the beam's move,
+  makes none as that turn ends. In practice that is a caster who brought
+  the beam down on themselves.
+- **"enters the spell's area"** (pick 737). With no map nobody walks
+  into the beam by themselves. A blow by hand reaches somebody in it
+  from its edge, since it is 5 feet from its middle to its edge and a
+  blow reaches 5 feet: nobody goes in to strike (R109 asks 0 feet).
+
+**Getting out** (`leaveArea`, R107).
+
+- **It costs 5 feet of movement** (pick 738): "a 5-foot-radius"
+  Cylinder, and the beam is no Difficult Terrain, so a foot costs a
+  foot. The fight's screen offers "Leave the beam" beside Attack, and
+  the line says "Sarah gets out of the beam: 5 feet of movement."
+- **From inside** nobody walks up to strike, and a move told to the
+  narrator waits: 'Sam Calloway stands in the beam. Get out first:
+  "Leave the beam" on the fight's screen takes 5 feet of movement.'
+- An area that is no Difficult Terrain is new (`flat` on what stands):
+  its lines leave out "every foot there costs 1 extra", and going in
+  would cost a foot for a foot.
+
+**Moving the beam** (`steers` in `SPELL_LEAVES`, `castOnce`).
+
+- **Rolled again in a fight, the spell is the move** (pick 739). Until
+  now an area that stays could not be rolled again in a fight. Under
+  Cast on the fight's screen a held Moonbeam says "Move it" and the
+  button "Move Moonbeam"; the Cast screen's tick says "It is already
+  cast: move it". It takes the Magic action and no spell slot.
+- **"on later turns"** (pick 740): not in the turn it was cast in. 'Sam
+  Calloway cast Moonbeam this turn, and the beam moves "on later turns".
+  Wait for their next turn.'
+- **It is on whoever is named then** (pick 741). Whoever it moves onto
+  makes the saving throw for its damage and stands in it. Whoever it was
+  on already and is named again stays, and makes no saving throw for the
+  move: the area did not move "into its space". Whoever is not named
+  stands in it no more. The line says "The beam moves onto Callum Reyes.
+  Walter Brask stands in it no more.", and the narrator's line begins
+  "Spell. Sam Calloway moves Moonbeam, cast before." With no map
+  everybody in the fight is taken to be within the 60 feet.
+- A move that names nobody new is refused and costs nothing: "The beam
+  is on Sarah already. Say who it moves onto."
+
+**A fighter the app plays** (pick 742; `walksOut`, R107). With nobody
+within their reach they get out for 5 feet, walk up and strike, and make
+no saving throw as that turn ends. With somebody within their reach they
+strike from where they stand, and make it.
+
+**Before the casting** (pick 743). `effectOf` reads the spell's own
+words for the casting as before; what the beam asks later is in
+`SPELL_LEAVES.Moonbeam`, held against the same sentences by
+`tests/unit/rulebook-spell-leaves.test.ts`.
+
+**For other threads.** New optional fields, none of them a new kind of
+line: `enters.hurts` (`count`, `sides`, `kind`, `half`) and
+`enters.once` on what stands in an area, `flat` beside `out`,
+`steers` on a spell's view, `steered` on a casting, and `check.due.by`
+read by `dealtBy`. A line with `check` can now carry `book`, `stood`
+and `held` at its top, as a line of damage does: whatever reads Hit
+Points from the lines reads them there already.
+
+**Not done.** "if the creature is shape-shifted (as a result of the
+Polymorph spell, for example), it reverts to its true form and can't
+shape-shift until it leaves the Cylinder": the app leaves that to the
+player. Dim Light in the beam.
+The beam brought down or moved where nobody stands: the app has no map
+to keep an empty Cylinder on. Somebody pushed, dragged or carried into
+or out of the beam. A Moonbeam cast outside a fight, or before one
+begins, leaves nobody in the beam when the fight starts. A caster the
+app plays never moves its beam, and a fighter the app plays with an
+enemy within reach stays in it. Spirit Guardians, which moves with its
+caster and asks no saving throw at the casting, is next; then Spike
+Growth and Stinking Cloud.
+
+Tests: `tests/unit/rulebook-moonbeam.test.ts` (40),
+`tests/unit/rulebook-spell-leaves.test.ts` (Moonbeam's sentences),
+`tests/e2e/13-rulebook-moonbeam.spec.ts` (3).
