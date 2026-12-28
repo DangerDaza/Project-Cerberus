@@ -3,7 +3,7 @@
 
 import { hexedChecks } from "../../shared/rulebook-held.ts";
 import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
-import { feebleRollWhy, lastingFeeble, lastingPenalty, lastingSaves } from "../../shared/rulebook-lasting.ts";
+import { feebleRollWhy, lastingBraced, lastingFeeble, lastingPenalty, lastingSaves } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, type RollLean } from "../../shared/rulebook-play.ts";
 import { ownBurdens, ownLeans, type LeanAt } from "../../shared/rulebook-subplay.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -34,5 +34,8 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   // duration": a Strength check and a Strength saving throw here, an attack made with Strength in attack.ts.
   const feeble = (at.kind === "check" || at.kind === "save") && at.ability === "str" ? lastingFeeble(lastingNow(world, storyId), personId) : undefined;
   const weak = feeble ? [feebleRollWhy(feeble.source)] : [];
-  return { ...own, better: [...own.better, ...given.better], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
+  // spells/spell-descriptions/protection-from-poison: "the target has Advantage on saving throws to avoid or end the
+  // Poisoned condition".
+  const braced = at.kind === "save" && at.against && at.against.length > 0 ? lastingBraced(lastingNow(world, storyId), personId, at.against) : [];
+  return { ...own, better: [...own.better, ...given.better, ...braced], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
 }

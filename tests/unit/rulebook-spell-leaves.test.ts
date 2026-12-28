@@ -159,6 +159,9 @@ describe("what the book says of each spell on the list", () => {
       "On its turns, it can take either an action or a Bonus Action, not both, and it can make only one attack if it takes the Attack action.",
       "An affected target repeats the save at the end of each of its turns, ending the spell on itself on a success.",
     ],
+    "Protection from Poison": ["For the duration, the target has Advantage on saving throws to avoid or end the Poisoned condition, and it has Resistance to Poison damage."],
+    "Protection from Energy": ["For the duration, the willing creature you touch has Resistance to one damage type of your choice: Acid, Cold, Fire, Lightning, or Thunder."],
+    Stoneskin: ["Until the spell ends, one willing creature you touch has Resistance to Bludgeoning, Piercing, and Slashing damage."],
     "Hold Monster": [
       "Choose a creature that you can see within range. The target must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration.",
       "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",

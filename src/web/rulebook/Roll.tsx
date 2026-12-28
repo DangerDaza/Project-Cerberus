@@ -18,7 +18,7 @@ import {
   SKILLS,
   TOOLS,
   TOOL_GROUPS,
-  againstFor,
+  againstNow,
   againstRoll,
   checkName,
   difficultyWords,
@@ -166,7 +166,7 @@ function CheckForm({
   const dc = level === "own" ? Number.parseInt(own, 10) : Number(level);
   const dcOk = Number.isInteger(dc) && dc >= DC_MIN && dc <= DC_MAX;
   // What their species makes them good at avoiding: asked only of someone it matters for.
-  const edges = againstFor(sheetFor(book, personId), kind);
+  const edges = againstNow(sheetFor(book, personId), kind, book.lasting ?? [], personId);
   const base = {
     advantage: edge === "advantage",
     disadvantage: edge === "disadvantage",

@@ -1933,7 +1933,11 @@ fighters stay off a way that could bring them down. Lesser Restoration
 ends one condition on whoever it is cast on, Blinded, Deafened,
 Paralyzed or Poisoned: what a line of the fight left on them goes, a
 card of that name is taken off them, and with more than one of the
-four on them the app asks which. A Reaction that answers a hit is offered the
+four on them the app asks which. Protection from Poison, Protection
+from Energy and Stoneskin give their Resistance by themselves: damage
+of that type is halved for as long as the spell lasts, and Protection
+from Poison ends a poisoning besides and gives Advantage on saving
+throws against being Poisoned. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll
