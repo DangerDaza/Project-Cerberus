@@ -4,6 +4,7 @@
 // only asks for them and shows what a roll will be before it is made.
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { aimAt } from "../../shared/rulebook-board.ts";
 import {
   ATTACKS_MOST,
   ATTACK_BONUS_HIGH,
@@ -175,6 +176,9 @@ export function AttackForm({
   const own = conditionsFor(attacker ? (book.counted[attacker.personId] ?? []) : [], attacker?.standing);
   const theirs = conditionsFor(target ? (book.counted[target.personId] ?? []) : [], target?.standing);
   const under = (key: string): boolean => own.some((n) => bookCondition(n)?.key === key);
+  // On a map the squares say all of this, as the app will measure it when it rolls (src/server/rulebook/attack.ts).
+  const [here, there] = [attacker, target].map((x) => book.map?.stands.find((s) => s.personId === x?.personId));
+  const measured = book.map && here && there && target ? aimAt(book.map.ground, here, there, attack, how, book.map.walks.find((w) => w.personId === attacker?.personId)?.bodies ?? [], { target: target.name }) : null;
   const input: AttackInput = {
     ...PLAIN_ATTACK,
     how,
@@ -187,6 +191,7 @@ export function AttackForm({
     fearOutOfSight: under("frightened") && fearOutOfSight,
     onGrappler: under("grappled") && onGrappler,
     knockOut: how === "melee" && knockOut,
+    ...(measured ? { close: measured.close, longRange: measured.longRange, cover: measured.cover === "total" ? "none" : measured.cover, crowded: false } : {}),
   };
   // What the weapon asks of whoever holds it, said before the roll as the app will hold them to it (src/shared/rulebook-wield.ts).
   const carried = (book.goods ?? []).find((g) => g.personId === attacker?.personId);
@@ -204,7 +209,7 @@ export function AttackForm({
 
   function submit(e: FormEvent): void {
     e.preventDefault();
-    if (!attacker || !target || !plan || plan.cannot || wield?.cannot) return;
+    if (!attacker || !target || !plan || plan.cannot || wield?.cannot || measured?.problem) return;
     setWorking(true);
     void onAttack({ personId: attacker.personId, targetId: target.personId, attack: attack.name, ...input, extras: ticked, ...(swings && second ? { secondId: second.personId } : {}) }).then((ok) => {
       if (ok && over) {
@@ -325,17 +330,19 @@ export function AttackForm({
         </div>
       )}
       <details className="roll-fold" data-attack-hand>
-        <summary>Distance, cover and what helps</summary>
+        <summary>{measured ? "What else helps" : "Distance, cover and what helps"}</summary>
         <div className="form-two">
-          <Field label="Cover the target has">
-            <select value={cover} onChange={(e) => setCover(e.target.value as Cover)}>
-              {COVERS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </Field>
+          {!measured && (
+            <Field label="Cover the target has">
+              <select value={cover} onChange={(e) => setCover(e.target.value as Cover)}>
+                {COVERS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
           <Field label="How the moment leans" hint="For a reason the app does not know: a flank, a hiding place, the dark.">
             <select
               value={edge}
@@ -350,29 +357,31 @@ export function AttackForm({
             </select>
           </Field>
         </div>
-        <div className="row hp-ticks">
-          <label className="check">
-            <input type="checkbox" checked={close} onChange={(e) => setBeside(e.target.checked)} />
-            <span>Within 5 feet of the target</span>
-          </label>
-          {how === "ranged" && (
-            <>
-              <label className="check">
-                <input type="checkbox" checked={longRange} onChange={(e) => setLongRange(e.target.checked)} />
-                <span>Beyond normal range</span>
-              </label>
-              <label className="check">
-                <input type="checkbox" checked={crowded} onChange={(e) => setCrowded(e.target.checked)} />
-                <span>Another enemy is within 5 feet of them</span>
-              </label>
-            </>
-          )}
-        </div>
+        {!measured && (
+          <div className="row hp-ticks">
+            <label className="check">
+              <input type="checkbox" checked={close} onChange={(e) => setBeside(e.target.checked)} />
+              <span>Within 5 feet of the target</span>
+            </label>
+            {how === "ranged" && (
+              <>
+                <label className="check">
+                  <input type="checkbox" checked={longRange} onChange={(e) => setLongRange(e.target.checked)} />
+                  <span>Beyond normal range</span>
+                </label>
+                <label className="check">
+                  <input type="checkbox" checked={crowded} onChange={(e) => setCrowded(e.target.checked)} />
+                  <span>Another enemy is within 5 feet of them</span>
+                </label>
+              </>
+            )}
+          </div>
+        )}
       </details>
       {plan && target && (
         <p className="check-plan" data-attack-plan>
-          {plan.cannot || wield?.cannot ? (
-            <b data-attack-cannot>No attack. {wield?.cannot} </b>
+          {plan.cannot || wield?.cannot || measured?.problem ? (
+            <b data-attack-cannot>No attack. {wield?.cannot} {measured?.problem} </b>
           ) : (
             <>
               <b>{dice}</b> {signed(plan.bonus + strike.toHit - plan.penalty)} against Armor Class {plan.ac}. A hit deals {damageWords([...ownDamage, ...strike.damage, ...spellDamage])}.{" "}
@@ -401,12 +410,12 @@ export function AttackForm({
           )}
           {plan && (
             <p className="muted" data-attack-sum>
-              {plan.cannot || wield?.cannot ? "It cannot be made: the reason stands above." : `${dice} ${signed(plan.bonus + strike.toHit - plan.penalty)} against Armor Class ${plan.ac}`}
+              {plan.cannot || wield?.cannot || measured?.problem ? "It cannot be made: the reason stands above." : `${dice} ${signed(plan.bonus + strike.toHit - plan.penalty)} against Armor Class ${plan.ac}`}
             </p>
           )}
         </div>
         <div className="row">
-          <Button look="primary" type="submit" disabled={working || reading === "asking" || !plan || !!plan.cannot || !!wield?.cannot}>
+          <Button look="primary" type="submit" disabled={working || reading === "asking" || !plan || !!plan.cannot || !!wield?.cannot || !!measured?.problem}>
             Roll the attack
           </Button>
           {alone && <Button onClick={onClose}>Close</Button>}
