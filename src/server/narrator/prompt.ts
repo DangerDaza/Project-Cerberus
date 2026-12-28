@@ -41,6 +41,8 @@ export interface PromptInput {
   storyCastIds: number[];
   playerId: number;
   opening: string;
+  /** The opening is in the story itself, word for word, so it is not told a second time. */
+  openingTold?: boolean;
   scenes: Scene[];
   /** The story so far, oldest first, not including the reply being written. */
   history: MessageRow[];
@@ -322,7 +324,7 @@ function renderMessage(m: MessageRow, input: PromptInput): { role: "user" | "ass
       { role: "user", part: { label: `Scene ${scene.seq}`, text: sceneLine(scene, data, input) } },
     ];
     if (scene.seq === 1) {
-      const opening = input.opening.trim() || "An ordinary moment in this place.";
+      const opening = input.openingTold ? "The first reply is how it opens." : input.opening.trim() || "An ordinary moment in this place.";
       out.push({
         role: "user",
         part: { label: "Opening", text: `<opening>Begin the story here. ${opening}</opening>` },

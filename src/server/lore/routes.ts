@@ -109,9 +109,26 @@ export function loreRoutes(hono: Hono, deps: LoreRouteDeps): void {
     const read = readLoreFile(bytes, fileName);
     // A card that was just brought in as a person names that person, whatever they were called on saving.
     const person = Number(c.req.query("person") ?? "");
-    const { book } = loreOf(w).importBook(read, fileName, Number.isInteger(person) && person > 0 ? person : undefined);
+    // "new" is a story that is being set up and has no number yet.
+    const story = c.req.query("story");
+    const forStory = story === undefined ? undefined : story === "new" ? story : Number(story);
+    if (typeof forStory === "number" && !w.listStories().some((s) => s.id === forStory)) throw new UserError("That story doesn't exist in this world.", 404);
+    const { book } = loreOf(w).importBook(read, fileName, Number.isInteger(person) && person > 0 ? person : undefined, forStory);
     changed(w);
     return c.json(both(w, book.id));
+  });
+
+  /** The books set to one story: exactly the ones named. */
+  hono.put(`${at}/stories/:story`, async (c) => {
+    const w = world(c);
+    const storyId = id(c, "story");
+    // One nobody may read yet is refused first, whatever was sent.
+    if (!w.listStories().some((s) => s.id === storyId)) throw new UserError("That story doesn't exist in this world.", 404);
+    const ids = (await body(c)).bookIds;
+    if (!Array.isArray(ids)) throw new UserError("The request was not understood.");
+    loreOf(w).setForStory(storyId, ids.filter((x): x is number => typeof x === "number" && Number.isInteger(x)));
+    changed(w);
+    return c.json(lore.view(w));
   });
 
   hono.get(`${at}/books/:book`, (c) => c.json(bookView(world(c), id(c, "book"))));
