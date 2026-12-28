@@ -6,19 +6,22 @@
 // (src/shared/rulebook-tell.ts), which takes that off them again.
 
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { areaOf, beginsCame, beginsLabel, caught, endsLabel, entersLabel, goesInWords, heldIn, leavesWords, notIn, notStruck, standsIn, tooFar, tooFarIn, walkInFeet } from "../../shared/rulebook-area.ts";
+import { areaOf, beginsCame, beginsLabel, caught, endsLabel, entersLabel, goesInWords, heldIn, hurtsWhy, leavesWords, noHarm, notIn, notStruck, standsIn, tooFar, tooFarIn, walkInFeet } from "../../shared/rulebook-area.ts";
 import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
-import { canAct } from "../../shared/rulebook-full.ts";
+import { canAct, damageTypeFrom, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
 import { holding } from "../../shared/rulebook-grapple.ts";
-import { GIVEN_CONDITIONS, SPEED_ZERO, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { ENFEEBLED_DIE, GIVEN_CONDITIONS, SPEED_ZERO, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
+import { afterWords, didWords } from "../../shared/rulebook-short.ts";
+import { heldLine, type Held } from "../../shared/rulebook-spells.ts";
 import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, stepFeet, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { dieOf } from "./dice.ts";
 import { fightNow, markTell } from "./fight.ts";
-import { requireFull, rollCheckNow, sceneIds, standingIn, standingView } from "./full.ts";
+import { hurtNow, requireFull, rollCheckNow, sceneIds, standingIn, standingView } from "./full.ts";
 import { countedConditions } from "./light.ts";
 import { heldOff } from "./proof.ts";
 import { charge, lastingNow, linesNow, stanceNow } from "./stance.ts";
@@ -56,6 +59,8 @@ export function areaBegins(world: WorldDb, storyId: number, personId: number): v
 export function areaEnds(world: WorldDb, storyId: number, personId: number, made: readonly { personId: number; by: number; source: string }[]): void {
   for (const g of standsIn(lastingNow(world, storyId), personId)) {
     if (g.enters?.when !== "end" || made.some((m) => m.personId === personId && m.by === g.by && m.source === g.source)) continue;
+    // spells/spell-descriptions/moonbeam: "A creature makes this save only once per turn."
+    if (g.enters.once && savedThisTurn(world, storyId, personId, g.source)) continue;
     try {
       areaSave(world, storyId, g, { writing: false });
     } catch (err) {
@@ -79,7 +84,8 @@ function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: bo
   // What they cannot have does not take hold of them (docs/rulebook.md R94), and then there is nothing to roll for.
   const off = heldOff(world, storyId, { id: g.personId, name: g.who }, enters.then.map((t) => ({ what: t.what, until: t.until })));
   const then = enters.then.filter((t) => off.leaves.some((l) => l.what === t.what));
-  if (then.length === 0) return null;
+  const hurts = enters.hurts;
+  if (then.length === 0 && !hurts) return null;
   const against = then.map((t) => t.what as string).filter((w) => (GIVEN_CONDITIONS as readonly string[]).includes(w));
   return rollCheckNow(
     world,
@@ -103,11 +109,38 @@ function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: bo
       spell: true,
       gives: (success) => (success ? [] : then),
       comes: (success) => [
-        beginsCame(g.who, g.source, success, against.map((w) => `${w[0]!.toUpperCase()}${w.slice(1)}`), then.some((t) => t.breaks !== undefined), entering),
-        ...(entering && !success ? [notStruck(g.who)] : []),
+        // An area that only deals damage holds nobody: its line says the damage, and no more.
+        ...(then.length > 0 || !hurts ? [beginsCame(g.who, g.source, success, against.map((w) => `${w[0]!.toUpperCase()}${w.slice(1)}`), then.some((t) => t.breaks !== undefined), entering)] : []),
+        ...(entering && !success && then.length > 0 ? [notStruck(g.who)] : []),
       ],
+      ...(hurts ? { hurts: (success: boolean) => areaHurt(world, storyId, g, hurts, success) } : {}),
     },
   );
+}
+
+/**
+ * The damage an area's saving throw is for, thrown with it. spells/spell-descriptions/moonbeam: "On a failed save, a
+ * creature takes 2d10 Radiant damage". "On a successful save, a creature takes half as much damage only." The dice
+ * are the caster's, as the spell's are at its casting, and so is what is taken off them (docs/rulebook.md R105).
+ */
+function areaHurt(world: WorldDb, storyId: number, g: Given, hurts: NonNullable<NonNullable<Given["enters"]>["hurts"]>, success: boolean): { book?: BookEvent; stood?: Stood; held?: Held; says: string[] } {
+  const dice = Array.from({ length: hurts.count }, () => dieOf(g.by, hurts.sides));
+  const feeble = lastingFeeble(lastingNow(world, storyId), g.by);
+  const off = feeble ? dieOf(g.by, ENFEEBLED_DIE) : 0;
+  const rolled = Math.max(0, dice.reduce((a, b) => a + b, 0) - off);
+  // rules-glossary/rules-definitions/round-down: "Whenever you divide or multiply a number in the game, round down if you end up with a fraction".
+  const amount = success ? (hurts.half ? Math.floor(rolled / 2) : 0) : rolled;
+  const why = [hurtsWhy(g.source, dice, hurts.sides, hurts.kind, success && hurts.half ? amount : undefined), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
+  const hurt = amount > 0 ? hurtNow(world, storyId, g.personId, amount, damageTypeFrom(hurts.kind) ?? "", { from: g.source }) : null;
+  if (!hurt) return { says: [...why, noHarm(g.who)] };
+  return { ...hurt, says: [...why, ...hurtSays(hurt)] };
+}
+
+/** What the damage did, in the words the fight's short lines use, with the reasons it was more or less. */
+function hurtSays(hurt: { book: BookEvent; stood: Stood; held?: Held }): string[] {
+  const e = hurt.book;
+  if (e.type !== "damage") return [];
+  return [`${e.who} takes ${didWords(e)} and ${afterWords(hurt.stood)}.`, ...e.because, ...(hurt.held ? [heldLine(hurt.held)] : [])];
 }
 
 /**
@@ -131,16 +164,20 @@ export function waysIn(world: WorldDb, storyId: number, meId: number, targetId: 
   const lasting = lastingNow(world, storyId);
   if (standsIn(lasting, meId).some((g) => g.out !== undefined)) return [];
   if (stanceNow(world, storyId).near.get(meId)?.has(targetId)) return [];
-  return standsIn(lasting, targetId).filter((g) => g.out !== undefined && walkInFeet(g.out, reach) > 0);
+  return standsIn(lasting, targetId).filter((g) => g.out !== undefined && walkInFeet(g.out, reach, g.flat) > 0);
 }
 
-/** Whether an area's saving throw was asked of them already in the turn that is on, as it began or on their way in. */
+/**
+ * Whether an area's saving throw was asked of them already in the turn that is on: as it began, on their way in, or
+ * at the casting itself, where the spell asks it then too.
+ */
 function savedThisTurn(world: WorldDb, storyId: number, personId: number, source: string): boolean {
   const lines = linesNow(world, storyId);
   for (let i = lines.length - 1; i >= 0; i--) {
     const l = lines[i]!;
     if (l.fight?.type === "turn" || l.fight?.type === "start") return false;
     if (l.check?.personId === personId && (l.label === beginsLabel(source) || l.label === entersLabel(source))) return true;
+    if (l.cast?.spell === source && l.cast.results.some((r) => r.targetId === personId && r.save !== undefined)) return true;
   }
   return false;
 }
@@ -169,16 +206,16 @@ export function walkIn(world: WorldDb, storyId: number, me: { id: number; name: 
   let first: number | undefined;
   const lines = (): number => world.listMessages(storyId).filter((m) => m.id >= first!).length;
   for (const g of ways) {
-    const need = walkInFeet(g.out ?? 0, reach);
+    const need = walkInFeet(g.out ?? 0, reach, g.flat);
     const paid = charge(world, storyId, me, ({ left, mine }) => {
       if (!mine) return { problem: "It is not their turn yet." };
       // A Champion's step after a Critical Hit is walked first, and is none of the turn's own feet.
       const have = feetLeft(left, speed);
-      return have >= need ? { costs: [], feet: Math.max(0, need - stepFeet(left, speed)) } : { problem: tooFarIn(me.name, target.name, g.source, need, have) };
+      return have >= need ? { costs: [], feet: Math.max(0, need - stepFeet(left, speed)) } : { problem: tooFarIn(me.name, target.name, g.source, need, have, g.flat) };
     });
     // They stand in it as whoever it was cast around does, nearer its edge: what it asks of them is the same.
     const mine: Given = { ...g, personId: me.id, who: me.name, out: need, ...(g.enters ? { enters: { ...g.enters, then: g.enters.then.map((t) => ({ ...t, personId: me.id, who: me.name })) } } : {}) };
-    const tell: FightTell = { who: "", you: "", says: goesInWords(me.name, target.name, g.source, need), moved: { personId: me.id, left: [], near: [target.id] }, into: { personId: me.id, by: g.by, source: g.source } };
+    const tell: FightTell = { who: "", you: "", says: goesInWords(me.name, target.name, g.source, need, g.flat), moved: { personId: me.id, left: [], near: [target.id] }, into: { personId: me.id, by: g.by, source: g.source } };
     const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...(paid.spends ? { spends: paid.spends } : {}), gives: [mine] };
     const id = world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: roll }).id;
     first ??= id;
@@ -272,7 +309,7 @@ function walkOut(world: WorldDb, storyId: number, fight: FightState, me: Fighter
     if (have >= need) return { costs: [], feet };
     const more = left.actions > 0 && !numbed && feetLeft({ ...left, dashes: left.dashes + 1 }, speed) >= need;
     if (dash && more) return { costs: ["action"], feet, dash: true };
-    return { problem: tooFar(me.name, g.source, need, have, more) };
+    return { problem: tooFar(me.name, g.source, need, have, more, g.flat) };
   });
   const spends: Spends | undefined = paid.spends;
   const ran = spends?.dash === true;
@@ -295,7 +332,7 @@ function walkOut(world: WorldDb, storyId: number, fight: FightState, me: Fighter
     return { id: world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: tellLine(tell), data: roll }).id, roll };
   };
   const moved = { personId: me.personId, left: beside, near: [] };
-  const says = leavesWords(me.name, g.source, need, ran);
+  const says = leavesWords(me.name, g.source, need, ran, g.flat);
   if (open.length === 0) return { roll: write({ who: "", you: "", says, moved, out }, { ...(spends ? { spends } : {}), lifts }).roll };
 
   // The blow comes "right before the creature leaves your reach": the feet are spent, and they are out only if they

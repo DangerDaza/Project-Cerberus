@@ -26,6 +26,7 @@ function offered(): boolean {
 /** Chrome can say how much of the screen the keyboard covers. Not every browser has this. */
 interface Keyboard extends EventTarget {
   overlaysContent: boolean;
+  readonly boundingRect: DOMRect;
 }
 const keyboard = (): Keyboard | undefined => (navigator as Navigator & { virtualKeyboard?: Keyboard }).virtualKeyboard;
 
@@ -59,7 +60,14 @@ function listen(hear: () => void): () => void {
 /** Called once, as the page starts. */
 export function watchFull(): void {
   document.addEventListener("fullscreenchange", follow);
-  keyboard()?.addEventListener("geometrychange", keepInSight);
+  const keys = keyboard();
+  // Only as the keyboard comes up. As it goes away, the page stays wherever the reader has scrolled to.
+  let was = 0;
+  keys?.addEventListener("geometrychange", () => {
+    const tall = keys.boundingRect.height;
+    if (tall > was) keepInSight();
+    was = tall;
+  });
 }
 
 export function FullWord() {

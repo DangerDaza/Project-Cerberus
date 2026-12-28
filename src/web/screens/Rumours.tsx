@@ -9,6 +9,7 @@ import { MAX_RUMOURS, type BendKind, type Rumour, type RumourInput, type RumourV
 import type { WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { KeptLine } from "../starters.tsx";
+import { TakeAway } from "../deleting.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
 const BEND_LABEL: Record<BendKind, string> = {
@@ -164,9 +165,9 @@ function RumourForm({ world, existing, onSaved, onClose }: { world: WorldDetail;
       footer={
         <>
           {existing && (
-            <Button onClick={() => void remove()} disabled={busy}>
+            <TakeAway title="Take this rumour away?" sure="It goes for good, with every form it has taken and who has heard it." disabled={busy} onTake={() => void remove()}>
               Take it away
-            </Button>
+            </TakeAway>
           )}
           <Button onClick={onClose}>Cancel</Button>
           <Button look="primary" type="submit" form="rumour-form" disabled={busy || !about.trim() || !text.trim()}>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { MeaningJob, MeaningStatus } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { useApp } from "../App.tsx";
-import { Button, Field, Notice, Spinner } from "../ui.tsx";
+import { Button, Field, Notice, Spinner, ToldPick } from "../ui.tsx";
 
 const STATE_WORDS: Record<MeaningStatus["state"], string> = {
   off: "Off",
@@ -94,15 +94,12 @@ export function MeaningSection() {
 
       {job.engine === "builtin" && chosen && (
         <>
-          <Field label="Which model" hint={`${chosen.about} Licence: ${chosen.licence}.`}>
-            <select value={chosen.id} onChange={(e) => save({ ...job, builtinModel: e.target.value })}>
-              {status.models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}, {m.megabytes} MB{m.downloaded ? "" : " (not downloaded)"}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <ToldPick
+            label="Which model"
+            options={status.models.map((m) => ({ id: m.id, name: `${m.label}, ${m.megabytes} MB${m.downloaded ? "" : " (not downloaded)"}`, about: `${m.about} Licence: ${m.licence}.` }))}
+            value={chosen.id}
+            onPick={(builtinModel) => save({ ...job, builtinModel })}
+          />
           {!status.builtinInstalled && (
             <Notice>
               This copy of Cerberus was installed without the part that runs a built-in model. Run <code>npm install</code> in the Cerberus folder on the PC, or choose an AI connection as what does the reading.

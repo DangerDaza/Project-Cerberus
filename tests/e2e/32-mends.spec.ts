@@ -53,6 +53,10 @@ test("someone in a fight can be put on your side, and your Hit Points are always
   await page.reload();
   await expect(page.locator("[data-own-hp]")).toContainText("Hit Points");
   await under(page, "Fight").click();
+  // Sarah has no class: she stands by until she is ticked and her side is said.
+  const sarah = page.locator(`[data-fight-setup="Sarah"]`);
+  await sarah.getByRole("checkbox").first().check();
+  await sarah.getByRole("combobox").first().selectOption({ label: "Against you" });
   await page.getByRole("button", { name: "Roll Initiative" }).click();
   await page.getByRole("link", { name: "The story", exact: true }).click();
   await under(page, "Fight").click();

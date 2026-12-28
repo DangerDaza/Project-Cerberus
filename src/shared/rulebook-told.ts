@@ -9,6 +9,7 @@
 // equipment was taken, from which the armour they set out in is read. What
 // someone carries is told apart from this, reply by reply (server/rulebook/goods.ts).
 
+import { ownFeat } from "./rulebook-background.ts";
 import { bloodOf, senses } from "./rulebook-born.ts";
 import { bornOf } from "./rulebook-played.ts";
 import { subclassOf, SUBCLASS_LEVEL } from "./rulebook-classes.ts";
@@ -54,7 +55,9 @@ export function toldOf(sheet: Pick<Sheet, "character" | "attacks" | "casting">, 
   const blood = bloodOf(kin, born);
   if (names.species) what.push(`${aOr(names.species)}${blood ? ` (${blood})` : ""}`);
   if (names.background) what.push(`${aOr(names.background)} by background`);
-  const out = [`${what.join(", ")}.`, ...senses(kin, born)];
+  // What only the story can hold of a feat their background gave them.
+  const told = (ownFeat(c)?.features ?? []).flatMap((f) => (f.gives?.told && f.level <= c.level ? [`This one ${f.gives.told.replace(/\.$/, "")}.`] : []));
+  const out = [`${what.join(", ")}.`, ...senses(kin, born), ...told];
   if (full) {
     const weapons = [...new Set((sheet.attacks ?? []).map((a) => a.name.trim()).filter(Boolean))];
     if (weapons.length > 0) {

@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import type { HeardLine } from "../../src/shared/rules.ts";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { json, openElse, openStory, say } from "./helpers.ts";
+import { json, openElse, openStory, say, yesTakeAway } from "./helpers.ts";
 
 // What people are saying, and what your character has heard. The stand-in
 // reads "NAME passes on what she heard." as NAME telling the talk she was
@@ -114,5 +114,6 @@ test("change a rumour and take it away", async ({ page, request }) => {
   await card.getByRole("button", { name: "Change" }).click();
   dialog = page.getByRole("dialog", { name: "Change a rumour" });
   await dialog.getByRole("button", { name: "Take it away" }).click();
+  await yesTakeAway(page);
   await expect(page.getByText("Nothing is going round yet.")).toBeVisible();
 });

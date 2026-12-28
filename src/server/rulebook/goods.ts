@@ -37,8 +37,10 @@ import {
   type GoodsView,
   type RawGoods,
 } from "../../shared/rulebook-goods.ts";
+import { backgroundEntry } from "../../shared/rulebook-background.ts";
 import { makerPlan } from "../../shared/rulebook-maker.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
+import { toolOf } from "../../shared/rulebook-play.ts";
 import { gatherLine, gatherable, type Gather, type Pack, type ShotLine } from "../../shared/rulebook-wield.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
@@ -70,7 +72,7 @@ export function startingGoods(world: WorldDb, personId: number, book: Rulebook =
   if (!c || !taken.some((k) => k !== null)) return { things: [], copper: 0 };
   const cls = book.ofKind("class").find((e): e is ClassEntry => e.kind === "class" && e.id === c.cls);
   if (!cls) return { things: [], copper: 0 };
-  const background = book.ofKind("background").find((e): e is BackgroundEntry => e.kind === "background" && e.id === c.background) ?? null;
+  const background = c.ground ? backgroundEntry(c.ground) : (book.ofKind("background").find((e): e is BackgroundEntry => e.kind === "background" && e.id === c.background) ?? null);
   const plan = makerPlan(cls, c.level, background, null, {
     armor: book.ofKind("armor").filter((e): e is ArmorEntry => e.kind === "armor"),
     weapons: book.ofKind("weapon").filter((e): e is WeaponEntry => e.kind === "weapon"),
@@ -79,7 +81,10 @@ export function startingGoods(world: WorldDb, personId: number, book: Rulebook =
   return sumGoods(
     plan.equipment.map((choice, i) => {
       const option = choice.options.find((o) => o.key === taken[i]);
-      return option ? { ...readGoods(option.items.join("\n")), copper: option.gold * 100 } : { things: [], copper: 0 };
+      // "Gaming Set (same as above)" is the very one they chose: whatever asks for a tool they have with them looks for it by name.
+      const tool = toolOf(c.choices?.tools[plan.tools.findIndex((t) => t.from === choice.from)]?.[0] ?? "")?.name;
+      const items = option?.items.map((item) => (tool && /\(same as above\)$|chosen for the tool proficiency above$/.test(item) ? tool : item)) ?? [];
+      return option ? { ...readGoods(items.join("\n")), copper: option.gold * 100 } : { things: [], copper: 0 };
     }),
   );
 }
@@ -87,9 +92,11 @@ export function startingGoods(world: WorldDb, personId: number, book: Rulebook =
 /** Every change to what people carry in any story of the world that still stands. */
 function changes(world: WorldDb): GoodsChange[] {
   const out: GoodsChange[] = [];
-  for (const m of world.db.all<{ data: string | null }>("SELECT data FROM messages WHERE kind = 'dice' AND undone_at IS NULL AND (instr(data, '\"goods\"') > 0 OR instr(data, '\"shot\"') > 0) ORDER BY id")) {
+  for (const m of world.db.all<{ data: string | null }>("SELECT data FROM messages WHERE kind = 'dice' AND undone_at IS NULL AND (instr(data, '\"goods\"') > 0 OR instr(data, '\"shot\"') > 0 OR instr(data, '\"gone\"') > 0) ORDER BY id")) {
     const roll = parseJson<DiceRoll>(m.data);
     if (roll?.goods) out.push(roll.goods);
+    // What was made for a day falls apart with the Long Rest that ends it (rest.ts).
+    for (const r of roll?.rest?.results ?? []) if (r.gone) out.push({ personId: r.personId, who: r.name, things: r.gone.map((name) => ({ name, count: -1 })), copper: 0 });
     // A shot took one piece of ammunition: the attack's line is the change.
     if (roll?.attack?.shot) out.push({ personId: roll.attack.personId, who: roll.attack.who, things: [{ name: roll.attack.shot, count: -1 }], copper: 0 });
   }
@@ -122,6 +129,16 @@ export function goodsOf(world: WorldDb, personId: number, book?: Rulebook): Good
 export function packFor(world: WorldDb, personId: number, book?: Rulebook): Pack {
   const pack = packOf(world, personId, changes(world), book);
   return pack ? { kept: true, things: heldGoods(pack.sum).things } : { kept: false, things: [] };
+}
+
+/** How often someone has used each thing that wears out, in any story of the world that still stands: a Healer's Kit has ten uses. */
+export function kitsUsed(world: WorldDb, personId: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const m of world.db.all<{ data: string | null }>("SELECT data FROM messages WHERE kind = 'dice' AND undone_at IS NULL AND instr(data, '\"kit\"') > 0")) {
+    const use = parseJson<DiceRoll>(m.data)?.use;
+    if (use?.kit && use.personId === personId) out[use.kit] = (out[use.kit] ?? 0) + 1;
+  }
+  return out;
 }
 
 // ---- ammunition gathered after a fight ---------------------------------------------------

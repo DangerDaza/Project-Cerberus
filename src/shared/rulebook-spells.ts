@@ -775,6 +775,8 @@ export interface CastRoll {
   familiar?: { personId: number; form: string };
   /** No casting and no roll: the spell, held already, is put on another creature (Hex, Hunter's Mark). */
   moves?: true;
+  /** The spell, held already, fills an area its caster moved with this (Moonbeam): what the move did, in the app's sentence. */
+  steered?: string;
   /** A Sorcerer's Metamagic on this casting, an option each (src/shared/rulebook-metamagic.ts). */
   meta?: MetaDone[];
   /**
@@ -838,12 +840,14 @@ const netWords = (net: number): string => (net === 0 ? "" : net > 0 ? `, plus ${
 const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /** The first sentence of a casting's line: "Spell. Mara casts Fireball at Sam Calloway and Sarah." */
-export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" | "choice" | "moves" | "fizzled" | "turned">): string {
+export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" | "choice" | "moves" | "steered" | "fizzled" | "turned">): string {
   if (c.fizzled) return `Spell. ${c.who} makes the gestures of ${c.spell} too slowly, and fails to cast it.`;
   if (c.turned) return `Spell. ${c.who} ${c.how === "again" ? `turns ${c.spell}, cast before, on` : `casts ${c.spell} at`} ${c.turned.target}, and ${c.turned.source} keeps it from them: nothing is done to ${c.turned.target}.`;
   // Someone several rays were thrown at is named once.
   const at = c.results.length > 0 ? ` at ${list([...new Set(c.results.map((r) => r.target))])}` : "";
   if (c.moves) return `Spell. ${c.who}'s ${c.spell}, cast before, is now on ${list([...new Set(c.results.map((r) => r.target))])}.`;
+  // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder up to 60 feet."
+  if (c.steered) return `Spell. ${c.who} moves ${c.spell}, cast before. ${c.steered}`;
   if (c.how === "again") return `Spell. ${c.who}'s ${c.spell}, cast before, works again${at}.`;
   // Command's word is spoken, not chosen for somebody.
   const chose = !c.choice ? "" : c.spell === "Command" && commandWord(c.choice) ? `, with the word ${c.choice}` : `, for ${c.choice}`;
@@ -1100,6 +1104,8 @@ export interface SpellView {
   held?: true;
   /** Held, and put on a new creature when the one it is on drops to 0 Hit Points: a Hex, a Hunter's Mark. */
   moves?: true;
+  /** Held, it fills an area its caster moves on a later turn: cast again in a fight, it moves onto whoever is named (Moonbeam). */
+  steers?: true;
   /** Another way a subclass of the world's own lets them cast it now, which the app takes by itself. `free`: it costs no spell slot. */
   way?: { free: boolean; says: string; /** What it takes of the turn. Left out: what the spell always does. */ costs?: Cost[]; /** It answers what has just hurt them, whoever's turn it is. */ answers?: true };
   /** What it can be cast for in place of a spell slot: how many, of what, and how many are left. */

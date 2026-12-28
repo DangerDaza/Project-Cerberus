@@ -41,6 +41,9 @@ export async function setNarratorModel(request: APIRequestContext, model: string
   await json(await request.put("/api/narrator", { data: { ...app.narrator, model } }));
 }
 
+/** One option of a choice that has what each does written beside it. */
+export const told = (scope: Page | Locator, label: string, option: string) => scope.getByRole("radiogroup", { name: label }).locator(`[data-told="${option}"] input`);
+
 export const composer = (page: Page) => page.getByRole("textbox", { name: /does or says/ });
 export const replies = (page: Page) => page.locator('article[aria-label="Narrator"]');
 /** The buttons under the story only appear once the narrator has finished. */
@@ -188,4 +191,67 @@ export const chosen = (form: Locator, group: string): Locator => choices(form, g
 export async function closeOver(page: Page): Promise<void> {
   await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await atRest(page);
+}
+
+/** Once the last dialog is gone and its entry in the browser's history is too. A page loaded again before that stops half-way. */
+export async function atRest(page: Page): Promise<void> {
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.waitForFunction(() => !(history.state as { layer?: number } | null)?.layer);
+}
+
+/** Says yes to leaving a form with words in it that were not saved. */
+export async function throwAway(page: Page): Promise<void> {
+  const question = page.getByRole("dialog", { name: "Leave without saving?" });
+  await question.getByRole("button", { name: "Throw it away" }).click();
+  await expect(question).toHaveCount(0);
+}
+
+/** Says yes to taking away for good what a form is about. */
+export async function yesTakeAway(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Yes, take it away" }).click();
+}
+
+// ---- the pages that make a character ----------------------------------------------------------
+
+/** Goes to one of the pages by its name in the list of pages, which a phone keeps behind a button. */
+export async function makerPage(maker: Locator, page: string): Promise<Locator> {
+  const list = maker.locator("[data-create-list]");
+  if ((await list.isVisible()) && (await list.getAttribute("aria-expanded")) !== "true") await list.click();
+  await maker.locator(`[data-create-to="${page}"]`).click();
+  const step = maker.locator(`[data-maker-step="${page}"]`);
+  await expect(step).toBeVisible();
+  return step;
+}
+
+/** From a sheet with no class: opens the pages and answers race, class with its level, and background. */
+export async function makeFrom(sheet: Locator, from: { cls: string; level: string; background: string; species: string }): Promise<Locator> {
+  const maker = sheet.locator("[data-maker]");
+  const open = sheet.locator("[data-maker-open-steps]");
+  // Given a class from the person's own page, the pages come up over the sheet by themselves.
+  await expect(async () => {
+    if ((await maker.count()) === 0) await open.click({ timeout: 500 });
+    await expect(maker).toBeVisible({ timeout: 500 });
+  }).toPass();
+  const next = maker.locator("[data-create-next]");
+  await maker.getByRole("radio", { name: new RegExp(`^${from.species}`) }).check();
+  await makerPage(maker, "class");
+  await maker.locator("[data-create-level]").selectOption(from.level);
+  await maker.getByRole("radio", { name: new RegExp(`^${from.cls}`) }).check();
+  await next.click();
+  await maker.getByRole("radio", { name: new RegExp(`^${from.background}`) }).check();
+  await next.click();
+  await expect(maker.locator('[data-maker-step="scores"]')).toBeVisible();
+  return maker;
+}
+
+/** The four boxes that fill a sheet quickly, behind their fold on a sheet with no class. Pages opened over the sheet are closed first. */
+export async function quickStart(sheet: Locator): Promise<Locator> {
+  const start = sheet.locator("[data-sheet-from-class]");
+  const fold = start.locator("[data-quick-start]");
+  await expect(fold).toBeAttached();
+  const over = sheet.page().getByRole("dialog", { name: /^Make / });
+  if ((await over.count()) > 0) await over.getByRole("button", { name: "Close" }).click();
+  if (!(await fold.evaluate((el) => (el as HTMLDetailsElement).open))) await fold.locator(":scope > summary").click();
+  return start;
 }

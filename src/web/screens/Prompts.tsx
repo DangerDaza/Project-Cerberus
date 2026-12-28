@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { PromptEdit } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { useApp } from "../App.tsx";
+import { useUnsaved } from "../leaving.tsx";
 import { Button, Modal, Notice, Spinner } from "../ui.tsx";
 
 export function PromptsSection() {
@@ -153,6 +154,7 @@ function PromptCard({
   const [error, setError] = useState<string | null>(null);
   const inUse = p.text ?? p.theDefault;
   const dirty = text !== inUse;
+  useUnsaved(dirty);
 
   async function run(
     what: () => Promise<{ prompts: PromptEdit[] }>,

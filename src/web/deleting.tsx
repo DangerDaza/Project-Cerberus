@@ -61,6 +61,51 @@ export function ConfirmDelete({
 }
 
 /**
+ * The word at the foot of a form that takes away the whole of what the form is
+ * about. Pressing it only asks: it sits beside Cancel, and what it takes cannot
+ * be had back.
+ */
+export function TakeAway({
+  children,
+  title,
+  sure,
+  disabled,
+  onTake,
+}: {
+  /** The word on the form: "Take the sheet away". */
+  children: string;
+  /** The question, with the name in it. */
+  title: string;
+  /** What goes, and what stays. */
+  sure: ReactNode;
+  disabled: boolean;
+  /** Does it. The form shows a refusal, as it does for Save. */
+  onTake: () => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setAsking(true)} disabled={disabled}>
+        {children}
+      </Button>
+      {asking && (
+        <ConfirmDelete
+          title={title}
+          word="Yes, take it away"
+          onKeep={() => setAsking(false)}
+          onDelete={async () => {
+            setAsking(false);
+            onTake();
+          }}
+        >
+          <p>{sure}</p>
+        </ConfirmDelete>
+      )}
+    </>
+  );
+}
+
+/**
  * What was deleted and can come back. It is not there at all until something
  * has been deleted, so a world nobody has deleted anything from looks as it did.
  */

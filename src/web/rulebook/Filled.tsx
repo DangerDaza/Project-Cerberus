@@ -1,7 +1,7 @@
 // What the Attack and Cast screens share: the story read once as they open,
 // what came of it said in a line, and the buttons a choice is made with.
 
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { Which } from "../../shared/rulebook-whichblow.ts";
 import { Modal } from "../ui.tsx";
 
@@ -79,12 +79,22 @@ export function Pick<T extends string | number>({ label, options, value, onPick 
 }
 
 /** One thing on a sheet, with its numbers beside it. */
-export function Choice({ name, note, picked, onPick }: { name: string; note?: string; picked: boolean; onPick: () => void }) {
-  return (
-    <button type="button" className="roll-choice" aria-pressed={picked} onClick={onPick}>
+export function Choice({ name, note, about, picked, onPick }: { name: string; note?: string; /** What it does, said under it whether or not it is picked. */ about?: string; picked: boolean; onPick: () => void }) {
+  const id = useId();
+  const button = (
+    <button type="button" className="roll-choice" aria-pressed={picked} aria-describedby={about ? id : undefined} onClick={onPick}>
       <span>{name}</span>
       {note && <b>{note}</b>}
     </button>
+  );
+  if (!about) return button;
+  return (
+    <div className="roll-told">
+      {button}
+      <p className="fine" id={id} data-told-about={name}>
+        {about}
+      </p>
+    </div>
   );
 }
 

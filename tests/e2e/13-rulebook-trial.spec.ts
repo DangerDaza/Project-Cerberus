@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { closeOver, finished, json, openRoll, openSheet, openStory } from "./helpers.ts";
+import { closeOver, finished, json, makeFrom, makerPage, openRoll, openSheet, openStory, quickStart } from "./helpers.ts";
 
 // The rule book: what playing the classes by hand found wanting.
 //
@@ -27,6 +27,8 @@ async function people(request: APIRequestContext, worldId: string): Promise<(nam
 }
 
 const sheetsOf = async (request: APIRequestContext, worldId: string): Promise<RulebookWorldView["sheets"]> => (await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`))).sheets;
+/** Leaves the pages without putting them on the sheet: what was answered is kept while the sheet is open. */
+const closePages = (page: Page): Promise<void> => page.getByRole("dialog", { name: /^Make / }).getByRole("button", { name: "Close" }).click();
 const save = (sheet: Locator): Locator => sheet.getByRole("button", { name: "Save", exact: true });
 const SCORES = { str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10 };
 const vitals = (hpMax: number) => ({ hpMax, ac: 16, speed: 30, initiative: 1, resist: [], immune: [], vulnerable: [], deathSaves: true, hitDice: { count: 1, die: 10 } });
@@ -36,13 +38,13 @@ test("a class chosen on a sheet is kept by Save alone, and a level that is no nu
   const sam = (await people(request, worldId))("Sam Calloway");
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
-  const start = sheet.locator("[data-sheet-from-class]");
+  const start = await quickStart(sheet);
   // Nothing chosen: nothing waits, and nothing is said.
   await expect(sheet.locator("[data-sheet-waiting]")).toHaveCount(0);
   await field(start, "Class").selectOption({ label: "Fighter" });
   await field(start, "Level").fill("3");
   await expect(sheet.locator("[data-sheet-waiting]")).toHaveText(
-    "Save fills the sheet as a level 3 Fighter with the rule book's suggestions, and keeps it. To make each choice yourself first, use the steps.",
+    "Save fills the sheet as a level 3 Fighter with the rule book's suggestions, and keeps it. To make each choice yourself first, use the pages.",
   );
 
   // A level that is no level: Save says so and keeps nothing.
@@ -68,20 +70,16 @@ test("the answers of the steps are kept by Save alone, and a choice against the 
   const sam = (await people(request, worldId))("Sam Calloway");
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
-  const start = sheet.locator("[data-sheet-from-class]");
-  await field(start, "Class").selectOption({ label: "Fighter" });
-  await field(start, "Level").fill("1");
-  await field(start, "Background").selectOption({ label: "Soldier" });
-  await field(start, "Species").selectOption({ label: "Human" });
-  await start.getByRole("button", { name: "Make the choices step by step" }).click();
-  const maker = sheet.locator("[data-maker]");
+  const maker = await makeFrom(sheet, { cls: "Fighter", level: "1", background: "Soldier", species: "Human" });
   await expect(maker).toBeVisible();
-  await expect(sheet.locator("[data-sheet-waiting]")).toHaveText("Save puts a level 1 Fighter, Soldier, Human on the sheet as the steps have them, and keeps it.");
+  await expect(sheet.locator("[data-sheet-waiting]")).toHaveText("Save puts a level 1 Fighter, Soldier, Human on the sheet as the pages have them, and keeps it.");
 
   // One point too many: "Put it on the sheet" is refused, and so is Save, in the steps' own words.
-  await maker.locator("[data-maker-method]").selectOption("points");
+  await maker.locator('[data-maker-method="points"]').check();
   await maker.locator('[data-maker-score="int"]').fill("9");
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-take]")).toBeDisabled();
+  await closePages(page);
   await expect(sheet.locator("[data-sheet-waiting]")).toHaveCount(0);
   await save(sheet).click();
   await expect(sheet.locator("[data-sheet-error]")).toHaveText(
@@ -90,12 +88,19 @@ test("the answers of the steps are kept by Save alone, and a choice against the 
   expect((await sheetsOf(request, worldId))[sam]).toBeUndefined();
 
   // Mended, with some answers given and others left open: Save keeps the class and every answer.
-  await maker.locator("[data-maker-method]").selectOption("array");
+  await sheet.locator("[data-maker-open-steps]").click();
+  await makerPage(maker, "scores");
+  await maker.locator('[data-maker-method="array"]').check();
+  await makerPage(maker, "skills");
   await maker.locator('[data-maker-skill="perception"]').check();
   await maker.locator('[data-maker-skill="survival"]').check();
+  await makerPage(maker, "gear");
   await maker.locator('[data-maker-equipment="class-A"]').check();
+  await makerPage(maker, "options");
   await maker.locator('[data-pick="style"] [data-pick-option="defense"] input').check();
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-take]")).toBeEnabled();
+  await closePages(page);
   await save(sheet).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.locator('[data-level-of="Sam Calloway"]')).toHaveText("Level 1 Fighter. 0 Experience Points.");
@@ -164,7 +169,7 @@ test("a sheet with numbers and no class: a class that would fill it anew is aske
 
   // A class chosen where it fills the sheet: the first Save keeps nothing and says what the second would do.
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
-  await field(sheet.locator("[data-sheet-from-class]"), "Class").selectOption({ label: "Wizard" });
+  await field(await quickStart(sheet), "Class").selectOption({ label: "Wizard" });
   await save(sheet).click();
   await expect(sheet.locator("[data-sheet-error]")).toContainText("Nothing is saved yet. You chose a level 1 Wizard above, and saving fills this sheet anew from the class: the numbers it has now are replaced. Press Save again to do that.");
   let saved = (await sheetsOf(request, worldId))[sam]!;
@@ -193,11 +198,10 @@ test("where spells are chosen, each says what it is and opens the rule book's ow
   const { worldId } = await openStory(page, request);
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
-  const start = sheet.locator("[data-sheet-from-class]");
-  await field(start, "Class").selectOption({ label: "Wizard" });
-  await start.getByRole("button", { name: "Make the choices step by step" }).click();
-  const maker = sheet.locator("[data-maker]");
-  await expect(maker.locator("[data-maker-spell-rule]")).toContainText('"What it does" opens the rule book\'s own words for it.');
+  const maker = await makeFrom(sheet, { cls: "Wizard", level: "1", background: "Sage", species: "Orc" });
+  await makerPage(maker, "spells");
+  // The start of what a spell does is told before anything is chosen.
+  await expect(maker.locator('[data-spell-about="Fire Bolt"]').first()).toContainText("You hurl a mote of fire at a creature or an object within range.");
 
   // A cantrip and a spell of level 1: school, casting time, range and duration, as the book heads them.
   await expect(maker.locator('[data-spell-facts="Fire Bolt"]')).toHaveText("Evocation. Action; 120 feet; Instantaneous.");
@@ -206,7 +210,7 @@ test("where spells are chosen, each says what it is and opens the rule book's ow
   // A Reaction's long "which you take when" is left to the spell's own words.
   await expect(maker.locator('[data-spell-facts="Shield"]')).toHaveText("Abjuration. Reaction; Self; 1 round.");
 
-  // The book's own words open under the spell, with the credit the book asks for, and one at a time.
+  // The book's own words open under the spell, with the credit the book asks for, and opening one closes no other.
   await expect(maker.locator("[data-spell-words]")).toHaveCount(0);
   await maker.locator('[data-spell-read="Fire Bolt"]').click();
   const words = maker.locator('[data-spell-words="Fire Bolt"]');
@@ -215,9 +219,9 @@ test("where spells are chosen, each says what it is and opens the rule book's ow
   await expect(words.locator("[data-rule-credit]")).toContainText("System Reference Document 5.2.1");
   await expect(maker.locator('[data-spell-read="Fire Bolt"]')).toHaveAttribute("aria-expanded", "true");
   await maker.locator('[data-spell-read="Shield"]').click();
-  await expect(maker.locator("[data-spell-words]")).toHaveCount(1);
+  await expect(maker.locator("[data-spell-words]")).toHaveCount(2);
   await expect(maker.locator('[data-spell-words="Shield"]')).toContainText("which you take when you are hit by an attack roll");
-  await maker.locator("[data-spell-words-close]").click();
+  for (const name of ["Shield", "Fire Bolt"]) await maker.locator(`[data-spell-words="${name}"] [data-spell-words-close]`).click();
   await expect(maker.locator("[data-spell-words]")).toHaveCount(0);
 
   // Reading changes nothing that is chosen, and the box still ticks.

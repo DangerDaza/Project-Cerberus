@@ -8,6 +8,8 @@
 // of the prompt that are read again at the cached price, right after the
 // cast. Nothing here is sealed: a sheet is the player's own to read.
 
+import { backgroundsIn } from "../../shared/rulebook-background.ts";
+import { ownBackgrounds } from "./backgrounds.ts";
 import type { ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { speciesIn } from "../../shared/rulebook-levels.ts";
 import { makerPlan, type MakerBook } from "../../shared/rulebook-maker.ts";
@@ -56,7 +58,10 @@ export function sheetLines(world: WorldDb, storyId: number, book: Rulebook = srd
   const sheets = ids.map((id) => ({ id, sheet: sheetOf(world, id) })).filter((x) => x.sheet.character);
   if (sheets.length === 0) return "";
   const classes = book.ofKind("class").filter((e): e is ClassEntry => e.kind === "class");
-  const backgrounds = book.ofKind("background").filter((e): e is BackgroundEntry => e.kind === "background");
+  const backgrounds = backgroundsIn(
+    book.ofKind("background").filter((e): e is BackgroundEntry => e.kind === "background"),
+    ownBackgrounds(world),
+  );
   const species = speciesIn(
     book.ofKind("species").filter((e): e is SpeciesEntry => e.kind === "species"),
     ownSpecies(world, book),

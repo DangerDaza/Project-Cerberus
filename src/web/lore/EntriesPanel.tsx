@@ -4,7 +4,7 @@ import { memo, useCallback, useMemo, useRef, useState } from "react";
 import type { LoreBookView, LoreEntry, LoreView } from "../../shared/lore.ts";
 import { entryName, whenTold } from "../../shared/lore.ts";
 import { count } from "../lib.ts";
-import { Button } from "../ui.tsx";
+import { Button, Fold } from "../ui.tsx";
 import { loreApi } from "./api.ts";
 import { href, usedWords } from "./pieces.tsx";
 
@@ -180,7 +180,7 @@ export function EntriesPanel({
       </div>
 
       {report && (
-        <details className="lore-fold lore-report" open={justIn}>
+        <Fold key={`${book.id}/${justIn}`} className="lore-fold lore-report" startsOpen={justIn}>
           <summary>
             What bringing it in changed ({report.notes.length})
           </summary>
@@ -197,7 +197,7 @@ export function EntriesPanel({
               ))}
             </ul>
           )}
-        </details>
+        </Fold>
       )}
 
       {entries.length === 0 ? (

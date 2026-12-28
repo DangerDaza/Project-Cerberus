@@ -1,7 +1,8 @@
 // The small pieces every screen is built from. There are no icons, no boxes
 // and no colour here: a thing you can do is a word, and a list is its lines.
 
-import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { Children, Fragment, cloneElement, isValidElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type DetailsHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { askToLeave, useLayers, useUnsavedCheck } from "./leaving.tsx";
 import { cx } from "./lib.ts";
 import { shownNumber, typedNumber } from "./number.ts";
 
@@ -38,15 +39,60 @@ export function WordButton({ word, label, className, ...rest }: { word: string; 
 
 /**
  * The words at the foot of a dialog, in the order every dialog says them: the one that finishes the job, then the
- * way out, then anything else. It is decided here, once, so that no dialog has to remember it.
+ * way out, then anything else. It is decided here, once, so that no dialog has to remember it. The way out is `leave`,
+ * which asks first where something would be lost.
  */
-function footWords(footer: ReactNode, onClose: () => void): ReactNode[] {
-  const inside = isValidElement<{ children?: ReactNode }>(footer) && footer.type === Fragment ? footer.props.children : footer;
+function footWords(footer: ReactNode, onClose: () => void, leave: () => void): ReactNode[] {
   const rank = (word: ReactNode): number => {
     if (!isValidElement<{ look?: string; onClick?: unknown }>(word)) return 2;
     return word.props.look === "primary" ? 0 : word.props.onClick === onClose ? 1 : 2;
   };
-  return Children.toArray(inside).sort((a, b) => rank(a) - rank(b));
+  return inFoot(footer)
+    .sort((a, b) => rank(a) - rank(b))
+    .map((word) => (isValidElement<{ onClick?: unknown }>(word) && word.props.onClick === onClose ? cloneElement(word, { onClick: leave }) : word));
+}
+
+const inFoot = (footer: ReactNode): ReactNode[] =>
+  Children.toArray(isValidElement<{ children?: ReactNode }>(footer) && footer.type === Fragment ? footer.props.children : footer);
+
+/** Whether a dialog's foot has a Save: a main word that is not only the way out. What is in such a dialog can be lost. */
+const hasSave = (footer: ReactNode, onClose: () => void): boolean =>
+  inFoot(footer).some((word) => isValidElement<{ look?: string; onClick?: unknown }>(word) && word.props.look === "primary" && word.props.onClick !== onClose);
+
+// ---- what was changed in a dialog ------------------------------------------------
+
+/** What can be changed by hand. A box that only looks something up is not one of them. */
+const CHANGED_BY_HAND = "input:not([type=search]), textarea, select, button[aria-pressed]";
+
+function heldBy(el: Element): string {
+  if (el instanceof HTMLInputElement) return el.type === "checkbox" || el.type === "radio" ? String(el.checked) : el.value;
+  if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return el.value;
+  return el.getAttribute("aria-pressed") ?? "";
+}
+
+/**
+ * Watches what is changed by hand in a dialog. What each thing held is noted as it is first touched, so one put back
+ * to how it was is not a change, and nothing the app fills in by itself is one either. A dialog that takes another
+ * title has become another dialog, such as a form that turns into what came of it, and starts afresh.
+ */
+function useChangedByHand(dialog: { readonly current: HTMLDialogElement | null }, title: string): () => boolean {
+  const first = useRef(new Map<Element, string>());
+  useEffect(() => first.current.clear(), [title]);
+  useEffect(() => {
+    const at = dialog.current;
+    if (!at) return;
+    const note = (e: Event): void => {
+      const el = e.target instanceof Element ? (e.target.closest(CHANGED_BY_HAND) ?? e.target.closest("label")?.querySelector(CHANGED_BY_HAND)) : null;
+      // A dialog opened from this one stands inside it, and answers for itself.
+      if (el && el.closest("dialog") === at && !first.current.has(el)) first.current.set(el, heldBy(el));
+    };
+    const moments = ["focusin", "pointerdown"];
+    for (const m of moments) at.addEventListener(m, note, true);
+    return () => {
+      for (const m of moments) at.removeEventListener(m, note, true);
+    };
+  }, [dialog]);
+  return () => [...first.current].some(([el, was]) => heldBy(el) !== was);
 }
 
 /** One thing to do, on a page of its own, over the page it came from. */
@@ -56,17 +102,29 @@ export function Modal({
   children,
   footer,
   wide,
+  unsaved,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /**
+   * Whether closing it would lose something. Left out, it is whatever was changed by hand in a dialog that has a Save.
+   * Give it where the dialog knows better: true when something was changed by a press, false when nothing is ever lost.
+   */
+  unsaved?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const changed = useChangedByHand(ref, title);
+  const loses = (): boolean => unsaved ?? (hasSave(footer, onClose) && changed());
+  /** The way out for Close, Cancel, Esc and Back. A dialog that has saved closes itself, and is not asked. */
+  const leave = (): void => (loses() ? askToLeave(onClose) : onClose());
+  useUnsavedCheck(loses);
+  useLayers(1, leave);
   const titleId = useId();
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -74,7 +132,7 @@ export function Modal({
     if (!dialog.open) dialog.showModal();
     const onCancel = (e: Event): void => {
       e.preventDefault();
-      onCloseRef.current();
+      leaveRef.current();
     };
     dialog.addEventListener("cancel", onCancel);
     return () => {
@@ -88,14 +146,31 @@ export function Modal({
       <div className="modal-box">
         <header className="modal-head">
           <h2 id={titleId}>{title}</h2>
-          <Button look="quiet" small onClick={onClose}>
+          <Button look="quiet" small onClick={leave}>
             Close
           </Button>
         </header>
         <div className="modal-body">{children}</div>
-        {footer && <footer className="modal-foot">{footWords(footer, onClose)}</footer>}
+        {footer && <footer className="modal-foot">{footWords(footer, onClose, leave)}</footer>}
       </div>
     </dialog>
+  );
+}
+
+// ---- folds --------------------------------------------------------------------
+
+/**
+ * A part that folds. `startsOpen` is read once, when the fold first appears:
+ * after that only a press on its own heading opens or shuts it. Never work out
+ * whether a fold stands open from what has been chosen inside it, or it shuts
+ * under the hand that ticks the last one.
+ */
+export function Fold({ startsOpen, children, ...rest }: { startsOpen: boolean } & Omit<DetailsHTMLAttributes<HTMLDetailsElement>, "open">) {
+  const [open] = useState(startsOpen);
+  return (
+    <details {...rest} open={open}>
+      {children}
+    </details>
   );
 }
 
@@ -117,6 +192,65 @@ export function Field({
       {children}
       {hint && <span className="field-hint">{hint}</span>}
     </label>
+  );
+}
+
+export interface ToldOption<T extends string | number> {
+  id: T;
+  name: string;
+  /** What picking it does. */
+  about?: ReactNode;
+  /** The heading it stands under: options of one heading follow each other. */
+  under?: string;
+}
+
+/**
+ * One choice among a few, with what each does written beside it, so that every
+ * one can be read before any is picked. Use it instead of a drop-down wherever
+ * the name of an option does not say all of what it does. It never folds,
+ * moves or shortens itself when something is picked.
+ */
+export function ToldPick<T extends string | number>({
+  label,
+  hint,
+  options,
+  value,
+  onPick,
+  disabled,
+  ...data
+}: {
+  label: string;
+  hint?: ReactNode;
+  options: readonly ToldOption<T>[];
+  value: T;
+  onPick: (id: T) => void;
+  disabled?: boolean;
+  [data: `data-${string}`]: string | undefined;
+}) {
+  const id = useId();
+  return (
+    <fieldset className="field told-pick" role="radiogroup" aria-label={label} disabled={disabled} {...data}>
+      <legend className="field-label">{label}</legend>
+      {hint && <span className="field-hint">{hint}</span>}
+      <div className="told-options">
+        {options.map((o, i) => (
+          <Fragment key={o.id}>
+            {o.under && o.under !== options[i - 1]?.under && <span className="field-label told-under">{o.under}</span>}
+            <label className="pick told-option" data-told={o.id}>
+              <input type="radio" name={id} value={o.id} checked={o.id === value} onChange={() => onPick(o.id)} aria-label={o.name} aria-describedby={o.about ? `${id}-${i}` : undefined} />
+              <span className="pick-name">
+                {o.name}
+                {o.about && (
+                  <span className="field-hint" id={`${id}-${i}`}>
+                    {o.about}
+                  </span>
+                )}
+              </span>
+            </label>
+          </Fragment>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

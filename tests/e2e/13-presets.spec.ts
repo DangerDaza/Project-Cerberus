@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { AppState, PromptView, PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { ensureConnected, json, newStory } from "./helpers.ts";
+import { ensureConnected, json, newStory, told } from "./helpers.ts";
 
 // Presets, as Settings and a world's About page show them: flipping switches
 // and saving them under a name, setting a world to one, and bringing one over
@@ -43,7 +43,7 @@ test("switches are flipped, saved under a name, and reach the narrator of a worl
   const patch = dialog(page).locator("[data-patch]").first();
   await patch.getByLabel("Patch name").fill("Endings");
   await patch.getByLabel("What it says").fill("End on a sound.");
-  await patch.getByLabel("Where the narrator reads it").selectOption("last");
+  await told(patch, "Where the narrator reads it", "last").check();
   await expect(dialog(page).locator("[data-told-last]")).toHaveText("End on a sound.");
   // Text that would fight the app gets a word of caution, and is still allowed.
   await dialog(page).getByRole("button", { name: "Add a patch" }).click();
@@ -62,7 +62,7 @@ test("switches are flipped, saved under a name, and reach the narrator of a worl
   // A world picks it on its About page.
   const story = await newStory(request);
   await page.goto(`/#/world/${story.worldId}/about`);
-  await page.getByRole("combobox", { name: /^Preset/ }).selectOption({ label: "Night shift" });
+  await page.getByRole("radiogroup", { name: "Preset" }).getByRole("radio", { name: "Night shift" }).check();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   const world = await json<WorldDetail>(await request.get(`/api/worlds/${story.worldId}`));

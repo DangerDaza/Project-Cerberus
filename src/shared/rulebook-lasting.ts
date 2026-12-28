@@ -215,9 +215,23 @@ export interface Given {
    * as each of their turns ends there instead (Grease: "A creature that enters the area or ends its turn there must
    * also succeed on that save or fall Prone").
    */
-  enters?: { ability: string; dc: number; then: readonly Given[]; when?: "end" };
+  enters?: {
+    ability: string;
+    dc: number;
+    then: readonly Given[];
+    when?: "end";
+    /**
+     * The damage the saving throw is for, thrown with it (Moonbeam: "On a failed save, a creature takes 2d10 Radiant
+     * damage", and with `half` "On a successful save, a creature takes half as much damage only").
+     */
+    hurts?: { count: number; sides: number; kind: string; half?: true };
+    /** "A creature makes this save only once per turn." */
+    once?: true;
+  };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
+  /** For "within": the area is no Difficult Terrain, and a foot of movement there costs a foot. */
+  flat?: true;
 }
 
 /** What a line takes off someone: everything given that fits every part named. */
@@ -268,7 +282,7 @@ export interface LastingLine extends Blow {
   attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean; mastery?: { name: string; save?: unknown } };
   cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; fizzled?: unknown; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
   use?: { personId?: number; action?: string; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
-  check?: { personId: number; dice?: readonly number[]; kind?: string };
+  check?: { personId: number; dice?: readonly number[]; kind?: string; due?: { by: number } };
   /** A ward turned the attack or the spell of this line from whoever it was aimed at: whose it was. */
   turned?: { personId: number };
   /** What a subclass of the world's own did with an attack, and the saving throws it asked of whoever was hit. */
@@ -364,8 +378,11 @@ export function brokenBy(g: Given, dealer: number, sideOf: (personId: number) =>
   return dealer === g.by || (side !== undefined && side === sideOf(g.by));
 }
 
-/** Whoever dealt the damage a line holds: the attacker, the caster, or whoever used the feature. Nobody, for damage set by hand. */
-export const dealtBy = (l: LastingLine): number | undefined => l.attack?.personId ?? l.cast?.personId ?? l.use?.personId;
+/**
+ * Whoever dealt the damage a line holds: the attacker, the caster, or whoever used the feature; and for the damage a
+ * spell's area deals with its saving throw as a turn ends there, the spell's caster. Nobody, for damage set by hand.
+ */
+export const dealtBy = (l: LastingLine): number | undefined => l.attack?.personId ?? l.cast?.personId ?? l.use?.personId ?? (l.book?.type === "damage" ? l.check?.due?.by : undefined);
 
 /** Everyone whose held spell a line ended: let go, lost to a blow, or given up for another. */
 const letGoIn = (l: LastingLine): number[] => [
@@ -705,7 +722,11 @@ export function givenWords(g: Given): string {
   // Where they stand, and what standing there asks of them.
   if (g.what === "within") {
     const asks = [
-      g.enters ? `${g.enters.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.enters.ability] ?? ""} saving throw against ${g.enters.dc || "the caster's spell save DC"} as each of their turns ${g.enters.when === "end" ? "ends" : "begins"} there` : "",
+      g.enters
+        ? `${g.enters.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.enters.ability] ?? ""} saving throw against ${g.enters.dc || "the caster's spell save DC"} as each of their turns ${g.enters.when === "end" ? "ends" : "begins"} there${
+            g.enters.hurts ? `, for ${g.enters.hurts.count}d${g.enters.hurts.sides} ${g.enters.hurts.kind} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
+          }`
+        : "",
       g.out !== undefined ? `${g.out} feet of movement to get out` : "",
     ].filter(Boolean);
     return `${what}${g.spell ? ` while ${g.spell} is held` : g.until === "minute" ? " for a minute" : ""}${asks.length > 0 ? `: ${asks.join(", and ")}` : ""}.`;

@@ -14,6 +14,7 @@
 import type { Ability, BackgroundEntry, ClassEntry, SpeciesEntry } from "./rulebook.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass } from "./rulebook-character.ts";
 import { readBorn, type Born } from "./rulebook-born.ts";
+import { OWN_GROUND, type OwnBackground } from "./rulebook-background.ts";
 import { readFeats, type Feats } from "./rulebook-feats.ts";
 import { readPath, type OwnSubclass, type Path } from "./rulebook-subclass.ts";
 import { XP_BUDGET, type Budget } from "./rulebook-encounter.ts";
@@ -170,7 +171,7 @@ export interface Character {
   /** The class, by its id in the rule book: "class:fighter". */
   cls: string;
   level: number;
-  /** "background:soldier", or null for none. */
+  /** "background:soldier", one of the world's own ("own-background:lamplighter"), or null for none. */
   background: string | null;
   /** One of the book's species ("species:elf"), one the world made for itself ("own:mossling"), or null for none. */
   species: string | null;
@@ -213,6 +214,8 @@ export interface Character {
   path?: Path;
   /** That subclass, as the world has it. The server puts it here each time it reads a sheet, and what is sent back is never kept. */
   own?: OwnSubclass;
+  /** The background of the world's own they have, as the world has it. The server puts it here at each reading too, and what is sent back is never kept. */
+  ground?: OwnBackground;
 }
 
 /** The time of a choice of a subclass of the world's own (PATH_TIME in rulebook-path-swap.ts). */
@@ -299,7 +302,7 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
     character: {
       cls,
       level: r.level,
-      background: idOf(r.background, ["background"]),
+      background: idOf(r.background, ["background", OWN_GROUND]),
       species: idOf(r.species, ["species", OWN]),
       choices,
       ...(masteries ? { masteries } : {}),
@@ -509,8 +512,8 @@ export function sheetAfterLevel(mine: Sheet, before: Sheet, after: Sheet): Level
 // ---- going up one level -------------------------------------------------------------------------
 
 /** What a sheet is said to be made from, as the sheet keeps it. */
-export function characterOf(cls: Pick<ClassEntry, "id">, level: number, background: Pick<BackgroundEntry, "id"> | null, species: Pick<SpeciesEntry, "id"> | null, choices: MakerChoices | null): Character {
-  return { cls: cls.id, level: levelIn(level), background: background?.id ?? null, species: species?.id ?? null, choices };
+export function characterOf(cls: Pick<ClassEntry, "id">, level: number, background: Pick<BackgroundEntry, "id" | "own"> | null, species: Pick<SpeciesEntry, "id"> | null, choices: MakerChoices | null): Character {
+  return { cls: cls.id, level: levelIn(level), background: background?.id ?? null, species: species?.id ?? null, choices, ...(background?.own ? { ground: background.own } : {}) };
 }
 
 /** The class, background and species a sheet was made from, found again in the rule book and the world, and the book's tables. */

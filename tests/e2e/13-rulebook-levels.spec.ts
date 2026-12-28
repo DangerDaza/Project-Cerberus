@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { chooseMasteries, byHand, finished, json, openSheet, openStory } from "./helpers.ts";
+import { byHand, chooseMasteries, finished, json, makeFrom, makerPage, openSheet, openStory, told, yesTakeAway } from "./helpers.ts";
 
 // The rule book: a world lists species of its own beside the book's nine, a
 // character made as one keeps what it was made from, experience is added
@@ -34,20 +34,11 @@ test("a world's own species, a character made as one, experience from jobs, and 
   const form = page.getByRole("dialog", { name: "A species of this world" });
   await field(form, "What they are called").fill("Mossling");
   await field(form, "What they are like").fill("Small folk of the deep woods.");
-  await expect(form.locator("[data-own-species-like] option")).toHaveText([
-    "None of the rule book's species",
-    "Dragonborn",
-    "Dwarf",
-    "Elf",
-    "Gnome",
-    "Goliath",
-    "Halfling",
-    "Human",
-    "Orc",
-    "Tiefling",
-  ]);
-  await form.locator("[data-own-species-like]").selectOption({ label: "Elf" });
-  await expect(form).toContainText("A character of this species has what the rule book gives an Elf:");
+  await expect(form.locator("[data-own-species-like] input")).toHaveCount(10);
+  // What each gives can be read before one is picked.
+  await expect(form.locator('[data-told="species:orc"]')).toContainText("a speed of 30 feet.");
+  await told(form, "For the rules, they play as", "species:elf").check();
+  await expect(told(form, "For the rules, they play as", "species:elf")).toBeChecked();
   await field(form, "Traits of their own").fill("Skin that greens in the sun\nA tail");
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form).toHaveCount(0);
@@ -59,31 +50,29 @@ test("a world's own species, a character made as one, experience from jobs, and 
   // A person's class and sheet are on the People page. Class and level are the first thing on a sheet.
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
   await expect(sheet.locator("[data-sheet-level-words]")).toHaveText("No level kept");
-  const start = sheet.locator("[data-sheet-from-class]");
-  await field(start, "Class").selectOption({ label: "Fighter" });
-  await field(start, "Level").fill("1");
-  await field(start, "Background").selectOption({ label: "Soldier" });
-  await expect(start.locator('[data-from-class-species] optgroup[label="Of this world"] option')).toHaveText(["Mossling"]);
-  await field(start, "Species").selectOption({ label: "Mossling" });
-  await start.getByRole("button", { name: "Make the choices step by step" }).click();
-  const maker = sheet.locator("[data-maker]");
-  await maker.locator("[data-maker-raise]").selectOption("2-1");
+  const maker = await makeFrom(sheet, { cls: "Fighter", level: "1", background: "Soldier", species: "Mossling" });
+  await maker.locator('[data-maker-raise="2-1"]').check();
   await maker.locator("[data-maker-raise-two]").selectOption("str");
   await maker.locator("[data-maker-raise-one]").selectOption("con");
+  await makerPage(maker, "skills");
   await maker.locator('[data-maker-skill="perception"]').check();
   await maker.locator('[data-maker-skill="survival"]').check();
   // An Elf is proficient in Insight, Perception or Survival, and so is whoever plays as one.
   await expect(maker.getByText("One more from being a Mossling")).toBeVisible();
-  await expect(maker.locator("[data-maker-species-skill] option")).toHaveText(["Not chosen yet", "Insight"]);
-  await maker.locator("[data-maker-species-skill]").selectOption("insight");
-  await maker.locator('[data-maker-tool="background-0"]').selectOption("dice");
+  await expect(maker.locator("[data-maker-species-skill]:enabled")).toHaveCount(1);
+  await maker.locator('[data-maker-species-skill="insight"]').check();
+  await maker.locator('[data-maker-tool="background-dice"]').check();
+  await makerPage(maker, "gear");
   await maker.locator('[data-maker-equipment="class-A"]').check();
   await maker.locator('[data-maker-equipment="background-A"]').check();
   // What a Fighter chooses for themselves: a Fighting Style, and the three kinds of weapon whose mastery they use.
+  await makerPage(maker, "options");
   await maker.locator('[data-pick="style"] [data-pick-option="great-weapon-fighting"] input').check();
   await chooseMasteries(maker, ["Greatsword", "Flail", "Javelin"]);
   // Whoever plays as an Elf has an Elven Lineage to choose.
+  await makerPage(maker, "born");
   await maker.locator('[data-pick="lineage"] [data-pick-option="wood"] input').check();
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-done]")).toBeVisible();
   await maker.locator("[data-maker-take]").click();
   const taken = sheet.locator("[data-sheet-taken]");
@@ -183,7 +172,8 @@ test("a world's own species, a character made as one, experience from jobs, and 
   await page.goto(`/#/world/${worldId}/rulebook`);
   await own.locator('[data-own-species-of="Mossling"]').click();
   const again = page.getByRole("dialog", { name: "Mossling" });
-  await again.locator("[data-own-species-remove]").click();
+  await again.getByRole("button", { name: "Take this species away" }).click();
+  await yesTakeAway(page);
   await expect(again).toHaveCount(0);
   await expect(own).toContainText("This world has only the rule book's species.");
   expect((await sheetsOf(request, worldId)).sheets[sam]!.vitals).toMatchObject({ hpMax: 30 });
@@ -428,7 +418,7 @@ test.describe("on a small touch screen", () => {
     expect(listed.over).toEqual([]);
     await own.locator('[data-own-species-of="Mossling"]').click();
     const form = page.getByRole("dialog", { name: "Mossling" });
-    await expect(form.locator("[data-own-species-like]")).toHaveValue("species:elf");
+    await expect(told(form, "For the rules, they play as", "species:elf")).toBeChecked();
     const inForm = await measure(form);
     expect(inForm.short).toEqual([]);
     expect(inForm.over).toEqual([]);

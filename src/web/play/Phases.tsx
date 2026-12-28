@@ -7,6 +7,7 @@
 import { useState, type FormEvent } from "react";
 import { MAX_PHASES, MIN_PHASES, type Arc, type PhaseCard } from "../../shared/rules.ts";
 import type { Person } from "../../shared/types.ts";
+import { TakeAway } from "../deleting.tsx";
 import { Button, Field, Modal, Notice } from "../ui.tsx";
 
 export interface PhaseActions {
@@ -193,9 +194,9 @@ export function PhasesEditor({
       footer={
         <>
           {onClear && (
-            <Button onClick={() => finish(onClear())} disabled={busy}>
+            <TakeAway title={`Take away ${person.name}'s phases?`} sure="Every phase goes for good, with what was written in it. The person stays as they are." disabled={busy} onTake={() => finish(onClear())}>
               Take all phases away
-            </Button>
+            </TakeAway>
           )}
           <Button onClick={onClose}>Cancel</Button>
           <Button look="primary" type="submit" form="phases-form" disabled={busy}>

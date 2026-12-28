@@ -16,6 +16,7 @@ import type { FightCall } from "./rulebook-call.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
 import type { Challenge } from "./rulebook-encounter.ts";
 import type { Character, ExperienceView, OwnSpecies } from "./rulebook-levels.ts";
+import type { OwnBackground } from "./rulebook-background.ts";
 import type { OwnSubclass } from "./rulebook-subclass.ts";
 import { hasFeature, withLuck, type FeatureId } from "./rulebook-features.ts";
 import type { GoodsOffer, GoodsView } from "./rulebook-goods.ts";
@@ -1055,6 +1056,8 @@ export interface RulebookWorldView {
   species: OwnSpecies[];
   /** The subclasses it has beside the one the rule book prints for each class. */
   subclasses: OwnSubclass[];
+  /** The backgrounds it has beside the rule book's (src/shared/rulebook-background.ts). */
+  backgrounds: OwnBackground[];
   /** In a world played the Full way: when each person last finished a Long Rest, by person id. */
   rested?: Record<number, string>;
   /** And what of each person's chosen spells may be taken off now, by person id (src/shared/rulebook-spell-swap.ts). */

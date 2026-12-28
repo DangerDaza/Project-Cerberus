@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { choose, chooseMasteries, closeOver, finished, json, openStory } from "./helpers.ts";
+import { choose, chooseMasteries, closeOver, finished, json, makeFrom, makerPage, openStory, quickStart } from "./helpers.ts";
 
 // The rule book: a class played whole. The class is given on the character's
 // own page; the steps ask what that class chooses and offer only its own
@@ -34,16 +34,6 @@ async function classFromOwnPage(page: Page, worldId: string, name: string): Prom
   return sheet;
 }
 
-async function openSteps(sheet: Locator, from: { cls: string; level: string; background: string; species: string }): Promise<Locator> {
-  const start = sheet.locator("[data-sheet-from-class]");
-  await field(start, "Class").selectOption({ label: from.cls });
-  await field(start, "Level").fill(from.level);
-  await field(start, "Background").selectOption({ label: from.background });
-  await field(start, "Species").selectOption({ label: from.species });
-  await start.getByRole("button", { name: "Make the choices step by step" }).click();
-  return sheet.locator("[data-maker]");
-}
-
 const pick = (maker: Locator, id: string, option: string): Locator => maker.locator(`[data-pick="${id}"] [data-pick-option="${option}"] input`);
 
 test("a Paladin is given their class on their own page, makes the class's choices, and plays them with what the class adds", async ({ page, request }) => {
@@ -60,50 +50,63 @@ test("a Paladin is given their class on their own page, makes the class's choice
   await expect(page.locator("[data-person-class-open]")).toHaveText("Give them a class");
   await page.locator("[data-person-class-open]").click();
   const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
-  // Class and level are the first thing on the sheet; its loose numbers wait behind a fold.
+  // The pages come up over the sheet. Behind them its loose numbers wait behind a fold.
   await expect(sheet.locator("[data-sheet-from-class]")).toBeVisible();
   await expect(sheet.locator("[data-sheet-by-hand]")).not.toHaveAttribute("open", "");
-  const maker = await openSteps(sheet, { cls: "Paladin", level: "3", background: "Soldier", species: "Human" });
+  const maker = await makeFrom(sheet, { cls: "Paladin", level: "3", background: "Soldier", species: "Human" });
 
   // What a Paladin chooses for themselves: the subclass, a Fighting Style and two kinds of weapon.
-  const step = maker.locator('[data-maker-step="class"]');
-  await expect(step.locator(".maker-head")).toContainText("What a Paladin chooses");
-  await expect(step.locator("[data-maker-subclass]")).not.toBeChecked();
-  await expect(step).toContainText("Their subclass is the Oath of Devotion");
+  const path = await makerPage(maker, "subclass");
+  await expect(path.locator("[data-maker-subclass]")).not.toBeChecked();
+  await expect(path).toContainText("Oath of Devotion");
+  const step = maker.locator('[data-maker-step="options"]');
+  await makerPage(maker, "options");
   await expect(step.locator("[data-pick]")).toHaveCount(2);
   await expect(step.locator('[data-pick="masteries"] [data-pick-count]')).toContainText("They use the mastery property of 2 kinds of weapon.");
   await expect(step.locator('[data-pick="masteries"] [data-pick-count]')).toContainText("0 of 2 chosen.");
   await expect(step.locator('[data-pick="style"] [data-pick-option]')).toHaveCount(5);
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-open]")).toContainText("Subclass: the rule book prints one for a Paladin, the Oath of Devotion. Tick it to have its features.");
   await expect(maker.locator("[data-maker-open]")).toContainText("Fighting Style: 1 more to choose.");
   await expect(maker.locator("[data-maker-open]")).toContainText("Weapon Mastery: 2 more to choose.");
 
-  await maker.locator("[data-maker-raise]").selectOption("2-1");
+  await makerPage(maker, "scores");
+  await maker.locator('[data-maker-raise="2-1"]').check();
   await maker.locator("[data-maker-raise-two]").selectOption("str");
   await maker.locator("[data-maker-raise-one]").selectOption("con");
+  await makerPage(maker, "skills");
   await maker.locator('[data-maker-skill="insight"]').check();
   await maker.locator('[data-maker-skill="persuasion"]').check();
-  await maker.locator("[data-maker-species-skill]").selectOption("perception");
-  await maker.locator('[data-maker-tool="background-0"]').selectOption("dice");
+  await maker.locator('[data-maker-species-skill="perception"]').check();
+  await maker.locator('[data-maker-tool="background-dice"]').check();
+  await makerPage(maker, "gear");
   await maker.locator('[data-maker-equipment="class-A"]').check();
   await maker.locator('[data-maker-equipment="background-A"]').check();
 
   // Chain Mail and a Shield are 18. The Defense style is 1 more, and choosing another takes it off again.
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-vitals]")).toContainText("Armor Class 18,");
+  await makerPage(maker, "options");
   await pick(maker, "style", "defense").check();
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-vitals]")).toContainText("Armor Class 19,");
+  await makerPage(maker, "options");
   await pick(maker, "style", "archery").check();
   await expect(pick(maker, "style", "defense")).not.toBeChecked();
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-vitals]")).toContainText("Armor Class 18,");
+  await makerPage(maker, "options");
   await pick(maker, "style", "defense").check();
   // Two kinds of weapon, from a list of their own.
   await chooseMasteries(step, ["Longsword", "Javelin"]);
   await expect(step.locator('[data-pick="masteries"] [data-pick-count]')).toContainText("2 of 2 chosen.");
   await expect(step.locator("[data-weapon-chosen]")).toHaveCount(2);
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-attacks]")).toContainText("Mastery, Sap:");
 
   // Spells: only the Paladin's own, only of a level they have slots for, and only as many as their table gives.
   const spells = maker.locator('[data-maker-step="spells"]');
+  await makerPage(maker, "spells");
   await expect(spells.locator("[data-maker-spell-rule]")).toContainText("Only the class's own spells are offered, and only of a level they have spell slots for.");
   await expect(spells.locator("[data-maker-prepared]")).toContainText("0 of 4 chosen");
   // Fireball is no Paladin spell, and Aid is one of level 2, which a Paladin of level 3 has no slot for.
@@ -113,14 +116,18 @@ test("a Paladin is given their class on their own page, makes the class's choice
   // What the class always has prepared is said, and is not among the ones to choose.
   await expect(spells.locator("[data-maker-always]")).toHaveText("Always prepared, and counted against nothing: Divine Smite (Paladin's Smite, once without a spell slot before a Long Rest).");
   await expect(spells.locator('[data-maker-spell="Divine Smite"]')).toHaveCount(0);
-  await step.locator("[data-maker-subclass]").check();
+  await makerPage(maker, "subclass");
+  await path.locator("[data-maker-subclass]").check();
+  await makerPage(maker, "spells");
   await expect(spells.locator("[data-maker-always]")).toContainText("Protection from Evil and Good (Oath of Devotion Spells), Shield of Faith (Oath of Devotion Spells)");
   await expect(spells.locator('[data-maker-spell="Shield of Faith"]')).toHaveCount(0);
   for (const name of ["Bless", "Command", "Cure Wounds", "Heroism"]) await spells.locator(`[data-maker-spell="${name}"]`).check();
   await expect(spells.locator('[data-maker-spell="Detect Magic"]')).toBeDisabled();
   // What a Human chooses: their size and an Origin feat.
+  await makerPage(maker, "born");
   await maker.locator('[data-pick="size"] [data-pick-option="medium"] input').check();
   await maker.locator('[data-pick="feat"] [data-pick-option="alert"] input').check();
+  await makerPage(maker, "check");
   await expect(maker.locator("[data-maker-open]")).toHaveCount(0);
 
   // Onto the sheet and saved: the choices are kept with the character.
@@ -227,7 +234,7 @@ test("a Rogue's Sneak Attack is a tick on the attack, and the app rolls the dice
   await json(await request.put(`/api/worlds/${worldId}/people/${id("Sarah")}/sheet`, { data: { vitals: { hpMax: 60, ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: false } } }));
   // The quick way: class and level, and the app fills the sheet.
   const sheet = await classFromOwnPage(page, worldId, "Sam Calloway");
-  const start = sheet.locator("[data-sheet-from-class]");
+  const start = await quickStart(sheet);
   await field(start, "Class").selectOption({ label: "Rogue" });
   await field(start, "Level").fill("5");
   await start.getByRole("button", { name: "Fill the sheet" }).click();
@@ -270,11 +277,13 @@ test("going up a level asks what the class newly chooses, and keeps what was cho
   const id = await people(request, worldId);
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
   const sheet = await classFromOwnPage(page, worldId, "Sam Calloway");
-  const maker = await openSteps(sheet, { cls: "Warlock", level: "1", background: "Acolyte", species: "Human" });
+  const maker = await makeFrom(sheet, { cls: "Warlock", level: "1", background: "Acolyte", species: "Human" });
   // One invocation at level 1, and none that asks for level 2.
+  await makerPage(maker, "options");
   await expect(maker.locator('[data-pick="invocations"] [data-pick-count]')).toContainText("0 of 1 chosen.");
   await expect(pick(maker, "invocations", "agonizing-blast")).toBeDisabled();
   await pick(maker, "invocations", "pact-of-the-tome").check();
+  await makerPage(maker, "check");
   await maker.locator("[data-maker-take]").click();
   // Enough experience for level 2, typed in as a table that goes by milestones would.
   await field(sheet, "Experience Points").fill("300");
@@ -312,9 +321,10 @@ test.describe("on a small touch screen", () => {
     const id = await people(request, worldId);
     await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
     const sheet = await classFromOwnPage(page, worldId, "Sam Calloway");
-    const maker = await openSteps(sheet, { cls: "Warlock", level: "5", background: "Acolyte", species: "Human" });
-    const step = maker.locator('[data-maker-step="class"]');
+    const maker = await makeFrom(sheet, { cls: "Warlock", level: "5", background: "Acolyte", species: "Human" });
+    const step = maker.locator('[data-maker-step="options"]');
     // Twenty-eight invocations, five to take: one that asks for more than they have says why and cannot be ticked.
+    await makerPage(maker, "options");
     await expect(step.locator('[data-pick="invocations"] [data-pick-option]')).toHaveCount(28);
     await expect(step.locator('[data-pick="invocations"] [data-pick-count]')).toContainText("0 of 5 chosen.");
     await expect(pick(maker, "invocations", "thirsting-blade")).toBeDisabled();
@@ -323,6 +333,7 @@ test.describe("on a small touch screen", () => {
     await pick(maker, "invocations", "pact-of-the-blade").check();
     await expect(pick(maker, "invocations", "thirsting-blade")).toBeEnabled();
     await pick(maker, "invocations", "armor-of-shadows").check();
+    await makerPage(maker, "spells");
     await expect(maker.locator("[data-maker-always]")).toContainText("Mage Armor (Armor of Shadows, without a spell slot)");
 
     const measure = (part: Locator) =>
@@ -342,6 +353,7 @@ test.describe("on a small touch screen", () => {
         }
         return { pressed, short, over, wide: document.documentElement.scrollWidth - side };
       });
+    await makerPage(maker, "options");
     const steps = await measure(step);
     expect(steps.pressed).toBeGreaterThan(28);
     expect(steps.short).toEqual([]);
@@ -349,6 +361,7 @@ test.describe("on a small touch screen", () => {
     expect(steps.wide).toBeLessThanOrEqual(0);
 
     // In play, as a Barbarian of level 3 who took the subclass: Rage under Features, and its ticks on the attack.
+    await page.getByRole("dialog", { name: /^Make / }).getByRole("button", { name: "Close" }).click();
     await sheet.getByRole("button", { name: "Cancel" }).click();
     await json(
       await request.put(`/api/worlds/${worldId}/people/${id("Sam Calloway")}/sheet`, {

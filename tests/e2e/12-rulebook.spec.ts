@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookInfo } from "../../src/shared/rulebook.ts";
 import type { PlayState, PromptView } from "../../src/shared/types.ts";
-import { backToStory, byHand, composer, expectOnlyDice, finished, json, openElse, openRoll, openSheet, openStory, personRow, replies, say } from "./helpers.ts";
+import { backToStory, byHand, composer, expectOnlyDice, finished, json, openElse, openRoll, openSheet, openStory, personRow, quickStart, replies, say, throwAway, told } from "./helpers.ts";
 
 // The rule book. A world is played without it unless it is turned on for that
 // world. Turned on ("Light"), people have sheets, a check is rolled by the app,
@@ -39,9 +39,9 @@ test("a world is played without the rule book until you turn it on, then a sheet
 
   // The world's Rule book page turns it on.
   await page.goto(`/#/world/${worldId}/rulebook`);
-  await expect(field(page, "How this world is played")).toHaveValue("off");
+  await expect(told(page, "How this world is played", "off")).toBeChecked();
   await expect(page.getByLabel("The narrator may ask for a roll")).toHaveCount(0);
-  await field(page, "How this world is played").selectOption("light");
+  await told(page, "How this world is played", "light").click();
   await expect(page.getByLabel("The narrator may ask for a roll")).toBeChecked();
   const info = await json<RulebookInfo>(await request.get("/api/rulebook"));
   await expect(page.locator("[data-rule-credit]")).toHaveText(info.attribution);
@@ -71,6 +71,7 @@ test("a world is played without the rule book until you turn it on, then a sheet
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet.getByRole("alert")).toContainText("Strength should be a whole number from 1 to 30");
   await sheet.getByRole("button", { name: "Cancel" }).click();
+  await throwAway(page);
 
   // Back in the story there is a Check, and it rolls from the sheet.
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
@@ -197,7 +198,7 @@ test("a sheet is started from a class, a level, a background and a species, and 
   await turnOn(request, worldId);
   const row = personRow(page, "Sam Calloway");
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
-  const from = sheet.locator("[data-sheet-from-class]");
+  const from = await quickStart(sheet);
 
   // Class and level are the first thing on a sheet. Nothing can be filled without a class, or with a level the book does not have.
   await expect(sheet.locator("[data-sheet-level-words]")).toHaveText("No level kept");
@@ -318,7 +319,7 @@ test("one of the book's conditions changes a roll, and the narrator is never tol
   await castRow.hover();
   await castRow.getByRole("button", { name: "Give Sarah a condition" }).click();
   const dialog = page.getByRole("dialog", { name: "Give Sarah a condition" });
-  await dialog.getByLabel("Condition").selectOption("book:Poisoned");
+  await told(dialog, "Condition", "book:Poisoned").check();
   await expect(dialog).toContainText("Disadvantage on ability checks.");
   await dialog.getByRole("button", { name: "Give it" }).click();
   await expect(dialog).toBeHidden();
@@ -329,7 +330,7 @@ test("one of the book's conditions changes a roll, and the narrator is never tol
   await mine.hover();
   await mine.getByRole("button", { name: "Give Sam Calloway a condition" }).click();
   const own = page.getByRole("dialog", { name: "Give Sam Calloway a condition" });
-  const offered = await own.getByLabel("Condition").locator("option").allTextContents();
+  const offered = await own.getByRole("radiogroup", { name: "Condition" }).getByRole("radio").evaluateAll((all) => all.map((r) => r.getAttribute("aria-label")));
   expect(offered).toContain("Poisoned");
   expect(offered).not.toContain("Charmed");
   expect(offered).not.toContain("Frightened");

@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { json, openSheet, openStory } from "./helpers.ts";
+import { atRest, json, openSheet, openStory } from "./helpers.ts";
 
 // The choices a class has someone make change only when the rule book lets them: one with a new level for Metamagic
 // and a Fighter's Fighting Style, one known form after a Long Rest, and never for a Divine Order. The questions of a
@@ -207,6 +207,7 @@ test("a rest lets a Druid replace a form and a Hunter change their prey on the s
   const used = await between(page, worldId);
   await expect(used.fold.locator('[data-pick="forms"] [data-pick-hold]')).toHaveText("One that is saved can be replaced after a Long Rest.");
   await used.sheet.getByRole("button", { name: "Cancel" }).click();
+  await atRest(page);
 
   // Someone else, made anew: a Hunter, whose prey a Short Rest lets them change.
   await json(await put(request, worldId, sam, { ...person("ranger", 3, { prey: ["colossus-slayer"] }, {}, true), remade: true }));
