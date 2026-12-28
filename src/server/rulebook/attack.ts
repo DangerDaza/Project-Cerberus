@@ -57,6 +57,8 @@ import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { attackCost, attacksWith, ledCost, barelyWhy, cantripCost, critStep, loadingWhy, missing, openingCost, lastStriker, reaimed, spellCost, strikeAtBlow, strikeAtMiss, strikeBack, type Spends } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { walkIn } from "./area.ts";
+import { markTell } from "./fight.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { passedWhy, turnedAttack, wardOn, wardSave } from "./ward.ts";
 import { imageKept, imageOn, imageThrow, unfooled, type ImageThrown } from "./image.ts";
@@ -75,7 +77,7 @@ import { sheetIn } from "./shape.ts";
 import { useFeature } from "./uses.ts";
 import { sizedSheet } from "./grapple.ts";
 import { cannotWalkUp } from "../../shared/rulebook-breakfree.ts";
-import { standsIn, walkFirst } from "../../shared/rulebook-area.ts";
+import { reachFeet, standsIn, walkFirst } from "../../shared/rulebook-area.ts";
 import { shotWhy } from "../../shared/rulebook-wield.ts";
 import { wieldingNow } from "./wield.ts";
 
@@ -102,8 +104,15 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const mended = opts.again?.mended;
   if (!mended)
     return world.db.transaction(() => {
-      if (!opts.again && !opts.chance) tellToStrike(world, storyId, raw, opts);
-      return attackOnce(world, storyId, raw, opts);
+      if (opts.again || opts.chance) return attackOnce(world, storyId, raw, opts);
+      tellToStrike(world, storyId, raw, opts);
+      // Walking up to somebody who stands in a spell's area takes them into it first (docs/rulebook.md R109). The
+      // way in, its saving throw and the blow are one thing they did; a saving throw that fails ends it there.
+      const went = goesIn(world, storyId, raw, opts);
+      if (went?.stopped) return went.stopped;
+      const roll = attackOnce(world, storyId, raw, opts);
+      if (went) markTell(world, storyId, went.first, world.listMessages(storyId).filter((m) => m.id >= went.first).length);
+      return roll;
     });
   const { made: _made, ...mend } = mended;
   return withMend(mend, {}, () => attackOnce(world, storyId, raw, opts));
@@ -128,6 +137,29 @@ function tellToStrike(world: WorldDb, storyId: number, raw: unknown, opts: Attac
     }
   }
   if (why) throw why;
+}
+
+/**
+ * A blow by hand, in their own turn, at somebody they are not beside: where that one stands in a spell's area that
+ * stays, the way to them leads into it (area.ts). Only for a blow the turn still holds, so that nobody goes in for
+ * an attack the app would then refuse. Null when the blow takes them into nothing.
+ */
+function goesIn(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): ReturnType<typeof walkIn> {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  if (r.back === true || r.close === false) return null;
+  const attacker = world.getPerson(id(r.personId));
+  const target = world.getPerson(id(r.targetId));
+  if (!attacker || !target || attacker.id === target.id) return null;
+  const turn = turnLeftNow(world, storyId, attacker.id);
+  if (!turn?.mine) return null;
+  const sheet = sheetIn(world, storyId, attacker.id);
+  const wanted = typeof r.attack === "string" ? r.attack.trim().toLowerCase() : "";
+  const onSheet = attacksOf(sheet).find((a) => a.name.toLowerCase() === wanted);
+  if (!onSheet || howOf(onSheet, r.how === "ranged" ? "ranged" : "melee") !== "melee") return null;
+  // A companion strikes at its holder's word, which was given a moment ago (tellToStrike).
+  if (!turn.holder && "problem" in attackCost(turn.left, true, sheet, onSheet, target.id)) return null;
+  if (charmersNow(world, storyId, attacker.id).includes(target.id)) return null;
+  return walkIn(world, storyId, attacker, target, reachFeet(onSheet.span), opts);
 }
 
 function attackOnce(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): DiceRoll {
