@@ -6941,26 +6941,26 @@ size.
 
 ## The front page
 
-**Fr1. The app opens on a picture.** 2026-12-28. The owner showed a full-page
-engraved night scene with a tall headline, one button and a line of words at
-the foot, and asked for an opening screen like it: the name, "Continue where
-you left off" in the middle, the menus at the bottom, and the menus as they
-are now once one is picked. It is the one page that is not "only the words"
-and the one place colour does not mean a head acted. Its colours are its own
-and do not change with the theme (a pick).
+**Fr1. The app opens on its name.** 2026-12-28. The owner showed a full-page
+engraved picture with a tall headline, one button and a line of words at the
+foot, and asked for an opening screen laid out like it: the name, "Continue
+where you left off" in the middle, the menus at the bottom, and the menus as
+they are now once one is picked. After seeing several, the owner chose black
+and red, and the name alone in a brutalist hand: solid letters, no grain in
+them, and a texture behind that is styling and looks like nothing. It is the
+one page that is not "only the words" and the one place colour does not mean a
+head acted. Its colours do not change with the theme (a pick), and so are the
+square button and the heavy red line.
 
 **Fr2. Its address.** 2026-12-28. It is shown where no address was asked for
 (`/`), and at `#/front`. `#/` is still the list of worlds, so every link and
 bookmark goes where it went. The first launch comes before it on a PC that has
 never had a world.
 
-**Fr3. The pictures.** 2026-12-28. Made for Cerberus with Canva's image
-generator from a written description; the owner's picture was not given to it.
-Canva's terms say the person whose account it is owns what it makes, and that
-it must not be passed off as made by hand
-([AI Product Terms](https://www.canva.com/policies/ai-product-terms/)). The
-name is set in League Gothic (SIL Open Font Licence 1.1), which travels with
-the app.
+**Fr3. How it was drawn.** 2026-12-28. The letters are Cerberus's own, plain
+shapes written as SVG, and the grain is noise made by a small script. No image
+model made any of it. The button and the words at the foot are set in League
+Gothic (SIL Open Font Licence 1.1), which travels with the app.
 
 ## Assumed, not yet confirmed by the owner
 

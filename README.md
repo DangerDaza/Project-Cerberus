@@ -307,7 +307,7 @@ Two things to know about Claude with an API key:
 
 ## The front page
 
-Cerberus opens on a picture with its name on it. **Continue where you left
+Cerberus opens on its name in red slabs on black. **Continue where you left
 off** goes straight back to the story you last played, which is named over the
 button; where no story has been played yet it reads **Choose a world** and
 goes to the list of worlds. Along the bottom are the words for everywhere
@@ -315,9 +315,10 @@ else, and each opens its page as it always was. **Front page**, last in the
 list of words on those pages, leads back. The address `/` is the front page
 and `/#/` is the list of worlds, so an old bookmark still works.
 
-The picture is two files in `src/web/intro/`, one wide and one tall, and its
-few colours are the `--intro-*` names in the stylesheet. They are the same in
-every theme.
+The name is two drawings in `src/web/intro/`, one line for a wide screen and
+two for an upright one, over a grain (`texture.webp`). The few colours are the
+`--intro-*` names in the stylesheet, the same in every theme; the drawings
+carry the same red written out, so change both together.
 
 ## The screens
 

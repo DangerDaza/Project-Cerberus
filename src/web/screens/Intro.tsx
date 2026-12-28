@@ -1,16 +1,18 @@
-// The front page: what Cerberus opens on. A picture, the name, one button
-// that goes back to the story you were in, and along the bottom the words for
+// The front page: what Cerberus opens on. The name, one button that
+// goes back to the story you were in, and along the bottom the words for
 // everywhere else. Those lead to the pages as they are everywhere in the app.
 //
-// The picture is the page's own, with its own few colours (--intro-* in
-// styles.css): it looks the same in every theme.
+// It has its own few colours (--intro-* in styles.css) and looks the same in
+// every theme. The name is drawn (src/web/intro), on two lines where the screen
+// is upright.
 
 import { useEffect, useState } from "react";
 import { api } from "../api.ts";
 import { go, href, rootWords, useApp } from "../App.tsx";
 import { FullWord } from "../full.tsx";
-import tall from "../intro/tall.webp";
-import wide from "../intro/wide.webp";
+import texture from "../intro/texture.webp";
+import word from "../intro/word.svg";
+import wordTall from "../intro/word-tall.svg";
 
 export function Intro() {
   const { app, refreshApp } = useApp();
@@ -43,15 +45,17 @@ export function Intro() {
 
   return (
     <div className="intro">
-      <picture>
-        <source media="(max-aspect-ratio: 1/1)" srcSet={tall} />
-        <img className="intro-art" src={wide} alt="" />
-      </picture>
+      <img className="intro-art" src={texture} alt="" />
       <div className="intro-top">
         <FullWord />
       </div>
       <main className="intro-main">
-        <h1>Cerberus</h1>
+        <h1>
+          <picture>
+            <source media="(max-aspect-ratio: 1/1)" srcSet={wordTall} />
+            <img src={word} alt="Cerberus" />
+          </picture>
+        </h1>
         <p className="intro-left">{last ? left : "No story has been played yet."}</p>
         <button type="button" className="intro-go" onClick={() => go(last ? href.story(last.worldId, last.storyId) : href.worlds())}>
           {last ? "Continue where you left off" : "Choose a world"}
