@@ -1774,7 +1774,7 @@ until the Monk's next turn begins, Poisoned from a Rogue's Cunning Strike
 until the saving throw the app rolls as each of the target's turns ends
 succeeds, Frightened and Incapacitated from Turn Undead until damage, and a
 Paladin's Lay On Hands takes Poisoned off. What a spell leaves is kept the
-same way for 38 spells: Hold Person's Paralyzed with its saving throw made
+same way for 39 spells: Hold Person's Paralyzed with its saving throw made
 again as each turn ends, Sleep, Entangle, Hideous Laughter, Faerie Fire and
 Guiding Bolt's Advantage, Shield and Shield of Faith in Armor Class, and the
 d4 of Bless and Bane on attack rolls and saving throws, each for as many
@@ -1816,7 +1816,13 @@ app holds the turn to it: nothing else fits in it but a Reaction, and the
 app does what the word says, a line for Halt and Drop, Prone for Grovel,
 the run with the Dash action for Flee and the walk up to the caster for
 Approach. Whoever they move away from gets an Opportunity Attack: an enemy
-makes it at once, and you are offered yours before their turn passes. A Reaction that answers a hit is offered the
+makes it at once, and you are offered yours before their turn passes. Ray
+of Enfeeblement is kept whole as well. Whoever fails its saving throw rolls
+every attack, check and saving throw made with Strength with Disadvantage
+and takes a d8 off every damage roll, a weapon's, a spell's or a breath's,
+down to 0 and no lower, with the saving throw made again as each of their
+turns ends. Whoever succeeds has Disadvantage on their next attack roll
+until the caster's next turn begins. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

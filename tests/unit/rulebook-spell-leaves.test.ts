@@ -94,6 +94,10 @@ describe("what the book says of each spell on the list", () => {
       "Choose a Humanoid that you can see within range. The target must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration.",
       "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",
     ],
+    "Ray of Enfeeblement": [
+      "On a successful save, the target has Disadvantage on the next attack roll it makes until the start of your next turn.",
+      "On a failed save, the target has Disadvantage on Strength-based D20 Tests for the duration. During that time, it also subtracts 1d8 from all its damage rolls. The target repeats the save at the end of each of its turns, ending the spell on a success.",
+    ],
     "Shining Smite": ["The target hit by the strike", "Until the spell ends, the target sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage"],
     Fear: ["must succeed on a Wisdom saving throw or drop whatever it is holding and have the Frightened condition for the duration."],
     "Hypnotic Pattern": [

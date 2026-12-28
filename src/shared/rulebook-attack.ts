@@ -750,6 +750,20 @@ export function rollDamage(parts: readonly DamagePart[], crit: boolean, die: (si
 }
 
 /**
+ * A damage roll with a number taken off it: off its first lot, and off the next where the first does not hold it
+ * all. "If there's a penalty to the damage, it's possible to deal 0 damage but not negative damage"
+ * (playing-the-game/damage-and-healing/damage-rolls). The dice stay as they fell: the number goes off what is added.
+ */
+export function lessDamage(rolled: readonly DamageRolled[], off: number): DamageRolled[] {
+  let left = Math.max(0, off);
+  return rolled.map((r) => {
+    const take = Math.min(left, r.total);
+    left -= take;
+    return take > 0 ? { ...r, plus: r.plus - take, total: r.total - take } : r;
+  });
+}
+
+/**
  * What rolled damage comes to against someone: each type is taken through
  * their Immunity, Resistance and Vulnerability by itself, then added up.
  */

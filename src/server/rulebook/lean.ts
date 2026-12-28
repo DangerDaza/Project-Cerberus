@@ -3,7 +3,7 @@
 
 import { hexedChecks } from "../../shared/rulebook-held.ts";
 import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
-import { lastingPenalty, lastingSaves } from "../../shared/rulebook-lasting.ts";
+import { feebleRollWhy, lastingFeeble, lastingPenalty, lastingSaves } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, type RollLean } from "../../shared/rulebook-play.ts";
 import { ownBurdens, ownLeans, type LeanAt } from "../../shared/rulebook-subplay.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -30,5 +30,9 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   const aura = at.kind === "save" ? auraPlus(aurasNow(world, storyId), personId) : undefined;
   // spells/spell-descriptions/slow: "it takes a −2 penalty to AC and Dexterity saving throws".
   const slowed = at.kind === "save" ? lastingPenalty(lastingNow(world, storyId), personId, at.ability) : null;
-  return { ...own, better: [...own.better, ...given.better], worse: [...given.worse, ...burdens, ...hexed, ...heightened], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
+  // spells/spell-descriptions/ray-of-enfeeblement: "the target has Disadvantage on Strength-based D20 Tests for the
+  // duration": a Strength check and a Strength saving throw here, an attack made with Strength in attack.ts.
+  const feeble = (at.kind === "check" || at.kind === "save") && at.ability === "str" ? lastingFeeble(lastingNow(world, storyId), personId) : undefined;
+  const weak = feeble ? [feebleRollWhy(feeble.source)] : [];
+  return { ...own, better: [...own.better, ...given.better], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
 }

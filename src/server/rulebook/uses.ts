@@ -41,7 +41,7 @@ import { hasFeature } from "../../shared/rulebook-features.ts";
 import { ABILITY_NAME, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { rageAtTurnEnd } from "../../shared/rulebook-rage.ts";
-import { givenWords, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { ENFEEBLED_DIE, feebleDamageWhy, givenWords, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { ridersOf } from "../../shared/rulebook-spell-leaves.ts";
 import { endCondition } from "../rules/conditions.ts";
@@ -447,7 +447,14 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     said.push(familiarComes({ holder: person.name, name: served.name, form: served.form, how: served.how }));
   }
 
-  for (const ask of [...out.saves, ...(out.foe?.save ? [out.foe.save] : [])]) {
+  // spells/spell-descriptions/ray-of-enfeeblement: "it also subtracts 1d8 from all its damage rolls". A feature's own
+  // damage, rolled once for everyone it catches, loses one d8 of theirs.
+  const asked = [...out.saves, ...(out.foe?.save ? [out.foe.save] : [])];
+  const feeble = asked.some((s) => s.damage) ? lastingFeeble(lastingNow(world, storyId), person.id) : undefined;
+  const feebleOff = feeble ? dieOf(person.id, ENFEEBLED_DIE) : 0;
+  if (feeble) said.push(feebleDamageWhy(feeble.source, feebleOff));
+  const wholeOf = (amount: number): number => Math.max(0, amount - feebleOff);
+  for (const ask of asked) {
     const target = world.getPerson(ask.target);
     if (!target || !inScene.includes(target.id)) throw new UserError("Everyone it is used on has to be in the scene.");
     const before = stands(target.id);
@@ -503,7 +510,8 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     const theirs = conditionsFor(names(target.id), before);
     const evades = ask.damage?.onPass === "half" && ask.ability === "dex" && hasFeature(sheetIn(world, storyId, target.id).features, "evasion") && !incapacitated(theirs);
     if (evades) save.because.push(save.success ? "Evasion: no damage on a success." : "Evasion: half the damage on a failure.");
-    const amount = !ask.damage ? 0 : evades ? (save.success ? 0 : Math.floor(ask.damage.amount / 2)) : save.success ? (ask.damage.onPass === "half" ? Math.floor(ask.damage.amount / 2) : 0) : ask.damage.amount;
+    const whole = ask.damage ? wholeOf(ask.damage.amount) : 0;
+    const amount = !ask.damage ? 0 : evades ? (save.success ? 0 : Math.floor(whole / 2)) : save.success ? (ask.damage.onPass === "half" ? Math.floor(whole / 2) : 0) : whole;
     if (ask.damage && amount > 0) {
       const { taken, because } = damageAgainst(vitalsNow(world, storyId, target.id), amount, ask.damage.kind);
       touch(target, { type: "damage", personId: target.id, who: target.name, amount, kind: ask.damage.kind, taken, crit: false, knockOut: false, max: maxOf(target.id), fate: fateOf(world, storyId, target.id), because, ...endureOf(world, storyId, target.id) });

@@ -18,6 +18,7 @@ import {
   conditionsFor,
   damageTaken,
   howOf,
+  lessDamage,
   planAttack,
   rollDamage,
   type Attack,
@@ -66,7 +67,7 @@ import { strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
-import { lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { ENFEEBLED_DIE, feebleDamageWhy, feebleRollWhy, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
 import { slowedBy } from "../../shared/rulebook-tell.ts";
 import { OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
@@ -302,6 +303,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const { swung, shillelagh } = spelled;
   const spellWhy = spelled.why;
   const strength = swung === null && withStrength(sheet, onSheet, how);
+  // spells/spell-descriptions/ray-of-enfeeblement: "the target has Disadvantage on Strength-based D20 Tests for the
+  // duration. During that time, it also subtracts 1d8 from all its damage rolls."
+  const enfeebled = favors.find((g) => g.what === "enfeebled");
+  const weak: string[] = enfeebled && strength ? [feebleRollWhy(enfeebled.source)] : [];
   const wild: string[] = [];
   if (turn && hits.reckless.has(attacker.id) && strength) wild.push("Reckless Attack: Advantage on their attacks made with Strength until their next turn begins.");
   if (hits.fighting && hits.reckless.has(target.id)) wild.push(wildAgainst(target.name));
@@ -355,7 +360,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     crowded: r.crowded === true || (how === "ranged" && pressedBy(world, storyId, stance, attacker.id)),
     cover,
     advantage: r.advantage === true || lean.better.length > 0 || wild.length > 0,
-    disadvantage: r.disadvantage === true || lean.worse.length > 0,
+    disadvantage: r.disadvantage === true || lean.worse.length > 0 || weak.length > 0,
     fearOutOfSight: r.fearOutOfSight === true,
     // Whoever holds them is known when a line of the fight says so; a card alone does not say who it is.
     onGrappler: grips.length > 0 ? grips.every((g) => g.by === target.id) : r.onGrappler === true,
@@ -533,6 +538,14 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     }
     rolled = [kept.rolled, ...rolled.slice(1)];
   }
+  // The d8 is thrown once for the whole damage roll of the blow, and is theirs to throw. A Critical Hit doubles the
+  // attack's damage dice, and this is none of them. "A fixed damage amount that doesn't use a roll"
+  // (playing-the-game/damage-and-healing/damage-rolls) is no damage roll, and nothing comes off it.
+  if (enfeebled && rolled.some((d) => d.dice.length > 0)) {
+    const off = dieOf(attacker.id, ENFEEBLED_DIE);
+    rolled = lessDamage(rolled, off);
+    ownWhy.push(feebleDamageWhy(enfeebled.source, off));
+  }
   // A Staggering Blow's Disadvantage is on the first saving throw the blow itself brings, once the blow has landed
   // on somebody who still stands: its Topple's, a subclass's, or the one to hold on to a spell (docs/rulebook.md R96).
   let staggerWaits = false;
@@ -578,6 +591,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       ...lean.better,
       ...wild,
       ...lean.worse,
+      ...weak,
       ...plan.because.filter((b) => !(b === "Advantage, as asked." && r.advantage !== true) && !(b === "Disadvantage, as asked." && r.disadvantage !== true)),
       ...(barely ? [barely] : []),
       ...spellWhy,
@@ -877,12 +891,15 @@ function sweep(world: WorldDb, storyId: number, sceneId: number, by: { id: numbe
   const before = standingOf(bookEvents(world, storyId), second.id, v.hpMax);
   if (before.state === "dead" || !(sure || total >= v.ac)) return start(`${by.name}'s swing carries on toward ${second.name}, and does not touch them.`);
   const dice = Array.from({ length: x.dice!.count }, () => dieOf(by.id, x.dice!.sides));
-  const amount = Math.max(0, dice.reduce((a, b) => a + b, 0) + x.dice!.plus);
+  // It is a damage roll of its own: someone enfeebled takes their d8 off it as well.
+  const feeble = lastingFeeble(lastingNow(world, storyId), by.id);
+  const off = feeble ? dieOf(by.id, ENFEEBLED_DIE) : 0;
+  const amount = Math.max(0, dice.reduce((a, b) => a + b, 0) + x.dice!.plus - off);
   const { taken, because } = damageAgainst(v, amount, kind);
   const event: BookEvent = { type: "damage", personId: second.id, who: second.name, amount, kind, taken, crit: false, knockOut: false, max: v.hpMax, fate: fateOf(world, storyId, second.id), because, ...endureOf(world, storyId, second.id) };
   const stood = { before, after: applyEvent(before, event), max: v.hpMax };
   const held = holdCheck(world, storyId, second, taken, stood.after);
-  start(`${by.name}'s swing carries on into ${second.name}. ${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, [{ book: event, stood, ...(held ? { held } : {}) }], dice, amount);
+  start(`${by.name}'s swing carries on into ${second.name}. ${feeble ? `${feebleDamageWhy(feeble.source, off)} ` : ""}${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, [{ book: event, stood, ...(held ? { held } : {}) }], dice, amount);
 }
 
 /**
