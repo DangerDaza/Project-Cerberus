@@ -268,10 +268,11 @@ test.describe("reading on", () => {
 
     // On: the same press reads that row, then the second reply, then the third, and ends at the story's newest words.
     await press(replies(page).first().locator(".beat").last(), "Listen from here");
+    const stood = await page.locator(".story").evaluate((el) => el.scrollTop);
     await expect(replies(page).nth(1).locator(".beat[data-speaking]")).toHaveCount(1);
     await expect(replies(page).nth(2).locator(".beat[data-speaking]")).toHaveCount(1);
-    // The page has followed the reading down: the row being read is on the screen, though the press was a screen above it.
-    await expect(lit(page)).toBeInViewport();
+    // The page has not followed the reading down: it stands where the press left it.
+    expect(await page.locator(".story").evaluate((el) => el.scrollTop)).toBe(stood);
     await expect(lit(page)).toHaveCount(0, { timeout: 15_000 });
     const read = repliesRead(sent);
     expect(read).toHaveLength(3);

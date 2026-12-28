@@ -2819,6 +2819,30 @@ long story is not drawn again for nothing) a story in which nothing changed
 draws nothing, and nothing moved the page. It is now moved as the story's
 page comes back, before it is painted.
 
+**P26. Nothing pulls the page to itself, and no list shuts by itself.** 2026-12-28.
+The owner's words: "find all instances of elements that snap the window to
+them and remove them", and of the Eldritch Invocations, "when you choose your
+last one it shuts the drop down". So:
+- A fold is opened and shut by a press on its own heading and by nothing
+  else. `Fold` (`src/web/ui.tsx`) reads whether it starts open once. How much
+  is chosen inside it is never what decides.
+- Nothing scrolls itself into view: not a form as it opens, a note on the
+  sheet, the box for changing a reply, days that were written, or the row
+  being read aloud. What has to be seen is put where the press was, or stays
+  at the foot of the screen (why Save did not save), or opens as a screen of
+  its own (Other tellings).
+- A growing box never moves the page while it is typed in (`fitHeight`).
+- While a reply is written, the smallest scroll up lets go of the newest
+  words. Before, the first 80 pixels were pulled back at each new word. The
+  log of a fight does the same.
+What still moves, because a press asks for it: a line found by Find, a
+setting found by the search, the round arrow, the skip link, a page opened
+from its top, and a story opened at its newest words. The page follows the
+newest words only while the reader is at the very foot. On a phone with the
+whole screen used, the box being written in is kept above the keyboard as the
+keyboard comes up. `tests/unit/no-snapping.test.ts` holds the list of files
+that may scroll; a new one has to be added there on purpose.
+
 **P21. Find in the story.** 2026-12-25.
 After weeks of play the line you want ("what did she say about the ferry?")
 is a long way up, and since a long story opens at its newest hundred lines it
@@ -4059,10 +4083,8 @@ scene's opening line are passed over, as they are never read (V3), and so is
 a reply that failed or is still being written. The first paragraph of the
 next reply is fetched while the last of this one plays, so there is no wait
 between replies. Stop, Listen on another row, leaving the story and a new
-reply being written all end it as before. The page follows the reading down
-the story a row at a time for as long as the row read before was on the
-screen; someone who has scrolled away to read something else is left where
-they are.
+reply being written all end it as before. The page does not follow the
+reading (it did until 2026-12-28, P26).
 
 **V18. A browser lets a page make sound by itself only after a press.** 2026-12-25.
 With reading by itself switched on, the first press or key on the story's

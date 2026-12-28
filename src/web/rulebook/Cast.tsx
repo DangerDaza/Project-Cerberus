@@ -97,8 +97,6 @@ export function CastForm({
   const [working, setWorking] = useState(false);
   /** What in the story makes the moment lean, where the story was what said so. */
   const [because, setBecause] = useState("");
-  /** The list of spells stands open until the story has said which it is. */
-  const [listing, setListing] = useState(true);
   const { reading, touched } = useFilled(screen && !fight && casters.some((c) => c.spells.length > 0) ? screen.onWhich : undefined, (f: FilledCast) => {
     setCasterId(f.personId);
     setPicked(f.spell);
@@ -109,15 +107,19 @@ export function CastForm({
     setRitual(f.ritual);
     setEdge(f.edge);
     setBecause(f.because);
-    setListing(false);
   });
+  // The list of spells waits folded while the story is read, and opens where the story names none. It never shuts by itself.
+  const [listing, setListing] = useState(reading === "off");
+  const unnamed = typeof reading !== "string";
+  useEffect(() => {
+    if (unnamed) setListing(true);
+  }, [unnamed]);
   const ref = useRef<HTMLFormElement>(null);
   const alone = !screen;
 
   useEffect(() => {
     // The screen over the story sees to both itself.
     if (!alone) return;
-    ref.current?.scrollIntoView({ block: "nearest" });
     const onKey = (e: globalThis.KeyboardEvent): void => {
       if (e.key === "Escape") onClose();
     };

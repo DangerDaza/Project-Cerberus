@@ -12,7 +12,7 @@ import type { PlayState } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href, useApp } from "../App.tsx";
 import { cx } from "../lib.ts";
-import { Button, Notice } from "../ui.tsx";
+import { Button, Fold, Notice } from "../ui.tsx";
 
 const HIDE_KEY = "cerberus.heads.hidden";
 
@@ -78,7 +78,7 @@ function EventCard({ event, open, onVerdict }: { event: HeadEvent; open: boolean
   const empty = event.pieces.length === 0;
   const title = `${HEAD_LABEL[event.head]} looked after reply ${event.replyNo}`;
   return (
-    <details className="head-event" data-head={event.head} data-state={event.state} open={open}>
+    <Fold className="head-event" data-head={event.head} data-state={event.state} startsOpen={open}>
       <summary>
         <span className="head-event-title">{title}</span>
         <span className={cx("badge", event.state === "shown" && "badge-ok", (event.state === "waiting" || event.state === "told") && "badge-accent")}>
@@ -151,7 +151,7 @@ function EventCard({ event, open, onVerdict }: { event: HeadEvent; open: boolean
           )}
         </>
       )}
-    </details>
+    </Fold>
   );
 }
 
