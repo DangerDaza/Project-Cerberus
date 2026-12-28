@@ -128,6 +128,7 @@ describe("what the book says of each spell on the list", () => {
       "The spell ends when all three duplicates are destroyed.",
     ],
     "Divine Favor": ["Until the spell ends, your attacks with weapons deal an extra 1d4 Radiant damage on a hit."],
+    "Magic Weapon": ["You touch a nonmagical weapon. Until the spell ends, that weapon becomes a magic weapon with a +1 bonus to attack rolls and damage rolls."],
     Shillelagh: ["A Club or Quarterstaff you are holding is imbued with nature's power. For the duration, you can use your spellcasting ability instead of Strength for the attack and damage rolls of melee attacks using that weapon, and the weapon's damage die becomes a d8."],
     "Hold Person": [
       "Choose a Humanoid that you can see within range. The target must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration.",

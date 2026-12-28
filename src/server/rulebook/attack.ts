@@ -50,7 +50,7 @@ import { LIFEDRINKER, LIFEDRINKER_HEAL, SMITE, strikeOf } from "../../shared/rul
 import { hitDieHeals } from "../../shared/rulebook-rest.ts";
 import { QUICK_ATTACK, chainCost, chainForgone, chainFree, chainKind, chainQuick, chainTurned, chainTurns, castAgain, hasChain, hasInvestment, isChainTick, isInvested, noAttack } from "../../shared/rulebook-familiar.ts";
 import { abilityModifier, bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
-import { DIVINE_FAVOR, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
+import { DIVINE_FAVOR, honedOn, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
@@ -370,7 +370,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const favors = lastingNow(world, storyId).filter((g) => g.personId === attacker.id);
   const favored = weaponOf(onSheet) !== undefined && favors.some((g) => g.what === "favored");
   // The attack as the spell has it made: another ability's modifier, and for Shillelagh a bigger die.
-  const spelled = spelledAttack(sheet, onSheet, how, { trueStrike, cudgel: favors.some((g) => g.what === "cudgel") });
+  // Magic Weapon on the weapon it is made with: "a +1 bonus to attack rolls and damage rolls", or more by its slot.
+  const spelled = spelledAttack(sheet, onSheet, how, { trueStrike, cudgel: favors.some((g) => g.what === "cudgel"), honed: honedOn(favors, attacker.id, onSheet) });
   const { swung, shillelagh } = spelled;
   const spellWhy = spelled.why;
   const strength = swung === null && withStrength(sheet, onSheet, how);

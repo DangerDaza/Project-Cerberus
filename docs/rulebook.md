@@ -9720,6 +9720,100 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R141. Magic Weapon makes one weapon a magic weapon, with its bonus on both rolls
+
+The spell was cast and nothing came of it: the spell slot was spent
+and the bonus was the player's to add to every roll by hand. The
+owner: "we start with the rules as rigid as possible then make them
+lose not the other way around". Picks 960 to 965. Full worlds only; no
+new kind of line, and nothing new is kept beside the story.
+
+**The book.**
+
+- Magic Weapon: "You touch a nonmagical weapon. Until the spell ends,
+  that weapon becomes a magic weapon with a +1 bonus to attack rolls
+  and damage rolls. The spell ends early if you cast it again."
+- With a bigger spell slot: "The bonus increases to +2 with a level
+  3–5 spell slot. The bonus increases to +3 with a level 6+ spell
+  slot."
+- Combining Spell Effects: "the most potent effect—such as the highest
+  bonus—from those castings applies while their durations overlap."
+
+**Cast, it is on one weapon, and the app adds its bonus to that
+weapon's attack rolls and damage rolls** (pick 960;
+`src/shared/rulebook-spell-weapons.ts`, `castSpell` in
+`src/server/rulebook/cast.ts`, `src/server/rulebook/attack.ts`). The
+casting leaves a thing that lasts on whoever wields the weapon
+(`honed`, with the weapon's name by the book and the bonus). Every
+attack they make with that weapon has the bonus on its attack roll and
+on the weapon's own damage, and the roll says why: "Magic Weapon: +1
+to the attack roll and the damage roll." Extra damage that rides on
+the attack (a Smite, Sneak Attack) is not the weapon's damage roll and
+gets nothing. The same weapon held in two hands is that weapon still.
+A Critical Hit doubles the dice and not the bonus.
+
+**The bonus is by the spell slot** (pick 961; `magicWeaponBonus`): 1
+with a level 2 slot, 2 with a level 3 to 5 slot, 3 with a level 6 slot
+or higher.
+
+**Which weapon is settled before anything is spent** (pick 962;
+`weaponFor`). Cast on somebody, it is on a weapon of theirs; cast on
+nobody, on a weapon of its caster's. Whoever has one nonmagical weapon
+needs none said. With several the form asks which, and with none said
+the app refuses it: "Say which weapon of Sarah's Magic Weapon is on:
+Dagger, Shortbow." A sheet does not say what a weapon is made of, so
+the app's one sign of a magic weapon is a bonus written in its name,
+as the book names them: at a "Mace +1" it refuses, "Walter Brask's
+Mace +1 is a magic weapon already, and Magic Weapon is for a
+nonmagical weapon." A fist, a bite and a claw are no weapons: "Walter
+Brask has no nonmagical weapon for Magic Weapon to be on." It is for
+one creature's weapon, and on a map (R131) it is a spell of touch:
+whoever wields the weapon has to be within 5 feet.
+
+**It lasts an hour, and casting it again ends the first** (pick 963).
+It outlasts the fight it was cast in and is kept outside a fight, as
+Mage Armor is (R100): an hour of rest ends it, and so do the story's
+clock past the hour and the end of its scene. It asks no
+Concentration, so its caster going down ends nothing. Cast again by
+the same caster, on any weapon of anybody's, the earlier one ends with
+that casting, in a fight and out of one.
+
+**Two casters' Magic Weapons on one weapon do not add up** (pick 964;
+`honedOn`): the higher bonus counts. One caster's casting never ends
+another's.
+
+**The screens show it** (pick 965; `src/web/rulebook/FightScreen.tsx`,
+`src/web/rulebook/Attack.tsx`, `src/web/rulebook/Cast.tsx`). The form
+offers the nonmagical weapons of everybody in the scene, with "Their
+only weapon" first, and says what the app does with the spell before
+it is cast. The line names the weapon: "Sam Calloway casts Magic
+Weapon, on their Longsword." The wielder's card in a fight says "magic
+Longsword, +1", and where an attack's numbers are shown before it is
+rolled they are shown with the bonus in them.
+
+**The narrator** is taught nothing new: the spell's own words and the
+line that names the weapon are what it is given.
+
+**For other threads.** A new thing that lasts, `honed`: `word` is the
+weapon by the book's name and `amount` the bonus; it is given `alone`,
+so the same caster's next one takes its place. `spelledAttack` takes
+an optional `honed` number; `honedOn(lasting, personId, attack)` reads
+it. A spell's view of Magic Weapon carries a `choice` of weapons with
+`none`. Nothing else of `gives` or `lifts` changed.
+
+**Not done.** Two weapons of one name on a sheet cannot be told apart:
+the spell is on both. A weapon that is handed to somebody else does
+not take the spell with it, since the app does not know who holds
+what beyond their own sheet. That the weapon counts as magic for
+anything else (a creature that only magic weapons harm) is not played:
+the app has no such Resistance or Immunity of its own. Cast with
+"Only cast it: roll nothing" ticked, it is the player's as before.
+The app's own fighters never cast it.
+
+Tests: `tests/unit/rulebook-magic-weapon.test.ts` (28),
+`tests/unit/rulebook-spell-leaves.test.ts` (the list),
+`tests/e2e/13-rulebook-magic-weapon.spec.ts`.
+
 ## R140. Revivify brings back whoever died within the last minute
 
 The spell was cast and nothing came of it: the spell slot was spent
