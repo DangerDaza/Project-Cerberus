@@ -773,7 +773,8 @@ export function FightScreen({
         });
     }
     if (move === "cast" && spell) {
-      if (dead(f.personId)) return undefined;
+      // The dead are pressed only for a spell that is for them (Revivify).
+      if (dead(f.personId) && !(spell.dead && stands(f.personId))) return undefined;
       // An area is put on whoever is pressed, and somebody in one that spares whom its caster likes is in or out of it by that.
       if (area) {
         const at = placed(f.personId);

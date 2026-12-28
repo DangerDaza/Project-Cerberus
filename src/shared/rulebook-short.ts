@@ -22,6 +22,7 @@ export function afterWords(stood: Stood): string {
   if (before.state === "dying" && after.state === "stable") return "is Stable, no longer dying";
   if (after.state !== "up") return before.state === "up" ? "goes down" : after.state === "dying" ? "is down and dying" : "is down";
   const how = after.hp >= max ? "unhurt" : bloodied(after, max) ? "badly hurt" : "hurt";
+  if (before.state === "dead") return `comes back to life, ${how}`;
   return before.state === "up" ? `is ${how}` : `gets up, ${how}`;
 }
 

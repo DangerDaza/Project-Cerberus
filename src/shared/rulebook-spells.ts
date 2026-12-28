@@ -1125,7 +1125,7 @@ export interface SpellView {
   far?: { range: string; area: number };
   /** What the app keeps of it on people while a fight is on, in words. Left out for a spell it keeps nothing of. */
   keeps?: string;
-  /** What the app ends with it on whoever it is cast on, in words: a condition (src/shared/rulebook-restore.ts), or their dying (src/shared/rulebook-spare.ts). */
+  /** What the app ends with it on whoever it is cast on, in words: a condition (src/shared/rulebook-restore.ts), their dying (src/shared/rulebook-spare.ts), or their death (src/shared/rulebook-revive.ts). */
   ends?: string;
   /** It is cast at "a creature you can see": the app refuses it at somebody its caster cannot see (src/shared/rulebook-sight.ts). */
   sees?: true;
@@ -1135,6 +1135,8 @@ export interface SpellView {
   more?: boolean;
   /** It must be cast on somebody named: with nobody named it is not its caster's. */
   named?: boolean;
+  /** It is cast at somebody who is dead, and the screens offer the dead for it (src/shared/rulebook-revive.ts). */
+  dead?: true;
   /** It throws several darts, rays or beams, to share out among those it is cast at (src/shared/rulebook-shots.ts). */
   shots?: Shots;
   /**
