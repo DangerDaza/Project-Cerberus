@@ -774,6 +774,11 @@ export interface CastRoll {
    * Somatic component). What the casting cost is spent all the same.
    */
   fizzled?: { source: string; roll: number };
+  /**
+   * A ward turned the spell from whoever it was cast at, and it did nothing (Sanctuary; docs/rulebook.md R102). What
+   * the casting cost is spent; the line's own `turned` says what the same spell can still do at somebody else.
+   */
+  turned?: { target: string; source: string };
 }
 
 /** spells/spell-descriptions/slow: "there is a 25 percent chance the spell fails". A d100 of this or lower. */
@@ -825,8 +830,9 @@ const netWords = (net: number): string => (net === 0 ? "" : net > 0 ? `, plus ${
 const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /** The first sentence of a casting's line: "Spell. Mara casts Fireball at Sam Calloway and Sarah." */
-export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" | "choice" | "moves" | "fizzled">): string {
+export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" | "choice" | "moves" | "fizzled" | "turned">): string {
   if (c.fizzled) return `Spell. ${c.who} makes the gestures of ${c.spell} too slowly, and fails to cast it.`;
+  if (c.turned) return `Spell. ${c.who} ${c.how === "again" ? `turns ${c.spell}, cast before, on` : `casts ${c.spell} at`} ${c.turned.target}, and ${c.turned.source} keeps it from them: nothing is done to ${c.turned.target}.`;
   // Someone several rays were thrown at is named once.
   const at = c.results.length > 0 ? ` at ${list([...new Set(c.results.map((r) => r.target))])}` : "";
   if (c.moves) return `Spell. ${c.who}'s ${c.spell}, cast before, is now on ${list([...new Set(c.results.map((r) => r.target))])}.`;

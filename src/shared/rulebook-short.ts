@@ -49,6 +49,7 @@ export function givenShort(g: Given): string {
     "one-thing": "one thing a turn",
     slowed: "slowed",
     hasted: "hasted",
+    warded: "warded",
     blessed: "blessed, +1d4",
     baned: "baned, -1d4",
     lit: "outlined, easier to hit",

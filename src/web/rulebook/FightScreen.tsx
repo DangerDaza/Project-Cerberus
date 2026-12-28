@@ -394,11 +394,14 @@ export function FightScreen({
   const castsNow = lines.slice(lastTurn + 1).flatMap((m) => (m.dice?.cast?.personId === fight.turn && m.dice.cast.how !== "again" ? [m.dice.cast] : []));
   /** A spell in place of attacks, for whoever a subclass of the world's own lets do that. */
   const instead = (s: SpellView): boolean => !left.quick && ((s.how === "cantrip" && cantripCost(left, sheet, s.castingTime, hadCantrip) !== null) || warcastCost(left, sheet, s.castingTime, s.level, takesSlot(s)) !== null);
+  /** A ward turned this spell from somebody this turn (docs/rulebook.md R102): at somebody else it is the same casting, and takes nothing more. */
+  const sameCast = (s: SpellView): boolean => left.turned?.kind === "spell" && left.turned.name === plainName(s.name);
   /** A spell the turn has no room for, by its casting time and its slot, or by the other way they have to cast it. */
   const noTime = (s: SpellView): string => {
     // A Rage, armour they lack training with, a Beast's form: no new spell, as the server would say it.
     const barred = movesNow(s) ? "" : (caster?.barred ?? s.barred ?? "");
     if (barred) return barred;
+    if (sameCast(s)) return "";
     if (isLong(s.castingTime)) return "It takes too long for a fight.";
     // spells/spell-descriptions/hex: "you can take a Bonus Action on a later turn to curse a new creature".
     if (movesNow(s) && plainName(s.name) === "Hex" && (caster?.on ?? []).some((id) => droppedThisTurn(lines.map((m) => m.dice), id))) return "Hex moves on a later turn than the one its creature dropped in.";
@@ -409,7 +412,7 @@ export function FightScreen({
     if (s.way?.costs) return missing(left, true, s.way.costs.filter((c) => c !== "slot" || takesSlot(s)));
     return instead(s) ? "" : missing(left, true, spellCost(left, s.castingTime, takesSlot(s)));
   };
-  const noneLeft = (s: SpellView): boolean => (s.how === "day" && s.left <= 0) || (takesSlot(s) && slotsFor(s).length === 0);
+  const noneLeft = (s: SpellView): boolean => !sameCast(s) && ((s.how === "day" && s.left <= 0) || (takesSlot(s) && slotsFor(s).length === 0));
   const moving = !!spell && movesNow(spell);
   const needsChoice = !!spell?.choice && !moving;
   const choiceNow = needsChoice && spell.choice!.options.includes(chosen) ? chosen : "";
@@ -590,6 +593,8 @@ export function FightScreen({
     }
     if (move === "cast" && spell) return atOnce ? "Press whom to cast it at." : rolls ? "Press everyone it is for, then cast it." : "Press whom it is for, if anyone, then cast it.";
     if (move === "cast") return "Which spell?";
+    // spells/spell-descriptions/sanctuary: "either choose a new target or lose the attack or spell".
+    if (left.turned) return left.turned.kind === "attack" ? `The attack with ${left.turned.name} was turned. Attack somebody else with it, or let it go.` : `${left.turned.name} was turned. Cast it at somebody else, or let it go.`;
     if (left.attacks > 0) return `${left.attacks === 1 ? "One more attack" : `${left.attacks} more attacks`} this turn. Press whom to attack.`;
     if (left.strikes > 0) return `${left.strikes === 1 ? "One Unarmed Strike" : `${left.strikes} Unarmed Strikes`} left. Press whom to strike.`;
     const told = pets.find((p) => p.left.strikes > 0);

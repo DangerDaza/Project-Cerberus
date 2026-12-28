@@ -1774,7 +1774,7 @@ until the Monk's next turn begins, Poisoned from a Rogue's Cunning Strike
 until the saving throw the app rolls as each of the target's turns ends
 succeeds, Frightened and Incapacitated from Turn Undead until damage, and a
 Paladin's Lay On Hands takes Poisoned off. What a spell leaves is kept the
-same way for 35 spells: Hold Person's Paralyzed with its saving throw made
+same way for 36 spells: Hold Person's Paralyzed with its saving throw made
 again as each turn ends, Sleep, Entangle, Hideous Laughter, Faerie Fire and
 Guiding Bolt's Advantage, Shield and Shield of Faith in Armor Class, and the
 d4 of Bless and Bane on attack rolls and saving throws, each for as many
@@ -1800,7 +1800,12 @@ Advantage when that side is already fighting them. For as long as a charm
 lasts the app refuses the charmed one's attacks on whoever charmed them,
 and a spell or a feature of theirs that would harm that one, and in its
 own turn for them it strikes at somebody else or at nobody. Nobody gets an
-Opportunity Attack on someone Invisible. A Reaction that answers a hit is offered the
+Opportunity Attack on someone Invisible. Sanctuary wards whoever it is cast
+on for a minute of a fight: whoever aims an attack roll or a damaging spell
+at them makes a Wisdom saving throw first, which the app rolls, and when it
+fails the attack or the spell does nothing, is spent, and can go to
+somebody else for nothing more. An area still reaches them, and their own
+attack, spell or damage ends the ward. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
 a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
 and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll

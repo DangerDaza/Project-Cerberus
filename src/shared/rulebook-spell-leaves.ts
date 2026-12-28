@@ -64,6 +64,8 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   "Mage Armor": { on: "target", leaves: [long("ac-base", 480, { amount: 13 })], most: 1 },
   "Ray of Sickness": { on: "hit", leaves: [{ what: "poisoned", until: "end" }], most: 1 },
   Shield: { on: "self", leaves: [{ what: "ac", until: "start", amount: 5 }] },
+  // "You ward a creature within range." Whoever attacks them rolls for it then (src/server/rulebook/ward.ts).
+  Sanctuary: { on: "target", leaves: [minute("warded", { shows: true })], most: 1 },
   "Shield of Faith": { on: "target", leaves: [long("ac", 10, { amount: 2 })], most: 1 },
   Sleep: { on: "fail", leaves: [{ what: "incapacitated", until: "their-end", again: true, hurt: true, then: [minute("unconscious", { hurt: true })] }] },
   // ---- level 2

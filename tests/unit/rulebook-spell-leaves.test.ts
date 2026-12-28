@@ -65,6 +65,10 @@ describe("what the book says of each spell on the list", () => {
     "Mage Armor": ["Until the spell ends, the target's base AC becomes 13 plus its Dexterity modifier.", "The spell ends early if the target dons armor."],
     Barkskin: ["Until the spell ends, the target's skin assumes a bark-like appearance, and the target has an Armor Class of 17 if its AC is lower than that."],
     "Ray of Sickness": ["On a hit, the target takes 2d8 Poison damage and has the Poisoned condition until the end of your next turn."],
+    Sanctuary: [
+      "You ward a creature within range. Until the spell ends, any creature who targets the warded creature with an attack roll or a damaging spell must succeed on a Wisdom saving throw or either choose a new target or lose the attack or spell.",
+      "The spell ends if the warded creature makes an attack roll, casts a spell, or deals damage.",
+    ],
     Shield: ["Until the start of your next turn, you have a +5 bonus to AC"],
     "Shield of Faith": ["A shimmering field surrounds a creature of your choice within range, granting it a +2 bonus to AC for the duration."],
     Sleep: [
@@ -150,7 +154,8 @@ describe("what the book says of each spell on the list", () => {
       if (l.on === "fail") expect(effect?.save, name).toBeTruthy();
       if (l.on === "fail") expect(effect?.when, name).toBe("cast");
       if (l.on === "hit") expect(effect?.attack, name).toBeTruthy();
-      if (l.on === "target" || l.on === "self") expect(effect, name).toBeNull();
+      // Nothing is rolled as it is cast. Sanctuary's saving throw is made later, by whoever attacks its target (ward.ts).
+      if (l.on === "target" || l.on === "self") expect(effect === null || effect.when === "later", name).toBe(true);
       // What is made again is the spell's own saving throw.
       if (l.leaves.some((x) => x.again)) expect(effect?.save, name).toBeTruthy();
     }

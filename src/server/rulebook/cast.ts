@@ -63,8 +63,9 @@ import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type ClassState, type UseEvent, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES } from "../../shared/rulebook-picks.ts";
-import { againCost, isLong, missing, cantripCost, spellCost, warcastCost, type Cost } from "../../shared/rulebook-turn.ts";
+import { againCost, isLong, missing, cantripCost, reaimed, spellCost, warcastCost, type Cost, type Turned } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { fillsArea, passedWhy, turnedWhy, wardOn, wardSave } from "./ward.ts";
 import { heldOff } from "./proof.ts";
 import { lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
@@ -535,6 +536,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   // What a subclass of the world's own does to the casting, kept beside it: what it spent, and what goes once a turn.
   const owns: OwnDone = { personId: caster.id, who: caster.name, spent: [], done: [] };
   const way = r.again === true || r.ritual === true ? null : wayNow(world, storyId, caster, entry);
+  // A spell a ward turned from somebody (docs/rulebook.md R102), cast next at somebody it was not turned from: "choose a
+  // new target". It is the same casting, so it takes no spell slot and nothing more of the turn.
+  const turnNow = turnLeftNow(world, storyId, caster.id);
+  const aimedAt = Array.isArray(r.targets) ? r.targets.map(id) : [];
+  const reaim = turnNow?.mine && aimedAt.length > 0 && reaimed(turnNow.left, "spell", entry.name, aimedAt) ? turnNow.left.turned : undefined;
   /** The casting a spell rolled again was cast with. */
   let earlier: Extract<SpellEvent, { type: "cast" }> | undefined;
   if (r.again === true) {
@@ -550,6 +556,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     slot = before.slot;
   } else if (entry.level === 0) {
     how = "cantrip";
+  } else if (reaim) {
+    how = "will";
+    slot = reaim.slot ?? entry.level;
   } else if (known.per === -1) {
     how = "will";
     slot = known.asLevel || entry.level;
@@ -648,6 +657,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   beginRoll("cast", raw);
   const paid = charge(world, storyId, caster, ({ left, mine }) => {
     if (how === "ritual" || (how !== "again" && isLong(castTime))) return { problem: `${entry.name} takes ${how === "ritual" ? "ten minutes longer as a Ritual" : castTime} to cast, and a turn is six seconds. End the fight first.` };
+    if (reaim) return { costs: [] };
     // Quickened Spell: "change the casting time to a Bonus Action for this casting."
     if (bent("quickened-spell")) {
       const costs: Cost[] = how === "slot" || how === "pact" ? ["bonus", "slot"] : ["bonus"];
@@ -854,6 +864,57 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       });
     }
     ownWhy.push(`${says}it is cast.`);
+  }
+  if (reaim) ownWhy.push(`It is the casting of ${entry.name} that was turned from somebody else, at a new target: ${entry.level > 0 ? "no spell slot, and " : ""}nothing more of the turn.`);
+  // spells/spell-descriptions/sanctuary: "any creature who targets the warded creature with an attack roll or a
+  // damaging spell must succeed on a Wisdom saving throw or either choose a new target or lose the attack or spell.
+  // This spell doesn't protect the warded creature from areas of effect." A spell the app rolls an attack or damage
+  // for is one, unless it fills an area. The saving throw comes before anything of the spell is rolled; when it fails,
+  // the casting is this line, at what the spell costs, and the same spell at somebody else next costs nothing more.
+  if (effect && (effect.attack || effect.damage.length > 0) && (effect.attack || !fillsArea(entry.name, spellText(entry)))) {
+    for (const t of targets) {
+      const ward = wardOn(world, storyId, t.id);
+      if (!ward) continue;
+      const saved = wardSave(world, storyId, caster, ward);
+      if (saved.check.success) {
+        ownWhy.push(passedWhy(ward.source, saved, t.name));
+        continue;
+      }
+      const letGo = how !== "again" && entry.concentration && state.holding ? state.holding : "";
+      const paidFor = meta.ids.filter((i) => i !== "empowered-spell");
+      const points = paidFor.reduce((sum, i) => sum + (meta.costs[i] ?? 0), 0);
+      const turned: Turned = { personId: caster.id, who: caster.name, targetId: t.id, target: t.name, source: ward.source, by: ward.by, kind: "spell", name: entry.name, ...(entry.level > 0 ? { slot } : {}) };
+      const lost: CastRoll = {
+        personId: caster.id,
+        who: caster.name,
+        spell: entry.name,
+        level: entry.level,
+        how,
+        slot,
+        concentration: false,
+        dropped: letGo,
+        dc,
+        bonus,
+        rolled: [],
+        results: [],
+        own: [...ownWhy, ...saved.check.because, `${ward.source} on ${t.name}: a Wisdom saving throw of ${saved.total} against ${saved.check.dc} fails.`, turnedWhy(turned)],
+        ...(paidFor.length > 0 ? { meta: paidFor.map((i) => ({ id: i, name: metaName(i), cost: meta.costs[i] ?? 0, says: `${metaName(i)}: spent on a spell that was turned.` })) } : {}),
+        turned: { target: t.name, source: ward.source },
+      };
+      const stopped: Held | undefined = letGo ? { personId: caster.id, who: caster.name, spell: letGo, why: "stopped", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] } : undefined;
+      return write([castHead(lost), castHolds(lost)].filter((p) => p !== "").join(" "), {
+        label: "",
+        sides: 0,
+        rolled: 0,
+        bonus: 0,
+        total: 0,
+        cast: lost,
+        turned,
+        ...paid,
+        ...(stopped ? { held: stopped } : {}),
+        ...(points > 0 ? { use: { personId: caster.id, who: caster.name, action: "metamagic", name: "Metamagic", spent: [{ id: "sorcery-points", by: points }], what: paidFor.map(metaName).join(", "), notes: [] } } : {}),
+      });
+    }
   }
   // Who gets how many of its darts, rays or beams: someone named more than once gets one for each time, and what is
   // left over goes round those named (src/shared/rulebook-shots.ts).
@@ -1274,6 +1335,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     }
     const since = world.currentScene(storyId)?.storyTime ?? "";
     if (since) for (const [i, g] of gives.entries()) if (g.minutes !== undefined) gives[i] = { ...g, since };
+    // A ward is met with a saving throw against its caster's spell save DC (src/server/rulebook/ward.ts).
+    for (const [i, g] of gives.entries()) if (g.what === "warded") gives[i] = { ...g, amount: dc };
   }
   ownWhy.push(...unheld);
   // What the casting ended, told with it (docs/rulebook.md R101): the caster's own hiding, since they cast a spell or

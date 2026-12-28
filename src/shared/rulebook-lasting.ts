@@ -88,6 +88,11 @@ export const GIVEN_IDS = [
   "ac-base",
   /** Their Armor Class is at least this much, whatever else it comes to (Barkskin: "an Armor Class of 17 if its AC is lower than that"). */
   "ac-least",
+  /**
+   * Whoever aims an attack roll or a damaging spell at them must first succeed on a Wisdom saving throw against
+   * `amount`, or it goes to somebody else or is lost (Sanctuary; src/server/rulebook/ward.ts).
+   */
+  "warded",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -219,6 +224,8 @@ export interface LastingLine extends Blow {
   cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; fizzled?: unknown; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
   use?: { personId?: number; action?: string; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
   check?: { personId: number; dice?: readonly number[]; kind?: string };
+  /** A ward turned the attack or the spell of this line from whoever it was aimed at: whose it was. */
+  turned?: { personId: number };
   /** What a subclass of the world's own did with an attack, and the saving throws it asked of whoever was hit. */
   own?: readonly { done: readonly { save?: unknown }[] }[];
   rest?: { kind?: string; results?: readonly Blow[] };
@@ -241,6 +248,7 @@ const downIn = (l: LastingLine): number[] => blowsOf(l).flatMap((b) => (b.book?.
 export const rolledIn = (l: LastingLine): number[] => [
   ...new Set([
     ...(l.check && l.check.dice?.length !== 0 ? [l.check.personId] : []),
+    ...(l.turned ? [l.turned.personId] : []),
     ...(l.attack?.personId !== undefined ? [l.attack.personId] : []),
     ...blowsOf(l).flatMap((b) => (b.book?.type === "death-save" && b.book.personId !== undefined ? [b.book.personId] : [])),
     ...(l.cast?.results ?? []).flatMap((r) => [...(r.attack ? [l.cast!.personId] : []), ...(r.save ? [r.targetId] : [])]),
@@ -257,6 +265,8 @@ export const rolledIn = (l: LastingLine): number[] => [
 export const savedIn = (l: LastingLine): number[] => [
   ...new Set([
     ...(l.check?.kind === "save" ? [l.check.personId] : []),
+    // A ward turned their attack or their spell: the saving throw against it was theirs.
+    ...(l.turned ? [l.turned.personId] : []),
     ...(l.cast?.results ?? []).flatMap((r) => (r.save ? [r.targetId] : [])),
     ...(l.use?.saves ?? []).flatMap((x) => (x.skill ? [] : [x.targetId])),
     ...(l.attack?.targetId !== undefined && (l.attack.mastery?.save || (l.own ?? []).some((o) => o.done.some((d) => d.save))) ? [l.attack.targetId] : []),
@@ -604,6 +614,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   hasted: (g) => `${g.who} has Advantage on Dexterity saving throws, twice their Speed and one action more on their turn, and loses their next turn when it ends`,
   "ac-base": (g) => `${g.who}, wearing no armor, has a base Armor Class of ${g.amount ?? 0} plus their Dexterity modifier`,
   "ac-least": (g) => `${g.who} has an Armor Class of at least ${g.amount ?? 0}`,
+  warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
   turn: "until this turn ends",
