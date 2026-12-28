@@ -13,7 +13,7 @@ import {
   type ConditionRank,
   type Seen,
 } from "../../shared/rules.ts";
-import { BOOK_CONDITIONS, EXHAUSTION_MAX, bookCondition, effectWords } from "../../shared/rulebook-play.ts";
+import { BOOK_CONDITIONS, EXHAUSTION_MAX, bookCondition, effectWords, tiredSpeed } from "../../shared/rulebook-play.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { Person } from "../../shared/types.ts";
 import { cx } from "../lib.ts";
@@ -102,6 +102,9 @@ function ConditionDetails({
   // In a world played by the rule book, one of the book's conditions also changes rolls.
   const book = useRulebook();
   const onRolls = book ? effectWords(bookCondition(c.name)?.key ?? "") : "";
+  // Played the Full way the app counts Speed as well, and Exhaustion takes 5 feet off it for each level.
+  const read = book?.mode === "full" ? bookCondition(c.name) : undefined;
+  const onSpeed = read?.key === "exhaustion" ? tiredSpeed(read.level) : "";
   const run = (work: () => Promise<boolean>): void => {
     setBusy(true);
     void work().then((ok) => {
@@ -158,6 +161,12 @@ function ConditionDetails({
           <>
             <dt>On rolls</dt>
             <dd>{onRolls}</dd>
+          </>
+        )}
+        {onSpeed && (
+          <>
+            <dt>On Speed</dt>
+            <dd data-condition-speed>{onSpeed}</dd>
           </>
         )}
         {c.target && (
@@ -292,7 +301,7 @@ function GiveCondition({
             ...bookCards.map((c) => ({
               id: `${BOOK}${c.name}`,
               name: c.name,
-              about: `${cardWords(c)} On rolls: ${effectWords(c.name.toLowerCase()) || "nothing, in this way of playing. The narrator is still told what they cannot do."}`,
+              about: `${cardWords(c)} On rolls: ${effectWords(c.name.toLowerCase()) || "nothing, in this way of playing. The narrator is still told what they cannot do."}${c.name === "Exhaustion" && book?.mode === "full" ? ` ${tiredSpeed()}` : ""}`,
               under: "From the rule book",
             })),
             { id: OWN, name: OWN, about: "One you write yourself, in the boxes that come up under this list.", under: "None of these" },

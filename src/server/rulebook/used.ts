@@ -17,7 +17,7 @@ import { SHIELD_BONUS, armorNamed, trainingOf } from "../../shared/rulebook-armo
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { hitsOf } from "./hits.ts";
 import { OWN, ownGiven, ownStates, type Purse } from "../../shared/rulebook-subplay.ts";
-import { INCAPACITATING, abilityModifier, bookCondition } from "../../shared/rulebook-play.ts";
+import { INCAPACITATING, abilityModifier, bookCondition, tiredFeet } from "../../shared/rulebook-play.ts";
 import { hoursBetween } from "../../shared/time.ts";
 import { countedConditions, sheetOf } from "./light.ts";
 import { sheetIn } from "./shape.ts";
@@ -171,8 +171,12 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   const added = [...more].filter((kind) => !vitals.resist.includes(kind));
   // character-origins/character-species/species-descriptions/goliath, Large Form: "your Speed increases by 10 feet".
   // "Your Speed is 0 and can't increase": Grappled, Restrained, and whoever cannot move at all.
-  const held = countedConditions(world, storyId, personId).some((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? ""));
-  const speed = held ? 0 : vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed");
+  const counted = countedConditions(world, storyId, personId);
+  const held = counted.some((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? ""));
+  // rules-glossary/rules-definitions/exhaustion-condition: "Your Speed is reduced by a number of feet equal to 5
+  // times your Exhaustion level." Never below 0 (the line that answers).
+  const tired = tiredFeet(counted.map((c) => c.name));
+  const speed = held ? 0 : vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed") - tired;
   const weak = own.vulnerable.filter((kind) => !vitals.vulnerable.includes(kind));
   return added.length > 0 || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac ? { ...vitals, ac, speed: Math.max(0, speed), resist: [...vitals.resist, ...added], vulnerable: [...vitals.vulnerable, ...weak] } : vitals;
 }
