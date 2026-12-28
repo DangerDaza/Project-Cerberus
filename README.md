@@ -1719,7 +1719,11 @@ is left of a turn (action, Bonus Action, moving, Reaction) and refuses what the
 rules do not give, and weapon masteries happen by themselves. In the box at the
 bottom you tell the narrator anything else you do, such as getting behind a
 cart or giving first aid: it answers in short, the app rolls when the rules ask
-for it, and it counts. "Say it to your team instead" calls the line to them,
+for it, and it counts. Guarding yourself is the Dodge action, as the book has
+it: until your next turn attack rolls against you by anyone you can see have
+Disadvantage and your Dexterity saving throws have Advantage, neither while
+you are Incapacitated or your Speed is 0, and your card says that you guard
+yourself. "Say it to your team instead" calls the line to them,
 and one or two call back; someone told whom to go for goes for them. When it is over, the story gets a few sentences that say how it
 went, and the narrator reads those and not the rolls, which stay underneath
 as "Blow by blow". "Fight" under the line begins one yourself, on a screen

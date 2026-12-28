@@ -19,7 +19,7 @@
 
 import { bornMissing, dragonOf, giftOf, type Born, type GiantGift } from "./rulebook-born.ts";
 import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
-import type { Apart, CompanionOrder } from "./rulebook-tell.ts";
+import { DODGE_WORDS, type Apart, type CompanionOrder } from "./rulebook-tell.ts";
 import type { Ability } from "./rulebook.ts";
 import { ABILITIES, ABILITY_NAME, SKILLS, abilityModifier } from "./rulebook-play.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
@@ -1935,8 +1935,8 @@ const ACTIONS: readonly ActionDef[] = [
       const dice = L >= 10 ? rollMany(roll, 2, martialDie(L)) : [];
       return {
         ...(dice.length > 0 ? { dice, sides: martialDie(L), total: sumOf(dice), effects: [{ type: "temp" as const, target: now.personId, amount: sumOf(dice) }] } : {}),
-        line: `${now.who} spends their focus on Patient Defense: they Disengage and Dodge. Until their next turn attacks against them have Disadvantage, and their moving provokes no Opportunity Attack.`,
-        notes: ["Attacks against them have Disadvantage until their next turn.", ...(dice.length > 0 ? [`Temporary Hit Points, ${diceWords(dice, martialDie(L))}.`] : [])],
+        line: `${now.who} spends their focus on Patient Defense: they Disengage and Dodge. Until their next turn ${DODGE_WORDS.gives}, and their moving provokes no Opportunity Attack.`,
+        notes: [`Until their next turn ${DODGE_WORDS.gives}.`, ...(dice.length > 0 ? [`Temporary Hit Points, ${diceWords(dice, martialDie(L))}.`] : [])],
       };
     },
   },

@@ -5609,8 +5609,8 @@ it plays its holder's turn.
 
 A hit's `holds` keeps something to whoever a spell of the holder's is on.
 
-Not played: the Advantage that Dodge gives on Dexterity saving throws, which
-the app plays for nobody, and which spells reach a companion besides.
+Not played: which spells reach a companion. The Advantage that Dodge gives
+on Dexterity saving throws was played for nobody until R138.
 
 Full worlds only; no new table and no new kind of line. An older Cerberus
 refuses a file with a companion in it, and says so.
@@ -9718,6 +9718,80 @@ the app's own fighter is. Outside a fight nothing is kept of it.
 Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
+
+## R138. The Dodge action as the book has it
+
+Whoever guarded themselves had Disadvantage on every attack roll against
+them, from anybody and in any state, and nothing else. R79 said so of
+the Advantage on Dexterity saving throws: the app played it for nobody.
+The owner: "we start with the rules as rigid
+as possible then make them lose not the other way around". Picks 944 to
+948. Full worlds only; no new kind of line, and nothing new is kept.
+
+**The book.**
+
+- Dodge: "If you take the Dodge action, you gain the following
+  benefits: until the start of your next turn, any attack roll made
+  against you has Disadvantage if you can see the attacker, and you
+  make Dexterity saving throws with Advantage."
+- "You lose these benefits if you have the Incapacitated condition or
+  if your Speed is 0."
+
+Who guards themselves is read from the fight's lines as before
+(`guard` on a stance, `src/shared/rulebook-tell.ts`): told the narrator
+in the box on the fight's screen, a Monk's Patient Defense, a companion
+told to, and whoever the app has guard. What that is worth is now asked
+at each roll (`src/server/rulebook/dodge.ts`).
+
+**A Dexterity saving throw of theirs has Advantage** (pick 944;
+`dodgesNow`, `rollLean` in `src/server/rulebook/lean.ts`). Every
+saving throw the app rolls asks there: a spell's, an area's, a
+feature's, a blow's, and one rolled by hand. The roll says why: "Sam
+Calloway guards themselves: Advantage on a Dexterity saving throw."
+No other ability's, and no check.
+
+**The Disadvantage is only against an attacker they can see** (pick
+945; `dodgeIdle`, `leanNow` in `src/server/rulebook/stance.ts`). Who
+sees whom is asked where a spell asks it (`cannotSee`, R117): not an
+attacker who is Invisible or hidden, not through a Heavily Obscured
+area, and nobody while they are Blinded themselves, unless Blindsight
+or Truesight sees all the same. The roll then says why the guard gave
+it nothing: "Sam Calloway's guard does not count here: Walter Brask is
+Invisible." Whatever Advantage the attacker has for not being seen
+stands with nothing against it.
+
+**Whoever is Incapacitated or has a Speed of 0 has nothing of it**
+(pick 946; `dodgeLost`). Incapacitated itself and the conditions that
+bring it (Paralyzed, Petrified, Stunned, Unconscious, so whoever is at
+0 Hit Points too); a Speed of 0 from Grappled, Restrained, a spell
+that holds them or Exhaustion. Neither the Disadvantage nor the
+Advantage then, and the attack roll says "Sam Calloway's guard does
+not count here: Sam Calloway has a Speed of 0."
+
+**The screen says who guards themselves** (pick 947;
+`src/web/rulebook/FightScreen.tsx`): ", guards themselves" on their
+card until their next turn begins, and not on somebody who is down.
+
+**The lines say the whole of it** (pick 948; `DODGE_WORDS.gives`). The
+line of a move told to the narrator and Patient Defense's own both
+say: "attack rolls against them by anyone they can see have
+Disadvantage, and their Dexterity saving throws have Advantage".
+
+**The narrator** is taught nothing new.
+
+**For other threads.** `leanNow` answers `notes` beside `better` and
+`worse`: what changes nothing about an attack roll and is said under it
+all the same. `guardWhy`, `DODGE_WORDS`; `dodgesNow`, `dodgeLost`,
+`dodgeIdle`. Nothing of `gives` or `lifts` changed.
+
+**Not done.** "You lose these benefits": the app asks at each roll, so
+somebody whose Speed is 0 for a moment and then is not has their guard
+again until their next turn. The Dodge action has no button of its own:
+it is told the narrator in the box. Whom the app has guard is as it
+was.
+
+Tests: `tests/unit/rulebook-dodge.test.ts` (14),
+`tests/e2e/13-rulebook-dodge.spec.ts`.
 
 ## R137. Protection from Evil and Good is held to the kinds the book names
 

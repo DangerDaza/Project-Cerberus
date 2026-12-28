@@ -821,6 +821,7 @@ export function FightScreen({
             {place && `, ${place}`}
             {grounded(f.personId) && ", on the ground"}
             {stance.hidden.has(f.personId) && ", hidden"}
+            {stance.guard.has(f.personId) && up(f.personId) && ", guards themselves"}
             {f.side === "against" && up(f.personId) && beside.has(f.personId) && `, within reach${whom?.own ? "" : ` of ${whom?.name}`}`}
             {(book.bardic ?? [])
               .filter((d) => d.personId === f.personId)
