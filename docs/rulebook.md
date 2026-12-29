@@ -4970,6 +4970,72 @@ own Reactions (pick 231); Cutting Words against a damage roll or a check (pick
 failed (Bardic Inspiration, Tactical Mind in a fight, Indomitable knowing
 its saving throw), which is R72; and anything outside a fight.
 
+## R148. One table for every Reaction, and none on a turn of one's own
+
+The owner, casting Hellish Rebuke on their own turn: "I should not be able
+to cast hellish rebuke on a bonus action its only castable as a reaction to
+being attacked". And of how it was to be built: "You should probably have a
+baseline reaction template so your not building each individualy". A spell
+with a casting time of a Reaction took the Reaction of whoever cast it, and
+nothing asked whether anything had set it off. Now nothing is a Reaction
+without what sets it off. Picks 999 to 1007. Full worlds only; no new table
+in the world's file and no new kind of line.
+
+**By the book.** "A Reaction is an instant response to a trigger of some
+kind, which can occur on your turn or on someone else's."
+
+- Hellish Rebuke: "Reaction, which you take in response to taking damage
+  from a creature that you can see within 60 feet of yourself".
+- Counterspell: "On a failed save, the spell dissipates with no effect, and
+  the action, Bonus Action, or Reaction used to cast it is wasted. If that
+  spell was cast with a spell slot, the slot isn't expended."
+- Shield: "Reaction, which you take when you are hit by an attack roll or
+  targeted by the Magic Missile spell".
+
+**The shared base** is `src/shared/rulebook-reactions.ts`. One row for each
+Reaction says what sets it off (a hit, being hurt, a spell being cast), who
+may take it, how far and whether they must see, and what it would do. The
+seven of R70 and of a Goliath's gifts are rows of it, and so are Hellish
+Rebuke and Counterspell. Finding the moment, who has a Reaction left, what
+it is paid with, the offer, and making the roll again on the same dice are
+written once, in `src/server/rulebook/answer.ts` and `react.ts`. Another
+Reaction is another row.
+
+**How it goes.** An enemy's turn stops at a hit as in R70, and now at a
+spell too. The offer has a line for each level of spell slot that could pay
+(999). On their own turn a Reaction spell stands in the list, greyed, with
+what sets it off; every way of casting it is refused with the same words.
+
+**Picks.**
+
+- **Each spell slot is a line of its own in the offer** (999), and what they
+  have free is its own line, without a slot.
+- **A hit or a spell nobody answered is past** (1000) as soon as the fight
+  goes on. Other damage, such as from a wall of fire, can be answered until
+  the end of the turn of theirs that follows it, as a Goliath's gifts are.
+- **Damage put in from "Hit Points"** (1001) sets Hellish Rebuke off as well.
+  The app does not know who dealt it, so there is a button for each enemy it
+  could have been.
+- **Nobody else can be its target** (1002): it goes to whoever hurt them.
+- **Outside a fight** (1003) Hellish Rebuke still waits for damage. Shield
+  and Counterspell can be cast there, since what set them off may be only in
+  the words of the story.
+- **A spell that is countered** (1004) stays in the story as a line that says
+  so. The enemy's action is spent, and its slot is not.
+- **A spell whose saving throw succeeds** (1005) is made again on the dice it
+  had, so nothing about it changes.
+- **Of several rays** (1006), Shield counts against every one, and Uncanny
+  Dodge against one.
+- **Feather Fall** (1007) has no row: the app does not know when somebody
+  falls. It is cast by hand and costs the Reaction.
+
+Still the player's: enemies' own Reactions (pick 231), and a Counterspell by
+somebody whom the very spell it would answer has just left unable to act.
+
+Tests: `tests/unit/rulebook-reactions.test.ts`,
+`tests/unit/rulebook-answers.test.ts` and
+`tests/e2e/13-rulebook-answers.spec.ts` (desk and phone).
+
 ## R71. The armour and Shield a character wears
 
 More of the owner's rule in R60. Until now a sheet kept one number of all
@@ -11616,69 +11682,3 @@ of event.
 
 Tests: `tests/unit/rulebook-grounds.test.ts` (8),
 `tests/e2e/47-battle-map.spec.ts` (15 with R131's and R132's).
-
-## R148. One table for every Reaction, and none on a turn of one's own
-
-The owner, casting Hellish Rebuke on their own turn: "I should not be able
-to cast hellish rebuke on a bonus action its only castable as a reaction to
-being attacked". And of how it was to be built: "You should probably have a
-baseline reaction template so your not building each individualy". A spell
-with a casting time of a Reaction took the Reaction of whoever cast it, and
-nothing asked whether anything had set it off. Now nothing is a Reaction
-without what sets it off. Picks 999 to 1007. Full worlds only; no new table
-in the world's file and no new kind of line.
-
-**By the book.** "A Reaction is an instant response to a trigger of some
-kind, which can occur on your turn or on someone else's."
-
-- Hellish Rebuke: "Reaction, which you take in response to taking damage
-  from a creature that you can see within 60 feet of yourself".
-- Counterspell: "On a failed save, the spell dissipates with no effect, and
-  the action, Bonus Action, or Reaction used to cast it is wasted. If that
-  spell was cast with a spell slot, the slot isn't expended."
-- Shield: "Reaction, which you take when you are hit by an attack roll or
-  targeted by the Magic Missile spell".
-
-**The shared base** is `src/shared/rulebook-reactions.ts`. One row for each
-Reaction says what sets it off (a hit, being hurt, a spell being cast), who
-may take it, how far and whether they must see, and what it would do. The
-seven of R70 and of a Goliath's gifts are rows of it, and so are Hellish
-Rebuke and Counterspell. Finding the moment, who has a Reaction left, what
-it is paid with, the offer, and making the roll again on the same dice are
-written once, in `src/server/rulebook/answer.ts` and `react.ts`. Another
-Reaction is another row.
-
-**How it goes.** An enemy's turn stops at a hit as in R70, and now at a
-spell too. The offer has a line for each level of spell slot that could pay
-(999). On their own turn a Reaction spell stands in the list, greyed, with
-what sets it off; every way of casting it is refused with the same words.
-
-**Picks.**
-
-- **Each spell slot is a line of its own in the offer** (999), and what they
-  have free is its own line, without a slot.
-- **A hit or a spell nobody answered is past** (1000) as soon as the fight
-  goes on. Other damage, such as from a wall of fire, can be answered until
-  the end of the turn of theirs that follows it, as a Goliath's gifts are.
-- **Damage put in from "Hit Points"** (1001) sets Hellish Rebuke off as well.
-  The app does not know who dealt it, so there is a button for each enemy it
-  could have been.
-- **Nobody else can be its target** (1002): it goes to whoever hurt them.
-- **Outside a fight** (1003) Hellish Rebuke still waits for damage. Shield
-  and Counterspell can be cast there, since what set them off may be only in
-  the words of the story.
-- **A spell that is countered** (1004) stays in the story as a line that says
-  so. The enemy's action is spent, and its slot is not.
-- **A spell whose saving throw succeeds** (1005) is made again on the dice it
-  had, so nothing about it changes.
-- **Of several rays** (1006), Shield counts against every one, and Uncanny
-  Dodge against one.
-- **Feather Fall** (1007) has no row: the app does not know when somebody
-  falls. It is cast by hand and costs the Reaction.
-
-Still the player's: enemies' own Reactions (pick 231), and a Counterspell by
-somebody whom the very spell it would answer has just left unable to act.
-
-Tests: `tests/unit/rulebook-reactions.test.ts`,
-`tests/unit/rulebook-answers.test.ts` and
-`tests/e2e/13-rulebook-answers.spec.ts` (desk and phone).
