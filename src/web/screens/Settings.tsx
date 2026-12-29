@@ -414,7 +414,7 @@ export function Settings() {
               <h3>Ideas for what to do next</h3>
               <p className="muted">
                 For when you are stuck. With this on, the line you write on gains the word Ideas. Press it and the AI writes three things your character could do now, each a different kind of move, from
-                what has happened in the story so far. Press one to put it on your line, change it if you like, and send it yourself: nothing is ever sent for you. It is written by the pretend
+                what has happened in the story so far. They open on a page of their own. Press one to put it in your message, change it if you like, and send it yourself: nothing is ever sent for you. It is written by the pretend
                 player's AI, which is shown only what you have been shown, so an idea cannot give away what is hidden. Each press is one more request to that AI.
               </p>
               <label className="check">

@@ -2523,6 +2523,14 @@ an extra that is off until switched on, so it can be kept or dropped.
 - **I7. Each press is one request and nothing is asked unpressed.** An answer
   that can't be read is said so; nothing is retried by itself.
 
+- **I11. The ideas open as a page over the story, closed with an X.**
+  2026-12-29, the owner's ask: "Ideas should be a pop up page that you can x
+  out of and it should just paste it into the text field if you choose one".
+  Under the line they pushed the story off a phone's screen. The page opens at
+  the press and says it is thinking; closed before the answer comes, it stays
+  closed. Esc and a phone's Back close it too. Picked without being asked:
+  words already in the box are kept and the idea goes after them, and picking
+  again swaps an idea that was not changed.
 - **I8. An idea stops where somebody else, or luck, has to answer.** 2026-12-25,
   after its first real run (below). It holds what the player's own character
   says, does or tries, and never how it turns out or what anybody else does.
@@ -6366,7 +6374,8 @@ drawn in a story keep their own typefaces in every theme (W1): they are
 meant to look like the thing. Forms open at two widths, the wider for the
 preset and theme editors. A rumour is listed by what it is about, written as
 its form asks ("what happened to the hives on the green"), so it starts in
-lower case. Ideas and one of the rule book's panels can be open at once. No colour was found written outside
+lower case. (Until I11,
+ideas and one of the rule book's panels could be open at once.) No colour was found written outside
 the theme, and no screen is wider than a phone in any of the five themes.
 
 **O11. What has and has not been shown.** 2026-12-25.
