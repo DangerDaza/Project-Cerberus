@@ -119,7 +119,7 @@ export function wrongKind(spell: string, rule: KindRule, who: string, kind: Crea
 export interface KindSave {
   kinds: readonly CreatureKind[];
   /** `worse`: it is made with Disadvantage. `fails`: no roll, it fails. */
-  how: "worse" | "fails";
+  how: "worse" | "fails" | "succeeds";
   /** What is said beside the roll. */
   why: string;
 }
@@ -130,6 +130,8 @@ export const KIND_SAVES: Readonly<Record<string, KindSave>> = {
   Shatter: { kinds: ["Construct"], how: "worse", why: "Shatter: Disadvantage for a Construct." },
   // spells/spell-descriptions/blight: "A Plant creature automatically fails the save."
   Blight: { kinds: ["Plant"], how: "fails", why: "Blight: a Plant fails without a roll." },
+  // spells/spell-descriptions/flesh-to-stone: "Constructs automatically succeed on the save."
+  "Flesh to Stone": { kinds: ["Construct"], how: "succeeds", why: "Flesh to Stone: a Construct succeeds without a roll." },
 };
 
 /** What a spell's words make of the saving throw of a creature of this kind, if anything. One whose kind is not known is held to nothing. */

@@ -297,7 +297,9 @@ describe("the area of a spell", () => {
             : a.shape === "square"
               ? new RegExp(`${a.feet}-foot(-| )(square|Cube)`)
               : new RegExp(`${a.feet}-foot(-| )${a.shape}`, "i");
-      expect(text, name).toMatch(words);
+      // The guardian has no area of its own in the book: it is Large, and what it does reaches 10 feet out from it.
+      if (name === "Guardian of Faith") expect(text, name).toMatch(/A Large spectral guardian[^]*within 10 feet of the guardian/);
+      else expect(text, name).toMatch(words);
       expect(/^self/i.test(entry.range), name).toBe(a.self === true);
       expect(/creatures? of your choice (in|that you can see) |Choose up to|designate creatures/i.test(text), name).toBe(a.choose === true);
       if (a.stays) expect(/Difficult Terrain/.test(text), name).toBe(a.stays === "rough");

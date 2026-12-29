@@ -9,8 +9,16 @@ export interface Leaves {
   until: Until;
   /** For Armor Class and Speed. "half" takes half of their Speed away, and "all" the whole of it. */
   amount?: number | "half" | "all";
-  /** They make the same saving throw again as each turn of theirs ends, and a success ends it. */
-  again?: true;
+  /** They make the same saving throw again as each turn of theirs ends, or one of the ability named, and a success ends it. */
+  again?: true | string;
+  /** Three of those saving throws that succeed end it, and three that fail bring what `then` says (Flesh to Stone). */
+  thrice?: true;
+  /** The damage one that fails deals; `more` dice for each spell slot level above the spell's own (Phantasmal Killer). */
+  wounds?: { count: number; sides: number; kind: string; more?: number };
+  /** A success ends the spell for its caster too: it was on nobody else. */
+  over?: true;
+  /** The ability of the saving throw made as the next turn of whoever did it begins, which ends it and, failed, sends them away (Prismatic Spray). */
+  banishes?: string;
   /** Damage to them ends it. */
   hurt?: true;
   /** Damage to them from whoever did it, or from someone on that one's side of a fight, ends it. */
@@ -115,7 +123,19 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     // rules-glossary/rules-definitions/round-down: half of a Speed of 25 is 12, so 13 feet come off it.
     ...(l.amount === "half" ? { amount: -(to.speed - Math.floor(to.speed / 2)) } : l.amount === "all" ? { amount: -to.speed } : l.amount !== undefined ? { amount: l.amount } : {}),
     ...(l.what === "ac-base" && to.dex !== undefined ? { dex: to.dex } : {}),
-    ...(l.again && save ? { save } : {}),
+    // A spell with no roll as it is cast names the ability itself (Power Word Stun): against its own save DC.
+    ...(l.again && (save || (l.again !== true && spell?.dc !== undefined))
+      ? {
+          save: {
+            ...(save ?? { ability: String(l.again), dc: spell!.dc! }),
+            ...(l.again === true ? {} : { ability: l.again }),
+            ...(l.thrice ? { thrice: true as const } : {}),
+            ...(l.wounds ? { wounds: { count: l.wounds.count + (l.wounds.more ?? 0) * (spell?.above ?? 0), sides: l.wounds.sides, kind: l.wounds.kind } } : {}),
+            ...(l.over ? { over: true as const } : {}),
+          },
+        }
+      : {}),
+    ...(l.banishes ? { banishes: { ability: l.banishes, dc: spell?.dc ?? save?.dc ?? 0 } } : {}),
     ...(l.hurt ? { hurt: true as const } : {}),
     ...(l.allies ? { allies: true as const } : {}),
     ...(l.bound ? { bound: true as const } : {}),

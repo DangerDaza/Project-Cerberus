@@ -333,8 +333,10 @@ describe("in a story", () => {
     const struck = cast(storyId, { spell: "Sanctuary", targets: [walter], again: true });
     expect(struck.cast).toMatchObject({ how: "again", results: [{ target: "Walter Brask", save: { ability: "wis", dc: 14 } }] });
     // Nobody has to be named for a spell that rolls nothing.
-    cast(storyId, { spell: "Power Word Stun" });
-    expect(last(storyId)).toBe("Spell. Sam Calloway casts Power Word Stun.");
+    cast(storyId, { spell: "Bless" });
+    expect(last(storyId)).toContain("Spell. Sam Calloway casts Bless");
+    // A word of power is for one creature, and asks who.
+    expect(() => cast(storyId, { spell: "Power Word Stun" })).toThrow("Say who Power Word Stun is cast at.");
   });
 
   it("rolls nothing more for a spell that ended with its Concentration, save one that acts as it ends", async () => {
