@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { MAX_BLADES, MAX_CHANCE_CARDS, MAX_MATERIAL_TEXT, type Blade, type ChanceCard, type Luck, type MaterialView } from "../../shared/rules.ts";
+import { isOnlyEnemy } from "../../shared/enemies.ts";
 import type { WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { TakeAway } from "../deleting.tsx";
@@ -123,7 +124,7 @@ interface FormProps<T> {
 }
 
 function KnifeForm({ world, existing, onSaved, onClose }: FormProps<Blade>) {
-  const cast = world.people;
+  const cast = world.people.filter((p) => !isOnlyEnemy(p) || p.id === existing?.personId);
   const [personId, setPersonId] = useState<number>(existing?.personId ?? cast.find((p) => p.role === "cast")?.id ?? cast[0]?.id ?? 0);
   const [text, setText] = useState(existing?.text ?? "");
   const [busy, setBusy] = useState(false);
