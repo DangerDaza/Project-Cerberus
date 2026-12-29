@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type { Hono } from "hono";
 import type { PlayState, World } from "../../src/shared/types.ts";
 import { createApp } from "../../src/server/app.ts";
-import { WORLD_MIGRATIONS, WorldDb } from "../../src/server/db/worlddb.ts";
+import { WORLD_MIGRATIONS } from "../../src/server/db/oldworld.ts";
+import { toText } from "../../src/server/db/worlddb.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "../../src/server/picture.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
-import { asWrittenBy } from "../helpers/older.ts";
+import { asWrittenBy, writeOldFile } from "../helpers/older.ts";
 
 let t: TestApp;
 let api: Hono;
@@ -164,10 +166,8 @@ describe("pictures and the world's file", () => {
 
   it("never sends out what a file made elsewhere calls a picture when it is not one", async () => {
     const id = personId(t.world, "Sarah");
-    const file = join(t.dir, "worlds", `${t.world.id}.db`);
-    const raw = new DatabaseSync(file);
-    raw.prepare("INSERT INTO person_pictures (person_id, mime, bytes, stamp) VALUES (?, 'image/png', ?, 'feedfacecafe')").run(id, text("<!doctype html><script>alert(1)</script>"));
-    raw.close();
+    t.world.db.put("PersonPicture", id, { mime: "image/png", bytes: toText(text("<!doctype html><script>alert(1)</script>")) });
+    t.world.db.set("Person", id, { picture: "feedfacecafe" });
     // The list says there is one, since the file says so. Asking for it finds nothing to show.
     expect(t.world.getPerson(id)!.picture).toBe("feedfacecafe");
     const res = await get("Sarah", "?v=feedfacecafe");
@@ -176,22 +176,17 @@ describe("pictures and the world's file", () => {
   });
 
   it("is added to a world saved before pictures, with nobody's picture in it", () => {
-    const id = t.world.id;
-    const file = join(t.dir, "worlds", `${id}.db`);
-    t.worlds.closeAll();
+    const file = join(t.dir, "older.db");
+    writeOldFile(t.world, file);
     asWrittenBy(file, WORLD_MIGRATIONS.length - 1);
     const older = new DatabaseSync(file);
     expect(older.prepare("SELECT name FROM sqlite_master WHERE name = 'person_pictures'").all()).toHaveLength(0);
     older.close();
 
-    const opened = new WorldDb(id, file);
-    try {
-      expect(opened.listPeople().map((p) => p.picture)).toEqual(["", "", "", "", ""]);
-      const sarah = opened.listPeople().find((p) => p.name === "Sarah")!;
-      expect(opened.setPicture(sarah.id, "image/png", png())).toMatch(/^[0-9a-f]{12}$/);
-      expect(opened.getPicture(sarah.id)!.bytes).toEqual(png());
-    } finally {
-      opened.close();
-    }
+    const opened = t.worlds.restore(readFileSync(file));
+    expect(opened.listPeople().map((p) => p.picture)).toEqual(["", "", "", "", ""]);
+    const sarah = opened.listPeople().find((p) => p.name === "Sarah")!;
+    expect(opened.setPicture(sarah.id, "image/png", png())).toMatch(/^[0-9a-f]{12}$/);
+    expect(opened.getPicture(sarah.id)!.bytes).toEqual(png());
   });
 });

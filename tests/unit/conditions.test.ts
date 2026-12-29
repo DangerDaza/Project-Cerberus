@@ -178,12 +178,12 @@ describe("conditions in a world", () => {
     give("Sarah", "Guilty");
     expect(names("Sarah")).toEqual(["Smitten", "Guilty"]);
     // And on disk the words are scrambled.
-    const rows = t.world.db.all<{ body: string }>("SELECT body FROM entries WHERE sealed = 1");
+    const rows = t.world.db.things<{ body: string }>("Entry", "n.sealed = 1");
     expect(rows.length).toBe(1);
     expect(rows[0]!.body).not.toContain("CANARY");
     expect(rows[0]!.body.startsWith("s1:")).toBe(true);
     // The prompt saved with the reply does not hold them either.
-    const prompts = t.world.db.all<{ prompt: string | null }>("SELECT prompt FROM variants");
+    const prompts = t.world.db.things<{ prompt: string | null }>("Variant");
     expect(prompts.map((r) => r.prompt ?? "").join("\n")).not.toContain("CANARY");
   });
 

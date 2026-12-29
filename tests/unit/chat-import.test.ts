@@ -382,7 +382,7 @@ describe("a chat becomes a story", () => {
 });
 
 describe("old lines are read into memory only when asked", () => {
-  const runs = (storyId: number): { kind: string; status: string }[] => t.world.db.all<{ kind: string; status: string }>("SELECT kind, status FROM note_runs WHERE story_id = ? ORDER BY id", storyId);
+  const runs = (storyId: number): { kind: string; status: string }[] => t.world.db.all<{ kind: string; status: string }>("MATCH (n:NoteRun) WHERE n.story_id = $storyId RETURN n.kind AS kind, n.status AS status ORDER BY n.id", { storyId });
 
   it("asks no AI anything on the way in, and says how much there is to read", () => {
     begin();

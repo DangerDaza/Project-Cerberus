@@ -290,7 +290,7 @@ describe("with a pretend ComfyUI", () => {
   it("never draws a story the app plays by itself", async () => {
     await setUp();
     await ask("PUT", "/api/pictures", { every: 1 });
-    t.world.db.run("UPDATE stories SET sealed = 1 WHERE id = ?", storyId);
+    t.world.setStorySealed(storyId, true);
     t.play.studio.afterReply(t.world, storyId, last());
     await t.play.studio.settled();
     expect(comfy.asked.filter((a) => a.includes("prompt"))).toEqual([]);
@@ -329,20 +329,6 @@ describe("with a pretend ComfyUI", () => {
     expect((await ask<PicturesView>("PUT", `/api/pictures/ways/${id}`, { ...mine, name: "Renamed" })).json.ways.at(-1)!.name).toBe("Renamed");
     expect((await ask("POST", "/api/pictures/ways", { ...mine, workflow: "{}" })).status).toBe(400);
     expect((await ask<PicturesView>("DELETE", `/api/pictures/ways/${id}`)).json.job.scene).toBe("anima");
-  });
-
-  it("leaves a world without pictures exactly as it was, and never upgrades its file", async () => {
-    const has = () => t.world.db.get("SELECT 1 FROM sqlite_master WHERE name = 'scene_pictures'");
-    const layout = () => t.world.db.get<{ user_version: number }>("PRAGMA user_version")!.user_version;
-    const before = layout();
-    state();
-    expect(has()).toBeUndefined();
-    await setUp();
-    await picture(last(), { words: "a lamp" });
-    await t.play.studio.settled();
-    expect(has()).toBeDefined();
-    // Not an upgrade: an older Cerberus still opens this world.
-    expect(layout()).toBe(before);
   });
 
   it("people named in the lines are described, and nobody else", async () => {

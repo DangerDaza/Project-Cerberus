@@ -1,7 +1,7 @@
 // Cerberus as an app: one window, and everything else hidden behind it.
 
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { expect, test, type ElectronApplication } from "@playwright/test";
@@ -21,6 +21,16 @@ test.afterEach(async () => {
   }
   for (const child of others.splice(0)) child.kill();
 });
+
+/** Ends a Cerberus that was started by the app and not by a test: found by the story server it keeps. */
+function endStartedOver(data: string): void {
+  const server = note(data)!.pid;
+  const parent =
+    process.platform === "win32"
+      ? execFileSync("powershell", ["-NoProfile", "-Command", `(Get-CimInstance Win32_Process -Filter "ProcessId=${server}").ParentProcessId`])
+      : execFileSync("ps", ["-o", "ppid=", "-p", String(server)]);
+  process.kill(Number(String(parent).trim()));
+}
 
 /** The door for other devices tells anyone which door it is, signed in or not. */
 async function doorOpen(port: number): Promise<boolean> {
@@ -234,6 +244,46 @@ test("when Cerberus cannot start, the window says why and can try again", async 
   await win.getByRole("heading", { name: "Cerberus", level: 1 }).first().waitFor();
 });
 
+test("a version whose database does not load here can be left again, by a press or by itself", async () => {
+  test.setTimeout(120_000);
+  const pc = makeUpdateRepos();
+  expect(pc).not.toBe("");
+  const git = (where: string, ...args: string[]): string => execFileSync("git", ["-C", where, ...args], { encoding: "utf8", windowsHide: true }).trim();
+  // The branch that is played, and this copy standing on another one.
+  git(join(pc, "..", "origin"), "branch", "claude/step-7-new-front-end", "main");
+  git(pc, "fetch", "-q");
+  git(pc, "checkout", "-q", "another-branch");
+  // The database with a part missing, as Windows finds it.
+  const broken = join(emptyData(), "engine.cjs");
+  writeFileSync(broken, 'throw new Error("The specified module could not be found.");');
+  const on = (): string => git(pc, "symbolic-ref", "--short", "HEAD");
+
+  const waits = await launch(42352, emptyData(), { CERBERUS_UPDATE_ROOT: pc, CERBERUS_GRAPH_ENGINE: broken });
+  apps.push(waits.app);
+  await expect(waits.win.getByRole("heading", { name: "Cerberus could not start" })).toBeVisible();
+  await expect(waits.win.getByText("could not load the database").first()).toBeVisible();
+  await expect(waits.win.getByText("goes back by itself in 60 seconds")).toBeVisible();
+  // There is nothing newer: it says so, and stays.
+  await waits.win.getByRole("link", { name: "Get the newest version" }).click();
+  await expect(waits.win.getByText("already the newest version").first()).toBeVisible();
+  expect(on()).toBe("another-branch");
+  await waits.app.close();
+
+  // Nobody is there to press anything.
+  const data = emptyData();
+  const alone = await launch(42354, data, { CERBERUS_UPDATE_ROOT: pc, CERBERUS_GRAPH_ENGINE: broken, CERBERUS_GOES_BACK_AFTER: "2" });
+  apps.push(alone.app);
+  expect(await until(() => on() === "claude/step-7-new-front-end", 20_000)).toBe(true);
+  // The version it went back to does load. The app starts over by itself and shows it.
+  writeFileSync(broken, `module.exports = require(${JSON.stringify(createRequire(import.meta.url).resolve("@ladybugdb/core"))});`);
+  const log = join(data, "logs", "cerberus.log");
+  const said = (): string => (existsSync(log) ? readFileSync(log, "utf8") : "");
+  expect(await until(() => answers(42354), 30_000), said()).toBe(true);
+  expect(said()).toContain("Now on claude/step-7-new-front-end");
+  endStartedOver(data);
+  expect(await until(async () => !(await answers(42354)), 20_000)).toBe(true);
+});
+
 test("the window fetches nothing from the internet by itself", async () => {
   // The page engine writes down every request it makes, its own included,
   // when it is asked to. The file is finished when the app closes.
@@ -342,13 +392,7 @@ test("after an update from Settings the whole app starts over by itself, and com
   expect((await send("POST", "/api/remote/off", {})).ok).toBe(true);
   expect(await until(() => !alive(tunnel), 10_000)).toBe(true);
 
-  // It was started by the app, not by this test: found by the story server it keeps, and stopped.
-  const server = note(data)!.pid;
-  const parent =
-    process.platform === "win32"
-      ? execFileSync("powershell", ["-NoProfile", "-Command", `(Get-CimInstance Win32_Process -Filter "ProcessId=${server}").ParentProcessId`])
-      : execFileSync("ps", ["-o", "ppid=", "-p", String(server)]);
-  process.kill(Number(String(parent).trim()));
+  endStartedOver(data);
   expect(await until(async () => !(await answers(42350)), 20_000)).toBe(true);
 });
 

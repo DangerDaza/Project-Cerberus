@@ -336,7 +336,7 @@ describe("the telling you left", () => {
     expect(offered[0]).toBe(`Way ${MOST_TELLINGS + 1}.`);
     expect(offered).not.toContain("Way 0.");
     // Nothing was removed from the world's file: the turn that was let go is still there, off the story.
-    const rows = t.world.db.all<{ text: string }>("SELECT text FROM messages WHERE story_id = ? AND role = 'player'", storyId);
+    const rows = t.world.db.things<{ text: string }>("Message", "n.story_id = $storyId AND n.role = 'player'", { storyId });
     expect(rows.map((r) => r.text)).toContain("Way 0.");
   });
 

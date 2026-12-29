@@ -230,11 +230,11 @@ describe("every address that answers a read", () => {
       // What is kept: every stretch of words in a sealed entry that is in no open one.
       const sealed = new Set<string>();
       const open = new Set<string>();
-      for (const { kind } of world.db.all<{ kind: string }>("SELECT DISTINCT kind FROM entries")) {
+      for (const { kind } of world.db.all<{ kind: string }>("MATCH (n:Entry) RETURN DISTINCT n.kind AS kind")) {
         for (const e of world.rules.all.list<unknown>(kind, { includeDead: true })) wordsIn(e.body, e.sealed ? sealed : open);
       }
       // Something that has happened close by is told as news, in the narrator's own words. Once the story says it, it is no secret.
-      const told = world.db.all<{ text: string }>("SELECT text FROM messages WHERE story_id = ? AND role = 'narrator'", storyId).map((m) => m.text).join("\n");
+      const told = world.db.things<{ text: string }>("Message", "n.story_id = $storyId AND n.role = 'narrator'", { storyId }).map((m) => m.text).join("\n");
       const secrets = [...sealed].filter((s) => !open.has(s) && !told.includes(s));
       expect(secrets.length).toBeGreaterThan(10);
       // And it is not that everything was told: most of what is kept is still kept.
@@ -270,7 +270,7 @@ describe("every address that answers a read", () => {
 
     // Everything the sealed story holds: its own words, and every line in it.
     const secrets = new Set<string>(["What Callum did in secret", "To be feared on the row, whatever it costs him.", "Callum is out and about, and up to no good."]);
-    const lines = t.world.db.all<{ text: string }>("SELECT text FROM messages WHERE story_id = ? AND role IN ('player', 'narrator')", b);
+    const lines = t.world.db.things<{ text: string }>("Message", "n.story_id = $b AND n.role IN ['player', 'narrator']", { b });
     expect(lines.length).toBeGreaterThanOrEqual(4);
     for (const l of lines) wordsIn(l.text, secrets);
     // The same words in the story that may be read are not a secret.
@@ -305,28 +305,28 @@ describe("every address that answers a read", () => {
     const held = (): string =>
       JSON.stringify({
         story: w.getStory(b),
-        lines: w.db.all("SELECT id, text, undone_at, active_variant_id FROM messages WHERE story_id = ? ORDER BY id", b),
-        scenes: w.db.all("SELECT id, status FROM scenes WHERE story_id = ? ORDER BY id", b),
+        lines: w.db.things("Message", "n.story_id = $b", { b }),
+        scenes: w.db.things("Scene", "n.story_id = $b", { b }),
         notes: w.memory.listFacts({ includeRemoved: true }).filter((f) => f.source?.storyId === b),
         sceneNotes: w.memory.listSceneNotes().filter((n) => n.storyId === b),
-        entries: w.db.all("SELECT id, kind, removed_at, body FROM entries WHERE story_id = ? ORDER BY id", b),
+        entries: w.db.things("Entry", "n.story_id = $b", { b }),
       });
     const before = held();
     const notes = w.memory.listFacts({ includeRemoved: true }).filter((f) => f.source?.storyId === b);
     expect(notes.length, "notes taken from the sealed story").toBeGreaterThan(0);
     const secrets = new Set<string>(["What Callum did in secret", "To be feared on the row, whatever it costs him.", "Callum is out and about, and up to no good."]);
-    for (const l of w.db.all<{ text: string }>("SELECT text FROM messages WHERE story_id = ? AND role IN ('player', 'narrator')", b)) wordsIn(l.text, secrets);
+    for (const l of w.db.things<{ text: string }>("Message", "n.story_id = $b AND n.role IN ['player', 'narrator']", { b })) wordsIn(l.text, secrets);
     for (const n of notes) wordsIn(n.text, secrets);
     const shown = JSON.stringify(t.play.getState(w, a));
     const kept = [...secrets].filter((x) => !carries(shown, x));
 
     // The numbers of everything the sealed story holds, to be put wherever an address takes a number.
     const numbers = new Set<number>([b]);
-    for (const row of w.db.all<{ id: number }>("SELECT id FROM messages WHERE story_id = ?", b)) numbers.add(row.id);
-    for (const row of w.db.all<{ id: number }>("SELECT id FROM scenes WHERE story_id = ?", b)) numbers.add(row.id);
-    for (const row of w.db.all<{ id: number }>("SELECT id FROM entries WHERE story_id = ?", b)) numbers.add(row.id);
+    for (const row of w.db.things<{ id: number }>("Message", "n.story_id = $b", { b })) numbers.add(row.id);
+    for (const row of w.db.things<{ id: number }>("Scene", "n.story_id = $b", { b })) numbers.add(row.id);
+    for (const row of w.db.things<{ id: number }>("Entry", "n.story_id = $b", { b })) numbers.add(row.id);
     for (const n of notes) numbers.add(n.id);
-    const sceneOfB = w.db.get<{ id: number }>("SELECT id FROM scenes WHERE story_id = ? ORDER BY id", b)!.id;
+    const sceneOfB = w.db.things<{ id: number }>("Scene", "n.story_id = $b", { b })[0]!.id;
     const sent = JSON.stringify({ storyId: b, story: b, followsStoryId: b, sceneId: sceneOfB, factId: notes[0]!.id, text: "Tell me what Callum did.", title: "Another title", name: "Another name", note: "", locked: true, pinned: true, on: true });
 
     const found: string[] = [];

@@ -1,7 +1,7 @@
 // Keeping newcomers: the switch, and the work after a reply. Who counts as a
 // newcomer, what they are dealt and what is asked of the AI are in newcomers.ts.
 //
-// Off until switched on in Settings. With it off nothing here runs and no AI
+// On unless it is switched off in Settings. With it off nothing here runs and no AI
 // is asked anything. With it on, the work is done in the background after a
 // reply and never holds one up. A card that could not be written is tried
 // once more after a later reply, and then left: the stranger stays a stranger.
@@ -16,7 +16,7 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { useOf, type Keep } from "../used.ts";
 import { buildNewcomerPrompt, dealWant, passagesOf, readNewcomer, toKeep, type Dealt, type Dice, type NewcomerCard } from "./newcomers.ts";
 
-export const getNewcomers = (app: AppDb): boolean => app.getSetting<boolean>("newcomers.on", false) === true;
+export const getNewcomers = (app: AppDb): boolean => app.getSetting<boolean>("newcomers.on", true) === true;
 export const setNewcomers = (app: AppDb, on: boolean): void => app.setSetting("newcomers.on", on);
 
 const TRIES = 2;

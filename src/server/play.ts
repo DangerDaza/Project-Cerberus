@@ -62,6 +62,7 @@ import { getWord, recordWordGiven, setSeen, wordFor, wordView, type WordFor } fr
 import type { WordView } from "../shared/wordof.ts";
 import { getDays, hourFor, hourView, recordHourGiven, type HourFor } from "./rules/days.ts";
 import type { HourView } from "../shared/days.ts";
+import { bringLines, getLinks, linkBlock, linkLines, workOutOnce } from "./links/web.ts";
 import { getNewcomers, keepNewcomers } from "./newcomers/keeping.ts";
 import { dealFor, fillStocks, getFresh, settle, trimmedHistory } from "./fresh/freshening.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
@@ -360,11 +361,9 @@ export class Play {
     const rows = world
       .listMessages(storyId)
       .filter((m) => !(m.kind === "cast" && parseJson<CastEventData>(m.data)?.auto === true));
-    const turnNotes = new Map<number, string>();
-    const noteOf = (turnId: number): string => {
-      if (!turnNotes.has(turnId)) turnNotes.set(turnId, world.getTurn(turnId)?.note ?? "");
-      return turnNotes.get(turnId) ?? "";
-    };
+    // Asked for once for the whole story, not once for each line of it.
+    const turnNotes = world.turnNotes(storyId);
+    const noteOf = (turnId: number): string => turnNotes.get(turnId) ?? "";
     const turnsWithPlayerText = new Set(rows.filter((m) => m.role === "player" && m.turn_id !== null).map((m) => m.turn_id));
     // Asked for once for the whole story, and without the prompts saved with each version.
     const variantsOf = world.storyVariants(storyId);
@@ -683,6 +682,9 @@ export class Play {
     const news = newsFor(world, storyId, replyTurnId, { facts: allFacts, recentText: [newest, opts.note].join("\n"), forScreen: opts.forScreen });
     // What the people here could have heard of the player's character, when that is switched on.
     const word = getWord(this.app) ? wordFor(world, storyId, replyTurnId, { facts: allFacts, recentText }) : null;
+    // How those who are here hang together, and what they lived through in other stories.
+    const links = getLinks(this.app) ? linkBlock(linkLines(world, storyId, presentIds)) : "";
+    const brings = bringLines(world, storyId, presentIds, allFacts, new Set(recalled.map((r) => r.fact.id)));
     // Where the people of this world would usually be at this hour, when that is switched on.
     const hour = getDays(this.app) ? hourFor(world, storyId, replyTurnId, { facts: allFacts, recentText }) : null;
     // What the world's lorebooks say that bears on this moment. A screen that
@@ -746,6 +748,8 @@ export class Play {
       happens: happens?.text ?? "",
       news,
       word: word?.text ?? "",
+      links,
+      brings,
       lore: lore?.prompt,
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
       hour: hour?.text ?? "",
@@ -894,6 +898,8 @@ export class Play {
       }
       // It came to blows: the fight is set up at once, so that the screen has it when it hears the reply is over.
       if (f.status === "done" && world.getMessage(message.id)?.active_variant_id === variant.id) this.beginCalled(world, storyId);
+      // How everyone hangs together is worked out once, for a world that was here before there were links.
+      if (f.status === "done" && world.getStory(storyId)?.sealed !== 1) void workOutOnce(this.app, world);
       if (f.status === "done") this.freshAfter(world, storyId, live.text);
       // A picture of it, when pictures are set to be drawn by themselves and enough replies have gone by.
       if (f.status === "done" && world.getMessage(message.id)?.active_variant_id === variant.id) this.studio.afterReply(world, storyId, message.id);

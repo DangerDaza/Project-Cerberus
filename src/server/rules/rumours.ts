@@ -25,6 +25,7 @@
 // sealed: nothing of it reaches a screen except what someone says out loud
 // in the story.
 
+import { whoTalks } from "../links/near.ts";
 import { edited } from "../edited.ts";
 import { MAX_RUMOURS, type BendKind, type Rumour, type RumourCard, type RumourHeard, type RumourInput, type RumourVersion } from "../../shared/rules.ts";
 import type { Prompt } from "../ai/types.ts";
@@ -438,7 +439,7 @@ export function acceptBend(ask: BendAsk, answer: string | null): string | null {
 
 /**
  * A scene of this story has ended: each rumour passes from one person in the
- * story who has heard it to one who has not, and may bend on the way. The
+ * story who has heard it to one they know who has not, and may bend on the way. The
  * player's character is never handed one by this: they hear it in the story
  * or not at all. Returns how many passed.
  */
@@ -449,14 +450,17 @@ export async function passOn(world: WorldDb, opts: PassOptions): Promise<number>
   // Someone the app keeps a secret for is never picked as the one to blame:
   // right or wrong, it would point the story at them.
   const guarded = new Set(all.list("cover").filter((e) => e.sealed).map((e) => e.personId ?? 0));
+  // Nobody hears it from someone they have nothing to do with.
+  const talks = whoTalks(world);
   let passed = 0;
   for (const r of listRumours(all)) {
     const holding = new Map<number, RumourVersion>();
     for (const v of r.versions) for (const h of v.holders) holding.set(h.personId, v);
-    const tellers = cast.filter((id) => holding.has(id));
-    const listeners = cast.filter((id) => !holding.has(id));
-    if (tellers.length === 0 || listeners.length === 0) continue;
+    const fresh = cast.filter((id) => !holding.has(id));
+    const tellers = cast.filter((id) => holding.has(id) && fresh.some((other) => talks(id, other)));
+    if (tellers.length === 0) continue;
     const teller = tellers[opts.roll(tellers.length)]!;
+    const listeners = fresh.filter((id) => talks(teller, id));
     const listener = listeners[opts.roll(listeners.length)]!;
     const version = holding.get(teller)!;
     let depth = 0;

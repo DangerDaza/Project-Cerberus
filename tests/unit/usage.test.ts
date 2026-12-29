@@ -209,7 +209,7 @@ describe("a story's time and cost, played", () => {
     expect(two.tracker.failed).toBe(0);
     expect(two.tracker.total?.count).toBe(two.tracker.requests);
     expect(sent(two.tracker.tokens)).toBeGreaterThan(0);
-    expect(two.all.requests).toBe(two.reply.requests + two.notes.requests + two.scene.requests + two.tracker.requests + two.heads.requests);
+    expect(two.all.requests).toBe(two.reply.requests + two.notes.requests + two.scene.requests + two.tracker.requests + two.links.requests + two.heads.requests);
     expect(two.pretend.requests + two.ideas.requests + two.newcomers.requests).toBe(0);
     // Each reply listed has the time its own notes took.
     expect(two.recent.at(-1)!.notesMs).not.toBeNull();
@@ -260,18 +260,19 @@ describe("a story's time and cost, played", () => {
     expect(JSON.stringify(kept.at(-1)!.body)).not.toMatch(/keeper/i);
 
     const u = (await get(at)).json.usage;
-    // One more reply, one more taking of notes, one more reading by the tracker: and no fourth thing.
+    // One more reply, one more taking of notes, one more reading by the tracker and one for the links: and no fifth thing.
     expect(u.reply.requests).toBe(plain.reply.requests + 1);
     expect(u.notes.requests).toBe(plain.notes.requests + 1);
     expect(u.tracker.requests).toBe(plain.tracker.requests + 1);
-    expect(u.all.requests).toBe(plain.all.requests + 3);
+    expect(u.links.requests).toBe(plain.links.requests + 1);
+    expect(u.all.requests).toBe(plain.all.requests + 4);
     expect(u.notes.total?.count).toBe(u.notes.requests);
     // What the keeper used is in the notes' line: more than the note-taker's own requests add up to.
     const own = usageRows(t.world, storyId).filter((r) => r.job === "notes" && !r.beside);
     const ownTokens = own.reduce((n, r) => n + (r.usage ? sent(r.usage) + r.usage.outputTokens : 0), 0);
     expect(sent(u.notes.tokens) + u.notes.tokens.outputTokens).toBeGreaterThan(ownTokens);
     // No key of the answer names a silent helper.
-    expect(Object.keys(u).sort()).toEqual(["all", "fights", "heads", "ideas", "newcomers", "notes", "opponents", "pictures", "pretend", "recent", "reply", "reread", "rolls", "scene", "tracker"]);
+    expect(Object.keys(u).sort()).toEqual(["all", "fights", "heads", "ideas", "links", "newcomers", "notes", "opponents", "pictures", "pretend", "recent", "reply", "reread", "rolls", "scene", "tracker"]);
   });
 
   it("never lets keeping a count stop the work it counts", () => {

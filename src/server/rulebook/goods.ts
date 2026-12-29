@@ -92,7 +92,7 @@ export function startingGoods(world: WorldDb, personId: number, book: Rulebook =
 /** Every change to what people carry in any story of the world that still stands. */
 function changes(world: WorldDb): GoodsChange[] {
   const out: GoodsChange[] = [];
-  for (const m of world.db.all<{ data: string | null }>("SELECT data FROM messages WHERE kind = 'dice' AND undone_at IS NULL AND (instr(data, '\"goods\"') > 0 OR instr(data, '\"shot\"') > 0 OR instr(data, '\"gone\"') > 0) ORDER BY id")) {
+  for (const m of world.db.things<{ data: string | null }>("Message", "n.kind = 'dice' AND n.undone_at IS NULL AND (n.data CONTAINS '\"goods\"' OR n.data CONTAINS '\"shot\"' OR n.data CONTAINS '\"gone\"')")) {
     const roll = parseJson<DiceRoll>(m.data);
     if (roll?.goods) out.push(roll.goods);
     // What was made for a day falls apart with the Long Rest that ends it (rest.ts).
@@ -125,6 +125,18 @@ export function goodsOf(world: WorldDb, personId: number, book?: Rulebook): Good
   return pack ? heldGoods(pack.sum) : { things: [], copper: 0 };
 }
 
+/** Everyone whose pack the rule book keeps, with what is in it. Empty in a world that is not played by one. */
+export function packs(world: WorldDb): Map<number, Goods> {
+  const out = new Map<number, Goods>();
+  if (getSetting(world).mode === "off") return out;
+  const all = changes(world);
+  for (const p of world.listPeople()) {
+    const pack = packOf(world, p.id, all);
+    if (pack) out.set(p.id, heldGoods(pack.sum));
+  }
+  return out;
+}
+
 /** What someone carries now, for a weapon that fires ammunition: the things, and whether anything was ever written down for them. */
 export function packFor(world: WorldDb, personId: number, book?: Rulebook): Pack {
   const pack = packOf(world, personId, changes(world), book);
@@ -134,7 +146,7 @@ export function packFor(world: WorldDb, personId: number, book?: Rulebook): Pack
 /** How often someone has used each thing that wears out, in any story of the world that still stands: a Healer's Kit has ten uses. */
 export function kitsUsed(world: WorldDb, personId: number): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const m of world.db.all<{ data: string | null }>("SELECT data FROM messages WHERE kind = 'dice' AND undone_at IS NULL AND instr(data, '\"kit\"') > 0")) {
+  for (const m of world.db.things<{ data: string | null }>("Message", "n.kind = 'dice' AND n.undone_at IS NULL AND n.data CONTAINS '\"kit\"'")) {
     const use = parseJson<DiceRoll>(m.data)?.use;
     if (use?.kit && use.personId === personId) out[use.kit] = (out[use.kit] ?? 0) + 1;
   }

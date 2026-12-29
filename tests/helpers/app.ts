@@ -30,8 +30,8 @@ export function makeTestApp(meaning: MeaningOptions = {}): TestApp {
   // The heads sleep unless a test wakes them: their dice would change stories that are checked word for word.
   process.env.CERBERUS_HEADS = "off";
   const dir = mkdtempSync(join(tmpdir(), "cerberus-test-"));
-  const app = new AppDb(join(dir, "app.db"));
-  const worlds = new Worlds(join(dir, "worlds"));
+  const app = new AppDb(dir);
+  const worlds = new Worlds(join(dir, "graph"));
   const play = new Play(app, meaning);
   const world = worlds.create(STREET.world, { seed: (w) => seedStarter(w, STREET) });
   return {

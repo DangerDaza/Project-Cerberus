@@ -32,7 +32,7 @@ export function leftOffOf(world: WorldDb, storyId: number, scenes: readonly Scen
   // The newest thing in the story, whoever wrote it. A reply given another
   // version is the same line, so its first writing counts: near enough for
   // "three days ago".
-  const newest = world.db.get<{ at: string | null }>("SELECT MAX(created_at) AS at FROM messages WHERE story_id = ? AND undone_at IS NULL", storyId);
+  const newest = world.db.get<{ at: string | null }>("MATCH (n:Message) WHERE n.story_id = $storyId AND n.undone_at IS NULL RETURN max(n.created_at) AS at", { storyId });
   if (!newest?.at) return null;
 
   // The scene before the one the story is in, when its account has been written.

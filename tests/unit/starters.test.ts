@@ -41,8 +41,8 @@ function emptyHome(): Home {
   process.env.CERBERUS_STANDIN_DELAY_MS = "0";
   process.env.CERBERUS_HEADS = "off";
   const dir = mkdtempSync(join(tmpdir(), "cerberus-starters-"));
-  const app = new AppDb(join(dir, "app.db"));
-  const worlds = new Worlds(join(dir, "worlds"));
+  const app = new AppDb(dir);
+  const worlds = new Worlds(join(dir, "graph"));
   const play = new Play(app, {});
   return {
     dir,
@@ -322,8 +322,8 @@ describe("the first launch", () => {
 
     // The world's file is taken away by hand, and Cerberus is started again.
     home.worlds.closeAll();
-    unlinkSync(join(home.dir, "worlds", `${world.id}.db`));
-    const again = new Worlds(join(home.dir, "worlds"));
+    unlinkSync(join(home.dir, "graph", `${world.id}.graph`));
+    const again = new Worlds(join(home.dir, "graph"));
     try {
       const later = new Welcome(home.app, again);
       later.atStart();

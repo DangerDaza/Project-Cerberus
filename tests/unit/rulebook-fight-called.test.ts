@@ -2,7 +2,7 @@
 // fight, what is said in it, and the short telling that stands for it after.
 
 import { feetLeft } from "../../src/shared/rulebook-turn.ts";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Hono } from "hono";
 import { readFightTag, withoutFightTag } from "../../src/shared/rulebook-call.ts";
 import { foldFights, type FightEvent } from "../../src/shared/rulebook-fight.ts";
@@ -680,6 +680,21 @@ describe("a called fight in a story", () => {
     expect(prompt).toContain("We let him crawl away.");
     expect(prompt).not.toContain("Stay down!");
     expect(prompt).not.toMatch(/They act in this order: Sam/);
+  });
+
+  it("is read for who died and what changed hands as it was told, without its rolls", async () => {
+    const storyId = await brawl();
+    attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists" }, { writing: false });
+    changeHitPoints(t.world, storyId, { personId: walter(), action: "damage", amount: 40 }, { writing: false });
+    await post(storyId, "/finish", { outcome: "won", words: "Walter Brask dies on the floor." });
+    const ask = vi.spyOn(t.play.notes as unknown as { ask(job: unknown, prompt: unknown, maxTokens: number, keep?: { as: string }): Promise<unknown> }, "ask");
+    await say(storyId, "I sit down.");
+    const read = ask.mock.calls.filter((c) => c[3]?.as === "links").map((c) => JSON.stringify(c[1]));
+    ask.mockRestore();
+    expect(read).toHaveLength(1);
+    expect(read[0]).toContain("A fight, in short:");
+    expect(read[0]).toContain("Walter Brask dies on the floor.");
+    expect(read[0]).not.toContain("Dice:");
   });
 
   it("is told by the app itself when no AI does, and Undo puts the fight back on", async () => {

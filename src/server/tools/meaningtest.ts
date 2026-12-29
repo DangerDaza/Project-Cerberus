@@ -16,6 +16,7 @@
 // meaning has to earn its place. If it does not find more there, it is not
 // worth switching on.
 
+import { runCounts } from "../db/live.ts";
 import type { MessageRow, WorldDb } from "../db/worlddb.ts";
 import type { Embedder } from "../memory/embedder.ts";
 import { alike, MEANING_RULE, type MeaningRule } from "../memory/meaning.ts";
@@ -99,11 +100,9 @@ export async function scoreMeaning(world: WorldDb, script: StoryScript, embedder
   // notes as they stood then. (An ending made by hand has no reply and counts
   // from the start.)
   const endedAtTurn = new Map<number, number>();
-  for (const row of world.db.all<{ fact_id: number; turn_id: number | null }>(
-    `SELECT e.fact_id, r.turn_id FROM fact_endings e LEFT JOIN note_runs r ON r.id = e.run_id
-     WHERE e.removed_at IS NULL AND (e.run_id IS NULL OR e.run_id IN (SELECT id FROM live_runs)) ORDER BY e.id`,
-  )) {
-    endedAtTurn.set(row.fact_id, row.turn_id ?? 0);
+  for (const e of world.db.things<{ fact_id: number; run_id: number | null }>("Ending", "n.removed_at IS NULL")) {
+    if (!runCounts(world.db, e.run_id)) continue;
+    endedAtTurn.set(e.fact_id, (e.run_id === null ? null : world.memory.getRun(e.run_id)?.turn_id) ?? 0);
   }
   const nameWords = new Set(world.listPeople().flatMap((p) => words(p.name)));
 

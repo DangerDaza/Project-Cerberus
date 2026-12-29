@@ -1,5 +1,6 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
+import type { Bond, BondType, PastView, WebView } from "../shared/links.ts";
 import type { OwnGround } from "../shared/rulebook-own-ground.ts";
 import type { DayLineInput, DaysIdeas, DaysView, HourView } from "../shared/days.ts";
 import type { WaysView } from "../shared/fresh.ts";
@@ -248,7 +249,7 @@ export const api = {
   /** Only what is sent changes. */
   setTuning: (change: Partial<HeadsTuning>) => call<AppState>("PUT", "/api/heads", change),
 
-  worlds: () => call<{ worlds: WorldSummary[] }>("GET", "/api/worlds"),
+  worlds: () => call<{ worlds: WorldSummary[]; notBrought: string[] }>("GET", "/api/worlds"),
   world: (id: string) => call<WorldDetail>("GET", worldPath(id)),
   /** An empty world with a name, or one Cerberus comes with: `starter` is its id. `kept` puts its secrets in sealed. */
   createWorld: (input: WorldInput | { starter: string; kept?: boolean }) => call<WorldDetail>("POST", "/api/worlds", input),
@@ -260,6 +261,19 @@ export const api = {
   createPerson: (worldId: string, input: PersonInput) =>
     call<{ person: Person; world: WorldDetail }>("POST", `${worldPath(worldId)}/people`, input),
   setWord: (on: boolean) => call<AppState>("PUT", "/api/word", { on }),
+  // The web of a world: links, who has what, deaths, and what someone or somewhere has been through.
+  setLinks: (on: boolean) => call<AppState>("PUT", "/api/links", { on }),
+  web: (worldId: string) => call<WebView>("GET", `${worldPath(worldId)}/web`),
+  workOutLinks: (worldId: string) => call<{ added: number; web: WebView }>("POST", `${worldPath(worldId)}/web/work-out`, {}),
+  addLink: (worldId: string, link: { type: BondType; kind: string; from: number; to?: number; toName?: string; words?: string }) => call<WebView>("POST", `${worldPath(worldId)}/web/links`, link),
+  mendLink: (worldId: string, key: string, change: { kind?: string; words?: string; ended?: boolean }) => call<WebView>("PUT", `${worldPath(worldId)}/web/links/${key}`, change),
+  removeLink: (worldId: string, key: string) => call<WebView>("DELETE", `${worldPath(worldId)}/web/links/${key}`),
+  removeDeath: (worldId: string, id: number) => call<WebView>("DELETE", `${worldPath(worldId)}/web/deaths/${id}`),
+  revengePlot: (worldId: string, id: number, personId: number) => call<WebView>("POST", `${worldPath(worldId)}/web/deaths/${id}/plot`, { personId }),
+  whoHas: (worldId: string, q: string) => call<{ links: Bond[] }>("GET", `${worldPath(worldId)}/web/has?q=${encodeURIComponent(q)}`),
+  past: (worldId: string, kind: "person" | "place", id: number) => call<PastView>("GET", `${worldPath(worldId)}/web/${kind}/${id}`),
+  visited: (worldId: string) => call<{ places: string[] }>("GET", `${worldPath(worldId)}/web/visited`),
+  visitedPast: (worldId: string, at: string) => call<PastView>("GET", `${worldPath(worldId)}/web/visited?at=${encodeURIComponent(at)}`),
   setNewcomers: (on: boolean) => call<AppState>("PUT", "/api/newcomers", { on }),
   // Days of their own: the switch, a world's days, one person's, days written by the AI to be looked over, and one hour of a story.
   setDays: (on: boolean) => call<AppState>("PUT", "/api/days", { on }),

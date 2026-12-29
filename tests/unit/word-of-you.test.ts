@@ -311,7 +311,7 @@ describe("what the narrator is handed", () => {
   it("never holds anything of a story nobody may read, and that story is not told of it either", async () => {
     add("Old Ferris");
     const b = await other("Old Ferris", { place: END, storyTime: "2026-03-04T09:00" }, [SAM]);
-    t.world.db.run("UPDATE stories SET sealed = 1 WHERE id = ?", b);
+    t.world.setStorySealed(b, true);
     did({ sealed: true, storyId: b });
     await nextScene(a, END, "2026-03-05T10:00", ["Old Ferris"]);
     expect(look()).toBe("- No story has shown Sam Calloway meeting any of these before this scene, and nothing Sam Calloway has done has reached them: Old Ferris.");

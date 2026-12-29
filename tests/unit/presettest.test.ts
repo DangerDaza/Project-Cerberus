@@ -33,8 +33,8 @@ describe("the preset test's story", () => {
   it("is told in a world set to the arm's preset, with every line said in order", async () => {
     process.env.CERBERUS_STANDIN_DELAY_MS = "0";
     const dir = mkdtempSync(join(tmpdir(), "cerberus-presettest-"));
-    const app = new AppDb(join(dir, "app.db"));
-    const worlds = new Worlds(join(dir, "worlds"));
+    const app = new AppDb(dir);
+    const worlds = new Worlds(join(dir, "graph"));
     const play = new Play(app);
     const made = app.createConnection({ name: "Stand-in", kind: "standin", baseUrl: "", apiKey: "", defaultModel: "", refusalFallback: false });
     app.setNarrator({ ...app.getNarrator(), connectionId: made.id });

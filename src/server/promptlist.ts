@@ -23,6 +23,7 @@ import { ATTACK_RULES, CAST_RULES } from "./rulebook/whichblow.ts";
 import { WHICH_RULES } from "./rulebook/whichroll.ts";
 import { SEED_RULES } from "./seeds/seeds.ts";
 import { STOCK_RULES } from "./fresh/stock.ts";
+import { LINK_RULES, LINK_START_RULES } from "./links/reader.ts";
 import { TRACKER_RULES } from "./rules/tracker-reader.ts";
 import { HAND_RULES } from "./rules/knife.ts";
 import { GRAPEVINE_RULES } from "./rules/rumours.ts";
@@ -84,6 +85,20 @@ export const PROMPT_LIST: readonly Listed[] = [
       "How a reply is read for what it changed in the scene: the time, the place, the weather, who came and went, and what can be seen of each person.",
     leansOn: `${JSON_SHAPE} Every change has to quote the story, and the quotes are checked word for word. Time is asked for as minutes gone by or a jump of days to a time of day, never as a date: the app does the sums, and it never turns the clock back.`,
     theDefault: TRACKER_RULES,
+  },
+  {
+    id: "links",
+    name: "The rules for keeping links",
+    about: "How a reply is read for what it changed between people, places, factions and things: who became what to whom, who has what now, and who died.",
+    leansOn: `${JSON_SHAPE} The kinds of link are fixed names. Every item has to quote the story, and the quotes are checked word for word.`,
+    theDefault: LINK_RULES,
+  },
+  {
+    id: "linkstart",
+    name: "The rules for a world's first links",
+    about: "How a world's relationships are worked out before play, from what is written about its people and places and in its lorebooks.",
+    leansOn: `${JSON_SHAPE} The kinds of link are fixed names. Every item has to quote what is written about the world, and the quotes are checked word for word.`,
+    theDefault: LINK_START_RULES,
   },
   {
     id: "seed",

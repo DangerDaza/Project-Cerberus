@@ -5,8 +5,8 @@ export type FromService =
   | { type: "ready"; port: number; instance: string; dataDir: string }
   | {
       type: "failed";
-      /** "port": its port is taken. "running": another Cerberus already works on these worlds, at `port`. */
-      code: "port" | "running" | "other";
+      /** "port": its port is taken. "running": another Cerberus already works on these worlds, at `port`. "engine": the database does not load on this PC. */
+      code: "port" | "running" | "engine" | "other";
       port: number;
       /** A sentence for the player. */
       message: string;

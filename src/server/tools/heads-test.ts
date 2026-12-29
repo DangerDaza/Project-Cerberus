@@ -28,6 +28,7 @@ import { fileURLToPath } from "node:url";
 import type { HeadsScript } from "./headtest.ts";
 
 const { AppDb } = await import("../db/appdb.ts");
+const { withSettingsOf } = await import("../db/settingsgraph.ts");
 const { Worlds } = await import("../db/worlds.ts");
 const { Play } = await import("../play.ts");
 const { panelFor, panelLines } = await import("./judges.ts");
@@ -63,8 +64,8 @@ const SORTINGS = 3;
 const mainDir = resolve(join(root, "data"));
 const dataDir = standIn ? mkdtempSync(join(tmpdir(), "cerberus-heads-test-")) : resolve(process.env.CERBERUS_DATA ?? join(mainDir, "heads-test"));
 mkdirSync(dataDir, { recursive: true });
-const app = new AppDb(join(dataDir, "app.db"));
-const worlds = new Worlds(join(dataDir, "worlds"));
+const app = new AppDb(dataDir);
+const worlds = new Worlds(join(dataDir, "graph"));
 const play = new Play(app);
 const stamp = new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
 
@@ -87,9 +88,11 @@ const settingsFrom = process.env.CERBERUS_SETTINGS_FROM ? resolve(process.env.CE
 /** Copies the app's connections and its choice of AI for each job into this folder, as they stand now. */
 function borrowSettings(): void {
   if (settingsFrom === null || settingsFrom === resolve(dataDir)) return;
-  const mainFile = join(settingsFrom, "app.db");
-  if (!existsSync(mainFile)) return;
-  const main = new AppDb(mainFile);
+  withSettingsOf(settingsFrom, takeFrom);
+}
+
+function takeFrom(folder: string): void {
+  const main = new AppDb(folder);
   try {
     for (const c of app.listConnections()) app.deleteConnection(c.id);
     const ids = new Map<number, number>();

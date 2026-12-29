@@ -551,6 +551,20 @@ describe("the window's own two pages", () => {
     expect(asUrl(html).startsWith("data:text/html;charset=utf-8,")).toBe(true);
   });
 
+  it("offers a way out of a version that does not start, only where there is one", () => {
+    const input = { message: "No.", lines: [], logFile: "log" };
+    const both = failedPage({ ...input, ways: { newest: true, main: "Main <version>", alone: 60 } });
+    expect(both).toContain(`href="${ACTIONS}newest"`);
+    expect(both).toContain(`href="${ACTIONS}main"`);
+    expect(both).toContain("Main &#60;version&#62;");
+    expect(both).toContain("by itself in 60 seconds");
+    expect(actionOf(`${ACTIONS}main`)).toBe("main");
+    const none = failedPage(input);
+    expect(none).not.toContain(`${ACTIONS}newest`);
+    expect(none).not.toContain(`${ACTIONS}main`);
+    expect(none).not.toContain("by itself");
+  });
+
   it("says what it is doing while it starts", () => {
     expect(startingPage()).toContain("Starting");
     expect(startingPage("Starting again")).toContain("Starting again");

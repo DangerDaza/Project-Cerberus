@@ -115,9 +115,12 @@ export function groundAsked(world: WorldDb, storyId: number, raw: unknown, why =
 
 /** The ground the world's last fight was on, or "" when it was on none: what the next one is offered. After a map that is no longer the world's, it is one drawn from the story. */
 export function groundBefore(world: WorldDb): string {
-  const row = world.db.get<{ data: string | null }>(
-    "SELECT data FROM messages WHERE kind = 'dice' AND undone_at IS NULL AND (instr(data, '\"ground\":') > 0 OR instr(data, '\"type\":\"start\"') > 0) ORDER BY id DESC LIMIT 1",
-  );
+  const row = world.db.things<{ data: string | null }>(
+    "Message",
+    "n.kind = 'dice' AND n.undone_at IS NULL AND (n.data CONTAINS '\"ground\":' OR n.data CONTAINS '\"type\":\"start\"')",
+    {},
+    "n.id DESC LIMIT 1",
+  )[0];
   const id = parseJson<DiceRoll>(row?.data ?? "")?.board?.ground?.id ?? "";
   return id === "" || groundOf(id) || ownGrounds(world).some((g) => g.id === id) ? id : STORY_GROUND;
 }

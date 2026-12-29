@@ -52,7 +52,7 @@ const texts = (): string[] => t.world.listMessages(storyId).filter((m) => m.kind
 const inside = (source: string): number[] => lastingNow(t.world, storyId).filter((g) => g.what === "within" && g.source === source).map((g) => g.personId);
 const has = (id: number, what: string): boolean => lastingNow(t.world, storyId).some((g) => g.personId === id && g.what === what);
 const takeBack = (): void => {
-  for (let n = linesToTakeBack(t.world, storyId); n > 0; n--) t.world.db.run("DELETE FROM messages WHERE id = ?", t.world.listMessages(storyId).at(-1)!.id);
+  for (let n = linesToTakeBack(t.world, storyId); n > 0; n--) t.world.db.remove("Message", t.world.listMessages(storyId).at(-1)!.id);
 };
 
 beforeEach(() => {

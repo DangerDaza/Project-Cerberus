@@ -11,6 +11,7 @@ import { SHOWS, listCovers, type CoverState } from "../../src/server/rules/cover
 import { checkKnife, countKnives, listKnives, readHand, removeKnife, setKnife, type HandInput, type KnifeInput } from "../../src/server/rules/knife.ts";
 import { listArcs } from "../../src/server/rules/phases.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+import { everythingIn } from "../helpers/held.ts";
 
 const KNIFE: KnifeInput = {
   nature: "NATURE-K she removes whatever comes between her and Sam",
@@ -149,7 +150,7 @@ describe("a Knife, in a world", () => {
     for (const word of ["NATURE-K", "TRUTH-K", "DOES-CRACKS", "DOES-OFF", "KIND-ONE", "WHAT-1", "REALLY-1", "WHAT-3"]) expect(everythingNarrated()).not.toContain(word);
 
     const state = JSON.stringify(t.play.getState(t.world, storyId));
-    const file = readFileSync(join(t.dir, "worlds", `${t.world.id}.db`)).toString("latin1");
+    const file = everythingIn(t.world);
     for (const word of SEALED_WORDS) {
       expect(state).not.toContain(word);
       expect(shown(storyId)).not.toContain(word);

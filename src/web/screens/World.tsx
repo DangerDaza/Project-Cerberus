@@ -28,6 +28,7 @@ import { leaveSafely, useUnsaved } from "../leaving.tsx";
 import { storyLeft } from "../play/left.ts";
 import { KeptLine } from "../starters.tsx";
 import { Start } from "./Start.tsx";
+import { Belongings, PastOf, Revenge, Visited, Web } from "./Web.tsx";
 import { storyBegunHere } from "../voice/byItself.ts";
 
 /**
@@ -39,6 +40,9 @@ const SECTION_WORDS: [WorldSection, string][][] = [
     ["stories", "Stories"],
     ["people", "People"],
     ["places", "Places"],
+    ["web", "The web"],
+    ["things", "Who has what"],
+    ["revenge", "Revenge"],
     ["days", "Their days"],
     ["lore", "Lorebooks"],
     ["start", "Material to start from"],
@@ -134,7 +138,7 @@ export function World({
   const near = NEAR.map((id) => ({ to: href.world(worldId, id), word: pageWord(id), current: section === id }));
 
   return (
-    <Frame name={world?.name ?? "This world"} indexWord="All pages" words={words} indexAt={href.worldPages(worldId)} atIndex={atIndex} near={near} left={left} wide={section === "lore"}>
+    <Frame name={world?.name ?? "This world"} indexWord="All pages" words={words} indexAt={href.worldPages(worldId)} atIndex={atIndex} near={near} left={left} wide={section === "lore" || section === "web"}>
       {error ? (
         <PageError message={error} onRetry={() => void load()} />
       ) : !world ? (
@@ -168,6 +172,9 @@ export function World({
           {section === "happened" && <Happened world={world} />}
           {section === "plots" && <Plots world={world} />}
           {section === "people" && <People world={world} onChange={() => void load()} onWorld={setWorld} />}
+          {section === "web" && <Web world={world} />}
+          {section === "things" && <Belongings world={world} />}
+          {section === "revenge" && <Revenge world={world} />}
           {section === "places" && <Places world={world} onChange={setWorld} />}
           {section === "days" && <Days world={world} />}
           {section === "talk" && <Rumours world={world} />}
@@ -581,6 +588,7 @@ export function PeoplePicker({
 function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDetail) => void }) {
   const [editing, setEditing] = useState<Place | "new" | null>(null);
   const [deleting, setDeleting] = useState<Place | null>(null);
+  const [past, setPast] = useState<Place | null>(null);
   return (
     <section className="section">
       <div className="section-head">
@@ -594,15 +602,20 @@ function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDe
       ) : (
         <div className="card-list">
           {world.places.map((p) => (
-            <button key={p.id} type="button" className="list-row" onClick={() => setEditing(p)}>
-              <div className="list-row-main">
-                <div className="list-row-title">
-                  {p.name}
-                  {p.area && <span className="fine"> in {p.area}</span>}
+            <div key={p.id} className="place-row">
+              <button type="button" className="list-row" onClick={() => setEditing(p)}>
+                <div className="list-row-main">
+                  <div className="list-row-title">
+                    {p.name}
+                    {p.area && <span className="fine"> in {p.area}</span>}
+                  </div>
+                  <div className="list-row-sub">{p.description || "No description yet."}</div>
                 </div>
-                <div className="list-row-sub">{p.description || "No description yet."}</div>
-              </div>
-            </button>
+              </button>
+              <Button small onClick={() => setPast(p)} aria-label={`What happened at ${p.name}`}>
+                What happened here
+              </Button>
+            </div>
           ))}
         </div>
       )}
@@ -626,6 +639,8 @@ function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDe
           }
         />
       )}
+      {past && <PastOf worldId={world.id} of={{ kind: "place", id: past.id, name: past.name }} onClose={() => setPast(null)} />}
+      <Visited worldId={world.id} stamp={world.places.map((p) => p.name).join("|")} />
       <DeletedList title="Deleted places" things={world.deleted.places} onPutBack={async (id) => onChange(await api.restorePlace(world.id, id))} />
       {deleting && (
         <ConfirmDelete

@@ -2,42 +2,13 @@
 // AI connections (with their keys) and which AI does which job.
 
 import { DEFAULT_TUNING, TUNING_LIMITS, type HeadName, type HeadsTuning } from "../../shared/rules.ts";
-import type { ConnectionInfo, ConnectionInput, ConnectionKind, HeadJob, MeaningJob, NarratorJob, NoteTakerJob, TrackerJob } from "../../shared/types.ts";
+import type { ConnectionInfo, ConnectionInput, HeadJob, MeaningJob, NarratorJob, NoteTakerJob, TrackerJob } from "../../shared/types.ts";
 import { BUILTIN_PRESETS, cleanPreset, PRESET_LIMITS, type Preset, type PresetInput } from "../../shared/presets.ts";
 import type { PretendJob } from "../../shared/world.ts";
 import { randomBytes } from "node:crypto";
-import { openDb, now, type Db, type Migration } from "./sqlite.ts";
+import { SettingsGraph, type ConnectionRow } from "./settingsgraph.ts";
 
-const MIGRATIONS: Migration[] = [
-  {
-    up: `
-      CREATE TABLE connections (
-        id INTEGER PRIMARY KEY,
-        name TEXT NOT NULL,
-        kind TEXT NOT NULL CHECK (kind IN ('anthropic','openai','standin')),
-        base_url TEXT NOT NULL DEFAULT '',
-        api_key TEXT NOT NULL DEFAULT '',
-        default_model TEXT NOT NULL DEFAULT '',
-        refusal_fallback INTEGER NOT NULL DEFAULT 0,
-        created_at TEXT NOT NULL
-      ) STRICT;
-      CREATE TABLE settings (
-        key TEXT PRIMARY KEY,
-        value TEXT NOT NULL
-      ) STRICT;
-    `,
-  },
-];
-
-export interface ConnectionRow {
-  id: number;
-  name: string;
-  kind: ConnectionKind;
-  base_url: string;
-  api_key: string;
-  default_model: string;
-  refusal_fallback: number;
-}
+export type { ConnectionRow };
 
 export const DEFAULT_NARRATOR: NarratorJob = {
   connectionId: null,
@@ -92,6 +63,18 @@ function keyHint(key: string): string {
   return key.length <= 8 ? "••••" : `••••${key.slice(-4)}`;
 }
 
+/** What someone typed, ready to be kept. A key left empty keeps the one there is. */
+function connectionFields(input: ConnectionInput, key: string): Omit<ConnectionRow, "id"> {
+  return {
+    name: input.name.trim(),
+    kind: input.kind,
+    base_url: input.baseUrl.trim(),
+    api_key: input.apiKey?.trim() || key,
+    default_model: input.defaultModel.trim(),
+    refusal_fallback: input.refusalFallback ? 1 : 0,
+  };
+}
+
 export function toConnectionInfo(row: ConnectionRow): ConnectionInfo {
   return {
     id: row.id,
@@ -106,55 +89,34 @@ export function toConnectionInfo(row: ConnectionRow): ConnectionInfo {
 }
 
 export class AppDb {
-  readonly db: Db;
+  readonly db: SettingsGraph;
 
-  constructor(path: string) {
-    this.db = openDb(path, MIGRATIONS);
+  /** `dataDir` is the folder that holds this PC's settings and worlds. */
+  constructor(dataDir: string) {
+    this.db = new SettingsGraph(dataDir);
   }
 
   listConnections(): ConnectionRow[] {
-    return this.db.all<ConnectionRow>("SELECT * FROM connections ORDER BY id");
+    return this.db.list();
   }
 
   getConnection(id: number): ConnectionRow | undefined {
-    return this.db.get<ConnectionRow>("SELECT * FROM connections WHERE id = ?", id);
+    return this.db.list().find((c) => c.id === id);
   }
 
   createConnection(input: ConnectionInput): ConnectionRow {
-    const { lastId } = this.db.run(
-      `INSERT INTO connections (name, kind, base_url, api_key, default_model, refusal_fallback, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      input.name.trim(),
-      input.kind,
-      input.baseUrl.trim(),
-      (input.apiKey ?? "").trim(),
-      input.defaultModel.trim(),
-      input.refusalFallback ? 1 : 0,
-      now(),
-    );
-    return this.getConnection(lastId)!;
+    return this.getConnection(this.db.add(connectionFields(input, "")))!;
   }
 
   updateConnection(id: number, input: ConnectionInput): ConnectionRow | undefined {
     const existing = this.getConnection(id);
     if (!existing) return undefined;
-    const key = input.apiKey && input.apiKey.trim().length > 0 ? input.apiKey.trim() : existing.api_key;
-    this.db.run(
-      `UPDATE connections SET name = ?, kind = ?, base_url = ?, api_key = ?, default_model = ?, refusal_fallback = ?
-       WHERE id = ?`,
-      input.name.trim(),
-      input.kind,
-      input.baseUrl.trim(),
-      key,
-      input.defaultModel.trim(),
-      input.refusalFallback ? 1 : 0,
-      id,
-    );
+    this.db.change(id, connectionFields(input, existing.api_key));
     return this.getConnection(id);
   }
 
   deleteConnection(id: number): void {
-    this.db.run("DELETE FROM connections WHERE id = ?", id);
+    this.db.remove(id);
     const job = this.getNarrator();
     if (job.connectionId === id) this.setNarrator({ ...job, connectionId: null });
     const notes = this.getNoteTaker();
@@ -172,21 +134,17 @@ export class AppDb {
   }
 
   getSetting<T>(key: string, fallback: T): T {
-    const row = this.db.get<{ value: string }>("SELECT value FROM settings WHERE key = ?", key);
-    if (!row) return fallback;
+    const value = this.db.get(key);
+    if (value === undefined) return fallback;
     try {
-      return JSON.parse(row.value) as T;
+      return JSON.parse(value) as T;
     } catch {
       return fallback;
     }
   }
 
   setSetting(key: string, value: unknown): void {
-    this.db.run(
-      "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-      key,
-      JSON.stringify(value),
-    );
+    this.db.set(key, JSON.stringify(value));
   }
 
   getNarrator(): NarratorJob {

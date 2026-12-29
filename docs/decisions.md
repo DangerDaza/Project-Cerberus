@@ -12,7 +12,8 @@ add the new one.
 
 **C1. The parts it is built from.** 2026-12-24.
 TypeScript throughout. A Node server (Hono) that also serves the screen. The
-screen is React, built with Vite. Saving is SQLite. Tests are Vitest for the
+screen is React, built with Vite. Saving is SQLite for the settings and a graph
+database for the worlds (G1). Tests are Vitest for the
 server and Playwright for the screens. Versions were checked online on the day:
 TypeScript 7.1, Hono 5.0, React 19.3, Vite 8.4, Vitest 5.1, Playwright 1.63.
 Why: one language on both sides, nothing to compile on Windows, and one process
@@ -4468,7 +4469,7 @@ in the world is allowed and said, not refused.
 
 ## People the narrator makes up (newcomers)
 
-An extra built on the owner's overnight words ("research and build things we might not need"), not asked for by name. Off until switched on in Settings. Every pick here is Claude's and easy to change.
+An extra built on the owner's overnight words ("research and build things we might not need"), not asked for by name. Off until switched on in Settings, until 2026-12-26: now on unless switched off (We8). Every pick here is Claude's and easy to change.
 
 - **N1. Why.** The narrator can bring in anyone it likes, and the world forgets them: only people already on a world's list are tracked, remembered or told to the narrator. So a made-up ferryman is scenery, and the next one is the same man under another name. A living world keeps the people it grows. Other apps that write cards for names found in a story report cards that clash with the story; the answer here is to write only what the story showed.
 - **N2. Who is kept.** A speaker's mark that reads as a name (capitals, at most four words, not a role such as "The guard"), that shares no word with anyone on the world's list, and that has spoken in two replies of one story. One line from a passer-by keeps nobody. Counted by code from the story, so a reply written again changes the count with it.
@@ -6843,6 +6844,110 @@ goes into full screen and out by the word, on the sign-in page, the worlds and
 a story; the story makes room when it is told of a keyboard; and the browser
 finds nothing missing for installing. Not tried: a real phone, its real
 keyboard, and installing on one.
+
+## The graph a world is kept in
+
+**G1. Worlds are kept in a graph database.** 2026-12-26.
+Decided by the owner. A world is things and the links between them: who knows
+what, who is where, who is whose sister, who carries the mace. A graph database
+keeps exactly that, and a question that follows several links ("who would hear
+of this, and who would mind") is one question. Everything of a world is in it:
+people, places, stories, every message, memory, lorebooks and pictures.
+
+**G2. It is LadybugDB, inside Cerberus.** 2026-12-26.
+`@ladybugdb/core` (MIT licence) runs in the story server itself: nothing to
+install, no second program, no window. One world is still one file (C3), in
+`data/graph`. Only `src/server/db/graph.ts` touches it. Its version is pinned,
+because the project is young. Tried before anything was moved: ended by force
+in the middle of saving time after time, half files, twenty worlds open at
+once. The same tests stay in `tests/unit/graph.test.ts` and are run on Windows
+by `.github/workflows/graph.yml`.
+
+**G3. Worlds from before are copied over, and their files are never touched.**
+2026-12-26. On its first start this version reads each file in `data/worlds`
+from a copy, fills a new file in `data/graph` from it, reads that back and
+compares every line with the old one. The old file is never opened, so an
+earlier Cerberus can be started on the same data at any time and finds its
+worlds as it left them. What was played since on one side is not on the other:
+an old file that has changed comes in beside, as "NAME (played on since)", and
+is never laid over the one here. A world that cannot come is left where it is
+and said so; a table or column this version does not know is a reason to
+refuse, not to drop it.
+
+**G4. What counts is worked out in the app.** 2026-12-26.
+Undo and "Another version" work as before (a note counts while the reply it was
+read from stands). SQLite did this in its views. Here it is one file,
+`src/server/db/live.ts`, and answers are kept until something of their kind is
+written, so a long story does not ask the same thing hundreds of times.
+
+**G5. A backup is plain lines, not the database's own file.** 2026-12-26.
+A backup is one line for each thing and each link, wrapped as before. It can be
+brought back by a later version of the database whatever happens to its own
+file layout, and it is read back in the same way as an old world. Backups made
+before the graph can still be restored.
+
+**G6. The settings are in the graph too.** 2026-12-26.
+`data/settings.graph`, held in memory while Cerberus runs. The old `app.db` is
+read from a copy at each start and never written. One rule decides what comes
+over: what changed there and not here since both were last the same. So a new
+password on one side is not missed on the other, and nothing chosen here is
+laid over. Connections made here are numbered from 1001, so that the two sides
+never give one number to two of them. A connection deleted here leaves its
+number behind and nothing else: its key goes at once.
+
+**G7. What Windows does not come with is brought along.** 2026-12-27.
+LadybugDB 0.24.1 needs two OpenSSL libraries on Windows. GitHub's machine has
+them, a player's PC does not, and Cerberus did not start there. 0.24.0 does not
+need them but does not load inside the app window. So both libraries are in
+`vendor/openssl-win-x64`, made from OpenSSL's own source by a workflow in this
+repository, and are found only while the database is loaded. The Windows check
+now runs with nothing on the PATH but Windows, Node and git. Try a newer
+LadybugDB there before moving to it.
+
+**G8. A version that does not start can be left again.** 2026-12-27.
+The Update page is inside Cerberus, so the window's own "could not start" page
+now offers the newest version and the main version. When the database itself
+does not load, it goes back after a minute without a press, since a switch made
+from a phone has nobody at the PC. The minute is a pick made while building.
+
+## The web of a world
+
+Asked for by the owner on 2026-12-26: relationships built before play and
+during it, shared by the stories of a world; characters who remember what
+happened to them; people met in a scene getting a card; place histories; a
+picture of the web; revenge; and "All inventory should be tracked as links".
+How each works is a pick made while building.
+
+- **We1. Six sorts of link, and words beside them.** Ties between people
+  (family, love, friend, enemy, work, owes, knows), belonging to a faction,
+  living somewhere, having a thing, where factions stand with each other, and
+  where they sit. The kind is from a short list
+  so that code can follow it; "his half-sister, by the miller" goes in the
+  words.
+- **We2. A reader of its own.** One small request after each reply, on the
+  note-taker's AI unless another is chosen, and one for the whole world before
+  play. A link must quote the reply. It ends rather than being wiped, and it
+  counts while the reply it was read from stands.
+- **We3. Nothing secret is sent or shown.** Private notes, lore entries that
+  not everyone knows and sealed stories are never read for links, and no page
+  says that something was left out.
+- **We4. A thing is one thing.** Handed over, it is the same mace in another
+  hand, in every story. A rule-book pack is mirrored as links and stays the
+  one that counts.
+- **We5. Who would want revenge is worked out, not asked.** Code follows the
+  links from the one who died. Word spreads from whoever saw it: a day to
+  someone close by, three to someone far off. The killer, the player's
+  character and the dead are never named as wanting it. An AI is asked for
+  nothing.
+- **We6. What someone lived through is what they were there for.** The
+  narrator is told a few lines of it when they are met again in another story.
+- **We7. Talk needs a reason to pass.** Before, the next to hear a rumour was
+  drawn by dice from everyone, met or not. Now it passes only between people
+  who are tied, live or belong together, or have shared a scene.
+- **We8. People the narrator makes up are kept unless switched off.** This
+  turns N's switch on to begin with, because the owner asked for it by name.
+- **Not yet done.** Never played with a real AI. A feeling that grows slowly
+  is only caught when a reply shows it plainly.
 
 ## Another AI behind a head
 

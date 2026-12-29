@@ -112,10 +112,10 @@ const runs: { name: string; world: InstanceType<typeof WorldDb> }[] = [];
 let cleanUp = (): void => {};
 if (standIn) {
   process.env.CERBERUS_STANDIN_DELAY_MS = "0";
-  const app = new AppDb(join(scratch, "app.db"));
+  const app = new AppDb(scratch);
   const row = app.createConnection({ name: "Stand-in", kind: "standin", baseUrl: "", apiKey: "", defaultModel: "", refusalFallback: false });
   app.setNarrator({ ...app.getNarrator(), connectionId: row.id });
-  const worlds = new Worlds(join(scratch, "worlds"));
+  const worlds = new Worlds(join(scratch, "graph"));
   const play = new Play(app);
   play.notes.headsAsleep = true;
   const played = await playScript(play, worlds, script, { standIn: true });

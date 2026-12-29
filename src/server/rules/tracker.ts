@@ -250,7 +250,7 @@ export function unreadReplies(world: WorldDb, storyId: number): UnreadReply[] {
 
 /** Where and when a scene began, as the story's own record of its opening has it. */
 function sceneBegan(world: WorldDb, sceneId: number): SceneInput | null {
-  const row = world.db.get<{ data: string | null }>("SELECT data FROM messages WHERE scene_id = ? AND kind = 'scene' ORDER BY id LIMIT 1", sceneId);
+  const row = world.db.get<{ data: string | null }>("MATCH (n:Message) WHERE n.scene_id = $sceneId AND n.kind = 'scene' RETURN n.id AS id, n.data AS data ORDER BY id LIMIT 1", { sceneId });
   try {
     const start = row?.data ? (JSON.parse(row.data) as SceneEventData).start : undefined;
     return start && typeof start.place === "string" && typeof start.storyTime === "string" && typeof start.weather === "string" ? start : null;
