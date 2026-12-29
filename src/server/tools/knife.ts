@@ -34,9 +34,9 @@ function stop(message: string): never {
 }
 
 if (!worldName) stop('Say which world, then the file: npm run knife -- "World name" path/to/knife.json');
-if (!existsSync(join(dataDir, "worlds"))) stop(`There are no worlds in ${dataDir} yet.`);
+if (!existsSync(join(dataDir, "graph")) && !existsSync(join(dataDir, "worlds"))) stop(`There are no worlds in ${dataDir} yet.`);
 
-const worlds = new Worlds(join(dataDir, "worlds"));
+const worlds = new Worlds(join(dataDir, "graph"), join(dataDir, "worlds"));
 const summary = worlds.summaries().find((w) => w.id === worldName || w.name.toLowerCase() === worldName.toLowerCase());
 const world = summary ? worlds.get(summary.id) : undefined;
 if (!world) {

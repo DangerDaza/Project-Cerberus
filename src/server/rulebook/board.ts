@@ -133,7 +133,7 @@ export const NO_GROUND = "none";
  * A fight begun before the app asked says nothing of it, and is passed over.
  */
 export function groundBefore(world: WorldDb): string {
-  const row = world.db.get<{ data: string | null }>("SELECT data FROM messages WHERE kind = 'dice' AND undone_at IS NULL AND instr(data, '\"ground\":') > 0 ORDER BY id DESC LIMIT 1");
+  const row = world.db.things<{ data: string | null }>("Message", "n.kind = 'dice' AND n.undone_at IS NULL AND n.data CONTAINS '\"ground\":'", {}, "n.id DESC LIMIT 1")[0];
   const ground = parseJson<DiceRoll>(row?.data ?? "")?.board?.ground;
   if (ground === null) return NO_GROUND;
   const id = ground?.id ?? "";

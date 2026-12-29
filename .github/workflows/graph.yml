@@ -1,0 +1,118 @@
+# Tries what worlds are kept in on a real Windows machine of GitHub's: ended by
+# force in the middle of saving, damaged files, many worlds at once, and worlds
+# from before the graph coming over whole with their old files left alone.
+
+name: The graph on Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - Graph-Database
+    paths:
+      - "src/server/db/**"
+      - "src/desktop/**"
+      - "tests/app/**"
+      - "vendor/**"
+      - "tests/unit/no-engine.test.ts"
+      - "tests/unit/graph.test.ts"
+      - "tests/unit/moveover.test.ts"
+      - "tests/unit/backupfile.test.ts"
+      - "tests/unit/older-world.test.ts"
+      - "tests/unit/deleting.test.ts"
+      - "tests/helpers/**"
+      - "tests/speed/**"
+      - "package-lock.json"
+      - ".github/workflows/graph.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: graph-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Fetch the packages
+        run: npm ci --no-audit --no-fund
+      - name: What worlds are kept in
+        run: npx vitest run tests/unit/graph.test.ts tests/unit/no-engine.test.ts tests/unit/moveover.test.ts tests/unit/backupfile.test.ts tests/unit/older-world.test.ts tests/unit/deleting.test.ts tests/unit/world.test.ts tests/unit/memory.test.ts
+      # The last version that kept worlds the old way, timed on the same machine.
+      - name: Speed, now and before the graph
+        if: always()
+        shell: pwsh
+        run: |
+          node tests/speed/replies.mjs
+          git worktree add ../before f5f8e11
+          New-Item -ItemType Junction -Path ../before/node_modules -Target (Resolve-Path node_modules) | Out-Null
+          Copy-Item tests/speed/replies.mjs ../before/replies.mjs
+          Set-Location ../before
+          node replies.mjs
+      # GitHub's machine has OpenSSL and much else on its PATH that a player's PC
+      # has not, and a database that leans on it loads here and nowhere else.
+      # So from here on there is only Windows, Node and git.
+      - name: Only what a player's PC has
+        if: always()
+        shell: pwsh
+        run: |
+          npm run build
+          node node_modules/electron/install.js
+          $bare = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0;$(Split-Path (Get-Command node).Source);$env:ProgramFiles\Git\cmd;$(Split-Path (Get-Command pwsh).Source)"
+          "BARE=$bare" >> $env:GITHUB_ENV
+          $env:PATH = $bare
+          node -e "try { require('@ladybugdb/core') } catch { process.exit(0) } console.log('OpenSSL is still within reach, so this machine shows nothing.'); process.exit(1)"
+          if ($LASTEXITCODE -ne 0) { throw "This check would prove nothing." }
+          node -e "import('./dist/server/db/graph.js').then((g) => { const why = g.whyNoEngine(); console.log(why ?? 'It loads.'); process.exit(why ? 1 : 0) })"
+          if ($LASTEXITCODE -ne 0) { throw "The database needs something a player's PC does not have." }
+      - name: The app window there
+        if: always()
+        shell: pwsh
+        run: |
+          $env:PATH = $env:BARE
+          npx playwright test -c playwright.app.config.ts -g "opens one window|cannot start|does not load here"
+      # The whole way back, on a copy of its own: this version cannot load its
+      # database, nobody presses anything, and what must be there in the end is
+      # the main version in an open window, its packages and its window fetched.
+      - name: From a version that cannot start to the main one, by itself
+        if: always()
+        shell: pwsh
+        env:
+          CERBERUS_PORT: "42380"
+          CERBERUS_OUTSIDE_PORT: "42381"
+          CERBERUS_GOES_BACK_AFTER: "2"
+        run: |
+          $env:PATH = $env:BARE
+          git branch -f claude/step-7-new-front-end origin/claude/step-7-new-front-end
+          git clone -q --branch Graph-Database . (Join-Path $env:RUNNER_TEMP "goes back")
+          $copy = Join-Path $env:RUNNER_TEMP "goes back"
+          Set-Location $copy
+          npm ci --no-audit --no-fund
+          node node_modules\electron\install.js
+          npm run build --silent
+          Set-Content dist\.built (Get-Date).ToString("o")
+          Set-Content (Join-Path $env:RUNNER_TEMP "engine.cjs") 'throw new Error("The specified module could not be found.");'
+          $env:CERBERUS_GRAPH_ENGINE = Join-Path $env:RUNNER_TEMP "engine.cjs"
+          Start-Process (Resolve-Path node_modules\electron\dist\electron.exe) -ArgumentList "." -WorkingDirectory $copy
+          $up = $false
+          for ($i = 0; $i -lt 300 -and -not $up; $i++) {
+            Start-Sleep 2
+            try { $up = (Invoke-WebRequest "http://127.0.0.1:42380/api/state" -TimeoutSec 2 -UseBasicParsing).StatusCode -eq 200 } catch { }
+          }
+          Get-Content data\logs\cerberus.log
+          $on = git symbolic-ref --short HEAD
+          Start-Sleep 3
+          $windows = @(Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*goes back*" -and $_.MainWindowHandle -ne 0 })
+          Write-Host "On $on, answering: $up, windows: $($windows.Count)"
+          Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*goes back*" } | Stop-Process -Force
+          if (-not $up -or $on -ne "claude/step-7-new-front-end" -or $windows.Count -lt 1) { throw "It did not end on the main version with an open window." }

@@ -69,7 +69,7 @@ async function tryPassword(password: string): Promise<LoginResult> {
 
 /** Everything the app has saved outside the worlds, as one piece of text. */
 function savedSettings(): string {
-  return JSON.stringify(t.app.db.all("SELECT key, value FROM settings"));
+  return JSON.stringify(t.app.db.everything());
 }
 
 // ---- the password -------------------------------------------------------------

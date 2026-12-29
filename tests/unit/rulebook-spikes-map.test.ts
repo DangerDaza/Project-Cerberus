@@ -62,7 +62,7 @@ const hp = (id: number): number => standingIn(t.world, storyId, id).standing.hp;
 const inside = (): number[] => lastingNow(t.world, storyId).filter((g) => g.what === "within" && g.source === SG).map((g) => g.personId);
 const stung = (name: string): string[] => texts().filter((x) => x.includes(`${name} takes Piercing damage`) && x.includes("Spike Growth: 2d4 Piercing damage for 5 feet travelled in the spikes"));
 const takeBack = (): void => {
-  for (let n = linesToTakeBack(t.world, storyId); n > 0; n--) t.world.db.run("DELETE FROM messages WHERE id = ?", t.world.listMessages(storyId).at(-1)!.id);
+  for (let n = linesToTakeBack(t.world, storyId); n > 0; n--) t.world.db.remove("Message", t.world.listMessages(storyId).at(-1)!.id);
 };
 
 beforeEach(() => {

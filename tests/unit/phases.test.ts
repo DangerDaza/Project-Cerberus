@@ -242,10 +242,10 @@ describe("phases in a world", () => {
       }
       expect(shown(storyId)).not.toContain("<now>");
       // On disk: scrambled where it is kept, and absent from the prompt saved with the reply.
-      const rows = t.world.db.all<{ body: string }>("SELECT body FROM entries WHERE sealed = 1");
+      const rows = t.world.db.things<{ body: string }>("Entry", "n.sealed = 1");
       expect(rows.length).toBe(1);
       expect(rows[0]!.body.startsWith("s1:")).toBe(true);
-      const prompts = t.world.db.all<{ prompt: string | null }>("SELECT prompt FROM variants");
+      const prompts = t.world.db.things<{ prompt: string | null }>("Variant");
       expect(prompts.map((r) => r.prompt ?? "").join("\n")).not.toContain("ONE-");
       // The screen cannot move her on or take her phases away either.
       expect(() => t.play.moveOn(t.world, storyId, engine()!.id)).toThrow(/last phase/);

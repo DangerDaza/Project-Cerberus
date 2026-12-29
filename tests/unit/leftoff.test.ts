@@ -34,7 +34,7 @@ describe("where you left off", () => {
     const storyId = await startStory(t);
     await say(storyId, "I hang up my coat.");
     // Times in the world's file are made to look days old, as they would be after time away.
-    t.world.db.run("UPDATE messages SET created_at = '2026-01-01T10:00:00.000Z' WHERE story_id = ?", storyId);
+    t.world.db.setWhere("Message", { created_at: "2026-01-01T10:00:00.000Z" }, "n.story_id = $storyId", { storyId });
     await say(storyId, "I put the kettle on.");
     const newest = state(storyId).leftOff!.at;
     expect(newest > "2026-01-01T10:00:00.000Z").toBe(true);

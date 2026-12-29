@@ -1,5 +1,5 @@
-// One world, one file. Everything a world knows lives here, so backing up a
-// world is copying its file.
+// One world, one file, kept as a graph: things, and the links between them
+// (graphschema.ts). Everything a world knows lives here.
 //
 // Every row that a reply causes carries that reply's turn id. Undo marks the
 // turn and everything tagged with it as undone; nothing is ever lost by
@@ -28,272 +28,11 @@ import type {
   WorldInput,
 } from "../../shared/types.ts";
 import { MemoryDb } from "./memorydb.ts";
-import { RULES_MIGRATION, RulesDb, Scrambler } from "./rulesdb.ts";
-import { openDb, now, type Db, type Migration } from "./sqlite.ts";
+import type { Graph } from "./graph.ts";
+import { openWorldGraph } from "./graphworld.ts";
+import { RulesDb, Scrambler } from "./rulesdb.ts";
+import { now } from "./sqlite.ts";
 import { TrackDb } from "./trackdb.ts";
-
-const MIGRATIONS: Migration[] = [
-  {
-    up: `
-      CREATE TABLE meta (
-        key TEXT PRIMARY KEY,
-        value TEXT NOT NULL
-      ) STRICT;
-
-      CREATE TABLE people (
-        id INTEGER PRIMARY KEY,
-        name TEXT NOT NULL,
-        role TEXT NOT NULL DEFAULT 'cast' CHECK (role IN ('player','cast')),
-        summary TEXT NOT NULL DEFAULT '',
-        look TEXT NOT NULL DEFAULT '',
-        voice TEXT NOT NULL DEFAULT '',
-        sample_lines TEXT NOT NULL DEFAULT '',
-        want TEXT NOT NULL DEFAULT '',
-        refuses TEXT NOT NULL DEFAULT '',
-        notes TEXT NOT NULL DEFAULT '',
-        private_notes TEXT NOT NULL DEFAULT '',
-        created_at TEXT NOT NULL
-      ) STRICT;
-
-      CREATE TABLE places (
-        id INTEGER PRIMARY KEY,
-        name TEXT NOT NULL,
-        description TEXT NOT NULL DEFAULT '',
-        created_at TEXT NOT NULL
-      ) STRICT;
-
-      CREATE TABLE stories (
-        id INTEGER PRIMARY KEY,
-        title TEXT NOT NULL,
-        player_id INTEGER NOT NULL REFERENCES people(id),
-        opening TEXT NOT NULL DEFAULT '',
-        created_at TEXT NOT NULL,
-        last_played_at TEXT
-      ) STRICT;
-
-      CREATE TABLE scenes (
-        id INTEGER PRIMARY KEY,
-        story_id INTEGER NOT NULL REFERENCES stories(id),
-        seq INTEGER NOT NULL,
-        place TEXT NOT NULL DEFAULT '',
-        story_time TEXT NOT NULL DEFAULT '',
-        weather TEXT NOT NULL DEFAULT '',
-        status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','ended','undone')),
-        started_at TEXT NOT NULL,
-        ended_at TEXT
-      ) STRICT;
-
-      CREATE TABLE scene_cast (
-        scene_id INTEGER NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,
-        person_id INTEGER NOT NULL REFERENCES people(id),
-        present INTEGER NOT NULL DEFAULT 1,
-        state TEXT NOT NULL DEFAULT '',
-        PRIMARY KEY (scene_id, person_id)
-      ) STRICT;
-
-      CREATE TABLE turns (
-        id INTEGER PRIMARY KEY,
-        story_id INTEGER NOT NULL REFERENCES stories(id),
-        scene_id INTEGER NOT NULL REFERENCES scenes(id),
-        kind TEXT NOT NULL CHECK (kind IN ('opening','send','continue')),
-        note TEXT NOT NULL DEFAULT '',
-        created_at TEXT NOT NULL,
-        undone_at TEXT
-      ) STRICT;
-
-      CREATE TABLE messages (
-        id INTEGER PRIMARY KEY,
-        story_id INTEGER NOT NULL REFERENCES stories(id),
-        scene_id INTEGER NOT NULL REFERENCES scenes(id),
-        turn_id INTEGER REFERENCES turns(id),
-        role TEXT NOT NULL CHECK (role IN ('player','narrator','event')),
-        kind TEXT CHECK (kind IN ('scene','cast','dice')),
-        text TEXT NOT NULL DEFAULT '',
-        data TEXT,
-        active_variant_id INTEGER,
-        created_at TEXT NOT NULL,
-        undone_at TEXT
-      ) STRICT;
-      CREATE INDEX messages_story ON messages (story_id, id);
-
-      CREATE TABLE variants (
-        id INTEGER PRIMARY KEY,
-        message_id INTEGER NOT NULL REFERENCES messages(id),
-        text TEXT NOT NULL DEFAULT '',
-        status TEXT NOT NULL CHECK (status IN ('writing','done','stopped','failed')),
-        edited INTEGER NOT NULL DEFAULT 0,
-        connection_name TEXT NOT NULL DEFAULT '',
-        model TEXT NOT NULL DEFAULT '',
-        stop_reason TEXT NOT NULL DEFAULT '',
-        usage TEXT,
-        timing TEXT,
-        cost_usd REAL,
-        failure TEXT,
-        prompt TEXT,
-        created_at TEXT NOT NULL
-      ) STRICT;
-      CREATE INDEX variants_message ON variants (message_id, id);
-    `,
-  },
-  {
-    // Step 2: what the world remembers. See memorydb.ts.
-    up: `
-      CREATE TABLE note_runs (
-        id INTEGER PRIMARY KEY,
-        story_id INTEGER NOT NULL REFERENCES stories(id),
-        kind TEXT NOT NULL CHECK (kind IN ('reply','scene')),
-        turn_id INTEGER REFERENCES turns(id),
-        message_id INTEGER REFERENCES messages(id),
-        variant_id INTEGER REFERENCES variants(id),
-        scene_id INTEGER REFERENCES scenes(id),
-        status TEXT NOT NULL CHECK (status IN ('writing','done','failed')),
-        connection_name TEXT NOT NULL DEFAULT '',
-        model TEXT NOT NULL DEFAULT '',
-        usage TEXT,
-        cost_usd REAL,
-        failure TEXT,
-        rejected TEXT,
-        superseded_at TEXT,
-        created_at TEXT NOT NULL,
-        finished_at TEXT
-      ) STRICT;
-      CREATE INDEX note_runs_turn ON note_runs (turn_id);
-
-      CREATE TABLE facts (
-        id INTEGER PRIMARY KEY,
-        story_id INTEGER REFERENCES stories(id),
-        scene_id INTEGER REFERENCES scenes(id),
-        run_id INTEGER REFERENCES note_runs(id),
-        message_id INTEGER REFERENCES messages(id),
-        text TEXT NOT NULL,
-        about TEXT NOT NULL DEFAULT '[]',
-        quote TEXT NOT NULL DEFAULT '',
-        since TEXT NOT NULL DEFAULT '',
-        pinned INTEGER NOT NULL DEFAULT 0,
-        origin TEXT NOT NULL CHECK (origin IN ('notes','player')),
-        edited INTEGER NOT NULL DEFAULT 0,
-        original_text TEXT,
-        removed_at TEXT,
-        created_at TEXT NOT NULL
-      ) STRICT;
-      CREATE INDEX facts_story ON facts (story_id, id);
-      CREATE INDEX facts_run ON facts (run_id);
-
-      CREATE TABLE fact_people (
-        fact_id INTEGER NOT NULL REFERENCES facts(id) ON DELETE CASCADE,
-        person_id INTEGER NOT NULL REFERENCES people(id),
-        PRIMARY KEY (fact_id, person_id)
-      ) STRICT;
-
-      CREATE TABLE fact_knowers (
-        fact_id INTEGER NOT NULL REFERENCES facts(id) ON DELETE CASCADE,
-        person_id INTEGER NOT NULL REFERENCES people(id),
-        PRIMARY KEY (fact_id, person_id)
-      ) STRICT;
-
-      -- Someone finding out later what was already on record.
-      CREATE TABLE fact_learned (
-        id INTEGER PRIMARY KEY,
-        fact_id INTEGER NOT NULL REFERENCES facts(id) ON DELETE CASCADE,
-        person_id INTEGER NOT NULL REFERENCES people(id),
-        run_id INTEGER REFERENCES note_runs(id),
-        message_id INTEGER REFERENCES messages(id),
-        quote TEXT NOT NULL DEFAULT '',
-        created_at TEXT NOT NULL
-      ) STRICT;
-      CREATE INDEX fact_learned_fact ON fact_learned (fact_id);
-
-      CREATE TABLE fact_endings (
-        id INTEGER PRIMARY KEY,
-        fact_id INTEGER NOT NULL REFERENCES facts(id) ON DELETE CASCADE,
-        run_id INTEGER REFERENCES note_runs(id),
-        message_id INTEGER REFERENCES messages(id),
-        until TEXT NOT NULL DEFAULT '',
-        reason TEXT NOT NULL DEFAULT '',
-        quote TEXT NOT NULL DEFAULT '',
-        origin TEXT NOT NULL CHECK (origin IN ('notes','player')),
-        removed_at TEXT,
-        created_at TEXT NOT NULL
-      ) STRICT;
-      CREATE INDEX fact_endings_fact ON fact_endings (fact_id);
-
-      CREATE TABLE scene_notes (
-        scene_id INTEGER PRIMARY KEY REFERENCES scenes(id),
-        run_id INTEGER REFERENCES note_runs(id),
-        text TEXT NOT NULL DEFAULT '',
-        edited INTEGER NOT NULL DEFAULT 0,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      ) STRICT;
-
-      -- A run's notes count only while the reply they were read from stands:
-      -- not undone, not swapped for another version, not taken again since.
-      CREATE VIEW live_runs AS
-        SELECT r.id FROM note_runs r
-        LEFT JOIN turns t ON t.id = r.turn_id
-        LEFT JOIN messages m ON m.id = r.message_id
-        WHERE r.status = 'done'
-          AND r.superseded_at IS NULL
-          AND (r.turn_id IS NULL OR t.undone_at IS NULL)
-          AND (r.message_id IS NULL OR (m.undone_at IS NULL AND m.active_variant_id IS r.variant_id));
-    `,
-  },
-  {
-    // Words a note is also found by, beyond its own. See recall.ts.
-    // This one came with step 2 and worlds saved by step 2 have had it, so it
-    // stays ahead of everything step 3 adds.
-    up: `
-      ALTER TABLE facts ADD COLUMN found_by TEXT NOT NULL DEFAULT '[]';
-    `,
-  },
-  {
-    // Step 3: people with rules. See rulesdb.ts.
-    up: RULES_MIGRATION,
-  },
-  {
-    // Who said it, for a note that rests on one person's word. See notetaker.ts.
-    up: `
-      ALTER TABLE facts ADD COLUMN said_by INTEGER REFERENCES people(id);
-    `,
-  },
-  {
-    // Step 3b: quests. A quest is a note that is a debt, a promise or a goal,
-    // and a later note about the same one points back at the first. See quests.ts.
-    up: `
-      ALTER TABLE facts ADD COLUMN quest TEXT NOT NULL DEFAULT '';
-      ALTER TABLE facts ADD COLUMN quest_of INTEGER REFERENCES facts(id);
-    `,
-  },
-  {
-    // Step 5: the world moves. A place says which part of the world it is in,
-    // so the app can tell what is close by. A story can be sealed: it is
-    // played by the app, and nobody may read it until it is opened. What has
-    // happened, plots and big changes are entries in the rules store. See
-    // happenings.ts, plots.ts and second.ts.
-    up: `
-      ALTER TABLE places ADD COLUMN area TEXT NOT NULL DEFAULT '';
-      ALTER TABLE stories ADD COLUMN sealed INTEGER NOT NULL DEFAULT 0;
-    `,
-  },
-  {
-    // Step 7: a person can have a picture, shown beside what they say. It has
-    // a table of its own so that reading people never reads pictures.
-    up: `
-      CREATE TABLE person_pictures (
-        person_id INTEGER PRIMARY KEY REFERENCES people(id) ON DELETE CASCADE,
-        mime TEXT NOT NULL,
-        bytes BLOB NOT NULL,
-        stamp TEXT NOT NULL
-      );
-    `,
-  },
-];
-
-/** The upgrades a world file goes through, in order. Tests use it to build the file an older Cerberus wrote. */
-export const WORLD_MIGRATIONS: readonly Migration[] = MIGRATIONS;
-
-/** People, each with the stamp of their picture and never the picture itself. */
-const PEOPLE = "SELECT p.*, COALESCE(pp.stamp, '') AS picture FROM people p LEFT JOIN person_pictures pp ON pp.person_id = p.id";
 
 // ---- row shapes ------------------------------------------------------------
 
@@ -377,6 +116,27 @@ export interface VariantRow {
 
 /** A version of a reply without its words and without the prompt saved with it. */
 export type VariantFacts = Omit<VariantRow, "text" | "prompt" | "created_at">;
+const VARIANT_FACTS = ["id", "message_id", "status", "edited", "connection_name", "model", "stop_reason", "usage", "timing", "cost_usd", "failure"] as const satisfies readonly (keyof VariantFacts)[];
+
+/** Pictures and the like are kept as text, since the graph takes no bytes from here. */
+export const toText = (bytes: Uint8Array): string => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
+export const fromText = (kept: string): Uint8Array => new Uint8Array(Buffer.from(kept, "base64"));
+
+const toPlace = (p: Place): Place => ({ id: p.id, name: p.name, description: p.description, area: p.area });
+
+/** A person's card as it is kept. */
+const written = (p: PersonInput) => ({
+  name: p.name.trim(),
+  role: p.role,
+  summary: p.summary.trim(),
+  look: p.look.trim(),
+  voice: p.voice.trim(),
+  sample_lines: p.sampleLines.trim(),
+  want: p.want.trim(),
+  refuses: p.refuses.trim(),
+  notes: p.notes.trim(),
+  private_notes: p.privateNotes.trim(),
+});
 
 function toPerson(r: PersonRow, colour = ""): Person {
   return {
@@ -425,7 +185,7 @@ const NOTHING_DELETED: ReadonlySet<number> = new Set<number>();
 
 export class WorldDb {
   readonly id: string;
-  readonly db: Db;
+  readonly db: Graph;
   /** What the world remembers. */
   readonly memory: MemoryDb;
   /** Conditions, phases, what was said and what was true, and anything sealed. */
@@ -435,7 +195,7 @@ export class WorldDb {
 
   constructor(id: string, path: string) {
     this.id = id;
-    this.db = openDb(path, MIGRATIONS);
+    this.db = openWorldGraph(path);
     this.memory = new MemoryDb(this.db);
     this.rules = new RulesDb(this.db, () => this.sealKey());
     this.track = new TrackDb(this.db, this.rules);
@@ -458,15 +218,11 @@ export class WorldDb {
   // meta
 
   getMeta(key: string): string {
-    return this.db.get<{ value: string }>("SELECT value FROM meta WHERE key = ?", key)?.value ?? "";
+    return this.db.things<{ value: string }>("Meta", "n.key = $key", { key }, "n.key")[0]?.value ?? "";
   }
 
   setMeta(key: string, value: string): void {
-    this.db.run(
-      "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-      key,
-      value,
-    );
+    this.db.run(["Meta"], "MERGE (n:Meta {key: $key}) SET n.value = $value", { key, value });
   }
 
   getWorldInput(): WorldInput {
@@ -509,8 +265,7 @@ export class WorldDb {
 
   /** Mark something deleted, or put it back. Says whether there was such a thing. */
   setDeleted(kind: DeletedKind, id: number, deleted: boolean): boolean {
-    const table = kind === "stories" ? "stories" : kind === "people" ? "people" : "places";
-    if (!this.db.get<{ id: number }>(`SELECT id FROM ${table} WHERE id = ?`, id)) return false;
+    if (!this.db.has(kind === "stories" ? "Story" : kind === "people" ? "Person" : "Place", id)) return false;
     const list = this.deletedList();
     if (deleted) list[kind][String(id)] ??= now();
     else delete list[kind][String(id)];
@@ -522,18 +277,21 @@ export class WorldDb {
   /** What was deleted and can be put back, the latest first. */
   listDeleted(): Deleted {
     const list = this.deletedList();
-    const named = (kind: DeletedKind, sql: string): DeletedThing[] =>
+    const named = (kind: DeletedKind, nameOf: (id: number) => string | undefined): DeletedThing[] =>
       Object.entries(list[kind])
         .flatMap(([id, deletedAt]) => {
-          const row = this.db.get<{ name: string }>(sql, Number(id));
-          return row ? [{ id: Number(id), name: row.name, deletedAt }] : [];
+          const name = nameOf(Number(id));
+          return name === undefined ? [] : [{ id: Number(id), name, deletedAt }];
         })
         .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
     return {
       // A story nobody may read yet is never named, deleted or not.
-      stories: named("stories", "SELECT title AS name FROM stories WHERE id = ? AND sealed = 0"),
-      people: named("people", "SELECT name FROM people WHERE id = ?"),
-      places: named("places", "SELECT name FROM places WHERE id = ?"),
+      stories: named("stories", (id) => {
+        const story = this.db.thing<StoryRow>("Story", id);
+        return story?.sealed === 0 ? story.title : undefined;
+      }),
+      people: named("people", (id) => this.db.thing<PersonRow>("Person", id)?.name),
+      places: named("places", (id) => this.db.thing<Place>("Place", id)?.name),
     };
   }
 
@@ -544,14 +302,14 @@ export class WorldDb {
     const gone = this.deletedIds("people");
     const colours = this.colours();
     return this.db
-      .all<PersonRow>(`${PEOPLE} ORDER BY p.id`)
+      .things<PersonRow>("Person")
       .filter((r) => !gone.has(r.id))
       .map((r) => toPerson(r, colours[r.id]));
   }
 
   getPerson(id: number): Person | undefined {
     if (this.deletedIds("people").has(id)) return undefined;
-    const r = this.db.get<PersonRow>(`${PEOPLE} WHERE p.id = ?`, id);
+    const r = this.db.thing<PersonRow>("Person", id);
     return r ? toPerson(r, this.colours()[r.id]) : undefined;
   }
 
@@ -580,89 +338,56 @@ export class WorldDb {
 
   /** A person's picture as it was saved, or nothing when they have none. */
   getPicture(personId: number): { bytes: Uint8Array; stamp: string } | undefined {
-    return this.db.get<{ bytes: Uint8Array; stamp: string }>("SELECT bytes, stamp FROM person_pictures WHERE person_id = ?", personId);
+    const kept = this.db.thing<{ bytes: string }>("PersonPicture", personId);
+    return kept && { bytes: fromText(kept.bytes), stamp: this.db.thing<PersonRow>("Person", personId)?.picture ?? "" };
   }
 
   /** Gives a person a picture, in place of any they had. Answers with its stamp, or nothing when there is no such person. */
   setPicture(personId: number, mime: string, bytes: Uint8Array): string | undefined {
     if (!this.getPerson(personId)) return undefined;
     const stamp = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
-    this.db.run(
-      `INSERT INTO person_pictures (person_id, mime, bytes, stamp) VALUES (?, ?, ?, ?)
-       ON CONFLICT (person_id) DO UPDATE SET mime = excluded.mime, bytes = excluded.bytes, stamp = excluded.stamp`,
-      personId,
-      mime,
-      bytes,
-      stamp,
-    );
+    this.db.transaction(() => {
+      this.db.put("PersonPicture", personId, { mime, bytes: toText(bytes) });
+      this.db.set("Person", personId, { picture: stamp });
+    });
     return stamp;
   }
 
   clearPicture(personId: number): void {
-    this.db.run("DELETE FROM person_pictures WHERE person_id = ?", personId);
+    this.db.transaction(() => {
+      this.db.remove("PersonPicture", personId);
+      if (this.db.has("Person", personId)) this.db.set("Person", personId, { picture: "" });
+    });
   }
 
   createPerson(p: PersonInput): Person {
-    const { lastId } = this.db.run(
-      `INSERT INTO people (name, role, summary, look, voice, sample_lines, want, refuses, notes, private_notes, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      p.name.trim(),
-      p.role,
-      p.summary.trim(),
-      p.look.trim(),
-      p.voice.trim(),
-      p.sampleLines.trim(),
-      p.want.trim(),
-      p.refuses.trim(),
-      p.notes.trim(),
-      p.privateNotes.trim(),
-      now(),
-    );
+    const lastId = this.db.create("Person", { ...written(p), created_at: now() });
     this.setColour(lastId, p.colour);
     return this.getPerson(lastId)!;
   }
 
   updatePerson(id: number, p: PersonInput): Person | undefined {
     if (this.deletedIds("people").has(id)) return undefined;
-    this.db.run(
-      `UPDATE people SET name = ?, role = ?, summary = ?, look = ?, voice = ?, sample_lines = ?, want = ?, refuses = ?, notes = ?, private_notes = ?
-       WHERE id = ?`,
-      p.name.trim(),
-      p.role,
-      p.summary.trim(),
-      p.look.trim(),
-      p.voice.trim(),
-      p.sampleLines.trim(),
-      p.want.trim(),
-      p.refuses.trim(),
-      p.notes.trim(),
-      p.privateNotes.trim(),
-      id,
-    );
+    this.db.set("Person", id, written(p));
     this.setColour(id, p.colour);
     return this.getPerson(id);
   }
 
   listPlaces(): Place[] {
     const gone = this.deletedIds("places");
-    return this.db.all<Place>("SELECT id, name, description, area FROM places ORDER BY id").filter((p) => !gone.has(p.id));
+    return this.db.things<Place>("Place").filter((p) => !gone.has(p.id)).map(toPlace);
   }
 
   createPlace(p: PlaceInput): Place {
-    const { lastId } = this.db.run(
-      "INSERT INTO places (name, description, area, created_at) VALUES (?, ?, ?, ?)",
-      p.name.trim(),
-      p.description.trim(),
-      (p.area ?? "").trim(),
-      now(),
-    );
-    return this.db.get<Place>("SELECT id, name, description, area FROM places WHERE id = ?", lastId)!;
+    const id = this.db.create("Place", { name: p.name.trim(), description: p.description.trim(), area: (p.area ?? "").trim(), created_at: now() });
+    return toPlace(this.db.thing<Place>("Place", id)!);
   }
 
   updatePlace(id: number, p: PlaceInput): Place | undefined {
     if (this.deletedIds("places").has(id)) return undefined;
-    this.db.run("UPDATE places SET name = ?, description = ?, area = ? WHERE id = ?", p.name.trim(), p.description.trim(), (p.area ?? "").trim(), id);
-    return this.db.get<Place>("SELECT id, name, description, area FROM places WHERE id = ?", id);
+    this.db.set("Place", id, { name: p.name.trim(), description: p.description.trim(), area: (p.area ?? "").trim() });
+    const place = this.db.thing<Place>("Place", id);
+    return place && toPlace(place);
   }
 
   // stories and scenes
@@ -673,13 +398,11 @@ export class WorldDb {
    */
   listStories(opts: { sealed?: "hide" | "all" } = {}): StorySummary[] {
     const gone = this.deletedIds("stories");
+    const counted = (cypher: string): Map<number, number> => new Map(this.db.all<{ id: number; n: number }>(cypher).map((r) => [r.id, r.n]));
+    const scenes = counted("MATCH (n:Scene) WHERE n.status <> 'undone' RETURN n.story_id AS id, count(*) AS n");
+    const replies = counted("MATCH (n:Message) WHERE n.role = 'narrator' AND n.undone_at IS NULL RETURN n.story_id AS id, count(*) AS n");
     return this.db
-      .all<StoryRow & { scene_count: number; reply_count: number }>(
-        `SELECT s.*,
-           (SELECT COUNT(*) FROM scenes WHERE story_id = s.id AND status != 'undone') AS scene_count,
-           (SELECT COUNT(*) FROM messages WHERE story_id = s.id AND role = 'narrator' AND undone_at IS NULL) AS reply_count
-         FROM stories s ${opts.sealed === "all" ? "" : "WHERE s.sealed = 0"} ORDER BY COALESCE(s.last_played_at, s.created_at) DESC`,
-      )
+      .things<StoryRow>("Story", opts.sealed === "all" ? "" : "n.sealed = 0", {}, "coalesce(n.last_played_at, n.created_at) DESC, n.id")
       .filter((r) => !gone.has(r.id))
       .map((r) => ({
         id: r.id,
@@ -687,25 +410,19 @@ export class WorldDb {
         playerId: r.player_id,
         createdAt: r.created_at,
         lastPlayedAt: r.last_played_at,
-        sceneCount: r.scene_count,
-        replyCount: r.reply_count,
+        sceneCount: scenes.get(r.id) ?? 0,
+        replyCount: replies.get(r.id) ?? 0,
       }));
   }
 
   /** A story of this world. A deleted one is not there, to anything that asks. */
   getStory(id: number): StoryRow | undefined {
     if (this.deletedIds("stories").has(id)) return undefined;
-    return this.db.get<StoryRow>("SELECT * FROM stories WHERE id = ?", id);
+    return this.db.thing<StoryRow>("Story", id);
   }
 
   createStory(title: string, playerId: number, opening: string): StoryRow {
-    const { lastId } = this.db.run(
-      "INSERT INTO stories (title, player_id, opening, created_at) VALUES (?, ?, ?, ?)",
-      title.trim(),
-      playerId,
-      opening.trim(),
-      now(),
-    );
+    const lastId = this.db.create("Story", { title: title.trim(), player_id: playerId, opening: opening.trim(), created_at: now() });
     return this.getStory(lastId)!;
   }
 
@@ -716,34 +433,34 @@ export class WorldDb {
   storiesPlayedBy(personId: number): { id: number; title: string; sealed: boolean; deleted: boolean }[] {
     const gone = this.deletedIds("stories");
     return this.db
-      .all<{ id: number; title: string; sealed: number }>("SELECT id, title, sealed FROM stories WHERE player_id = ? ORDER BY id", personId)
+      .things<StoryRow>("Story", "n.player_id = $personId", { personId })
       .map((r) => ({ id: r.id, title: r.title, sealed: r.sealed === 1, deleted: gone.has(r.id) }));
   }
 
   /** Who is played in a story, deleted or not. Nothing when there is no such story. */
   playerOf(storyId: number): number | undefined {
-    return this.db.get<{ player_id: number }>("SELECT player_id FROM stories WHERE id = ?", storyId)?.player_id;
+    return this.db.thing<StoryRow>("Story", storyId)?.player_id;
   }
 
   /** Give a story another title. Says whether there was such a story. */
   renameStory(id: number, title: string): boolean {
     if (!this.getStory(id)) return false;
-    this.db.run("UPDATE stories SET title = ? WHERE id = ?", title.trim(), id);
+    this.db.set("Story", id, { title: title.trim() });
     return true;
   }
 
   /** Seal a story, or open it again. A sealed story is played by the app and listed nowhere. */
   setStorySealed(id: number, sealed: boolean): void {
-    this.db.run("UPDATE stories SET sealed = ? WHERE id = ?", sealed ? 1 : 0, id);
+    this.db.set("Story", id, { sealed: sealed ? 1 : 0 });
   }
 
   /** The ids of the stories nobody may read yet. */
   sealedStoryIds(): Set<number> {
-    return new Set(this.db.all<{ id: number }>("SELECT id FROM stories WHERE sealed = 1").map((r) => r.id));
+    return new Set(this.db.all<{ id: number }>("MATCH (n:Story) WHERE n.sealed = 1 RETURN n.id AS id ORDER BY id").map((r) => r.id));
   }
 
   touchStory(id: number): void {
-    this.db.run("UPDATE stories SET last_played_at = ? WHERE id = ?", now(), id);
+    this.db.set("Story", id, { last_played_at: now() });
   }
 
   /**
@@ -759,69 +476,50 @@ export class WorldDb {
 
   listScenes(storyId: number): Scene[] {
     return this.db
-      .all<SceneRow>("SELECT * FROM scenes WHERE story_id = ? AND status != 'undone' ORDER BY seq", storyId)
+      .things<SceneRow>("Scene", "n.story_id = $storyId AND n.status <> 'undone'", { storyId }, "n.seq")
       .map((r) => this.sceneNow(r));
   }
 
   getScene(id: number): Scene | undefined {
-    const r = this.db.get<SceneRow>("SELECT * FROM scenes WHERE id = ?", id);
+    const r = this.db.thing<SceneRow>("Scene", id);
     return r ? this.sceneNow(r) : undefined;
   }
 
   /** A scene as its own row has it: what was set by hand, before anything the tracker read. */
   rawScene(id: number): Scene | undefined {
-    const r = this.db.get<SceneRow>("SELECT * FROM scenes WHERE id = ?", id);
+    const r = this.db.thing<SceneRow>("Scene", id);
     return r ? toScene(r) : undefined;
   }
 
   /** The story a scene belongs to. */
   sceneStoryId(sceneId: number): number | undefined {
-    return this.db.get<{ story_id: number }>("SELECT story_id FROM scenes WHERE id = ?", sceneId)?.story_id;
+    return this.db.get<{ story_id: number }>("MATCH (n:Scene {id: $sceneId}) RETURN n.story_id AS story_id", { sceneId })?.story_id;
   }
 
   currentScene(storyId: number): Scene | undefined {
-    const r = this.db.get<SceneRow>(
-      "SELECT * FROM scenes WHERE story_id = ? AND status != 'undone' ORDER BY seq DESC LIMIT 1",
-      storyId,
-    );
+    const r = this.db.things<SceneRow>("Scene", "n.story_id = $storyId AND n.status <> 'undone'", { storyId }, "n.seq DESC LIMIT 1")[0];
     return r ? this.sceneNow(r) : undefined;
   }
 
   createScene(storyId: number, input: SceneInput): Scene {
-    const seq =
-      (this.db.get<{ m: number | null }>(
-        "SELECT MAX(seq) AS m FROM scenes WHERE story_id = ? AND status != 'undone'",
-        storyId,
-      )?.m ?? 0) + 1;
-    const { lastId } = this.db.run(
-      "INSERT INTO scenes (story_id, seq, place, story_time, weather, started_at) VALUES (?, ?, ?, ?, ?, ?)",
-      storyId,
-      seq,
-      input.place.trim(),
-      input.storyTime.trim(),
-      input.weather.trim(),
-      now(),
-    );
+    const last = this.db.get<{ m: number | null }>("MATCH (n:Scene) WHERE n.story_id = $storyId AND n.status <> 'undone' RETURN max(n.seq) AS m", { storyId })?.m ?? 0;
+    const lastId = this.db.create("Scene", {
+      story_id: storyId,
+      seq: last + 1,
+      place: input.place.trim(),
+      story_time: input.storyTime.trim(),
+      weather: input.weather.trim(),
+      started_at: now(),
+    });
     return this.getScene(lastId)!;
   }
 
   updateScene(id: number, input: SceneInput): void {
-    this.db.run(
-      "UPDATE scenes SET place = ?, story_time = ?, weather = ? WHERE id = ?",
-      input.place.trim(),
-      input.storyTime.trim(),
-      input.weather.trim(),
-      id,
-    );
+    this.db.set("Scene", id, { place: input.place.trim(), story_time: input.storyTime.trim(), weather: input.weather.trim() });
   }
 
   setSceneStatus(id: number, status: "open" | "ended" | "undone"): void {
-    this.db.run(
-      "UPDATE scenes SET status = ?, ended_at = ? WHERE id = ?",
-      status,
-      status === "ended" ? now() : null,
-      id,
-    );
+    this.db.set("Scene", id, { status, ended_at: status === "ended" ? now() : null });
   }
 
   /**
@@ -846,8 +544,8 @@ export class WorldDb {
     const gone = this.deletedIds("people");
     return this.db
       .all<{ person_id: number; present: number; state: string }>(
-        "SELECT person_id, present, state FROM scene_cast WHERE scene_id = ? ORDER BY rowid",
-        sceneId,
+        "MATCH (p:Person)-[r:IN_SCENE]->(s:Scene {id: $sceneId}) RETURN p.id AS person_id, r.present AS present, r.state AS state, r.ord AS ord ORDER BY ord",
+        { sceneId },
       )
       .filter((r) => !gone.has(r.person_id))
       .map((r) => ({ personId: r.person_id, present: r.present === 1, state: r.state }));
@@ -858,27 +556,20 @@ export class WorldDb {
   }
 
   setCastMember(sceneId: number, personId: number, present: boolean, state: string): void {
-    this.db.run(
-      `INSERT INTO scene_cast (scene_id, person_id, present, state) VALUES (?, ?, ?, ?)
-       ON CONFLICT (scene_id, person_id) DO UPDATE SET present = excluded.present, state = excluded.state`,
-      sceneId,
-      personId,
-      present ? 1 : 0,
-      state.trim(),
-    );
+    const there = this.db.get("MATCH (:Person {id: $personId})-[r:IN_SCENE]->(:Scene {id: $sceneId}) RETURN r.ord AS ord", { personId, sceneId }) !== undefined;
+    this.db.link("IN_SCENE", personId, sceneId, { ...(there ? {} : { ord: this.db.nextOrd("IN_SCENE") }), present: present ? 1 : 0, state: state.trim() });
   }
 
   removeCastMember(sceneId: number, personId: number): void {
-    this.db.run("DELETE FROM scene_cast WHERE scene_id = ? AND person_id = ?", sceneId, personId);
+    this.db.unlink("IN_SCENE", personId, sceneId);
   }
 
   /** Everyone who has ever been in a scene of this story, in order of first appearance. */
   storyCastIds(storyId: number): number[] {
     const ids = this.db
       .all<{ person_id: number }>(
-        `SELECT sc.person_id FROM scene_cast sc JOIN scenes s ON s.id = sc.scene_id
-         WHERE s.story_id = ? GROUP BY sc.person_id ORDER BY MIN(sc.rowid)`,
-        storyId,
+        "MATCH (p:Person)-[r:IN_SCENE]->(s:Scene) WHERE s.story_id = $storyId RETURN p.id AS person_id, min(r.ord) AS first ORDER BY first",
+        { storyId },
       )
       .map((r) => r.person_id);
     // Someone the tracker read arriving has been in the story too.
@@ -889,31 +580,27 @@ export class WorldDb {
   // turns, messages and versions
 
   createTurn(storyId: number, sceneId: number, kind: TurnRow["kind"], note: string): TurnRow {
-    const { lastId } = this.db.run(
-      "INSERT INTO turns (story_id, scene_id, kind, note, created_at) VALUES (?, ?, ?, ?, ?)",
-      storyId,
-      sceneId,
-      kind,
-      note.trim(),
-      now(),
-    );
+    const lastId = this.db.create("Turn", { story_id: storyId, scene_id: sceneId, kind, note: note.trim(), created_at: now() });
     return this.getTurn(lastId)!;
   }
 
+  /** What was typed in the note box with each turn of a story that had something typed in it. */
+  turnNotes(storyId: number): Map<number, string> {
+    const rows = this.db.all<{ id: number; note: string }>("MATCH (n:Turn) WHERE n.story_id = $storyId AND n.note <> '' RETURN n.id AS id, n.note AS note", { storyId });
+    return new Map(rows.map((r) => [r.id, r.note]));
+  }
+
   getTurn(id: number): TurnRow | undefined {
-    return this.db.get<TurnRow>("SELECT * FROM turns WHERE id = ?", id);
+    return this.db.thing<TurnRow>("Turn", id);
   }
 
   /** Every turn of a story that has not been undone, oldest first. */
   listTurns(storyId: number): TurnRow[] {
-    return this.db.all<TurnRow>("SELECT * FROM turns WHERE story_id = ? AND undone_at IS NULL ORDER BY id", storyId);
+    return this.db.things<TurnRow>("Turn", "n.story_id = $storyId AND n.undone_at IS NULL", { storyId });
   }
 
   lastTurn(storyId: number): TurnRow | undefined {
-    return this.db.get<TurnRow>(
-      "SELECT * FROM turns WHERE story_id = ? AND undone_at IS NULL ORDER BY id DESC LIMIT 1",
-      storyId,
-    );
+    return this.db.things<TurnRow>("Turn", "n.story_id = $storyId AND n.undone_at IS NULL", { storyId }, "n.id DESC LIMIT 1")[0];
   }
 
   addMessage(m: {
@@ -925,79 +612,71 @@ export class WorldDb {
     text?: string;
     data?: unknown;
   }): MessageRow {
-    const { lastId } = this.db.run(
-      `INSERT INTO messages (story_id, scene_id, turn_id, role, kind, text, data, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      m.storyId,
-      m.sceneId,
-      m.turnId,
-      m.role,
-      m.kind ?? null,
-      m.text ?? "",
-      m.data === undefined ? null : JSON.stringify(m.data),
-      now(),
-    );
+    const lastId = this.db.create("Message", {
+      story_id: m.storyId,
+      scene_id: m.sceneId,
+      turn_id: m.turnId,
+      role: m.role,
+      kind: m.kind ?? null,
+      text: m.text ?? "",
+      data: m.data === undefined ? null : JSON.stringify(m.data),
+      created_at: now(),
+    });
     return this.getMessage(lastId)!;
   }
 
   getMessage(id: number): MessageRow | undefined {
-    return this.db.get<MessageRow>("SELECT * FROM messages WHERE id = ?", id);
+    return this.db.thing<MessageRow>("Message", id);
   }
 
   /** The story as it stands: every message that has not been undone, oldest first. */
   listMessages(storyId: number): MessageRow[] {
-    return this.db.all<MessageRow>(
-      "SELECT * FROM messages WHERE story_id = ? AND undone_at IS NULL ORDER BY id",
-      storyId,
-    );
+    return this.db.things<MessageRow>("Message", "n.story_id = $storyId AND n.undone_at IS NULL", { storyId });
   }
 
   turnMessages(turnId: number): MessageRow[] {
-    return this.db.all<MessageRow>("SELECT * FROM messages WHERE turn_id = ? AND undone_at IS NULL ORDER BY id", turnId);
+    return this.db.things<MessageRow>("Message", "n.turn_id = $turnId AND n.undone_at IS NULL", { turnId });
   }
 
   /** Events that have happened since the last reply and belong to the next one. */
   pendingEvents(storyId: number): MessageRow[] {
-    return this.db.all<MessageRow>(
-      "SELECT * FROM messages WHERE story_id = ? AND turn_id IS NULL AND undone_at IS NULL ORDER BY id",
-      storyId,
-    );
+    return this.db.things<MessageRow>("Message", "n.story_id = $storyId AND n.turn_id IS NULL AND n.undone_at IS NULL", { storyId });
   }
 
   adoptPendingEvents(storyId: number, turnId: number): void {
-    this.db.run("UPDATE messages SET turn_id = ? WHERE story_id = ? AND turn_id IS NULL AND undone_at IS NULL", turnId, storyId);
+    this.db.setWhere("Message", { turn_id: turnId }, "n.story_id = $storyId AND n.turn_id IS NULL AND n.undone_at IS NULL", { storyId });
   }
 
   setMessageText(id: number, text: string): void {
-    this.db.run("UPDATE messages SET text = ? WHERE id = ?", text, id);
+    this.db.set("Message", id, { text });
   }
 
   markMessageUndone(id: number): void {
-    this.db.run("UPDATE messages SET undone_at = ? WHERE id = ?", now(), id);
+    this.db.set("Message", id, { undone_at: now() });
   }
 
   deleteMessage(id: number): void {
-    this.db.run("DELETE FROM variants WHERE message_id = ?", id);
-    this.db.run("DELETE FROM messages WHERE id = ?", id);
+    this.db.removeWhere("Variant", "n.message_id = $id", { id });
+    this.db.remove("Message", id);
   }
 
   markTurnUndone(id: number): void {
     const t = now();
-    this.db.run("UPDATE turns SET undone_at = ? WHERE id = ?", t, id);
-    this.db.run("UPDATE messages SET undone_at = ? WHERE turn_id = ? AND undone_at IS NULL", t, id);
+    this.db.set("Turn", id, { undone_at: t });
+    this.db.setWhere("Message", { undone_at: t }, "n.turn_id = $id AND n.undone_at IS NULL", { id });
   }
 
   /** The opposite of `markMessageUndone`, for an event that belongs to no turn yet. False when there was nothing to bring back. */
   restoreMessage(id: number): boolean {
-    return this.db.run("UPDATE messages SET undone_at = NULL WHERE id = ? AND turn_id IS NULL AND undone_at IS NOT NULL", id).changes > 0;
+    return this.db.setWhere("Message", { undone_at: null }, "n.id = $id AND n.turn_id IS NULL AND n.undone_at IS NOT NULL", { id }) > 0;
   }
 
   /** The opposite of `markTurnUndone`: the turn is part of the story again, with the lines that were taken off with it. */
   restoreTurn(id: number): boolean {
-    const turn = this.db.get<{ undone_at: string | null }>("SELECT undone_at FROM turns WHERE id = ?", id);
+    const turn = this.getTurn(id);
     if (!turn || turn.undone_at === null) return false;
-    this.db.run("UPDATE messages SET undone_at = NULL WHERE turn_id = ? AND undone_at = ?", id, turn.undone_at);
-    this.db.run("UPDATE turns SET undone_at = NULL WHERE id = ?", id);
+    this.db.setWhere("Message", { undone_at: null }, "n.turn_id = $id AND n.undone_at = $at", { id, at: turn.undone_at });
+    this.db.set("Turn", id, { undone_at: null });
     return true;
   }
 
@@ -1010,27 +689,25 @@ export class WorldDb {
     model?: string;
     prompt?: unknown;
   }): VariantRow {
-    const { lastId } = this.db.run(
-      `INSERT INTO variants (message_id, text, status, edited, connection_name, model, prompt, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      v.messageId,
-      v.text ?? "",
-      v.status,
-      v.edited ? 1 : 0,
-      v.connectionName ?? "",
-      v.model ?? "",
-      v.prompt === undefined ? null : JSON.stringify(v.prompt),
-      now(),
-    );
+    const lastId = this.db.create("Variant", {
+      message_id: v.messageId,
+      text: v.text ?? "",
+      status: v.status,
+      edited: v.edited ? 1 : 0,
+      connection_name: v.connectionName ?? "",
+      model: v.model ?? "",
+      prompt: v.prompt === undefined ? null : JSON.stringify(v.prompt),
+      created_at: now(),
+    });
     return this.getVariant(lastId)!;
   }
 
   getVariant(id: number): VariantRow | undefined {
-    return this.db.get<VariantRow>("SELECT * FROM variants WHERE id = ?", id);
+    return this.db.thing<VariantRow>("Variant", id);
   }
 
   listVariants(messageId: number): VariantRow[] {
-    return this.db.all<VariantRow>("SELECT * FROM variants WHERE message_id = ? ORDER BY id", messageId);
+    return this.db.things<VariantRow>("Variant", "n.message_id = $messageId", { messageId });
   }
 
   /**
@@ -1042,11 +719,9 @@ export class WorldDb {
    */
   storyVariants(storyId: number): Map<number, VariantFacts[]> {
     const rows = this.db.all<VariantFacts>(
-      `SELECT v.id, v.message_id, v.status, v.edited, v.connection_name, v.model, v.stop_reason, v.usage, v.timing, v.cost_usd, v.failure
-         FROM variants v JOIN messages m ON m.id = v.message_id
-        WHERE m.story_id = ? AND m.undone_at IS NULL
-        ORDER BY v.id`,
-      storyId,
+      `MATCH (m:Message), (v:Variant) WHERE v.message_id = m.id AND m.story_id = $storyId AND m.undone_at IS NULL
+       RETURN ${VARIANT_FACTS.map((c) => `v.${c} AS ${c}`).join(", ")} ORDER BY id`,
+      { storyId },
     );
     const out = new Map<number, VariantFacts[]>();
     for (const r of rows) {
@@ -1069,38 +744,31 @@ export class WorldDb {
       failure?: Failure | null;
     },
   ): void {
-    this.db.run(
-      `UPDATE variants SET text = ?, status = ?, stop_reason = ?, usage = ?, timing = ?, cost_usd = ?, failure = ?
-       WHERE id = ?`,
-      f.text,
-      f.status,
-      f.stopReason ?? "",
-      f.usage ? JSON.stringify(f.usage) : null,
-      f.timing ? JSON.stringify(f.timing) : null,
-      f.costUsd ?? null,
-      f.failure ? JSON.stringify(f.failure) : null,
-      id,
-    );
+    this.db.set("Variant", id, {
+      text: f.text,
+      status: f.status,
+      stop_reason: f.stopReason ?? "",
+      usage: f.usage ? JSON.stringify(f.usage) : null,
+      timing: f.timing ? JSON.stringify(f.timing) : null,
+      cost_usd: f.costUsd ?? null,
+      failure: f.failure ? JSON.stringify(f.failure) : null,
+    });
   }
 
   /** Show this version of a narrator message. */
   activateVariant(messageId: number, variantId: number): void {
     const v = this.getVariant(variantId);
     if (!v || v.message_id !== messageId) return;
-    this.db.run("UPDATE messages SET active_variant_id = ?, text = ? WHERE id = ?", variantId, v.text, messageId);
+    this.db.set("Message", messageId, { active_variant_id: variantId, text: v.text });
   }
 
   /** A reply that was still being written when the app stopped can never finish. */
   failInterruptedVariants(failure: Failure): number {
-    const rows = this.db.all<{ id: number }>("SELECT id FROM variants WHERE status = 'writing'");
-    for (const r of rows) {
-      this.db.run("UPDATE variants SET status = 'failed', failure = ? WHERE id = ?", JSON.stringify(failure), r.id);
-    }
-    return rows.length;
+    return this.db.setWhere("Variant", { status: "failed", failure: JSON.stringify(failure) }, "n.status = 'writing'");
   }
 
   totalCostUsd(): number {
-    return this.db.get<{ t: number | null }>("SELECT SUM(cost_usd) AS t FROM variants")?.t ?? 0;
+    return this.db.get<{ t: number | null }>("MATCH (n:Variant) RETURN sum(n.cost_usd) AS t")?.t ?? 0;
   }
 }
 

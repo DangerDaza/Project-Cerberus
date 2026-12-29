@@ -312,6 +312,30 @@ export function Settings() {
             </section>
           </Part>
 
+          <Part id="links">
+            <section className="section" id="settings-links" data-links>
+              <h3>Links</h3>
+              <p className="muted">
+                A world keeps a web of who is what to whom, who belongs where, who has what and who died by whose hand. It is worked out once from what is written about the world, and after each reply
+                the note-taker's AI is asked what the reply changed in it: one more small request for each reply. The narrator is told how the people in a scene are tied. Each world shows it on its
+                pages The web, Who has what and Revenge.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={app.links}
+                  onChange={(e) => {
+                    api
+                      .setLinks(e.target.checked)
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                />
+                <span>Keep the links of a world</span>
+              </label>
+            </section>
+          </Part>
+
           <Part id="newcomers">
             <section className="section" id="settings-newcomers" data-newcomers>
               <h3>People the narrator makes up</h3>

@@ -17,6 +17,9 @@ test("on a phone, Stories, People, Places and the rest stand above every page of
     ["/about", "About this world"],
     ["/memory", "What this world remembers"],
     ["/lore", "Lorebooks"],
+    ["/web", "The web"],
+    ["/things", "Who has what"],
+    ["/revenge", "Revenge"],
   ] as const) {
     await page.goto(`/#/world/${worldId}${at}`);
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();

@@ -292,3 +292,12 @@ export async function quickStart(sheet: Locator): Promise<Locator> {
   if (!(await fold.evaluate((el) => (el as HTMLDetailsElement).open))) await fold.locator(":scope > summary").click();
   return start;
 }
+
+/** Takes a fight that is on off its map by the screen's own buttons, for a test of what a fight without one does. */
+export async function offMap(page: Page): Promise<void> {
+  const fight = page.locator("[data-fight-screen]");
+  await fight.getByRole("button", { name: "Change the map", exact: true }).click();
+  await fight.locator('[data-told="none"]').click();
+  await fight.getByRole("button", { name: "Go on without a map", exact: true }).click();
+  await expect(page.locator("[data-fight-map]")).toHaveCount(0);
+}

@@ -8,7 +8,7 @@
 //   2. A note belongs to the reply it was read from. If that reply is undone,
 //      or swapped for another version, its notes and its endings stop counting
 //      at once, and count again if the reply comes back. Nothing is deleted to
-//      make that happen: see the live_runs view.
+//      make that happen: see live.ts.
 //   3. What you write, change or pin by hand belongs to you. When the notes of
 //      a reply are taken again, those notes are carried over, not replaced.
 //      One exception: the account of a scene is written afresh if the scene is
@@ -16,7 +16,9 @@
 //      longer covers what happened in it.
 
 import type { Fact, FactEnding, Failure, QuestKind, SceneNote, Usage } from "../../shared/types.ts";
-import { now, type Db } from "./sqlite.ts";
+import type { Graph, Params } from "./graph.ts";
+import { liveRuns, runCounts } from "./live.ts";
+import { now } from "./sqlite.ts";
 
 export interface NoteRunRow {
   id: number;
@@ -57,10 +59,6 @@ interface FactRow {
   edited: number;
   removed_at: string | null;
   created_at: string;
-  live: number;
-  story_title: string | null;
-  scene_seq: number | null;
-  turn_id: number | null;
 }
 
 interface EndingRow {
@@ -70,6 +68,7 @@ interface EndingRow {
   reason: string;
   quote: string;
   origin: "notes" | "player";
+  run_id: number | null;
 }
 
 export interface NewFact {
@@ -114,13 +113,13 @@ function parseList(text: string): string[] {
   }
 }
 
-const LIVE = "(f.run_id IS NULL OR f.run_id IN (SELECT id FROM live_runs))";
-const LIVE_ENDING = "e.removed_at IS NULL AND (e.run_id IS NULL OR e.run_id IN (SELECT id FROM live_runs))";
+type People = ReadonlyMap<number, readonly number[]>;
 
 export class MemoryDb {
-  private readonly db: Db;
+  private readonly db: Graph;
+  private people: { at: number; about: People; knew: People } | null = null;
 
-  constructor(db: Db) {
+  constructor(db: Graph) {
     this.db = db;
   }
 
@@ -140,24 +139,23 @@ export class MemoryDb {
     connectionName: string;
     model: string;
   }): number {
-    return this.db.run(
-      `INSERT INTO note_runs (story_id, kind, turn_id, message_id, variant_id, scene_id, status, connection_name, model, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'writing', ?, ?, ?)`,
-      r.storyId,
-      r.kind,
-      r.turnId ?? null,
-      r.messageId ?? null,
-      r.variantId ?? null,
-      r.sceneId ?? null,
-      r.connectionName,
-      r.model,
-      now(),
-    ).lastId;
+    return this.db.create("NoteRun", {
+      story_id: r.storyId,
+      kind: r.kind,
+      turn_id: r.turnId ?? null,
+      message_id: r.messageId ?? null,
+      variant_id: r.variantId ?? null,
+      scene_id: r.sceneId ?? null,
+      status: "writing",
+      connection_name: r.connectionName,
+      model: r.model,
+      created_at: now(),
+    });
   }
 
   /** Forget a run that never got to ask the AI anything. */
   dropRun(id: number): void {
-    this.db.run("DELETE FROM note_runs WHERE id = ? AND status = 'writing'", id);
+    this.db.removeWhere("NoteRun", "n.id = $id AND n.status = 'writing'", { id });
   }
 
   finishRun(
@@ -172,123 +170,92 @@ export class MemoryDb {
   ): void {
     this.db.transaction(() => {
       const t = now();
-      this.db.run(
-        "UPDATE note_runs SET status = ?, usage = ?, cost_usd = ?, failure = ?, rejected = ?, finished_at = ? WHERE id = ?",
-        f.status,
-        f.usage ? JSON.stringify(f.usage) : null,
-        f.costUsd ?? null,
-        f.failure ? JSON.stringify(f.failure) : null,
-        f.rejected && f.rejected.length > 0 ? JSON.stringify(f.rejected) : null,
-        t,
-        id,
-      );
+      this.db.set("NoteRun", id, {
+        status: f.status,
+        usage: f.usage ? JSON.stringify(f.usage) : null,
+        cost_usd: f.costUsd ?? null,
+        failure: f.failure ? JSON.stringify(f.failure) : null,
+        rejected: f.rejected && f.rejected.length > 0 ? JSON.stringify(f.rejected) : null,
+        finished_at: t,
+      });
       if (f.status !== "done") return;
       const run = this.getRun(id);
       if (!run) return;
+      const earlier = this.db
+        .things<NoteRunRow>("NoteRun", "n.kind = $kind AND n.id <> $id AND n.superseded_at IS NULL", { kind: run.kind, id })
+        .filter((r) => (run.kind === "reply" ? r.turn_id === run.turn_id && r.variant_id === run.variant_id : r.scene_id === run.scene_id))
+        .map((r) => r.id);
+      if (earlier.length === 0) return;
+      // Notes you changed or pinned move to the new run instead of being replaced.
       if (run.kind === "reply") {
-        const earlier =
-          "SELECT id FROM note_runs WHERE kind = 'reply' AND turn_id IS ? AND variant_id IS ? AND id <> ? AND superseded_at IS NULL";
-        // Notes you changed or pinned move to the new run instead of being replaced.
-        this.db.run(
-          `UPDATE facts SET run_id = ? WHERE (edited = 1 OR pinned = 1) AND removed_at IS NULL AND run_id IN (${earlier})`,
-          id,
-          run.turn_id,
-          run.variant_id,
-          id,
-        );
-        this.db.run(
-          "UPDATE note_runs SET superseded_at = ? WHERE kind = 'reply' AND turn_id IS ? AND variant_id IS ? AND id <> ? AND superseded_at IS NULL",
-          t,
-          run.turn_id,
-          run.variant_id,
-          id,
-        );
-      } else {
-        this.db.run(
-          "UPDATE note_runs SET superseded_at = ? WHERE kind = 'scene' AND scene_id IS ? AND id <> ? AND superseded_at IS NULL",
-          t,
-          run.scene_id,
-          id,
-        );
+        this.db.setWhere("Fact", { run_id: id }, "(n.edited = 1 OR n.pinned = 1) AND n.removed_at IS NULL AND n.run_id IN $earlier", { earlier });
       }
+      this.db.setWhere("NoteRun", { superseded_at: t }, "n.id IN $earlier", { earlier });
     });
   }
 
   getRun(id: number): NoteRunRow | undefined {
-    return this.db.get<NoteRunRow>("SELECT * FROM note_runs WHERE id = ?", id);
+    return this.db.thing<NoteRunRow>("NoteRun", id);
   }
 
   /** The latest try at taking notes on one version of a reply, if there was one. */
   runForReply(turnId: number, variantId: number): NoteRunRow | undefined {
-    return this.db.get<NoteRunRow>(
-      "SELECT * FROM note_runs WHERE kind = 'reply' AND turn_id = ? AND variant_id = ? ORDER BY id DESC LIMIT 1",
-      turnId,
-      variantId,
-    );
+    return this.db.things<NoteRunRow>("NoteRun", "n.kind = 'reply' AND n.turn_id = $turnId AND n.variant_id = $variantId", { turnId, variantId }, "n.id DESC LIMIT 1")[0];
   }
 
   /** Every run that ever read a reply of this turn, whichever version it read. */
   runsOfTurn(turnId: number): number[] {
-    return this.db.all<{ id: number }>("SELECT id FROM note_runs WHERE kind = 'reply' AND turn_id = ?", turnId).map((r) => r.id);
+    return this.db.all<{ id: number }>("MATCH (n:NoteRun) WHERE n.kind = 'reply' AND n.turn_id = $turnId RETURN n.id AS id ORDER BY id", { turnId }).map((r) => r.id);
   }
 
   runForScene(sceneId: number): NoteRunRow | undefined {
-    return this.db.get<NoteRunRow>(
-      "SELECT * FROM note_runs WHERE kind = 'scene' AND scene_id = ? ORDER BY id DESC LIMIT 1",
-      sceneId,
-    );
+    return this.db.things<NoteRunRow>("NoteRun", "n.kind = 'scene' AND n.scene_id = $sceneId", { sceneId }, "n.id DESC LIMIT 1")[0];
   }
 
   /** Runs left "writing" by a crash or a restart can never finish. */
   failInterruptedRuns(failure: Failure): number {
-    return this.db.run(
-      "UPDATE note_runs SET status = 'failed', failure = ?, finished_at = ? WHERE status = 'writing'",
-      JSON.stringify(failure),
-      now(),
-    ).changes;
+    return this.db.setWhere("NoteRun", { status: "failed", failure: JSON.stringify(failure), finished_at: now() }, "n.status = 'writing'");
   }
 
   countFactsOfRun(runId: number): number {
-    return this.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM facts WHERE run_id = ? AND removed_at IS NULL", runId)?.n ?? 0;
+    return this.db.get<{ n: number }>("MATCH (f:Fact) WHERE f.run_id = $runId AND f.removed_at IS NULL RETURN count(*) AS n", { runId })?.n ?? 0;
   }
 
   totalCostUsd(): number {
-    return this.db.get<{ total: number | null }>("SELECT SUM(cost_usd) AS total FROM note_runs")?.total ?? 0;
+    return this.db.get<{ total: number | null }>("MATCH (n:NoteRun) RETURN sum(n.cost_usd) AS total")?.total ?? 0;
   }
 
   // ---- facts --------------------------------------------------------------------
 
   addFact(f: NewFact): number {
     return this.db.transaction(() => {
-      const id = this.db.run(
-        `INSERT INTO facts (story_id, scene_id, run_id, message_id, text, about, found_by, said_by, quest, quest_of, quote, since, pinned, origin, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        f.storyId,
-        f.sceneId,
-        f.runId,
-        f.messageId,
-        f.text.trim(),
-        JSON.stringify(f.about),
-        JSON.stringify(f.foundBy ?? []),
-        f.saidById ?? null,
-        f.quest ?? "",
-        f.questOf ?? null,
-        f.quote,
-        f.since.trim(),
-        f.pinned ? 1 : 0,
-        f.origin,
-        now(),
-      ).lastId;
+      const id = this.db.create("Fact", {
+        story_id: f.storyId,
+        scene_id: f.sceneId,
+        run_id: f.runId,
+        message_id: f.messageId,
+        text: f.text.trim(),
+        about: JSON.stringify(f.about),
+        found_by: JSON.stringify(f.foundBy ?? []),
+        said_by: f.saidById ?? null,
+        quest: f.quest ?? "",
+        quest_of: f.questOf ?? null,
+        quote: f.quote,
+        since: f.since.trim(),
+        pinned: f.pinned ? 1 : 0,
+        origin: f.origin,
+        created_at: now(),
+      });
       this.setPeople(id, f.aboutIds, f.knowerIds);
       return id;
     });
   }
 
   private setPeople(factId: number, aboutIds: number[], knowerIds: number[]): void {
-    this.db.run("DELETE FROM fact_people WHERE fact_id = ?", factId);
-    this.db.run("DELETE FROM fact_knowers WHERE fact_id = ?", factId);
-    for (const id of new Set(aboutIds)) this.db.run("INSERT INTO fact_people (fact_id, person_id) VALUES (?, ?)", factId, id);
-    for (const id of new Set(knowerIds)) this.db.run("INSERT INTO fact_knowers (fact_id, person_id) VALUES (?, ?)", factId, id);
+    this.db.unlink("ABOUT", factId, null);
+    this.db.unlink("KNOWS", null, factId);
+    for (const id of new Set(aboutIds)) this.db.link("ABOUT", factId, id);
+    for (const id of new Set(knowerIds)) this.db.link("KNOWS", id, factId);
   }
 
   /** Change a fact by hand. The note-taker's own words are kept beside it the first time. */
@@ -297,29 +264,22 @@ export class MemoryDb {
     f: { text: string; about: string[]; aboutIds: number[]; knowerIds: number[]; since: string; pinned: boolean; foundBy?: string[]; saidById?: number | null },
   ): void {
     this.db.transaction(() => {
-      const before = this.db.get<{ text: string; origin: string; edited: number }>("SELECT text, origin, edited FROM facts WHERE id = ?", id);
+      const before = this.db.thing<FactRow & { original_text: string | null }>("Fact", id);
       if (!before) return;
       const text = f.text.trim();
       const changed = before.origin === "notes" && text !== before.text;
-      this.db.run(
-        `UPDATE facts SET text = ?, about = ?, since = ?, pinned = ?,
-           edited = CASE WHEN ? THEN 1 ELSE edited END,
-           original_text = CASE WHEN ? AND original_text IS NULL THEN ? ELSE original_text END
-         WHERE id = ?`,
+      this.db.set("Fact", id, {
         text,
-        JSON.stringify(f.about),
-        f.since.trim(),
-        f.pinned ? 1 : 0,
-        changed ? 1 : 0,
-        changed ? 1 : 0,
-        before.text,
-        id,
-      );
-      if (f.foundBy !== undefined) this.db.run("UPDATE facts SET found_by = ? WHERE id = ?", JSON.stringify(f.foundBy), id);
-      if (f.saidById !== undefined) this.db.run("UPDATE facts SET said_by = ? WHERE id = ?", f.saidById, id);
+        about: JSON.stringify(f.about),
+        since: f.since.trim(),
+        pinned: f.pinned ? 1 : 0,
+        ...(changed ? { edited: 1, original_text: before.original_text ?? before.text } : {}),
+        ...(f.foundBy !== undefined ? { found_by: JSON.stringify(f.foundBy) } : {}),
+        ...(f.saidById !== undefined ? { said_by: f.saidById } : {}),
+      });
       this.setPeople(id, f.aboutIds, f.knowerIds);
       // From here on the list of who knows is the one you set by hand.
-      this.db.run("DELETE FROM fact_learned WHERE fact_id = ?", id);
+      this.db.unlink("LEARNED", null, id);
     });
   }
 
@@ -328,19 +288,19 @@ export class MemoryDb {
    * A note that is none of them carries on from nothing.
    */
   setQuest(id: number, quest: QuestKind | "", questOf: number | null = null): void {
-    this.db.run("UPDATE facts SET quest = ?, quest_of = ? WHERE id = ?", quest, quest === "" ? null : questOf, id);
+    this.db.set("Fact", id, { quest, quest_of: quest === "" ? null : questOf });
   }
 
   setPinned(id: number, pinned: boolean): void {
-    this.db.run("UPDATE facts SET pinned = ? WHERE id = ?", pinned ? 1 : 0, id);
+    this.db.set("Fact", id, { pinned: pinned ? 1 : 0 });
   }
 
   removeFact(id: number): void {
-    this.db.run("UPDATE facts SET removed_at = ? WHERE id = ? AND removed_at IS NULL", now(), id);
+    this.db.setWhere("Fact", { removed_at: now() }, "n.id = $id AND n.removed_at IS NULL", { id });
   }
 
   restoreFact(id: number): void {
-    this.db.run("UPDATE facts SET removed_at = NULL WHERE id = ?", id);
+    this.db.set("Fact", id, { removed_at: null });
   }
 
   /** Record that a fact stopped being true. The fact itself stays as it was. */
@@ -353,109 +313,111 @@ export class MemoryDb {
     quote: string;
     origin: "notes" | "player";
   }): number {
-    return this.db.run(
-      `INSERT INTO fact_endings (fact_id, run_id, message_id, until, reason, quote, origin, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      e.factId,
-      e.runId,
-      e.messageId,
-      e.until.trim(),
-      e.reason.trim(),
-      e.quote,
-      e.origin,
-      now(),
-    ).lastId;
+    return this.db.create("Ending", {
+      fact_id: e.factId,
+      run_id: e.runId,
+      message_id: e.messageId,
+      until: e.until.trim(),
+      reason: e.reason.trim(),
+      quote: e.quote,
+      origin: e.origin,
+      created_at: now(),
+    });
   }
 
   /** Record that someone found out a fact that was already on record. */
   addLearned(l: { factId: number; personId: number; runId: number | null; messageId: number | null; quote: string }): void {
-    this.db.run(
-      "INSERT INTO fact_learned (fact_id, person_id, run_id, message_id, quote, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-      l.factId,
-      l.personId,
-      l.runId,
-      l.messageId,
-      l.quote,
-      now(),
-    );
+    this.db.linkAgain("LEARNED", l.personId, l.factId, {
+      ord: this.db.nextOrd("LEARNED"),
+      run_id: l.runId,
+      message_id: l.messageId,
+      quote: l.quote,
+      created_at: now(),
+    });
   }
 
   /** Take an ending back by hand, so the fact is true again. */
   reopenFact(factId: number): void {
-    this.db.run(`UPDATE fact_endings AS e SET removed_at = ? WHERE e.fact_id = ? AND ${LIVE_ENDING}`, now(), factId);
+    const holding = this.endings("n.fact_id = $factId", { factId }).map((e) => e.id);
+    this.db.setWhere("Ending", { removed_at: now() }, "n.id IN $holding", { holding });
+  }
+
+  /** Endings that still count, oldest first. */
+  private endings(where = "", params: Params = {}): EndingRow[] {
+    return this.db.things<EndingRow>("Ending", ["n.removed_at IS NULL", ...(where ? [where] : [])].join(" AND "), params).filter((e) => runCounts(this.db, e.run_id));
   }
 
   /** Facts that the reply of this turn showed to be no longer true. */
   factsEndedBy(turnId: number): Fact[] {
-    const rows = this.db.all<{ fact_id: number }>(
-      `SELECT DISTINCT e.fact_id FROM fact_endings e JOIN note_runs r ON r.id = e.run_id WHERE r.turn_id = ? AND ${LIVE_ENDING} ORDER BY e.fact_id`,
-      turnId,
-    );
-    return rows.map((r) => this.getFact(r.fact_id)).filter((f): f is Fact => f !== undefined);
+    const runs = new Set(this.runsOfTurn(turnId));
+    const ended = new Set(this.endings().flatMap((e) => (e.run_id !== null && runs.has(e.run_id) ? [e.fact_id] : [])));
+    return [...ended]
+      .sort((a, b) => a - b)
+      .map((id) => this.getFact(id))
+      .filter((f): f is Fact => f !== undefined);
   }
 
   getFact(id: number): Fact | undefined {
-    return this.query("f.id = ?", [id], { includeDead: true, includeRemoved: true })[0];
+    return this.query(["n.id = $id"], { id }, { includeDead: true, includeRemoved: true })[0];
   }
 
   listFacts(filter: FactFilter = {}): Fact[] {
     const where: string[] = [];
-    const params: (string | number)[] = [];
+    const params: Params = {};
     if (filter.storyId !== undefined) {
-      where.push("f.story_id = ?");
-      params.push(filter.storyId);
+      where.push("n.story_id = $storyId");
+      params.storyId = filter.storyId;
     }
     if (filter.turnId !== undefined) {
-      where.push("r.turn_id = ?");
-      params.push(filter.turnId);
+      where.push("n.run_id IN $runs");
+      params.runs = this.runsOfAnyKind(filter.turnId);
     }
-    return this.query(where.join(" AND "), params, filter);
+    return this.query(where, params, filter);
   }
 
-  private query(where: string, params: (string | number)[], filter: FactFilter): Fact[] {
-    const conditions = [where || "1 = 1"];
-    if (!filter.includeDead) conditions.push(LIVE);
-    if (!filter.includeRemoved) conditions.push("f.removed_at IS NULL");
-    const rows = this.db.all<FactRow>(
-      `SELECT f.id, f.story_id, f.scene_id, f.run_id, f.message_id, f.text, f.about, f.found_by, f.said_by, f.quest, f.quest_of, f.quote, f.since, f.pinned,
-              f.origin, f.edited, f.removed_at, f.created_at,
-              CASE WHEN ${LIVE} THEN 1 ELSE 0 END AS live,
-              s.title AS story_title, sc.seq AS scene_seq, r.turn_id AS turn_id
-       FROM facts f
-       LEFT JOIN stories s ON s.id = f.story_id
-       LEFT JOIN scenes sc ON sc.id = f.scene_id
-       LEFT JOIN note_runs r ON r.id = f.run_id
-       WHERE ${conditions.join(" AND ")}
-       ORDER BY f.id`,
-      ...params,
+  private runsOfAnyKind(turnId: number): number[] {
+    return this.db.all<{ id: number }>("MATCH (n:NoteRun) WHERE n.turn_id = $turnId RETURN n.id AS id", { turnId }).map((r) => r.id);
+  }
+
+  /** Who each note is about and who knows it, kept until a link, or whether a reply stands, changes. */
+  private peopleOfFacts(): { at: number; about: People; knew: People } {
+    const at = this.db.version("ABOUT", "KNOWS", "LEARNED", "NoteRun", "Turn", "Message", "Person", "Fact");
+    if (this.people?.at === at) return this.people;
+    const gather = (rows: { fact: number; person: number }[], into = new Map<number, number[]>()): Map<number, number[]> => {
+      for (const r of rows) {
+        const list = into.get(r.fact);
+        if (!list) into.set(r.fact, [r.person]);
+        else if (!list.includes(r.person)) list.push(r.person);
+      }
+      return into;
+    };
+    const about = gather(this.db.all("MATCH (f:Fact)-[:ABOUT]->(p:Person) RETURN f.id AS fact, p.id AS person ORDER BY person"));
+    const knew = gather(this.db.all("MATCH (p:Person)-[:KNOWS]->(f:Fact) RETURN f.id AS fact, p.id AS person ORDER BY person"));
+    // People who found out later count only while the reply that showed it stands.
+    gather(
+      this.db
+        .all<{ fact: number; person: number; run: number | null }>("MATCH (p:Person)-[l:LEARNED]->(f:Fact) RETURN f.id AS fact, p.id AS person, l.run_id AS run, l.ord AS ord ORDER BY ord")
+        .filter((l) => runCounts(this.db, l.run)),
+      knew,
     );
+    return (this.people = { at, about, knew });
+  }
+
+  private query(where: string[], params: Params, filter: FactFilter): Fact[] {
+    const live = liveRuns(this.db);
+    const rows = this.db
+      .things<FactRow>("Fact", [...where, ...(filter.includeRemoved ? [] : ["n.removed_at IS NULL"])].join(" AND "), params)
+      .map((r) => ({ ...r, live: r.run_id === null || live.has(r.run_id) }))
+      .filter((r) => filter.includeDead === true || r.live);
     if (rows.length === 0) return [];
 
-    const about = new Map<number, number[]>();
-    for (const r of this.db.all<{ fact_id: number; person_id: number }>("SELECT fact_id, person_id FROM fact_people ORDER BY person_id")) {
-      const list = about.get(r.fact_id) ?? [];
-      list.push(r.person_id);
-      about.set(r.fact_id, list);
-    }
-    const knowers = new Map<number, number[]>();
-    for (const r of this.db.all<{ fact_id: number; person_id: number }>("SELECT fact_id, person_id FROM fact_knowers ORDER BY person_id")) {
-      const list = knowers.get(r.fact_id) ?? [];
-      list.push(r.person_id);
-      knowers.set(r.fact_id, list);
-    }
-    // People who found out later count only while the reply that showed it stands.
-    for (const r of this.db.all<{ fact_id: number; person_id: number }>(
-      "SELECT l.fact_id, l.person_id FROM fact_learned l WHERE l.run_id IS NULL OR l.run_id IN (SELECT id FROM live_runs) ORDER BY l.id",
-    )) {
-      const list = knowers.get(r.fact_id) ?? [];
-      if (!list.includes(r.person_id)) list.push(r.person_id);
-      knowers.set(r.fact_id, list);
-    }
+    const { about, knew } = this.peopleOfFacts();
+    const titles = new Map(this.db.all<{ id: number; title: string }>("MATCH (n:Story) RETURN n.id AS id, n.title AS title").map((r) => [r.id, r.title]));
+    const seqs = new Map(this.db.all<{ id: number; seq: number }>("MATCH (n:Scene) RETURN n.id AS id, n.seq AS seq").map((r) => [r.id, r.seq]));
+    const turns = new Map(this.db.all<{ id: number; turn: number | null }>("MATCH (n:NoteRun) RETURN n.id AS id, n.turn_id AS turn").map((r) => [r.id, r.turn]));
     // The newest ending that still counts is the one that holds.
     const endings = new Map<number, FactEnding>();
-    for (const e of this.db.all<EndingRow>(
-      `SELECT e.id, e.fact_id, e.until, e.reason, e.quote, e.origin FROM fact_endings e WHERE ${LIVE_ENDING} ORDER BY e.id`,
-    )) {
+    for (const e of this.endings()) {
       endings.set(e.fact_id, { id: e.id, until: e.until, reason: e.reason, quote: e.quote, origin: e.origin });
     }
 
@@ -464,8 +426,8 @@ export class MemoryDb {
       text: r.text,
       about: parseList(r.about),
       foundBy: parseList(r.found_by),
-      aboutIds: about.get(r.id) ?? [],
-      knowerIds: knowers.get(r.id) ?? [],
+      aboutIds: [...(about.get(r.id) ?? [])],
+      knowerIds: [...(knew.get(r.id) ?? [])],
       saidById: r.said_by,
       quest: r.quest === "debt" || r.quest === "promise" || r.quest === "goal" ? r.quest : "",
       questOf: r.quest_of,
@@ -475,15 +437,15 @@ export class MemoryDb {
       origin: r.origin,
       edited: r.edited === 1,
       removed: r.removed_at !== null,
-      live: r.live === 1,
+      live: r.live,
       source:
         r.story_id !== null
           ? {
               storyId: r.story_id,
-              storyTitle: r.story_title ?? "",
-              sceneSeq: r.scene_seq ?? 0,
+              storyTitle: titles.get(r.story_id) ?? "",
+              sceneSeq: (r.scene_id === null ? undefined : seqs.get(r.scene_id)) ?? 0,
               messageId: r.message_id,
-              turnId: r.turn_id,
+              turnId: (r.run_id === null ? null : turns.get(r.run_id)) ?? null,
               quote: r.quote,
             }
           : null,
@@ -495,60 +457,42 @@ export class MemoryDb {
 
   setSceneNote(sceneId: number, text: string, by: { runId: number | null; edited: boolean }): void {
     const t = now();
-    this.db.run(
-      `INSERT INTO scene_notes (scene_id, run_id, text, edited, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (scene_id) DO UPDATE SET run_id = excluded.run_id, text = excluded.text, edited = excluded.edited, updated_at = excluded.updated_at`,
-      sceneId,
-      by.runId,
-      text.trim(),
-      by.edited ? 1 : 0,
-      t,
-      t,
+    const before = this.db.thing<{ created_at: string }>("SceneNote", sceneId);
+    this.db.transaction(() =>
+      this.db.put("SceneNote", sceneId, { run_id: by.runId, text: text.trim(), edited: by.edited ? 1 : 0, created_at: before?.created_at ?? t, updated_at: t }),
     );
   }
 
   /** Drop the account of a scene that has been reopened. */
   clearSceneNote(sceneId: number): void {
-    this.db.run("DELETE FROM scene_notes WHERE scene_id = ?", sceneId);
+    this.db.remove("SceneNote", sceneId);
   }
 
   /** The account of a finished scene, or undefined if none has been written. */
   sceneNoteText(sceneId: number): { text: string; edited: boolean } | undefined {
-    const row = this.db.get<{ text: string; edited: number }>("SELECT text, edited FROM scene_notes WHERE scene_id = ?", sceneId);
+    const row = this.db.thing<{ text: string; edited: number }>("SceneNote", sceneId);
     return row && row.text.trim() ? { text: row.text, edited: row.edited === 1 } : undefined;
   }
 
   /** Every finished scene with its account, oldest first. Scenes of undone scene changes are left out. */
   listSceneNotes(storyId?: number): SceneNote[] {
-    const rows = this.db.all<{
-      scene_id: number;
-      story_id: number;
-      story_title: string;
-      seq: number;
-      place: string;
-      story_time: string;
-      text: string | null;
-      edited: number | null;
-      run_status: string | null;
-      run_failure: string | null;
-    }>(
-      `SELECT sc.id AS scene_id, sc.story_id, s.title AS story_title, sc.seq, sc.place, sc.story_time,
-              n.text, n.edited,
-              (SELECT status FROM note_runs r WHERE r.kind = 'scene' AND r.scene_id = sc.id ORDER BY r.id DESC LIMIT 1) AS run_status,
-              (SELECT failure FROM note_runs r WHERE r.kind = 'scene' AND r.scene_id = sc.id ORDER BY r.id DESC LIMIT 1) AS run_failure
-       FROM scenes sc
-       JOIN stories s ON s.id = sc.story_id
-       LEFT JOIN scene_notes n ON n.scene_id = sc.id
-       WHERE sc.status = 'ended' ${storyId === undefined ? "" : "AND sc.story_id = ?"}
-       ORDER BY sc.story_id, sc.seq`,
-      ...(storyId === undefined ? [] : [storyId]),
+    const notes = new Map(this.db.things<{ id: number; text: string; edited: number }>("SceneNote").map((n) => [n.id, n]));
+    // The newest try at each scene comes last, so it is the one that stays.
+    const runs = new Map(this.db.things<NoteRunRow>("NoteRun", "n.kind = 'scene'").map((r) => [r.scene_id, r]));
+    const rows = this.db.all<{ scene_id: number; story_id: number; story_title: string; seq: number; place: string; story_time: string }>(
+      `MATCH (sc:Scene), (s:Story) WHERE s.id = sc.story_id AND sc.status = 'ended' ${storyId === undefined ? "" : "AND sc.story_id = $storyId"}
+       RETURN sc.id AS scene_id, sc.story_id AS story_id, s.title AS story_title, sc.seq AS seq, sc.place AS place, sc.story_time AS story_time
+       ORDER BY story_id, seq`,
+      storyId === undefined ? {} : { storyId },
     );
     return rows.map((r) => {
-      const has = Boolean(r.text && r.text.trim());
+      const note = notes.get(r.scene_id);
+      const run = runs.get(r.scene_id);
+      const has = Boolean(note?.text.trim());
       let failure: Failure | null = null;
-      if (r.run_failure) {
+      if (run?.failure) {
         try {
-          failure = JSON.parse(r.run_failure) as Failure;
+          failure = JSON.parse(run.failure) as Failure;
         } catch {
           failure = null;
         }
@@ -560,9 +504,9 @@ export class MemoryDb {
         sceneSeq: r.seq,
         place: r.place,
         storyTime: r.story_time,
-        text: r.text ?? "",
-        edited: r.edited === 1,
-        status: r.run_status === "writing" ? "writing" : has ? "ready" : r.run_status === "failed" ? "failed" : "missing",
+        text: note?.text ?? "",
+        edited: note?.edited === 1,
+        status: run?.status === "writing" ? "writing" : has ? "ready" : run?.status === "failed" ? "failed" : "missing",
         failure: has ? null : failure,
       };
     });

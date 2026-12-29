@@ -1,7 +1,7 @@
 // What a world keeps about its people beyond their cards: conditions, phases,
 // what was said and what was true, and anything sealed.
 //
-// It is one table of entries. Each entry has a kind, a few plain columns that
+// It is one kind of thing, the entry. Each entry has a kind, a few plain columns that
 // say whose it is and which reply caused it, and a body. Three rules:
 //
 //   1. An entry belongs to the reply that caused it. If code decided it before
@@ -18,35 +18,9 @@
 //      parts of the app that decide what happens. No web route may use `all`.
 
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { now, type Db, type Param } from "./sqlite.ts";
-
-export const RULES_MIGRATION = `
-  CREATE TABLE entries (
-    id INTEGER PRIMARY KEY,
-    kind TEXT NOT NULL,
-    person_id INTEGER REFERENCES people(id),
-    story_id INTEGER REFERENCES stories(id),
-    ref_id INTEGER REFERENCES entries(id),
-    turn_id INTEGER REFERENCES turns(id),
-    run_id INTEGER REFERENCES note_runs(id),
-    sealed INTEGER NOT NULL DEFAULT 0,
-    body TEXT NOT NULL DEFAULT '{}',
-    removed_at TEXT,
-    created_at TEXT NOT NULL
-  ) STRICT;
-  CREATE INDEX entries_kind ON entries (kind, person_id);
-  CREATE INDEX entries_ref ON entries (ref_id);
-  CREATE INDEX entries_turn ON entries (turn_id);
-
-  -- An entry counts while it has not been taken away and the reply that
-  -- caused it still stands.
-  CREATE VIEW live_entries AS
-    SELECT e.id FROM entries e
-    LEFT JOIN turns t ON t.id = e.turn_id
-    WHERE e.removed_at IS NULL
-      AND (e.turn_id IS NULL OR t.undone_at IS NULL)
-      AND (e.run_id IS NULL OR e.run_id IN (SELECT id FROM live_runs));
-`;
+import type { Graph } from "./graph.ts";
+import { counts } from "./live.ts";
+import { now } from "./sqlite.ts";
 
 interface EntryRow {
   id: number;
@@ -60,7 +34,6 @@ interface EntryRow {
   body: string;
   removed_at: string | null;
   created_at: string;
-  live: number;
 }
 
 /** One entry, with its body read back into the shape that was stored. */
@@ -132,15 +105,85 @@ export class Scrambler {
   }
 }
 
+/**
+ * Every entry of a world that has not been taken away, held in memory. A
+ * reply asks after them hundreds of times, and in a long story there are
+ * thousands. Sealed bodies are held as they are on disk, scrambled. Both
+ * doors share one shelf, and every change is made in the file and here.
+ */
+class Shelf {
+  private readonly db: Graph;
+  private byId = new Map<number, EntryRow>();
+  private byKind = new Map<string, EntryRow[]>();
+  /** How often the graph had taken something back when this was read. */
+  private at = -1;
+
+  constructor(db: Graph) {
+    this.db = db;
+  }
+
+  private ready(): void {
+    if (this.at === this.db.takenBack()) return;
+    this.byId = new Map();
+    this.byKind = new Map();
+    for (const row of this.db.things<EntryRow>("Entry", "n.removed_at IS NULL")) this.hold(row);
+    this.at = this.db.takenBack();
+  }
+
+  private hold(row: EntryRow): void {
+    this.byId.set(row.id, row);
+    const kind = this.byKind.get(row.kind);
+    if (kind) kind.push(row);
+    else this.byKind.set(row.kind, [row]);
+  }
+
+  ofKind(kind: string): readonly EntryRow[] {
+    this.ready();
+    return this.byKind.get(kind) ?? [];
+  }
+
+  get(id: number): EntryRow | undefined {
+    this.ready();
+    return this.byId.get(id);
+  }
+
+  all(): Iterable<EntryRow> {
+    this.ready();
+    return this.byId.values();
+  }
+
+  add(e: Omit<EntryRow, "id">): number {
+    this.ready();
+    const id = this.db.create("Entry", { ...e });
+    this.hold({ ...e, id });
+    return id;
+  }
+
+  set(row: EntryRow, change: Partial<Pick<EntryRow, "body" | "sealed">>): void {
+    this.db.set("Entry", row.id, change);
+    Object.assign(row, change);
+  }
+
+  /** Takes an entry away, with everything that refers to it. */
+  remove(id: number): void {
+    this.ready();
+    this.db.setWhere("Entry", { removed_at: now() }, "n.id = $id OR n.ref_id = $id", { id });
+    for (const row of [...this.byId.values()]) if (row.id === id || row.ref_id === id) this.byId.delete(row.id);
+    for (const [kind, rows] of this.byKind) this.byKind.set(kind, rows.filter((r) => this.byId.has(r.id)));
+  }
+}
+
 /** One of the two doors onto the entries. */
 export class Ledger {
-  private readonly db: Db;
+  private readonly db: Graph;
+  private readonly shelf: Shelf;
   private readonly scrambler: () => Scrambler;
   /** True for the door that may see sealed entries. */
   readonly seesSealed: boolean;
 
-  constructor(db: Db, scrambler: () => Scrambler, seesSealed: boolean) {
+  constructor(db: Graph, shelf: Shelf, scrambler: () => Scrambler, seesSealed: boolean) {
     this.db = db;
+    this.shelf = shelf;
     this.scrambler = scrambler;
     this.seesSealed = seesSealed;
   }
@@ -156,7 +199,7 @@ export class Ledger {
       turnId: row.turn_id,
       runId: row.run_id,
       sealed: row.sealed === 1,
-      live: row.live === 1,
+      live: counts(this.db, row.turn_id, row.run_id),
       createdAt: row.created_at,
       body: JSON.parse(text) as T,
     };
@@ -166,67 +209,64 @@ export class Ledger {
     const sealed = e.sealed === true;
     if (sealed && !this.seesSealed) throw new Error("A sealed entry cannot be written through the open door.");
     const json = JSON.stringify(e.body);
-    return this.db.run(
-      `INSERT INTO entries (kind, person_id, story_id, ref_id, turn_id, run_id, sealed, body, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      e.kind,
-      e.personId ?? null,
-      e.storyId ?? null,
-      e.refId ?? null,
-      e.turnId ?? null,
-      e.runId ?? null,
-      sealed ? 1 : 0,
-      sealed ? this.scrambler().scramble(json) : json,
-      now(),
-    ).lastId;
+    return this.shelf.add({
+      kind: e.kind,
+      person_id: e.personId ?? null,
+      story_id: e.storyId ?? null,
+      ref_id: e.refId ?? null,
+      turn_id: e.turnId ?? null,
+      run_id: e.runId ?? null,
+      sealed: sealed ? 1 : 0,
+      body: sealed ? this.scrambler().scramble(json) : json,
+      removed_at: null,
+      created_at: now(),
+    });
   }
 
-  private select(where: string[], params: Param[], includeDead: boolean): EntryRow[] {
-    const clauses = ["e.removed_at IS NULL", ...where];
-    if (!this.seesSealed) clauses.push("e.sealed = 0");
-    if (!includeDead) clauses.push("e.id IN (SELECT id FROM live_entries)");
-    return this.db.all<EntryRow>(
-      `SELECT e.*, (e.id IN (SELECT id FROM live_entries)) AS live FROM entries e WHERE ${clauses.join(" AND ")} ORDER BY e.id`,
-      ...params,
-    );
+  private may(row: EntryRow): boolean {
+    return this.seesSealed || row.sealed === 0;
+  }
+
+  private counts(row: EntryRow): boolean {
+    return counts(this.db, row.turn_id, row.run_id);
+  }
+
+  /** An entry this door may see, whether or not its reply still stands. */
+  private row(id: number): EntryRow | undefined {
+    const row = this.shelf.get(id);
+    return row && this.may(row) ? row : undefined;
   }
 
   list<T>(kind: string, filter: EntryFilter = {}): Entry<T>[] {
-    const where = ["e.kind = ?"];
-    const params: Param[] = [kind];
-    const add = (column: string, value: number | undefined): void => {
-      if (value === undefined) return;
-      where.push(`e.${column} = ?`);
-      params.push(value);
-    };
-    add("person_id", filter.personId);
-    add("story_id", filter.storyId);
-    add("ref_id", filter.refId);
-    add("turn_id", filter.turnId);
-    add("run_id", filter.runId);
-    return this.select(where, params, filter.includeDead === true).map((r) => this.read<T>(r));
+    const fits = (value: number | null, wanted: number | undefined): boolean => wanted === undefined || value === wanted;
+    return this.shelf
+      .ofKind(kind)
+      .filter(
+        (r) =>
+          this.may(r) &&
+          fits(r.person_id, filter.personId) &&
+          fits(r.story_id, filter.storyId) &&
+          fits(r.ref_id, filter.refId) &&
+          fits(r.turn_id, filter.turnId) &&
+          fits(r.run_id, filter.runId) &&
+          (filter.includeDead === true || this.counts(r)),
+      )
+      .map((r) => this.read<T>(r));
+  }
+
+  private ofKinds<T>(kinds: readonly string[], fits: (r: EntryRow) => boolean): Entry<T>[] {
+    return [...new Set(kinds)]
+      .flatMap((kind) => this.shelf.ofKind(kind).filter((r) => this.may(r) && fits(r) && this.counts(r)))
+      .sort((a, b) => a.id - b.id)
+      .map((r) => this.read<T>(r));
   }
 
   /**
    * Every entry of these kinds that belongs to one story and still counts,
-   * oldest first. It answers the same question as `list`, for a caller that
-   * asks it very often: an entry is looked up against the reply that caused
-   * it one at a time, so the cost goes with this story's entries and not with
-   * every entry in the world.
+   * oldest first.
    */
   listOfStory<T>(kinds: readonly string[], storyId: number): Entry<T>[] {
-    if (kinds.length === 0) return [];
-    const rows = this.db.all<EntryRow>(
-      `SELECT e.*, 1 AS live FROM entries e
-       WHERE e.kind IN (${kinds.map(() => "?").join(", ")}) AND e.story_id = ? AND e.removed_at IS NULL
-         ${this.seesSealed ? "" : "AND e.sealed = 0"}
-         AND (e.turn_id IS NULL OR EXISTS (SELECT 1 FROM turns t WHERE t.id = e.turn_id AND t.undone_at IS NULL))
-         AND (e.run_id IS NULL OR EXISTS (SELECT 1 FROM live_runs r WHERE r.id = e.run_id))
-       ORDER BY e.id`,
-      ...kinds,
-      storyId,
-    );
-    return rows.map((r) => this.read<T>(r));
+    return this.ofKinds<T>(kinds, (r) => r.story_id === storyId);
   }
 
   /**
@@ -235,31 +275,21 @@ export class Ledger {
    * one pass: for a caller that needs all of a world's stories at once.
    */
   listOfKinds<T>(kinds: readonly string[]): Entry<T>[] {
-    if (kinds.length === 0) return [];
-    const rows = this.db.all<EntryRow>(
-      `SELECT e.*, 1 AS live FROM entries e
-       WHERE e.kind IN (${kinds.map(() => "?").join(", ")}) AND e.removed_at IS NULL
-         ${this.seesSealed ? "" : "AND e.sealed = 0"}
-         AND (e.turn_id IS NULL OR EXISTS (SELECT 1 FROM turns t WHERE t.id = e.turn_id AND t.undone_at IS NULL))
-         AND (e.run_id IS NULL OR EXISTS (SELECT 1 FROM live_runs r WHERE r.id = e.run_id))
-       ORDER BY e.id`,
-      ...kinds,
-    );
-    return rows.map((r) => this.read<T>(r));
+    return this.ofKinds<T>(kinds, () => true);
   }
 
   get<T>(id: number, kind?: string): Entry<T> | undefined {
-    const row = this.select(["e.id = ?"], [id], true)[0];
+    const row = this.row(id);
     if (!row || (kind !== undefined && row.kind !== kind)) return undefined;
     return this.read<T>(row);
   }
 
   /** Replace an entry's body. Whether it is sealed does not change. */
   setBody(id: number, body: object): void {
-    const row = this.select(["e.id = ?"], [id], true)[0];
+    const row = this.row(id);
     if (!row) return;
     const json = JSON.stringify(body);
-    this.db.run("UPDATE entries SET body = ? WHERE id = ?", row.sealed === 1 ? this.scrambler().scramble(json) : json, id);
+    this.shelf.set(row, { body: row.sealed === 1 ? this.scrambler().scramble(json) : json });
   }
 
   /**
@@ -269,21 +299,21 @@ export class Ledger {
    */
   unseal(id: number): void {
     if (!this.seesSealed) throw new Error("A sealed entry cannot be opened through the open door.");
-    const row = this.select(["e.id = ?"], [id], true)[0];
+    const row = this.row(id);
     if (!row || row.sealed !== 1) return;
-    this.db.run("UPDATE entries SET sealed = 0, body = ? WHERE id = ?", this.scrambler().unscramble(row.body), id);
+    this.shelf.set(row, { sealed: 0, body: this.scrambler().unscramble(row.body) });
   }
 
   /** Every sealed entry of one story, whatever its kind. For opening a story that was sealed. */
   sealedOfStory(storyId: number): number[] {
     if (!this.seesSealed) return [];
-    return this.db.all<{ id: number }>("SELECT id FROM entries WHERE sealed = 1 AND story_id = ? AND removed_at IS NULL", storyId).map((r) => r.id);
+    return [...this.shelf.all()].filter((r) => r.sealed === 1 && r.story_id === storyId).map((r) => r.id);
   }
 
   /** Take an entry away for good, as if it had never been made. Returns whether it was there. */
   remove(id: number): boolean {
-    if (!this.select(["e.id = ?"], [id], true)[0]) return false;
-    this.db.run("UPDATE entries SET removed_at = ? WHERE id = ? OR ref_id = ?", now(), id, id);
+    if (!this.row(id)) return false;
+    this.shelf.remove(id);
     return true;
   }
 }
@@ -294,10 +324,11 @@ export class RulesDb {
   /** Everything, sealed entries included. For the engine only: no web route may use it. */
   readonly all: Ledger;
 
-  constructor(db: Db, key: () => string) {
+  constructor(db: Graph, key: () => string) {
     let scrambler: Scrambler | undefined;
     const get = (): Scrambler => (scrambler ??= new Scrambler(Buffer.from(key(), "base64")));
-    this.open = new Ledger(db, get, false);
-    this.all = new Ledger(db, get, true);
+    const shelf = new Shelf(db);
+    this.open = new Ledger(db, shelf, get, false);
+    this.all = new Ledger(db, shelf, get, true);
   }
 }

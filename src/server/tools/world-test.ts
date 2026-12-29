@@ -146,12 +146,13 @@ function loadSaved(path: string): { sheet: AnswerSheet; run: WorldRun; findings?
     .filter((l) => l.trim() && !l.startsWith("#"))
     .join("");
   const saved = unseal<{ sheet: AnswerSheet; asks: AskLog[]; steps: Step[]; findings?: Finding[]; ties?: Ties; judges?: string[] }>(body);
-  const from = join(dataDir, "worlds");
+  // A run played before worlds were kept in the graph left its world in "worlds".
+  const from = ["graph", "worlds"].map((f) => join(dataDir, f)).filter((f) => existsSync(f));
   const copies = new Worlds(join(dataDir, `recheck-${bench.stamp}`));
-  for (const name of existsSync(from) ? readdirSync(from).filter((f) => f.endsWith(".db")) : []) {
+  for (const name of from.flatMap((folder) => readdirSync(folder).filter((f) => /\.(db|graph)$/.test(f)).map((f) => join(folder, f)))) {
     let world;
     try {
-      world = copies.restore(readFileSync(join(from, name)));
+      world = copies.restore(readFileSync(name));
     } catch {
       continue;
     }
@@ -171,7 +172,7 @@ function loadSaved(path: string): { sheet: AnswerSheet; run: WorldRun; findings?
       };
     }
   }
-  console.error(`\n  The world that run played in is not in ${from}\n  A saved run can only be checked again from the folder it was played in.\n`);
+  console.error(`\n  The world that run played in is not in ${dataDir}\n  A saved run can only be checked again from the folder it was played in.\n`);
   return bench.close(1);
 }
 

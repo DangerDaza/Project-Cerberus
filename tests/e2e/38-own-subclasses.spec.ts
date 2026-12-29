@@ -4,7 +4,7 @@ import { subclassFile, type OwnSubclass } from "../../src/shared/rulebook-subcla
 import type { WorldDetail } from "../../src/shared/types.ts";
 import { readFile } from "node:fs/promises";
 import { inkThief, inkWitness, reedCaptain, tideClerk, weatherVane } from "../helpers/subclass.ts";
-import { composer, finished, json, openRoll, openSheet, openStory, told } from "./helpers.ts";
+import { composer, finished, json, openRoll, openSheet, openStory, told, offMap } from "./helpers.ts";
 
 // A world's own subclasses: brought in as files, saved as files, chosen on a
 // sheet, and played in a fight and on a check.
@@ -47,6 +47,7 @@ async function fighting(page: Page, request: APIRequestContext, ac?: number): Pr
   await composer(page).fill("I step into the yard. This comes to blows: against Ogre; for a brawl in the yard.");
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
   return at;
 }
 
@@ -182,6 +183,7 @@ async function casting(page: Page, request: APIRequestContext, own: OwnSubclass,
   await composer(page).fill("I step into the yard. This comes to blows: against Ogre; for a brawl in the yard.");
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
 }
 const spell = (page: Page, name: string) => screen(page).getByRole("group", { name: "Which spell" }).getByRole("button", { name: new RegExp(`^${name}`) });
 

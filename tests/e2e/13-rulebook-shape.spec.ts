@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { closeOver, composer, finished, json, makeFrom, makerPage, openStory, openPerson } from "./helpers.ts";
+import { closeOver, composer, finished, json, makeFrom, makerPage, openStory, openPerson, offMap } from "./helpers.ts";
 
 // The rule book: a Druid's Wild Shape, played with the Beast's own numbers (docs/rulebook.md R75). The forms a Druid
 // knows are chosen in the sheet's steps; under Features one of them is taken, and for as long as it lasts the Attack
@@ -109,6 +109,7 @@ test("in a fight the form costs the Bonus Action, the Wolf's Speed and Bite are 
   await composer(page).fill("I step into the yard. This comes to blows: against Goblin Warrior; for a brawl in the yard.");
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
   await expect(page.locator('[data-left="Move"]')).toHaveText("Move 30 feet");
 
   await button(page, "Features").click();

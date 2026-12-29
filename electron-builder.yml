@@ -27,6 +27,7 @@ files:
   - "!dist/**/*.map"
   - "!dist/server/tools/**"
   - assets/**
+  - vendor/**
   - package.json
 
 # Kept as plain files, not packed into one archive. The story server reads the

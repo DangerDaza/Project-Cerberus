@@ -243,7 +243,7 @@ describe("in a story", () => {
       behind(storyId, sam(), SAM, "three-quarters");
       hide(storyId, sam());
       expect(linesToTakeBack(t.world, storyId)).toBe(1);
-      t.world.db.run("DELETE FROM messages WHERE id = ?", t.world.listMessages(storyId).at(-1)!.id);
+      t.world.db.remove("Message", t.world.listMessages(storyId).at(-1)!.id);
       expect(hidden(storyId)).toEqual([]);
       expect(left(storyId, sam()).actions).toBe(1);
     });

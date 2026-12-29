@@ -23,8 +23,8 @@ export interface Ready {
 
 /** Why the story server is not running. `message` is a sentence for the player. */
 export class ServiceFailure extends Error {
-  /** "port", "running" and "other" come from the server itself. "timeout" and "exit" are seen from outside. */
-  readonly code: "port" | "running" | "other" | "timeout" | "exit";
+  /** "port", "running", "engine" and "other" come from the server itself. "timeout" and "exit" are seen from outside. */
+  readonly code: "port" | "running" | "engine" | "other" | "timeout" | "exit";
   /** With "running": the port the other Cerberus answers on. */
   readonly port: number;
 

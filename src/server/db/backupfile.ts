@@ -1,6 +1,6 @@
 // A backup as it leaves Cerberus, and the way back.
 //
-// A world is a database file, and anything that opens databases, or searches
+// Inside, a backup is lines of text (moveover.ts), and anything that searches
 // text, can read all of it. So a backup is not handed out as that file. Its
 // bytes are scrambled first, behind sixteen letters that say what it is, and
 // Cerberus puts them back when it is restored.
@@ -14,11 +14,11 @@
 // cipher that changes each byte by itself, with nothing packed or signed: a
 // byte that is damaged on the way damages that one byte of the world and no
 // other, exactly as it would have in the plain file. And backups made before
-// this, which are the plain file, are restored as they always were.
+// this, and before the graph, are restored as they always were.
 //
 // Should Cerberus itself ever be out of reach, this gives the plain file back:
 //   tail -c +17 the-backup.cerberus | openssl enc -d -aes-256-ctr -iv 0 \
-//     -K 8260acafe543d66ad7f595f41b869d6b1e8b761582de50bbe1f038aabefea2ce > world.db
+//     -K 8260acafe543d66ad7f595f41b869d6b1e8b761582de50bbe1f038aabefea2ce > world.txt
 
 import { createCipheriv, createDecipheriv, createHash } from "node:crypto";
 

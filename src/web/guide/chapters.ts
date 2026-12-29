@@ -315,6 +315,27 @@ export const GUIDE: GuideGroup[] = [
         ],
       },
       {
+        id: "web",
+        title: "The web of a world",
+        line: "Who is what to whom, who has what, who would want revenge, and what happened somewhere.",
+        body: [
+          { p: "A world keeps the links between its people, places, factions and things. An AI works out the first ones from what you wrote about the world, before you play, and after each reply it adds what the story showed. Every story in the world shares them." },
+          {
+            list: [
+              "*The web.* A picture of who is tied to whom. Choose someone to see only what is theirs. A link can be added, put right or taken away by hand.",
+              "*Who has what.* Everything anyone is known to have. Type *mace* and you see everyone who has one.",
+              "*Revenge.* When someone dies, who would want an answer for it and what they are to the one who died. Only people who could have heard are named, and word takes time to travel.",
+              "*What happened here*, on the *Places* page. Everything that ever happened in one place, in every story of the world. A person's page has the same for them.",
+            ],
+          },
+          { p: "The narrator is told how the people in the scene are tied. It is also told what someone lived through in an earlier story, so they remember it when you meet again." },
+          { p: "Nothing sealed is on these pages, and nothing on them says that something was left out." },
+          { p: "It costs one small AI request with each reply, and one when a world's links are first worked out. *Settings*, under *Links*, switches it off." },
+          { where: "A world's *The web*, *Who has what*, *Revenge* and *Places* pages." },
+          { young: STAND_IN },
+        ],
+      },
+      {
         id: "word",
         title: "Word of you",
         line: "What your character does gets about, and who has heard of it. Off until you switch it on.",
@@ -401,11 +422,10 @@ export const GUIDE: GuideGroup[] = [
           {
             list: [
               "*Ideas.* Three things your character could do now. One request each time you press it.",
-              "*Made-up people.* Someone the narrator makes up and keeps using becomes a person of the world. One request for each person kept.",
               "*Fresh material.* Two switches against habits in the writing. Giving people their own ways is one request for each person, once. Cutting worn phrases asks nothing.",
             ],
           },
-          { p: "Reading aloud, under *Voices*, is off as well." },
+          { p: "Reading aloud, under *Voices*, is off as well. *Made-up people* is on: someone the narrator makes up and keeps using gets a page of their own, for one request each." },
           { p: "To find any setting, type a word of it in *Search settings*, at the top of the list in *Settings*." },
           { where: "*Settings*, each under its own name. Most are in the group *More in a story*." },
           { young: "Most of these have been tried mostly with a scripted stand-in, not at length with a real AI." },
@@ -522,7 +542,7 @@ export const GUIDE: GuideGroup[] = [
           { p: "A weapon is held to what the rule book asks of whoever holds it. A Heavy weapon in hands too weak for it is rolled with Disadvantage. Nothing that takes two hands is used with a Shield on, and nothing is loaded: the Shield comes off on the sheet. Each shot takes an arrow, a bolt, a bullet or a needle from what they carry, and with none left there is no shot. After a fight, *Belongings* offers to gather half of what was shot; the rest is lost." },
           { p: "The narrator decides when it comes to blows. Then the story goes to a screen of its own for the fight: press a move, such as *Attack* or *Cast*, and press whom it is for. The enemies play their own turns, and on a teammate's turn you choose for them or press *Let them decide*. Above the buttons is what is left of the turn: the action, the Bonus Action, how far you can still move, the Reaction. A Reaction is never cast on your own turn like a Bonus Action: when something sets one off, such as a hit for *Shield*, being hurt for *Hellish Rebuke* or an enemy's spell for *Counterspell*, the fight stops there and offers it, and says what it would do. The app refuses what the rules do not give, so a class with one attack has one. Weapon masteries happen by themselves. For anything without a button, type it in the box at the bottom, such as getting behind a cart or helping someone who is down: the narrator answers in short, the dice are rolled when the rules ask for it, and it counts. *Say it to your team instead* calls the line to them, and they answer in one. *Take it back* undoes your last move. When it is over, a few sentences in the story say how it went, and the narrator goes on from those. Every roll is kept under *Blow by blow*. *Fight* under the line you write on begins one yourself." },
           { p: "Guarding yourself is the Dodge action: tell the narrator in the box that you guard yourself, and it takes your action. Until your next turn begins, an attack roll against you by anyone you can see has Disadvantage, and your Dexterity saving throws have Advantage. Your card says *guards themselves* for as long. Against an attacker you cannot see, such as one who is Invisible or hidden, there is no Disadvantage, and while you are Incapacitated or your Speed is 0 you have neither: the roll says why your guard did not count." },
-          { p: "A fight can be on a map. Pick one under *Where it is fought* as it begins: one of six ready ones, one drawn from the story's own words, or one of your own. Or press *Put it on a map* at any time. Press a lit square and the map shows the way, what it costs and who could strike as you leave; the button under it walks there. Press an enemy and it says how far they are and what covers them. The app then measures every step, blow, shot and spell, and the enemies walk by the same rules. Drag the map with a finger or the mouse, and make it larger with two fingers or the wheel." },
+          { p: "A fight begins on a map drawn from the story's own words, whether you begin it or the narrator does. Pick another under *Where it is fought* as you begin it, or with *Change the map* at any time: one of six ready ones, or one of your own. Pick *No map* there to go without, and the world's next fights go without too, until you put one on a map again. Press a lit square and the map shows the way, what it costs and who could strike as you leave; the button under it walks there. Press an enemy and it says how far they are and what covers them. The app then measures every step, blow, shot and spell, and the enemies walk by the same rules. Drag the map with a finger or the mouse, and make it larger with two fingers or the wheel." },
           { p: "On a map a spell with an area is laid on the ground. Pick the spell and its area shows, with everybody it would catch: press where it should go or slide it there with a finger or the mouse, and the button casts it. What stays, such as webs or grease, lies on its squares with its name, and whoever walks or is pushed onto them is in it. The *Leave* buttons are not needed there: walk out. The spikes of a *Spike Growth* deal their 2d4 Piercing damage for every square of them somebody steps onto, one square at a time: the way under the map says how many times before you walk it, a way to a square outside them goes round where your feet allow it, and *Take it back* takes the whole walk with what it dealt. An enemy takes no way through them that could bring them down." },
           { p: "*Maps of this world* on the world's *Rule book* page is where you draw your own. Pick wall, tree, low cover or rough ground and draw with the mouse or a finger, say where each side begins, and save. You can start from a ready map or from a few words. A map the app drew from the story can be kept too, under *Change the map*." },
           { p: "In a fight someone stands with you or against you, and can change sides while it is on. Before it begins, whoever the app knows nothing of is left out: tick them and say whose side they are on. *Play their turn* has them make every attack their class has, cast a spell where one does more, or heal a friend who is dying." },
@@ -696,6 +716,7 @@ export const GUIDE: GuideGroup[] = [
         line: "One folder on this PC. How to back it up and bring it back.",
         body: [
           { p: "Everything is saved on this PC, in Cerberus's data folder, and nowhere else. Each world is one file with every story in it. The settings and the AI connections, with any keys, are in a file of their own." },
+          { p: "Worlds and settings from an earlier Cerberus are copied over at the start. The old files are never changed, so the earlier version still finds everything as it left it. What you play in one version is not in the other." },
           { p: "*Save a backup*, in a world's index, gives you that one world as a single file, which only Cerberus reads. Keys are not in it. *Restore a backup* on the Worlds page adds such a file back as a new world. Copying the whole data folder backs up everything at once." },
           { h: "Deleting, and putting back" },
           { p: "A story, a person, a place or a whole world can be deleted from the screen. Each asks first, and says what goes and what stays. None of it destroys anything: under each list is what was deleted from it, with *Put it back*, which brings it back as it was. The one step that cannot be taken back is *Delete for good*, beside a deleted world on the Worlds page, and it can only be done at the PC." },

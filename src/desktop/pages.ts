@@ -7,8 +7,8 @@
 
 /** No such site exists; the window never lets a page go there. */
 export const ACTIONS = "https://window.cerberus.invalid/";
-export type PageAction = "again" | "quit" | "log" | "fetch" | "old";
-const ACTION_WORDS: readonly PageAction[] = ["again", "quit", "log", "fetch", "old"];
+export type PageAction = "again" | "quit" | "log" | "fetch" | "old" | "newest" | "main";
+const ACTION_WORDS: readonly PageAction[] = ["again", "quit", "log", "fetch", "old", "newest", "main"];
 
 export function actionOf(url: string): PageAction | null {
   if (!url.startsWith(ACTIONS)) return null;
@@ -43,13 +43,31 @@ export function startingPage(what = "Starting"): string {
   return page("Cerberus", `<p class="grey" role="status">${esc(what)}</p>`);
 }
 
-export function failedPage(input: { message: string; lines: string[]; logFile: string }): string {
+/** What else can be done about a Cerberus that does not start, for a copy that was fetched with git. */
+export interface WaysOut {
+  /** Whether a newer version of the branch in use can be asked for. */
+  newest: boolean;
+  /** What the branch to go back to is called, or "" when this is that branch or it is not here. */
+  main: string;
+  /** Seconds until it goes back by itself, or 0 when it waits for a press. */
+  alone: number;
+}
+export const NO_WAY_OUT: WaysOut = { newest: false, main: "", alone: 0 };
+
+export function failedPage(input: { message: string; lines: string[]; logFile: string; ways?: WaysOut }): string {
+  const ways = input.ways ?? NO_WAY_OUT;
+  const newest = ways.newest ? `<a href="${ACTIONS}newest">Get the newest version</a>` : "";
+  const back = ways.main ? `<a href="${ACTIONS}main">Go back to: ${esc(ways.main)}</a>` : "";
+  const out = newest || back ? `<p>${newest}${back}</p>` : "";
+  const alone = ways.main && ways.alone ? `<p class="grey">If nothing is pressed, Cerberus goes back by itself in ${ways.alone} seconds.</p>` : "";
   const lines = input.lines.length ? `<pre>${esc(input.lines.join("\n"))}</pre>` : "";
   return page(
     "Cerberus",
     `<h1>Cerberus could not start</h1>
      <p>${esc(input.message)}</p>
      ${lines}
+     ${out}
+     ${alone}
      <p><a href="${ACTIONS}again">Try again</a><a href="${ACTIONS}log">Show the log file</a><a href="${ACTIONS}quit">Quit</a></p>
      <p class="grey">Your worlds are not touched by this. The log is kept in ${esc(input.logFile)}</p>`,
   );

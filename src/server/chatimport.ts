@@ -198,7 +198,7 @@ export function bringChatIn(world: WorldDb, chat: ChatRead, choices: ChatChoices
     ended.forEach((s, i) => {
       // Only the newest few say where they began and ended: the narrator is told every one of these with every reply.
       const withLines = i >= ended.length - STAND_INS_WITH_LINES;
-      const spoken = withLines ? world.db.all<{ text: string }>("SELECT text FROM messages WHERE scene_id = ? AND role != 'event' AND TRIM(text) != '' ORDER BY id", s.id) : [];
+      const spoken = withLines ? world.db.things<{ text: string }>("Message", "n.scene_id = $sceneId AND n.role <> 'event' AND trim(n.text) <> ''", { sceneId: s.id }) : [];
       world.memory.setSceneNote(s.id, standInAccount(spoken[0]?.text ?? "", spoken.at(-1)?.text ?? ""), { runId: null, edited: false });
     });
     world.setMeta(broughtKey(story.id), JSON.stringify({ from: "sillytavern", at: new Date().toISOString(), turns }));

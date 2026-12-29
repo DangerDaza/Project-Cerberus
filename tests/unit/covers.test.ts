@@ -27,6 +27,7 @@ import {
 import { buildKeeperPrompt, checkDoubt, checkFound, checkSaid, keeperHasWork, readKeeper, type KeeperInput } from "../../src/server/rules/keeper.ts";
 import { NARRATOR_RULES } from "../../src/server/narrator/rules.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+import { everythingIn } from "../helpers/held.ts";
 
 const ONE: CoverCard = {
   matter: "MATTER-ONE where she was on Monday night",
@@ -692,12 +693,12 @@ describe("what a person hides, in a world", () => {
       expect(JSON.stringify(state.notes)).not.toContain("answer");
 
       // On disk: scrambled where it is kept, absent from the prompt saved with the reply, and nowhere in the file in plain words.
-      const rows = t.world.db.all<{ body: string }>("SELECT body FROM entries WHERE sealed = 1");
+      const rows = t.world.db.things<{ body: string }>("Entry", "n.sealed = 1");
       expect(rows.length).toBe(2);
       expect(rows.every((r) => r.body.startsWith("s1:"))).toBe(true);
-      const prompts = t.world.db.all<{ prompt: string | null }>("SELECT prompt FROM variants");
+      const prompts = t.world.db.things<{ prompt: string | null }>("Variant");
       expect(prompts.map((r) => r.prompt ?? "").join("\n")).not.toContain("STORY-ONE");
-      const file = readFileSync(join(t.dir, "worlds", `${t.world.id}.db`)).toString("latin1");
+      const file = everythingIn(t.world);
       for (const word of ["MATTER-ONE", "STORY-ONE", "TRUTH-ONE", "BECAUSE-ONE", "ADMITS-ONE"]) expect(file).not.toContain(word);
 
       // The screen cannot mark it as out or remove it either.
@@ -759,7 +760,7 @@ describe("what a person hides, in a world", () => {
         expect(shown(storyId)).not.toContain(word);
       }
       expect(shown(storyId)).not.toContain("<here>");
-      const file = readFileSync(join(t.dir, "worlds", `${t.world.id}.db`)).toString("latin1");
+      const file = everythingIn(t.world);
       for (const word of ["WHAT-HINT", "INNOCENT-HINT", "WHAT-PROOF", "TRUTH-ONE"]) expect(file).not.toContain(word);
     });
 

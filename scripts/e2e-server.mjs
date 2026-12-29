@@ -29,7 +29,7 @@ process.env.CERBERUS_WELCOME ??= "off";
 const { Worlds } = await import("../dist/server/db/worlds.js");
 const { seedStarter } = await import("../dist/server/db/starter.js");
 const street = JSON.parse(readFileSync(new URL("../tests/fixtures/street.json", import.meta.url), "utf8"));
-const worlds = new Worlds(join(process.env.CERBERUS_DATA, "worlds"));
+const worlds = new Worlds(join(process.env.CERBERUS_DATA, "graph"));
 worlds.create(street.world, { seed: (world) => seedStarter(world, street) });
 worlds.closeAll();
 

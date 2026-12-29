@@ -131,8 +131,9 @@ describe("keeping newcomers in a story", () => {
   };
   const named = (name: string) => t.world.listPeople().find((p) => p.name === name);
 
-  it("is off to begin with: a stranger stays a stranger", async () => {
-    expect(getNewcomers(t.app)).toBe(false);
+  it("is on to begin with, and switched off a stranger stays a stranger", async () => {
+    expect(getNewcomers(t.app)).toBe(true);
+    setNewcomers(t.app, false);
     const storyId = await startStory(t);
     await say(storyId, "Mrs Okafor comes in.");
     await say(storyId, "Mrs Okafor comes in.");

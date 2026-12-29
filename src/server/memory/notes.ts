@@ -6,6 +6,8 @@
 // it can stop the story: if the note-taker fails, the reply is already saved and
 // the failure is shown beside the notes with a way to try again.
 
+import { buildLinksPrompt, readLinks, type FoundLinks } from "../links/reader.ts";
+import { getLinks, linksInput, recordLinks } from "../links/web.ts";
 import { randomInt } from "node:crypto";
 import type { CastEventData, SceneEventData } from "../../shared/events.ts";
 import { formatStoryTime } from "../../shared/time.ts";
@@ -380,6 +382,8 @@ export class Notes {
     // An old line that is read long after it was written is read for its notes alone: one request, and
     // neither the tracker, the keeper nor the heads act on a moment the story left behind.
     const tracking = notesOnly ? Promise.resolve(null) : this.track(world, storyId, run.turn_id, run.variant_id, job);
+    // And so does the reader of links: who is what to whom, who has what, who died.
+    const linking = notesOnly ? Promise.resolve(null) : this.link(world, storyId, run.turn_id, run.variant_id, job);
     try {
       taken = await this.takeNotes(world, storyId, runId, run.turn_id, run.variant_id, job);
       // What the tracker found belongs to this reading, and counts once the reading does.
@@ -391,6 +395,14 @@ export class Notes {
         } catch (err) {
           // The notes are in and stay in, whatever went wrong here.
           console.error("What the tracker found could not be written down:", err);
+        }
+      }
+      const links = await linking;
+      if (taken && links && this.replyOf(world, run.turn_id)?.variantId === run.variant_id) {
+        try {
+          recordLinks(world, storyId, { runId, turn: taken.turn, message: links.message }, links.found);
+        } catch (err) {
+          console.error("The links a reply showed could not be written down:", err);
         }
       }
     } catch (err) {
@@ -463,6 +475,39 @@ export class Notes {
       }
     } catch (err) {
       console.error("The tracker stopped unexpectedly:", err);
+    }
+    return null;
+  }
+
+  // ---- links between people, places, factions and things ----------------------------------
+
+  /**
+   * Ask what one reply changed between people, places, factions and things.
+   * Like the tracker it never throws and never reports a failure: with no
+   * answer the links stand as they stood.
+   */
+  private async link(world: WorldDb, storyId: number, turnId: number, variantId: number | null, job: Job): Promise<{ found: FoundLinks; message: MessageRow } | null> {
+    try {
+      if (!getLinks(this.app)) return null;
+      const reply = this.replyOf(world, turnId);
+      const story = world.getStory(storyId);
+      if (!reply || reply.variantId !== variantId || !story) return null;
+      const passage = passageOf(world, storyId, world.turnMessages(turnId), story.opening);
+      const input = linksInput(world, storyId, passage);
+      if (!input) return null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const answer = await this.ask(job, buildLinksPrompt(input), 3000, { world, storyId, as: "links" });
+          const costUsd = estimateCostUsd(answer.model, answer.usage);
+          if (costUsd) this.app.addCost(costUsd);
+          const found = readLinks(answer.text, input);
+          if (found) return { found, message: reply.message };
+        } catch {
+          // Once more, then let it go.
+        }
+      }
+    } catch (err) {
+      console.error("Keeping the links stopped unexpectedly:", err);
     }
     return null;
   }

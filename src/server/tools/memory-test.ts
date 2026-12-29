@@ -64,11 +64,11 @@ const turns = script.scenes.reduce((n, s) => n + s.turns.length, 0);
 
 const dataDir = standIn ? mkdtempSync(join(tmpdir(), "cerberus-memory-test-")) : resolve(process.env.CERBERUS_DATA ?? join(root, "data"));
 mkdirSync(dataDir, { recursive: true });
-const app = new AppDb(join(dataDir, "app.db"));
+const app = new AppDb(dataDir);
 // A second copy of the code has no connections of its own: it borrows them, as the other tests do.
 const settingsFrom = !standIn && process.env.CERBERUS_SETTINGS_FROM ? resolve(process.env.CERBERUS_SETTINGS_FROM) : null;
-if (settingsFrom !== null && settingsFrom !== dataDir && existsSync(join(settingsFrom, "app.db"))) borrowSettings(app, join(settingsFrom, "app.db"));
-const worlds = new Worlds(join(dataDir, "worlds"));
+if (settingsFrom !== null && settingsFrom !== dataDir) borrowSettings(app, settingsFrom);
+const worlds = new Worlds(join(dataDir, "graph"));
 const play = new Play(app);
 // This test is about memory. The heads would change the story it checks.
 play.notes.headsAsleep = true;
@@ -258,11 +258,11 @@ if (replaying) {
       console.error(`\n  There is no file at ${given}\n`);
       close(1);
     }
-    world = new WorldDb(basename(given).replace(/\.db$/, ""), resolve(given));
+    world = new WorldDb(basename(given).replace(/\.graph$/, ""), resolve(given));
   } else {
     const newest = worlds
       .ids()
-      .map((id) => ({ id, at: statSync(join(dataDir, "worlds", `${id}.db`)).mtimeMs }))
+      .map((id) => ({ id, at: statSync(join(dataDir, "graph", `${id}.graph`)).mtimeMs }))
       .sort((a, b) => b.at - a.at)
       .map((x) => worlds.get(x.id))
       .find((w) => w?.getWorldInput().name === script.world.name);

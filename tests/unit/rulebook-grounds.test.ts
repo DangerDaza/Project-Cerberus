@@ -109,7 +109,7 @@ describe("in a world", () => {
     expect(small.rows[0]!.length * small.rows.length).toBe(100);
     expect(roomy.rows[0]!.length * roomy.rows.length).toBe(320);
     const scene = t.world.currentScene(storyId)!;
-    t.world.db.run("UPDATE scenes SET place = ? WHERE id = ?", "A tiny hut", scene.id);
+    t.world.db.set("Scene", scene.id, { place: "A tiny hut" });
     const fighters = Array.from({ length: 8 }, (_, i) => {
       const p = t.world.createPerson({ name: `Giant ${i + 1}`, role: "cast", summary: "", look: "", voice: "", sampleLines: "", want: "", refuses: "", notes: "", privateNotes: "" });
       setSheet(t.world, p.id, { vitals, size: "huge" } as never);

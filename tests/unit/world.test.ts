@@ -283,7 +283,8 @@ describe("what reaches a story", () => {
       // It died down with the reply that crowded it out: undo that reply and it is going round again.
       t.play.undo(t.world, a);
       expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS));
-    });
+      // Some seventy replies, one after another: slow on a slow machine.
+    }, 60_000);
 
     it("starts no more than two pieces of talk from one reply, and counts them at once", async () => {
       for (const claim of IDLE.slice(0, MAX_APP_RUMOURS - 2)) await tell(claim);
@@ -785,13 +786,13 @@ describe("the second story", () => {
     expect(moves.json.happenings).toEqual([]);
     expect(moves.json.second.replies).toBe(2);
     // The file itself holds none of it in plain words either.
-    expect(JSON.stringify(t.world.db.all("SELECT body FROM entries WHERE kind IN ('happening', 'second_story')"))).not.toContain("low wall");
+    expect(JSON.stringify(t.world.db.things("Entry", "n.kind IN ['happening', 'second_story']"))).not.toContain("low wall");
   });
 
   it("is refused by every address a story has, whichever part of the app added it", async () => {
     const b = begin();
     await nextScene("2026-03-04T08:00");
-    const lines = (): string => JSON.stringify(t.world.db.all("SELECT id, text FROM messages WHERE story_id = ? ORDER BY id", b));
+    const lines = (): string => JSON.stringify(t.world.db.things("Message", "n.story_id = $b", { b }));
     const sealedBefore = lines();
     // Every address of a story, as the app itself lists them, so one added later is tried too.
     const addresses = new Map<string, { method: string; path: string }>();

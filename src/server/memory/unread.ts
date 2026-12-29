@@ -4,6 +4,7 @@
 // request for every reply. So they are taken only when asked for, and this
 // says how much there is to take.
 
+import { undoneTurns } from "../db/live.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 
 /**
@@ -44,26 +45,26 @@ export type OldStep = { turnId: number } | { sceneId: number };
  * taken on the version that stands; a scene, once its stand-in was replaced.
  */
 export function unreadSteps(world: WorldDb, storyId: number): OldStep[] {
-  const turns = world.db.all<{ turn_id: number; seq: number }>(
-    `SELECT t.id AS turn_id, sc.seq
-       FROM turns t
-       JOIN scenes sc ON sc.id = t.scene_id AND sc.status != 'undone'
-       JOIN messages m ON m.turn_id = t.id AND m.role = 'narrator' AND m.undone_at IS NULL
-      WHERE t.story_id = ? AND t.undone_at IS NULL AND m.active_variant_id IS NOT NULL AND TRIM(m.text) != ''
-        AND NOT EXISTS (SELECT 1 FROM note_runs r WHERE r.kind = 'reply' AND r.turn_id = t.id AND r.variant_id = m.active_variant_id AND r.status = 'done')
-      ORDER BY t.id`,
-    storyId,
+  const seqs = new Map(world.listScenes(storyId).map((s) => [s.id, s.seq]));
+  // Each version of a reply that notes were taken on, as "turn:version".
+  const read = new Set(
+    world.db
+      .all<{ turn: number; variant: number }>("MATCH (n:NoteRun) WHERE n.kind = 'reply' AND n.story_id = $storyId AND n.status = 'done' RETURN n.turn_id AS turn, n.variant_id AS variant", { storyId })
+      .map((r) => `${r.turn}:${r.variant}`),
   );
-  const scenes = world.db.all<{ scene_id: number; seq: number }>(
-    `SELECT sc.id AS scene_id, sc.seq
-       FROM scenes sc
-       JOIN scene_notes n ON n.scene_id = sc.id
-      WHERE sc.story_id = ? AND sc.status = 'ended' AND n.run_id IS NULL AND n.edited = 0 AND substr(n.text, 1, ?) = ?
-      ORDER BY sc.seq`,
-    storyId,
-    UNREAD_MARK.length,
-    UNREAD_MARK,
-  );
+  const undone = undoneTurns(world.db);
+  const turns = world.db
+    .all<{ turn_id: number; scene_id: number; variant: number }>(
+      `MATCH (n:Message) WHERE n.story_id = $storyId AND n.role = 'narrator' AND n.undone_at IS NULL AND n.turn_id IS NOT NULL AND n.active_variant_id IS NOT NULL AND trim(n.text) <> ''
+       RETURN n.id AS id, n.turn_id AS turn_id, n.scene_id AS scene_id, n.active_variant_id AS variant ORDER BY id`,
+      { storyId },
+    )
+    .filter((t) => seqs.has(t.scene_id) && !undone.has(t.turn_id) && !read.has(`${t.turn_id}:${t.variant}`))
+    .map((t) => ({ turn_id: t.turn_id, seq: seqs.get(t.scene_id)! }));
+  const scenes = world
+    .listScenes(storyId)
+    .filter((s) => s.status === "ended" && isUnreadScene(world, s.id))
+    .map((s) => ({ scene_id: s.id, seq: s.seq }));
   const steps: { seq: number; kind: number; id: number; step: OldStep }[] = [
     ...turns.map((t) => ({ seq: t.seq, kind: 0, id: t.turn_id, step: { turnId: t.turn_id } })),
     ...scenes.map((s) => ({ seq: s.seq, kind: 1, id: s.scene_id, step: { sceneId: s.scene_id } })),
@@ -73,6 +74,6 @@ export function unreadSteps(world: WorldDb, storyId: number): OldStep[] {
 
 /** Whether a scene still stands under its stand-in account. */
 export function isUnreadScene(world: WorldDb, sceneId: number): boolean {
-  const row = world.db.get<{ text: string; run_id: number | null; edited: number }>("SELECT text, run_id, edited FROM scene_notes WHERE scene_id = ?", sceneId);
+  const row = world.db.thing<{ text: string; run_id: number | null; edited: number }>("SceneNote", sceneId);
   return row !== undefined && row.run_id === null && row.edited === 0 && row.text.startsWith(UNREAD_MARK);
 }

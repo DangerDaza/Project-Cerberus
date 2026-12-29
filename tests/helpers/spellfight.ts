@@ -97,7 +97,7 @@ export function spellFight(spells: readonly string[]): SpellFight {
       t.world.addMessage({ storyId: f.storyId, sceneId: t.world.currentScene(f.storyId)!.id, turnId: null, role: "event", kind: "dice", text: "They stand elsewhere.", data });
     },
     takeBack: () => {
-      for (let n = linesToTakeBack(t.world, f.storyId); n > 0; n--) t.world.db.run("DELETE FROM messages WHERE id = ?", t.world.listMessages(f.storyId).at(-1)!.id);
+      for (let n = linesToTakeBack(t.world, f.storyId); n > 0; n--) t.world.db.remove("Message", t.world.listMessages(f.storyId).at(-1)!.id);
     },
     cast: (name, targets = [], more = {}, by = ids.sam) => castSpell(t.world, f.storyId, { personId: by, spell: name, targets, ...more }, quiet),
     hit: (by, at, attack = "Fists", more = {}) => attackWith(t.world, f.storyId, { personId: by, targetId: at, attack, ...more }, quiet),

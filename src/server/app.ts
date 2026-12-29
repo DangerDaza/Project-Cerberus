@@ -70,6 +70,9 @@ import { listCovers, toCover } from "./rules/covers.ts";
 import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
+import { changeFaction, mendBond, removeBond, removeFaction } from "./links/bonds.ts";
+import { removeDeath } from "./links/deaths.ts";
+import { getLinks, linkByHand, personPast, placePast, revengePlot, setLinks, visited, visitedPast, webView, whoHasNow, workOut, workOutOnce } from "./links/web.ts";
 import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
 import { getWord, setWord } from "./rules/wordof.ts";
 import { getSeeds, keepSeeds, setSeeds, suggestSeeds } from "./seeds/seeding.ts";
@@ -519,6 +522,7 @@ export function createApp(deps: AppDeps): Hono {
     noteTaker: appDb.getNoteTaker(),
     tracker: appDb.getTracker(),
     newcomers: getNewcomers(appDb),
+    links: getLinks(appDb),
     word: getWord(appDb),
     days: getDays(appDb),
     seeds: getSeeds(appDb),
@@ -1030,7 +1034,14 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
-  /** Whether people the narrator makes up are kept as people of the world. Off until switched on. */
+  /** Whether links between people, places, factions and things are kept from what stories show. On unless switched off. */
+  hono.put("/api/links", async (c) => {
+    const b = await body(c);
+    setLinks(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** Whether people the narrator makes up are kept as people of the world. On unless switched off. */
   hono.put("/api/newcomers", async (c) => {
     const b = await body(c);
     setNewcomers(appDb, b.on === true);
@@ -1258,7 +1269,7 @@ export function createApp(deps: AppDeps): Hono {
     kept: keptOf(w),
   });
 
-  hono.get("/api/worlds", (c) => c.json({ worlds: worlds.summaries() }));
+  hono.get("/api/worlds", (c) => c.json({ worlds: worlds.summaries(), notBrought: worlds.notBrought.map((w) => w.id) }));
 
   /** The worlds Cerberus comes with, for whoever is choosing one. Nothing in the answer gives anything away. */
   hono.get("/api/starters", (c) => c.json({ starters: STARTERS.map(starterInfo) }));
@@ -1427,6 +1438,71 @@ export function createApp(deps: AppDeps): Hono {
     const kept = keepSeeds(appDb, w, await body(c));
     return c.json({ kept, world: fullWorld(w) });
   });
+
+  // The web of a world: who is what to whom, who has what, who died, and everything that happened to someone or somewhere.
+  const webOf = (w: WorldDb) => webView(appDb, w);
+
+  hono.get("/api/worlds/:world/web", (c) => c.json(webOf(world(c))));
+
+  /** Works the links out from what is written about this world: one request to an AI. Nothing that is there is taken away. */
+  hono.post("/api/worlds/:world/web/work-out", async (c) => {
+    const w = world(c);
+    const added = await workOut(appDb, w);
+    return c.json({ added, web: webOf(w) });
+  });
+
+  hono.post("/api/worlds/:world/web/links", async (c) => {
+    const w = world(c);
+    linkByHand(w, await body(c));
+    return c.json(webOf(w));
+  });
+
+  hono.put("/api/worlds/:world/web/links/:key", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    mendBond(w, c.req.param("key"), { kind: b.kind, words: b.words, ended: b.ended });
+    return c.json(webOf(w));
+  });
+
+  hono.delete("/api/worlds/:world/web/links/:key", (c) => {
+    const w = world(c);
+    removeBond(w, c.req.param("key"));
+    return c.json(webOf(w));
+  });
+
+  hono.put("/api/worlds/:world/web/factions/:id", async (c) => {
+    const w = world(c);
+    changeFaction(w, id(c, "id"), await body(c));
+    return c.json(webOf(w));
+  });
+
+  hono.delete("/api/worlds/:world/web/factions/:id", (c) => {
+    const w = world(c);
+    removeFaction(w, id(c, "id"));
+    return c.json(webOf(w));
+  });
+
+  hono.delete("/api/worlds/:world/web/deaths/:id", (c) => {
+    const w = world(c);
+    removeDeath(w, id(c, "id"));
+    return c.json(webOf(w));
+  });
+
+  /** Sets someone who has heard of a death on the way: a plot of their own. */
+  hono.post("/api/worlds/:world/web/deaths/:id/plot", async (c) => {
+    const w = world(c);
+    revengePlot(w, id(c, "id"), int(await body(c), "personId"));
+    return c.json(webOf(w));
+  });
+
+  hono.get("/api/worlds/:world/web/has", (c) => c.json({ links: whoHasNow(world(c), c.req.query("q") ?? "") }));
+  hono.get("/api/worlds/:world/web/person/:id", (c) => c.json(personPast(world(c), id(c, "id"))));
+  /** Places only the stories know: everywhere they have been that is not on the world's list, and what happened there. */
+  hono.get("/api/worlds/:world/web/visited", (c) => {
+    const at = c.req.query("at");
+    return c.json(at ? visitedPast(world(c), at) : { places: visited(world(c)) });
+  });
+  hono.get("/api/worlds/:world/web/place/:id", (c) => c.json(placePast(world(c), id(c, "id"))));
 
   hono.post("/api/worlds/:world/places", async (c) => {
     const w = world(c);
@@ -1868,6 +1944,8 @@ export function createApp(deps: AppDeps): Hono {
       ...(b.introId === undefined || b.introId === null ? {} : { introId: int(b, "introId") }),
       bookIds: intList(b, "bookIds"),
     });
+    // How everyone hangs together is worked out as the first story of a world begins, and never in its way.
+    void workOutOnce(appDb, w);
     return c.json({ storyId });
   });
 

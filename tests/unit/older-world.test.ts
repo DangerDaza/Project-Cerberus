@@ -12,7 +12,7 @@
 // When the data version goes up this test needs no change, which is the point
 // of it: it fails if a later step drops or rewrites what an older world holds.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import type { Hono } from "hono";
@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/server/app.ts";
 import { openAsIs } from "../../src/server/db/sqlite.ts";
 import type { WorldDb } from "../../src/server/db/worlddb.ts";
+import { Worlds } from "../../src/server/db/worlds.ts";
 import { makeTestApp, type TestApp } from "../helpers/app.ts";
 
 const fixture = (name: string): URL => new URL(`../fixtures/older-world/${name}`, import.meta.url);
@@ -65,9 +66,12 @@ describe("a world saved by an older version of Cerberus", () => {
   beforeEach(() => {
     t = makeTestApp();
     t.connect({});
-    // Always a copy: opening the file brings it up to date, and the fixture must stay as the older version left it.
+    // Where that version kept its worlds. This one finds it there when it starts.
+    mkdirSync(join(t.dir, "worlds"), { recursive: true });
     file = join(t.dir, "worlds", `${SHOWN.worldId}.db`);
     writeFileSync(file, gunzipSync(readFileSync(fixture("world-at-data-version-3.db.gz"))));
+    t.worlds.closeAll();
+    t.worlds = new Worlds(join(t.dir, "graph"), join(t.dir, "worlds"));
     api = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test" });
   });
   afterEach(() => t.cleanup());
@@ -82,7 +86,6 @@ describe("a world saved by an older version of Cerberus", () => {
     if (!world) throw new Error("The older world is not on the list.");
     return world;
   };
-  const dataVersion = (world: WorldDb): number => world.db.get<{ user_version: number }>("PRAGMA user_version")?.user_version ?? 0;
 
   it("is the older kind of file, and holds a story worth the test", () => {
     const db = openAsIs(file);
@@ -100,11 +103,8 @@ describe("a world saved by an older version of Cerberus", () => {
     expect(differences(SHOWN.state, await get(story), "story")).toEqual([]);
     expect(differences(SHOWN.memory, await get(`${at}/memory`), "memory")).toEqual([]);
     expect(differences(SHOWN.world, await get(at), "world")).toEqual([]);
-    // It was brought up to date on the way, and it is whole.
-    const world = opened();
-    expect(dataVersion(world)).toBeGreaterThan(OLDER_DATA_VERSION);
-    expect(world.db.get<{ integrity_check: string }>("PRAGMA integrity_check")?.integrity_check).toBe("ok");
-    expect(world.db.all("PRAGMA foreign_key_check")).toEqual([]);
+    // The file it came from is as the older version left it, for that version to open again.
+    expect(readFileSync(file).equals(gunzipSync(readFileSync(fixture("world-at-data-version-3.db.gz"))))).toBe(true);
     // And it is on the list of worlds with its story.
     const { worlds } = await get<{ worlds: { id: string; storyCount: number }[] }>("/api/worlds");
     expect(worlds.find((w) => w.id === SHOWN.worldId)?.storyCount).toBe(1);
@@ -162,7 +162,6 @@ describe("a world saved by an older version of Cerberus", () => {
     // Every note the older version held is still held, word for word.
     const factsAfter = new Map((await get<{ facts: { id: number; text: string }[] }>(`${at}/memory`)).facts.map((f) => [f.id, f.text]));
     for (const f of factsBefore) expect(factsAfter.get(f.id), `note ${f.id}`).toBe(f.text);
-    expect(world.db.all("PRAGMA foreign_key_check")).toEqual([]);
   });
 
   it("restores from a backup file the older version saved, as a new world that reads the same", async () => {

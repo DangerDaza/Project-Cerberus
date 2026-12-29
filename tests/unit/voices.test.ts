@@ -881,7 +881,7 @@ describe("a voice service's key", () => {
     expect(view.services).toEqual([]);
     expect(view.job.narrator).toBeNull();
     expect(view.ready).toBe(false);
-    expect(JSON.stringify(t.app.db.all("SELECT key, value FROM settings"))).not.toContain(KEY);
+    expect(JSON.stringify(t.app.db.everything())).not.toContain(KEY);
     // A new service never takes the number of one that is gone.
     const next = (await call<VoicesView>("POST", "/api/voices/services", { name: "Hum", kind: "pretend", baseUrl: "", apiKey: "", model: "" })).json;
     expect(next.services[0]!.id).toBe(id + 1);

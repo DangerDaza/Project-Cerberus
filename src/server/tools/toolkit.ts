@@ -8,12 +8,13 @@
 // of the code, set CERBERUS_SETTINGS_FROM to the data folder of the copy the
 // app runs from, and the connections are taken from there.
 
-import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { AppDb, type ConnectionRow } from "../db/appdb.ts";
+import { withSettingsOf } from "../db/settingsgraph.ts";
 import { Worlds } from "../db/worlds.ts";
 import { Play } from "../play.ts";
 
@@ -47,8 +48,8 @@ export function openBench(name: string, opts: { standIn: boolean; heads: boolean
   const mainDir = resolve(join(projectRoot, "data"));
   const dataDir = opts.standIn ? mkdtempSync(join(tmpdir(), `cerberus-${name}-`)) : resolve(process.env.CERBERUS_DATA ?? join(mainDir, name));
   mkdirSync(dataDir, { recursive: true });
-  const app = new AppDb(join(dataDir, "app.db"));
-  const worlds = new Worlds(join(dataDir, "worlds"));
+  const app = new AppDb(dataDir);
+  const worlds = new Worlds(join(dataDir, "graph"));
   const play = new Play(app);
   const started = Date.now();
 
@@ -66,7 +67,7 @@ export function openBench(name: string, opts: { standIn: boolean; heads: boolean
   } else {
     // The data folder whose settings a real run copies. None when the folder it plays in was named outright: that one has its own.
     const from = process.env.CERBERUS_SETTINGS_FROM ? resolve(process.env.CERBERUS_SETTINGS_FROM) : process.env.CERBERUS_DATA ? null : mainDir;
-    if (from !== null && from !== dataDir && existsSync(join(from, "app.db"))) borrowSettings(app, join(from, "app.db"));
+    if (from !== null && from !== dataDir) borrowSettings(app, from);
   }
   for (const head of ["evil", "chaos"] as const) app.setHead(head, { ...app.getHead(head), enabled: opts.heads });
 
@@ -88,8 +89,12 @@ export function openBench(name: string, opts: { standIn: boolean; heads: boolean
 }
 
 /** Copies the app's connections and its choice of AI for each job into this folder, as they stand now. */
-export function borrowSettings(app: AppDb, mainFile: string): void {
-  const main = new AppDb(mainFile);
+export function borrowSettings(app: AppDb, from: string): void {
+  withSettingsOf(from, (folder) => takeFrom(app, folder));
+}
+
+function takeFrom(app: AppDb, folder: string): void {
+  const main = new AppDb(folder);
   try {
     for (const c of app.listConnections()) app.deleteConnection(c.id);
     const ids = new Map<number, number>();

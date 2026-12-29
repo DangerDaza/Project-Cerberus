@@ -106,7 +106,7 @@ describe("a walk", () => {
     expect(() => walk({ x: 9, y: 0 })).toThrow(/cannot get there.*10 feet/);
     const last = t.world.listMessages(storyId).at(-1)!;
     expect(linesToTakeBack(t.world, storyId)).toBe(1);
-    t.world.db.run("DELETE FROM messages WHERE id = ?", last.id);
+    t.world.db.remove("Message", last.id);
     expect(at(sam)).toEqual({ x: 9, y: 11 });
     expect(walkOf(t.world, storyId, sam)!.feet).toBe(30);
   });
