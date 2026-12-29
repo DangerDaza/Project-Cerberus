@@ -88,7 +88,7 @@ export function withForced(world: WorldDb, storyId: number, view: RulebookPlay |
 /** Where a reply that is still being written has to stop: right after a request for a roll that somebody here can make, or for a spell. */
 export function stopsAt(world: WorldDb, storyId: number, text: string): { end: number; past: boolean } | null {
   // Asked for every piece of a reply, so nothing is read from the world until a request is there.
-  if (!/<\/check\s*>|<check\b[^>]*\/>|<spell\b[^>]*>/i.test(text)) return null;
+  if (!/<\/check\s*>|<check\b[^>]*\/>|<(?:spell|harm)\b[^>]*>/i.test(text)) return null;
   const first = firstCall(text);
   if (!first) return null;
   if (first.roll ? !holds(world, storyId) || !someoneRolls(world, storyId, first.roll.who) : !castsHere(world, storyId)) return null;

@@ -24,7 +24,9 @@ import {
   type Standing,
   type StandingView,
   type Stood,
+  DAMAGE_TYPES,
 } from "../../shared/rulebook-full.ts";
+import { HARM_ABILITIES } from "../../shared/rulebook-harm.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
 import { auraPlus } from "../../shared/rulebook-aura.ts";
 import { aurasNow } from "./aura.ts";
@@ -442,7 +444,11 @@ This world keeps Hit Points for everyone, and you are never given a number of th
 - Someone hurt, or badly hurt, is still on their feet and can act. Let it show in how they move, sound and choose.
 - Someone who is down is unconscious on the ground. They do not act, speak, stand or notice anything until a dice line says they have come round.
 - Someone who is dead stays dead. They do nothing, and nobody treats them as alive.
-- You do not decide that someone is wounded, falls or dies. If the story reaches a moment where that would happen, write up to it and stop there; the dice decide it, and the next line tells you how it came out.
+- You do not decide that someone is wounded, falls or dies. Outside a fight, when something in the story would hurt somebody, such as a fall, a trap, fire, falling stone, poison, bitter cold or a beast's single bite before anyone can answer it, write up to the moment it reaches them and stop there. Then call the harm tool, if you have one. If you have none, end your reply with one line of this form instead for each thing that does harm, alone on the last lines:
+<harm at="Name, Other Name" by="a falling beam" how="deadly" kind="Bludgeoning" save="Dexterity" />
+<harm at="Name" by="the drop from the wall" feet="30" />
+- at: whom it reaches, spelled exactly as in the cast. Left out, it is the player's character. by: what does it, in a few words. how: slight for what bruises or singes, serious for what lays somebody up, deadly for what kills ordinary people. kind: ${DAMAGE_TYPES.join(", ")}. save: only where they could still leap clear or withstand it, one of ${HARM_ABILITIES}; the app rolls that too, so ask for no roll beside it. Leave it out where a roll has just failed and this is what follows. For a fall give feet, and water="yes" when they come down in deep water, and nothing else.
+- The app deals it at once and says in a <dice> line how it came out, and you go on from there. Anything you write after the request is thrown away. Never call again for a harm a <dice> line has settled. Blows people strike at each other are a fight, and are called as one. What only stings, tires or frightens is no harm.
 - Nobody is healed by your words alone. When someone heals somebody, you call for it, as it says under Spells, and the app heals them at once. Being hurt, however badly, keeps nobody from being healed or from healing others. Do not put a healing off, draw it out over several replies or leave it unfinished.
 - A blow is rolled, too. A dice line that begins "Attack roll" says who struck at whom, with what, and whether it hit. Write a hit as a hit and a miss as a miss, each in a way that fits the moment, and never write a blow landing or missing that no dice line has settled.`;
 

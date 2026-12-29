@@ -12783,8 +12783,7 @@ In Full worlds, outside a fight:
 - A casting that costs no slot is taken before one that does (1125).
 - First aid is the Help action's DC 10 Wisdom (Medicine) check (1126).
 
-Not covered: damage told outside a fight, as from a fall or a trap, is still
-dealt only on the *Hit Points* screen.
+Damage told outside a fight, as from a fall or a trap, had the same gap: R174.
 
 Tried once with a real AI, on 29 December 2026 (`npm run healing-test`, one
 scene of four lines and its opening, claude-opus-5-6): five healings told, all
@@ -12795,3 +12794,43 @@ a narrator forgets.
 
 Code: `src/shared/rulebook-spell-call.ts`, `src/server/rulebook/spoken.ts`,
 `src/server/rulebook/potions.ts`. Tests: `tests/unit/rulebook-spoken.test.ts`.
+
+## R174. Harm told in the story is really dealt
+
+R173's gap, from the other side: outside a fight the narrator was told to stop
+before anybody is wounded, and only the *Hit Points* screen dealt damage. A
+fall or a trap in the story therefore hurt nobody.
+
+In Full worlds, outside a fight:
+
+- **The narrator calls for it where it reaches somebody**, with a `harm` tool
+  or a `<harm at="..." by="..." />` line, and says in words what does it and
+  how bad it is: slight, serious or deadly. Everything else is as in R173: the
+  app does it at once, the narrator goes on, Undo makes it wait again.
+- **A fall is the book's**: 1d6 for every 10 feet, to 20d6. Into water, a DC 15
+  Strength (Athletics) or Dexterity (Acrobatics) check halves it.
+- **Everything else has the dice of the book's own traps**, by the level of
+  whoever it reaches (1 to 4, 5 to 10, 11 to 16, 17 to 20). Deadly is the
+  Collapsing Roof (2d10, 4d10, 10d10, 18d10, DC 13 to 19), serious the Poisoned
+  Needle (1d10, 2d10, 4d10, 10d10, DC 11 to 17).
+- **A saving throw halves it** where the narrator says there is a way out of it,
+  and Evasion, Resistance and Immunity count.
+- Blows people strike at each other are a fight, as before.
+
+**Picks.**
+
+- The narrator picks the size of a harm in words, never a die or a number
+  (1127).
+- Slight is 1d4 with DC 10 at every level, as Burning deals (1128).
+- One thing that comes down on several people is rolled once for all of them
+  (1129).
+- The better of the two checks is used for a fall into water (1130).
+- Somebody who is only in the story's words is told of and not counted (1131).
+
+Not covered: a die of these lines can not be thrown again with Heroic
+Inspiration, nor a failed saving throw mended; burning on, suffocating, hunger
+and thirst; and Death Saving Throws outside a fight, which are still made on
+the *Hit Points* screen.
+
+Code: `src/shared/rulebook-harm.ts`, `src/server/rulebook/harm.ts`, and R173's.
+Tests: `tests/unit/rulebook-harm.test.ts`, `npm run healing-test -- --harm`.

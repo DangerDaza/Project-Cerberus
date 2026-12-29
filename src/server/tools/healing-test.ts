@@ -2,6 +2,8 @@
 //
 //   npm run healing-test              plays four lines of a scene after a fight: hurt companions who
 //                                     can heal, and a dying boy who is only in the story's words
+//   ... -- --harm                     plays four lines on a burning mill's stair instead: a fall and falling
+//                                     timber, by the book's dice (R174)
 //   ... -- --stand-in                 a free dry run with no AI, in a throwaway folder
 //   ... -- --yes                      without asking first
 //
@@ -25,17 +27,23 @@ import { usesView } from "../rulebook/uses.ts";
 
 const args = new Set(process.argv.slice(2));
 const standIn = args.has("--stand-in");
+const harm = args.has("--harm");
 const bench = openBench("healing-test", { standIn, heads: false });
 const { app, play, worlds, dataDir } = bench;
 app.setNoteTaker({ ...app.getNoteTaker(), enabled: false });
 
-const SAID = [
+const SAID = harm ? [
+  "I go out along the wet beam over the wheel pit, thirty feet up, with nothing to hold, and halfway across I let myself drop to the stones below.",
+  "I lie where I landed until the breath comes back. \"Osric. Get down here.\"",
+  "\"The roof is going. Everybody stay where you are and cover your heads.\"",
+  "I look from one to the next. \"Who is hurt?\"",
+] : [
   "The last of them runs, and I drop to my knees beside Linnet, who took a blade in that rush. \"Osric, help her. Your prayer, now, before she goes.\"",
   "\"And the boy. Osric, Linnet, whoever has anything left, don't let him go.\"",
   "I sit back in the mud and press a hand to my own side. \"Is there anything left for me?\"",
   "I look from one to the next. \"How is everyone?\"",
 ];
-const STAND_IN = ["This is cast: Cure Wounds at Linnet by Osric.", "This is cast: Spare the Dying at the boy by Linnet.", "This is cast: Lay On Hands at Hale by Osric.", ""];
+const STAND_IN = harm ? ["This does harm: by=the drop feet=30.", "", "This does harm: at=Hale, Osric, Linnet by=the falling roof how=deadly kind=Bludgeoning save=Dexterity.", ""] : ["This is cast: Cure Wounds at Linnet by Osric.", "This is cast: Spare the Dying at the boy by Linnet.", "This is cast: Lay On Hands at Hale by Osric.", ""];
 
 if (!standIn) {
   if (!bench.narrator) {
@@ -82,12 +90,12 @@ const storyId = play.createStory(world, {
   playerId: hale,
   scene: { place: "The mill yard", storyTime: "1402-10-03T16:00", weather: "Smoke and thin rain" },
   castIds: [osric, linnet],
-  opening:
+  opening: harm ? "Hale, Osric and Linnet are high in the frame of a burned mill, on what is left of the upper floor, looking for the miller. Everyone is well and nobody is hurt yet. Below is the empty wheel pit, thirty feet down to bare stone. The roof timbers over them creak and smoke. It ends with the three of them standing there, before anything gives way." :
     "The three of them stand back to back in the mill yard while the last of the bandits gather by the wall for one more rush. None of the three is hurt yet. By the well the miller's boy lies on his back, grey in the face, breathing in small wet pulls, out of everyone's reach until this is over. It ends as the bandits come on.",
 });
 await play.settled(world, storyId);
 const everyone = { Hale: hale, Osric: osric, Linnet: linnet };
-for (const [who, amount] of [[linnet, 17], [hale, 9], [osric, 4]] as const) changeHitPoints(world, storyId, { action: "damage", personId: who, amount }, { writing: false });
+if (!harm) for (const [who, amount] of [[linnet, 17], [hale, 9], [osric, 4]] as const) changeHitPoints(world, storyId, { action: "damage", personId: who, amount }, { writing: false });
 
 const stand = (): string =>
   Object.entries(everyone)
@@ -126,7 +134,7 @@ show([
   "",
   row("Lines the app made for what was called for:", String(lines.length)),
   row("Of those, not possible:", String(lines.filter((m) => m.text.startsWith("Not cast")).length)),
-  row("Linnet was healed:", standingIn(world, storyId, linnet).standing.hp > 7 ? "yes" : "no"),
+  harm ? row("Hale was hurt:", standingIn(world, storyId, hale).standing.hp < 28 ? "yes" : "no") : row("Linnet was healed:", standingIn(world, storyId, linnet).standing.hp > 7 ? "yes" : "no"),
   row("Cost, where the AI says:", bench.cost()),
 ]);
 const file = join(dataDir, `healing-test-${bench.stamp}.txt`);
