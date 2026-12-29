@@ -12786,5 +12786,12 @@ In Full worlds, outside a fight:
 Not covered: damage told outside a fight, as from a fall or a trap, is still
 dealt only on the *Hit Points* screen.
 
+Tried once with a real AI, on 29 December 2026 (`npm run healing-test`, one
+scene of four lines and its opening, claude-opus-5-6): five healings told, all
+five called for and done, by tool call wherever that was recorded, and none
+refused. The scene has been mended since, because its opening let people be
+healed before the test hurt them. One scene says that it works, not how often
+a narrator forgets.
+
 Code: `src/shared/rulebook-spell-call.ts`, `src/server/rulebook/spoken.ts`,
 `src/server/rulebook/potions.ts`. Tests: `tests/unit/rulebook-spoken.test.ts`.

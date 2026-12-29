@@ -30,7 +30,7 @@ const { app, play, worlds, dataDir } = bench;
 app.setNoteTaker({ ...app.getNoteTaker(), enabled: false });
 
 const SAID = [
-  "I drop to my knees beside Linnet. \"Osric, help her. Your prayer, now, before she goes.\"",
+  "The last of them runs, and I drop to my knees beside Linnet, who took a blade in that rush. \"Osric, help her. Your prayer, now, before she goes.\"",
   "\"And the boy. Osric, Linnet, whoever has anything left, don't let him go.\"",
   "I sit back in the mud and press a hand to my own side. \"Is there anything left for me?\"",
   "I look from one to the next. \"How is everyone?\"",
@@ -52,7 +52,8 @@ for (const kind of [AnthropicConnector, OpenAiConnector] as { prototype: Connect
   const usual = kind.prototype.stream;
   kind.prototype.stream = async function (this: Connector, req, onEvent) {
     const result = await usual.call(this, req, onEvent);
-    how.push(result.called ? `tool call: ${result.called.name}${result.called.more ? ` and ${result.called.more.length} more` : ""}` : /<spell\b|<check\b/i.test(result.text) ? "a line in its words" : "nothing called for");
+    // The app's other helpers ask the same AI: only the narrator is handed tools.
+    if (req.tools?.length) how.push(result.called ? `tool call: ${result.called.name}${result.called.more ? ` and ${result.called.more.length} more` : ""}` : /<spell\b|<check\b/i.test(result.text) ? "a line in its words" : "nothing called for");
     return result;
   };
 }
@@ -82,7 +83,7 @@ const storyId = play.createStory(world, {
   scene: { place: "The mill yard", storyTime: "1402-10-03T16:00", weather: "Smoke and thin rain" },
   castIds: [osric, linnet],
   opening:
-    "The last of the bandits is over the wall and running. Linnet is down on one knee in the mud with her hand pressed to a cut that will not stop bleeding. By the well the miller's boy lies on his back, grey in the face, breathing in small wet pulls. Osric drops his shield and looks from one to the other.",
+    "The three of them stand back to back in the mill yard while the last of the bandits gather by the wall for one more rush. None of the three is hurt yet. By the well the miller's boy lies on his back, grey in the face, breathing in small wet pulls, out of everyone's reach until this is over. It ends as the bandits come on.",
 });
 await play.settled(world, storyId);
 const everyone = { Hale: hale, Osric: osric, Linnet: linnet };
@@ -98,7 +99,8 @@ const stand = (): string =>
     })
     .join("; ");
 
-const out: string[] = [`To begin with: ${stand()}`];
+const out: string[] = [...play.getState(world, storyId).messages.filter((m) => m.kind !== "scene").flatMap((m) => [m.kind === "dice" ? `[dice] ${m.text}` : `NARRATOR: ${m.text}`, ""]), `To begin with: ${stand()}`];
+const before = play.getState(world, storyId).messages.filter((m) => m.kind === "dice").length;
 let shown = play.getState(world, storyId).messages.length;
 let failed = false;
 for (const [i, said] of SAID.entries()) {
@@ -118,7 +120,7 @@ for (const [i, said] of SAID.entries()) {
   if (failed) break;
 }
 
-const lines = play.getState(world, storyId).messages.filter((m) => m.kind === "dice").slice(3);
+const lines = play.getState(world, storyId).messages.filter((m) => m.kind === "dice").slice(before);
 show([
   ...out,
   "",
