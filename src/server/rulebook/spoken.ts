@@ -22,8 +22,9 @@ import { changeGoods } from "./goods.ts";
 import { spellNamed } from "./library.ts";
 import { getSetting, hasSheet, sheetOf } from "./light.ts";
 import { doHarm, HARM_TOOL } from "./harm.ts";
-import { POTIONS, thrown } from "./potions.ts";
+import { healsFor, POTIONS } from "./potions.ts";
 import { useFeature, usesView } from "./uses.ts";
+import { mustReach } from "./wards.ts";
 
 const CALL = "book_spell_call";
 const DONE = "book_spell_done";
@@ -215,6 +216,7 @@ function doCall(world: WorldDb, storyId: number, call: RawSpellCall): void {
     const told = one?.name ?? known[0]?.name ?? others[0];
     if (!told) throw new UserError("Nobody was named for it.");
     if (one && standingIn(world, storyId, one.id).standing.state !== "dying") throw new UserError(`${one.name} is not dying, and first aid restores no strength.`);
+    if (one) mustReach(world, storyId, caster, one);
     // rules-glossary/rules-definitions/help-action: "Stabilize a creature": a DC 10 Wisdom (Medicine) check.
     const roll = rollCheckNow(world, storyId, { personId: caster.id, kind: "check", ability: "wis", skill: "medicine", dc: 10, label: `first aid for ${told}` }, { writing: false, settles: true });
     if (one && roll.check?.success) changeHitPoints(world, storyId, { personId: one.id, action: "aid" }, opts);
@@ -226,9 +228,10 @@ function doCall(world: WorldDb, storyId: number, call: RawSpellCall): void {
     const drinker = known[0] ?? (others.length === 0 ? caster : undefined);
     if (!caster) throw new UserError(`${who} is not in the scene.`);
     if (drinker && standingIn(world, storyId, drinker.id).standing.state === "dead") throw new UserError(`${drinker.name} is past the help of a potion.`);
+    if (drinker) mustReach(world, storyId, caster, drinker);
     // The thing is given up first: someone who does not carry one cannot give it.
     changeGoods(world, storyId, { personId: caster.id, loses: call.name }, opts);
-    if (drinker) changeHitPoints(world, storyId, { personId: drinker.id, action: "heal", amount: thrown(potion.count, 4, potion.plus) }, opts);
+    if (drinker) changeHitPoints(world, storyId, { personId: drinker.id, action: "heal", amount: healsFor(world, storyId, drinker.id, potion) }, opts);
     return beyond(call.name);
   }
 
@@ -257,7 +260,7 @@ function doCall(world: WorldDb, storyId: number, call: RawSpellCall): void {
   if (!caster || !sheetOf(world, caster.id).casting) {
     if (caster && hasSheet(world, caster.id)) throw new UserError(`${who} casts no spells.`);
     const heal = effectOf(entry)?.heal;
-    if (heal) for (const t of known) changeHitPoints(world, storyId, { personId: t.id, action: "heal", amount: Math.max(1, thrown(heal.count, heal.sides, heal.plus)) }, opts);
+    if (heal) for (const t of known) changeHitPoints(world, storyId, { personId: t.id, action: "heal", amount: Math.max(1, healsFor(world, storyId, t.id, heal, heal.sides)) }, opts);
     if (!heal || known.length === 0 || others.length > 0) say(world, storyId, `Spell. ${who} casts ${entry.name}${call.at.length > 0 ? ` at ${call.at.join(" and ")}` : ""}. No sheet is kept of ${who}: it does what its own words say.`);
     return;
   }
