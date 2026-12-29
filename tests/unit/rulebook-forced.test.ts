@@ -73,6 +73,8 @@ describe("a roll the narrator calls for", () => {
     // The last word on it, near the end of what the narrator reads: before the roll, and after it.
     const last = standinHeard.filter((h) => h.all.includes("Asking for a roll")).slice(-2).map((h) => h.last);
     expect(last[0]).toContain("stop at the attempt and ask for the roll");
+    // A world's own words may say the opposite, so it says which counts.
+    expect(last[0]).toContain("even where this world's own words say that an action resolves in the same reply");
     expect(last[1]).toContain("The newest <dice> line settles");
   });
 

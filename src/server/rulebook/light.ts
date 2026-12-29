@@ -799,7 +799,7 @@ A <dice> line that begins "Check" or "Saving throw" reports one roll made by tho
 
 const ASKING = `Asking for a roll
 
-When someone attempts something that could go wrong, and going wrong would change what happens next, it is rolled. You do not decide it, however likely it looks and however well it is written, and you do not pass over it in a sentence. The player does not have to ask. It is so whenever a person, a place or their own body stands against them, for instance:
+When someone attempts something that could go wrong, and going wrong would change what happens next, it is rolled. You do not decide it, however likely it looks and however well it is written, and you do not pass over it in a sentence. The player does not have to ask. The result reaches you at once and you go on from it, so an action still resolves without a wait: where this world's own words, its style or its lore say that an action resolves in the same reply, or how a reply is to end, the roll still comes first. It is so whenever a person, a place or their own body stands against them, for instance:
 
 - moving where the footing, the height, the weather or a wound could beat them, or carrying, forcing or holding something heavy;
 - going unseen or unheard, taking something unnoticed, picking a lock;

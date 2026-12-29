@@ -12699,6 +12699,11 @@ In both ways of playing, Light and Full, wherever the narrator may ask:
 - **The narrator is told it must.** What could go wrong, and would matter, is
   rolled and not decided. One sentence says so again at the very end of the
   prompt, for that reply only.
+- **A world's own words do not undo it.** A style or a lorebook may say that
+  an action resolves in the same reply, as the owner's own world did, twice.
+  Both the rule and the last sentence say that the roll still comes first:
+  its result is there at once, so nothing is left hanging. The world's words
+  are never changed.
 - **Two ways to call, one request.** An AI that knows tool calls is handed a
   `roll` tool; any other writes the `<check>` line of R14. The call is turned
   into that line, so everything after it is the same. A service that refuses
@@ -12742,4 +12747,6 @@ line in the words does the same.
 Code: `src/shared/rulebook-force.ts`, `src/server/rulebook/forced.ts`,
 `startReply` in `src/server/play.ts`. Tests:
 `tests/unit/rulebook-forced.test.ts`, `tests/unit/connectors.test.ts`,
-`tests/e2e/12-rulebook.spec.ts`.
+`tests/e2e/12-rulebook.spec.ts`. With a real AI: `npm run force-test`, 13
+turns in a world whose style and lorebook pull against rolling
+(`src/server/tools/forcetest.ts`).

@@ -95,11 +95,13 @@ export function stopsAt(world: WorldDb, storyId: number, text: string): { end: n
 /**
  * The last thing the narrator reads about rolls, for this reply only. The rule
  * itself stands far above, with a whole story in between, and played like that
- * it was passed over: 53 replies and not one roll (docs/rulebook.md R152).
+ * it was passed over: 53 replies and not one roll (docs/rulebook.md R152). A
+ * world's own style and lore stand nearer still, and may say that an action
+ * resolves in the same reply, so it says which of the two counts.
  */
 export function rollReminder(world: WorldDb, storyId: number, settled: boolean): string {
   if (!holds(world, storyId)) return "";
   return settled
     ? "The newest <dice> line settles what was being attempted. Write what comes of it, as it came out, and go on from there."
-    : "If something is being attempted now that could go wrong, and going wrong would matter, do not write how it goes: stop at the attempt and ask for the roll.";
+    : "If something is being attempted now that could go wrong, and going wrong would matter, do not write how it goes: stop at the attempt and ask for the roll. You go on from the result at once, so this holds even where this world's own words say that an action resolves in the same reply.";
 }
