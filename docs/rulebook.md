@@ -12831,9 +12831,17 @@ In both ways of playing, Light and Full, wherever the narrator may ask:
 - With reading aloud by itself on, the words before the roll and after it are
   read as one (1033).
 
-Not known yet: how often a real narrator calls for a roll with these words,
-and whether every proxy lets a tool call through. Where one does not, the
-line in the words does the same.
+**With a real AI.** `npm run force-test` plays 13 short turns in a world whose
+own style and lorebook say that an action resolves in the same reply, and
+counts what was rolled. On 29 December 2026, with Claude Opus 5.6 at high
+effort through the owner's proxy: 8 of 8 uncertain attempts were rolled, and 1
+of 5 plain moments (a companion levering a slab off somebody, which was a fair
+roll). All 10 calls came by the tool, and no reply went against its roll. A
+sentence that told the narrator to put the roll before such lines of a world
+made no difference (8 of 8, 0 of 5), so it was left out. One run each, of a
+short story: a long one, or one with a preset, was not tried. Not every proxy
+is known to let a tool call through; where one does not, the line in the words
+does the same.
 
 Code: `src/shared/rulebook-force.ts`, `src/server/rulebook/forced.ts`,
 `startReply` in `src/server/play.ts`. Tests:
