@@ -143,7 +143,7 @@ show([
   ...out,
   "",
   row("Lines the app made for what was called for:", String(lines.length)),
-  row("Of those, not possible:", String(lines.filter((m) => m.text.startsWith("Not cast")).length)),
+  row("Of those, not possible:", String(lines.filter((m) => /^Not (?:cast|done): /.test(m.text)).length)),
   dying ? row("Osric stands:", standingIn(world, storyId, osric).standing.state) : harm ? row("Hale was hurt:", standingIn(world, storyId, hale).standing.hp < 28 ? "yes" : "no") : row("Linnet was healed:", standingIn(world, storyId, linnet).standing.hp > 7 ? "yes" : "no"),
   row("Cost, where the AI says:", bench.cost()),
 ]);

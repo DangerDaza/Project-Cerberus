@@ -20,6 +20,7 @@ import { failures } from "../ai/failures.ts";
 import { estimateCostUsd } from "../ai/pricing.ts";
 import { useOf, type Keep } from "../used.ts";
 import { AiError, type Prompt } from "../ai/types.ts";
+import { plainLine } from "../rulebook/spoken.ts";
 import type { AppDb, ConnectionRow } from "../db/appdb.ts";
 import { parseJson, type MessageRow, type TurnRow, type WorldDb } from "../db/worlddb.ts";
 import {
@@ -76,7 +77,7 @@ function pieceOf(m: MessageRow, opening: string): PassagePiece | null {
     return data && !data.auto && text ? { kind: "event", messageId: null, text } : null;
   }
   if (m.kind === "dice" && parseJson<DiceRoll>(m.data)?.fight?.type === "end") return text ? { kind: "event", messageId: null, text: `A fight, in short: ${text}` } : null;
-  if (m.kind === "dice") return text ? { kind: "event", messageId: null, text: `Dice: ${text}` } : null;
+  if (m.kind === "dice") return text ? { kind: "event", messageId: null, text: `Dice: ${plainLine(text, parseJson<DiceRoll>(m.data))}` } : null;
   if (m.kind === "scene") {
     const data = parseJson<SceneEventData>(m.data);
     const bits: string[] = [];

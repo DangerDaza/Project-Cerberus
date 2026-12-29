@@ -12868,6 +12868,9 @@ In Full worlds, outside a fight:
   spent, the dice thrown, the Hit Points counted. Then the narrator goes on.
 - **What cannot be done is said in a line, with the reason**, and the narrator
   goes on from that, so no story waits for something that will not come.
+- **What a line tells the narrator to do is not shown to the player**, who reads
+  a few plain words instead: "Wat is healed." (`shown` on the line; `plainLine`
+  also cuts the lines kept before that).
 - **The end of the prompt says so again**, for that reply only, with who can
   cast what now, and that a healing already begun is called for now.
 - **Being badly hurt stops nobody**, which the narrator is now told in words.

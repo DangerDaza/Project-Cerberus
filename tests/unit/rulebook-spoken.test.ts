@@ -3,6 +3,7 @@
 // (docs/rulebook.md R173).
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { plainLine } from "../../src/server/rulebook/spoken.ts";
 import { firstCall, readCalls, spellTagsOf, withoutSpellTags } from "../../src/shared/rulebook-spell-call.ts";
 import type { StoryMessage } from "../../src/shared/types.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
@@ -115,20 +116,46 @@ describe("a spell told in the story", () => {
     expect(dice().at(-1)).toContain("Not cast: Fireball.");
     expect(slots(sarah())).toBe(3);
     await say("Now. This is cast: Lay On Hands at Sarah.");
-    expect(dice().at(-1)).toMatch(/Not cast: Lay On Hands\. .*no Lay On Hands/);
+    expect(dice().at(-1)).toMatch(/^Not done: Lay On Hands\. .*no Lay On Hands/);
   });
 
   it("works on somebody no count is kept of, and costs its slot", async () => {
     await say("Save him. This is cast: Spare the Dying at the boy by Sarah.");
-    expect(dice().at(-1)).toContain("the boy");
-    expect(dice().join("\n")).not.toContain("Not cast");
+    expect(dice().at(-1)).toBe("The boy is no longer dying.");
+    expect(dice().join("\n")).not.toMatch(/Not (?:cast|done)/);
     await say("More. This is cast: Cure Wounds at the boy by Sarah.");
-    expect(dice().join("\n")).not.toContain("Not cast");
+    expect(dice().join("\n")).not.toMatch(/Not (?:cast|done)/);
     expect(slots(sarah())).toBe(2);
     await say("Your hands. This is cast: Lay On Hands at the boy by Sarah.");
     expect(dice().at(-1)).toContain("lays their hands on the boy");
     expect(usesView(t.world, storyId).find((u) => u.personId === sarah())!.counted.find((c) => c.id === "lay-on-hands")!.left).toBe(10);
     expect(kinds().at(-1)).toBe("narrator");
+  });
+
+  it("keeps what the narrator is told to do out of what the player reads", async () => {
+    const kept = () => t.world.listMessages(storyId).filter((m) => m.kind === "dice").at(-1)!;
+    await say("Save him. This is cast: Spare the Dying at Wat by Sarah.");
+    expect(dice().at(-1)).toBe("Wat is no longer dying.");
+    expect(kept().text).toContain("write it so");
+    expect(standinHeard.some((h) => h.last.includes("Who can cast what now") && h.last.includes("write it so"))).toBe(true);
+    await say("More. This is cast: Cure Wounds at the boy by Sarah.");
+    expect(dice().at(-1)).toBe("The boy is healed.");
+    await say("Now. This is cast: Fireball at Walter Brask by Sarah.");
+    expect(dice().at(-1)).toMatch(/^Not cast: Fireball\. /);
+    expect(dice().at(-1)).not.toContain("nothing comes of it");
+    expect(kept().text).toContain("nothing comes of it");
+  });
+
+  it("shows a line kept before the two were told apart as it would be shown now", () => {
+    const old = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, words: true as const };
+    const tail = "of whom no count is kept. It works on them as its own words say: write it so.";
+    expect(plainLine(`Spare the Dying is for Wat, ${tail}`, old)).toBe("Wat is no longer dying.");
+    expect(plainLine(`Cure Wounds is for Wat and the smith too, ${tail}`, old)).toBe("Wat and the smith are healed.");
+    expect(plainLine(`Bless is for Wat, ${tail}`, old)).toBe("Bless is cast at Wat.");
+    expect(plainLine("Not cast: First Aid. Sam is not dying. Nobody is healed and nothing comes of it.", old)).toBe("Not done: First Aid. Sam is not dying.");
+    expect(plainLine("Spell. Ada casts Bless at Wat. No sheet is kept of Ada: it does what its own words say.", old)).toBe("Ada casts Bless at Wat.");
+    expect(plainLine("Wat falls 30 feet. No count is kept of them: write what a deadly harm does to an ordinary person.", old)).toBe("Wat falls 30 feet.");
+    expect(plainLine("The beam does not reach Sam: Maze.", old)).toBe("The beam does not reach Sam: Maze.");
   });
 
   it("gives what is missing from the pool of Lay On Hands and no more", async () => {
@@ -141,7 +168,7 @@ describe("a spell told in the story", () => {
   it("drinks a potion that is carried, and none that is not", async () => {
     hurt(sam(), 20);
     await say("I drink. This is cast: Potion of Healing.");
-    expect(dice().at(-1)).toContain("Not cast: Potion of Healing.");
+    expect(dice().at(-1)).toContain("Not done: Potion of Healing.");
     expect(hp(sam())).toBe(4);
     changeGoods(t.world, storyId, { personId: sam(), gains: "Potion of Healing" }, { writing: false });
     await say("I drink. This is cast: Potion of Healing.");
