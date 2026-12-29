@@ -89,7 +89,7 @@ export function CastForm({
   // A Ritual in a Wizard's spellbook that is not prepared is cast as a Ritual, and no other way (Ritual Adept).
   const ritual = asRitual || spell?.bookOnly === true;
   // A spell a feature lets them cast without a spell slot is cast that way first, unless they would rather spend one.
-  const [withSlot, setWithSlot] = useState(false);
+  const [asksSlot, setAsksSlot] = useState<boolean | null>(null);
   const [plain, setPlain] = useState(false);
   const [again, setAgain] = useState(false);
   // What the spell's words have the caster choose: Guidance's skill, Resistance's damage type, Hex's ability.
@@ -110,7 +110,7 @@ export function CastForm({
     setTargets(f.targets);
     setSlot(f.slot);
     // A slot the player named is spent, though the spell could be cast without one.
-    if (f.slot > 0) setWithSlot(true);
+    if (f.slot > 0) setAsksSlot(true);
     setRitual(f.ritual);
     setEdge(f.edge);
     setBecause(f.because);
@@ -155,6 +155,8 @@ export function CastForm({
   const way = spell?.way && !again && !(ritual && spell.ritual) ? spell.way : undefined;
   const mayPoints = !!spell?.points && spell.points.left >= spell.points.cost && !way?.free && !again && !(ritual && spell.ritual);
   const points = mayPoints && byPoints;
+  // One casting for several spells is kept until it is asked for; a spell's own goes before a spell slot does.
+  const withSlot = asksSlot ?? (spell?.freeBy?.shared === true && caster.slots.some((s) => s.left > 0 && s.level >= spell.level));
   const free = freeLeft > 0 && !points && !way?.free && !withSlot && !again && !(ritual && spell?.ritual);
   const bySlot = !!spell && spell.how === "slot" && !(ritual && spell.ritual) && !again && !free && !points && !way?.free;
   const open = caster.slots.filter((s) => s.left > 0 && spell && s.level >= spell.level);
@@ -246,6 +248,7 @@ export function CastForm({
         if (spell.choice?.none) setChoice("");
         // The points are spent: the next casting asks for its own.
         setMetaAsk(NO_META);
+        setAsksSlot(null);
       }
     });
   }
@@ -262,6 +265,7 @@ export function CastForm({
           onPick={(id) => {
             setCasterId(id);
             setPicked("");
+            setAsksSlot(null);
           }}
         />
       )}
@@ -284,7 +288,7 @@ export function CastForm({
                     {caster.spells
                       .filter((s) => s.level === level)
                       .map((s) => (
-                        <Choice key={s.name} name={s.name} {...(s.bookOnly ? { note: "Ritual" } : {})} about={`${s.meta} ${spellWords.get(s.name) ?? ""}`.trim()} picked={s.name === spell.name} onPick={() => setPicked(s.name)} />
+                        <Choice key={s.name} name={s.name} {...(s.bookOnly ? { note: "Ritual" } : {})} about={`${s.meta} ${spellWords.get(s.name) ?? ""}`.trim()} picked={s.name === spell.name} onPick={() => { setPicked(s.name); setAsksSlot(null); }} />
                       ))}
                   </div>
                 </section>
@@ -324,7 +328,7 @@ export function CastForm({
                       : points
                         ? `Cast for ${spell.points!.cost} of ${spell.points!.name}: no spell slot.`
                         : free
-                      ? `Cast without a spell slot: ${freeLeft === 1 ? "once more" : `${freeLeft} more times`} before a Long Rest.`
+                      ? spell.freeBy ? `Cast without a spell slot: ${spell.freeBy.feature}, once before ${spell.freeBy.back}.` : `Cast without a spell slot: ${freeLeft === 1 ? "once more" : `${freeLeft} more times`} before a Long Rest.`
                       : payWords(spell)}
               </p>
             )}
@@ -459,8 +463,8 @@ export function CastForm({
             )}
             {freeLeft > 0 && (
               <label className="check">
-                <input type="checkbox" checked={withSlot} onChange={(e) => setWithSlot(e.target.checked)} disabled={again} data-cast-with-slot />
-                <span>Spend a spell slot instead</span>
+                <input type="checkbox" checked={withSlot} onChange={(e) => setAsksSlot(e.target.checked)} disabled={again} data-cast-with-slot />
+                <span>{spell.freeBy ? `Spend a spell slot, and keep ${spell.freeBy.feature}` : "Spend a spell slot instead"}</span>
               </label>
             )}
             {spell.effect && (

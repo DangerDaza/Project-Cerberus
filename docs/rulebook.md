@@ -4216,12 +4216,58 @@ grapple, a name on a page) is paid through one function, `pay` in
   follows a hit is not held to it there. Reactions still wait for what sets
   them off.
 
-Still the player's: Signature Spells and Natural Recovery's free casting give
-a spell slot back, which could go to another spell; and what comes by itself
-when Initiative is rolled is pressed, not given.
+Still the player's: what comes by itself when Initiative is rolled is pressed, not
+given. (Signature Spells and Natural Recovery's free casting are held since
+R150.)
 
 Tests: `tests/unit/rulebook-takes.test.ts` and
 `tests/e2e/13-rulebook-takes.spec.ts` (desk and phone).
+
+## R150. A casting without a spell slot is for the spell it was given to
+
+Signature Spells and Natural Recovery let one spell be cast without a spell
+slot. The app gave a spell slot back under Features for it, and that slot
+could then go to any spell of its level or lower. Found while R149 was
+built, and held to the book on the owner's rule that the rules start as
+rigid as possible. Picks 1018 to 1022. Full worlds only; no new table in the
+world's file and no new kind of line.
+
+**By the book.**
+
+- Signature Spells: "you can cast each of them once at level 3 without
+  expending a spell slot. When you do so, you can't cast them in this way
+  again until you finish a Short or Long Rest. To cast either spell at a
+  higher level, you must expend a spell slot."
+- Natural Recovery: "You can cast one of the level 1+ spells that you have
+  prepared from your Circle Spells feature without expending a spell slot,
+  and you must finish a Long Rest before you do so again."
+
+**How it goes.** The two are cast from Cast, on the spell itself, and the
+buttons under Features that gave the slot are gone. What is left of each
+still stands there. `src/shared/rulebook-free.ts` says which spell a casting
+is for; the casting's own line spends it, so Undo gives it back.
+
+**Picks.**
+
+- **A Signature Spell takes its free casting first** (1018), as a Paladin's
+  Divine Smite does. A spell slot can be asked for in its place.
+- **Natural Recovery is asked for** (1019), because it is one casting for all
+  their Circle spells. With no slot left for the spell, or one spent this
+  turn, it is what the spell goes on.
+- **In a fight there is a button for it** (1020) beside the spells, for every
+  spell that has a casting without a slot. Until now such a spell could not
+  be cast with a slot in a fight while its free casting was there.
+- **Which spells they are is read from the sheet** (1021): the two signature
+  spells and the land chosen in the steps. A sheet that names none has no
+  free casting to use.
+- **A casting that comes to nothing** (1022) is spent all the same: turned by
+  a ward, lost to Slow or countered.
+
+Still loose: a Cleric's Divine Intervention gives a spell slot in the same
+way.
+
+Tests: `tests/unit/rulebook-free.test.ts` and
+`tests/e2e/13-rulebook-free.spec.ts` (desk and phone).
 
 ## R54. Weapon masteries happen
 

@@ -196,6 +196,8 @@ export function FightScreen({
   const [spellName, setSpellName] = useState("");
   const [slot, setSlot] = useState(0);
   const [byPoints, setByPoints] = useState(false);
+  /** Whether the spell chosen goes on a spell slot though a casting without one is left. Null: as it usually does. */
+  const [onSlot, setOnSlot] = useState<boolean | null>(null);
   const [turned, setTurned] = useState(false);
   /** The Metamagic options pressed for the spell about to be cast. */
   const [metaOn, setMetaOn] = useState<string[]>([]);
@@ -555,7 +557,10 @@ export function FightScreen({
   const movesNow = (s: SpellView): boolean => !!s.moves && caster?.holding === s.name && (caster.on ?? []).length > 0 && (caster.on ?? []).every((id) => ((book.standing ?? []).find((x) => x.personId === id)?.standing.hp ?? 0) === 0);
   /** A Moonbeam they hold: cast again, the beam moves onto whoever is pressed, for a Magic action (docs/rulebook.md R112). */
   const steersNow = (s: SpellView): boolean => !!s.steers && caster?.holding === s.name;
-  const takesSlot = (s: SpellView): boolean => s.how === "slot" && (s.free ?? 0) === 0 && !s.way?.free && !forPoints(s) && !movesNow(s) && !steersNow(s);
+  /** They have a casting of it without a spell slot, and it goes on that: one that is for several spells only when it is asked for, or with no slot to be had. */
+  const canFree = (s: SpellView): boolean => s.how === "slot" && (s.free ?? 0) > 0 && !s.way?.free;
+  const onFree = (s: SpellView): boolean => canFree(s) && (left.slot || slotsFor(s).length === 0 || !((s.name === spellName ? onSlot : null) ?? s.freeBy?.shared === true));
+  const takesSlot = (s: SpellView): boolean => s.how === "slot" && !onFree(s) && !s.way?.free && !forPoints(s) && !movesNow(s) && !steersNow(s);
   /** Their cantrips of this turn: one of the attacks can be one of them, for some. */
   const hadCantrip = lines.slice(lastTurn + 1).some((m) => m.dice?.cast?.personId === fight.turn && m.dice.cast.how === "cantrip");
   /** A Sorcerer's Quickened Spell, pressed: a spell that takes an action is cast as a Bonus Action. */
@@ -601,7 +606,7 @@ export function FightScreen({
   const needsChoice = !!spell?.choice && !moving;
   const choiceNow = needsChoice && spell.choice!.options.includes(chosen) ? chosen : "";
   const pointed = !!spell && !moving && !steering && forPoints(spell);
-  const free = !!spell && !moving && !steering && spell.how === "slot" && (spell.free ?? 0) > 0 && !spell.way?.free && !pointed;
+  const free = !!spell && !moving && !steering && onFree(spell) && !pointed;
   const bySlot = !!spell && takesSlot(spell);
   const levels = spell && bySlot ? slotsFor(spell) : [];
   const slotNow = levels.includes(slot) ? slot : (levels[0] ?? 0);
@@ -1245,6 +1250,7 @@ export function FightScreen({
                   setPoint(null);
                   setOther([]);
                   setByPoints(false);
+                  setOnSlot(null);
                 }}
               >
                 <b>{s.name}</b>
@@ -1267,6 +1273,12 @@ export function FightScreen({
                 For {spell.points!.cost} of {spell.points!.name}
               </b>
               <span>No spell slot, {spell.points!.left} left</span>
+            </button>
+          )}
+          {spell && canFree(spell) && !moving && !steering && !left.slot && slotsFor(spell).length > 0 && (
+            <button type="button" className="fight-choice" aria-pressed={free} onClick={() => setOnSlot(free)} data-cast-free>
+              <b>{spell.freeBy ? spell.freeBy.feature : "Without a spell slot"}</b>
+              <span>{spell.freeBy ? `No spell slot, once before ${spell.freeBy.back}` : `${spell.free} left`}</span>
             </button>
           )}
           {turns && (

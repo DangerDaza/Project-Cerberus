@@ -1130,6 +1130,8 @@ export interface SpellView {
   asLevel: number;
   /** For a spell cast with a spell slot: castings without one that are left before a Long Rest. Left out when it has none at all. */
   free?: number;
+  /** The feature one of those castings comes from, when a class feature counts it (src/shared/rulebook-free.ts). `shared`: it is one for several spells, so it is asked for and not taken by itself. */
+  freeBy?: { feature: string; back: string; shared?: true };
   /** What the app rolls for it; null when it only casts it. */
   effect: SpellEffect | null;
   /** The numbers of a spell that is not cast with the class's ability: one a species or a feat gives. Left out for the rest. */

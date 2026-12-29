@@ -15,6 +15,7 @@ import { rollLean } from "./lean.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import { ATTACK_EFFECTS, COVER_AC, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, lessDamage, planAttack, rollDamage, type Attack, type Cover, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { applyEvent, eventLine, noneEndured, onceEndured, standingOf, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
+import { FREE_CASTINGS, freeCastingOf, type FreeCasting } from "../../shared/rulebook-free.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
@@ -61,7 +62,7 @@ import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { heldNow, holdCheck, spellEvents } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
-import { spellNamed, spellText } from "./library.ts";
+import { spellNamed, spellText, srd } from "./library.ts";
 import { allConditions, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type ClassState, type UseEvent, type UseRoll } from "../../shared/rulebook-classes.ts";
@@ -326,6 +327,21 @@ function notInForm(entry: SpellEntry, caster: string, sheet: Sheet): string {
 /** How often a spell is cast without a spell slot: in a Beast's form, not as often as their species adds. */
 const freeOf = (sheet: Sheet, spell: NonNullable<Sheet["casting"]>["spells"][number], shaped: boolean): number => Math.max(0, (spell.free ?? 0) - (shaped ? spellOfSpecies(sheet, spell).free : 0));
 
+/** A casting without a spell slot that a feature of their class has left for this very spell. */
+function giftNow(uses: ReturnType<typeof usesNow>, entry: SpellEntry): (FreeCasting & { left: number }) | null {
+  if (!uses || entry.level < 1 || !uses.resources.some((x) => FREE_CASTINGS.has(x.id))) return null;
+  const gift = freeCastingOf(uses.cls, entry.name, { spells: srd().ofKind("spell") as SpellEntry[] });
+  const counted = gift && uses.resources.find((x) => x.id === gift.id);
+  return gift && counted ? { ...gift, left: Math.max(0, counted.max - (uses.state.spent[gift.id] ?? 0)) } : null;
+}
+
+/** The same for the play screen: how many castings without a spell slot are left, whoever counts them. */
+function freeView(own: number, used: number, gift: ReturnType<typeof giftNow>): Pick<SpellView, "free" | "freeBy"> {
+  if (own <= 0 && !gift) return {};
+  const left = Math.max(0, own - used);
+  return { free: left + (gift?.left ?? 0), ...(gift && gift.left > 0 && left === 0 ? { freeBy: { feature: gift.feature, back: gift.back, ...(gift.shared ? { shared: true as const } : {}) } } : {}) };
+}
+
 /**
  * Ritual Adept (classes/wizard/wizard-class-features/level-1-ritual-adept): "You can cast any spell as a Ritual if that
  * spell has the Ritual tag and the spell is in your spellbook. You needn't have the spell prepared, but you must read
@@ -364,6 +380,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
     const spells: SpellView[] = [];
     const cls = classStateOf(sheet);
     const purse = cls?.own ? purseNow(world, storyId, personId) : null;
+    const counted = usesNow(world, storyId, personId, uses);
     const metaView = metaViewOf(world, storyId, personId, cls, abilityModifier(sheet.scores.cha));
     const barred = noCasting(world, storyId, person, sheet, uses);
     const shaped = !barred && isOn(world, storyId, personId, "wild-shape", uses);
@@ -383,7 +400,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         how,
         left: how === "day" ? Math.max(0, s.per - (state.used[entry.name.toLowerCase()] ?? 0)) : 0,
         asLevel: how === "will" || how === "day" ? s.asLevel || entry.level : 0,
-        ...(how === "slot" && freeOf(sheet, s, shaped) > 0 ? { free: Math.max(0, freeOf(sheet, s, shaped) - (state.used[entry.name.toLowerCase()] ?? 0)) } : {}),
+        ...(how === "slot" ? freeView(freeOf(sheet, s, shaped), state.used[entry.name.toLowerCase()] ?? 0, giftNow(counted, entry)) : {}),
         effect: effectOf(entry),
         ...farOf(entry, casting.level),
         ...(s.ability ? { own: ownNumbers(sheet, s.ability) } : {}),
@@ -700,11 +717,18 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   } else if (r.free === true) {
     // "You can cast it without expending a spell slot, but you must finish a Long Rest before you can cast it in this way again."
     const free = freeOf(sheet, known, isOn(world, storyId, caster.id, "wild-shape"));
-    if (free <= 0) throw new UserError(`${caster.name} has no way to cast ${entry.name} without a spell slot.`);
-    if ((state.used[entry.name.toLowerCase()] ?? 0) >= free) {
+    const gift = giftNow(usesNow(world, storyId, caster.id), entry);
+    if (free <= 0 && !gift) throw new UserError(`${caster.name} has no way to cast ${entry.name} without a spell slot.`);
+    const usedUp = (state.used[entry.name.toLowerCase()] ?? 0) >= free;
+    if (usedUp && gift) {
+      if (gift.left <= 0) throw new UserError(`${caster.name} has had the casting without a spell slot that ${gift.feature} gives. That comes back with ${gift.back}; a spell slot still casts it.`, 409);
+      owns.spent.push({ id: gift.id, by: 1 });
+      owns.done.push({ id: gift.id, name: gift.feature, says: `${gift.feature}: no spell slot. That comes back with ${gift.back}.` });
+    } else if (usedUp) {
       throw new UserError(`${caster.name} has cast ${entry.name} without a spell slot ${free === 1 ? "once" : `${free} times`} already. That comes back with a Long Rest; a spell slot still casts it.`, 409);
     }
-    how = "day";
+    // Counted with the feature, it is none of the castings the spell itself has for the day.
+    how = usedUp ? "will" : "day";
     slot = entry.level;
   } else if (r.ritual === true) {
     if (!entry.ritual) throw new UserError(`${entry.name} cannot be cast as a Ritual.`);
@@ -1119,6 +1143,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         bonus: 0,
         total: 0,
         cast: failed,
+        ...(owns.spent.length > 0 ? { own: [owns] } : {}),
         ...paid,
         ...(stopped ? { held: stopped } : {}),
         ...(points > 0 ? { use: { personId: caster.id, who: caster.name, action: "metamagic", name: "Metamagic", spent: [{ id: "sorcery-points", by: points }], what: paidFor.map(metaName).join(", "), notes: [] } } : {}),
@@ -1171,6 +1196,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         bonus: 0,
         total: 0,
         cast: lost,
+        ...(owns.spent.length > 0 ? { own: [owns] } : {}),
         turned,
         ...paid,
         ...(stopped ? { held: stopped } : {}),
@@ -1933,8 +1959,10 @@ export function castCountered(world: WorldDb, storyId: number, was: DiceRoll, by
   const slot = cast.how === "slot" || cast.how === "pact";
   // "You lose Concentration on an effect the moment you start casting a spell that requires Concentration."
   const stopped: Held | undefined = cast.dropped ? { personId: cast.personId, who: cast.who, spell: cast.dropped, why: "stopped", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] } : undefined;
+  // A casting a feature gave is no spell slot, and is wasted with the rest.
+  const own = (was.own ?? []).filter((o) => o.personId === cast.personId && o.spent.length > 0);
   const made: CastRoll = { personId: cast.personId, who: cast.who, spell: cast.spell, level: cast.level, how: slot ? "will" : cast.how, slot: cast.slot, concentration: false, dropped: cast.dropped, dc: cast.dc, bonus: cast.bonus, rolled: [], results: [], countered: { by } };
-  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, cast: made, answered: "Counterspell", ...(was.spends ? { spends: { ...was.spends, costs: was.spends.costs.filter((c) => c !== "slot") } } : {}), ...(stopped ? { held: stopped } : {}) };
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, cast: made, answered: "Counterspell", ...(own.length > 0 ? { own } : {}), ...(was.spends ? { spends: { ...was.spends, costs: was.spends.costs.filter((c) => c !== "slot") } } : {}), ...(stopped ? { held: stopped } : {}) };
   noTape();
   writeRoll(world, { storyId, sceneId: scene.id, text: [castHead(made), castHolds(made)].filter((p) => p !== "").join(" "), data: roll });
   return roll;

@@ -422,7 +422,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
       n(20, "Archdruid", ["counted", "story"], "When Initiative is rolled with no use of Wild Shape left, one comes back; and once before a Long Rest, uses of Wild Shape are turned into one spell slot, two levels for each use. Both are under Features. They age one year for every ten: for the story."),
     ],
     sub: [
-      n(6, "Natural Recovery", ["counted"], "Once before a Long Rest, one of their Circle spells is cast without a spell slot: under Features the app gives one more slot of its level for it. And once before a Long Rest, after a Short Rest, spent spell slots come back there, with levels that add up to no more than half their Druid level, rounded up, and none of level 6 or higher."),
+      n(6, "Natural Recovery", ["counted"], "Once before a Long Rest, one of their Circle spells is cast without a spell slot: under Cast, where it is chosen for the spell. And once before a Long Rest, after a Short Rest, spent spell slots come back there, with levels that add up to no more than half their Druid level, rounded up, and none of level 6 or higher."),
       n(10, "Nature's Ward", ["sheet", "roll"], "Resistance to the damage of their land: Fire for arid, Cold for polar, Lightning for temperate, Poison for tropical. The steps put it on the sheet, and the app halves that damage. They cannot be Poisoned: that card is not given them, and one they have does not count."),
       n(14, "Nature's Sanctuary", ["counted", "yours"], "Spends a use of Wild Shape under Features: spectral trees and vines fill a 15-foot Cube within 120 feet for a minute. Half Cover for them and their allies there is a choice on an attack against them, and the allies' Resistance is yours to apply."),
     ],
@@ -548,7 +548,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
     own: [
       n(18, "Spell Mastery", ["choice", "spells"], "One level 1 and one level 2 spell with a casting time of an action, chosen in the steps. Both are always prepared and are cast at their own level without a spell slot, as often as they like."),
       epicBoon,
-      n(20, "Signature Spells", ["choice", "spells", "counted"], "Two level 3 spells, chosen in the steps. Both are always prepared, and each is cast once at level 3 without a spell slot before a Short or a Long Rest: under Features the app gives one more level 3 slot for it."),
+      n(20, "Signature Spells", ["choice", "spells", "counted"], "Two level 3 spells, chosen in the steps. Both are always prepared, and each is cast once at level 3 without a spell slot before a Short or a Long Rest: under Cast, and the app counts it."),
     ],
     sub: [
       n(6, "Sculpt Spells", ["yours"], "As many creatures as 1 plus the spell's level are safe from an Evocation spell of theirs: leave them out of its targets."),
@@ -1479,8 +1479,6 @@ export const TALLY_MOST = 99;
 const tallyOf = (now: UseNow, id: string): number => TALLY_MOST - (now.left[id] ?? TALLY_MOST);
 const othersOf = (now: UseNow, ids: readonly number[] | undefined): UsePerson[] => (ids ?? []).map((id) => personOf(now, id)).filter((p): p is UsePerson => !!p && p.personId !== now.personId && !p.dead);
 const picked = (s: ClassState, pick: string, option: string): boolean => (s.picks?.[pick] ?? []).includes(option);
-/** The levels of the spells a land gives a Druid of the Circle of the Land: level 3 spells at Druid level 5, level 4 at 7, level 5 at 9. */
-const circleLevels = (L: number): number[] => [1, 2, 3, 4, 5].filter((level) => level <= (L >= 9 ? 5 : L >= 7 ? 4 : L >= 5 ? 3 : 2));
 /** classes/ranger/ranger-class-features/level-20-foe-slayer: "The damage die of your Hunter's Mark is a d10 rather than a d6." */
 export const markDie = (level: number): number => (level >= 20 ? 10 : 6);
 /** Something switched on that is Resistance to one damage type, as "resist:Fire". It lasts until another is chosen. */
@@ -2701,21 +2699,6 @@ const ACTIONS: readonly ActionDef[] = [
   },
   // ---- Druid
   {
-    id: "natural-recovery-spell",
-    name: "Natural Recovery: a Circle spell",
-    feature: "Natural Recovery",
-    has: subOf("druid", 6),
-    cost: { id: "natural-recovery-spell", by: 1 },
-    takes: "free",
-    says: () => "One of their Circle spells of level 1 or higher is cast without a spell slot. Once before a Long Rest.",
-    asks: (_s, _now, L) => [{ kind: "choice", label: "The level of the Circle spell", options: circleLevels(L).map((level) => ({ id: String(level), name: `Level ${level}` })) }],
-    run: ({ now, input, L }) => {
-      const level = circleLevels(L).find((x) => String(x) === input.choice);
-      if (!level) return { problem: "Say which level the Circle spell has." };
-      return { slots: [{ level, by: -1 }], line: `${now.who} draws a spell straight from the land (Natural Recovery).`, notes: [`They have one more level ${level} spell slot. Cast the Circle spell with it now, under Cast.`] };
-    },
-  },
-  {
     id: "natural-recovery",
     name: "Natural Recovery: spell slots",
     feature: "Natural Recovery",
@@ -3456,19 +3439,6 @@ const ACTIONS: readonly ActionDef[] = [
     blocked: (_s, now) => (now.on.includes("draconic-flight") ? "" : "Their wings are not out."),
     run: ({ now }) => ({ off: "draconic-flight", line: `${now.who}'s spectral wings fade.` }),
   },
-  // ---- Wizard
-  ...([1, 2] as const).map(
-    (which): ActionDef => ({
-      id: `signature-spell-${which}`,
-      name: `Signature Spell: the ${which === 1 ? "first" : "second"}`,
-      feature: "Signature Spells",
-      has: is("wizard", 20),
-      cost: { id: `signature-spell-${which}`, by: 1 },
-      takes: "free",
-      says: () => `The ${which === 1 ? "first" : "second"} of their two Signature Spells is cast at level 3 without a spell slot. Once before a Short or a Long Rest.`,
-      run: ({ now }) => ({ slots: [{ level: 3, by: -1 }], line: `${now.who} reaches for a spell they know as well as their own name.`, notes: ["They have one more level 3 spell slot. Cast the Signature Spell with it now, under Cast."] }),
-    }),
-  ),
 ];
 
 /** The Metamagic options someone may name: the ones chosen in the steps, or all of them when none was. */

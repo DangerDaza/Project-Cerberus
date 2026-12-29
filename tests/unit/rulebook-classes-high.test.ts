@@ -121,7 +121,6 @@ describe("levels 6 to 20: the notes and what belongs to them", () => {
       ["warlock", 6, true, "dark-ones-own-luck"],
       ["warlock", 10, true, "fiendish-resilience"],
       ["warlock", 14, true, "hurl-through-hell"],
-      ["wizard", 20, false, "signature-spell-1"],
     ];
     for (const [key, level, sub, id] of from) {
       expect(names(who(key, level, { sub })), `${key} ${level}: ${id}`).toContain(id);
@@ -329,12 +328,6 @@ describe("levels 6 to 20: using a feature", () => {
     ]);
     expect(refused(s, "natural-recovery", { slots: [3, 1] }, nowFor(s, { slots }))).toBe("The levels of the slots add up to 4, and half their Druid level, rounded up, is 3.");
     expect(refused(s, "natural-recovery", { slots: [1] })).toBe("No spell slot of level 5 or lower is spent.");
-    // A Druid of level 6 has Circle spells of level 3 at most: one more slot of that level to cast it with.
-    const spell = used(s, "natural-recovery-spell", { choice: "3" });
-    expect(spell.spent).toEqual([{ id: "natural-recovery-spell", by: 1 }]);
-    expect(spell.slots).toEqual([{ level: 3, by: -1 }]);
-    expect(refused(s, "natural-recovery-spell", { choice: "4" })).toBe("Say which level the Circle spell has.");
-    expect(used(who("druid", 9, { sub: true }), "natural-recovery-spell", { choice: "5" }).slots).toEqual([{ level: 5, by: -1 }]);
   });
 
   it("an Archdruid's Wild Shape comes back, and turns into a spell slot of two levels a use", () => {
@@ -571,19 +564,6 @@ describe("levels 6 to 20: using a feature", () => {
     expect(words("classes/warlock/warlock-class-features/level-20-eldritch-master")).toContain("When you use your Magical Cunning feature, you regain all your expended Pact Magic spell slots.");
     expect(used(s, "magical-cunning", {}, nowFor(s, { slots: pact })).slots).toEqual([{ level: 5, by: -3, pact: true }]);
     expect(used(who("warlock", 19), "magical-cunning", {}, nowFor(who("warlock", 19), { slots: pact })).slots).toEqual([{ level: 5, by: -2, pact: true }]);
-  });
-
-  it("a Wizard's Signature Spells each give a level 3 slot to cast with, once a rest", () => {
-    expect(words("classes/wizard/wizard-class-features/level-20-signature-spells")).toContain("you can cast each of them once at level 3 without expending a spell slot. When you do so, you can't cast them in this way again until you finish a Short or Long Rest.");
-    const s = who("wizard", 20);
-    for (const id of ["signature-spell-1", "signature-spell-2"]) {
-      const out = used(s, id);
-      expect(out.spent).toEqual([{ id, by: 1 }]);
-      expect(out.slots).toEqual([{ level: 3, by: -1 }]);
-    }
-    expect(refused(s, "signature-spell-1", {}, nowFor(s, { left: leftWith(s, { "signature-spell-1": 1 }) }))).toContain("No use of First Signature Spell left");
-    // The second is still theirs.
-    expect(used(s, "signature-spell-2", {}, nowFor(s, { left: leftWith(s, { "signature-spell-1": 1 }) })).slots).toEqual([{ level: 3, by: -1 }]);
   });
 
   it("a Life Cleric's Divine Spark heals with every die at its highest from level 17", () => {
