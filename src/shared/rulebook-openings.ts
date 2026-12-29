@@ -102,7 +102,9 @@ export function fillRest(people: readonly RestView[], opts: { line: string; stor
   const dice = Object.fromEntries(people.filter((p) => p.hitDice).map((p) => [p.personId, diceWanted(p)]));
   const minute = minuteOfDay(opts.storyTime);
   const hurt = people.filter((p) => p.why === "" && p.hp < p.max);
-  const pick = (kind: RestKind, why: string): FilledRest => ({ kind, dice, why });
+  // Nobody here can begin a Long Rest yet: the screen opens on the one they can take.
+  const late = people.some((p) => p.why === "") && people.every((p) => p.why !== "" || p.notLong !== undefined);
+  const pick = (kind: RestKind, why: string): FilledRest => (kind === "long" && late ? { kind: "short", dice, why: "It is too soon for another Long Rest." } : { kind, dice, why });
   if (/\b(long rest|sleep|make camp|set up camp|go to bed|for the night|until (?:morning|dawn))\b/i.test(opts.line)) return pick("long", "Your line speaks of a night's rest.");
   if (/\b(short rest|catch (?:my|our) breath|breather|for an hour)\b/i.test(opts.line)) return pick("short", "Your line speaks of a short stop.");
   if (minute !== null && (minute >= NIGHT_FROM || minute < NIGHT_TO)) return pick("long", "It is night in the story.");

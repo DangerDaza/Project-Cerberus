@@ -987,7 +987,7 @@ export type SpellEvent =
   /** What they hold is on one of those it was cast on no more. */
   | { type: "off"; personId: number; spell: string; from: number }
   /** A rest: a Long Rest brings back spell slots and the day's castings, a Short Rest only Pact Magic. */
-  | { type: "rest"; personId: number; kind: "short" | "long" }
+  | { type: "rest"; personId: number; kind: "short" | "long"; /** In an elf's trance, which ends no Concentration. */ awake?: true }
   /**
    * A class feature spent spell slots of a level (`by` above 0) or gave some back (below 0): Arcane Recovery,
    * Font of Magic, Magical Cunning. Font of Magic can give more than the sheet has; they are gone with a Long Rest.
@@ -1031,7 +1031,7 @@ export function castingOf(events: readonly SpellEvent[], personId: number): Cast
     } else if (e.type === "rest") {
       // A Long Rest is slept through, and "During sleep, you have the Unconscious condition"
       // (rules-glossary/rules-definitions/long-rest), which ends Concentration.
-      s = e.kind === "long" ? { spent: nine([]), pactSpent: 0, used: {}, holding: "" } : { ...s, pactSpent: 0 };
+      s = e.kind === "long" ? { spent: nine([]), pactSpent: 0, used: {}, holding: e.awake ? s.holding : "" } : { ...s, pactSpent: 0 };
     } else {
       const spent = [...s.spent];
       let { pactSpent } = s;
@@ -1069,7 +1069,7 @@ export function heldSpells(events: readonly SpellEvent[], moves: (spell: string)
       const mine = held.get(e.personId);
       if (mine?.spell === e.spell) held.set(e.personId, { ...mine, on: mine.on.filter((x) => x !== e.from) });
     }
-    else if (e.type === "lost" || (e.type === "rest" && e.kind === "long")) held.delete(e.personId);
+    else if (e.type === "lost" || (e.type === "rest" && e.kind === "long" && !e.awake)) held.delete(e.personId);
     else if (e.type === "cast") {
       if (e.concentration && e.how !== "again") held.set(e.personId, { by: e.personId, spell: e.spell, on: e.on ?? [], choice: e.choice ?? "", slot: e.slot, ...(e.extended ? { extended: true as const } : {}) });
       else if (e.how === "again" && (e.on?.length ?? 0) > 0 && moves(e.spell)) {

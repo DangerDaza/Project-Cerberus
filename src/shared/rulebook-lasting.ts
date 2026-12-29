@@ -515,7 +515,7 @@ export interface LastingLine extends Blow {
   turned?: { personId: number };
   /** What a subclass of the world's own did with an attack, and the saving throws it asked of whoever was hit. */
   own?: readonly { done: readonly { save?: unknown }[] }[];
-  rest?: { kind?: string; results?: readonly Blow[] };
+  rest?: { kind?: string; lasted?: number; results?: readonly Blow[] };
   /** Who was moved, and beside whom they are now. */
   away?: readonly { personId: number; near?: number }[];
 }
@@ -679,7 +679,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     if (f?.type === "end" || (f?.type === "leave" && f.over)) fighting = false;
     sidesAfter(sides, f);
     // A rest takes its time for everyone: what lasts no longer than the rest is over with it.
-    const rest = l.rest ? (REST_MINUTES[l.rest.kind ?? ""] ?? 0) : 0;
+    const rest = l.rest ? (l.rest.lasted ?? REST_MINUTES[l.rest.kind ?? ""] ?? 0) : 0;
     if (rest > 0) {
       for (const g of on) if (g.minutes !== undefined) g.rested = (g.rested ?? 0) + rest;
       on = on.filter((g) => g.minutes === undefined || (g.rested ?? 0) < g.minutes);

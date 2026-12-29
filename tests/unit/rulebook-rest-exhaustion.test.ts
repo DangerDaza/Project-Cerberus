@@ -17,7 +17,7 @@ import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, countedConditions, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
 import { restView, takeRest } from "../../src/server/rulebook/rest.ts";
 import { endCondition, giveCondition, listConditions, removeCondition, renameCondition, unnameCondition } from "../../src/server/rules/conditions.ts";
-import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+import { hoursLater, makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
 const fail = (why: string): never => {
@@ -189,6 +189,7 @@ describe("in a story", () => {
       for (let night = 0; night < 4; night++) {
         rest(storyId, "long", [{ personId: sarah() }]);
         seen.push(cards(sarah()));
+        hoursLater(t, storyId);
       }
       expect(seen).toEqual([["Exhaustion 2"], ["Exhaustion"], [], []]);
       // The fourth night found nothing to take off, and says nothing of it.
@@ -334,7 +335,10 @@ describe("in a story", () => {
     it("three nights taken back one by one: each gives its own level back", async () => {
       const storyId = await ready();
       tired(sarah(), 3);
-      for (let night = 0; night < 3; night++) rest(storyId, "long", [{ personId: sarah() }]);
+      for (let night = 0; night < 3; night++) {
+        rest(storyId, "long", [{ personId: sarah() }]);
+        hoursLater(t, storyId);
+      }
       expect(cards(sarah())).toEqual([]);
       const seen: string[][] = [];
       for (let night = 0; night < 3; night++) {

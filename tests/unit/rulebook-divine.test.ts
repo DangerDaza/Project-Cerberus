@@ -11,7 +11,7 @@ import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
 import { takeRest } from "../../src/server/rulebook/rest.ts";
 import { usesView } from "../../src/server/rulebook/uses.ts";
-import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+import { hoursLater, makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const said = (section: string): string =>
   JSON.stringify(srd().section(section)?.section.blocks ?? "")
@@ -148,6 +148,7 @@ describe("Divine Intervention", () => {
     for (let i = 0; i < 3; i++) {
       sleep(s);
       expect(counted(s).left).toBe(0);
+      hoursLater(t, s);
     }
     expect(() => cast(s, "Bless")).toThrow("It comes back with a Long Rest.");
     sleep(s);

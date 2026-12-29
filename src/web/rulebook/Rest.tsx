@@ -33,10 +33,12 @@ export function RestForm({
   onClose: () => void;
 }) {
   const people = book.rest ?? [];
-  const able = people.filter((p) => p.why === "");
   const [filled] = useState(() => fillRest(people, { line, storyTime }));
   const [kind, setKind] = useState<RestKind>(filled.kind);
-  const [resting, setResting] = useState<number[]>(able.map((p) => p.personId));
+  /** Why they cannot take the rest that is picked: a Long Rest has to wait 16 hours after the last. */
+  const whyNot = (p: (typeof people)[number]): string => p.why || (kind === "long" ? (p.notLong ?? "") : "");
+  const able = people.filter((p) => whyNot(p) === "");
+  const [resting, setResting] = useState<number[]>(people.filter((p) => p.why === "").map((p) => p.personId));
   const [dice, setDice] = useState<Record<number, number>>(filled.dice);
   // Whose Exhaustion comes of hunger or thirst: the rest takes no level of it off.
   const [keeps, setKeeps] = useState<number[]>([]);
@@ -70,7 +72,7 @@ export function RestForm({
         <span className="field-label">Who rests</span>
         {people.map((p) => {
           const hd = p.hitDice;
-          const on = p.why === "" && resting.includes(p.personId);
+          const on = whyNot(p) === "" && resting.includes(p.personId);
           const spend = dice[p.personId] ?? 0;
           const change = (to: number): void => setDice({ ...dice, [p.personId]: to });
           return (
@@ -79,14 +81,14 @@ export function RestForm({
                 <input
                   type="checkbox"
                   checked={on}
-                  disabled={p.why !== ""}
+                  disabled={whyNot(p) !== ""}
                   onChange={(e) => setResting(e.target.checked ? [...resting, p.personId] : resting.filter((id) => id !== p.personId))}
                 />
                 <span>{p.name}</span>
               </label>
               <span className="fine" data-rest-stands>
-                {p.why !== ""
-                  ? p.why
+                {whyNot(p) !== ""
+                  ? whyNot(p)
                   : `${p.hp} of ${p.max} Hit Points. ${hd ? `${hd.left} of ${hd.of} Hit Point Dice left, d${hd.die}${hd.con === 0 ? "" : signed(hd.con)} each.` : "No Hit Point Dice on their sheet."}`}
               </span>
               {kind === "short" && hd && hd.left > 0 && p.hp < p.max && on && (
@@ -124,7 +126,7 @@ export function RestForm({
         ) : (
           <>
             {restPlan(kind)}{" "}
-            <span className="fine">The rest is taken as finished: if something breaks it, do not take it.</span>
+            <span className="fine">The rest is taken as finished, and its hours go onto the story's clock. One that is broken in the story is called by the narrator.</span>
           </>
         )}
       </p>
