@@ -81,9 +81,10 @@ jobs:
         run: |
           $env:PATH = $env:BARE
           npx playwright test -c playwright.app.config.ts -g "opens one window|cannot start|does not load here"
-      # The whole way back, on a copy of its own: this version cannot load its
-      # database, nobody presses anything, and what must be there in the end is
-      # the main version in an open window, its packages and its window fetched.
+      # The whole way back, on a copy of its own: a branch that is tried cannot
+      # load its database, nobody presses anything, and what must be there in the
+      # end is the main version in an open window, its packages and its window
+      # fetched. The database loads again once that branch has been left.
       - name: From a version that cannot start to the main one, by itself
         if: always()
         shell: pwsh
@@ -93,15 +94,22 @@ jobs:
           CERBERUS_GOES_BACK_AFTER: "2"
         run: |
           $env:PATH = $env:BARE
-          git branch -f claude/step-7-new-front-end origin/claude/step-7-new-front-end
-          git clone -q --branch Graph-Database . (Join-Path $env:RUNNER_TEMP "goes back")
+          git checkout -q --detach
+          git branch -f Graph-Database
+          git branch -f being-tried
+          git clone -q --branch being-tried . (Join-Path $env:RUNNER_TEMP "goes back")
           $copy = Join-Path $env:RUNNER_TEMP "goes back"
           Set-Location $copy
           npm ci --no-audit --no-fund
           node node_modules\electron\install.js
           npm run build --silent
           Set-Content dist\.built (Get-Date).ToString("o")
-          Set-Content (Join-Path $env:RUNNER_TEMP "engine.cjs") 'throw new Error("The specified module could not be found.");'
+          Set-Content (Join-Path $env:RUNNER_TEMP "engine.cjs") @'
+          const { join } = require("node:path");
+          const copy = join(__dirname, "goes back");
+          if (require("node:fs").readFileSync(join(copy, ".git", "HEAD"), "utf8").includes("being-tried")) throw new Error("The specified module could not be found.");
+          module.exports = require(join(copy, "node_modules", "@ladybugdb", "core"));
+          '@
           $env:CERBERUS_GRAPH_ENGINE = Join-Path $env:RUNNER_TEMP "engine.cjs"
           Start-Process (Resolve-Path node_modules\electron\dist\electron.exe) -ArgumentList "." -WorkingDirectory $copy
           $up = $false
@@ -115,4 +123,4 @@ jobs:
           $windows = @(Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*goes back*" -and $_.MainWindowHandle -ne 0 })
           Write-Host "On $on, answering: $up, windows: $($windows.Count)"
           Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*goes back*" } | Stop-Process -Force
-          if (-not $up -or $on -ne "claude/step-7-new-front-end" -or $windows.Count -lt 1) { throw "It did not end on the main version with an open window." }
+          if (-not $up -or $on -ne "Graph-Database" -or $windows.Count -lt 1) { throw "It did not end on the main version with an open window." }
