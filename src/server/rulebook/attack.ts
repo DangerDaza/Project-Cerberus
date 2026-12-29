@@ -6,6 +6,7 @@
 // (`book`), so how they stand is still read back from the story and from
 // nowhere else.
 
+import { SIZE_DIE, WITHERS, largerWhy, smallerWhy, witherOf, witherWhy } from "../../shared/rulebook-mind.ts";
 import { gapOf, tooHigh } from "../../shared/rulebook-aloft.ts";
 import { rollLean } from "./lean.ts";
 import {
@@ -116,7 +117,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const mended = opts.again?.mended;
   if (!mended)
     return world.db.transaction(() => {
-      if (opts.again || opts.chance) return attackOnce(world, storyId, raw, opts);
+      if (opts.again || opts.chance || opts.lashes) return attackOnce(world, storyId, raw, opts);
       tellToStrike(world, storyId, raw, opts);
       // Walking up to somebody who stands in a spell's area takes them into it first (docs/rulebook.md R109). The
       // way in, its saving throw and the blow are one thing they did; a saving throw that fails ends it there.
@@ -219,6 +220,8 @@ export interface AttackOpts {
   writing: boolean;
   /** An Opportunity Attack the app makes for someone, and why. */
   chance?: string;
+  /** A blow somebody confused strikes at whoever is near (mind.ts): their Attack action, which the turn no longer holds for them to choose. Why, in words. */
+  lashes?: string;
   /** What an ally's order adds to the damage of that blow. */
   ordered?: { dice: { count: number; sides: number; plus: number }; source: string };
   /**
@@ -367,7 +370,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     return { spends: { personId: chain!.holder.id, ...cost }, why: (quick ? chainQuick : chainForgone)(attacker.name, chain!.holder.name) };
   };
   const chainPaid = chain ? chainPays() : null;
-  const paid: { spends?: Spends } = chainPaid ? (chainPaid.spends ? { spends: chainPaid.spends } : {}) : charge(world, storyId, attacker, ({ left, mine, holder }) => {
+  const paid: { spends?: Spends } = opts.lashes ? { spends: { personId: attacker.id, costs: [] } } : chainPaid ? (chainPaid.spends ? { spends: chainPaid.spends } : {}) : charge(world, storyId, attacker, ({ left, mine, holder }) => {
     const way: keyof typeof STRIKES | undefined = opts.chance || (back && runs) ? "opening" : riposte ? (riposte.x.when === "answer" ? "blow" : "miss") : back ? "back" : holder ? "led" : undefined;
     if (way) return STRIKES[way]({ left, me: attacker.id, targetId: target.id, last: lastStriker(linesNow(world, storyId)), free: riposte?.x.follows !== undefined, ...(holder ? { holder: holder.name } : {}) });
     return trueStrike ? asCantrip({ left, mine }) : attackCost(left, mine, sheet, onSheet, target.id);
@@ -390,6 +393,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // spells/spell-descriptions/ray-of-enfeeblement: "the target has Disadvantage on Strength-based D20 Tests for the
   // duration. During that time, it also subtracts 1d8 from all its damage rolls."
   const enfeebled = favors.find((g) => g.what === "enfeebled");
+  // Bestow Curse on whoever they strike at, and Enlarge/Reduce on themselves (src/shared/rulebook-mind.ts).
+  const wither = witherOf(lastingNow(world, storyId), attacker.id, target.id);
+  const larger = favors.find((g) => g.what === "enlarged");
+  const smaller = favors.find((g) => g.what === "reduced");
   const weak: string[] = enfeebled && strength ? [feebleRollWhy(enfeebled.source)] : [];
   const wild: string[] = [];
   if (turn && hits.reckless.has(attacker.id) && strength) wild.push("Reckless Attack: Advantage on their attacks made with Strength until their next turn begins.");
@@ -434,7 +441,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     const strike = strikeOf(theirs?.cls ?? null, theirs?.state.on ?? [], ticks, strikeScene);
     const ownDamage = strike.kind ? dealtBy.map((d) => ({ ...d, kind: strike.kind! })) : dealtBy;
     // spells/spell-descriptions/divine-favor: "your attacks with weapons deal an extra 1d4 Radiant damage on a hit".
-    return { strike, ownDamage, attack: { ...onSheet, bonus: spelled.bonus + strike.toHit, damage: [...ownDamage, ...strike.damage, ...(mark ? [mark.damage] : []), ...(favored ? [DIVINE_FAVOR] : [])] } };
+    return { strike, ownDamage, attack: { ...onSheet, bonus: spelled.bonus + strike.toHit, damage: [...ownDamage, ...strike.damage, ...(mark ? [mark.damage] : []), ...(favored ? [DIVINE_FAVOR] : []), ...(wither ? [WITHERS] : []), ...(larger ? [{ count: 1, sides: SIZE_DIE, plus: 0, kind: strike.kind ?? onSheet.damage[0]?.kind ?? "" }] : [])] } };
   };
   let ticked = allowed.ticks;
   let { strike, ownDamage, attack } = withTicks(ticked);
@@ -526,7 +533,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     const saved = wardSave(world, storyId, attacker, ward);
     if (!saved.check.success) {
       const out = turnedAttack(saved, { personId: attacker.id, who: attacker.name, targetId: target.id, target: target.name, source: ward.source, by: ward.by, kind: "attack", name: onSheet.name }, paid);
-      return { roll: out.roll, text: `${chance ? `${chance} ` : ""}${out.text}`, sceneId: scene.id, drawn: diceSoFar().map((d): [number, number] => [d.sides, d.n]) };
+      return { roll: out.roll, text: `${chance || opts.lashes ? `${chance || opts.lashes} ` : ""}${out.text}`, sceneId: scene.id, drawn: diceSoFar().map((d): [number, number] => [d.sides, d.n]) };
     }
     plan.because.push(passedWhy(ward.source, saved, target.name));
   }
@@ -677,6 +684,15 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     rolled = lessDamage(rolled, off);
     ownWhy.push(feebleDamageWhy(enfeebled.source, off));
   }
+  if (thrown.hit && wither) ownWhy.push(witherWhy(wither.source));
+  if (thrown.hit && larger) ownWhy.push(largerWhy(larger.source));
+  // spells/spell-descriptions/enlarge-reduce: "deal 1d4 less damage on a hit (this can't reduce the damage below 1)".
+  if (smaller && rolled.length > 0) {
+    const all = rolled.reduce((n, d) => n + d.total, 0);
+    const off = dieOf(attacker.id, SIZE_DIE);
+    rolled = lessDamage(rolled, Math.min(off, Math.max(0, all - 1)));
+    ownWhy.push(smallerWhy(smaller.source, off));
+  }
   // A Staggering Blow's Disadvantage is on the first saving throw the blow itself brings, once the blow has landed
   // on somebody who still stands: its Topple's, a subclass's, or the one to hold on to a spell (docs/rulebook.md R96).
   let staggerWaits = false;
@@ -741,7 +757,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     ...(featsDone.length > 0 ? { feats: featsDone } : {}),
     damage: rolled,
     rider: thrown.hit ? (laid?.left ?? riderOpen(attack.rider)) : "",
-    ...(chance ? { chance } : {}),
+    ...(chance || opts.lashes ? { chance: chance || opts.lashes! } : {}),
     ...(wield.shot ? { shot: wield.shot.thing } : {}),
     ...(image?.image ? { image: image.image } : {}),
   };
@@ -1005,7 +1021,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // What the blow ended, told the same way: a hiding the attack roll gave up, a charm its damage broke (docs/rulebook.md R101).
   const endsSays = [...showsSays(world, storyId, attacker), ...(dealtAny ? breaksSays(world, storyId, attacker.id, target) : [])].join(" ");
   if (endsSays) made.lays = made.lays ? `${made.lays} ${endsSays}` : endsSays;
-  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${brutalSays ? ` ${brutalSays}` : ""}${drankSays ? ` ${drankSays}` : ""}${made.step ? ` ${made.step}` : ""}${endsSays ? ` ${endsSays}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  const text = `${chance || opts.lashes ? `${chance || opts.lashes} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${brutalSays ? ` ${brutalSays}` : ""}${drankSays ? ` ${drankSays}` : ""}${made.step ? ` ${made.step}` : ""}${endsSays ? ` ${endsSays}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,

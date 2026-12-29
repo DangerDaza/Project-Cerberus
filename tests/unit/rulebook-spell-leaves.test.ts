@@ -208,6 +208,17 @@ describe("what the book says of each spell on the list", () => {
     "Divine Word": ["On a failed save, a target that has 50 Hit Points or fewer suffers an effect based on its current Hit Points"],
     "Power Word Stun": ["If the target has 150 Hit Points or fewer, it has the Stunned condition. Otherwise, its Speed is 0 until the start of your next turn."],
     Foresight: ["For the duration, the target has Advantage on D20 Tests, and other creatures have Disadvantage on attack rolls against it. The spell ends early if you cast it again."],
+    Suggestion: ["The target must succeed on a Wisdom saving throw or have the Charmed condition for the duration or until you or your allies deal damage to the target. The Charmed target pursues the suggestion to the best of its ability."],
+    "Mass Suggestion": ["Each target must succeed on a Wisdom saving throw or have the Charmed condition for the duration or until you or your allies deal damage to the target.", "to twelve or fewer creatures you can see within range that can hear and understand you"],
+    "Dominate Beast": ["One Beast you can see within range must succeed on a Wisdom saving throw or have the Charmed condition for the duration. The target has Advantage on the save if you or your allies are fighting it. Whenever the target takes damage, it repeats the save, ending the spell on itself on a success."],
+    "Dominate Person": ["One Humanoid you can see within range must succeed on a Wisdom saving throw or have the Charmed condition for the duration. The target has Advantage on the save if you or your allies are fighting it. Whenever the target takes damage, it repeats the save, ending the spell on itself on a success."],
+    "Dominate Monster": ["One creature you can see within range must succeed on a Wisdom saving throw or have the Charmed condition for the duration. The target has Advantage on the save if you or your allies are fighting it. Whenever the target takes damage, it repeats the save, ending the spell on itself on a success."],
+    Compulsion: ["Each creature of your choice that you can see within range must succeed on a Wisdom saving throw or have the Charmed condition until the spell ends.", "After moving in this way, a target repeats the save, ending the spell on itself on a success."],
+    Confusion: ["that target can't take Bonus Actions or Reactions and must roll 1d10 at the start of each of its turns to determine its behavior for that turn", "At the end of each of its turns, an affected target repeats the save, ending the spell on itself on a success."],
+    Eyebite: ["One creature of your choice within 60 feet of you that you can see must succeed on a Wisdom saving throw or be affected by one of the following effects of your choice for the duration.", "It wakes up if it takes any damage or if another creature takes an action to shake it awake."],
+    "Calm Emotions": ["must succeed on a Charisma saving throw or be affected by one of the following effects (choose for each creature)", "This indifference ends if the target takes damage or witnesses its allies taking damage."],
+    "Bestow Curse": ["You touch a creature, which must succeed on a Wisdom saving throw or become cursed for the duration."],
+    "Enlarge/Reduce": ["If the target is an unwilling creature, it can make a Constitution saving throw. On a successful save, the spell has no effect."],
     "Hold Monster": [
       "Choose a creature that you can see within range. The target must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration.",
       "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",
@@ -431,7 +442,7 @@ describe("in a story", () => {
   const vitals = (hpMax: number, initiative: number) => ({ hpMax, ac: 10, speed: 30, initiative, resist: [], immune: [], vulnerable: [], deathSaves: false });
   const fists = { name: "Fists", reach: "melee" as const, span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 4, plus: 2, kind: "Bludgeoning" as const }], rider: "" };
   // A sheet holds 60 spells at most: the highest are tried in rulebook-power.test.ts, and those that move people in rulebook-aloft.test.ts.
-  const KNOWN = Object.keys(SPELL_LEAVES).filter((name) => entryOf(name).level < 6 && !["Fly", "Levitate", "Gust of Wind"].includes(name));
+  const KNOWN = Object.keys(SPELL_LEAVES).filter((name) => entryOf(name).level < 6 && !["Fly", "Levitate", "Gust of Wind", "Suggestion", "Dominate Beast", "Dominate Person", "Compulsion", "Confusion", "Calm Emotions", "Bestow Curse", "Enlarge/Reduce"].includes(name));
   /** Sam casts everything on the list, with slots to spare; Sarah and Walter have their fists. Walter has Hit Points to spare. */
   const people = (): void => {
     setSheet(t.world, sam(), {

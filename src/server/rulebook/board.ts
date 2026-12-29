@@ -560,6 +560,17 @@ export function runsNearer(world: WorldDb, storyId: number, personId: number, ta
   return nearerWay(board, v, target, feetFor(v, how), false);
 }
 
+/** The way that goes farthest north, east, south or west (1 to 4), by the fewest feet. Null where no step goes that way at all. */
+export function windWay(board: Board, v: WalkView, wind: number, feet: number): Way | null {
+  const ways = waysOf(board.ground, v, feet);
+  const at = standOf(board, v.walker.personId);
+  const [dx, dy] = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[wind - 1] ?? [0, -1];
+  let best: Step | undefined;
+  const far = (s: Square): number => (at ? (s.x - at.x) * dx + (s.y - at.y) * dy : 0);
+  for (const s of ways.any.values()) if (!s.taken && far(s) > 0 && (!best || far(s) > far(best) || (far(s) === far(best) && s.feet < best.feet))) best = s;
+  return best ? wayTo(ways, v, best) : null;
+}
+
 /** The way that ends nearest to another, or farthest from them (`from`). Null where no step does any good. */
 export function nearerWay(board: Board, v: WalkView, target: Stand, feet: number, risky: boolean, from = false): Way | null {
   const ways = waysOf(board.ground, v, feet);

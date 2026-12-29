@@ -5,6 +5,7 @@
 // Nothing of it is counted by hand. Every line of a fight that costs something carries what it cost, and what is left is
 // read back from those lines, so Undo gives it back with the line.
 
+import { confusedWhy, cowedWhy } from "./rulebook-mind.ts";
 import { martialArtsEnded } from "./rulebook-armor.ts";
 import { attacksATurn, classKeyOf, classStateOf } from "./rulebook-classes.ts";
 import { commandLeft, commandWhy } from "./rulebook-command.ts";
@@ -103,6 +104,11 @@ export interface TurnLeft {
    * those were taken out of it.
    */
   none?: { source: string; plain: TurnLeft };
+  /**
+   * They can take no Bonus Action this turn (Confusion), or no action but the Dodge they are taking already (Bestow
+   * Curse): why, and the turn as it stood before that was taken out of it.
+   */
+  less?: { why: string; bars: "bonus" | "action"; plain: TurnLeft };
   actions: number;
   /** Attacks left of an Attack action that has begun. */
   attacks: number;
@@ -285,6 +291,15 @@ export function noneMissing(left: TurnLeft, s: { costs: readonly Cost[] }): stri
   return s.costs.some((c) => ACTION_COSTS.has(c)) || s.costs.includes("bonus") || s.costs.includes("strike") ? noneWhy(left.none) : "";
 }
 
+/** The turn of someone confused, who takes no Bonus Action (src/shared/rulebook-mind.ts). */
+const heldLess = (plain: TurnLeft, bars: "bonus" | "action", why: string): TurnLeft =>
+  bars === "bonus" ? { ...plain, bonus: false, quick: false, strikes: 0, less: { why, bars, plain } } : { ...plain, actions: 0, haste: false, attacks: 0, less: { why, bars, plain } };
+/** Whether a line fits such a turn. Answers with why not, or nothing. */
+export function lessMissing(left: TurnLeft, s: { costs: readonly Cost[] }): string {
+  if (!left.less) return "";
+  return (left.less.bars === "bonus" ? s.costs.includes("bonus") || s.costs.includes("strike") : s.costs.some((c) => ACTION_COSTS.has(c))) ? left.less.why : "";
+}
+
 /** The same for the screen, in a few words. */
 export const noneWords = (none: NonNullable<TurnLeft["none"]>): string => `${none.source}: no action and no Bonus Action this turn`;
 
@@ -300,13 +315,14 @@ export const toldWords = (told: NonNullable<TurnLeft["told"]>): string => comman
 export function limitWhy(left: TurnLeft, fits: (left: TurnLeft) => boolean): string {
   if (left.told && fits(left.told.plain)) return commandWhy(left.told.source, left.told.word);
   if (left.none && fits(left.none.plain)) return noneWhy(left.none);
+  if (left.less && fits(left.less.plain)) return left.less.why;
   if (left.one && left.one.had.length > 0 && fits(left.one.plain)) return oneWhy(left.one);
   if (left.slow && (left.slow.plain.acted || !left.slow.plain.bonus) && fits(left.slow.plain)) return slowWhy(left.slow);
   return "";
 }
 
 /** Whether a line that the turn holds piece by piece is more than a limit lets one turn have. Answers with why, or nothing. */
-export const limitMissing = (left: TurnLeft, s: { costs: readonly Cost[]; feet?: number }): string => toldMissing(left, s) || noneMissing(left, s) || oneMissing(left, s) || slowMissing(left, s);
+export const limitMissing = (left: TurnLeft, s: { costs: readonly Cost[]; feet?: number }): string => toldMissing(left, s) || noneMissing(left, s) || lessMissing(left, s) || oneMissing(left, s) || slowMissing(left, s);
 
 function spend(left: TurnLeft, s: Spends): TurnLeft {
   const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, step: s.gives?.step === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], missedBy: [], late: false };
@@ -438,7 +454,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
   // What limits a turn is read from what lasts on them now: held to one of the three (Abjure Foes), slowed (Slow),
   // a Haste that has run out with its minute, which the lines above do not see, a command they follow this turn, and
   // a turn that holds no action and no Bonus Action (Stinking Cloud).
-  const limits: ReadonlySet<string> = new Set(["one-thing", "slowed", "hasted", "commanded", "no-action"]);
+  const limits: ReadonlySet<string> = new Set(["one-thing", "slowed", "hasted", "commanded", "no-action", "confused", "cowed"]);
   const lasting = lines.some((l) => ((l as LastingLine | null)?.gives ?? []).some((g) => limits.has(g.what))) ? lastingIn(lines).filter((g) => limits.has(g.what)) : [];
   const on = (personId: number, what: string): Given | undefined => lasting.find((g) => g.what === what && g.personId === personId);
   return (personId) => {
@@ -454,6 +470,10 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     // A command is on them for the one turn it is for: until then it waits, and limits nothing.
     const none = on(personId, "no-action");
     if (none) now = heldNone(now, none.source);
+    const confused = on(personId, "confused");
+    if (confused) now = heldLess(now, "bonus", confusedWhy(confused.source));
+    const cowed = on(personId, "cowed");
+    if (cowed) now = heldLess(now, "action", cowedWhy(cowed.source));
     const told = lasting.find((g) => g.what === "commanded" && g.personId === personId && g.until === "turn");
     return told ? heldCommand(now, told.source, told.word ?? "") : now;
   };

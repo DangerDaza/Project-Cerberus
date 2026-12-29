@@ -4,6 +4,7 @@
 // line made by the same code the buttons use, so the book is kept to and Undo
 // works on it.
 
+import { letsPass } from "../../shared/rulebook-mind.ts";
 import { moveFirst, standsIn } from "../../shared/rulebook-area.ts";
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classKeyOf, classStateOf, fastHands } from "../../shared/rulebook-classes.ts";
@@ -278,6 +279,9 @@ export function opening(world: WorldDb, storyId: number, by: number, at: number,
   if (!turnLeftNow(world, storyId, by)?.left.reaction || standingView(world, storyId).find((s) => s.personId === by)?.standing.state !== "up") return false;
   // "A creature that you can see": not somebody who leaves through fog that hides them (docs/rulebook.md R116).
   if (unseenNow(world, storyId, by, at, { close: true })) return false;
+  // Nor somebody whose mind is ruled by the side of whoever leaves (src/shared/rulebook-mind.ts).
+  const fight = fightNow(world, storyId);
+  if (letsPass(lastingNow(world, storyId), by, at, (id) => fight?.fighters.find((f) => f.personId === id)?.side)) return false;
   const sum = (a: Attack): number => a.damage.reduce((n, d) => n + (d.count * (d.sides + 1)) / 2 + d.plus, 0);
   const sheet = sheetIn(world, storyId, by);
   // Not with what their hands cannot use now (R81, R82): a Greatsword with a Shield on, or with somebody held.

@@ -5,6 +5,7 @@
 // success took off them, and the action it cost. It is asked for as one more thing done with the hands, so the line is
 // made again, mended and taken back as those are.
 
+import { mindBegins } from "./mind.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { BREAK_FREE, BREAK_FREE_ID, breakable, breakCame, breakRule, breakTries, notTheirSide, startsCame, startsLabel, startsWhy } from "../../shared/rulebook-breakfree.ts";
 import { useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
@@ -108,6 +109,8 @@ export function turnBegins(world: WorldDb, storyId: number): void {
         if (!(err instanceof UserError)) throw err;
       }
     }
+    // What rules a mind does what it does as their turn begins (mind.ts).
+    mindBegins(world, storyId, personId);
     // Web: "starts its turn there, it must succeed on a Dexterity saving throw" (area.ts).
     areaBegins(world, storyId, personId);
   }

@@ -271,7 +271,7 @@ describe("in a story", () => {
     expect(() => cast(storyId, "Calm Emotions", [sarah(), walter()])).toThrow("Calm Emotions is for a Humanoid, and Walter Brask is an Undead.");
     expect(spent(storyId).every((n) => !n)).toBe(true);
     expect(() => cast(storyId, "Charm Person", [sarah()])).not.toThrow();
-    expect(() => cast(storyId, "Calm Emotions", [sarah()])).not.toThrow();
+    expect(() => cast(storyId, "Calm Emotions", [sarah()], { choice: "Calm" })).not.toThrow();
   });
 
   it("Animal Friendship is for a Beast: not a person, and the refusal says where a sheet says otherwise", async () => {

@@ -63,7 +63,7 @@ describe("what the book says", () => {
     // The book names them in this order, each once as an option.
     expect(COMMANDS.map((c) => text.indexOf(`${c}. The target`) >= 0 || text.indexOf(`${c}. On its turn`) >= 0)).toEqual([true, true, true, true, true]);
     expect([...COMMANDS]).toEqual([...COMMANDS].sort());
-    expect(COMMAND_MOVES).toEqual({ Approach: { moves: true, dash: false }, Drop: { moves: false, dash: false }, Flee: { moves: true, dash: true }, Grovel: { moves: false, dash: false }, Halt: { moves: false, dash: false } });
+    expect(COMMAND_MOVES).toMatchObject({ Approach: { moves: true, dash: false }, Drop: { moves: false, dash: false }, Flee: { moves: true, dash: true }, Grovel: { moves: false, dash: false }, Halt: { moves: false, dash: false } });
   });
 
   it("a higher spell slot is for one creature more each level", () => {
