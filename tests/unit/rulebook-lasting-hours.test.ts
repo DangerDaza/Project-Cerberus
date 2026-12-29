@@ -96,7 +96,11 @@ describe("what a line keeps by the minute", () => {
     expect(givenWords(given("Barkskin"))).toBe("Bo has an Armor Class of at least 17 for an hour.");
     expect(givenWords(given("Longstrider"))).toBe("Bo has 10 feet more Speed for an hour.");
     expect(givenWords(given("Shield of Faith"))).toBe("Bo has 2 more Armor Class for 10 minutes, while Shield of Faith is held.");
-    expect(givenShort(given("Mage Armor"))).toBe("base Armor Class 13");
+    expect(givenShort(given("Mage Armor"))).toBe("base Armor Class 13 + Dexterity");
+    // With the modifier of whoever has it, the whole number is said, and how it came about.
+    expect(givenShort(given("Mage Armor", { dex: 3 }))).toBe("base Armor Class 16 (13 + 3 for Dexterity)");
+    expect(givenShort(given("Mage Armor", { dex: -1 }))).toBe("base Armor Class 12 (13 - 1 for Dexterity)");
+    expect(givenWords(given("Mage Armor", { dex: 3 }))).toBe("Bo, wearing no armor, has a base Armor Class of 16 (13 + 3 for Dexterity) for 8 hours.");
     expect(givenShort(given("Barkskin"))).toBe("Armor Class at least 17");
     expect([10, 60, 90, 480, 960].map(minutesWords)).toEqual(["for 10 minutes", "for an hour", "for 1.5 hours", "for 8 hours", "for 16 hours"]);
     expect(spellKeeps("Mage Armor", "Ann", false)).toBe("The target, wearing no armor, has a base Armor Class of 13 plus their Dexterity modifier for 8 hours.");
@@ -264,7 +268,7 @@ describe("in a story", () => {
       const storyId = await ready();
       expect(ac(storyId, sarah())).toBe(12);
       const made = cast(storyId, "Mage Armor", [sarah()]);
-      expect(made.gives).toEqual([{ what: "ac-base", personId: sarah(), who: "Sarah", by: sam(), source: "Mage Armor", until: "fight", amount: 13, minutes: 480, cast: true, since: "2026-03-03T19:40" }]);
+      expect(made.gives).toEqual([{ what: "ac-base", personId: sarah(), who: "Sarah", by: sam(), source: "Mage Armor", until: "fight", amount: 13, dex: 2, minutes: 480, cast: true, since: "2026-03-03T19:40" }]);
       expect(ac(storyId, sarah())).toBe(15);
       expect(ac(storyId, sam())).toBe(10);
     });
@@ -276,6 +280,15 @@ describe("in a story", () => {
       expect(attackWith(t.world, storyId, { personId: walter(), targetId: sarah(), attack: "Fists" }, quiet).attack).toMatchObject({ ac: 12, hit: true });
       cast(storyId, "Mage Armor", [sarah()]);
       expect(attackWith(t.world, storyId, { personId: walter(), targetId: sarah(), attack: "Fists" }, quiet).attack).toMatchObject({ ac: 15, hit: false });
+    });
+
+    it("the screen is given the Dexterity modifier as it is now, whatever the line kept", async () => {
+      const storyId = await ready();
+      cast(storyId, "Mage Armor", [sarah()]);
+      setSheet(t.world, sarah(), { scores: { ...plain, dex: 18 }, proficiency: 3, vitals: vitals(40, { ac: 14 }), attacks: [fists] } as never);
+      expect(lastingNow(t.world, storyId)).toMatchObject([{ what: "ac-base", dex: 2 }]);
+      expect(state(storyId).rulebook!.lasting).toMatchObject([{ what: "ac-base", amount: 13, dex: 4 }]);
+      expect(state(storyId).rulebook!.acNow![sarah()]).toBe(17);
     });
 
     it("goes on through a fight and after it", async () => {

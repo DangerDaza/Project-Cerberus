@@ -38,7 +38,7 @@ import {
 import { applyEvent, damageAgainst, endures, eventLine, noneEndured, onceEndured, standingOf, standingWords, vitalsOf, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
 import { classWord } from "../../shared/rulebook-levels.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
-import { ABILITY_NAME, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
+import { abilityModifier, ABILITY_NAME, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { rageAtTurnEnd } from "../../shared/rulebook-rage.ts";
 import { ENFEEBLED_DIE, feebleDamageWhy, givenWords, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
@@ -412,7 +412,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     if (!told) notes.push(...why);
     if (leaves.length === 0) return;
     if (!fighting) unkept = true;
-    else gives.push(...givenFrom(leaves, { personId: target.id, who: target.name, speed: vitalsNow(world, storyId, target.id).speed }, person.id, source, save));
+    else gives.push(...givenFrom(leaves, { personId: target.id, who: target.name, speed: vitalsNow(world, storyId, target.id).speed, dex: abilityModifier(sheetIn(world, storyId, target.id).scores.dex) }, person.id, source, save));
   };
   const spellsNow = spellEvents(world, storyId);
   // Relentless Endurance answers once: a second blow inside this one line finds it spent. So does a Warlock's page,
