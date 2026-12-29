@@ -629,7 +629,8 @@ export interface HeadAsk {
  * keep working.
  */
 export const HINT_ASK = `# One more thing
-Give each idea a "hint" as well: one short line, at most twelve words, that the player reads before it happens. You say it, as yourself, to tease. It must not say or suggest who, what, where or when, and it must not use a name or any word of the idea or of its piece. A mood, a raised eyebrow, nothing anyone could act on. For an idea about a boat being chained up, "I do so enjoy a quiet evening. While it lasts." is right, and "Somebody should check their moorings." is wrong.`;
+Give each idea a "hint" as well: one short line, at most twelve words, that the player reads before it happens. You say it, as yourself, to tease. It must not say or suggest who, what, where or when, and it must not use a name or any word of the idea or of its piece. A mood, a raised eyebrow, nothing anyone could act on. For an idea about a boat being chained up, "I do so enjoy a quiet evening. While it lasts." is right, and "Somebody should check their moorings." is wrong.
+So each item of "ideas" in your answer has one more field: {"piece":1,"idea":"...","kind":"...","likely":3,"hint":"..."}`;
 
 /** With `blank`, the pieces are left out and the head is asked to invent. Only the test does that. */
 export function buildHeadPrompt(ask: HeadAsk, opts: { blank?: boolean } = {}): Prompt {

@@ -28,7 +28,8 @@ const { AnthropicConnector } = await import("../ai/anthropic.ts");
 const { OpenAiConnector } = await import("../ai/openai.ts");
 const { StandinConnector } = await import("../ai/standin.ts");
 const { HEADS_CHAT_RULES_LABEL, chatLines, getHeadsChat, nudgeAskedOf, readChat, setHeadsChat } = await import("../rules/headschat.ts");
-const { NUDGE_RESULT } = await import("../rules/heads.ts");
+const { CHAOS_RULES_LABEL, EVIL_RULES_LABEL, NUDGE_RESULT, safeHint } = await import("../rules/heads.ts");
+const { nameWords } = await import("../rules/quests.ts");
 const { flatten } = await import("../../shared/quote.ts");
 const { beginScript } = await import("./scripted.ts");
 
@@ -42,7 +43,8 @@ const script = JSON.parse(readFileSync(join(projectRoot, "tests", "fixtures", "p
 const says = script.scenes.reduce((n, s) => n + s.says.length, 0);
 const bench = openBench("heads-chat-test", { standIn, heads: hints });
 const { app, play, worlds } = bench;
-setHeadsChat(app, { on: true, every: 1, influence: true });
+// Where only what they tease is looked at, their talk is asked for once.
+setHeadsChat(app, { on: true, every: hints ? 20 : 1, influence: true });
 if (hints) app.setTuning({ on: true, evilAt: 4, chaosChance: 40, chaosCooldown: 0, rest: 1 });
 
 if (!standIn) {
@@ -50,11 +52,13 @@ if (!standIn) {
     console.error("\n  No AI is set up for the narrator yet.\n");
     bench.close(1);
   }
-  console.log(`\n  Evil and Chaos talking, with "${bench.narrator!.name}" (${bench.narratorModel}).\n  One story of ${says} lines, about ${says * (hints ? 5 : 6)} requests, in its own folder:\n  ${bench.dataDir}\n  Cerberus can stay open.\n`);
+  console.log(`\n  Evil and Chaos talking, with "${bench.narrator!.name}" (${bench.narratorModel}).\n  One story of ${says} lines, about ${says * (hints ? 3 : 6)} requests, in its own folder:\n  ${bench.dataDir}\n  Cerberus can stay open.\n`);
   if (!(await confirm(args))) bench.close(0);
 }
 
 // What the two were asked, seen where it goes out, so that another model can be asked the very same.
+/** What a head answered when it looked for something to do. */
+const looked: { about: string; text: string }[] = [];
 const asked: { req: AiRequest; text: string }[] = [];
 let playing = true;
 for (const kind of [AnthropicConnector, OpenAiConnector, StandinConnector] as { prototype: Connector }[]) {
@@ -62,6 +66,8 @@ for (const kind of [AnthropicConnector, OpenAiConnector, StandinConnector] as { 
   kind.prototype.stream = async function (this: Connector, req, onEvent): Promise<AiResult> {
     const result = await usual.call(this, req, onEvent);
     if (req.prompt.system[0]?.label === HEADS_CHAT_RULES_LABEL && playing) asked.push({ req, text: result.text });
+    const label = req.prompt.system[0]?.label;
+    if (label === EVIL_RULES_LABEL || label === CHAOS_RULES_LABEL) looked.push({ about: req.prompt.messages[0]!.parts.map((p) => p.text).join("\n"), text: result.text });
     return result;
   };
 }
@@ -127,11 +133,22 @@ playing = false;
 if (hints) {
   const events = world.rules.open.list<{ chosen: number | null }>("head_event", { storyId });
   say("", `Times a head looked for something to do, and chose something: ${events.length}, ${events.filter((e) => e.body.chosen !== null).length}`);
-  say("", "What was teased, beside what had been chosen:");
-  for (const e of world.rules.open.list<{ kind: string; lines: Said[] }>("head_chat", { storyId }).filter((e) => e.body.kind === "hint")) {
-    const chosen = world.rules.open.list<{ ideas: { text: string }[]; chosen: number | null }>("head_event", { storyId, turnId: e.turnId ?? undefined }).at(-1)?.body;
-    say(`  ${e.body.lines[0]?.head}: "${e.body.lines[0]?.text}"`, `      coming: ${chosen?.chosen == null ? "?" : chosen.ideas[chosen.chosen]?.text}`);
+  say("", "What they would tease each idea with, and whether it may be said:");
+  const names = nameWords(world.listPeople());
+  let could = 0;
+  let had = 0;
+  for (const l of looked) {
+    const pieces = [...l.about.matchAll(/^\[\d+\] (.+)$/gm)].map((m) => m[1]!);
+    for (const idea of (readObject(l.text)?.ideas ?? []) as { piece?: number; idea?: string; hint?: string }[]) {
+      if (!idea.idea) continue;
+      had++;
+      const fine = safeHint(idea.hint, [idea.idea, pieces[Number(idea.piece) - 1] ?? ""], names) !== "";
+      if (fine) could++;
+      say("", `  ${idea.idea}`, `    ${fine ? "may be said" : "thrown out "}: ${idea.hint ?? "(none given)"}`);
+    }
   }
+  say("", `Ideas, and those with a line that may be said: ${had}, ${could}`, "What was said:");
+  for (const e of world.rules.open.list<{ kind: string; lines: Said[] }>("head_chat", { storyId }).filter((e) => e.body.kind === "hint")) say(`  ${e.body.lines[0]?.head}: "${e.body.lines[0]?.text}"`);
 }
 
 /** The one the two talk with, or the narrator's. */
