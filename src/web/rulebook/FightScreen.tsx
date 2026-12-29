@@ -569,8 +569,8 @@ export function FightScreen({
   const repeatsNow = (s: SpellView): boolean => !divine && !!s.repeats && caster?.holding === s.name;
   /** It is cast already, and pressing it is no new casting. */
   const castAlready = (s: SpellView): boolean => steersNow(s) || repeatsNow(s);
-  const phantasm = phantasmOf(book.lasting ?? [], fight.turn);
-  const heated = heatedBy(book.lasting ?? [], fight.turn);
+  const phantasm = phantasmOf(lasting, fight.turn);
+  const heated = heatedBy(lasting, fight.turn);
   /** They have a casting of it without a spell slot, and it goes on that: one that is for several spells only when it is asked for, or with no slot to be had. */
   const canFree = (s: SpellView): boolean => s.how === "slot" && (s.free ?? 0) > 0 && !s.way?.free;
   const onFree = (s: SpellView): boolean => canFree(s) && (left.slot || slotsFor(s).length === 0 || !((s.name === spellName ? onSlot : null) ?? s.freeBy?.shared === true));
