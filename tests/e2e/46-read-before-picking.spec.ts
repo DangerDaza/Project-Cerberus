@@ -60,7 +60,8 @@ for (const size of [
       await page.getByRole("button", { name: "Cast", exact: true }).click();
       const form = page.getByRole("form", { name: "Cast" });
       const list = form.locator("[data-cast-spells]");
-      if ((await list.getAttribute("open")) === null) await list.locator("> summary").click();
+      // The story names no spell, so the list opens by itself once it has been read. A press then would shut it.
+      await expect(list).toHaveAttribute("open", "");
       await expect(list.locator('[data-told-about="Bless"]')).toContainText("Whenever a target makes an attack roll or a saving throw");
       for (const name of SPELLS) await expect(list.locator(`[data-told-about="${name}"]`)).toBeVisible();
       expect(await sideways(page)).toBe(0);
