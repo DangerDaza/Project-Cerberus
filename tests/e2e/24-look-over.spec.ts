@@ -21,6 +21,7 @@ test("Settings has a column that lists its parts in five groups, and every word 
     "The look",
     "Comfort",
     "The narrator",
+    "Thinking",
     "Presets",
     "Fresh material",
     "The AI's own switches",

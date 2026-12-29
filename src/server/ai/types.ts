@@ -45,12 +45,17 @@ export interface AiRequest {
    * connector sends only the ones its service and model take.
    */
   options?: AiOptions;
+  /** Ask for the thinking in words, where the service gives it only when asked. */
+  showThinking?: boolean;
 }
 
-export type AiEvent = { type: "thinking" } | { type: "text"; text: string };
+/** `text` is the next piece of the thinking, or empty when only the fact of it is known. */
+export type AiEvent = { type: "thinking"; text: string } | { type: "text"; text: string };
 
 export interface AiResult {
   text: string;
+  /** What the model thought first, when the service gave it. */
+  thinking?: string;
   /** The service's own word for why it stopped, kept for the details view. */
   stopReason: string;
   /** Set when the reply stopped for a reason the player should know about. */

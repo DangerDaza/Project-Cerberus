@@ -106,6 +106,8 @@ export function AiSwitchesSection() {
   // What is offered depends on each job's connection and model, so it is asked again when those change.
   const jobsKey = JSON.stringify([
     app.narrator,
+    app.thinking.ask,
+    app.thinking.sendEffort,
     app.noteTaker,
     app.evil,
     app.chaos,

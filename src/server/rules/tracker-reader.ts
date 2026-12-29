@@ -65,10 +65,10 @@ Weather is what the air is doing: rain, snow, wind, fog, cloud, a clear sky, hea
 
 The scene is wherever the player's character is, and being present means being there with them.
 
-"left": someone who was present and, by the end of the passage, is no longer with the player's character. They walked out, were carried off, or stayed behind when the player's character went somewhere else. Crossing the room is not leaving. Someone who goes along with the player's character to a new place has not left, and is not reported.
+"left": someone who was present and, by the end of the passage, is no longer with the player's character. They walked out, were carried off, or stayed behind when the player's character went somewhere else. Crossing the room is not leaving, and neither is going a little ahead or falling a little behind on the same way: people travelling together are together for as long as they can hear each other. Someone who goes along with the player's character to a new place has not left, and is not reported.
 When the passage moves the scene, go through everyone who was present, one by one. Whoever came along stays as they are. Whoever did not is reported under "left"; if the passage says nothing more of them, quote the words that show who did go.
 "arrived": someone from the list of people who was not present and now is. Only people on the list: a stranger whose name is not on it is not reported.
-"apart": the program takes anyone who speaks in the passage to have joined the scene, and lists them under "Joined by speaking". Most of them really did walk in, and need no report. But someone who is only heard, over a telephone or a radio, through a wall, in a recording, or whose words are read out or remembered, is not where the scene is. Report such a person under "apart", with the words that show how they are heard.
+"apart": the program takes anyone who speaks in the passage to have joined the scene, and lists them under "Joined by speaking". Most of them really did walk in, and need no report. But someone who is only heard, over a telephone or a radio, through a wall, in a recording, or whose words are read out or remembered, is not where the scene is. Someone of the same company who speaks from a few steps on, round a bend or out of the dark, is there, and is not reported here. Report such a person under "apart", with the words that show how they are heard.
 Never report the player's character under any of these.
 
 # People

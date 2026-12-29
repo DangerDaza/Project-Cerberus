@@ -7,6 +7,7 @@ import type { SeedAnswer, SeedKeep, SeedKept } from "../shared/seeds.ts";
 import type { AiOptions } from "../shared/aioptions.ts";
 import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
+import type { ThinkingState } from "../shared/thinking.ts";
 import type { ServicesView, WindowChoices } from "../shared/services.ts";
 import type { BranchCheck, UpdateView } from "../shared/update.ts";
 import type {
@@ -238,6 +239,8 @@ export const api = {
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
   setIdeas: (on: boolean) => call<AppState>("PUT", "/api/ideas", { on }),
   setKeepTellings: (on: boolean) => call<AppState>("PUT", "/api/tellings", { on }),
+  /** Only what is sent changes. */
+  setThinking: (change: Partial<Pick<ThinkingState, "show" | "open" | "start" | "end" | "effort" | "ask" | "sendEffort">>) => call<AppState>("PUT", "/api/thinking", change),
   setLeftOff: (on: boolean) => call<AppState>("PUT", "/api/leftoff", { on }),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */
@@ -364,6 +367,9 @@ export const api = {
   removeScenePicture: (worldId: string, storyId: number, messageId: number) => call<PlayState>("DELETE", `${storyPath(worldId, storyId)}/messages/${messageId}/picture`),
   prompt: (worldId: string, storyId: number, messageId: number, versionId: number) =>
     call<PromptView>("GET", `${storyPath(worldId, storyId)}/messages/${messageId}/versions/${versionId}/prompt`),
+  /** What the narrator thought before one version of a reply. Empty when none was kept. */
+  thinking: (worldId: string, storyId: number, messageId: number, versionId: number) =>
+    call<{ text: string }>("GET", `${storyPath(worldId, storyId)}/messages/${messageId}/versions/${versionId}/thinking`),
   updateScene: (worldId: string, storyId: number, scene: SceneInput) =>
     call<PlayState>("PUT", `${storyPath(worldId, storyId)}/scene`, scene),
   setCast: (worldId: string, storyId: number, member: CastMember) =>

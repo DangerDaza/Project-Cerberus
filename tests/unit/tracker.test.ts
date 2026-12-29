@@ -16,7 +16,7 @@ import type { AiSwitches, PromptEdit } from "../../src/shared/types.ts";
 import { moveClock } from "../../src/server/db/trackdb.ts";
 import { TRACK, TRACK_HERE, TRACK_READ } from "../../src/server/db/trackdb.ts";
 import type { PassagePiece } from "../../src/server/memory/notetaker.ts";
-import { lastSeen, ownFields, sceneNow, setOwnFields, standingLines, worldNow } from "../../src/server/rules/tracker.ts";
+import { lastSeen, ownFields, sceneNow, setLine, setOwnFields, standingLines, worldNow } from "../../src/server/rules/tracker.ts";
 import { TRACKER_RULES, TRACKER_RULES_LABEL, buildTrackerPrompt, cutLine, hourNotWeather, readTracker, type TrackerInput } from "../../src/server/rules/tracker-reader.ts";
 import { ownKey } from "../../src/shared/tracker.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
@@ -537,6 +537,28 @@ describe("the tracker in a story", () => {
     t.play.setCast(t.world, a, { personId: id("Walter Brask"), present: false, state: "" });
     expect(t.world.rawCastMember(scene().id, id("Walter Brask"))?.present).toBe(false);
     expect(present()).not.toContain("Walter Brask");
+  });
+
+  it("does not tell the narrator what someone was doing before a fight that is over", async () => {
+    await say("Walter is busy with the fuse box. Walter now wears a borrowed coat.");
+    const fight = (type: "start" | "end"): void => {
+      t.world.addMessage({ storyId: a, sceneId: scene().id, turnId: null, role: "event", kind: "dice", text: "A fight.", data: { fight: { type } } });
+    };
+    fight("start");
+    expect(standingLines(t.world, a)).toContain("Busy with the fuse box");
+    fight("end");
+    expect(standingLines(t.world, a)).toBe("Walter Brask: looks: Wears a borrowed coat.");
+    // What the next reply shows, and what is set by hand, counts again.
+    await say("Walter is busy with the kettle.");
+    expect(standingLines(t.world, a)).toContain("Busy with the kettle");
+    fight("end");
+    setLine(t.world, a, { line: "doing", personId: id("Walter Brask"), text: "Guarding the door." });
+    fight("end");
+    expect(standingLines(t.world, a)).toContain("Guarding the door");
+  });
+
+  it("asks for whoever goes a little ahead to be counted as still there", () => {
+    expect(TRACKER_RULES).toContain("going a little ahead or falling a little behind");
   });
 
   it("keeps what can be seen of each person, and tells the narrator what they do and how they look", async () => {

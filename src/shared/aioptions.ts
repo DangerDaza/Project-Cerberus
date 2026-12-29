@@ -261,6 +261,28 @@ function claudeFamily(
   return { line, version: Number(m[2]) + (m[3] ? Number(m[3]) / 10 : 0) };
 }
 
+/**
+ * What a Claude model does about thinking, from Anthropic's own table (docs,
+ * "Thinking configuration"): whether it thinks when nothing is asked, and
+ * whether it is asked the older way, with a number of tokens. Null for a model
+ * this app does not know.
+ */
+export function claudeThinks(model: string): { unasked: boolean; byBudget: boolean } | null {
+  const f = claudeFamily(model);
+  if (!f) return null;
+  return { unasked: f.line === "fable" || f.version >= 5, byBudget: f.line !== "fable" && f.version < 4.6 };
+}
+
+/** The effort as this model takes it, or nothing when it takes none. A level it doesn't know would get the request refused. */
+export function claudeEffort(model: string, effort: Effort): Exclude<Effort, "default"> | null {
+  if (effort === "default") return null;
+  const f = claudeFamily(model);
+  if (!f || f.line === "fable" || f.version >= 4.7) return effort;
+  if (f.version >= 4.6) return effort === "xhigh" ? "high" : effort;
+  if (f.line === "opus" && f.version === 4.5) return effort === "xhigh" || effort === "max" ? "high" : effort;
+  return null;
+}
+
 /** Which switches a Claude model is offered, and why one is not. */
 export function claudeTakes(model: string, effort: Effort): Takes {
   const f = claudeFamily(model);
@@ -303,7 +325,9 @@ export function claudeTakes(model: string, effort: Effort): Takes {
   const thinking: Offered = off.ok
     ? yes(
         known
-          ? "Left alone, the model decides for itself. Asking for none can make it reason in the reply instead."
+          ? claudeThinks(model)?.unasked
+            ? "Left alone, the model decides for itself. Asking for none can make it reason in the reply instead."
+            : "Left alone, this model does not think. While it thinks, it takes no sampling numbers, so none are sent."
           : unknownNote,
       )
     : { ok: true, note: `Asking for none is not offered: ${off.note}` };

@@ -38,7 +38,7 @@ import { cleanPreset, type PresetInput } from "../shared/presets.ts";
 import type { PromptEdit } from "../shared/types.ts";
 import { usePromptEdits } from "./edited.ts";
 import { useAiOptions } from "./ai/inforce.ts";
-import { AI_JOBS, AI_OPTION_LIMITS, claudeTakes, cleanAiOptions, hasAiOptions, isAiJob, openAiTakes, readExtra, standInTakes, type AiJobId } from "../shared/aioptions.ts";
+import { AI_JOBS, AI_OPTION_LIMITS, claudeTakes, claudeThinks, cleanAiOptions, hasAiOptions, isAiJob, offeredOnly, openAiTakes, readExtra, standInTakes, type AiJobId } from "../shared/aioptions.ts";
 import { markOf, PROMPT_LIST, PROMPT_MAX, promptEdits } from "./promptlist.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
 import { failures, failuresForOtherDevice } from "./ai/failures.ts";
@@ -77,6 +77,9 @@ import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
 import { daysView, getDays, setDay, setDays } from "./rules/days.ts";
 import { suggestDays } from "./rules/dayplan.ts";
 import { getTellings, setTellings } from "./tellings.ts";
+import { getThinking, setThinking, thoughtOf } from "./thoughts.ts";
+import { useThinking } from "./ai/inforce.ts";
+import { MARK_MAX, type ThinkingState } from "../shared/thinking.ts";
 import { getLeftOff, setLeftOff } from "./leftoff.ts";
 import { Look } from "./look.ts";
 import { themeFileName } from "../shared/themes.ts";
@@ -516,6 +519,7 @@ export function createApp(deps: AppDeps): Hono {
     ideas: getSuggest(appDb),
     keepTellings: getTellings(appDb),
     leftOff: getLeftOff(appDb),
+    thinking: thinkingState(),
     heads: appDb.getTuning(),
     lastPlayed: lastPlayedStillThere(worlds, appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null)),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
@@ -884,6 +888,26 @@ export function createApp(deps: AppDeps): Hono {
     return { row, model: row ? resolveModel(row, own.model.trim() || (same ? narrator.model : "")) : "", effort: own.effort };
   };
 
+  /** The narrator's thinking as Settings shows it, with the marks put in force. */
+  function thinkingState(): ThinkingState {
+    const kept = getThinking(appDb);
+    useThinking(kept);
+    const now = jobNow("narrator");
+    const kind = now.row?.kind ?? null;
+    const options = cleanAiOptions(appDb.getAiOptions().narrator);
+    const does = kind === "anthropic" ? claudeThinks(now.model) : null;
+    return {
+      ...kept,
+      kind,
+      model: now.model,
+      effort: now.effort,
+      ask: options.thinking,
+      sendEffort: options.sendEffort,
+      canStop: kind === "anthropic" && offeredOnly({ ...options, thinking: "off" }, claudeTakes(now.model, now.effort)).thinking === "off",
+      leftAlone: does === null ? "unknown" : does.unasked ? "thinks" : "rests",
+    };
+  }
+
   /** What Settings is shown, with what is set put in force. */
   const aiSwitches = (): AiSwitches[] => {
     const stored = appDb.getAiOptions();
@@ -908,6 +932,7 @@ export function createApp(deps: AppDeps): Hono {
   };
   // In force from the moment the app is up.
   aiSwitches();
+  useThinking(getThinking(appDb));
 
   hono.get("/api/ai-switches", (c) => {
     if (outside) throw new UserError(PC_ONLY, 403);
@@ -1101,6 +1126,28 @@ export function createApp(deps: AppDeps): Hono {
   hono.put("/api/tellings", async (c) => {
     const b = await body(c);
     setTellings(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** How the narrator thinks, and whether it is shown. Only what is sent changes. */
+  hono.put("/api/thinking", async (c) => {
+    const b = await body(c);
+    const was = getThinking(appDb);
+    const mark = (key: "start" | "end"): string => (b[key] === undefined ? was[key] : str(b, key, MARK_MAX));
+    setThinking(appDb, {
+      show: typeof b.show === "boolean" ? b.show : was.show,
+      open: typeof b.open === "boolean" ? b.open : was.open,
+      start: mark("start"),
+      end: mark("end"),
+    });
+    if (b.effort !== undefined) appDb.setNarrator({ ...appDb.getNarrator(), effort: oneOf(b, "effort", EFFORTS, "medium") });
+    if (b.ask !== undefined || b.sendEffort !== undefined) {
+      const o = cleanAiOptions(appDb.getAiOptions().narrator);
+      if (b.ask !== undefined) o.thinking = oneOf(b, "ask", ["", "adaptive", "off"] as const, "");
+      if (b.sendEffort !== undefined) o.sendEffort = b.sendEffort === true;
+      appDb.setAiOptions("narrator", hasAiOptions(o) ? o : null);
+      aiSwitches();
+    }
     return c.json(state());
   });
 
@@ -1926,6 +1973,10 @@ export function createApp(deps: AppDeps): Hono {
 
   hono.get(`${base}/messages/:message/versions/:version/prompt`, (c) =>
     c.json(play.promptView(world(c), id(c, "story"), id(c, "message"), id(c, "version"))),
+  );
+
+  hono.get(`${base}/messages/:message/versions/:version/thinking`, (c) =>
+    c.json({ text: thoughtOf(world(c), id(c, "story"), id(c, "message"), id(c, "version")) }),
   );
 
   hono.put(`${base}/scene`, async (c) => {

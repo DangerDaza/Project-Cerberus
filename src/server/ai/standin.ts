@@ -756,6 +756,9 @@ export interface Heard {
  */
 export const standinHeard: Heard[] = [];
 
+/** What the stand-in says it thought. It thinks nothing, so these are only words to show. */
+export const STANDIN_THOUGHT = "Who is in the room, and what was said last? Nothing new has happened, so nothing new is mentioned.";
+
 export class StandinConnector implements Connector {
   readonly name: string;
   private readonly delayMs: number;
@@ -790,7 +793,7 @@ export class StandinConnector implements Connector {
       if (req.model === "stand-in-fails") {
         throw new AiError(failures.unreachable(where, "The stand-in was asked to fail."));
       }
-      onEvent({ type: "thinking" });
+      onEvent({ type: "thinking", text: STANDIN_THOUGHT });
       await sleep(delay * 4, req.signal);
 
       // Standing in for the note-taker, not the narrator.
