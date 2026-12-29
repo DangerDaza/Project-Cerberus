@@ -33,6 +33,7 @@ import type {
   WorldDetail,
   WorldInput,
 } from "../shared/types.ts";
+import { isOnlyEnemy, keptNote } from "../shared/enemies.ts";
 import { cleanPreset, type PresetInput } from "../shared/presets.ts";
 import type { PromptEdit } from "../shared/types.ts";
 import { usePromptEdits } from "./edited.ts";
@@ -1276,7 +1277,11 @@ export function createApp(deps: AppDeps): Hono {
 
   hono.put("/api/worlds/:world/people/:id", async (c) => {
     const w = world(c);
-    if (!w.updatePerson(id(c, "id"), personInput(await body(c)))) throw new UserError("That person doesn't exist.", 404);
+    const input = personInput(await body(c));
+    const was = w.getPerson(id(c, "id"));
+    // An enemy out of a fight who is given a name or a line of their own is somebody now, and is listed with everyone else.
+    if (was && isOnlyEnemy(was) && (input.name.trim() !== was.name || input.summary.trim() !== was.summary)) input.privateNotes = keptNote(input.privateNotes);
+    if (!w.updatePerson(id(c, "id"), input)) throw new UserError("That person doesn't exist.", 404);
     return c.json(fullWorld(w));
   });
 

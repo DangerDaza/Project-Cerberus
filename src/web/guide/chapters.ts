@@ -213,6 +213,7 @@ export const GUIDE: GuideGroup[] = [
         line: "Conditions and phases: how someone must act, and who they become.",
         body: [
           { p: "A person in a world is more than a description. Each has a page: what they look like, how they talk, a few lines in their voice, what they want, and what they will not do. The narrator reads the pages of whoever is in the scene." },
+          { p: "The enemies a fight brings in are kept apart, under *Enemies from fights* at the foot of the People page, and out of the lists you pick people from. *Keep in People* on one of them puts them with everyone else." },
           { h: "Conditions" },
           { p: "A person can be Hurt, Frightened, Jealous, Exhausted and so on. A condition is not a mood. It is a rule of behaviour: one thing they must do, one thing they cannot, and a clear ending. When someone has several, the app decides which one governs, and the narrator is told only the result. Some are always on, such as Secretive, and run beside all the others." },
           { p: "Conditions are given and taken away on the page *Who is here* while you play. The person you play gets only the bodily ones: the app never tells you how your own character feels." },

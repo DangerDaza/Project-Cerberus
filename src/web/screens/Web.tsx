@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent, type WheelEvent } from "react";
 import { BOND_ENDS, BOND_KINDS, kindInfo, type Bond, type BondType, type DeathView, type End, type PastLine, type PastView, type WebView } from "../../shared/links.ts";
 import { formatStoryTime, isStoryDate } from "../../shared/time.ts";
+import { withoutEnemies } from "../../shared/enemies.ts";
 import type { WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href } from "../App.tsx";
@@ -129,7 +130,7 @@ function LinkForm({ world, web, from, onSaved, onClose }: { world: WorldDetail; 
   const kinds = START_KINDS.filter((k) => BOND_ENDS[k.type][0] === startKind);
   const picked = kinds.find((k) => `${k.type}.${k.kind}` === what);
   const toKind = picked ? BOND_ENDS[picked.type][1] : null;
-  const ends = toKind === "person" ? world.people : toKind === "place" ? world.places : toKind === "faction" ? web.factions : [];
+  const ends = toKind === "person" ? withoutEnemies(world.people) : toKind === "place" ? world.places : toKind === "faction" ? web.factions : [];
   const newFaction = toKind === "faction" && to === "new";
 
   async function save(e: FormEvent): Promise<void> {
@@ -169,7 +170,7 @@ function LinkForm({ world, web, from, onSaved, onClose }: { world: WorldDetail; 
             }}
           >
             <option value="">Pick someone</option>
-            {world.people.map((p) => (
+            {withoutEnemies(world.people).map((p) => (
               <option key={p.id} value={`person-${p.id}`}>
                 {p.name}
               </option>
@@ -461,7 +462,8 @@ export function Web({ world }: { world: WorldDetail }) {
   const theirs = one ? web.bonds.filter((b) => keyOf(b.from) === chosen || keyOf(b.to) === chosen) : [];
   const about = one?.kind === "person" ? web.people.find((p) => p.id === one.id)?.summary : one?.kind === "faction" ? web.factions.find((f) => f.id === one.id)?.about : "";
   const dead = one?.kind === "person" && web.people.find((p) => p.id === one.id)?.dead;
-  const alone = web.people.filter((p) => !ends.some((e) => e.kind === "person" && e.id === p.id));
+  // An enemy out of a fight shows here once something ties them to someone, and not before.
+  const alone = withoutEnemies(world.people).filter((p) => !ends.some((e) => e.kind === "person" && e.id === p.id));
 
   async function work(): Promise<void> {
     setBusy(true);
@@ -681,7 +683,7 @@ export function Belongings({ world }: { world: WorldDetail }) {
         <Field label="Give someone something">
           <select value={who} onChange={(e) => setWho(e.target.value)}>
             <option value="">Pick someone</option>
-            {world.people.map((p) => (
+            {withoutEnemies(world.people).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>

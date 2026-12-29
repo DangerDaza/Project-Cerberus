@@ -200,9 +200,9 @@ export function Opponents({
       )}
       <Field
         label="Look up a stat block"
-        hint={`A name from the rule book, such as Bandit, Wolf or Ogre. Each one brought in becomes a person of this world with the stat block's sheet, comes into the scene, and ${
+        hint={`A name from the rule book, such as Bandit, Wolf or Ogre. Each one brought in has the stat block's sheet, comes into the scene, and ${
           fightOn ? "joins the fight against you" : "can be put in the fight below"
-        }.`}
+        }. This world's People page keeps them apart, under Enemies from fights.`}
       >
         <input
           type="search"

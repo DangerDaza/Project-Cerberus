@@ -11,8 +11,10 @@
 // Nothing here is new to the story's record: coming into the scene is the
 // same "cast" line as for anyone, and joining a fight is the same dice line.
 // Undo takes each back as it would for anyone. The people stay in the world,
-// where they can be renamed, given a look and a voice, or deleted.
+// under "Enemies from fights" on its People page, where they can be kept,
+// renamed, given a look and a voice, or deleted (src/shared/enemies.ts).
 
+import { madeForFight } from "../../shared/enemies.ts";
 import type { CreatureEntry } from "../../shared/rulebook.ts";
 import { OPPONENTS_MOST, opponentNames, opponentSummary } from "../../shared/rulebook-encounter.ts";
 import { FIGHTERS_MOST } from "../../shared/rulebook-fight.ts";
@@ -74,7 +76,7 @@ export function bringOpponents(world: WorldDb, storyId: number, raw: unknown, op
         refuses: "",
         notes: "",
         // Where they came from is the player's to know. The narrator is told the line of plain words above and no word of the game.
-        privateNotes: `Brought in from the rule book: the stat block "${w.entry.name}", page ${w.entry.page}.`,
+        privateNotes: madeForFight(w.entry.name, w.entry.page),
       });
       setSheet(world, person.id, from.sheet);
       deps.setCast({ personId: person.id, present: true, state: "" });

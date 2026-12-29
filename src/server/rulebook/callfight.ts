@@ -12,6 +12,7 @@
 // somebody new, with the numbers of the stat block the narrator gave or the
 // nearest the book has to the name.
 
+import { isMadeForFight, madeForFight } from "../../shared/enemies.ts";
 import type { CreatureEntry } from "../../shared/rulebook.ts";
 import { calledWords, readFightTag, withoutFightTag, type CalledFighter, type FightCall, type RawFightCall } from "../../shared/rulebook-call.ts";
 import { OPPONENTS_MOST, opponentNames, opponentSummary } from "../../shared/rulebook-encounter.ts";
@@ -171,7 +172,7 @@ const titled = (name: string): string => name.replace(/(^|[\s-])\p{Ll}/gu, (m) =
 
 /** Whoever was made for a fight that was then taken back: brought in from the book, and in no scene of any story. */
 function leftOver(world: WorldDb, base: string): Person[] {
-  const made = world.listPeople().filter((p) => p.privateNotes.startsWith("Brought in from the rule book") && isOneOf(p.name, base));
+  const made = world.listPeople().filter((p) => isMadeForFight(p) && isOneOf(p.name, base));
   if (made.length === 0) return [];
   const used = new Set(world.listStories({ sealed: "all" }).flatMap((s) => world.listScenes(s.id).flatMap((scene) => world.listCast(scene.id).map((c) => c.personId))));
   return made.filter((p) => !used.has(p.id));
@@ -238,7 +239,7 @@ export function startCalledFight(world: WorldDb, storyId: number, id: number, op
             want: "",
             refuses: "",
             notes: "",
-            privateNotes: `Brought in from the rule book: the stat block "${entry.name}", page ${entry.page}.`,
+            privateNotes: madeForFight(entry.name, entry.page),
           });
           giveNumbers(person.id, entry);
           found.push(person);
