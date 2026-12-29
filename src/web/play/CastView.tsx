@@ -70,7 +70,7 @@ export const CastColumn = memo(function CastColumn({ worldId, state, colours, sp
             style={paint(p, colours)}
             aria-haspopup="dialog"
             aria-label={`About ${p.name}`}
-            data-cast={p.name}
+            data-in-scene={p.name}
             data-now={isSpeaking(p, speaking) ? "" : undefined}
             onClick={() => onOpen({ person: p.id })}
           >

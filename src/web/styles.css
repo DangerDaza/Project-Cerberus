@@ -7944,14 +7944,22 @@ button.track-value:hover {
   color: var(--edge);
 }
 
-/* An older line has only the three dots. They stand at its right, partly in the room the line leaves under itself. */
+/* An older line has only the three dots. They stand at its right, partly in the room the line leaves
+   under itself, and clear of the button that reads the next line aloud. */
 .foot[data-lone] {
+  position: relative;
+  z-index: 1;
   justify-content: flex-end;
-  margin: -16px 0 0;
+  margin: -16px 44px 0 0;
+  pointer-events: none;
+}
+
+.foot[data-lone] .btn {
+  pointer-events: auto;
 }
 
 .story[data-chat="cards"] .foot[data-lone] {
-  margin: -6px 0 0;
+  margin: -6px 44px 0 0;
 }
 
 /* What is said about a reply itself stands clear of the edge of its last row. */
@@ -8199,9 +8207,9 @@ button.track-value:hover {
   text-decoration: underline;
 }
 
-/* With the keyboard up there is no room for the faces. They are back when it goes. */
+/* With the keyboard up there is no room for the faces (Composer.tsx says when). */
 @media (pointer: coarse) {
-  .dock:has(textarea:focus) .cast-row {
+  .dock[data-typing] .cast-row {
     display: none;
   }
 }
@@ -8209,11 +8217,11 @@ button.track-value:hover {
 @media (min-width: 1021px) {
   .cast-row,
   /* The column says the same. */
-  .story[data-cast] .now-line {
+  .story[data-with-cast] .now-line {
     display: none;
   }
 
-  .story[data-cast] {
+  .story[data-with-cast] {
     padding-left: calc(var(--doom-cast) + 32px);
   }
 
@@ -8307,7 +8315,7 @@ button.track-value:hover {
   }
 
   /* The words that lead to everything else stand at the foot of the column. */
-  .story[data-cast] .hint {
+  .story[data-with-cast] .hint {
     left: 18px;
     z-index: 1;
   }

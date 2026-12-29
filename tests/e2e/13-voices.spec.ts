@@ -239,7 +239,7 @@ test("a person is given a voice of their own on their page", async ({ page, requ
   const service = await voicesOn(request);
   const story = await openStory(page, request);
   await page.goto(`/#/world/${story.worldId}/people`);
-  await page.getByRole("button", { name: /Sarah/ }).click();
+  await page.getByRole("button", { name: /^Sarah/ }).click();
   const person = page.getByRole("dialog", { name: "Sarah", exact: true });
   const voice = person.getByRole("group", { name: "Voice when read aloud" });
   await expect(voice.getByLabel("Read by")).toHaveValue("");

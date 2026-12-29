@@ -181,6 +181,18 @@ export function Play({
     if (!stick.current) setAway(isAway(el.scrollHeight, el.scrollTop, el.clientHeight));
   }, [state, live?.text, atStory, draft.text, toBottom]);
 
+  // The box at the foot of the Doom Scroll grows and shrinks (a note, the faces over it). Whoever is at the newest words stays there.
+  const loaded = state !== null;
+  useEffect(() => {
+    const dock = doom && atStory && loaded ? scroller.current?.querySelector(".dock") : null;
+    if (!dock) return;
+    const watch = new ResizeObserver(() => {
+      if (stick.current) toBottom(false);
+    });
+    watch.observe(dock);
+    return () => watch.disconnect();
+  }, [doom, atStory, loaded, toBottom]);
+
   // The running total changes when a reply finishes.
   const wasBusy = useRef(false);
   useEffect(() => {
@@ -525,7 +537,7 @@ export function Play({
         ref={scroller}
         data-chat={app.storyLook.chat}
         data-doom={doom ? "" : undefined}
-        data-cast={withCast ? "" : undefined}
+        data-with-cast={withCast ? "" : undefined}
         data-reading={away ? "" : undefined}
         onScroll={(e) => {
           const el = e.currentTarget;

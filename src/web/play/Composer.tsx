@@ -71,6 +71,11 @@ export function Composer({
       setIdeas({ error: err instanceof Error ? err.message : "The ideas could not be written." });
     }
   }
+  // While you write on a phone, the faces over the box make room. They come back a moment after you leave the line,
+  // not at once: the press that left it would find its button moved from under the finger.
+  const [typing, setTyping] = useState(false);
+  const typed = useRef(0);
+  useEffect(() => () => window.clearTimeout(typed.current), []);
   const box = useRef<HTMLTextAreaElement | null>(null);
   const noteBox = useRef<HTMLInputElement>(null);
   const way = useComfort().way;
@@ -150,7 +155,7 @@ export function Composer({
       */}
       {(!way || inBox) && next}
 
-      <div className="dock">
+      <div className="dock" data-typing={typing ? "" : undefined}>
         {over}
         {faces}
         <div className="line">
@@ -163,6 +168,13 @@ export function Composer({
             value={draft.text}
             onChange={(e) => onDraft({ ...draft, text: e.target.value })}
             onKeyDown={onKeyDown}
+            onFocus={() => {
+              window.clearTimeout(typed.current);
+              setTyping(true);
+            }}
+            onBlur={() => {
+              typed.current = window.setTimeout(() => setTyping(false), 400);
+            }}
             placeholder={inBox ? `Write as ${playerName}` : " "}
             aria-label={`What ${playerName} does or says`}
             rows={1}

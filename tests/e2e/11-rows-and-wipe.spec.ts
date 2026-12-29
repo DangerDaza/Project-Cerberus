@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
 import { WIPE_COVER_MS, WIPE_REVEAL_MS } from "../../src/web/wipe.ts";
-import { editLast, composer, elseList, ensureConnected, finished, json, newStory, openStory, replies, say } from "./helpers.ts";
+import { editLast, composer, elseList, ensureConnected, finished, json, newStory, openStory, replies, say, drawnAs } from "./helpers.ts";
 
 // The story is laid out in rows, each speaker's picture beside what they say,
 // and red crosses the screen whenever you go to another page.
@@ -16,13 +16,15 @@ const saidBy = (page: Page, name: string) => page.locator(`.beat-say[data-speake
 
 async function openPerson(page: Page, worldId: string, name: string) {
   await page.goto(`/#/world/${worldId}/people`);
-  await page.getByRole("button", { name: new RegExp(name) }).click();
+  await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
   const person = page.getByRole("dialog", { name, exact: true });
   await expect(person).toBeVisible();
   return person;
 }
 
 // ---- rows ---------------------------------------------------------------------------
+
+test.afterEach(({ request }) => drawnAs(request, "rows"));
 
 test("what someone says is a row of its own: their name over the words, and a letter beside them until they have a picture", async ({ page, request }) => {
   await openStory(page, request);
@@ -52,12 +54,16 @@ test("what someone says is a row of its own: their name over the words, and a le
   await expect(said).toContainText("Sit down.");
   await expect(rows.nth(2)).toHaveText("She does not turn round.");
 
-  // On a PC the face stands to the left of the column, and the words keep their edge.
+  // In "Only the words", on a PC, the face stands to the left of the column, and the words keep their edge.
+  await drawnAs(request, "words");
+  await page.reload();
   const face = (await said.locator(".face").boundingBox())!;
   const name = (await said.locator(".speech-name").boundingBox())!;
   const told = (await rows.nth(0).locator("p").first().boundingBox())!;
   expect(face.x + face.width).toBeLessThanOrEqual(name.x);
   expect(Math.abs(name.x - told.x)).toBeLessThanOrEqual(1);
+  await drawnAs(request, "rows");
+  await page.reload();
 
   // What you write is a row too, under the name of who you play.
   await say(page, "I hang my coat up.");
@@ -94,8 +100,8 @@ test("a picture chosen on a person's page stands beside what they say, and can b
   const img = hers.locator(".face img");
   await expect(img).toBeVisible();
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
-  // Drawn without its colours, so that colour on this screen still means a head acted.
-  expect(await img.evaluate((el) => getComputedStyle(el).filter)).toBe("grayscale(1)");
+  // The Doom Scroll shows it in its own colours.
+  expect(await img.evaluate((el) => getComputedStyle(el).filter)).toBe("none");
   // Whoever has no picture keeps their letter.
   await expect(page.locator(".beat-you").last().locator(".face")).toHaveAttribute("data-face", "letter");
 
@@ -146,7 +152,8 @@ test("on a narrow screen the picture stands at the start of its row and nothing 
     letters.selectNodeContents(el);
     return letters.getClientRects()[0]!.left;
   });
-  expect(Math.abs(face.x - row.x)).toBeLessThanOrEqual(1);
+  // After the coloured edge of the row, and a little room.
+  expect(face.x - row.x).toBeLessThanOrEqual(18);
   expect(nameStarts).toBeGreaterThanOrEqual(face.x + face.width);
   expect(row.x + row.width).toBeLessThanOrEqual(390);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);

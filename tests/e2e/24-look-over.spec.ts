@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { AppState } from "../../src/shared/types.ts";
-import { elseList, elseWord, ensureConnected, json, openElse, openStory, say } from "./helpers.ts";
+import { elseList, elseWord, ensureConnected, json, openElse, openStory, say, drawnAs } from "./helpers.ts";
 
 // The look-over of the whole app, once every part had its screens: Settings
 // in a clear order with a column that opens one part at a time, the words under the line in three
@@ -9,6 +9,8 @@ import { elseList, elseWord, ensureConnected, json, openElse, openStory, say } f
 const parts = (page: Page) => page.getByRole("navigation", { name: "Parts of Settings" });
 /** The parts of Settings that can be seen now. */
 const shown = (page: Page) => page.locator('section[id^="settings-"]:visible').evaluateAll((all) => all.map((el) => el.id.replace("settings-", "")));
+
+test.afterEach(({ request }) => drawnAs(request, "rows"));
 
 test("Settings has a column that lists its parts in five groups, and every word of it opens its own part and no other", async ({ page, request }) => {
   await ensureConnected(request);
@@ -19,6 +21,7 @@ test("Settings has a column that lists its parts in five groups, and every word 
   await expect(words).toHaveText([
     "AI connections",
     "The look",
+    "The story page",
     "Comfort",
     "The narrator",
     "Thinking",
@@ -175,6 +178,8 @@ test("the model is picked from a drop-down of everything the AI offers, or typed
 });
 
 test("the words under the line come in three groups, and the first keeps a row to itself", async ({ page, request }) => {
+  // As "Only the words" has them. The Doom Scroll's own places for them are in 51-doom-scroll.
+  await drawnAs(request, "words");
   await openStory(page, request);
   await say(page, "I put the kettle on.");
   const groups = page.getByRole("group", { name: "What to do next" }).locator(".next-group");
