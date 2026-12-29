@@ -39,6 +39,7 @@
     "extras-test": "tsc -p tsconfig.server.json && node dist/server/tools/extras-test.js",
     "drawn-test": "tsc -p tsconfig.server.json && node dist/server/tools/drawn-test.js",
     "book-test": "tsc -p tsconfig.server.json && node dist/server/tools/book-test.js",
+    "healing-test": "tsc -p tsconfig.server.json && node dist/server/tools/healing-test.js",
     "full-test": "tsc -p tsconfig.server.json && node dist/server/tools/full-test.js",
     "dice-test": "tsc -p tsconfig.server.json && node dist/server/tools/dice-line-test.js",
     "lore-test": "tsc -p tsconfig.server.json && node dist/server/tools/lore-test.js",

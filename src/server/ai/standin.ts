@@ -192,6 +192,12 @@ export function standinReply(req: AiRequest, salt = 0): string {
       const more = `${blows[2] ? ` beside="${blows[2]}"` : ""}${blows[3] ? ` surprised="${blows[3]}"` : ""}`;
       parts.push(`<fight against="${blows[1]}"${more}>${blows[4] ?? "a fight"}</fight>`);
     }
+    // "This is cast: Cure Wounds at Bob by Sarah; Healing Word at Sarah." has it call for those, by the player's character where nobody is named.
+    const cast = /This is cast: ([^.]+)\./.exec(said);
+    if (cast && book.text.includes("<spell who=")) {
+      const calls = cast[1]!.split(";").map((one) => /^\s*(.+?)(?: at (.+?))?(?: by (.+?))?\s*$/.exec(one)!);
+      parts.push(calls.map((c) => `<spell${c[3] ? ` who="${c[3]}"` : ""} name="${c[1]}"${c[2] ? ` at="${c[2]}"` : ""} />`).join("\n"));
+    }
     const ask = /This needs (only )?a (roll|saving throw): ([A-Za-z]+)(?: \(([^)]+)\))?(?: with ([A-Za-z' -]+?))?, ([a-z ]+?)(?:, against ([A-Z][a-z]+))?(?:, for ([^.]+))?\./.exec(said);
     if (ask && book.text.includes("Asking for a roll")) {
       const save = ask[2] === "saving throw" ? ' save="yes"' : "";
@@ -875,6 +881,11 @@ export class StandinConnector implements Connector {
       // The same request as the line it would have written, given to the tool instead. With no tool in hand it writes the line.
       let called: AiResult["called"];
       const line = /<check ability="([^"]*)"(?: skill="([^"]*)")?(?: tool="([^"]*)")? difficulty="([^"]*)"( save="yes")?(?: against="([^"]*)")?(?: who="([^"]*)")?>([^<]*)<\/check>/.exec(full);
+      const spells = [...full.matchAll(/<spell(?: who="([^"]*)")? name="([^"]*)"(?: at="([^"]*)")? \/>/g)];
+      if (spells.length > 0 && req.model === "stand-in-tools" && req.tools?.some((x) => x.name === "spell")) {
+        called = { name: "spell", input: { spells: spells.map((m) => ({ ...(m[1] ? { who: m[1] } : {}), name: m[2], at: m[3] ? m[3].split(", ") : [] })) } };
+        full = full.slice(0, spells[0]!.index).trimEnd();
+      }
       if (line && req.model === "stand-in-tools" && req.tools?.[0]) {
         const [whole, ability, skill, tool, difficulty, save, against, who, reason] = line;
         called = { name: req.tools[0].name, input: { ability, difficulty, reason, ...(skill ? { skill } : {}), ...(tool ? { tool } : {}), ...(save ? { kind: "save" } : {}), ...(against ? { against } : {}), ...(who ? { who } : {}) } };

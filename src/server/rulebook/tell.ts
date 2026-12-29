@@ -37,6 +37,7 @@ import { bookDice, countedConditions, ownProof, sheetOf } from "./light.ts";
 import { lastingNow, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
+import { POTIONS, thrown } from "./potions.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
 import { boardNow, walkOf, walkWay } from "./board.ts";
@@ -45,19 +46,6 @@ import { squaresApart } from "../../shared/rulebook-map.ts";
 
 const TELL_MS = 60_000;
 const LATELY = 14;
-
-/** The book's potions that heal, and what each is rolled with. */
-const POTIONS: Record<string, { count: number; plus: number }> = {
-  [thingKey("Potion of Healing")]: { count: 2, plus: 2 },
-  [thingKey("Potion of Greater Healing")]: { count: 4, plus: 4 },
-  [thingKey("Potion of Healing (greater)")]: { count: 4, plus: 4 },
-  [thingKey("Potion of Superior Healing")]: { count: 8, plus: 8 },
-  [thingKey("Potion of Healing (superior)")]: { count: 8, plus: 8 },
-  [thingKey("Potion of Supreme Healing")]: { count: 10, plus: 20 },
-  [thingKey("Potion of Healing (supreme)")]: { count: 10, plus: 20 },
-};
-
-const thrown = (count: number, sides: number, plus: number): number => Array.from({ length: count }, () => bookDice.die(sides)).reduce((n, d) => n + d, plus);
 
 /** The player tells the narrator what they do, and it is done. Nothing is kept when no answer can be read. */
 export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): Promise<void> {

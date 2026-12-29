@@ -74,8 +74,8 @@ export interface AiResult {
   stopReason: string;
   /** Set when the reply stopped for a reason the player should know about. */
   problem: "cut_off" | "refusal" | null;
-  /** The tool it stopped to call, with what it was given. The first, when it called several. */
-  called?: { name: string; input: Record<string, unknown> };
+  /** The tool it stopped to call, with what it was given. The first, when it called several; `more` is what further calls of that same tool were given. */
+  called?: { name: string; input: Record<string, unknown>; more?: Record<string, unknown>[] };
   /** More about the problem from the service, if it gave any. */
   problemDetail: string;
   usage: Usage | null;
@@ -92,6 +92,14 @@ export interface Connector {
 /** The addresses and models that refused a request because of its tools. Asked without them until Cerberus is started again. */
 const toolless = new Set<string>();
 const at = (address: string, model: string): string => `${address}\n${model}`;
+
+/** Several finished calls as the one the reply stopped at, with what the others of the same tool were given beside it. */
+export function calledOf(calls: { name: string; input: Record<string, unknown> }[]): Pick<AiResult, "called"> {
+  const first = calls[0];
+  if (!first) return {};
+  const more = calls.slice(1).filter((c) => c.name === first.name).map((c) => c.input);
+  return { called: { ...first, ...(more.length > 0 ? { more } : {}) } };
+}
 
 /** The tools to send with a request: none to a service that has already refused them. */
 export function toolsFor(req: AiRequest, address: string): AiTool[] {

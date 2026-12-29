@@ -4,7 +4,7 @@
 // what came of it (play.ts). A fight has turns and rolls of its own: while one
 // is on, a request waits for the player as it always did.
 
-import { firstCheck } from "../../shared/rulebook-force.ts";
+import { firstCall } from "../../shared/rulebook-spell-call.ts";
 import type { CheckAsk, RulebookPlay } from "../../shared/rulebook-play.ts";
 import { againstNow, bookCondition } from "../../shared/rulebook-play.ts";
 import { ownChecks } from "../../shared/rulebook-subplay.ts";
@@ -15,6 +15,7 @@ import { rollCheckNow } from "./full.ts";
 import { inspireView } from "./inspire.ts";
 import { countedConditions, getSetting, openAsk, someoneRolls } from "./light.ts";
 import { mendView, playViewMend } from "./mend.ts";
+import { castsHere, spellReminder, spellsDone } from "./spoken.ts";
 import { purseNow } from "./used.ts";
 
 const rollOf = (m: { kind: string | null; data: string | null } | undefined): DiceRoll | null => (m?.kind === "dice" ? parseJson<DiceRoll>(m.data) : null);
@@ -65,6 +66,7 @@ export function owedNow(world: WorldDb, storyId: number): number {
 
 /** Whether a roll the latest reply called for has been made and nothing has been written since. */
 export function rolledSince(world: WorldDb, storyId: number): boolean {
+  if (spellsDone(world, storyId)) return true;
   return holds(world, storyId) && world.pendingEvents(storyId).some((m) => typeof rollOf(m)?.check?.askId === "number");
 }
 
@@ -83,12 +85,13 @@ export function withForced(world: WorldDb, storyId: number, view: RulebookPlay |
   return { ...view, ...(view.ask && must ? { ask: { ...view.ask, must: true as const } } : {}), ...(owed ? { owed } : {}) };
 }
 
-/** Where a reply that is still being written has to stop: right after a request for a roll that somebody here can make. */
+/** Where a reply that is still being written has to stop: right after a request for a roll that somebody here can make, or for a spell. */
 export function stopsAt(world: WorldDb, storyId: number, text: string): { end: number; past: boolean } | null {
   // Asked for every piece of a reply, so nothing is read from the world until a request is there.
-  if (!/<\/check\s*>|<check\b[^>]*\/>/i.test(text)) return null;
-  const first = firstCheck(text);
-  if (!first || !holds(world, storyId) || !someoneRolls(world, storyId, first.ask.who)) return null;
+  if (!/<\/check\s*>|<check\b[^>]*\/>|<spell\b[^>]*>/i.test(text)) return null;
+  const first = firstCall(text);
+  if (!first) return null;
+  if (first.roll ? !holds(world, storyId) || !someoneRolls(world, storyId, first.roll.who) : !castsHere(world, storyId)) return null;
   return { end: first.end, past: first.past };
 }
 
@@ -97,8 +100,12 @@ export function stopsAt(world: WorldDb, storyId: number, text: string): { end: n
  * itself stands far above, with a whole story in between, and played like that
  * it was passed over: 53 replies and not one roll (docs/rulebook.md R152).
  */
-export function rollReminder(world: WorldDb, storyId: number, settled: boolean): string {
-  if (!holds(world, storyId)) return "";
+export function rollReminder(world: WorldDb, storyId: number, settled: boolean, cast = false): string {
+  return [ofRolls(world, storyId, settled, cast), spellReminder(world, storyId, cast)].filter(Boolean).join("\n");
+}
+
+function ofRolls(world: WorldDb, storyId: number, settled: boolean, cast: boolean): string {
+  if (!holds(world, storyId) || (cast && !settled)) return "";
   return settled
     ? "The newest <dice> line settles what was being attempted. Write what comes of it, as it came out, and go on from there."
     : "If something is being attempted now that could go wrong, and going wrong would matter, do not write how it goes: stop at the attempt and ask for the roll.";

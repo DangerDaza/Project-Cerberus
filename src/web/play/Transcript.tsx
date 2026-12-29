@@ -10,6 +10,7 @@ import { withoutGoodsTags } from "../../shared/rulebook-goods.ts";
 import { withoutFightTag } from "../../shared/rulebook-call.ts";
 import { foldFights } from "../../shared/rulebook-fight.ts";
 import { withoutCheckTag } from "../../shared/rulebook-play.ts";
+import { withoutSpellTags } from "../../shared/rulebook-spell-call.ts";
 import { DODGE_WORDS } from "../../shared/rulebook-tell.ts";
 import { colourOf, type ColourGround } from "../../shared/personcolour.ts";
 import type { HeadMark } from "../../shared/rules.ts";
@@ -439,7 +440,7 @@ export const EventMessage = memo(function EventMessage({ message: m, seq, age, b
       </div>
     );
   }
-  if (m.kind === "dice" && m.dice) {
+  if (m.kind === "dice" && m.dice && !m.dice.words) {
     const d = m.dice;
     return (
       <p className="beat event-line" data-age={age}>
@@ -689,7 +690,7 @@ const NarratorMessage = memo(function NarratorMessage({
   const asks = book?.narratorAsks === true;
   // The same goes for the line that calls a fight, in a world played the Full way.
   const fights = book?.standing !== undefined;
-  const written = liveText !== null && fights ? withoutFightTag(liveText) : liveText;
+  const written = liveText !== null && fights ? withoutSpellTags(withoutFightTag(liveText)) : liveText;
   const text = written === null ? m.text : asks ? withoutCheckTag(withoutGoodsTags(written)) : written;
   const failure = v?.failure ?? null;
   const failed = v?.status === "failed";

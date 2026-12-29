@@ -12743,3 +12743,48 @@ Code: `src/shared/rulebook-force.ts`, `src/server/rulebook/forced.ts`,
 `startReply` in `src/server/play.ts`. Tests:
 `tests/unit/rulebook-forced.test.ts`, `tests/unit/connectors.test.ts`,
 `tests/e2e/12-rulebook.spec.ts`.
+
+## R173. A spell or a healing told in the story is really cast
+
+The owner, whose companions had been healing each other: "they have been
+healing each other for 3 messages and it hasn't happened yet". The narrator
+was told that it never decides anybody is healed ("the dice decide it"), and
+outside a fight nothing ever threw those dice: only the *Cast*, *Features* and
+*Hit Points* screens did. R152 covers checks and saving throws and no spells.
+So the story stopped before every healing, for good.
+
+In Full worlds, outside a fight:
+
+- **The narrator calls for it where it is cast**, with a `spell` tool or with
+  a `<spell who="..." name="..." at="..." />` line, as with rolls in R152. Up
+  to six at once, by the player's character or anybody else in the scene.
+  Lay On Hands, a potion of healing and first aid are called for the same way.
+- **The app does it at once**, with the same code the screens use: the slot is
+  spent, the dice thrown, the Hit Points counted. Then the narrator goes on.
+- **What cannot be done is said in a line, with the reason**, and the narrator
+  goes on from that, so no story waits for something that will not come.
+- **The end of the prompt says so again**, for that reply only, with who can
+  cast what now, and that a healing already begun is called for now.
+- **Being badly hurt stops nobody**, which the narrator is now told in words.
+- **No way round it.** As in R152: no other version of the reply until it is
+  taken back with Undo, and once taken back it is made first when the player
+  goes on.
+
+**Picks.**
+
+- It does not depend on the setting that lets the narrator ask for rolls: that
+  one is about checks (1121).
+- Someone who is only in the story's words, with no person behind the name, has
+  no Hit Points counted. A spell for them costs its slot and works as its own
+  words say; Lay On Hands costs 5 points (1122).
+- A caster with no sheet heals too: the dice are thrown and counted, with no
+  ability modifier, since none is known (1123).
+- Lay On Hands gives what the other lacks, as far as the pool goes (1124).
+- A casting that costs no slot is taken before one that does (1125).
+- First aid is the Help action's DC 10 Wisdom (Medicine) check (1126).
+
+Not covered: damage told outside a fight, as from a fall or a trap, is still
+dealt only on the *Hit Points* screen.
+
+Code: `src/shared/rulebook-spell-call.ts`, `src/server/rulebook/spoken.ts`,
+`src/server/rulebook/potions.ts`. Tests: `tests/unit/rulebook-spoken.test.ts`.

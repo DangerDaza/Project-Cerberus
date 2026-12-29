@@ -726,7 +726,7 @@ A dice line that begins "Class feature" says that someone used something their t
 - Write it into the story in the story's own words, as something that person does or draws on. Never write a number of uses, points or dice, and never a word of the game such as a feature's name in capitals, a saving throw or a spell slot.
 - Where the line says how a saving throw came out and what follows from it, that is what happened to them. Someone the line does not name is as they were.
 - A line that says something has begun (a rage, a beast's shape, a weapon that shines) means it lasts until another line says it has ended. You do not end it. One thing ends a rage or a beast's shape with no line of its own: the one in it is knocked out.
-- You do not decide that someone uses such a thing, and you never write what it would do before a line says so. If the story reaches a moment where your own people would, have them act in ways that need no line.`;
+- You do not decide that someone uses such a thing, and you never write what it would do before a line says so. If the story reaches a moment where your own people would, have them act in ways that need no line. Healing hands are the exception: you call for those as for a spell.`;
 
 /** The rule book's standing part of the prompt: everything before it, and in a world played the Full way what a class feature is. */
 export function bookPartUses(world: WorldDb): string {
