@@ -49,8 +49,7 @@ for (const [name, size] of [["a phone", { width: 390, height: 844 }], ["a comput
     await finished(page);
     const last = replies(page).last();
     await expect(last.getByText(THOUGHT)).toHaveCount(0);
-    // On a phone the words beside a reply come up when it is tapped.
-    if (size.width < 700) await last.click({ position: { x: 4, y: 4 } });
+    await last.getByRole("button", { name: "More for this line" }).click();
     await last.getByRole("button", { name: "Show what the narrator thought" }).click();
     await expect(last.getByText(THOUGHT)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

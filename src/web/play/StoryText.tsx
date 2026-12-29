@@ -3,9 +3,10 @@
 // their face beside what they say and their name over it. The stretches a
 // head caused are set apart, and nothing else is.
 
-import { memo, useEffect, useRef, type ReactNode } from "react";
+import { memo, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { drawnLabel, EMPHASIS, parseBlocks, rowsOf } from "../../shared/blocks.ts";
 import { cutBlock, markBlocks } from "../../shared/marks.ts";
+import { colourOf, type ColourGround } from "../../shared/personcolour.ts";
 import type { HeadMark } from "../../shared/rules.ts";
 import type { Person } from "../../shared/types.ts";
 import { cx } from "../lib.ts";
@@ -35,6 +36,7 @@ export const StoryText = memo(function StoryText({
   streaming = false,
   marks,
   listen,
+  colours = null,
 }: {
   text: string;
   worldId: string;
@@ -47,6 +49,8 @@ export const StoryText = memo(function StoryText({
   marks?: readonly HeadMark[];
   /** The reply's own number, when it can be read aloud: each row then carries the word that reads from it. */
   listen?: number;
+  /** The theme's colours, when each speaker is drawn in one of their own. */
+  colours?: ColourGround | null;
 }) {
   const blocks = parseBlocks(text, { knownNames, streaming });
   const spans = marks && marks.length > 0 && !streaming ? markBlocks(blocks, marks).spans : null;
@@ -110,7 +114,7 @@ export const StoryText = memo(function StoryText({
         const speaker = row.speaker;
         const person = people.find((p) => p.name.toLowerCase() === speaker.toLowerCase());
         return (
-          <Beat key={key} className="beat beat-say" speaker={speaker} listen={listen} all={blocks} blocks={row.blocks}>
+          <Beat key={key} className="beat beat-say" speaker={speaker} style={colours ? ({ "--who": colourOf(person, speaker, colours) } as CSSProperties) : undefined} listen={listen} all={blocks} blocks={row.blocks}>
             <Face worldId={worldId} person={person} name={speaker} />
             <div className="beat-words">
               <div className="beat-name speech-name">{speaker}</div>

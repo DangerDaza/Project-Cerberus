@@ -3,7 +3,7 @@
 // speaker's face beside what they say. How bright a row is says how long ago
 // it was written.
 
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { speakersIn } from "../../shared/blocks.ts";
 import { OLDEST_AGE } from "../../shared/keep.ts";
 import { withoutGoodsTags } from "../../shared/rulebook-goods.ts";
@@ -11,6 +11,7 @@ import { withoutFightTag } from "../../shared/rulebook-call.ts";
 import { foldFights } from "../../shared/rulebook-fight.ts";
 import { withoutCheckTag } from "../../shared/rulebook-play.ts";
 import { DODGE_WORDS } from "../../shared/rulebook-tell.ts";
+import { colourOf, type ColourGround } from "../../shared/personcolour.ts";
 import type { HeadMark } from "../../shared/rules.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { SceneDrawing, ScenePicture } from "../../shared/pictures.ts";
@@ -40,6 +41,8 @@ export interface TranscriptActions {
   regenerate: () => void;
   continueStory: () => void;
   undo: () => void;
+  /** Asks, and then deletes a line and everything below it. */
+  cut: (messageId: number) => void;
   saveEdit: (messageId: number, text: string) => Promise<boolean>;
   chooseVersion: (messageId: number, index: number) => void;
   /** Show the facts about one reply. */
@@ -62,6 +65,7 @@ export const Transcript = memo(function Transcript({
   editing,
   setEditing,
   actions,
+  colours,
   show = null,
 }: {
   worldId: string;
@@ -72,6 +76,8 @@ export const Transcript = memo(function Transcript({
   editing: number | null;
   setEditing: (id: number | null) => void;
   actions: TranscriptActions;
+  /** The theme's colours, when the story is drawn as the Doom Scroll. Null when it is only the words. It must keep its identity between draws. */
+  colours: ColourGround | null;
   /** A line that was looked for: it is brought into the window, and what the pattern finds in it is marked. */
   show?: { id: number; pattern: RegExp } | null;
 }) {
@@ -82,6 +88,11 @@ export const Transcript = memo(function Transcript({
   const playerName = player?.name ?? "You";
   const sceneSeq = useMemo(() => new Map(state.scenes.map((s) => [s.id, s.seq])), [state.scenes]);
   const canAct = !busy && editing === null;
+  // The opening of a story stays, so nothing before the first thing you did can be deleted.
+  const stays = useMemo(() => {
+    const first = state.messages.findIndex((m) => m.role === "player");
+    return new Set((first < 0 ? state.messages : state.messages.slice(0, first)).map((m) => m.id));
+  }, [state.messages]);
   // A fight that was told in short is that telling: the lines it stands for are folded away under it.
   const fold = useMemo(() => {
     const all = foldFights(state.messages, (m) => ({ scene: m.kind === "scene", dice: m.dice }));
@@ -242,6 +253,7 @@ export const Transcript = memo(function Transcript({
               editing={editing === m.id}
               setEditing={setEditing}
               actions={actions}
+              colours={colours}
             />
           );
         }
@@ -270,6 +282,8 @@ export const Transcript = memo(function Transcript({
             canAct={m.id === state.lastNarratorId ? canAct : true}
             setEditing={setEditing}
             actions={actions}
+            colours={colours}
+            canCut={!stays.has(m.id)}
           />
         );
       })}
@@ -468,6 +482,7 @@ const PlayerMessage = memo(function PlayerMessage({
   editing,
   setEditing,
   actions,
+  colours,
 }: {
   message: StoryMessage;
   worldId: string;
@@ -480,6 +495,7 @@ const PlayerMessage = memo(function PlayerMessage({
   editing: boolean;
   setEditing: (id: number | null) => void;
   actions: TranscriptActions;
+  colours: ColourGround | null;
 }) {
   const onEdit = (): void => setEditing(m.id);
   const onCancel = (): void => setEditing(null);
@@ -491,7 +507,8 @@ const PlayerMessage = memo(function PlayerMessage({
       className={cx("msg", "msg-player", picked && "msg-selected")}
       data-age={age}
       aria-label={`${name} (you)`}
-      onClick={pickOnPress(m.id, picked, setPicked)}
+      style={colours ? ({ "--who": colourOf(player, name, colours) } as CSSProperties) : undefined}
+      onClick={colours ? undefined : pickOnPress(m.id, picked, setPicked)}
     >
       <div className="beat beat-say beat-you">
         <Face worldId={worldId} person={player} name={name} />
@@ -503,14 +520,37 @@ const PlayerMessage = memo(function PlayerMessage({
           {m.note && <PrivateNote text={m.note} />}
         </div>
       </div>
-      {!editing && (
+      {!editing && !colours && (
         <div className="msg-tools">
           <WordButton className="msg-edit" word="Edit" label="Edit what you wrote" onClick={onEdit} />
         </div>
       )}
+      {!editing && colours && (
+        <Foot open={picked} onOpen={(on) => setPicked(on ? m.id : null)}>
+          <WordButton className="msg-edit" word="Edit" label="Edit what you wrote" onClick={onEdit} />
+          <WordButton className="msg-edit" word="Delete" label="Delete this and everything below it" onClick={() => actions.cut(m.id)} />
+        </Foot>
+      )}
     </article>
   );
 });
+
+/**
+ * The buttons under a line in the Doom Scroll. What is pressed all the time
+ * stands open, under the newest reply only; the rest is behind the three dots,
+ * and opens and shuts by that button alone.
+ */
+function Foot({ open, onOpen, first, children }: { open: boolean; onOpen: (open: boolean) => void; first?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="foot" data-lone={first || open ? undefined : ""}>
+      {first}
+      <button type="button" className="btn btn-quiet btn-small foot-more" aria-label="More for this line" title="More for this line" aria-expanded={open} onClick={() => onOpen(!open)}>
+        {"\u22ef"}
+      </button>
+      {open && children}
+    </div>
+  );
+}
 
 function PrivateNote({ text, row = false }: { text: string; /** It stands as a row of its own, not inside someone's. */ row?: boolean }) {
   return (
@@ -598,6 +638,8 @@ const NarratorMessage = memo(function NarratorMessage({
   canAct,
   setEditing,
   actions,
+  colours,
+  canCut,
 }: {
   message: StoryMessage;
   /** The words so far while this reply is being written, otherwise null. */
@@ -628,6 +670,9 @@ const NarratorMessage = memo(function NarratorMessage({
   canAct: boolean;
   setEditing: (id: number | null) => void;
   actions: TranscriptActions;
+  colours: ColourGround | null;
+  /** Whether it can be deleted: the opening of a story stays. */
+  canCut: boolean;
 }) {
   const settings = useSettingsHref();
   const { app } = useApp();
@@ -658,13 +703,26 @@ const NarratorMessage = memo(function NarratorMessage({
     [isLast, writing, failed, text, knownNames],
   );
 
+  /** Whether its versions stand in the row of buttons under it. */
+  const inFoot = colours !== null && isLast && canRewrite;
+  const newest = m.variantIndex >= m.variantCount - 1;
+  /** What can be done to this one reply. */
+  const tools = (
+    <>
+      {!failed && <WordButton className="msg-edit" word="Edit" label="Edit this reply" onClick={onEdit} />}
+      {canDraw && !failed && !picture && !drawing && text.trim() && <WordButton word="Picture this" label="Picture this moment" onClick={() => actions.picture.draw(m.id)} />}
+      {app.thinking.show && v && !v.edited && <WordButton word={thought ? "Hide thinking" : "Thinking"} label={thought ? "Hide what the narrator thought" : "Show what the narrator thought"} onClick={() => setThought(!thought)} />}
+      <WordButton word="Facts" label="Show the facts about this reply" onClick={() => actions.select(m.id)} />
+    </>
+  );
+
   return (
     <article
       className={cx("msg", "msg-narrator", picked && "msg-selected")}
       data-age={age}
       aria-label="Narrator"
       aria-busy={writing}
-      onClick={pickOnPress(m.id, picked, setPicked)}
+      onClick={colours ? undefined : pickOnPress(m.id, picked, setPicked)}
     >
       {m.note && <PrivateNote text={m.note} row />}
 
@@ -686,7 +744,7 @@ const NarratorMessage = memo(function NarratorMessage({
           <Spinner label={liveThought ? "The narrator is thinking" : "The narrator is writing"} />
         </div>
       ) : text.trim() ? (
-        <StoryText text={text} worldId={worldId} people={people} knownNames={knownNames} streaming={writing} marks={marks} listen={writing || failed ? undefined : m.id} />
+        <StoryText text={text} worldId={worldId} people={people} knownNames={knownNames} streaming={writing} marks={marks} listen={writing || failed ? undefined : m.id} colours={colours} />
       ) : stoppedEmpty ? (
         // Stopped before a word arrived: a row of its own says so, or the note
         // would hang under the line above as if that had been stopped.
@@ -719,9 +777,9 @@ const NarratorMessage = memo(function NarratorMessage({
           {failure?.kind === "cut_off" && (
             <p className="cut-note">This reply hit the length limit and stops early. Press Continue to carry on from here.</p>
           )}
-          {(m.variantCount > 1 || (stopped && !stoppedEmpty) || v?.edited || newFaces.length > 0) && (
+          {((m.variantCount > 1 && !inFoot) || (stopped && !stoppedEmpty) || v?.edited || newFaces.length > 0) && (
             <div className="msg-foot">
-              {m.variantCount > 1 && (
+              {m.variantCount > 1 && !inFoot && (
                 <span className="versions">
                   <span aria-live="polite">
                     Version {m.variantIndex + 1} of {m.variantCount}
@@ -762,14 +820,48 @@ const NarratorMessage = memo(function NarratorMessage({
         />
       )}
 
-      {!writing && !editing && (
-        <div className="msg-tools">
-          {!failed && <WordButton className="msg-edit" word="Edit" label="Edit this reply" onClick={onEdit} />}
-          {canDraw && !failed && !picture && !drawing && text.trim() && <WordButton word="Picture this" label="Picture this moment" onClick={() => actions.picture.draw(m.id)} />}
-          {app.thinking.show && v && !v.edited && <WordButton word={thought ? "Hide thinking" : "Thinking"} label={thought ? "Hide what the narrator thought" : "Show what the narrator thought"} onClick={() => setThought(!thought)} />}
-          <WordButton word="Facts" label="Show the facts about this reply" onClick={() => actions.select(m.id)} />
-        </div>
+      {!writing && !editing && !colours && <div className="msg-tools">{tools}</div>}
+      {!writing && !editing && colours && (
+        <Foot open={picked} onOpen={(on) => setPicked(on ? m.id : null)} first={isLast && !failed && canAct && <NewestWords message={m} versions={inFoot} actions={actions} />}>
+          {tools}
+          {canCut && <WordButton className="msg-edit" word="Delete" label="Delete this and everything below it" onClick={() => actions.cut(m.id)} />}
+        </Foot>
       )}
     </article>
   );
 });
+
+/** What stands open under the newest reply: its versions, another one, and carrying it on. */
+function NewestWords({ message: m, versions, actions }: { message: StoryMessage; versions: boolean; actions: TranscriptActions }) {
+  const last = m.variantIndex >= m.variantCount - 1;
+  return (
+    <>
+      {versions && (
+        <>
+          <span className="versions">
+            <WordButton className="foot-step" word={"\u2039"} label="Earlier version" disabled={m.variantIndex === 0} onClick={() => actions.chooseVersion(m.id, m.variantIndex - 1)} />
+            <span aria-live="polite">
+              <span className="sr-only">
+                Version {m.variantIndex + 1} of {m.variantCount}
+              </span>
+              <span className="foot-count" aria-hidden="true" data-count={`${m.variantIndex + 1}/${m.variantCount}`} />
+            </span>
+            {/* Past the last one is a new one, as in the Doom Scroll. */}
+            <WordButton
+              className="foot-step"
+              word={"\u203a"}
+              label={last ? "Write a new one" : "Later version"}
+              onClick={() => (last ? actions.regenerate() : actions.chooseVersion(m.id, m.variantIndex + 1))}
+            />
+          </span>
+          <Button look="quiet" small onClick={actions.regenerate}>
+            Another version
+          </Button>
+        </>
+      )}
+      <Button look="quiet" small onClick={actions.continueStory}>
+        Continue
+      </Button>
+    </>
+  );
+}

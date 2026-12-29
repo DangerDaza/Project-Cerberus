@@ -7,6 +7,7 @@
 // their own rows on the same turn id.
 
 import { createHash } from "node:crypto";
+import { cleanHex } from "../../shared/colour.ts";
 import type {
   CastMember,
   Deleted,
@@ -377,7 +378,7 @@ export interface VariantRow {
 /** A version of a reply without its words and without the prompt saved with it. */
 export type VariantFacts = Omit<VariantRow, "text" | "prompt" | "created_at">;
 
-function toPerson(r: PersonRow): Person {
+function toPerson(r: PersonRow, colour = ""): Person {
   return {
     id: r.id,
     name: r.name,
@@ -391,6 +392,7 @@ function toPerson(r: PersonRow): Person {
     notes: r.notes,
     privateNotes: r.private_notes,
     picture: r.picture,
+    colour,
   };
 }
 
@@ -540,16 +542,40 @@ export class WorldDb {
   /** Everyone in this world. Someone who was deleted is left out: to the story and to every list, they are not there. */
   listPeople(): Person[] {
     const gone = this.deletedIds("people");
+    const colours = this.colours();
     return this.db
       .all<PersonRow>(`${PEOPLE} ORDER BY p.id`)
       .filter((r) => !gone.has(r.id))
-      .map(toPerson);
+      .map((r) => toPerson(r, colours[r.id]));
   }
 
   getPerson(id: number): Person | undefined {
     if (this.deletedIds("people").has(id)) return undefined;
     const r = this.db.get<PersonRow>(`${PEOPLE} WHERE p.id = ?`, id);
-    return r ? toPerson(r) : undefined;
+    return r ? toPerson(r, this.colours()[r.id]) : undefined;
+  }
+
+  /** The colours people were given, by their number. Kept with the world's own few words, so a person's record is as it always was. */
+  private colours(): Record<string, string> {
+    const kept = parseJson<unknown>(this.getMeta("colours") || null);
+    const out: Record<string, string> = {};
+    if (typeof kept !== "object" || kept === null) return out;
+    for (const [id, value] of Object.entries(kept)) {
+      const colour = cleanHex(value);
+      if (colour) out[id] = colour;
+    }
+    return out;
+  }
+
+  /** Gives someone a colour, or hands the picking back to the app when it is empty. Left out, nothing changes. */
+  private setColour(id: number, colour: string | undefined): void {
+    if (colour === undefined) return;
+    const kept = this.colours();
+    const next = cleanHex(colour) ?? "";
+    if ((kept[id] ?? "") === next) return;
+    if (next) kept[id] = next;
+    else delete kept[id];
+    this.setMeta("colours", Object.keys(kept).length === 0 ? "" : JSON.stringify(kept));
   }
 
   /** A person's picture as it was saved, or nothing when they have none. */
@@ -592,6 +618,7 @@ export class WorldDb {
       p.privateNotes.trim(),
       now(),
     );
+    this.setColour(lastId, p.colour);
     return this.getPerson(lastId)!;
   }
 
@@ -612,6 +639,7 @@ export class WorldDb {
       p.privateNotes.trim(),
       id,
     );
+    this.setColour(id, p.colour);
     return this.getPerson(id);
   }
 

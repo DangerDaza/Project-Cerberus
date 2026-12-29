@@ -102,6 +102,15 @@
   --face-filter: grayscale(1);
   --gutter: 66px;
 
+  /* The Doom Scroll (Settings, The story page): its own few sizes, the same in every theme. */
+  --doom-column: 760px;
+  --doom-edge: 3px;
+  --doom-face-w: 40px;
+  --doom-face-h: 51px;
+  --doom-round: 6px;
+  --doom-tag: 11px;
+  --doom-cast: 284px;
+
   /* The block that waits where you write, and the mark in the margin beside it. */
   --caret-w: 9px;
   --caret-h: 22px;
@@ -1971,7 +1980,7 @@ details[open] > summary {
 }
 
 .composer > .popover,
-.composer > .note-line,
+.composer .note-line,
 .composer > .quest-ask,
 .composer > .waiting-line {
   order: 3;
@@ -7740,5 +7749,597 @@ button.track-value:hover {
   .intro-words {
     padding: 2px 0;
     border-top-width: 5px;
+  }
+}
+
+/* ---- the Doom Scroll ------------------------------------------------------------
+ *
+ * How a story is drawn unless "Only the words" is picked (Settings, The story
+ * page). Everyone has a colour of their own, --who, given on their row by the
+ * page (src/shared/personcolour.ts keeps it readable, and away from Evil's and
+ * Chaos's). It is on their words, the edge of their row and their picture's
+ * place in Cast View, and nowhere else. What a head did keeps its own colour,
+ * and is underlined as well, so that it is never taken for somebody's.
+ */
+
+/* Without the Doom Scroll the box is not there: its parts stand in the composer as they always did. */
+.dock {
+  display: contents;
+}
+
+.story[data-doom] {
+  --gutter: 0px;
+  --column: var(--doom-column);
+  --face-w: var(--doom-face-w);
+  --face-h: var(--doom-face-h);
+  --face-w-s: var(--doom-face-w);
+  --face-h-s: var(--doom-face-h);
+  --face-round: var(--doom-round);
+  --face-filter: none;
+}
+
+.story[data-doom] .story-col {
+  flex: 1 0 auto;
+  margin-top: 0;
+  padding-bottom: 0;
+}
+
+/* What has been written still sits at the foot of the page. */
+.story[data-doom] .transcript-inner {
+  margin-top: auto;
+}
+
+/* Every line is as bright as it was the moment it was written. */
+.story[data-doom] .msg {
+  color: var(--now);
+}
+
+.story[data-doom] .event-line,
+.story[data-doom] .scene-mark {
+  color: var(--k3);
+}
+
+.story[data-doom] .msg .face {
+  opacity: 1;
+}
+
+.story[data-doom] .msg .by-evil {
+  color: var(--evil);
+}
+
+.story[data-doom] .msg .by-chaos {
+  color: var(--chaos);
+}
+
+.story[data-doom] .by-evil,
+.story[data-doom] .by-chaos {
+  text-decoration: underline;
+  text-decoration-thickness: var(--underline);
+  text-underline-offset: 3px;
+}
+
+/* While a reply is read aloud, the row being read stays bright and the rest dims. */
+.story[data-doom] .transcript-inner[data-speaking] .beat:not([data-speaking]) {
+  opacity: 0.55;
+}
+
+/* The rows. */
+.story[data-doom] .msg .beat-say,
+.story[data-doom] .msg .beat-tell {
+  padding-left: 13px;
+  border-left: var(--doom-edge) solid var(--who, var(--hair));
+}
+
+.story[data-doom] .beat-say {
+  min-height: calc(var(--face-h) + 2 * var(--row));
+}
+
+.story[data-doom] .beat-say::after {
+  content: "";
+  display: block;
+  clear: both;
+}
+
+.story[data-doom] .beat-say > .face {
+  position: static;
+  float: left;
+  margin: 4px 12px 4px 0;
+}
+
+.story[data-doom] .beat-say p {
+  color: var(--who);
+}
+
+.story[data-doom] .beat-you p {
+  color: inherit;
+}
+
+.story[data-doom] .msg-player-text {
+  font-style: normal;
+}
+
+.story[data-doom] .beat-tell p {
+  font-style: italic;
+  color: var(--k3);
+}
+
+.story[data-doom] .beat-tell p em {
+  font-style: normal;
+}
+
+/* Said by the page and not in the story's words, so it is never found, copied or read aloud as one of them. */
+.story[data-doom] .beat-tell > p:first-of-type::before {
+  content: "Narrator";
+  display: block;
+  font-size: var(--size-name);
+  font-style: normal;
+  font-weight: var(--strong);
+  color: var(--k2);
+}
+
+.story[data-doom] .private-note {
+  color: var(--k3);
+}
+
+/* Each on a card of their own. */
+.story[data-chat="cards"] .msg .beat {
+  margin: 8px 0;
+  padding: 10px 14px 12px;
+  border: var(--rule) solid var(--hair);
+  border-left: var(--doom-edge) solid var(--who, var(--hair));
+  border-radius: var(--doom-round);
+  background: color-mix(in srgb, var(--who, var(--now)) 7%, var(--ground));
+}
+
+.story[data-chat="cards"] .msg .beat::before {
+  display: none;
+}
+
+.story[data-chat="cards"] .beat-say .beat-name::after,
+.cast-tag {
+  font-size: calc(var(--doom-tag) * var(--text-scale));
+  font-weight: var(--strong);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--k3);
+}
+
+.story[data-chat="cards"] .beat-say .beat-name::after {
+  content: "Speaking";
+  margin-left: 0.7em;
+}
+
+.story[data-chat="cards"] .beat-you .beat-name::after {
+  content: none;
+}
+
+/* The buttons under a line. */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  margin: 0 0 6px;
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.pressable.pressable.pressable .foot .btn {
+  min-height: 30px;
+  padding: 2px 8px;
+  border-color: transparent;
+  background: none;
+  color: var(--k2);
+  font-size: var(--small);
+  text-decoration: none;
+}
+
+.pressable.pressable.pressable .foot .btn:hover {
+  border-color: var(--edge);
+  color: var(--now);
+}
+
+.pressable.pressable.pressable .foot .btn:disabled {
+  border-color: transparent;
+  color: var(--edge);
+}
+
+/* An older line has only the three dots. They stand at its right, partly in the room the line leaves
+   under itself, and clear of the button that reads the next line aloud. */
+.foot[data-lone] {
+  position: relative;
+  z-index: 1;
+  justify-content: flex-end;
+  margin: -16px 44px 0 0;
+  pointer-events: none;
+}
+
+.foot[data-lone] .btn {
+  pointer-events: auto;
+}
+
+.story[data-chat="cards"] .foot[data-lone] {
+  margin: -6px 44px 0 0;
+}
+
+/* What is said about a reply itself stands clear of the edge of its last row. */
+.story[data-doom] .msg-foot,
+.story[data-doom] .cut-note {
+  margin: 8px 0 4px;
+  padding-left: 8px;
+}
+
+.foot .versions {
+  align-items: center;
+  gap: 0;
+}
+
+.foot-count::before {
+  content: attr(data-count);
+}
+
+.pressable.pressable.pressable .foot .foot-step,
+.pressable.pressable.pressable .foot .foot-more {
+  min-width: 34px;
+  font-size: var(--size-head);
+  line-height: 1;
+}
+
+@media (pointer: coarse) {
+  .pressable.pressable.pressable .foot .btn {
+    min-height: 44px;
+  }
+
+  .pressable.pressable.pressable .foot .foot-step,
+  .pressable.pressable.pressable .foot .foot-more {
+    min-width: 44px;
+  }
+}
+
+/* The box: it stays at the bottom of the window, with the words that go with it standing above it in the story. */
+.story[data-doom] .composer {
+  display: contents;
+}
+
+.story[data-doom] .next {
+  order: 0;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+
+/* The words run on, whichever group they are in, so that they take as few rows as they can. */
+.story[data-doom] .next-group {
+  display: contents;
+}
+
+.story[data-doom] .dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: var(--rule) solid var(--hair);
+  background: var(--ground);
+}
+
+.story[data-doom] .dock .note-line {
+  order: 0;
+}
+
+.story[data-doom] .dock .line {
+  order: 4;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 0;
+}
+
+.story[data-doom] .line::before {
+  content: none;
+}
+
+.pressable[data-doom] .dock .line textarea {
+  max-height: 40dvh;
+  min-height: 46px;
+  padding: 9px 12px;
+  border: var(--rule) solid var(--edge);
+  border-radius: var(--doom-round);
+  background-color: var(--field);
+  overflow-y: auto;
+  font-style: normal;
+}
+
+.pressable[data-doom] .dock .line textarea:focus-visible {
+  border-color: var(--now);
+}
+
+.pressable[data-doom] .dock .line textarea::placeholder {
+  color: var(--k3);
+}
+
+.story[data-doom] .dock .line textarea:placeholder-shown {
+  caret-color: var(--now);
+}
+
+.pressable.pressable.pressable .dock .line .btn {
+  min-height: 46px;
+  padding-inline: 18px;
+  border-radius: var(--doom-round);
+}
+
+/* The way back to the newest words sits on the box, whatever height the box is. */
+.story[data-doom] .dock .jump {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+}
+
+/* Cast View: a column on a wide screen, a row of faces on a narrow one. */
+.cast-col {
+  display: none;
+}
+
+.cast-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cast-face,
+.cast-card,
+.cast-bring-one {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cast-face {
+  flex: none;
+  width: 44px;
+  height: 56px;
+  border-bottom: var(--doom-edge) solid var(--who, var(--edge));
+  border-radius: var(--doom-round);
+  overflow: hidden;
+}
+
+.cast-face .face {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.cast-face[data-now] {
+  box-shadow: inset 0 0 0 2px var(--who);
+}
+
+.cast-face[data-now] .face {
+  box-shadow: none;
+  padding: 2px 2px 0;
+}
+
+.cast-plus {
+  border: var(--rule) dashed var(--edge);
+  text-align: center;
+  font-size: var(--size-head);
+  color: var(--k2);
+}
+
+.cast-tag:empty {
+  display: none;
+}
+
+.cast-card-name {
+  font-size: var(--size-name);
+  font-weight: var(--strong);
+}
+
+.cast-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.cast-sheet > .face {
+  width: 132px;
+  height: 168px;
+  border-bottom: var(--doom-edge) solid var(--who);
+}
+
+.cast-sheet .face-letter {
+  font-size: var(--size-head);
+}
+
+.cast-sheet-words {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cast-sheet .facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.cast-fact dt {
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.cast-fact dd {
+  margin: 0;
+}
+
+.cast-bring,
+.cast-bring-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cast-bring-one {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+}
+
+.cast-bring-one small {
+  display: block;
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.cast-bring-one:hover .cast-card-name {
+  text-decoration: underline;
+}
+
+/* With the keyboard up there is no room for the faces (Composer.tsx says when). */
+@media (pointer: coarse) {
+  .dock[data-typing] .cast-row {
+    display: none;
+  }
+}
+
+@media (min-width: 1021px) {
+  .cast-row,
+  /* The column says the same. */
+  .story[data-with-cast] .now-line {
+    display: none;
+  }
+
+  .story[data-with-cast] {
+    padding-left: calc(var(--doom-cast) + 32px);
+  }
+
+  .cast-col {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--doom-cast);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 24px 18px 84px;
+    overflow-y: auto;
+    border-right: var(--rule) solid var(--hair);
+    font-size: var(--size);
+    line-height: var(--lead);
+    scrollbar-width: thin;
+    scrollbar-color: var(--hair) transparent;
+  }
+
+  .cast-col-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .cast-count {
+    color: var(--k3);
+  }
+
+  .cast-col-head .btn {
+    margin-left: auto;
+  }
+
+  .cast-scene {
+    display: flex;
+    flex-direction: column;
+    font-size: var(--small);
+    color: var(--k3);
+    text-decoration: none;
+  }
+
+  .cast-scene:hover {
+    color: var(--now);
+  }
+
+  .cast-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 10px;
+  }
+
+  .cast-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    line-height: 1.3;
+  }
+
+  .cast-card .face {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 5;
+    margin-bottom: 6px;
+    border-bottom: var(--doom-edge) solid var(--who);
+  }
+
+  .cast-card .face-letter {
+    font-size: calc(var(--size-head) * 2);
+  }
+
+  .cast-card[data-now] .face {
+    box-shadow: 0 0 0 2px var(--who);
+  }
+
+  .cast-card-name {
+    overflow-wrap: anywhere;
+  }
+
+  .cast-gone {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+  }
+
+  .cast-gone .cast-tag {
+    flex: 0 0 100%;
+  }
+
+  /* The words that lead to everything else stand at the foot of the column. */
+  .story[data-with-cast] .hint {
+    left: 18px;
+    z-index: 1;
+  }
+}
+
+@media (max-width: 760px) {
+  .story[data-doom] {
+    padding: 0 14px;
+  }
+
+  /* The newest reply's buttons keep to one row. */
+  .foot {
+    gap: 2px 0;
+  }
+
+  .pressable.pressable.pressable .foot .btn {
+    padding-inline: 6px;
+  }
+
+  .pressable.pressable.pressable .foot .foot-step {
+    min-width: 40px;
+  }
+
+  .story[data-doom] .dock {
+    padding: 8px 0 calc(10px + env(safe-area-inset-bottom, 0px));
   }
 }

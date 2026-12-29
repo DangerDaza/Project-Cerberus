@@ -322,13 +322,24 @@ carry the same red written out, so change both together.
 
 ## The screens
 
-A story is one column of words, laid out in rows. Out of the box it is on
-true black; [Themes](#themes) below says how to change that. What someone says
-is a row with their picture beside it and their name over it; while the same
-person carries on, the row carries on. Narration is a row with neither. Your
-own lines are in italics, under the name of who you play. There is no message
-box: you write on the last line of the story. Older text is dimmer, and
-brightens when you scroll up to read it. A story that has gone on for a long
+A story is one column of rows, drawn like the Doom Scroll. Out of the box it
+is on true black; [Themes](#themes) below says how to change that. What
+someone says is a row with their picture beside it and their name over it, and
+their words and the edge of the row are in a colour of their own; while the
+same person carries on, the row carries on. Narration stands under "Narrator"
+in grey italics. What Evil or Chaos did keeps its red or blue, and is
+underlined. Under the newest reply are its versions (‹ 1/3 ›, and › past the
+last asks for a new one), Another version, Continue, and three dots with Edit,
+Facts and Delete; an older line has the three dots alone. Delete takes that
+line and everything below it, and asks first. The box you write in stays at
+the bottom of the window. **Cast View** shows who is in the scene: a column
+beside the story, or a row of faces over the box on a phone. Press someone to
+see how they are, or to have them leave; + brings someone in. Settings, The
+story page, has all of it: rows or cards, Cast View on or off, or **Only the
+words**, the page as it was before, with no colour but the two heads', older
+text dimmer, and no box to write in.
+
+A story that has gone on for a long
 time opens at its newest hundred lines, so it stays as quick as a new one:
 "Show earlier" above them brings back a hundred more, and "Show all" the
 whole of it. Whenever you have scrolled up, the round arrow at the
