@@ -8100,6 +8100,10 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
     min-height: 44px;
   }
 
+  .people-bar > input {
+    min-height: 44px;
+  }
+
   .colour-dot {
     width: 40px;
     height: 40px;

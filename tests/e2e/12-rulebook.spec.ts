@@ -73,6 +73,8 @@ test("a world is played without the rule book until you turn it on, then a sheet
   await expect(sheet.getByRole("alert")).toContainText("Strength should be a whole number from 1 to 30");
   await sheet.getByRole("button", { name: "Cancel" }).click();
   await throwAway(page);
+  // Their own page is still there behind the sheet.
+  await page.getByRole("dialog", { name: "Sam Calloway", exact: true }).getByRole("button", { name: "Close" }).click();
 
   // Back in the story there is a Check, and it rolls from the sheet.
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
@@ -152,7 +154,6 @@ test("a sheet is filled from one of the book's stat blocks, Expertise and all, a
   await expect(tools.getByRole("group", { name: "Musical instruments" }).getByLabel("Lute", { exact: true })).not.toBeChecked();
 
   // Nothing was saved by looking. The boxes can still be changed, and Save keeps what they hold.
-  await openPerson(page, worldId, "Sam Calloway", "Attributes");
   await expect(row).toContainText("No sheet");
   await field(sheet, "Strength").fill("12");
   await sheet.getByRole("button", { name: "Save" }).click();
@@ -251,7 +252,6 @@ test("a sheet is started from a class, a level, a background and a species, and 
   // The choices are made in the boxes, and Save keeps them.
   await proficient.getByLabel("Deception").check();
   await sheet.getByRole("group", { name: "Skills they have Expertise in" }).getByLabel("Stealth").check();
-  await openPerson(page, worldId, "Sam Calloway", "Attributes");
   await expect(row).toContainText("No sheet");
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toBeHidden();

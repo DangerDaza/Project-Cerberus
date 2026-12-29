@@ -218,6 +218,9 @@ export async function closeOver(page: Page): Promise<void> {
 
 /** Once the last dialog is gone and its entry in the browser's history is too. A page loaded again before that stops half-way. */
 export async function atRest(page: Page): Promise<void> {
+  // A sheet that closes leads back to the page of whoever it is about.
+  const person = page.locator("dialog[open]:has(#person-form)");
+  if ((await person.count()) > 0 && (await page.locator("dialog[open]").count()) === 1) await person.getByRole("button", { name: "Close" }).first().click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.waitForFunction(() => !(history.state as { layer?: number } | null)?.layer);
 }

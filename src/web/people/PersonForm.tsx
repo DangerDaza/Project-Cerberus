@@ -51,6 +51,7 @@ export function PersonForm({
   presetPicture,
   said,
   attributes,
+  startAt = "identity",
   onSaved,
   onClose,
   onDelete,
@@ -59,6 +60,8 @@ export function PersonForm({
   existing?: Person;
   /** In a world played by the rule book: their class, their sheet and what they carry. */
   attributes?: ReactNode;
+  /** The tab it opens on. Read once: afterwards only a press changes tabs. */
+  startAt?: Tab;
   preset?: Partial<PersonInput>;
   /** A picture that came with the preset, already made small. It is saved with the rest unless another is chosen. */
   presetPicture?: Blob;
@@ -160,7 +163,7 @@ export function PersonForm({
   const voices = useVoices();
   const noVoices = voices !== null && voices.services.length === 0;
   // Which tab is open. Every tab stays on the page, so nothing typed on one is lost by looking at another.
-  const [tab, setTab] = useState<Tab>("identity");
+  const [tab, setTab] = useState<Tab>(startAt);
   const tabs = TABS.filter(([id]) => (id !== "secrets" || (existing && existing.role === "cast")) && (id !== "attributes" || attributes !== undefined));
   const ids = useId();
   const tabRow = useRef<HTMLDivElement>(null);

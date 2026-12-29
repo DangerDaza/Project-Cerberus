@@ -77,7 +77,10 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
     if (!wanted) return;
     window.sessionStorage.removeItem(SHEET_TO_OPEN);
     const person = world.people.find((p) => p.id === wanted);
-    if (person) openSheetOf(person);
+    if (!person) return;
+    // Their page is behind it, on the tab the sheet belongs to, so that closing the sheet shows what it says now.
+    setEditing(person);
+    openSheetOf(person);
   }, [played, world.people]);
   /** The Attributes tab of their page, in a world played by the rule book. */
   const attributes = (person: Person | "new"): ReactNode =>
@@ -273,6 +276,7 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
           existing={editing === "new" ? undefined : editing}
           preset={editing === "new" && toPlay ? { role: "player" } : undefined}
           attributes={attributes(editing)}
+          startAt={sheetOf !== null && editing !== "new" ? "attributes" : undefined}
           onClose={() => setEditing(null)}
           onSaved={(person) => {
             // A new character you can play, in a world played by the rule book: their class is asked next.
