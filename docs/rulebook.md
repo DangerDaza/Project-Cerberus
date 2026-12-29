@@ -976,6 +976,8 @@ Fully playable classes (R38 to R42):
     a Wizard's Signature Spells), is a use under Features that adds one
     spell slot of the right level. The spell is then cast from the Cast
     panel with it. Nothing new is kept for it, and Undo takes it back.
+    (Since R150 and R151 the casting itself is without a slot, and there is
+    no slot to give: picks 1018 to 1029.)
 92. A Warlock's Mystic Arcanum spells are on the sheet as cast once a day,
     and a Wizard's Spell Mastery spells as cast at will. Casting a mastered
     spell at a higher level with a spell slot is by hand.
@@ -3720,14 +3722,16 @@ lists now runs to level 20.
 **Used under Features.** Forty-five more buttons, each counted and brought
 back by the rest the book names. (Since R72 three of them are no buttons:
 Peerless Skill, Indomitable and Disciplined Survivor are offered by the app
-at the roll that failed.)
+at the roll that failed. Since R150 and R151 four more are none: Signature
+Spells, a Circle spell without a slot and Divine Intervention are cast from
+Cast.)
 
 | Class | What is new under Features |
 | --- | --- |
 | Barbarian | Relentless Rage (at 0 Hit Points: a Constitution saving throw whose DC grows by 5 a use, twice their level in Hit Points on a success), Persistent Rage, a Berserker's Intimidating Presence and a Rage to have it again. |
 | Bard | Superior Inspiration, a Lore Bard's Peerless Skill (spent only when it turns the roll). |
-| Cleric | Divine Intervention (a spell slot of level 1 to 5 to cast with, or told to the narrator; Wish at level 20), the Temporary Hit Points of Potent Spellcasting. |
-| Druid | A Land Druid's Natural Recovery (spell slots, and one Circle spell without a slot) and Nature's Sanctuary, an Archdruid's Evergreen Wild Shape and Nature Magician. |
+| Cleric | the Temporary Hit Points of Potent Spellcasting. |
+| Druid | A Land Druid's Natural Recovery (spell slots) and Nature's Sanctuary, an Archdruid's Evergreen Wild Shape and Nature Magician. |
 | Fighter | Indomitable (the saving throw again with their level added), a Champion's Heroic Rally. |
 | Monk | Wholeness of Body, Disciplined Survivor, Perfect Focus, Superior Defense, an Open Hand Monk's Quivering Palm and its end (10d12 Force against a Constitution saving throw). Flurry of Blows, Patient Defense and Deflect Attacks grow as Heightened Focus and Deflect Energy say. |
 | Paladin | Abjure Foes, Restoring Touch, a Devotion Paladin's Holy Nimbus, its Radiant damage, and a level 5 spell slot to have it again. |
@@ -3735,7 +3739,6 @@ at the roll that failed.)
 | Rogue | The saving throw a Cunning Strike effect asks, Stroke of Luck. |
 | Sorcerer | Innate Sorcery for Sorcery Points, a Draconic Sorcerer's Dragon Wings. Metamagic without points at level 20 was a card here until R74: the casting now leaves the dearest option unpaid by itself. |
 | Warlock | A Fiend Warlock's Dark One's Own Luck, Fiendish Resilience and Hurl Through Hell; Magical Cunning brings every Pact slot back at level 20. |
-| Wizard | The two Signature Spells, each a level 3 spell slot to cast with once before a rest. |
 
 **On an attack.** Eleven more ticks (R42): a Barbarian's Brutal Strike, which
 gives up the Advantage and is refused with Disadvantage; a Rogue's second
@@ -4216,12 +4219,98 @@ grapple, a name on a page) is paid through one function, `pay` in
   follows a hit is not held to it there. Reactions still wait for what sets
   them off.
 
-Still the player's: Signature Spells and Natural Recovery's free casting give
-a spell slot back, which could go to another spell; and what comes by itself
-when Initiative is rolled is pressed, not given.
+Still the player's: what comes by itself when Initiative is rolled is pressed, not
+given. (Signature Spells and Natural Recovery's free casting are held since
+R150.)
 
 Tests: `tests/unit/rulebook-takes.test.ts` and
 `tests/e2e/13-rulebook-takes.spec.ts` (desk and phone).
+
+## R150. A casting without a spell slot is for the spell it was given to
+
+Signature Spells and Natural Recovery let one spell be cast without a spell
+slot. The app gave a spell slot back under Features for it, and that slot
+could then go to any spell of its level or lower. Found while R149 was
+built, and held to the book on the owner's rule that the rules start as
+rigid as possible. Picks 1018 to 1022. Full worlds only; no new table in the
+world's file and no new kind of line.
+
+**By the book.**
+
+- Signature Spells: "you can cast each of them once at level 3 without
+  expending a spell slot. When you do so, you can't cast them in this way
+  again until you finish a Short or Long Rest. To cast either spell at a
+  higher level, you must expend a spell slot."
+- Natural Recovery: "You can cast one of the level 1+ spells that you have
+  prepared from your Circle Spells feature without expending a spell slot,
+  and you must finish a Long Rest before you do so again."
+
+**How it goes.** The two are cast from Cast, on the spell itself, and the
+buttons under Features that gave the slot are gone. What is left of each
+still stands there. `src/shared/rulebook-free.ts` says which spell a casting
+is for; the casting's own line spends it, so Undo gives it back.
+
+**Picks.**
+
+- **A Signature Spell takes its free casting first** (1018), as a Paladin's
+  Divine Smite does. A spell slot can be asked for in its place.
+- **Natural Recovery is asked for** (1019), because it is one casting for all
+  their Circle spells. With no slot left for the spell, or one spent this
+  turn, it is what the spell goes on.
+- **In a fight there is a button for it** (1020) beside the spells, for every
+  spell that has a casting without a slot. Until now such a spell could not
+  be cast with a slot in a fight while its free casting was there.
+- **Which spells they are is read from the sheet** (1021): the two signature
+  spells and the land chosen in the steps. A sheet that names none has no
+  free casting to use.
+- **A casting that comes to nothing** (1022) is spent all the same: turned by
+  a ward, lost to Slow or countered.
+
+Tests: `tests/unit/rulebook-free.test.ts` and
+`tests/e2e/13-rulebook-free.spec.ts` (desk and phone).
+
+## R151. Divine Intervention casts the spell itself
+
+It was a button under Features that took the Magic action and gave a spell
+slot, which any spell could then use, and in a fight the action was gone
+before the spell was cast. Held to the book on the same rule as R150. Picks
+1023 to 1029. Full worlds only; no new table in the world's file and no new
+kind of line.
+
+**By the book.**
+
+- Divine Intervention: "choose any Cleric spell of level 5 or lower that
+  doesn't require a Reaction to cast. As part of the same action, you cast
+  that spell without expending a spell slot or needing Material components.
+  You can't use this feature again until you finish a Long Rest."
+- Greater Divine Intervention, level 20: "you can choose Wish when you select
+  a spell. If you do so, you can't use Divine Intervention again until you
+  finish 2d4 Long Rests."
+
+**How it goes.** It is on Cast and beside the spells in a fight, for as long
+as there is one left. Pressed, it shows every spell it can cast, on the sheet
+or not (`divineSpells` in `src/shared/rulebook-free.ts`), and the app rolls
+the one chosen as it rolls any other. The casting's own line spends it, so
+Undo gives it back.
+
+**Picks.**
+
+- **It takes one Magic action, whatever the spell takes by itself** (1023):
+  a Bonus Action spell takes the action too, and Hallow, which takes 24 hours
+  to cast, is cast in one.
+- **The spell is cast at its own level** (1024), never at a higher one.
+- **Cantrips are among them** (1025), as "level 5 or lower" says.
+- **No spell is picked by itself** (1026), because it is there once a day.
+- **A spell it cast that lasts can be rolled again** (1027) or moved, though
+  it is not on the sheet, until it ends or a Long Rest.
+- **The app counts the Long Rests after a Wish** (1028): the 2d4 are rolled
+  with the casting, and each Long Rest takes one off. What the Wish does is
+  the player's to tell.
+- **A casting that comes to nothing** (1029) is spent all the same, as in
+  R150.
+
+Tests: `tests/unit/rulebook-divine.test.ts` and
+`tests/e2e/13-rulebook-divine.spec.ts` (desk and phone).
 
 ## R54. Weapon masteries happen
 

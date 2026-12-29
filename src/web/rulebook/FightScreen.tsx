@@ -194,8 +194,12 @@ export function FightScreen({
   /** Whom a swing that carries on is for. */
   const [secondId, setSecondId] = useState(0);
   const [spellName, setSpellName] = useState("");
+  /** Divine Intervention is pressed: the level of the Cleric spells it shows. */
+  const [godLevel, setGodLevel] = useState<number | null>(null);
   const [slot, setSlot] = useState(0);
   const [byPoints, setByPoints] = useState(false);
+  /** Whether the spell chosen goes on a spell slot though a casting without one is left. Null: as it usually does. */
+  const [onSlot, setOnSlot] = useState<boolean | null>(null);
   const [turned, setTurned] = useState(false);
   /** The Metamagic options pressed for the spell about to be cast. */
   const [metaOn, setMetaOn] = useState<string[]>([]);
@@ -278,6 +282,7 @@ export function FightScreen({
     setMove(null);
     setPicked([]);
     setSpellName("");
+    setGodLevel(null);
     setAttackName("");
     setPetId(0);
     setHands("");
@@ -545,26 +550,31 @@ export function FightScreen({
 
   // ---- a spell -----------------------------------------------------------------------
   // A Ritual read from a Wizard's spellbook takes ten minutes longer than a turn has, so it is not offered here.
-  const spells = (caster?.spells ?? []).filter((s) => !s.bookOnly);
+  // Divine Intervention, pressed: the Cleric spells of the level chosen, theirs or not (docs/rulebook.md R151).
+  const divine = godLevel !== null && !!caster?.divine;
+  const spells = divine ? caster!.divine!.filter((s) => s.level === godLevel) : (caster?.spells ?? []).filter((s) => !s.bookOnly && (s.lent !== "roll" || s.steers));
   const spell = spells.find((s) => s.name === spellName);
   const slotsFor = (s: SpellView): number[] => [...new Set((caster?.slots ?? []).filter((x) => x.left > 0 && x.level >= s.level).map((x) => x.level))].sort((a, b) => a - b);
   /** What it is cast for in place of a spell slot: pressed, or because no slot is there for it now. */
   const canPoints = (s: SpellView): boolean => !!s.points && s.points.left >= s.points.cost && !s.way?.free;
   const forPoints = (s: SpellView): boolean => canPoints(s) && (byPoints || left.slot || slotsFor(s).length === 0);
   /** A Hex or a Hunter's Mark they hold, with the creature it is on down: cast again, it only moves to a new one. */
-  const movesNow = (s: SpellView): boolean => !!s.moves && caster?.holding === s.name && (caster.on ?? []).length > 0 && (caster.on ?? []).every((id) => ((book.standing ?? []).find((x) => x.personId === id)?.standing.hp ?? 0) === 0);
+  const movesNow = (s: SpellView): boolean => !divine && !!s.moves && caster?.holding === s.name && (caster.on ?? []).length > 0 && (caster.on ?? []).every((id) => ((book.standing ?? []).find((x) => x.personId === id)?.standing.hp ?? 0) === 0);
   /** A Moonbeam they hold: cast again, the beam moves onto whoever is pressed, for a Magic action (docs/rulebook.md R112). */
-  const steersNow = (s: SpellView): boolean => !!s.steers && caster?.holding === s.name;
-  const takesSlot = (s: SpellView): boolean => s.how === "slot" && (s.free ?? 0) === 0 && !s.way?.free && !forPoints(s) && !movesNow(s) && !steersNow(s);
+  const steersNow = (s: SpellView): boolean => !divine && !!s.steers && caster?.holding === s.name;
+  /** They have a casting of it without a spell slot, and it goes on that: one that is for several spells only when it is asked for, or with no slot to be had. */
+  const canFree = (s: SpellView): boolean => s.how === "slot" && (s.free ?? 0) > 0 && !s.way?.free;
+  const onFree = (s: SpellView): boolean => canFree(s) && (left.slot || slotsFor(s).length === 0 || !((s.name === spellName ? onSlot : null) ?? s.freeBy?.shared === true));
+  const takesSlot = (s: SpellView): boolean => s.how === "slot" && !onFree(s) && !s.way?.free && !forPoints(s) && !movesNow(s) && !steersNow(s);
   /** Their cantrips of this turn: one of the attacks can be one of them, for some. */
   const hadCantrip = lines.slice(lastTurn + 1).some((m) => m.dice?.cast?.personId === fight.turn && m.dice.cast.how === "cantrip");
   /** A Sorcerer's Quickened Spell, pressed: a spell that takes an action is cast as a Bonus Action. */
   const quickFor = (s: SpellView): boolean => !!caster?.meta && metaOn.includes("quickened-spell") && /^action\b/i.test(s.castingTime) && !s.unfit?.["quickened-spell"];
   const castsNow = lines.slice(lastTurn + 1).flatMap((m) => (m.dice?.cast?.personId === fight.turn && m.dice.cast.how !== "again" ? [m.dice.cast] : []));
   /** A spell in place of attacks, for whoever a subclass of the world's own lets do that. */
-  const instead = (s: SpellView): boolean => !left.quick && ((s.how === "cantrip" && cantripCost(left, sheet, s.castingTime, hadCantrip) !== null) || warcastCost(left, sheet, s.castingTime, s.level, takesSlot(s)) !== null);
+  const instead = (s: SpellView): boolean => !divine && !left.quick && ((s.how === "cantrip" && cantripCost(left, sheet, s.castingTime, hadCantrip) !== null) || warcastCost(left, sheet, s.castingTime, s.level, takesSlot(s)) !== null);
   /** A ward turned this spell from somebody this turn (docs/rulebook.md R102): at somebody else it is the same casting, and takes nothing more. */
-  const sameCast = (s: SpellView): boolean => left.turned?.kind === "spell" && left.turned.name === plainName(s.name);
+  const sameCast = (s: SpellView): boolean => !divine && left.turned?.kind === "spell" && left.turned.name === plainName(s.name);
   /** A spell cast as a blow lands, with no hit of theirs for it to go with just now: why (docs/rulebook.md R134). */
   const hitWaits = (s: SpellView): string => {
     const goes = movesNow(s) ? undefined : onHit(s.name);
@@ -583,6 +593,7 @@ export function FightScreen({
     if (sameCast(s)) return "";
     // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder".
     if (steersNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? `It moves on a later turn than the one it was cast in.` : missing(left, true, ["magic"]);
+    if (divine) return missing(left, true, ["magic"]);
     if (isLong(s.castingTime)) return "It takes too long for a fight.";
     const waiting = hitWaits(s);
     if (waiting) return waiting;
@@ -601,7 +612,7 @@ export function FightScreen({
   const needsChoice = !!spell?.choice && !moving;
   const choiceNow = needsChoice && spell.choice!.options.includes(chosen) ? chosen : "";
   const pointed = !!spell && !moving && !steering && forPoints(spell);
-  const free = !!spell && !moving && !steering && spell.how === "slot" && (spell.free ?? 0) > 0 && !spell.way?.free && !pointed;
+  const free = !!spell && !moving && !steering && onFree(spell) && !pointed;
   const bySlot = !!spell && takesSlot(spell);
   const levels = spell && bySlot ? slotsFor(spell) : [];
   const slotNow = levels.includes(slot) ? slot : (levels[0] ?? 0);
@@ -629,6 +640,7 @@ export function FightScreen({
         targets,
         ...(area ? { area } : {}),
         free,
+        ...(divine ? { divine: true } : {}),
         ...(moving || steering ? { again: true } : {}),
         ...(choiceNow ? { choice: choiceNow } : {}),
         ...(pointed ? { points: true } : {}),
@@ -639,6 +651,7 @@ export function FightScreen({
     ).then((ok) => {
       if (ok) {
         setMove(null);
+        setGodLevel(null);
         setMetaOn([]);
         // What was chosen was for that casting: the next one says its own.
         setChosen("");
@@ -1230,6 +1243,26 @@ export function FightScreen({
     if (move === "cast" && canMove) {
       return (
         <div key="cast" className="fight-choices" role="group" aria-label="Which spell">
+          {divine && (
+            <div className="fight-cast">
+              <select
+                aria-label="Level of the spell"
+                value={godLevel ?? 5}
+                onChange={(e) => {
+                  setGodLevel(Number(e.target.value));
+                  setSpellName("");
+                  setPicked([]);
+                }}
+                data-cast-divine-level
+              >
+                {[...new Set(caster!.divine!.map((s) => s.level))].map((l) => (
+                  <option key={l} value={l}>
+                    {l === 0 ? "Cantrips" : `Level ${l}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="fight-spells">
             {spells.map((s) => (
               <button
@@ -1245,12 +1278,31 @@ export function FightScreen({
                   setPoint(null);
                   setOther([]);
                   setByPoints(false);
+                  setOnSlot(null);
                 }}
               >
                 <b>{s.name}</b>
                 <span>{noneLeft(s) ? "None left" : !movesNow(s) && !steersNow(s) && (caster?.barred || (s.barred && !s.reacts)) ? "Not now" : s.reacts || s.way?.at ? "Reaction" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
               </button>
             ))}
+            {caster?.divine && (
+              <button
+                type="button"
+                className="fight-choice"
+                aria-pressed={divine}
+                onClick={() => {
+                  setGodLevel(divine ? null : 5);
+                  setSpellName("");
+                  setPicked([]);
+                  setPoint(null);
+                  setOther([]);
+                }}
+                data-cast-divine
+              >
+                <b>Divine Intervention</b>
+                <span>{divine ? "Back to their own spells" : "Any Cleric spell to level 5, no slot"}</span>
+              </button>
+            )}
             <button type="button" className="fight-choice fight-choice-more" onClick={() => setMove("cast-form")}>
               Rituals and the rest
             </button>
@@ -1267,6 +1319,12 @@ export function FightScreen({
                 For {spell.points!.cost} of {spell.points!.name}
               </b>
               <span>No spell slot, {spell.points!.left} left</span>
+            </button>
+          )}
+          {spell && canFree(spell) && !moving && !steering && !left.slot && slotsFor(spell).length > 0 && (
+            <button type="button" className="fight-choice" aria-pressed={free} onClick={() => setOnSlot(free)} data-cast-free>
+              <b>{spell.freeBy ? spell.freeBy.feature : "Without a spell slot"}</b>
+              <span>{spell.freeBy ? `No spell slot, once before ${spell.freeBy.back}` : `${spell.free} left`}</span>
             </button>
           )}
           {turns && (

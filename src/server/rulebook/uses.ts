@@ -13,6 +13,7 @@ import { rollLean } from "./lean.ts";
 import { ATTACK_EFFECTS, conditionsFor } from "../../shared/rulebook-attack.ts";
 import {
   BACK_WORDS,
+  restsWords,
   actionsOf,
   waitsFor,
   classStateOf,
@@ -236,7 +237,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
       own: personId === story.player_id,
       title: `Level ${uses.cls.level} ${classWord(uses.cls.cls)}`,
       // Something only kept count of (how often Relentless Rage was used) is not a thing to run out of, and is not listed.
-      counted: uses.resources.filter((r) => !r.tally).map((r) => ({ id: r.id, name: r.name, left: now.left[r.id] ?? 0, max: r.max, unit: r.unit, back: BACK_WORDS[r.back] })),
+      counted: uses.resources.filter((r) => !r.tally).map((r) => ({ id: r.id, name: r.name, left: now.left[r.id] ?? 0, max: r.max, unit: r.unit, back: r.back === "one-long" && (uses.state.spent[r.id] ?? 0) > 1 ? `${restsWords(uses.state.spent[r.id]!).replace(/^b/, "B")}.` : BACK_WORDS[r.back] })),
       on: [
         ...uses.state.on.map((id) => ({ id, name: stateName(id, ownStates(uses.cls)), ...(id === "rage" && rageNote ? { note: rageNote } : id === "wild-shape" && shape ? { note: `as ${/^[aeiou]/i.test(shape.name) ? "an" : "a"} ${shape.name}` } : {}) })),
         // Who is said to stand in a Paladin's aura, which is not a thing switched on: it is told here all the same, where the player looks for how things stand.

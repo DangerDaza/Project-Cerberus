@@ -403,10 +403,10 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
   cleric: {
     own: [
       n(7, "Blessed Strikes", ["choice", "roll"], "Divine Strike or Potent Spellcasting, chosen in the steps. Divine Strike is a tick on the attack: once a turn a hit with a weapon deals 1d8 more Necrotic or Radiant damage. With Potent Spellcasting the app adds their Wisdom modifier to the damage of a Cleric cantrip."),
-      n(10, "Divine Intervention", ["counted"], "Once before a Long Rest: under Features a Cleric spell of level 5 or lower is cast without a spell slot. The app gives one more slot of that level for it, to cast the spell with at once."),
+      n(10, "Divine Intervention", ["counted"], "Once before a Long Rest any Cleric spell of level 5 or lower, on their sheet or not, is cast with one Magic action and no spell slot: under Cast. A spell that takes a Reaction is not among them."),
       n(14, "Improved Blessed Strikes", ["roll", "counted"], "Divine Strike rolls 2d8. With Potent Spellcasting, a Cleric cantrip that deals damage also gives them or a creature within 60 feet Temporary Hit Points equal to twice their Wisdom modifier: under Features."),
       epicBoon,
-      n(20, "Greater Divine Intervention", ["counted", "yours"], "Divine Intervention can cast Wish. After that it does not come back until 2d4 Long Rests have gone by: the app rolls how many and says so, and leaving it unused that long is yours."),
+      n(20, "Greater Divine Intervention", ["counted", "yours"], "Divine Intervention can cast Wish. After that it does not come back until 2d4 Long Rests have gone by: the app rolls how many and counts them. What the Wish does is yours to tell."),
     ],
     sub: [
       n(6, "Blessed Healer", ["roll"], "A spell cast with a spell slot that heals someone else also heals them, by 2 plus the slot's level. The app adds it when the spell is cast."),
@@ -422,7 +422,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
       n(20, "Archdruid", ["counted", "story"], "When Initiative is rolled with no use of Wild Shape left, one comes back; and once before a Long Rest, uses of Wild Shape are turned into one spell slot, two levels for each use. Both are under Features. They age one year for every ten: for the story."),
     ],
     sub: [
-      n(6, "Natural Recovery", ["counted"], "Once before a Long Rest, one of their Circle spells is cast without a spell slot: under Features the app gives one more slot of its level for it. And once before a Long Rest, after a Short Rest, spent spell slots come back there, with levels that add up to no more than half their Druid level, rounded up, and none of level 6 or higher."),
+      n(6, "Natural Recovery", ["counted"], "Once before a Long Rest, one of their Circle spells is cast without a spell slot: under Cast, where it is chosen for the spell. And once before a Long Rest, after a Short Rest, spent spell slots come back there, with levels that add up to no more than half their Druid level, rounded up, and none of level 6 or higher."),
       n(10, "Nature's Ward", ["sheet", "roll"], "Resistance to the damage of their land: Fire for arid, Cold for polar, Lightning for temperate, Poison for tropical. The steps put it on the sheet, and the app halves that damage. They cannot be Poisoned: that card is not given them, and one they have does not count."),
       n(14, "Nature's Sanctuary", ["counted", "yours"], "Spends a use of Wild Shape under Features: spectral trees and vines fill a 15-foot Cube within 120 feet for a minute. Half Cover for them and their allies there is a choice on an attack against them, and the allies' Resistance is yours to apply."),
     ],
@@ -548,7 +548,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
     own: [
       n(18, "Spell Mastery", ["choice", "spells"], "One level 1 and one level 2 spell with a casting time of an action, chosen in the steps. Both are always prepared and are cast at their own level without a spell slot, as often as they like."),
       epicBoon,
-      n(20, "Signature Spells", ["choice", "spells", "counted"], "Two level 3 spells, chosen in the steps. Both are always prepared, and each is cast once at level 3 without a spell slot before a Short or a Long Rest: under Features the app gives one more level 3 slot for it."),
+      n(20, "Signature Spells", ["choice", "spells", "counted"], "Two level 3 spells, chosen in the steps. Both are always prepared, and each is cast once at level 3 without a spell slot before a Short or a Long Rest: under Cast, and the app counts it."),
     ],
     sub: [
       n(6, "Sculpt Spells", ["yours"], "As many creatures as 1 plus the spell's level are safe from an Evocation spell of theirs: leave them out of its targets."),
@@ -758,6 +758,8 @@ const hasSub = (s: ClassState): boolean => s.sub && s.level >= SUBCLASS_LEVEL;
  * of it back; "long" only a Long Rest does; "one-short" a Short Rest brings
  * one back and a Long Rest all ("You regain one expended use when you finish
  * a Short Rest, and you regain all expended uses when you finish a Long Rest").
+ * "one-long" a Long Rest takes one off what is spent, however much that is: it
+ * is there again when nothing is ("until you finish 2d4 Long Rests").
  * "state" is for a subclass of the world's own: all of it when `with` begins.
  * "after-short" is for what is done as a Short Rest ends ("Whenever you finish
  * a Short Rest, you can study your spellbook"): there is none of it until a
@@ -765,7 +767,7 @@ const hasSub = (s: ClassState): boolean => s.sub && s.level >= SUBCLASS_LEVEL;
  * "given" is for what somebody else gives them: there is none of it until then,
  * and no rest does anything to it.
  */
-export type Back = "short" | "long" | "one-short" | "state" | "after-short" | "given";
+export type Back = "short" | "long" | "one-short" | "one-long" | "state" | "after-short" | "given";
 
 export interface Resource {
   id: string;
@@ -791,6 +793,7 @@ export const BACK_WORDS: Readonly<Record<Back, string>> = {
   short: "All back with a Short or a Long Rest.",
   long: "All back with a Long Rest.",
   "one-short": "One back with a Short Rest, all with a Long Rest.",
+  "one-long": "Back with a Long Rest.",
   state: "All back the next time that begins, and with a Long Rest.",
   given: "Somebody gives it to them.",
   "after-short": "It is there again when a Short Rest ends, until it is used or a Long Rest ends.",
@@ -867,7 +870,7 @@ export function resourcesOf(s: ClassState): Resource[] {
       break;
     case "cleric":
       add("channel-divinity", "Channel Divinity", "Channel Divinity", at(CLASS_COLUMNS.clericChannel, L), "use", "one-short");
-      if (L >= 10) add("divine-intervention", "Divine Intervention", "Divine Intervention", 1, "use", "long");
+      if (L >= 10) add("divine-intervention", "Divine Intervention", "Divine Intervention", 1, "use", "one-long");
       break;
     case "druid":
       add("wild-shape", "Wild Shape", "Wild Shape", at(CLASS_COLUMNS.wildShape, L), "use", "one-short");
@@ -1095,6 +1098,7 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
         if (r.back === "given") continue;
         else if (r.back === "after-short") spent[r.id] = e.kind === "short" ? 0 : r.max;
         else if (r.empty) spent[r.id] = e.kind === "long" ? r.max : now;
+        else if (r.back === "one-long") spent[r.id] = e.kind === "long" ? Math.max(0, now - 1) : now;
         else if (e.kind === "long" || r.back === "short") spent[r.id] = 0;
         else if (r.back === "one-short") spent[r.id] = Math.max(0, now - 1);
       }
@@ -1118,6 +1122,9 @@ export function leftOf(resources: readonly Resource[], state: UseState): Record<
   return Object.fromEntries(resources.map((r) => [r.id, Math.max(0, r.max - (state.spent[r.id] ?? 0))]));
 }
 
+/** What is not back before several Long Rests have gone by: how many are left of them. */
+export const restsWords = (rests: number): string => `back after ${rests} more Long Rest${rests === 1 ? "" : "s"}`;
+
 /** What a rest brings back, in words for the player's screen: "Second Wind: 1 use back". Empty when nothing was spent. */
 export function backWords(resources: readonly Resource[], state: UseState, kind: "short" | "long"): string[] {
   const out: string[] = [];
@@ -1129,6 +1136,10 @@ export function backWords(resources: readonly Resource[], state: UseState, kind:
       continue;
     }
     if (spent <= 0 || r.tally || r.empty || r.back === "given") continue;
+    if (r.back === "one-long") {
+      if (kind === "long") out.push(`${r.name}: ${spent === 1 ? "all back" : restsWords(spent - 1)}`);
+      continue;
+    }
     const back = kind === "long" || r.back === "short" ? spent : r.back === "one-short" ? 1 : 0;
     if (back > 0) out.push(`${r.name}: ${back >= spent ? "all" : countWords(r, back)} back`);
   }
@@ -1479,8 +1490,6 @@ export const TALLY_MOST = 99;
 const tallyOf = (now: UseNow, id: string): number => TALLY_MOST - (now.left[id] ?? TALLY_MOST);
 const othersOf = (now: UseNow, ids: readonly number[] | undefined): UsePerson[] => (ids ?? []).map((id) => personOf(now, id)).filter((p): p is UsePerson => !!p && p.personId !== now.personId && !p.dead);
 const picked = (s: ClassState, pick: string, option: string): boolean => (s.picks?.[pick] ?? []).includes(option);
-/** The levels of the spells a land gives a Druid of the Circle of the Land: level 3 spells at Druid level 5, level 4 at 7, level 5 at 9. */
-const circleLevels = (L: number): number[] => [1, 2, 3, 4, 5].filter((level) => level <= (L >= 9 ? 5 : L >= 7 ? 4 : L >= 5 ? 3 : 2));
 /** classes/ranger/ranger-class-features/level-20-foe-slayer: "The damage die of your Hunter's Mark is a d10 rather than a d6." */
 export const markDie = (level: number): number => (level >= 20 ? 10 : 6);
 /** Something switched on that is Resistance to one damage type, as "resist:Fire". It lasts until another is chosen. */
@@ -2643,47 +2652,6 @@ const ACTIONS: readonly ActionDef[] = [
   },
   // ---- Cleric
   {
-    id: "divine-intervention",
-    name: "Divine Intervention",
-    feature: "Divine Intervention",
-    has: is("cleric", 10),
-    cost: { id: "divine-intervention", by: 1 },
-    takes: "magic",
-    says: (_s, L) => `A Magic action: a Cleric spell of level 5 or lower that takes no Reaction is cast without a spell slot or Material components.${L >= 20 ? " Greater Divine Intervention: the spell can be Wish, and then this does not come back for 2d4 Long Rests." : ""}`,
-    asks: (_s, _now, L) => [
-      { kind: "text", label: "The spell" },
-      {
-        kind: "choice",
-        label: "How it is cast",
-        options: [
-          ...[1, 2, 3, 4, 5].map((level) => ({ id: `slot-${level}`, name: `It is on their sheet: one more level ${level} slot to cast it with` })),
-          { id: "told", name: "It is not on their sheet: what it does is yours to tell" },
-          ...(L >= 20 ? [{ id: "wish", name: "Wish (Greater Divine Intervention)" }] : []),
-        ],
-      },
-    ],
-    run: ({ now, input, roll, L }) => {
-      const spell = (input.text ?? "").trim().slice(0, 60);
-      const how = input.choice ?? "";
-      if (how === "wish" && L >= 20) {
-        const dice = rollMany(roll, 2, 4);
-        return {
-          dice,
-          sides: 4,
-          total: sumOf(dice),
-          what: "Wish",
-          line: `${now.who} calls on their god to intervene, and asks for a Wish.`,
-          notes: [`${diceWords(dice, 4)}: Divine Intervention does not come back until ${sumOf(dice)} Long Rests have gone by. The app brings it back with the next one, so leave it unused until then.`, "What the Wish does is yours to tell."],
-        };
-      }
-      if (!spell) return { problem: "Say which spell their god casts for them." };
-      const m = /^slot-([1-5])$/.exec(how);
-      if (m) return { slots: [{ level: Number(m[1]), by: -1 }], what: spell, line: `${now.who} calls on their god to intervene, and ${spell} answers.`, notes: [`They have one more level ${m[1]} spell slot. Cast ${spell} with it now, under Cast.`] };
-      if (how === "told") return { what: spell, line: `${now.who} calls on their god to intervene, and casts ${spell} by that power alone.`, notes: ["The app rolls nothing for it: what the spell does is yours to tell."] };
-      return { problem: "Say how it is cast." };
-    },
-  },
-  {
     id: "potent-vitality",
     name: "Potent Spellcasting: vitality",
     feature: "Improved Blessed Strikes",
@@ -2700,21 +2668,6 @@ const ACTIONS: readonly ActionDef[] = [
     },
   },
   // ---- Druid
-  {
-    id: "natural-recovery-spell",
-    name: "Natural Recovery: a Circle spell",
-    feature: "Natural Recovery",
-    has: subOf("druid", 6),
-    cost: { id: "natural-recovery-spell", by: 1 },
-    takes: "free",
-    says: () => "One of their Circle spells of level 1 or higher is cast without a spell slot. Once before a Long Rest.",
-    asks: (_s, _now, L) => [{ kind: "choice", label: "The level of the Circle spell", options: circleLevels(L).map((level) => ({ id: String(level), name: `Level ${level}` })) }],
-    run: ({ now, input, L }) => {
-      const level = circleLevels(L).find((x) => String(x) === input.choice);
-      if (!level) return { problem: "Say which level the Circle spell has." };
-      return { slots: [{ level, by: -1 }], line: `${now.who} draws a spell straight from the land (Natural Recovery).`, notes: [`They have one more level ${level} spell slot. Cast the Circle spell with it now, under Cast.`] };
-    },
-  },
   {
     id: "natural-recovery",
     name: "Natural Recovery: spell slots",
@@ -3456,19 +3409,6 @@ const ACTIONS: readonly ActionDef[] = [
     blocked: (_s, now) => (now.on.includes("draconic-flight") ? "" : "Their wings are not out."),
     run: ({ now }) => ({ off: "draconic-flight", line: `${now.who}'s spectral wings fade.` }),
   },
-  // ---- Wizard
-  ...([1, 2] as const).map(
-    (which): ActionDef => ({
-      id: `signature-spell-${which}`,
-      name: `Signature Spell: the ${which === 1 ? "first" : "second"}`,
-      feature: "Signature Spells",
-      has: is("wizard", 20),
-      cost: { id: `signature-spell-${which}`, by: 1 },
-      takes: "free",
-      says: () => `The ${which === 1 ? "first" : "second"} of their two Signature Spells is cast at level 3 without a spell slot. Once before a Short or a Long Rest.`,
-      run: ({ now }) => ({ slots: [{ level: 3, by: -1 }], line: `${now.who} reaches for a spell they know as well as their own name.`, notes: ["They have one more level 3 spell slot. Cast the Signature Spell with it now, under Cast."] }),
-    }),
-  ),
 ];
 
 /** The Metamagic options someone may name: the ones chosen in the steps, or all of them when none was. */

@@ -849,6 +849,8 @@ export interface CastRequest {
   ritual?: boolean;
   /** Cast without a spell slot, as a feature lets them so many times before a Long Rest (a Paladin's Divine Smite, a Ranger's Hunter's Mark). */
   free?: boolean;
+  /** A Cleric's Divine Intervention casts it: any Cleric spell of level 5 or lower, on their sheet or not, for one Magic action (docs/rulebook.md R151). */
+  divine?: boolean;
   /** Spend the slot and roll nothing. */
   plain?: boolean;
   /** The spell is already cast: roll what it does once more, and spend nothing. */
@@ -1130,6 +1132,8 @@ export interface SpellView {
   asLevel: number;
   /** For a spell cast with a spell slot: castings without one that are left before a Long Rest. Left out when it has none at all. */
   free?: number;
+  /** The feature one of those castings comes from, when a class feature counts it (src/shared/rulebook-free.ts). `shared`: it is one for several spells, so it is asked for and not taken by itself. */
+  freeBy?: { feature: string; back: string; shared?: true };
   /** What the app rolls for it; null when it only casts it. */
   effect: SpellEffect | null;
   /** The numbers of a spell that is not cast with the class's ability: one a species or a feat gives. Left out for the rest. */
@@ -1176,6 +1180,8 @@ export interface SpellView {
   reacts?: true;
   /** In a Wizard's spellbook and not prepared: Ritual Adept casts it as a Ritual, and no other way. */
   bookOnly?: true;
+  /** Not on their sheet: Divine Intervention cast it. "roll": it still lasts, and is rolled again. "aim": a ward turned it, and it is cast at somebody else. */
+  lent?: "roll" | "aim";
 }
 
 /** One person's spellcasting in play. */
@@ -1197,6 +1203,8 @@ export interface CastingView {
   /** Divine Favor is on them: their hits with weapons deal 1d4 Radiant damage more. */
   favored?: true;
   spells: SpellView[];
+  /** What Divine Intervention casts for them now, whether it is on their sheet or not. Left out for whoever has none left. */
+  divine?: SpellView[];
   /** The type the damage of their spells can be instead, by a subclass of the world's own. */
   turns?: string;
   /** An Evoker who may Overchannel: how often they have since a Long Rest. Left out for everyone else. */

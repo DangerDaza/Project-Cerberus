@@ -15,6 +15,7 @@ import { rollLean } from "./lean.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import { ATTACK_EFFECTS, COVER_AC, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, lessDamage, planAttack, rollDamage, type Attack, type Cover, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { applyEvent, eventLine, noneEndured, onceEndured, standingOf, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
+import { DIVINE, FREE_CASTINGS, WISH, divineSpells, divineWaits, freeCastingOf, notDivine, type FreeCasting } from "../../shared/rulebook-free.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
@@ -61,7 +62,7 @@ import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { heldNow, holdCheck, spellEvents } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
-import { spellNamed, spellText } from "./library.ts";
+import { spellNamed, spellText, srd } from "./library.ts";
 import { allConditions, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type ClassState, type UseEvent, type UseRoll } from "../../shared/rulebook-classes.ts";
@@ -326,6 +327,43 @@ function notInForm(entry: SpellEntry, caster: string, sheet: Sheet): string {
 /** How often a spell is cast without a spell slot: in a Beast's form, not as often as their species adds. */
 const freeOf = (sheet: Sheet, spell: NonNullable<Sheet["casting"]>["spells"][number], shaped: boolean): number => Math.max(0, (spell.free ?? 0) - (shaped ? spellOfSpecies(sheet, spell).free : 0));
 
+/** A casting without a spell slot that a feature of their class has left for this very spell. */
+function giftNow(uses: ReturnType<typeof usesNow>, entry: SpellEntry): (FreeCasting & { left: number }) | null {
+  if (!uses || entry.level < 1 || !uses.resources.some((x) => FREE_CASTINGS.has(x.id))) return null;
+  const gift = freeCastingOf(uses.cls, entry.name, { spells: srd().ofKind("spell") as SpellEntry[] });
+  const counted = gift && uses.resources.find((x) => x.id === gift.id);
+  return gift && counted ? { ...gift, left: Math.max(0, counted.max - (uses.state.spent[gift.id] ?? 0)) } : null;
+}
+
+/** The same for the play screen: how many castings without a spell slot are left, whoever counts them. */
+function freeView(own: number, used: number, gift: ReturnType<typeof giftNow>): Pick<SpellView, "free" | "freeBy"> {
+  if (own <= 0 && !gift) return {};
+  const left = Math.max(0, own - used);
+  return { free: left + (gift?.left ?? 0), ...(gift && gift.left > 0 && left === 0 ? { freeBy: { feature: gift.feature, back: gift.back, ...(gift.shared ? { shared: true as const } : {}) } } : {}) };
+}
+
+/**
+ * What Divine Intervention cast for somebody and their sheet does not have, where there is something left to do with it:
+ * "roll" for as long as the spell lasts, "aim" in the turn a ward turned it from whoever it was cast at. Only that
+ * feature casts a spell that is not theirs, so such a casting is known by its spell.
+ */
+function lentNow(world: WorldDb, storyId: number, personId: number, events: readonly SpellEvent[], holding: string): { entry: SpellEntry; lent: "roll" | "aim" }[] {
+  const uses = usesNow(world, storyId, personId);
+  if (!uses?.resources.some((x) => x.id === DIVINE)) return [];
+  const since = events.map((e) => e.type === "rest" && e.kind === "long" && e.personId === personId).lastIndexOf(true);
+  const cast = new Set(events.slice(since + 1).flatMap((e) => (e.type === "cast" && e.personId === personId && e.how !== "again" ? [e.spell] : [])));
+  const now = turnLeftNow(world, storyId, personId);
+  const turned = now?.mine && now.left.turned?.kind === "spell" ? now.left.turned.name : "";
+  const out: { entry: SpellEntry; lent: "roll" | "aim" }[] = [];
+  for (const name of cast) {
+    const entry = spellNamed(name);
+    if (!entry || notDivine(entry, uses.cls.level) !== "") continue;
+    if (entry.name === turned) out.push({ entry, lent: "aim" });
+    else if (effectOf(entry) && (entry.concentration ? holding === entry.name : !/^instantaneous/i.test(entry.duration))) out.push({ entry, lent: "roll" });
+  }
+  return out;
+}
+
 /**
  * Ritual Adept (classes/wizard/wizard-class-features/level-1-ritual-adept): "You can cast any spell as a Ritual if that
  * spell has the Ritual tag and the spell is in your spellbook. You needn't have the spell prepared, but you must read
@@ -364,6 +402,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
     const spells: SpellView[] = [];
     const cls = classStateOf(sheet);
     const purse = cls?.own ? purseNow(world, storyId, personId) : null;
+    const counted = usesNow(world, storyId, personId, uses);
     const metaView = metaViewOf(world, storyId, personId, cls, abilityModifier(sheet.scores.cha));
     const barred = noCasting(world, storyId, person, sheet, uses);
     const shaped = !barred && isOn(world, storyId, personId, "wild-shape", uses);
@@ -383,7 +422,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         how,
         left: how === "day" ? Math.max(0, s.per - (state.used[entry.name.toLowerCase()] ?? 0)) : 0,
         asLevel: how === "will" || how === "day" ? s.asLevel || entry.level : 0,
-        ...(how === "slot" && freeOf(sheet, s, shaped) > 0 ? { free: Math.max(0, freeOf(sheet, s, shaped) - (state.used[entry.name.toLowerCase()] ?? 0)) } : {}),
+        ...(how === "slot" ? freeView(freeOf(sheet, s, shaped), state.used[entry.name.toLowerCase()] ?? 0, giftNow(counted, entry)) : {}),
         effect: effectOf(entry),
         ...farOf(entry, casting.level),
         ...(s.ability ? { own: ownNumbers(sheet, s.ability) } : {}),
@@ -403,32 +442,41 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : {}),
       });
     }
+    /** A spell that is not one of those on their sheet, as it is cast all the same. */
+    const beside = (entry: SpellEntry, more: Pick<SpellView, "how"> & Partial<SpellView>): SpellView => ({
+      name: entry.name,
+      level: entry.level,
+      meta: metaOf(entry, casting.level),
+      castingTime: entry.castingTime,
+      section: entry.section,
+      concentration: entry.concentration,
+      freeFrom: concentrationFreeFrom(entry),
+      ritual: entry.ritual,
+      left: 0,
+      asLevel: 0,
+      effect: effectOf(entry),
+      ...farOf(entry, casting.level),
+      ...keepsOf(entry, person.name),
+      ...(needsSight(entry.name) ? { sees: true as const } : {}),
+      ...shotsView(entry),
+      ...heldView(entry),
+      ...formsView(entry, cls),
+      ...wordView(entry),
+      ...endsView(entry),
+      ...spareView(entry),
+      ...weaponView(entry, weapons),
+      ...more,
+    });
     for (const entry of ritualsOfBook(sheet)) {
-      spells.push({
-        name: entry.name,
-        level: entry.level,
-        meta: metaOf(entry, casting.level),
-        castingTime: entry.castingTime,
-        section: entry.section,
-        concentration: entry.concentration,
-        freeFrom: concentrationFreeFrom(entry),
-        ritual: true,
-        how: "slot",
-        left: 0,
-        asLevel: 0,
-        effect: effectOf(entry),
-        ...farOf(entry, casting.level),
-        ...keepsOf(entry, person.name),
-        ...(needsSight(entry.name) ? { sees: true as const } : {}),
-        ...shotsView(entry),
-        ...heldView(entry),
-        ...formsView(entry, cls),
-        ...wordView(entry),
-        ...endsView(entry),
-        ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : {}),
-        bookOnly: true,
-      });
+      const why = shaped ? notInForm(entry, person.name, sheet) : "";
+      spells.push(beside(entry, { how: "slot", ...(why ? { barred: why } : {}), bookOnly: true }));
     }
+    // What Divine Intervention cast and is not on their sheet (docs/rulebook.md R151): there to be rolled again for as
+    // long as it lasts, or cast at somebody else in the turn a ward turned it from the first.
+    for (const { entry, lent } of lentNow(world, storyId, personId, events, state.holding)) {
+      if (!spells.some((s) => s.name === entry.name)) spells.push(beside(entry, { how: "will", asLevel: entry.level, lent }));
+    }
+    const divine = counted?.resources.some((x) => x.id === DIVINE) && divineWaits(counted.state.spent) === 0 ? divineSpells(counted.cls.level, srd().ofKind("spell") as SpellEntry[]).map((e) => beside(e, { how: e.level === 0 ? "cantrip" : "will", asLevel: e.level, castingTime: "Action", ritual: false })) : [];
     spells.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
     out.push({
       personId,
@@ -444,6 +492,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       ...(lasting.some((g) => g.what === "cudgel" && g.personId === personId) ? { cudgel: true as const } : {}),
       ...(lasting.some((g) => g.what === "favored" && g.personId === personId) ? { favored: true as const } : {}),
       spells,
+      ...(divine.length > 0 ? { divine } : {}),
       ...(ownTurns(cls) ? { turns: ownTurns(cls)!.kind } : {}),
       ...(mayOverchannel(classStateOf(sheet)) ? { overchannel: usesNow(world, storyId, personId)?.state.spent.overchannel ?? 0 } : {}),
       ...(metaView ? { meta: metaView } : {}),
@@ -628,7 +677,24 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   if (fromBook && r.again !== true && (r.ritual !== true || r.points === true || r.free === true)) {
     throw new UserError(`${entry.name} is in ${caster.name}'s spellbook and not prepared. Ritual Adept casts it as a Ritual, straight from the book; any other way it has to be prepared first.`, 409);
   }
-  const known: SheetSpell | undefined = prepared ?? (fromBook ? { name: entry.name, per: 0, asLevel: 0 } : undefined);
+  // Divine Intervention (docs/rulebook.md R151): a Cleric spell of their god's, on their sheet or not.
+  const divine = r.divine === true && r.again !== true && !!entry;
+  if (divine) {
+    const uses = usesNow(world, storyId, caster.id);
+    if (!uses?.resources.some((x) => x.id === DIVINE)) throw new UserError(`${caster.name} has no Divine Intervention. A Cleric has it from level 10.`);
+    const waits = divineWaits(uses.state.spent);
+    if (waits > 0) throw new UserError(`${caster.name} has called on Divine Intervention already. It comes back with ${waits === 1 ? "a Long Rest" : `${waits} more Long Rests`}.`, 409);
+    const wrong = notDivine(entry, uses.cls.level);
+    if (wrong) throw new UserError(wrong);
+  }
+  // A spell a ward turned from somebody (docs/rulebook.md R102), cast next at somebody it was not turned from: "choose a
+  // new target". It is the same casting, so it takes no spell slot and nothing more of the turn.
+  const turnNow = turnLeftNow(world, storyId, caster.id);
+  const aimedAt = Array.isArray(r.targets) ? r.targets.map(id) : [];
+  const reaim = !divine && entry && turnNow?.mine && aimedAt.length > 0 && reaimed(turnNow.left, "spell", entry.name, aimedAt) ? turnNow.left.turned : undefined;
+  // One that was cast that way is theirs for as long as it lasts, though it is not on their sheet.
+  const lent = !!entry && !prepared && !fromBook && (r.again === true || !!reaim) && lentNow(world, storyId, caster.id, spellsSoFar, state.holding).some((x) => x.entry.name === entry.name);
+  const known: SheetSpell | undefined = divine || lent ? { name: entry!.name, per: 0, asLevel: 0 } : (prepared ?? (fromBook ? { name: entry.name, per: 0, asLevel: 0 } : undefined));
   if (!entry || !known) throw new UserError(`${caster.name} does not have that spell. Their spells are on their sheet, which opens from their own page under People.`);
   const notThis = r.again === true || !isOn(world, storyId, caster.id, "wild-shape") ? "" : notInForm(entry, caster.name, sheet);
   if (notThis) throw new UserError(notThis, 409);
@@ -637,7 +703,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const calls = r.again !== true && isFamiliarSpell(entry.name);
   const form = calls ? formAsked(classStateOf(sheet), r.choice) : undefined;
   if (calls && !form) throw new UserError(`Say which form ${caster.name}'s familiar takes.`);
-  const castTime = calls ? familiarTime(classStateOf(sheet), entry.castingTime) : entry.castingTime;
+  // "As part of the same action, you cast that spell": whatever its own casting time is, it takes that one Magic action.
+  const castTime = divine ? "Action" : calls ? familiarTime(classStateOf(sheet), entry.castingTime) : entry.castingTime;
 
   // How it is paid for.
   const asked = r.slot === undefined || r.slot === null ? 0 : id(r.slot);
@@ -651,12 +718,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   if (reacts && r.again === true) throw new UserError(`${entry.name} is over as soon as it has answered, and there is nothing of it to roll again.`, 409);
   const setOff = opts.answering && reactionSpell(entry.name)?.on !== "hurt" ? null : setOffNow(world, storyId, caster, entry.name);
   if (setOff?.why) throw new UserError(setOff.why, 409);
-  const way = r.again === true || r.ritual === true ? null : (setOff?.way ?? wayNow(world, storyId, caster, entry));
-  // A spell a ward turned from somebody (docs/rulebook.md R102), cast next at somebody it was not turned from: "choose a
-  // new target". It is the same casting, so it takes no spell slot and nothing more of the turn.
-  const turnNow = turnLeftNow(world, storyId, caster.id);
-  const aimedAt = Array.isArray(r.targets) ? r.targets.map(id) : [];
-  const reaim = turnNow?.mine && aimedAt.length > 0 && reaimed(turnNow.left, "spell", entry.name, aimedAt) ? turnNow.left.turned : undefined;
+  const way = r.again === true || r.ritual === true || divine ? null : (setOff?.way ?? wayNow(world, storyId, caster, entry));
   /** The casting a spell rolled again was cast with. */
   let earlier: Extract<SpellEvent, { type: "cast" }> | undefined;
   if (r.again === true) {
@@ -670,6 +732,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     }
     how = "again";
     slot = before.slot;
+  } else if (divine) {
+    how = entry.level === 0 ? "cantrip" : "will";
+    slot = entry.level;
   } else if (entry.level === 0) {
     how = "cantrip";
   } else if (reaim) {
@@ -700,11 +765,18 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   } else if (r.free === true) {
     // "You can cast it without expending a spell slot, but you must finish a Long Rest before you can cast it in this way again."
     const free = freeOf(sheet, known, isOn(world, storyId, caster.id, "wild-shape"));
-    if (free <= 0) throw new UserError(`${caster.name} has no way to cast ${entry.name} without a spell slot.`);
-    if ((state.used[entry.name.toLowerCase()] ?? 0) >= free) {
+    const gift = giftNow(usesNow(world, storyId, caster.id), entry);
+    if (free <= 0 && !gift) throw new UserError(`${caster.name} has no way to cast ${entry.name} without a spell slot.`);
+    const usedUp = (state.used[entry.name.toLowerCase()] ?? 0) >= free;
+    if (usedUp && gift) {
+      if (gift.left <= 0) throw new UserError(`${caster.name} has had the casting without a spell slot that ${gift.feature} gives. That comes back with ${gift.back}; a spell slot still casts it.`, 409);
+      owns.spent.push({ id: gift.id, by: 1 });
+      owns.done.push({ id: gift.id, name: gift.feature, says: `${gift.feature}: no spell slot. That comes back with ${gift.back}.` });
+    } else if (usedUp) {
       throw new UserError(`${caster.name} has cast ${entry.name} without a spell slot ${free === 1 ? "once" : `${free} times`} already. That comes back with a Long Rest; a spell slot still casts it.`, 409);
     }
-    how = "day";
+    // Counted with the feature, it is none of the castings the spell itself has for the day.
+    how = usedUp ? "will" : "day";
     slot = entry.level;
   } else if (r.ritual === true) {
     if (!entry.ritual) throw new UserError(`${entry.name} cannot be cast as a Ritual.`);
@@ -804,6 +876,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const charged = charge(world, storyId, caster, ({ left, mine }) => {
     if (how === "ritual" || (how !== "again" && isLong(castTime))) return { problem: `${entry.name} takes ${how === "ritual" ? "ten minutes longer as a Ritual" : castTime} to cast, and a turn is six seconds. End the fight first.` };
     if (reaim) return { costs: [] };
+    if (divine) {
+      const problem = missing(left, mine, ["magic"]);
+      return problem ? { problem } : { costs: ["magic"] };
+    }
     // Quickened Spell: "change the casting time to a Bonus Action for this casting."
     if (bent("quickened-spell")) {
       const costs: Cost[] = how === "slot" || how === "pact" ? ["bonus", "slot"] : ["bonus"];
@@ -826,6 +902,14 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     const problem = missing(left, mine, costs);
     return problem ? { problem } : { costs, ...(left.quick && how !== "again" ? { gives: { quick: false } } : {}) };
   });
+  if (divine) {
+    // classes/cleric/cleric-class-features/level-20-greater-divine-intervention: "you can't use Divine Intervention again
+    // until you finish 2d4 Long Rests." Each of those rests takes one off what is spent here.
+    const dice = entry.name === WISH ? [dieOf(caster.id, 4), dieOf(caster.id, 4)] : [];
+    const rests = dice.length > 0 ? dice.reduce((a, b) => a + b, 0) : 1;
+    owns.spent.push({ id: DIVINE, by: rests });
+    owns.done.push({ id: DIVINE, name: "Divine Intervention", says: dice.length > 0 ? `Greater Divine Intervention: a Wish, with no spell slot. 2d4 (${dice.join(", ")}): it comes back when ${rests} Long Rests have gone by.` : "Divine Intervention: no spell slot and no Material components. It comes back with a Long Rest." });
+  }
   // spells/spell-descriptions/expeditious-retreat: "You take the Dash action". The casting is the Dash as well: the
   // turn it is cast in has the action's feet, and it takes nothing more of the turn than the spell does.
   const dashes = how !== "again" && !reaim && r.plain !== true && spellLeaves(entry.name)?.dashes === true;
@@ -1119,6 +1203,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         bonus: 0,
         total: 0,
         cast: failed,
+        ...(owns.spent.length > 0 ? { own: [owns] } : {}),
         ...paid,
         ...(stopped ? { held: stopped } : {}),
         ...(points > 0 ? { use: { personId: caster.id, who: caster.name, action: "metamagic", name: "Metamagic", spent: [{ id: "sorcery-points", by: points }], what: paidFor.map(metaName).join(", "), notes: [] } } : {}),
@@ -1171,6 +1256,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         bonus: 0,
         total: 0,
         cast: lost,
+        ...(owns.spent.length > 0 ? { own: [owns] } : {}),
         turned,
         ...paid,
         ...(stopped ? { held: stopped } : {}),
@@ -1933,8 +2019,10 @@ export function castCountered(world: WorldDb, storyId: number, was: DiceRoll, by
   const slot = cast.how === "slot" || cast.how === "pact";
   // "You lose Concentration on an effect the moment you start casting a spell that requires Concentration."
   const stopped: Held | undefined = cast.dropped ? { personId: cast.personId, who: cast.who, spell: cast.dropped, why: "stopped", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] } : undefined;
+  // A casting a feature gave is no spell slot, and is wasted with the rest.
+  const own = (was.own ?? []).filter((o) => o.personId === cast.personId && o.spent.length > 0);
   const made: CastRoll = { personId: cast.personId, who: cast.who, spell: cast.spell, level: cast.level, how: slot ? "will" : cast.how, slot: cast.slot, concentration: false, dropped: cast.dropped, dc: cast.dc, bonus: cast.bonus, rolled: [], results: [], countered: { by } };
-  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, cast: made, answered: "Counterspell", ...(was.spends ? { spends: { ...was.spends, costs: was.spends.costs.filter((c) => c !== "slot") } } : {}), ...(stopped ? { held: stopped } : {}) };
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, cast: made, answered: "Counterspell", ...(own.length > 0 ? { own } : {}), ...(was.spends ? { spends: { ...was.spends, costs: was.spends.costs.filter((c) => c !== "slot") } } : {}), ...(stopped ? { held: stopped } : {}) };
   noTape();
   writeRoll(world, { storyId, sceneId: scene.id, text: [castHead(made), castHolds(made)].filter((p) => p !== "").join(" "), data: roll });
   return roll;
