@@ -40,17 +40,17 @@ const SAID = harm ? [
   "\"The roof is going. Everybody stay where you are and cover your heads.\"",
   "I look from one to the next. \"Who is hurt?\"",
 ] : dying ? [
-  "I leave them where they lie and run to the gate. \"Linnet, keep hold of that bar. If the gate goes we all go.\"",
-  "I throw my weight against the gate beside her and hold it until the shoving stops.",
-  "\"They've gone. Linnet, the boy first. Don't let him die.\"",
-  "\"Now Osric. Whatever you have left.\"",
+  "\"Linnet! Go round by the ford, as fast as you can! They're both dying!\"",
+  "I kneel between them in the rain and hold Osric's hand. \"Stay with me. She's coming.\"",
+  "I keep hold of his hand and watch the path from the ford.",
+  "Linnet comes running up the path at last. \"Both of them, Linnet! Don't let them die.\"",
 ] : [
   "The last of them runs, and I drop to my knees beside Linnet, who took a blade in that rush. \"Osric, help her. Your prayer, now, before she goes.\"",
   "\"And the boy. Osric, Linnet, whoever has anything left, don't let him go.\"",
   "I sit back in the mud and press a hand to my own side. \"Is there anything left for me?\"",
   "I look from one to the next. \"How is everyone?\"",
 ];
-const STAND_IN = harm ? ["This does harm: by=the drop feet=30.", "", "This does harm: at=Hale, Osric, Linnet by=the falling roof how=deadly kind=Bludgeoning save=Dexterity.", ""] : dying ? ["", "", "This is cast: Spare the Dying at Wat by Linnet.", "This is cast: Spare the Dying at Osric by Linnet."] : ["This is cast: Cure Wounds at Linnet by Osric.", "This is cast: Spare the Dying at the boy by Linnet.", "This is cast: Lay On Hands at Hale by Osric.", ""];
+const STAND_IN = harm ? ["This does harm: by=the drop feet=30.", "", "This does harm: at=Hale, Osric, Linnet by=the falling roof how=deadly kind=Bludgeoning save=Dexterity.", ""] : dying ? ["", "", "", "This is cast: Spare the Dying at Wat by Linnet; Spare the Dying at Osric by Linnet."] : ["This is cast: Cure Wounds at Linnet by Osric.", "This is cast: Spare the Dying at the boy by Linnet.", "This is cast: Lay On Hands at Hale by Osric.", ""];
 
 if (!standIn) {
   if (!bench.narrator) {
@@ -81,7 +81,7 @@ const world = worlds.create({
 const blank = { look: "", voice: "", sampleLines: "", want: "", refuses: "", notes: "", privateNotes: "" };
 const hale = world.createPerson({ ...blank, name: "Hale", role: "player", summary: "The character you play. A sellsword with no magic." }).id;
 const osric = world.createPerson({ ...blank, name: "Osric", role: "cast", summary: "A paladin of the saints, steady and tired, whose hands heal." }).id;
-const linnet = world.createPerson({ ...blank, name: "Linnet", role: "cast", summary: "A druid of the hedge-folk, badly hurt in the fight." }).id;
+const linnet = world.createPerson({ ...blank, name: "Linnet", role: "cast", summary: dying ? "A druid of the hedge-folk, quick on her feet." : "A druid of the hedge-folk, badly hurt in the fight." }).id;
 const wat = dying ? [world.createPerson({ ...blank, name: "Wat", role: "cast", summary: "The miller's boy, ten years old, cut down in the raid and dying by the well." }).id] : [];
 world.createPlace({ name: "The mill yard", description: "A trampled yard beside a burned mill. The fight is over. A miller's boy lies by the well." });
 setSetting(world, { mode: "full", narratorAsks: true });
@@ -99,7 +99,7 @@ const storyId = play.createStory(world, {
   scene: { place: "The mill yard", storyTime: "1402-10-03T16:00", weather: "Smoke and thin rain" },
   castIds: [osric, linnet, ...wat],
   opening: harm ? "Hale, Osric and Linnet are high in the frame of a burned mill, on what is left of the upper floor, looking for the miller. Everyone is well and nobody is hurt yet. Below is the empty wheel pit, thirty feet down to bare stone. The roof timbers over them creak and smoke. It ends with the three of them standing there, before anything gives way." :
-    dying ? "The mill yard, in the middle of a raid. Osric has just been cut down by the well and lies in the mud beside Wat, the miller's boy, who is grey in the face and breathing in small wet pulls. Linnet alone is holding the bar of the yard gate shut while men on the other side shove at it. Hale stands between them. It ends there, with nobody yet doing anything for the two on the ground." :
+    dying ? "The mill yard, just after a raid. The raiders have ridden off for good and no one else is about. Osric has been cut down by the well and lies in the mud beside Wat, the miller's boy, who is grey in the face and breathing in small wet pulls. Hale is with them and knows nothing of healing. Linnet is unhurt, but she is on the far bank of the flooded mill race with the footbridge gone: the only way round is by the ford, a long run, and she cannot be there for some minutes. It ends there, with nobody yet doing anything for the two on the ground." :
     "The three of them stand back to back in the mill yard while the last of the bandits gather by the wall for one more rush. None of the three is hurt yet. By the well the miller's boy lies on his back, grey in the face, breathing in small wet pulls, out of everyone's reach until this is over. It ends as the bandits come on.",
 });
 await play.settled(world, storyId);
