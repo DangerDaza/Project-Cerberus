@@ -53,7 +53,7 @@ const helpless = (world: WorldDb, storyId: number, id: number): boolean =>
   incapacitated(conditionsFor(countedConditions(world, storyId, id).map((c) => c.name), standingIn(world, storyId, id).standing));
 
 /** Deals one harm to everybody it reaches. `find` knows people by the names the narrator gives; `say` writes a line of the app's own. */
-export function doHarm(world: WorldDb, storyId: number, call: RawHarmCall, find: (name: string) => Someone | undefined, say: (text: string) => void): void {
+export function doHarm(world: WorldDb, storyId: number, call: RawHarmCall, find: (name: string) => Someone | undefined, say: (text: string, shown?: string) => void): void {
   const known: Someone[] = [];
   const others: string[] = [];
   const add = (p: Someone | undefined): void => {
@@ -87,8 +87,9 @@ export function doHarm(world: WorldDb, storyId: number, call: RawHarmCall, find:
     else strike(world, storyId, p, call, dice);
   }
   if (others.length > 0) {
-    const what = call.feet !== undefined ? `falls ${call.feet} feet` : `is reached by ${call.by}`;
-    say(`${others.join(" and ")} ${what}. No count is kept of them: write what a ${call.feet === undefined ? call.size : call.feet >= 30 ? "deadly" : "serious"} harm does to an ordinary person.`);
+    const one = others.length === 1;
+    const line = `${others.join(" and ")} ${call.feet !== undefined ? `${one ? "falls" : "fall"} ${call.feet} feet` : `${one ? "is" : "are"} reached by ${call.by}`}.`;
+    say(`${line} No count is kept of them: write what a ${call.feet === undefined ? call.size : call.feet >= 30 ? "deadly" : "serious"} harm does to an ordinary person.`, line[0]!.toUpperCase() + line.slice(1));
   }
 }
 

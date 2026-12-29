@@ -575,6 +575,8 @@ export interface DiceRoll {
   answered?: string;
   /** The app's own words, with no die thrown: a spell called for in the story that could not be cast, or that is for somebody no count is kept of (docs/rulebook.md R173). */
   words?: true;
+  /** What the player reads in place of the line, where the line itself tells the narrator what to do with it (docs/rulebook.md R173). */
+  shown?: string;
   /** On a spell's line: an enemy cast it on their turn of a fight, so the app stops there for whoever has a Reaction to it (docs/rulebook.md R148). */
   waits?: true;
 }

@@ -77,11 +77,11 @@ describe("someone dying outside a fight", () => {
 
   it("is saved with no sheet, whether the app counted them or only the story did", async () => {
     await say("Hold on. This is cast: Spare the Dying at Walter Brask.");
-    expect(dice().map((m) => m.text).join("\n")).not.toContain("Not cast");
+    expect(dice().map((m) => m.text).join("\n")).not.toMatch(/Not (?:cast|done)/);
     expect(dice().at(-1)!.text).toContain("Walter Brask");
     bookDice.d20 = () => 15;
     await say("Hold on. This is cast: First Aid at Walter Brask.");
-    expect(dice().map((m) => m.text).join("\n")).not.toContain("Not cast");
+    expect(dice().map((m) => m.text).join("\n")).not.toMatch(/Not (?:cast|done)/);
     expect(dice().at(-1)!.text).toContain("Walter Brask");
     await say("Hold on. This is cast: First Aid at the boy.");
     expect(dice().at(-1)!.text).toContain("first aid for the boy");

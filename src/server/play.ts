@@ -83,7 +83,7 @@ import { sheetLines } from "./rulebook/told.ts";
 import { ROLL_TOOL, takeAsk, toolsOf } from "./rulebook/light.ts";
 import { HARM_TOOL } from "./rulebook/harm.ts";
 import { mustRoll, owedNow, playerSays, rollAsked, rolledSince, rollReminder, settledIn, stopsAt, withForced } from "./rulebook/forced.ts";
-import { castCalled, dyingRoll, spellTools, spellsSettledIn, spellsWait, takeSpells } from "./rulebook/spoken.ts";
+import { castCalled, dyingRoll, plainLine, spellTools, spellsSettledIn, spellsWait, takeSpells } from "./rulebook/spoken.ts";
 import { checkTagOf, ROLLS_IN_A_ROW } from "../shared/rulebook-force.ts";
 import { firstCall, harmTagsOf, spellTagsOf } from "../shared/rulebook-spell-call.ts";
 import { takesHold } from "./rulebook/proof.ts";
@@ -385,15 +385,16 @@ export class Play {
         const active = variants[variantIndex];
         variant = active ? toVariantInfo(active) : null;
       }
+      const dice = m.kind === "dice" ? parseJson<DiceRoll>(m.data) : null;
       return {
         id: m.id,
         turnId: m.turn_id,
         sceneId: m.scene_id,
         role: m.role,
         kind: m.kind,
-        text: m.text,
+        text: plainLine(m.text, dice),
         note,
-        dice: m.kind === "dice" ? parseJson<DiceRoll>(m.data) : null,
+        dice,
         sceneStart: m.kind === "scene" ? sceneStartOf(m, scenes) : null,
         variantIndex,
         variantCount,
