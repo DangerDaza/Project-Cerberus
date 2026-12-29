@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { AppState } from "../../src/shared/types.ts";
-import { backToStory, composer, elseList, elseWord, ensureConnected, finished, json, newStory, openElse, openStory, replies, say, setNarratorModel, who } from "./helpers.ts";
+import { editLast, backToStory, composer, elseList, elseWord, ensureConnected, finished, json, newStory, openElse, openStory, replies, say, setNarratorModel, who } from "./helpers.ts";
 
 // Runs first: the opening test needs a fresh install, with no AI connected yet.
 
@@ -96,7 +96,7 @@ test("another version keeps the earlier ones, and you can move between them", as
 
 test("edit a reply: your words replace it, and the narrator's original is kept as a version", async ({ page, request }) => {
   await openStory(page, request);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editLast(page);
   const box = page.getByRole("textbox", { name: "Edit the text" });
   await box.fill('The kettle clicks off.\n\n[Sarah] "You\'re late."');
   await page.getByRole("button", { name: "Save" }).click();

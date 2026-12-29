@@ -7246,6 +7246,37 @@ two replies, so what each was doing before it still stood after it: such a
 line is left out once the fight is over, unless it was set by hand. The first
 is wording for an AI and has not been tried with a real one.
 
+## The story page as the Doom Scroll
+
+**Ds1. A story is drawn like the Doom Scroll.** 2026-12-29. The owner: "We
+need to make the chat more like des as well", "Specifically doomscroll from
+the Longshot branch". Each person's words and the edge of their row are in a
+colour of their own, their pictures are in colour, narration stands under
+"Narrator" in grey italics, and older lines no longer dim. The newest reply
+has its buttons under it, the box you write in stays at the bottom of the
+window, and Cast View shows who is in the scene. It is written fresh for
+Cerberus: what the Doom Scroll does was read, none of its code is here.
+
+**Ds2. "Only the words" is kept as a choice.** 2026-12-29. My choice. Ds1 goes
+against two things the owner picked in December, "Only the words" and colour
+only when a head interferes. So the old page is one of three looks in Settings
+(The story page: rows, cards, only the words) and is drawn as it was.
+
+**Ds3. A person's colour never passes for a head's.** 2026-12-29. My choice. A
+colour the app picks keeps away from Evil's red and Chaos's blue in every
+theme, and what a head did is underlined as well. A colour someone is given by
+hand is used as it is, and only lightened or darkened as far as it takes to be
+read. The colours are kept with the world, not on the person's record, so
+nothing in an older world had to change.
+
+**Ds4. Delete is Undo as far as the line that was pressed.** 2026-12-29. My
+choice. It takes that line and everything below it, asks first with the count,
+and "Put it back" works after it. A reply and what was written to get it are
+one exchange, so they go together, and your words go back in the box.
+
+**Ds5. Not brought over.** 2026-12-29. The triple tap that clears the screen,
+and the pages a swipe brings in from the side.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

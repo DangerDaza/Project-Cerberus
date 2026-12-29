@@ -49,6 +49,18 @@ export const replies = (page: Page) => page.locator('article[aria-label="Narrato
 /** The buttons under the story only appear once the narrator has finished. */
 export const finished = (page: Page) => expect(page.getByRole("button", { name: "Another version" })).toBeVisible();
 
+/** Opens the newest reply to be changed by hand: Edit is behind the three dots under it. */
+export async function editLast(page: Page): Promise<void> {
+  const reply = replies(page).last();
+  await reply.getByRole("button", { name: "More for this line" }).click();
+  await reply.getByRole("button", { name: "Edit this reply" }).click();
+}
+
+/** Has stories drawn as the Doom Scroll (rows, cards) or as only the words. Put it back to rows after. */
+export async function drawnAs(request: APIRequestContext, chat: "rows" | "cards" | "words"): Promise<void> {
+  await json(await request.put("/api/storylook", { data: { chat } }));
+}
+
 /** Every test but the first-start one needs an AI connected; the stand-in will do. */
 export async function ensureConnected(request: APIRequestContext): Promise<void> {
   const app = await json<AppState>(await request.get("/api/state"));

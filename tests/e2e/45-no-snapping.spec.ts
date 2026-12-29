@@ -2,7 +2,7 @@
 
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openSheet, openStory, replies, setNarratorModel } from "./helpers.ts";
+import { editLast, composer, finished, json, openSheet, openStory, replies, setNarratorModel } from "./helpers.ts";
 
 const SCORES = { str: 10, dex: 14, con: 14, int: 10, wis: 12, cha: 16 };
 
@@ -118,7 +118,7 @@ for (const size of [
 
     test("changing a reply opens where its words were, and typing in it does not move the page", async ({ page, request }) => {
       await openStory(page, request);
-      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await editLast(page);
       const box = page.getByLabel("Edit the text");
       await expect(box).toBeFocused();
       await box.fill(Array.from({ length: 30 }, (_, i) => `Line ${i} of a long reply.`).join("\n\n"));

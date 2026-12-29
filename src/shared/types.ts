@@ -6,6 +6,7 @@ import type { Preset } from "./presets.ts";
 import type { ThinkingState } from "./thinking.ts";
 import type { DoorKind } from "./remote.ts";
 import type { Intro } from "./stintro.ts";
+import type { StoryLook } from "./storylook.ts";
 import type { LookState } from "./themes.ts";
 
 export type ConnectionKind = "anthropic" | "openai" | "standin";
@@ -171,6 +172,8 @@ export interface AppState {
   totalCostUsd: number;
   /** Which theme is on, and the themes made on this PC. */
   look: LookState;
+  /** How a story is drawn: in rows, in cards, or as only the words. */
+  storyLook: StoryLook;
   /**
    * True only on a PC that has never had a world: the screen then opens on
    * the first launch in place of the list of worlds. It is never true for
@@ -253,10 +256,12 @@ export interface Person {
    * whenever the picture does, so a screen knows to fetch it again.
    */
   picture: string;
+  /** The colour their words are drawn in, as "#rrggbb". Empty while the app picks one (`colourOf` in personcolour.ts says which). */
+  colour: string;
 }
 
-/** A picture is sent by itself, never with the rest of a person. */
-export type PersonInput = Omit<Person, "id" | "picture">;
+/** A picture is sent by itself, never with the rest of a person. A colour that is left out is left as it is. */
+export type PersonInput = Omit<Person, "id" | "picture" | "colour"> & { colour?: string };
 
 export interface Place {
   id: number;

@@ -24,6 +24,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     parts: [
       ["connections", "AI connections"],
       ["look", "The look"],
+      ["story", "The story page"],
       ["comfort", "Comfort"],
     ],
   },
@@ -86,6 +87,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 export const ALSO_CALLED: Record<string, string> = {
   connections: "API key keys provider service proxy OpenRouter Anthropic Claude OpenAI Gemini Ollama LM Studio local model URL",
   look: "theme themes appearance dark light mode colour colours color colors font typeface style background",
+  story: "chat Doom Scroll rows cards bubbles cast view dialogue colour colours color portraits faces only the words minimal",
   comfort: "accessibility font text size bigger larger letters zoom dyslexia contrast animation screen reader keyboard",
   narrator: "writer model length",
   thinking: "reasoning effort think tags prefix suffix parse chain of thought hard",
