@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { Hono, type Context, type Handler, type MiddlewareHandler } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -41,7 +41,7 @@ import { useAiOptions } from "./ai/inforce.ts";
 import { AI_JOBS, AI_OPTION_LIMITS, claudeTakes, claudeThinks, cleanAiOptions, hasAiOptions, isAiJob, offeredOnly, openAiTakes, readExtra, standInTakes, type AiJobId } from "../shared/aioptions.ts";
 import { markOf, PROMPT_LIST, PROMPT_MAX, promptEdits } from "./promptlist.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
-import { failures, failuresForOtherDevice } from "./ai/failures.ts";
+import { failures } from "./ai/failures.ts";
 import { AiError } from "./ai/types.ts";
 import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts";
 import { keptOf, seedStarter, starterInfo, starterOf, STARTERS } from "./db/starter.ts";
@@ -57,6 +57,7 @@ import { MeaningError } from "./memory/embedder.ts";
 import { MEANING_RULE, SEARCH_LINES, standingOut } from "./memory/meaning.ts";
 import { cleanFoundBy } from "./memory/words.ts";
 import type { ChangesPage } from "../shared/world.ts";
+import { KEY_AGAIN } from "./errors.ts";
 import { Play, UserError } from "./play.ts";
 import { loreRoutes } from "./lore/routes.ts";
 import { chatRoutes } from "./chatimport.ts";
@@ -110,8 +111,9 @@ export interface AppDeps {
   allowedHosts?: string[];
   /**
    * Which door this server is. "local" (the default) is the PC's own browser.
-   * "outside" is every other device: nothing is answered without signing in,
-   * and what belongs to the PC alone cannot be reached at all.
+   * "outside" is every other device: nothing is answered without signing in.
+   * Signed in, it can do what the PC can (see "Everything from a phone" in
+   * docs/decisions.md for the two things that ask for more there).
    */
   door?: DoorKind;
   /** The books of the door for other devices: its password, guesses and sign-ins. */
@@ -151,9 +153,12 @@ const CONTENT_RULES = [
 /** Headers that a tunnel or a proxy adds. The PC's own browser never sends them. */
 const FORWARDED = ["cf-connecting-ip", "cf-ray", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "forwarded"];
 
-const PC_ONLY = "That can only be done at the PC Cerberus runs on.";
-/** The most another device may send in one request. Nothing it is allowed to do needs more. */
-const OUTSIDE_MAX_BYTES = 2 * 1024 * 1024;
+/**
+ * The most a signed-in device may send in one request. A chat file of 64 MB
+ * travels as JSON, which is longer than the file. A world's backup has its
+ * own limit, the same as at the PC. Cloudflare's free tunnel takes 100 MB.
+ */
+const OUTSIDE_MAX_BYTES = 128 * 1024 * 1024;
 /** The most anyone may send before they have signed in: a password and nothing else. */
 const LOGIN_MAX_BYTES = 8 * 1024;
 const LOCAL_DOOR: DoorInfo = { door: "local", signedIn: true, waitSeconds: 0, shut: false };
@@ -394,23 +399,6 @@ export function createApp(deps: AppDeps): Hono {
     const tooBig = (c: Context): Response => c.json({ error: "That is more than Cerberus takes in one go." }, 413);
     hono.use("/api/login", bodyLimit({ maxSize: LOGIN_MAX_BYTES, onError: tooBig }));
     hono.use("/api/logout", bodyLimit({ maxSize: LOGIN_MAX_BYTES, onError: tooBig }));
-    hono.use("/api/*", bodyLimit({ maxSize: OUTSIDE_MAX_BYTES, onError: tooBig }));
-
-    // Where a connection points stays with the PC (C86), and a reply that
-    // failed can name it: "Nothing answered at ...", and the technical words
-    // under it. Whatever shape an answer has, a failure in it goes out by
-    // this door without either. Only an answer that holds one is opened up.
-    hono.use("/api/*", async (c, next) => {
-      await next();
-      if (!(c.res.headers.get("content-type") ?? "").startsWith("application/json")) return;
-      const text = await c.res.clone().text();
-      if (!text.includes('"tryThis"')) return;
-      const { status } = c.res;
-      const headers = new Headers(c.res.headers);
-      headers.delete("content-length");
-      c.res = undefined;
-      c.res = new Response(JSON.stringify(failuresForOtherDevice(JSON.parse(text) as unknown)), { status, headers });
-    });
 
     hono.use("*", async (c, next) => {
       const path = c.req.path;
@@ -457,15 +445,12 @@ export function createApp(deps: AppDeps): Hono {
       }
       await next();
     });
-  }
 
-  /** What only the PC's own door does. Asked for from outside, it is refused, signed in or not. */
-  const atPc = (handler: Handler): Handler =>
-    outside
-      ? () => {
-          throw new UserError(PC_ONLY, 403);
-        }
-      : handler;
+    // Only what comes after the sign-in may be large, so this limit stands behind it.
+    const roomy = bodyLimit({ maxSize: OUTSIDE_MAX_BYTES, onError: tooBig });
+    const backupSized = bodyLimit({ maxSize: MAX_BACKUP_BYTES, onError: tooBig });
+    hono.use("/api/*", (c, next) => (c.req.path === "/api/worlds/restore" ? backupSized : roomy)(c, next));
+  }
 
   hono.onError((err, c) => {
     if (err instanceof UserError) return c.json({ error: err.message }, err.status as 400);
@@ -513,12 +498,8 @@ export function createApp(deps: AppDeps): Hono {
   const state = (): AppState => ({
     version: deps.version,
     door: outside ? "outside" : "local",
-    // Another device is told that an AI is connected and what it is called.
-    // Where it points, and the last letters of its key, stay on the PC.
-    connections: appDb
-      .listConnections()
-      .map(toConnectionInfo)
-      .map((info) => (outside ? { ...info, baseUrl: "", keyHint: "" } : info)),
+    // Of a key, any screen is shown its last letters and no more.
+    connections: appDb.listConnections().map(toConnectionInfo),
     narrator: appDb.getNarrator(),
     noteTaker: appDb.getNoteTaker(),
     tracker: appDb.getTracker(),
@@ -542,9 +523,8 @@ export function createApp(deps: AppDeps): Hono {
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
     look: look.state(),
     storyLook: cleanStoryLook(appDb.getSetting<unknown>("storyLook", null)),
-    // The first launch is gone through at the PC, where an AI can be connected.
-    firstLaunch: !outside && welcome.waiting(),
-    phoneLink: !outside && (remote?.isOn() ?? false),
+    firstLaunch: welcome.waiting(),
+    phoneLink: remote?.isOn() ?? false,
     presets: appDb.listPresets(),
   });
 
@@ -586,72 +566,67 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ ok: true });
   });
 
-  // Everything about the door is decided at the PC. From outside these addresses refuse.
+  // The door itself, from the PC or from a device that has signed in. A device
+  // that wants a new password has to know the one in use: a phone left lying
+  // signed in is then not enough to shut its owner out.
   if (remote) {
-    hono.get(
-      "/api/remote",
-      atPc((c) => c.json(remote.status())),
-    );
-    hono.get(
-      "/api/remote/suggest",
-      atPc((c) => c.json({ password: remote.suggest() })),
-    );
-    hono.put(
-      "/api/remote/password",
-      atPc(async (c) => {
-        await remote.setPassword(str(await body(c), "password", 2000));
-        return c.json(remote.status());
-      }),
-    );
-    hono.post(
-      "/api/remote/on",
-      atPc(async (c) => {
-        await remote.turn(true);
-        return c.json(remote.status());
-      }),
-    );
-    hono.post(
-      "/api/remote/off",
-      atPc(async (c) => {
-        await remote.turn(false);
-        return c.json(remote.status());
-      }),
-    );
-    hono.post(
-      "/api/remote/reopen",
-      atPc((c) => {
-        remote.reopen();
-        return c.json(remote.status());
-      }),
-    );
-    hono.post(
-      "/api/remote/tunnel",
-      atPc((c) => {
-        remote.restartTunnel();
-        return c.json(remote.status());
-      }),
-    );
-    hono.post(
-      "/api/remote/program",
-      atPc((c) => {
-        remote.fetchProgram();
-        return c.json(remote.status());
-      }),
-    );
-    hono.post(
-      "/api/remote/sign-out",
-      atPc(async (c) => {
-        const b = await body(c);
-        remote.signOut(typeof b.id === "string" ? b.id : undefined);
-        return c.json(remote.status());
-      }),
-    );
+    const token = (c: Context): string | undefined => (outside ? cookieOf(c) : undefined);
+    const standing = (c: Context): Response => c.json(remote.status(token(c)));
+
+    hono.get("/api/remote", standing);
+    hono.get("/api/remote/suggest", (c) => c.json({ password: remote.suggest() }));
+    hono.put("/api/remote/password", async (c) => {
+      const b = await body(c);
+      const password = str(b, "password", 2000);
+      if (outside) await remote.changePassword(str(b, "current", 2000), password, cookieOf(c), c.req.header("user-agent"));
+      else await remote.setPassword(password);
+      return standing(c);
+    });
+    hono.post("/api/remote/on", async (c) => {
+      await remote.turn(true);
+      return standing(c);
+    });
+    hono.post("/api/remote/off", async (c) => {
+      if (outside) {
+        // Answer first: closing the door cuts off the very device that asked.
+        setTimeout(() => void remote.turn(false).catch((err: unknown) => console.error(err)), 150);
+        return c.json({ ...remote.status(token(c)), on: false });
+      }
+      await remote.turn(false);
+      return standing(c);
+    });
+    hono.post("/api/remote/reopen", (c) => {
+      remote.reopen();
+      return standing(c);
+    });
+    hono.post("/api/remote/tunnel", (c) => {
+      if (outside) {
+        // The same: the tunnel that carries the answer is about to be ended.
+        setTimeout(() => {
+          try {
+            remote.restartTunnel();
+          } catch (err) {
+            // It was switched off in between. The page shows how it stands.
+            if (!(err instanceof UserError)) console.error(err);
+          }
+        }, 150);
+      } else remote.restartTunnel();
+      return standing(c);
+    });
+    hono.post("/api/remote/program", (c) => {
+      remote.fetchProgram();
+      return standing(c);
+    });
+    hono.post("/api/remote/sign-out", async (c) => {
+      const b = await body(c);
+      remote.signOut(typeof b.id === "string" ? b.id : undefined);
+      return standing(c);
+    });
   }
 
   // what runs in the background
   //
-  // None of it has a window, so this is where the PC sees it. Another device
-  // has no use for it, and the ports and the tunnel's state are the PC's own.
+  // None of it has a window, so this is where it can be seen.
 
   const windowChoices = (): WindowChoices => ({ ...WINDOW_DEFAULTS, ...appDb.getSetting<Partial<WindowChoices>>("window.choices", {}) });
   const servicesView = (): ServicesView => ({
@@ -664,16 +639,16 @@ export function createApp(deps: AppDeps): Hono {
 
   hono.get(
     "/api/services",
-    atPc((c) => c.json(servicesView())),
+    (c) => c.json(servicesView()),
   );
   hono.put(
     "/api/window",
-    atPc(async (c) => {
+    async (c) => {
       const b = await body(c);
       if (typeof b.stayForDevices !== "boolean") throw new UserError('"stayForDevices" should be true or false.');
       appDb.setSetting("window.choices", { ...windowChoices(), stayForDevices: b.stayForDevices });
       return c.json(servicesView());
-    }),
+    },
   );
 
   // updating
@@ -738,43 +713,50 @@ export function createApp(deps: AppDeps): Hono {
   // connections
   //
   // A connection holds a key. Changing where a connection points would send
-  // its saved key to the new address, and trying one out makes this PC call
-  // any address it is given. So connections are made and changed at the PC only.
+  // its saved key to the new address, so from another device the key has to be
+  // typed again for that: nobody gets a saved key out by way of a phone.
+
+  const keyStays = (row: ConnectionRow | undefined, input: ConnectionInput): void => {
+    if (!outside || !row?.api_key || input.apiKey?.trim()) return;
+    if (row.kind !== input.kind || row.base_url.replace(/\/+$/, "") !== input.baseUrl.replace(/\/+$/, "")) throw new UserError(KEY_AGAIN, 409);
+  };
 
   hono.post(
     "/api/connections",
-    atPc(async (c) => {
+    async (c) => {
       const row = appDb.createConnection(connectionInput(await body(c)));
       // The first connection becomes the narrator's, so a new player can start at once.
       const job = appDb.getNarrator();
       if (job.connectionId === null) appDb.setNarrator({ ...job, connectionId: row.id, model: "" });
       return c.json(state());
-    }),
+    },
   );
 
   hono.put(
     "/api/connections/:id",
-    atPc(async (c) => {
-      const row = appDb.updateConnection(id(c, "id"), connectionInput(await body(c)));
+    async (c) => {
+      const input = connectionInput(await body(c));
+      keyStays(appDb.getConnection(id(c, "id")), input);
+      const row = appDb.updateConnection(id(c, "id"), input);
       if (!row) throw new UserError("That connection doesn't exist.", 404);
       return c.json(state());
-    }),
+    },
   );
 
   hono.delete(
     "/api/connections/:id",
-    atPc((c) => {
+    (c) => {
       appDb.deleteConnection(id(c, "id"));
       return c.json(state());
-    }),
+    },
   );
 
   /** Try a connection, saved or not, by asking it for one word. */
   hono.post("/api/connections/test", async (c) => {
-    if (outside) throw new UserError(PC_ONLY, 403);
     const b = await body(c);
     const input = connectionInput(b);
     const existing = typeof b.id === "number" ? appDb.getConnection(b.id) : undefined;
+    keyStays(existing, input);
     const row: ConnectionRow = {
       id: existing?.id ?? 0,
       name: input.name,
@@ -852,12 +834,10 @@ export function createApp(deps: AppDeps): Hono {
   prompts();
 
   hono.get("/api/prompts", (c) => {
-    if (outside) throw new UserError(PC_ONLY, 403);
     return c.json({ prompts: prompts() });
   });
 
   hono.put("/api/prompts/:id", async (c) => {
-    if (outside) throw new UserError(PC_ONLY, 403);
     const listed = PROMPT_LIST.find((p) => p.id === c.req.param("id"));
     if (!listed) throw new UserError("That prompt doesn't exist.", 404);
     const text = str(await body(c), "text", PROMPT_MAX).replace(/\r\n/g, "\n");
@@ -868,7 +848,6 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   hono.delete("/api/prompts/:id", (c) => {
-    if (outside) throw new UserError(PC_ONLY, 403);
     const listed = PROMPT_LIST.find((p) => p.id === c.req.param("id"));
     if (!listed) throw new UserError("That prompt doesn't exist.", 404);
     appDb.setPromptEdit(listed.id, null);
@@ -876,7 +855,6 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   hono.delete("/api/prompts", (c) => {
-    if (outside) throw new UserError(PC_ONLY, 403);
     appDb.clearPromptEdits();
     return c.json({ prompts: prompts() });
   });
@@ -953,12 +931,10 @@ export function createApp(deps: AppDeps): Hono {
   useThinking(getThinking(appDb));
 
   hono.get("/api/ai-switches", (c) => {
-    if (outside) throw new UserError(PC_ONLY, 403);
     return c.json({ jobs: aiSwitches() });
   });
 
   hono.put("/api/ai-switches/:job", async (c) => {
-    if (outside) throw new UserError(PC_ONLY, 403);
     const job = c.req.param("job");
     if (!isAiJob(job)) throw new UserError("That job doesn't exist.", 404);
     const b = await body(c);
@@ -972,7 +948,6 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   hono.delete("/api/ai-switches/:job", (c) => {
-    if (outside) throw new UserError(PC_ONLY, 403);
     const job = c.req.param("job");
     if (!isAiJob(job)) throw new UserError("That job doesn't exist.", 404);
     appDb.setAiOptions(job, null);
@@ -980,7 +955,6 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   hono.delete("/api/ai-switches", (c) => {
-    if (outside) throw new UserError(PC_ONLY, 403);
     appDb.clearAiOptions();
     return c.json({ jobs: aiSwitches() });
   });
@@ -1112,10 +1086,10 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(await play.meaning.status());
   });
 
-  /** Fetch a built-in model's files. Only ever from the PC itself, and only when asked. */
+  /** Fetch a built-in model's files. Only when asked. */
   hono.post(
     "/api/meaning/download",
-    atPc(async (c) => {
+    async (c) => {
       const b = await body(c);
       try {
         play.meaning.startDownload(str(b, "model", 200));
@@ -1124,7 +1098,7 @@ export function createApp(deps: AppDeps): Hono {
         throw err;
       }
       return c.json(await play.meaning.status());
-    }),
+    },
   );
 
   /** Which AI thinks for Evil or for Chaos. */
@@ -1307,15 +1281,12 @@ export function createApp(deps: AppDeps): Hono {
 
   /** "Skip all of this" on the first launch: the player goes straight to the list of worlds. */
   hono.post("/api/welcome/skip", (c) => {
-    if (outside) throw new UserError(PC_ONLY, 403);
     welcome.skip();
     return c.json(state());
   });
 
   /** Bring a world back from a backup file. It arrives as a new world; nothing is replaced. */
   hono.post("/api/worlds/restore", async (c) => {
-    // Reading in a file is something to do where the file can be trusted: at the PC.
-    if (outside) throw new UserError(PC_ONLY, 403);
     const declared = Number(c.req.header("content-length") ?? 0);
     if (declared > MAX_BACKUP_BYTES) throw new UserError("That file is too large to be a world backup.", 413);
     const bytes = new Uint8Array(await c.req.arrayBuffer());
@@ -1528,7 +1499,7 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   // Deleting a world, a story, a person or a place, putting it back, and giving a story another title.
-  deletingRoutes(hono, { worlds, play, world, id, fullWorld, atPc, title: async (c) => str(await body(c), "title", 200) });
+  deletingRoutes(hono, { worlds, play, world, id, fullWorld, title: async (c) => str(await body(c), "title", 200) });
   storyFileRoutes(hono, { play, world, id });
 
   // How long a story's replies took and what was sent for them, added up from what each request saved.
@@ -2366,10 +2337,10 @@ export function createApp(deps: AppDeps): Hono {
   chatRoutes(hono, { world, id, notes: play.notes, fullWorld });
   introRoutes(hono, { world, id, fullWorld });
   // Voices: reading a story aloud. Everything about them is in src/server/voice.
-  voiceRoutes(hono, { app: appDb, play, builtin: deps.builtinVoice ?? new BuiltinVoice({ modelsDir: null }), outside, atPc, world, id });
+  voiceRoutes(hono, { app: appDb, play, builtin: deps.builtinVoice ?? new BuiltinVoice({ modelsDir: null }), outside, world, id });
 
   // Pictures drawn by ComfyUI. Everything about them is in src/server/pictures.
-  pictureRoutes(hono, { app: appDb, play, outside, atPc, world, id });
+  pictureRoutes(hono, { app: appDb, play, world, id });
 
   hono.all("/api/*", (c) => c.json({ error: "That address doesn't exist." }, 404));
 

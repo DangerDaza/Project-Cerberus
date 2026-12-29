@@ -388,16 +388,22 @@ describe("the first launch", () => {
     expect(welcome.waiting()).toBe(false);
   });
 
-  it("is never offered through the door for other devices, and cannot be skipped from there", async () => {
+  it("is gone through from a signed-in device as well, and says nothing to one that is not", async () => {
     const welcome = new Welcome(home.app, home.worlds);
     welcome.atStart();
     expect(welcome.waiting()).toBe(true);
     const { Remote } = await import("../../src/server/remote/remote.ts");
-    const outside = createApp({ app: home.app, worlds: home.worlds, play: home.play, version: "test", welcome, door: "outside", remote: new Remote(home.app) });
-    // Nobody is signed in, so the outside door answers nothing at all; the rule is read from the code that builds the state.
-    const res = await outside.request("http://localhost/api/welcome/skip", { method: "POST", headers: { host: "localhost:42071" } });
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(home.worlds.ids()).toEqual([]);
+    const remote = new Remote(home.app, { cost: { n: 1024, r: 8, p: 1 } });
+    await remote.setPassword("gravel-otter-seventeen-lamps");
+    await remote.turn(true);
+    const outside = createApp({ app: home.app, worlds: home.worlds, play: home.play, version: "test", welcome, door: "outside", remote });
+    const skip = (cookie: Record<string, string>) => outside.request("http://localhost/api/welcome/skip", { method: "POST", headers: { host: "localhost:42071", "content-type": "application/json", ...cookie }, body: "{}" });
+    expect((await skip({})).status).toBe(401);
     expect(welcome.waiting()).toBe(true);
+    const { token } = await remote.login("gravel-otter-seventeen-lamps");
+    const state = await outside.request("http://localhost/api/state", { headers: { host: "localhost:42071", cookie: `cerberus=${token}` } });
+    expect(((await state.json()) as { firstLaunch: boolean }).firstLaunch).toBe(true);
+    expect((await skip({ cookie: `cerberus=${token}` })).status).toBe(200);
+    expect(welcome.waiting()).toBe(false);
   });
 });

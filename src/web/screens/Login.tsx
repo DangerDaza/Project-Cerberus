@@ -70,7 +70,7 @@ export function Login({ door, onSignedIn }: { door: DoorInfo; onSignedIn: () => 
         {message && <Notice>{message}</Notice>}
         {shut ? (
           !message && (
-            <Notice>Too many wrong passwords. The door is shut, and only the PC that Cerberus runs on can open it again.</Notice>
+            <Notice>Too many wrong passwords. The door is shut. It is opened again at the PC that Cerberus runs on, or from a device that is still signed in.</Notice>
           )
         ) : (
           <form className="login-form" onSubmit={submit}>

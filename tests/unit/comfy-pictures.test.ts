@@ -297,7 +297,7 @@ describe("with a pretend ComfyUI", () => {
     expect((await picture(last())).status).toBe(404);
   });
 
-  it("tells another device nothing of where ComfyUI is, and lets it change none of that", async () => {
+  it("is set up and used from another device as at the PC", async () => {
     await setUp();
     const { Remote } = await import("../../src/server/remote/remote.ts");
     const remote = new Remote(t.app, { cost: { n: 1024, r: 8, p: 1 } });
@@ -310,10 +310,10 @@ describe("with a pretend ComfyUI", () => {
     const phone = (method: string, path: string, body?: unknown) => outside.request(`http://localhost${path}`, { method, headers: { ...headers, cookie }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const seen = await (await phone("GET", "/api/pictures")).text();
     expect(seen).toContain("Moss Image");
-    expect(seen).not.toMatch(/127\.0\.0\.1|safetensors/);
-    for (const [method, path] of [["PUT", "/api/pictures/address"], ["POST", "/api/pictures/test"], ["GET", "/api/pictures/files"], ["POST", "/api/pictures/ways"], ["POST", "/api/pictures/ways/check"], ["PUT", "/api/pictures/ways/moss"], ["DELETE", "/api/pictures/ways/moss"]] as const) {
-      expect((await phone(method, path, method === "GET" || method === "DELETE" ? undefined : { address: "http://evil.example" })).status, path).toBe(403);
-    }
+    const address = (JSON.parse(seen) as { address: string }).address;
+    expect((await phone("PUT", "/api/pictures/address", { address })).status).toBe(200);
+    expect((await phone("POST", "/api/pictures/test", { address })).status).toBe(200);
+    expect((await phone("GET", "/api/pictures/files")).status).toBe(200);
     // Drawing itself works from there.
     expect((await phone("POST", at(last()), { words: "a lamp" })).status).toBe(200);
     await t.play.studio.settled();

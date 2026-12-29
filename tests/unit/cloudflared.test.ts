@@ -494,32 +494,26 @@ describe("the phone link and the program", () => {
     const PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1";
     const TUNNEL_HOST = "calm-river-example.trycloudflare.com";
 
-    it("is fetched on a press at the PC, and never from another device", async () => {
+    it("is fetched on a press, at the PC or from a signed-in device, and never by one that is not", async () => {
       const program = fetcher();
-      const local = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test", remote });
       const outside = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test", remote, door: "outside" });
       attach(program);
       await remote.setPassword(PASSWORD);
       await remote.turn(true);
 
-      // A signed-in phone asks, and is refused before anything is fetched.
+      // Nobody signed in: refused before anything is fetched.
       const { token } = await remote.login(PASSWORD, PHONE);
-      const away = await outside.request("http://localhost/api/remote/program", {
+      const press = (cookie: Record<string, string>) => outside.request("http://localhost/api/remote/program", {
         method: "POST",
-        headers: { host: TUNNEL_HOST, "x-forwarded-proto": "https", "cf-connecting-ip": "203.0.113.7", "user-agent": PHONE, cookie: `__Host-cerberus=${token}`, "content-type": "application/json" },
+        headers: { host: TUNNEL_HOST, "x-forwarded-proto": "https", "cf-connecting-ip": "203.0.113.7", "user-agent": PHONE, ...cookie, "content-type": "application/json" },
         body: "{}",
       });
-      expect(away.status).toBe(403);
-      expect(((await away.json()) as { error: string }).error).toMatch(/only be done at the PC/);
+      expect((await press({})).status).toBe(401);
       await new Promise((r) => setTimeout(r, 100));
       expect(page!.asked).toHaveLength(0);
 
-      // The same press at the PC starts it and answers at once with how the door stands.
-      const here = await local.request("http://localhost/api/remote/program", {
-        method: "POST",
-        headers: { host: "localhost:42070", "content-type": "application/json" },
-        body: "{}",
-      });
+      // The same press from a signed-in phone starts it and answers at once with how the door stands.
+      const here = await press({ cookie: `__Host-cerberus=${token}` });
       expect(here.status).toBe(200);
       expect(((await here.json()) as RemoteStatus).program.state).toBe("fetching");
       await until(

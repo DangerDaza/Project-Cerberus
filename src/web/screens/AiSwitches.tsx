@@ -101,7 +101,6 @@ export function AiSwitchesSection() {
   const [open, setOpen] = useState(false);
   const [confirmAll, setConfirmAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const away = app.door === "outside";
 
   // What is offered depends on each job's connection and model, so it is asked again when those change.
   const jobsKey = JSON.stringify([
@@ -116,7 +115,7 @@ export function AiSwitchesSection() {
     app.connections.map((c) => [c.id, c.kind, c.defaultModel]),
   ]);
   useEffect(() => {
-    if (!open || away) return;
+    if (!open) return;
     let gone = false;
     api
       .aiSwitches()
@@ -125,7 +124,7 @@ export function AiSwitchesSection() {
     return () => {
       gone = true;
     };
-  }, [open, away, jobsKey]);
+  }, [open, jobsKey]);
 
   const changed = jobs?.filter((j) => j.changed).length ?? 0;
 
@@ -148,11 +147,7 @@ export function AiSwitchesSection() {
           </Button>
         )}
       </div>
-      {away ? (
-        <p className="muted">
-          These can only be changed at the PC Cerberus runs on.
-        </p>
-      ) : !open ? (
+      {!open ? (
         <>
           <p className="muted">
             Everything the AI services let a request set, for each job: answer

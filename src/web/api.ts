@@ -127,6 +127,14 @@ export function isAway(): boolean {
   return away;
 }
 
+/** What to call the PC on this screen: "this PC" on the PC, and "the PC" on any other device. */
+export function thePc(): string {
+  return away ? "the PC" : "this PC";
+}
+
+/** Cloudflare's free tunnel turns away anything longer than this, before Cerberus is asked. */
+const TUNNEL_LIMIT = "That file is too large for the link to this device: Cloudflare's tunnel takes up to 100 MB in one go. A larger one is brought in at the PC.";
+
 export async function call<T>(method: string, path: string, body?: unknown, opts?: { outlive?: boolean }): Promise<T> {
   let res: Response;
   try {
@@ -160,7 +168,9 @@ export async function call<T>(method: string, path: string, body?: unknown, opts
     const message =
       json && typeof json === "object" && "error" in json && typeof json.error === "string"
         ? json.error
-        : `Cerberus answered with an error (${res.status}).`;
+        : res.status === 413 && away
+          ? TUNNEL_LIMIT
+          : `Cerberus answered with an error (${res.status}).`;
     throw new ApiError(message, res.status);
   }
   return json as T;
@@ -180,10 +190,10 @@ export const api = {
   login: (password: string) => call<LoginResult>("POST", "/api/login", { password }),
   logout: () => call<{ ok: true }>("POST", "/api/logout", {}),
 
-  // Playing from other devices, as the PC sets it up.
+  // Playing from other devices.
   remote: () => call<RemoteStatus>("GET", "/api/remote"),
   suggestPassword: () => call<{ password: string }>("GET", "/api/remote/suggest"),
-  setRemotePassword: (password: string) => call<RemoteStatus>("PUT", "/api/remote/password", { password }),
+  setRemotePassword: (password: string, current = "") => call<RemoteStatus>("PUT", "/api/remote/password", { password, current }),
   remoteOn: () => call<RemoteStatus>("POST", "/api/remote/on", {}),
   remoteOff: () => call<RemoteStatus>("POST", "/api/remote/off", {}),
   remoteReopen: () => call<RemoteStatus>("POST", "/api/remote/reopen", {}),
@@ -193,11 +203,11 @@ export const api = {
   /** Sign one device out, or every device when no id is given. */
   remoteSignOut: (id?: string) => call<RemoteStatus>("POST", "/api/remote/sign-out", id === undefined ? {} : { id }),
 
-  // What runs in the background, and what closing the app window does. The PC only.
+  // What runs in the background, and what closing the app window does.
   services: () => call<ServicesView>("GET", "/api/services"),
   setWindow: (choices: WindowChoices) => call<ServicesView>("PUT", "/api/window", choices),
 
-  // Updating Cerberus itself. The PC only.
+  // Updating Cerberus itself.
   update: () => call<UpdateView>("GET", "/api/update"),
   updateLook: () => call<UpdateView>("POST", "/api/update/look", {}),
   updateNow: () => call<UpdateView>("POST", "/api/update", {}),

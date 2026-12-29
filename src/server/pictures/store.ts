@@ -58,14 +58,13 @@ export function removeWay(app: AppDb, id: string): void {
   setWays(app, ways);
 }
 
-export function picturesView(app: AppDb, outside: boolean): PicturesView {
+export function picturesView(app: AppDb): PicturesView {
   const address = getAddress(app);
   const ways = listWays(app);
   return {
     on: address !== "",
-    address: outside ? "" : address,
-    // Another device picks among them by name. What is in them stays on the PC.
-    ways: outside ? ways.map((w) => ({ id: w.id, name: w.name, kind: w.kind, model: "", clip: "", vae: "", workflow: "", before: "", avoid: "" })) : ways,
+    address,
+    ways,
     job: getJob(app),
   };
 }

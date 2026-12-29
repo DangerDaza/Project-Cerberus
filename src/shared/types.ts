@@ -180,10 +180,10 @@ export interface AppState {
   /**
    * True only on a PC that has never had a world: the screen then opens on
    * the first launch in place of the list of worlds. It is never true for
-   * someone who already has worlds, and never through the door for other devices.
+   * someone who already has worlds.
    */
   firstLaunch: boolean;
-  /** True while the phone link is switched on. Only the PC itself is told; another device always hears false. */
+  /** True while the phone link is switched on. */
   phoneLink: boolean;
   /** Every way of writing a world can be set to: the ones that ship first, then this PC's own. */
   presets: Preset[];
