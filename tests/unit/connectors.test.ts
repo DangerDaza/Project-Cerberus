@@ -3,7 +3,7 @@ import { AnthropicConnector, normalizeAnthropicBaseUrl } from "../../src/server/
 import { makeConnector } from "../../src/server/ai/connect.ts";
 import { normalizeOpenAiBaseUrl, OpenAiConnector } from "../../src/server/ai/openai.ts";
 import { estimateCostUsd } from "../../src/server/ai/pricing.ts";
-import { AiError, type AiEvent, type AiRequest } from "../../src/server/ai/types.ts";
+import { AiError, calledOf, type AiEvent, type AiRequest } from "../../src/server/ai/types.ts";
 import { fakeAnthropic, fakeOpenAi, type FakeServer } from "../helpers/fake-ai.ts";
 
 let server: FakeServer | undefined;
@@ -254,6 +254,14 @@ describe("other AIs (OpenAI-style)", () => {
     const result = await local(server.url).stream(request({ tools: [ROLL] }), () => {});
     expect(result).toMatchObject({ text: "I reach.", problem: null, called: { name: "roll", input: { ability: "Dexterity", difficulty: "hard" } } });
     expect(server.requests[0]!.body.tools).toEqual([{ type: "function", function: { name: "roll", description: "Rolls.", parameters: ROLL.takes } }]);
+  });
+
+  it("gives several calls of one tool as one, and leaves out those of another", () => {
+    const a = { name: "spell", input: { name: "Bless" } };
+    const b = { name: "spell", input: { name: "Heal" } };
+    expect(calledOf([])).toEqual({});
+    expect(calledOf([a])).toEqual({ called: a });
+    expect(calledOf([a, { name: "roll", input: {} }, b])).toEqual({ called: { ...a, more: [b.input] } });
   });
 
   it("asks again without tools where the model knows none, and remembers", async () => {
