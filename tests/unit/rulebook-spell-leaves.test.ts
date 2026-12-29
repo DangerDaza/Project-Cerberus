@@ -62,7 +62,9 @@ describe("what the book says of each spell on the list", () => {
       "must succeed on a Strength saving throw or have the Restrained condition until the spell ends.",
       "A Restrained creature can take an action to make a Strength (Athletics) check against your spell save DC. On a success, it frees itself from the grasping plants and is no longer Restrained by them.",
     ],
+    "Expeditious Retreat": ["You take the Dash action, and until the spell ends, you can take that action again as a Bonus Action."],
     "Faerie Fire": ["Each creature in the Cube is also outlined if it fails a Dexterity saving throw.", "Attack rolls against an affected creature or object have Advantage if the attacker can see it."],
+    Goodberry: ["Ten berries appear in your hand and are infused with magic for the duration.", "Uneaten berries disappear when the spell ends."],
     Grease: [
       "Nonflammable grease covers the ground in a 10-foot square centered on a point within range and turns it into Difficult Terrain for the duration.",
       "each creature standing in its area must succeed on a Dexterity saving throw or have the Prone condition.",
@@ -120,6 +122,10 @@ describe("what the book says of each spell on the list", () => {
     ],
     Blur: ["For the duration, any creature has Disadvantage on attack rolls against you."],
     Darkness: ["For the duration, magical Darkness spreads from a point within range and fills a 15-foot-radius Sphere. Darkvision can't see through it, and nonmagical light can't illuminate it."],
+    "Enhance Ability": [
+      "You touch a creature and choose Strength, Dexterity, Intelligence, Wisdom, or Charisma. For the duration, the target has Advantage on ability checks using the chosen ability.",
+      "You can target one additional creature for each spell slot level above 2.",
+    ],
     "Fog Cloud": ["You create a 20-foot-radius Sphere of fog centered on a point within range. The Sphere is Heavily Obscured.", "The fog's radius increases by 20 feet for each spell slot level above 1."],
     "Mirror Image": [
       "Three illusory duplicates of yourself appear in your space.",

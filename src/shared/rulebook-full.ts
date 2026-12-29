@@ -731,6 +731,8 @@ export const HP_ACTIONS = [
   { id: "aid", name: "First aid worked", amount: false },
   { id: "dead", name: "They are dead", amount: false },
   { id: "revive", name: "Bring them back to life", amount: true },
+  // A berry of Goodberry (src/shared/rulebook-berries.ts): offered only where somebody holds one.
+  { id: "berry", name: "Eat a berry", amount: false },
 ] as const;
 
 export type HpAction = (typeof HP_ACTIONS)[number]["id"];
@@ -739,6 +741,8 @@ export type HpAction = (typeof HP_ACTIONS)[number]["id"];
 export interface HpRequest {
   personId: number;
   action: HpAction;
+  /** For "berry": whose berry it is. Left out, their own, or that of the first holder who would hand them one. */
+  from?: number;
   amount?: number;
   kind?: DamageType | "";
   crit?: boolean;

@@ -7,7 +7,7 @@
 
 import { ATTACK_EFFECTS, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { areaOf, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
-import { aimAt, besideOf, bestSpot, boardOf, hurtsOf, spellFeet, standOf, walkWords, waysOf, wayTo, worstOn, type Board, type MapView, type OnMap, type WalkView, type Way } from "../../shared/rulebook-board.ts";
+import { aimAt, besideOf, bestSpot, boardOf, canRun, hurtsOf, spellFeet, standOf, walkWords, waysOf, wayTo, worstOn, type Board, type MapView, type OnMap, type WalkView, type Way } from "../../shared/rulebook-board.ts";
 import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
@@ -16,7 +16,7 @@ import { GROUNDS, groundOf, type ReadyGround } from "../../shared/rulebook-groun
 import { STORY_GROUND, groundFromWords, type PlaceWords } from "../../shared/rulebook-ground-make.ts";
 import { asReady } from "../../shared/rulebook-own-ground.ts";
 import { ownGrounds } from "./grounds.ts";
-import { SPEED_ZERO, type Given } from "../../shared/rulebook-lasting.ts";
+import { SPEED_ZERO, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
 import { isIn, walkedGround, zonesOf, type Zone } from "../../shared/rulebook-zone.ts";
 import { costOf, coverOf, feetApart, freeNear, keyOf, reachOf, sameSquare, squaresApart, terrainAt, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
@@ -183,7 +183,11 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   // companion does it at a word of its holder's, under Features.
   const theirs = classStateOf(sheetOf(world, personId));
   const quick = ["rogue", "monk"].includes(classKeyOf(theirs?.cls) ?? "") && (theirs?.level ?? 0) >= 2;
-  const hurry: Cost[] = !left || cannot || turn?.holder || !actsNow(world, storyId, personId) ? [] : [...(quick && left.bonus ? (["bonus"] as const) : []), ...(left.actions > 0 ? (["action"] as const) : left.haste ? (["haste"] as const) : [])];
+  const can = !!left && !cannot && !turn?.holder && actsNow(world, storyId, personId);
+  const hurry: Cost[] = !left || !can ? [] : [...(quick && left.bonus ? (["bonus"] as const) : []), ...(left.actions > 0 ? (["action"] as const) : left.haste ? (["haste"] as const) : [])];
+  // spells/spell-descriptions/expeditious-retreat: "until the spell ends, you can take that action again as a Bonus
+  // Action." That action is the Dash action alone: slipping away stays what it was.
+  const sprint = can && left?.bonus === true && !hurry.includes("bonus") && lastingSprint(lasting, personId);
   const others: Other[] = board.stands
     .filter((s) => s.personId !== personId && !held.some((h) => h.personId === s.personId) && !["dead", "gone"].includes(stateOf(s.personId)))
     .map((s) => ({ ...s, ally: fight.fighters.find((f) => f.personId === s.personId)?.side === me.side, helpless: !up(s.personId) || !actsNow(world, storyId, s.personId) }));
@@ -195,6 +199,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
     feet,
     dashed,
     hurry,
+    ...(sprint ? { sprint: true as const } : {}),
     strikers: strikersAt(world, storyId, fight, me, board, up, held.map((h) => h.personId)),
     bodies: board.stands.filter((s) => s.personId !== personId && !["dead", "gone"].includes(stateOf(s.personId))),
     cannot,
@@ -299,7 +304,7 @@ export function walkWay(world: WorldDb, storyId: number, personId: number, way: 
   const costs: Cost[] = [];
   const quick = [...v.hurry];
   if (how.slips) costs.push(...quick.splice(0, 1));
-  if (runs) costs.push(...quick.splice(0, 1));
+  if (runs) costs.push(...(v.sprint ? (["bonus"] as const) : quick.splice(0, 1)));
   if (costs.length < (how.slips ? 1 : 0) + (runs ? 1 : 0)) throw new UserError(`${me.name} has nothing left this turn to ${how.slips ? "take the Disengage action" : "take the Dash action"} with.`, 409);
   /** What each step of it costs. Whoever is stopped on the way has spent the feet as far as they got. */
   let each = costOf(walkedGround(board.ground, v.areas), v.walker, v.others, way.path) ?? way.path.map(() => way.feet / way.path.length);
@@ -403,7 +408,7 @@ export function stepsOut(world: WorldDb, storyId: number, personId: number, g: G
   if (!board || !v || !zone || v.cannot) return null;
   const mine = fightNow(world, storyId)?.fighters.find((f) => f.personId === personId)?.side === "with";
   const free = (at: Stand): number | null => (isIn(zone.squares, at) ? null : 0);
-  const way = bestSpot(waysOf(board.ground, v, v.feet), v, free, mine) ?? (dash && v.hurry.length > 0 ? bestSpot(waysOf(board.ground, v, v.dashed), v, free, mine) : null);
+  const way = bestSpot(waysOf(board.ground, v, v.feet), v, free, mine) ?? (dash && canRun(v, false) ? bestSpot(waysOf(board.ground, v, v.dashed), v, free, mine) : null);
   // The app's own fighter stays where the way out could bring them down (docs/rulebook.md R119, R136).
   if (!way || (!mine && fellsOn(world, storyId, personId, v, way))) return null;
   walkWay(world, storyId, personId, way, { dash });
@@ -411,7 +416,7 @@ export function stepsOut(world: WorldDb, storyId: number, personId: number, g: G
 }
 
 /** Whether a walk of theirs can go to the end of a way with what their turn holds, and how: with their feet, or with a Dash. */
-const feetFor = (v: WalkView, how: WalkHow): number => (how.dash && v.hurry.length > (how.slips ? 1 : 0) ? v.dashed : v.feet);
+const feetFor = (v: WalkView, how: WalkHow): number => (how.dash && canRun(v, how.slips === true) ? v.dashed : v.feet);
 
 /**
  * The player walks somebody of theirs to a square: `{ personId, to, dash?, slips?, blink? }`. The way is the one the

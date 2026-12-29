@@ -1189,7 +1189,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     costs nothing of the new turn. Only a melee attack is taken to come from
     within 5 feet, and the answer is the first melee attack on their sheet.
 150. Three-quarters cover is what lets someone hide. Darkness and fog count
-    only when the narrator gives them as that.
+    only when the narrator gives them as that. (Since R143 the fog and
+    darkness of a spell the app keeps count too, for anybody.)
 151. These uses are for a fight. Outside one a check is rolled as any other.
 152. The list of weapon masteries opens on the weapons the class can choose.
     "Every weapon" shows the rest too, greyed, to read.
@@ -4250,7 +4251,8 @@ turn has no room for says so there before it is pressed.
   hide they have to be behind three-quarters cover, where the narrator puts
   them when told. It is a Dexterity (Stealth) check against 15. While hidden
   their attack has Advantage and attacks against them have Disadvantage, until
-  they attack, cast, are pushed or come out.
+  they attack, cast, are pushed or come out. (R143: fog and darkness hide
+  them too, and a spell with no Verbal component does not give them away.)
 - Steady Aim: Advantage on their next attack this turn. Only for someone who
   has not moved, and then they stay where they are.
 - A Thief's Fast Hands: the narrator is told that using an object or a Sleight
@@ -9435,7 +9437,7 @@ somebody, whoever wrote it, so an area laid on a map counts the same. A
 new Heavily Obscured spell is a line in `OBSCURED`. `outMore` is on a
 spell's `Leaves` only; nothing of `gives` or `lifts` changed shape.
 
-**Not done.** Hiding in the fog, and an ability check that needs sight.
+**Not done.** An ability check that needs sight. (Hiding in the fog is R143.)
 (A spell that asks for "a creature you can see" is R117.) Faerie Fire's Advantage, which is
 for an attacker who can see the target, and Blur's and an Invisible
 creature's against Blindsight. A cloud that lies between two people who
@@ -9782,6 +9784,437 @@ the app's own fighter is. Outside a fight nothing is kept of it.
 Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
+
+## R146. Enhance Ability gives Advantage on checks with the ability chosen
+
+Enhance Ability was cast, took its spell slot and its caster's
+Concentration, and gave nothing: the Advantage was the player's to
+remember and to tick at every roll. The owner: "we start with the
+rules as rigid as possible then make them lose not the other way
+around". Picks 991 to 997. Full worlds only; no new kind of line, and
+nothing new is kept beside the story.
+
+**The book.**
+
+- Enhance Ability, a level 2 spell with a casting time of an action, a
+  range of Touch and a Duration of "Concentration, up to 1 hour": "You
+  touch a creature and choose Strength, Dexterity, Intelligence,
+  Wisdom, or Charisma. For the duration, the target has Advantage on
+  ability checks using the chosen ability."
+- With a higher spell slot: "You can target one additional creature
+  for each spell slot level above 2. You can choose a different
+  ability for each target."
+- A check is one roll of three: "These rolls are called D20 Tests, and
+  they come in three kinds: ability checks, saving throws, and attack
+  rolls."
+- Advantage: "If you have Advantage on a D20 Test, roll two d20s, and
+  use the higher roll."
+- With Disadvantage as well: "If circumstances cause a roll to have
+  both Advantage and Disadvantage, the roll has neither of them, and
+  you roll one d20."
+- Initiative: "When combat starts, every participant rolls Initiative;
+  they make a Dexterity check that determines their place in the
+  Initiative order."
+
+**The ability is chosen with the casting** (pick 991; Enhance
+Ability's entry in `src/shared/rulebook-spell-leaves.ts`). The cast
+form and the fight's screen ask it as they ask Protection from
+Energy's damage type (R122): one of the book's five, and Constitution
+is none of them. Until it is said nothing is cast and no spell slot is
+taken: "Say which ability Enhance Ability gives: Strength, Dexterity,
+Intelligence, Wisdom, Charisma." Cast on nobody, it is its caster's
+own. The form says what the app keeps before it is cast.
+
+**It is on the one touched for an hour, while the spell is held**
+(pick 992; `enhanced` among what lasts on somebody,
+`src/shared/rulebook-lasting.ts`). The line of the casting keeps it
+with the ability, as every spell that lasts by the hour is kept
+(R100): it outlasts the fight, and ends with an hour of rest, with the
+story's clock an hour on, or the moment its caster's Concentration
+ends. Cast again, it is on the new one alone, with the new ability.
+The card in a fight says "better Wisdom checks", the short line
+"Sarah: now better Wisdom checks.", and the long words are "Sarah has
+Advantage on Wisdom checks".
+
+**Every check with that ability is rolled with Advantage** (pick 993;
+`lastingEnhanced`, read in `src/server/rulebook/lean.ts`, the one
+place every roll asks how it leans). So it counts for a check from the
+roll's own screen, with a skill, with a tool or with neither; for a
+roll the narrator asks for; for the Dexterity (Stealth) check of the
+Hide action (R143); and for getting out of a grip, where the check is
+Strength (Athletics) or Dexterity (Acrobatics) and the app takes the
+better chance, which the spell can make the other one. Two d20s are
+thrown and the higher counts, and the roll says why: "Enhance Ability:
+Advantage on Wisdom checks." From two casters it is said once, since
+Advantage does not add up.
+
+**No saving throw and no attack roll gains anything** (pick 994). They
+are the other two kinds of roll: a Wisdom saving throw of somebody
+with Wisdom chosen is one d20, and so is an attack made with Strength
+by somebody with Strength chosen. A check with another ability, and a
+check of somebody the spell is not on, are rolled as ever.
+
+**Initiative is a Dexterity check** (pick 995; `rollLean` asked for
+Initiative in `src/server/rulebook/fight.ts`). A fight that begins
+while Dexterity is chosen rolls that one's Initiative with Advantage,
+and says why among its reasons. With another ability chosen Initiative
+is as it was.
+
+**With Disadvantage on the same check it is neither** (pick 996).
+Nothing new was written for it: the roll's own rule counts both and
+throws one d20. Hex with the same ability on the same one is such a
+case, and both reasons are said.
+
+**One more creature for each spell slot level above 2, and the roll's
+screen says it before the die** (pick 997;
+`src/web/rulebook/Check.tsx`). With a level 2 spell slot a second
+creature is refused; with a level 3 one two are touched, and so on.
+The roll's own screen counts the spell as the server does: with a
+Dexterity check chosen for somebody who has it, the words under the
+form are "The higher of two d20" and the reason, before anything is
+thrown.
+
+**Not done.** A different ability for each creature of one casting:
+one ability is said with the casting, and everybody it is cast on has
+that one. A casting told to the narrator carries no choice, for this
+spell as for every spell with one: it is refused with the words that
+ask for the ability, and is cast from the fight's screen or the form.
+Passive Perception is read nowhere in the app, so nothing adds 5 to it
+("If the creature has Advantage on such checks, increase the score by
+5."). The app's own fighters do not cast it.
+
+Tests: `tests/unit/rulebook-enhance-ability.test.ts` (22),
+`tests/unit/rulebook-spell-leaves.test.ts` (the list),
+`tests/e2e/13-rulebook-enhance-ability.spec.ts`.
+
+## R145. Goodberry makes ten berries, and eating one is a Bonus Action
+
+Goodberry was cast, took its spell slot, and gave nothing: no berry
+was anywhere, and the healing was the player's to do by hand. The
+owner: "we start with the rules as rigid as possible then make them
+lose not the other way around". Picks 984 to 990. Full worlds only; no
+new kind of line, and nothing new is kept beside the story.
+
+**The book.**
+
+- Goodberry, a level 1 spell with a casting time of an action and a
+  Duration of 24 hours: "Ten berries appear in your hand and are
+  infused with magic for the duration. A creature can take a Bonus
+  Action to eat one berry. Eating a berry restores 1 Hit Point, and
+  the berry provides enough nourishment to sustain a creature for one
+  day."
+- "Uneaten berries disappear when the spell ends."
+- A Bonus Action: "You can’t take more than one Bonus Action on a
+  turn, and you have a Bonus Action to take only if a rule explicitly
+  says so."
+- Whoever is Incapacitated: "You can’t take any action, Bonus Action,
+  or Reaction." And whoever is Unconscious: "You have the
+  Incapacitated and Prone conditions, and you drop whatever you’re
+  holding."
+- A night's rest is shorter than the spell: "A Long Rest is a period
+  of extended downtime—at least 8 hours—available to any creature."
+
+**The berries are with their caster for 24 hours of the story** (pick
+984; `berries` among what lasts on somebody,
+`src/shared/rulebook-lasting.ts`, and Goodberry's entry in
+`src/shared/rulebook-spell-leaves.ts`). The casting leaves ten on the
+caster, with the story's time beside them, as every spell that lasts
+by the hour is kept (R100): they outlast the fight and the scene, are
+still there after a Long Rest, and are gone when the story's clock is
+24 hours past the casting. Their card in a fight says "holds 10
+berries", and the long words are "Sam Calloway holds 10 berries
+(eating one takes a Bonus Action and restores 1 Hit Point) for 24
+hours." The spell is not held with Concentration.
+
+**Each casting's ten are their own** (pick 985;
+`src/shared/rulebook-lasting.ts`, `src/server/rulebook/cast.ts`). Cast
+again at another hour of the story, the second ten are kept beside the
+first, each with its own 24 hours, and the casting that ends first is
+eaten from first (`berriesOf` in `src/shared/rulebook-berries.ts`).
+Cast again in the same hour, the ten join the ones of that hour still
+held, since they end together. Every other thing that lasts is as it
+was: given again by the same caster, it takes the place of the first.
+
+**Eating one restores 1 Hit Point and leaves one fewer** (pick 986;
+`src/server/rulebook/berries.ts`, asked for at the Hit Points door as
+`{ action: "berry" }`). The line carries the healing and the same
+casting's count written anew, one lower: "Sam Calloway eats one of
+Sarah's berries of Goodberry. Sam Calloway is healed. Sam Calloway is
+now hurt. Sarah has 9 berries left." The tenth one eaten ends that
+casting. Whoever is unhurt eats it all the same, and the line says it
+restores nothing. With nobody named it is the eater's own berry, and
+then that of the first holder in the scene who would hand them one;
+`from` names another. In a fight nobody hands one to the other side.
+
+**It is the Bonus Action of whoever eats it** (pick 987). In a fight
+the line spends the eater's Bonus Action, in the eater's own turn: a
+second berry in the turn is refused with "Their Bonus Action is used
+this turn.", and nobody eats in somebody else's turn. Whoever is down
+can take no Bonus Action, so nobody is fed one: "Sam Calloway is down.
+Eating a berry takes a Bonus Action of their own, and they can take
+none." So with whoever a condition keeps from acting. Outside a fight
+there is no turn to take anything of.
+
+**On the screens** (pick 988; `src/web/rulebook/Full.tsx`,
+`src/web/rulebook/FightScreen.tsx`). The Hit Points screen offers "Eat
+a berry" for whoever is on their feet where somebody holds one, and
+says before it is pressed "Sam Calloway eats one of their 10 berries
+of Goodberry and regains 1 Hit Point." In a fight "Eat a berry" stands
+among the moves of whoever's turn it is, greyed with the reason once
+the Bonus Action is gone. The short line in the story and in the
+fight's log is "Sam Calloway eats a berry and is healed by 1. Sam
+Calloway is hurt. Sam Calloway has 8 berries left."
+
+**Told to the narrator in a fight** (pick 989;
+`src/server/rulebook/tellwords.ts`, `src/server/rulebook/tell.ts`).
+The narrator can answer `{"do": "berry", "who": "", "from": ""}`, and
+a berry written as a potion is read as a berry. It is told who carries
+berries with what else they carry ("10 berries a spell made"), and no
+word of the game besides. The berry is priced by itself, the eater's
+Bonus Action; told with a run, the run takes the action, also for
+somebody who could run for the Bonus Action by a spell (R144), so that
+both can be done. A Rogue's or a Monk's run takes what the narrator
+writes for it (R56): where that is the Bonus Action, the berry is
+refused and the reason said. Told for somebody whose turn it is not,
+nothing is eaten and the reason is said.
+
+**A count written anew keeps the time behind it** (pick 990;
+`lastingOf` in `src/shared/rulebook-lasting.ts`). Something passed on
+(`passed`) kept the round it began in; it now keeps the minutes of
+rest behind it as well, so a berry eaten between two rests does not
+begin the 24 hours again where no clock tells the hour. A count of
+none ends the casting in the line that wrote it, which every later
+scene reads.
+
+**For other threads.** One more thing can last on somebody: `berries`
+(a new id among `gives`; nothing of `lifts` changed), kept apart by
+`since`. `HP_ACTIONS` has `berry`, and `HpRequest` an optional `from`.
+A told deed can be `{ do: "berry", who, from? }`. The fight screen's
+actions have `hp`. `berriesOf`, `berriesHeld`, `berryFrom`, `berryMay`
+and `berryEaten` are in `src/shared/rulebook-berries.ts`.
+
+**Not done.** The day's nourishment a berry gives: the app keeps no
+hunger. Who holds which berry once they are handed round: they stay
+with their caster, and whoever is in the scene eats from them. With
+two holders the screens take the eater's own first and then the first
+other holder's; only the narrator's answer names whose. Where the
+story's time is words and tells no hour, the berries end as every
+spell of hours does there, after 24 hours of rests (R100). The app's
+own fighters eat none by themselves.
+
+Tests: `tests/unit/rulebook-goodberry.test.ts` (41),
+`tests/unit/rulebook-spell-leaves.test.ts`,
+`tests/e2e/13-rulebook-goodberry.spec.ts`.
+
+## R144. Expeditious Retreat is the Dash action, and then the Bonus Action runs
+
+Expeditious Retreat was cast, took its spell slot and its Bonus
+Action, and did nothing: no feet came of it, and running still took
+the action on every turn after. The owner: "we start with the rules as
+rigid as possible then make them lose not the other way around". Picks
+978 to 983. Full worlds only; no new kind of line, and nothing new is
+kept beside the story.
+
+**The book.**
+
+- Expeditious Retreat, a level 1 spell with a casting time of a Bonus
+  Action, held with Concentration for up to 10 minutes: "You take the
+  Dash action, and until the spell ends, you can take that action
+  again as a Bonus Action."
+- The Dash action: "When you take the Dash action, you gain extra
+  movement for the current turn. The increase equals your Speed after
+  applying any modifiers."
+- The Disengage action is another one: "If you take the Disengage
+  action, your movement doesn’t provoke Opportunity Attacks for the
+  rest of the current turn."
+- A Bonus Action: "You can’t take more than one Bonus Action on a
+  turn, and you have a Bonus Action to take only if a rule explicitly
+  says so."
+
+**The casting is the Dash action as well** (pick 978; `dashes` on the
+spell's entry in `src/shared/rulebook-spell-leaves.ts`, the casting's
+charge in `src/server/rulebook/cast.ts`). Cast on their turn in a
+fight, the line spends the Bonus Action and the spell slot and counts
+one Dash: with a Speed of 30 feet the turn has 60, and the line says
+"Sam Calloway takes the Dash action with it." Their action is still
+theirs, for the Dash action once more or for anything else. Cast with
+"Only cast it: roll nothing" ticked it is no Dash and leaves nothing,
+and outside a fight there is no turn to give feet to.
+
+**While the spell is held, their Bonus Action takes the Dash action**
+(pick 979; `sprints` among what lasts on somebody,
+`src/shared/rulebook-lasting.ts`). It is on the caster for the spell's
+ten minutes, so it outlasts the fight, is kept when it was cast before
+one, and is over when they stop concentrating on it. Their card says
+"runs for a Bonus Action", and the long words are "Sam Calloway can
+take the Dash action as a Bonus Action for 10 minutes, while
+Expeditious Retreat is held." It is the Dash action alone: slipping
+away, the Disengage action, takes what it took before.
+
+**On a map a walk past their Speed takes the Bonus Action** (pick 980;
+`sprint` on a walk, `canRun` in `src/shared/rulebook-board.ts`,
+`walkOf` and the walk itself in `src/server/rulebook/board.ts`). While
+the Bonus Action is there, the first walk in a turn that needs the
+Dash action spends that and leaves the action. A second one spends the
+action, which makes three times their Speed in a turn. Slipping away
+first and running beside it spend the action and the Bonus Action.
+With the action spent, they still run for the Bonus Action, and cannot
+slip away. A Rogue or a Monk who already runs for the Bonus Action
+(R56) gains nothing more.
+
+**Told to the narrator, running takes the Bonus Action whatever the
+answer wrote** (pick 981; `src/server/rulebook/tell.ts`). The narrator
+prices running as the action, as the book does for everyone else.
+While this is on whoever's turn it is and their Bonus Action is there,
+a run told alone spends the Bonus Action. Told with something the
+answer prices besides (guarding, first aid, a potion, a check the
+narrator asks for), the price stays what it was before, one action for
+all of it. The narrator's words for the turn say "Running takes only
+their Bonus Action: slipping away still takes their action." while
+that holds; they are part of what changes from turn to turn and name
+no condition.
+
+**Out of a spell's area, the Dash that gets them out takes it too**
+(pick 982; `walkOut` in `src/server/rulebook/area.ts`). Off a map,
+"Dash out of the fog" was for whoever still had their action. With
+this on them and the Bonus Action there, it is offered with the action
+spent as well, and spends the Bonus Action.
+
+**The fight's screen says what the Dash takes before it is walked**
+(pick 983; `src/web/rulebook/FightScreen.tsx`). Under the map: "Sam
+Calloway walks 35 feet with the Dash action, for their Bonus Action,
+and has 25 left." The squares the Dash action reaches are shown while
+the Bonus Action or the action can take it. The form that casts the
+spell says what the app keeps of it: "In a fight the caster takes the
+Dash action as it is cast."
+
+**For other threads.** One more thing can last on somebody: `sprints`
+(a new id among `gives`; nothing of `lifts` changed). A spell's entry
+may carry `dashes: true`, a walk on a map `sprint: true`.
+`lastingSprint(on, personId)` is in `src/shared/rulebook-lasting.ts`,
+`canRun(walk, slips)` in `src/shared/rulebook-board.ts`, and
+`dashesSays` in `src/shared/rulebook-spell-leaves.ts`.
+
+**Not done.** Off a map, running and slipping away told in one breath
+still take one action between them; on a map each takes its own. A
+Rogue's or a Monk's run told to the narrator takes what the narrator
+writes for it, the action unless it writes the Bonus Action (R56). The
+Dash action with a Fly Speed or a Swim Speed in place of their Speed.
+The app's own fighters do not cast the spell by themselves.
+
+Tests: `tests/unit/rulebook-expeditious-retreat.test.ts` (24),
+`tests/unit/rulebook-spell-leaves.test.ts`,
+`tests/e2e/13-rulebook-expeditious-retreat.spec.ts`.
+
+## R143. The Hide action is anybody's, in cover or where no enemy sees
+
+Only a Rogue could hide, with Cunning Action, and only behind
+three-quarters cover: fog and darkness from a spell hid nobody, and
+any spell at all gave away whoever was hidden. Told to the narrator,
+hiding cost an action and hid nobody. The owner: "we start with the
+rules as rigid as possible then make them lose not the other way
+around". Picks 972 to 977. Full worlds only; no new kind of line, and
+nothing new is kept beside the story.
+
+**The book.**
+
+- The Hide action: "With the Hide action, you try to hide yourself. To
+  do so, you must succeed on a DC 15 Dexterity (Stealth) check while
+  you’re Heavily Obscured or behind Three-Quarters Cover or Total
+  Cover, and you must be out of any enemy’s line of sight; if you can
+  see a creature, you can discern whether it can see you."
+- "On a successful check, you have the Invisible condition while
+  hidden."
+- "You stop being hidden immediately after any of the following
+  occurs: you make a sound louder than a whisper, an enemy finds you,
+  you make an attack roll, or you cast a spell with a Verbal
+  component."
+- Haste: "That action can be used to take only the Attack (one attack
+  only), Dash, Disengage, Hide, or Utilize action."
+- A Rogue's Cunning Action: "On your turn, you can take one of the
+  following actions as a Bonus Action: Dash, Disengage, or Hide."
+
+**Anybody in a fight can take it, for their action** (pick 972;
+`src/shared/rulebook-hide.ts`, `hideOut` in
+`src/server/rulebook/hide.ts`). It is asked for where a grab is,
+`POST .../book/grab` with `does: "hide"`, and is one line with its
+check in it: "Sam Calloway tries to slip out of sight. Check for Sam
+Calloway, Dexterity (Stealth): d20 rolled 15, total 15 against 15.
+Succeeded. Sam Calloway is out of sight, and nobody against them knows
+quite where." A check under 15 leaves them seen, with the action gone
+all the same. Whoever is down, can take no action, has spent their
+action or is hidden already is refused. What hiding does was there for
+the Rogue (R56) and is the same for everyone: their attack roll has
+Advantage, attack rolls against them have Disadvantage, nobody gets an
+Opportunity Attack at them, and a spell for somebody its caster can
+see is not cast at them (R117).
+
+**Where there is somewhere to hide** (pick 973; `hideSpot`). Behind
+three-quarters cover or more from every enemy who can act: on a map
+(R131) the ground says so, and off one it is where the narrator put
+them (pick 150 stands). Or in a Heavily Obscured area the app keeps
+(R116: Fog Cloud, Darkness, the cloud of Stinking Cloud, Sleet Storm),
+when no enemy who can act sees them there: one with Blindsight does,
+one who sees in magical Darkness does in the Darkness and not in fog,
+and one who stands in the same fog sees them no better than from
+outside. Anywhere else the app says: "Sam Calloway has nowhere to
+hide: it takes three-quarters cover from every enemy, or fog or
+darkness that none of them sees into. Tell the narrator where they go
+first." A Rogue's Cunning Action asks the same place, so it now hides
+in fog and darkness too.
+
+**An attack roll gives them away, and so does a spell with a Verbal
+component; a spell without one does not** (pick 974; `silent` on a
+casting's line, read by `stanceOf` in `src/shared/rulebook-tell.ts`).
+A casting says of itself that it was made without a word: the spell
+has no Verbal component, or a Sorcerer cast it with Subtle Spell. Such
+a spell leaves its caster hidden unless it makes an attack roll. Every
+other spell ends hiding as before, and so does any attack roll, hit or
+miss.
+
+**The action Haste gives can be the Hide action** (pick 975). With
+their own action spent, hiding takes that one, as running does (R99).
+
+**The fight's screen offers it only where it can be taken** (pick 976;
+`hide` on the play view, `src/web/rulebook/FightScreen.tsx`). "Hide"
+stands among the moves of whoever's turn it is while they stand
+somewhere to hide and are not hidden; with the action spent it is
+greyed and says why. Their card says "hidden". A Rogue's Bonus Action
+for it is under "Features", as before.
+
+**Told to the narrator, it is done by the app** (pick 977;
+`src/server/rulebook/tellwords.ts`, `tell.ts`). The narrator is given
+one more thing the app does, hiding, and is asked to give the cover in
+the same answer; the place is written first, then the check is rolled.
+Hiding is no longer something the narrator prices as an action by
+itself. A Rogue who still has their Bonus Action spends that on it, as
+Cunning Action lets them, and their action otherwise. An action or a
+Bonus Action that the narrator writes beside hiding or beside the Help
+action (R142) is that same one, and is counted once. The words the
+narrator is given are part of its cached beginning and name no
+condition. It is told that only a Rogue hides for the Bonus Action (a
+Monk's is for running and slipping away), and that Haste's action is
+for running, slipping away or hiding.
+
+**For other threads.** `GrabRequest.does` may be `"hide"`. A casting's
+line may carry `silent: true`. `hideSpot(world, storyId, personId)`,
+`cannotHide` and `hideView` are in `src/server/rulebook/hide.ts`; a
+Rogue's `now.fight.covered` comes from `hideSpot`. The play view may
+carry `hide: { personId }`. A told deed may be `{ do: "hide", who }`.
+Nothing of `gives` or `lifts` changed.
+
+**Not done.** The book's "an enemy finds you": the Search action, a
+Wisdom (Perception) check against the total of the check that hid them. That
+total is on the line, and nothing reads it yet. Coming out into plain
+sight: off a map a place the narrator gives with less cover ends
+hiding (R56), but walking out from behind cover on a map, or out of
+the fog, does not end it by itself. Whether somebody made "a sound
+louder than a whisper" is the narrator's to say. The app's own fighters never hide. Natural
+darkness and dim light count only as the cover the narrator gives.
+Outside a fight a check is rolled as any other (pick 151).
+
+Tests: `tests/unit/rulebook-hide.test.ts` (30),
+`tests/e2e/13-rulebook-hide.spec.ts`.
 
 ## R142. The Help action distracts one enemy, for one attack roll by an ally
 
