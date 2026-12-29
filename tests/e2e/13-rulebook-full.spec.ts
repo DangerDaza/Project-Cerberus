@@ -594,7 +594,7 @@ test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything 
   await finished(page);
   await restButton.click();
   await choose(form, "Which rest", "Long Rest");
-  await expect(form.locator("[data-rest-plan]")).toContainText("At least eight hours, six of them asleep. All lost Hit Points and all spent Hit Point Dice come back");
+  await expect(form.locator("[data-rest-plan]")).toContainText("At least eight hours, six of them asleep; four, when only elves rest. All lost Hit Points and all spent Hit Point Dice come back");
   await expect(spends).toHaveCount(0);
   await form.getByRole("button", { name: "Take a Long Rest" }).click();
   const long = bookLines(page).last();

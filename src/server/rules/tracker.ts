@@ -165,15 +165,15 @@ export function placeKey(places: readonly { name: string }[], name: string): str
 
 // ---- the reader's side ----------------------------------------------------------------
 
-/**
- * What the reader is shown for one reply: how things stood just before it,
- * and the passage. Null when the reply's scene is gone.
- */
 /** The rest a reply tells of: the first one of its turn that moved the clock, by its line. */
 function restBefore(world: WorldDb, turnId: number, messageId: number): number | undefined {
   return world.turnMessages(turnId).find((m) => m.id < messageId && m.kind === "dice" && ((parseJson<DiceRoll>(m.data)?.rest?.hours ?? 0) > 0))?.id;
 }
 
+/**
+ * What the reader is shown for one reply: how things stood just before it,
+ * and the passage. Null when the reply's scene is gone.
+ */
 export function trackerInput(world: WorldDb, storyId: number, turn: TurnRow, message: MessageRow, passage: PassagePiece[]): TrackerInput | null {
   const story = world.getStory(storyId);
   const row = world.rawScene(turn.scene_id);
