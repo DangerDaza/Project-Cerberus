@@ -743,10 +743,10 @@ export const GUIDE: GuideGroup[] = [
         line: "Settings fetches a newer version of Cerberus, or another branch of it.",
         body: [
           { p: "*Look for updates* asks whether there is a newer version and lists what it would bring. It changes nothing. *Update* fetches it. Opened as its own window, Cerberus then starts over by itself; started from a console, close it and start it again." },
-          { p: "*Another branch* lists every branch there is. *Switch* asks first, then moves Cerberus to that branch at its newest version." },
+          { p: "There is one version to play, called the main version. A tick box under it shows every other branch there is. *Switch* asks first, then moves Cerberus to that branch at its newest version." },
           { p: "Your worlds are not part of an update. Before a new version opens them for the first time, a copy of them as they were is kept beside them in the folder *kept-before-update*, the last three, so there is a way back." },
           { p: "An update never writes over a file of Cerberus's own that was changed on this PC. It says which file and stops." },
-          { p: "The list of branches holds the ones in use, by a name that says what each is: the main version, and the graph database that is being tried. A tick box under it shows every other branch too. A phone or another computer that has signed in can look, update and switch to another branch as well. It asks first, because Cerberus starting over cuts it off for about a minute. The tunnel's address stays the same, and the page comes back by itself. Before it switches, it looks at the other branch: if the version there could not switch branches from another device, it says so, since the way back would then be at the PC only." },
+          { p: "The old version, from before the graph database, is among the other branches. It has none of what was played since. A phone or another computer that has signed in can look, update and switch to another branch as well. It asks first, because Cerberus starting over cuts it off for about a minute. The tunnel's address stays the same, and the page comes back by itself. Before it switches, it looks at the other branch: if the version there could not switch branches from another device, it says so, since the way back would then be at the PC only." },
           { where: "*Settings*, under *Update*." },
         ],
       },
