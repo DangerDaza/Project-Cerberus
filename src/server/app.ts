@@ -77,6 +77,7 @@ import { getLinks, linkByHand, personPast, placePast, revengePlot, setLinks, vis
 import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
 import { getWord, setWord } from "./rules/wordof.ts";
 import { getSeeds, keepSeeds, setSeeds, suggestSeeds } from "./seeds/seeding.ts";
+import { getHeadsChat, setHeadsChat } from "./rules/headschat.ts";
 import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
 import { daysView, getDays, setDay, setDays } from "./rules/days.ts";
 import { suggestDays } from "./rules/dayplan.ts";
@@ -510,6 +511,7 @@ export function createApp(deps: AppDeps): Hono {
     fresh: getFresh(appDb),
     evil: appDb.getHead("evil"),
     chaos: appDb.getHead("chaos"),
+    headsChat: getHeadsChat(appDb),
     pretend: appDb.getPretend(),
     pretendIsNarrator: play.second.sameAsNarrator(),
     ideas: getSuggest(appDb),
@@ -875,7 +877,7 @@ export function createApp(deps: AppDeps): Hono {
       const row = appDb.getConnection(tracker.connectionId) ?? null;
       return { row, model: row ? resolveModel(row, typed || (row.id === notes.row?.id ? notes.model : "")) : "", effort: tracker.effort };
     }
-    const own = id === "noteTaker" ? appDb.getNoteTaker() : id === "pretend" ? appDb.getPretend() : appDb.getHead(id);
+    const own = id === "noteTaker" ? appDb.getNoteTaker() : id === "pretend" ? appDb.getPretend() : id === "headsChat" ? getHeadsChat(appDb) : appDb.getHead(id);
     const connectionId = own.connectionId ?? narrator.connectionId;
     const row = connectionId === null ? null : (appDb.getConnection(connectionId) ?? null);
     const same = connectionId === narrator.connectionId;
@@ -1178,6 +1180,15 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   /** The numbers the heads run on. Only what is sent changes, and every number is kept inside its limits. */
+  /** Evil and Chaos talking beside the story: whether, how often, whether it moves the narrator, and which AI writes it. */
+  hono.put("/api/heads-chat", async (c) => {
+    const b = await body(c);
+    const connectionId = b.connectionId === null || b.connectionId === undefined ? null : int(b, "connectionId");
+    if (connectionId !== null && !appDb.getConnection(connectionId)) throw new UserError("That connection doesn't exist.", 404);
+    setHeadsChat(appDb, { on: b.on === true, every: int(b, "every", 3), influence: b.influence === true, connectionId, model: str(b, "model", 200).trim(), effort: oneOf(b, "effort", EFFORTS, "low") });
+    return c.json(state());
+  });
+
   hono.put("/api/heads", async (c) => {
     const b = await body(c);
     const change: Partial<HeadsTuning> = {};
@@ -2207,6 +2218,13 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     const b = await body(c);
     play.fixTension(w, id(c, "story"), id(c, "turn"), typeof b.score === "number" ? b.score : null);
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  /** Have Evil and Chaos say something now. */
+  hono.post(`${base}/heads/chat`, (c) => {
+    const w = world(c);
+    play.headsTalk(w, id(c, "story"));
     return c.json(play.getState(w, id(c, "story")));
   });
 

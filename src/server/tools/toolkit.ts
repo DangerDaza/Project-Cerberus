@@ -17,6 +17,7 @@ import { AppDb, type ConnectionRow } from "../db/appdb.ts";
 import { withSettingsOf } from "../db/settingsgraph.ts";
 import { Worlds } from "../db/worlds.ts";
 import { Play } from "../play.ts";
+import { setHeadsChat } from "../rules/headschat.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** From src/server/tools (run directly) or dist/server/tools (built), the project is three folders up. */
@@ -70,6 +71,8 @@ export function openBench(name: string, opts: { standIn: boolean; heads: boolean
     if (from !== null && from !== dataDir) borrowSettings(app, from);
   }
   for (const head of ["evil", "chaos"] as const) app.setHead(head, { ...app.getHead(head), enabled: opts.heads });
+  // Their talk beside the story is one more request every few replies, and no test but its own measures it.
+  setHeadsChat(app, { on: false });
 
   const narratorJob = app.getNarrator();
   const narrator = narratorJob.connectionId === null ? undefined : app.getConnection(narratorJob.connectionId);

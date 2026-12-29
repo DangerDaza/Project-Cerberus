@@ -45,6 +45,7 @@
     "dice-test": "tsc -p tsconfig.server.json && node dist/server/tools/dice-line-test.js",
     "lore-test": "tsc -p tsconfig.server.json && node dist/server/tools/lore-test.js",
     "word-test": "tsc -p tsconfig.server.json && node dist/server/tools/word-test.js",
+    "heads-chat-test": "tsc -p tsconfig.server.json && node dist/server/tools/heads-chat-test.js",
     "ideas-test": "tsc -p tsconfig.server.json && node dist/server/tools/ideas-test.js",
     "evil-trial": "tsc -p tsconfig.server.json && node dist/server/tools/evil-trial.js",
     "check": "npm run typecheck && npm run test && npm run build && npm run test:e2e"

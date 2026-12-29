@@ -31,6 +31,7 @@ const { AppDb } = await import("../db/appdb.ts");
 const { withSettingsOf } = await import("../db/settingsgraph.ts");
 const { Worlds } = await import("../db/worlds.ts");
 const { Play } = await import("../play.ts");
+const { setHeadsChat } = await import("../rules/headschat.ts");
 const { panelFor, panelLines } = await import("./judges.ts");
 const { ScriptStopped } = await import("./scripted.ts");
 const { askBoth, blindPage, playBlind, realDice, replayCounts, scoreCount, sortByWords, sortIdeas, MIN_IDEAS } = await import("./headtest.ts");
@@ -120,6 +121,9 @@ function takeFrom(folder: string): void {
     main.db.close();
   }
 }
+
+// What the two of them say beside the story is not what this test counts.
+setHeadsChat(app, { on: false });
 
 if (standIn) {
   process.env.CERBERUS_STANDIN_DELAY_MS = "0";
