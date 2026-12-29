@@ -110,6 +110,7 @@ import { SPARE_KEEPS, isSpare, spareWhy } from "../../shared/rulebook-spare.ts";
 import { REVIVE_KEEPS, deathAge, isRevivify, reviveWhy, type DeathAge, type DeathLine } from "../../shared/rulebook-revive.ts";
 import { ONLY_WEAPON, isMagicWeapon, magicWeaponBonus, plainWeapons, weaponFor } from "../../shared/rulebook-spell-weapons.ts";
 import { mapAim, pressedBy } from "./attack.ts";
+import { hideView } from "./hide.ts";
 import { boardNow } from "./board.ts";
 import { areaFeet, castWhy, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
 import { SQUARE_FEET, coverFrom, type AreaAt, type Stand } from "../../shared/rulebook-map.ts";
@@ -536,7 +537,8 @@ export function playViewSpells(world: WorldDb, storyId: number): RulebookPlay | 
     .map((g) => (g.what === "ac-base" ? { ...g, dex: abilityModifier(sheetIn(world, storyId, g.personId, events).scores.dex) } : g));
   const acNow: Record<number, number> = {};
   for (const s of view.standing ?? []) acNow[s.personId] = vitalsNow(world, storyId, s.personId, events).ac;
-  return { ...view, casting: castingView(world, storyId), lasting, acNow };
+  const hide = hideView(world, storyId);
+  return { ...view, casting: castingView(world, storyId), lasting, acNow, ...(hide ? { hide } : {}) };
 }
 
 // ---- one casting ---------------------------------------------------------------------
@@ -1047,6 +1049,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   // spell they held is let go of where this one would have been held ("You lose Concentration on an effect the
   // moment you start casting a spell that requires Concentration", rules-glossary/rules-definitions/concentration).
   // Subtle Spell casts "without any Verbal, Somatic, or Material components", so there is nothing to make too slowly.
+  // rules-glossary/rules-definitions/hide-action: hidden until "you cast a spell with a Verbal component". A spell
+  // that has none, or is cast with Subtle Spell, is said by its line to be one: whoever was hidden stays so.
+  const silent = !entry.components.verbal || bent("subtle-spell") ? { silent: true as const } : {};
   const slowedBy = how !== "again" && entry.components.somatic && !bent("subtle-spell") ? lastingNow(world, storyId).find((g) => g.what === "slowed" && g.personId === caster.id) : undefined;
   if (slowedBy) {
     const gestures = die(100);
@@ -1059,6 +1064,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       const spent = how === "slot" || how === "pact" ? `${castCost({ how, slot, level: entry.level })} It is spent all the same.` : how === "day" ? "One of its castings for the day is spent all the same." : "What it took of the turn is spent all the same.";
       const failed: CastRoll = {
         personId: caster.id,
+        ...silent,
         who: caster.name,
         spell: entry.name,
         level: entry.level,
@@ -1110,6 +1116,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       const turned: Turned = { personId: caster.id, who: caster.name, targetId: t.id, target: t.name, source: ward.source, by: ward.by, kind: "spell", name: entry.name, ...(entry.level > 0 ? { slot } : {}) };
       const lost: CastRoll = {
         personId: caster.id,
+        ...silent,
         who: caster.name,
         spell: entry.name,
         level: entry.level,
@@ -1794,6 +1801,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   const over = concentration && kept?.endsSaved === true && results.length > 0 && results.every((res) => res.save?.success === true);
   const made: CastRoll = {
     personId: caster.id,
+    ...silent,
     who: caster.name,
     spell: entry.name,
     level: entry.level,

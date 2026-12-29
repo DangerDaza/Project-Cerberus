@@ -1189,7 +1189,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     costs nothing of the new turn. Only a melee attack is taken to come from
     within 5 feet, and the answer is the first melee attack on their sheet.
 150. Three-quarters cover is what lets someone hide. Darkness and fog count
-    only when the narrator gives them as that.
+    only when the narrator gives them as that. (Since R143 the fog and
+    darkness of a spell the app keeps count too, for anybody.)
 151. These uses are for a fight. Outside one a check is rolled as any other.
 152. The list of weapon masteries opens on the weapons the class can choose.
     "Every weapon" shows the rest too, greyed, to read.
@@ -4251,7 +4252,8 @@ turn has no room for says so there before it is pressed.
   hide they have to be behind three-quarters cover, where the narrator puts
   them when told. It is a Dexterity (Stealth) check against 15. While hidden
   their attack has Advantage and attacks against them have Disadvantage, until
-  they attack, cast, are pushed or come out.
+  they attack, cast, are pushed or come out. (R143: fog and darkness hide
+  them too, and a spell with no Verbal component does not give them away.)
 - Steady Aim: Advantage on their next attack this turn. Only for someone who
   has not moved, and then they stay where they are.
 - A Thief's Fast Hands: the narrator is told that using an object or a Sleight
@@ -9372,7 +9374,7 @@ somebody, whoever wrote it, so an area laid on a map counts the same. A
 new Heavily Obscured spell is a line in `OBSCURED`. `outMore` is on a
 spell's `Leaves` only; nothing of `gives` or `lifts` changed shape.
 
-**Not done.** Hiding in the fog, and an ability check that needs sight.
+**Not done.** An ability check that needs sight. (Hiding in the fog is R143.)
 (A spell that asks for "a creature you can see" is R117.) Faerie Fire's Advantage, which is
 for an attacker who can see the target, and Blur's and an Invisible
 creature's against Blindsight. A cloud that lies between two people who
@@ -9719,6 +9721,116 @@ the app's own fighter is. Outside a fight nothing is kept of it.
 Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
+
+## R143. The Hide action is anybody's, in cover or where no enemy sees
+
+Only a Rogue could hide, with Cunning Action, and only behind
+three-quarters cover: fog and darkness from a spell hid nobody, and
+any spell at all gave away whoever was hidden. Told to the narrator,
+hiding cost an action and hid nobody. The owner: "we start with the
+rules as rigid as possible then make them lose not the other way
+around". Picks 972 to 977. Full worlds only; no new kind of line, and
+nothing new is kept beside the story.
+
+**The book.**
+
+- The Hide action: "With the Hide action, you try to hide yourself. To
+  do so, you must succeed on a DC 15 Dexterity (Stealth) check while
+  you’re Heavily Obscured or behind Three-Quarters Cover or Total
+  Cover, and you must be out of any enemy’s line of sight; if you can
+  see a creature, you can discern whether it can see you."
+- "On a successful check, you have the Invisible condition while
+  hidden."
+- "You stop being hidden immediately after any of the following
+  occurs: you make a sound louder than a whisper, an enemy finds you,
+  you make an attack roll, or you cast a spell with a Verbal
+  component."
+- Haste: "That action can be used to take only the Attack (one attack
+  only), Dash, Disengage, Hide, or Utilize action."
+- A Rogue's Cunning Action: "On your turn, you can take one of the
+  following actions as a Bonus Action: Dash, Disengage, or Hide."
+
+**Anybody in a fight can take it, for their action** (pick 972;
+`src/shared/rulebook-hide.ts`, `hideOut` in
+`src/server/rulebook/hide.ts`). It is asked for where a grab is,
+`POST .../book/grab` with `does: "hide"`, and is one line with its
+check in it: "Sam Calloway tries to slip out of sight. Check for Sam
+Calloway, Dexterity (Stealth): d20 rolled 15, total 15 against 15.
+Succeeded. Sam Calloway is out of sight, and nobody against them knows
+quite where." A check under 15 leaves them seen, with the action gone
+all the same. Whoever is down, can take no action, has spent their
+action or is hidden already is refused. What hiding does was there for
+the Rogue (R56) and is the same for everyone: their attack roll has
+Advantage, attack rolls against them have Disadvantage, nobody gets an
+Opportunity Attack at them, and a spell for somebody its caster can
+see is not cast at them (R117).
+
+**Where there is somewhere to hide** (pick 973; `hideSpot`). Behind
+three-quarters cover or more from every enemy who can act: on a map
+(R131) the ground says so, and off one it is where the narrator put
+them (pick 150 stands). Or in a Heavily Obscured area the app keeps
+(R116: Fog Cloud, Darkness, the cloud of Stinking Cloud, Sleet Storm),
+when no enemy who can act sees them there: one with Blindsight does,
+one who sees in magical Darkness does in the Darkness and not in fog,
+and one who stands in the same fog sees them no better than from
+outside. Anywhere else the app says: "Sam Calloway has nowhere to
+hide: it takes three-quarters cover from every enemy, or fog or
+darkness that none of them sees into. Tell the narrator where they go
+first." A Rogue's Cunning Action asks the same place, so it now hides
+in fog and darkness too.
+
+**An attack roll gives them away, and so does a spell with a Verbal
+component; a spell without one does not** (pick 974; `silent` on a
+casting's line, read by `stanceOf` in `src/shared/rulebook-tell.ts`).
+A casting says of itself that it was made without a word: the spell
+has no Verbal component, or a Sorcerer cast it with Subtle Spell. Such
+a spell leaves its caster hidden unless it makes an attack roll. Every
+other spell ends hiding as before, and so does any attack roll, hit or
+miss.
+
+**The action Haste gives can be the Hide action** (pick 975). With
+their own action spent, hiding takes that one, as running does (R99).
+
+**The fight's screen offers it only where it can be taken** (pick 976;
+`hide` on the play view, `src/web/rulebook/FightScreen.tsx`). "Hide"
+stands among the moves of whoever's turn it is while they stand
+somewhere to hide and are not hidden; with the action spent it is
+greyed and says why. Their card says "hidden". A Rogue's Bonus Action
+for it is under "Features", as before.
+
+**Told to the narrator, it is done by the app** (pick 977;
+`src/server/rulebook/tellwords.ts`, `tell.ts`). The narrator is given
+one more thing the app does, hiding, and is asked to give the cover in
+the same answer; the place is written first, then the check is rolled.
+Hiding is no longer something the narrator prices as an action by
+itself. A Rogue who still has their Bonus Action spends that on it, as
+Cunning Action lets them, and their action otherwise. An action or a
+Bonus Action that the narrator writes beside hiding or beside the Help
+action (R142) is that same one, and is counted once. The words the
+narrator is given are part of its cached beginning and name no
+condition. It is told that only a Rogue hides for the Bonus Action (a
+Monk's is for running and slipping away), and that Haste's action is
+for running, slipping away or hiding.
+
+**For other threads.** `GrabRequest.does` may be `"hide"`. A casting's
+line may carry `silent: true`. `hideSpot(world, storyId, personId)`,
+`cannotHide` and `hideView` are in `src/server/rulebook/hide.ts`; a
+Rogue's `now.fight.covered` comes from `hideSpot`. The play view may
+carry `hide: { personId }`. A told deed may be `{ do: "hide", who }`.
+Nothing of `gives` or `lifts` changed.
+
+**Not done.** The book's "an enemy finds you": the Search action, a
+Wisdom (Perception) check against the total of the check that hid them. That
+total is on the line, and nothing reads it yet. Coming out into plain
+sight: off a map a place the narrator gives with less cover ends
+hiding (R56), but walking out from behind cover on a map, or out of
+the fog, does not end it by itself. Whether somebody made "a sound
+louder than a whisper" is the narrator's to say. The app's own fighters never hide. Natural
+darkness and dim light count only as the cover the narrator gives.
+Outside a fight a check is rolled as any other (pick 151).
+
+Tests: `tests/unit/rulebook-hide.test.ts` (30),
+`tests/e2e/13-rulebook-hide.spec.ts`.
 
 ## R142. The Help action distracts one enemy, for one attack roll by an ally
 

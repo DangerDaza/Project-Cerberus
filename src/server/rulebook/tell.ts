@@ -24,6 +24,8 @@ import { dragCost, handsWhy, heldBy, holding } from "../../shared/rulebook-grapp
 import { SPEED_ZERO } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { castSpell } from "./cast.ts";
+import { cannotHide } from "./hide.ts";
+import { useFeature } from "./uses.ts";
 import { fightDo, fightNow, fightSoFar, markTell } from "./fight.ts";
 import { alone, ask, fightOn, inPlainWords, newestLine } from "./fightask.ts";
 import { changeHitPoints, rollCheckNow, standingView } from "./full.ts";
@@ -94,7 +96,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const theirs = now ? classStateOf(sheetOf(world, now.personId)) : null;
   const quick = ["rogue", "monk"].includes(classKeyOf(theirs?.cls) ?? "") && (theirs?.level ?? 0) >= 2;
   const leftWords = (name: string): string =>
-    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${quick ? " Running, slipping away or hiding takes only their Bonus Action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}${left.slow && left.actions > 0 && left.bonus ? " This turn they can take their action or their Bonus Action, not both." : ""}${left.actions <= 0 && left.haste ? " One more action is theirs this turn, for running or slipping away only." : ""}`;
+    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${quick ? ` Running or slipping away takes only their Bonus Action${classKeyOf(theirs?.cls) === "rogue" ? ", and so does hiding" : ""}.` : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}${left.slow && left.actions > 0 && left.bonus ? " This turn they can take their action or their Bonus Action, not both." : ""}${left.actions <= 0 && left.haste ? " One more action is theirs this turn, for running, slipping away or hiding only." : ""}`;
   // A companion moves in the same turn on feet of its own, and what it does besides is told it with a button.
   const led = mine ? ledBy(state, state.turn).filter((f) => standing.find((s) => s.personId === f.personId)?.standing.state === "up") : [];
   const speedOf = (id: number): number => Math.max(0, vitalsNow(world, storyId, id).speed - slowedBy(stance, id));
@@ -290,7 +292,7 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
   const opts = { writing: false };
   const state = fightNow(world, storyId);
   if (!state) throw new UserError("The fight is over.", 409);
-  if (deed.do === "attack" || deed.do === "cast" || deed.do === "grab") {
+  if (deed.do === "attack" || deed.do === "cast" || deed.do === "grab" || deed.do === "hide") {
     if ((deed.who !== state.turn && !((deed.do === "attack" || deed.do === "grab") && ledBy(state, state.turn).some((f) => f.personId === deed.who))) || state.fighters.find((f) => f.personId === deed.who)?.side !== "with") throw new UserError(`It is not ${nameOf(deed.who)}'s turn.`, 409);
   }
   switch (deed.do) {
@@ -305,6 +307,21 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
     case "grab":
       grab(world, storyId, { personId: deed.who, targetId: deed.target, does: deed.does }, opts);
       return;
+    case "hide": {
+      // classes/rogue/rogue-class-features/level-2-cunning-action: "you can take one of the following actions as a
+      // Bonus Action: Dash, Disengage, or Hide." A Rogue who has theirs left hides for it; everyone else, and a Rogue
+      // without it, for the action.
+      const theirs = classStateOf(sheetIn(world, storyId, deed.who));
+      const quick = classKeyOf(theirs?.cls) === "rogue" && (theirs?.level ?? 0) >= 2 && turnLeftNow(world, storyId, deed.who)?.left.bonus === true;
+      if (!quick) {
+        grab(world, storyId, { personId: deed.who, targetId: deed.who, does: "hide" }, opts);
+        return;
+      }
+      const why = cannotHide(world, storyId, { id: deed.who, name: nameOf(deed.who) });
+      if (why) throw new UserError(why, 409);
+      useFeature(world, storyId, { personId: deed.who, action: "cunning-action", choice: "Hide" }, opts);
+      return;
+    }
     case "cast":
       castSpell(world, storyId, { personId: deed.who, spell: deed.spell, targets: deed.at }, opts);
       return;
