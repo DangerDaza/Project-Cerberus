@@ -13039,3 +13039,39 @@ Code: `src/shared/rulebook-choose.ts` (the scale), `src/server/rulebook/think.ts
 (what there is to do), `playTurn` in `src/server/rulebook/fight.ts`,
 `FightScreen.tsx`. Tests: `tests/unit/rulebook-think.test.ts`,
 `tests/e2e/52-party-acts.spec.ts`.
+
+## R181. Whoever fights beside the player keeps their place, their friends and their life in mind
+
+The second half of R179, for whoever takes their own turn there.
+
+- **What could reach them is counted by the map.** An enemy who can't walk to
+  them and strike before their next turn counts for nothing by hand, and a shot
+  counts for less behind cover.
+- **An area goes where it does most good.** On a map a burst is weighed by whom
+  it would really catch from the place they would cast it from, and a friend
+  caught counts twice against it.
+- **Whoever fights from afar keeps their distance.** Once the turn holds nothing
+  else, somebody with a bow or a cantrip that reaches uses what is left of
+  their feet to stand where the least can come at them. They stay within 60 feet
+  of an enemy, go into no harmful area, and give nobody an opening.
+- **Whoever is badly hurt falls back.** With somebody at arm's length that takes
+  the Disengage action, weighed against healing, the Dodge action and one more
+  blow. A Rogue and a Monk do it with their Bonus Action.
+- **They look after each other.** Somebody who stands it better goes for whoever
+  is after a badly hurt friend, since an enemy turns on whoever struck them last.
+  This one needs no map.
+- **They leave a fight only when it is lost:** the player's character is dead or
+  no longer in it, nobody of theirs is left to save, and they are badly hurt
+  against more than they can bring down. They take the Disengage action and go.
+
+**Picks.**
+
+- Nobody leaves while the player's character lives and is in the fight (1152).
+- Falling back never takes the action of somebody who is not Bloodied (1153).
+- Fighters with a blade stay where the fight is while they are well (1154).
+
+Not covered: standing in a doorway to block it, hiding, and going round behind
+an enemy for the Help action's sake.
+
+Code: `src/server/rulebook/think.ts`, `areaCatches` in
+`src/server/rulebook/cast.ts`. Tests: `tests/unit/rulebook-think.test.ts`.

@@ -174,6 +174,98 @@ describe("what else they think of", () => {
   });
 });
 
+describe("on a map", () => {
+  const bow = blow("Shortbow", 6, "Piercing", "ranged");
+  const at = (who: number) => f.t.play.getState(f.t.world, f.storyId).rulebook!.map!.stands.find((s) => s.personId === who)!;
+  const feet = (a: number, b: number): number => Math.max(Math.abs(at(a).x - at(b).x), Math.abs(at(a).y - at(b).y)) * 5;
+
+  it("an archer shoots, and is farther off when they are done", async () => {
+    f.sheet("sarah", { attacks: [bow] });
+    f.sheet("walter", { attacks: [blow("Club")], vitals: vitals(200, { speed: 20 }) });
+    await f.begin("open");
+    f.put(f.sarah, 9, 8);
+    f.put(f.sam, 3, 14);
+    f.put(f.walter, 9, 4);
+    f.until(f.sarah);
+    const before = feet(f.sarah, f.walter);
+    const lines = plays();
+    expect(lines.some((l) => l.text.includes("with Shortbow"))).toBe(true);
+    expect(feet(f.sarah, f.walter)).toBeGreaterThan(before);
+  });
+
+  it("whoever is badly hurt and at arm's length gets away with care", async () => {
+    f.sheet("sarah", { attacks: [blow("Dagger", 4, "Piercing")] });
+    f.sheet("walter", { attacks: [{ ...blow("Maul", 12), damage: [{ count: 3, sides: 12, plus: 2, kind: "Bludgeoning" }] }], vitals: vitals(200, { speed: 20 }) });
+    await f.begin("open");
+    f.put(f.sarah, 9, 5);
+    f.put(f.sam, 3, 14);
+    f.put(f.walter, 9, 4);
+    hurt(f.sarah, 52);
+    f.until(f.sarah);
+    const lines = plays();
+    expect(why(lines)).toEqual(["Sarah falls back: another blow could bring them down."]);
+    expect(lines.some((l) => l.dice.tell?.slips)).toBe(true);
+    expect(feet(f.sarah, f.walter)).toBeGreaterThan(25);
+  });
+
+  it("a healthy fighter with a blade stays where the fight is", async () => {
+    f.sheet("sarah", { attacks: [blow("Longsword")] });
+    await f.begin("open");
+    f.put(f.sarah, 9, 5);
+    f.put(f.walter, 9, 4);
+    f.until(f.sarah);
+    plays();
+    expect(feet(f.sarah, f.walter)).toBe(5);
+  });
+
+  it("throws no Fireball where it would catch a friend for one enemy", async () => {
+    f.sheet("sarah", { ...DRUID, casting: { ...casting(["Fireball", "Fire Bolt"], [4, 3]), level: 5, slots: [4, 3, 2, 0, 0, 0, 0, 0, 0] } });
+    f.sheet("walter", { attacks: [blow("Club")], vitals: vitals(30) });
+    f.sheet("sam", { vitals: vitals(20), attacks: [blow("Longsword")] });
+    await f.begin("open");
+    f.put(f.sarah, 9, 14);
+    f.put(f.sam, 9, 5);
+    f.put(f.walter, 9, 4);
+    f.until(f.sarah);
+    plays();
+    expect(f.hp(f.sam)).toBe(20);
+  });
+});
+
+describe("a friend in trouble", () => {
+  it("draws somebody off a friend who is badly hurt", async () => {
+    f.sheet("sarah", { attacks: [blow("Longsword")] });
+    f.sheet("walter", { attacks: [{ ...blow("Maul", 12), damage: [{ count: 2, sides: 12, plus: 2, kind: "Bludgeoning" }] }], vitals: vitals(200) });
+    await f.begin();
+    f.hit(f.sam, f.walter);
+    hurt(f.sam, 50);
+    f.until(f.sarah);
+    expect(why(plays())).toEqual(["Sarah goes for Walter Brask, to draw them off Sam Calloway."]);
+  });
+
+  it("never leaves the player's character behind", async () => {
+    f.sheet("sarah", { attacks: [blow("Dagger", 4, "Piercing")] });
+    f.sheet("walter", { attacks: [{ ...blow("Maul", 12), damage: [{ count: 3, sides: 12, plus: 2, kind: "Bludgeoning" }] }], vitals: vitals(200) });
+    await f.begin();
+    hurt(f.sarah, 52);
+    f.until(f.sarah);
+    expect(why(plays()).join()).not.toContain("runs");
+  });
+
+  it("runs from a lost fight once the player's character is dead and nobody is left to save", async () => {
+    f.sheet("sarah", { attacks: [blow("Dagger", 4, "Piercing")] });
+    f.sheet("walter", { attacks: [{ ...blow("Maul", 12), damage: [{ count: 3, sides: 12, plus: 2, kind: "Bludgeoning" }] }], vitals: vitals(200) });
+    setSetting(f.t.world, { ownMayDie: true });
+    await f.begin();
+    hurt(f.sarah, 52);
+    hurt(f.sam, 400);
+    f.until(f.sarah);
+    const lines = plays();
+    expect(why(lines)).toEqual(["Sarah runs: nobody is left to save, and the fight is lost."]);
+    expect(lines.some((l) => l.dice.fight?.type === "leave")).toBe(true);
+  });
+});
+
 describe("the scale", () => {
   const at = (hp: number, deals: number, chance = 0.6) => ({ hp, max: 24, output: 6, incoming: [{ chance, deals }] });
 

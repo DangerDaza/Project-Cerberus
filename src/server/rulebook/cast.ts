@@ -2411,10 +2411,10 @@ const NOT_ONESELF: ReadonlySet<string> = new Set(["Entangle"]);
  * Puts a spell's area on the map: where the caster pointed, or where it catches everyone named, then as many of whom
  * it is meant for and as few of the others as can be. Null for a spell with none, and in a fight on no map.
  */
-function putArea(world: WorldDb, storyId: number, caster: { id: number; name: string }, entry: SpellEntry, how: { asked: unknown; named: number[]; range: string; heals: boolean; steers: boolean; slot: number }): Laid | null {
+function putArea(world: WorldDb, storyId: number, caster: { id: number; name: string }, entry: SpellEntry, how: { asked: unknown; named: number[]; range: string; heals: boolean; steers: boolean; slot: number; /** Where they will stand when they cast it. */ from?: Stand }): Laid | null {
   const area = spellArea(entry.name, how.slot);
   const board = area ? boardNow(world, storyId) : null;
-  const me = board && standOf(board, caster.id);
+  const me = board && (how.from ?? standOf(board, caster.id));
   if (!area || !board || !me) return null;
   const here = sceneIds(world, storyId);
   const on = lastingNow(world, storyId);
@@ -2450,6 +2450,21 @@ function putArea(world: WorldDb, storyId: number, caster: { id: number; name: st
   const missed = area.choose ? how.named.find((x) => !there.includes(x)) : undefined;
   if (missed !== undefined) throw new UserError(`${nameOf(missed)} is not in it there.`, 409);
   return { board, at, there, for: area.choose ? how.named : there.filter((x) => x !== caster.id || !NOT_ONESELF.has(entry.name)), bodies };
+}
+
+/**
+ * On a map: everybody a spell's area would catch if they cast it at somebody from there, themselves among them. Undefined
+ * for a spell with no area and in a fight on no map, and null where no place of it catches that one.
+ */
+export function areaCatches(world: WorldDb, storyId: number, caster: { id: number; name: string }, spell: string, slot: number, from: Stand, targetId: number, steers: boolean): number[] | null | undefined {
+  const entry = spellNamed(spell);
+  if (!entry) return undefined;
+  try {
+    return putArea(world, storyId, caster, entry, { asked: undefined, named: [targetId], range: entry.range, heals: false, steers, slot, from })?.for;
+  } catch (err) {
+    if (!(err instanceof UserError)) throw err;
+    return null;
+  }
 }
 
 /** Where the bead of a Delayed Blast Fireball lies on the map, and who stands near enough to be caught now. */

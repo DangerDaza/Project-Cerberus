@@ -464,6 +464,12 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   const thinks = me.side === "with" && ordered === undefined;
   const from = world.listMessages(storyId).length;
   const did = told ? "" : serves ? familiarGuards(me.name) : up(me.personId) ? (thinks ? decides() : act()) : `${me.name} cannot act this turn.`;
+  // Somebody who left a lost fight has handed the turn on as they went.
+  if (thinks && fightNow(world, storyId)?.fighters.every((f) => f.personId !== me.personId) !== false) {
+    const lines = world.listMessages(storyId).slice(from);
+    if (lines[0]) markTell(world, storyId, lines[0].id, lines.length);
+    return;
+  }
   // Whoever broke free with their action has their feet still, and gets out with them.
   if (leaves && did !== WAITS && up(me.personId)) walksOut(world, storyId, state, me, false);
   const note = did !== WAITS && up(me.personId) ? companions(did) : did;
@@ -515,7 +521,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   function decides(): string {
     const id = me!.personId;
     const came = think({ world, storyId, state, me: me!, onMap, foe, reaches, spellSpot, strike, waits: WAITS, told: toldTo(id) });
-    if (came === WAITS || !up(id)) return came ?? "";
+    if (came === WAITS || !up(id) || fightNow(world, storyId)?.fighters.every((f) => f.personId !== id) !== false) return came ?? "";
     const left = turnLeftNow(world, storyId, id)?.left;
     return came === null || (left && left.actions > 0 && !left.attacked) ? act() : "";
   }
