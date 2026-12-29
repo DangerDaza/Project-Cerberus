@@ -78,12 +78,15 @@ export function Face({ worldId, person, name, src }: { worldId: string; person?:
   );
 }
 
-/** The longest side a kept picture has, in pixels. Enough for a sharp face beside a line on any screen. */
-const LONGEST_SIDE = 512;
+/** The longest side a kept picture has, in pixels: enough to fill the side of a person's page. */
+const LONGEST_SIDE = 1024;
+
+/** A picture that is still heavier than this is kept smaller. The server takes a little more, and no more than that. */
+const HEAVIEST = 480 * 1024;
 
 /**
- * Makes a chosen file small enough to keep: no more than 512 pixels on its
- * longer side, saved again as a WebP or, where a browser cannot write those,
+ * Makes a chosen file small enough to keep: no more than 1024 pixels on its
+ * longer side (half that for one that is still too heavy), saved again as a WebP or, where a browser cannot write those,
  * a JPEG. Whatever kind the file was, what is sent is one the server takes.
  */
 export async function shrinkPicture(file: Blob): Promise<Blob> {
@@ -98,20 +101,24 @@ export async function shrinkPicture(file: Blob): Promise<Blob> {
       throw unreadable;
     }
     if (!img.naturalWidth || !img.naturalHeight) throw unreadable;
-    const scale = Math.min(1, LONGEST_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw unreadable;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const write = (type: string, quality: number): Promise<Blob | null> => new Promise((done) => canvas.toBlob(done, type, quality));
-    const webp = await write("image/webp", 0.86);
-    if (webp && webp.type === "image/webp") return webp;
-    const jpeg = await write("image/jpeg", 0.88);
-    if (jpeg) return jpeg;
-    throw unreadable;
+    const drawn = async (longest: number): Promise<Blob> => {
+      const scale = Math.min(1, longest / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw unreadable;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const write = (type: string, quality: number): Promise<Blob | null> => new Promise((done) => canvas.toBlob(done, type, quality));
+      const webp = await write("image/webp", 0.86);
+      if (webp && webp.type === "image/webp") return webp;
+      const jpeg = await write("image/jpeg", 0.88);
+      if (jpeg) return jpeg;
+      throw unreadable;
+    };
+    const full = await drawn(LONGEST_SIDE);
+    return full.size <= HEAVIEST ? full : await drawn(LONGEST_SIDE / 2);
   } finally {
     URL.revokeObjectURL(from);
   }

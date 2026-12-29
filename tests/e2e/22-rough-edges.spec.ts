@@ -85,6 +85,7 @@ test("a box that holds too much is refused by the name it has on the screen, wit
   await page.getByRole("button", { name: "Add a person" }).click();
   await dialog(page).getByLabel("Name").fill("Wren Ashby");
   // A character sheet pasted whole into one box: 100 characters more than it takes.
+  await dialog(page).getByRole("tab", { name: "Appearance" }).click();
   await dialog(page).getByLabel("How they look").fill("tall ".repeat(820));
   await dialog(page).getByRole("button", { name: "Save" }).click();
 

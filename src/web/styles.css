@@ -7800,6 +7800,24 @@ button.track-value:hover {
   color: var(--k4);
 }
 
+/* Pictures are in colour here wherever they are in the story. */
+.people-wall[data-in-colour],
+.workshop[data-in-colour] {
+  --face-filter: none;
+}
+
+/* The colour their words are drawn in, on the corner of their picture. */
+.person-dot {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--person);
+  box-shadow: 0 0 0 3px var(--ground);
+}
+
 /* The name lies on the foot of the picture, on enough of the page's own ground to be read over any picture. */
 .person-words {
   position: absolute;
@@ -7901,6 +7919,7 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
 }
 
 .workshop-stage-words .workshop-name {
+  color: var(--person, var(--now));
   font-family: var(--type-head);
   font-size: calc(var(--size-head) * 1.5);
   font-weight: var(--weight-head);
@@ -7951,6 +7970,43 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
 [data-person-books] .pick-name {
   display: flex;
   flex-direction: column;
+}
+
+.colour-say {
+  margin: 0;
+  color: var(--person, var(--now));
+}
+
+.colour-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.colour-auto {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.colour-dot {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--person);
+  cursor: pointer;
+}
+
+.colour-dot[aria-pressed="true"] {
+  background: var(--person);
+  box-shadow:
+    0 0 0 3px var(--ground),
+    0 0 0 5px var(--now);
 }
 
 .workshop-pane[hidden] {
@@ -8008,6 +8064,11 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
     grid-area: 3 / 1;
   }
 
+  .people-whose {
+    gap: 0 14px;
+    font-size: var(--small);
+  }
+
   /* Every tab in sight at once: a row that slides sideways hides the last ones. */
   .workshop-tabs {
     display: grid;
@@ -8029,5 +8090,10 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
   .people-whose button,
   .workshop-tabs button {
     min-height: 44px;
+  }
+
+  .colour-dot {
+    width: 40px;
+    height: 40px;
   }
 }

@@ -135,21 +135,39 @@ export async function byHand(sheet: Locator): Promise<void> {
   if (!(await fold.evaluate((el) => (el as HTMLDetailsElement).open))) await fold.locator(":scope > summary").click();
 }
 
-/** Opens someone's sheet from the People page, with its loose numbers showing. */
-export async function openSheet(page: Page, worldId: string, name: string, opts: { folded?: boolean } = {}): Promise<Locator> {
+/** Someone's own page, opened from their portrait on the People page unless it is up already. */
+export async function openPerson(page: Page, worldId: string, name: string, tab?: string): Promise<Locator> {
   if (!page.url().endsWith(`#/world/${worldId}/people`)) await page.goto(`/#/world/${worldId}/people`);
-  const open = page.locator(`[data-sheet-of="${name}"]`);
-  await expect(open).toHaveCount(1);
-  // An enemy out of a fight is under a fold of their own.
-  if (!(await open.isVisible())) await page.locator("[data-enemies] > summary").click();
-  await open.click();
+  const person = page.getByRole("dialog", { name, exact: true });
+  if (!(await person.isVisible())) {
+    // Somebody else's page is in the way.
+    const other = page.locator("dialog[open]:has(#person-form)");
+    if (await other.isVisible()) {
+      await other.getByRole("button", { name: "Close" }).first().click();
+      await expect(other).toHaveCount(0);
+    }
+    const tile = personRow(page, name);
+    await expect(tile).toHaveCount(1);
+    // An enemy out of a fight is under a fold of their own.
+    if (!(await tile.isVisible())) await page.locator("[data-enemies] > summary").click();
+    await tile.locator(".person-open").click();
+    await expect(person).toBeVisible();
+  }
+  if (tab) await person.getByRole("tab", { name: tab }).click();
+  return person;
+}
+
+/** Opens someone's sheet from their own page, with its loose numbers showing. Saving or closing it leads back to that page. */
+export async function openSheet(page: Page, worldId: string, name: string, opts: { folded?: boolean } = {}): Promise<Locator> {
+  await openPerson(page, worldId, name, "Attributes");
+  await page.locator(`[data-sheet-of="${name}"]`).click();
   const sheet = page.getByRole("dialog", { name: `${name}'s sheet` });
   await expect(sheet).toBeVisible();
   if (!opts.folded) await byHand(sheet);
   return sheet;
 }
 
-/** Someone's row in the list of people, with what their sheet says under their name. */
+/** Someone's portrait on the People page. What their sheet says is on their own page (`openPerson`). */
 export const personRow = (page: Page, name: string): Locator => page.locator(`[data-person-row="${name}"]`);
 
 

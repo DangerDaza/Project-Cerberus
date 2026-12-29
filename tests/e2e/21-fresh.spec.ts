@@ -47,6 +47,7 @@ test("switched on, a person gets ways of their own, the narrator is handed them,
     .getByRole("button", { name: /Sarah/ })
     .first()
     .click();
+  await page.getByRole("tab", { name: "Dialogue" }).click();
   const field = page.locator("[data-ways]");
   await expect(field).toContainText("24 things only they would do");
   await field.getByRole("button", { name: "Read or change them" }).click();

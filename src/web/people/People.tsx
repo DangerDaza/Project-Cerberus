@@ -15,6 +15,7 @@ import { Face, shrinkPicture } from "../pictures.tsx";
 import { PersonGoods } from "../rulebook/Goods.tsx";
 import { SHEET_TO_OPEN, SheetForm, SheetLines, classLine } from "../rulebook/WorldRulebook.tsx";
 import { Button, Notice } from "../ui.tsx";
+import { personColour, usePeopleColour } from "./ColourPick.tsx";
 import { PersonForm } from "./PersonForm.tsx";
 import { peopleShown, type Whose } from "./shown.ts";
 
@@ -161,6 +162,7 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
     }
   }
 
+  const colours = usePeopleColour();
   const [find, setFind] = useState("");
   const [whose, setWhose] = useState<Whose>("all");
   const shown = peopleShown(folk, find, whose);
@@ -171,6 +173,7 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
     <li key={p.id} className="person-tile" data-person-row={p.name}>
       <button type="button" className="person-open" onClick={() => setEditing(p)}>
         <Face worldId={world.id} person={p} name={p.name} />
+        {colours.on && <span className="person-dot" style={personColour(colours.of(p))} data-dot={p.name} />}
         <span className="person-words">
           <span className="person-name">{p.name}</span>{" "}
           <span className="person-line">{(played && classLine(played.sheets[p.id])) || p.summary || "No description yet."}</span>
@@ -229,7 +232,7 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
           </div>
         </div>
       )}
-      <ul className="people-wall" data-people>
+      <ul className="people-wall" data-people data-in-colour={colours.on ? "" : undefined}>
         <li className="person-tile">
           <button
             type="button"
@@ -261,7 +264,7 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
           <summary>Enemies from fights ({enemies.length})</summary>
           <p className="fine">Made by the app so a fight has their numbers. They are left out of the lists you pick people from. Keep one who has come to matter, and they join everyone above.</p>
           {keepError && <Notice onDismiss={() => setKeepError(null)}>{keepError}</Notice>}
-          <ul className="people-wall">{enemies.map((p) => tile(p, true))}</ul>
+          <ul className="people-wall" data-in-colour={colours.on ? "" : undefined}>{enemies.map((p) => tile(p, true))}</ul>
         </details>
       )}
       {editing && (

@@ -3,6 +3,7 @@
 // they are is on tabs beside it.
 
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { readableOn } from "../../shared/personcolour.ts";
 import type { Arc, Cover } from "../../shared/rules.ts";
 import type { Person, PersonInput } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
@@ -15,6 +16,7 @@ import { Button, Field, Modal, Notice } from "../ui.tsx";
 import { PersonVoiceField } from "../voice/VoicePicker.tsx";
 import { useVoices } from "../voice/store.ts";
 import { href } from "../App.tsx";
+import { ColourPick, personColour, usePeopleColour } from "./ColourPick.tsx";
 import { PersonBooks } from "./PersonBooks.tsx";
 
 type Tab = "identity" | "appearance" | "dialogue" | "description" | "secrets" | "attributes" | "voice";
@@ -152,6 +154,9 @@ export function PersonForm({
     }
   };
 
+  // Their name on the portrait is in their own colour, where the story is in colour at all.
+  const colours = usePeopleColour();
+  const nameColour = !colours.on ? null : p.colour ? readableOn(p.colour, colours.theme.ground) : existing ? colours.of({ ...existing, colour: "" }) : null;
   const voices = useVoices();
   const noVoices = voices !== null && voices.services.length === 0;
   // Which tab is open. Every tab stays on the page, so nothing typed on one is lost by looking at another.
@@ -213,11 +218,13 @@ export function PersonForm({
         </>
       }
     >
-      <form id="person-form" className="workshop" onSubmit={(e) => void save(e)}>
+      <form id="person-form" className="workshop" data-in-colour={colours.on ? "" : undefined} onSubmit={(e) => void save(e)}>
         <aside className="workshop-stage" data-stage>
           <Face worldId={worldId} person={existing} name={p.name || "?"} src={stagePicture} />
           <div className="workshop-stage-words">
-            <p className="workshop-name">{p.name || "No name yet"}</p>
+            <p className="workshop-name" style={nameColour ? personColour(nameColour) : undefined}>
+              {p.name || "No name yet"}
+            </p>
             <p className="workshop-role">{p.role === "player" ? "You can play them" : "Played by the narrator"}</p>
             {p.summary && <p className="workshop-line">{p.summary}</p>}
           </div>
@@ -296,6 +303,7 @@ export function PersonForm({
                 />
                 <PortraitMaker look={p.look} summary={p.summary} name={p.name} onUse={choosePicture} />
               </div>
+              <ColourPick value={p.colour ?? ""} personId={existing?.id} name={p.name} onPick={(hex) => set("colour", hex)} />
               <Field label="How they look">
                 <textarea value={p.look} onChange={(e) => set("look", e.target.value)} rows={6} />
               </Field>
