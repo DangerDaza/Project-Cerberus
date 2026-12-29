@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { choose, chooseMasteries, closeOver, finished, json, makeFrom, makerPage, openStory, quickStart } from "./helpers.ts";
+import { atRest, choose, chooseMasteries, closeOver, finished, json, makeFrom, makerPage, openStory, quickStart } from "./helpers.ts";
 
 // The rule book: a class played whole. The class is given on the character's
 // own page; the steps ask what that class chooses and offer only its own
@@ -369,6 +369,7 @@ test.describe("on a small touch screen", () => {
     // In play, as a Barbarian of level 3 who took the subclass: Rage under Features, and its ticks on the attack.
     await page.getByRole("dialog", { name: /^Make / }).getByRole("button", { name: "Close" }).click();
     await sheet.getByRole("button", { name: "Cancel" }).click();
+    await atRest(page);
     await json(
       await request.put(`/api/worlds/${worldId}/people/${id("Sam Calloway")}/sheet`, {
         data: {
