@@ -10,7 +10,7 @@ import { daysView } from "../../src/server/rules/days.ts";
 import { setSetting } from "../../src/server/rulebook/light.ts";
 import { makeTestApp, startStory, type TestApp } from "../helpers/app.ts";
 
-const bandit: Person = { id: 9, name: "Bandit", role: "cast", summary: "A bandit.", look: "", voice: "", sampleLines: "", want: "", refuses: "", notes: "", privateNotes: madeForFight("Bandit", 270), picture: "" };
+const bandit: Person = { id: 9, name: "Bandit", role: "cast", summary: "A bandit.", look: "", voice: "", sampleLines: "", want: "", refuses: "", notes: "", privateNotes: madeForFight("Bandit", 270), picture: "", colour: "" };
 
 it("an enemy is one until somebody makes something of them", () => {
   // The words worlds already hold. They must go on being read.
