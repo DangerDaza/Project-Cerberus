@@ -13,7 +13,7 @@ import { ABILITY_NAME, bookCondition, chanceOf, planCheckBest, type SkillId, typ
 import type { Ability } from "../../shared/rulebook.ts";
 import { commandsQuick } from "../../shared/rulebook-subplay.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
-import { attackCost, missing, type Spends } from "../../shared/rulebook-turn.ts";
+import { attackCost, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -27,7 +27,7 @@ import { rollLean } from "./lean.ts";
 import { countedConditions, familiarLinks } from "./light.ts";
 import { keptOff, keptOffWhy } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
-import { charge, d4sNow, lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { charge, d4sNow, lastingNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
 import { checkFor, evenOut } from "./throw.ts";
 import { mapAim } from "./attack.ts";
 import { isOn, vitalsNow } from "./used.ts";
@@ -130,10 +130,7 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
     const grip = heldBy(on, person.id).find((g) => g.by === target.id);
     if (!grip) throw new UserError(`${target.name} is not holding ${person.name}.`, 409);
     beginRoll("grab", raw);
-    const paid = holder ? toldToFree(world, storyId, holder, person) : charge(world, storyId, person, ({ left, mine }) => {
-      const problem = missing(left, mine, ["action"]);
-      return problem ? { problem } : { costs: ["action"] };
-    });
+    const paid = holder ? toldToFree(world, storyId, holder, person) : pay(world, storyId, person, "action");
     const check = roll(world, storyId, person, "check", grip.escape!, "grappled", target.id);
     return write(
       `${person.name} tries to get out of ${target.name}'s grip. ${useSaveLine(check, ABILITY_NAME[check.ability])} ${check.success ? `${person.name} is free.` : `${target.name} still holds on.`}`,
@@ -186,10 +183,7 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
 export function toldToFree(world: WorldDb, storyId: number, holder: { id: number; name: string }, person: { id: number; name: string }): { spends?: Spends } {
   if (!commandsQuick(classStateOf(sheetIn(world, storyId, holder.id)))) throw new UserError(`${holder.name} has no word that tells it to.`, 409);
   if ((turnLeftNow(world, storyId, person.id)?.left.actions ?? 0) <= 0) throw new UserError(`${person.name} has done what it was told this turn.`, 409);
-  return charge(world, storyId, holder, ({ left, mine }) => {
-    const problem = missing(left, mine, ["bonus"]);
-    return problem ? { problem } : { costs: ["bonus"], to: { personId: person.id } };
-  });
+  return pay(world, storyId, holder, "bonus", { to: { personId: person.id } });
 }
 
 /** What ends with a grip: the hold itself, and whatever else was theirs "until the grapple ends". */

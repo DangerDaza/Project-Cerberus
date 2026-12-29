@@ -14,6 +14,7 @@ import { ATTACK_EFFECTS, conditionsFor } from "../../shared/rulebook-attack.ts";
 import {
   BACK_WORDS,
   actionsOf,
+  waitsFor,
   classStateOf,
   leftOf,
   resourcesOf,
@@ -69,9 +70,10 @@ import { playViewLevels } from "./levels.ts";
 import { countedConditions, getSetting, keptSheet, setSheet, sheetOf } from "./light.ts";
 import { spellNamed } from "./library.ts";
 import { bookPartRest } from "./rest.ts";
-import { feetLeft, missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
+import { justNow, takesOf, type Takes } from "../../shared/rulebook-takes.ts";
+import { feetLeft, missing, useGives, type Cost, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import { fightOf } from "../../shared/rulebook-fight.ts";
-import { charge, d4sNow, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { charge, d4sNow, lastingNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { heldOff } from "./proof.ts";
 import { auraOf, aurasNow, foesOf } from "./aura.ts";
@@ -155,8 +157,9 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     people: peopleOf(world, storyId, events, lines, wants.hitDice),
     ...(pack ? { ...(pack.kept ? { pack: pack.things } : {}), kits: kitsUsed(world, person.id) } : {}),
     did: lastingNow(world, storyId).flatMap((g) => (g.by === person.id ? [{ personId: g.personId, what: g.what }] : [])),
+    just: justNow(lines, person.id, waitsFor),
     lastHit: blow?.event.taken ?? lastHitOf(events, person.id),
-    ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), taken: blow.event.taken, kind: blow.event.kind, ...(blow.how ? { how: blow.how } : {}), ...(blow.past ? { past: true as const } : {}) } } : {}),
+    ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), taken: blow.event.taken, kind: blow.event.kind, ...(blow.how ? { how: blow.how } : {}), ...(blow.held && !blow.past ? { held: true as const } : {}), ...(blow.past ? { past: true as const } : {}) } } : {}),
     ...(turn && hitsOf(world, storyId).used(person.id).includes(SPARED) ? { spared: true } : {}),
     ...(turn ? { fight: { moved: turn.left.feet > 0, covered: coveredNow(world, storyId, person.id) ?? stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters", mine: turn.mine, done: turnDone(lines, person.id) ?? { hits: [], used: [] } }, used: hitsOf(world, storyId).used(person.id).filter((id) => id.startsWith(OWN)) } : {}),
     ...companionOf(world, storyId, person.id, events),
@@ -223,7 +226,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
     const rage = uses.state.on.includes("rage") ? rageNow(world, storyId, fight, personId, uses.cls.level, lines) : null;
     const rageNote = rage && rageAtTurnEnd(rage, uses.cls.level, rage.bonus) !== "stays" ? (rage.bonus ? "nothing has kept it up this turn yet, so their Bonus Action goes on it as the turn ends" : "it ends with this turn unless they attack an enemy or make one roll a saving throw") : "";
     // In a fight, what the turn has no room for says so before it is pressed.
-    const actions = actionsOf(uses.cls, now).map((a) => (a.why !== "" || !turn ? a : { ...a, why: turnLacks(world, storyId, personId, a.id, turn, costsOf(uses.cls, a.id, a.says, turn.left)) }));
+    const actions = actionsOf(uses.cls, now).map((a) => (a.why !== "" || !turn ? a : { ...a, why: turnLacks(world, storyId, personId, a.id, turn, costsOf(uses.cls, a.id, a.takes, turn.left).costs) }));
     if (actions.length === 0 && uses.resources.length === 0) continue;
     const shape = uses.state.on.includes("wild-shape") ? shapeNow(world, storyId, personId, used) : null;
     const once = hitsOf(world, storyId).used(personId).filter((id) => id.startsWith(OWN));
@@ -265,9 +268,9 @@ function turnLacks(world: WorldDb, storyId: number, personId: number, action: st
 }
 
 /** What a use takes of a turn. A Monk's Fleet Step makes Step of the Wind free right after another Bonus Action. */
-function costsOf(cls: ClassState, action: string, says: string, left: TurnLeft, what = ""): Cost[] {
-  if (fleetSteps(cls) && left.justBonus && (action === "step-of-the-wind" || (action === "monk-step" && what !== "Disengage"))) return [];
-  return useCost(says);
+function costsOf(cls: ClassState, action: string, takes: Takes, left: TurnLeft, what = ""): Pick<Spends, "costs" | "attacks" | "gives"> {
+  if (fleetSteps(cls) && left.justBonus && (action === "step-of-the-wind" || (action === "monk-step" && what !== "Disengage"))) return { costs: [] };
+  return takesOf(takes, left, Math.max(attacksATurn(cls.cls, cls.level), ownAttacks(cls)));
 }
 
 // ---- using one ---------------------------------------------------------------------------
@@ -296,6 +299,8 @@ interface UseOpts {
   writing: boolean;
   /** It answers a hit the app holds (answer.ts). */
   answering?: true;
+  /** The kinds of damage that hit did. */
+  kinds?: readonly string[];
   /** It happens by itself, because of the line before it. */
   auto?: boolean;
 }
@@ -336,7 +341,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   const stuck = atZero || usableStill(typeof r.action === "string" ? r.action : "") ? undefined : names(person.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);
 
-  const now: UseNow = { ...nowOf(world, storyId, person, sheet, uses, events, linesNow(world, storyId)), ...(opts.answering ? { answering: true as const } : {}) };
+  const now: UseNow = { ...nowOf(world, storyId, person, sheet, uses, events, linesNow(world, storyId)), ...(opts.answering ? { answering: true as const } : {}), ...(opts.kinds ? { kinds: opts.kinds } : {}) };
   const input = {
     ...(r.target === undefined || r.target === null ? {} : { target: whole(r.target) }),
     targets: ids(r.targets, 12),
@@ -358,10 +363,11 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   if ("problem" in out) throw new UserError(out.problem, 409);
   const paid = charge(world, storyId, person, ({ left, mine }) => {
     const late = isLate(world, storyId, person.id, out.action);
-    const costs = late ? [] : costsOf(uses.cls, out.action, out.says, left, out.what);
+    const cost = late ? { costs: [] } : costsOf(uses.cls, out.action, out.takes, left, out.what);
+    const { costs } = cost;
     const feet = out.turn?.feet ?? 0;
-    const problem = (out.action === "action-surge" || feet > 0) && !mine ? "It is not their turn yet." : feet > 0 && feetLeft(left, vitalsNow(world, storyId, person.id).speed) < feet ? `That takes ${feet} feet of movement, and they have less left.` : turnLacks(world, storyId, person.id, out.action, { left, mine }, costs);
-    return problem ? { problem } : { costs, ...(costs.includes("attack") ? { attacks: Math.max(attacksATurn(uses.cls.cls, uses.cls.level), ownAttacks(uses.cls)) } : {}), ...useGives(out.action, uses.cls.level, out.what ?? "", ownSteady(uses.cls)), ...(out.turn ?? {}), ...(out.order ? { to: { personId: out.order.personId, ...(out.order.strikes ? { strikes: out.order.strikes } : {}), ...(out.order.act === "dash" ? { dash: true as const } : {}), ...(out.order.own ? { bonus: true as const } : {}) } } : {}) };
+    const problem = (out.action === "action-surge" || out.takes === "attack-action" || feet > 0) && !mine ? "It is not their turn yet." : feet > 0 && feetLeft(left, vitalsNow(world, storyId, person.id).speed) < feet ? `That takes ${feet} feet of movement, and they have less left.` : turnLacks(world, storyId, person.id, out.action, { left, mine }, costs);
+    return problem ? { problem } : { ...cost, ...useGives(out.action, uses.cls.level, out.what ?? "", ownSteady(uses.cls)), ...(out.turn ?? {}), ...(out.order ? { to: { personId: out.order.personId, ...(out.order.strikes ? { strikes: out.order.strikes } : {}), ...(out.order.act === "dash" ? { dash: true as const } : {}), ...(out.order.own ? { bonus: true as const } : {}) } } : {}) };
   });
 
   // The Reaction of whoever holds the die that is thrown, in place of anything of a turn of theirs.
@@ -383,10 +389,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     if (stands(writer.id).state !== "up") throw new UserError(`${writer.name} is down, and can do nothing until they are on their feet again.`, 409);
     const held = names(writer.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
     if (held) throw new UserError(`${held.trim()}: ${writer.name} can take no action, Bonus Action or Reaction.`, 409);
-    const theirs = charge(world, storyId, writer, ({ left, mine }) => {
-      const why = missing(left, mine, ["action"]);
-      return why ? { problem: mine ? why : "They write their name with the action of their own turn." } : { costs: ["action"] };
-    });
+    const theirs = pay(world, storyId, writer, "action", {}, "They write their name with the action of their own turn.");
     if (theirs.spends) Object.assign(paid, theirs);
   }
 

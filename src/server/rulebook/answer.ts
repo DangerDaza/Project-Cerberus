@@ -38,6 +38,7 @@ import { feetNow } from "./react.ts";
 import { turnLeftNow } from "./stance.ts";
 import { unseenNow } from "./sight.ts";
 import { playViewUses, useFeature, usesView } from "./uses.ts";
+import { HELD } from "../../shared/rulebook-takes.ts";
 
 /** The newest line of the story, when it is an attack that hit or an enemy's spell, and nothing has followed it. */
 function newestMoment(world: WorldDb, storyId: number): { id: number; roll: DiceRoll } | null {
@@ -151,7 +152,7 @@ export function answersNow(world: WorldDb, storyId: number): AnswerOffer | null 
   const unseen = has(doer.personId, "invisible") || roll.attack?.because.includes(FROM_HIDING) === true;
   const sees = (personId: number): boolean => !unseen && !has(personId, "blinded") && unseenNow(world, storyId, personId, doer.personId) === undefined;
   const near = (personId: number, feet: number): boolean => (feetNow(world, storyId, personId, doer.personId) ?? 0) <= feet;
-  const can = (personId: number, action: string): boolean => uses.find((u) => u.personId === personId)?.actions.some((x) => x.id === action && x.why === "") === true;
+  const can = (personId: number, action: string): boolean => uses.find((u) => u.personId === personId)?.actions.some((x) => x.id === action && (x.why === "" || x.why === HELD)) === true;
   const wasUp = (personId: number): boolean => done.find((d) => d.f.personId === personId)?.up ?? usable(world, storyId, personId);
 
   // Counterspell: "you see a creature within 60 feet of yourself casting a spell with Verbal, Somatic, or Material components".
@@ -282,7 +283,7 @@ export function answerHit(world: WorldDb, storyId: number, raw: unknown, opts: {
   const order = orderOf(rule, roll);
   /** The Reaction itself, by the code it goes through at any other time. */
   const react = (): DiceRoll => {
-    if (rule.is === "feature") return useFeature(world, storyId, { personId: chosen.personId, action: chosen.id }, order === "before" ? { ...opts, answering: true } : opts);
+    if (rule.is === "feature") return useFeature(world, storyId, { personId: chosen.personId, action: chosen.id }, { ...opts, ...(order === "before" ? { answering: true as const } : {}), kinds: momentOf(roll, chosen.personId, chosen.who)?.m.kinds ?? [] });
     const casting = castingView(world, storyId).find((c) => c.personId === chosen.personId);
     const ready = castable(casting, rule, turnLeftNow(world, storyId, chosen.personId)!);
     const pay = ready?.pays.find((p) => chosen.amount === undefined || p.slot === chosen.amount);

@@ -17,6 +17,7 @@ import { castSpell } from "../../src/server/rulebook/cast.ts";
 import { changeHitPoints, standingIn } from "../../src/server/rulebook/full.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
+import { takeRest } from "../../src/server/rulebook/rest.ts";
 import { useFeature } from "../../src/server/rulebook/uses.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -386,10 +387,14 @@ describe("levels 6 to 20 in a story: attacks", () => {
     expect(hp(storyId, sam())).toBe(20);
 
     setSheet(t.world, sam(), { scores: SCORES, proficiency: 4, vitals: vitals(60), attacks: [sword], character: { cls: "class:warlock", level: 10, background: null, species: null, choices: choices({ subclass: true }) } });
+    const rest = () => takeRest(t.world, storyId, { kind: "short", people: [{ personId: sam() }] }, { writing: false });
+    expect(() => use("fiendish-resilience", { choice: "Cold" })).toThrow("It is for the end of a Short or a Long Rest, before they do anything else.");
+    rest();
     use("fiendish-resilience", { choice: "Cold" });
     hurt(storyId, sam(), 10, "Cold");
     expect(hp(storyId, sam())).toBe(15);
     // Choosing another ends the first.
+    rest();
     use("fiendish-resilience", { choice: "Fire" });
     hurt(storyId, sam(), 10, "Cold");
     expect(hp(storyId, sam())).toBe(5);

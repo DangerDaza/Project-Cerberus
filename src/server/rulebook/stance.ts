@@ -9,7 +9,7 @@ import { guardLean, lastingDice, lastingGuard, lastingHelp, lastingLean, lasting
 import { helpLean } from "../../shared/rulebook-help.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { guardWhy, leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
-import { limitMissing, limitWhy, turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
+import { limitMissing, limitWhy, missing, turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll, SceneEventData } from "../../shared/types.ts";
 import { hoursBetween } from "../../shared/time.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
@@ -191,6 +191,13 @@ export function turnLeftNow(
   const numb = lastingOf(lines).some((g) => g.what === "no-reaction" && g.personId === personId);
   return { left: numb ? { ...left, reaction: false } : left, mine: fight.turn === personId || holder !== undefined, ...(holder ? { holder: { id: holder.personId, name: holder.name } } : {}) };
 }
+
+/** What something plain takes of a turn, an action or a Bonus Action, for the line to carry. A UserError when the turn does not hold it. */
+export const pay = (world: WorldDb, storyId: number, person: { id: number; name: string }, takes: "action" | "bonus", more: Omit<Spends, "personId" | "costs"> = {}, otherwise = ""): { spends?: Spends } =>
+  charge(world, storyId, person, ({ left, mine }) => {
+    const problem = missing(left, mine, [takes]);
+    return problem ? { problem: !mine && otherwise ? otherwise : problem } : { costs: [takes], ...more };
+  });
 
 /** What a line in a fight costs, for the line to carry. A UserError when the turn does not hold it. */
 export function charge(world: WorldDb, storyId: number, person: { id: number; name: string }, ask: (now: NonNullable<ReturnType<typeof turnLeftNow>>) => Omit<Spends, "personId"> | { problem: string }): { spends?: Spends } {

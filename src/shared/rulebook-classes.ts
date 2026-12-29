@@ -22,6 +22,8 @@ import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
 import { DODGE_WORDS, type Apart, type CompanionOrder } from "./rulebook-tell.ts";
 import type { Ability } from "./rulebook.ts";
 import { ABILITIES, ABILITY_NAME, SKILLS, abilityModifier } from "./rulebook-play.ts";
+import { UNARMED } from "./rulebook-attack.ts";
+import { notNow, type Just, type Moment, type Takes, type When } from "./rulebook-takes.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import type { Sheet, SkillId } from "./rulebook-play.ts";
 import type { Thing } from "./rulebook-goods.ts";
@@ -1175,7 +1177,9 @@ export interface UseNow {
   /** The damage of the last thing that hurt them, when nothing has happened to their Hit Points since. */
   lastHit: number;
   /** That blow, when it is still the last thing that happened to them and the story has not moved on: who dealt it, and what it was taken for. */
-  blow?: { by: number | null; byName: string; how?: "melee" | "ranged"; taken?: number; kind?: string; /** An attack of a fight, and something has followed it: a Goliath's gift is too late for it. */ past?: true };
+  blow?: { by: number | null; byName: string; how?: "melee" | "ranged"; taken?: number; kind?: string; /** An attack of a fight, and something has followed it: a Goliath's gift is too late for it. */ past?: true; /** The app has stopped at it. */ held?: true };
+  /** What of the story's lines so far bears on when something may be used. */
+  just?: Just;
   /** The free die a subclass of their world gives once a turn has been had. */
   spared?: boolean;
   /** What of a subclass of the world's own they used since this turn began. */
@@ -1210,6 +1214,8 @@ export interface UseNow {
   foes?: readonly number[];
   /** The app holds the hit this answers, and makes the attack again with the answer in it (src/shared/rulebook-answers.ts): nothing is typed in and nothing is given back here. */
   answering?: true;
+  /** The kinds of damage that hit did. */
+  kinds?: readonly string[];
   /**
    * A Wizard with Memorize Spell: the level 1+ spells they chose to prepare, and the spells of their spellbook that
    * are not prepared and of a level they have spell slots for. What Memorize Spell swaps.
@@ -1249,6 +1255,8 @@ export interface ActionView {
   feature: string;
   /** What pressing it does, in a sentence. */
   says: string;
+  /** What it takes of a turn. */
+  takes: Takes;
   /** What it takes, for the button: "1 use of Second Wind". Empty when it takes nothing. */
   costs: string;
   asks: Ask[];
@@ -1289,8 +1297,10 @@ export type UseEffect = { type: "turn"; target: number; amount: number; how: "mi
 export interface UseOutcome {
   action: string;
   name: string;
-  /** What the panel says of it, which begins with what it takes: "A Bonus Action: ...". */
+  /** What the panel says of it. */
   says: string;
+  /** What it takes of a turn. */
+  takes: Takes;
   spent: { id: string; by: number }[];
   slots?: { level: number; by: number; pact?: true }[];
   on?: string;
@@ -1369,6 +1379,9 @@ export interface ActionDef {
   name: string;
   feature: string;
   has: (s: ClassState, L: number) => boolean;
+  /** What it takes of a turn, and what has to have just happened (src/shared/rulebook-takes.ts). */
+  takes: Takes;
+  when?: When;
   /** What it always takes. A use that takes an amount the player names says so in `run`. */
   cost?: { id: string; by: number };
   says: (s: ClassState, L: number) => string;
@@ -1541,6 +1554,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Rage",
     has: is("barbarian"),
     cost: { id: "rage", by: 1 },
+    takes: "bonus",
     says: (_s, L) => `A Bonus Action, with no Heavy armor on. Until it ends: half damage from Bludgeoning, Piercing and Slashing, ${signed(rageDamage(L)).replace(" ", "")} damage on a hit made with Strength, and Advantage on Strength checks and saving throws. No spells, and no Concentration.${L >= 7 ? " Instinctive Pounce: with it they can move up to half their Speed." : ""}`,
     // "You can enter it as a Bonus Action if you aren't wearing Heavy armor."
     blocked: (s, now) => (now.on.includes("rage") ? "They are raging already." : s.heavy ? `They wear ${s.heavy}, and a Rage is not entered in Heavy armor.` : ""),
@@ -1566,6 +1580,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "End the Rage",
     feature: "Rage",
     has: is("barbarian"),
+    takes: "free",
     says: () => "The Rage ends now.",
     blocked: (_s, now) => (now.on.includes("rage") ? "" : "They are not raging."),
     run: ({ now }) => ({ off: "rage", line: `${now.who}'s Rage ends.` }),
@@ -1577,6 +1592,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Bardic Inspiration",
     has: is("bard"),
     cost: { id: "bardic-inspiration", by: 1 },
+    takes: "bonus",
     says: (_s, L) => `A Bonus Action: another creature within 60 feet who can see or hear them gains a Bardic Inspiration die, a d${bardicDie(L)}. The app keeps it for them, and offers it the moment an attack roll, a check or a saving throw of theirs fails within the hour. A creature holds only one at a time.`,
     asks: () => [{ kind: "target", label: "Who is inspired", self: false, others: true }],
     run: ({ now, input, L }) => {
@@ -1597,6 +1613,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Cutting Words",
     has: subOf("bard"),
     cost: { id: "bardic-inspiration", by: 1 },
+    takes: "reaction",
+    when: "roll",
     says: (_s, L) => `A Reaction when a creature within 60 feet rolls damage, or succeeds on a check or an attack roll: the d${bardicDie(L)} is rolled and comes off that roll.`,
     run: ({ now, roll, L }) => {
       const d = roll(bardicDie(L));
@@ -1610,6 +1628,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "A spell slot for Bardic Inspiration",
     feature: "Font of Inspiration",
     has: is("bard", 5),
+    takes: "free",
     says: () => "Spends a spell slot of any level, with no action, to get one spent use of Bardic Inspiration back.",
     asks: (_s, now) => [{ kind: "choice", label: "The spell slot spent", options: openSlots(now) }],
     blocked: (s, now) => ((now.left["bardic-inspiration"] ?? 0) >= Math.max(1, mod(s, "cha")) ? "No use of Bardic Inspiration is spent." : now.slots.every((x) => x.left === 0) ? "They have no spell slot left." : ""),
@@ -1626,6 +1645,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Channel Divinity",
     has: is("cleric", 2),
     cost: { id: "channel-divinity", by: 1 },
+    takes: "magic",
     says: (s, L) => `A Magic action: another creature within 30 feet regains ${sparkDice(L)}d8 ${signed(mod(s, "wis"))} Hit Points.${hasSub(s) && L >= 17 ? " Supreme Healing: every die counts as 8." : ""}`,
     asks: () => [{ kind: "target", label: "Who is healed", self: false, others: true }],
     run: ({ s, now, input, roll, L }) => {
@@ -1645,6 +1665,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Channel Divinity",
     has: is("cleric", 2),
     cost: { id: "channel-divinity", by: 1 },
+    takes: "magic",
     says: (s, L) => `A Magic action: another creature within 30 feet makes a Constitution saving throw against DC ${saveDc(s, "wis")}. It takes ${sparkDice(L)}d8 ${signed(mod(s, "wis"))} Necrotic or Radiant damage, or half on a success.`,
     asks: () => [
       { kind: "target", label: "Who is harmed", self: false, others: true },
@@ -1674,6 +1695,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Channel Divinity",
     has: is("cleric", 2),
     cost: { id: "channel-divinity", by: 1 },
+    takes: "magic",
     says: (s, L) =>
       `A Magic action: each Undead they choose within 30 feet makes a Wisdom saving throw against DC ${saveDc(s, "wis")}. One that fails is Frightened and Incapacitated for a minute and flees, until it takes damage.${L >= 5 ? ` Sear Undead: each that fails also takes ${Math.max(1, mod(s, "wis"))}d8 Radiant damage.` : ""}`,
     // Whoever is an Undead by their sheet, and whoever has a sheet that says no kind at all.
@@ -1715,6 +1737,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Preserve Life",
     has: subOf("cleric"),
     cost: { id: "channel-divinity", by: 1 },
+    takes: "magic",
     says: (_s, L) => `A Magic action: ${5 * L} Hit Points, shared among Bloodied creatures within 30 feet, themself included. None of them is brought above half their Hit Point maximum.`,
     asks: (_s, _now, L) => [{ kind: "share", label: "Hit Points for each", total: 5 * L }],
     run: ({ now, input, L }) => {
@@ -1740,6 +1763,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Wild Shape",
     has: is("druid", 2),
     cost: { id: "wild-shape", by: 1 },
+    takes: "bonus",
     says: (s, L) =>
       `A Bonus Action: they take the form of a Beast they know, for up to ${shapeHours(L)} ${shapeHours(L) > 1 ? "hours" : "hour"}, and gain ${L} Temporary Hit Points. While the form lasts the app plays the Beast's stat block: its Strength, Dexterity and Constitution, its Armor Class, Speed and attacks. They keep their own Hit Points, ${L >= 18 ? "and cast spells in the form but for one whose Material component has a price or is used up" : ownFormSpells(s.own, L).length > 0 ? "and cast no spell in the form but the ones their subclass prepares" : "and cast no spell in the form"}.`,
     asks: (s, _now, L) => [{ kind: "choice", label: "The Beast", options: formsKnown(L, s.picks?.forms, ownForms(s.own, L)).map((b) => ({ id: b.id, name: `${b.name} (CR ${b.cr})` })) }],
@@ -1754,6 +1778,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Leave the Beast's form",
     feature: "Wild Shape",
     has: is("druid", 2),
+    takes: "bonus",
     says: () => "A Bonus Action: they are themself again.",
     blocked: (_s, now) => (now.on.includes("wild-shape") ? "" : "They are in no Beast's form."),
     run: ({ now }) => ({ off: "wild-shape", line: `${now.who} returns to their own shape.` }),
@@ -1764,6 +1789,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Wild Companion",
     has: is("druid", 2),
     cost: { id: "wild-shape", by: 1 },
+    takes: "magic",
     says: () => "A Magic action: Find Familiar is cast without its Material components, for a use of Wild Shape. The familiar is Fey, and is gone after a Long Rest.",
     asks: () => [{ kind: "choice", label: "The form it takes", options: FAMILIAR_FORMS.map((f) => ({ id: f.id, name: f.name })) }],
     // classes/druid/druid-class-features/level-2-wild-shape: "You can't cast spells", until Beast Spells at level 18.
@@ -1780,6 +1806,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Wild Companion, for a spell slot",
     feature: "Wild Companion",
     has: is("druid", 2),
+    takes: "magic",
     says: () => "A Magic action: the same, with a spell slot spent in place of a use of Wild Shape.",
     asks: (_s, now) => [
       { kind: "choice", label: "The form it takes", options: FAMILIAR_FORMS.map((f) => ({ id: f.id, name: f.name })) },
@@ -1799,6 +1826,8 @@ const ACTIONS: readonly ActionDef[] = [
     name: "A spell slot for Wild Shape",
     feature: "Wild Resurgence",
     has: is("druid", 5),
+    takes: "free",
+    when: "own-turn-once",
     says: () => "With no use of Wild Shape left: a spell slot of any level is spent, with no action, for one use.",
     asks: (_s, now) => [{ kind: "choice", label: "The spell slot spent", options: openSlots(now) }],
     blocked: (_s, now) => ((now.left["wild-shape"] ?? 0) > 0 ? "They still have a use of Wild Shape." : now.slots.every((x) => x.left === 0) ? "They have no spell slot left." : ""),
@@ -1813,6 +1842,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Wild Shape for a spell slot",
     feature: "Wild Resurgence",
     has: is("druid", 5),
+    takes: "free",
     says: () => "A use of Wild Shape is spent, with no action, for a level 1 spell slot. Once before a Long Rest.",
     blocked: (_s, now) => ((now.left["wild-resurgence"] ?? 0) < 1 ? "Done once already. It comes back with a Long Rest." : (now.left["wild-shape"] ?? 0) < 1 ? "They have no use of Wild Shape left." : ""),
     run: ({ now }) => ({
@@ -1831,6 +1861,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Land's Aid",
     has: subOf("druid"),
     cost: { id: "wild-shape", by: 1 },
+    takes: "magic",
     says: (s, L) => `A Magic action, at a point within 60 feet: one creature there regains ${landDice(L)}d6 Hit Points, and each creature they choose there makes a Constitution saving throw against DC ${saveDc(s, "wis")}, taking ${landDice(L)}d6 Necrotic damage or half.`,
     asks: () => [
       { kind: "target", label: "Who the flowers heal", self: true, others: true },
@@ -1861,6 +1892,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Second Wind",
     has: is("fighter"),
     cost: { id: "second-wind", by: 1 },
+    takes: "bonus",
     says: (_s, L) => `A Bonus Action: they regain 1d10 ${signed(L)} Hit Points.${L >= 5 ? " Tactical Shift: they can also move up to half their Speed without provoking Opportunity Attacks." : ""}`,
     run: ({ now, roll, L }) => {
       const d = roll(10);
@@ -1873,6 +1905,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Action Surge",
     has: is("fighter", 2),
     cost: { id: "action-surge", by: 1 },
+    takes: "free",
+    when: "own-turn-once",
     says: () => "On their turn: one more action, any but the Magic action. Take it next.",
     run: ({ now }) => ({ line: `${now.who} pushes past their limits (Action Surge) and acts once more on this turn.` }),
   },
@@ -1883,6 +1917,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Monk's Focus",
     has: is("monk", 2),
     cost: { id: "focus", by: 1 },
+    takes: "bonus",
     says: (_s, L) => `A Bonus Action: ${L >= 10 ? "three" : "two"} Unarmed Strikes. Roll each under Attack.`,
     run: ({ s, now, L }) => ({ line: `${now.who} spends their focus on a Flurry of Blows: ${L >= 10 ? "three" : "two"} Unarmed Strikes, one after the other.`, notes: [`Roll the ${L >= 10 ? "three" : "two"} Unarmed Strikes under Attack.`, ...(hasSub(s) ? ["Open Hand Technique: each one that hits can Addle, Push or Topple. Press it under Features after the hit."] : [])] }),
   },
@@ -1891,6 +1926,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Open Hand Technique",
     feature: "Open Hand Technique",
     has: subOf("monk"),
+    takes: "free",
     says: (s) =>
       `After a hit with a strike of their Flurry of Blows: Addle (the target makes no Opportunity Attack until its next turn begins), Push (a Strength saving throw against DC ${saveDc(s, "wis")}, or it is pushed up to 15 feet away) or Topple (a Dexterity saving throw against DC ${saveDc(s, "wis")}, or it is Prone).`,
     asks: (_s, now) => [
@@ -1929,6 +1965,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Monk's Focus",
     has: is("monk", 2),
     cost: { id: "focus", by: 1 },
+    takes: "bonus",
     says: (_s, L) => `A Bonus Action: both the Disengage and the Dodge action. Disengage alone takes no Focus Point: that is Dash or Disengage.${L >= 10 ? ` Heightened Focus: they also gain Temporary Hit Points of two rolls of their d${martialDie(L)}.` : ""}`,
     run: ({ now, roll, L }) => {
       // classes/monk/monk-class-features/level-10-heightened-focus: "a number of Temporary Hit Points equal to two rolls of your Martial Arts die".
@@ -1946,6 +1983,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Monk's Focus",
     has: is("monk", 2),
     cost: { id: "focus", by: 1 },
+    takes: "bonus",
     says: (_s, L) => `A Bonus Action: both the Disengage and the Dash action, and their jump distance is doubled for the turn. Dash alone takes no Focus Point: that is Dash or Disengage.${L >= 10 ? " Heightened Focus: a willing Large or smaller creature within 5 feet can be carried along." : ""}`,
     run: ({ now }) => ({ line: `${now.who} spends their focus on Step of the Wind: they Disengage and Dash, and leap twice as far this turn.` }),
   },
@@ -1955,6 +1993,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Dash or Disengage",
     feature: "Monk's Focus",
     has: is("monk", 2),
+    takes: "bonus",
     says: () => "A Bonus Action: Dash, or Disengage. It takes no Focus Point.",
     asks: () => [{ kind: "choice", label: "Which", options: ["Dash", "Disengage"].map((x) => ({ id: x, name: x })) }],
     blocked: (_s, now) => (now.fight ? "" : FIGHT_ONLY),
@@ -1966,6 +2005,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Cunning Action",
     feature: "Cunning Action",
     has: is("rogue", 2),
+    takes: "bonus",
     says: () => "A Bonus Action: Dash, Disengage or Hide. To hide they have to be behind three-quarters cover: tell the narrator where they go first. It is a Dexterity (Stealth) check against 15, and once hidden their next attack has Advantage.",
     asks: (_s, now) => [{ kind: "choice", label: "Which", options: ["Dash", "Disengage", ...(now.fight?.covered ? ["Hide"] : [])].map((x) => ({ id: x, name: x })) }],
     blocked: (_s, now) => (now.fight ? "" : FIGHT_ONLY),
@@ -1977,6 +2017,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Steady Aim",
     feature: "Steady Aim",
     has: is("rogue", 3),
+    takes: "bonus",
     says: () => "A Bonus Action: Advantage on their next attack this turn. Only when they have not moved, and they cannot move after it.",
     blocked: (_s, now) => (!now.fight ? FIGHT_ONLY : now.fight.moved ? "They have moved this turn." : ""),
     run: ({ now }) => ({ line: `${now.who} stands still and takes careful aim.` }),
@@ -1987,6 +2028,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Uncanny Metabolism",
     has: is("monk", 2),
     cost: { id: "uncanny-metabolism", by: 1 },
+    takes: "free",
+    when: "initiative",
     says: (_s, L) => `When Initiative is rolled: every spent Focus Point comes back, and they regain 1d${martialDie(L)} ${signed(L)} Hit Points.`,
     run: ({ now, roll, L }) => {
       const d = roll(martialDie(L));
@@ -2011,6 +2054,8 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Deflect Attacks",
     feature: "Deflect Attacks",
     has: is("monk", 3),
+    takes: "reaction",
+    when: "hit",
     says: (s, L) => `A Reaction to a hit${L >= 13 ? " of any damage type" : " with Bludgeoning, Piercing or Slashing damage in it"}: 1d10 ${signed(mod(s, "dex") + L)} of its damage is given back.`,
     asks: (_s, now) => hitAsk(now, "The damage the hit dealt"),
     run: ({ s, now, input, roll, L }) => {
@@ -2041,6 +2086,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Deflect Attacks",
     has: is("monk", 3),
     cost: { id: "focus", by: 1 },
+    takes: "free",
+    when: "deflected",
     says: (s, L) => `After Deflect Attacks took a hit down to nothing: a creature within 5 feet (60 feet for a ranged attack) makes a Dexterity saving throw against DC ${saveDc(s, "wis")}, or takes 2d${martialDie(L)} ${signed(mod(s, "dex"))} damage of the attack's own type.`,
     asks: (_s, _now, L) => [
       { kind: "target", label: "Who it is turned on", self: false, others: true },
@@ -2069,6 +2116,8 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Slow Fall",
     feature: "Slow Fall",
     has: is("monk", 4),
+    takes: "reaction",
+    when: "fall",
     says: (_s, L) => `A Reaction to a fall: ${5 * L} of its damage is given back.`,
     asks: (_s, now) => hitAsk(now, "The damage the fall dealt"),
     run: ({ now, input, L }) => {
@@ -2086,6 +2135,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Self-Restoration",
     has: is("monk", SELF_RESTORATION_LEVEL),
     still: true,
+    takes: "free",
     says: () => "As their turn ends: one of Charmed, Frightened or Poisoned ends on them. In a fight the app does it by itself as the turn is ended, in that order. Used here before then, the choice is theirs.",
     asks: (_s, now) => [{ kind: "choice", label: "Which ends", options: restorable(conditionsOf(now)).map((key) => ({ id: key, name: cardName(key) })) }],
     blocked: (_s, now) =>
@@ -2108,6 +2158,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Stunning Strike",
     has: is("monk", 5),
     cost: { id: "focus", by: 1 },
+    takes: "free",
     says: (s) => `Once a turn, after a hit with a Monk weapon or an Unarmed Strike: the target makes a Constitution saving throw against DC ${saveDc(s, "wis")}. Failed, it is Stunned until the start of their next turn. Succeeded, its Speed is halved and the next attack against it has Advantage.`,
     asks: (_s, now) => [{ kind: "target", label: "Who was hit", self: false, others: true, ...firstHit(now, (h) => monkHit(h.name)) }],
     // "Once per turn when you hit a creature with a Monk weapon or an Unarmed Strike". In a fight the app knows both.
@@ -2145,6 +2196,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Lay On Hands",
     feature: "Lay On Hands",
     has: is("paladin"),
+    takes: "bonus",
     says: () => "A Bonus Action: a creature they touch, or themself, regains as many Hit Points as they give from the pool.",
     asks: (_s, now) => [
       { kind: "target", label: "Who is touched", self: true, others: true },
@@ -2167,6 +2219,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Lay On Hands",
     has: is("paladin"),
     cost: { id: "lay-on-hands", by: 5 },
+    takes: "bonus",
     says: () => "A Bonus Action: 5 Hit Points of the pool end the Poisoned condition on a creature they touch. No Hit Points are regained by those.",
     asks: () => [{ kind: "target", label: "Who is touched", self: true, others: true }],
     run: ({ now, input }) => {
@@ -2183,6 +2236,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Channel Divinity",
     has: is("paladin", 3),
     cost: { id: "channel-divinity", by: 1 },
+    takes: "bonus",
     says: () => "A Bonus Action: for 10 minutes they know where every Celestial, Fiend and Undead within 60 feet is, and what kind it is, and whether a place or a thing there is consecrated or desecrated.",
     run: ({ now }) => {
       // "you know the location of any creature of those types within 60 feet of yourself, and you know its creature type"
@@ -2203,6 +2257,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Sacred Weapon",
     has: subOf("paladin"),
     cost: { id: "channel-divinity", by: 1 },
+    takes: "attack-action",
     says: (s) => `With the Attack action: a Melee weapon they hold shines for 10 minutes. They add ${signed(Math.max(1, mod(s, "cha")))} to attack rolls with it, and its hits can deal Radiant damage.`,
     run: ({ now }) => ({ on: "sacred-weapon", line: `${now.who} imbues their weapon with holy power (Sacred Weapon): it shines with bright light for 20 feet around.`, notes: ["While it lasts, the attack has a tick that adds their Charisma modifier. It ends with a rest or a new scene, or when you end it."] }),
   },
@@ -2211,6 +2266,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "End Sacred Weapon",
     feature: "Sacred Weapon",
     has: subOf("paladin"),
+    takes: "free",
     says: () => "The weapon's light goes out, with no action.",
     blocked: (_s, now) => (now.on.includes("sacred-weapon") ? "" : "No weapon of theirs is imbued."),
     run: ({ now }) => ({ off: "sacred-weapon", line: `The holy light on ${now.who}'s weapon goes out.` }),
@@ -2224,6 +2280,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Aura of Protection",
     has: is("paladin", AURA_LEVEL),
     still: true,
+    takes: "free",
     says: (s, L) => `No action, and at any time: tick the allies who stand within ${auraFeet(L)} feet of them. From then on the app adds ${signed(auraBonus(s.scores.cha))} to every saving throw it rolls for each of them${auraKept(s, L, ", and ")}. It stands until it is said anew or the scene ends.`,
     asks: () => [{ kind: "targets", label: "Who stands in it" }],
     run: ({ s, now, input, L }) => {
@@ -2249,6 +2306,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Aura of Protection",
     has: is("paladin", AURA_LEVEL),
     still: true,
+    takes: "free",
     says: () => "No action, and at any time: nobody but themself stands in their aura any more.",
     blocked: (_s, now) => ((now.aura?.length ?? 0) > 0 ? "" : "Nobody is said to stand in it."),
     run: ({ now }) => ({ aura: [], line: `Nobody but ${now.who} stands in their Aura of Protection now.`, notes: [] }),
@@ -2259,6 +2317,8 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Uncanny Dodge",
     feature: "Uncanny Dodge",
     has: is("rogue", 5),
+    takes: "reaction",
+    when: "hit",
     says: () => "A Reaction to a hit by an attacker they can see: half of its damage is given back.",
     asks: (_s, now) => hitAsk(now, "The damage the hit dealt"),
     run: ({ now, input }) => {
@@ -2276,6 +2336,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Innate Sorcery",
     has: is("sorcerer"),
     cost: { id: "innate-sorcery", by: 1 },
+    takes: "bonus",
     says: () => "A Bonus Action, for a minute: the spell save DC of their Sorcerer spells is 1 higher, and their spell attacks have Advantage.",
     blocked: (_s, now) => (now.on.includes("innate-sorcery") ? "It is on already." : ""),
     run: ({ now }) => ({ on: "innate-sorcery", line: `${now.who} lets the magic in their blood loose (Innate Sorcery).`, notes: ["It lasts a minute: the app ends it with the fight, a rest or a new scene, or when you end it."] }),
@@ -2285,6 +2346,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "End Innate Sorcery",
     feature: "Innate Sorcery",
     has: is("sorcerer"),
+    takes: "free",
     says: () => "The minute is over.",
     blocked: (_s, now) => (now.on.includes("innate-sorcery") ? "" : "It is not on."),
     run: ({ now }) => ({ off: "innate-sorcery", line: `The surge of ${now.who}'s Innate Sorcery fades.` }),
@@ -2294,6 +2356,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "A spell slot into Sorcery Points",
     feature: "Font of Magic",
     has: is("sorcerer", 2),
+    takes: "free",
     says: () => "With no action: a spell slot is spent for as many Sorcery Points as its level. They never hold more points than their level gives.",
     asks: (_s, now) => [{ kind: "choice", label: "The spell slot spent", options: openSlots(now) }],
     blocked: (_s, now, L) => ((now.left["sorcery-points"] ?? 0) >= at(CLASS_COLUMNS.sorceryPoints, L) ? "They hold all the Sorcery Points their level gives." : now.slots.every((x) => x.left === 0) ? "They have no spell slot left." : ""),
@@ -2310,6 +2373,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Sorcery Points into a spell slot",
     feature: "Font of Magic",
     has: is("sorcerer", 2),
+    takes: "bonus",
     says: (_s, L) => `A Bonus Action: ${SLOT_PRICES.filter((p) => p.from <= L).map((p) => `${p.cost} points for a level ${p.level} slot`).join(", ")}. A slot made this way is gone after a Long Rest.`,
     asks: (_s, now, L) => [{ kind: "choice", label: "The spell slot made", options: SLOT_PRICES.filter((p) => p.from <= L && p.cost <= (now.left["sorcery-points"] ?? 0)).map((p) => ({ id: String(p.level), name: `Level ${p.level}, for ${p.cost} points` })) }],
     blocked: (_s, now) => ((now.left["sorcery-points"] ?? 0) < (SLOT_PRICES[0]?.cost ?? 2) ? "It takes at least 2 Sorcery Points." : ""),
@@ -2326,6 +2390,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Sorcerous Restoration",
     has: is("sorcerer", 5),
     cost: { id: "sorcerous-restoration", by: 1 },
+    takes: "free",
+    when: "short-rest",
     says: (_s, L) => `After a Short Rest: up to ${Math.floor(L / 2)} spent Sorcery Points come back.`,
     blocked: (_s, now, L) => ((now.left["sorcery-points"] ?? 0) >= at(CLASS_COLUMNS.sorceryPoints, L) ? "No Sorcery Point is spent." : ""),
     run: ({ now, L }) => {
@@ -2347,6 +2413,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Magical Cunning",
     has: is("warlock", 2),
     cost: { id: "magical-cunning", by: 1 },
+    takes: "free",
+    when: "minute",
     says: (_s, L) => (L >= 20 ? "A rite of one minute: every spent Pact Magic slot comes back (Eldritch Master)." : "A rite of one minute: spent Pact Magic slots come back, no more than half of all they have, rounded up."),
     blocked: (_s, now) => (spentSlots(now, true).length === 0 ? "No Pact Magic slot is spent." : ""),
     run: ({ now, L }) => {
@@ -2362,6 +2430,8 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Dark One's Blessing",
     feature: "Dark One's Blessing",
     has: subOf("warlock"),
+    takes: "free",
+    when: "downed",
     says: (s, L) => `When they bring an enemy to 0 Hit Points, or someone does within 10 feet of them: they gain ${Math.max(1, mod(s, "cha") + L)} Temporary Hit Points.`,
     run: ({ s, now, L }) => ({ effects: [{ type: "temp", target: now.personId, amount: Math.max(1, mod(s, "cha") + L) }], line: `As the enemy falls, ${now.who}'s patron rewards them (Dark One's Blessing).` }),
   },
@@ -2372,6 +2442,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Investment of the Chain Master",
     feature: "Eldritch Invocations",
     has: (s) => hasInvestment(s),
+    takes: "reaction",
     says: () => "A Reaction when their familiar takes damage: it has Resistance to that damage, so half of it is given back.",
     asks: () => [{ kind: "amount", label: "The damage it took", min: 1, max: 999, start: 1 }],
     blocked: (_s, now) => (!now.familiar ? "They have no familiar." : now.familiar.invested ? "" : castAgain(now.who, now.familiar.name)),
@@ -2394,6 +2465,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Gift of the Protectors: a name is written",
     feature: "Eldritch Invocations",
     has: (s) => hasPage(s),
+    takes: "free",
     says: (s) => `With the action of whoever writes it: their name goes on the page of the Book of Shadows, which holds ${pageRoom(s) === 1 ? "one name" : `${pageRoom(s)} names`}.`,
     asks: () => [{ kind: "target", label: "Who writes their name", self: true, others: true }],
     blocked: (s, now) => ((now.page?.length ?? 0) >= pageRoom(s) ? `The page holds ${pageRoom(s) === 1 ? "one name" : `${pageRoom(s)} names`}, and it is full. Erase one first.` : ""),
@@ -2413,6 +2485,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Gift of the Protectors: erase a name",
     feature: "Eldritch Invocations",
     has: (s) => hasPage(s),
+    takes: "magic",
     says: () => "A Magic action: they touch a name on the page of their Book of Shadows, and it is erased.",
     asks: (_s, now) => [{ kind: "choice", label: "Whose name", options: (now.page ?? []).map((n) => ({ id: String(n.personId), name: n.name })) }],
     blocked: (_s, now) => ((now.page?.length ?? 0) === 0 ? "No name is on the page." : ""),
@@ -2430,6 +2503,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Arcane Recovery",
     has: is("wizard"),
     cost: { id: "arcane-recovery", by: 1 },
+    takes: "free",
+    when: "short-rest",
     says: (_s, L) => `After a Short Rest: spent spell slots come back, with levels that add up to ${Math.ceil(L / 2)} at most, and none of level 6 or higher.`,
     asks: (_s, now, L) => recoveryAsks(now, L),
     blocked: (_s, now) => recoveryBlocked(now),
@@ -2444,6 +2519,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Memorize Spell",
     has: is("wizard", MEMORIZE_LEVEL),
     cost: { id: "memorize-spell", by: 1 },
+    takes: "free",
+    when: "short-rest",
     says: () => "As a Short Rest ends: they study their spellbook, and one spell of level 1 or higher they have prepared is swapped for another spell of the book. Their sheet is changed with it, and Undo does not change it back.",
     asks: (_s, now) => [
       { kind: "choice", label: "The prepared spell that goes", options: (now.study?.prepared ?? []).map((x) => ({ id: x.name, name: `${x.name} (level ${x.level})` })) },
@@ -2472,6 +2549,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Relentless Rage",
     has: is("barbarian", 11),
     down: true,
+    takes: "free",
     says: (_s, L) => `Dropped to 0 Hit Points while raging, and not killed outright: a Constitution saving throw against DC 10, and 5 more for each time since a rest. On a success their Hit Points are ${2 * L}.`,
     blocked: (_s, now) => {
       const me = personOf(now, now.personId);
@@ -2494,6 +2572,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Persistent Rage",
     has: is("barbarian", 15),
     cost: { id: "persistent-rage", by: 1 },
+    takes: "free",
+    when: "initiative",
     says: () => "When Initiative is rolled: every spent use of Rage comes back. Once before a Long Rest.",
     blocked: (_s, now, L) => ((now.left.rage ?? 0) >= at(CLASS_COLUMNS.rages, L) ? "No use of Rage is spent." : ""),
     run: ({ now, L }) => {
@@ -2514,6 +2594,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Intimidating Presence",
     has: subOf("barbarian", 14),
     cost: { id: "intimidating-presence", by: 1 },
+    takes: "bonus",
     says: (s) => `A Bonus Action: each creature they choose within 30 feet makes a Wisdom saving throw against DC ${8 + mod(s, "str") + s.proficiency}. One that fails is Frightened for a minute, and rolls again at the end of each of its turns.`,
     asks: () => [{ kind: "targets", label: "Who is to be frightened" }],
     run: ({ s, now, input }) => {
@@ -2533,6 +2614,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "A Rage for Intimidating Presence",
     feature: "Intimidating Presence",
     has: subOf("barbarian", 14),
+    takes: "free",
     says: () => "With no action: a use of Rage is spent to have Intimidating Presence back.",
     blocked: (_s, now) => ((now.left["intimidating-presence"] ?? 0) > 0 ? "Intimidating Presence is not spent." : (now.left.rage ?? 0) < 1 ? "They have no use of Rage left." : ""),
     run: ({ now }) => ({
@@ -2550,6 +2632,8 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Superior Inspiration",
     feature: "Superior Inspiration",
     has: is("bard", 18),
+    takes: "free",
+    when: "initiative",
     says: () => "When Initiative is rolled with fewer than two uses of Bardic Inspiration left: they are back to two.",
     blocked: (s, now) => ((now.left["bardic-inspiration"] ?? 0) >= Math.min(2, Math.max(1, mod(s, "cha"))) ? "They have two uses or more." : ""),
     run: ({ now }) => {
@@ -2564,6 +2648,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Divine Intervention",
     has: is("cleric", 10),
     cost: { id: "divine-intervention", by: 1 },
+    takes: "magic",
     says: (_s, L) => `A Magic action: a Cleric spell of level 5 or lower that takes no Reaction is cast without a spell slot or Material components.${L >= 20 ? " Greater Divine Intervention: the spell can be Wish, and then this does not come back for 2d4 Long Rests." : ""}`,
     asks: (_s, _now, L) => [
       { kind: "text", label: "The spell" },
@@ -2603,6 +2688,8 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Potent Spellcasting: vitality",
     feature: "Improved Blessed Strikes",
     has: (s, L) => classKeyOf(s.cls) === "cleric" && L >= 14 && picked(s, "blessed-strikes", "potent-spellcasting"),
+    takes: "free",
+    when: "cantrip",
     says: (s) => `After a Cleric cantrip of theirs deals damage: they or a creature within 60 feet gain ${2 * Math.max(0, mod(s, "wis"))} Temporary Hit Points.`,
     asks: () => [{ kind: "target", label: "Who gains them", self: true, others: true }],
     blocked: (s) => (mod(s, "wis") < 1 ? "Twice their Wisdom modifier is nothing to give." : ""),
@@ -2619,6 +2706,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Natural Recovery",
     has: subOf("druid", 6),
     cost: { id: "natural-recovery-spell", by: 1 },
+    takes: "free",
     says: () => "One of their Circle spells of level 1 or higher is cast without a spell slot. Once before a Long Rest.",
     asks: (_s, _now, L) => [{ kind: "choice", label: "The level of the Circle spell", options: circleLevels(L).map((level) => ({ id: String(level), name: `Level ${level}` })) }],
     run: ({ now, input, L }) => {
@@ -2633,6 +2721,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Natural Recovery",
     has: subOf("druid", 6),
     cost: { id: "natural-recovery", by: 1 },
+    takes: "free",
+    when: "short-rest",
     says: (_s, L) => `After a Short Rest: spent spell slots come back, with levels that add up to ${Math.ceil(L / 2)} at most, and none of level 6 or higher. Once before a Long Rest.`,
     asks: (_s, now, L) => recoveryAsks(now, L),
     blocked: (_s, now) => recoveryBlocked(now),
@@ -2643,6 +2733,8 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Evergreen Wild Shape",
     feature: "Archdruid",
     has: is("druid", 20),
+    takes: "free",
+    when: "initiative",
     says: () => "When Initiative is rolled with no use of Wild Shape left: one comes back.",
     blocked: (_s, now) => ((now.left["wild-shape"] ?? 0) > 0 ? "They still have a use of Wild Shape." : ""),
     run: ({ now }) => ({ spent: [{ id: "wild-shape", by: -1 }], line: `As the fight begins, the wild stirs in ${now.who} again (Evergreen Wild Shape).`, notes: ["One use of Wild Shape is back."] }),
@@ -2652,6 +2744,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Nature Magician",
     feature: "Archdruid",
     has: is("druid", 20),
+    takes: "free",
     says: () => "With no action: uses of Wild Shape are turned into one spell slot, two levels for each use. Once before a Long Rest.",
     asks: (_s, now) => [{ kind: "amount", label: "Uses of Wild Shape given up", min: 1, max: Math.max(1, Math.min(4, now.left["wild-shape"] ?? 0)), start: 1 }],
     blocked: (_s, now) => ((now.left["nature-magician"] ?? 0) < 1 ? "Done once already. It comes back with a Long Rest." : (now.left["wild-shape"] ?? 0) < 1 ? "They have no use of Wild Shape left." : ""),
@@ -2676,6 +2769,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Nature's Sanctuary",
     has: subOf("druid", 14),
     cost: { id: "wild-shape", by: 1 },
+    takes: "magic",
     says: () => "A Magic action: spectral trees and vines fill a 15-foot Cube within 120 feet for a minute. They and their allies have Half Cover in it, and their allies the Resistance of Nature's Ward.",
     run: ({ now }) => ({
       line: `${now.who} raises a grove of spectral trees and vines in a 15-foot cube nearby (Nature's Sanctuary). For a minute it shelters ${now.who} and their allies who stand in it.`,
@@ -2688,6 +2782,8 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Heroic Rally",
     feature: "Survivor",
     has: subOf("fighter", 18),
+    takes: "free",
+    when: "turn-start",
     says: (s) => `At the start of their turn, Bloodied and with at least 1 Hit Point: they regain ${Math.max(1, 5 + mod(s, "con"))} Hit Points.`,
     blocked: (_s, now) => {
       const me = personOf(now, now.personId);
@@ -2702,6 +2798,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Wholeness of Body",
     has: subOf("monk", 6),
     cost: { id: "wholeness-of-body", by: 1 },
+    takes: "bonus",
     says: (s, L) => `A Bonus Action: they regain 1d${martialDie(L)} ${signed(mod(s, "wis"))} Hit Points, at least 1.`,
     run: ({ s, now, roll, L }) => {
       const d = roll(martialDie(L));
@@ -2714,6 +2811,8 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Perfect Focus",
     feature: "Perfect Focus",
     has: is("monk", 15),
+    takes: "free",
+    when: "initiative",
     says: () => "When Initiative is rolled and Uncanny Metabolism is not used, with 3 Focus Points or fewer left: they are back to 4.",
     blocked: (_s, now) => ((now.left.focus ?? 0) >= 4 ? "They have 4 Focus Points or more." : ""),
     run: ({ now }) => {
@@ -2727,6 +2826,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Superior Defense",
     has: is("monk", 18),
     cost: { id: "focus", by: 3 },
+    takes: "free",
+    when: "turn-start",
     says: () => "At the start of their turn, for a minute or until they are Incapacitated: Resistance to all damage except Force.",
     blocked: (_s, now) => (now.on.includes("superior-defense") ? "It is on already." : ""),
     run: ({ now }) => ({ on: "superior-defense", line: `${now.who} bolsters themself against harm (Superior Defense).`, notes: ["While it lasts the app halves all damage they take except Force. It ends with the fight, a rest or a new scene, or when you end it."] }),
@@ -2736,6 +2837,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "End Superior Defense",
     feature: "Superior Defense",
     has: is("monk", 18),
+    takes: "free",
     says: () => "The minute is over, or they are Incapacitated.",
     blocked: (_s, now) => (now.on.includes("superior-defense") ? "" : "It is not on."),
     run: ({ now }) => ({ off: "superior-defense", line: `${now.who}'s guard against harm lapses.` }),
@@ -2746,6 +2848,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Quivering Palm",
     has: subOf("monk", 17),
     cost: { id: "focus", by: 4 },
+    takes: "free",
+    when: "bare-hit",
     says: (_s, L) => `After a hit with an Unarmed Strike: vibrations are set in the target, harmless for ${L} days until they are ended. One creature at a time.`,
     asks: () => [{ kind: "target", label: "Who was hit", self: false, others: true }],
     run: ({ now, input }) => {
@@ -2759,6 +2863,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "End the vibrations",
     feature: "Quivering Palm",
     has: subOf("monk", 17),
+    takes: "attack",
     says: (s) => `An action, or one attack of the Attack action: the target makes a Constitution saving throw against DC ${saveDc(s, "wis")}, and takes 10d12 Force damage or half. Or they end harmlessly, with no action.`,
     asks: () => [
       { kind: "choice", label: "How they end", options: [{ id: "harm", name: "With their full force" }, { id: "harmless", name: "Harmlessly" }] },
@@ -2766,7 +2871,7 @@ const ACTIONS: readonly ActionDef[] = [
     ],
     blocked: (_s, now) => (now.on.includes("quivering-palm") ? "" : "No one carries their vibrations."),
     run: ({ s, now, input, roll }) => {
-      if (input.choice === "harmless") return { off: "quivering-palm", line: `${now.who} lets the vibrations they set fade away, harmlessly.` };
+      if (input.choice === "harmless") return { off: "quivering-palm", takes: "free", line: `${now.who} lets the vibrations they set fade away, harmlessly.` };
       const p = personOf(now, input.target);
       if (!p || p.personId === now.personId || p.dead) return { problem: "Say who carries the vibrations: someone else in the scene." };
       const dice = rollMany(roll, 10, 12);
@@ -2788,6 +2893,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Abjure Foes",
     has: is("paladin", 9),
     cost: { id: "channel-divinity", by: 1 },
+    takes: "magic",
     says: (s) =>
       `A Magic action: up to ${Math.max(1, mod(s, "cha"))} of the creatures they can see within 60 feet each make a Wisdom saving throw against DC ${saveDc(s, "cha")}. One that fails is Frightened for a minute or until it takes damage, and can only move, act or take a Bonus Action on its turn.`,
     asks: () => [{ kind: "targets", label: "The foes" }],
@@ -2823,6 +2929,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Restoring Touch",
     feature: "Restoring Touch",
     has: is("paladin", 14),
+    takes: "bonus",
     says: () => "With Lay On Hands: 5 Hit Points of the pool for each end Blinded, Charmed, Deafened, Frightened, Paralyzed or Stunned on the creature touched. No Hit Points are regained by those.",
     asks: (_s, now) => [
       { kind: "target", label: "Who is touched", self: true, others: true },
@@ -2854,6 +2961,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Holy Nimbus",
     has: subOf("paladin", 20),
     cost: { id: "holy-nimbus", by: 1 },
+    takes: "bonus",
     says: (s) => `A Bonus Action, for ten minutes: their aura is filled with sunlight, an enemy that starts its turn in it takes ${Math.max(0, mod(s, "cha") + s.proficiency)} Radiant damage, and they have Advantage on saving throws a Fiend or an Undead forces on them.`,
     blocked: (_s, now) => (now.on.includes("holy-nimbus") ? "It is on already." : ""),
     run: ({ now }) => ({ on: "holy-nimbus", line: `${now.who}'s aura blazes with holy light, bright as the sun (Holy Nimbus).`, notes: ["Deal its Radiant damage under Features when an enemy starts its turn in the aura. Tick Advantage on a saving throw a Fiend or an Undead forces on them. It ends with a rest or a new scene, or when you end it."] }),
@@ -2863,6 +2971,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Holy Nimbus: Radiant damage",
     feature: "Holy Nimbus",
     has: subOf("paladin", 20),
+    takes: "free",
     says: (s) => `An enemy that starts its turn in the aura takes ${Math.max(0, mod(s, "cha") + s.proficiency)} Radiant damage.`,
     asks: () => [{ kind: "target", label: "Who starts their turn in the aura", self: false, others: true }],
     blocked: (s, now) => (!now.on.includes("holy-nimbus") ? "Holy Nimbus is not on." : mod(s, "cha") + s.proficiency < 1 ? "It would deal no damage." : ""),
@@ -2877,6 +2986,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "End Holy Nimbus",
     feature: "Holy Nimbus",
     has: subOf("paladin", 20),
+    takes: "free",
     says: () => "The light fades, with no action.",
     blocked: (_s, now) => (now.on.includes("holy-nimbus") ? "" : "It is not on."),
     run: ({ now }) => ({ off: "holy-nimbus", line: `The holy light around ${now.who} fades.` }),
@@ -2886,6 +2996,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "A spell slot for Holy Nimbus",
     feature: "Holy Nimbus",
     has: subOf("paladin", 20),
+    takes: "free",
     says: () => "With no action: a level 5 spell slot is spent to have Holy Nimbus back.",
     blocked: (_s, now) => ((now.left["holy-nimbus"] ?? 0) > 0 ? "Holy Nimbus is not spent." : now.slots.some((x) => x.level === 5 && !x.pact && x.left > 0) ? "" : "They have no level 5 spell slot left."),
     run: ({ now }) => ({ spent: [{ id: "holy-nimbus", by: -1 }], slots: [{ level: 5, by: 1 }], line: `${now.who} gives up a great spell to call the holy light again.`, notes: ["A level 5 spell slot is spent, and Holy Nimbus is back."] }),
@@ -2897,6 +3008,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Tireless",
     has: is("ranger", 10),
     cost: { id: "tireless", by: 1 },
+    takes: "magic",
     says: (s) => `A Magic action: they gain 1d8 ${signed(mod(s, "wis"))} Temporary Hit Points, at least 1.`,
     run: ({ s, now, roll }) => {
       const d = roll(8);
@@ -2910,6 +3022,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Nature's Veil",
     has: is("ranger", 14),
     cost: { id: "natures-veil", by: 1 },
+    takes: "bonus",
     says: () => "A Bonus Action: they are Invisible until the end of their next turn.",
     // "you can give yourself the Invisible condition until the end of your next turn"
     run: ({ now }) => ({
@@ -2923,6 +3036,8 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Superior Hunter's Prey",
     feature: "Superior Hunter's Prey",
     has: subOf("ranger", 11),
+    takes: "free",
+    when: "hit-once",
     says: (_s, L) => `Once a turn, when they damage the creature marked by their Hunter's Mark: another creature they can see within 30 feet of it takes the mark's 1d${markDie(L)} Force damage too.`,
     asks: () => [{ kind: "target", label: "The other creature", self: false, others: true }],
     run: ({ now, input, roll, L }) => {
@@ -2937,13 +3052,20 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Superior Hunter's Defense",
     feature: "Superior Hunter's Defense",
     has: subOf("ranger", 15),
+    takes: "reaction",
+    when: "hurt",
     says: () => "A Reaction when they take damage: Resistance to it, and to other damage of its type until the end of the turn. Half of it is given back.",
     asks: (_s, now) => hitAsk(now, "The damage they took"),
     run: ({ now, input }) => {
-      const hit = input.amount ?? 0;
+      // "Resistance to that damage and any other damage of the same type until the end of the current turn": kept by the
+      // app for as long as a fight says when that is. A hit it answers is made again, and meets it like any other.
+      const kinds = (now.kinds ?? [now.blow?.kind ?? ""]).filter((k) => k !== "");
+      const gives = now.fight && kinds.length > 0 ? { gives: [{ target: now.personId, leaves: [{ what: "resists" as const, until: "turn" as const, kinds }] }] } : {};
+      if (now.answering) return { ...gives, ...(kinds.length > 0 ? {} : { answer: { resist: true as const } }), line: `${now.who} turns with the blow.`, notes: ["They have Resistance to the attack's damage."] };
+      const hit = input.amount ?? now.lastHit;
       if (!(hit >= 1)) return { problem: "Say how much damage they took." };
       const off = hit - Math.floor(hit / 2);
-      return { effects: [{ type: "back", target: now.personId, amount: off }], line: `${now.who} turns with the blow, and it does less harm than it seemed.`, notes: [`Half of the ${hit} damage, rounded down, stands: ${off} is given back. Other damage of that type is halved until the end of the turn: give half of it back the same way.`] };
+      return { ...gives, effects: [{ type: "back", target: now.personId, amount: off }], line: `${now.who} turns with the blow, and it does less harm than it seemed.`, notes: [`Half of the ${hit} damage, rounded down, stands: ${off} is given back.`] };
     },
   },
   // ---- Rogue
@@ -2952,6 +3074,8 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Cunning Strike: the saving throw",
     feature: "Cunning Strike",
     has: is("rogue", 5),
+    takes: "free",
+    when: "cunning-hit",
     says: (s) => `After a hit with a Cunning Strike effect that asks for one: the target makes its saving throw against DC ${8 + mod(s, "dex") + s.proficiency}.`,
     asks: (_s, now, L) => [
       { kind: "target", label: "Who was hit", self: false, others: true, ...firstHit(now, (h) => h.extras.some((x) => CUNNING_TICKS.includes(x))) },
@@ -2984,6 +3108,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Stroke of Luck",
     has: is("rogue", 20),
     cost: { id: "stroke-of-luck", by: 1 },
+    takes: "free",
+    when: "failed",
     says: () => "After a d20 roll of theirs fails: the die counts as a 20.",
     run: ({ now }) => ({ line: `${now.who}'s luck turns at the last moment (Stroke of Luck): the roll that failed counts as a 20 on the die.`, notes: ["Count the die as 20 and add what they add to it. An attack with a 20 on the die is a Critical Hit: deal its damage under Hit Points, with the dice doubled."] }),
   },
@@ -2994,6 +3120,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Sorcery Incarnate",
     has: is("sorcerer", 7),
     cost: { id: "sorcery-points", by: 2 },
+    takes: "bonus",
     says: () => "With no use of Innate Sorcery left: 2 Sorcery Points switch it on, as a Bonus Action.",
     blocked: (_s, now) => (now.on.includes("innate-sorcery") ? "It is on already." : (now.left["innate-sorcery"] ?? 0) > 0 ? "They still have a use of Innate Sorcery." : ""),
     run: ({ now }) => ({ on: "innate-sorcery", line: `${now.who} lets the magic in their blood loose (Innate Sorcery).`, notes: ["It lasts a minute: the app ends it with the fight, a rest or a new scene, or when you end it."] }),
@@ -3004,6 +3131,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Dragon Wings",
     has: subOf("sorcerer", 14),
     cost: { id: "dragon-wings", by: 1 },
+    takes: "bonus",
     says: () => "A Bonus Action: draconic wings and a Fly Speed of 60 feet, for an hour or until they dismiss them.",
     blocked: (_s, now) => (now.on.includes("dragon-wings") ? "They have their wings already." : ""),
     run: ({ now }) => ({ on: "dragon-wings", line: `Draconic wings unfold from ${now.who}'s back (Dragon Wings): for the next hour they can fly.`, notes: ["They last an hour: the app ends them with a rest, or when you end them."] }),
@@ -3013,6 +3141,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Dismiss the wings",
     feature: "Dragon Wings",
     has: subOf("sorcerer", 14),
+    takes: "free",
     says: () => "The wings are gone, with no action.",
     blocked: (_s, now) => (now.on.includes("dragon-wings") ? "" : "They have no wings."),
     run: ({ now }) => ({ off: "dragon-wings", line: `${now.who}'s draconic wings fold away and are gone.` }),
@@ -3022,6 +3151,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Sorcery Points for Dragon Wings",
     feature: "Dragon Wings",
     has: subOf("sorcerer", 14),
+    takes: "free",
     says: () => "With no action: 3 Sorcery Points are spent to have Dragon Wings back.",
     blocked: (_s, now) => ((now.left["dragon-wings"] ?? 0) > 0 ? "Dragon Wings is not spent." : (now.left["sorcery-points"] ?? 0) < 3 ? "It takes 3 Sorcery Points." : ""),
     run: ({ now }) => ({
@@ -3040,6 +3170,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Dark One's Own Luck",
     has: subOf("warlock", 6),
     cost: { id: "dark-ones-own-luck", by: 1 },
+    takes: "free",
+    when: "tested",
     says: () => "When they make an ability check or a saving throw, after seeing the roll: 1d10 is added to it. Once for a roll.",
     run: ({ now, roll }) => {
       const d = roll(10);
@@ -3051,6 +3183,8 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Fiendish Resilience",
     feature: "Fiendish Resilience",
     has: subOf("warlock", 10),
+    takes: "free",
+    when: "rest",
     says: () => "After a Short or a Long Rest: one damage type other than Force. They have Resistance to it until another is chosen.",
     asks: () => [{ kind: "choice", label: "The damage type", options: DAMAGE_TYPES.filter((t) => t !== "Force").map((t) => ({ id: t, name: t })) }],
     run: ({ now, input }) => {
@@ -3066,6 +3200,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Hurl Through Hell",
     has: subOf("warlock", 14),
     cost: { id: "hurl-through-hell", by: 1 },
+    takes: "free",
+    when: "hit-once",
     says: (s) => `Once a turn, after a hit with an attack roll: the target makes a Charisma saving throw against DC ${saveDc(s, "cha")}. Failed, it takes 8d10 Psychic damage unless it is a Fiend, and is gone and Incapacitated until the end of their next turn.`,
     asks: () => [
       { kind: "target", label: "Who was hit", self: false, others: true },
@@ -3100,6 +3236,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "A Pact Magic slot for Hurl Through Hell",
     feature: "Hurl Through Hell",
     has: subOf("warlock", 14),
+    takes: "free",
     says: () => "With no action: a Pact Magic slot is spent to have Hurl Through Hell back.",
     blocked: (_s, now) => ((now.left["hurl-through-hell"] ?? 0) > 0 ? "Hurl Through Hell is not spent." : now.slots.some((x) => x.pact && x.left > 0) ? "" : "They have no Pact Magic slot left."),
     run: ({ now }) => {
@@ -3115,6 +3252,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "What their species lets them choose",
     feature: "Species",
     has: (s) => bornMissing(s.species, s.born) !== "",
+    takes: "free",
     says: (s) => `${bornMissing(s.species, s.born)}: it is not chosen yet, so none of what it gives is theirs.`,
     blocked: (s) => `${bornMissing(s.species, s.born)} is not chosen yet. It is on their sheet, which opens from their own page under People.`,
     run: () => ({ problem: "It is chosen on their sheet." }),
@@ -3125,6 +3263,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Giant Ancestry",
     has: gift("cloud"),
     cost: { id: GIANT, by: 1 },
+    takes: "bonus",
     says: () => "A Bonus Action: they teleport up to 30 feet to an empty space they can see. It takes none of their movement, and nobody gets an Opportunity Attack for it.",
     run: ({ now }) => ({ line: `${now.who} vanishes, and stands somewhere else they could see, no more than 30 feet away.` }),
   },
@@ -3134,6 +3273,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Giant Ancestry",
     has: gift("stone"),
     cost: { id: GIANT, by: 1 },
+    takes: "reaction",
     says: (s) => `A Reaction to the damage they just took: 1d12 ${signed(mod(s, "con"))} of it does not reach them. If it had brought them down, it may leave them standing.`,
     blocked: (_s, now) => (now.answering || (now.blow && !now.blow.past && now.lastHit > 0) ? "" : "It answers damage at once, and nothing has just hurt them."),
     down: true,
@@ -3160,6 +3300,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Giant Ancestry",
     has: gift("storm"),
     cost: { id: GIANT, by: 1 },
+    takes: "reaction",
     says: () => "A Reaction to damage from someone within 60 feet: 1d8 Thunder damage to whoever did it.",
     asks: (_s, now) => (now.blow && now.blow.by === null ? [{ kind: "target", label: "Who hurt them", self: false, others: true }] : []),
     blocked: (_s, now) => (!now.blow || now.blow.past || now.lastHit <= 0 ? "It answers damage at once, and nothing has just hurt them." : now.blow.by === now.personId ? "They hurt themself." : ""),
@@ -3176,6 +3317,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Breath Weapon",
     has: (s) => s.species === "dragonborn" && dragonOf(s.born?.ancestry) !== undefined,
     cost: { id: "breath-weapon", by: 1 },
+    takes: "attack",
     says: (s, L) => `One attack of the Attack action: ${breathDice(L)}d10 ${dragonOf(s.born?.ancestry)?.kind} damage to everyone in a 15-foot Cone, or in a Line 30 feet long and 5 feet wide. A Dexterity saving throw against DC ${saveDc(s, "con")} takes half.`,
     asks: () => [
       { kind: "choice", label: "Its shape", options: [{ id: "cone", name: "A 15-foot Cone" }, { id: "line", name: "A Line, 30 feet long and 5 feet wide" }] },
@@ -3203,6 +3345,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Gnomish Lineage",
     has: rockGnome,
     cost: { id: "clockwork", by: 1 },
+    takes: "free",
+    when: "minute",
     says: () => "Ten minutes, casting Prestidigitation: a Tiny clockwork toy, fire starter or music box, with Armor Class 5 and 1 Hit Point. It does one effect of Prestidigitation when it is set going, and falls apart after 8 hours. Three at a time at most.",
     asks: () => [{ kind: "text", label: "What it is, and which effect it does" }],
     blocked: (_s, now) => (now.fight ? "It takes ten minutes, and a turn is six seconds." : ""),
@@ -3217,6 +3361,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Set a device going",
     feature: "Gnomish Lineage",
     has: rockGnome,
+    takes: "bonus",
     says: () => "A Bonus Action, by touch, for them or anyone else: a device of theirs does its effect.",
     asks: () => [{ kind: "text", label: "Which device" }],
     blocked: (_s, now) => ((now.left.clockwork ?? 3) >= 3 ? "They have no device." : ""),
@@ -3230,6 +3375,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Take a device apart",
     feature: "Gnomish Lineage",
     has: rockGnome,
+    takes: "action",
     says: () => "An action, Utilize, by touch: a device of theirs is taken apart, and another can be made in its place.",
     blocked: (_s, now) => ((now.left.clockwork ?? 3) >= 3 ? "They have no device." : ""),
     run: ({ now }) => ({ spent: [{ id: "clockwork", by: -1 }], line: `${now.who} takes one of their tiny clockwork devices apart.` }),
@@ -3240,6 +3386,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Adrenaline Rush",
     has: kin("orc"),
     cost: { id: "adrenaline-rush", by: 1 },
+    takes: "bonus",
     says: (s) => `A Bonus Action: they take the Dash action, and gain ${s.proficiency} Temporary Hit Points, their Proficiency Bonus.`,
     run: ({ s, now }) => ({
       effects: [{ type: "temp", target: now.personId, amount: s.proficiency }],
@@ -3253,6 +3400,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Stonecunning",
     has: kin("dwarf"),
     cost: { id: "stonecunning", by: 1 },
+    takes: "bonus",
     says: () => "A Bonus Action, on a stone surface or touching one: Tremorsense out to 60 feet for 10 minutes. They pinpoint creatures and moving things in contact with the same surface. It finds nothing in the air, and it is not sight.",
     run: ({ now }) => ({
       line: `${now.who} feels through the stone: for ten minutes, while they stand on stone or touch it, they can pinpoint every creature and moving thing within 60 feet that is in contact with the same surface. Nothing in the air is felt, and it is not sight.`,
@@ -3264,6 +3412,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Large Form",
     has: kin("goliath", 5),
     cost: { id: "large-form", by: 1 },
+    takes: "bonus",
     says: () => "A Bonus Action, in a big enough space: they are Large for 10 minutes or until they end it. Advantage on Strength checks and 10 feet more Speed, both of which the app gives.",
     blocked: (_s, now) => (now.on.includes("large-form") ? "They are Large already." : ""),
     run: ({ now }) => ({
@@ -3277,6 +3426,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "End Large Form",
     feature: "Large Form",
     has: kin("goliath", 5),
+    takes: "free",
     says: () => "No action: they go back to their own size now.",
     blocked: (_s, now) => (now.on.includes("large-form") ? "" : "They are their own size."),
     run: ({ now }) => ({ off: "large-form", line: `${now.who} goes back to their own size.` }),
@@ -3287,6 +3437,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Draconic Flight",
     has: kin("dragonborn", 5),
     cost: { id: "draconic-flight", by: 1 },
+    takes: "bonus",
     says: () => "A Bonus Action: spectral wings for 10 minutes, or until they retract them or are Incapacitated. A Fly Speed equal to their Speed.",
     blocked: (_s, now) => (now.on.includes("draconic-flight") ? "Their wings are out already." : ""),
     run: ({ now }) => ({
@@ -3300,6 +3451,7 @@ const ACTIONS: readonly ActionDef[] = [
     name: "Retract the wings",
     feature: "Draconic Flight",
     has: kin("dragonborn", 5),
+    takes: "free",
     says: () => "No action: the spectral wings are gone now.",
     blocked: (_s, now) => (now.on.includes("draconic-flight") ? "" : "Their wings are not out."),
     run: ({ now }) => ({ off: "draconic-flight", line: `${now.who}'s spectral wings fade.` }),
@@ -3312,6 +3464,7 @@ const ACTIONS: readonly ActionDef[] = [
       feature: "Signature Spells",
       has: is("wizard", 20),
       cost: { id: `signature-spell-${which}`, by: 1 },
+      takes: "free",
       says: () => `The ${which === 1 ? "first" : "second"} of their two Signature Spells is cast at level 3 without a spell slot. Once before a Short or a Long Rest.`,
       run: ({ now }) => ({ slots: [{ level: 3, by: -1 }], line: `${now.who} reaches for a spell they know as well as their own name.`, notes: ["They have one more level 3 spell slot. Cast the Signature Spell with it now, under Cast."] }),
     }),
@@ -3343,6 +3496,18 @@ export const SPECIES_STATES: readonly string[] = ["large-form", "draconic-flight
  */
 export const NOT_IN_FORM = "They are in a Beast's form, which keeps nothing of what their species gives.";
 
+/** What has just happened, as whatever waits for it asks. Nobody who asks without the story's lines is held to it. */
+const momentOf = (now: UseNow, id: string): Moment => ({
+  just: now.just ?? { fight: false, mine: false, initiative: true, turnStart: true, rested: "short", downed: true, failed: true, tested: true, roll: true, deflected: true },
+  ...(now.answering ? { answering: true } : {}),
+  ...(now.just ? (now.blow ? { blow: now.blow } : {}) : { blow: { by: null } }),
+  hits: (now.fight?.done?.hits ?? []).map((h) => ({ bare: h.name === UNARMED, cunning: h.extras.some((x) => CUNNING_TICKS.includes(x)) })),
+  times: now.fight?.done ? timesUsed(now.fight.done, id) : 0,
+  cantrip: (now.casts ?? []).some((c) => c.level === 0),
+});
+/** What a use of this id waits for, for reading the lines back. */
+export const waitsFor = (id: string): When | undefined => ACTIONS.find((a) => a.id === id)?.when;
+
 /** Everything a character can use now, with why not where they cannot. */
 export function actionsOf(s: ClassState, now: UseNow): ActionView[] {
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
@@ -3350,8 +3515,8 @@ export function actionsOf(s: ClassState, now: UseNow): ActionView[] {
   return [...ACTIONS.filter((a) => a.has(s, L)), ...ownActions(s, now)].map((a) => {
     const short = a.cost && (now.left[a.cost.id] ?? 0) < a.cost.by;
     const r = a.cost ? resources.find((x) => x.id === a.cost?.id) : undefined;
-    const why = OF_SPECIES.has(a.feature) && now.on.includes("wild-shape") ? NOT_IN_FORM : short && r ? `${r.unit !== "use" ? `Not enough ${r.name}` : `No use of ${r.name}`} left. ${BACK_WORDS[r.back]}` : (a.blocked?.(s, now, L) ?? "");
-    return { id: a.id, name: a.name, feature: a.feature, says: a.says(s, L), costs: costWords(resources, a.cost), asks: a.asks?.(s, now, L) ?? [], why };
+    const why = OF_SPECIES.has(a.feature) && now.on.includes("wild-shape") ? NOT_IN_FORM : short && r ? `${r.unit !== "use" ? `Not enough ${r.name}` : `No use of ${r.name}`} left. ${BACK_WORDS[r.back]}` : (notNow(a.when, momentOf(now, a.id)) || (a.blocked?.(s, now, L) ?? ""));
+    return { id: a.id, name: a.name, feature: a.feature, says: a.says(s, L), takes: a.takes, costs: costWords(resources, a.cost), asks: a.asks?.(s, now, L) ?? [], why };
   });
 }
 
@@ -3368,6 +3533,7 @@ export function useAction(s: ClassState, now: UseNow, id: string, input: UseInpu
     action: a.id,
     name: a.name,
     says: a.says(s, L),
+    takes: a.takes,
     ...ran,
     spent: ran.spent ?? (a.cost ? [a.cost] : []),
     effects: ran.effects ?? [],

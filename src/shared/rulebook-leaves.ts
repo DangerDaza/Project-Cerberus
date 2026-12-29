@@ -189,6 +189,8 @@ export const flurryHit = (h: HitDone): boolean => h.strike;
 export interface DoneLine {
   fight?: { type: string; turn?: number; next?: string; over?: boolean };
   attack?: { personId: number; targetId: number; name: string; how: string; hit: boolean; extras?: readonly string[] };
+  /** A spell's attack roll that hits is a hit like any other. */
+  cast?: { personId: number; spell: string; results: readonly { targetId: number; attack?: { hit: boolean; how: string } }[] };
   use?: { personId: number; action: string; what?: string };
   /** What the line cost of the turn: "strike" is one of the Unarmed Strikes a Flurry of Blows gave. */
   spends?: { costs: readonly string[] };
@@ -226,6 +228,7 @@ export function turnDone(lines: readonly (DoneLine | null | undefined)[], person
     if (!fighting) continue;
     const a = l?.attack;
     if (a && a.personId === personId && a.hit) done.hits.push({ targetId: a.targetId, name: a.name, how: a.how, extras: a.extras ?? [], strike: l?.spends?.costs.includes("strike") === true });
+    if (l?.cast?.personId === personId) for (const r of l.cast.results) if (r.attack?.hit) done.hits.push({ targetId: r.targetId, name: l.cast.spell, how: r.attack.how, extras: [], strike: false });
     if (l?.use && l.use.personId === personId) done.used.push(l.use.action);
   }
   return fighting ? done : null;

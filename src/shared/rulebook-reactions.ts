@@ -87,6 +87,7 @@ export const REACTIONS: readonly ReactionRule[] = [
   { id: "shield", name: "Shield", on: "hit", who: "target", is: "spell", order: "before", would: shielded },
   { id: "uncanny-dodge", name: "Uncanny Dodge", on: "hit", who: "target", is: "feature", order: "before", sees: true, harm: true, would: (m) => `Its ${m.dealt} damage would be halved, to ${Math.floor(m.dealt / 2)}.` },
   { id: "deflect-attacks", name: "Deflect Attacks", on: "hit", who: "target", is: "feature", order: "before", harm: true, fits: (m, r) => deflects(m.kinds, r.monk), would: (m, r) => `1d10 ${signed(r.dex + r.level)} would come off its ${m.dealt} damage.` },
+  { id: "superior-hunters-defense", name: "Superior Hunter's Defense", on: "hurt", who: "target", is: "feature", order: "before", spells: "after", harm: true, would: (m) => `Resistance against its ${m.dealt} damage, which halves it.` },
   { id: "stones-endurance", name: "Stone's Endurance", on: "hurt", who: "target", is: "feature", order: "before", spells: "after", would: (m, r) => `1d12 ${signed(r.con)} would come off its ${m.dealt} damage.` },
   { id: "storms-thunder", name: "Storm's Thunder", on: "hurt", who: "target", is: "feature", order: "after", feet: 60, would: (m) => `The ${m.spell ? "damage" : "hit"} stands, and ${m.by} takes 1d8 Thunder damage.` },
   {
