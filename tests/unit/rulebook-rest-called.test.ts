@@ -141,7 +141,7 @@ describe("a rest told in the story", () => {
     const lines = t.world.listMessages(storyId);
     const rest = lines.findLast((m) => m.kind === "dice")!;
     const reply = lines.findLast((m) => m.role === "narrator")!;
-    const runId = t.world.db.run("INSERT INTO note_runs (story_id, kind, turn_id, message_id, status, created_at) VALUES (?, 'reply', ?, ?, 'done', '')", storyId, reply.turn_id, reply.id).lastId;
+    const runId = t.world.db.run("INSERT INTO note_runs (story_id, kind, turn_id, message_id, variant_id, status, created_at) VALUES (?, 'reply', ?, ?, ?, 'done', '')", storyId, reply.turn_id, reply.id, reply.active_variant_id).lastId;
     const read = (minutes: number): void =>
       t.world.track.record(storyId, { sceneId: row.id, runId, turnId: reply.turn_id!, messageId: reply.id, since: rest.id }, { facts: [{ fact: "time", value: "", move: { minutes }, quote: "", messageId: reply.id }], lines: [], here: [], rejected: [] });
     // Told as less than the rest took, the rest's own hours stand; told as more, the story's.
