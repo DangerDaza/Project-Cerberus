@@ -4747,7 +4747,8 @@ duration", and an Aberration, a Celestial, an Elemental, a Fey or a Fiend
 through the barrier, in or out".
 
 One check says who can get at whom, and everything asks it: a blow, a spell, a
-grip, a feature, the Help action, an area and an Opportunity Attack. The app's
+grip, a feature, the Help action, an area, an Opportunity Attack, and the harm,
+first aid and potions the story tells of (R173, R174). The app's
 fighters pass over whoever is out of reach, and one in a maze looks for the way
 out.
 

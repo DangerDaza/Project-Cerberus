@@ -2,6 +2,8 @@
 // another spell did (docs/rulebook.md R168 to R172).
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { doHarm } from "../../src/server/rulebook/harm.ts";
+import { changeGoods } from "../../src/server/rulebook/goods.ts";
 import { grab } from "../../src/server/rulebook/grapple.ts";
 import { fightNow } from "../../src/server/rulebook/fight.ts";
 import { changeHitPoints } from "../../src/server/rulebook/full.ts";
@@ -359,5 +361,54 @@ describe("the cures", () => {
     expect(spellSays("dispel-magic")).toContain("make an ability check using your spellcasting ability (DC 10 plus that spell's level)");
     expect(spellSays("remove-curse")).toContain("all curses affecting one creature or object end");
     expect(spellSays("greater-restoration")).toContain("The Charmed or Petrified condition");
+  });
+});
+
+// Harm and healing the story tells of (R173, R174) go by the wards as well.
+describe("in the story, outside a fight", () => {
+  const harm = (...at: string[]): string[] => {
+    const said: string[] = [];
+    const people = [f.sam, f.sarah, f.walter].map((id) => ({ id, name: f.t.world.getPerson(id)!.name }));
+    doHarm(f.t.world, f.storyId, { harm: true, at, by: "the falling roof", size: "deadly", kind: "Bludgeoning" }, (name) => people.find((p) => p.name === name), (text) => void said.push(text));
+    return said;
+  };
+  const cast = async (what: string): Promise<void> => {
+    f.t.play.send(f.t.world, f.storyId, { text: `This is cast: ${what}.`, note: "" });
+    await f.t.play.settled(f.t.world, f.storyId);
+  };
+  it("a Death Ward answers a roof coming down", async () => {
+    await f.story();
+    hurt(f.sarah, 58);
+    f.cast("Death Ward", [f.sarah]);
+    f.dies(10);
+    harm("Sarah");
+    expect(f.hp(f.sarah)).toBe(1);
+    expect(f.whats(f.sarah)).toEqual([]);
+  });
+  it("a Warding Bond shares it", async () => {
+    await f.story();
+    f.cast("Warding Bond", [f.sarah]);
+    f.dies(10);
+    harm("Sarah");
+    expect(f.hp(f.sarah)).toBeLessThan(60);
+    expect(f.hp(f.sam)).toBe(f.hp(f.sarah));
+  });
+  // A Banishment and a Beacon of Hope last a minute, and are not kept outside a fight; a Maze lasts ten.
+  it("it passes whoever is in a Maze by, and says so", async () => {
+    await f.story();
+    f.cast("Maze", [f.sarah]);
+    expect(f.whats(f.sarah)).toContain("gone");
+    expect(harm("Sarah", "Walter Brask")).toEqual(["The falling roof does not reach Sarah: Maze."]);
+    expect(f.hp(f.sarah)).toBe(60);
+    expect(f.hp(f.walter)).toBeLessThan(200);
+  });
+  it("a potion gets at nobody in a Maze", async () => {
+    await f.story();
+    changeGoods(f.t.world, f.storyId, { personId: f.sam, gains: "Potion of Healing" }, quiet);
+    hurt(f.sarah, 40);
+    f.cast("Maze", [f.sarah]);
+    await cast("Potion of Healing at Sarah");
+    expect(f.hp(f.sarah)).toBe(20);
+    expect(f.lines().map((l) => l.text).join(" ")).toContain("lost in a maze");
   });
 });
