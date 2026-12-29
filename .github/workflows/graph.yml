@@ -105,13 +105,17 @@ jobs:
           node node_modules\electron\install.js
           npm run build --silent
           Set-Content dist\.built (Get-Date).ToString("o")
-          Set-Content (Join-Path $env:RUNNER_TEMP "engine.cjs") 'throw new Error("The specified module could not be found.");'
+          Set-Content (Join-Path $env:RUNNER_TEMP "engine.cjs") @'
+          const { join } = require("node:path");
+          const copy = join(__dirname, "goes back");
+          if (require("node:fs").readFileSync(join(copy, ".git", "HEAD"), "utf8").includes("being-tried")) throw new Error("The specified module could not be found.");
+          module.exports = require(join(copy, "node_modules", "@ladybugdb", "core"));
+          '@
           $env:CERBERUS_GRAPH_ENGINE = Join-Path $env:RUNNER_TEMP "engine.cjs"
           Start-Process (Resolve-Path node_modules\electron\dist\electron.exe) -ArgumentList "." -WorkingDirectory $copy
           $up = $false
           for ($i = 0; $i -lt 300 -and -not $up; $i++) {
             Start-Sleep 2
-            if ((git symbolic-ref --short HEAD) -eq "Graph-Database") { Set-Content $env:CERBERUS_GRAPH_ENGINE ("module.exports = require(" + (ConvertTo-Json (Join-Path $copy "node_modules\@ladybugdb\core")) + ");") }
             try { $up = (Invoke-WebRequest "http://127.0.0.1:42380/api/state" -TimeoutSec 2 -UseBasicParsing).StatusCode -eq 200 } catch { }
           }
           Get-Content data\logs\cerberus.log
