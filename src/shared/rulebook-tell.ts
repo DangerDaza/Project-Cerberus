@@ -128,7 +128,7 @@ export interface CompanionOrder {
 export interface StanceLine {
   fight?: FightEvent;
   attack?: Pick<AttackRoll, "personId"> & Partial<Pick<AttackRoll, "targetId" | "mastery" | "how">>;
-  cast?: { personId: number; spell?: string; fizzled?: unknown; results: readonly { targetId: number; attack?: unknown }[] };
+  cast?: { personId: number; spell?: string; fizzled?: unknown; silent?: true; results: readonly { targetId: number; attack?: unknown }[] };
   tell?: FightTell;
   gift?: Pick<GiftDone, "personId" | "targetId" | "id">;
   use?: { personId: number; action: string; what?: string; order?: CompanionOrder; saves?: readonly { targetId?: number; success: boolean }[] };
@@ -233,8 +233,9 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
     // An attack roll uses up what was waiting for it, a spell's as well.
     const struck = roll.attack ? [roll.attack.targetId] : (roll.cast?.results ?? []).filter((r) => r.attack).map((r) => r.targetId);
     const by = roll.attack?.personId ?? roll.cast?.personId;
-    // rules-glossary/rules-definitions/hide-action: hidden until "you make an attack roll, or you cast a spell".
-    if (by !== undefined) s.hidden.delete(by);
+    // rules-glossary/rules-definitions/hide-action: hidden until "you make an attack roll, or you cast a spell with a
+    // Verbal component". A spell cast without one that makes no attack roll gives nobody away.
+    if (by !== undefined && !(roll.cast?.silent && struck.length === 0)) s.hidden.delete(by);
     if (by !== undefined && struck.length > 0) {
       s.aim.delete(by);
       s.next.delete(by);

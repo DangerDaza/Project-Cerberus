@@ -734,10 +734,12 @@ export function standinTalk(req: AiRequest): string {
  * What the player tells the narrator in a fight, for the stand-in. It knows a
  * few words: "behind the cart" moves the one whose turn it is into half cover,
  * "first aid" to NAME asks for Medicine, "potion" gives NAME one the player's
- * character carries, "strike NAME" attacks with their first attack, "help against
+ * character carries, "berry" has NAME eat one (whoever's turn it is when nobody
+ * is named), "strike NAME" attacks with their first attack, "help against
  * NAME" or "distract NAME" is the Help action against that enemy, "help NAME"
- * for one of the player's side is a hand lent with a task, "guard" guards,
- * "dash" is the Dash action,
+ * for one of the player's side is a hand lent with a task, "hide" is the Hide
+ * action (behind three-quarters cover when it comes with "behind the cart"),
+ * "guard" guards, "dash" is the Dash action,
  * "I send" has a companion move, and "grab", "shove down", "break free" and
  * "let go" do that with NAME.
  * Anything else is only seen.
@@ -755,16 +757,20 @@ export function standinTell(req: AiRequest): string {
   // The enemy the words name, for what is done to an enemy only.
   const foe = people(part("Against them")).filter((n) => said.includes(n.toLowerCase())).sort((a, b) => b.length - a.length)[0] ?? "";
   const place = /\bbehind (?:the |a )?\w+/.exec(said)?.[0];
-  const where = place ? [{ who: turn, place, cover: "half" }] : [];
+  // Whoever goes behind something to hide goes behind enough of it.
+  const hides = /\bhide\b/.test(said);
+  const where = place ? [{ who: turn, place, cover: hides ? "three-quarters" : "half" }] : [];
   const says = (what: string): string => `(Stand-in: scripted.) ${what}`;
   const answer = { says: says(place ? `${turn} gets ${place}.` : "The narrator sees it."), does: [] as unknown[], where, next: [] as unknown[], guard: [] as string[], roll: null as unknown, uses: "none", feet: place ? 15 : 0, dash: false, near: said.includes("stay close") && named ? [named] : ([] as string[]), slips: said.includes("slip") };
   if (said.includes("first aid") && named) {
     answer.says = says(`${turn} kneels beside ${named}.`);
     answer.roll = { who: turn, kind: "check", ability: "Wisdom", skill: "Medicine", difficulty: "easy", for: `keeping ${named} alive`, yes: { says: `The bleeding stops. Only healing would wake ${named}.`, does: [{ do: "first aid", who: named }] }, no: { says: "It does not stop." } };
   } else if (said.includes("potion") && named) answer.does = [{ do: "potion", who: named, from: own, with: "Potion of Healing" }];
+  else if (/\bberr(?:y|ies)\b/.test(said)) answer.does = [{ do: "berry", who: named || turn }];
   else if (/grab|shove down|break free|let go/.test(said) && named) answer.does = [{ do: /grab|shove down|break free|let go/.exec(said)![0], who: turn, target: named }];
   else if (said.includes("scare") && named) answer.does = [{ do: "leaves", who: named }];
   else if (said.includes("strike") && named) answer.does = [{ do: "attack", who: turn, target: named, with: new RegExp(`^${turn}[^\\n]*\\nAttacks: ([^,.\\n]+)`, "m").exec(text)?.[1] ?? "" }];
+  else if (hides) answer.does = [{ do: "hide", who: turn }];
   else if (/help|distract/.test(said) && foe) answer.does = [{ do: "help", who: turn, target: foe }];
   // A hand lent to a friend with something that is no attack: the action, and nothing the app does about it.
   else if (said.includes("help") && named) answer.uses = "action";

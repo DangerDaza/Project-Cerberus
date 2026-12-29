@@ -807,6 +807,11 @@ export interface CastRoll {
   /** A Sorcerer's Metamagic on this casting, an option each (src/shared/rulebook-metamagic.ts). */
   meta?: MetaDone[];
   /**
+   * It was cast with no Verbal component: the spell has none, or Subtle Spell took it away. Whoever was hidden is
+   * hidden still, unless the spell made an attack roll (rules-glossary/rules-definitions/hide-action).
+   */
+  silent?: true;
+  /**
    * The spell failed as it was cast, and did nothing: by what, and the d100 that said so (Slow, and a spell with a
    * Somatic component). What the casting cost is spent all the same.
    */
