@@ -164,8 +164,8 @@ describe("the narrator's thinking in the app", () => {
     return (await res.json()) as AppState;
   };
   const newest = (storyId: number): { id: number; variant: number } => {
-    const m = t.world.db.get<{ id: number }>("SELECT id FROM messages WHERE story_id = ? AND role = 'narrator' ORDER BY id DESC LIMIT 1", storyId)!;
-    return { id: m.id, variant: t.world.db.get<{ id: number }>("SELECT id FROM variants WHERE message_id = ? ORDER BY id DESC LIMIT 1", m.id)!.id };
+    const m = t.world.listMessages(storyId).findLast((x) => x.role === "narrator")!;
+    return { id: m.id, variant: t.world.listVariants(m.id).at(-1)!.id };
   };
   const read = async (storyId: number, m: { id: number; variant: number }): Promise<string> => {
     const res = await api.request(`/api/worlds/${t.world.id}/stories/${storyId}/messages/${m.id}/versions/${m.variant}/thinking`);
@@ -218,7 +218,7 @@ describe("the narrator's thinking in the app", () => {
   it("is not kept for a sealed story", async () => {
     const storyId = await startStory(t);
     await put({ show: true });
-    t.world.db.run("UPDATE stories SET sealed = 1 WHERE id = ?", storyId);
+    t.world.setStorySealed(storyId, true);
     t.play.send(t.world, storyId, { text: "I listen.", note: "" });
     await t.play.settled(t.world, storyId);
     expect(t.world.rules.open.list("thought", { storyId })).toHaveLength(0);
