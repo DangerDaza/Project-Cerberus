@@ -24,6 +24,7 @@ import { linesNow } from "./stance.ts";
 import { usesNow } from "./used.ts";
 import { answersNow } from "./answer.ts";
 import { settleAreas } from "./zones.ts";
+import { settleBeads } from "./bead.ts";
 
 let open: { did: Tape["did"]; request: unknown; dice: Rolled[]; tests: Tested[] } | null = null;
 /** How many attack rolls, checks and saving throws the line being made has thrown so far, tape or none. */
@@ -126,6 +127,9 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   // Whoever it drove into a spell's area is in it now (docs/rulebook.md R132). A blow that a Reaction can still answer
   // waits for that first, since answered it may drive nobody anywhere: the turn settles it as it goes on (fight.ts).
   if (shoved.length > 0 && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
+  // The bead of a Delayed Blast Fireball whose spell the line ended explodes (docs/rulebook.md R154), once nothing of
+  // the line can keep the spell after all.
+  if (!could && !answersNow(world, line.storyId)) settleBeads(world, line.storyId);
   return row;
 }
 

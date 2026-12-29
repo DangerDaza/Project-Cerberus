@@ -79,6 +79,7 @@ import { wieldable } from "./wield.ts";
 import { boardNow, groundAsked, groundBefore, joinsAt, layOut, mapView, runsNearer, setGround, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
 import { areaFeet, type OnMap } from "../../shared/rulebook-board.ts";
 import { settleAreas } from "./zones.ts";
+import { settleBeads } from "./bead.ts";
 import { ownGrounds } from "./grounds.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
@@ -229,6 +230,8 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // Passing it is a line of its own, whatever the turn held.
   // Whoever a blow drove into a spell's area while a Reaction to it was waited for (docs/rulebook.md R132).
   settleAreas(world, storyId);
+  // And the bead of a Delayed Blast Fireball whose spell a blow ended while a roll of that could still be mended (R154).
+  settleBeads(world, storyId);
   beginRoll("fight", { do: "next" });
   const next = nextUp(state.fighters, from, state.round, noTurn, state.again);
   if (!next) throw new UserError("Nobody left in the fight can take a turn. End the fight.", 409);

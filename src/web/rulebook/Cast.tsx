@@ -3,6 +3,7 @@
 // spellcasting part of a person's sheet. The app spends the slot and does the
 // rolling; this only asks for it and says what will be rolled beforehand.
 
+import { isBead } from "../../shared/rulebook-bead.ts";
 import { areaWords, spellArea } from "../../shared/rulebook-zone.ts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { againWords } from "../../shared/rulebook-inspire.ts";
@@ -570,6 +571,8 @@ export function CastForm({
                 ? "Anything else the spell does is in its own words, which the narrator is given."
                 : later && !plain && savedAtStart(spell.name)
                   ? <span data-cast-at-start>{SAVED_AT_START}</span>
+                : later && !plain && isBead(spell.name)
+                ? "Nothing is rolled as it is cast: the saving throws and the damage come when the bead explodes."
                 : later && !plain
                 ? `Its saving throw comes ${spell.effect?.when === "end" ? "when the spell ends" : "later, in the moment the spell names"}: tick "It is already cast" then. What the spell does is in its own words, which the narrator is given.`
                 : spell.ends && !plain && !again

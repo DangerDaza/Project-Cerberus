@@ -335,7 +335,7 @@ describe("what a spell asks of the dice, read from the book's own words", () => 
       expect([effect.attack, effect.save, effect.heal].filter((x) => x !== null), e.name).toHaveLength(effect.sure ? 0 : 1);
     }
     expect(spells).toHaveLength(339);
-    expect(count).toEqual({ attack: 21, save: 127, saveDamage: 54, heal: 7, sure: 1, nothing: 183 });
+    expect(count).toEqual({ attack: 21, save: 127, saveDamage: 57, heal: 7, sure: 1, nothing: 183 });
   });
 
   it("adds what a higher spell slot and a cantrip's level add, as the book's own lines say", () => {

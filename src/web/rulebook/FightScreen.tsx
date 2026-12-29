@@ -14,6 +14,7 @@ import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fi
 import { canRun, castWhy, hurtsSays, lastMoved, spellFeet, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
+import { isBead } from "../../shared/rulebook-bead.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
 import { HELP, HELP_DOES } from "../../shared/rulebook-help.ts";
 import { BERRY_DOES, berryFrom, berryMay } from "../../shared/rulebook-berries.ts";
@@ -600,6 +601,7 @@ export function FightScreen({
     // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder".
     if (steersNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? `It moves on a later turn than the one it was cast in.` : missing(left, true, ["magic"]);
     // spells/spell-descriptions/heat-metal: "you can take a Bonus Action on each of your later turns to deal this damage again".
+    if (repeatsNow(s) && isBead(s.name)) return "";
     if (repeatsNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? "It does its damage again on a later turn." : heated && letGoOf(heated) ? `${heated.who} let go of it.` : missing(left, true, ["bonus"]);
     if (divine) return missing(left, true, ["magic"]);
     if (isLong(s.castingTime)) return "It takes too long for a fight.";
@@ -746,7 +748,7 @@ export function FightScreen({
   /** Why a spell does not get to somebody from where its caster stands. */
   const spellRange = spell?.far ? (metaIds.includes("distant-spell") ? (distantRange(spell.far.range) ?? spell.far.range) : spell.far.range) : "";
   // A spell with an area of its own: the squares say whom it catches, so it is the area that is aimed (docs/rulebook.md R132).
-  const area = map && move === "cast" && canMove && spell && !moving && placed(fight.turn) ? spellArea(spell.name, bySlot ? slotNow : spell.asLevel || spell.level) : undefined;
+  const area = map && move === "cast" && canMove && spell && !moving && !(repeating && isBead(spell.name)) && placed(fight.turn) ? spellArea(spell.name, bySlot ? slotNow : spell.asLevel || spell.level) : undefined;
   const heals = !!spell?.effect?.heal;
   const laid = useMemo((): { at: AreaAt; squares: Set<string>; why: string; most: number | null } | null => {
     const me = map?.stands.find((x) => x.personId === fight.turn);
@@ -963,6 +965,7 @@ export function FightScreen({
     if (area) return "";
     if (castStops) return castStops;
     if (move === "cast" && spell && moving) return "The creature it is on is down. Press the one it moves to, then move it.";
+    if (move === "cast" && spell && repeating && isBead(spell.name)) return `Letting go of the bead explodes it, and costs nothing of the turn.${map ? "" : " Press everyone who is near it now, or nobody for whoever it was cast at."}`;
     if (move === "cast" && spell && repeating) return heated ? `${spell.name} is on ${heated.who}'s ${heated.word}. It does its damage again for a Bonus Action.` : "Press whoever it is on.";
     if (move === "cast" && spell && steering) return `Press everyone ${areaOf(spell.name)} is on after the move, then move it.`;
     if (move === "cast" && spell && !atOnce && most > 0) {
@@ -1394,8 +1397,8 @@ export function FightScreen({
                 </select>
               )}
               {!atOnce && !area && (
-                <Button look="primary" disabled={held || castStops !== "" || (!!strike && hitWaits(spell) !== "") || (!strike && (!!rolls || !!spell.named) && picked.length === 0 && !(repeating && heated)) || (moving ? picked.length !== 1 : !strike && most > 0 && picked.length > most) || (needsChoice && !choiceNow && !spell.choice!.none) || !!meta?.problem} onClick={() => castAt(strike ? [] : picked)}>
-                  {moving || steering ? "Move" : repeating ? "Burn again with" : "Cast"} {spell.name}
+                <Button look="primary" disabled={held || castStops !== "" || (!!strike && hitWaits(spell) !== "") || (!strike && (!!rolls || !!spell.named) && picked.length === 0 && !(repeating && (heated || isBead(spell.name)))) || (moving ? picked.length !== 1 : !strike && most > 0 && picked.length > most) || (needsChoice && !choiceNow && !spell.choice!.none) || !!meta?.problem} onClick={() => castAt(strike ? [] : picked)}>
+                  {moving || steering ? "Move" : repeating ? (isBead(spell.name) ? "Explode" : "Burn again with") : "Cast"} {spell.name}
                 </Button>
               )}
             </div>

@@ -10,7 +10,7 @@ import type { SpellView } from "../../src/shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
 import { castSpell, castingView } from "../../src/server/rulebook/cast.ts";
-import { fightDo, fightNow } from "../../src/server/rulebook/fight.ts";
+import { fightDo, fightNow, linesToTakeBack } from "../../src/server/rulebook/fight.ts";
 import { standingIn } from "../../src/server/rulebook/full.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
@@ -45,7 +45,11 @@ export interface SpellFight {
   sheet(who: "sam" | "sarah" | "walter", more: Record<string, unknown>): void;
   story(): Promise<number>;
   /** A fight with Sam and Sarah against Walter Brask, on Sam's turn. They act in that order. */
-  begin(): Promise<number>;
+  begin(ground?: string): Promise<number>;
+  /** On a map: where somebody stands from here on. */
+  put(who: number, x: number, y: number): void;
+  /** "Take it back", as the fight screen does it. */
+  takeBack(): void;
   cast(name: string, targets?: number[], more?: Record<string, unknown>, by?: number): DiceRoll;
   hit(by: number, at: number, attack?: string, more?: Record<string, unknown>): DiceRoll;
   next(): void;
@@ -82,11 +86,18 @@ export function spellFight(spells: readonly string[]): SpellFight {
     storyId: 0,
     sheet: (who, more) => void setSheet(t.world, ids[who], { scores: plain, proficiency: 3, vitals: vitals(who === "walter" ? 200 : 60), attacks: [fists], ...(who === "sam" ? { casting } : {}), ...more } as never),
     story: async () => (f.storyId = await startStory(t, ["Sarah", "Walter Brask"])),
-    begin: async () => {
+    begin: async (ground) => {
       await f.story();
-      fightDo(t.world, f.storyId, { do: "start", fighters: [{ personId: ids.sam, side: "with", surprised: false }, { personId: ids.sarah, side: "with", surprised: false }, { personId: ids.walter, side: "against", surprised: false }] }, quiet);
+      fightDo(t.world, f.storyId, { do: "start", ...(ground ? { ground } : {}), fighters: [{ personId: ids.sam, side: "with", surprised: false }, { personId: ids.sarah, side: "with", surprised: false }, { personId: ids.walter, side: "against", surprised: false }] }, quiet);
       f.until(ids.sam);
       return f.storyId;
+    },
+    put: (who, x, y) => {
+      const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, board: { stands: [{ personId: who, size: "medium", x, y }] } };
+      t.world.addMessage({ storyId: f.storyId, sceneId: t.world.currentScene(f.storyId)!.id, turnId: null, role: "event", kind: "dice", text: "They stand elsewhere.", data });
+    },
+    takeBack: () => {
+      for (let n = linesToTakeBack(t.world, f.storyId); n > 0; n--) t.world.db.run("DELETE FROM messages WHERE id = ?", t.world.listMessages(f.storyId).at(-1)!.id);
     },
     cast: (name, targets = [], more = {}, by = ids.sam) => castSpell(t.world, f.storyId, { personId: by, spell: name, targets, ...more }, quiet),
     hit: (by, at, attack = "Fists", more = {}) => attackWith(t.world, f.storyId, { personId: by, targetId: at, attack, ...more }, quiet),

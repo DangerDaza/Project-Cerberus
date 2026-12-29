@@ -91,6 +91,8 @@ describe("what a spell's own words ask for", () => {
       "Magic Jar": "later",
       "Dragon\u2019s Breath": "later",
       "Delayed Blast Fireball": "end",
+      // Nobody makes it as the guardian appears: it is for whoever comes to it, or starts a turn there.
+      "Guardian of Faith": "later",
     };
     const found: Record<string, string> = {};
     for (const e of book.ofKind("spell") as SpellEntry[]) {

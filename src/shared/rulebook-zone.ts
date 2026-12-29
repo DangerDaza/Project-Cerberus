@@ -49,6 +49,7 @@ export const SPELL_AREAS: Readonly<Record<string, SpellArea>> = {
   "Cone of Cold": cone(60),
   Confusion: ball(10, { grows: { by: 5, above: 4 } }),
   Darkness: ball(15),
+  "Delayed Blast Fireball": ball(20, { stays: "plain" }),
   Entangle: patch(20),
   "Faerie Fire": patch(20),
   Fear: cone(30),
