@@ -7,6 +7,7 @@ import type { SeedAnswer, SeedKeep, SeedKept } from "../shared/seeds.ts";
 import type { AiOptions } from "../shared/aioptions.ts";
 import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
+import type { StoryLook } from "../shared/storylook.ts";
 import type { ThinkingState } from "../shared/thinking.ts";
 import type { ServicesView, WindowChoices } from "../shared/services.ts";
 import type { BranchCheck, UpdateView } from "../shared/update.ts";
@@ -241,6 +242,7 @@ export const api = {
   setKeepTellings: (on: boolean) => call<AppState>("PUT", "/api/tellings", { on }),
   /** Only what is sent changes. */
   setThinking: (change: Partial<Pick<ThinkingState, "show" | "open" | "start" | "end" | "effort" | "ask" | "sendEffort">>) => call<AppState>("PUT", "/api/thinking", change),
+  setStoryLook: (change: Partial<StoryLook>) => call<AppState>("PUT", "/api/storylook", change),
   setLeftOff: (on: boolean) => call<AppState>("PUT", "/api/leftoff", { on }),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */
