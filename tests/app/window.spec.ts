@@ -250,7 +250,7 @@ test("a version whose database does not load here can be left again, by a press 
   expect(pc).not.toBe("");
   const git = (where: string, ...args: string[]): string => execFileSync("git", ["-C", where, ...args], { encoding: "utf8", windowsHide: true }).trim();
   // The branch that is played, and this copy standing on another one.
-  git(join(pc, "..", "origin"), "branch", "claude/step-7-new-front-end", "main");
+  git(join(pc, "..", "origin"), "branch", "Graph-Database", "main");
   git(pc, "fetch", "-q");
   git(pc, "checkout", "-q", "another-branch");
   // The database with a part missing, as Windows finds it.
@@ -273,13 +273,13 @@ test("a version whose database does not load here can be left again, by a press 
   const data = emptyData();
   const alone = await launch(42354, data, { CERBERUS_UPDATE_ROOT: pc, CERBERUS_GRAPH_ENGINE: broken, CERBERUS_GOES_BACK_AFTER: "2" });
   apps.push(alone.app);
-  expect(await until(() => on() === "claude/step-7-new-front-end", 20_000)).toBe(true);
+  expect(await until(() => on() === "Graph-Database", 20_000)).toBe(true);
   // The version it went back to does load. The app starts over by itself and shows it.
   writeFileSync(broken, `module.exports = require(${JSON.stringify(createRequire(import.meta.url).resolve("@ladybugdb/core"))});`);
   const log = join(data, "logs", "cerberus.log");
   const said = (): string => (existsSync(log) ? readFileSync(log, "utf8") : "");
   expect(await until(() => answers(42354), 30_000), said()).toBe(true);
-  expect(said()).toContain("Now on claude/step-7-new-front-end");
+  expect(said()).toContain("Now on Graph-Database");
   endStartedOver(data);
   expect(await until(async () => !(await answers(42354)), 20_000)).toBe(true);
 });

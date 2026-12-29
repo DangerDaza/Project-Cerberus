@@ -69,14 +69,17 @@ describe("where this copy stands", () => {
   });
 
   it("offers the branches in use by a name that says what they are, and the rest only when asked", () => {
-    const all = ["claude/step-7-new-front-end", "Graph-Database", "claude/a-fix", "claude/b-fix"];
-    expect(branchesOffered(all, "claude/step-7-new-front-end", false)).toEqual(["Graph-Database"]);
-    expect(branchesOffered(all, "Graph-Database", false)).toEqual(["claude/step-7-new-front-end"]);
-    expect(branchesOffered(all, "claude/a-fix", false)).toEqual(["claude/step-7-new-front-end", "Graph-Database"]);
-    expect(branchesOffered(all, "Graph-Database", true)).toEqual(["claude/step-7-new-front-end", "claude/a-fix", "claude/b-fix"]);
+    const old = "claude/step-7-new-front-end";
+    const all = [old, "Graph-Database", "claude/a-fix", "claude/b-fix"];
+    // On the version that is played there is nothing to switch to until the rest is asked for.
+    expect(branchesOffered(all, "Graph-Database", false)).toEqual([]);
+    expect(branchesOffered(all, "Graph-Database", true)).toEqual([old, "claude/a-fix", "claude/b-fix"]);
+    expect(branchesOffered(all, old, false)).toEqual(["Graph-Database"]);
+    expect(branchesOffered(all, "claude/a-fix", false)).toEqual(["Graph-Database"]);
     // A copy that has none of them offers what it has.
     expect(branchesOffered(["main", "side"], "main", false)).toEqual(["side"]);
-    expect(branchLabel("claude/step-7-new-front-end")).toBe("Main version");
+    expect(branchLabel("Graph-Database")).toBe("Main version");
+    expect(branchLabel(old)).toBe("Old version, before the graph database");
     expect(branchLabel("side")).toBe("side");
   });
 
