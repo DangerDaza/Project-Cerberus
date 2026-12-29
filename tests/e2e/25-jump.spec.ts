@@ -49,15 +49,16 @@ for (const size of [
     await lift(page, NEAR + 40);
     await expect(jump(page)).toBeVisible();
 
-    // Further up it stays, in the window's bottom right corner, big enough for a finger.
+    // Further up it stays, at the right, just over the box you write in, big enough for a finger.
     await lift(page, size.height * 2);
     await expect(jump(page)).toBeVisible();
     const box = (await jump(page).boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
-    expect(box.x).toBeGreaterThan(size.width - 100);
+    const line = (await composer(page).boundingBox())!;
+    expect(box.x).toBeGreaterThan(line.x + line.width - 100);
     expect(box.x + box.width).toBeLessThanOrEqual(size.width);
-    expect(box.y).toBeGreaterThan(size.height - 100);
-    expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    expect(box.y).toBeGreaterThan(size.height / 2);
+    expect(box.y + box.height).toBeLessThanOrEqual(line.y);
 
     // Pressed, the page is at the newest words again, the word is gone and the line can be typed in.
     await jump(page).click();

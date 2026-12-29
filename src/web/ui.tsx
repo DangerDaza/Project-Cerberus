@@ -83,8 +83,8 @@ function useChangedByHand(dialog: { readonly current: HTMLDialogElement | null }
     if (!at) return;
     const note = (e: Event): void => {
       const el = e.target instanceof Element ? (e.target.closest(CHANGED_BY_HAND) ?? e.target.closest("label")?.querySelector(CHANGED_BY_HAND)) : null;
-      // A dialog opened from this one stands inside it, and answers for itself.
-      if (el && el.closest("dialog") === at && !first.current.has(el)) first.current.set(el, heldBy(el));
+      // A dialog opened from this one stands inside it, and answers for itself. What is saved as it is ticked can't be lost.
+      if (el && el.closest("dialog") === at && !el.closest("[data-saved-at-once]") && !first.current.has(el)) first.current.set(el, heldBy(el));
     };
     const moments = ["focusin", "pointerdown"];
     for (const m of moments) at.addEventListener(m, note, true);

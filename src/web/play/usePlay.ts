@@ -46,7 +46,8 @@ export interface PlayHandle {
   reload: () => Promise<void>;
   /** Run something that answers with the story as it now stands. True if it worked. */
   act: (request: () => Promise<PlayState>) => Promise<boolean>;
-  undo: () => Promise<{ text: string; note: string } | null>;
+  /** Takes back the last thing that happened or, given a line, that line and everything below it. */
+  undo: (from?: number) => Promise<{ text: string; note: string } | null>;
   /** Puts back what Undo last took off. Answers with what Undo had handed to the line. */
   redo: () => Promise<{ text: string; note: string } | null>;
   stop: () => void;
@@ -322,10 +323,10 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
     [use],
   );
 
-  const undo = useCallback(async (): Promise<{ text: string; note: string } | null> => {
+  const undo = useCallback(async (from?: number): Promise<{ text: string; note: string } | null> => {
     const n = ++sent.current;
     try {
-      const result = await api.undo(worldId, storyId);
+      const result = from === undefined ? await api.undo(worldId, storyId) : await api.cut(worldId, storyId, from);
       use(n, result.state);
       setNotice(null);
       return result.restored;

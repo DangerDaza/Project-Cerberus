@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { isOnlyEnemy, withoutEnemies } from "../../shared/enemies.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { CastMember, Person, PlayState, SceneInput } from "../../shared/types.ts";
-import { PersonForm } from "../forms.tsx";
+import { PersonForm } from "../people/PersonForm.tsx";
 import { useRulebook } from "../rulebook/Check.tsx";
 import { cx } from "../lib.ts";
 import { PeoplePicker, SceneFields } from "../screens/World.tsx";

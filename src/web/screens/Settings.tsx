@@ -21,6 +21,7 @@ import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
 import { ComfortSection } from "./Comfort.tsx";
 import { LookSection } from "./Look.tsx";
+import { StoryLookSection } from "./StoryLook.tsx";
 import { ModelField, useModels } from "./ModelField.tsx";
 import { MeaningSection } from "./Meaning.tsx";
 import { PresetsSection } from "./Presets.tsx";
@@ -208,6 +209,13 @@ export function Settings() {
             <section className="section" id="settings-look">
               <h3>The look</h3>
               <LookSection />
+            </section>
+          </Part>
+
+          <Part id="story">
+            <section className="section" id="settings-story">
+              <h3>The story page</h3>
+              <StoryLookSection />
             </section>
           </Part>
 

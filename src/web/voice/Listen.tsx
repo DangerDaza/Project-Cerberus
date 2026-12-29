@@ -16,7 +16,7 @@
 // on no other. And a press reads on past the end of a reply, through the
 // replies after it, to the story's newest words.
 
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { parseBlocks, type Block } from "../../shared/blocks.ts";
 import { lettersOf, readFrom, readsByItself, replyAfter, type AskedReply, type ReadableMessage } from "../../shared/voice.ts";
 import { useSettingsHref } from "../App.tsx";
@@ -159,6 +159,7 @@ export function useReadingAloud(): boolean {
 export function Beat({
   className,
   speaker,
+  style,
   drawn,
   listen,
   all,
@@ -167,6 +168,8 @@ export function Beat({
 }: {
   className: string;
   speaker?: string;
+  /** The speaker's own colour, where they are drawn in one. */
+  style?: CSSProperties;
   /** What kind of written thing this row is, when it is one: a message, a letter, a note, a sign. */
   drawn?: string;
   /** The reply this row is part of, when it can be read aloud. */
@@ -224,7 +227,7 @@ export function Beat({
   }, [failed]);
 
   return (
-    <div className={className} data-speaker={speaker} data-drawn={drawn} data-speaking={speaking ? "" : undefined}>
+    <div className={className} style={style} data-speaker={speaker} data-drawn={drawn} data-speaking={speaking ? "" : undefined}>
       {can && failed !== null && (
         <div className="listen-said notice notice-error" role="alert" ref={said}>
           <div className="notice-text">{failed}</div>
