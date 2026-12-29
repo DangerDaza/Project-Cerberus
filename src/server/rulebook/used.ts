@@ -168,6 +168,8 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
     const kind = DAMAGE_TYPES.find((t) => t === name);
     if (kind) more.add(kind);
   }
+  // rules-glossary/rules-definitions/petrified-condition: "You have Resistance to all damage."
+  if (countedConditions(world, storyId, personId).some((c) => bookCondition(c.name)?.key === "petrified")) for (const kind of DAMAGE_TYPES) more.add(kind);
   const added = [...more].filter((kind) => !vitals.resist.includes(kind));
   // character-origins/character-species/species-descriptions/goliath, Large Form: "your Speed increases by 10 feet".
   // "Your Speed is 0 and can't increase": Grappled, Restrained, and whoever cannot move at all.

@@ -14,6 +14,8 @@ import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fi
 import { canRun, castWhy, hurtsSays, lastMoved, spellFeet, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
+import { isPhantasm, phantasmOf, struckAlready } from "../../shared/rulebook-phantasm.ts";
+import { isBead } from "../../shared/rulebook-bead.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
 import { HELP, HELP_DOES } from "../../shared/rulebook-help.ts";
 import { BERRY_DOES, berryFrom, berryMay } from "../../shared/rulebook-berries.ts";
@@ -21,7 +23,7 @@ import { HIDE, HIDE_DOES } from "../../shared/rulebook-hide.ts";
 import { areaOf, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
-import { breakable, freeable } from "../../shared/rulebook-breakfree.ts";
+import { breakAsks, breakButton, breakable, freeable } from "../../shared/rulebook-breakfree.ts";
 import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
 import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, noneWords, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
 import { commandHint } from "../../shared/rulebook-command.ts";
@@ -34,6 +36,7 @@ import { takingHold } from "../../shared/rulebook-proof.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { giftTick, giftsLeft, hitDiceOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { casterScene, honedAttack, honedOn } from "../../shared/rulebook-spell-weapons.ts";
+import { heatedBy, letGoOf } from "../../shared/rulebook-heat-metal.ts";
 import { droppedThisTurn, plainName } from "../../shared/rulebook-held.ts";
 import { NO_META, distantRange, metaAsked } from "../../shared/rulebook-metamagic.ts";
 import { cardOnWords, cardsOn, givenShort } from "../../shared/rulebook-short.ts";
@@ -562,10 +565,16 @@ export function FightScreen({
   const movesNow = (s: SpellView): boolean => !divine && !!s.moves && caster?.holding === s.name && (caster.on ?? []).length > 0 && (caster.on ?? []).every((id) => ((book.standing ?? []).find((x) => x.personId === id)?.standing.hp ?? 0) === 0);
   /** A Moonbeam they hold: cast again, the beam moves onto whoever is pressed, for a Magic action (docs/rulebook.md R112). */
   const steersNow = (s: SpellView): boolean => !divine && !!s.steers && caster?.holding === s.name;
+  /** A Heat Metal they hold: pressed again it deals its damage again, to whoever it is on, for a Bonus Action (docs/rulebook.md R152). */
+  const repeatsNow = (s: SpellView): boolean => !divine && !!s.repeats && caster?.holding === s.name;
+  /** It is cast already, and pressing it is no new casting. */
+  const castAlready = (s: SpellView): boolean => steersNow(s) || repeatsNow(s);
+  const phantasm = phantasmOf(lasting, fight.turn);
+  const heated = heatedBy(lasting, fight.turn);
   /** They have a casting of it without a spell slot, and it goes on that: one that is for several spells only when it is asked for, or with no slot to be had. */
   const canFree = (s: SpellView): boolean => s.how === "slot" && (s.free ?? 0) > 0 && !s.way?.free;
   const onFree = (s: SpellView): boolean => canFree(s) && (left.slot || slotsFor(s).length === 0 || !((s.name === spellName ? onSlot : null) ?? s.freeBy?.shared === true));
-  const takesSlot = (s: SpellView): boolean => s.how === "slot" && !onFree(s) && !s.way?.free && !forPoints(s) && !movesNow(s) && !steersNow(s);
+  const takesSlot = (s: SpellView): boolean => s.how === "slot" && !onFree(s) && !s.way?.free && !forPoints(s) && !movesNow(s) && !castAlready(s);
   /** Their cantrips of this turn: one of the attacks can be one of them, for some. */
   const hadCantrip = lines.slice(lastTurn + 1).some((m) => m.dice?.cast?.personId === fight.turn && m.dice.cast.how === "cantrip");
   /** A Sorcerer's Quickened Spell, pressed: a spell that takes an action is cast as a Bonus Action. */
@@ -586,13 +595,18 @@ export function FightScreen({
   /** A spell the turn has no room for, by its casting time and its slot, or by the other way they have to cast it. */
   const noTime = (s: SpellView): string => {
     // A Rage, armour they lack training with, a Beast's form: no new spell, as the server would say it.
-    const barred = movesNow(s) || steersNow(s) ? "" : (caster?.barred ?? s.barred ?? "");
+    const barred = movesNow(s) || castAlready(s) ? "" : (caster?.barred ?? s.barred ?? "");
     if (barred) return barred;
     // Set off by what has just hurt them, it is a button of its own (docs/rulebook.md R148), and is for nobody else.
     if (s.way?.at) return "It is a Reaction, and its button is there now.";
     if (sameCast(s)) return "";
     // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder".
     if (steersNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? `It moves on a later turn than the one it was cast in.` : missing(left, true, ["magic"]);
+    // spells/spell-descriptions/heat-metal: "you can take a Bonus Action on each of your later turns to deal this damage again".
+    if (repeatsNow(s) && isBead(s.name)) return "";
+    // spells/spell-descriptions/phantasmal-force: "On each of your turns, such a phantasm can deal 2d8 Psychic damage".
+    if (repeatsNow(s) && isPhantasm(s.name)) return !phantasm ? "Nobody believes in it, so it hurts nobody." : struckAlready(lines.map((m) => m.dice), fight.turn) ? "It has hurt them this turn already." : "";
+    if (repeatsNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? "It does its damage again on a later turn." : heated && letGoOf(heated) ? `${heated.who} let go of it.` : missing(left, true, ["bonus"]);
     if (divine) return missing(left, true, ["magic"]);
     if (isLong(s.castingTime)) return "It takes too long for a fight.";
     const waiting = hitWaits(s);
@@ -606,13 +620,14 @@ export function FightScreen({
     if (s.way?.costs) return missing(left, true, s.way.costs.filter((c) => c !== "slot" || takesSlot(s)));
     return instead(s) ? "" : missing(left, true, spellCost(left, s.castingTime, takesSlot(s)));
   };
-  const noneLeft = (s: SpellView): boolean => !sameCast(s) && !steersNow(s) && ((s.how === "day" && s.left <= 0) || (takesSlot(s) && slotsFor(s).length === 0));
+  const noneLeft = (s: SpellView): boolean => !sameCast(s) && !castAlready(s) && ((s.how === "day" && s.left <= 0) || (takesSlot(s) && slotsFor(s).length === 0));
   const moving = !!spell && movesNow(spell);
   const steering = !!spell && steersNow(spell);
-  const needsChoice = !!spell?.choice && !moving;
+  const repeating = !!spell && repeatsNow(spell);
+  const needsChoice = !!spell?.choice && !moving && !repeating;
   const choiceNow = needsChoice && spell.choice!.options.includes(chosen) ? chosen : "";
-  const pointed = !!spell && !moving && !steering && forPoints(spell);
-  const free = !!spell && !moving && !steering && onFree(spell) && !pointed;
+  const pointed = !!spell && !moving && !steering && !repeating && forPoints(spell);
+  const free = !!spell && !moving && !steering && !repeating && onFree(spell) && !pointed;
   const bySlot = !!spell && takesSlot(spell);
   const levels = spell && bySlot ? slotsFor(spell) : [];
   const slotNow = levels.includes(slot) ? slot : (levels[0] ?? 0);
@@ -625,7 +640,7 @@ export function FightScreen({
   /** The type the damage of their spells can be instead, where this one does damage. */
   const turns = rolls && rolls.damage.length > 0 && !spell?.own ? caster?.turns : undefined;
   // A Sorcerer's Metamagic: the options that need nothing said are pressed here, the others on the whole form.
-  const meta = caster?.meta && !moving && !steering ? metaAsked(caster.meta, { ...NO_META, ids: metaOn }, { ...(spell?.unfit ? { unfit: spell.unfit } : {}), rolls: !!rolls || !spell, aimed: [], kinds: [] }) : null;
+  const meta = caster?.meta && !moving && !steering && !repeating ? metaAsked(caster.meta, { ...NO_META, ids: metaOn }, { ...(spell?.unfit ? { unfit: spell.unfit } : {}), rolls: !!rolls || !spell, aimed: [], kinds: [] }) : null;
   const metaQuick = meta?.options.filter((o) => !SAID.includes(o.id)) ?? [];
   const metaIds = meta?.ids.filter((i) => !SAID.includes(i)) ?? [];
   const most = spell?.most ? spell.most + (spell.more && spell.level > 0 ? Math.max(0, slotNow - spell.level) + (metaIds.includes("twinned-spell") ? 1 : 0) : 0) : 0;
@@ -641,7 +656,7 @@ export function FightScreen({
         ...(area ? { area } : {}),
         free,
         ...(divine ? { divine: true } : {}),
-        ...(moving || steering ? { again: true } : {}),
+        ...(moving || steering || repeating ? { again: true } : {}),
         ...(choiceNow ? { choice: choiceNow } : {}),
         ...(pointed ? { points: true } : {}),
         ...(turns && turned ? { turned: true } : {}),
@@ -737,7 +752,7 @@ export function FightScreen({
   /** Why a spell does not get to somebody from where its caster stands. */
   const spellRange = spell?.far ? (metaIds.includes("distant-spell") ? (distantRange(spell.far.range) ?? spell.far.range) : spell.far.range) : "";
   // A spell with an area of its own: the squares say whom it catches, so it is the area that is aimed (docs/rulebook.md R132).
-  const area = map && move === "cast" && canMove && spell && !moving && placed(fight.turn) ? spellArea(spell.name, bySlot ? slotNow : spell.asLevel || spell.level) : undefined;
+  const area = map && move === "cast" && canMove && spell && !moving && !(repeating && isBead(spell.name)) && placed(fight.turn) ? spellArea(spell.name, bySlot ? slotNow : spell.asLevel || spell.level) : undefined;
   const heals = !!spell?.effect?.heal;
   const laid = useMemo((): { at: AreaAt; squares: Set<string>; why: string; most: number | null } | null => {
     const me = map?.stands.find((x) => x.personId === fight.turn);
@@ -954,6 +969,9 @@ export function FightScreen({
     if (area) return "";
     if (castStops) return castStops;
     if (move === "cast" && spell && moving) return "The creature it is on is down. Press the one it moves to, then move it.";
+    if (move === "cast" && spell && repeating && isBead(spell.name)) return `Letting go of the bead explodes it, and costs nothing of the turn.${map ? "" : " Press everyone who is near it now, or nobody for whoever it was cast at."}`;
+    if (move === "cast" && spell && repeating && isPhantasm(spell.name)) return phantasm ? `${phantasm.who} believes in what they see. If it could hurt them, it can now: 2d8 Psychic damage, for nothing of the turn.` : "Nobody believes in it.";
+    if (move === "cast" && spell && repeating) return heated ? `${spell.name} is on ${heated.who}'s ${heated.word}. It does its damage again for a Bonus Action.` : "Press whoever it is on.";
     if (move === "cast" && spell && steering) return `Press everyone ${areaOf(spell.name)} is on after the move, then move it.`;
     if (move === "cast" && spell && !atOnce && most > 0) {
       const many = most === 1 ? "the one it is for" : `whom it is for, ${most} at most`;
@@ -1085,8 +1103,8 @@ export function FightScreen({
           </Button>
         ))}
         {holds.map((g) => (
-          <Button key={`break/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: a Strength (Athletics) check against ${g.breaks}`} onClick={() => breakOut(fight.turn, g)} data-grab="break">
-            Break free of {g.source}
+          <Button key={`break/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: ${breakAsks(g.source)} against ${g.breaks}`} onClick={() => breakOut(fight.turn, g)} data-grab="break">
+            {breakButton(g.source)}
           </Button>
         ))}
         {frees.map((g) => (
@@ -1119,8 +1137,8 @@ export function FightScreen({
         {commandsQuick(classStateOf(sheet)) &&
           pets.flatMap((p) =>
             breakable(lasting, p.f.personId).map((g) => (
-              <Button key={`break/${p.f.personId}/${g.by}/${g.source}`} disabled={held || !left.bonus || p.left.actions <= 0} title={`A Bonus Action: ${p.f.name} makes a Strength (Athletics) check against ${g.breaks}`} onClick={() => breakOut(p.f.personId, g)} data-grab="companion-break">
-                {p.f.name}: break free of {g.source}
+              <Button key={`break/${p.f.personId}/${g.by}/${g.source}`} disabled={held || !left.bonus || p.left.actions <= 0} title={`A Bonus Action: ${p.f.name} makes ${breakAsks(g.source)} against ${g.breaks}`} onClick={() => breakOut(p.f.personId, g)} data-grab="companion-break">
+                {p.f.name}: {breakButton(g.source)}
               </Button>
             )),
           )}
@@ -1282,7 +1300,7 @@ export function FightScreen({
                 }}
               >
                 <b>{s.name}</b>
-                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !steersNow(s) && (caster?.barred || (s.barred && !s.reacts)) ? "Not now" : s.reacts || s.way?.at ? "Reaction" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
+                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !castAlready(s) && (caster?.barred || (s.barred && !s.reacts)) ? "Not now" : s.reacts || s.way?.at ? "Reaction" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : repeatsNow(s) ? "Burn again" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
               </button>
             ))}
             {caster?.divine && (
@@ -1321,7 +1339,7 @@ export function FightScreen({
               <span>No spell slot, {spell.points!.left} left</span>
             </button>
           )}
-          {spell && canFree(spell) && !moving && !steering && !left.slot && slotsFor(spell).length > 0 && (
+          {spell && canFree(spell) && !moving && !steering && !repeating && !left.slot && slotsFor(spell).length > 0 && (
             <button type="button" className="fight-choice" aria-pressed={free} onClick={() => setOnSlot(free)} data-cast-free>
               <b>{spell.freeBy ? spell.freeBy.feature : "Without a spell slot"}</b>
               <span>{spell.freeBy ? `No spell slot, once before ${spell.freeBy.back}` : `${spell.free} left`}</span>
@@ -1384,8 +1402,8 @@ export function FightScreen({
                 </select>
               )}
               {!atOnce && !area && (
-                <Button look="primary" disabled={held || castStops !== "" || (!!strike && hitWaits(spell) !== "") || (!strike && (!!rolls || !!spell.named) && picked.length === 0) || (moving ? picked.length !== 1 : !strike && most > 0 && picked.length > most) || (needsChoice && !choiceNow && !spell.choice!.none) || !!meta?.problem} onClick={() => castAt(strike ? [] : picked)}>
-                  {moving || steering ? "Move" : "Cast"} {spell.name}
+                <Button look="primary" disabled={held || castStops !== "" || (!!strike && hitWaits(spell) !== "") || (!strike && (!!rolls || !!spell.named) && picked.length === 0 && !(repeating && (heated || isBead(spell.name) || isPhantasm(spell.name)))) || (moving ? picked.length !== 1 : !strike && most > 0 && picked.length > most) || (needsChoice && !choiceNow && !spell.choice!.none) || !!meta?.problem} onClick={() => castAt(strike ? [] : picked)}>
+                  {moving || steering ? "Move" : repeating ? (isBead(spell.name) ? "Explode" : isPhantasm(spell.name) ? "Strike with" : "Burn again with") : "Cast"} {spell.name}
                 </Button>
               )}
             </div>

@@ -134,6 +134,7 @@ describe("what the book says of each spell on the list", () => {
       "The spell ends when all three duplicates are destroyed.",
     ],
     "Divine Favor": ["Until the spell ends, your attacks with weapons deal an extra 1d4 Radiant damage on a hit."],
+    "Guardian of Faith": ["Any enemy that moves to a space within 10 feet of the guardian for the first time on a turn or starts its turn there makes a Dexterity saving throw, taking 20 Radiant damage on a failed save or half as much damage on a successful one."],
     "Magic Weapon": ["You touch a nonmagical weapon. Until the spell ends, that weapon becomes a magic weapon with a +1 bonus to attack rolls and damage rolls."],
     Shillelagh: ["A Club or Quarterstaff you are holding is imbued with nature's power. For the duration, you can use your spellcasting ability instead of Strength for the attack and damage rolls of melee attacks using that weapon, and the weapon's damage die becomes a d8."],
     "Hold Person": [
@@ -177,6 +178,26 @@ describe("what the book says of each spell on the list", () => {
     "Protection from Poison": ["For the duration, the target has Advantage on saving throws to avoid or end the Poisoned condition, and it has Resistance to Poison damage."],
     "Protection from Energy": ["For the duration, the willing creature you touch has Resistance to one damage type of your choice: Acid, Cold, Fire, Lightning, or Thunder."],
     Stoneskin: ["Until the spell ends, one willing creature you touch has Resistance to Bludgeoning, Piercing, and Slashing damage."],
+    "Phantasmal Force": [
+      "On a failed save, you create a phantasmal object, creature, or other phenomenon that is no larger than a 10-foot Cube and that is perceivable only to the target for the duration.",
+      "If the check succeeds, the target realizes that the phantasm is an illusion, and the spell ends.",
+    ],
+    "Phantasmal Killer": [
+      "On a failed save, the target takes 4d10 Psychic damage and has Disadvantage on ability checks and attack rolls for the duration. On a successful save, the target takes half as much damage, and the spell ends.",
+      "For the duration, the target makes a Wisdom saving throw at the end of each of its turns. On a failed save, it takes the Psychic damage again. On a successful save, the spell ends.",
+    ],
+    "Flesh to Stone": [
+      "On a failed save, it has the Restrained condition for the duration. On a successful save, its Speed is 0 until the start of your next turn.",
+      "If it successfully saves against this spell three times, the spell ends. If it fails its saves three times, it is turned to stone and has the Petrified condition for the duration.",
+      "If you maintain your Concentration on this spell for the entire possible duration, the target is Petrified until the condition is ended by",
+    ],
+    "Irresistible Dance": [
+      "On a successful save, the target dances comically until the end of its next turn, during which it must spend all its movement to dance in place.",
+      "On a failed save, the target has the Charmed condition for the duration. While Charmed, the target dances comically, must use all its movement to dance in place, and has Disadvantage on Dexterity saving throws and attack rolls, and other creatures have Advantage on attack rolls against it.",
+    ],
+    "Divine Word": ["On a failed save, a target that has 50 Hit Points or fewer suffers an effect based on its current Hit Points"],
+    "Power Word Stun": ["If the target has 150 Hit Points or fewer, it has the Stunned condition. Otherwise, its Speed is 0 until the start of your next turn."],
+    Foresight: ["For the duration, the target has Advantage on D20 Tests, and other creatures have Disadvantage on attack rolls against it. The spell ends early if you cast it again."],
     "Hold Monster": [
       "Choose a creature that you can see within range. The target must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration.",
       "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",
@@ -201,6 +222,11 @@ describe("what the book says of each spell on the list", () => {
         if (leave.until === "minute") expect(duration, name).toMatch(/^(Concentration, up to )?1 minute$/);
         // Longer than a minute: it outlasts the fight, and says for how long. An area that stays is kept only in a
         // fight, where the turns are that begin in it: it lasts the fight, and says no minutes.
+        // Stone stays stone past the minute, "until the condition is ended by Greater Restoration or similar magic".
+        if (name === "Flesh to Stone" && leave.what === "petrified") {
+          expect(leave, name).toEqual({ what: "petrified", until: "fight" });
+          continue;
+        }
         if (leave.until === "fight" && !l.area) expect(leave.minutes, name).toBe(minutesOf(duration));
         if (leave.until === "fight" && l.area) expect(minutesOf(duration), name).toBeGreaterThan(1);
         if (l.area) expect(leave.minutes, name).toBeUndefined();
@@ -394,7 +420,8 @@ describe("in a story", () => {
   const plain = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
   const vitals = (hpMax: number, initiative: number) => ({ hpMax, ac: 10, speed: 30, initiative, resist: [], immune: [], vulnerable: [], deathSaves: false });
   const fists = { name: "Fists", reach: "melee" as const, span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 4, plus: 2, kind: "Bludgeoning" as const }], rider: "" };
-  const KNOWN = Object.keys(SPELL_LEAVES);
+  // A sheet holds 60 spells at most: the highest are tried in rulebook-power.test.ts.
+  const KNOWN = Object.keys(SPELL_LEAVES).filter((name) => entryOf(name).level < 6);
   /** Sam casts everything on the list, with slots to spare; Sarah and Walter have their fists. Walter has Hit Points to spare. */
   const people = (): void => {
     setSheet(t.world, sam(), {

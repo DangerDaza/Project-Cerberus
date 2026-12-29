@@ -4,7 +4,7 @@
 import { hexedChecks } from "../../shared/rulebook-held.ts";
 import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
 import { kindOf } from "../../shared/rulebook-kind.ts";
-import { feebleRollWhy, lastingBraced, lastingEnhanced, lastingFeeble, lastingGuardSave, lastingPenalty, lastingSaves } from "../../shared/rulebook-lasting.ts";
+import { feebleRollWhy, lastingBraced, lastingEnhanced, lastingFeeble, lastingScorched, lastingGuardSave, lastingPenalty, lastingSaves } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, type RollLean } from "../../shared/rulebook-play.ts";
 import { ownBurdens, ownLeans, type LeanAt } from "../../shared/rulebook-subplay.ts";
 import { DODGE_WORDS } from "../../shared/rulebook-tell.ts";
@@ -49,9 +49,11 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   // chosen ability." Initiative is one of them: "they make a Dexterity check that determines their place in the
   // Initiative order" (playing-the-game/combat/the-order-of-combat/initiative).
   const enhanced = at.kind === "check" || at.kind === "initiative" ? lastingEnhanced(lastingNow(world, storyId), personId, at.ability) : [];
+  // spells/spell-descriptions/heat-metal: whoever keeps the red-hot thing "has Disadvantage on attack rolls and ability checks".
+  const scorched = at.kind === "check" || at.kind === "initiative" ? lastingScorched(lastingNow(world, storyId), personId) : [];
   // rules-glossary/rules-definitions/dodge-action: "you make Dexterity saving throws with Advantage", until their
   // next turn begins and not while they are Incapacitated or their Speed is 0 (dodge.ts).
   const name = at.kind === "save" && at.ability === "dex" ? world.getPerson(personId)?.name : undefined;
   const dodging = name !== undefined && dodgesNow(world, storyId, { id: personId, name }) ? [DODGE_WORDS.save(name)] : [];
-  return { ...own, better: [...own.better, ...given.better, ...braced, ...guarded, ...dodging, ...enhanced], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
+  return { ...own, better: [...own.better, ...given.better, ...braced, ...guarded, ...dodging, ...enhanced], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak, ...scorched], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
 }

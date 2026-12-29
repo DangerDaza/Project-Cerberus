@@ -3,6 +3,7 @@
 // spellcasting part of a person's sheet. The app spends the slot and does the
 // rolling; this only asks for it and says what will be rolled beforehand.
 
+import { isBead } from "../../shared/rulebook-bead.ts";
 import { areaWords, spellArea } from "../../shared/rulebook-zone.ts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { againWords } from "../../shared/rulebook-inspire.ts";
@@ -45,7 +46,7 @@ import { WISH } from "../../shared/rulebook-free.ts";
 import { SEEN_KEEPS } from "../../shared/rulebook-sight.ts";
 import { kindKeeps, kindRule } from "../../shared/rulebook-kind.ts";
 import { onHit, onHitKeeps } from "../../shared/rulebook-on-hit.ts";
-import { SAVED_AT_START, savedAtStart } from "../../shared/rulebook-spell-leaves.ts";
+import { SAVED_AT_START, savedAtStart, savedAtEnd, SAVED_AT_END } from "../../shared/rulebook-spell-leaves.ts";
 import { SpellChooser } from "./SpellList.tsx";
 import { useSpellWords } from "./spellWords.ts";
 import { MetaTicks } from "./Metamagic.tsx";
@@ -570,12 +571,21 @@ export function CastForm({
                 ? "Anything else the spell does is in its own words, which the narrator is given."
                 : later && !plain && savedAtStart(spell.name)
                   ? <span data-cast-at-start>{SAVED_AT_START}</span>
+                : later && !plain && savedAtEnd(spell.name)
+                  ? <span data-cast-at-end>{SAVED_AT_END}</span>
+                : later && !plain && isBead(spell.name)
+                ? "Nothing is rolled as it is cast: the saving throws and the damage come when the bead explodes."
                 : later && !plain
                 ? `Its saving throw comes ${spell.effect?.when === "end" ? "when the spell ends" : "later, in the moment the spell names"}: tick "It is already cast" then. What the spell does is in its own words, which the narrator is given.`
                 : spell.ends && !plain && !again
                   ? <span data-cast-ends>{spell.ends}</span>
                   : "What the spell does is in its own words, which the narrator is given. Deal any damage from Hit Points."}{" "}
           </span>
+          {will && spell.ends && !plain && !again && (
+            <span className="fine" data-cast-ends>
+              {spell.ends}{" "}
+            </span>
+          )}
           {spell.keeps && !plain && (
             <span className="fine" data-cast-keeps>
               {spell.held ? "" : "In a fight the app keeps what it leaves and ends it by itself. "}

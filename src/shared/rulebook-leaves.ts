@@ -9,8 +9,16 @@ export interface Leaves {
   until: Until;
   /** For Armor Class and Speed. "half" takes half of their Speed away, and "all" the whole of it. */
   amount?: number | "half" | "all";
-  /** They make the same saving throw again as each turn of theirs ends, and a success ends it. */
-  again?: true;
+  /** They make the same saving throw again as each turn of theirs ends, or one of the ability named, and a success ends it. */
+  again?: true | string;
+  /** Three of those saving throws that succeed end it, and three that fail bring what `then` says (Flesh to Stone). */
+  thrice?: true;
+  /** The damage one that fails deals; `more` dice for each spell slot level above the spell's own (Phantasmal Killer). */
+  wounds?: { count: number; sides: number; kind: string; more?: number };
+  /** A success ends the spell for its caster too: it was on nobody else. */
+  over?: true;
+  /** The ability of the saving throw made as the next turn of whoever did it begins, which ends it and, failed, sends them away (Prismatic Spray). */
+  banishes?: string;
   /** Damage to them ends it. */
   hurt?: true;
   /** Damage to them from whoever did it, or from someone on that one's side of a fight, ends it. */
@@ -61,6 +69,10 @@ export interface Leaves {
   flat?: true;
   /** For "within": the area is around its caster and moves with them (Spirit Guardians' Emanation). */
   around?: true;
+  /** For "within": it asks its saving throw only of the caster's enemies, and nobody else is said to be in it (Guardian of Faith: "Any enemy that moves to a space"). */
+  foes?: true;
+  /** For "within": the area is gone once it has dealt this much damage in all (Guardian of Faith: "when it has dealt a total of 60 damage"). */
+  most?: number;
   /**
    * For "within": the damage the area deals to whoever travels in it, for every `per` feet of the way
    * (src/shared/rulebook-area.ts). Spike Growth: "When a creature moves into or within the area, it takes 2d4
@@ -84,6 +96,8 @@ export interface Leaves {
 export interface AreaHurts {
   count: number;
   sides: number;
+  /** Damage of a number with no dice: "taking 20 Radiant damage on a failed save" (Guardian of Faith). */
+  plus?: number;
   kind: string;
   half?: true;
 }
@@ -109,7 +123,19 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     // rules-glossary/rules-definitions/round-down: half of a Speed of 25 is 12, so 13 feet come off it.
     ...(l.amount === "half" ? { amount: -(to.speed - Math.floor(to.speed / 2)) } : l.amount === "all" ? { amount: -to.speed } : l.amount !== undefined ? { amount: l.amount } : {}),
     ...(l.what === "ac-base" && to.dex !== undefined ? { dex: to.dex } : {}),
-    ...(l.again && save ? { save } : {}),
+    // A spell with no roll as it is cast names the ability itself (Power Word Stun): against its own save DC.
+    ...(l.again && (save || (l.again !== true && spell?.dc !== undefined))
+      ? {
+          save: {
+            ...(save ?? { ability: String(l.again), dc: spell!.dc! }),
+            ...(l.again === true ? {} : { ability: l.again }),
+            ...(l.thrice ? { thrice: true as const } : {}),
+            ...(l.wounds ? { wounds: { count: l.wounds.count + (l.wounds.more ?? 0) * (spell?.above ?? 0), sides: l.wounds.sides, kind: l.wounds.kind } } : {}),
+            ...(l.over ? { over: true as const } : {}),
+          },
+        }
+      : {}),
+    ...(l.banishes ? { banishes: { ability: l.banishes, dc: spell?.dc ?? save?.dc ?? 0 } } : {}),
     ...(l.hurt ? { hurt: true as const } : {}),
     ...(l.allies ? { allies: true as const } : {}),
     ...(l.bound ? { bound: true as const } : {}),
@@ -130,7 +156,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
             dc: spell?.dc ?? save?.dc ?? 0,
             then: givenFrom(l.enters.leaves, to, by, source, undefined, spell),
             ...(l.enters.when ? { when: l.enters.when } : {}),
-            ...(l.enters.hurts ? { hurts: { count: l.enters.hurts.count + (l.enters.hurts.more ?? 0) * (spell?.above ?? 0), sides: l.enters.hurts.sides, kind: l.enters.hurts.kind, ...(l.enters.hurts.half ? { half: true as const } : {}) } } : {}),
+            ...(l.enters.hurts ? { hurts: { count: l.enters.hurts.count + (l.enters.hurts.more ?? 0) * (spell?.above ?? 0), sides: l.enters.hurts.sides, ...(l.enters.hurts.plus ? { plus: l.enters.hurts.plus } : {}), kind: l.enters.hurts.kind, ...(l.enters.hurts.half ? { half: true as const } : {}) } } : {}),
             ...(l.enters.once ? { once: true as const } : {}),
             ...(l.enters.begins ? { begins: true as const } : {}),
             ...(l.enters.drops ? { drops: true as const } : {}),
@@ -140,6 +166,8 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.out !== undefined ? { out: l.out + (l.outMore ?? 0) * (spell?.above ?? 0) } : {}),
     ...(l.flat ? { flat: true as const } : {}),
     ...(l.around ? { around: true as const } : {}),
+    ...(l.foes ? { foes: true as const } : {}),
+    ...(l.most !== undefined ? { most: l.most } : {}),
     ...(l.walks ? { walks: { ...l.walks } } : {}),
     ...(spell ? { cast: true as const, ...(spell.held && !l.loose ? { spell: source } : {}) } : {}),
     ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),

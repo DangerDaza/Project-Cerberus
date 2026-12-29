@@ -669,7 +669,7 @@ export function rollCheck(
      * Damage the saving throw is for, thrown with it and kept in its own line (area.ts): what it did to them, what
      * became of a spell they hold, and the words under the line. One line, so that a die of it can be thrown again.
      */
-    hurts?: (success: boolean) => { book?: BookEvent; stood?: Stood; held?: Held; says: string[] } | null;
+    hurts?: (success: boolean) => { book?: BookEvent; stood?: Stood; held?: Held; says: string[]; lifts?: Lift[] } | null;
     /** Whose doing that damage is, where the line is no saving throw of a turn's end. */
     dealer?: number;
   },
@@ -764,7 +764,7 @@ export function rollCheck(
     ...(hurt?.book && hurt.stood ? { book: hurt.book, stood: hurt.stood } : {}),
     ...(hurt?.held ? { held: hurt.held } : {}),
   };
-  const lifts = opts.lifts?.(thrown.success) ?? [];
+  const lifts = [...(opts.lifts?.(thrown.success) ?? []), ...(hurt?.lifts ?? [])];
   if (lifts.length > 0) roll.lifts = lifts;
   const gives = opts.gives?.(thrown.success) ?? [];
   if (gives.length > 0) roll.gives = gives;

@@ -11,11 +11,13 @@
 // that is not here is still cast, rolled and told as before.
 
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
-import { areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnly, steersKeeps, walksKeeps } from "./rulebook-area.ts";
+import { GUARDIAN_KEEPS, areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnly, steersKeeps, walksKeeps } from "./rulebook-area.ts";
 import { hiddenKeeps, hidesKeeps, isObscured } from "./rulebook-sight.ts";
 import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 import { GUARDED_KINDS } from "./rulebook-kind.ts";
+import { PHANTASM_KEEPS } from "./rulebook-phantasm.ts";
+import { DIVINE_WORD, POWER_KEEPS, POWER_STUN, stunLeaves, wordLeaves } from "./rulebook-power.ts";
 
 const ABILITY_WORDS: Readonly<Record<string, string>> = { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" };
 
@@ -39,6 +41,8 @@ export interface SpellLeaves {
    * with each. One choice is for everyone the casting is for.
    */
   choice?: { what: string; options: readonly string[]; leaves: (choice: string) => readonly Leaves[] };
+  /** What it leaves goes by the Hit Points they have as it reaches them, in place of `leaves` (Power Word Stun, Divine Word). */
+  byHp?: (hp: number) => readonly Leaves[];
   /** What the form says the app keeps, in place of the words of each thing left. */
   says?: string;
   /** What a saving throw that succeeds leaves on them all the same, at the casting and not when it is made again. */
@@ -157,9 +161,19 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "You touch a nonmagical weapon. Until the spell ends, that weapon becomes a magic weapon with a +1 bonus to attack
   // rolls and damage rolls." Duration: 1 hour. The casting says which weapon and how big the bonus is
   // (src/shared/rulebook-spell-weapons.ts): cast on nobody, it is on a weapon of its caster's.
+  // "A Large spectral guardian appears and hovers for the duration in an unoccupied space": 8 hours, with no
+  // Concentration, of which the app keeps the fight it was cast in.
+  "Guardian of Faith": {
+    on: "target",
+    area: true,
+    leaves: [{ what: "within", until: "fight", out: 10, flat: true, foes: true, most: 60, enters: { ability: "dex", leaves: [], hurts: { count: 0, sides: 0, plus: 20, kind: "Radiant", half: true } } }],
+    says: GUARDIAN_KEEPS,
+  },
   "Magic Weapon": { on: "target", leaves: [long("honed", 60, { amount: 1 })], most: 1, says: MAGIC_WEAPON_KEEPS },
   Sleep: { on: "fail", leaves: [{ what: "incapacitated", until: "their-end", again: true, hurt: true, then: [minute("unconscious", { hurt: true })] }] },
   // ---- level 2
+  // "On a failed save, you create a phantasmal object, creature, or other phenomenon" (src/shared/rulebook-phantasm.ts).
+  "Phantasmal Force": { on: "fail", leaves: [minute("phantasm", { breaks: true })], most: 1, endsSaved: true, says: PHANTASM_KEEPS },
   Barkskin: { on: "target", leaves: [long("ac-least", 60, { amount: 17 })], most: 1 },
   "Blindness/Deafness": { on: "fail", leaves: [minute("blinded", { again: true })], most: 1, more: true },
   Blur: { on: "self", leaves: [minute("blurred")] },
@@ -252,10 +266,38 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // ---- level 4
   "Charm Monster": { on: "fail", leaves: [long("charmed", 60, { allies: true })], most: 1, more: true, fought: true },
   "Greater Invisibility": { on: "target", leaves: [minute("invisible")], most: 1 },
+  // "On a failed save, the target takes 4d10 Psychic damage and has Disadvantage on ability checks and attack rolls for
+  // the duration. On a successful save, the target takes half as much damage, and the spell ends." Then a Wisdom saving
+  // throw as each of their turns ends: "On a failed save, it takes the Psychic damage again. On a successful save, the
+  // spell ends."
+  "Phantasmal Killer": { on: "fail", leaves: [minute("scorched", { again: true, over: true, wounds: { count: 4, sides: 10, kind: "Psychic", more: 1 } })], most: 1, endsSaved: true },
   // "Until the spell ends, one willing creature you touch has Resistance to Bludgeoning, Piercing, and Slashing damage."
   Stoneskin: { on: "target", leaves: [long("resists", 60, { kinds: ["Bludgeoning", "Piercing", "Slashing"] })], most: 1 },
   // ---- level 5
   "Hold Monster": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
+  // ---- level 6
+  // "On a failed save, it has the Restrained condition for the duration. On a successful save, its Speed is 0 until the
+  // start of your next turn." "If it successfully saves against this spell three times, the spell ends. If it fails its
+  // saves three times, it is turned to stone and has the Petrified condition for the duration." Held for all of that
+  // minute it lasts on, "until the condition is ended by Greater Restoration or similar magic": so not a minute here.
+  "Flesh to Stone": { on: "fail", leaves: [minute("restrained", { again: true, thrice: true, over: true, then: [{ what: "petrified", until: "fight" }] })], most: 1, saved: [{ what: "speed", until: "start", amount: "all" }], endsSaved: true },
+  // "On a successful save, the target dances comically until the end of its next turn, during which it must spend all
+  // its movement to dance in place." "On a failed save, the target has the Charmed condition for the duration."
+  "Irresistible Dance": {
+    on: "fail",
+    leaves: [minute("charmed", { breaks: true }), minute("dances", { with: "charmed" }), minute("speed", { amount: "all", with: "charmed" }), minute("exposed", { with: "charmed" })],
+    most: 1,
+    saved: [{ what: "speed", until: "their-end", amount: "all" }],
+    endsSaved: true,
+  },
+  // ---- level 7
+  [DIVINE_WORD]: { on: "fail", leaves: [], byHp: wordLeaves, says: POWER_KEEPS[DIVINE_WORD]! },
+  // ---- level 8
+  [POWER_STUN]: { on: "target", leaves: [], byHp: stunLeaves, most: 1, named: true, says: POWER_KEEPS[POWER_STUN]! },
+  // ---- level 9
+  // "For the duration, the target has Advantage on D20 Tests, and other creatures have Disadvantage on attack rolls
+  // against it. The spell ends early if you cast it again." Eight hours, and nobody concentrates on it.
+  Foresight: { on: "target", leaves: [long("bold", 480), long("steeled", 480), long("enhanced", 480, { ability: "any" }), long("blurred", 480)], most: 1 },
 };
 
 const byName = new Map(Object.entries(SPELL_LEAVES).map(([name, l]) => [name.toLowerCase(), l]));
@@ -273,6 +315,10 @@ export const dashesSays = (who: string): string => `${who} takes the Dash action
 export const savedAtStart = (name: string): boolean => (spellLeaves(name)?.leaves ?? []).some((l) => l.starts?.save !== undefined);
 /** What the Cast form says of such a saving throw, in place of sending the player to "It is already cast" for it. */
 export const SAVED_AT_START = 'Its saving throw comes as each of their turns begins. In a fight the app deals that damage and rolls the saving throw by itself; outside one, tick "It is already cast" for it.';
+
+/** The same for one that takes hold with no roll, and asks a saving throw as each of their turns ends (Power Word Stun). */
+export const savedAtEnd = (name: string): boolean => (spellLeaves(name)?.byHp?.(1) ?? []).some((l) => l.again !== undefined) && spellLeaves(name)?.on === "target";
+export const SAVED_AT_END = 'It asks no roll as it is cast. The saving throw that ends it comes as each of their turns ends: in a fight the app rolls it by itself; outside one, tick "It is already cast" for it.';
 
 /** What a spell of this name has ride on a condition it leaves: taken off whoever that condition is taken off. */
 export const ridersOf = (name: string, what: GivenId): GivenId[] => (spellLeaves(name)?.leaves ?? []).filter((l) => l.with === what).map((l) => l.what);

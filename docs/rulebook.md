@@ -4316,6 +4316,170 @@ Undo gives it back.
 Tests: `tests/unit/rulebook-divine.test.ts` and
 `tests/e2e/13-rulebook-divine.spec.ts` (desk and phone).
 
+## R152. Heat Metal burns whoever holds the metal
+
+The owner's rule, that the app holds the book itself, reached the spells: some
+that deal damage dealt none. R152 to R158 are the first of them, each in its
+own way, because their effects are not alike. Picks 1030 to 1062. Full worlds
+only; no new table in the world's file and no new kind of line.
+
+**By the book.** "Any creature in physical contact with the object takes 2d8
+Fire damage when you cast the spell. Until the spell ends, you can take a Bonus
+Action on each of your later turns to deal this damage again if the object is
+within range." Whoever holds or wears it makes a Constitution saving throw "or
+drop the object if it can", and with it still on them "has Disadvantage on
+attack rolls and ability checks until the start of your next turn".
+
+**How it goes.** The casting asks who, and which weapon or armor of theirs. In
+a fight it burns again for a Bonus Action, with nobody to name.
+
+**Picks.**
+
+- **Which weapons are metal** (1030) is the app's list; a Shield is not
+  offered, as the book does not say what it is made of, and Hide armor is not
+  metal (1031).
+- **The saving throw comes only when damage was really taken** (1032).
+- **Whoever makes it, or wears it, keeps it and has the Disadvantage** (1033).
+- **A dropped weapon can be picked up again** on their own turn (1034).
+- **Outside a fight only the damage is kept** (1035).
+
+Tests: `tests/unit/rulebook-heat-metal.test.ts`.
+
+## R153. Guardian of Faith stands and strikes
+
+**By the book.** "Any enemy that moves to a space within 10 feet of the
+guardian for the first time on a turn or starts its turn there makes a
+Dexterity saving throw, taking 20 Radiant damage on a failed save or half as
+much damage on a successful one. The guardian vanishes when it has dealt a
+total of 60 damage."
+
+**Picks.**
+
+- **On a map it is a square of 30 feet** (1036): Large, with 10 feet on every
+  side.
+- **One guardian for each caster** (1037).
+- **The caster's own side is never struck** (1038). With no map, whoever is
+  named stands beside it.
+- **The 60 counts damage really taken** (1039).
+- **After the fight it is the narrator's** (1040).
+
+Tests: `tests/unit/rulebook-guardian-of-faith.test.ts`.
+
+## R154. Delayed Blast Fireball waits, grows and explodes
+
+**By the book.** "When the spell ends, the bead explodes, and each creature in
+a 20-foot-radius Sphere centered on that point makes a Dexterity saving
+throw." "The spell's base damage is 12d6, and the damage increases by 1d6
+whenever your turn ends and the spell hasn't ended."
+
+**Picks.**
+
+- **Letting it go costs nothing of the turn** (1041).
+- **It explodes by itself** (1042) when its caster loses it, casts another
+  spell that needs Concentration, or has had ten turns with it (twenty with
+  Extended Spell). It waits a line where a roll can still be mended.
+- **With no map, whoever was named at the casting is caught** (1043).
+- **Outside a fight it does not grow** (1044): there are no turns.
+- **Touching or throwing the bead is the narrator's** (1045), and so is a bead
+  left behind by a scene change or a rest.
+
+Tests: `tests/unit/rulebook-bead.test.ts`.
+
+## R155. Words of power, and healing that ends what holds them
+
+These go by the Hit Points somebody has, or give all of them back
+(`src/shared/rulebook-power.ts`).
+
+**By the book.**
+
+- Power Word Kill: "If the target has 100 Hit Points or fewer, it dies.
+  Otherwise, it takes 12d12 Psychic damage."
+- Power Word Stun: "If the target has 150 Hit Points or fewer, it has the
+  Stunned condition. Otherwise, its Speed is 0 until the start of your next
+  turn." No roll as it is cast; a Constitution saving throw as each of their
+  turns ends.
+- Power Word Heal: "The target regains all its Hit Points", and five
+  conditions end.
+- Mass Heal: "You restore up to 700 Hit Points, divided as you choose". It,
+  and Heal, end Blinded, Deafened and Poisoned.
+- Divine Word: whoever fails and has 50 Hit Points or fewer is left Deafened,
+  Blinded, Stunned or dead by how few, and a Celestial, an Elemental, a Fey or
+  a Fiend "is forced back to its plane of origin".
+
+**Picks.**
+
+- **The app says nothing of how many Hit Points an enemy had** (1046), only
+  what the word did.
+- **A world that spares somebody spares them here too** (1047): the word that
+  kills leaves them down and not dying.
+- **Mass Heal goes in the order they are named** (1048), each given what they
+  lack, until the 700 are gone.
+- **The dead are refused** (1049): these words do nothing for them.
+- **Standing up with a Reaction after Power Word Heal** is only told (1050).
+- **Whoever is forced back leaves the fight** (1051), not the scene's list.
+
+## R156. A phantasm that hurts, and one that kills
+
+**By the book.** Phantasmal Force: "On each of your turns, such a phantasm can
+deal 2d8 Psychic damage to the target if it is in the phantasm's area or within
+5 feet of the phantasm." They "can take a Study action to examine the phantasm
+with an Intelligence (Investigation) check", and seeing through it ends it.
+Phantasmal Killer: 4d10 Psychic and Disadvantage on ability checks and attack
+rolls, then a Wisdom saving throw as each of their turns ends: "On a failed
+save, it takes the Psychic damage again. On a successful save, the spell ends."
+
+**Picks.**
+
+- **The phantasm is near enough and dangerous when its caster says so**
+  (1052): the button is theirs, once in each of their own turns, for nothing of
+  the turn.
+- **It can hurt in the turn it was cast** (1053).
+- **An enemy the app plays studies it when nothing is in reach** (1054), as it
+  breaks free of a Web.
+- **A spell that ended on its only target is no longer held** (1055).
+
+## R157. Prismatic Spray: a ray for each of them
+
+**By the book.** "For each target, roll 1d8 to determine which color ray
+affects it, consulting the Prismatic Rays table." Five colors deal 12d6, indigo
+turns to stone by three saving throws, violet blinds and then sends away, and
+an 8 is "struck by two rays".
+
+**Picks.**
+
+- **The damage of a color is rolled once** for all it strikes (1056).
+- **Whoever the violet ray sends away leaves the fight** (1057); which plane is
+  the narrator's.
+- **If its caster is down or gone, that saving throw comes with the next turn
+  of anybody** (1058).
+- **Outside a fight indigo and violet are only told** (1059).
+
+## R158. Stone, dance and foresight
+
+**By the book.**
+
+- Flesh to Stone: Restrained, then "If it successfully saves against this spell
+  three times, the spell ends. If it fails its saves three times, it is turned
+  to stone and has the Petrified condition for the duration." "Constructs
+  automatically succeed on the save."
+- Irresistible Dance: Charmed, Speed 0, worse at attacks and Dexterity saving
+  throws, easier to hit, and "the target can take an action to collect itself
+  and repeat the save".
+- Foresight: "the target has Advantage on D20 Tests, and other creatures have
+  Disadvantage on attack rolls against it. The spell ends early if you cast it
+  again."
+
+**Picks.**
+
+- **The saving throw at the casting is not one of the three** (1060).
+- **Petrified lasts the fight while the spell is held** (1061). Whoever is
+  stone has Resistance to all damage, as the condition says.
+- **Whoever makes the first saving throw against the dance** has a Speed of 0
+  to the end of their next turn, and nothing else (1062).
+
+Tests of R155 to R158: `tests/unit/rulebook-power.test.ts`, and on the screen
+`tests/e2e/13-rulebook-fight-spells.spec.ts` (desk and phone).
+
 ## R54. Weapon masteries happen
 
 The owner, of a miss with a Greatsword that did nothing: "looks like the weapon
@@ -12238,8 +12402,7 @@ of the book's spells are (`SPELL_AREAS`, `src/shared/rulebook-zone.ts`).
 and *Take it back* hang on what they did. A new spell with an area needs a
 line in `SPELL_AREAS`, and nothing else for the map.
 
-**Not done.** Spells still aimed at people: Meteor Swarm, Delayed Blast
-Fireball, Call Lightning, Flaming Sphere, Gust of Wind, Earthquake, Reverse
+**Not done.** Spells still aimed at people: Meteor Swarm, Call Lightning, Flaming Sphere, Gust of Wind, Earthquake, Reverse
 Gravity, Daylight, Plant Growth. Somebody made to walk by *Command* meets
 only the areas on the square they end on. Two areas of one spell by one
 caster are kept as one.

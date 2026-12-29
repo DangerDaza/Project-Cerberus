@@ -10,7 +10,7 @@ import { commandShort } from "./rulebook-command.ts";
 import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
 import { baseSum, type Given } from "./rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, signed } from "./rulebook-play.ts";
-import { endedShort } from "./rulebook-restore.ts";
+import { conditionWord, endedShort } from "./rulebook-restore.ts";
 import type { Ability } from "./rulebook.ts";
 import type { CastResult } from "./rulebook-spells.ts";
 
@@ -46,7 +46,11 @@ export function givenShort(g: Given): string {
   if (g.what === "honed") return `magic ${g.word ?? "weapon"}, ${signed(g.amount ?? 1)}`;
   if (g.what === "resists") return `resists ${(g.kinds ?? []).join(", ")}`.trim();
   if (g.what === "braced") return `better saves against ${g.against ? `${g.against[0]!.toUpperCase()}${g.against.slice(1)}` : "a condition"}`;
+  if (g.what === "heated") return (g.amount ?? 0) > 0 ? `red-hot ${g.word ?? "metal"}` : `${g.word ?? "weapon"} dropped, red-hot`;
   const words: Partial<Record<Given["what"], string>> = {
+    scorched: "worse at attacks and checks",
+    phantasm: "believes in an illusion",
+    dances: "dances on the spot",
     goaded: "goaded",
     open: "open to the next blow",
     feinted: "off guard",
@@ -84,7 +88,7 @@ export function givenShort(g: Given): string {
     foretold: `next die is a ${g.amount}`,
     evened: "next roll plain",
     jinxed: `worse ${ABILITY_NAME[g.ability as Ability] ?? ""} saves`,
-    enhanced: `better ${ABILITY_NAME[g.ability as Ability] ?? ""} checks`,
+    enhanced: g.ability === "any" ? "better at checks" : `better ${ABILITY_NAME[g.ability as Ability] ?? ""} checks`,
   };
   return words[g.what] ?? g.what;
 }
@@ -125,7 +129,7 @@ export const strikeWords = (a: Pick<AttackRoll, "hit" | "crit" | "image">): stri
 export function castResultWords(r: CastResult): string {
   const struck = r.sure ? (r.sure.stopped ? `${r.sure.stopped} stops ${r.sure.count === 1 ? `the ${r.sure.one}` : `all ${r.sure.count} ${r.sure.one}s`}` : `${r.sure.count} ${r.sure.one}${r.sure.count === 1 ? "" : "s"}`) : "";
   const met = r.attack ? (r.attack.image ? "hit a duplicate" : r.attack.hit ? (r.attack.crit ? "critical hit" : "hit") : "missed") : r.save ? (r.save.success ? "saves" : "fails the save") : r.strike ? `with the hit${r.strike.crit ? ", a critical hit" : ""}` : struck;
-  return [met, r.book ? didWords(r.book) : "", r.book && r.stood ? afterWords(r.stood) : "", r.ended ? endedShort(r.ended) : ""].filter((t) => t !== "").join(", ");
+  return [met, r.book ? didWords(r.book) : "", r.book && r.stood ? afterWords(r.stood) : "", r.ended ? endedShort(r.ended) : "", r.freed?.length ? `no longer ${r.freed.map(conditionWord).join(", ")}` : ""].filter((t) => t !== "").join(", ");
 }
 
 /** A class feature's line without how each saving throw's die fell: "Saving throw for Sarah, Wisdom: Failed." */
