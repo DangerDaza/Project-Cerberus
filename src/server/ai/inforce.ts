@@ -11,6 +11,18 @@ import {
   type AiJobId,
   type AiOptions,
 } from "../../shared/aioptions.ts";
+import { THINKING_DEFAULTS, type ThinkingSettings } from "../../shared/thinking.ts";
+
+let thinking: ThinkingSettings = THINKING_DEFAULTS;
+
+/** How thinking is told from a reply. Like the switches, only the running app changes it. */
+export function useThinking(next: ThinkingSettings): void {
+  thinking = next;
+}
+
+export function thinkingNow(): ThinkingSettings {
+  return thinking;
+}
 
 let inForce: ReadonlyMap<string, AiOptions> = new Map();
 

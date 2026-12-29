@@ -1730,6 +1730,19 @@ details[open] > summary {
   font-size: var(--small);
 }
 
+/* What the narrator thought before a reply. It stands over the reply, quieter than the story. */
+.thought {
+  margin: 0 0 var(--row);
+  padding: 0 0 0 14px;
+  max-height: 40vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  border-left: 1px solid var(--k3);
+  font-size: var(--small);
+  white-space: pre-wrap;
+  color: var(--k3);
+}
+
 /* The picture under a reply. Its room is there before it is, so the story below does not jump. */
 .scene-picture {
   margin: 0 0 var(--row);

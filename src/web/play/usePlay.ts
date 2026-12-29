@@ -153,13 +153,16 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
     const onEvent = (event: StreamEvent): void => {
       if (event.type === "start") {
         pending = "";
-        setLive({ messageId: event.messageId, variantId: event.variantId, text: event.text });
+        setLive({ messageId: event.messageId, variantId: event.variantId, text: event.text, ...(event.thinking ? { thinking: event.thinking } : {}) });
         // A reply this screen did not ask for, for example one started in another tab.
         if (!stateRef.current?.messages.some((m) => m.id === event.messageId)) void reload();
       } else if (event.type === "delta") {
         pending += event.text;
         // Many small pieces arrive each second; draw them at most once per frame.
         if (!frame) frame = requestAnimationFrame(flush);
+      } else if (event.type === "thinking") {
+        const add = event.text;
+        setLive((l) => (l ? { ...l, thinking: (l.thinking ?? "") + add } : l));
       } else if (event.type === "end") {
         flush();
         void reload();
