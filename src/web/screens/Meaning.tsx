@@ -22,7 +22,6 @@ export function MeaningSection() {
   const [status, setStatus] = useState<MeaningStatus | null>(null);
   const [model, setModel] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const away = app.door === "outside";
 
   const load = useCallback(() => {
     api
@@ -107,26 +106,20 @@ export function MeaningSection() {
           )}
           {status.builtinInstalled && !chosen.downloaded && !fetching && (
             <div>
-              {away ? (
-                <p className="muted">The model has not been downloaded yet. That is done at the PC Cerberus runs on.</p>
-              ) : (
-                <>
-                  <Button
-                    onClick={() => {
-                      setError(null);
-                      api
-                        .downloadMeaning(chosen.id)
-                        .then(setStatus)
-                        .catch((err: unknown) => setError(messageOf(err)));
-                    }}
-                  >
-                    Download the model ({chosen.megabytes} MB)
-                  </Button>
-                  <p className="fine">
-                    Fetched once from huggingface.co and kept in Cerberus's data folder, under “models”. Nothing about your stories is sent anywhere, and after this it works with no internet.
-                  </p>
-                </>
-              )}
+              <Button
+                onClick={() => {
+                  setError(null);
+                  api
+                    .downloadMeaning(chosen.id)
+                    .then(setStatus)
+                    .catch((err: unknown) => setError(messageOf(err)));
+                }}
+              >
+                Download the model ({chosen.megabytes} MB)
+              </Button>
+              <p className="fine">
+                Fetched once from huggingface.co and kept in Cerberus's data folder, under “models”. Nothing about your stories is sent anywhere, and after this it works with no internet.
+              </p>
             </div>
           )}
           {fetching && (

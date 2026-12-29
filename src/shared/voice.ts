@@ -31,10 +31,10 @@ export interface VoiceServiceInfo {
   id: number;
   name: string;
   kind: VoiceKind;
-  /** Where it answers. Empty for a service's own address, and always empty on another device than the PC. */
+  /** Where it answers. Empty for a service's own address. */
   baseUrl: string;
   hasKey: boolean;
-  /** The last letters of the key. Empty on another device than the PC. */
+  /** The last letters of the key. */
   keyHint: string;
   /** The model it reads with. Empty for the one Cerberus asks for by itself. */
   model: string;

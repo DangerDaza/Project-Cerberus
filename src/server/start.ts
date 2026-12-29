@@ -188,9 +188,8 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
     restart,
   });
 
-  // The same app again, as other devices get it: nothing without signing in,
-  // and nothing that belongs to the PC alone.
-  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, door: "outside", welcome, builtinVoice, update: updater, restart });
+  // The same app again, as other devices get it: nothing without signing in.
+  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, services, shell, instance, door: "outside", welcome, builtinVoice, update: updater, restart });
   // Cloudflare's tunnel program. Said where it is (CERBERUS_CLOUDFLARED), it
   // is looked for there and nowhere else. Otherwise: beside Cerberus, then the
   // copy Cerberus fetched itself, then wherever the PC keeps its programs.

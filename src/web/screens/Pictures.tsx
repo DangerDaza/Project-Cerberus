@@ -3,20 +3,16 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { EVERY_CHOICES, WAY_KINDS, WAY_KIND_LABEL, WORKFLOW_MAX, type ComfyFiles, type ComfyTest, type PictureJob, type PicturesView, type Way, type WayInput, type WayKind } from "../../shared/pictures.ts";
-import { messageOf } from "../api.ts";
-import { useApp } from "../App.tsx";
+import { isAway, messageOf, thePc } from "../api.ts";
 import { pictureApi } from "../pictures/api.ts";
 import { setPictures, usePictures } from "../pictures/store.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
 
 export function PicturesSection() {
-  const { app } = useApp();
   const pictures = usePictures();
   const [editing, setEditing] = useState<Way | "new" | null>(null);
   const [removing, setRemoving] = useState<Way | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // True on a phone or any other device than the PC Cerberus runs on.
-  const away = app.door === "outside";
 
   if (!pictures) return <div className="card">{<Spinner label="Looking" />}</div>;
   const { ways, job } = pictures;
@@ -47,18 +43,18 @@ export function PicturesSection() {
   return (
     <div className="pictures" data-pictures={pictures.on ? "on" : "off"}>
       <p className="muted">
-        Cerberus can draw the people and the moments of a story with ComfyUI, on your own graphics card. ComfyUI can run on this PC or on another computer. Only Cerberus ever talks to it, so
+        Cerberus can draw the people and the moments of a story with ComfyUI, on your own graphics card. ComfyUI can run on {thePc()} or on another computer. Only Cerberus ever talks to it, so
         pictures work from your phone too.
       </p>
 
       <div className="section-head">
         <h4>Where ComfyUI is</h4>
       </div>
-      {away ? <p className="muted">{pictures.on ? "It is set up." : "It is not set up yet."} The address and the ways to draw are changed at the PC Cerberus runs on.</p> : <AddressForm view={pictures} />}
+      <AddressForm view={pictures} />
 
       <div className="section-head">
         <h4>Ways to draw</h4>
-        {!away && <Button onClick={() => setEditing("new")}>Add a way</Button>}
+        <Button onClick={() => setEditing("new")}>Add a way</Button>
       </div>
       <div className="card-list">
         {ways.map((w) => (
@@ -72,18 +68,16 @@ export function PicturesSection() {
                 </div>
                 <div className="conn-detail">{w.kind === "own" ? "A workflow of your own" : w.model || WAY_KIND_LABEL[w.kind]}</div>
               </div>
-              {!away && (
-                <div className="row">
-                  <Button small onClick={() => setEditing(w)}>
-                    Change
+              <div className="row">
+                <Button small onClick={() => setEditing(w)}>
+                  Change
+                </Button>
+                {ways.length > 1 && (
+                  <Button small look="danger" onClick={() => setRemoving(w)}>
+                    Delete
                   </Button>
-                  {ways.length > 1 && (
-                    <Button small look="danger" onClick={() => setRemoving(w)}>
-                      Delete
-                    </Button>
-                  )}
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         ))}
@@ -178,7 +172,7 @@ function AddressForm({ view }: { view: PicturesView }) {
         void run("save");
       }}
     >
-      <Field label="ComfyUI answers at" hint="On this PC it is usually http://127.0.0.1:8188. On another computer, put that computer in place of 127.0.0.1, as in http://studio-pc:8188. ComfyUI there has to let other computers in.">
+      <Field label="ComfyUI answers at" hint={`On ${isAway() ? "the PC Cerberus runs on" : "this PC"} it is usually http://127.0.0.1:8188. On another computer, put that computer in place of 127.0.0.1, as in http://studio-pc:8188. ComfyUI there has to let other computers in.`}>
         <input type="text" inputMode="url" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="http://127.0.0.1:8188" spellCheck={false} autoComplete="off" maxLength={500} />
       </Field>
       <div className="row">

@@ -2,12 +2,10 @@
 // making one from a description or from a recording, and having Google stop
 // keeping one.
 //
-// All of it happens at the PC only. It works with the saved key, a voice made
-// may count against the person's plan with Google, and one that is deleted
-// cannot be had back. Another device picks such a voice like any other, from
-// the list every voice service gives, and that is all it does with them.
+// It works with the saved key, a voice made may count against the person's
+// plan with Google, and one that is deleted cannot be had back.
 
-import type { Context, Handler, Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { CUSTOM_VOICES_MOST, CUSTOM_VOICE_DESCRIPTION_MAX, CUSTOM_VOICE_NAME_MAX, type MadeVoice, type CustomVoicesView, type VoicesView } from "../../shared/voice.ts";
 import type { AppDb } from "../db/appdb.ts";
 import { UserError } from "../errors.ts";
@@ -17,8 +15,6 @@ import { getVoiceJob, getVoiceService, setVoiceJob, type VoiceService } from "./
 
 export interface CustomVoiceRouteDeps {
   app: AppDb;
-  /** Wraps what only the PC's own door does. */
-  atPc: (handler: Handler) => Handler;
   id: (c: Context, name: string) => number;
   /** How voices stand, as the screen is told after a change. */
   view: () => VoicesView;
@@ -48,7 +44,7 @@ function text(b: Body, key: string, max: number): string {
 const CLIP_TEXT_MAX = 6 * 1024 * 1024;
 
 export function customVoiceRoutes(hono: Hono, deps: CustomVoiceRouteDeps): void {
-  const { app, atPc, id, view } = deps;
+  const { app, id, view } = deps;
 
   const google = (c: Context): VoiceService => {
     const service = getVoiceService(app, id(c, "id"));
@@ -61,25 +57,25 @@ export function customVoiceRoutes(hono: Hono, deps: CustomVoiceRouteDeps): void 
 
   hono.get(
     "/api/voices/services/:id/custom",
-    atPc(async (c) => c.json(await custom(google(c), c.req.raw.signal))),
+    async (c) => c.json(await custom(google(c), c.req.raw.signal)),
   );
 
   // A voice from a sentence or two about how it should sound. Google keeps it from the moment it is made.
   hono.post(
     "/api/voices/services/:id/custom/described",
-    atPc(async (c) => {
+    async (c) => {
       const service = google(c);
       const b = await read(c);
       const made: MadeVoice = await describeVoice(service, { name: text(b, "name", CUSTOM_VOICE_NAME_MAX * 2), description: text(b, "description", CUSTOM_VOICE_DESCRIPTION_MAX * 2) }, c.req.raw.signal);
       return c.json(made);
-    }),
+    },
   );
 
   // A voice from a recording. The screen shows whose voice it may be and what
   // is said to agree, and sends "agreed" with the button under that.
   hono.post(
     "/api/voices/services/:id/custom/recorded",
-    atPc(async (c) => {
+    async (c) => {
       const service = google(c);
       const b = await read(c);
       if (b.agreed !== true) throw new UserError("Say first that this is your own voice, or the voice of an adult who is with you and agrees.");
@@ -89,14 +85,14 @@ export function customVoiceRoutes(hono: Hono, deps: CustomVoiceRouteDeps): void 
         c.req.raw.signal,
       );
       return c.json(made);
-    }),
+    },
   );
 
   // Google stops keeping the voice. The Narrator, if it was read in it, has no voice until another is picked;
   // a person who was read in it is read in the Narrator's voice from then on.
   hono.delete(
     "/api/voices/services/:id/custom/:voice",
-    atPc(async (c) => {
+    async (c) => {
       const service = google(c);
       const voice = c.req.param("voice") ?? "";
       await deleteCustomVoice(service, voice, c.req.raw.signal);
@@ -105,6 +101,6 @@ export function customVoiceRoutes(hono: Hono, deps: CustomVoiceRouteDeps): void 
       forgetSpoken();
       // The list of what is left is asked for again by the screen: the voice is gone whether or not Google answers that.
       return c.json(view());
-    }),
+    },
   );
 }

@@ -14,7 +14,7 @@ import type {
 } from "../../shared/types.ts";
 import { HEAD_LABEL, type HeadName } from "../../shared/rules.ts";
 import type { PretendJob } from "../../shared/world.ts";
-import { api, messageOf } from "../api.ts";
+import { api, messageOf, thePc } from "../api.ts";
 import { useApp, useSettingsHref } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { dollars, seconds } from "../lib.ts";
@@ -90,8 +90,7 @@ export function Settings() {
   const base = useSettingsHref();
   const groups = groupsFor(away);
   const named = usePartInAddress(base);
-  // A part only the PC has can be named in an address opened on a phone. It is not there, so it is no part.
-  const part = groups.some((g) => g.parts.some(([id]) => id === named)) ? named : null;
+  const part = named;
   // With no part named, a wide screen shows the first one beside the column, and a narrow one shows the column alone.
   const open = part ?? groups[0]!.parts[0]![0];
   const page = useRef<HTMLDivElement>(null);
@@ -172,21 +171,14 @@ export function Settings() {
             <section className="section" id="settings-connections">
               <div className="section-head">
                 <h3>AI connections</h3>
-                {!away && <Button onClick={() => setAdding("choose")}>Add a connection</Button>}
+                <Button onClick={() => setAdding("choose")}>Add a connection</Button>
               </div>
-              {away && (
-                <p className="muted">
-                  Connections hold keys, and keys never leave the PC. They can only be added, changed or tried out there. From here you can still choose which connection does each job.
-                </p>
-              )}
               {app.connections.length === 0 ? (
                 <div className="empty">
                   <p>No AI is connected yet. Cerberus needs one to write the story.</p>
-                  {!away && (
-                    <Button look="primary" onClick={() => setAdding("choose")}>
-                      Connect an AI
-                    </Button>
-                  )}
+                  <Button look="primary" onClick={() => setAdding("choose")}>
+                    Connect an AI
+                  </Button>
                 </div>
               ) : (
                 <div className="card-list">
@@ -195,7 +187,6 @@ export function Settings() {
                       key={c.id}
                       connection={c}
                       narrates={app.narrator.connectionId === c.id}
-                      away={away}
                       onEdit={() => setEditing(c)}
                       onRemove={() => setRemoving(c)}
                     />
@@ -559,9 +550,9 @@ export function Settings() {
           <Part id="devices">
             <section className="section" id="settings-devices">
               <h3>Playing from other devices</h3>
-              {away ? (
+              {away && (
                 <div className="card">
-                  <p>You are playing from another device than the PC Cerberus runs on. The story and its keys stay on that PC.</p>
+                  <p>You are playing from another device than the PC Cerberus runs on. What you change here is changed there.</p>
                   <p>
                     <Button
                       onClick={() => {
@@ -575,20 +566,17 @@ export function Settings() {
                     </Button>
                   </p>
                 </div>
-              ) : (
-                <RemoteSection />
               )}
+              <RemoteSection />
             </section>
           </Part>
 
-          {!away && (
-            <Part id="services">
+          <Part id="services">
             <section className="section" id="settings-services">
               <h3>Running in the background</h3>
               <ServicesSection />
             </section>
-            </Part>
-          )}
+          </Part>
 
           <Part id="update">
             <section className="section" id="settings-update">
@@ -670,7 +658,7 @@ export function Settings() {
             }
           >
             <p>
-              The connection and its saved key are removed from this PC. Stories written with it are not touched.
+              The connection and its saved key are removed from {thePc()}. Stories written with it are not touched.
               {app.narrator.connectionId === removing.id && " The narrator will have no AI until you choose another."}
             </p>
           </Modal>
@@ -683,14 +671,11 @@ export function Settings() {
 function ConnectionCard({
   connection: c,
   narrates,
-  away,
   onEdit,
   onRemove,
 }: {
   connection: ConnectionInfo;
   narrates: boolean;
-  /** True on another device than the PC: the connection is shown, and that is all. */
-  away: boolean;
   onEdit: () => void;
   onRemove: () => void;
 }) {
@@ -721,7 +706,7 @@ function ConnectionCard({
     }
   }
 
-  const where = c.kind === "standin" ? "No AI behind it" : away ? "Set up on the PC" : c.baseUrl || "Anthropic's own service";
+  const where = c.kind === "standin" ? "No AI behind it" : c.baseUrl || "Anthropic's own service";
   return (
     <div className="card">
       <div className="conn">
@@ -734,22 +719,20 @@ function ConnectionCard({
           <div className="conn-detail">
             {where}
             {c.defaultModel && `, ${c.defaultModel}`}
-            {c.hasKey && (away ? ", has a key" : `, key ${c.keyHint}`)}
+            {c.hasKey && `, key ${c.keyHint}`}
           </div>
         </div>
-        {!away && (
-          <div className="row">
-            <Button small onClick={() => void run()} disabled={testing}>
-              {testing ? "Testing…" : "Test"}
-            </Button>
-            <Button small onClick={onEdit}>
-              Change
-            </Button>
-            <Button small look="danger" onClick={onRemove}>
-              Delete
-            </Button>
-          </div>
-        )}
+        <div className="row">
+          <Button small onClick={() => void run()} disabled={testing}>
+            {testing ? "Testing…" : "Test"}
+          </Button>
+          <Button small onClick={onEdit}>
+            Change
+          </Button>
+          <Button small look="danger" onClick={onRemove}>
+            Delete
+          </Button>
+        </div>
       </div>
       {(testing || test || error) && (
         <div className="test-result">

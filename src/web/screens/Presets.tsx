@@ -87,7 +87,6 @@ export function PresetsSection() {
   const [open, setOpen] = useState<Open>(null);
   const [error, setError] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const away = app.door === "outside";
 
   async function readFile(file: File | undefined): Promise<void> {
     if (picker.current) picker.current.value = "";
@@ -153,22 +152,18 @@ export function PresetsSection() {
           >
             New preset
           </Button>
-          {!away && (
-            <>
-              <input
-                ref={picker}
-                type="file"
-                accept=".json,.settings,application/json"
-                className="sr-only"
-                aria-label="Choose a preset file"
-                tabIndex={-1}
-                onChange={(e) => void readFile(e.target.files?.[0])}
-              />
-              <Button onClick={() => picker.current?.click()}>
-                Open a preset file
-              </Button>
-            </>
-          )}
+          <input
+            ref={picker}
+            type="file"
+            accept=".json,.settings,application/json"
+            className="sr-only"
+            aria-label="Choose a preset file"
+            tabIndex={-1}
+            onChange={(e) => void readFile(e.target.files?.[0])}
+          />
+          <Button onClick={() => picker.current?.click()}>
+            Open a preset file
+          </Button>
         </div>
       </div>
       <p className="muted">

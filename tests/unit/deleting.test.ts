@@ -212,7 +212,7 @@ describe("deleting a whole world", () => {
     await t.play.settled(t.world, storyId);
   });
 
-  it("is destroyed only by deleting it for good, and only at the PC", async () => {
+  it("is destroyed only by deleting it for good, once it is deleted", async () => {
     const id = t.world.id;
     await call("DELETE", `/api/worlds/${id}`);
 

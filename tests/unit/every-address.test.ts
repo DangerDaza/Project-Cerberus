@@ -143,7 +143,6 @@ async function askAll(world: WorldDb, storyId: number, secrets: readonly string[
         if (res.status === 200) asked.answered += 1;
         for (const s of secrets) if (carries(res.text, s)) asked.found.push(`${door}, ${path}: ${s.slice(0, 60)}`);
         if (res.text.includes(KEY) || res.text.includes("KEYTAIL")) asked.found.push(`${door}, ${path}: the key`);
-        if (door === "a phone" && res.text.includes("canary-address")) asked.found.push(`${door}, ${path}: where the connection points`);
       }
     }
   }
