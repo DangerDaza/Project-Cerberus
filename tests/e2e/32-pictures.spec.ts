@@ -127,6 +127,7 @@ test("a person's portrait is drawn from their look, and is theirs once it is use
   await page.goto(`/#/world/${worldId}/people`);
   await page.getByRole("button", { name: /^Sarah/ }).first().click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Appearance" }).click();
   await dialog.getByRole("button", { name: "Draw a picture" }).click();
   await expect(dialog.getByLabel("What to draw")).toHaveValue(/head and shoulders/);
   await dialog.getByRole("button", { name: "Have the AI describe them" }).click();
@@ -135,7 +136,7 @@ test("a person's portrait is drawn from their look, and is theirs once it is use
   await expect(dialog.locator(".maker-drawn img")).toBeVisible();
   expect((await world()).people.find((p) => p.id === sarah.id)!.picture).toBe(sarah.picture);
   await dialog.getByRole("button", { name: "Use this picture" }).click();
-  await expect(dialog.locator('.picture-row .face[data-face="picture"]')).toBeVisible();
+  await expect(dialog.locator('[data-stage] .face[data-face="picture"]')).toBeVisible();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect((await world()).people.find((p) => p.id === sarah.id)!.picture).not.toBe(sarah.picture);

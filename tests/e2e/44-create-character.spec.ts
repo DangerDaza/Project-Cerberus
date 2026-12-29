@@ -6,7 +6,7 @@ import type { WorldDetail } from "../../src/shared/types.ts";
 import { backgroundFile } from "../../src/shared/rulebook-background.ts";
 import { lamplighter } from "../helpers/background.ts";
 import { inkWitness } from "../helpers/subclass.ts";
-import { json, makeFrom, makerPage, openSheet, openStory, quickStart } from "./helpers.ts";
+import { json, makeFrom, makerPage, openSheet, openStory, quickStart, openPerson } from "./helpers.ts";
 
 // Making a character on pages of their own, one at a time. Every option says
 // what it does before it is chosen, choosing one opens and closes nothing,
@@ -37,7 +37,7 @@ async function begin(page: Page, request: APIRequestContext, subclasses: OwnSubc
   if (subclasses.length > 0)
     await json(await request.post(`/api/worlds/${worldId}/rulebook/subclasses`, { data: { files: subclasses.map((s) => ({ name: `${s.id}.json`, text: subclassFile(s) })) } }));
   await page.goto(`/#/world/${worldId}/people`);
-  await page.getByRole("button", { name: /^Sam Calloway/ }).first().click();
+  await openPerson(page, worldId, "Sam Calloway", "Attributes");
   await page.locator("[data-person-class-open]").click();
   return { worldId, sam: world.people.find((p) => p.name === "Sam Calloway")!.id };
 }

@@ -103,6 +103,7 @@ test("phases can be written on a person's page, and a phase with nothing to do i
   await page.getByRole("button", { name: /Walter Brask/ }).click();
   const person = page.getByRole("dialog", { name: "Walter Brask", exact: true });
   await expect(person).toContainText("None. They stay who this page says they are for the whole story.");
+  await person.getByRole("tab", { name: "Secrets" }).click();
   await person.getByRole("button", { name: "Write phases" }).click();
   const editor = page.getByRole("dialog", { name: "Walter Brask's phases" });
 

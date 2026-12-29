@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
-const PORT = 42171;
+// A few copies can run side by side, each on a port of its own. A handful of tests name the usual port, and only run on it.
+const PORT = Number(process.env.CERBERUS_E2E_PORT ?? 42171);
 
 // Browser tests run against the built app, exactly as a player would get it.
 // Run `npm run build` first.
@@ -20,7 +21,7 @@ export default defineConfig({
   webServer: {
     command: "node scripts/e2e-server.mjs",
     url: `http://localhost:${PORT}/api/state`,
-    env: { CERBERUS_PORT: String(PORT) },
+    env: { CERBERUS_PORT: String(PORT), CERBERUS_OUTSIDE_PORT: String(PORT + 1) },
     reuseExistingServer: false,
     stdout: "ignore",
     stderr: "pipe",

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openRoll, openSheet, openStory } from "./helpers.ts";
+import { finished, json, openRoll, openSheet, openStory, openPerson } from "./helpers.ts";
 
 // The rule book: the armour and Shield a character wears are kept on their
 // sheet, and the app counts by itself what they cost (docs/rulebook.md R71).
@@ -40,6 +40,7 @@ async function ready(page: Page, request: APIRequestContext): Promise<{ worldId:
 async function wears(page: Page, at: { worldId: string; storyId: number }, press: (at: Locator) => Promise<void>): Promise<void> {
   const { worldId, storyId } = at;
   await page.goto(`/#/world/${worldId}/people`);
+  await openPerson(page, worldId, "Sam Calloway", "Attributes");
   await expect(page.locator('[data-vitals-of="Sam Calloway"]')).toHaveText("Hit Points 7, Armor Class 12, speed 30 feet, Initiative +2.");
   await expect(page.locator('[data-worn-of="Sam Calloway"]')).toHaveCount(0);
 

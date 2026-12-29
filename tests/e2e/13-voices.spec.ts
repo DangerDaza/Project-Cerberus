@@ -241,6 +241,7 @@ test("a person is given a voice of their own on their page", async ({ page, requ
   await page.goto(`/#/world/${story.worldId}/people`);
   await page.getByRole("button", { name: /^Sarah/ }).click();
   const person = page.getByRole("dialog", { name: "Sarah", exact: true });
+  await person.getByRole("tab", { name: "Voice" }).click();
   const voice = person.getByRole("group", { name: "Voice when read aloud" });
   await expect(voice.getByLabel("Read by")).toHaveValue("");
   await expect(voice.getByLabel("Read by").locator("option").first()).toHaveText("The Narrator's voice");
