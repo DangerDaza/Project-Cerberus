@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { byHand, json, openSheet, openStory, quickStart } from "./helpers.ts";
+import { byHand, json, openSheet, openStory, quickStart, openPerson } from "./helpers.ts";
 
 // Choosing a sheet's spells by hand. It was a box with the browser's own list
 // of suggestions under it: 339 names with nothing beside them, in a pop-up the
@@ -155,6 +155,7 @@ test("someone made as a class is shown that class's own list first, and the othe
   const { worldId } = await openStory(page, request);
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
   await page.goto(`/#/world/${worldId}/people`);
+  await openPerson(page, worldId, "Sam Calloway", "Attributes");
   await page.locator('[data-sheet-of="Sam Calloway"]').click();
   const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
   const start = await quickStart(sheet);

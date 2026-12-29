@@ -82,6 +82,8 @@ import { useThinking } from "./ai/inforce.ts";
 import { MARK_MAX, type ThinkingState } from "../shared/thinking.ts";
 import { getLeftOff, setLeftOff } from "./leftoff.ts";
 import { Look } from "./look.ts";
+import { cleanHex } from "../shared/colour.ts";
+import { CHAT_LOOKS, cleanStoryLook } from "../shared/storylook.ts";
 import { themeFileName } from "../shared/themes.ts";
 import { getFresh, setFresh, setStock, setWays, waysView, writeStock } from "./fresh/freshening.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
@@ -271,6 +273,13 @@ function connectionInput(b: Body): ConnectionInput {
   };
 }
 
+function personColour(b: Body): string {
+  const typed = str(b, "colour", 40).trim();
+  const colour = cleanHex(typed);
+  if (typed && !colour) throw new UserError("A colour is written as # and six letters or numbers, such as #c9a0dc.");
+  return colour ?? "";
+}
+
 function personInput(b: Body): PersonInput {
   const name = str(b, "name", 80).trim();
   if (!name) throw new UserError("A person needs a name.");
@@ -286,6 +295,8 @@ function personInput(b: Body): PersonInput {
     refuses: str(b, "refuses", 1000),
     notes: str(b, "notes", 8000),
     privateNotes: str(b, "privateNotes", 8000),
+    // A form that knows nothing of colours sends none, and the one they have stays.
+    ...(b.colour === undefined ? {} : { colour: personColour(b) }),
   };
 }
 
@@ -524,6 +535,7 @@ export function createApp(deps: AppDeps): Hono {
     lastPlayed: lastPlayedStillThere(worlds, appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null)),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
     look: look.state(),
+    storyLook: cleanStoryLook(appDb.getSetting<unknown>("storyLook", null)),
     // The first launch is gone through at the PC, where an AI can be connected.
     firstLaunch: !outside && welcome.waiting(),
     phoneLink: !outside && (remote?.isOn() ?? false),
@@ -1126,6 +1138,17 @@ export function createApp(deps: AppDeps): Hono {
   hono.put("/api/tellings", async (c) => {
     const b = await body(c);
     setTellings(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** How a story is drawn. Only what is sent changes. */
+  hono.put("/api/storylook", async (c) => {
+    const b = await body(c);
+    const was = cleanStoryLook(appDb.getSetting<unknown>("storyLook", null));
+    appDb.setSetting("storyLook", {
+      chat: b.chat === undefined ? was.chat : oneOf(b, "chat", CHAT_LOOKS, was.chat),
+      cast: typeof b.cast === "boolean" ? b.cast : was.cast,
+    });
     return c.json(state());
   });
 
@@ -1937,6 +1960,13 @@ export function createApp(deps: AppDeps): Hono {
   hono.post(`${base}/undo`, (c) => {
     const w = world(c);
     const restored = play.undo(w, id(c, "story"));
+    return c.json({ restored, state: play.getState(w, id(c, "story")) });
+  });
+
+  // Deletes a line and everything below it.
+  hono.post(`${base}/messages/:message/cut`, (c) => {
+    const w = world(c);
+    const restored = play.cutFrom(w, id(c, "story"), id(c, "message"));
     return c.json({ restored, state: play.getState(w, id(c, "story")) });
   });
 

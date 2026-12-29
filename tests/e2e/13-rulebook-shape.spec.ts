@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { closeOver, composer, finished, json, makeFrom, makerPage, openStory } from "./helpers.ts";
+import { closeOver, composer, finished, json, makeFrom, makerPage, openStory, openPerson } from "./helpers.ts";
 
 // The rule book: a Druid's Wild Shape, played with the Beast's own numbers (docs/rulebook.md R75). The forms a Druid
 // knows are chosen in the sheet's steps; under Features one of them is taken, and for as long as it lasts the Attack
@@ -142,7 +142,7 @@ test("the forms a Druid knows are chosen in the sheet's steps, and Wild Shape of
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
 
   await page.goto(`/#/world/${worldId}/people`);
-  await page.getByRole("button", { name: /^Sam Calloway/ }).first().click();
+  await openPerson(page, worldId, "Sam Calloway", "Attributes");
   await page.locator("[data-person-class-open]").click();
   const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
   const maker = await makeFrom(sheet, { cls: "Druid", level: "2", background: "Acolyte", species: "Human" });

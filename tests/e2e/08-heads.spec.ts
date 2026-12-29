@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { MaterialView } from "../../src/shared/rules.ts";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { backToStory, ensureConnected, finished, json, newStreet, openElse, replies, say, sayFrom } from "./helpers.ts";
+import { backToStory, ensureConnected, finished, json, newStreet, openElse, replies, say, sayFrom, drawnAs } from "./helpers.ts";
 
 // The two heads. The test server starts with them asleep and with dice that
 // always come up lowest, so a roll always strikes, the first piece is always
@@ -42,6 +42,8 @@ async function open(page: Page, request: APIRequestContext, before?: (world: Wor
   await finished(page);
   return { worldId: world.id, storyId, base: `/api/worlds/${world.id}/stories/${storyId}` };
 }
+
+test.afterEach(({ request }) => drawnAs(request, "rows"));
 
 test.afterEach(async ({ request }) => {
   // Back to sleep, so the tests after this one play the plain narrator.
@@ -149,6 +151,8 @@ test("Evil is handed a Knife, its page shows its working, the narrator is told o
 });
 
 test("a head's colour is full while its reply is the newest, and drained once the story has moved on", async ({ page, request }) => {
+  // Older words pale only in "Only the words". The Doom Scroll keeps them as they were.
+  await drawnAs(request, "words");
   await tune(request, { on: true, evilAt: 6, chaosChance: 0, rest: 2 });
   await open(page, request, async (world) => {
     const walter = world.people.find((p) => p.name === "Walter Brask")!.id;

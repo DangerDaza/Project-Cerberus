@@ -124,6 +124,7 @@ test("what someone hides can be written on their page, and the rules are the ser
   await page.getByRole("link", { name: "People", exact: true }).click();
   await page.getByRole("button", { name: /Walter Brask/ }).click();
   const person = page.getByRole("dialog", { name: "Walter Brask", exact: true });
+  await person.getByRole("tab", { name: "Secrets" }).click();
   await expect(person).toContainText("Nothing. They answer everything as this page says.");
 
   // The server is the one that says no, so a rule cannot be dodged by another screen.

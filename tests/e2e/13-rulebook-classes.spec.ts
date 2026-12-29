@@ -27,6 +27,7 @@ async function people(request: APIRequestContext, worldId: string): Promise<(nam
 async function classFromOwnPage(page: Page, worldId: string, name: string): Promise<Locator> {
   await page.goto(`/#/world/${worldId}/people`);
   await page.getByRole("button", { name: new RegExp(`^${name}`) }).first().click();
+  await page.getByRole("tab", { name: "Attributes" }).click();
   await expect(page.locator("[data-person-class]")).toBeVisible();
   await page.locator("[data-person-class-open]").click();
   const sheet = page.getByRole("dialog", { name: `${name}'s sheet` });
@@ -46,6 +47,7 @@ test("a Paladin is given their class on their own page, makes the class's choice
   // The character's own page says they have no class yet, and leads to it.
   await page.goto(`/#/world/${worldId}/people`);
   await page.getByRole("button", { name: /^Sam Calloway/ }).first().click();
+  await page.getByRole("tab", { name: "Attributes" }).click();
   await expect(page.locator("[data-person-class-words]")).toHaveText("No class yet.");
   await expect(page.locator("[data-person-class-open]")).toHaveText("Give them a class");
   await page.locator("[data-person-class-open]").click();
