@@ -130,11 +130,12 @@ export function castCalled(world: WorldDb, storyId: number): boolean {
     const before = world.pendingEvents(storyId).at(-1)?.id ?? 0;
     world.db.transaction(() => {
       try {
-        world.db.transaction(() => ("harm" in body ? doHarm(world, storyId, body, (name) => find(world, storyId, name), (text) => say(world, storyId, text)) : doCall(world, storyId, body)));
+        world.db.transaction(() => ("harm" in body ? doHarm(world, storyId, body, (name) => find(world, storyId, name), (text, shown) => say(world, storyId, text, shown)) : doCall(world, storyId, body)));
       } catch (err) {
         // What the book or a sheet does not allow is said, and the story goes on from that.
         if (!(err instanceof UserError)) throw err;
-        say(world, storyId, "harm" in body ? `No harm done by ${body.by}. ${err.message}` : `Not cast: ${body.name}. ${err.message} Nobody is healed and nothing comes of it.`);
+        if ("harm" in body) say(world, storyId, `No harm done by ${body.by}. ${err.message}`);
+        else say(world, storyId, `Not cast: ${body.name}. ${err.message} ${NOTHING}`, notDone(body.name, err.message));
       }
       const line = world.pendingEvents(storyId).find((m) => m.id > before)?.id;
       if (line !== undefined) world.rules.open.add({ kind: DONE, storyId, refId: id, turnId: world.lastTurn(storyId)?.id ?? null, body: { line } });
@@ -169,9 +170,36 @@ export function dyingRoll(world: WorldDb, storyId: number): void {
   }
 }
 
-/** A line of the app's own words, with no die thrown for it. */
-function say(world: WorldDb, storyId: number, text: string): void {
-  const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, words: true };
+const NOTHING = "Nobody is healed and nothing comes of it.";
+
+const notDone = (name: string, why: string): string => `Not ${spellNamed(name) ? "cast" : "done"}: ${name}. ${why}`;
+
+/** What a spell or a healing did for people nobody counts, as the player reads it. */
+function cameOf(what: string, whom: string): string {
+  const are = whom.includes(" and ") ? "are" : "is";
+  const names = `${whom[0]?.toUpperCase() ?? ""}${whom.slice(1)}`;
+  if (isSpare(what)) return `${names} ${are} no longer dying.`;
+  const entry = spellNamed(what);
+  return POTIONS[thingKey(what)] || (entry && effectOf(entry)?.heal) ? `${names} ${are} healed.` : `${what} is cast at ${whom}.`;
+}
+
+/**
+ * The line as the player reads it: never what it tells the narrator to do. Lines kept before that was told apart
+ * hold both in one, and are cut here.
+ */
+export function plainLine(text: string, dice: DiceRoll | null): string {
+  if (!dice?.words) return text;
+  if (dice.shown !== undefined) return dice.shown;
+  const for_ = /^(.+?) is for (.+?)(?: too)?, of whom no count is kept\. /.exec(text);
+  if (for_) return cameOf(for_[1]!, for_[2]!);
+  const not = /^Not cast: (.+?)\. (.+) Nobody is healed and nothing comes of it\.$/s.exec(text);
+  if (not) return notDone(not[1]!, not[2]!);
+  return text.replace(/^Spell\. /, "").replace(/ (?:No sheet is kept of .+|No count is kept of them: .+)$/s, "");
+}
+
+/** A line of the app's own words, with no die thrown for it. `shown` is what the player reads, where the line tells the narrator more. */
+function say(world: WorldDb, storyId: number, text: string, shown?: string): void {
+  const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, words: true, ...(shown ? { shown } : {}) };
   world.addMessage({ storyId, sceneId: world.currentScene(storyId)!.id, turnId: null, role: "event", kind: "dice", text, data });
 }
 
@@ -204,7 +232,7 @@ function doCall(world: WorldDb, storyId: number, call: RawSpellCall): void {
     else if (!known.some((k) => k.id === person.id)) known.push(person);
   }
   const beyond = (what: string): void => {
-    if (others.length > 0) say(world, storyId, `${what} is for ${others.join(" and ")}${known.length > others.filter((n) => known.some((k) => k.name === n)).length ? " too" : ""}, of whom no count is kept. It works on them as its own words say: write it so.`);
+    if (others.length > 0) say(world, storyId, `${what} is for ${others.join(" and ")}${known.length > others.filter((n) => known.some((k) => k.name === n)).length ? " too" : ""}, of whom no count is kept. It works on them as its own words say: write it so.`, cameOf(what, others.join(" and ")));
   };
   const counts = (id: number): boolean => hasSheet(world, id) || bookEvents(world, storyId).some((e) => e.personId === id);
   const thing = thingKey(call.name);
@@ -261,7 +289,7 @@ function doCall(world: WorldDb, storyId: number, call: RawSpellCall): void {
     if (caster && hasSheet(world, caster.id)) throw new UserError(`${who} casts no spells.`);
     const heal = effectOf(entry)?.heal;
     if (heal) for (const t of known) changeHitPoints(world, storyId, { personId: t.id, action: "heal", amount: Math.max(1, healsFor(world, storyId, t.id, heal, heal.sides)) }, opts);
-    if (!heal || known.length === 0 || others.length > 0) say(world, storyId, `Spell. ${who} casts ${entry.name}${call.at.length > 0 ? ` at ${call.at.join(" and ")}` : ""}. No sheet is kept of ${who}: it does what its own words say.`);
+    if (!heal || known.length === 0 || others.length > 0) say(world, storyId, `Spell. ${who} casts ${entry.name}${call.at.length > 0 ? ` at ${call.at.join(" and ")}` : ""}. No sheet is kept of ${who}: it does what its own words say.`, `${who} casts ${entry.name}${call.at.length > 0 ? ` at ${call.at.join(" and ")}` : ""}.`);
     return;
   }
   // Someone with no sheet and nothing done to them stands unhurt only because nobody ever counted: the story knows better.

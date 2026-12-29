@@ -107,7 +107,8 @@ describe("harm told in the story", () => {
 
   it("is told, not counted, for somebody who is only in the story's words, and does nothing to the dead", async () => {
     await say("Look out. This does harm: at=the boy by=a falling beam how=deadly.");
-    expect(last()).toContain("the boy is reached by a falling beam. No count is kept");
+    expect(last()).toBe("The boy is reached by a falling beam.");
+    expect(t.world.listMessages(storyId).filter((m) => m.kind === "dice").at(-1)!.text).toContain("No count is kept");
     changeHitPoints(t.world, storyId, { action: "dead", personId: sarah() }, { writing: false });
     await say("Look out. This does harm: at=Sarah by=a falling beam how=deadly.");
     expect(last()).toContain("No harm done by a falling beam.");
