@@ -41,6 +41,7 @@ import { isUnreadScene, unreadSteps, type OldStep } from "./unread.ts";
 import { UserError } from "../errors.ts";
 import { openedWithIntro } from "../intros.ts";
 import { STARTER_CONDITIONS, type HeadName, type Luck } from "../../shared/rules.ts";
+import { buildHeadsChatPrompt, chatAsk, chatDue, getHeadsChat, mayNudge, nudgeAskedOf, readChat, recordNudgeResult, recordRound } from "../rules/headschat.ts";
 import { askedOf, buildHeadPrompt, drawIdea, drawMaterial, momentOf, readIdeas, recordEvent, recordResult, recordTension, refreshEarned, whoActs, type HeadAsk } from "../rules/heads.ts";
 import { countsAt, endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
 import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
@@ -64,6 +65,8 @@ interface Job {
 }
 
 const MAX_ACCOUNT_CHARS = 4000;
+/** After this many rounds of the heads' talk that failed in a row, they are not asked again by themselves. */
+const CHAT_GIVE_UP = 3;
 /** How much of the story a head is shown: the newest exchange and the one before it, up to this many letters. */
 const MAX_HEAD_PASSAGE = 8000;
 
@@ -127,6 +130,10 @@ export class Notes {
   private readonly aborts = new Set<AbortController>();
   /** The stories in which a head is thinking right now. */
   private readonly thinking = new Set<string>();
+  /** The stories the two heads are talking about right now. A round never holds up the notes of the next reply. */
+  private readonly chats = new Map<string, Promise<void>>();
+  /** Why the last try at a round gave nothing, and how many have failed in a row, by story. */
+  private readonly chatTrouble = new Map<string, { said: string; inARow: number }>();
   /** Where a go at reading the replies the tracker missed stands, by story. */
   private readonly late = new Map<string, ReadingLate>();
   /** The dice that decide how talk moves between people: a whole number from 0 up to, not including, n. Tests put loaded ones in. */
@@ -177,7 +184,7 @@ export class Notes {
   /** Wait until every note for this story has been written. Used by tests and on shutdown. */
   async settled(world: WorldDb, storyId: number): Promise<void> {
     const key = `${world.id}:${storyId}`;
-    for (let waiting = this.queues.get(key); waiting; waiting = this.queues.get(key)) await waiting;
+    for (let waiting = this.queues.get(key) ?? this.chats.get(key); waiting; waiting = this.queues.get(key) ?? this.chats.get(key)) await waiting;
   }
 
   isBusy(world: WorldDb, storyId: number): boolean {
@@ -215,7 +222,11 @@ export class Notes {
    */
   afterReply(world: WorldDb, storyId: number, turnId: number, opts: { onlyIfMissing?: boolean } = {}): void {
     const job = this.job();
-    if (!job) return;
+    if (!job) {
+      // With no notes taken there is nothing for the heads' talk to wait for.
+      this.chatAfter(world, storyId, turnId);
+      return;
+    }
     const reply = this.replyOf(world, turnId);
     if (!reply) return;
     if (opts.onlyIfMissing) {
@@ -292,7 +303,8 @@ export class Notes {
       triggers: story.sealed === 1 ? [] : triggersOf(listArcs(world, world.rules.open, { ignoreRuns: earlierRuns }), presentIds),
       quests,
       // What a head had the narrator bring into this reply, so its reader can say whether it was.
-      asked: askedOf(world.rules.open, storyId, turn.id)?.idea ?? "",
+      // Or what a head's talk nudged it towards, which it was free to leave.
+      asked: askedOf(world.rules.open, storyId, turn.id)?.idea ?? nudgeAskedOf(world, storyId, turn.id)?.note ?? "",
       // And the news from elsewhere it was handed, so its reader can say what of it the reply told.
       news: newsAsked(world, storyId, turn.id),
       // What only those who were there could know, of this story's own. Nothing of it may go out with what anyone could come to know.
@@ -421,6 +433,8 @@ export class Notes {
     }
     // The heads go last: they count on the score this reading gave the reply.
     if (taken) await this.runHeads(world, storyId, runId, taken.turn);
+    // And then the two of them talk about it, if it is time. Nothing waits for that.
+    this.chatAfter(world, storyId, run.turn_id);
   }
 
   // ---- the tracker ------------------------------------------------------------------
@@ -627,10 +641,10 @@ export class Notes {
   }
 
   /** The newest exchange and the one before it, as a head is shown them. */
-  private headPassage(world: WorldDb, storyId: number, turn: TurnRow): string {
+  private headPassage(world: WorldDb, storyId: number, turn: TurnRow, count = 2): string {
     const story = world.getStory(storyId);
     if (!story) return "";
-    const turns = world.listTurns(storyId).filter((t) => t.id <= turn.id).slice(-2);
+    const turns = world.listTurns(storyId).filter((t) => t.id <= turn.id).slice(-count);
     const pieces = passageOf(world, storyId, turns.flatMap((t) => world.turnMessages(t.id)), story.opening);
     const text = renderPassage(pieces, world.getPerson(story.player_id)?.name ?? "The player");
     return text.length > MAX_HEAD_PASSAGE ? text.slice(-MAX_HEAD_PASSAGE) : text;
@@ -665,7 +679,9 @@ export class Notes {
         recordEvent(world, { ...base, ideas: [], chosen: null, draw: null });
         return;
       }
-      const ask: HeadAsk = { head, luck, ...momentOf(world, storyId, tuning), pieces, passage: this.headPassage(world, storyId, turn) };
+      const chat = getHeadsChat(this.app);
+      const hints = chat.on && chat.influence && world.getStory(storyId)?.sealed === 0;
+      const ask: HeadAsk = { head, luck, ...momentOf(world, storyId, tuning), pieces, passage: this.headPassage(world, storyId, turn), hints };
       this.thinking.add(key);
       this.notify(world, storyId);
       const answer = await this.ask(job, buildHeadPrompt(ask), 3000, { world, storyId, as: "heads" });
@@ -674,12 +690,104 @@ export class Notes {
       const ideas = readIdeas(answer.text, ask, nameWords(world.listPeople()));
       const { chosen, draw } = drawIdea(ideas, this.headDice);
       recordEvent(world, { ...base, ideas, chosen, draw });
+      // It may tease what it has chosen, in one line that gives nothing away.
+      const hint = chosen === null ? undefined : ideas[chosen]?.hint;
+      const variantId = this.replyOf(world, turn.id)?.variantId;
+      if (hint && variantId !== undefined) recordRound(world, { storyId, turnId: turn.id, variantId, kind: "hint", lines: [{ head, text: hint }] });
     } catch {
       console.error("A head did not finish its thought.");
     } finally {
       this.thinking.delete(key);
       if (changed) this.notify(world, storyId);
     }
+  }
+
+  // ---- the two heads, talking ----------------------------------------------------------
+
+  /** Whether the two heads are writing something about this story right now, and why the last try gave nothing. */
+  chatStands(world: WorldDb, storyId: number): { working: boolean; problem: string } {
+    const key = `${world.id}:${storyId}`;
+    return { working: this.chats.has(key), problem: this.chatTrouble.get(key)?.said ?? "" };
+  }
+
+  /** Which AI writes their talk: its own choice, or whatever the narrator uses. */
+  private chatJob(): Job | null {
+    const own = getHeadsChat(this.app);
+    const narrator = this.app.getNarrator();
+    const connectionId = own.connectionId ?? narrator.connectionId;
+    const row = connectionId === null ? undefined : this.app.getConnection(connectionId);
+    if (!row) return null;
+    return { row, model: resolveModel(row, own.model.trim() || (connectionId === narrator.connectionId ? narrator.model : "")), effort: own.effort, kind: "headsChat" };
+  }
+
+  /** Have them talk about this reply if it is one they speak after. */
+  private chatAfter(world: WorldDb, storyId: number, turnId: number): void {
+    try {
+      const own = getHeadsChat(this.app);
+      if (!own.on || this.headsAsleep) return;
+      // After a few failures in a row they keep quiet until they are asked by hand, so that a service that is down is not asked for ever.
+      if ((this.chatTrouble.get(`${world.id}:${storyId}`)?.inARow ?? 0) >= CHAT_GIVE_UP) return;
+      if (chatDue(world, storyId, turnId, own.every)) this.startChat(world, storyId, turnId);
+    } catch (err) {
+      console.error("The heads' talk stopped unexpectedly:", err);
+    }
+  }
+
+  /** Have them say something now, asked for by hand, about the newest reply. */
+  chatNow(world: WorldDb, storyId: number): void {
+    if (!getHeadsChat(this.app).on) throw new UserError("Evil and Chaos talking is switched off. Switch it on in Settings.", 409);
+    if (world.getStory(storyId)?.sealed !== 0) throw new UserError("Nobody talks beside a story the app plays by itself.", 409);
+    if (!this.chatJob()) throw new UserError("Evil and Chaos have no AI to speak with. Connect one in Settings first.", 409);
+    const turn = world.listTurns(storyId).findLast((t) => this.replyOf(world, t.id) !== null);
+    if (!turn) throw new UserError("There is nothing to talk about yet. Let the story begin first.", 409);
+    this.startChat(world, storyId, turn.id);
+  }
+
+  private startChat(world: WorldDb, storyId: number, turnId: number): void {
+    const key = `${world.id}:${storyId}`;
+    // One round at a time.
+    if (this.chats.has(key)) return;
+    const job = this.chatJob();
+    const reply = this.replyOf(world, turnId);
+    if (!job || !reply) return;
+    const round = this.chatRound(world, storyId, reply.turn, reply.variantId, job)
+      .then((said) => {
+        if (said) this.chatTrouble.set(key, { said, inARow: (this.chatTrouble.get(key)?.inARow ?? 0) + 1 });
+        else this.chatTrouble.delete(key);
+      })
+      .catch((err: unknown) => console.error("The heads' talk stopped unexpectedly:", err))
+      .finally(() => {
+        this.chats.delete(key);
+        this.notify(world, storyId);
+      });
+    this.chats.set(key, round);
+    this.notify(world, storyId);
+  }
+
+  /** One round: asks, reads and writes down. Answers why nothing came of it, or nothing. */
+  private async chatRound(world: WorldDb, storyId: number, turn: TurnRow, variantId: number, job: Job): Promise<string> {
+    const own = getHeadsChat(this.app);
+    const tuning = this.app.getTuning();
+    const ask = chatAsk(world, storyId, turn.id, {
+      passage: this.headPassage(world, storyId, turn, Math.min(6, Math.max(2, own.every))),
+      recent: momentOf(world, storyId, tuning).recent,
+      mayMean: own.influence && mayNudge(world, storyId, tuning),
+      every: own.every,
+    });
+    let answer: { text: string; usage: Usage | null; model: string };
+    try {
+      answer = await this.ask(job, buildHeadsChatPrompt(ask), 2000, { world, storyId, as: "headsChat" });
+    } catch (err) {
+      return err instanceof AiError ? `They tried to speak and could not. ${err.failure.title}` : "They tried to speak and could not.";
+    }
+    const costUsd = estimateCostUsd(answer.model, answer.usage);
+    if (costUsd) this.app.addCost(costUsd);
+    const read = readChat(answer.text, ask);
+    if (!read) return "They tried to speak, and what the AI wrote could not be read.";
+    // The reply may have been undone or swapped for another version meanwhile. Then they said it about nothing.
+    if (this.replyOf(world, turn.id)?.variantId !== variantId) return "";
+    recordRound(world, { storyId, turnId: turn.id, variantId, kind: "talk", lines: read.lines, meant: read.meant });
+    return "";
   }
 
   /** Takes the notes of one reply. Returns what the keeper needs if they were taken. */
@@ -850,8 +958,10 @@ export class Notes {
       const tension = checkTension(raw, input);
       if (tension) recordTension(world.rules.open, { storyId, turnId: reply.turn.id, runId, ...tension });
       const asked = askedOf(world.rules.open, storyId, reply.turn.id);
-      const brought = asked ? checkBrought(raw, input) : null;
+      const nudged = asked ? null : nudgeAskedOf(world, storyId, reply.turn.id);
+      const brought = asked || nudged ? checkBrought(raw, input) : null;
       if (asked && brought) recordResult(world.rules.open, { storyId, turnId: reply.turn.id, runId, eventId: asked.eventId, ...brought });
+      if (nudged && brought) recordNudgeResult(world, { storyId, turnId: reply.turn.id, runId, nudgeId: nudged.nudgeId, ...brought });
       // Which of the news from elsewhere the reply told. Its reader says so with a
       // quote; plain words say so too, in case the reader missed one.
       const arrived = checkArrived(raw, input);

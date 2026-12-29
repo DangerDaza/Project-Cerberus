@@ -42,6 +42,11 @@ export const AI_JOBS = [
     about: "The head that looks for the unexpected.",
   },
   {
+    id: "headsChat",
+    name: "Evil and Chaos talking",
+    about: "What the two heads say to each other beside the story.",
+  },
+  {
     id: "pretend",
     name: "The pretend player",
     about: "Plays a second story nobody is playing.",

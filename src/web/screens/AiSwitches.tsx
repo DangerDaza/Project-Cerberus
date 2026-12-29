@@ -110,6 +110,7 @@ export function AiSwitchesSection() {
     app.noteTaker,
     app.evil,
     app.chaos,
+    app.headsChat,
     app.pretend,
     app.connections.map((c) => [c.id, c.kind, c.defaultModel]),
   ]);
