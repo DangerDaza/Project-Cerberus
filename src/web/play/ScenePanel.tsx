@@ -1,6 +1,7 @@
 // Who is here: where and when the scene is, and who is in it.
 
 import { useState, type FormEvent } from "react";
+import { isOnlyEnemy, withoutEnemies } from "../../shared/enemies.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { CastMember, Person, PlayState, SceneInput } from "../../shared/types.ts";
 import { PersonForm } from "../forms.tsx";
@@ -42,7 +43,8 @@ export function ScenePanel({ state, busy, actions, said }: { state: PlayState; b
   const here = cast.filter((c) => c.present);
   const gone = cast.filter((c) => !c.present);
   const hereIds = new Set(here.map((c) => c.personId));
-  const absent = people.filter((p) => !hereIds.has(p.id));
+  // An enemy who was in this scene is under "Left the scene", with a way back. The others are not offered.
+  const absent = withoutEnemies(people).filter((p) => !hereIds.has(p.id));
   const facts = [scene.storyTime ? formatStoryTime(scene.storyTime) : "", scene.weather].filter(Boolean);
 
   async function bringIn(person: Person): Promise<void> {
@@ -355,7 +357,8 @@ export function EndScene({
     place: state.scene.place,
     weather: state.scene.weather,
   });
-  const others = state.people.filter((p) => p.id !== state.story.playerId);
+  // Enemies out of a fight are offered only while they are in the scene, so one who still stands can come along.
+  const others = state.people.filter((p) => p.id !== state.story.playerId && (!isOnlyEnemy(p) || state.cast.some((c) => c.present && c.personId === p.id)));
   const [castIds, setCastIds] = useState<number[]>(
     state.cast.filter((c) => c.present && c.personId !== state.story.playerId).map((c) => c.personId),
   );

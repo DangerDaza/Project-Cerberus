@@ -12300,3 +12300,34 @@ changes it (998).
 
 Tests: `tests/unit/rulebook-lasting-hours.test.ts`,
 `tests/e2e/13-rulebook-lasting-hours.spec.ts`.
+
+## R149. Enemies from a fight are not on the People list
+
+The owner, playing: "why does it keep adding enemies from combat to the
+people list?" A sheet belongs to a person, so each enemy a fight brings in
+(R33, and the narrator's call, R50) is made a person of the world. That is how
+their Hit Points are kept, and it stays. What changes is where they show
+(`src/shared/enemies.ts`).
+
+- **The People page** lists who lives in the world. Under them a closed fold,
+  *Enemies from fights*, holds the enemies, each with their page, their sheet
+  and *Keep in People*.
+- **They are left out** of the counts of a world's people, a new story's
+  lists, "Bring someone in", a second story's player, Knives, rumours, days,
+  and the people a newcomer's want may hang on. In the scene they are in,
+  nothing changes: they are fought, spoken to, and can come along to the next.
+- **Someone the world already had** who becomes an opponent was never made
+  for the fight, and stays where they were.
+- **Nothing is deleted or stored.** Whoever was made for a fight says so in
+  the first words of their private notes, so enemies made before this move to
+  the fold by themselves.
+
+**Picks.**
+
+- **An enemy joins everyone else by themselves** once they are given a name
+  or a line of their own, a look, a voice, a want, notes or a picture, or are
+  made playable (1008).
+- **A named enemy the narrator calls up mid-fight is in the fold too** (1009),
+  until kept: a name alone does not say they matter.
+
+Tests: `tests/unit/enemies.test.ts`, `tests/e2e/50-enemies-apart.spec.ts`.

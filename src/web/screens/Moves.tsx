@@ -19,6 +19,7 @@ import {
   type PretendKind,
   type WorldMoves,
 } from "../../shared/world.ts";
+import { withoutEnemies } from "../../shared/enemies.ts";
 import type { WorldDetail } from "../../shared/types.ts";
 import { addHours, formatStoryTime } from "../../shared/time.ts";
 import { api, messageOf, type SecondInput } from "../api.ts";
@@ -590,7 +591,7 @@ function SecondForm({ world, onStarted, onClose }: { world: WorldDetail; onStart
   const firstStory = world.stories[0];
   const [followsStoryId, setFollows] = useState<number>(firstStory?.id ?? 0);
   const yours = world.stories.find((s) => s.id === followsStoryId)?.playerId;
-  const playable = world.people.filter((p) => p.id !== yours);
+  const playable = withoutEnemies(world.people).filter((p) => p.id !== yours);
   const [playerId, setPlayerId] = useState<number>(playable[0]?.id ?? 0);
   const [kind, setKind] = useState<PretendKind>("quiet");
   const [goal, setGoal] = useState("");
