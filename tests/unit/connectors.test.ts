@@ -200,7 +200,7 @@ describe("other AIs (OpenAI-style)", () => {
     const events: AiEvent[] = [];
     const result = await local(server.url, "key-1").stream(request({ model: "local-model-a" }), (e) => events.push(e));
     expect(result.text).toBe("The pipes tick.");
-    expect(events[0]).toEqual({ type: "thinking" });
+    expect(events[0]).toEqual({ type: "thinking", text: "hm" });
     expect(result.usage).toEqual({ inputTokens: 100, outputTokens: 8, cacheReadTokens: 400, cacheWriteTokens: 0 });
 
     const sent = server.requests[0]!;

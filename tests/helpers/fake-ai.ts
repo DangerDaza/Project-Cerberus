@@ -61,7 +61,8 @@ function sse(res: ServerResponse, events: { event?: string; data: unknown }[]): 
 export interface AnthropicScript {
   /** Text pieces to stream. */
   text?: string[];
-  thinking?: boolean;
+  /** Think first. Words are sent as the summary Claude gives when it is asked for one. */
+  thinking?: boolean | string;
   stopReason?: string;
   stopDetails?: unknown;
   usage?: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
@@ -103,6 +104,7 @@ export function fakeAnthropic(script: AnthropicScript | ((n: number, req: Record
     if (s.thinking) {
       events.push(
         { event: "content_block_start", data: { type: "content_block_start", index, content_block: { type: "thinking", thinking: "", signature: "" } } },
+        ...(typeof s.thinking === "string" ? [{ event: "content_block_delta", data: { type: "content_block_delta", index, delta: { type: "thinking_delta", thinking: s.thinking } } }] : []),
         { event: "content_block_delta", data: { type: "content_block_delta", index, delta: { type: "signature_delta", signature: "sig" } } },
         { event: "content_block_stop", data: { type: "content_block_stop", index } },
       );

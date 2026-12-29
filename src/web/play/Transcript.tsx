@@ -15,7 +15,7 @@ import type { HeadMark } from "../../shared/rules.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { SceneDrawing, ScenePicture } from "../../shared/pictures.ts";
 import type { LiveInfo, Person, PlayState, SceneInput, StoryMessage } from "../../shared/types.ts";
-import { useSettingsHref } from "../App.tsx";
+import { useApp, useSettingsHref } from "../App.tsx";
 import { api } from "../api.ts";
 import { FailureView } from "../forms.tsx";
 import { count, cx, fitHeight } from "../lib.ts";
@@ -32,6 +32,7 @@ import { Button, Spinner, WordButton } from "../ui.tsx";
 import { useReadingAloud } from "../voice/Listen.tsx";
 import { firstDrawn, heldAfterMore, heldAtOpen, heldToShow } from "./earlier.ts";
 import { clearFound, paintFound, placesIn } from "./found.ts";
+import { ThoughtView } from "./Thought.tsx";
 import { StoryText } from "./StoryText.tsx";
 
 /** These must keep the same identity between draws, or every message is redrawn for every word that arrives. */
@@ -249,6 +250,7 @@ export const Transcript = memo(function Transcript({
             key={m.id}
             message={m}
             liveText={live && live.messageId === m.id ? live.text : null}
+            liveThought={live && live.messageId === m.id ? (live.thinking ?? "") : ""}
             worldId={worldId}
             people={state.people}
             knownNames={knownNames}
@@ -577,6 +579,7 @@ function EditBox({
 const NarratorMessage = memo(function NarratorMessage({
   message: m,
   liveText,
+  liveThought,
   worldId,
   people,
   knownNames,
@@ -599,6 +602,8 @@ const NarratorMessage = memo(function NarratorMessage({
   message: StoryMessage;
   /** The words so far while this reply is being written, otherwise null. */
   liveText: string | null;
+  /** What the narrator has thought so far while it writes, when that is shown. */
+  liveThought: string;
   worldId: string;
   people: readonly Person[];
   knownNames: readonly string[];
@@ -625,6 +630,8 @@ const NarratorMessage = memo(function NarratorMessage({
   actions: TranscriptActions;
 }) {
   const settings = useSettingsHref();
+  const { app } = useApp();
+  const [thought, setThought] = useState(isLast && app.thinking.open);
   const onEdit = (): void => setEditing(m.id);
   const onCancel = (): void => setEditing(null);
   const onSave = async (text: string): Promise<void> => {
@@ -661,6 +668,10 @@ const NarratorMessage = memo(function NarratorMessage({
     >
       {m.note && <PrivateNote text={m.note} row />}
 
+      {app.thinking.show && thought && !editing && (writing || v) && (
+        <ThoughtView worldId={worldId} storyId={storyId} messageId={m.id} versionId={v?.id ?? null} live={writing ? liveThought : null} />
+      )}
+
       {editing ? (
         <div className="beat">
           <EditBox
@@ -672,7 +683,7 @@ const NarratorMessage = memo(function NarratorMessage({
         </div>
       ) : writing && !text.trim() ? (
         <div className="beat thinking">
-          <Spinner label="The narrator is writing" />
+          <Spinner label={liveThought ? "The narrator is thinking" : "The narrator is writing"} />
         </div>
       ) : text.trim() ? (
         <StoryText text={text} worldId={worldId} people={people} knownNames={knownNames} streaming={writing} marks={marks} listen={writing || failed ? undefined : m.id} />
@@ -755,6 +766,7 @@ const NarratorMessage = memo(function NarratorMessage({
         <div className="msg-tools">
           {!failed && <WordButton className="msg-edit" word="Edit" label="Edit this reply" onClick={onEdit} />}
           {canDraw && !failed && !picture && !drawing && text.trim() && <WordButton word="Picture this" label="Picture this moment" onClick={() => actions.picture.draw(m.id)} />}
+          {app.thinking.show && v && !v.edited && <WordButton word={thought ? "Hide thinking" : "Thinking"} label={thought ? "Hide what the narrator thought" : "Show what the narrator thought"} onClick={() => setThought(!thought)} />}
           <WordButton word="Facts" label="Show the facts about this reply" onClick={() => actions.select(m.id)} />
         </div>
       )}

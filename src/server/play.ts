@@ -83,6 +83,7 @@ import { sheetLines } from "./rulebook/told.ts";
 import { takeAsk } from "./rulebook/light.ts";
 import { takesHold } from "./rulebook/proof.ts";
 import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
+import { getThinking, keepThought } from "./thoughts.ts";
 import { getLeftOff, leftOffOf } from "./leftoff.ts";
 import { canPutBack, keepStack, standing, undoneStack, type CastBefore, type Undone } from "./putback.ts";
 import { describeTelling, getTellings, keepLeft, keepStaleStack, MOST_TURNS, newestLine, tellingsInReach } from "./tellings.ts";
@@ -93,6 +94,8 @@ interface Live {
   messageId: number;
   variantId: number;
   text: string;
+  /** What was thought so far, when it is to be shown. */
+  thinking: string;
   listeners: Set<(e: StreamEvent) => void>;
   abort: AbortController;
   done: Promise<void>;
@@ -271,7 +274,7 @@ export class Play {
     const key = this.key(world, storyId);
     const live = this.live.get(key);
     return {
-      live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text } : null,
+      live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text, ...(live.thinking ? { thinking: live.thinking } : {}) } : null,
       stamp: this.stamps.get(key) ?? this.stampBase,
     };
   }
@@ -405,7 +408,7 @@ export class Play {
       people: world.listPeople(),
       places: world.listPlaces(),
       messages,
-      live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text } : null,
+      live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text, ...(live.thinking ? { thinking: live.thinking } : {}) } : null,
       canUndo: pending || (lastTurn !== undefined && lastTurn.kind !== "opening"),
       canRedo: !live && canPutBack(world, storyId),
       tellings: !live && getTellings(this.app) ? tellingsInReach(world, storyId).map((t) => describeTelling(world, t)) : [],
@@ -436,7 +439,7 @@ export class Play {
     this.lore.warm(world);
     const live = this.live.get(this.key(world, storyId));
     if (live) {
-      listener({ type: "start", messageId: live.messageId, variantId: live.variantId, text: live.text });
+      listener({ type: "start", messageId: live.messageId, variantId: live.variantId, text: live.text, ...(live.thinking ? { thinking: live.thinking } : {}) });
       live.listeners.add(listener);
     } else {
       listener({ type: "idle" });
@@ -807,13 +810,14 @@ export class Play {
       messageId: message.id,
       variantId: variant.id,
       text: "",
+      thinking: "",
       listeners: new Set(this.waiting.get(key) ?? []),
       abort: new AbortController(),
       done: Promise.resolve(),
     };
     this.live.set(key, live);
     const emit = (e: StreamEvent): void => {
-      if (e.type !== "delta") this.bump(key);
+      if (e.type !== "delta" && e.type !== "thinking") this.bump(key);
       for (const l of live.listeners) {
         try {
           l(e);
@@ -848,6 +852,7 @@ export class Play {
           costUsd,
           failure: f.failure,
         });
+        keepThought(world, storyId, turn.id, { messageId: message.id, variantId: variant.id, text: live.thinking });
         // Only move the story to this version if the player has not picked another meanwhile.
         if (world.getMessage(message.id)?.active_variant_id === variant.id) {
           world.setMessageText(message.id, live.text);
@@ -887,12 +892,19 @@ export class Play {
       // The numbers a world's preset asks for. Each connector decides whether its service takes them.
       const asked = this.app.getPreset(world.getMeta("preset"))?.sampling;
       const sampling = hasSampling(asked) ? asked : undefined;
+      // A sealed story's thinking is neither shown nor kept.
+      const showThinking = getThinking(this.app).show && world.getStory(storyId)?.sealed !== 1;
       try {
         const connector = makeConnector(row);
         const result = await connector.stream(
-          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal, ...(sampling ? { sampling } : {}), options: aiOptions("narrator") },
+          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal, ...(sampling ? { sampling } : {}), options: aiOptions("narrator"), showThinking },
           (e) => {
-            if (e.type !== "text") return;
+            if (e.type === "thinking") {
+              if (!showThinking) return;
+              live.thinking += e.text;
+              emit({ type: "thinking", text: e.text });
+              return;
+            }
             if (firstTextMs === null) firstTextMs = Date.now() - started;
             live.text += e.text;
             emit({ type: "delta", text: e.text });
@@ -900,6 +912,7 @@ export class Play {
         );
         // Trust the finished text over the pieces, in case any piece was missed.
         if (result.text.length >= live.text.length) live.text = result.text;
+        if (showThinking && (result.thinking ?? "").length >= live.thinking.length) live.thinking = result.thinking ?? "";
         const common = { stopReason: result.stopReason, usage: result.usage, timing: timing(), servedModel: result.model };
         if (result.problem === "refusal") {
           finish({ ...common, status: "failed", failure: failures.refusal(where, result.problemDetail) });

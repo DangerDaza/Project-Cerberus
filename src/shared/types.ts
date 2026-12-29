@@ -3,6 +3,7 @@
 
 import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
 import type { Preset } from "./presets.ts";
+import type { ThinkingState } from "./thinking.ts";
 import type { DoorKind } from "./remote.ts";
 import type { Intro } from "./stintro.ts";
 import type { LookState } from "./themes.ts";
@@ -136,6 +137,8 @@ export interface AppState {
   door: DoorKind;
   connections: ConnectionInfo[];
   narrator: NarratorJob;
+  /** How the narrator thinks before it writes, and whether that is shown. */
+  thinking: ThinkingState;
   noteTaker: NoteTakerJob;
   tracker: TrackerJob;
   /** Whether people the narrator makes up are kept as people of the world. Off until switched on in Settings. */
@@ -589,6 +592,8 @@ export interface LiveInfo {
   messageId: number;
   variantId: number;
   text: string;
+  /** What the narrator has thought so far. Only when Settings says to show it. */
+  thinking?: string;
 }
 
 /** What a screen asks for, over and over, when it cannot keep a stream open. */
@@ -864,8 +869,10 @@ export interface PromptView {
 }
 
 export type StreamEvent =
-  | { type: "start"; messageId: number; variantId: number; text: string }
+  | { type: "start"; messageId: number; variantId: number; text: string; thinking?: string }
   | { type: "delta"; text: string }
+  /** The next piece of the narrator's thinking. Sent only when Settings says to show it. */
+  | { type: "thinking"; text: string }
   | { type: "end"; ok: boolean }
   | { type: "idle" }
   /** Note-taking started, finished or failed: the screen should fetch the story again. */

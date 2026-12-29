@@ -46,7 +46,7 @@ import {
   type TrackedValue,
   type WorldNow,
 } from "../../shared/tracker.ts";
-import type { CastMember, Scene, SceneInput } from "../../shared/types.ts";
+import type { CastMember, DiceRoll, Scene, SceneInput } from "../../shared/types.ts";
 import type { SceneEventData } from "../../shared/events.ts";
 import type { UnreadReply } from "../db/trackdb.ts";
 import type { MessageRow, TurnRow, WorldDb } from "../db/worlddb.ts";
@@ -367,6 +367,28 @@ function standsAt(world: WorldDb, storyId: number, place: string): TrackedValue 
 }
 
 /**
+ * Tells what someone was doing before the last fight of this scene ended. A
+ * fight is played between two replies, so nobody has read what it changed,
+ * and whoever was charging is not charging any more. A line set by hand stands.
+ */
+function beforeLastFight(world: WorldDb, storyId: number, sceneId: number): (personId: number, doing: TrackedValue) => boolean {
+  const end = world.listMessages(storyId).findLast((m) => {
+    if (m.scene_id !== sceneId || m.kind !== "dice" || !m.data?.includes('"fight"')) return false;
+    try {
+      return (JSON.parse(m.data) as DiceRoll).fight?.type === "end";
+    } catch {
+      return false;
+    }
+  });
+  if (!end) return () => false;
+  const then = world.track.lines(storyId, sceneId, end.id);
+  return (personId, doing) => {
+    const was = then.get(personId)?.doing;
+    return doing.origin === "tracker" && was !== undefined && was.text === doing.text && was.quote === doing.quote;
+  };
+}
+
+/**
  * What the narrator is told about how the people here are, for this reply:
  * what each is doing and how they look, and the fields of the world's own.
  * How someone "seems" is left out on purpose: told a mood, a narrator keeps
@@ -375,6 +397,7 @@ function standsAt(world: WorldDb, storyId: number, place: string): TrackedValue 
 export function standingLines(world: WorldDb, storyId: number): string {
   const now = sceneNow(world, storyId);
   if (!now) return "";
+  const over = beforeLastFight(world, storyId, now.sceneId);
   const out: string[] = [];
   if (now.stands?.text.trim()) out.push(`${now.place.trim() || "This place"}, as it has been left: ${now.stands.text.trim()}`);
   for (const f of now.fields) {
@@ -384,7 +407,7 @@ export function standingLines(world: WorldDb, storyId: number): string {
   for (const p of now.people) {
     if (!p.present) continue;
     const bits: string[] = [];
-    if (!p.player && p.lines.doing?.text.trim()) bits.push(p.lines.doing.text.trim().replace(/[.]+$/, ""));
+    if (!p.player && p.lines.doing?.text.trim() && !over(p.personId, p.lines.doing)) bits.push(p.lines.doing.text.trim().replace(/[.]+$/, ""));
     if (!p.player && p.lines.look?.text.trim()) bits.push(`looks: ${p.lines.look.text.trim().replace(/[.]+$/, "")}`);
     for (const f of now.fields) {
       const v = f.about === "person" ? p.own[ownKey(f.id)] : undefined;
