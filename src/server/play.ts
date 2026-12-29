@@ -81,9 +81,12 @@ import { openFightCall, startCalledFight, takeFight } from "./rulebook/callfight
 import { srd } from "./rulebook/library.ts";
 import { bookPartGoods, goodsLines, takeGoods, withGoods } from "./rulebook/goods.ts";
 import { sheetLines } from "./rulebook/told.ts";
-import { takeAsk, toolsOf } from "./rulebook/light.ts";
+import { ROLL_TOOL, takeAsk, toolsOf } from "./rulebook/light.ts";
+import { HARM_TOOL } from "./rulebook/harm.ts";
 import { mustRoll, owedNow, playerSays, rollAsked, rolledSince, rollReminder, settledIn, stopsAt, withForced } from "./rulebook/forced.ts";
-import { checkTagOf, firstCheck, ROLLS_IN_A_ROW } from "../shared/rulebook-force.ts";
+import { castCalled, dyingRoll, spellTools, spellsSettledIn, spellsWait, takeSpells } from "./rulebook/spoken.ts";
+import { checkTagOf, ROLLS_IN_A_ROW } from "../shared/rulebook-force.ts";
+import { firstCall, harmTagsOf, spellTagsOf } from "../shared/rulebook-spell-call.ts";
 import { takesHold } from "./rulebook/proof.ts";
 import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
 import { getThinking, keepThought } from "./thoughts.ts";
@@ -729,7 +732,7 @@ export class Play {
       presentIds,
       action: opts.action,
       note: opts.note,
-      rolls: this.rollsAtOnce ? rollReminder(world, storyId, settledIn(history)) : "",
+      rolls: this.rollsAtOnce ? rollReminder(world, storyId, settledIn(history), spellsSettledIn(world, storyId, history)) : "",
       replyLength: job.replyLength,
       accounts,
       tails,
@@ -861,6 +864,7 @@ export class Play {
         if (stop?.past) live.text = live.text.slice(0, stop.end);
         live.text = takeGoods(world, storyId, { ...reply, text: live.text });
         live.text = takeFight(world, storyId, { ...reply, text: live.text });
+        live.text = takeSpells(world, storyId, { ...reply, text: live.text });
         live.text = takeAsk(world, storyId, { ...reply, text: live.text });
         world.finishVariant(variant.id, {
           text: live.text,
@@ -918,7 +922,7 @@ export class Play {
       const sampling = hasSampling(asked) ? asked : undefined;
       // A sealed story's thinking is neither shown nor kept.
       const showThinking = getThinking(this.app).show && world.getStory(storyId)?.sealed !== 1;
-      const tools = this.rollsAtOnce ? toolsOf(world) : [];
+      const tools = this.rollsAtOnce ? [...toolsOf(world), ...spellTools(world)] : [];
       /** The reply was stopped by the app, because it wrote on past a request for a roll. */
       let ranPast = false;
       try {
@@ -947,8 +951,8 @@ export class Play {
         // Trust the finished text over the pieces, in case any piece was missed.
         if (result.text.length >= live.text.length) live.text = result.text;
         // A tool call is the same request as the line, and is read as one from here on.
-        if (result.called && tools.some((t) => t.name === result.called!.name) && !firstCheck(live.text)) {
-          live.text = `${live.text.trimEnd()}\n\n${checkTagOf(result.called.input)}`.trimStart();
+        if (result.called && tools.some((t) => t.name === result.called!.name) && !firstCall(live.text)) {
+          live.text = `${live.text.trimEnd()}\n\n${result.called.name === ROLL_TOOL.name ? checkTagOf(result.called.input) : [result.called.input, ...(result.called.more ?? [])].map(result.called.name === HARM_TOOL.name ? harmTagsOf : spellTagsOf).filter(Boolean).join("\n")}`.trimStart();
         }
         if (showThinking && (result.thinking ?? "").length >= live.thinking.length) live.thinking = result.thinking ?? "";
         const common = { stopReason: result.stopReason, usage: result.usage, timing: timing(), servedModel: result.model };
@@ -976,7 +980,7 @@ export class Play {
   }
 
   /**
-   * Makes the roll the newest reply called for. Answers whether the narrator
+   * Makes the roll the newest reply called for, or casts its spells. Answers whether the narrator
    * goes on from it now. It does not while the player has something to say
    * about the roll, before it or because it failed and can be helped, in a
    * story the app plays by itself, or after several rolls in a row.
@@ -984,9 +988,11 @@ export class Play {
   private rollCalled(world: WorldDb, storyId: number): boolean {
     if (!this.rollsAtOnce) return false;
     try {
-      const ask = mustRoll(world, storyId);
-      if (!ask || playerSays(world, storyId, ask)) return false;
-      rollAsked(world, storyId, ask);
+      if (!castCalled(world, storyId)) {
+        const ask = mustRoll(world, storyId);
+        if (!ask || playerSays(world, storyId, ask)) return false;
+        rollAsked(world, storyId, ask);
+      }
       const key = this.key(world, storyId);
       const row = (this.inARow.get(key) ?? 0) + 1;
       this.inARow.set(key, row);
@@ -1009,13 +1015,15 @@ export class Play {
   /** The player goes on: a roll the story waits for is made first, whatever they press or write. */
   private rollFirst(world: WorldDb, storyId: number): void {
     this.inARow.delete(this.key(world, storyId));
+    if (this.rollsAtOnce && spellsWait(world, storyId)) castCalled(world, storyId);
     const ask = this.rollsAtOnce ? mustRoll(world, storyId) : null;
     if (ask) rollAsked(world, storyId, ask);
+    if (this.rollsAtOnce) dyingRoll(world, storyId);
   }
 
   /** A reply whose roll has been made is not written again, or left for another version: that would be a way out of the roll. */
   private requireNotRolled(world: WorldDb, storyId: number): void {
-    if (this.rollsAtOnce && rolledSince(world, storyId)) throw new UserError("The roll this reply called for has been made. Take it back with Undo first, or go on from here.", 409);
+    if (this.rollsAtOnce && rolledSince(world, storyId)) throw new UserError("What this reply called for has been rolled or cast. Take it back with Undo first, or go on from here.", 409);
   }
 
   /**

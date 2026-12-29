@@ -571,6 +571,8 @@ export interface DiceRoll {
   again?: Again;
   /** On the line of an attack or a spell: the Reaction that answered it. It stands as it is, and is not answered twice. */
   answered?: string;
+  /** The app's own words, with no die thrown: a spell called for in the story that could not be cast, or that is for somebody no count is kept of (docs/rulebook.md R173). */
+  words?: true;
   /** On a spell's line: an enemy cast it on their turn of a fight, so the app stops there for whoever has a Reaction to it (docs/rulebook.md R148). */
   waits?: true;
 }

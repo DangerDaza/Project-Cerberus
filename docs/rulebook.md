@@ -12743,3 +12743,129 @@ Code: `src/shared/rulebook-force.ts`, `src/server/rulebook/forced.ts`,
 `startReply` in `src/server/play.ts`. Tests:
 `tests/unit/rulebook-forced.test.ts`, `tests/unit/connectors.test.ts`,
 `tests/e2e/12-rulebook.spec.ts`.
+
+## R173. A spell or a healing told in the story is really cast
+
+The owner, whose companions had been healing each other: "they have been
+healing each other for 3 messages and it hasn't happened yet". The narrator
+was told that it never decides anybody is healed ("the dice decide it"), and
+outside a fight nothing ever threw those dice: only the *Cast*, *Features* and
+*Hit Points* screens did. R152 covers checks and saving throws and no spells.
+So the story stopped before every healing, for good.
+
+In Full worlds, outside a fight:
+
+- **The narrator calls for it where it is cast**, with a `spell` tool or with
+  a `<spell who="..." name="..." at="..." />` line, as with rolls in R152. Up
+  to six at once, by the player's character or anybody else in the scene.
+  Lay On Hands, a potion of healing and first aid are called for the same way.
+- **The app does it at once**, with the same code the screens use: the slot is
+  spent, the dice thrown, the Hit Points counted. Then the narrator goes on.
+- **What cannot be done is said in a line, with the reason**, and the narrator
+  goes on from that, so no story waits for something that will not come.
+- **The end of the prompt says so again**, for that reply only, with who can
+  cast what now, and that a healing already begun is called for now.
+- **Being badly hurt stops nobody**, which the narrator is now told in words.
+- **No way round it.** As in R152: no other version of the reply until it is
+  taken back with Undo, and once taken back it is made first when the player
+  goes on.
+
+**Picks.**
+
+- It does not depend on the setting that lets the narrator ask for rolls: that
+  one is about checks (1121).
+- Someone who is only in the story's words, with no person behind the name, has
+  no Hit Points counted. A spell for them costs its slot and works as its own
+  words say; Lay On Hands costs 5 points (1122).
+- A caster with no sheet heals too: the dice are thrown and counted, with no
+  ability modifier, since none is known (1123).
+- Lay On Hands gives what the other lacks, as far as the pool goes (1124).
+- A casting that costs no slot is taken before one that does (1125).
+- First aid is the Help action's DC 10 Wisdom (Medicine) check (1126).
+
+Damage told outside a fight, as from a fall or a trap, had the same gap: R174.
+
+Tried once with a real AI, on 29 December 2026 (`npm run healing-test`, one
+scene of four lines and its opening, claude-opus-5-6): five healings told, all
+five called for and done, by tool call wherever that was recorded, and none
+refused. The scene has been mended since, because its opening let people be
+healed before the test hurt them. One scene says that it works, not how often
+a narrator forgets.
+
+Code: `src/shared/rulebook-spell-call.ts`, `src/server/rulebook/spoken.ts`,
+`src/server/rulebook/potions.ts`. Tests: `tests/unit/rulebook-spoken.test.ts`.
+
+## R174. Harm told in the story is really dealt
+
+R173's gap, from the other side: outside a fight the narrator was told to stop
+before anybody is wounded, and only the *Hit Points* screen dealt damage. A
+fall or a trap in the story therefore hurt nobody.
+
+In Full worlds, outside a fight:
+
+- **The narrator calls for it where it reaches somebody**, with a `harm` tool
+  or a `<harm at="..." by="..." />` line, and says in words what does it and
+  how bad it is: slight, serious or deadly. Everything else is as in R173: the
+  app does it at once, the narrator goes on, Undo makes it wait again.
+- **A fall is the book's**: 1d6 for every 10 feet, to 20d6. Into water, a DC 15
+  Strength (Athletics) or Dexterity (Acrobatics) check halves it.
+- **Everything else has the dice of the book's own traps**, by the level of
+  whoever it reaches (1 to 4, 5 to 10, 11 to 16, 17 to 20). Deadly is the
+  Collapsing Roof (2d10, 4d10, 10d10, 18d10, DC 13 to 19), serious the Poisoned
+  Needle (1d10, 2d10, 4d10, 10d10, DC 11 to 17).
+- **A saving throw halves it** where the narrator says there is a way out of it,
+  and Evasion, Resistance and Immunity count.
+- Blows people strike at each other are a fight, as before.
+
+**Picks.**
+
+- The narrator picks the size of a harm in words, never a die or a number
+  (1127).
+- Slight is 1d4 with DC 10 at every level, as Burning deals (1128).
+- One thing that comes down on several people is rolled once for all of them
+  (1129).
+- The better of the two checks is used for a fall into water (1130).
+- Somebody who is only in the story's words is told of and not counted (1131).
+
+Not covered: a die of these lines can not be thrown again with Heroic
+Inspiration, nor a failed saving throw mended; burning on, suffocating, hunger
+and thirst. Death Saving Throws outside a fight: R175.
+
+Tried once with a real AI, on 29 December 2026 (`npm run healing-test --
+--harm`, claude-opus-5-6): a fall of 30 feet and a falling roof on three people
+were both called for by tool call and dealt, and two healings that followed
+were cast. The narrator called a roof coming down serious and not deadly. One
+scene says that it works, not how often a narrator forgets.
+
+Code: `src/shared/rulebook-harm.ts`, `src/server/rulebook/harm.ts`, and R173's.
+Tests: `tests/unit/rulebook-harm.test.ts`, `npm run healing-test -- --harm`.
+
+## R175. Someone dying outside a fight makes their Death Saving Throws
+
+A fight rolls one as each of a dying person's turns begins. Outside a fight
+nothing did, so somebody who was down when a fight ended, or whom a fall
+brought down (R174), lay there dying for as long as the story went on.
+
+In Full worlds, outside a fight:
+
+- **One Death Saving Throw for each dying person as the player goes on**, by
+  writing or with Continue, before the narrator writes. It is the line the
+  *Hit Points* screen makes, so three failures, a 1 and a 20 mean what they do
+  there, and Undo works.
+- **First the player has a line to help them in.** Nobody rolls for whoever
+  went down since the player's latest line.
+- **The narrator is told** that the dice settle how the dying fare, and that
+  somebody who is not in the cast has no dice: how they fare is the narrator's,
+  so that a scene does not wait for a roll that never comes.
+- **Spare the Dying and first aid work on anybody the story calls dying**, also
+  on someone in the cast with no sheet, who is not counted as hurt. First aid
+  is the DC 10 check for them too.
+
+**Picks.**
+
+- One player's line is one turn of the dying. The book counts six seconds, and
+  a story does not (1132).
+- The line of grace before the first throw (1133).
+
+Code: `dyingRoll` in `src/server/rulebook/spoken.ts`. Tests:
+`tests/unit/rulebook-dying.test.ts`, `npm run healing-test -- --dying`.

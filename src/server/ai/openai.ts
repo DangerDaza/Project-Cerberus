@@ -9,7 +9,7 @@ import type { Usage } from "../../shared/types.ts";
 import { failures, type Where } from "./failures.ts";
 import { ThoughtSplitter } from "../../shared/thinking.ts";
 import { thinkingNow } from "./inforce.ts";
-import { AiError, refusesTools, toolsFor, type AiEvent, type AiRequest, type AiResult, type Connector, type Prompt } from "./types.ts";
+import { AiError, calledOf, refusesTools, toolsFor, type AiEvent, type AiRequest, type AiResult, type Connector, type Prompt } from "./types.ts";
 
 export interface OpenAiOptions {
   name: string;
@@ -179,7 +179,7 @@ export class OpenAiConnector implements Connector {
     let served = req.model;
     let thinking = "";
     // A tool call arrives in pieces like the words do: its name once, what it is given bit by bit.
-    let called: { index: number; name: string; given: string } | null = null;
+    const called = new Map<number, { name: string; given: string }>();
     // Some local AIs write their thinking into the reply itself, between two marks.
     const marks = thinkingNow();
     const splitter = new ThoughtSplitter(marks.start, marks.end);
@@ -214,10 +214,10 @@ export class OpenAiConnector implements Connector {
       if (delta?.content) take(splitter.push(delta.content));
       for (const c of delta?.tool_calls ?? []) {
         const index = c.index ?? 0;
-        called ??= { index, name: "", given: "" };
-        if (called.index !== index) continue;
-        called.name ||= c.function?.name ?? "";
-        called.given += c.function?.arguments ?? "";
+        const call = called.get(index) ?? { name: "", given: "" };
+        called.set(index, call);
+        call.name ||= c.function?.name ?? "";
+        call.given += c.function?.arguments ?? "";
       }
       if (choice?.finish_reason) finish = choice.finish_reason;
       if (chunk.usage) {
@@ -258,7 +258,7 @@ export class OpenAiConnector implements Connector {
       problemDetail: "",
       usage,
       model: served,
-      ...calledWith(called),
+      ...calledOf([...called.values()].flatMap(finished)),
     };
   }
 
@@ -276,13 +276,13 @@ export class OpenAiConnector implements Connector {
 }
 
 /** A finished tool call. One whose words are no JSON object was not finished and is left out. */
-function calledWith(call: { name: string; given: string } | null): Pick<AiResult, "called"> {
-  if (!call?.name) return {};
+function finished(call: { name: string; given: string }): { name: string; input: Record<string, unknown> }[] {
+  if (!call.name) return [];
   try {
     const input: unknown = JSON.parse(call.given || "{}");
-    return input && typeof input === "object" && !Array.isArray(input) ? { called: { name: call.name, input: input as Record<string, unknown> } } : {};
+    return input && typeof input === "object" && !Array.isArray(input) ? [{ name: call.name, input: input as Record<string, unknown> }] : [];
   } catch {
-    return {};
+    return [];
   }
 }
 
