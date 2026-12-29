@@ -613,7 +613,7 @@ test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything 
   // The narrator is told what a rest is, and reads the line with no number of the game in it.
   await say(page, "I wake, and put the kettle on.");
   const prompt = await lastPrompt(request, worldId, storyId);
-  expect(prompt).toContain('Resting\nA dice line that begins "Short Rest" or "Long Rest" says who rested');
+  expect(prompt).toContain('A dice line that begins "Short Rest" or "Long Rest" says who rested');
   expect(prompt).toContain("<dice>Long Rest. Sam Calloway and Sarah rest for at least eight hours");
   expect(prompt).not.toMatch(/\d+ of \d+|Hit Point Di/);
 

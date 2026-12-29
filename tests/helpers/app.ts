@@ -10,6 +10,7 @@ import type { WorldDb } from "../../src/server/db/worlddb.ts";
 import { Worlds } from "../../src/server/db/worlds.ts";
 import type { MeaningOptions } from "../../src/server/memory/fingerprints.ts";
 import { Play } from "../../src/server/play.ts";
+import { addHours } from "../../src/shared/time.ts";
 import { STREET } from "./street.ts";
 
 export interface TestApp {
@@ -78,4 +79,13 @@ export async function startStory(t: TestApp, castNames: string[] = ["Sarah"]): P
   });
   await t.play.settled(t.world, storyId);
   return storyId;
+}
+
+/** The story's clock moved on, by hand: a day, so that nobody has to wait for another Long Rest. */
+export function hoursLater(t: TestApp, storyId: number, hours = 24): void {
+  const scene = t.world.currentScene(storyId)!;
+  const row = t.world.rawScene(scene.id)!;
+  const value = addHours(scene.storyTime, hours);
+  t.world.track.handFact(storyId, scene.id, "time", { value, rowWas: row.storyTime, locked: false });
+  t.world.updateScene(scene.id, { place: row.place, storyTime: value, weather: row.weather });
 }

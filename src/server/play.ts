@@ -82,10 +82,11 @@ import { bookPartGoods, goodsLines, takeGoods, withGoods } from "./rulebook/good
 import { sheetLines } from "./rulebook/told.ts";
 import { ROLL_TOOL, takeAsk, toolsOf } from "./rulebook/light.ts";
 import { HARM_TOOL } from "./rulebook/harm.ts";
+import { REST_TOOL } from "./rulebook/spoken.ts";
 import { mustRoll, owedNow, playerSays, rollAsked, rolledSince, rollReminder, settledIn, stopsAt, withForced } from "./rulebook/forced.ts";
 import { castCalled, dyingRoll, plainLine, spellTools, spellsSettledIn, spellsWait, takeSpells } from "./rulebook/spoken.ts";
 import { checkTagOf, ROLLS_IN_A_ROW } from "../shared/rulebook-force.ts";
-import { firstCall, harmTagsOf, spellTagsOf } from "../shared/rulebook-spell-call.ts";
+import { firstCall, harmTagsOf, restTagsOf, spellTagsOf } from "../shared/rulebook-spell-call.ts";
 import { takesHold } from "./rulebook/proof.ts";
 import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
 import { getThinking, keepThought } from "./thoughts.ts";
@@ -947,7 +948,7 @@ export class Play {
         if (result.text.length >= live.text.length) live.text = result.text;
         // A tool call is the same request as the line, and is read as one from here on.
         if (result.called && tools.some((t) => t.name === result.called!.name) && !firstCall(live.text)) {
-          live.text = `${live.text.trimEnd()}\n\n${result.called.name === ROLL_TOOL.name ? checkTagOf(result.called.input) : [result.called.input, ...(result.called.more ?? [])].map(result.called.name === HARM_TOOL.name ? harmTagsOf : spellTagsOf).filter(Boolean).join("\n")}`.trimStart();
+          live.text = `${live.text.trimEnd()}\n\n${result.called.name === ROLL_TOOL.name ? checkTagOf(result.called.input) : [result.called.input, ...(result.called.more ?? [])].map(result.called.name === HARM_TOOL.name ? harmTagsOf : result.called.name === REST_TOOL.name ? restTagsOf : spellTagsOf).filter(Boolean).join("\n")}`.trimStart();
         }
         if (showThinking && (result.thinking ?? "").length >= live.thinking.length) live.thinking = result.thinking ?? "";
         const common = { stopReason: result.stopReason, usage: result.usage, timing: timing(), servedModel: result.model };

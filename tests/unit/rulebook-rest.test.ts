@@ -21,7 +21,7 @@ import { castingNow } from "../../src/server/rulebook/hold.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
 import { bookPartRest, restEvents, restView, takeRest } from "../../src/server/rulebook/rest.ts";
-import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+import { hoursLater, makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
 const fail = (why: string): never => {
@@ -335,6 +335,7 @@ describe("resting in a story", () => {
     expect(last(storyId)).toBe(
       "Long Rest. Sam Calloway and Sarah rest for at least eight hours, most of them asleep, and nothing breaks it. Sam Calloway is rested and whole again. Sam Calloway is now unhurt. Sam Calloway is no longer concentrating on Hold Person. Sarah is rested and whole again. Sarah is now unhurt.",
     );
+    hoursLater(t, storyId);
     // Someone who is whole and holds nothing leaves no more than the head of the line.
     rest(storyId, "long", [{ personId: sam() }]);
     expect(last(storyId)).toBe("Long Rest. Sam Calloway rests for at least eight hours, most of them asleep, and nothing breaks it.");
@@ -350,7 +351,7 @@ describe("resting in a story", () => {
     castSpell(t.world, storyId, { personId: sam(), spell: "Bless" }, { writing: false });
     expect(castingNow(t.world, storyId, sam())).toMatchObject({ pactSpent: 1, used: { bless: 1 } });
     expect(rest(storyId, "short", [{ personId: sam() }]).results[0]!.slots).toBe(true);
-    expect(castingNow(t.world, storyId, sam())).toMatchObject({ pactSpent: 0, used: { bless: 1 }, holding: "Bless" });
+    expect(castingNow(t.world, storyId, sam())).toMatchObject({ pactSpent: 0, used: { bless: 1 }, holding: "" });
     expect(() => castSpell(t.world, storyId, { personId: sam(), spell: "Bless" }, { writing: false })).toThrow(/once today already/);
     // With nothing spent, a Short Rest says nothing of slots.
     expect(rest(storyId, "short", [{ personId: sam() }]).results[0]!.slots).toBeUndefined();
@@ -391,7 +392,8 @@ describe("resting in a story", () => {
     const parts = sent.messages.flatMap((m) => m.parts);
     expect(parts.filter((p) => p.label === "Dice").map((p) => p.text).at(-1)).toMatch(/^<dice>Short Rest\. Sam Calloway and Sarah rest for an hour/);
     const everything = [...sent.system, ...parts].map((p) => p.text).join("\n");
-    expect(everything).toContain('Resting\nA dice line that begins "Short Rest" or "Long Rest" says who rested');
+    expect(everything).toContain('Resting\nNobody is rested by your words alone.');
+    expect(everything).toContain('A dice line that begins "Short Rest" or "Long Rest" says who rested');
     expect(everything).not.toMatch(/\d+ of \d+|\d+ Hit Points|Hit Points \d+|Hit Point Di/);
     setSetting(t.world, { mode: "light" });
     expect(bookPartRest(t.world)).not.toContain("Resting\n");

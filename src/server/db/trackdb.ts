@@ -21,7 +21,7 @@
 // the next morning". A move is counted from wherever the clock stands when it
 // is laid on, so readings can come and go in any order and the sum stays right.
 
-import { addDays, addHours, isLater, isStoryDate } from "../../shared/time.ts";
+import { addDays, addHours, hoursBetween, isLater, isStoryDate } from "../../shared/time.ts";
 import { PLACE_STATE, SCENE_FACTS, type SceneFact, type TrackOrigin, type TrackedValue } from "../../shared/tracker.ts";
 import type { CastEventData } from "../../shared/events.ts";
 import type { CastMember } from "../../shared/types.ts";
@@ -56,6 +56,10 @@ export interface TrackBody {
   lock?: "on" | "off";
   /** Only on a fact of the scene changed by hand: what its row held before. */
   rowWas?: string;
+  /** Only on the clock as a reply moved it, when a rest came just before that reply: the rest's line. The move counts from before it. */
+  since?: number;
+  /** Only on the clock as a rest moved it: read from the rest's own line and never written down here. */
+  rest?: { hours: number; from: string; told: boolean };
   /** Only on how a place itself stands: the place it is about, as the scene named it then. */
   place?: string;
 }
@@ -130,6 +134,18 @@ export function moveClock(storyTime: string, move: TimeMove): string {
   return next && isLater(next, now) ? next : "";
 }
 
+/**
+ * The clock after a rest. Settling down counts as part of it: up to an hour the clock had gone on since the rest began
+ * is not counted twice. A clock found further on, by a reply that was read late, has the whole rest still before it;
+ * unless the narrator said what hour the rest began.
+ */
+export function restClock(storyTime: string, rest: NonNullable<TrackBody["rest"]>): string {
+  const now = storyTime.trim();
+  if (!isStoryDate(now) || !hasClock(now)) return "";
+  const gone = hoursBetween(rest.from, now);
+  return gone !== null && (rest.told || gone <= 1) ? addHours(rest.from, rest.hours) : addHours(now, rest.hours);
+}
+
 interface CastEvent {
   id: number;
   turnId: number | null;
@@ -178,6 +194,8 @@ interface StoryTrack {
   clocks: Map<string, { value: string; quote: string }[]>;
   /** The changes of one fact in one scene, picked out once. */
   ofFact: Map<string, Entry<TrackBody>[]>;
+  /** The clock as rests moved it, by scene, read from the story's own lines. Read when first asked for. */
+  rests: Map<number, Entry<TrackBody>[]> | null;
   /** The replies of a scene the tracker has not read, found once. */
   unread: Map<number, UnreadReply[]>;
 }
@@ -257,7 +275,7 @@ export class TrackDb {
     }
     for (const list of changes.values()) list.sort((a, b) => inOrder(a, b, rank(a.body.origin), rank(b.body.origin)));
     for (const list of here.values()) list.sort((a, b) => inOrder(a, b));
-    const loaded: StoryTrack = { version, storyId, changes, here, reads, castEvents: null, clocks: new Map(), ofFact: new Map(), unread: new Map() };
+    const loaded: StoryTrack = { version, storyId, changes, here, reads, castEvents: null, clocks: new Map(), ofFact: new Map(), rests: null, unread: new Map() };
     this.cache.set(storyId, loaded);
     return loaded;
   }
@@ -288,6 +306,31 @@ export class TrackDb {
     return castEvents;
   }
 
+  /**
+   * The clock as each rest of the rule book moved it (docs/rulebook.md R176). It is read back from the rest's own line,
+   * so a rest that is taken back takes its hours with it.
+   */
+  private restsOf(t: StoryTrack): Map<number, Entry<TrackBody>[]> {
+    if (t.rests) return t.rests;
+    const rests = new Map<number, Entry<TrackBody>[]>();
+    for (const m of this.db.all<{ id: number; scene_id: number; data: string | null }>(
+      "SELECT id, scene_id, data FROM messages WHERE story_id = ? AND kind = 'dice' AND undone_at IS NULL AND data LIKE '%\"rest\":{%' ORDER BY id",
+      t.storyId,
+    )) {
+      const rest = (JSON.parse(m.data ?? "{}") as { rest?: { hours?: number; from?: string; told?: true } }).rest;
+      if (!rest || !(typeof rest.hours === "number" && rest.hours > 0)) continue;
+      const body: TrackBody = { sceneId: m.scene_id, at: m.id, origin: "tracker", field: "time", value: "", quote: "", messageId: m.id, rest: { hours: rest.hours, from: rest.from ?? "", told: rest.told === true } };
+      rests.set(m.scene_id, [...(rests.get(m.scene_id) ?? []), { id: 0, body } as Entry<TrackBody>]);
+    }
+    t.rests = rests;
+    return rests;
+  }
+
+  /** Whether the tracker has read any reply of a story from this place in it on. */
+  readFrom(storyId: number, at: number): boolean {
+    return this.load(storyId).reads.some((r) => r.body.at >= at);
+  }
+
   /** The newest reply of a story that still stands, without reading the story to find it. */
   newestReply(storyId: number): number | null {
     return this.db.get<{ id: number }>("SELECT id FROM messages WHERE story_id = ? AND role = 'narrator' AND undone_at IS NULL ORDER BY id DESC LIMIT 1", storyId)?.id ?? null;
@@ -309,11 +352,12 @@ export class TrackDb {
     const track = this.load(storyId);
     const all = track.changes.get(sceneId) ?? [];
     const out: FactsNow = { ...row, moved: {}, locked: [] };
-    if (all.length === 0) return out;
+    const rests = this.restsOf(track).get(sceneId) ?? [];
+    if (all.length === 0 && rests.length === 0) return out;
     for (const fact of SCENE_FACTS) {
       const key = FACT_OF[fact];
       let mine = track.ofFact.get(`${sceneId}|${fact}`);
-      if (!mine) track.ofFact.set(`${sceneId}|${fact}`, (mine = all.filter((e) => e.body.field === fact)));
+      if (!mine) track.ofFact.set(`${sceneId}|${fact}`, (mine = [...all.filter((e) => e.body.field === fact), ...(fact === "time" ? rests : [])].sort((a, b) => inOrder(a, b, rank(a.body.origin), rank(b.body.origin)))));
       if (mine.length === 0) continue;
       const seen = before === undefined ? mine : mine.filter((e) => e.body.at < before);
       // What the row held at that moment: a later change by hand wrote over it, and says what was there.
@@ -335,7 +379,12 @@ export class TrackDb {
         for (let i = walk.length; i < seen.length - from; i++) {
           const prev = walk[i - 1] ?? { value, quote: "" };
           const e = mine[from + i];
-          const next = e?.body.move ? moveClock(prev.value, e.body.move) : "";
+          // A reply that tells of a rest is read from the clock as it stood before that rest, whose hours are on it already.
+          const since = e?.body.since;
+          const at = since === undefined ? -1 : mine.slice(from).findIndex((x) => x.body.at >= since);
+          const base = at < 0 ? prev.value : at === 0 ? value : (walk[at - 1]?.value ?? prev.value);
+          const moved = e?.body.rest ? restClock(prev.value, e.body.rest) : e?.body.move ? moveClock(base, e.body.move) : "";
+          const next = moved && isLater(moved, prev.value) ? moved : "";
           walk.push(next ? { value: next, quote: e?.body.quote ?? "" } : prev);
         }
         const last = walk[seen.length - from - 1];
@@ -595,7 +644,7 @@ export class TrackDb {
    */
   record(
     storyId: number,
-    reading: { sceneId: number; runId: number; turnId: number; messageId: number },
+    reading: { sceneId: number; runId: number; turnId: number; messageId: number; /** The rest that came just before it, by its line. */ since?: number },
     found: {
       facts: { fact: SceneFact; value: string; move?: TimeMove; quote: string; messageId: number | null }[];
       /** `personId` null is a line about the scene itself. */
@@ -612,6 +661,7 @@ export class TrackDb {
     for (const f of found.facts) {
       const body: TrackBody = { sceneId: reading.sceneId, at, origin: "tracker", field: f.fact, value: f.value, quote: f.quote, messageId: f.messageId };
       if (f.move) body.move = f.move;
+      if (f.move && reading.since !== undefined) body.since = reading.since;
       ledger.add({ ...base, kind: TRACK, body });
     }
     for (const l of found.lines) {

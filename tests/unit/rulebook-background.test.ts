@@ -23,7 +23,7 @@ import { takeRest } from "../../src/server/rulebook/rest.ts";
 import { sheetLines } from "../../src/server/rulebook/told.ts";
 import { usesNow } from "../../src/server/rulebook/used.ts";
 import { useFeature, usesView } from "../../src/server/rulebook/uses.ts";
-import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+import { hoursLater, makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 import { bellringer, lamplighter, mapInker, pikeRow, reedWitch } from "../helpers/background.ts";
 
 const all = [lamplighter, bellringer, mapInker, reedWitch, pikeRow];
@@ -218,6 +218,7 @@ describe("in a story", () => {
     expect(usesNow(t.world, s, sarah())!.resources.find((r) => r.id === "heroic-inspiration")!.max).toBe(1);
     // One who has it is given no second, and a rest without the player gives none and takes none away.
     expect(rest("long").rest!.results.some((r) => r.heart)).toBe(false);
+    hoursLater(t, s);
     rest("long", [sarah()]);
     expect(inspired(t.world, s, sarah())).toBe(true);
     // With what they carry written down, the instrument has to be there.

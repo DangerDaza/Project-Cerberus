@@ -49,7 +49,7 @@ import {
 import type { CastMember, DiceRoll, Scene, SceneInput } from "../../shared/types.ts";
 import type { SceneEventData } from "../../shared/events.ts";
 import type { UnreadReply } from "../db/trackdb.ts";
-import type { MessageRow, TurnRow, WorldDb } from "../db/worlddb.ts";
+import { parseJson, type MessageRow, type TurnRow, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import type { PassagePiece } from "../memory/notetaker.ts";
 import { changesView, findPlace, linked, samePlace, storyArea } from "./happenings.ts";
@@ -169,11 +169,19 @@ export function placeKey(places: readonly { name: string }[], name: string): str
  * What the reader is shown for one reply: how things stood just before it,
  * and the passage. Null when the reply's scene is gone.
  */
+/** The rest a reply tells of: the first one of its turn that moved the clock, by its line. */
+function restBefore(world: WorldDb, turnId: number, messageId: number): number | undefined {
+  return world.turnMessages(turnId).find((m) => m.id < messageId && m.kind === "dice" && ((parseJson<DiceRoll>(m.data)?.rest?.hours ?? 0) > 0))?.id;
+}
+
 export function trackerInput(world: WorldDb, storyId: number, turn: TurnRow, message: MessageRow, passage: PassagePiece[]): TrackerInput | null {
   const story = world.getStory(storyId);
   const row = world.rawScene(turn.scene_id);
   if (!story || !row) return null;
   const facts = world.track.facts(storyId, row.id, row, message.id);
+  // A rest has put its hours on the clock already. The reader is told the time from before it, and what it reads counts from there.
+  const rest = restBefore(world, turn.id, message.id);
+  const clock = rest === undefined ? facts.storyTime : world.track.facts(storyId, row.id, row, rest).storyTime;
   const lines = world.track.lines(storyId, row.id, message.id);
   // What is fixed is taken as it is now: fixing something after a reply still holds when that reply is read again.
   const now = world.track.lines(storyId, row.id);
@@ -202,7 +210,7 @@ export function trackerInput(world: WorldDb, storyId: number, turn: TurnRow, mes
     before: {
       seq: row.seq,
       place: facts.place,
-      storyTime: facts.storyTime,
+      storyTime: clock,
       weather: facts.weather,
       // Whoever this reply put in the scene for speaking was not there before it. The reader is told so, and asked whether they really came.
       presentIds: world.track
@@ -224,9 +232,10 @@ export function recordReading(world: WorldDb, storyId: number, reading: { runId:
   // What was found about the place itself is about the place the scene is in once the reply is over.
   const row = stands ? world.rawScene(reading.turn.scene_id) : undefined;
   const place = stands && row ? (found.facts.find((f) => f.fact === "place")?.value ?? world.track.facts(storyId, row.id, row, reading.messageId).place) : "";
+  const since = restBefore(world, reading.turn.id, reading.messageId);
   world.track.record(
     storyId,
-    { sceneId: reading.turn.scene_id, runId: reading.runId, turnId: reading.turn.id, messageId: reading.messageId },
+    { sceneId: reading.turn.scene_id, runId: reading.runId, turnId: reading.turn.id, messageId: reading.messageId, ...(since === undefined ? {} : { since }) },
     stands && place.trim() ? { ...rest, stands: { ...stands, place: findPlace(world.listPlaces(), place)?.name ?? place.trim() } } : rest,
   );
 }

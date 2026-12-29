@@ -9,7 +9,7 @@ import { srd } from "../../src/server/rulebook/library.ts";
 import { clearSheet, setSetting, setSheet, sheetOf, worldView } from "../../src/server/rulebook/light.ts";
 import { addExperience } from "../../src/server/rulebook/levels.ts";
 import { takeRest } from "../../src/server/rulebook/rest.ts";
-import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+import { hoursLater, makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const who = (cls: string, masteries: string[], drilled?: string): Character => ({
   cls: `class:${cls}`,
@@ -126,6 +126,7 @@ describe("a sheet that is saved", () => {
     // That rest is used. Experience from play does not bring it back.
     addExperience(t.world, storyId, { amount: 50 });
     expect(() => save(who("fighter", [MAUL, CLUB, SPEAR]))).toThrow(/none since the last time/);
+    hoursLater(t, storyId);
     sleep(storyId);
     save(who("fighter", [MAUL, CLUB, SPEAR]));
   });

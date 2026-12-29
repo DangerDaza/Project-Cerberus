@@ -203,6 +203,9 @@ export function standinReply(req: AiRequest, salt = 0): string {
     if (harm && book.text.includes("<harm at=")) {
       parts.push(harm[1]!.split(";").map((one) => `<harm ${[...one.matchAll(/(\w+)=(.+?)(?= \w+=|$)/g)].map((m) => `${m[1]}="${m[2]!.trim()}"`).join(" ")} />`).join("\n"));
     }
+    // "This is a rest: kind=long who=Sarah hour=21:00." has it call for that; broken=fight hours=3 for one that was broken.
+    const rest = /This is a rest: ([^.]+)\./.exec(said);
+    if (rest && book.text.includes("<rest kind=")) parts.push(`<rest ${[...rest[1]!.matchAll(/(\w+)=(.+?)(?= \w+=|$)/g)].map((m) => `${m[1]}="${m[2]!.trim()}"`).join(" ")} />`);
     const ask = /This needs (only )?a (roll|saving throw): ([A-Za-z]+)(?: \(([^)]+)\))?(?: with ([A-Za-z' -]+?))?, ([a-z ]+?)(?:, against ([A-Z][a-z]+))?(?:, for ([^.]+))?\./.exec(said);
     if (ask && book.text.includes("Asking for a roll")) {
       const save = ask[2] === "saving throw" ? ' save="yes"' : "";
@@ -895,6 +898,11 @@ export class StandinConnector implements Connector {
       if (harms.length > 0 && req.model === "stand-in-tools" && req.tools?.some((x) => x.name === "harm")) {
         called = { name: "harm", input: { harms: harms.map((m) => Object.fromEntries([...m[1]!.matchAll(/(\w+)="([^"]*)"/g)].map((a) => [a[1], a[1] === "at" ? a[2]!.split(", ") : a[2]]))) } };
         full = full.slice(0, harms[0]!.index).trimEnd();
+      }
+      const rests = /<rest ([^>]*) \/>/.exec(full);
+      if (rests && req.model === "stand-in-tools" && req.tools?.some((x) => x.name === "rest")) {
+        called = { name: "rest", input: Object.fromEntries([...rests[1]!.matchAll(/(\w+)="([^"]*)"/g)].map((a) => [a[1], a[1] === "who" ? a[2]!.split(", ") : a[2]])) };
+        full = full.slice(0, rests.index).trimEnd();
       }
       if (line && req.model === "stand-in-tools" && req.tools?.[0]) {
         const [whole, ability, skill, tool, difficulty, save, against, who, reason] = line;
