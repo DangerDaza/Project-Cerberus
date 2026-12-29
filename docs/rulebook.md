@@ -4149,6 +4149,80 @@ nobody has a place on a map (R58 does since); an enemy's own Multiattack
 (R58 again); "Hit Points" by hand,
 from the story, is for setting things right and takes nothing of a turn.
 
+## R149. What everything takes of a turn, and when it can be used at all
+
+The owner, of the one table for Reactions (R148): "Same for attacks, bonus
+actions, and free actions". What a turn holds was in one place already
+(R53). What each thing takes of it was not: a class feature's cost was read
+out of the sentence the screen shows, and a sentence nobody had thought of
+took nothing. When a feature could be used was mostly left to whoever
+pressed it. At level 20, on a turn of their own with nothing having
+happened, about twenty-five could be pressed that the book has wait for
+something: Uncanny Dodge, Deflect Attacks, Cutting Words and Slow Fall among
+them. Picks 1008 to 1017. Full worlds only; no new table in the world's file
+and no new kind of line.
+
+**By the book.** "On your turn, you can move a distance up to your Speed and
+take one action." And of what waits:
+
+- Uncanny Dodge: "When an attacker that you can see hits you with an attack
+  roll, you can take a Reaction to halve the attack's damage against you
+  (round down)."
+- Uncanny Metabolism: "When you roll Initiative, you can regain all expended
+  Focus Points."
+- Superior Defense: "At the start of your turn, you can expend 3 Focus
+  Points".
+- Superior Hunter's Defense: "When you take damage, you can take a Reaction
+  to give yourself Resistance to that damage and any other damage of the
+  same type until the end of the current turn."
+
+**The shared base** is `src/shared/rulebook-takes.ts`. Every feature says
+two things beside its own rules: `takes` (an action, the Magic action, an
+attack of the Attack action, a Bonus Action, a Reaction or nothing), without
+which it does not compile, and `when`, where it waits for something. One
+gate reads both, for the list under Features and for the server alike.
+`justNow` reads what has just happened from the story's own lines. The
+features of a world's own subclasses say the same in their files, as before.
+
+**Strikes outside one's own attacks** are the table `STRIKES` in
+`src/shared/rulebook-turn.ts`: an Opportunity Attack, Retaliation, a strike
+at whoever missed or attacked, and a companion's at a word. What is plainly
+an action or a Bonus Action (the Help action, breaking free, letting go of a
+grapple, a name on a page) is paid through one function, `pay` in
+`src/server/rulebook/stance.ts`.
+
+**Picks.**
+
+- **What goes with rolling Initiative** (1008) can be used from when a fight
+  begins until they do something in it or a turn of theirs is over.
+- **The start of a turn** (1009) is over once they spend, attack, cast or use
+  anything. Walking is not held against them.
+- **The end of a rest** (1010) lasts until they do something else, or a fight
+  begins.
+- **A minute's rite** (1011) is refused while a fight is on.
+- **A fall** (1012) is damage put in by hand under Hit Points. The app does
+  not know when somebody falls.
+- **An enemy dropped to 0 Hit Points** (1013) is whoever the last line
+  brought down. Whether it was within 10 feet, when somebody else did it, is
+  the player's.
+- **Sacred Weapon** (1014) goes with the Attack action. With none begun it
+  begins it, and its attacks are there to be made.
+- **A roll of somebody else's** (1015), for Cutting Words, is the last thing
+  that happened, and came out well or did damage.
+- **Superior Hunter's Defense** (1016) is a row of R148's table now: the
+  fight stops at the hit and offers it. More damage of the same kinds is
+  halved by the app until that turn ends.
+- **Outside a fight** (1017) no turns are counted, so what is once a turn or
+  follows a hit is not held to it there. Reactions still wait for what sets
+  them off.
+
+Still the player's: Signature Spells and Natural Recovery's free casting give
+a spell slot back, which could go to another spell; and what comes by itself
+when Initiative is rolled is pressed, not given.
+
+Tests: `tests/unit/rulebook-takes.test.ts` and
+`tests/e2e/13-rulebook-takes.spec.ts` (desk and phone).
+
 ## R54. Weapon masteries happen
 
 The owner, of a miss with a Greatsword that did nothing: "looks like the weapon

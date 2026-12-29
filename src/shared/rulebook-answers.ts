@@ -37,7 +37,7 @@
 
 import type { DamageRolled } from "./rulebook-attack.ts";
 
-export const ANSWER_IDS = ["shield", "uncanny-dodge", "deflect-attacks", "cutting-words", "stones-endurance", "storms-thunder", "chain-resistance", "hellish-rebuke", "counterspell"] as const;
+export const ANSWER_IDS = ["shield", "uncanny-dodge", "deflect-attacks", "cutting-words", "stones-endurance", "storms-thunder", "chain-resistance", "superior-hunters-defense", "hellish-rebuke", "counterspell"] as const;
 /** One of the book's, or one of a subclass of the world's own, by "own-" and its id: that one turns the blow as it stands, and the attack is not made again. */
 export type AnswerId = (typeof ANSWER_IDS)[number] | `own-${string}`;
 

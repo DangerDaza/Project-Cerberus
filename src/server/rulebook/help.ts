@@ -9,7 +9,6 @@ import type { UseRoll } from "../../shared/rulebook-classes.ts";
 import { standingOf } from "../../shared/rulebook-full.ts";
 import { HELP, HELP_ID, helpGiven, helpLine, helpNoEnemy, helpTooFar } from "../../shared/rulebook-help.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
-import { missing } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -18,7 +17,7 @@ import { beginRoll, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull, sceneIds } from "./full.ts";
 import { countedConditions } from "./light.ts";
-import { charge, stanceNow, turnLeftNow } from "./stance.ts";
+import { pay, stanceNow, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -63,10 +62,7 @@ export function helpOut(world: WorldDb, storyId: number, raw: unknown, opts: { w
   if (!far && !stanceNow(world, storyId).near.get(person.id)?.has(target.id) && vitalsNow(world, storyId, person.id).speed <= 0) throw new UserError(helpTooFar(person.name, target.name), 409);
 
   beginRoll("grab", raw);
-  const paid = charge(world, storyId, person, ({ left, mine }) => {
-    const problem = missing(left, mine, ["action"]);
-    return problem ? { problem } : { costs: ["action"] };
-  });
+  const paid = pay(world, storyId, person, "action");
   const use: UseRoll = { personId: person.id, who: person.name, action: HELP_ID, name: HELP, spent: [], notes: [] };
   const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, gives: [helpGiven(person, target)] };
   writeRoll(world, { storyId, sceneId: scene.id, text: helpLine(person.name, target.name), data });

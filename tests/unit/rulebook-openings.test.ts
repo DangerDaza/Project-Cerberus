@@ -85,7 +85,7 @@ describe("the Rest screen", () => {
   });
 });
 
-const action = (id: string, name: string, why = ""): ActionView => ({ id, name, feature: name, says: "", costs: "", asks: [], why });
+const action = (id: string, name: string, why = ""): ActionView => ({ id, name, feature: name, says: "", takes: "free", costs: "", asks: [], why });
 
 describe("the Attack screen", () => {
   const owl: Sheet = { ...plainSheet(), familiar: { of: 1, form: "creature:owl" } };
