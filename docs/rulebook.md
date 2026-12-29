@@ -12832,5 +12832,11 @@ Inspiration, nor a failed saving throw mended; burning on, suffocating, hunger
 and thirst; and Death Saving Throws outside a fight, which are still made on
 the *Hit Points* screen.
 
+Tried once with a real AI, on 29 December 2026 (`npm run healing-test --
+--harm`, claude-opus-5-6): a fall of 30 feet and a falling roof on three people
+were both called for by tool call and dealt, and two healings that followed
+were cast. The narrator called a roof coming down serious and not deadly. One
+scene says that it works, not how often a narrator forgets.
+
 Code: `src/shared/rulebook-harm.ts`, `src/server/rulebook/harm.ts`, and R173's.
 Tests: `tests/unit/rulebook-harm.test.ts`, `npm run healing-test -- --harm`.
