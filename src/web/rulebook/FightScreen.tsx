@@ -4,6 +4,7 @@
 // the app, one after another, slowly enough to follow. The server rolls and
 // keeps everything; this only asks and shows.
 
+import { gapOf, heightOf, HIGHEST, LIFT_FEET, liftedAlready, liftedBy, wingsOf, withWings } from "../../shared/rulebook-aloft.ts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { UNARMED, attacksOf, damageWords, howOf, type Attack, type AttackRequest } from "../../shared/rulebook-attack.ts";
 import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
@@ -491,6 +492,23 @@ export function FightScreen({
       setMove(null);
       setHands("");
     });
+  // Up in the air (docs/rulebook.md R159): whoever flies goes up and down on their feet, and whoever holds Levitate moves whom they have up.
+  const floats = liftedBy(lasting, fight.turn);
+  const airs = [...(wingsOf(lasting, fight.turn) && floats?.personId !== fight.turn ? [{ id: fight.turn, wings: true }] : []), ...(floats ? [{ id: floats.personId, wings: false }] : [])];
+  const [heights, setHeights] = useState<Record<number, number>>({});
+  const airWhy = (id: number, wings: boolean): string => (wings ? "" : liftedAlready(lines.map((m) => m.dice), fight.turn) ? "It has moved them this turn already." : id === fight.turn ? "" : missing(left, true, ["action"]));
+  /** The heights they can be at after it, highest first. */
+  const airTo = (id: number, wings: boolean): number[] => {
+    const at = heightOf(lasting, id);
+    const far = wings ? feetLeft(left, pace) : LIFT_FEET;
+    const out: number[] = [];
+    for (let h = Math.min(HIGHEST, at + far); h >= Math.max(0, at - far); h--) if (h % 5 === 0 && h !== at) out.push(h);
+    return out;
+  };
+  const toHeight = (id: number, feet: number): void =>
+    void act("move", () => actions.grab({ personId: fight.turn, targetId: id, does: "height", feet })).then((ok) => {
+      if (ok) setMove(null);
+    });
   /** What a spell holds the one whose turn it is with, and whom of their side beside them they could free, where the spell lets another try (docs/rulebook.md R106). */
   const holds = breakable(lasting, fight.turn);
   const frees = freeable(lasting, fight.fighters.filter((f) => f.side === now?.side && f.personId !== fight.turn).map((f) => f.personId));
@@ -529,7 +547,9 @@ export function FightScreen({
   const pinned = (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
   // What Exhaustion takes off their Speed: 5 feet for each level (docs/rulebook.md R126).
   const tired = tiredFeet(book.counted[fight.turn] ?? []);
-  const pace = pinned ? 0 : Math.max(0, vitalsOf(sheet).speed - tired + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed") - slowedBy(stance, fight.turn));
+  const walks = vitalsOf(sheet).speed - tired + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed");
+  // Whoever flies has the feet of that, as the app counts them (src/server/rulebook/used.ts).
+  const pace = pinned ? 0 : Math.max(0, withWings(lasting, fight.turn, walks, lastingAmount(lasting, fight.turn, "speed") - tired) - slowedBy(stance, fight.turn));
   const feet = feetLeft(left, pace);
   /** Expeditious Retreat is on them and their Bonus Action is there: that takes the Dash action (docs/rulebook.md R144). */
   const sprint = left.bonus && lastingSprint(lasting, fight.turn);
@@ -601,7 +621,7 @@ export function FightScreen({
     if (s.way?.at) return "It is a Reaction, and its button is there now.";
     if (sameCast(s)) return "";
     // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder".
-    if (steersNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? `It moves on a later turn than the one it was cast in.` : missing(left, true, ["magic"]);
+    if (steersNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? `It moves on a later turn than the one it was cast in.` : missing(left, true, s.name === "Gust of Wind" ? ["bonus"] : ["magic"]);
     // spells/spell-descriptions/heat-metal: "you can take a Bonus Action on each of your later turns to deal this damage again".
     if (repeatsNow(s) && isBead(s.name)) return "";
     // spells/spell-descriptions/phantasmal-force: "On each of your turns, such a phantasm can deal 2d8 Psychic damage".
@@ -706,7 +726,7 @@ export function FightScreen({
       for (let y = 0; y < map.ground.rows.length; y++)
         for (let x = 0; x < (map.ground.rows[0]?.length ?? 0); x++) {
           const to = { x, y, size: me.size };
-          if (feetApart(me, to) > walk.blink! || sameSquare(me, to) || !freeNear(map.ground, to, me.size, walk.others, (s) => sameSquare(s, to)) || coverOf(map.ground, me, to) === "total") continue;
+          if (feetApart(me, to) > walk.blink!.feet || sameSquare(me, to) || !freeNear(map.ground, to, me.size, walk.others, (s) => sameSquare(s, to)) || (!walk.blink!.unseen && coverOf(map.ground, me, to) === "total")) continue;
           out.set(keyOf(to), "blink");
         }
       return out;
@@ -730,7 +750,7 @@ export function FightScreen({
   const foes = new Set(fight.fighters.filter((f) => f.side === "against").map((f) => f.personId));
   const planOf = (target: number, a: { span: string }, by: "melee" | "ranged"): StrikePlan | null => {
     const to = placed(target);
-    return map && strikeWalk && strikeWays && to ? strikePlan(map.ground, strikeWalk, strikeWays, to, a, by, foes, { target: nameOf(target) }) : null;
+    return map && strikeWalk && strikeWays && to ? strikePlan(map.ground, strikeWalk, strikeWays, to, a, by, foes, { target: nameOf(target) }, gapOf(lasting, striker1, target)) : null;
   };
   const HANDS = { span: "reach 5 ft." };
   const plan = mark && move === "attack" ? planOf(mark, grabbing ? HANDS : attack, grabbing ? "melee" : how) : null;
@@ -785,7 +805,7 @@ export function FightScreen({
   };
   const castProblem = (id: number): string => {
     const [me, to] = [placed(fight.turn), placed(id)];
-    return map && spell?.far && me && to ? castWhy(map.ground, me, to, spellRange, spell.far.area, nameOf(id)) : "";
+    return map && spell?.far && me && to ? castWhy(map.ground, me, to, spellRange, spell.far.area, nameOf(id), gapOf(lasting, fight.turn, id)) : "";
   };
   const castStops = move === "cast" && spell ? ((atOnce ? (mark ? [mark] : []) : picked).map(castProblem).find((x) => x !== "") ?? "") : "";
   const castWords = (id: number): string => {
@@ -1107,6 +1127,27 @@ export function FightScreen({
             {breakButton(g.source)}
           </Button>
         ))}
+        {airs.map(({ id, wings }) => {
+          const to = airTo(id, wings);
+          const at = heightOf(lasting, id);
+          const goal = to.includes(heights[id] ?? -1) ? heights[id]! : at === 0 ? (to.find((h) => h <= 30) ?? to[0]) : to.at(-1);
+          const why = airWhy(id, wings);
+          if (goal === undefined) return null;
+          return (
+            <span key={`air/${id}`} className="fight-air" data-air={id}>
+              <select aria-label={`How high ${nameOf(id)} is to be`} value={goal} disabled={held || why !== ""} onChange={(e) => setHeights({ ...heights, [id]: Number(e.target.value) })}>
+                {to.map((h) => (
+                  <option key={h} value={h}>
+                    {h === 0 ? "the ground" : `${h} feet up`}
+                  </option>
+                ))}
+              </select>
+              <Button disabled={held || why !== ""} title={why || (wings ? `${Math.abs(goal - at)} feet of movement` : id === fight.turn ? "Part of their move" : "Their action")} onClick={() => toHeight(id, goal)} data-grab="height">
+                {wings ? "Fly there" : id === fight.turn ? "Float there" : `Move ${nameOf(id)} there`}
+              </Button>
+            </span>
+          );
+        })}
         {frees.map((g) => (
           <Button key={`free/${g.personId}/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: a Strength (Athletics) check against ${g.breaks}, to free ${nameOf(g.personId)}`} onClick={() => breakOut(fight.turn, g)} data-grab="break-other">
             Free {nameOf(g.personId)} of {g.source}

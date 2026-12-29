@@ -3,6 +3,7 @@
 // of attacks on a person's sheet. The app does the rolling and the sums; this
 // only asks for them and shows what a roll will be before it is made.
 
+import { gapOf } from "../../shared/rulebook-aloft.ts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { aimAt } from "../../shared/rulebook-board.ts";
 import {
@@ -179,7 +180,7 @@ export function AttackForm({
   const under = (key: string): boolean => own.some((n) => bookCondition(n)?.key === key);
   // On a map the squares say all of this, as the app will measure it when it rolls (src/server/rulebook/attack.ts).
   const [here, there] = [attacker, target].map((x) => book.map?.stands.find((s) => s.personId === x?.personId));
-  const measured = book.map && here && there && target ? aimAt(book.map.ground, here, there, attack, how, book.map.walks.find((w) => w.personId === attacker?.personId)?.bodies ?? [], { target: target.name }) : null;
+  const measured = book.map && here && there && target ? aimAt(book.map.ground, here, there, attack, how, book.map.walks.find((w) => w.personId === attacker?.personId)?.bodies ?? [], { target: target.name }, gapOf(book.lasting ?? [], attacker?.personId ?? 0, target.personId)) : null;
   const input: AttackInput = {
     ...PLAIN_ATTACK,
     how,

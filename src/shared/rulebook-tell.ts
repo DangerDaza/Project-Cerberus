@@ -30,6 +30,10 @@ export interface Apart {
   feet?: number;
   /** They go straight after this one, and may not get all the way. */
   after?: number;
+  /** Whose doing it is, where the line is a saving throw of theirs. */
+  by?: number;
+  /** They are taken along in a blink by this one (Dimension Door), and stand beside them where that one appears. */
+  along?: number;
 }
 
 /** What the next attack roll someone makes is made with. */

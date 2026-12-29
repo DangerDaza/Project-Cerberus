@@ -5186,6 +5186,21 @@ button.fighter[aria-pressed="true"] {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* How high somebody in the air is to be, and the button that takes them there. */
+.fight-air {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: stretch;
+  gap: 8px;
+}
+.fight-air > select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.pressable.pressable.pressable .fight-air > .btn {
+  flex: 0 1 auto;
+  min-height: 48px;
+}
 .pressable.pressable.pressable .fight-moves > .btn {
   flex: 1 1 auto;
   min-height: 48px;

@@ -16,6 +16,7 @@ import { hiddenKeeps, hidesKeeps, isObscured } from "./rulebook-sight.ts";
 import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 import { GUARDED_KINDS } from "./rulebook-kind.ts";
+import { FLY, FLY_FEET, FLY_KEEPS, LEVITATE, LEVITATE_KEEPS, LIFT_FEET } from "./rulebook-aloft.ts";
 import { PHANTASM_KEEPS } from "./rulebook-phantasm.ts";
 import { DIVINE_WORD, POWER_KEEPS, POWER_STUN, stunLeaves, wordLeaves } from "./rulebook-power.ts";
 
@@ -174,6 +175,9 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // ---- level 2
   // "On a failed save, you create a phantasmal object, creature, or other phenomenon" (src/shared/rulebook-phantasm.ts).
   "Phantasmal Force": { on: "fail", leaves: [minute("phantasm", { breaks: true })], most: 1, endsSaved: true, says: PHANTASM_KEEPS },
+  // "One creature or loose object of your choice that you can see within range rises vertically up to 20 feet and
+  // remains suspended there for the duration." It "can move only by pushing or pulling against a fixed object".
+  [LEVITATE]: { on: "fail", leaves: [long("aloft", 10, { amount: LIFT_FEET }), long("speed", 10, { amount: "all" })], most: 1, endsSaved: true, says: LEVITATE_KEEPS },
   Barkskin: { on: "target", leaves: [long("ac-least", 60, { amount: 17 })], most: 1 },
   "Blindness/Deafness": { on: "fail", leaves: [minute("blinded", { again: true })], most: 1, more: true },
   Blur: { on: "self", leaves: [minute("blurred")] },
@@ -190,6 +194,16 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // range." Its saving throw and damage are the casting's own ("When the Cylinder appears, each creature in it makes a
   // Constitution saving throw"), and again those of whoever "ends its turn there". It is 5 feet from its middle to its
   // edge, and the beam is no Difficult Terrain: 5 feet of movement take somebody out.
+  // "Each creature in the Line must succeed on a Strength saving throw or be pushed 15 feet away from you", and "A
+  // creature that ends its turn in the Line must make the same save." Nothing is asked on the way in. "As a Bonus
+  // Action on your later turns, you can change the direction in which the Line blasts from you." It is 5 feet from the
+  // middle of a Line 10 feet wide to its edge.
+  "Gust of Wind": {
+    on: "fail",
+    leaves: [],
+    stands: [{ what: "within", until: "minute", out: 5, flat: true, enters: { ability: "str", when: "end", leaves: [], begins: true, pushes: 15 } }],
+    steers: true,
+  },
   Moonbeam: {
     on: "fail",
     leaves: [],
@@ -258,6 +272,9 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
     leaves: [{ what: "within", until: "minute", out: 40, enters: { ability: "dex", drops: true, leaves: [{ what: "prone", until: "their-start", loose: true }] } }],
   },
   "Hypnotic Pattern": { on: "fail", leaves: [minute("charmed", { hurt: true }), minute("incapacitated", { hurt: true, with: "charmed" }), minute("speed", { amount: "all", hurt: true, with: "charmed" })] },
+  // "For the duration, the target gains a Fly Speed of 60 feet and can hover. When the spell ends, the target falls if
+  // it is still aloft unless it can stop the fall."
+  [FLY]: { on: "target", leaves: [long("flies", 10, { amount: FLY_FEET })], most: 1, more: true, says: FLY_KEEPS },
   Haste: { on: "target", leaves: [minute("ac", { amount: 2 }), minute("hasted", { after: LETHARGY })], most: 1 },
   // "For the duration, the willing creature you touch has Resistance to one damage type of your choice: Acid, Cold,
   // Fire, Lightning, or Thunder." The type is chosen with the casting. Cast on nobody, it is its caster's.

@@ -38,8 +38,20 @@ export interface Board {
   ground: Ground;
   stands: Stand[];
   /** Who is somewhere else in a blink and has not said where yet, and how many feet away at the most. */
-  blinks: Map<number, number>;
+  blinks: Map<number, Blink>;
 }
+
+/** A jump in a blink: how far it goes, whether the place need not be seen, and who comes along. */
+export interface Blink {
+  feet: number;
+  unseen?: true;
+  brings?: number;
+}
+
+/** spells/spell-descriptions/dimension-door: "Range: 500 feet". "It can be a place you can see, one you can visualize, or one you can describe by stating distance and direction". */
+export const DOOR = "Dimension Door";
+const DOOR_FEET = 500;
+export const DOOR_KEEPS = "Its caster appears up to 500 feet away, at a place they need not see: on a map, press the square after the casting. Name one willing person within 5 feet to take them along, or nobody to go alone.";
 
 /** How far a jump in a blink goes, where its own words say. spells/spell-descriptions/misty-step: "you teleport up to 30 feet to an unoccupied space you can see". */
 const BLINK_FEET = 30;
@@ -57,8 +69,9 @@ export function boardReader(): { take: (line: BoardLine) => void; now: () => Boa
       if (!board) return;
       if (f?.type === "turn" || f?.type === "leave") board.blinks = new Map();
       if (f?.type === "leave") board.stands = board.stands.filter((s) => s.personId !== f.personId);
-      const jumps = line.cast && !line.cast.fizzled && BLINKS.has(line.cast.spell ?? "") ? line.cast.personId : line.use?.action === "clouds-jaunt" ? line.use.personId : (line.away ?? []).find((a) => a.near === undefined && a.after === undefined && a.personId === byOf(line))?.personId;
-      if (jumps !== undefined) board.blinks.set(jumps, BLINK_FEET);
+      const jumps = line.cast && !line.cast.fizzled && BLINKS.has(line.cast.spell ?? "") ? line.cast.personId : line.use?.action === "clouds-jaunt" ? line.use.personId : (line.away ?? []).find((a) => a.near === undefined && a.after === undefined && a.along === undefined && a.personId === byOf(line))?.personId;
+      const brings = (line.away ?? []).find((a) => a.along !== undefined && a.along === jumps)?.personId;
+      if (jumps !== undefined) board.blinks.set(jumps, line.cast?.spell === DOOR ? { feet: DOOR_FEET, unseen: true, ...(brings !== undefined ? { brings } : {}) } : { feet: BLINK_FEET });
       for (const s of line.board?.stands ?? []) {
         board.stands = [...board.stands.filter((x) => x.personId !== s.personId), s];
         if (!line.board?.ground) board.blinks.delete(s.personId);
@@ -106,8 +119,8 @@ export function shovedBy(board: Board | null, line: BoardLine): Stand[] {
   const out = new Map<number, Stand>();
   for (const a of moves) {
     const me = stands.find((s) => s.personId === a.personId);
-    const from = stands.find((s) => s.personId === by);
-    if (!me) continue;
+    const from = stands.find((s) => s.personId === (a.by ?? by));
+    if (!me || a.along !== undefined) continue;
     const others = stands.filter((s) => s.personId !== me.personId);
     let to: Square | undefined;
     const goal = others.find((s) => s.personId === (a.near ?? a.after));
@@ -142,8 +155,9 @@ export interface Aim {
 }
 
 /** What the map says of an attack from one place at another. `bodies`: everyone else who could stand in the way. */
-export function aimAt(ground: Ground, from: Stand, to: Stand, attack: { span: string }, how: "melee" | "ranged", bodies: readonly Stand[], names: { target: string }): Aim {
-  const feet = feetApart(from, to);
+export function aimAt(ground: Ground, from: Stand, to: Stand, attack: { span: string }, how: "melee" | "ranged", bodies: readonly Stand[], names: { target: string }, gap = 0): Aim {
+  // How much higher one of them is than the other counts as far as the squares between them do (rulebook-aloft.ts).
+  const feet = Math.max(feetApart(from, to), gap);
   const cover = coverOf(ground, from, to, bodies.filter((b) => b.personId !== from.personId && b.personId !== to.personId));
   const range = how === "ranged" ? rangeOf(attack.span) : null;
   const most = how === "melee" ? reachFeet(attack.span) : (range?.long ?? Number.POSITIVE_INFINITY);
@@ -167,9 +181,9 @@ export function aimAt(ground: Ground, from: Stand, to: Stand, attack: { span: st
  * `area`: how far the spell's own area reaches from where it begins. Where that is nobody has said yet, so whoever
  * the area could catch from a point within range is taken to be in it.
  */
-export function castWhy(ground: Ground, from: Stand, to: Stand, range: string, area: number, name: string): string {
+export function castWhy(ground: Ground, from: Stand, to: Stand, range: string, area: number, name: string, gap = 0): string {
   if (from.personId === to.personId) return "";
-  const feet = feetApart(from, to);
+  const feet = Math.max(feetApart(from, to), gap);
   const reach = spellFeet(range);
   const most = reach !== null ? reach + area : /^self/i.test(range) && area > 0 ? area : Number.POSITIVE_INFINITY;
   if (feet > most) return `${name} is ${feet} feet away, and this spell reaches ${most} feet${area > 0 && reach !== null ? " with its area" : ""}. Walk nearer first.`;
@@ -201,7 +215,7 @@ export interface WalkView {
   /** The areas of spells that stay, as they meet them. */
   areas: AreaMet[];
   /** How many feet away they may appear, after a jump in a blink. */
-  blink?: number;
+  blink?: Blink;
 }
 
 /** Whether a walk can take the Dash action now, beside the Disengage action where it slips away as well. */
@@ -366,8 +380,8 @@ const HALF_HIDDEN = 10;
  * from the nearest place their feet get them to. A shot is taken from where they stand: where else to shoot from is
  * theirs to choose. `foes`: who is on the other side.
  */
-export function strikePlan(ground: Ground, w: WalkView, ways: Ways, target: Stand, attack: { span: string }, how: "melee" | "ranged", foes: ReadonlySet<number>, names: { target: string }): StrikePlan {
-  const from = (at: Stand): Aim => aimAt(ground, at, target, attack, how, w.bodies, names);
+export function strikePlan(ground: Ground, w: WalkView, ways: Ways, target: Stand, attack: { span: string }, how: "melee" | "ranged", foes: ReadonlySet<number>, names: { target: string }, gap = 0): StrikePlan {
+  const from = (at: Stand): Aim => aimAt(ground, at, target, attack, how, w.bodies, names, gap);
   const crowded = how === "ranged" && w.others.some((o) => foes.has(o.personId) && !o.helpless && squaresApart(w.walker, o) <= 1);
   const here = from(w.walker);
   if (!here.problem) return { problem: "", way: null, aim: here, crowded };

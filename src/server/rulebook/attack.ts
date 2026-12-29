@@ -6,6 +6,7 @@
 // (`book`), so how they stand is still read back from the story and from
 // nowhere else.
 
+import { gapOf, tooHigh } from "../../shared/rulebook-aloft.ts";
 import { rollLean } from "./lean.ts";
 import {
   ATTACK_EFFECTS,
@@ -97,6 +98,8 @@ export function pressedBy(world: WorldDb, storyId: number, stance: Stance, perso
     if (standingOf(events, id, vitalsNow(world, storyId, id).hpMax).state !== "up") return false;
     // playing-the-game/combat/ranged-attacks: "an enemy who can see you and doesn't have the Incapacitated condition".
     if (countedConditions(world, storyId, id).some((c) => /^blinded$/i.test(c.name.trim()) || ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction)) return false;
+    // Nor one who is above or below them, farther than 5 feet (docs/rulebook.md R159).
+    if (gapOf(lastingNow(world, storyId), id, personId) > 5) return false;
     // Nor one who cannot see them through fog (docs/rulebook.md R116).
     return unseenNow(world, storyId, id, personId, { close: true }) === undefined;
   });
@@ -194,7 +197,7 @@ export function mapAim(world: WorldDb, storyId: number, by: number, target: { id
   if (!board || !from || !to) return null;
   const events = bookEvents(world, storyId);
   const bodies = board.stands.filter((s) => standingOf(events, s.personId, vitalsNow(world, storyId, s.personId).hpMax).state !== "dead");
-  return aimAt(board.ground, from, to, attack, how, bodies, { target: target.name });
+  return aimAt(board.ground, from, to, attack, how, bodies, { target: target.name }, gapOf(lastingNow(world, storyId), by, target.id));
 }
 
 function attackOnce(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): DiceRoll {
@@ -484,6 +487,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   }
   if (plan.cannot) throw new UserError(plan.cannot, 409);
   if (aim?.problem && !back) throw new UserError(aim.problem, 409);
+  // With no map, a blow by hand gets no higher or lower than its reach (docs/rulebook.md R159).
+  if (!aim && !back && how === "melee") {
+    const why = tooHigh(lastingNow(world, storyId), attacker.id, target, reachFeet(attack.span));
+    if (why) throw new UserError(why, 409);
+  }
   // equipment/weapons/mastery-properties/cleave: "against a second creature within 5 feet of the first".
   if (aim && paid.spends?.costs.includes("cleave")) {
     const board = boardNow(world, storyId)!;

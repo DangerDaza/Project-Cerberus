@@ -25,6 +25,7 @@ import { usesNow } from "./used.ts";
 import { answersNow } from "./answer.ts";
 import { settleAreas } from "./zones.ts";
 import { settleBeads } from "./bead.ts";
+import { settleFalls } from "./height.ts";
 
 let open: { did: Tape["did"]; request: unknown; dice: Rolled[]; tests: Tested[] } | null = null;
 /** How many attack rolls, checks and saving throws the line being made has thrown so far, tape or none. */
@@ -129,7 +130,11 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   if (shoved.length > 0 && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
   // The bead of a Delayed Blast Fireball whose spell the line ended explodes (docs/rulebook.md R154), once nothing of
   // the line can keep the spell after all.
-  if (!could && !answersNow(world, line.storyId)) settleBeads(world, line.storyId);
+  if (!could && !answersNow(world, line.storyId)) {
+    settleBeads(world, line.storyId);
+    // And whoever a spell held up in the air falls when the line ended it (R159).
+    settleFalls(world, line.storyId);
+  }
   return row;
 }
 

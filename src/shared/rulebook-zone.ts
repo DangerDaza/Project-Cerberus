@@ -60,6 +60,7 @@ export const SPELL_AREAS: Readonly<Record<string, SpellArea>> = {
   Grease: patch(10),
   // "within 10 feet of the guardian", which is Large: its own 10 feet, and 10 more on every side.
   "Guardian of Faith": patch(30),
+  "Gust of Wind": line(60, 10),
   "Hypnotic Pattern": patch(30),
   "Ice Storm": pillar(20),
   "Incendiary Cloud": ball(20, { stays: "plain" }),

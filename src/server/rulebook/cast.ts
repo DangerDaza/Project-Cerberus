@@ -23,6 +23,8 @@ import { ABILITY_NAME, abilityModifier, bookCondition, incapacitated, largeOrSma
 import { KILL_EFFECT, MASS_HEAL, MASS_HEAL_POOL, POWER_HEAL, POWER_KEEPS, POWER_KILL, POWER_ONE, POWER_STUN, freedSays, goneSays, powerOf, type PowerDoes } from "../../shared/rulebook-power.ts";
 import { PHANTASM_EFFECT, isPhantasm, phantasmOf, struckAlready } from "../../shared/rulebook-phantasm.ts";
 import { PRISM, PRISM_EFFECT, PRISM_KEEPS, rayDice, raysFor, raysSay, raysWhy, type Ray } from "../../shared/rulebook-prism.ts";
+import { LEVITATE, gapOf, passesOver, tooHigh } from "../../shared/rulebook-aloft.ts";
+import { SHOVES } from "../../shared/rulebook-shove.ts";
 import { sentAway } from "./away.ts";
 import { BEAD, BEAD_EFFECT, BEAD_KEEPS, beadBursts, beadGrew, isBead } from "../../shared/rulebook-bead.ts";
 import { beadNear, beadOf } from "./bead.ts";
@@ -123,8 +125,8 @@ import { ONLY_WEAPON, isMagicWeapon, magicWeaponBonus, plainWeapons, weaponFor }
 import { mapAim, pressedBy } from "./attack.ts";
 import { hideView } from "./hide.ts";
 import { boardNow } from "./board.ts";
-import { areaFeet, castWhy, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
-import { SQUARE_FEET, coverFrom, type AreaAt, type Stand } from "../../shared/rulebook-map.ts";
+import { DOOR, DOOR_KEEPS, areaFeet, castWhy, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
+import { SQUARE_FEET, coverFrom, feetApart, type AreaAt, type Stand } from "../../shared/rulebook-map.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { familiarComes, familiarForms, familiarTime, formAsked, isFamiliarSpell } from "../../shared/rulebook-familiar.ts";
 import { familiarArrives, makeFamiliar } from "./familiar.ts";
@@ -240,6 +242,7 @@ const powerView = (entry: SpellEntry): Pick<SpellView, "keeps" | "ends" | "most"
   ...(entry.name === POWER_HEAL || entry.name === MASS_HEAL ? { named: true as const } : {}),
   ...(isPhantasm(entry.name) ? { repeats: true as const } : {}),
   ...(entry.name === PRISM ? { ends: PRISM_KEEPS } : {}),
+  ...(entry.name === DOOR ? { most: 1, ends: DOOR_KEEPS } : {}),
 });
 const heatView = (entry: SpellEntry, metal: () => string[]): Pick<SpellView, "keeps" | "most" | "named" | "choice" | "repeats"> =>
   isHeatMetal(entry.name) ? { keeps: HEAT_KEEPS, most: 1, named: true, choice: { what: "object", options: metal(), none: ONLY_METAL }, repeats: true } : {};
@@ -1014,6 +1017,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     staying.splice(0, staying.length, ...stoodIn.filter((g) => laid.there.includes(g.personId)));
     targetIds = laid.for.filter((t) => !stood.includes(t));
   } else if (steering && targetIds.length === 0) throw new UserError(steerNowhere(entry.name, staying.map((g) => g.who)), 409);
+  // What lies on the ground does nothing to whoever is above it (docs/rulebook.md R159).
+  if (how !== "again" && r.plain !== true) {
+    const over = targetIds.filter((t) => passesOver(lastingNow(world, storyId), entry.name, t));
+    if (over.length > 0 && !laid) throw new UserError(`${over.map((t) => world.getPerson(t)?.name ?? "").join(" and ")} ${over.length === 1 ? "is" : "are"} up in the air, and ${entry.name} lies on the ground.`, 409);
+    targetIds = targetIds.filter((t) => !over.includes(t));
+  }
   // Guardian of Faith: "Any enemy that moves to a space within 10 feet of the guardian". Nobody else stands in it.
   const wards = stays ? spellLeaves(entry.name)?.leaves.find((l) => l.foes) : undefined;
   // With no map, those of the caster's own side who are named are within its reach unharmed: whoever comes at them comes into it.
@@ -1049,8 +1058,23 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     const range = distantFar;
     const why = targets.flatMap((t) => {
       const at = standOf(board, t.id);
-      return at ? castWhy(board.ground, stand, at, range, areaFeet(spellText(entry)), t.name) || [] : [];
+      return at ? castWhy(board.ground, stand, at, range, areaFeet(spellText(entry)), t.name, gapOf(lastingNow(world, storyId), caster.id, t.id)) || [] : [];
     })[0];
+    if (why) throw new UserError(why, 409);
+  }
+  // spells/spell-descriptions/dimension-door: "You can also teleport one willing creature. The creature must be within 5
+  // feet of you when you teleport".
+  const comes = entry.name === DOOR && r.plain !== true ? targets.filter((t) => t.id !== caster.id) : [];
+  if (comes.length > 1) throw new UserError(`${DOOR} takes one other creature along, and no more.`);
+  if (comes[0] && !opts.again) {
+    const other = comes[0];
+    if (fightNow(world, storyId) && !sideWith(world, storyId, caster.id, other.id)) throw new UserError(`${other.name} is not willing: ${DOOR} takes along only somebody who is.`, 409);
+    const at = board && standOf(board, other.id);
+    if ((stand && at && feetApart(stand, at) > SQUARE_FEET) || gapOf(lastingNow(world, storyId), caster.id, other.id) > SQUARE_FEET) throw new UserError(`${other.name} is more than 5 feet from ${caster.name}, too far to come along.`, 409);
+  }
+  // With no map, a spell of touch still gets no higher than an arm does.
+  if (how !== "again" && !board && !laid && /^touch/i.test(distantFar)) {
+    const why = targets.map((t) => tooHigh(lastingNow(world, storyId), caster.id, t, 5)).find((w) => w !== "");
     if (why) throw new UserError(why, 409);
   }
   if (power || entry.name === POWER_STUN) {
@@ -1458,8 +1482,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // classes/warlock/eldritch-invocation-options/repelling-blast: "Choose one of your known Warlock cantrips that requires an
   // attack roll. When you hit a Large or smaller creature with that cantrip, you can push the creature up to 10 feet straight away from you."
   const repels = classKey === "warlock" && ofClass && entry.level === 0 && how !== "again" && level >= 2 && chose("invocations", "repelling-blast") && repelled(casting) === entry.name;
-  /** Whom it drove back: they stand beside nobody after it, as after a weapon's Push. */
-  const driven = new Set<number>();
+  /** Whom it drove back, and how many feet: they stand beside nobody after it, as after a weapon's Push. */
+  const driven = new Map<number, number>();
+  const shoves = r.plain === true ? undefined : SHOVES[entry.name];
   const everyRoll = plusOn(dice.damage, everyTime + agonizing);
   const firstRoll = plusOn(plusOn(everyRoll, empowered), affinity, kin);
   let first = true;
@@ -1724,6 +1749,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         plan.fails = ofTheirKind.why;
         plan.because.push(ofTheirKind.why);
       }
+      // spells/spell-descriptions/levitate: "An unwilling creature that succeeds on a Constitution saving throw is unaffected."
+      if (entry.name === LEVITATE && how !== "again" && !plan.fails && sideWith(world, storyId, caster.id, target.id)) {
+        plan.fails = `${target.name} is willing, and makes no saving throw.`;
+        plan.because.push(plan.fails);
+      }
       // playing-the-game/combat/cover: "+2 bonus to AC and Dexterity saving throws", or +5. On a map, for what goes
       // out from its caster, and for an area from the point it goes out from.
       const fromCaster = areaFeet(spellText(entry)) === 0 || /^self/i.test(entry.range);
@@ -1767,6 +1797,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       ownWhy.push(...extra.why);
     }
 
+    if (shoves && result.save?.success === false) {
+      driven.set(target.id, shoves);
+      saying(result, `${target.name} is driven ${shoves} feet back.`);
+    }
     hpWas.set(target.id, before.hp);
     const deed = power?.({ hp: before.hp, max, pool, ...(result.save ? { saved: result.save.success } : {}), ...(kindOf(targetSheet) ? { kind: kindOf(targetSheet)! } : {}) });
     if (deed) does.set(target.id, deed);
@@ -1857,7 +1891,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     }
     // Nobody who is down is pushed, and nobody is pushed twice by one casting.
     if (repels && result.attack?.hit && !driven.has(target.id) && (result.stood?.after ?? before).state === "up" && largeOrSmaller(targetSheet)) {
-      driven.add(target.id);
+      driven.set(target.id, 10);
       result.more = `${REPELLING}: ${target.name} is driven 10 feet back.`;
     }
     results.push(result);
@@ -2223,7 +2257,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     ...(use ? { use } : {}),
     ...(gift ? { gift } : {}),
     ...(laid ? { board: { area: laid.at } } : {}),
-    ...(driven.size > 0 ? { away: [...driven].map((personId) => ({ personId, feet: 10 })) } : {}),
+    ...(driven.size > 0 ? { away: [...driven].map(([personId, feet]) => ({ personId, feet })) } : comes[0] ? { away: [{ personId: comes[0].id, along: caster.id }] } : {}),
   });
   if (came) familiarArrives(world, storyId, caster, came, opts);
   for (const res of sent) sentAway(world, storyId, res.targetId);
@@ -2249,6 +2283,13 @@ export function castCountered(world: WorldDb, storyId: number, was: DiceRoll, by
   noTape();
   writeRoll(world, { storyId, sceneId: scene.id, text: [castHead(made), castHolds(made)].filter((p) => p !== "").join(" "), data: roll });
   return roll;
+}
+
+/** Whether somebody is the caster, or stands with them in the fight that is on. */
+function sideWith(world: WorldDb, storyId: number, casterId: number, id: number): boolean {
+  const fighters = fightNow(world, storyId)?.fighters ?? [];
+  const side = (x: number): string | undefined => fighters.find((f) => f.personId === x)?.side;
+  return id === casterId || (side(id) !== undefined && side(id) === side(casterId));
 }
 
 /** Where a casting's area lies on the map, and who is in it. */
@@ -2300,7 +2341,7 @@ function putArea(world: WorldDb, storyId: number, caster: { id: number; name: st
     if (!at) throw new UserError(must.length > 0 ? `${entry.name} is ${areaWords(area)}${most !== null ? ` within ${most} feet` : ""}, and from here none catches ${must.map((s) => nameOf(s.personId)).join(" and ")}.` : `There is no place for ${entry.name} from here.`, 409);
   }
   const moved = lay ? Math.max(Math.abs(at.from.x - lay.from.x), Math.abs(at.from.y - lay.from.y)) * SQUARE_FEET : 0;
-  if (moved > STEERS_FEET) throw new UserError(`That is ${moved} feet from where it is, and it moves up to ${STEERS_FEET} feet at a time.`, 409);
+  if (!area.self && moved > STEERS_FEET) throw new UserError(`That is ${moved} feet from where it is, and it moves up to ${STEERS_FEET} feet at a time.`, 409);
   const squares = squaresIn(board.ground, at);
   const there = bodies.filter((s) => isIn(squares, s)).map((s) => s.personId);
   // An area around its caster leaves their own side alone (area.ts, `spared`), whoever comes into it later as well.

@@ -5,6 +5,7 @@
 // line of the usual kind, marked as the turn's beginning's; and walking out is a move told, one of the fight's own lines
 // (src/shared/rulebook-tell.ts), which takes that off them again.
 
+import { passesOver } from "../../shared/rulebook-aloft.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { AROUND_STEP, areaOf, beginsCame, beginsLabel, caught, comesOverWords, dropsCame, endsLabel, entersLabel, fellIn, fellOnWay, fellOut, goesInWords, heldIn, hurtsPlain, hurtsWhy, leavesWords, noHarm, notIn, notOut, notStruck, standsIn, stopsShort, takenOut, tooFar, tooFarIn, turnCame, walkInFeet, walkTimes, walkWorst, walksWhy, vanishesWords } from "../../shared/rulebook-area.ts";
 import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
@@ -97,7 +98,8 @@ export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writ
   // spells/spell-descriptions/sleet-storm: "or have the Prone condition and lose Concentration". The spell they hold,
   // which a failed saving throw ends; for an area that deals damage, the damage's own saving throw answers for it.
   const drops = enters.drops && !hurts ? castingNow(world, storyId, g.personId).holding : "";
-  if (then.length === 0 && !hurts && !drops) return null;
+  const pushes = enters.pushes ?? 0;
+  if (then.length === 0 && !hurts && !drops && pushes === 0) return null;
   const against = then.map((t) => t.what as string).filter((w) => (GIVEN_CONDITIONS as readonly string[]).includes(w));
   return rollCheckNow(
     world,
@@ -122,9 +124,11 @@ export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writ
       ...(!ends && hurts ? { dealer: g.by } : {}),
       spell: true,
       gives: (success) => (success ? [] : then),
+      ...(pushes > 0 ? { away: (success: boolean) => (success ? [] : [{ personId: g.personId, feet: pushes, by: g.by }]) } : {}),
       comes: (success) => [
         // An area that only deals damage holds nobody: its line says the damage, and no more.
-        ...(then.length > 0 || (!hurts && (success || !drops))
+        ...(pushes > 0 ? [success ? `${g.who} stands fast against ${areaOf(g.source)}.` : `${g.who} is driven ${pushes} feet back.`] : []),
+        ...(then.length > 0 || (!hurts && !pushes && (success || !drops))
           ? [
               // What lasts only the turn it began in says so, and what that turn does not hold (Stinking Cloud).
               then.every((t) => t.until === "turn")
@@ -231,6 +235,8 @@ function asMet(g: Given): Given {
  * caster is taken to have designated their own side of the fight; the area is their own, and never theirs to enter.
  */
 export function spared(world: WorldDb, storyId: number, g: Given, personId: number): boolean {
+  // What lies on the ground does nothing to whoever is above it (docs/rulebook.md R159).
+  if (passesOver(lastingNow(world, storyId), g.source, personId)) return true;
   // Guardian of Faith: "Any enemy that moves to a space within 10 feet of the guardian".
   if (!g.around && !g.foes) return false;
   if (g.by === personId) return true;

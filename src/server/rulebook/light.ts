@@ -17,6 +17,7 @@
 //      open: the switch is two lines of the world's meta, and sheets and the
 //      narrator's requests are entries in the rules store.
 
+import type { Apart } from "../../shared/rulebook-tell.ts";
 import { MULTIATTACK_MOST } from "../../shared/rulebook-multiattack.ts";
 import { readWorn } from "../../shared/rulebook-armor.ts";
 import { randomInt } from "node:crypto";
@@ -669,6 +670,8 @@ export function rollCheck(
      * became of a spell they hold, and the words under the line. One line, so that a die of it can be thrown again.
      */
     hurts?: (success: boolean) => { book?: BookEvent; stood?: Stood; held?: Held; says: string[]; lifts?: Lift[] } | null;
+    /** Whom it drives off, by how it came out, and who does it (Gust of Wind). */
+    away?: (success: boolean) => Apart[];
     /** Whose doing that damage is, where the line is no saving throw of a turn's end. */
     dealer?: number;
   },
@@ -763,6 +766,8 @@ export function rollCheck(
   if (lifts.length > 0) roll.lifts = lifts;
   const gives = opts.gives?.(thrown.success) ?? [];
   if (gives.length > 0) roll.gives = gives;
+  const away = opts.away?.(thrown.success) ?? [];
+  if (away.length > 0) roll.away = away;
   // What the damage did is told in the same line, as a blow's is in the attack's.
   const told = `${checkLine(roll)}${hurt?.book && hurt.stood ? ` ${eventLine(hurt.book, hurt.stood)}` : ""}${hurt?.held ? ` ${heldLine(hurt.held)}` : ""}`;
   writeRoll(world, { storyId, sceneId: scene.id, text: told, data: roll });

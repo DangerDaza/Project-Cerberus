@@ -517,7 +517,7 @@ export function CastForm({
                 <input type="checkbox" checked={again && !plain} onChange={(e) => setAgain(e.target.checked)} disabled={plain} />
                 <span>
                   {steers ? "It is already cast: move it" : "It is already cast: only roll it again"}
-                  {steers && <span className="field-hint">A Magic action, on a later turn than the one it was cast in. It is on whoever is ticked then, and whoever it moves onto makes the saving throw.</span>}
+                  {steers && <span className="field-hint">A {spell?.name === "Gust of Wind" ? "Bonus Action" : "Magic action"}, on a later turn than the one it was cast in. It is on whoever is ticked then, and whoever it moves onto makes the saving throw.</span>}
                 </span>
               </label>
             )}
