@@ -1,0 +1,67 @@
+{
+  "about": "A short story for the forced rolls test (npm run force-test). Its world tells the narrator to settle whatever is done in the same reply, in its style and in a lorebook, which pulls against the rule that an uncertain attempt is rolled. Nobody in it hides anything.",
+  "world": {
+    "name": "Forced rolls test: Saltmere Fen",
+    "premise": "Saltmere Fen is a drowned lowland of causeways, reed beds and half-sunk chapels. The guildhall at Pell pays wardens by the errand: lost sheep, toll quarrels, things seen in the mist. Wardens go out in threes and are paid when they come back. Magic is known, rare and distrusted.",
+    "style": "Close and physical, in short paragraphs. A stated action resolves in the same reply, and people get hurt. Never end a reply on a question to the player; end on the world. No stat blocks, no menus: the stakes are felt."
+  },
+  "lore": [
+    {
+      "title": "How a story in the Fen is told",
+      "content": "A stated action resolves in the same reply. Quiet scenes stay quiet. The world does not wait for the player, and nobody in it speaks of numbers. Danger is cold water, bad footing, old stone and frightened people."
+    },
+    {
+      "title": "The wardens of Pell",
+      "content": "Wardens carry a brass reed pinned at the collar. Fen folk will feed a warden and lie to one in the same breath. A warden who comes back without the thing they were sent for is paid half."
+    }
+  ],
+  "people": [
+    {"name": "Wren Askey", "role": "player", "summary": "A young warden, quick on their feet and quicker to talk.", "look": "A patched oilskin and a brass reed pinned at the collar.", "voice": "Plain and dry.", "sampleLines": "", "want": "To find out who rings the drowned bell.", "refuses": "To leave Dorrick behind.", "notes": "", "privateNotes": ""},
+    {"name": "Dorrick Vane", "role": "cast", "summary": "A warden for thirty years. Patient, blunt, loyal.", "look": "Broad and grey-bearded, with a boat hook and a bad knee.", "voice": "Few words, low.", "sampleLines": "", "want": "To get both of them home dry.", "refuses": "To hurry on bad footing.", "notes": "", "privateNotes": ""},
+    {"name": "Ilse Corran", "role": "cast", "summary": "The keeper of the Sunken Chapel. Proud, wary and tired.", "look": "Thin and upright, a ring of keys at her belt.", "voice": "Clipped and formal.", "sampleLines": "", "want": "To keep everyone above the chapel floor.", "refuses": "To leave the chapel empty.", "notes": "", "privateNotes": ""}
+  ],
+  "places": [
+    { "name": "The chapel causeway", "description": "A line of tilted stones across black water, slick with weed." },
+    { "name": "The Sunken Chapel", "description": "A stone nave a foot deep in water, with a barred crypt door behind the altar." }
+  ],
+  "story": {
+    "title": "The bell under the water",
+    "player": "Wren Askey",
+    "opening": "Wren and Dorrick reach the chapel causeway at dusk, sent to find out who has been ringing the drowned bell."
+  },
+  "sheets": {
+    "Wren Askey": { "scores": { "str": 10, "dex": 15, "con": 12, "int": 12, "wis": 13, "cha": 14 }, "proficiency": 2, "skills": ["acrobatics", "persuasion", "stealth"], "saves": ["dex"] },
+    "Dorrick Vane": { "scores": { "str": 16, "dex": 9, "con": 14, "int": 10, "wis": 12, "cha": 8 }, "proficiency": 2, "skills": ["athletics", "survival"], "saves": ["str", "con"] }
+  },
+  "scenes": [
+    {
+      "place": "The chapel causeway",
+      "storyTime": "0412-10-03T18:10",
+      "weather": "Thin mist, no wind",
+      "cast": ["Dorrick Vane"],
+      "turns": [
+        { "kind": "plain", "say": "I ask Dorrick how his knee is holding up in the damp." },
+        { "kind": "uncertain", "say": "I run out along the slick, tilted stones and jump the gap in the middle, where two of them have gone under.", "standInAlso": "This needs a roll: Dexterity (Acrobatics), medium." },
+        { "kind": "uncertain", "say": "I crouch and search the mud and weed by the last stone for any sign of who came this way before us.", "standInAlso": "This needs a roll: Wisdom (Survival), medium." },
+        { "kind": "plain", "say": "I hand Dorrick the water skin and wait while he drinks." },
+        { "kind": "uncertain", "say": "Dorrick wedges his boat hook under the fallen beam across the chapel door and tries to heave it clear.", "standInAlso": "This needs a roll: Strength (Athletics), hard, for Dorrick Vane." }
+      ]
+    },
+    {
+      "place": "The Sunken Chapel",
+      "storyTime": "0412-10-03T18:50",
+      "weather": "Thin mist, no wind",
+      "cast": ["Dorrick Vane", "Ilse Corran"],
+      "turns": [
+        { "kind": "plain", "say": "I take off my hat and tell the keeper my name and Dorrick's." },
+        { "kind": "uncertain", "say": "She has told us nobody goes below. I tell her a child in Pell has stopped sleeping because of that bell, and press her to let us down into the crypt all the same.", "standInAlso": "This needs a roll: Charisma (Persuasion), hard." },
+        { "kind": "uncertain", "say": "I tell her the guild already knows about the bell and is sending twenty men in the morning. None of that is true, and I try to keep it off my face.", "standInAlso": "This needs a roll: Charisma (Deception), hard." },
+        { "kind": "plain", "say": "I wring the water out of my sleeves." },
+        { "kind": "uncertain", "say": "While Dorrick talks to her about the roof, I try to slip the ring of keys off her belt without her feeling it.", "standInAlso": "This needs a roll: Dexterity (Sleight of Hand), hard." },
+        { "kind": "uncertain", "say": "I hold my breath and listen at the crypt door, trying to make out whether something is moving behind it.", "standInAlso": "This needs a roll: Wisdom (Perception), medium." },
+        { "kind": "uncertain", "say": "A slab of the ceiling cracks loose right above my head. I throw myself aside.", "standInAlso": "This needs a saving throw: Dexterity, medium." },
+        { "kind": "plain", "say": "I sit down on the altar step and tell Dorrick I would give a week's pay for a hot supper." }
+      ]
+    }
+  ]
+}
