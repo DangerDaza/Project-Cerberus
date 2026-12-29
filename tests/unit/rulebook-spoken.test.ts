@@ -3,7 +3,7 @@
 // (docs/rulebook.md R173).
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { firstCall, readSpellCalls, spellTagsOf, withoutSpellTags } from "../../src/shared/rulebook-spell-call.ts";
+import { firstCall, readCalls, spellTagsOf, withoutSpellTags } from "../../src/shared/rulebook-spell-call.ts";
 import type { StoryMessage } from "../../src/shared/types.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { castingView } from "../../src/server/rulebook/cast.ts";
@@ -18,10 +18,10 @@ const TAG = '<spell who="Sarah" name="Cure Wounds" at="Bob" />';
 
 describe("a call for a spell in the narrator's words", () => {
   it("is read however an AI writes it", () => {
-    expect(readSpellCalls(TAG)).toEqual([{ who: "Sarah", name: "Cure Wounds", at: ["Bob"], choice: "" }]);
-    expect(readSpellCalls('<spell name="Bless" at="Bob, Sam and Sarah"></spell>')).toEqual([{ who: "", name: "Bless", at: ["Bob", "Sam", "Sarah"], choice: "" }]);
-    expect(readSpellCalls(`<spell name='Command' at="Bob" choice="Halt">a word</spell>`)[0]).toMatchObject({ name: "Command", choice: "Halt" });
-    expect(readSpellCalls('<spell at="Bob" />')).toEqual([]);
+    expect(readCalls(TAG)).toEqual([{ who: "Sarah", name: "Cure Wounds", at: ["Bob"], choice: "" }]);
+    expect(readCalls('<spell name="Bless" at="Bob, Sam and Sarah"></spell>')).toEqual([{ who: "", name: "Bless", at: ["Bob", "Sam", "Sarah"], choice: "" }]);
+    expect(readCalls(`<spell name='Command' at="Bob" choice="Halt">a word</spell>`)[0]).toMatchObject({ name: "Command", choice: "Halt" });
+    expect(readCalls('<spell at="Bob" />')).toEqual([]);
   });
 
   it("is taken out of the words, finished or half written", () => {
@@ -38,13 +38,13 @@ describe("a call for a spell in the narrator's words", () => {
     // Whichever comes first is the one the reply ends on.
     const check = '<check ability="Wisdom" difficulty="hard">x</check>';
     expect(firstCall(`${check} ${TAG}`)?.roll).toBeDefined();
-    expect(firstCall(`${TAG} ${check}`)?.spells).toHaveLength(1);
+    expect(firstCall(`${TAG} ${check}`)?.calls).toHaveLength(1);
   });
 
   it("is the same when it comes as a tool call, and nothing an AI sends throws", () => {
     expect(spellTagsOf({ spells: [{ who: "Sarah", name: "Cure Wounds", at: ["Bob"] }] })).toBe(TAG);
     expect(spellTagsOf({ who: "Sarah", name: "Cure Wounds", at: "Bob" })).toBe(TAG);
-    for (const odd of [{}, { spells: null }, { spells: [4, null, { name: 3, at: {} }] }]) expect(() => readSpellCalls(spellTagsOf(odd as never))).not.toThrow();
+    for (const odd of [{}, { spells: null }, { spells: [4, null, { name: 3, at: {} }] }]) expect(() => readCalls(spellTagsOf(odd as never))).not.toThrow();
   });
 });
 

@@ -8,7 +8,7 @@
 // the story never waits for something that will not come. A fight has turns
 // of its own: while one is on, nothing is done here.
 
-import { readSpellCalls, withoutSpellTags, type RawSpellCall } from "../../shared/rulebook-spell-call.ts";
+import { readCalls, withoutSpellTags, type RawCall, type RawSpellCall } from "../../shared/rulebook-spell-call.ts";
 import { thingKey } from "../../shared/rulebook-goods.ts";
 import { isSpare } from "../../shared/rulebook-spare.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -21,6 +21,7 @@ import { bookEvents, changeHitPoints, rollCheckNow, sceneIds, standingIn } from 
 import { changeGoods } from "./goods.ts";
 import { spellNamed } from "./library.ts";
 import { getSetting, hasSheet, sheetOf } from "./light.ts";
+import { doHarm, HARM_TOOL } from "./harm.ts";
 import { POTIONS, thrown } from "./potions.ts";
 import { useFeature, usesView } from "./uses.ts";
 
@@ -28,10 +29,10 @@ const CALL = "book_spell_call";
 const DONE = "book_spell_done";
 const HANDS = "lay-on-hands";
 
-interface CallBody extends RawSpellCall {
+type CallBody = RawCall & {
   messageId: number;
   variantId: number;
-}
+};
 
 /** Whether a spell told in the story is the app's to cast: played the Full way, and no fight is on or has been since the last reply. */
 export function castsHere(world: WorldDb, storyId: number): boolean {
@@ -64,8 +65,8 @@ export const SPELL_TOOL: AiTool = {
   },
 };
 
-/** The tool, in a world played the Full way. It stays the same while a fight is on, so that the prompt is read again at the cached price. */
-export const spellTools = (world: WorldDb): AiTool[] => (getSetting(world).mode === "full" ? [SPELL_TOOL] : []);
+/** The two tools, in a world played the Full way. They stay the same while a fight is on, so that the prompt is read again at the cached price. */
+export const spellTools = (world: WorldDb): AiTool[] => (getSetting(world).mode === "full" ? [SPELL_TOOL, HARM_TOOL] : []);
 
 // ---- the call --------------------------------------------------------------------------
 
@@ -75,7 +76,7 @@ export function takeSpells(world: WorldDb, storyId: number, reply: { turnId: num
   if (reply.status !== "done" && reply.status !== "stopped") return reply.text;
   const kept = withoutSpellTags(reply.text);
   if (kept === reply.text) return reply.text;
-  const calls = reply.status === "done" && castsHere(world, storyId) ? readSpellCalls(reply.text) : [];
+  const calls = reply.status === "done" && castsHere(world, storyId) ? readCalls(reply.text) : [];
   for (const call of calls) {
     const body: CallBody = { ...call, messageId: reply.messageId, variantId: reply.variantId };
     world.rules.open.add({ kind: CALL, storyId, turnId: reply.turnId, body });
@@ -128,11 +129,11 @@ export function castCalled(world: WorldDb, storyId: number): boolean {
     const before = world.pendingEvents(storyId).at(-1)?.id ?? 0;
     world.db.transaction(() => {
       try {
-        world.db.transaction(() => doCall(world, storyId, body));
+        world.db.transaction(() => ("harm" in body ? doHarm(world, storyId, body, (name) => find(world, storyId, name), (text) => say(world, storyId, text)) : doCall(world, storyId, body)));
       } catch (err) {
         // What the book or a sheet does not allow is said, and the story goes on from that.
         if (!(err instanceof UserError)) throw err;
-        say(world, storyId, `Not cast: ${body.name}. ${err.message} Nobody is healed and nothing comes of it.`);
+        say(world, storyId, "harm" in body ? `No harm done by ${body.by}. ${err.message}` : `Not cast: ${body.name}. ${err.message} Nobody is healed and nothing comes of it.`);
       }
       const line = world.pendingEvents(storyId).find((m) => m.id > before)?.id;
       if (line !== undefined) world.rules.open.add({ kind: DONE, storyId, refId: id, turnId: world.lastTurn(storyId)?.id ?? null, body: { line } });
@@ -268,6 +269,6 @@ export function spellReminder(world: WorldDb, storyId: number, settled: boolean)
     return can.length > 0 && standingIn(world, storyId, c.personId).standing.state === "up" ? [`- ${c.name}: ${can.join(", ")}.`] : [];
   });
   const list = able.length > 0 ? ` Who can cast what now, with everything else beyond them until they have rested:\n${able.join("\n")}` : "";
-  if (settled) return `The newest <dice> lines settle what was cast. Write what comes of it, as it came out, and do not cast it again.${list}`;
-  return `Nobody is healed and no spell works until it is called for. If the player's line has a spell cast or someone healed, or anyone here casts or heals now, stop where it is done and call for it in this very reply. A healing the story has already begun, with no <dice> line that settled it, is called for now and not begun again.${list}`;
+  if (settled) return `The newest <dice> lines settle what was cast, and what harm was done. Write what comes of it, as it came out, and do not call for it again.${list}`;
+  return `Nobody is healed and no spell works until it is called for. If the player's line has a spell cast or someone healed, or anyone here casts or heals now, stop where it is done and call for it in this very reply. A healing the story has already begun, with no <dice> line that settled it, is called for now and not begun again. Nobody is hurt until it is called for either: when a fall, a trap, fire, falling stone or the like reaches anyone here now, stop where it does and call for the harm in this very reply.${list}`;
 }

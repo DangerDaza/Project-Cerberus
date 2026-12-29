@@ -10,11 +10,16 @@
 //     cast at the same time are several lines.
 //
 // Beside spells the same line calls for the other things that mend somebody:
-// Lay On Hands, a potion of healing, and first aid. Nothing here touches the
-// page or the server.
+// Lay On Hands, a potion of healing, and first aid. Harm that comes to people
+// outside a fight is called for in the same way, with a line of its own (R174):
+//
+//   <harm at="Bob" by="a falling beam" how="deadly" save="Dexterity" />
+//
+// Nothing here touches the page or the server.
 
 import { withoutGoodsTags } from "./rulebook-goods.ts";
 import { firstCheck } from "./rulebook-force.ts";
+import { harmOf, type RawHarmCall } from "./rulebook-harm.ts";
 
 export interface RawSpellCall {
   /** Who casts it. Empty for the player's own character. */
@@ -26,12 +31,15 @@ export interface RawSpellCall {
   choice: string;
 }
 
+/** Whatever a reply can call for with such a line. */
+export type RawCall = RawSpellCall | RawHarmCall;
+
 /** How many one reply may call for. */
 export const SPELLS_AT_ONCE = 6;
 
-const SPELL_TAG = /<spell\b[^>]*?(?:\/>|>(?:[^<]*<\/spell\s*>)?)/gi;
+const SPELL_TAG = /<(spell|harm)\b[^>]*?(?:\/>|>(?:[^<]*<\/\1\s*>)?)/gi;
 /** One the narrator has begun and not finished, at the very end of what it has written so far. */
-const HALF_TAG = /<(?:s(?:p(?:e(?:l(?:l(?:\b[^>]*)?)?)?)?)?)?$/i;
+const HALF_TAG = /<(?:s(?:p(?:e(?:l(?:l(?:\b[^>]*)?)?)?)?)?|h(?:a(?:r(?:m(?:\b[^>]*)?)?)?)?)?$/i;
 
 /** A reply without any call for a spell in it, finished or half written. */
 export function withoutSpellTags(text: string): string {
@@ -48,16 +56,17 @@ const names = (v: string): string[] =>
     .filter(Boolean)
     .slice(0, 12);
 
-function readOne(tag: string): RawSpellCall | undefined {
+function readOne(tag: string): RawCall | undefined {
   const given = new Map<string, string>();
   for (const m of tag.matchAll(/([a-z]+)\s*=\s*(?:"([^"]*)"|“([^”]*)”|'([^']*)')/gi)) given.set(m[1]!.toLowerCase(), tidy(m[2] ?? m[3] ?? m[4] ?? ""));
+  if (/^<harm/i.test(tag)) return harmOf(given, names(given.get("at") ?? given.get("who") ?? ""));
   const name = given.get("name") ?? given.get("spell") ?? "";
   if (!name) return undefined;
   return { who: given.get("who") ?? "", name: name.slice(0, 80), at: names(given.get("at") ?? ""), choice: (given.get("choice") ?? "").slice(0, 80) };
 }
 
-/** Every call for a spell in a reply, in order. One that names no spell is left out. */
-export const readSpellCalls = (text: string): RawSpellCall[] =>
+/** Every call for a spell or for harm in a reply, in order. One that says nothing is left out. */
+export const readCalls = (text: string): RawCall[] =>
   [...text.matchAll(SPELL_TAG)].flatMap((m) => readOne(m[0]) ?? []).slice(0, SPELLS_AT_ONCE);
 
 /**
@@ -65,7 +74,7 @@ export const readSpellCalls = (text: string): RawSpellCall[] =>
  * first: after the request, and with spells after the last that follows on the
  * first. `past`: something was written after it, without its outcome.
  */
-export function firstCall(text: string): { end: number; past: boolean; roll?: { who: string }; spells?: RawSpellCall[] } | null {
+export function firstCall(text: string): { end: number; past: boolean; roll?: { who: string }; calls?: RawCall[] } | null {
   const roll = firstCheck(text);
   const calls = [...text.matchAll(SPELL_TAG)].filter((m) => readOne(m[0]));
   const first = calls[0];
@@ -76,10 +85,25 @@ export function firstCall(text: string): { end: number; past: boolean; roll?: { 
     last = next;
   }
   const end = last.index + last[0].length;
-  return { end, past: withoutSpellTags(withoutGoodsTags(text.slice(end))).trim() !== "", spells: readSpellCalls(text.slice(first.index, end)) };
+  return { end, past: withoutSpellTags(withoutGoodsTags(text.slice(end))).trim() !== "", calls: readCalls(text.slice(first.index, end)) };
 }
 
 const quoted = (v: unknown): string => tidy((typeof v === "string" || typeof v === "number" ? String(v) : "").replace(/["“”<>]+/g, " "));
+
+/** A call of the harm tool as the lines it stands for. */
+export function harmTagsOf(input: Record<string, unknown>): string {
+  const list = Array.isArray(input.harms) ? input.harms : [input];
+  return list
+    .slice(0, SPELLS_AT_ONCE)
+    .flatMap((x) => {
+      const one = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
+      const attrs = (["by", "how", "kind", "feet", "save"] as const).map((k) => [k, quoted(one[k])] as const);
+      const at = (Array.isArray(one.at) ? one.at : [one.at]).map(quoted).filter(Boolean).join(", ");
+      const said = [["at", at] as const, ...attrs, ["water", one.water === true || quoted(one.water) === "yes" ? "yes" : ""] as const].filter(([, v]) => v);
+      return said.length > 0 ? [`<harm ${said.map(([k, v]) => `${k}="${v}"`).join(" ")} />`] : [];
+    })
+    .join("\n");
+}
 
 /** A tool call as the lines it stands for, so that everything after it is one way and not two. */
 export function spellTagsOf(input: Record<string, unknown>): string {
