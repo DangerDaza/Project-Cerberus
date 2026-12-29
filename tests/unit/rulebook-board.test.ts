@@ -79,7 +79,8 @@ describe("a fight begins on a ground", () => {
     await ready({}, {}, undefined, "");
     expect(boardNow(t.world, storyId)).toBeNull();
     expect(mapView(t.world, storyId)).toBeNull();
-    expect(groundBefore(t.world)).toBe("");
+    // Nobody has said how this world is fought, so the next one is drawn from the story.
+    expect(groundBefore(t.world)).toBe("story");
     expect(strike(sam, walter).attack!.hit).toBe(true);
     expect(near(sam)).toEqual([walter]);
     // Put on a map in the middle of it, whoever stands beside somebody still does; taken off it, it goes on as before.
@@ -90,6 +91,7 @@ describe("a fight begins on a ground", () => {
     fightDo(t.world, storyId, { do: "map", ground: "none" }, opts);
     expect(boardNow(t.world, storyId)).toBeNull();
     expect(near(sam)).toEqual([walter]);
+    expect(groundBefore(t.world)).toBe("none");
     expect(() => fightDo(t.world, storyId, { do: "map", ground: "moon" }, opts)).toThrow(/no such map/);
   });
 });

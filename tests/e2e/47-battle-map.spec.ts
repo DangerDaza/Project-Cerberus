@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { ensureConnected, finished, json, newStreet } from "./helpers.ts";
+import { composer, ensureConnected, finished, json, newStreet } from "./helpers.ts";
 
 // A fight on a map (docs/rulebook.md R131): a press shows how something would go, and the button under the map does it.
 //
@@ -336,6 +336,61 @@ test("a fight goes on a map drawn from the story, which is drawn again, kept for
   await expect(form.getByRole("radio", { name: "The yard behind the house" })).toBeVisible();
 });
 
+/** The narrator calls a fight in a world where nobody has ever picked a map. */
+async function called(page: Page, at: At, against: string): Promise<void> {
+  await composer(page).fill(`I step into the yard. This comes to blows: against ${against}; beside Sarah; for an ambush in the yard.`);
+  await composer(page).press("Enter");
+  await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await expect(turn(page)).toHaveText("Your turn", { timeout: 15_000 });
+  await expect(page.locator(".wipe")).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/story/${at.storyId}/fight$`));
+}
+
+test("a fight the narrator calls begins on a map drawn from the story, is fought there, and can go on without one", async ({ page, request }) => {
+  const at = await ready(request);
+  await page.goto(`/#/world/${at.worldId}/story/${at.storyId}`);
+  await finished(page);
+  await called(page, at, "Goblin Warrior x2");
+  await expect(map(page)).toHaveAttribute("data-fight-map", "story");
+  for (const name of ["Sam Calloway", "Sarah", "Goblin Warrior", "Goblin Warrior 2"]) await expect(piece(page, name)).toHaveCount(1);
+  await picture(page, "pc-called");
+  // A shot from where he stands.
+  await button(page, "Attack").click();
+  await screen(page).getByRole("button", { name: /^Shortbow/ }).click();
+  await card(page, "Goblin Warrior").click();
+  await go(page).click();
+  await expect(screen(page).locator("[data-attack]").last()).toContainText("Shortbow");
+  await button(page, "Change the map").click();
+  await expect(screen(page).locator('[data-told="none"]')).toContainText("next fights go without one too");
+  await screen(page).locator('[data-told="none"]').click();
+  await button(page, "Go on without a map").click();
+  await expect(map(page)).toHaveCount(0);
+  const state = await json<PlayState>(await request.get(`/api/worlds/${at.worldId}/stories/${at.storyId}`));
+  expect(state.rulebook?.lastGround).toBe("none");
+});
+
+test("a fight the player begins is offered the story's map, and No map is one pick away and remembered", async ({ page, request }) => {
+  const at = await ready(request);
+  await page.goto(`/#/world/${at.worldId}/story/${at.storyId}`);
+  await finished(page);
+  await page.getByRole("button", { name: "Fight", exact: true }).click();
+  const form = page.getByRole("form", { name: "Fight" });
+  const where = form.locator("[data-fight-ground]");
+  await expect(where).toContainText("Where it is fought: as the story tells it");
+  await form.getByLabel("Side of Walter Brask").isEnabled().then(async (on) => {
+    if (!on) await form.getByRole("checkbox", { name: "Walter Brask", exact: true }).check();
+  });
+  await form.getByLabel("Side of Walter Brask").selectOption("against");
+  await where.locator("summary").click();
+  await where.locator('[data-told="none"]').click();
+  await expect(where).toContainText("Where it is fought: no map");
+  await form.getByRole("button", { name: "Roll Initiative" }).click();
+  await expect(screen(page).getByRole("button", { name: "Put it on a map" })).toBeVisible();
+  await expect(map(page)).toHaveCount(0);
+  const state = await json<PlayState>(await request.get(`/api/worlds/${at.worldId}/stories/${at.storyId}`));
+  expect(state.rulebook?.lastGround).toBe("none");
+});
+
 test("a map of the world's own is drawn, asks before it is lost, and is changed and taken out", async ({ page, request }) => {
   const at = await ready(request);
   await page.goto(`/#/world/${at.worldId}/rulebook`);
@@ -388,6 +443,23 @@ test("a map of the world's own is drawn, asks before it is lost, and is changed 
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+  test("a fight the narrator calls opens on its map, with room for it", async ({ page, request }) => {
+    const at = await ready(request);
+    await page.goto(`/#/world/${at.worldId}/story/${at.storyId}`);
+    await finished(page);
+    await called(page, at, "Goblin Warrior x4");
+    await expect(map(page)).toHaveAttribute("data-fight-map", "story");
+    const box = (await map(page).boundingBox())!;
+    expect(box.width).toBeGreaterThan(330);
+    expect(box.height).toBeGreaterThan(300);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+    await picture(page, "phone-called");
+    await button(page, "Change the map").tap();
+    await screen(page).locator('[data-told="none"]').tap();
+    await button(page, "Go on without a map").tap();
+    await expect(map(page)).toHaveCount(0);
+  });
 
   test("the map has room, a finger walks and strikes, drags and pinches it, and nothing moves by itself", async ({ page, request }) => {
     const at = await ready(request);

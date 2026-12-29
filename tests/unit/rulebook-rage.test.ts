@@ -20,6 +20,7 @@ import { mendRoll, mendView } from "../../src/server/rulebook/mend.ts";
 import { isOn, vitalsNow } from "../../src/server/rulebook/used.ts";
 import { bookPartUses, useFeature, usesView } from "../../src/server/rulebook/uses.ts";
 import { giveCondition } from "../../src/server/rules/conditions.ts";
+import { offMap } from "../helpers/offmap.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
@@ -261,6 +262,7 @@ describe("in a story", () => {
   const brawl = async (): Promise<number> => {
     const storyId = await quiet();
     await say(storyId, "This comes to blows: against Walter Brask; beside Sarah; for a brawl in the kitchen.");
+    offMap(t.world, storyId);
     expect(fightNow(t.world, storyId)!.fighters.map((f) => f.name)).toEqual(["Sam Calloway", "Sarah", "Walter Brask"]);
     return storyId;
   };
