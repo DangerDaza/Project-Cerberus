@@ -121,6 +121,24 @@ test("a new reply is not read by itself until that is switched on in Settings, a
   expect(sent.length).toBe(whenOver);
 });
 
+test("a reply that stopped for a roll is read with what came of it, the words before the roll first", async ({ page, request }) => {
+  await voicesOn(request, { auto: true });
+  const sent = watchSpeak(page);
+  const { worldId } = await openStory(page, request);
+  await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "light" } }));
+  await page.reload();
+  await finished(page);
+  const before = await replies(page).count();
+  await say(page, "I slip out. This needs a roll: Dexterity (Stealth), hard.");
+  await expect(replies(page)).toHaveCount(before + 2);
+  await finished(page);
+  await expect.poll(() => repliesRead(sent).length, { timeout: 15_000 }).toBe(2);
+  await expect(lit(page)).toHaveCount(0, { timeout: 15_000 });
+  const read = repliesRead(sent);
+  expect(read).toHaveLength(2);
+  expect(read[0]).toBeLessThan(read[1]!);
+});
+
 test("a reply this screen did not ask for is never read by itself: one that was already there, and one sent from elsewhere", async ({ page, request }) => {
   await voicesOn(request, { auto: true });
   const sent = watchSpeak(page);

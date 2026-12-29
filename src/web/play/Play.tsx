@@ -145,7 +145,7 @@ export function Play({
   /** A line that was looked for on "Find in the story", and the words it was found by. The story opens at it. */
   const [sought, setSought] = useState<{ id: number; query: string } | null>(null);
   /** The roll, by its line, that the narrator still owes a reply to: it waits while the roll can be mended or a die of it thrown again. */
-  const [owed, setOwed] = useState(0);
+  const [owedHere, setOwed] = useState(0);
   const soughtRef = useRef(sought);
   soughtRef.current = sought;
   const show = useMemo(() => {
@@ -459,6 +459,8 @@ export function Play({
   const playerName = state.people.find((p) => p.id === state.story.playerId)?.name ?? "your character";
   // Sheets and a waiting roll, in a world played by the rule book. Null in every other world, and then none of it is drawn.
   const book = state.rulebook ?? null;
+  // The roll the narrator waits on: one rolled here just now, or one the app threw by itself.
+  const owed = owedHere || (book?.owed ?? 0);
   const lastNarrator = state.messages.find((m) => m.id === state.lastNarratorId) ?? null;
   const canAct = !busy && editing === null;
   // Said at the top of the window, over whatever part of the story is showing: a long

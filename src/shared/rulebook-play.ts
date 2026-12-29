@@ -993,6 +993,11 @@ export interface CheckAsk {
   why: string;
   /** The conditions the narrator said it is made to avoid or to end, by key. Left out when it named none. */
   against?: string[];
+  /** The way the narrator said the moment leans, and why. Left out when it leans neither way. */
+  edge?: "advantage" | "disadvantage";
+  because?: string;
+  /** It cannot be waved away: the story waits for it (docs/rulebook.md R152). */
+  must?: true;
 }
 
 const CHECK_TAG = /<check\b[^>]*?(?:\/>|>[\s\S]*?<\/check\s*>)/gi;
@@ -1016,6 +1021,8 @@ export interface RawAsk {
   needsHearing: boolean;
   why: string;
   against?: string[];
+  edge?: "advantage" | "disadvantage";
+  because?: string;
 }
 
 /**
@@ -1040,6 +1047,8 @@ export function readCheckTag(text: string): RawAsk | undefined {
   const tool = save ? undefined : toolFrom(attrs.get("tool") ?? "");
   const needs = (attrs.get("needs") ?? "").toLowerCase();
   const inside = /^<check\b[^>]*>([\s\S]*?)<\/check\s*>$/i.exec(tag)?.[1] ?? attrs.get("for") ?? "";
+  const edge = (attrs.get("edge") ?? "").toLowerCase();
+  const because = (attrs.get("because") ?? "").replace(/\s+/g, " ").trim().replace(/[.]+$/, "").slice(0, 120);
   return {
     who: attrs.get("who") ?? "",
     kind: save ? "save" : "check",
@@ -1051,6 +1060,7 @@ export function readCheckTag(text: string): RawAsk | undefined {
     needsHearing: needs.includes("hearing"),
     why: inside.replace(/\s+/g, " ").trim().slice(0, 160),
     ...(readAgainst(attrs.get("against") ?? "").length > 0 ? { against: readAgainst(attrs.get("against") ?? "") } : {}),
+    ...(edge === "advantage" || edge === "disadvantage" ? { edge, ...(because ? { because } : {}) } : {}),
   };
 }
 
@@ -1075,6 +1085,11 @@ export interface RulebookPlay {
   carded?: Record<number, string[]>;
   /** A roll the narrator asked for in the latest reply, still unanswered. */
   ask: CheckAsk | null;
+  /**
+   * The line of a roll the narrator called for that failed and can still be
+   * helped: the narrator goes on once it is mended, thrown again or let stand.
+   */
+  owed?: number;
   /** In a world played the Full way: how everyone in the scene stands, the player's own character first. */
   standing?: StandingView[];
   /** In a world played the Full way: whether the dice may kill the player's own character. */
