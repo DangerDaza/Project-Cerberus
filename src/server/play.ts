@@ -83,7 +83,7 @@ import { sheetLines } from "./rulebook/told.ts";
 import { ROLL_TOOL, takeAsk, toolsOf } from "./rulebook/light.ts";
 import { HARM_TOOL } from "./rulebook/harm.ts";
 import { mustRoll, owedNow, playerSays, rollAsked, rolledSince, rollReminder, settledIn, stopsAt, withForced } from "./rulebook/forced.ts";
-import { castCalled, spellTools, spellsSettledIn, spellsWait, takeSpells } from "./rulebook/spoken.ts";
+import { castCalled, dyingRoll, spellTools, spellsSettledIn, spellsWait, takeSpells } from "./rulebook/spoken.ts";
 import { checkTagOf, ROLLS_IN_A_ROW } from "../shared/rulebook-force.ts";
 import { firstCall, harmTagsOf, spellTagsOf } from "../shared/rulebook-spell-call.ts";
 import { takesHold } from "./rulebook/proof.ts";
@@ -1012,6 +1012,7 @@ export class Play {
     if (this.rollsAtOnce && spellsWait(world, storyId)) castCalled(world, storyId);
     const ask = this.rollsAtOnce ? mustRoll(world, storyId) : null;
     if (ask) rollAsked(world, storyId, ask);
+    if (this.rollsAtOnce) dyingRoll(world, storyId);
   }
 
   /** A reply whose roll has been made is not written again, or left for another version: that would be a way out of the roll. */

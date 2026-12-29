@@ -12829,8 +12829,7 @@ In Full worlds, outside a fight:
 
 Not covered: a die of these lines can not be thrown again with Heroic
 Inspiration, nor a failed saving throw mended; burning on, suffocating, hunger
-and thirst; and Death Saving Throws outside a fight, which are still made on
-the *Hit Points* screen.
+and thirst. Death Saving Throws outside a fight: R175.
 
 Tried once with a real AI, on 29 December 2026 (`npm run healing-test --
 --harm`, claude-opus-5-6): a fall of 30 feet and a falling roof on three people
@@ -12840,3 +12839,33 @@ scene says that it works, not how often a narrator forgets.
 
 Code: `src/shared/rulebook-harm.ts`, `src/server/rulebook/harm.ts`, and R173's.
 Tests: `tests/unit/rulebook-harm.test.ts`, `npm run healing-test -- --harm`.
+
+## R175. Someone dying outside a fight makes their Death Saving Throws
+
+A fight rolls one as each of a dying person's turns begins. Outside a fight
+nothing did, so somebody who was down when a fight ended, or whom a fall
+brought down (R174), lay there dying for as long as the story went on.
+
+In Full worlds, outside a fight:
+
+- **One Death Saving Throw for each dying person as the player goes on**, by
+  writing or with Continue, before the narrator writes. It is the line the
+  *Hit Points* screen makes, so three failures, a 1 and a 20 mean what they do
+  there, and Undo works.
+- **First the player has a line to help them in.** Nobody rolls for whoever
+  went down since the player's latest line.
+- **The narrator is told** that the dice settle how the dying fare, and that
+  somebody who is not in the cast has no dice: how they fare is the narrator's,
+  so that a scene does not wait for a roll that never comes.
+- **Spare the Dying and first aid work on anybody the story calls dying**, also
+  on someone in the cast with no sheet, who is not counted as hurt. First aid
+  is the DC 10 check for them too.
+
+**Picks.**
+
+- One player's line is one turn of the dying. The book counts six seconds, and
+  a story does not (1132).
+- The line of grace before the first throw (1133).
+
+Code: `dyingRoll` in `src/server/rulebook/spoken.ts`. Tests:
+`tests/unit/rulebook-dying.test.ts`, `npm run healing-test -- --dying`.

@@ -57,10 +57,10 @@ export function requireFull(world: WorldDb): void {
 }
 
 /** Everything the rule book has done in a story as it stands, oldest first. */
-export function bookEvents(world: WorldDb, storyId: number): BookEvent[] {
+export function bookEvents(world: WorldDb, storyId: number, before = Infinity): BookEvent[] {
   const events: BookEvent[] = [];
   for (const m of world.listMessages(storyId)) {
-    if (m.kind !== "dice") continue;
+    if (m.kind !== "dice" || m.id >= before) continue;
     const d = parseJson<DiceRoll>(m.data);
     if (d?.book) events.push(d.book);
     // A spell does its work on each of its targets inside the one line that cast it.
@@ -449,6 +449,7 @@ This world keeps Hit Points for everyone, and you are never given a number of th
 <harm at="Name" by="the drop from the wall" feet="30" />
 - at: whom it reaches, spelled exactly as in the cast. Left out, it is the player's character. by: what does it, in a few words. how: slight for what bruises or singes, serious for what lays somebody up, deadly for what kills ordinary people. kind: ${DAMAGE_TYPES.join(", ")}. save: only where they could still leap clear or withstand it, one of ${HARM_ABILITIES}; the app rolls that too, so ask for no roll beside it. Leave it out where a roll has just failed and this is what follows. For a fall give feet, and water="yes" when they come down in deep water, and nothing else.
 - The app deals it at once and says in a <dice> line how it came out, and you go on from there. Anything you write after the request is thrown away. Never call again for a harm a <dice> line has settled. Blows people strike at each other are a fight, and are called as one. What only stings, tires or frightens is no harm.
+- Someone who is dying slips away or steadies by the dice as well: the app rolls it by itself as the story goes on, and a <dice> line says which. Until then they hang on, and others can still save them. Somebody who is in the story and not in the cast has no dice of their own: how they fare you decide, unless a <dice> line has said it.
 - Nobody is healed by your words alone. When someone heals somebody, you call for it, as it says under Spells, and the app heals them at once. Being hurt, however badly, keeps nobody from being healed or from healing others. Do not put a healing off, draw it out over several replies or leave it unfinished.
 - A blow is rolled, too. A dice line that begins "Attack roll" says who struck at whom, with what, and whether it hit. Write a hit as a hit and a miss as a miss, each in a way that fits the moment, and never write a blow landing or missing that no dice line has settled.`;
 

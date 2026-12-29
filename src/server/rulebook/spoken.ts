@@ -142,6 +142,32 @@ export function castCalled(world: WorldDb, storyId: number): boolean {
   return calls.length > 0;
 }
 
+/**
+ * Time passes for the dying as the player goes on: one Death Saving Throw each (docs/rulebook.md R175). Not for whoever
+ * went down since the player's latest line: they have had none yet in which to help them.
+ */
+export function dyingRoll(world: WorldDb, storyId: number): void {
+  if (!castsHere(world, storyId)) return;
+  // The reply to the latest line of the player's own: one the app asked for, to go on from a roll or a casting, gave them no say.
+  const all = world.listMessages(storyId);
+  const called = (m: (typeof all)[number]): boolean => m.kind === "dice" && (castFor(world, storyId, [m.id]) || typeof parseJson<DiceRoll>(m.data)?.check?.askId === "number");
+  const told = all.findLast((m) => {
+    if (m.role !== "narrator" || m.turn_id === null) return false;
+    const turn = world.turnMessages(m.turn_id);
+    return turn.some((x) => x.role === "player") || !turn.some(called);
+  });
+  if (!told) return;
+  const then = bookEvents(world, storyId, told.id);
+  const thrown = new Set(world.pendingEvents(storyId).flatMap((m) => {
+    const book = m.kind === "dice" ? parseJson<DiceRoll>(m.data)?.book : undefined;
+    return book?.type === "death-save" ? [book.personId] : [];
+  }));
+  for (const id of sceneIds(world, storyId)) {
+    if (thrown.has(id) || standingIn(world, storyId, id, then).standing.state !== "dying" || standingIn(world, storyId, id).standing.state !== "dying") continue;
+    changeHitPoints(world, storyId, { personId: id, action: "death-save" }, { writing: false });
+  }
+}
+
 /** A line of the app's own words, with no die thrown for it. */
 function say(world: WorldDb, storyId: number, text: string): void {
   const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, words: true };
@@ -179,16 +205,19 @@ function doCall(world: WorldDb, storyId: number, call: RawSpellCall): void {
   const beyond = (what: string): void => {
     if (others.length > 0) say(world, storyId, `${what} is for ${others.join(" and ")}${known.length > others.filter((n) => known.some((k) => k.name === n)).length ? " too" : ""}, of whom no count is kept. It works on them as its own words say: write it so.`);
   };
+  const counts = (id: number): boolean => hasSheet(world, id) || bookEvents(world, storyId).some((e) => e.personId === id);
   const thing = thingKey(call.name);
 
   if (/^first aid$/i.test(call.name)) {
     if (!caster) throw new UserError(`${who} is not in the scene.`);
-    const one = known[0];
-    if (!one) return beyond("First aid");
-    if (standingIn(world, storyId, one.id).standing.state !== "dying") throw new UserError(`${one.name} is not dying, and first aid restores no strength.`);
+    // Whoever nobody ever counted is as badly off as the story says, sheet or none.
+    const one = known.find((t) => counts(t.id));
+    const told = one?.name ?? known[0]?.name ?? others[0];
+    if (!told) throw new UserError("Nobody was named for it.");
+    if (one && standingIn(world, storyId, one.id).standing.state !== "dying") throw new UserError(`${one.name} is not dying, and first aid restores no strength.`);
     // rules-glossary/rules-definitions/help-action: "Stabilize a creature": a DC 10 Wisdom (Medicine) check.
-    const roll = rollCheckNow(world, storyId, { personId: caster.id, kind: "check", ability: "wis", skill: "medicine", dc: 10, label: `first aid for ${one.name}` }, { writing: false, settles: true });
-    if (roll.check?.success) changeHitPoints(world, storyId, { personId: one.id, action: "aid" }, opts);
+    const roll = rollCheckNow(world, storyId, { personId: caster.id, kind: "check", ability: "wis", skill: "medicine", dc: 10, label: `first aid for ${told}` }, { writing: false, settles: true });
+    if (one && roll.check?.success) changeHitPoints(world, storyId, { personId: one.id, action: "aid" }, opts);
     return;
   }
 
@@ -233,7 +262,7 @@ function doCall(world: WorldDb, storyId: number, call: RawSpellCall): void {
     return;
   }
   // Someone with no sheet and nothing done to them stands unhurt only because nobody ever counted: the story knows better.
-  const counted = isSpare(entry.name) ? known.filter((t) => hasSheet(world, t.id) || bookEvents(world, storyId).some((e) => e.personId === t.id)) : known;
+  const counted = isSpare(entry.name) ? known.filter((t) => counts(t.id)) : known;
   for (const t of known) if (!counted.includes(t)) others.push(t.name);
   const request = { personId: caster.id, spell: entry.name, ...(call.choice ? { choice: call.choice } : {}) };
   if (counted.length > 0 || others.length === 0) castSpell(world, storyId, { ...request, targets: counted.map((t) => t.id), ...freely(world, storyId, caster.id, entry.name) }, opts);
