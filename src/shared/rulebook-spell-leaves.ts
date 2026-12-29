@@ -64,6 +64,8 @@ export interface SpellLeaves {
    * it is on whoever is named from then on, and whoever it moved onto makes its saving throw.
    */
   steers?: true;
+  /** "You take the Dash action": in a fight the casting is that action as well, and the turn has its feet (Expeditious Retreat). */
+  dashes?: true;
 }
 
 const minute = (what: Leaves["what"], more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
@@ -113,6 +115,10 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // ground in the area into Difficult Terrain." From its middle it is 10 feet to the edge, and every foot costs 1
   // extra: 20 feet of movement take somebody out. Its saving throw is asked once, "when you cast the spell".
   Entangle: { on: "fail", leaves: [minute("restrained", { breaks: true })], stands: [minute("within", { out: 20 })] },
+  // "You take the Dash action, and until the spell ends, you can take that action again as a Bonus Action." The
+  // casting is that first Dash (src/server/rulebook/cast.ts). After it their Bonus Action takes the action for as long
+  // as the spell is held: ten minutes at most, so it outlasts the fight.
+  "Expeditious Retreat": { on: "self", leaves: [long("sprints", 10)], dashes: true },
   "Faerie Fire": { on: "fail", leaves: [minute("lit")] },
   // "You create a 20-foot-radius Sphere of fog centered on a point within range. The Sphere is Heavily Obscured."
   // Nobody makes a saving throw for it: whoever it is cast around stands in it, where nobody sees them and they see
@@ -242,6 +248,9 @@ const byName = new Map(Object.entries(SPELL_LEAVES).map(([name, l]) => [name.toL
 /** What a spell leaves, by its name; nothing for a spell the app does not keep anything of. */
 export const spellLeaves = (name: string): SpellLeaves | undefined => byName.get(name.trim().toLowerCase());
 
+/** What a casting's line says where the casting is the Dash action as well (Expeditious Retreat). */
+export const dashesSays = (who: string): string => `${who} takes the Dash action with it.`;
+
 /**
  * Whether what a spell of this name leaves asks a saving throw after its damage as each of their turns begins
  * (Searing Smite). In a fight the app rolls it by itself; outside one there are no turns, and it is rolled by hand.
@@ -307,5 +316,6 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
   const stays = stands?.enters ? ` ${standsKeeps(name, ABILITY_WORDS[stands.enters.ability] ?? "", stands.out ?? 0, held, stands.enters.hurts)}` : stands ? ` ${standsOnly(name, stands.out ?? 0, held)}` : "";
   // A spell that leaves nothing but where they stand says only that.
   if (l.leaves.length === 0 && !l.saved && !l.endsSaved) return `${stays.trim()}${l.steers ? ` ${steersKeeps(name)}` : ""}`;
-  return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}${saved.length > 0 ? ` On a successful one: ${saved.join(" ")}` : ""}${l.endsSaved ? ` On a successful one ${name} ends.` : ""}${stays}`;
+  const runs = l.dashes ? ` In a fight ${who} takes the Dash action as it is cast.` : "";
+  return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}${saved.length > 0 ? ` On a successful one: ${saved.join(" ")}` : ""}${l.endsSaved ? ` On a successful one ${name} ends.` : ""}${stays}${runs}`;
 }

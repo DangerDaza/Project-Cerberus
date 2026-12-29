@@ -9722,6 +9722,106 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R144. Expeditious Retreat is the Dash action, and then the Bonus Action runs
+
+Expeditious Retreat was cast, took its spell slot and its Bonus
+Action, and did nothing: no feet came of it, and running still took
+the action on every turn after. The owner: "we start with the rules as
+rigid as possible then make them lose not the other way around". Picks
+978 to 983. Full worlds only; no new kind of line, and nothing new is
+kept beside the story.
+
+**The book.**
+
+- Expeditious Retreat, a level 1 spell with a casting time of a Bonus
+  Action, held with Concentration for up to 10 minutes: "You take the
+  Dash action, and until the spell ends, you can take that action
+  again as a Bonus Action."
+- The Dash action: "When you take the Dash action, you gain extra
+  movement for the current turn. The increase equals your Speed after
+  applying any modifiers."
+- The Disengage action is another one: "If you take the Disengage
+  action, your movement doesn’t provoke Opportunity Attacks for the
+  rest of the current turn."
+- A Bonus Action: "You can’t take more than one Bonus Action on a
+  turn, and you have a Bonus Action to take only if a rule explicitly
+  says so."
+
+**The casting is the Dash action as well** (pick 978; `dashes` on the
+spell's entry in `src/shared/rulebook-spell-leaves.ts`, the casting's
+charge in `src/server/rulebook/cast.ts`). Cast on their turn in a
+fight, the line spends the Bonus Action and the spell slot and counts
+one Dash: with a Speed of 30 feet the turn has 60, and the line says
+"Sam Calloway takes the Dash action with it." Their action is still
+theirs, for the Dash action once more or for anything else. Cast with
+"Only cast it: roll nothing" ticked it is no Dash and leaves nothing,
+and outside a fight there is no turn to give feet to.
+
+**While the spell is held, their Bonus Action takes the Dash action**
+(pick 979; `sprints` among what lasts on somebody,
+`src/shared/rulebook-lasting.ts`). It is on the caster for the spell's
+ten minutes, so it outlasts the fight, is kept when it was cast before
+one, and is over when they stop concentrating on it. Their card says
+"runs for a Bonus Action", and the long words are "Sam Calloway can
+take the Dash action as a Bonus Action for 10 minutes, while
+Expeditious Retreat is held." It is the Dash action alone: slipping
+away, the Disengage action, takes what it took before.
+
+**On a map a walk past their Speed takes the Bonus Action** (pick 980;
+`sprint` on a walk, `canRun` in `src/shared/rulebook-board.ts`,
+`walkOf` and the walk itself in `src/server/rulebook/board.ts`). While
+the Bonus Action is there, the first walk in a turn that needs the
+Dash action spends that and leaves the action. A second one spends the
+action, which makes three times their Speed in a turn. Slipping away
+first and running beside it spend the action and the Bonus Action.
+With the action spent, they still run for the Bonus Action, and cannot
+slip away. A Rogue or a Monk who already runs for the Bonus Action
+(R56) gains nothing more.
+
+**Told to the narrator, running takes the Bonus Action whatever the
+answer wrote** (pick 981; `src/server/rulebook/tell.ts`). The narrator
+prices running as the action, as the book does for everyone else.
+While this is on whoever's turn it is and their Bonus Action is there,
+a run told alone spends the Bonus Action. Told with something the
+answer prices besides (guarding, first aid, a potion, a check the
+narrator asks for), the price stays what it was before, one action for
+all of it. The narrator's words for the turn say "Running takes only
+their Bonus Action: slipping away still takes their action." while
+that holds; they are part of what changes from turn to turn and name
+no condition.
+
+**Out of a spell's area, the Dash that gets them out takes it too**
+(pick 982; `walkOut` in `src/server/rulebook/area.ts`). Off a map,
+"Dash out of the fog" was for whoever still had their action. With
+this on them and the Bonus Action there, it is offered with the action
+spent as well, and spends the Bonus Action.
+
+**The fight's screen says what the Dash takes before it is walked**
+(pick 983; `src/web/rulebook/FightScreen.tsx`). Under the map: "Sam
+Calloway walks 35 feet with the Dash action, for their Bonus Action,
+and has 25 left." The squares the Dash action reaches are shown while
+the Bonus Action or the action can take it. The form that casts the
+spell says what the app keeps of it: "In a fight the caster takes the
+Dash action as it is cast."
+
+**For other threads.** One more thing can last on somebody: `sprints`
+(a new id among `gives`; nothing of `lifts` changed). A spell's entry
+may carry `dashes: true`, a walk on a map `sprint: true`.
+`lastingSprint(on, personId)` is in `src/shared/rulebook-lasting.ts`,
+`canRun(walk, slips)` in `src/shared/rulebook-board.ts`, and
+`dashesSays` in `src/shared/rulebook-spell-leaves.ts`.
+
+**Not done.** Off a map, running and slipping away told in one breath
+still take one action between them; on a map each takes its own. A
+Rogue's or a Monk's run told to the narrator takes what the narrator
+writes for it, the action unless it writes the Bonus Action (R56). The
+Dash action with a Fly Speed or a Swim Speed in place of their Speed.
+The app's own fighters do not cast the spell by themselves.
+
+Tests: `tests/unit/rulebook-expeditious-retreat.test.ts` (24),
+`tests/unit/rulebook-spell-leaves.test.ts`,
+`tests/e2e/13-rulebook-expeditious-retreat.spec.ts`.
+
 ## R143. The Hide action is anybody's, in cover or where no enemy sees
 
 Only a Rogue could hide, with Cunning Action, and only behind

@@ -2032,7 +2032,10 @@ or not. The Hide action is anybody's: the fight's screen offers it to
 whoever stands behind three-quarters cover from every enemy, or in fog
 or darkness that no enemy sees into. It takes the action and a
 Dexterity (Stealth) check against 15, and whoever is hidden stays so
-until they make an attack roll or cast a spell that is said aloud. A card that a spell or a feature
+until they make an attack roll or cast a spell that is said aloud.
+Expeditious Retreat is the Dash action as it is cast, so that turn has
+twice their Speed, and for as long as it is held a walk past their
+Speed takes the Bonus Action and leaves the action. A card that a spell or a feature
 ended comes back when that is taken back, with Undo or with "Take it
 back", so the spell slot or the pool never comes back alone; "Put it
 back" ends the card again. Protection from Poison, Protection

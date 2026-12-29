@@ -21,7 +21,7 @@ import { conditionLines, countsAt, listConditions } from "../rules/conditions.ts
 import { attackWith } from "./attack.ts";
 import { grab, sizedSheet } from "./grapple.ts";
 import { dragCost, handsWhy, heldBy, holding } from "../../shared/rulebook-grapple.ts";
-import { SPEED_ZERO } from "../../shared/rulebook-lasting.ts";
+import { SPEED_ZERO, lastingSprint } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { castSpell } from "./cast.ts";
 import { cannotHide } from "./hide.ts";
@@ -96,7 +96,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const theirs = now ? classStateOf(sheetOf(world, now.personId)) : null;
   const quick = ["rogue", "monk"].includes(classKeyOf(theirs?.cls) ?? "") && (theirs?.level ?? 0) >= 2;
   const leftWords = (name: string): string =>
-    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${quick ? ` Running or slipping away takes only their Bonus Action${classKeyOf(theirs?.cls) === "rogue" ? ", and so does hiding" : ""}.` : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}${left.slow && left.actions > 0 && left.bonus ? " This turn they can take their action or their Bonus Action, not both." : ""}${left.actions <= 0 && left.haste ? " One more action is theirs this turn, for running, slipping away or hiding only." : ""}`;
+    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${quick ? ` Running or slipping away takes only their Bonus Action${classKeyOf(theirs?.cls) === "rogue" ? ", and so does hiding" : ""}.` : left.bonus && lastingSprint(lasting, state.turn) ? " Running takes only their Bonus Action: slipping away still takes their action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}${left.one && left.one.had.length === 0 ? " This turn they can do only one of those three: move, take their action, or take their Bonus Action." : ""}${left.slow && left.actions > 0 && left.bonus ? " This turn they can take their action or their Bonus Action, not both." : ""}${left.actions <= 0 && left.haste ? " One more action is theirs this turn, for running, slipping away or hiding only." : ""}`;
   // A companion moves in the same turn on feet of its own, and what it does besides is told it with a button.
   const led = mine ? ledBy(state, state.turn).filter((f) => standing.find((s) => s.personId === f.personId)?.standing.state === "up") : [];
   const speedOf = (id: number): number => Math.max(0, vitalsNow(world, storyId, id).speed - slowedBy(stance, id));
@@ -151,7 +151,12 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     // spells/spell-descriptions/haste: "That action can be used to take only the Attack (one attack only), Dash,
     // Disengage, Hide, or Utilize action." With their own action gone, running or slipping away takes that one.
     const swift = (read.dash || read.slips) && left.actions <= 0 && left.haste;
-    const costs: Cost[] = read.uses === "none" ? [] : [swift ? "haste" : (read.dash || read.slips) && !quick ? "action" : read.uses];
+    // spells/spell-descriptions/expeditious-retreat: "until the spell ends, you can take that action again as a Bonus
+    // Action." Running alone, with nothing told beside it that the answer prices: their Bonus Action takes it while
+    // it is there, whatever the answer wrote. Slipping away is another action, and stays what it was.
+    const priced = read.guard.length > 0 || read.roll !== null || read.does.some((d) => d.do === "first aid" || d.do === "potion");
+    const sprint = read.dash && !read.slips && !quick && !priced && left.bonus && lastingSprint(lasting, state.turn);
+    const costs: Cost[] = read.uses === "none" ? [] : [sprint ? "bonus" : swift ? "haste" : (read.dash || read.slips) && !quick ? "action" : read.uses];
     const acts = costs.length > 0 || read.feet > 0 || steps !== null || read.does.some((d) => d.do !== "hurt" && d.do !== "leaves");
     const name = now?.name ?? "";
     if (acts && !mine) throw new UserError(`It is ${name}'s turn. That has to wait until it is over.`, 409);

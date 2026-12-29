@@ -11,7 +11,7 @@ import type { InspireRequest } from "../../shared/rulebook-inspire.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
 import { QUICK_ATTACK, chainTicks, chainWhy, hasChain, isInvested } from "../../shared/rulebook-familiar.ts";
 import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
-import { castWhy, hurtsSays, lastMoved, spellFeet, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
+import { canRun, castWhy, hurtsSays, lastMoved, spellFeet, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
@@ -28,7 +28,7 @@ import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
 import { bookCondition, plainSheet, signed, tiredFeet, tiredWords, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
 import { OWN, SPARE, commandsQuick, strikeOrders, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
-import { SPEED_ZERO, givenWords, lastingAmount, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
+import { SPEED_ZERO, givenWords, lastingAmount, lastingOf, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { giftTick, giftsLeft, hitDiceOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
@@ -496,8 +496,10 @@ export function FightScreen({
   const tired = tiredFeet(book.counted[fight.turn] ?? []);
   const pace = pinned ? 0 : Math.max(0, vitalsOf(sheet).speed - tired + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed") - slowedBy(stance, fight.turn));
   const feet = feetLeft(left, pace);
+  /** Expeditious Retreat is on them and their Bonus Action is there: that takes the Dash action (docs/rulebook.md R144). */
+  const sprint = left.bonus && lastingSprint(lasting, fight.turn);
   /** What the Dash action would make of it, for the way out of a spell's area. */
-  const feetRunning = left.actions > 0 ? feetLeft({ ...left, dashes: left.dashes + 1 }, pace) : feet;
+  const feetRunning = left.actions > 0 || sprint ? feetLeft({ ...left, dashes: left.dashes + 1 }, pace) : feet;
   /** Cleave gives one attack more, and never at who was just hit. */
   const reaches = (a: (typeof attacks)[number], target: number): boolean => !!pet || !("problem" in attackCost(left, true, sheet, a, target));
   const spellWords = useSpellWords();
@@ -635,7 +637,7 @@ export function FightScreen({
   const ways = useMemo(() => {
     if (!map || !walk || walk.cannot) return null;
     const w = slipping ? { ...walk, strikers: [] } : walk;
-    const runs = walk.hurry.length > (slipping ? 1 : 0) && walk.dashed > walk.feet;
+    const runs = canRun(walk, slipping) && walk.dashed > walk.feet;
     return { w, own: waysOf(map.ground, w, walk.feet), run: runs ? waysOf(map.ground, w, walk.dashed) : null };
   }, [map, walk, slipping]);
   const steps = canMove && !over && !held && !waits && !mending && !left.told && move === null && mark === 0;
@@ -1050,7 +1052,7 @@ export function FightScreen({
           const runs = feet < need && feetRunning >= need;
           // Spike Growth: the way out hurts, and the button says how much before it is pressed.
           const costs = `${g.flat ? "" : ": every foot there costs 1 extra"}${g.walks ? `${g.flat ? ":" : ", and"} ${walkCosts(g.walks, need, g.flat)}` : ""}`;
-          const why = pinned ? "They cannot move now" : feet >= need ? `${need} feet of movement${costs}` : runs ? `The Dash action and ${need} feet of movement${costs}` : `${need} feet of movement, and ${feet} are left this turn`;
+          const why = pinned ? "They cannot move now" : feet >= need ? `${need} feet of movement${costs}` : runs ? `The Dash action${sprint ? ", for their Bonus Action," : ""} and ${need} feet of movement${costs}` : `${need} feet of movement, and ${feet} are left this turn`;
           return (
             <Button key={`leave/${g.by}/${g.source}`} disabled={held || pinned || (feet < need && !runs)} title={why} onClick={() => getOut(fight.turn, g, runs)} data-grab={runs ? "leave-dash" : "leave"}>
               {runs ? `Dash out of ${areaOf(g.source)}` : `Leave ${areaOf(g.source)}`}
@@ -1468,8 +1470,8 @@ export function FightScreen({
           : walk.cannot
             ? walk.cannot
             : !goes
-              ? `Too far: ${walk.feet} feet are left${ways?.run ? `, and ${walk.dashed} with the Dash action` : ""}.`
-              : `${who} walks ${goes.feet} feet${far1 ? " with the Dash action" : ""}, and has ${(far1 ? walk.dashed : walk.feet) - goes.feet} left.${goes.into.length > 0 ? ` That way goes into ${listOf([...new Set(goes.into.map((x) => areaOf(x.source)))])}.` : ""}${goes.hurts.length > 0 ? ` On that way they take ${hurtsSays(walk.areas, goes.hurts)}.` : ""}`;
+              ? `Too far: ${walk.feet} feet are left${ways?.run ? `, and ${walk.dashed} with the Dash action${walk.sprint ? ", for their Bonus Action" : ""}` : ""}.`
+              : `${who} walks ${goes.feet} feet${far1 ? ` with the Dash action${walk.sprint ? ", for their Bonus Action" : ""}` : ""}, and has ${(far1 ? walk.dashed : walk.feet) - goes.feet} left.${goes.into.length > 0 ? ` That way goes into ${listOf([...new Set(goes.into.map((x) => areaOf(x.source)))])}.` : ""}${goes.hurts.length > 0 ? ` On that way they take ${hurtsSays(walk.areas, goes.hurts)}.` : ""}`;
       return (
         <div className="fight-offer" role="group" aria-label="Walk" data-map-walk>
           <p aria-live="polite">
