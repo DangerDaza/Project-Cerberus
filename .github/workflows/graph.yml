@@ -9,7 +9,6 @@ on:
   push:
     branches:
       - Graph-Database
-      - claude/graph-is-main
     paths:
       - "src/server/db/**"
       - "src/desktop/**"
