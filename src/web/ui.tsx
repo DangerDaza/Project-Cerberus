@@ -102,6 +102,7 @@ export function Modal({
   children,
   footer,
   wide,
+  x,
   unsaved,
 }: {
   title: string;
@@ -109,6 +110,8 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** Closed with an X that stays in the corner, where the word Close would be. */
+  x?: boolean;
   /**
    * Whether closing it would lose something. Left out, it is whatever was changed by hand in a dialog that has a Save.
    * Give it where the dialog knows better: true when something was changed by a press, false when nothing is ever lost.
@@ -146,9 +149,15 @@ export function Modal({
       <div className="modal-box">
         <header className="modal-head">
           <h2 id={titleId}>{title}</h2>
-          <Button look="quiet" small onClick={leave}>
-            Close
-          </Button>
+          {x ? (
+            <Button look="quiet" className="btn-x" aria-label="Close" title="Close" onClick={leave}>
+              ×
+            </Button>
+          ) : (
+            <Button look="quiet" small onClick={leave}>
+              Close
+            </Button>
+          )}
         </header>
         <div className="modal-body">{children}</div>
         {footer && <footer className="modal-foot">{footWords(footer, onClose, leave)}</footer>}

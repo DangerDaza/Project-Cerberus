@@ -5,7 +5,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { fitHeight } from "../lib.ts";
-import { Button } from "../ui.tsx";
+import { Button, Modal } from "../ui.tsx";
 import { useComfort } from "../comfort.ts";
 
 export interface Draft {
@@ -53,23 +53,37 @@ export function Composer({
   // so a note that comes back from Undo or a failed send is never hidden.
   const [noteOpened, setNoteOpened] = useState(false);
   const noteOpen = noteOpened || draft.note !== "";
-  // Ideas for what to do next: asked for, then shown under the line until one is picked or the story moves on.
+  // Ideas for what to do next: asked for, then shown on a page over the story until one is picked or it is closed.
   const [ideas, setIdeas] = useState<{ list: string[] } | { error: string } | "asking" | null>(null);
+  // Which asking the page is waiting for. An answer to one that was closed is let go, so no page opens by itself.
+  const asking = useRef(0);
+  // The idea put on the line last. Picking another in its place swaps them; words of your own are kept.
+  const put = useRef<string | null>(null);
+  function closeIdeas(): void {
+    asking.current++;
+    setIdeas(null);
+  }
   useEffect(() => {
-    if (busy) setIdeas(null);
+    if (busy) closeIdeas();
   }, [busy]);
   async function askIdeas(): Promise<void> {
     if (!onIdeas) return;
-    if (ideas !== null && ideas !== "asking") {
-      setIdeas(null);
-      return;
-    }
+    const mine = ++asking.current;
     setIdeas("asking");
+    let came: { list: string[] } | { error: string };
     try {
-      setIdeas({ list: await onIdeas() });
+      came = { list: await onIdeas() };
     } catch (err) {
-      setIdeas({ error: err instanceof Error ? err.message : "The ideas could not be written." });
+      came = { error: err instanceof Error ? err.message : "The ideas could not be written." };
     }
+    if (asking.current === mine) setIdeas(came);
+  }
+  function pick(idea: string): void {
+    const own = draft.text === put.current ? "" : draft.text.trimEnd();
+    put.current = own === "" ? idea : null;
+    onDraft({ ...draft, text: own === "" ? idea : `${own} ${idea}` });
+    closeIdeas();
+    requestAnimationFrame(() => box.current?.focus());
   }
   // While you write on a phone, the faces over the box make room. They come back a moment after you leave the line,
   // not at once: the press that left it would find its button moved from under the finger.
@@ -136,8 +150,8 @@ export function Composer({
             Private note to narrator
           </Button>
           {onIdeas && (
-            <Button look="quiet" small aria-pressed={ideas !== null} onClick={() => void askIdeas()} disabled={busy || ideas === "asking"}>
-              {ideas === "asking" ? "Thinking of ideas…" : "Ideas"}
+            <Button look="quiet" small aria-haspopup="dialog" onClick={() => void askIdeas()} disabled={busy}>
+              Ideas
             </Button>
           )}
         </span>
@@ -208,38 +222,34 @@ export function Composer({
             </Button>
           </div>
         )}
-
-        {ideas !== null && ideas !== "asking" && (
-          <div className="ideas" role="group" aria-label="Ideas for what to do next">
-            {"error" in ideas ? (
-              <p className="ideas-none" role="alert">
-                {ideas.error}
-              </p>
-            ) : (
-              <>
-                <p className="ideas-head">Press one to put it on your line. Nothing is sent until you send it.</p>
-                {ideas.list.map((idea) => (
-                  <button
-                    key={idea}
-                    type="button"
-                    className="idea"
-                    onClick={() => {
-                      onDraft({ ...draft, text: idea });
-                      setIdeas(null);
-                      requestAnimationFrame(() => box.current?.focus());
-                    }}
-                  >
-                    {idea}
-                  </button>
-                ))}
-              </>
-            )}
-          </div>
-        )}
-
       </div>
 
       {way && !inBox && next}
+
+      {ideas !== null && (
+        <Modal title="Ideas" x onClose={closeIdeas}>
+          {ideas === "asking" ? (
+            <p className="ideas-head" role="status">
+              Thinking of ideas…
+            </p>
+          ) : "error" in ideas ? (
+            <p className="ideas-head" role="alert">
+              {ideas.error}
+            </p>
+          ) : (
+            <>
+              <p className="ideas-head">Press one to put it in your message. Nothing is sent until you send it.</p>
+              <div className="ideas" role="group" aria-label="Ideas for what to do next">
+                {ideas.list.map((idea) => (
+                  <button key={idea} type="button" className="idea" onClick={() => pick(idea)}>
+                    {idea}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </Modal>
+      )}
     </div>
   );
 }

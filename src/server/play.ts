@@ -46,6 +46,7 @@ import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc
 import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
 import { untakeSteps } from "./rules/knife.ts";
 import { addBlade, addCard, answerEarned, fixTension, happensFor, headsNow, listBlades, listCards, recordGiven, removeBlade, removeCard, setVerdict, shownIn, updateBlade, updateCard } from "./rules/heads.ts";
+import { chatLines, getHeadsChat, nudgeFor, recordNudgeGiven } from "./rules/headschat.ts";
 import { formatStoryTime, hoursBetween, sameStoryDay } from "../shared/time.ts";
 import { containsQuote } from "../shared/quote.ts";
 import type { HeadMark, HeadVerdict, MaterialView } from "../shared/rules.ts";
@@ -439,6 +440,7 @@ export class Play {
       sinceScene: sinceScene(world, storyId, messages, scenes, scene),
       changes: waitingChanges(world, storyId),
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
+      headsChat: getHeadsChat(this.app).on && story.sealed === 0 ? { lines: chatLines(world, storyId), ...this.notes.chatStands(world, storyId) } : null,
       marks,
       now: this.sceneNow(world, storyId),
       rulebook: withForced(world, storyId, withGoods(world, storyId, playViewMend(world, storyId))),
@@ -525,7 +527,7 @@ export class Play {
       /** Another version of a reply that was already written once. */
       again?: boolean;
     },
-  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null; newsOffered: number[]; wordOffered: WordFor["offered"]; hourOffered: HourFor["offered"]; lore: LoreForReply | null } {
+  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null; nudgeId: number | null; newsOffered: number[]; wordOffered: WordFor["offered"]; hourOffered: HourFor["offered"]; lore: LoreForReply | null } {
     const story = this.requireStory(world, storyId);
     const scenes = world.listScenes(storyId);
     const scene = scenes.at(-1)!;
@@ -678,6 +680,9 @@ export class Play {
     // One thing a head has chosen to happen now. Nothing sealed is in it.
     const replyTurnId = world.getMessage(opts.beforeMessageId)?.turn_id ?? null;
     const happens = replyTurnId === null ? null : happensFor(world, storyId, replyTurnId, this.app.getTuning());
+    // Or something small their talk nudges it towards, which it is free to leave.
+    const chat = getHeadsChat(this.app);
+    const nudge = replyTurnId === null || happens || !chat.on || !chat.influence ? null : nudgeFor(world, storyId, replyTurnId, this.app.getTuning());
     // What has changed in the world outside this story and has reached this scene.
     const news = newsFor(world, storyId, replyTurnId, { facts: allFacts, recentText: [newest, opts.note].join("\n"), forScreen: opts.forScreen });
     // What the people here could have heard of the player's character, when that is switched on.
@@ -746,6 +751,7 @@ export class Play {
       insight,
       conditions,
       happens: happens?.text ?? "",
+      nudge: nudge?.text ?? "",
       news,
       word: word?.text ?? "",
       links,
@@ -775,6 +781,7 @@ export class Play {
       offered: opts.forScreen ? [] : here.offered,
       heardOffered: opts.forScreen ? [] : heard.offered,
       happensId: opts.forScreen ? null : (happens?.eventId ?? null),
+      nudgeId: opts.forScreen ? null : (nudge?.nudgeId ?? null),
       newsOffered: opts.forScreen ? [] : news.offered,
       wordOffered: opts.forScreen ? [] : (word?.offered ?? []),
       hourOffered: opts.forScreen ? [] : (hour?.offered ?? []),
@@ -793,7 +800,7 @@ export class Play {
     // The part of the world this story is in moves as story time passes, not
     // only when a scene ends: a plot's step that has come due close by happens now.
     if (linked(world)) advancePlots(world, world.currentScene(storyId)?.storyTime ?? "", { area: storyArea(world, storyId, world.listPlaces()) });
-    const { prompt, saved, offered, heardOffered, happensId, newsOffered, wordOffered, hourOffered, lore } = this.buildFor(world, storyId, {
+    const { prompt, saved, offered, heardOffered, happensId, nudgeId, newsOffered, wordOffered, hourOffered, lore } = this.buildFor(world, storyId, {
       beforeMessageId: message.id,
       action,
       note: turn.note,
@@ -807,6 +814,7 @@ export class Play {
     recordHeardOffers(world.rules.all, turn.id, heardOffered);
     // What a head had the narrator bring in is written down too, so its reader can check that it was.
     if (happensId !== null) recordGiven(world.rules.open, storyId, turn.id, happensId);
+    if (nudgeId !== null) recordNudgeGiven(world, storyId, turn.id, nudgeId);
     // And so is the news it was handed, so its reader can say whether the reply told it.
     recordNewsGiven(world, storyId, turn.id, newsOffered);
     // What it was told people had heard of the player's character is counted, so the same thing is not pushed for ever.
@@ -1905,6 +1913,12 @@ export class Play {
   fixTension(world: WorldDb, storyId: number, turnId: number, score: number | null): void {
     this.requireStory(world, storyId);
     fixTension(world, storyId, turnId, score);
+  }
+
+  /** Have Evil and Chaos say something about the story now. */
+  headsTalk(world: WorldDb, storyId: number): void {
+    this.requireStory(world, storyId);
+    this.notes.chatNow(world, storyId);
   }
 
   /** Good, Stale or Too much, or null to take it back. */

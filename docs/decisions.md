@@ -2523,6 +2523,14 @@ an extra that is off until switched on, so it can be kept or dropped.
 - **I7. Each press is one request and nothing is asked unpressed.** An answer
   that can't be read is said so; nothing is retried by itself.
 
+- **I11. The ideas open as a page over the story, closed with an X.**
+  2026-12-29, the owner's ask: "Ideas should be a pop up page that you can x
+  out of and it should just paste it into the text field if you choose one".
+  Under the line they pushed the story off a phone's screen. The page opens at
+  the press and says it is thinking; closed before the answer comes, it stays
+  closed. Esc and a phone's Back close it too. Picked without being asked:
+  words already in the box are kept and the idea goes after them, and picking
+  again swaps an idea that was not changed.
 - **I8. An idea stops where somebody else, or luck, has to answer.** 2026-12-25,
   after its first real run (below). It holds what the player's own character
   says, does or tries, and never how it turns out or what anybody else does.
@@ -6366,7 +6374,8 @@ drawn in a story keep their own typefaces in every theme (W1): they are
 meant to look like the thing. Forms open at two widths, the wider for the
 preset and theme editors. A rumour is listed by what it is about, written as
 its form asks ("what happened to the hives on the green"), so it starts in
-lower case. Ideas and one of the rule book's panels can be open at once. No colour was found written outside
+lower case. (Until I11,
+ideas and one of the rule book's panels could be open at once.) No colour was found written outside
 the theme, and no screen is wider than a phone in any of the five themes.
 
 **O11. What has and has not been shown.** 2026-12-25.
@@ -7397,6 +7406,48 @@ answer could not arrive.
 and nothing larger is read. After it, 128 MB, and a world's backup as much as
 at the PC. Cloudflare's tunnel stops one request at about 100 MB before it
 reaches Cerberus; the screen says so when that happens.
+
+## Evil and Chaos, talking beside the story
+
+**Hc1. One chat for the two of them.** 2026-12-29. The owner asked for the
+heads to comment on the story beside the normal chat, every so many messages,
+and chose one shared chat over one each. One request writes both voices, two
+to four short lines, so that they can answer each other. Every 3 replies to
+begin with, 1 to 20 in Settings, and a button has them speak now. Quiet
+during a fight. On to begin with (assumed: it was asked for).
+
+**Hc2. They know what you know.** 2026-12-29. Whoever writes them is given
+the newest replies, the account of the last scene, who is present, your
+character's card, their own last lines, and what a head has done once the
+story has shown it. Never what is sealed, a Knife that is not used, a plot,
+or what a head is about to do. A story the app plays by itself has no chat.
+
+**Hc3. What they say belongs to the version of the reply they said it
+after.** 2026-12-29. Undo or another version takes it away, and going back
+brings it back. The narrator, the note-taker and memory never read it. A
+round is written after the notes, in a line of its own, so that it never
+holds up the notes of the next reply.
+
+**Hc4. A nudge is an offer.** 2026-12-29. The owner wants what they say to
+influence how the narrator moves the story on. At most every other round, one
+line may be meant: the narrator gets a private `<nudge>` with the next reply
+and may leave it out, unlike `<happens>`. It has to rest on words the story
+has shown, checked letter for letter. It lapses after three replies or when
+the scene ends, there is none while a head's own doing is on its way, and one
+that was taken up counts among the kinds of thing the story has just had.
+Violence, secrets, betrayals and deaths are thrown out, and so is anything
+that says what the player's character does. A line the story took up says so,
+with the words.
+
+**Hc5. A hint gives nothing away.** 2026-12-29. When a head has chosen
+something, it may tease it with one line of its own. The line is thrown out
+if it shares a word with what is coming or with what that rests on, or names
+anyone. It is asked for with the question and not in the head's rules, so
+rules someone has rewritten keep working.
+
+**Hc6. One switch for commentary only.** 2026-12-29. With "Let what they say
+move the story" off there are no nudges and no hints. Writing back to them
+is not built.
 
 ## Assumed, not yet confirmed by the owner
 

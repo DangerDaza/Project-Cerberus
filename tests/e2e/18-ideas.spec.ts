@@ -37,19 +37,63 @@ test("switched on in Settings, the line offers three ideas, and picking one only
   await ideas.locator(".idea").first().click();
   await expect(composer(page)).toHaveValue(first);
   await expect(composer(page)).toBeFocused();
-  await expect(ideas).toHaveCount(0);
+  const dialog = page.getByRole("dialog", { name: "Ideas" });
+  await expect(dialog).toHaveCount(0);
   // Nothing was sent, and nothing was added to the story.
   expect((await json<PlayState>(await request.get(`/api/worlds/${story.worldId}/stories/${story.storyId}`))).messages.length).toBe(before);
 
-  // Pressing Ideas again while they show puts them away.
+  // Picking another swaps the one that was put there and not touched.
   await page.getByRole("button", { name: "Ideas", exact: true }).click();
-  await expect(ideas.locator(".idea")).toHaveCount(3);
-  await page.getByRole("button", { name: "Ideas", exact: true }).click();
-  await expect(ideas).toHaveCount(0);
+  const second = (await ideas.locator(".idea").nth(1).innerText()).trim();
+  await ideas.locator(".idea").nth(1).click();
+  await expect(composer(page)).toHaveValue(second);
+});
 
-  // No wider than a phone.
+test("the ideas are a page over the story: X, Esc and Back close it and leave the box as it was", async ({ page, request }) => {
+  await request.put("/api/ideas", { data: { on: true } });
   await page.setViewportSize({ width: 390, height: 800 });
+  await openStory(page, request);
+  const open = page.getByRole("button", { name: "Ideas", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Ideas" });
+  await composer(page).fill("I wait.");
+  const address = page.url();
+
+  for (const close of [() => dialog.getByRole("button", { name: "Close", exact: true }).click(), () => page.keyboard.press("Escape"), () => page.goBack()]) {
+    await open.click();
+    await expect(dialog.locator(".idea")).toHaveCount(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await close();
+    await expect(dialog).toHaveCount(0);
+    await expect(composer(page)).toHaveValue("I wait.");
+    expect(page.url()).toBe(address);
+  }
+
+  // Words of your own are kept, and the idea goes after them.
+  await open.click();
+  const first = (await dialog.locator(".idea").first().innerText()).trim();
+  await dialog.locator(".idea").first().click();
+  await expect(composer(page)).toHaveValue(`I wait. ${first}`);
+  await expect(composer(page)).toBeFocused();
+});
+
+test("closed while it is still thinking, the page stays closed when the answer comes", async ({ page, request }) => {
+  await request.put("/api/ideas", { data: { on: true } });
+  await openStory(page, request);
+  let answer = (): void => {};
+  const held = new Promise<void>((go) => (answer = go));
+  await page.route("**/ideas", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
   await page.getByRole("button", { name: "Ideas", exact: true }).click();
-  await expect(ideas.locator(".idea")).toHaveCount(3);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const dialog = page.getByRole("dialog", { name: "Ideas" });
+  await expect(dialog).toContainText("Thinking of ideas…");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const came = page.waitForResponse((r) => r.url().endsWith("/ideas") && r.request().method() === "POST");
+  answer();
+  await came;
+  await page.waitForTimeout(300);
+  await expect(dialog).toHaveCount(0);
+  await expect(composer(page)).toHaveValue("");
 });
