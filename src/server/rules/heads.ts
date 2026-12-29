@@ -68,6 +68,9 @@ const EVENT = "head_event";
 const GIVEN = "head_given";
 const RESULT = "head_result";
 const VERDICT = "head_verdict";
+/** A line of the heads' chat that was meant, and whether a reply took it up. Written by headschat.ts and counted here. */
+export const NUDGE = "head_nudge";
+export const NUDGE_RESULT = "head_nudge_result";
 
 /** A whole number from 0 up to, not including, n. */
 export type Dice = (n: number) => number;
@@ -231,6 +234,8 @@ interface Course {
   /** Scenes Chaos still sits out. */
   coolScenes: number;
   lastRoll: RollBody | null;
+  /** The kinds of thing the narrator lately took up from the heads' chat. */
+  nudged: Beat[];
 }
 
 function restOf(e: EventState, tuning: HeadsTuning): number {
@@ -299,7 +304,11 @@ function courseOf(world: WorldDb, storyId: number, tuning: HeadsTuning): Course 
   const coolScenes = struckSeq === undefined || !openScene ? 0 : Math.max(0, struckSeq + tuning.chaosCooldown - openScene.seq);
   const lastTurn = turns.at(-1);
   const lastRoll = lastTurn ? (ledger.list<RollBody>(ROLL, { storyId, turnId: lastTurn.id }).at(-1)?.body ?? null) : null;
-  return { turns, marks, average, events, points, gained, resting, coolScenes, lastRoll };
+  const nudged = ledger
+    .list<ResultBody>(NUDGE_RESULT, { storyId })
+    .filter((r) => r.body.shown && (at.get(r.turnId ?? 0) ?? -99) > last - 6)
+    .flatMap((r) => (r.refId === null ? [] : (ledger.get<{ beat: Beat }>(r.refId, NUDGE)?.body.beat ?? [])));
+  return { turns, marks, average, events, points, gained, resting, coolScenes, lastRoll, nudged };
 }
 
 /** The kinds of thing the story has had lately: what its newest replies showed, and what the heads last brought in. */
@@ -310,7 +319,13 @@ function recentBeats(c: Course): Beat[] {
     const idea = e.entry.body.chosen === null ? undefined : e.entry.body.ideas[e.entry.body.chosen];
     if (idea && idea.beat !== "quiet" && idea.beat !== "other") out.add(idea.beat);
   }
+  for (const beat of c.nudged) if (beat !== "quiet" && beat !== "other") out.add(beat);
   return [...out];
+}
+
+/** Whether something a head chose is on its way to the story: ready, or with the narrator. */
+export function headBusy(world: WorldDb, storyId: number, tuning: HeadsTuning): boolean {
+  return tuning.on && courseOf(world, storyId, tuning).events.some((e) => e.state === "waiting" || e.state === "told");
 }
 
 // ---- who may act ------------------------------------------------------------------
@@ -604,7 +619,17 @@ export interface HeadAsk {
   pieces: HeadPiece[];
   /** The newest exchange or two, as the reader of the reply sees them. */
   passage: string;
+  /** Whether each idea is to come with a line that teases it, for the heads' chat. */
+  hints?: boolean;
 }
+
+/**
+ * Asked of a head beside its ideas, while its chat is on. It goes with the
+ * question and not in the head's rules, so that rules someone has rewritten
+ * keep working.
+ */
+export const HINT_ASK = `# One more thing
+Give each idea a "hint" as well: one short line, at most twelve words, that the player reads before it happens. You say it, as yourself, to tease. It must not say or suggest who, what, where or when, and it must not use a name or any word of the idea or of its piece. A mood, a raised eyebrow, nothing anyone could act on. For an idea about a boat being chained up, "I do so enjoy a quiet evening. While it lasts." is right, and "Somebody should check their moorings." is wrong.`;
 
 /** With `blank`, the pieces are left out and the head is asked to invent. Only the test does that. */
 export function buildHeadPrompt(ask: HeadAsk, opts: { blank?: boolean } = {}): Prompt {
@@ -620,6 +645,7 @@ export function buildHeadPrompt(ask: HeadAsk, opts: { blank?: boolean } = {}): P
     sections.push(`# The pieces\n${ask.pieces.map((p, i) => `[${i + 1}] ${p.text}`).join("\n")}`);
   }
   sections.push(`# The newest passage\n${ask.passage}`);
+  if (ask.hints && !opts.blank) sections.push(HINT_ASK);
   const rules = opts.blank
     ? { label: BLANK_RULES_LABEL, text: BLANK_RULES }
     : ask.head === "evil"
@@ -631,6 +657,21 @@ export function buildHeadPrompt(ask: HeadAsk, opts: { blank?: boolean } = {}): P
 // ---- what code makes of the answer -------------------------------------------------
 
 const MAX_IDEA = 500;
+const MAX_HINT = 160;
+
+/** A spoken line without the name or the quotation marks some models put round it. */
+export function unquoted(v: unknown): string {
+  const text = clean(v).replace(/^(?:evil|chaos)\s*:\s*/i, "");
+  return /^["“].*["”]$/.test(text) && !/["“”]/.test(text.slice(1, -1)) ? text.slice(1, -1).trim() : text;
+}
+
+/** A hint that gives nothing away, or nothing: no name of anyone, and no word of what is coming or of what it rests on. */
+export function safeHint(raw: unknown, about: readonly string[], names: ReadonlySet<string>): string {
+  const hint = unquoted(raw);
+  if (!hint || hint.length > MAX_HINT) return "";
+  const told = new Set(about.flatMap((t) => words(t)));
+  return words(hint).some((w) => told.has(w) || names.has(w)) ? "" : hint;
+}
 const WILL =
   "decides?|chooses?|agrees?|refuses?|accepts?|feels?|realises?|realizes?|knows?|thinks?|wants?|gives?|hands?|pays?|follows?|attacks?|runs?|leaves?|says?|tells?|answers?|takes?|goes|picks?|opens?|reads?|turns?|steps?|walks?|grabs?|draws?|hits?|strikes?";
 
@@ -696,7 +737,10 @@ export function readIdeas(answer: string, ask: HeadAsk, names: ReadonlySet<strin
     else if (ask.recent.includes(beat)) out.push(idea("rejected", `The story has just had this: ${BEAT_LABEL[beat]}.`));
     else if (steers(text, ask.playerName)) out.push(idea("rejected", "It says what your character does."));
     else if (!restsOn(text, piece, names)) out.push(idea("rejected", "It does not rest on the piece it names."));
-    else out.push(idea("passed", ""));
+    else {
+      const hint = ask.hints ? safeHint(o.hint, [text, piece.text], names) : "";
+      out.push({ ...idea("passed", ""), ...(hint ? { hint } : {}) });
+    }
   }
   return out;
 }

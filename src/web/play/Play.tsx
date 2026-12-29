@@ -42,6 +42,7 @@ import { CastColumn, CastRow, CastSheet, type CastOpen } from "./CastView.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
 import { OverStory } from "../rulebook/Filled.tsx";
 import { RollScreen } from "../rulebook/Roll.tsx";
+import { HeadsColumn, HeadsSheet, HeadsStrip } from "./HeadsChat.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
 import { LeftOffLines } from "./LeftOff.tsx";
 import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
@@ -113,6 +114,10 @@ export function Play({
   const [cutting, setCutting] = useState<number | null>(null);
   /** What Cast View has open over the story. */
   const [castOpen, setCastOpen] = useState<CastOpen>(null);
+  /** Whether what Evil and Chaos have said is open over the story. */
+  const [talkOpen, setTalkOpen] = useState(false);
+  const openTalk = useCallback(() => setTalkOpen(true), []);
+  const askHeads = useCallback(() => void act(() => api.headsTalk(worldId, storyId)), [act, worldId, storyId]);
   const atStory = section === null;
 
   // How the story is drawn (Settings, The story page). As the Doom Scroll, each person has a colour of their own.
@@ -540,6 +545,7 @@ export function Play({
         data-chat={app.storyLook.chat}
         data-doom={doom ? "" : undefined}
         data-with-cast={withCast ? "" : undefined}
+        data-with-heads={doom && state.headsChat ? "" : undefined}
         data-reading={away ? "" : undefined}
         onScroll={(e) => {
           const el = e.currentTarget;
@@ -556,6 +562,7 @@ export function Play({
           </a>
         </div>
         {withCast && <CastColumn worldId={worldId} state={state} colours={theme} speaking={speaking} onOpen={setCastOpen} />}
+        {doom && state.headsChat && <HeadsColumn chat={state.headsChat} every={app.headsChat.every} onAsk={askHeads} />}
         <main className="story-col">
           {/* For whoever has the page read out (Settings, Comfort): the story's name to arrive at, and a line that says when a reply starts and ends. */}
           {comfort.way && <h1 className="sr-only">{state.story.title}</h1>}
@@ -683,7 +690,12 @@ export function Play({
           <Composer
             inBox={doom}
             over={doom && jump}
-            faces={withCast && <CastRow worldId={worldId} state={state} colours={theme} speaking={speaking} onOpen={setCastOpen} />}
+            faces={
+              <>
+                {state.headsChat && <HeadsStrip chat={state.headsChat} onOpen={openTalk} />}
+                {withCast && <CastRow worldId={worldId} state={state} colours={theme} speaking={speaking} onOpen={setCastOpen} />}
+              </>
+            }
             ref={line}
             draft={draft}
             onDraft={setDraft}
@@ -793,6 +805,7 @@ export function Play({
             onOpen={setCastOpen}
           />
         )}
+        {talkOpen && state.headsChat && <HeadsSheet chat={state.headsChat} every={app.headsChat.every} onAsk={askHeads} onClose={() => setTalkOpen(false)} />}
         {cutting !== null && canAct && (
           <CutAsk
             state={state}

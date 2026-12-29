@@ -891,6 +891,12 @@ When each one acts:
   stays out for the rest of that scene and the next.
 - After either one has looked, both leave the next few replies alone.
 
+Every few replies the two also talk about the story, in a column beside it or,
+on a phone, in a line over the box you write in. They are told only what you
+have been shown. Now and then the narrator is handed something small one of
+them meant, and may use it or leave it. Settings has a part for it, "Evil and
+Chaos talking": how often, which AI, whether it may move the story.
+
 The page "The two heads", among a story's other pages, shows all of it: the
 scores, Evil's points,
 the roll, the pieces a head was handed, what it made of each, which ideas
@@ -2448,6 +2454,7 @@ npm run full-test    the rule book's fight test: whether the narrator tells the 
 npm run healing-test a short scene of four lines after a fight: is what is healed in the story really cast (see The rule book)
 npm run word-test    the test of "Word of you": who acts as if they had heard what your character did (see Word of you)
 npm run ideas-test   ideas for what to do next, asked for before every line of a short story: are the three really different, and does each keep to what your own character says, does or tries
+npm run heads-chat-test a short story with Evil and Chaos talking after every reply, and each reply they nudged written again without it (see The two heads)
 npm run lore-test    the lorebook test: whether the narrator uses an entry, lets the story win over the book, and keeps what nobody present knows (see Lorebooks)
 ```
 

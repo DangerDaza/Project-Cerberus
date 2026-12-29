@@ -44,6 +44,7 @@ import type {
   WorldSummary,
   StarterInfo,
 } from "../shared/types.ts";
+import type { HeadsChatJob } from "../shared/headschat.ts";
 import type { LineInput, LockInput, OwnField, TrackHistory, WorldNow } from "../shared/tracker.ts";
 import type {
   Arc,
@@ -239,6 +240,7 @@ export const api = {
   /** Which notes are close in meaning to what was typed in the Memory page's search box. */
   memoryAlike: (worldId: string, text: string) => call<MemoryAlike>("POST", `/api/worlds/${worldId}/memory/alike`, { text }),
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
+  setHeadsChat: (job: HeadsChatJob) => call<AppState>("PUT", "/api/heads-chat", job),
   setIdeas: (on: boolean) => call<AppState>("PUT", "/api/ideas", { on }),
   setKeepTellings: (on: boolean) => call<AppState>("PUT", "/api/tellings", { on }),
   /** Only what is sent changes. */
@@ -536,6 +538,8 @@ export const api = {
   fixTension: (worldId: string, storyId: number, turnId: number, score: number | null) =>
     call<PlayState>("PUT", `${storyPath(worldId, storyId)}/tension/${turnId}`, { score }),
   /** Good, Stale or Too much. Null takes it back. */
+  /** Evil and Chaos say something about the story now. */
+  headsTalk: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/heads/chat`, {}),
   judgeHead: (worldId: string, storyId: number, eventId: number, verdict: HeadVerdict | null) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/heads/events/${eventId}/verdict`, { verdict }),
   answerEarned: (worldId: string, storyId: number, earnedId: number, yes: boolean) =>

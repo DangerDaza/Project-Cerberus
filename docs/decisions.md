@@ -7329,6 +7329,48 @@ person for each campaign, a picture for each mood, pinning, and taking someone
 out of a chat from here. The first two have nothing in Cerberus to hold them
 yet; who is in a scene is chosen on *Who is here*.
 
+## Evil and Chaos, talking beside the story
+
+**Hc1. One chat for the two of them.** 2026-12-29. The owner asked for the
+heads to comment on the story beside the normal chat, every so many messages,
+and chose one shared chat over one each. One request writes both voices, two
+to four short lines, so that they can answer each other. Every 3 replies to
+begin with, 1 to 20 in Settings, and a button has them speak now. Quiet
+during a fight. On to begin with (assumed: it was asked for).
+
+**Hc2. They know what you know.** 2026-12-29. Whoever writes them is given
+the newest replies, the account of the last scene, who is present, your
+character's card, their own last lines, and what a head has done once the
+story has shown it. Never what is sealed, a Knife that is not used, a plot,
+or what a head is about to do. A story the app plays by itself has no chat.
+
+**Hc3. What they say belongs to the version of the reply they said it
+after.** 2026-12-29. Undo or another version takes it away, and going back
+brings it back. The narrator, the note-taker and memory never read it. A
+round is written after the notes, in a line of its own, so that it never
+holds up the notes of the next reply.
+
+**Hc4. A nudge is an offer.** 2026-12-29. The owner wants what they say to
+influence how the narrator moves the story on. At most every other round, one
+line may be meant: the narrator gets a private `<nudge>` with the next reply
+and may leave it out, unlike `<happens>`. It has to rest on words the story
+has shown, checked letter for letter. It lapses after three replies or when
+the scene ends, there is none while a head's own doing is on its way, and one
+that was taken up counts among the kinds of thing the story has just had.
+Violence, secrets, betrayals and deaths are thrown out, and so is anything
+that says what the player's character does. A line the story took up says so,
+with the words.
+
+**Hc5. A hint gives nothing away.** 2026-12-29. When a head has chosen
+something, it may tease it with one line of its own. The line is thrown out
+if it shares a word with what is coming or with what that rests on, or names
+anyone. It is asked for with the question and not in the head's rules, so
+rules someone has rewritten keep working.
+
+**Hc6. One switch for commentary only.** 2026-12-29. With "Let what they say
+move the story" off there are no nudges and no hints. Writing back to them
+is not built.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
