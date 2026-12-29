@@ -19,6 +19,7 @@ import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
 import { turnLeftNow } from "../../src/server/rulebook/stance.ts";
 import { useFeature, usesView } from "../../src/server/rulebook/uses.ts";
+import { offMap } from "../helpers/offmap.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
@@ -182,7 +183,10 @@ describe("in a story", () => {
   const calm = (): Promise<number> => startStory(t, ["Sarah", "Walter Brask"]);
   const call = (storyId: number, form: string) => castSpell(t.world, storyId, { personId: sam(), spell: FIND_FAMILIAR, choice: form }, quiet);
   const mine = () => familiarOf(t.world, sam()) ?? fail("Sam has no familiar.");
-  const brawl = (storyId: number): Promise<void> => say(storyId, "This comes to blows: against Walter Brask; beside Sarah; for a brawl in the kitchen.");
+  const brawl = async (storyId: number): Promise<void> => {
+    await say(storyId, "This comes to blows: against Walter Brask; beside Sarah; for a brawl in the kitchen.");
+    offMap(t.world, storyId);
+  };
   const turnTo = (storyId: number, id: number): void => {
     for (let n = 0; n < 8 && fightNow(t.world, storyId)!.turn !== id; n++) fightDo(t.world, storyId, { do: "next" }, quiet);
     expect(fightNow(t.world, storyId)!.turn).toBe(id);

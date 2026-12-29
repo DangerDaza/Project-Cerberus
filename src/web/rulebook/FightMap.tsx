@@ -506,7 +506,7 @@ export function GroundPick({ value, own, onPick, disabled }: { value: string; ow
     <ToldPick
       label="Where it is fought"
       options={[
-        { id: NO_MAP, name: "No map", about: "Distances are told in words, and you say who stands beside whom." },
+        { id: NO_MAP, name: "No map", about: "Distances are told in words, and you say who stands beside whom. This world's next fights go without one too, until you pick a map again." },
         { id: STORY_GROUND, name: "As the story tells it", about: "Drawn from the words of the scene and of what was told last: the kind of place, its size and what stands in it." },
         ...own.map((g) => ({ id: g.id, name: g.name, about: asReady(g).says })),
         ...GROUNDS.map((g) => ({ id: g.id, name: g.name, about: g.says })),

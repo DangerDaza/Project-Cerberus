@@ -15,6 +15,7 @@ import { importSubclasses } from "../../src/server/rulebook/subclasses.ts";
 import { usesNow, vitalsNow } from "../../src/server/rulebook/used.ts";
 import { takeRest } from "../../src/server/rulebook/rest.ts";
 import { useFeature } from "../../src/server/rulebook/uses.ts";
+import { offMap } from "../helpers/offmap.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 import { tideClerk, weatherVane } from "../helpers/subclass.ts";
 
@@ -65,6 +66,7 @@ describe("in a story", () => {
     const storyId = await startStory(t, ["Sarah", "Walter Brask"]);
     t.play.send(t.world, storyId, { text: "This comes to blows: against Walter Brask; beside Sarah; for a brawl in the kitchen.", note: "" });
     await t.play.settled(t.world, storyId);
+    offMap(t.world, storyId);
     return storyId;
   };
   const next = (s: number, n = 1): void => {

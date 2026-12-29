@@ -96,9 +96,20 @@ function placeWords(world: WorldDb, storyId: number, why: string): PlaceWords {
 }
 
 /** The ground drawn from the story's words as they are now. Each time a story is drawn from, it is another drawing. */
-export function storyGround(world: WorldDb, storyId: number, why = ""): ReadyGround {
+export function storyGround(world: WorldDb, storyId: number, why = "", roomy = false): ReadyGround {
   const before = world.listMessages(storyId).filter((m) => m.kind === "dice" && String(m.data).includes('"ground":{"id":"story"')).length;
-  return groundFromWords(placeWords(world, storyId, why), `${storyId}/${before}`);
+  return groundFromWords(placeWords(world, storyId, why), `${storyId}/${before}`, roomy);
+}
+
+/**
+ * Everyone who begins a fight on its ground. A place drawn from the story that is too small for them all is drawn
+ * larger, and where even that has no room for somebody the fight begins on no map: nobody is left standing nowhere.
+ */
+export function beginsOn(world: WorldDb, storyId: number, ground: ReadyGround, fighters: readonly Fighter[], why = ""): OnMap | undefined {
+  const on = layOut(world, storyId, ground, fighters);
+  if (ground.id !== STORY_GROUND || on.stands?.length === fighters.length) return on;
+  const larger = layOut(world, storyId, storyGround(world, storyId, why, true), fighters);
+  return larger.stands?.length === fighters.length ? larger : undefined;
 }
 
 /**
@@ -106,20 +117,27 @@ export function storyGround(world: WorldDb, storyId: number, why = ""): ReadyGro
  * for none, and a UserError for one that is not there.
  */
 export function groundAsked(world: WorldDb, storyId: number, raw: unknown, why = ""): ReadyGround | undefined {
-  if (raw === undefined || raw === null || raw === "" || raw === "none") return undefined;
+  if (raw === undefined || raw === null || raw === "" || raw === NO_GROUND) return undefined;
   const own = ownGrounds(world);
   const ground = raw === STORY_GROUND ? storyGround(world, storyId, why) : (groundOf(raw) ?? own.filter((g) => g.id === raw).map(asReady)[0]);
   if (!ground) throw new UserError(`There is no such map. There are ${[...GROUNDS, ...own].map((g) => g.name).join(", ")}.`);
   return ground;
 }
 
-/** The ground the world's last fight was on, or "" when it was on none: what the next one is offered. After a map that is no longer the world's, it is one drawn from the story. */
+/** What is picked for a fight on no map. */
+export const NO_GROUND = "none";
+
+/**
+ * Where the world's next fight is offered to be: the ground its last one was on, or none when that one was told to go
+ * without a map. One drawn from the story where nobody has ever said, and after a map that is no longer the world's.
+ * A fight begun before the app asked says nothing of it, and is passed over.
+ */
 export function groundBefore(world: WorldDb): string {
-  const row = world.db.get<{ data: string | null }>(
-    "SELECT data FROM messages WHERE kind = 'dice' AND undone_at IS NULL AND (instr(data, '\"ground\":') > 0 OR instr(data, '\"type\":\"start\"') > 0) ORDER BY id DESC LIMIT 1",
-  );
-  const id = parseJson<DiceRoll>(row?.data ?? "")?.board?.ground?.id ?? "";
-  return id === "" || groundOf(id) || ownGrounds(world).some((g) => g.id === id) ? id : STORY_GROUND;
+  const row = world.db.get<{ data: string | null }>("SELECT data FROM messages WHERE kind = 'dice' AND undone_at IS NULL AND instr(data, '\"ground\":') > 0 ORDER BY id DESC LIMIT 1");
+  const ground = parseJson<DiceRoll>(row?.data ?? "")?.board?.ground;
+  if (ground === null) return NO_GROUND;
+  const id = ground?.id ?? "";
+  return groundOf(id) || ownGrounds(world).some((g) => g.id === id) ? id : STORY_GROUND;
 }
 
 /** The fight that is on is put on a map, on another, or on none: `{ ground }`. */

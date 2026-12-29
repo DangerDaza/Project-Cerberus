@@ -9,6 +9,7 @@ import { foldFights, type FightEvent } from "../../src/shared/rulebook-fight.ts"
 import type { PlayState, StoryMessage } from "../../src/shared/types.ts";
 import { createApp } from "../../src/server/app.ts";
 import { edited } from "../../src/server/edited.ts";
+import { boardNow } from "../../src/server/rulebook/board.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
 import { castSpell } from "../../src/server/rulebook/cast.ts";
 import { blockFor } from "../../src/server/rulebook/callfight.ts";
@@ -22,6 +23,7 @@ import { useFeature } from "../../src/server/rulebook/uses.ts";
 import { lastingNow, stanceNow, turnLeftNow } from "../../src/server/rulebook/stance.ts";
 import { readTell } from "../../src/server/rulebook/tellwords.ts";
 import { stanceOf } from "../../src/shared/rulebook-tell.ts";
+import { offMap } from "../helpers/offmap.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const falls = (...numbers: number[]): (() => number) => {
@@ -167,6 +169,7 @@ describe("a called fight in a story", () => {
   it("begins by itself: whoever is missing is brought in with the book's numbers, and Initiative is rolled", async () => {
     const storyId = await startStory(t, ["Sarah"]);
     await say(storyId, "I step out. This comes to blows: against Goblin Warrior x2, Walter Brask (Tough); beside Sarah; surprised Sarah; for an ambush at the gate.");
+    offMap(t.world, storyId);
     expect(reply(storyId).text).not.toContain("<fight");
     const fight = fightOf(storyId)!;
     expect(fight.fighters.map((f) => [f.name, f.side]).sort()).toEqual([
@@ -186,6 +189,19 @@ describe("a called fight in a story", () => {
     expect(fightOf(storyId)!.fighters.some((f) => f.name === "Wolf")).toBe(false);
   });
 
+  it("is on a map drawn from the story, and the world's next ones are not once a fight was told to go without", async () => {
+    const storyId = await startStory(t, ["Sarah"]);
+    await say(storyId, "I step out. This comes to blows: against Goblin Warrior x2; beside Sarah; for an ambush at the ford.");
+    const board = boardNow(t.world, storyId)!;
+    expect(board.ground.id).toBe("story");
+    expect(board.stands.map((s) => s.personId).sort()).toEqual(fightOf(storyId)!.fighters.map((f) => f.personId).sort());
+    fightDo(t.world, storyId, { do: "map", ground: "none" }, { writing: false });
+    expect(boardNow(t.world, storyId)).toBeNull();
+    fightDo(t.world, storyId, { do: "end" }, { writing: false });
+    await say(storyId, "This comes to blows: against Wolf; for wolves at the gate.");
+    expect(fightOf(storyId)!.fighters.some((f) => f.name === "Wolf")).toBe(true);
+    expect(boardNow(t.world, storyId)).toBeNull();
+  });
   it("is only called in a world played the Full way", async () => {
     setSetting(t.world, { mode: "light" });
     const storyId = await startStory(t, ["Sarah"]);
@@ -232,6 +248,7 @@ describe("a called fight in a story", () => {
     bookDice.d20 = () => 10;
     const storyId = await startStory(t, ["Sarah", "Walter Brask"]);
     await say(storyId, "This comes to blows: against Walter Brask; beside Sarah; for a brawl in the kitchen.");
+    offMap(t.world, storyId);
     expect(fightOf(storyId)!.fighters.map((f) => f.name)).toEqual(["Sam Calloway", "Sarah", "Walter Brask"]);
     return storyId;
   };
@@ -506,6 +523,7 @@ describe("a called fight in a story", () => {
     const storyId = await brawl();
     act(storyId, { do: "end" });
     await say(storyId, "This comes to blows: against Walter Brask, Goblin Warrior; beside Sarah; for a brawl in the yard.");
+    offMap(t.world, storyId);
     for (let n = 0; n < 6 && fightOf(storyId)!.turn !== sam(); n++) act(storyId, { do: "next" });
     attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists" }, { writing: false });
     hides(storyId, walter());
@@ -588,6 +606,7 @@ describe("a called fight in a story", () => {
     const storyId = await brawl();
     act(storyId, { do: "end" });
     await say(storyId, "This comes to blows: against Walter Brask, Goblin Warrior; beside Sarah; for a brawl in the yard.");
+    offMap(t.world, storyId);
     attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists" }, { writing: false });
     const back = (by: number) => attackWith(t.world, storyId, { personId: by, targetId: walter(), attack: "Fists", back: true }, { writing: false });
     await post(storyId, "/tell", { text: "I scare Walter Brask" });
@@ -639,8 +658,8 @@ describe("a called fight in a story", () => {
 
   it("takes back the player's last move with everything the enemies did after it, and never the beginning", async () => {
     const storyId = await brawl();
-    expect(linesToTakeBack(t.world, storyId)).toBe(0);
-    expect((await post(storyId, "/back")).status).toBe(409);
+    // The one thing done in it so far: it was taken off its map.
+    expect(linesToTakeBack(t.world, storyId)).toBe(1);
     attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists" }, { writing: false });
     act(storyId, { do: "next" });
     act(storyId, { do: "next" });
@@ -656,6 +675,10 @@ describe("a called fight in a story", () => {
     expect(fightOf(storyId)!.turn).toBe(sam());
     await post(storyId, "/back");
     expect(standingIn(t.world, storyId, walter()).standing.hp).toBe(20);
+    // Then it is on the map it began on again, and what began it stays.
+    expect((await post(storyId, "/back")).status).toBe(200);
+    expect(boardNow(t.world, storyId)).not.toBeNull();
+    expect(linesToTakeBack(t.world, storyId)).toBe(0);
     expect((await post(storyId, "/back")).status).toBe(409);
     expect(fightOf(storyId)).toBeTruthy();
   });

@@ -17,6 +17,7 @@ import { changeHitPoints, rollCheckNow } from "../../src/server/rulebook/full.ts
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, countedConditions, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
 import { vitalsNow } from "../../src/server/rulebook/used.ts";
+import { offMap } from "../helpers/offmap.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
@@ -469,6 +470,7 @@ describe("in a story", () => {
   const brawl = async (): Promise<number> => {
     const storyId = await startStory(t, ["Sarah", "Walter Brask"]);
     await say(storyId, "This comes to blows: against Walter Brask; beside Sarah; for a brawl in the kitchen.");
+    offMap(t.world, storyId);
     expect(fightNow(t.world, storyId)!.fighters.map((f) => f.name)).toEqual(["Sam Calloway", "Sarah", "Walter Brask"]);
     return storyId;
   };
@@ -579,6 +581,7 @@ describe("in a story", () => {
     people();
     const storyId = await startStory(t, ["Sarah", "Walter Brask", "Callum Reyes", "Dawn Reyes"]);
     await say(storyId, "This comes to blows: against Walter Brask; beside Sarah, Callum Reyes, Dawn Reyes; for a brawl in the kitchen.");
+    offMap(t.world, storyId);
     const callum = personId(t.world, "Callum Reyes");
     const dawn = personId(t.world, "Dawn Reyes");
     expect(fightNow(t.world, storyId)!.turn).toBe(sam());
