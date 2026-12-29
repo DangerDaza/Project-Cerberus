@@ -5,7 +5,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { claudeEffort, claudeTakes, claudeThinks, NO_AI_OPTIONS, offeredOnly, readExtra } from "../../shared/aioptions.ts";
 import type { Usage } from "../../shared/types.ts";
 import { failures, type Where } from "./failures.ts";
-import { AiError, refusesTools, toolsFor, type AiEvent, type AiRequest, type AiResult, type Connector, type PromptPart } from "./types.ts";
+import { AiError, calledOf, refusesTools, toolsFor, type AiEvent, type AiRequest, type AiResult, type Connector, type PromptPart } from "./types.ts";
 
 export interface AnthropicOptions {
   name: string;
@@ -173,7 +173,7 @@ export class AnthropicConnector implements Connector {
         cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
       };
 
-      const call = tools.length > 0 ? message.content.find((b) => b.type === "tool_use") : undefined;
+      const calls = tools.length > 0 ? message.content.flatMap((b) => (b.type === "tool_use" && typeof b.name === "string" ? [{ name: b.name, input: b.input && typeof b.input === "object" ? (b.input as Record<string, unknown>) : {} }] : [])) : [];
 
       let problem: AiResult["problem"] = null;
       let problemDetail = "";
@@ -192,7 +192,7 @@ export class AnthropicConnector implements Connector {
         problemDetail,
         usage,
         model: message.model || req.model,
-        ...(call && typeof call.name === "string" ? { called: { name: call.name, input: call.input && typeof call.input === "object" ? (call.input as Record<string, unknown>) : {} } } : {}),
+        ...calledOf(calls),
       };
     } catch (err) {
       // Something in between that knows no tools: the same request once more, without them.

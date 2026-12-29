@@ -192,6 +192,17 @@ export function standinReply(req: AiRequest, salt = 0): string {
       const more = `${blows[2] ? ` beside="${blows[2]}"` : ""}${blows[3] ? ` surprised="${blows[3]}"` : ""}`;
       parts.push(`<fight against="${blows[1]}"${more}>${blows[4] ?? "a fight"}</fight>`);
     }
+    // "This is cast: Cure Wounds at Bob by Sarah; Healing Word at Sarah." has it call for those, by the player's character where nobody is named.
+    const cast = /This is cast: ([^.]+)\./.exec(said);
+    if (cast && book.text.includes("<spell who=")) {
+      const calls = cast[1]!.split(";").map((one) => /^\s*(.+?)(?: at (.+?))?(?: by (.+?))?\s*$/.exec(one)!);
+      parts.push(calls.map((c) => `<spell${c[3] ? ` who="${c[3]}"` : ""} name="${c[1]}"${c[2] ? ` at="${c[2]}"` : ""} />`).join("\n"));
+    }
+    // "This does harm: at=Sarah by=a falling beam how=deadly save=Dexterity; by=the drop feet=30." has it call for that.
+    const harm = /This does harm: ([^.]+)\./.exec(said);
+    if (harm && book.text.includes("<harm at=")) {
+      parts.push(harm[1]!.split(";").map((one) => `<harm ${[...one.matchAll(/(\w+)=(.+?)(?= \w+=|$)/g)].map((m) => `${m[1]}="${m[2]!.trim()}"`).join(" ")} />`).join("\n"));
+    }
     const ask = /This needs (only )?a (roll|saving throw): ([A-Za-z]+)(?: \(([^)]+)\))?(?: with ([A-Za-z' -]+?))?, ([a-z ]+?)(?:, against ([A-Z][a-z]+))?(?:, for ([^.]+))?\./.exec(said);
     if (ask && book.text.includes("Asking for a roll")) {
       const save = ask[2] === "saving throw" ? ' save="yes"' : "";
@@ -875,6 +886,16 @@ export class StandinConnector implements Connector {
       // The same request as the line it would have written, given to the tool instead. With no tool in hand it writes the line.
       let called: AiResult["called"];
       const line = /<check ability="([^"]*)"(?: skill="([^"]*)")?(?: tool="([^"]*)")? difficulty="([^"]*)"( save="yes")?(?: against="([^"]*)")?(?: who="([^"]*)")?>([^<]*)<\/check>/.exec(full);
+      const spells = [...full.matchAll(/<spell(?: who="([^"]*)")? name="([^"]*)"(?: at="([^"]*)")? \/>/g)];
+      if (spells.length > 0 && req.model === "stand-in-tools" && req.tools?.some((x) => x.name === "spell")) {
+        called = { name: "spell", input: { spells: spells.map((m) => ({ ...(m[1] ? { who: m[1] } : {}), name: m[2], at: m[3] ? m[3].split(", ") : [] })) } };
+        full = full.slice(0, spells[0]!.index).trimEnd();
+      }
+      const harms = [...full.matchAll(/<harm ([^>]*) \/>/g)];
+      if (harms.length > 0 && req.model === "stand-in-tools" && req.tools?.some((x) => x.name === "harm")) {
+        called = { name: "harm", input: { harms: harms.map((m) => Object.fromEntries([...m[1]!.matchAll(/(\w+)="([^"]*)"/g)].map((a) => [a[1], a[1] === "at" ? a[2]!.split(", ") : a[2]]))) } };
+        full = full.slice(0, harms[0]!.index).trimEnd();
+      }
       if (line && req.model === "stand-in-tools" && req.tools?.[0]) {
         const [whole, ability, skill, tool, difficulty, save, against, who, reason] = line;
         called = { name: req.tools[0].name, input: { ability, difficulty, reason, ...(skill ? { skill } : {}), ...(tool ? { tool } : {}), ...(save ? { kind: "save" } : {}), ...(against ? { against } : {}), ...(who ? { who } : {}) } };

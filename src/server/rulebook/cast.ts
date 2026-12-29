@@ -2478,7 +2478,14 @@ A spell that the dice have a say in is cast by the dice, too. A dice line that b
 - Write the spell as it came out. A miss is a miss. A saving throw that succeeded means the spell did not take hold of them, or took hold less than it would have.
 - The rule book's words tell you what the spell does and how long it lasts. Show that in the story's own words. Never quote them, and never write a spell slot, a spell's level, a saving throw or any other word of the game.
 - Someone concentrating on a spell keeps it up, and it shows in what they can give their attention to. It lasts until a line says it ended. You do not end it, and you do not have them cast another like it.
-- You do not decide that a spell harms, heals or takes hold of someone. If the story reaches a moment where someone would cast such a spell, write up to it and stop there; the dice decide it, and the next line tells you how it came out.`;
+- You do not decide what a spell does, and it is not cast until you call for it. Outside a fight, whenever the player's character or anyone else casts a spell, lays healing hands on someone, gives a potion of healing or first aid, write the story up to that moment and stop there. Then call the spell tool, if you have one. If you have none, end your reply with one line of this form instead for each of them, alone on the last lines:
+
+<spell who="Name" name="Cure Wounds" at="Name" />
+
+- who is whoever casts, spelled exactly as in the cast; leave it out for the player's character. name is the spell by its name in the rule book, or Lay On Hands, Potion of Healing, First Aid. at is whom it is for, with commas between several; someone in the story who is not in the cast is named in the story's own words.
+- The app casts it at once, on the caster's own sheet, and gives you the result in a <dice> line, and you go on from there. Anything you write after the request is thrown away. Never call again for one a <dice> line has settled.
+- A line that begins "Not cast" says why it could not be. Then it did not happen: let the story show that, in its own words.
+- A spell meant to harm someone is the beginning of a fight, and is called as one.`;
 
 /** The rule book's standing part of the prompt: everything before it, and in a world played the Full way what a spell is. */
 export function bookPartSpells(world: WorldDb): string {
