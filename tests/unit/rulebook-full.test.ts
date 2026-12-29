@@ -597,10 +597,10 @@ describe("a world played the Full way", () => {
   }
 
   it("is a third position on the switch, and the player's own character is spared until the world says otherwise", () => {
-    expect(getSetting(t.world)).toEqual({ mode: "off", narratorAsks: true, ownMayDie: false });
-    expect(setSetting(t.world, { mode: "full" })).toEqual({ mode: "full", narratorAsks: true, ownMayDie: false });
-    expect(setSetting(t.world, { ownMayDie: true })).toEqual({ mode: "full", narratorAsks: true, ownMayDie: true });
-    expect(setSetting(t.world, { mode: "light" })).toEqual({ mode: "light", narratorAsks: true, ownMayDie: true });
+    expect(getSetting(t.world)).toEqual({ mode: "off", narratorAsks: true, ownMayDie: false, partyActs: true });
+    expect(setSetting(t.world, { mode: "full" })).toEqual({ mode: "full", narratorAsks: true, ownMayDie: false, partyActs: true });
+    expect(setSetting(t.world, { ownMayDie: true })).toEqual({ mode: "full", narratorAsks: true, ownMayDie: true, partyActs: true });
+    expect(setSetting(t.world, { mode: "light" })).toEqual({ mode: "light", narratorAsks: true, ownMayDie: true, partyActs: true });
     expect(() => setSetting(t.world, { mode: "fuller" })).toThrow(/"off", "light" or "full"/);
   });
 

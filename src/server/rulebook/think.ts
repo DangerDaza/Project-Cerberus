@@ -1,0 +1,602 @@
+// A turn somebody on the player's side decides for themselves (docs/rulebook.md R179).
+//
+// Everything they could do now is listed, each with the odds it really has, and put on one scale
+// (src/shared/rulebook-choose.ts). The best of it is done, and then the rest of the turn is looked at again, until
+// nothing left is worth doing. Whatever is done goes through the same function its button uses, so the book is held to
+// by the code that always holds to it: something it refuses is taken back whole, and the next best is done.
+//
+// No AI is asked. The first thing done is said why, in one short sentence with no number in it.
+
+import { bestOf, readMultiattack } from "../../shared/rulebook-multiattack.ts";
+import { ATTACK_EFFECTS, PLAIN_ATTACK, attacksOf, averageOf, conditionsFor, planAttack, type Attack, type DamagePart } from "../../shared/rulebook-attack.ts";
+import { breakable, breakRule } from "../../shared/rulebook-breakfree.ts";
+import { LEAST_WORTH, bindWorth, choose, d20Chance, dangerOf, dealt, fellChance, freeWorth, guardWorth, harmWorth, healWorth, lossOf, slotWorth, steadyWorth, type Blow, type Choice, type Weighed } from "../../shared/rulebook-choose.ts";
+import { classStateOf, rageDamage } from "../../shared/rulebook-classes.ts";
+import type { FightState, Fighter } from "../../shared/rulebook-fight.ts";
+import { pickTarget } from "../../shared/rulebook-fight.ts";
+import { canAct } from "../../shared/rulebook-full.ts";
+import { thingKey } from "../../shared/rulebook-goods.ts";
+import { handsWhy, heldBy } from "../../shared/rulebook-grapple.ts";
+import { isMark } from "../../shared/rulebook-held.ts";
+import type { Given } from "../../shared/rulebook-lasting.ts";
+import { bookCondition, chanceOf, planCheck, type Sheet } from "../../shared/rulebook-play.ts";
+import { shotCount } from "../../shared/rulebook-shots.ts";
+import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
+import { castingOf, effectDice, pickSlot, type CastRequest, type CastingView, type SpellView } from "../../shared/rulebook-spells.ts";
+import { attackCost, attacksWith, limitMissing, missing, spellCost, againCost, type Cost } from "../../shared/rulebook-turn.ts";
+import { outOfReach, unboundOf } from "../../shared/rulebook-wards.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import type { WorldDb } from "../db/worlddb.ts";
+import { UserError } from "../errors.ts";
+import { answersNow } from "./answer.ts";
+import { pressedBy } from "./attack.ts";
+import { stepUp, writeMove, type Wants } from "./board.ts";
+import { castSpell, castingView } from "./cast.ts";
+import { spellWants, turnsOn } from "./fight.ts";
+import { changeHitPoints, rollCheckNow, sceneIds, standingIn } from "./full.ts";
+import { changeGoods, goodsOf } from "./goods.ts";
+import { bestWay, grab } from "./grapple.ts";
+import { spellEvents } from "./hold.ts";
+import { spellNamed, spellText } from "./library.ts";
+import { countedConditions, sheetOf } from "./light.ts";
+import { rollLean } from "./lean.ts";
+import { POTIONS, healsFor } from "./potions.ts";
+import { sheetIn } from "./shape.ts";
+import { lastingNow, leanNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
+import { useFeature, usesView } from "./uses.ts";
+import { vitalsNow } from "./used.ts";
+import { wieldable } from "./wield.ts";
+
+/** What the turn that is being played knows and can do (fight.ts, `playTurn`). */
+export interface Mind {
+  world: WorldDb;
+  storyId: number;
+  state: FightState;
+  me: Fighter;
+  onMap: boolean;
+  /** Whom they may go for at all, as every turn the app plays has it. */
+  foe: (id: number) => boolean;
+  /** Whether an attack of theirs gets to somebody this turn, and whether a spell does. */
+  reaches: (a: Attack, id: number) => boolean;
+  spellSpot: (id: number, spell: string) => boolean;
+  /** Attacks as often as the turn holds, at somebody and then at whoever is next, with the Bonus Action too when `bonus` says so. Answers `waits` when a Reaction can answer a hit. */
+  strike: (target: Fighter, more: boolean, planned: readonly Attack[], bonus: boolean) => string;
+  /** What `strike` answers when the turn has to stop for a Reaction. */
+  waits: string;
+  /** Whom the player told them to go for. */
+  told: number | null;
+}
+
+/** Something they could do, and the doing of it. Throws a UserError where the book refuses it. */
+interface Deed extends Choice {
+  /** It only makes their own blows better, so it is worth nothing on a turn whose action goes on something else. */
+  arms?: true;
+  run: () => string | void;
+}
+
+const LEAN = { ...PLAIN_ATTACK };
+/** A spell whose casting only puts something in their hand, to be thrown with a Magic action on a later turn. */
+const IN_HAND: ReadonlySet<string> = new Set(["Produce Flame"]);
+/** A Mass Healing Word and its like: "up to six creatures of your choice". */
+const MASS_MOST = 6;
+/** What of a feature's use is worth keeping for a worse moment. */
+const USE_WORTH = 1.5;
+
+/**
+ * Plays as much of their turn as is worth playing. "" when they did something, `waits` when it stopped for a Reaction,
+ * and null when there was nothing: whoever asked goes on with the plain rules for a turn (fight.ts, `act`).
+ */
+export function think(m: Mind): string | null {
+  const { world, storyId, me } = m;
+  const id = me.personId;
+  const refused = new Set<string>();
+  let did = thoughtSince(world, storyId, id);
+  let any = false;
+  for (let n = 0; n < 12; n++) {
+    const deed = choose(deedsOf(m).filter((d) => !refused.has(d.key)));
+    if (!deed) break;
+    let out: string | void = "";
+    try {
+      // Why they do it is said before it, and the two stand or fall together. What only makes ready for what comes
+      // next says itself what it is, and the reason is kept for that.
+      world.db.transaction(() => {
+        if (!did && !readies(deed)) writeMove(world, storyId, { who: "", you: "", says: deed.says, thinks: id }, {});
+        const before = world.listMessages(storyId).length;
+        out = deed.run();
+        if ((out && out !== m.waits) || world.listMessages(storyId).length === before) throw new UserError("Nothing came of it.");
+      });
+    } catch (err) {
+      if (!(err instanceof UserError)) throw err;
+      refused.add(deed.key);
+      continue;
+    }
+    any = true;
+    did ||= !readies(deed);
+    if (out === m.waits || answersNow(world, storyId)) return m.waits;
+    if (!canAct(standingIn(world, storyId, id).standing)) break;
+  }
+  return any ? "" : null;
+}
+
+const readies = (d: Deed): boolean => d.first === true && d.takes === "bonus";
+
+/** Whether why they do what they do was said this turn already: the turn was stopped at a hit, and goes on. */
+function thoughtSince(world: WorldDb, storyId: number, id: number): boolean {
+  const lines = linesNow(world, storyId);
+  const from = lines.findLastIndex((l) => l.fight?.type === "turn" || l.fight?.type === "start");
+  return lines.slice(from + 1).some((l) => l.tell?.thinks === id);
+}
+
+const keysOf = (world: WorldDb, storyId: number, id: number): string[] => countedConditions(world, storyId, id).flatMap((c) => bookCondition(c.name)?.key ?? []);
+
+/** Everything they could do now that this file knows how to weigh. */
+function deedsOf(m: Mind): Deed[] {
+  const { world, storyId, state, me } = m;
+  const id = me.personId;
+  const turn = turnLeftNow(world, storyId, id);
+  if (!turn?.mine) return [];
+  const left = turn.left;
+  const lasting = lastingNow(world, storyId);
+  const stance = stanceNow(world, storyId);
+  const here = sceneIds(world, storyId);
+  const stands = new Map(state.fighters.map((f) => [f.personId, standingIn(world, storyId, f.personId).standing]));
+  const vitals = new Map(state.fighters.map((f) => [f.personId, vitalsNow(world, storyId, f.personId)]));
+  const sheets = new Map(state.fighters.map((f) => [f.personId, sheetIn(world, storyId, f.personId)]));
+  const up = (x: number): boolean => here.includes(x) && canAct(stands.get(x)!);
+  const nameOf = (x: number): string => state.fighters.find((f) => f.personId === x)?.name ?? "";
+  // The same few things are asked of the story over and over, and none of them changes until something is done.
+  const kept = new Map<string, unknown>();
+  const once = <T>(key: string, read: () => T): T => {
+    if (!kept.has(key)) kept.set(key, read());
+    return kept.get(key) as T;
+  };
+  const keys = (x: number): string[] => once(`keys ${x}`, () => keysOf(world, storyId, x));
+  const conditions = (x: number): string[] => once(`conditions ${x}`, () => conditionsFor(countedConditions(world, storyId, x).map((c) => c.name), stands.get(x)));
+  const leanAt = (by: number, at: number): ReturnType<typeof leanNow> => once(`lean ${by} ${at}`, () => leanNow(world, storyId, by, at, nameOf(at), stance));
+  const pressed = (x: number): boolean => once(`pressed ${x}`, () => pressedBy(world, storyId, stance, x));
+  const acts = (x: number): boolean => up(x) && !keys(x).some((k) => ATTACK_EFFECTS[k]?.noAction);
+  const free = (costs: readonly Cost[]): boolean => missing(left, true, costs) === "" && limitMissing(left, { costs }) === "";
+
+  // ---- odds
+
+  /** How likely an attack of somebody's hits, and what it deals to them. */
+  const blowOf = (by: number, at: number, a: Attack): Blow => {
+    const lean = leanAt(by, at);
+    const shot = a.reach === "ranged";
+    const grips = heldBy(lasting, by);
+    const plan = planAttack(a, conditions(by), conditions(at), vitals.get(at)!.ac, { ...LEAN, how: shot ? "ranged" : "melee", advantage: lean.better.length > 0, disadvantage: lean.worse.length > 0, close: !shot, crowded: shot && pressed(by), onGrappler: grips.length > 0 && grips.every((g) => g.by === at) }, { features: sheets.get(by)!.features, targetFeatures: sheets.get(at)!.features });
+    return { chance: plan.cannot ? 0 : d20Chance(plan.bonus - plan.penalty, plan.ac, plan.mode), deals: takenOf(a.damage, at) };
+  };
+  /** What damage comes to on somebody, with what their sheet halves, doubles or keeps off. */
+  const takenOf = (parts: readonly DamagePart[], at: number): number => {
+    const v = vitals.get(at)!;
+    const has = (list: readonly string[], kind: string): boolean => kind !== "" && list.includes(kind);
+    return parts.reduce((sum, p) => sum + averageOf(p) * (has(v.immune, p.kind) ? 0 : (has(v.resist, p.kind) ? 0.5 : 1) * (has(v.vulnerable, p.kind) ? 2 : 1)), 0);
+  };
+  /** The blows of a whole turn of somebody's at somebody. `can`: which of their attacks count. */
+  const turnOf = (by: number, at: number, can: (a: Attack) => boolean): Attack[] => {
+    const sheet = sheets.get(by)!;
+    const all = attacksOf(sheet).filter(can);
+    if (all.length === 0) return [];
+    const worth = (a: Attack): number => dealt([blowOf(by, at, a)]);
+    const ways = bestOf(readMultiattack(sheet.multiattack, sheet.attacks ?? []), (name) => ((a) => (a ? worth(a) : 0))(all.find((a) => a.name === name))).flatMap((name) => all.find((a) => a.name === name) ?? []);
+    const best = all.reduce((b, a) => (worth(a) > worth(b) ? a : b));
+    const plain = Array.from({ length: attacksWith(sheet, best) }, () => best);
+    const sum = (list: readonly Attack[]): number => list.reduce((n, a) => n + worth(a), 0);
+    return sum(ways) >= sum(plain) && ways.length > 0 ? ways : plain;
+  };
+  const blowsOf = (by: number, at: number): Blow[] => turnOf(by, at, () => true).map((a) => blowOf(by, at, a));
+
+  const enemies = state.fighters.filter((f) => f.side !== me.side && f.of === undefined && up(f.personId));
+  const friends = state.fighters.filter((f) => f.side === me.side && here.includes(f.personId) && stands.get(f.personId)!.state !== "dead" && !outOfReach(lasting, { id, name: me.name }, { id: f.personId, name: f.name }));
+  const mine = friends.filter((f) => up(f.personId));
+
+  /** What each deals in a turn, at whoever it would go for. */
+  const outputs = new Map<number, number>();
+  const outputOf = (x: number): number => {
+    const was = outputs.get(x);
+    if (was !== undefined) return was;
+    const at = (state.fighters.find((f) => f.personId === x)?.side === me.side ? enemies : mine)[0];
+    const out = at && acts(x) ? Math.max(dealt(blowsOf(x, at.personId)), spellOutput(world, x)) : 0;
+    outputs.set(x, out);
+    return out;
+  };
+  /** What may land on one of theirs before their next turn: whoever holds or struck an enemy last is who it turns on. */
+  const incomingOf = (x: number): Blow[] =>
+    enemies.filter((f) => acts(f.personId)).flatMap((f) => {
+      const goes = pickTarget(state, f.personId, up, turnsOn(world, storyId, f.personId))?.personId;
+      const others = mine.length - 1;
+      const holds = heldBy(lasting, x).some((g) => g.by === f.personId);
+      const share = holds || others <= 0 ? 1 : goes === x ? 0.8 : 0.2 / Math.max(1, others);
+      return blowsOf(f.personId, x).map((b) => ({ ...b, chance: b.chance * share }));
+    });
+  const weighed = new Map<number, Weighed>();
+  const weigh = (x: number): Weighed => {
+    const was = weighed.get(x);
+    if (was) return was;
+    const w = { hp: stands.get(x)!.hp + stands.get(x)!.temp, max: vitals.get(x)!.hpMax, output: outputOf(x), incoming: friends.some((f) => f.personId === x) ? incomingOf(x) : [], failed: stands.get(x)!.failures };
+    weighed.set(x, w);
+    return w;
+  };
+  const foesLeft = enemies.reduce((sum, f) => sum + stands.get(f.personId)!.hp, 0);
+  const sideDeals = mine.reduce((sum, f) => sum + outputOf(f.personId), 0);
+  const rounds = Math.min(3, Math.max(1, foesLeft / Math.max(1, sideDeals)));
+  const grips = heldBy(lasting, id);
+
+  // ---- whom to go for
+
+  const could = enemies.filter((f) => m.foe(f.personId));
+  // Whoever the player pointed out, while they can be got at at all.
+  const ordered = could.find((f) => f.personId === m.told);
+  const targets = ordered ? [ordered] : could;
+  const lastBy = turnsOn(world, storyId, id);
+  const goesFor = (at: Fighter): string => {
+    if (at.personId === m.told) return `${me.name} goes for ${at.name}, as they were asked to.`;
+    if (grips.some((g) => g.by === at.personId)) return `${me.name} goes for ${at.name}, who has hold of them.`;
+    if (stands.get(at.personId)!.hp * 2 <= vitals.get(at.personId)!.hpMax) return `${me.name} goes for ${at.name}, who is badly hurt already.`;
+    if (at.personId === lastBy) return `${me.name} turns on ${at.name}, who struck at them last.`;
+    return `${me.name} goes for ${at.name}.`;
+  };
+  /** Between two worth the same, whoever is at them already. */
+  const nearer = (at: number): number => (at === lastBy ? 0.5 : 0);
+
+  const deeds: Deed[] = [];
+  const add = (d: Deed): void => void (d.worth >= LEAST_WORTH && deeds.push(d));
+
+  // ---- attacks
+
+  const sheet = sheets.get(id)!;
+  let bestBlows = 0;
+  /** What their blows would come to with nobody at arm's length and nobody's hand on them. */
+  let freeBlows = 0;
+  const costOf = (a: Attack): readonly Cost[] | null => {
+    if (handsWhy(sheet, lasting, id, a, a.reach === "ranged" ? "ranged" : "melee")) return null;
+    const cost = attackCost(left, true, sheet, a);
+    return "problem" in cost || cost.costs.includes("cleave") || cost.costs.includes("horde") ? null : cost.costs;
+  };
+  const strikes = (): boolean => left.attacked || left.attacks > 0 || left.strikes > 0;
+  for (const at of targets) {
+    const can = (a: Attack): boolean => costOf(a) !== null && m.reaches(a, at.personId) && wieldable(world, { id, name: me.name }, sheet, a);
+    const planned = strikes() ? [] : turnOf(id, at.personId, can);
+    const more = strikes() ? attacksOf(sheet).filter(can).sort((a, b) => dealt([blowOf(id, at.personId, b)]) - dealt([blowOf(id, at.personId, a)])).slice(0, 1) : [];
+    const list = planned.length > 0 ? planned : more.flatMap((a) => Array.from({ length: Math.max(1, left.attacks, left.strikes) }, () => a));
+    if (list.length === 0) continue;
+    const blows = list.map((a) => blowOf(id, at.personId, a));
+    const worth = harmWorth(weigh(at.personId), blows) + nearer(at.personId);
+    bestBlows = Math.max(bestBlows, dealt(blows));
+    const costs = costOf(list[0]!) ?? [];
+    add({ key: `attack/${at.personId}`, worth, takes: costs.includes("bonus") ? "bonus" : planned.length > 0 ? "action" : "free", says: goesFor(at), run: () => m.strike(at, strikes(), list, costs.includes("bonus")) });
+  }
+  if (grips.length > 0) {
+    // Out of the grip a shot has nobody at arm's length, and a blow at anybody is as good as it was before.
+    const loose = attacksOf(sheet).filter((a) => a.reach === "ranged" && wieldable(world, { id, name: me.name }, sheet, a));
+    for (const at of could) freeBlows = Math.max(freeBlows, ...loose.map((a) => d20Chance(a.bonus, vitals.get(at.personId)!.ac, "normal") * takenOf(a.damage, at.personId)));
+  }
+
+  // ---- spells
+
+  const casting = castingView(world, storyId).find((c) => c.personId === id);
+  const barred = !casting || !!casting.barred;
+  const slotState = casting ? castingOf(spellEvents(world, storyId), id) : null;
+  const book = sheetOf(world, id).casting;
+  /** What a spell would cost them now and the level it is cast at, or nothing when they cannot cast it this turn. */
+  const priceOf = (s: SpellView): { level: number; slot: boolean; free: boolean; takes: "action" | "bonus" } | null => {
+    if (barred || !book || !slotState || s.barred || s.reacts || s.bookOnly || s.lent) return null;
+    const time = spellNamed(s.name)?.castingTime ?? "";
+    // "Bonus Action, which you take immediately after hitting": that one waits for a hit, and is the player's to press.
+    if (!/^(?:Action|Bonus Action)(?: or Ritual)?$/.test(time)) return null;
+    if (s.how === "day" && s.left <= 0) return null;
+    // A second spell to concentrate on would end the first.
+    if (s.concentration && casting.holding) return null;
+    const without = (s.free ?? 0) > 0 && !s.freeBy?.shared;
+    let level = s.asLevel || s.level;
+    if (s.how === "slot" && !without) {
+      const slot = pickSlot(book, slotState, s.level, 0);
+      if ("problem" in slot) return null;
+      level = slot.level;
+    }
+    const slot = s.how === "slot" && !without;
+    if (!free(spellCost(left, time, slot))) return null;
+    return { level, slot, free: without, takes: time.startsWith("Bonus") ? "bonus" : "action" };
+  };
+  /** Casts it, from where it can be cast. */
+  const casts = (s: SpellView, targetIds: number[], more: Partial<CastRequest> = {}): void => {
+    const first = targetIds.find((x) => x !== id);
+    if (first !== undefined && !stepUp(world, storyId, id, first, spellWants(s.name))) throw new UserError("Not from where they can get to.");
+    const choice = more.choice ?? (s.choice && s.choice.none === undefined ? s.choice.options[0] : undefined);
+    const made = castSpell(world, storyId, { personId: id, spell: s.name, targets: targetIds, ...more, ...(choice ? { choice } : {}) }, { writing: false });
+    // A ward turned it from them (docs/rulebook.md R102): it goes to somebody else, or is lost.
+    const other = made.turned ? could.find((f) => !targetIds.includes(f.personId)) : undefined;
+    if (!other) return;
+    try {
+      castSpell(world, storyId, { personId: id, spell: s.name, targets: [other.personId], ...(choice ? { choice } : {}) }, { writing: false });
+    } catch (err) {
+      if (!(err instanceof UserError)) throw err;
+    }
+  };
+  /** How likely somebody fails their saving throw against a spell of theirs. */
+  const failOf = (s: SpellView, c: CastingView, at: number): number => {
+    const ability = s.effect?.save;
+    if (!ability) return 1;
+    const plan = planCheck(sheets.get(at)!, conditions(at), {
+      kind: "save", ability, skill: "", tool: "", disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false, againstSpell: true,
+      advantage: spellLeaves(s.name)?.fought === true,
+      lean: rollLean(world, storyId, at, { kind: "save", ability, skill: "", by: id, spell: true }),
+    });
+    return 1 - chanceOf(plan, s.own?.dc ?? c.dc);
+  };
+  /** How likely a spell attack of theirs hits. */
+  const hitOf = (s: SpellView, c: CastingView, at: number): number => {
+    const lean = leanAt(id, at);
+    const worse = lean.worse.length > 0 || keys(id).some((k) => ATTACK_EFFECTS[k]?.own === "disadvantage" || (ATTACK_EFFECTS[k]?.own === "disadvantage-on-others" && !grips.every((g) => g.by === at))) || (s.effect?.attack === "ranged" && pressed(id));
+    const better = lean.better.length > 0 || keys(at).some((k) => ["restrained", "paralyzed", "stunned", "unconscious", "blinded", "petrified"].includes(k));
+    return d20Chance(s.own?.bonus ?? c.bonus, vitals.get(at)!.ac, worse === better ? "normal" : worse ? "disadvantage" : "advantage");
+  };
+  /** What a casting of it does to one of those it is for. */
+  const spellBlows = (s: SpellView, c: CastingView, at: number, level: number): Blow[] => {
+    const e = s.effect!;
+    const dice = effectDice(e, { above: s.level > 0 ? level - s.level : 0, casterLevel: c.level, modifier: s.own?.modifier ?? c.modifier });
+    const deals = takenOf(dice.damage, at);
+    const count = s.shots ? shotCount(s.shots, { level: s.level, slot: level, casterLevel: c.level }) : 1;
+    const fails = failOf(s, c, at);
+    const one: Blow = e.attack ? { chance: hitOf(s, c, at), deals } : e.save ? { chance: e.half ? 1 : fails, deals: e.half ? deals * (fails + (1 - fails) / 2) : deals } : { chance: 1, deals };
+    return Array.from({ length: count }, () => one);
+  };
+  /** Whether one of theirs stands at arm's length of an enemy, where an area would catch them both. */
+  const beside = (at: number): number[] => mine.filter((f) => f.personId !== id && (stance.near.get(f.personId)?.has(at) || stance.near.get(at)?.has(f.personId))).map((f) => f.personId);
+  const areaOf = (s: SpellView): number => (s.shots ? 0 : spellWants(s.name).spell.area);
+
+  for (const s of barred ? [] : (casting?.spells ?? [])) {
+    if (!casting) break;
+    const price = priceOf(s);
+    if (!price) continue;
+    const { level, takes } = price;
+    const cost = price.slot || s.how === "day" ? slotWorth(level, foesLeft) : 0;
+    const more: Partial<CastRequest> = price.free ? { free: true } : {};
+    const base = { takes, ...(price.slot ? { slot: true as const } : {}) };
+    const e = s.effect;
+    // What is only taken in hand now, and thrown with a later action.
+    if (IN_HAND.has(s.name)) {
+      const at = targets[0];
+      if (!castHere(world, storyId, id, s.name) && at) add({ ...base, key: `hand/${s.name}`, first: true, worth: Math.min(4, 1 + Math.max(0, dealt(spellBlows(s, casting, at.personId, level)) - bestBlows)), says: `${me.name} calls up a flame to throw.`, run: () => void castSpell(world, storyId, { personId: id, spell: s.name, targets: [], plain: true }, { writing: false }) });
+      continue;
+    }
+    if (e && e.when === "cast" && e.damage.length > 0) {
+      const wide = areaOf(s);
+      for (const at of targets) {
+        if (!m.spellSpot(at.personId, s.name)) continue;
+        const list = wide >= 10 && !m.onMap ? [at, ...targets.filter((f) => f !== at && beside(f.personId).length === 0)].slice(0, wide >= 20 ? 3 : 2) : [at];
+        // A small area is laid so that a friend beside them is out of it; a wide one is not so easily.
+        const caught = wide >= 10 ? beside(at.personId) : [];
+        const bound = leftBy(s.name);
+        const worth = list.reduce((sum, f) => sum + harmWorth(weigh(f.personId), spellBlows(s, casting, f.personId, level)) + (bound.length > 0 ? failOrHit(s, casting, f.personId) * bindWorth(fresh(bound, f.personId), weigh(f.personId), sideDeals) * 0.6 : 0), 0) - caught.reduce((sum, x) => sum + (wide >= 20 ? 2 : 0.7) * harmWorth(weigh(x), spellBlows(s, casting, x, level)), 0);
+        add({ ...base, key: `cast/${s.name}/${at.personId}`, worth: worth - cost + nearer(at.personId), says: list.length > 1 ? `${me.name} sees a chance to catch more than one of them with ${s.name}.` : `${me.name} turns ${s.name} on ${at.name}: it does more than a blow would.`, run: () => casts(s, list.map((f) => f.personId), more) });
+      }
+      continue;
+    }
+    if (e && e.when === "cast" && e.heal) {
+      const dice = effectDice(e, { above: s.level > 0 ? level - s.level : 0, casterLevel: casting.level, modifier: s.own?.modifier ?? casting.modifier });
+      const amount = dice.heal ? averageOf(dice.heal) : 0;
+      const order = friends.filter((f) => healable(f.personId)).map((f) => ({ f, worth: healWorth(weigh(f.personId), amount) })).sort((a, b) => b.worth - a.worth);
+      const many = /^Mass /.test(s.name) ? MASS_MOST : 1;
+      const list = many > 1 ? order.filter((x) => x.worth > 0).slice(0, many) : [];
+      if (list.length > 1) add({ ...base, key: `heal/${s.name}`, worth: list.reduce((n, x) => n + x.worth, 0) - cost, says: `${me.name} heals the others: too many of them are hurt.`, run: () => casts(s, list.map((x) => x.f.personId), more) });
+      for (const { f, worth } of order.slice(0, 3)) if (m.spellSpot(f.personId, s.name)) add({ ...base, key: `heal/${s.name}/${f.personId}`, worth: worth - cost, says: healSays(f), run: () => casts(s, [f.personId], more) });
+      continue;
+    }
+    // What a spell leaves on somebody: on an enemy that fails its saving throw, or on one of their own.
+    const after = spellLeaves(s.name);
+    const lasts = Math.min(rounds, 3);
+    if (isMark(s.name) && targets[0] && bestBlows > 0) {
+      const at = targets.reduce((b, f) => (stands.get(f.personId)!.hp > stands.get(b.personId)!.hp ? f : b));
+      add({ ...base, key: `mark/${s.name}`, first: true, arms: true, worth: 3.5 * 0.6 * attacksWith(sheet, attacksOf(sheet)[0]!) * lasts - cost, says: `${me.name} marks ${at.name} before striking.`, run: () => casts(s, [at.personId], more) });
+      continue;
+    }
+    if (!after) continue;
+    if (after.on === "fail" && e?.save && !after.byHp) {
+      const wide = areaOf(s);
+      for (const at of targets) {
+        const list = [at, ...targets.filter((f) => f !== at && (wide === 0 || beside(f.personId).length === 0))].slice(0, wide > 0 ? (wide >= 20 && !m.onMap ? 3 : wide >= 10 && !m.onMap ? 2 : 1) : Math.max(1, after.most ?? 1));
+        if (!m.spellSpot(at.personId, s.name) || (wide >= 10 && beside(at.personId).length > 0)) continue;
+        const worth = list.reduce((sum, f) => sum + failOf(s, casting, f.personId) * bindWorth(fresh(leftBy(s.name), f.personId), weigh(f.personId), sideDeals), 0);
+        add({ ...base, key: `bind/${s.name}/${at.personId}`, worth: worth * (lasts / 2) - cost, says: `${me.name} means to keep ${list.length > 1 ? "them" : at.name} from doing worse, with ${s.name}.`, run: () => casts(s, list.map((f) => f.personId), more) });
+      }
+      continue;
+    }
+    if (after.on !== "target" && after.on !== "self") continue;
+    const whats = after.leaves.map((l) => l.what);
+    const gains = (x: number): number => {
+      if (lasting.some((g) => g.personId === x && whats.includes(g.what))) return 0;
+      const danger = dealt(weigh(x).incoming);
+      if (whats.includes("blessed")) return 0.12 * outputOf(x) * 1.6 * lasts;
+      if (whats.includes("ac")) return 0.08 * (after.leaves.find((l) => l.what === "ac")!.amount as number) * danger * lasts;
+      if (whats.includes("blurred") || whats.includes("duplicates")) return 0.4 * danger * lasts;
+      if (whats.includes("favored")) return 2.5 * 0.6 * attacksWith(sheet, attacksOf(sheet)[0]!) * lasts;
+      if (whats.includes("cudgel")) return cudgelGain(sheet, casting.modifier + sheet.proficiency, casting.modifier, bestBlows, targets[0] ? vitals.get(targets[0].personId)!.ac : 12) * lasts;
+      return 0;
+    };
+    const list = after.on === "self" ? [me] : [...mine].sort((a, b) => gains(b.personId) - gains(a.personId)).slice(0, after.most ?? 1);
+    const worth = list.reduce((sum, f) => sum + gains(f.personId), 0);
+    // A Shillelagh is on a Club or a Quarterstaff, and is no use to whoever has neither.
+    if (whats.includes("cudgel") && !attacksOf(sheet).some((a) => /^(?:club|quarterstaff)\b/i.test(a.name))) continue;
+    add({ ...base, key: `buff/${s.name}`, first: true, ...(whats.includes("cudgel") || whats.includes("favored") ? { arms: true as const } : {}), worth: worth - cost, says: after.on === "self" || (list.length === 1 && list[0]!.personId === id) ? `${me.name} makes ready with ${s.name}.` : `${me.name} helps the others with ${s.name}.`, run: () => casts(s, after.on === "self" ? [] : list.map((f) => f.personId), more) });
+  }
+
+  // What a spell cast before still does: a beam moved onto somebody, a blade that strikes again, a flame in hand.
+  for (const s of casting?.spells ?? []) {
+    if (!casting) break;
+    const held = casting.holding === s.name;
+    if (!(held || (IN_HAND.has(s.name) && castHere(world, storyId, id, s.name))) || !s.effect || s.effect.damage.length === 0 || s.effect.when === "end") continue;
+    if (spellLeaves(s.name)?.area || !free(againCost(spellText(spellNamed(s.name)!)).length > 0 ? againCost(spellText(spellNamed(s.name)!)) : ["action"])) continue;
+    if (linesSinceTurn(world, storyId).some((l) => l.cast?.personId === id && l.cast.spell === s.name && !IN_HAND.has(s.name))) continue;
+    const bonus = againCost(spellText(spellNamed(s.name)!)).includes("bonus");
+    // Where it stays put unless it is moved, only somebody it is not on already is worth the action.
+    const on = (x: number): boolean => s.steers === true && lasting.some((g) => g.personId === x && g.by === id && g.source === s.name);
+    const only = s.repeats ? (casting.on ?? []) : null;
+    for (const at of targets) {
+      if (on(at.personId) || (only && !only.includes(at.personId)) || (!s.steers && !m.spellSpot(at.personId, s.name) && !IN_HAND.has(s.name))) continue;
+      const level = Math.max(s.level, castAt(world, storyId, id, s.name));
+      const caught = s.steers && areaOf(s) >= 10 ? beside(at.personId) : [];
+      const worth = harmWorth(weigh(at.personId), spellBlows(s, casting, at.personId, level)) * (s.steers ? 1.3 : 1) - caught.reduce((sum, x) => sum + 2 * dealt(spellBlows(s, casting, x, level)), 0);
+      add({ key: `again/${s.name}/${at.personId}`, worth: worth + nearer(at.personId), takes: bonus ? "bonus" : "action", says: s.steers ? `${me.name} moves ${s.name} onto ${at.name}.` : IN_HAND.has(s.name) ? `${me.name} throws the flame at ${at.name}.` : `${me.name} has ${s.name} strike ${at.name} again.`, run: () => casts(s, [at.personId], { again: true, ...(s.choice ? { choice: s.choice.options[0]! } : {}) }) });
+    }
+  }
+
+  // ---- healing without a spell, and those who are down
+
+  function healable(x: number): boolean {
+    const state = stands.get(x)!.state;
+    return state !== "dead" && stands.get(x)!.hp < vitals.get(x)!.hpMax;
+  }
+  function healSays(f: Fighter): string {
+    const w = weigh(f.personId);
+    if (f.personId === id) return w.incoming.length > 0 && w.hp * 2 <= w.max ? `${me.name} heals themselves: another blow could bring them down.` : `${me.name} sees to their own wounds.`;
+    if (w.hp <= 0) return `${me.name} goes to ${f.name}, who is down.`;
+    return `${me.name} heals ${f.name}: another blow could bring them down.`;
+  }
+  /** Within arm's length, for a hand laid on somebody. */
+  const byHand: Wants = { attack: { name: "", reach: "melee", span: "", bonus: 0, damage: [], rider: "" } };
+  const goTo = (x: number): void => {
+    if (x !== id && !stepUp(world, storyId, id, x, byHand)) throw new UserError("Not within reach.");
+  };
+  const handy = (x: number): boolean => x === id || m.onMap || grips.length === 0;
+
+  if (free(["bonus"])) {
+    const potions = goodsOf(world, id).things.filter((t) => t.count > 0 && POTIONS[thingKey(t.name)]);
+    // The weakest that is enough comes first: they are tried from the smallest, and a bigger one has to be worth more.
+    for (const t of potions) {
+      const dice = POTIONS[thingKey(t.name)]!;
+      for (const f of friends) {
+        if (!healable(f.personId) || !handy(f.personId)) continue;
+        const says = f.personId === id ? `${me.name} drinks: another blow could bring them down.` : healSays(f);
+        add({ key: `potion/${t.name}/${f.personId}`, worth: healWorth(weigh(f.personId), dice.count * 2.5 + dice.plus) - USE_WORTH - dice.count * 0.5, takes: "bonus", says, run: () => {
+          goTo(f.personId);
+          writeMove(world, storyId, { who: "", you: "", says: f.personId === id ? `${me.name} drinks a ${t.name}.` : `${me.name} gives ${f.name} a ${t.name}.` }, { ...pay(world, storyId, { id, name: me.name }, "bonus") });
+          changeGoods(world, storyId, { personId: id, loses: t.name }, { writing: false });
+          changeHitPoints(world, storyId, { personId: f.personId, action: "heal", amount: healsFor(world, storyId, f.personId, dice) }, { writing: false });
+        } });
+      }
+    }
+  }
+  if (free(["action"])) {
+    for (const f of friends) {
+      if (stands.get(f.personId)!.state !== "dying" || !handy(f.personId)) continue;
+      const chance = bestWay(world, storyId, { id, name: me.name }, "check", 10, "", id, [{ ability: "wis", skill: "medicine" }]).chance;
+      add({ key: `aid/${f.personId}`, worth: chance * steadyWorth(weigh(f.personId)), takes: "action", says: `${me.name} kneels by ${f.name}, who is dying.`, run: () => {
+        goTo(f.personId);
+        writeMove(world, storyId, { who: "", you: "", says: `${me.name} tries to stop the bleeding.` }, { ...pay(world, storyId, { id, name: me.name }, "action") });
+        const roll = rollCheckNow(world, storyId, { personId: id, kind: "check", ability: "wis", skill: "medicine", dc: 10, label: `first aid for ${f.name}` }, { writing: false, settles: true });
+        if (roll.check?.success) changeHitPoints(world, storyId, { personId: f.personId, action: "aid" }, { writing: false });
+      } });
+    }
+  }
+
+  // ---- getting free
+
+  const slips = unboundOf(lasting, id) !== undefined;
+  if (slips || free(["action"])) {
+    for (const g of grips) {
+      const holder = weigh(g.by);
+      const chance = slips ? 1 : bestWay(world, storyId, { id, name: me.name }, "check", g.escape!, "grappled", g.by).chance;
+      const grip = blowsOf(g.by, id);
+      const w = weigh(id);
+      const worth = chance * freeWorth({ restrained: lasting.some((x) => x.personId === id && x.by === g.by && x.source === g.source && x.what === "restrained"), grip: acts(g.by) ? dealt(grip) : 0, danger: holder.hp > 0 ? fellChance(w.hp, grip) : 0, loss: lossOf(w), better: freeBlows - bestBlows });
+      add({ key: `escape/${g.by}`, worth, takes: slips ? "free" : "action", says: `${me.name} tries to get free: held by ${nameOf(g.by)}, they can neither get away nor fight well.`, run: () => void grab(world, storyId, { personId: id, targetId: g.by, does: "escape" }, { writing: false }) });
+    }
+  }
+  if (free(["action"])) {
+    for (const hold of breakable(lasting, id).slice(0, 1)) {
+      const tries = breakRule(hold.source).tries;
+      const chance = bestWay(world, storyId, { id, name: me.name }, tries?.kind ?? "check", hold.breaks!, tries ? hold.what : "restrained", hold.by, [tries ? { ability: tries.ability, skill: tries.skill ?? "" } : { ability: "str", skill: "athletics" }]).chance;
+      const w = weigh(id);
+      add({ key: `break/${hold.source}`, worth: chance * freeWorth({ restrained: hold.what === "restrained", grip: dealt(w.incoming) * 0.3, danger: dangerOf(w) * 0.3, loss: lossOf(w), better: 0 }), takes: "action", says: `${me.name} strains to get free of ${hold.source}.`, run: () => void grab(world, storyId, { personId: id, targetId: id, does: "break", by: hold.by, source: hold.source }, { writing: false }) });
+    }
+  }
+
+  // ---- what their class gives
+
+  const uses = usesView(world, storyId).find((u) => u.personId === id);
+  const can = (action: string): boolean => uses?.actions.some((a) => a.id === action && a.why === "") === true;
+  const use = (action: string, more: Record<string, unknown> = {}) => (): void => void useFeature(world, storyId, { personId: id, action, ...more }, { writing: false });
+  const level = classStateOf(sheet)?.level ?? 1;
+  if (can("second-wind") && healable(id)) add({ key: "second-wind", worth: healWorth(weigh(id), 5.5 + level) - USE_WORTH, takes: "bonus", says: `${me.name} catches their breath: another blow could bring them down.`, run: use("second-wind") });
+  if (can("lay-on-hands")) {
+    const pool = uses!.counted.find((c) => c.id === "lay-on-hands")?.left ?? 0;
+    for (const f of friends) {
+      if (!healable(f.personId) || !handy(f.personId)) continue;
+      const amount = Math.min(pool, vitals.get(f.personId)!.hpMax - stands.get(f.personId)!.hp);
+      if (amount > 0) add({ key: `lay-on-hands/${f.personId}`, worth: healWorth(weigh(f.personId), amount) - USE_WORTH, takes: "bonus", says: healSays(f), run: () => {
+        goTo(f.personId);
+        use("lay-on-hands", { target: f.personId, amount })();
+      } });
+    }
+  }
+  if (can("rage") && !casting?.holding && attacksOf(sheet).some((a) => a.reach !== "ranged") && targets.length > 0) add({ key: "rage", first: true, arms: true, worth: rounds * (rageDamage(level) * 0.65 * attacksWith(sheet, attacksOf(sheet)[0]!) + 0.35 * dealt(weigh(id).incoming)) - USE_WORTH, takes: "bonus", says: `${me.name} lets the anger come.`, run: use("rage") });
+  if (can("flurry-of-blows") && left.attacked && targets.length > 0 && bestBlows > 0) add({ key: "flurry-of-blows", worth: bestBlows * 1.6 - USE_WORTH, takes: "bonus", says: `${me.name} presses the attack.`, run: use("flurry-of-blows") });
+  if (can("action-surge") && left.actions <= 0 && left.attacks <= 0 && !left.magic) {
+    const at = targets.find((f) => m.foe(f.personId));
+    const again = at ? harmWorth(weigh(at.personId), blowsOf(id, at.personId)) : 0;
+    if (again > 6 && foesLeft > again) add({ key: "action-surge", worth: again - 4, takes: "free", says: `${me.name} does not stop there.`, run: use("action-surge") });
+  }
+  if (can("bardic-inspiration")) {
+    const to = mine.filter((f) => f.personId !== id && !lasting.some((g) => g.personId === f.personId && g.source === "Bardic Inspiration")).sort((a, b) => outputOf(b.personId) - outputOf(a.personId))[0];
+    if (to) add({ key: "bardic-inspiration", worth: 0.2 * outputOf(to.personId) + 0.8, takes: "bonus", says: `${me.name} calls out to ${to.name}.`, run: use("bardic-inspiration", { target: to.personId }) });
+  }
+
+  // ---- guarding themselves, and helping somebody else's blow
+
+  if (free(["action"]) && !stance.guard.has(id) && vitals.get(id)!.speed > 0) add({ key: "guard", worth: guardWorth(weigh(id)), takes: "action", says: `${me.name} thinks first of staying on their feet.`, run: () => void writeMove(world, storyId, { who: "", you: "", says: "", guard: [{ personId: id, who: me.name }] }, { ...pay(world, storyId, { id, name: me.name }, "action") }) });
+  if (free(["action"])) {
+    for (const at of targets) {
+      const ally = mine.filter((f) => f.personId !== id && beside(at.personId).includes(f.personId)).sort((a, b) => outputOf(b.personId) - outputOf(a.personId))[0];
+      if (ally && handy(at.personId) && (m.onMap || stance.near.get(id)?.has(at.personId))) add({ key: `help/${at.personId}`, worth: 0.25 * outputOf(ally.personId), takes: "action", says: `${me.name} draws ${at.name}'s eye, so that ${ally.name} can strike.`, run: () => {
+        goTo(at.personId);
+        grab(world, storyId, { personId: id, targetId: at.personId, does: "help" }, { writing: false });
+      } });
+    }
+  }
+  const blows = Math.max(0, ...deeds.filter((d) => d.key.startsWith("attack/")).map((d) => d.worth));
+  const other = Math.max(0, ...deeds.filter((d) => d.takes === "action" && !d.first && !d.key.startsWith("attack/")).map((d) => d.worth));
+  return deeds.filter((d) => !d.arms || (blows > 0 && blows + d.worth > other));
+
+  /** What of these is not on somebody already. */
+  function fresh(whats: readonly string[], x: number): string[] {
+    const proof = keys(x);
+    return whats.filter((w) => !proof.includes(w) && !lasting.some((g: Given) => g.personId === x && g.what === w));
+  }
+  function failOrHit(s: SpellView, c: CastingView, x: number): number {
+    return s.effect?.attack ? hitOf(s, c, x) : failOf(s, c, x);
+  }
+}
+
+/** What a spell leaves on whoever it takes hold of, where no choice comes first. */
+const leftBy = (name: string): string[] => {
+  const l = spellLeaves(name);
+  return !l || l.choice || l.byHp ? [] : [...l.leaves, ...(l.stands ?? [])].flatMap((x) => [x.what, ...(x.enters?.leaves ?? []).map((y) => y.what)]);
+};
+
+/** What the strongest cantrip of somebody comes to in a turn, for how much a caster adds to a fight. */
+function spellOutput(world: WorldDb, id: number): number {
+  const sheet = sheetOf(world, id);
+  if (!sheet.casting) return 0;
+  // A caster's turn is worth more than their Dagger: about what a cantrip does, and more with the levels.
+  return 3 + sheet.casting.level * 0.8;
+}
+
+/** What a Shillelagh adds to a turn's blows: a d8 and the casting ability, where that beats what they have. */
+const cudgelGain = (sheet: Sheet, bonus: number, modifier: number, now: number, ac: number): number => (sheet.attacks?.length ? Math.max(0, d20Chance(bonus, ac, "normal") * (4.5 + modifier) - now) : 0);
+
+/** The lines of the turn that is on. */
+function linesSinceTurn(world: WorldDb, storyId: number): DiceRoll[] {
+  const lines = linesNow(world, storyId);
+  return lines.slice(lines.findLastIndex((l) => l.fight?.type === "turn" || l.fight?.type === "start") + 1);
+}
+
+/** Whether they cast it since the fight began. */
+function castHere(world: WorldDb, storyId: number, id: number, spell: string): boolean {
+  const lines = linesNow(world, storyId);
+  return lines.slice(lines.findLastIndex((l) => l.fight?.type === "start") + 1).some((l) => l.cast?.personId === id && l.cast.spell === spell);
+}
+
+/** The level they cast it at last. */
+const castAt = (world: WorldDb, storyId: number, id: number, spell: string): number => linesNow(world, storyId).findLast((l) => l.cast?.personId === id && l.cast.spell === spell && l.cast.how !== "again")?.cast?.slot ?? 0;

@@ -12977,3 +12977,65 @@ In Full worlds, outside a fight:
 
 Code: `dyingRoll` in `src/server/rulebook/spoken.ts`. Tests:
 `tests/unit/rulebook-dying.test.ts`, `npm run healing-test -- --dying`.
+
+## R179. Whoever fights beside the player takes their own turn, and thinks about it
+
+Dazia, 29 December 2026: "characters in combat that are not yours should act on
+their own and make smart decisions." One of theirs had been held by something
+big with a third of her Hit Points left, and swung a Sickle at it. The app had
+played her: `playTurn` knew an attack, a spell cast with an action and healing
+for somebody dying, and nothing else, so getting out of a grip was never weighed.
+
+In Full worlds, in a fight:
+
+- **Everything they could do is listed and weighed.** Attacks on each enemy they
+  get to, spells of an Action and of a Bonus Action, what a spell they hold can
+  still do, healing, potions, first aid, getting out of a grip or a spell's
+  hold, what their class gives, the Dodge and the Help action. Each has the odds
+  it really has, from the code that would roll it.
+- **One scale:** how many Hit Points it is worth to their side. A blow that
+  brings somebody down is worth what that one would have dealt. Healing is worth
+  most when the next blows could bring somebody down. A spell slot is worth
+  keeping, a big one more so, and less against somebody who will stand long.
+- **The best is done, and then the rest of the turn is weighed again**, until
+  nothing left of it is worth doing. Everything goes through the function its
+  button uses, so the rules hold as they do for the player. What is refused is
+  taken back whole and the next best is done.
+- **One line says why**, before the first thing they do, with no number in it.
+  The narrator is told it as well.
+- **Whom the player told them to go for, they go for.** Healing somebody or
+  getting free can still come first.
+- **Their turns run by themselves**, as the enemies' do, after a little more
+  than two seconds. *Take over*, or any move pressed for them, makes that turn
+  the player's. *Let them decide* gives it back. *Take it back* takes off
+  everything they did in the turn in one press, and leaves the turn to the
+  player.
+- A world can be set to wait for the player at each of their turns, on its
+  *Rule book* page.
+- No AI is asked, and nothing here costs anything.
+
+Enemies go by the plain rules, as before. So do a familiar, whoever follows a
+command, and whoever is ruled by somebody.
+
+**Picks.**
+
+- It is on in every Full world unless switched off (1144).
+- They keep the spell they concentrate on, and cast no other that would end it
+  (1145).
+- They dodge only when Bloodied and in danger, since it only puts off what is
+  coming (1146).
+- A first aid check goes before a blow of middling worth, and matters more with
+  each failed Death Saving Throw (1147).
+- A burst that would catch a friend counts against itself, a wide one twice
+  (1148).
+- Spells that ask for a choice the app cannot weigh are left to the player: a
+  form, a summoning, a wall, an illusion (1149).
+
+Tried with 65 fights of four random characters against the book's creatures,
+the same fights played both ways, with real dice: 51 won against 45, 87 of
+theirs down at the end against 111, none dead against 25.
+
+Code: `src/shared/rulebook-choose.ts` (the scale), `src/server/rulebook/think.ts`
+(what there is to do), `playTurn` in `src/server/rulebook/fight.ts`,
+`FightScreen.tsx`. Tests: `tests/unit/rulebook-think.test.ts`,
+`tests/e2e/52-party-acts.spec.ts`.

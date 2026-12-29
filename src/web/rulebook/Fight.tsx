@@ -382,7 +382,7 @@ function FightOn({
         <p className="muted" data-fight-hint>
           {now.own
             ? "It is your turn. Make your move with Attack or Check, write it, and end your turn."
-            : `It is ${now.name}'s turn. The app can play it: their attack or their best spell, at whoever struck them last, or healing for someone dying on their side. Or make their move yourself with Attack or Cast, and end their turn.`}
+            : `It is ${now.name}'s turn. The app can play it: a companion of yours does what would help most, and an enemy attacks or casts their best spell at whoever struck them last. Or make their move yourself with Attack or Cast, and end their turn.`}
           {sideDown ? " Nobody on one side is still standing: end the fight when the story has." : ""}
         </p>
       )}

@@ -75,6 +75,8 @@ export interface FightTell {
    * who, and whose spell. The saving throw it asks of them and the blow they went in for come of it.
    */
   into?: { personId: number; by: number; source: string };
+  /** The line says why somebody the app plays does what comes next (src/server/rulebook/think.ts): who. */
+  thinks?: number;
 }
 
 /** The same as one line of the story. */

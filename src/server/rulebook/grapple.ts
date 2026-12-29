@@ -59,8 +59,8 @@ export interface RollWay {
   skill: SkillId | "";
 }
 
-/** The better of two rolls of someone's, thrown now. `ways`: the rolls to choose among, where they are not a grip's own two. */
-export function roll(world: WorldDb, storyId: number, who: { id: number; name: string }, kind: "save" | "check", dc: number, against: string, by: number, only?: readonly RollWay[]): UseSave {
+/** The better of two rolls of someone's, and how likely it is to succeed. Nothing is thrown. */
+export function bestWay(world: WorldDb, storyId: number, who: { id: number; name: string }, kind: "save" | "check", dc: number, against: string, by: number, only?: readonly RollWay[]): RollWay & ReturnType<typeof planCheckBest> & { chance: number } {
   const sheet = sheetIn(world, storyId, who.id);
   const names = conditionsFor(countedConditions(world, storyId, who.id).map((c) => c.name), standingOf(bookEvents(world, storyId), who.id, vitalsNow(world, storyId, who.id).hpMax));
   const ways = (only ?? (kind === "save" ? SAVES : CHECKS)).map((w) => {
@@ -74,8 +74,12 @@ export function roll(world: WorldDb, storyId: number, who: { id: number; name: s
     evenOut(world, storyId, who.id, best.plan);
     return { ...w, ...best, chance: chanceOf(best.plan, dc) };
   });
-  const way = ways[1] && ways[1].chance > ways[0]!.chance ? ways[1] : ways[0]!;
-  const { plan, ability, skill } = way;
+  return ways[1] && ways[1].chance > ways[0]!.chance ? ways[1] : ways[0]!;
+}
+
+/** The better of two rolls of someone's, thrown now. `ways`: the rolls to choose among, where they are not a grip's own two. */
+export function roll(world: WorldDb, storyId: number, who: { id: number; name: string }, kind: "save" | "check", dc: number, against: string, by: number, only?: readonly RollWay[]): UseSave {
+  const { plan, ability, skill } = bestWay(world, storyId, who, kind, dc, against, by, only);
   if (kind === "save" && !plan.fails) {
     const d4 = d4sNow(world, storyId, who.id, (sides) => dieOf(who.id, sides));
     plan.extra += d4.plus;

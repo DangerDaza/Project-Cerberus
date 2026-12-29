@@ -109,6 +109,7 @@ import { sheetIn, sheetsIn } from "./shape.ts";
 const MODE_KEY = "rulebook";
 const ASKS_KEY = "rulebook_asks";
 const DEATH_KEY = "rulebook_death";
+const PARTY_KEY = "rulebook_party";
 const SHEET = "book_sheet";
 const ASK = "book_ask";
 const ASK_SKIPPED = "book_ask_skipped";
@@ -116,14 +117,20 @@ const ASK_DROPPED = "book_ask_dropped";
 
 // ---- the switch -------------------------------------------------------------------
 
+/**
+ * Whether the party of a world that was never asked acts for itself. It does; the browser tests that make everybody's
+ * moves by hand start with CERBERUS_PARTY set to "hand".
+ */
+const partyAtFirst = (): boolean => process.env.CERBERUS_PARTY !== "hand";
+
 /** How a world is played. A world that has never been asked is played without the book. */
 export function getSetting(world: WorldDb): RulebookSetting {
   const stored = world.getMeta(MODE_KEY);
   const mode = RULEBOOK_MODES.find((m) => m === stored) ?? "off";
-  return { mode, narratorAsks: world.getMeta(ASKS_KEY) !== "no", ownMayDie: world.getMeta(DEATH_KEY) === "dice" };
+  return { mode, narratorAsks: world.getMeta(ASKS_KEY) !== "no", ownMayDie: world.getMeta(DEATH_KEY) === "dice", partyActs: ((kept) => (kept === "acts" || kept === "hand" ? kept === "acts" : partyAtFirst()))(world.getMeta(PARTY_KEY)) };
 }
 
-export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks?: unknown; ownMayDie?: unknown }): RulebookSetting {
+export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks?: unknown; ownMayDie?: unknown; partyActs?: unknown }): RulebookSetting {
   const now = getSetting(world);
   let mode = now.mode;
   if (input.mode !== undefined) {
@@ -133,12 +140,14 @@ export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks
   }
   const asks = typeof input.narratorAsks === "boolean" ? input.narratorAsks : now.narratorAsks;
   const ownMayDie = typeof input.ownMayDie === "boolean" ? input.ownMayDie : now.ownMayDie;
+  const partyActs = typeof input.partyActs === "boolean" ? input.partyActs : now.partyActs;
   world.db.transaction(() => {
+    if (typeof input.partyActs === "boolean") world.setMeta(PARTY_KEY, partyActs ? "acts" : "hand");
     world.setMeta(MODE_KEY, mode);
     world.setMeta(ASKS_KEY, asks ? "yes" : "no");
     world.setMeta(DEATH_KEY, ownMayDie ? "dice" : "spared");
   });
-  return { mode, narratorAsks: asks, ownMayDie };
+  return { mode, narratorAsks: asks, ownMayDie, partyActs };
 }
 
 function requireOn(world: WorldDb): RulebookSetting {
