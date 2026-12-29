@@ -24,6 +24,7 @@ import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
 import { takeRest } from "../../src/server/rulebook/rest.ts";
 import { lastingNow, stanceNow } from "../../src/server/rulebook/stance.ts";
+import { offMap } from "../helpers/offmap.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
@@ -213,6 +214,7 @@ describe("in a story", () => {
   const brawl = async (): Promise<number> => {
     const storyId = await calm();
     await say(storyId, "This comes to blows: against Walter Brask; beside Sarah; for a brawl in the kitchen.");
+    offMap(t.world, storyId);
     expect(fightNow(t.world, storyId)!.fighters.map((f) => f.name)).toEqual(["Sam Calloway", "Sarah", "Walter Brask"]);
     return storyId;
   };

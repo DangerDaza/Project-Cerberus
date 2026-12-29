@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { choose, composer, finished, json, openStory } from "./helpers.ts";
+import { choose, composer, finished, json, openStory, offMap } from "./helpers.ts";
 
 // The rule book: what a spell leaves on whom it takes hold of is kept and
 // ended by the app while a fight is on (docs/rulebook.md R64). Hold Person and
@@ -46,6 +46,7 @@ async function blows(page: Page, call: string): Promise<void> {
   await composer(page).fill(`I step into the yard. This comes to blows: ${call}.`);
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
 }
 
 /** The whole of it, pressed with a mouse or a thumb. */

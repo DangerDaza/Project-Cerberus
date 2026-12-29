@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { closeOver, composer, finished, json, openStory } from "./helpers.ts";
+import { closeOver, composer, finished, json, openStory, offMap } from "./helpers.ts";
 
 // The rule book: what happens in an attack's damage without anyone saying so,
 // and what a class's ticks are held to. A feat is said on the panel before the
@@ -59,6 +59,7 @@ async function blows(page: Page, call: string): Promise<void> {
   await composer(page).fill(`I step into the yard. This comes to blows: ${call}.`);
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
 }
 
 test("a Barbarian presses Reckless Attack on the fight's screen: Advantage for them, and for whoever strikes at them", async ({ page, request }) => {

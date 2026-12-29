@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { atRest, composer, finished, json, makeFrom, makerPage, openRoll, openSheet, openStory, replies, say } from "./helpers.ts";
+import { atRest, composer, finished, json, makeFrom, makerPage, openRoll, openSheet, openStory, replies, say, offMap } from "./helpers.ts";
 
 // What a species lets its people choose, and what the app then does by itself:
 // a Goliath's gift, a Dragonborn's breath, a lineage's spells, and a Human's
@@ -40,6 +40,7 @@ async function blows(page: Page): Promise<void> {
   await composer(page).fill("I step into the yard. This comes to blows: against Ogre; for a brawl in the yard.");
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
 }
 
 test("a Goliath made earlier is given their gift on the sheet, and it goes with a hit in a fight, as often as the book says", async ({ page, request }) => {

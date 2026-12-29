@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { closeOver, composer, finished, json, openStory, replies, say } from "./helpers.ts";
+import { closeOver, composer, finished, json, openStory, replies, say, offMap } from "./helpers.ts";
 
 // The rule book: a roll of one's own that failed is offered what can still
 // mend it the moment it fails (docs/rulebook.md R72). A Fighter's Tactical
@@ -122,6 +122,7 @@ async function fight(page: Page, press: (at: ReturnType<Page["locator"]>) => Pro
   await composer(page).fill("I step into the yard. This comes to blows: against Bandit x2; for a brawl in the yard.");
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
   await expect(turn(page)).toHaveText("Your turn");
   const held = card(page, "Sam Calloway").locator("[data-bardic-die]");
   await expect(held).toHaveText(", holds a d6");

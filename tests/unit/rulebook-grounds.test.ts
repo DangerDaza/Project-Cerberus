@@ -93,6 +93,35 @@ describe("in a world", () => {
     expect(groundBefore(t.world)).toBe(STORY_GROUND);
   });
 
+  it("a fight begun without a map is remembered, so the next one goes without as well, until a map is picked", () => {
+    expect(groundBefore(t.world)).toBe(STORY_GROUND);
+    start("none");
+    expect(boardNow(t.world, storyId)).toBeNull();
+    expect(groundBefore(t.world)).toBe("none");
+    fightDo(t.world, storyId, { do: "map", ground: "ford" }, opts);
+    expect(groundBefore(t.world)).toBe("ford");
+  });
+
+  it("a place too small for everyone is drawn larger, so that nobody is left without a square", () => {
+    const words = { place: "A tiny hut" };
+    const small = groundFromWords(words, 1);
+    const roomy = groundFromWords(words, 1, true);
+    expect(small.rows[0]!.length * small.rows.length).toBe(100);
+    expect(roomy.rows[0]!.length * roomy.rows.length).toBe(320);
+    const scene = t.world.currentScene(storyId)!;
+    t.world.db.set("Scene", scene.id, { place: "A tiny hut" });
+    const fighters = Array.from({ length: 8 }, (_, i) => {
+      const p = t.world.createPerson({ name: `Giant ${i + 1}`, role: "cast", summary: "", look: "", voice: "", sampleLines: "", want: "", refuses: "", notes: "", privateNotes: "" });
+      setSheet(t.world, p.id, { vitals, size: "huge" } as never);
+      t.world.setCastMember(scene.id, p.id, true, "");
+      return { personId: p.id, side: i % 2 ? ("with" as const) : ("against" as const), surprised: false };
+    });
+    fightDo(t.world, storyId, { do: "start", ground: STORY_GROUND, fighters }, opts);
+    const board = boardNow(t.world, storyId)!;
+    expect(board.ground.rows[0]!.length).toBe(20);
+    expect(board.stands).toHaveLength(8);
+  });
+
   it("keeps maps of its own, draws over one and takes one out, and the fight on it stays as it is", () => {
     const kept = keepGround(t.world, mine);
     expect(worldView(t.world).grounds).toEqual([kept]);

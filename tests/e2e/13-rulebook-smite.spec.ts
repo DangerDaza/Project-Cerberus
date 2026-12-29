@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openSheet, openStory } from "./helpers.ts";
+import { composer, finished, json, openSheet, openStory, offMap } from "./helpers.ts";
 
 // What a class of levels 1 to 5 still left to the player by hand (docs/rulebook.md R89): a Warlock's Eldritch Smite
 // is a tick beside an attack with the pact weapon, Repelling Blast drives back whoever Eldritch Blast hits, and a
@@ -54,6 +54,7 @@ async function blows(page: Page, call: string): Promise<void> {
   await composer(page).fill(`I step into the yard. This comes to blows: ${call}.`);
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
 }
 
 test("a Warlock smites with the pact weapon once a turn, the slot is spent, and Eldritch Blast drives its target back", async ({ page, request }) => {
