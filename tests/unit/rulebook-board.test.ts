@@ -254,7 +254,7 @@ describe("a spell on a map", () => {
     await ready(caster(["Misty Step"]), {}, { walter: { x: 9, y: 10 } });
     expect(() => walk({ x: 9, y: 15 }, { blink: true })).toThrow(/has not vanished/);
     castSpell(t.world, storyId, { personId: sam, spell: "Misty Step", targets: [] }, opts);
-    expect(walkOf(t.world, storyId, sam)!.blink).toBe(30);
+    expect(walkOf(t.world, storyId, sam)!.blink).toEqual({ feet: 30 });
     expect(() => walk({ x: 9, y: 3 }, { blink: true })).toThrow(/reaches 30/);
     walk({ x: 9, y: 5 }, { blink: true });
     expect(at(sam)).toEqual({ x: 9, y: 5 });

@@ -6,6 +6,7 @@
 // reply written again need nothing more. A new scene ends whatever fight was
 // on.
 
+import { heightOf, tooHigh } from "../../shared/rulebook-aloft.ts";
 import { rollLean } from "./lean.ts";
 import { attackCost, attacksWith, noneWhy, oneWhy } from "../../shared/rulebook-turn.ts";
 import { heldBy, handsWhy } from "../../shared/rulebook-grapple.ts";
@@ -80,6 +81,7 @@ import { boardNow, groundAsked, groundBefore, joinsAt, layOut, mapView, runsNear
 import { areaFeet, type OnMap } from "../../shared/rulebook-board.ts";
 import { settleAreas } from "./zones.ts";
 import { settleBeads } from "./bead.ts";
+import { settleFalls } from "./height.ts";
 import { ownGrounds } from "./grounds.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
@@ -232,6 +234,7 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   settleAreas(world, storyId);
   // And the bead of a Delayed Blast Fireball whose spell a blow ended while a roll of that could still be mended (R154).
   settleBeads(world, storyId);
+  settleFalls(world, storyId);
   beginRoll("fight", { do: "next" });
   const next = nextUp(state.fighters, from, state.round, noTurn, state.again);
   if (!next) throw new UserError("Nobody left in the fight can take a turn. End the fight.", 409);
@@ -417,10 +420,14 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   const others = state.fighters.filter((f) => f.side !== me.side && free(f.personId) && (!close || near.has(f.personId)));
   const safe = others.some((f) => !fells(f.personId));
   const barred = !stuck && others.length > 0 && !safe ? fells(others[0]!.personId) : undefined;
-  const picked = (id: number): boolean => free(id) && (!close || near.has(id)) && (!open || !guarded(id)) && (!safe || !fells(id));
+  // Whoever is up in the air is left alone by whoever has nothing that gets there, while somebody else can be reached (docs/rulebook.md R159).
+  const touches = (a: Attack, at: number): boolean => a.reach === "ranged" || !tooHigh(lastingNow(world, storyId), me.personId, { id: at, name: "" }, reachFeet(a.span));
+  const high = (id: number): boolean => heightOf(lastingNow(world, storyId), id) !== heightOf(lastingNow(world, storyId), me.personId) && !attacksOf(sheetIn(world, storyId, me.personId)).some((a) => touches(a, id)) && castable(world, storyId, me.personId, "harm").length === 0;
+  const low = others.some((f) => !high(f.personId));
+  const picked = (id: number): boolean => free(id) && (!low || !high(id)) && (!close || near.has(id)) && (!open || !guarded(id)) && (!safe || !fells(id));
   // Whoever they can get at now comes before whoever they would have to run to.
   const foe = (id: number): boolean => picked(id) && (!onMap || gets(id) || !state.fighters.some((f) => f.side !== me.side && picked(f.personId) && gets(f.personId)));
-  const reaches = (a: Attack, at: number): boolean => (onMap ? spot(at, a) : (!far && !barred) || a.reach === "ranged");
+  const reaches = (a: Attack, at: number): boolean => (onMap ? spot(at, a) : ((!far && !barred) || a.reach === "ranged") && touches(a, at));
   const spares = (): string => {
     const one = state.fighters.find((f) => f.side !== me.side && up(f.personId) && dear.includes(f.personId));
     return one ? sparesWords(me.name, one.name) : "";

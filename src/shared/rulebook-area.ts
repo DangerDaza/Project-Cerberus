@@ -25,6 +25,7 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
   Grease: "the grease",
   Entangle: "the plants",
   Moonbeam: "the beam",
+  "Gust of Wind": "the wind",
   "Spirit Guardians": "the spirits",
   "Stinking Cloud": "the cloud",
   "Fog Cloud": "the fog",
@@ -197,7 +198,7 @@ export const noHarm = (who: string): string => `It does ${who} no harm.`;
 
 /** What the form says of it before the casting. */
 export const steersKeeps = (source: string): string =>
-  `On a later turn, casting ${source} again from the fight's screen moves ${areaOf(source)} for a Magic action: it is on whoever is pressed then, and whoever it moves onto makes the saving throw.`;
+  `On a later turn, casting ${source} again from the fight's screen moves ${areaOf(source)} for a ${source === "Gust of Wind" ? "Bonus Action" : "Magic action"}: it is on whoever is pressed then, and whoever it moves onto makes the saving throw.`;
 
 /** The line under the move: who it is on now, and who stands in it no more. */
 export const steersWords = (source: string, onto: readonly string[], kept: readonly string[], off: readonly string[]): string =>

@@ -4480,6 +4480,99 @@ an 8 is "struck by two rays".
 Tests of R155 to R158: `tests/unit/rulebook-power.test.ts`, and on the screen
 `tests/e2e/13-rulebook-fight-spells.spec.ts` (desk and phone).
 
+## R159. Up in the air: Fly and Levitate
+
+How high somebody is, is one thing given to them (`aloft`, in feet), whatever
+took them up. What it means for a blow, for the ground and for a fall is said
+once, in `src/shared/rulebook-aloft.ts`; `src/server/rulebook/height.ts` moves
+them. Picks 1063 to 1074. Full worlds only; no new kind of line.
+
+**By the book.**
+
+- Fly: "the target gains a Fly Speed of 60 feet and can hover. When the spell
+  ends, the target falls if it is still aloft".
+- Levitate: "rises vertically up to 20 feet and remains suspended there". "An
+  unwilling creature that succeeds on a Constitution saving throw is
+  unaffected." "You can change the target’s altitude by up to 20 feet in
+  either direction on your turn." For their caster that is part of their move,
+  and for somebody else it is a Magic action. "When the spell ends, the target
+  floats gently to the ground if it is still aloft."
+- Falling: "1d6 Bludgeoning damage at the end of the fall for every 10 feet it
+  fell, to a maximum of 20d6", and then Prone.
+
+**Picks.**
+
+- **Height is told in steps of 5 feet, up to 600** (1063), from the fight's
+  screen, beside the buttons that break free.
+- **Rising and coming down cost the feet they go** (1064), like a walk. Whoever
+  flies has 60 feet in a turn for both, or their own Speed if that is more.
+- **A blow by hand gets as far up as its reach** (1065): one of 5 feet strikes
+  somebody 5 feet up and nobody higher, and the same downward. A shot and a
+  spell with a range reach them. On a map the greater of the two counts, how
+  far off on the squares or how high.
+- **Rising out of a foe's reach lets them strike first** (1066), as walking out
+  of it does. Being lifted by somebody else does not.
+- **The app's enemies pass over whoever they cannot reach** (1067), as long as
+  they can reach somebody else.
+- **Grease, Entangle, Spike Growth and Black Tentacles lie on the ground**
+  (1068) and do nothing to whoever is 5 feet up or higher. No ground is
+  Difficult Terrain to whoever is in the air.
+- **Levitate lifts to 20 feet at the casting** (1069), the most its words
+  allow. Its caster lowers them on a later turn, or at once if it is
+  themselves.
+- **The caster's own side goes up without a saving throw** (1070).
+- **Whoever floats has a Speed of 0** (1071): the app keeps no wall or ceiling
+  to pull on.
+- **Whoever a Fly leaves in the air falls at once** (1072), however it ended.
+  A fall of less than 10 feet deals nothing, and still leaves them Prone.
+- **With no map, whoever goes up more than 5 feet stands beside nobody**
+  (1073).
+- **Height is kept in a fight** (1074). Outside one the narrator tells it.
+
+**Not done.** Feather Fall catches nobody by itself. A grip is not broken by
+being lifted. An ally in the air still counts as beside somebody for Sneak
+Attack on a map.
+
+## R160. Dimension Door goes its own distance
+
+**By the book.** "Range: 500 feet." "It can be a place you can see, one you can
+visualize, or one you can describe". "You can also teleport one willing
+creature. The creature must be within 5 feet of you when you teleport, and it
+teleports to a space within 5 feet of your destination space."
+
+Every jump in a blink was one of 30 feet to a place in sight. Now the spell
+says its own (`Blink`, `src/shared/rulebook-board.ts`). Picks 1075 to 1077.
+
+- **Whoever is pressed for the casting comes along** (1075). Nobody pressed, its
+  caster goes alone. Willing means on the caster's side of the fight.
+- **The one who comes along stands on the nearest free square** (1076) beside
+  the caster.
+- **A square somebody stands on is refused** (1077), so the 4d6 Force damage of
+  arriving on somebody never comes up.
+
+## R161. Thunderwave and Gust of Wind drive people back
+
+**By the book.** Thunderwave: "pushed 10 feet away from you". Gust of Wind:
+"must succeed on a Strength saving throw or be pushed 15 feet away from you in
+a direction following the Line. A creature that ends its turn in the Line must
+make the same save." "As a Bonus Action on your later turns, you can change the
+direction in which the Line blasts from you."
+
+How far each drives is in `src/shared/rulebook-shove.ts`. Gust of Wind is an
+area that stays, 60 feet long and 10 wide, with its own line in `SPELL_AREAS`.
+Picks 1078 to 1080.
+
+- **They are driven straight away from the caster** (1078), as every push is.
+- **Whoever the wind is turned onto makes the saving throw** (1079).
+- **The wind stays where it was cast** (1080) until it is turned, also when its
+  caster walks.
+
+**Not done.** In the wind a step nearer to its caster costs no more than any
+other.
+
+Tests of R159 to R161: `tests/unit/rulebook-aloft.test.ts`, and on the screen
+`tests/e2e/13-rulebook-aloft.spec.ts` (desk and phone).
+
 ## R54. Weapon masteries happen
 
 The owner, of a miss with a Greatsword that did nothing: "looks like the weapon
@@ -12402,7 +12495,7 @@ of the book's spells are (`SPELL_AREAS`, `src/shared/rulebook-zone.ts`).
 and *Take it back* hang on what they did. A new spell with an area needs a
 line in `SPELL_AREAS`, and nothing else for the map.
 
-**Not done.** Spells still aimed at people: Meteor Swarm, Call Lightning, Flaming Sphere, Gust of Wind, Earthquake, Reverse
+**Not done.** Spells still aimed at people: Meteor Swarm, Call Lightning, Flaming Sphere, Earthquake, Reverse
 Gravity, Daylight, Plant Growth. Somebody made to walk by *Command* meets
 only the areas on the square they end on. Two areas of one spell by one
 caster are kept as one.

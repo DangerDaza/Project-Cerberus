@@ -235,7 +235,7 @@ describe("the board, read from the lines", () => {
   });
   it("lets somebody who vanished choose where they are, until the turn passes", () => {
     const step = { cast: { personId: 1, spell: "Misty Step" } };
-    expect(boardOf([laid, step])?.blinks.get(1)).toBe(30);
+    expect(boardOf([laid, step])?.blinks.get(1)).toEqual({ feet: 30 });
     expect(boardOf([laid, step, { board: { stands: [at(4, 4)] } }])?.blinks.has(1)).toBe(false);
     expect(boardOf([laid, step, turn])?.blinks.has(1)).toBe(false);
   });
@@ -291,7 +291,7 @@ describe("the area of a spell", () => {
       const text = spellText(entry).replace(/’/g, "'");
       const words =
         a.shape === "line"
-          ? new RegExp(`${a.feet}-foot-long, ${a.wide}-foot-wide Line|${a.wide}-foot-wide, ${a.feet}-foot-long Line`)
+          ? new RegExp(`${a.feet}-foot-long, ${a.wide}-foot-wide Line|${a.wide}-foot-wide, ${a.feet}-foot-long Line|Line of strong wind ${a.feet} feet long and ${a.wide} feet wide`)
           : a.shape === "sphere" || a.shape === "cylinder"
             ? new RegExp(`${a.feet}-foot(-radius| radius)`)
             : a.shape === "square"

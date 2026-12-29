@@ -78,6 +78,16 @@ describe("what the book says of each spell on the list", () => {
       "On a successful save, the spell ends.",
     ],
     Longstrider: ["You touch a creature. The target's Speed increases by 10 feet until the spell ends."],
+    Fly: ["You touch a willing creature. For the duration, the target gains a Fly Speed of 60 feet and can hover. When the spell ends, the target falls if it is still aloft unless it can stop the fall."],
+    Levitate: [
+      "One creature or loose object of your choice that you can see within range rises vertically up to 20 feet and remains suspended there for the duration.",
+      "An unwilling creature that succeeds on a Constitution saving throw is unaffected.",
+      "The target can move only by pushing or pulling against a fixed object or surface within reach",
+    ],
+    "Gust of Wind": [
+      "Each creature in the Line must succeed on a Strength saving throw or be pushed 15 feet away from you in a direction following the Line. A creature that ends its turn in the Line must make the same save.",
+      "As a Bonus Action on your later turns, you can change the direction in which the Line blasts from you.",
+    ],
     Moonbeam: [
       "When the Cylinder appears, each creature in it makes a Constitution saving throw. On a failed save, a creature takes 2d10 Radiant damage",
       "On a successful save, a creature takes half as much damage only.",
@@ -420,8 +430,8 @@ describe("in a story", () => {
   const plain = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
   const vitals = (hpMax: number, initiative: number) => ({ hpMax, ac: 10, speed: 30, initiative, resist: [], immune: [], vulnerable: [], deathSaves: false });
   const fists = { name: "Fists", reach: "melee" as const, span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 4, plus: 2, kind: "Bludgeoning" as const }], rider: "" };
-  // A sheet holds 60 spells at most: the highest are tried in rulebook-power.test.ts.
-  const KNOWN = Object.keys(SPELL_LEAVES).filter((name) => entryOf(name).level < 6);
+  // A sheet holds 60 spells at most: the highest are tried in rulebook-power.test.ts, and those that move people in rulebook-aloft.test.ts.
+  const KNOWN = Object.keys(SPELL_LEAVES).filter((name) => entryOf(name).level < 6 && !["Fly", "Levitate", "Gust of Wind"].includes(name));
   /** Sam casts everything on the list, with slots to spare; Sarah and Walter have their fists. Walter has Hit Points to spare. */
   const people = (): void => {
     setSheet(t.world, sam(), {

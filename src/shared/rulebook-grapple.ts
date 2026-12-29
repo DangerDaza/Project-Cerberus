@@ -35,9 +35,12 @@ export interface GrabRequest {
    * "break": a Strength (Athletics) check against what a spell holds someone with (src/shared/rulebook-breakfree.ts).
    * "leave": they walk out of a spell's area they stand in (src/shared/rulebook-area.ts), which rolls nothing.
    * "help": the Help action against an enemy within 5 feet (src/shared/rulebook-help.ts), which rolls nothing.
+   * "height": they rise or come down to `feet`, or have whoever they levitate do so (src/shared/rulebook-aloft.ts).
    * "hide": the Hide action (src/shared/rulebook-hide.ts): a Dexterity (Stealth) check, done to nobody.
    */
-  does: Grab | "break" | "leave" | "help" | "hide";
+  does: Grab | "break" | "leave" | "help" | "hide" | "height";
+  /** For "height": how high they are to be. */
+  feet?: number;
   /** For "break" and "leave": whose spell it is, and which. */
   by?: number;
   source?: string;

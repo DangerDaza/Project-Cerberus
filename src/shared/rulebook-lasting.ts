@@ -206,6 +206,12 @@ export const GIVEN_IDS = [
    * Advantage others have against them are kept beside it.
    */
   "dances",
+  /** A Fly Speed, in feet, from a spell (Fly). In the air is something else: "aloft". */
+  "flies",
+  /** They are in the air, `amount` feet above the ground (src/shared/rulebook-aloft.ts). */
+  "aloft",
+  /** What kept them up ended, and the app has their fall from `amount` feet still to deal. */
+  "falls",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -348,6 +354,8 @@ export interface Given {
      * starts its turn in the Sphere must succeed on a Constitution saving throw").
      */
     begins?: true;
+    /** A failed one drives them this many feet from whoever did it (Gust of Wind: "or be pushed 15 feet away from you"). */
+    pushes?: number;
     /** A failed one ends their Concentration (Sleet Storm: "or have the Prone condition and lose Concentration"). */
     drops?: true;
   };
@@ -961,6 +969,9 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   enhanced: (g) => (g.ability === "any" ? `${g.who} has Advantage on ability checks` : `${g.who} has Advantage on ${ABILITY_WORDS[g.ability ?? ""] ?? "some"} checks`),
   phantasm: (g) => `${g.who} believes in the illusion of ${g.source}, which can deal them 2d8 Psychic damage on each turn of its caster's`,
   dances: (g) => `${g.who} dances on the spot, with Disadvantage on attack rolls and Dexterity saving throws`,
+  flies: (g) => `${g.who} has a Fly Speed of ${g.amount ?? 0} feet`,
+  aloft: (g) => ((g.amount ?? 0) > 0 ? `${g.who} is ${g.amount} feet up in the air` : `${g.who} is on the ground`),
+  falls: (g) => `${g.who} falls ${g.amount ?? 0} feet`,
   heated: (g) => ((g.amount ?? 0) > 0 ? `${g.who}'s ${g.word ?? "metal"} glows red-hot` : `${g.who}'s ${g.word ?? "weapon"} lies on the ground, red-hot`),
   scorched: (g) => `${g.who} has Disadvantage on attack rolls and ability checks`,
   berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
@@ -1009,7 +1020,7 @@ export function givenWords(g: Given): string {
       g.enters
         ? `${g.enters.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.enters.ability] ?? ""} saving throw against ${g.enters.dc || "the caster's spell save DC"} as each of their turns ${g.enters.when === "end" ? "ends" : "begins"} there${
             g.enters.hurts ? `, for ${hurtsDice(g.enters.hurts)} ${g.enters.hurts.kind} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
-          }${g.enters.drops ? " (a failed one ends their Concentration)" : ""}`
+          }${g.enters.pushes ? `, or they are driven ${g.enters.pushes} feet back` : ""}${g.enters.drops ? " (a failed one ends their Concentration)" : ""}`
         : "",
       g.out !== undefined ? `${g.out} feet of movement to get out` : "",
       g.walks ? `${g.walks.count}d${g.walks.sides} ${g.walks.kind} damage for every ${g.walks.per} feet they travel there` : "",
