@@ -21,6 +21,7 @@ import { tellInFight } from "../../src/server/rulebook/tell.ts";
 import { leftOf } from "../../src/shared/rulebook-classes.ts";
 import { useFeature } from "../../src/server/rulebook/uses.ts";
 import { usesNow, vitalsNow } from "../../src/server/rulebook/used.ts";
+import { offMap } from "../helpers/offmap.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
@@ -283,6 +284,7 @@ describe("in a story", () => {
     const storyId = await startStory(t, ["Sarah", "Walter Brask"]);
     t.play.send(t.world, storyId, { text: "This comes to blows: against Walter Brask; beside Sarah; for a brawl in the kitchen.", note: "" });
     await t.play.settled(t.world, storyId);
+    offMap(t.world, storyId);
     expect(fightNow(t.world, storyId)!.fighters.map((f) => f.name)).toEqual(["Sam Calloway", "Sarah", "Walter Brask"]);
     return storyId;
   };

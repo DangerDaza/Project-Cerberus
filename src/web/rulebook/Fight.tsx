@@ -17,6 +17,7 @@ import { Told } from "./Told.tsx";
 import { cx } from "../lib.ts";
 import { Button, Field, Fold } from "../ui.tsx";
 import type { OwnGround } from "../../shared/rulebook-own-ground.ts";
+import { STORY_GROUND } from "../../shared/rulebook-ground-make.ts";
 import { GroundPick, groundName } from "./FightMap.tsx";
 import { HowHard, Opponents } from "./Opponents.tsx";
 
@@ -122,7 +123,7 @@ export function FightForm({
   return fight ? (
     <FightOn ref={ref} fight={fight} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={alone ? onClose : undefined} />
   ) : (
-    <FightStart ref={ref} ground={book.lastGround || "none"} grounds={book.grounds ?? []} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={alone ? onClose : undefined} line={over?.line ?? ""} />
+    <FightStart ref={ref} ground={book.lastGround || STORY_GROUND} grounds={book.grounds ?? []} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} fill={onFillOpponents} onClose={alone ? onClose : undefined} line={over?.line ?? ""} />
   );
 }
 
@@ -169,7 +170,7 @@ function FightStart({
   onClose: (() => void) | undefined;
   /** The line the player has begun. */
   line: string;
-  /** The map the world's last fight was on, or "none". */
+  /** The map it is on unless another is picked: the last fight's, one drawn from the story, or "none". */
   ground: string;
 }) {
   const [ground, setGround] = useState(before);

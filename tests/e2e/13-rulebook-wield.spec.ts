@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { choose, closeOver, composer, finished, json, openStory } from "./helpers.ts";
+import { choose, closeOver, composer, finished, json, openStory, offMap } from "./helpers.ts";
 
 // The rule book: what a weapon asks of whoever holds it. A Heavy weapon in
 // hands too weak for it is rolled with Disadvantage, nothing that takes two
@@ -146,6 +146,7 @@ test("on the fight's screen a weapon refused says why, and the next weapon strik
   await composer(page).press("Enter");
   const screen = page.locator("[data-fight-screen]");
   await expect(screen).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
   await screen.getByRole("button", { name: "Attack", exact: true }).click();
   await screen.locator('[data-fighter-card="Goblin Warrior"]').click();
   const refusal = page.getByRole("alert").filter({ hasText: "Sam Calloway has a Shield on, and a Greatsword is used with two hands. The Shield comes off on their sheet, where it says what they wear." });

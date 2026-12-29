@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { choose, composer, ensureConnected, finished, json, newStreet } from "./helpers.ts";
+import { choose, composer, ensureConnected, finished, json, newStreet, offMap } from "./helpers.ts";
 
 // The rule book: the spells of the first levels that the app once left as a line by hand (docs/rulebook.md R73).
 // A Hex on the fight's own screen, with the ability chosen and the curse moved on when its creature drops; darts
@@ -58,6 +58,7 @@ test("a Hex takes its ability on the fight's screen, adds its damage to a hit by
   await composer(page).fill("I step into the yard. This comes to blows: against Bandit x2; beside Sarah; for a brawl in the yard.");
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
   await expect(turn(page)).toHaveText("Your turn");
 
   // It is for one creature other than its caster, and for an ability: both are asked for before it is cast.

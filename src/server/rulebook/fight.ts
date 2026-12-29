@@ -82,7 +82,7 @@ import { d20For } from "./throw.ts";
 import { usesNow, vitalsNow } from "./used.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
-import { boardNow, groundAsked, groundBefore, joinsAt, layOut, mapView, runsNearer, setGround, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
+import { NO_GROUND, beginsOn, boardNow, groundAsked, groundBefore, joinsAt, mapView, runsNearer, setGround, spotFor, stepUp, walkOf, walkWay } from "./board.ts";
 import { areaFeet, type OnMap } from "../../shared/rulebook-board.ts";
 import { settleAreas } from "./zones.ts";
 import { settleBeads } from "./bead.ts";
@@ -713,7 +713,7 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
     if (rolled.length < 2) throw new UserError("A fight needs at least two people in it.");
     const first = nextUp(fighters, -1, 1, noTurnIn(world, storyId, fighters));
     if (!first) throw new UserError("Nobody named for the fight can take a turn.", 409);
-    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(called ? { called: called.id, why: called.why } : {}) }, first.turn, owns, ground ? layOut(world, storyId, ground, fighters) : undefined);
+    write(world, storyId, scene.id, { type: "start", fighters, turn: first.turn, skipped: first.skipped, ...(called ? { called: called.id, why: called.why } : {}) }, first.turn, owns, ground ? beginsOn(world, storyId, ground, fighters, called?.why) : r.ground === NO_GROUND ? { ground: null } : undefined);
     return;
   }
 

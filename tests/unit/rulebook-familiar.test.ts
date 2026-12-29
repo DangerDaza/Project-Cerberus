@@ -20,6 +20,7 @@ import { takeRest } from "../../src/server/rulebook/rest.ts";
 import { stanceNow } from "../../src/server/rulebook/stance.ts";
 import { useFeature } from "../../src/server/rulebook/uses.ts";
 import { usesNow } from "../../src/server/rulebook/used.ts";
+import { offMap } from "../helpers/offmap.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
@@ -264,6 +265,7 @@ describe("in a story", () => {
     caster();
     const storyId = await calm();
     await say(storyId, "This comes to blows: against Walter Brask; beside Sarah; for a brawl in the kitchen.");
+    offMap(t.world, storyId);
     expect(() => call(storyId, "Owl")).toThrow("Find Familiar takes 1 hour or Ritual to cast, and a turn is six seconds. End the fight first.");
 
     warlock();
@@ -285,6 +287,7 @@ describe("in a story", () => {
     call(storyId, "Imp");
     const it = mine();
     await say(storyId, "This comes to blows: against Walter Brask; beside Sarah; for a brawl in the kitchen.");
+    offMap(t.world, storyId);
     // It was not named for the fight, and is in it with an Initiative of its own, on the side of whoever it serves.
     const state0 = fightNow(t.world, storyId)!;
     const rolled = state0.fighters.find((f) => f.personId === it.personId);

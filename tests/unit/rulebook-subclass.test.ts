@@ -17,6 +17,7 @@ import { bookDice, countedConditions, keptSheets, setSetting, setSheet, sheetOf 
 import { importSubclasses, ownSubclasses, removeSubclass } from "../../src/server/rulebook/subclasses.ts";
 import { usesNow, vitalsNow } from "../../src/server/rulebook/used.ts";
 import { useFeature } from "../../src/server/rulebook/uses.ts";
+import { offMap } from "../helpers/offmap.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 import { inkThief, reedCaptain } from "../helpers/subclass.ts";
 
@@ -117,6 +118,7 @@ describe("in a world", () => {
     const storyId = await quiet();
     t.play.send(t.world, storyId, { text: "This comes to blows: against Walter Brask; beside Sarah; for a brawl in the kitchen.", note: "" });
     await t.play.settled(t.world, storyId);
+    offMap(t.world, storyId);
     expect(fightNow(t.world, storyId)!.fighters.map((f) => f.name)).toEqual(["Sam Calloway", "Sarah", "Walter Brask"]);
     return storyId;
   };

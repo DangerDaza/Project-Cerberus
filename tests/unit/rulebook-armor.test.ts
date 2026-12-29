@@ -32,6 +32,7 @@ import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
 import { vitalsNow } from "../../src/server/rulebook/used.ts";
 import { useFeature } from "../../src/server/rulebook/uses.ts";
+import { offMap } from "../helpers/offmap.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
@@ -362,6 +363,7 @@ describe("in a story", () => {
     // Initiative is a Dexterity check, and an attack with a weapon is made with Strength or Dexterity.
     falls(15, 4);
     await say(storyId, "This comes to blows: against Walter Brask; for a brawl in the kitchen.");
+    offMap(t.world, storyId);
     const mine = fightNow(t.world, storyId)!.fighters.find((f) => f.personId === sam())!;
     expect(mine.because).toContain(UNTRAINED);
     expect(mine.dice).toEqual([15, 4]);
@@ -419,6 +421,7 @@ describe("in a story", () => {
     let storyId = await startStory(t, ["Walter Brask"]);
     falls();
     await say(storyId, "This comes to blows: against Walter Brask; for a brawl in the kitchen.");
+    offMap(t.world, storyId);
     expect(blow(storyId).total).toBe(15);
     expect(blow(storyId).spends!.costs).toEqual(["bonus"]);
 
@@ -426,6 +429,7 @@ describe("in a story", () => {
     setSheet(t.world, sam(), { ...monk, worn: { armor: "", shield: true } } as never);
     storyId = await startStory(t, ["Walter Brask"]);
     await say(storyId, "This comes to blows: against Walter Brask; for a brawl in the kitchen.");
+    offMap(t.world, storyId);
     const first = blow(storyId);
     expect(first.total).toBe(12);
     expect(first.attack!.damage.map((d) => d.total)).toEqual([1]);

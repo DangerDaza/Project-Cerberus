@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { choose, closeOver, composer, ensureConnected, finished, json, newStreet } from "./helpers.ts";
+import { choose, closeOver, composer, ensureConnected, finished, json, newStreet, offMap } from "./helpers.ts";
 
 // The rule book: a Sorcerer's Metamagic, asked for with the casting (docs/rulebook.md R74). On the Cast form of the
 // story's page each option is a tick, with whom Careful Spell keeps safe and the damage type Transmuted Spell makes
@@ -150,6 +150,7 @@ test("Quickened Spell is a press on the fight's screen: the spell takes the Bonu
   await composer(page).fill("I step into the yard. This comes to blows: against Bandit x2; beside Sarah; for a brawl in the yard.");
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
   await expect(turn(page)).toHaveText("Your turn");
   const quick = screen(page).locator('[data-cast-metamagic="quickened-spell"]');
 

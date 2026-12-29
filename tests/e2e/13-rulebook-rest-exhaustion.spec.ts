@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { DiceRoll, PlayState, WorldDetail } from "../../src/shared/types.ts";
+import { addHours } from "../../src/shared/time.ts";
 import { choose, ensureConnected, finished, json, newStreet } from "./helpers.ts";
 
 // A rest takes a level of Exhaustion off by itself (docs/rulebook.md R125). Sarah has an Exhaustion 3 card and Sam an
@@ -115,7 +116,12 @@ test("a Long Rest takes a level off each of them, Undo gives it back, and \"Put 
   expect(await cardsOf(request, at, at.sarah)).toEqual(["Exhaustion 2"]);
   expect(await cardsOf(request, at, at.sam)).toEqual([]);
 
-  // The next night finds her at level 2, and says so.
+  // The next night, a day on, finds her at level 2, and says so.
+  const path = `/api/worlds/${at.worldId}/stories/${at.storyId}`;
+  const { scene } = await json<PlayState>(await request.get(path));
+  await json(await request.put(`${path}/scene`, { data: { place: scene!.place, weather: scene!.weather, storyTime: addHours(scene!.storyTime, 24) } }));
+  await page.reload();
+  await finished(page);
   await open(page, "Long Rest");
   await expect(tired(page, "Sarah").locator(".fine")).toHaveText("Exhaustion 2: the rest takes one level off, and the card reads Exhaustion after it.");
   await expect(tired(page, "Sam Calloway")).toHaveCount(0);

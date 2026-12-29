@@ -19,6 +19,7 @@ import { mendRoll, mendView } from "../../src/server/rulebook/mend.ts";
 import { heldNow } from "../../src/server/rulebook/menders.ts";
 import { takeRest } from "../../src/server/rulebook/rest.ts";
 import { useFeature, usesView } from "../../src/server/rulebook/uses.ts";
+import { offMap } from "../helpers/offmap.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
@@ -233,6 +234,7 @@ describe("in a story", () => {
   const fight = async (storyId: number): Promise<void> => {
     t.play.send(t.world, storyId, { text: "This comes to blows: against Walter Brask; beside Sarah; for a brawl in the kitchen.", note: "" });
     await t.play.settled(t.world, storyId);
+    offMap(t.world, storyId);
     expect(fightNow(t.world, storyId)!.fighters.map((f) => f.name)).toEqual(["Sam Calloway", "Sarah", "Walter Brask"]);
   };
   const next = (storyId: number): void => fightDo(t.world, storyId, { do: "next" }, quiet);

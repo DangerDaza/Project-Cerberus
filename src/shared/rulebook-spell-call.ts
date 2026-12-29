@@ -15,11 +15,16 @@
 //
 //   <harm at="Bob" by="a falling beam" how="deadly" save="Dexterity" />
 //
+// A rest is called for the same way (R176):
+//
+//   <rest kind="long" who="Bob, Sarah" hour="21:30" />
+//
 // Nothing here touches the page or the server.
 
 import { withoutGoodsTags } from "./rulebook-goods.ts";
 import { firstCheck } from "./rulebook-force.ts";
 import { harmOf, type RawHarmCall } from "./rulebook-harm.ts";
+import { restOf, type RawRestCall } from "./rulebook-rest.ts";
 
 export interface RawSpellCall {
   /** Who casts it. Empty for the player's own character. */
@@ -32,14 +37,14 @@ export interface RawSpellCall {
 }
 
 /** Whatever a reply can call for with such a line. */
-export type RawCall = RawSpellCall | RawHarmCall;
+export type RawCall = RawSpellCall | RawHarmCall | RawRestCall;
 
 /** How many one reply may call for. */
 export const SPELLS_AT_ONCE = 6;
 
-const SPELL_TAG = /<(spell|harm)\b[^>]*?(?:\/>|>(?:[^<]*<\/\1\s*>)?)/gi;
+const SPELL_TAG = /<(spell|harm|rest)\b[^>]*?(?:\/>|>(?:[^<]*<\/\1\s*>)?)/gi;
 /** One the narrator has begun and not finished, at the very end of what it has written so far. */
-const HALF_TAG = /<(?:s(?:p(?:e(?:l(?:l(?:\b[^>]*)?)?)?)?)?|h(?:a(?:r(?:m(?:\b[^>]*)?)?)?)?)?$/i;
+const HALF_TAG = /<(?:s(?:p(?:e(?:l(?:l(?:\b[^>]*)?)?)?)?)?|h(?:a(?:r(?:m(?:\b[^>]*)?)?)?)?|r(?:e(?:s(?:t(?:\b[^>]*)?)?)?)?)?$/i;
 
 /** A reply without any call for a spell in it, finished or half written. */
 export function withoutSpellTags(text: string): string {
@@ -60,12 +65,13 @@ function readOne(tag: string): RawCall | undefined {
   const given = new Map<string, string>();
   for (const m of tag.matchAll(/([a-z]+)\s*=\s*(?:"([^"]*)"|“([^”]*)”|'([^']*)')/gi)) given.set(m[1]!.toLowerCase(), tidy(m[2] ?? m[3] ?? m[4] ?? ""));
   if (/^<harm/i.test(tag)) return harmOf(given, names(given.get("at") ?? given.get("who") ?? ""));
+  if (/^<rest/i.test(tag)) return restOf(given, names(given.get("who") ?? given.get("at") ?? ""));
   const name = given.get("name") ?? given.get("spell") ?? "";
   if (!name) return undefined;
   return { who: given.get("who") ?? "", name: name.slice(0, 80), at: names(given.get("at") ?? ""), choice: (given.get("choice") ?? "").slice(0, 80) };
 }
 
-/** Every call for a spell or for harm in a reply, in order. One that says nothing is left out. */
+/** Every call for a spell, for harm or for a rest in a reply, in order. One that says nothing is left out. */
 export const readCalls = (text: string): RawCall[] =>
   [...text.matchAll(SPELL_TAG)].flatMap((m) => readOne(m[0]) ?? []).slice(0, SPELLS_AT_ONCE);
 
@@ -103,6 +109,13 @@ export function harmTagsOf(input: Record<string, unknown>): string {
       return said.length > 0 ? [`<harm ${said.map(([k, v]) => `${k}="${v}"`).join(" ")} />`] : [];
     })
     .join("\n");
+}
+
+/** A call of the rest tool as the line it stands for. */
+export function restTagsOf(input: Record<string, unknown>): string {
+  const who = (Array.isArray(input.who) ? input.who : [input.who]).map(quoted).filter(Boolean).join(", ");
+  const said = ([["kind", quoted(input.kind)], ["who", who], ["hour", quoted(input.hour)], ["until", quoted(input.until)], ["broken", quoted(input.broken)], ["hours", quoted(input.hours)]] as const).filter(([, v]) => v);
+  return said.length > 0 ? `<rest ${said.map(([k, v]) => `${k}="${v}"`).join(" ")} />` : "";
 }
 
 /** A tool call as the lines it stands for, so that everything after it is one way and not two. */

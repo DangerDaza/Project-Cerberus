@@ -78,14 +78,18 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
     for (const personId of d.stops ?? []) events.push({ type: "lost", personId });
     // classes/warlock/eldritch-invocation-options/eldritch-smite: "you can expend a Pact Magic spell slot". The hit's own line keeps that it was.
     if (d.attack?.hit && d.attack.extras?.includes(SMITE)) events.push({ type: "slots", personId: d.attack.personId, level: 0, by: 1, pact: true });
-    if (d.rest) for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind });
+    if (d.rest) {
+      for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind, ...(d.rest.results.some((r) => r.personId === personId && r.awake) ? { awake: true as const } : {}) });
+      // What Arcane Recovery or Natural Recovery gave back as it ended.
+      for (const r of d.rest.results) for (const x of r.recovered?.slots ?? []) events.push({ type: "slots", personId: r.personId, level: x.level, by: x.by, pact: false });
+    }
     // A class feature that trades in spell slots, or hurt someone who was holding a spell.
     if (d.use) {
       for (const x of d.use.slots ?? []) events.push({ type: "slots", personId: d.use.personId, level: x.level, by: x.by, pact: x.pact === true });
       for (const r of d.use.results ?? []) if (r.held && !r.held.kept) events.push({ type: "lost", personId: r.held.personId });
     }
     // Whose held spell the line ended or replaced has nobody under it any more; then come those it put under one.
-    for (const e of events.slice(from)) if (e.type === "lost" || (e.type === "rest" && e.kind === "long") || (e.type === "cast" && e.concentration && e.how !== "again")) unseen.delete(e.personId);
+    for (const e of events.slice(from)) if (e.type === "lost" || (e.type === "rest" && e.kind === "long" && !e.awake) || (e.type === "cast" && e.concentration && e.how !== "again")) unseen.delete(e.personId);
     for (const g of d.gives ?? []) if (g.shows && g.spell !== undefined) unseen.set(g.by, (unseen.get(g.by) ?? new Set<number>()).add(g.personId));
   }
   return events;
