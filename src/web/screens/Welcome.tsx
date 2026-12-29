@@ -10,7 +10,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { THEMES, themeOf } from "../../shared/theme-list.ts";
 import type { Theme } from "../../shared/themes.ts";
 import type { WorldDetail } from "../../shared/types.ts";
-import { api, messageOf } from "../api.ts";
+import { api, messageOf, thePc } from "../api.ts";
 import { go, href, leaveThen, useApp, WELCOME_STEPS, type WelcomeStep } from "../App.tsx";
 import { ConnectionForm, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { StarterChoices } from "../starters.tsx";
@@ -134,7 +134,7 @@ function AiStep() {
       </div>
 
       <p className="fine">
-        A key, if you give one, is kept on this PC and nowhere else. More AIs can be added later, each job can be given its own, and all of it is
+        A key, if you give one, is kept on {thePc()} and nowhere else. More AIs can be added later, each job can be given its own, and all of it is
         changed in Settings.
         {connected.length === 0 && " Nothing can be written until one is connected, but everything else can be looked at."}
       </p>
@@ -233,7 +233,7 @@ function WorldStep({ onMade }: { onMade: (world: WorldDetail) => void }) {
     <section className="welcome-step" aria-labelledby="welcome-title">
       <Head title="A world to begin in">
         <p>
-          A world is one file on this PC: its people, its places, and every story set in it. Three come with Cerberus, each with a first story
+          A world is one file on {thePc()}: its people, its places, and every story set in it. Three come with Cerberus, each with a first story
           ready to begin. Pick one, or start with an empty world and fill it yourself.
         </p>
       </Head>

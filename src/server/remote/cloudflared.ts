@@ -2,7 +2,7 @@
 //
 // The tunnel is a program from Cloudflare called cloudflared (tunnel.ts). A
 // PC that has never had it could only be told where to find it. This file
-// fetches it instead, when the player presses for it at the PC, and never
+// fetches it instead, when the player presses for it, and never
 // otherwise.
 //
 // Where from: Cloudflare publishes the program on its own releases page on

@@ -49,7 +49,7 @@ export const voiceApi = {
   testService: (input: VoiceServiceInput & { id?: number }) => call<VoiceTestResult>("POST", "/api/voices/services/test", input),
   options: (serviceId: number) => call<{ voices: VoiceOption[] }>("GET", `/api/voices/services/${serviceId}/voices`),
 
-  /** The custom voices Google keeps under one voice service's key. At the PC only. */
+  /** The custom voices Google keeps under one voice service's key. */
   customVoices: (serviceId: number) => call<CustomVoicesView>("GET", `/api/voices/services/${serviceId}/custom`),
   /** Has Google make a voice from a sentence or two about how it should sound. Google keeps it from then on. */
   describeVoice: (serviceId: number, input: { name: string; description: string }) => call<MadeVoice>("POST", `/api/voices/services/${serviceId}/custom/described`, input),

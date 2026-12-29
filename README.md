@@ -788,9 +788,8 @@ what was read by then stays read. Old lines are read for their notes alone:
 the tracker, the keeper of secrets and the two heads do not act on a moment
 the story has left behind.
 
-A chat of up to 20,000 lines and 64 MB comes in at the PC. From another
-device a file over 2 MB is refused, like every large upload by that door, so
-a long chat is brought in at the PC. The SillyTavern file is only read.
+A chat of up to 20,000 lines and 64 MB comes in, at the PC or from a device
+that has signed in. The SillyTavern file is only read.
 
 ## People with rules
 
@@ -1334,8 +1333,8 @@ Cerberus runs on one PC and stays there, with your keys and your worlds. It
 can also be opened from a phone or another computer, through a free tunnel
 from Cloudflare. The quick way is the **Phone link** page, among the words
 down the side: one switch, and a code for the phone's camera. Everything else
-about it is in **Settings**, under **Playing from other devices**. Both are
-only on the PC itself; another device is shown neither.
+about it is in **Settings**, under **Playing from other devices**. The first
+time it is set up at the PC. After that a signed-in device has both as well.
 
 1. At the PC, open **Phone link**.
 2. Set a password of at least 15 characters, or press **Make one for me**.
@@ -1352,7 +1351,7 @@ lists it. **Switch off** closes the door at once.
 
 Cloudflare's tunnel program:
 
-- **Get it for me** fetches it only when it is pressed, and only at the PC.
+- **Get it for me** fetches it only when it is pressed.
   Cerberus asks GitHub which release of `cloudflared` is the newest, takes the
   one file for this kind of computer from
   [Cloudflare's own releases page](https://github.com/cloudflare/cloudflared/releases/latest)
@@ -1387,13 +1386,23 @@ What keeps it safe:
 
 - Nothing is answered without the password. Five wrong ones in a row start a
   wait of a minute, each one after that doubles it up to an hour, and the
-  twentieth shuts the door until you open it again at the PC. Settings shows
-  every wrong try.
-- Keys never leave the PC. Another device is told that an AI is connected,
-  not its key or where it points, and connections can only be added, changed
-  or tried out at the PC.
-- A device stays signed in for a week without use and a month at most. The PC
-  lists the devices that are signed in and can sign any of them out.
+  twentieth shuts the door until you open it again, at the PC or from a device
+  that is still signed in. Settings shows every wrong try.
+- A saved key is never shown again on any screen, only its last four letters.
+  From another device it is never sent anywhere new either: pointing a
+  connection or a voice service at another address there takes typing the key
+  again.
+- A new password, set from another device, takes the one in use. A wrong one
+  counts as a wrong try. That device stays signed in; every other is signed
+  out.
+- A device stays signed in for a week without use and a month at most.
+  Settings lists the devices that are signed in and can sign any of them out.
+
+A device that has signed in can do everything the PC can: add and change AI
+connections and voices, edit the prompts, bring in and delete worlds, and
+delete one for good. So keep the password to yourself, and sign out a device
+you no longer have. Switching the link off, or fetching a newer tunnel
+program, cuts off the device that asked, so it asks first there.
 - A reply is written on the PC. If the phone locks or loses its signal half
   way, the reply is finished and saved all the same, and the phone shows it
   when it comes back.
@@ -1401,6 +1410,8 @@ What keeps it safe:
 What to know about the tunnel, all from
 [Cloudflare's own page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/):
 
+- One request can be 100 MB at most, so a larger world backup is brought in at
+  the PC.
 - The address is a new random one every time the tunnel starts. Scan the
   code before you leave the PC. If the PC restarts while you are out,
   the new address is on a screen you cannot see.
@@ -1464,7 +1475,7 @@ A person can be given a voice of their own on their page in the world, under
 your Gemini key: up to 200 of them, each for a year. They belong to the key,
 not to a program, so a voice made elsewhere with the same key is offered here
 too, first in every list of voices, under "Your custom voices". On a Google
-voice service's card, at the PC, "Custom voices" lists them with the day each
+voice service's card "Custom voices" lists them with the day each
 runs out, and makes and deletes them:
 
 - **From a description.** Give it a name and say how it should sound. Google
@@ -1512,8 +1523,8 @@ as the story holds it, and only when you press play, or, if you ticked
 private notes to the narrator, the prompts, a preset's text, what the heads
 thought, memory notes and anything sealed are never sent: the screen names a
 reply and a paragraph by number and the PC takes the words from the story, so
-there is no way to ask for anything else. A key is typed, changed and tried
-at the PC only and is never sent to another device. Sound is never saved to
+there is no way to ask for anything else. A saved key is never shown on any
+screen but for its last four letters. Sound is never saved to
 the data folder. With Cerberus's own voice nothing is sent anywhere at all:
 the words are read on the PC itself.
 
@@ -1636,8 +1647,7 @@ Each asks first, and says what goes, what stays and how it comes back.
 None of these destroys anything. Under each list is what was deleted from it,
 with **Put it back**, which brings it back as it was. A deleted world's file is
 moved into `data/graph/deleted/`. The one step that can't be taken back is
-**Delete for good**, beside a deleted world on the Worlds page, and it can only
-be done at the PC.
+**Delete for good**, beside a deleted world on the Worlds page.
 
 Cerberus answers only on this PC. Nothing else on the network can reach it yet.
 

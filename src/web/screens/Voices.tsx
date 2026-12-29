@@ -14,8 +14,7 @@ import {
   type VoiceTestResult,
   type VoicesView,
 } from "../../shared/voice.ts";
-import { messageOf } from "../api.ts";
-import { useApp } from "../App.tsx";
+import { messageOf, thePc } from "../api.ts";
 import { seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
 import { voiceApi } from "../voice/api.ts";
@@ -35,7 +34,6 @@ function testWords(test: VoiceTestResult): string {
 }
 
 export function VoicesSection() {
-  const { app } = useApp();
   const voices = useVoices();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<VoiceServiceInfo | null>(null);
@@ -43,8 +41,6 @@ export function VoicesSection() {
   // The Google voice service whose custom voices are being looked at.
   const [custom, setCustom] = useState<VoiceServiceInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // True on a phone or any other device than the PC Cerberus runs on.
-  const away = app.door === "outside";
 
   if (!voices) return <div className="card">{error ? <Notice>{error}</Notice> : <Spinner label="Looking" />}</div>;
 
@@ -78,19 +74,18 @@ export function VoicesSection() {
       <div className="section-head">
         <h4>A voice that needs no key</h4>
       </div>
-      <OwnVoice own={voices.builtin} away={away} narrates={own !== undefined && job.narrator?.service === own.id} />
+      <OwnVoice own={voices.builtin} narrates={own !== undefined && job.narrator?.service === own.id} />
 
       <div className="section-head">
         <h4>Voice services</h4>
-        {!away && <Button onClick={() => setAdding(true)}>Add a voice service</Button>}
+        <Button onClick={() => setAdding(true)}>Add a voice service</Button>
       </div>
-      {away && <p className="muted">Voice services are added, changed and tried at the PC Cerberus runs on. Their keys stay there.</p>}
       {others.length === 0 ? (
-        <p className="muted">None yet. {away ? "" : own ? "Add one to hear other voices." : "Add one, or download Cerberus's own voice above, to give the Narrator a voice."}</p>
+        <p className="muted">None yet. {own ? "Add one to hear other voices." : "Add one, or download Cerberus's own voice above, to give the Narrator a voice."}</p>
       ) : (
         <div className="card-list">
           {others.map((s) => (
-            <ServiceCard key={s.id} service={s} away={away} narrates={job.narrator?.service === s.id} onEdit={() => setEditing(s)} onRemove={() => setRemoving(s)} onCustom={() => setCustom(s)} />
+            <ServiceCard key={s.id} service={s} narrates={job.narrator?.service === s.id} onEdit={() => setEditing(s)} onRemove={() => setRemoving(s)} onCustom={() => setCustom(s)} />
           ))}
         </div>
       )}
@@ -221,7 +216,7 @@ export function VoicesSection() {
           }
         >
           <p>
-            The voice service and its saved key are removed from this PC. Anyone whose voice was on it is read in the Narrator's voice from now on.
+            The voice service and its saved key are removed from {thePc()}. Anyone whose voice was on it is read in the Narrator's voice from now on.
             {job.narrator?.service === removing.id && " The Narrator will have no voice until you pick another."}
           </p>
         </Modal>
@@ -233,15 +228,12 @@ export function VoicesSection() {
 function ServiceCard({
   service: s,
   narrates,
-  away,
   onEdit,
   onRemove,
   onCustom,
 }: {
   service: VoiceServiceInfo;
   narrates: boolean;
-  /** True on another device than the PC: the service is shown, and that is all. */
-  away: boolean;
   onEdit: () => void;
   onRemove: () => void;
   /** Opens the voices the person made themselves. Only Google's voice service keeps any. */
@@ -264,7 +256,7 @@ function ServiceCard({
     }
   }
 
-  const where = s.kind === "pretend" ? "No service behind it" : away ? "Set up on the PC" : s.baseUrl || "The service's own address";
+  const where = s.kind === "pretend" ? "No service behind it" : s.baseUrl || "The service's own address";
   return (
     <div className="card" data-voice-service={s.name}>
       <div className="conn">
@@ -277,27 +269,25 @@ function ServiceCard({
           <div className="conn-detail">
             {where}
             {s.model && `, ${s.model}`}
-            {s.hasKey && (away ? ", has a key" : `, key ${s.keyHint}`)}
+            {s.hasKey && `, key ${s.keyHint}`}
           </div>
         </div>
-        {!away && (
-          <div className="row">
-            {s.kind === "google" && (
-              <Button small onClick={onCustom}>
-                Custom voices
-              </Button>
-            )}
-            <Button small onClick={() => void run()} disabled={testing}>
-              {testing ? "Testing…" : "Test"}
+        <div className="row">
+          {s.kind === "google" && (
+            <Button small onClick={onCustom}>
+              Custom voices
             </Button>
-            <Button small onClick={onEdit}>
-              Change
-            </Button>
-            <Button small look="danger" onClick={onRemove}>
-              Delete
-            </Button>
-          </div>
-        )}
+          )}
+          <Button small onClick={() => void run()} disabled={testing}>
+            {testing ? "Testing…" : "Test"}
+          </Button>
+          <Button small onClick={onEdit}>
+            Change
+          </Button>
+          <Button small look="danger" onClick={onRemove}>
+            Delete
+          </Button>
+        </div>
       </div>
       {(testing || test || error) && (
         <div className="test-result">
@@ -318,15 +308,15 @@ const ADDRESS_HINT: Record<VoiceKind, string> = {
   builtin: "",
   elevenlabs: "Leave empty for ElevenLabs' own service.",
   google: "Leave empty for Google's own service.",
-  openai: "Where it answers. A voice program on this PC is usually at http://localhost:8880.",
+  openai: "Where it answers. A voice program on the PC Cerberus runs on is usually at http://localhost:8880.",
   pretend: "",
 };
 
 const KEY_HINT: Record<VoiceKind, string> = {
   builtin: "",
-  elevenlabs: "Your ElevenLabs API key. It is saved on this PC only and sent nowhere except ElevenLabs.",
-  google: "Your Gemini API key. It is saved on this PC only and sent nowhere except Google. Custom voices you made with the same key, here or in another program, come with it.",
-  openai: "Most voice programs on a PC need no key. It is saved on this PC only.",
+  elevenlabs: "Your ElevenLabs API key. It is saved on the PC only and sent nowhere except ElevenLabs.",
+  google: "Your Gemini API key. It is saved on the PC only and sent nowhere except Google. Custom voices you made with the same key, here or in another program, come with it.",
+  openai: "Most voice programs on a PC need no key. It is saved on the PC only.",
   pretend: "",
 };
 

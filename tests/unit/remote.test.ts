@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Hono } from "hono";
 import type { DoorInfo, LoginResult, RemoteStatus, TunnelStatus } from "../../src/shared/remote.ts";
 import type { AppState, LiveNow, PlayState, WorldSummary } from "../../src/shared/types.ts";
@@ -178,7 +178,7 @@ describe("wrong passwords", () => {
     expect(await tryPassword(WRONG)).toMatchObject({ reason: "wait", waitSeconds: 240 });
   });
 
-  it("shut the door at the twentieth, and only the PC opens it again", async () => {
+  it("shut the door at the twentieth, and no password opens it again, right or wrong", async () => {
     await ready();
     let last: LoginResult = { ok: true };
     for (let n = 0; n < SHUT_AT; n++) {
@@ -462,17 +462,19 @@ describe("the two doors", () => {
     expect(remote.status().wrong).toBe(3);
   });
 
-  it("takes no enormous request from outside, signed in or not", async () => {
+  it("takes nothing large before the sign-in, and what the PC takes after it", async () => {
     const huge = await phone<{ error: string }>("POST", "/api/login", { password: "x".repeat(100_000) });
     expect(huge.status).toBe(413);
     expect(remote.status().wrong).toBe(0);
+    // Not signed in, a large request is told to sign in, and is not read first.
+    const large = { name: "Big", notes: "x".repeat(3 * 1024 * 1024) };
+    expect((await phone("POST", `/api/worlds/${t.world.id}/people`, large)).status).toBe(401);
     await signIn();
-    const big = await phone<{ error: string }>("POST", `/api/worlds/${t.world.id}/people`, { name: "Big", notes: "x".repeat(3 * 1024 * 1024) });
-    expect(big.status).toBe(413);
-    expect(t.world.listPeople().some((p) => p.name === "Big")).toBe(false);
-    // The PC's own door is not held to that: a world backup can be far larger.
-    const home = await pc("POST", `/api/worlds/${t.world.id}/people`, { name: "Big", notes: "x".repeat(3 * 1024 * 1024) });
-    expect(home.status).not.toBe(413);
+    // Signed in, it gets the same answer as at the PC.
+    const away = await phone("POST", `/api/worlds/${t.world.id}/people`, large);
+    const home = await pc("POST", `/api/worlds/${t.world.id}/people`, large);
+    expect(away.status).not.toBe(413);
+    expect(away.status).toBe(home.status);
   });
 
   it("will not carry a password or a story over plain http", async () => {
@@ -527,28 +529,86 @@ describe("the two doors", () => {
     expect((await phone<LoginResult>("POST", "/api/login", { password: PASSWORD })).json).toMatchObject({ ok: false, reason: "off" });
   });
 
-  it("keeps everything about the door itself for the PC", async () => {
+  it("runs the door from a signed-in device as well", async () => {
     await signIn();
-    for (const [method, path, body] of [
-      ["GET", "/api/remote", undefined],
-      ["GET", "/api/remote/suggest", undefined],
-      ["PUT", "/api/remote/password", { password: "an-attackers-own-password" }],
-      ["POST", "/api/remote/on", {}],
-      ["POST", "/api/remote/off", {}],
-      ["POST", "/api/remote/reopen", {}],
-      ["POST", "/api/remote/tunnel", {}],
-      ["POST", "/api/remote/program", {}],
-      ["POST", "/api/remote/sign-out", {}],
-      // What runs in the background, and what closing the app window does.
-      ["GET", "/api/services", undefined],
-      ["PUT", "/api/window", { stayForDevices: false }],
-    ] as const) {
-      const res = await phone<{ error: string }>(method, path, body);
-      expect(res.status, `${method} ${path}`).toBe(403);
-      expect(res.json.error).toMatch(/only be done at the PC/);
+    const seen = await phone<RemoteStatus>("GET", "/api/remote");
+    expect(seen.status).toBe(200);
+    // Its own line is marked, so it knows which one is this phone.
+    expect(seen.json.devices).toHaveLength(1);
+    expect(seen.json.devices[0]).toMatchObject({ device: "iPhone", you: true });
+    expect((await pc<RemoteStatus>("GET", "/api/remote")).json.devices[0]!.you).toBeUndefined();
+    expect(checkPassword((await phone<{ password: string }>("GET", "/api/remote/suggest")).json.password)).toBeNull();
+    expect((await phone("GET", "/api/services")).status).toBe(200);
+    expect((await phone<{ window: { stayForDevices: boolean } }>("PUT", "/api/window", { stayForDevices: false })).status).toBe(200);
+
+    // It can open a door that wrong guesses have shut.
+    for (let n = 0; n < SHUT_AT; n++) {
+      await tryPassword(WRONG);
+      minutes(61);
     }
-    expect(remote.isOn()).toBe(true);
-    expect((await tryPassword("an-attackers-own-password")).ok).toBe(false);
+    expect(remote.status().shut).toBe(true);
+    expect((await phone<RemoteStatus>("POST", "/api/remote/reopen", {})).json).toMatchObject({ shut: false, wrong: 0 });
+
+    // And sign another device out, without touching itself.
+    await remote.login(PASSWORD, "Mozilla/5.0 (Windows NT 10.0)");
+    const other = remote.status().devices.find((d) => d.device !== "iPhone")!;
+    expect((await phone<RemoteStatus>("POST", "/api/remote/sign-out", { id: other.id })).json.devices).toHaveLength(1);
+    expect((await phone("GET", "/api/state")).status).toBe(200);
+  });
+
+  it("nothing of the door is run by a device that is not signed in, and a shut door is not opened by one", async () => {
+    for (let n = 0; n < SHUT_AT; n++) {
+      await tryPassword(WRONG);
+      minutes(61);
+    }
+    for (const [method, path] of [
+      ["GET", "/api/remote"],
+      ["PUT", "/api/remote/password"],
+      ["POST", "/api/remote/on"],
+      ["POST", "/api/remote/off"],
+      ["POST", "/api/remote/reopen"],
+      ["POST", "/api/remote/tunnel"],
+      ["POST", "/api/remote/program"],
+      ["POST", "/api/remote/sign-out"],
+    ] as const) {
+      expect((await phone(method, path, method === "GET" ? undefined : {})).status, path).toBe(401);
+    }
+    expect(remote.status().shut).toBe(true);
+  });
+
+  it("answers a phone that switches the link off, and then closes the door", async () => {
+    await signIn();
+    const off = await phone<RemoteStatus>("POST", "/api/remote/off", {});
+    expect(off.status).toBe(200);
+    expect(off.json.on).toBe(false);
+    await vi.waitFor(() => expect(remote.isOn()).toBe(false));
+    expect((await phone("GET", "/api/state")).status).toBe(401);
+  });
+
+  it("takes a new password from a phone only with the one in use, and counts a wrong one as a wrong guess", async () => {
+    await signIn();
+    await remote.login(PASSWORD, "Mozilla/5.0 (Windows NT 10.0)");
+    const next = "a-new-password-for-the-door";
+    for (const current of ["", WRONG]) {
+      const res = await phone<{ error: string }>("PUT", "/api/remote/password", { password: next, current });
+      expect(res.status).toBe(409);
+      expect(res.json.error).toMatch(/not the password in use/);
+    }
+    expect(remote.status().wrong).toBe(2);
+    expect((await tryPassword(next)).ok).toBe(false);
+    // Too many wrong ones start the same wait as at the door, and then the right one is not looked at either.
+    for (let n = 0; n < 2; n++) await phone("PUT", "/api/remote/password", { password: next, current: WRONG });
+    expect(remote.status().waitSeconds).toBeGreaterThan(0);
+    expect((await phone("PUT", "/api/remote/password", { password: next, current: PASSWORD })).status).toBe(409);
+    minutes(2);
+
+    const set = await phone<RemoteStatus>("PUT", "/api/remote/password", { password: next, current: PASSWORD });
+    expect(set.status).toBe(200);
+    // This phone stays in. Every other device has to sign in again, with the new one.
+    expect(set.json.devices).toEqual([expect.objectContaining({ device: "iPhone", you: true })]);
+    expect((await phone("GET", "/api/state")).status).toBe(200);
+    expect((await tryPassword(PASSWORD)).ok).toBe(false);
+    expect((await tryPassword(next)).ok).toBe(true);
   });
 
   it("keeps the PC's own door from being the one a tunnel points at", async () => {
@@ -580,11 +640,10 @@ describe("the two doors", () => {
     expect((await pc<RemoteStatus>("POST", "/api/remote/sign-out", {})).json.devices).toHaveLength(0);
   });
 
-  it("tells the PC, and only the PC, whether the phone link is on", async () => {
+  it("tells both doors whether the phone link is on", async () => {
     await signIn();
     expect((await pc<AppState>("GET", "/api/state")).json.phoneLink).toBe(true);
-    // A signed-in phone knows well enough that it is on. It is not told, because the word leads to a page only the PC has.
-    expect((await phone<AppState>("GET", "/api/state")).json.phoneLink).toBe(false);
+    expect((await phone<AppState>("GET", "/api/state")).json.phoneLink).toBe(true);
     await pc("POST", "/api/remote/off", {});
     expect((await pc<AppState>("GET", "/api/state")).json.phoneLink).toBe(false);
     await pc("POST", "/api/remote/on", {});
@@ -689,109 +748,94 @@ describe("the two doors", () => {
       await signIn();
     });
 
-    it("tells another device that an AI is connected, and nothing about its key or where it points", async () => {
+    it("shows another device what the PC is shown: where it points and the key's last letters, never the key", async () => {
       const atPc = (await pc<AppState>("GET", "/api/state")).json.connections[0]!;
       expect(atPc).toMatchObject({ name: "My key", hasKey: true, keyHint: "••••Q7XW", baseUrl: "http://localhost:42068" });
-      const away = (await phone<AppState>("GET", "/api/state")).json.connections[0]!;
-      expect(away).toMatchObject({ name: "My key", hasKey: true, keyHint: "", baseUrl: "" });
+      const away = await phone<AppState>("GET", "/api/state");
+      expect(away.json.connections[0]).toEqual(atPc);
+      expect(away.text).not.toContain(KEY);
     });
 
-    it("tells another device that a reply failed and what to try, and not where the connection points", async () => {
+    it("tells another device why a reply failed in the same words as the PC", async () => {
       // A connection that nothing answers at, as when the proxy on the PC is not running.
       const dead = "http://127.0.0.1:1";
       t.connect({ name: "My proxy", kind: "openai", baseUrl: dead, apiKey: KEY, model: "some-model" });
       const story = await startStory(t);
       const path = `/api/worlds/${t.world.id}/stories/${story}`;
-      const failureIn = (state: PlayState) => state.messages.find((m) => m.variant?.failure)!.variant!.failure!;
-
-      // At the PC the failure says where nothing answered, and keeps the technical words.
       const atPc = await pc<PlayState>("GET", path);
-      expect(failureIn(atPc.json)).toMatchObject({ kind: "unreachable", title: "Couldn't reach My proxy", detail: `Nothing answered at ${dead}/v1.` });
-      expect(failureIn(atPc.json).raw).not.toBe("");
-
-      // Another device is told the same failure and the same things to try, without the address in any form.
+      const failure = atPc.json.messages.find((m) => m.variant?.failure)!.variant!.failure!;
+      expect(failure).toMatchObject({ kind: "unreachable", title: "Couldn't reach My proxy", detail: `Nothing answered at ${dead}/v1.` });
       const away = await phone<PlayState>("GET", path);
-      expect(away.status).toBe(200);
-      expect(failureIn(away.json)).toEqual({
-        ...failureIn(atPc.json),
-        detail: "Nothing answered at the address saved for it on the PC.",
-        raw: "",
-      });
-      expect(away.text).not.toContain("127.0.0.1");
-      // Everything else in the story reads the same from both doors.
-      const bare = (state: PlayState) => JSON.stringify(state, (key, value: unknown) => (key === "failure" ? null : value));
-      expect(bare(away.json)).toBe(bare(atPc.json));
-
-      // The same holds for every other address a signed-in device can read.
-      for (const p of ["/api/state", `/api/worlds/${t.world.id}`, `/api/worlds/${t.world.id}/memory`, `${path}/now`]) {
-        const res = await phone("GET", p);
-        expect(res.text, p).not.toContain("127.0.0.1");
-      }
+      expect(away.json).toEqual(atPc.json);
+      expect(away.text).not.toContain(KEY);
     });
 
-    it("cannot be made, changed, tried or removed from another device", async () => {
+    it("can be made, changed and removed from another device", async () => {
+      const made = await phone<AppState>("POST", "/api/connections", { name: "From the phone", kind: "openai", baseUrl: "http://localhost:9", apiKey: "sk-typed-on-the-phone-ABCD", defaultModel: "m" });
+      expect(made.status).toBe(200);
+      expect(made.text).not.toContain("sk-typed-on-the-phone");
+      const row = t.app.listConnections().find((c) => c.name === "From the phone")!;
+      expect(row.api_key).toBe("sk-typed-on-the-phone-ABCD");
+      // Everything but the address can be changed with the key left as it is.
+      const same = await phone("PUT", `/api/connections/${row.id}`, { name: "Renamed", kind: "openai", baseUrl: "http://localhost:9/", apiKey: "", defaultModel: "other" });
+      expect(same.status).toBe(200);
+      expect(t.app.getConnection(row.id)).toMatchObject({ name: "Renamed", api_key: "sk-typed-on-the-phone-ABCD", default_model: "other" });
+      expect((await phone("DELETE", `/api/connections/${row.id}`)).status).toBe(200);
+      expect(t.app.getConnection(row.id)).toBeUndefined();
+    });
+
+    it("are not sent to a new address or a new kind of service from another device, unless typed again", async () => {
+      server = await fakeOpenAi(() => ({}));
       const id = t.app.listConnections()[0]!.id;
-      const moved = { name: "My key", kind: "anthropic", baseUrl: "https://evil.example", apiKey: "", defaultModel: "" };
-      for (const [method, path, body] of [
-        ["POST", "/api/connections", { ...moved, name: "Another" }],
-        // Pointing a saved connection somewhere else would send its key there.
-        ["PUT", `/api/connections/${id}`, moved],
-        ["DELETE", `/api/connections/${id}`, undefined],
-        // Trying one out makes the PC call whatever address it is given.
-        ["POST", "/api/connections/test", { ...moved, id }],
-      ] as const) {
-        const res = await phone<{ error: string }>(method, path, body);
-        expect(res.status, `${method} ${path}`).toBe(403);
+      const saved = { name: "My key", kind: "anthropic", baseUrl: "http://localhost:42068", apiKey: "", defaultModel: "" };
+      for (const change of [{ baseUrl: server.url }, { kind: "openai" }, { baseUrl: server.url, apiKey: "   " }]) {
+        for (const [method, path, body] of [
+          ["PUT", `/api/connections/${id}`, { ...saved, ...change }],
+          ["POST", "/api/connections/test", { ...saved, ...change, id }],
+        ] as const) {
+          const res = await phone<{ error: string }>(method, path, body);
+          expect(res.status, `${method} ${path}`).toBe(409);
+          expect(res.json.error).toMatch(/Type the key again/);
+        }
       }
-      const rows = t.app.listConnections();
-      expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ base_url: "http://localhost:42068", api_key: KEY });
+      expect(server.requests).toHaveLength(0);
+      expect(t.app.getConnection(id)).toMatchObject({ kind: "anthropic", base_url: "http://localhost:42068", api_key: KEY });
+      // Typed again, it goes where it is told; and at the PC nothing has changed.
+      expect((await phone("PUT", `/api/connections/${id}`, { ...saved, baseUrl: "http://localhost:1", apiKey: "sk-typed-again" })).status).toBe(200);
+      expect(t.app.getConnection(id)).toMatchObject({ base_url: "http://localhost:1", api_key: "sk-typed-again" });
+      expect((await pc("PUT", `/api/connections/${id}`, { ...saved, baseUrl: "http://localhost:2" })).status).toBe(200);
+      expect(t.app.getConnection(id)).toMatchObject({ base_url: "http://localhost:2", api_key: "sk-typed-again" });
     });
 
-    it("cannot bring in a world file from another device", async () => {
-      const res = await phone("POST", "/api/worlds/restore", {});
-      expect(res.status).toBe(403);
+    it("brings in a world file from another device", async () => {
+      const backup = Buffer.from(await (await local.request(`http://localhost/api/worlds/${t.world.id}/backup`, { headers: { host: "localhost:42070" } })).arrayBuffer());
+      const before = t.worlds.ids().length;
+      const res = await outside.request("http://localhost/api/worlds/restore", {
+        method: "POST",
+        headers: { host: TUNNEL_HOST, "x-forwarded-proto": "https", "cf-connecting-ip": "203.0.113.7", "user-agent": PHONE, cookie, "content-type": "application/octet-stream" },
+        body: backup,
+      });
+      expect(res.status).toBe(200);
+      expect(t.worlds.ids()).toHaveLength(before + 1);
     });
 
-    it("keeps the prompts the app runs on for the PC: another device can neither read nor change them", async () => {
-      expect((await pc("PUT", "/api/prompts/keeper", { text: "A keeper of my own." })).status).toBe(200);
-      for (const [method, path, body] of [
-        ["GET", "/api/prompts", undefined],
-        ["PUT", "/api/prompts/keeper", { text: "Theirs." }],
-        ["DELETE", "/api/prompts/keeper", undefined],
-        ["DELETE", "/api/prompts", undefined],
-      ] as const) {
-        const res = await phone<{ error: string }>(method, path, body);
-        expect(res.status, `${method} ${path}`).toBe(403);
-        expect(res.text).not.toContain("A keeper of my own.");
-      }
-      expect(t.app.getPromptEdits().keeper?.text).toBe("A keeper of my own.");
-      await pc("DELETE", "/api/prompts");
+    it("lets another device read, change and put back the prompts and the AI's switches", async () => {
+      expect((await phone("PUT", "/api/prompts/keeper", { text: "A keeper of my own." })).status).toBe(200);
+      expect((await phone("GET", "/api/prompts")).text).toContain("A keeper of my own.");
+      expect((await phone("DELETE", "/api/prompts/keeper")).status).toBe(200);
+      expect(t.app.getPromptEdits().keeper).toBeUndefined();
+      expect((await phone("PUT", "/api/ai-switches/narrator", { seed: 6 })).status).toBe(200);
+      expect(t.app.getAiOptions().narrator).toMatchObject({ seed: 6 });
+      expect((await phone("DELETE", "/api/ai-switches")).status).toBe(200);
+      expect((await phone("DELETE", "/api/prompts")).status).toBe(200);
     });
 
-    it("keeps the AI's own switches for the PC as well", async () => {
-      expect((await pc("PUT", "/api/ai-switches/narrator", { seed: 5, extra: '{"mirostat": 2}' })).status).toBe(200);
-      for (const [method, path, body] of [
-        ["GET", "/api/ai-switches", undefined],
-        ["PUT", "/api/ai-switches/narrator", { seed: 6 }],
-        ["DELETE", "/api/ai-switches/narrator", undefined],
-        ["DELETE", "/api/ai-switches", undefined],
-      ] as const) {
-        const res = await phone<{ error: string }>(method, path, body);
-        expect(res.status, `${method} ${path}`).toBe(403);
-      }
-      expect(t.app.getAiOptions().narrator).toMatchObject({ seed: 5 });
-      await pc("DELETE", "/api/ai-switches");
-    });
-
-    it("can delete a world and put it back from another device, but never destroy one", async () => {
+    it("can delete a world for good from another device, and only one that was deleted first", async () => {
       const world = t.world.id;
+      expect((await phone("DELETE", `/api/deleted-worlds/${world}`)).status).toBe(404);
       expect((await phone("DELETE", `/api/worlds/${world}`)).status).toBe(200);
-      const forGood = await phone<{ error: string }>("DELETE", `/api/deleted-worlds/${world}`);
-      expect(forGood.status).toBe(403);
-      expect(t.worlds.deleted().map((w) => w.id)).toEqual([world]);
-      expect((await phone("POST", `/api/deleted-worlds/${world}/restore`, {})).status).toBe(200);
-      expect(t.worlds.ids()).toContain(world);
+      expect((await phone("DELETE", `/api/deleted-worlds/${world}`)).status).toBe(200);
+      expect(t.worlds.deleted()).toEqual([]);
     });
 
     it("appear in nothing that either door hands out", async () => {
@@ -826,11 +870,12 @@ describe("the two doors", () => {
         expect(away.status, path).toBe(200);
         expect(away.text.includes(KEY), path).toBe(false);
         expect(away.text.includes("KEYTAIL"), path).toBe(false);
-        expect(away.text.includes("Q7XW"), path).toBe(false);
         expect((await pc("GET", path)).text.includes(KEY), path).toBe(false);
       }
-      const remoteStatus = await pc("GET", "/api/remote");
-      expect(remoteStatus.text.includes(KEY)).toBe(false);
+      for (const path of ["/api/remote", "/api/services", "/api/prompts", "/api/ai-switches", "/api/voices", "/api/pictures"]) {
+        expect((await phone("GET", path)).text.includes(KEY), path).toBe(false);
+        expect((await pc("GET", path)).text.includes(KEY), path).toBe(false);
+      }
     });
   });
 

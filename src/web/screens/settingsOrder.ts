@@ -115,16 +115,9 @@ export const ALSO_CALLED: Record<string, string> = {
   spent: "cost costs money price usage tokens bill",
 };
 
-/** Parts that are only shown at the PC Cerberus runs on. */
-export const ONLY_AT_THE_PC = new Set(["services"]);
-
-/** The groups as a device sees them: away from the PC, the parts only the PC has are left out. */
+/** The groups as a device sees them: all of them everywhere, and away from the PC the last one is not called "This PC". */
 export function groupsFor(away: boolean): SettingsGroup[] {
-  return SETTINGS_GROUPS.map((g) => ({
-    ...g,
-    name: g.id === "pc" && away ? "The PC it runs on" : g.name,
-    parts: g.parts.filter(([id]) => !(away && ONLY_AT_THE_PC.has(id))),
-  }));
+  return SETTINGS_GROUPS.map((g) => (g.id === "pc" && away ? { ...g, name: "The PC it runs on" } : g));
 }
 
 /**

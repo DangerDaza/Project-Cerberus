@@ -628,7 +628,7 @@ describe("search by meaning in Settings", () => {
     expect((await ask("Where did that hound go?")).json.ids).toEqual([terrier.id]);
   });
 
-  it("downloads only a model it knows, only into its own folder, and never from another device", async () => {
+  it("downloads only a model it knows, only into its own folder, and never for a device that is not signed in", async () => {
     serve();
     // Started without a folder for models: nothing can be fetched.
     expect((await call<{ error: string }>("POST", "/api/meaning/download", { model: BUILTIN_MODELS[0]!.id })).json.error).toContain("without a folder for models");
@@ -639,7 +639,7 @@ describe("search by meaning in Settings", () => {
       headers: { host: "localhost:42071", "content-type": "application/json" },
       body: JSON.stringify({ model: BUILTIN_MODELS[0]!.id }),
     });
-    expect([401, 403]).toContain(res.status);
+    expect(res.status).toBe(401);
   });
 });
 

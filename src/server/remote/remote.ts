@@ -9,7 +9,8 @@
 //   - The fifth starts a wait of one minute. While a wait lasts, no password
 //     is even looked at, right or wrong.
 //   - Every wrong guess after that doubles the wait, up to an hour.
-//   - The twentieth shuts the door. Only the PC can open it again.
+//   - The twentieth shuts the door. The PC, or a device that is still signed in,
+//     can open it again.
 //   - A right password, or the PC, sets the count back to nothing.
 
 import { createHash, randomBytes } from "node:crypto";
@@ -41,7 +42,7 @@ import {
 export const FREE_TRIES = 5;
 export const FIRST_WAIT_S = 60;
 export const LONGEST_WAIT_S = 60 * 60;
-/** Wrong guesses in a row that shut the door until the PC opens it again. */
+/** Wrong guesses in a row that shut the door until it is opened again. */
 export const SHUT_AT = 20;
 
 /** A device that has not been used for this long has to sign in again. */
@@ -205,7 +206,9 @@ export class Remote {
 
   // ---- for the PC ------------------------------------------------------------
 
-  status(): RemoteStatus {
+  /** How the door stands. `token` is the cookie of the device that asks, so its own line can be told from the others. */
+  status(token?: string): RemoteStatus {
+    const you = token ? hashOf(token) : "";
     const guard = this.guard();
     const iso = (ms: number): string => new Date(ms).toISOString();
     return {
@@ -217,7 +220,7 @@ export class Remote {
       wrong: guard.wrong,
       waitSeconds: this.waitSeconds(guard),
       devices: this.sessions().map(
-        (s): RemoteDevice => ({ id: s.id, device: s.device, since: iso(s.created), seen: iso(s.seen) }),
+        (s): RemoteDevice => ({ id: s.id, device: s.device, since: iso(s.created), seen: iso(s.seen), ...(s.hash === you ? { you: true as const } : {}) }),
       ),
       events: this.app
         .getSetting<EventRow[]>("remote.events", [])
@@ -234,14 +237,34 @@ export class Remote {
     return suggestPassword();
   }
 
-  /** A new password. Every device that was signed in has to sign in again with it. */
-  async setPassword(password: string): Promise<void> {
+  /** A new password. Every device that was signed in has to sign in again with it, but for the one `keep` is the cookie of. */
+  async setPassword(password: string, keep?: string): Promise<void> {
     const problem = checkPassword(password);
     if (problem) throw new UserError(problem);
-    this.app.setSetting("remote.password", await hashPassword(password, this.cost));
-    this.app.setSetting("remote.sessions", []);
+    const stored = await hashPassword(password, this.cost);
+    const stays = keep ? hashOf(keep) : "";
+    this.app.setSetting("remote.password", stored);
+    this.app.setSetting(
+      "remote.sessions",
+      this.sessions().filter((s) => s.hash === stays),
+    );
     this.setGuard(NO_GUARD);
     this.note("password");
+  }
+
+  /**
+   * A new password, set from a device that is signed in. It has to know the
+   * one in use, and a wrong one counts as a wrong guess at the door. The
+   * device stays signed in; every other one is signed out.
+   */
+  async changePassword(current: string, next: string, token: string | undefined, userAgent?: string): Promise<void> {
+    const problem = checkPassword(next);
+    if (problem) throw new UserError(problem);
+    const said = await this.inLine(() => this.guess(current, deviceName(userAgent)));
+    if (!said.ok) throw new UserError(said.reason === "wrong" ? `That is not the password in use. ${said.message}` : said.message, 409);
+    // Signed out while the password was being looked at: then this is no longer its to change.
+    if (!this.session(token)) throw new UserError("This device was signed out. Sign in and try again.", 409);
+    await this.setPassword(next, token);
   }
 
   /** Open or close the door for other devices. Closing it signs every device out. */
@@ -302,7 +325,7 @@ export class Remote {
       });
   }
 
-  /** Forget the wrong guesses and end any wait. Only the PC may do this. */
+  /** Forget the wrong guesses and end any wait. For the PC, and for a device that is signed in already. */
   reopen(): void {
     this.setGuard(NO_GUARD);
     this.note("reopened");
@@ -342,7 +365,7 @@ export class Remote {
         reason: "shut",
         waitSeconds: 0,
         triesLeft: 0,
-        message: "Too many wrong passwords. The door is shut, and only the PC that Cerberus runs on can open it again.",
+        message: "Too many wrong passwords. The door is shut. It is opened again at the PC that Cerberus runs on, or from a device that is still signed in.",
       };
     }
     const wait = this.waitSeconds(guard);
@@ -363,16 +386,29 @@ export class Remote {
    * While a wait lasts or the door is shut, the password is not looked at.
    */
   async login(password: string, userAgent?: string): Promise<{ result: LoginResult; token: string | null }> {
+    const device = deviceName(userAgent);
+    const result = await this.inLine(() => this.guess(password, device));
+    if (!result.ok) return { result, token: null };
+    const token = randomBytes(32).toString("base64url");
+    const now = this.now();
+    const sessions = this.sessions();
+    sessions.push({ id: randomBytes(6).toString("base64url"), hash: hashOf(token), device, created: now, seen: now });
+    // The devices used longest ago make room.
+    sessions.sort((a, b) => a.seen - b.seen);
+    this.app.setSetting("remote.sessions", sessions.slice(-MAX_DEVICES));
+    this.note("signed_in", device);
+    return { result, token };
+  }
+
+  /** Password checks stand in one line, and the line is short. */
+  private async inLine(work: () => Promise<LoginResult>): Promise<LoginResult> {
     const early = this.refusal(this.guard());
-    if (early) return { result: early, token: null };
+    if (early) return early;
     if (this.waiting >= MAX_WAITING) {
-      return {
-        result: { ok: false, reason: "busy", waitSeconds: 2, triesLeft: 0, message: "Cerberus is busy checking another password. Try again in a moment." },
-        token: null,
-      };
+      return { ok: false, reason: "busy", waitSeconds: 2, triesLeft: 0, message: "Cerberus is busy checking another password. Try again in a moment." };
     }
     this.waiting++;
-    const turn = this.line.then(() => this.check(password, deviceName(userAgent)));
+    const turn = this.line.then(work);
     this.line = turn.catch(() => undefined);
     try {
       return await turn;
@@ -381,50 +417,40 @@ export class Remote {
     }
   }
 
-  private async check(password: string, device: string): Promise<{ result: LoginResult; token: string | null }> {
+  /** Whether this is the password, with every wrong one counted. */
+  private async guess(password: string, device: string): Promise<LoginResult> {
     // Things may have changed while this try stood in line.
     const guard = this.guard();
     const early = this.refusal(guard);
-    if (early) return { result: early, token: null };
+    if (early) return early;
     const stored = this.stored();
     const right =
       stored !== null && password.length > 0 && password.length <= PASSWORD_MAX * 4 && (await verifyPassword(password, stored));
 
     if (right) {
       this.setGuard(NO_GUARD);
-      const token = randomBytes(32).toString("base64url");
-      const now = this.now();
-      const sessions = this.sessions();
-      sessions.push({ id: randomBytes(6).toString("base64url"), hash: hashOf(token), device, created: now, seen: now });
-      // The devices used longest ago make room.
-      sessions.sort((a, b) => a.seen - b.seen);
-      this.app.setSetting("remote.sessions", sessions.slice(-MAX_DEVICES));
-      this.note("signed_in", device);
-      return { result: { ok: true }, token };
+      return { ok: true };
     }
 
     const wrong = guard.wrong + 1;
     if (wrong >= SHUT_AT) {
       this.setGuard({ wrong, lockedUntil: 0, shut: true });
       this.note("shut", device);
-      return { result: this.refusal(this.guard()) ?? { ok: false, reason: "shut", waitSeconds: 0, triesLeft: 0, message: "" }, token: null };
+      return this.refusal(this.guard()) ?? { ok: false, reason: "shut", waitSeconds: 0, triesLeft: 0, message: "" };
     }
     const wait = waitAfter(wrong);
     this.setGuard({ wrong, lockedUntil: wait > 0 ? this.now() + wait * 1000 : 0, shut: false });
     this.note(wait > 0 ? "locked" : "wrong", device);
     const triesLeft = Math.max(0, FREE_TRIES - wrong);
     return {
-      result: {
-        ok: false,
-        reason: wait > 0 ? "wait" : "wrong",
-        waitSeconds: wait,
-        triesLeft,
-        message:
-          wait > 0
-            ? `Wrong password. Too many wrong tries: wait ${waitWords(wait)} before the next one.`
-            : `Wrong password. ${triesLeft === 1 ? "One more wrong try" : `${triesLeft} more wrong tries`} and there will be a wait.`,
-      },
-      token: null,
+      ok: false,
+      reason: wait > 0 ? "wait" : "wrong",
+      waitSeconds: wait,
+      triesLeft,
+      message:
+        wait > 0
+          ? `Wrong password. Too many wrong tries: wait ${waitWords(wait)} before the next one.`
+          : `Wrong password. ${triesLeft === 1 ? "One more wrong try" : `${triesLeft} more wrong tries`} and there will be a wait.`,
     };
   }
 

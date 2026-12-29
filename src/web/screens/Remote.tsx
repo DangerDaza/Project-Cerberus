@@ -1,5 +1,6 @@
-// Playing from other devices, as the PC sets it up. Everything about the door
-// is decided at the PC, so nothing here is ever shown anywhere else.
+// Playing from other devices: everything about the door. The PC sets it up,
+// and a device that has signed in can change it too. Two presses there cut
+// that very device off, so they ask first.
 //
 // Two pages are built from the pieces in this file: the part of Settings
 // ("Playing from other devices"), which has everything, and the Phone link
@@ -9,7 +10,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { RemoteEvent, RemoteStatus } from "../../shared/remote.ts";
 import { useApp } from "../App.tsx";
-import { api, messageOf } from "../api.ts";
+import { api, isAway, messageOf, thePc } from "../api.ts";
 import { ago } from "../lib.ts";
 import { QrCode } from "../qr.tsx";
 import { Button, Field, Notice, Spinner } from "../ui.tsx";
@@ -119,24 +120,33 @@ export function useRemote(): RemoteHold {
 /** Set the password, or a new one. Cerberus never shows it again, so it is typed in the open. */
 export function PasswordForm({ hold, status, onKeep, onSet }: { hold: RemoteHold; status: RemoteStatus; onKeep?: () => void; onSet?: () => void }) {
   const [password, setPassword] = useState("");
+  // From another device the password in use is asked for as well.
+  const [current, setCurrent] = useState("");
+  const asks = isAway() && status.hasPassword;
   return (
     <form
       className="remote-form"
       onSubmit={(e) => {
         e.preventDefault();
         hold.run(
-          () => api.setRemotePassword(password),
+          () => api.setRemotePassword(password, current),
           () => {
             setPassword("");
+            setCurrent("");
             onSet?.();
           },
         );
       }}
     >
+      {asks && (
+        <Field label="The password in use now" hint="Asked for because this is not the PC. A wrong one counts as a wrong try at the door.">
+          <input type="password" name="remote-current" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+        </Field>
+      )}
       <Field
         label={status.hasPassword ? "New password" : "Password for other devices"}
         hint={`At least ${status.passwordMin} characters. Any characters will do; length is what counts. Keep it somewhere safe now: Cerberus cannot show it again.${
-          status.hasPassword ? " Every device that is signed in will have to sign in again." : ""
+          !status.hasPassword ? "" : asks ? " Every other device that is signed in will have to sign in again." : " Every device that is signed in will have to sign in again."
         }`}
       >
         <input
@@ -151,7 +161,7 @@ export function PasswordForm({ hold, status, onKeep, onSet }: { hold: RemoteHold
         />
       </Field>
       <div className="row">
-        <Button look="primary" type="submit" disabled={hold.busy || password.length === 0}>
+        <Button look="primary" type="submit" disabled={hold.busy || password.length === 0 || (asks && current.length === 0)}>
           Set this password
         </Button>
         <Button
@@ -183,8 +193,22 @@ export function PasswordForm({ hold, status, onKeep, onSet }: { hold: RemoteHold
 // ---- the switch --------------------------------------------------------------------
 
 export function OnOff({ hold, status }: { hold: RemoteHold; status: RemoteStatus }) {
+  const [sure, setSure] = useState(false);
+  if (status.on && sure) {
+    return (
+      <span data-remote="sure-off">
+        This device is cut off at once, and the link can only be switched on again at the PC.{" "}
+        <Button small look="danger" disabled={hold.busy} onClick={() => hold.run(api.remoteOff, () => setSure(false))}>
+          Yes, switch off
+        </Button>{" "}
+        <Button small look="quiet" onClick={() => setSure(false)}>
+          No
+        </Button>
+      </span>
+    );
+  }
   return status.on ? (
-    <Button small look="danger" disabled={hold.busy} onClick={() => hold.run(api.remoteOff)}>
+    <Button small look="danger" disabled={hold.busy} onClick={() => (isAway() ? setSure(true) : hold.run(api.remoteOff))}>
       Switch off
     </Button>
   ) : (
@@ -207,7 +231,7 @@ function GetTheProgram({ hold, status }: { hold: RemoteHold; status: RemoteStatu
   return (
     <>
       <Notice kind="info">
-        <p>{status.tunnel.problem || "Cloudflare's tunnel program (cloudflared) is not on this PC yet."}</p>
+        <p>{status.tunnel.problem || "Cloudflare's tunnel program (cloudflared) is not on the PC yet."}</p>
         {program.canFetch ? (
           <p className="fine">
             Cerberus can fetch it for you: the file <code>{program.file}</code>, about 60 MB, from{" "}
@@ -267,6 +291,7 @@ function Fetching({ status }: { status: RemoteStatus }) {
  * installed is theirs to keep up to date.
  */
 export function ProgramLine({ hold, status }: { hold: RemoteHold; status: RemoteStatus }) {
+  const [sure, setSure] = useState(false);
   const program = status.program;
   if (!program.have || !program.canFetch) return null;
   if (program.state === "fetching") return <Fetching status={status} />;
@@ -281,11 +306,22 @@ export function ProgramLine({ hold, status }: { hold: RemoteHold; status: Remote
           small
           disabled={hold.busy}
           title={status.on ? "The tunnel starts again with the new program, so the address changes." : undefined}
-          onClick={() => hold.run(api.remoteProgram)}
+          onClick={() => (isAway() && status.on ? setSure(true) : hold.run(api.remoteProgram))}
         >
           Fetch the newest
         </Button>
       </div>
+      {sure && (
+        <p data-remote="sure-program">
+          The tunnel then starts again with a new address, which only the PC can show, so this device is cut off until you scan it there.{" "}
+          <Button small look="danger" disabled={hold.busy} onClick={() => hold.run(api.remoteProgram, () => setSure(false))}>
+            Yes, fetch it
+          </Button>{" "}
+          <Button small look="quiet" onClick={() => setSure(false)}>
+            No
+          </Button>
+        </p>
+      )}
       {program.state === "failed" && <Notice>{program.problem}</Notice>}
     </>
   );
@@ -394,7 +430,7 @@ export function RemoteSection() {
   return (
     <div className="card remote">
       <p className="muted">
-        Cerberus stays on this PC, and so do your keys and your worlds. Switched on, it can also be opened from a phone or another computer through a tunnel from Cloudflare. Anyone who finds
+        Cerberus stays on {thePc()}, and so do your keys and your worlds. Switched on, it can also be opened from a phone or another computer through a tunnel from Cloudflare. Anyone who finds
         the address is asked for the password below before they see anything.
       </p>
       {error && <Notice onDismiss={() => hold.setError(null)}>{error}</Notice>}
@@ -427,7 +463,7 @@ export function RemoteSection() {
         <>
           <TheAddress hold={hold} status={status} />
           <p className="fine">
-            On this PC itself, the same door answers at <code>http://localhost:{status.port}</code>, which is a way to see what another device sees.
+            On the PC itself, the same door answers at <code>http://localhost:{status.port}</code>, which is a way to see what another device sees.
           </p>
         </>
       )}
@@ -443,7 +479,7 @@ export function RemoteSection() {
             {status.devices.map((d) => (
               <li key={d.id}>
                 <span>
-                  <b>{d.device}</b> <span className="muted">since {ago(d.since)}, last here {ago(d.seen)}</span>
+                  <b>{d.device}</b> <span className="muted">{d.you ? "this device, " : ""}since {ago(d.since)}, last here {ago(d.seen)}</span>
                 </span>
                 <Button small disabled={hold.busy} onClick={() => hold.run(() => api.remoteSignOut(d.id))}>
                   Sign out
@@ -476,12 +512,16 @@ export function RemoteSection() {
       <details className="remote-list">
         <summary>How it is kept safe, and what it cannot do</summary>
         <ul className="remote-notes">
-          <li>Keys never leave this PC. Another device is told that an AI is connected, not its key or where it points, and connections can only be changed here.</li>
           <li>
-            {status.freeTries} wrong passwords in a row start a wait of a minute. Each one after that doubles the wait, up to an hour. At {status.shutAt} the door shuts until you open it here.
+            A saved key is never shown again on any device, only its last letters. A device that has signed in can add, change and try AI connections like the PC can, but a key that is saved is never
+            sent to a new address from there: it has to be typed again.
+          </li>
+          <li>Whoever is signed in can change and delete everything the PC can. Sign out a device you no longer have, here. A new password asks for the old one on any device but the PC.</li>
+          <li>
+            {status.freeTries} wrong passwords in a row start a wait of a minute. Each one after that doubles the wait, up to an hour. At {status.shutAt} the door shuts until it is opened again at the PC, or on a device that is still signed in.
           </li>
           <li>A device stays signed in for a week without use, and a month at most.</li>
-          <li>A reply is written on this PC, so it finishes even if the phone locks or loses its signal. The phone shows it when it comes back.</li>
+          <li>A reply is written on the PC, so it finishes even if the phone locks or loses its signal. The phone shows it when it comes back.</li>
           <li>The code to scan is drawn by Cerberus itself. The address is never sent anywhere to be made into a picture.</li>
           <li>Cloudflare's free tunnel has no promise of staying up and gives a new address at every start. Cloudflare means it for trying things out, not for a public site.</li>
         </ul>

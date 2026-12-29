@@ -4,9 +4,10 @@
 // other devices, starts the tunnel, and draws the address as a QR code for
 // the phone's camera. Everything else about the door (who is signed in, what
 // happened at it, a new password) stays in Settings, and this page leads
-// there. It is only ever shown at the PC.
+// there.
 
 import { href } from "../App.tsx";
+import { thePc } from "../api.ts";
 import { Notice, Spinner } from "../ui.tsx";
 import { OnOff, PasswordForm, TheAddress, useRemote, WrongTries } from "./Remote.tsx";
 
@@ -18,7 +19,7 @@ export function PhoneLink() {
     <main className="page pressable">
       <div className="page-head">
         <h1>Phone link</h1>
-        <p>Play from your phone, or from another computer. Cerberus stays on this PC, and so do your keys and your worlds.</p>
+        <p>Play from your phone, or from another computer. Cerberus stays on {thePc()}, and so do your keys and your worlds.</p>
       </div>
       {error && <Notice onDismiss={() => hold.setError(null)}>{error}</Notice>}
       {!status && !error && <Spinner label="Loading" />}
@@ -46,7 +47,7 @@ export function PhoneLink() {
                       : status.devices.length === 1
                         ? "1 device is signed in."
                         : `${status.devices.length} devices are signed in.`
-                    : "Nothing outside this PC can reach Cerberus."}
+                    : `Nothing outside ${thePc()} can reach Cerberus.`}
                 </span>
               </div>
               <OnOff hold={hold} status={status} />

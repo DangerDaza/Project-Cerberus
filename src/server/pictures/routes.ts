@@ -1,12 +1,9 @@
 // The addresses the screen uses for pictures.
 //
-//   - Where ComfyUI is, and what is in each way to draw, are read and changed
-//     at the PC only. Another device can ask for a picture and pick a way by
-//     its name; it is never told an address and never sends one.
 //   - A scene's picture sits under its story's address, where a sealed story
 //     does not exist.
 
-import type { Context, Handler, Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { EVERY_CHOICES, graphFor, readWorkflow, SCENE_SIZE, WAY_KINDS, withFilesFound, WORDS_MAX, WORKFLOW_MAX, WorkflowProblem, type ComfyFiles, type WayCheck, type WayInput, type WayKind } from "../../shared/pictures.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -21,8 +18,6 @@ import { addWay, changeWay, getAddress, getJob, listWays, pictureBytes, pictures
 export interface PictureRouteDeps {
   app: AppDb;
   play: Play;
-  outside: boolean;
-  atPc: (handler: Handler) => Handler;
   world: (c: Context) => WorldDb;
   id: (c: Context, name: string) => number;
 }
@@ -80,9 +75,9 @@ const send = (c: Context, bytes: Uint8Array | undefined): Response => {
 };
 
 export function pictureRoutes(hono: Hono, d: PictureRouteDeps): void {
-  const { app, play, outside, atPc, world, id } = d;
+  const { app, play, world, id } = d;
   const studio = play.studio;
-  const view = (c: Context): Response => c.json(picturesView(app, outside));
+  const view = (c: Context): Response => c.json(picturesView(app));
 
   hono.get("/api/pictures", view);
 
@@ -107,7 +102,7 @@ export function pictureRoutes(hono: Hono, d: PictureRouteDeps): void {
 
   hono.put(
     "/api/pictures/address",
-    atPc(async (c) => {
+    async (c) => {
       const address = comfyAddress(text(await read(c), "address", 500));
       setAddress(app, address);
       studio.tryAgain();
@@ -117,57 +112,57 @@ export function pictureRoutes(hono: Hono, d: PictureRouteDeps): void {
         if (files) setWays(app, listWays(app).map((w) => withFilesFound(w, files)));
       }
       return view(c);
-    }),
+    },
   );
 
   hono.post(
     "/api/pictures/test",
-    atPc(async (c) => {
+    async (c) => {
       const address = comfyAddress(text(await read(c), "address", 500));
-      if (!address) throw new UserError("Type the address first. ComfyUI on this PC is usually http://127.0.0.1:8188.");
+      if (!address) throw new UserError("Type the address first. ComfyUI on the PC Cerberus runs on is usually http://127.0.0.1:8188.");
       return c.json(await studio.comfy(address).test());
-    }),
+    },
   );
 
   /** The files ComfyUI has. Empty lists when it is not there: a name can still be typed. */
   hono.get(
     "/api/pictures/files",
-    atPc(async (c) => {
+    async (c) => {
       const none: ComfyFiles = { models: [], clips: [], vaes: [] };
       return c.json(getAddress(app) ? await studio.comfy().files().catch(() => none) : none);
-    }),
+    },
   );
 
   hono.post(
     "/api/pictures/ways/check",
-    atPc(async (c) => {
+    async (c) => {
       const input = wayInput(await read(c));
       const graph = checked(() => graphFor({ ...input, id: "" }, { words: "a lamp", ...SCENE_SIZE, seed: 1 }));
       const check: WayCheck = { missing: await studio.comfy().missing(graph) };
       return c.json(check);
-    }),
+    },
   );
   hono.post(
     "/api/pictures/ways",
-    atPc(async (c) => {
+    async (c) => {
       addWay(app, wayInput(await read(c)));
       return view(c);
-    }),
+    },
   );
   hono.put(
     "/api/pictures/ways/:way",
-    atPc(async (c) => {
+    async (c) => {
       changeWay(app, c.req.param("way") ?? "", wayInput(await read(c)));
       studio.tryAgain();
       return view(c);
-    }),
+    },
   );
   hono.delete(
     "/api/pictures/ways/:way",
-    atPc((c) => {
+    (c) => {
       removeWay(app, c.req.param("way") ?? "");
       return view(c);
-    }),
+    },
   );
 
   // Portraits. Nothing is saved here: the screen shows the picture, and keeps it with the person if it is wanted.

@@ -8,7 +8,7 @@
 //
 // The model's files are large and are not part of Cerberus. They are fetched
 // once, from where its makers publish them, when someone presses the button
-// for it at the PC, and never by themselves. Until then this file asks the
+// for it, and never by themselves. Until then this file asks the
 // internet nothing at all.
 //
 // The model reads English only, and its makers let it be used under a licence
@@ -88,7 +88,7 @@ const MAX_SECONDS = 240;
 /** One voice's file is a few thousand numbers. Anything far from that is not one. */
 const VOICE_BYTES_MAX = 4 * 1024 * 1024;
 
-const NOT_HERE = "Cerberus's own voice is not on this PC yet. Download it in Settings, under Voices, at the PC Cerberus runs on.";
+const NOT_HERE = "Cerberus's own voice is not on this PC yet. Download it in Settings, under Voices.";
 const NOT_INSTALLED =
   'The part of Cerberus that runs its own voice is not installed. Run "npm install" in the Cerberus folder, or use another voice service.';
 
