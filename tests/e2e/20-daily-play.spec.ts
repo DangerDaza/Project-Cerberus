@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { AppState } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory, replies, say, setNarratorModel } from "./helpers.ts";
+import { editLast, composer, finished, json, openStory, replies, say, setNarratorModel } from "./helpers.ts";
 
 // What trips someone who plays every day: things that only show in a long
 // story, after a bad reply, or the day after.
@@ -59,7 +59,7 @@ test("editing a long reply shows all of it: the box is as tall as its words", as
   await page.reload();
   await finished(page);
 
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editLast(page);
   const box = page.getByRole("textbox", { name: "Edit the text" });
   await expect(box).toHaveValue(long);
   // Nothing of it is below the box's own edge.

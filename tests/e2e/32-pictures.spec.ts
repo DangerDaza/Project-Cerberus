@@ -36,7 +36,7 @@ async function open(page: Page): Promise<{ worldId: string; storyId: number }> {
 
 test("nothing about drawing shows until ComfyUI is set up, and Settings sets it up", async ({ page }) => {
   const { worldId } = await open(page);
-  await replies(page).first().hover();
+  await replies(page).first().getByRole("button", { name: "More for this line" }).click();
   await expect(page.getByRole("button", { name: "Show the facts about this reply" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Picture this moment" })).toHaveCount(0);
 
@@ -78,7 +78,7 @@ test("a reply is drawn, drawn again another way, put back, and taken away", asyn
   await setUp(page);
   comfy.hold = true;
   await open(page);
-  await replies(page).first().hover();
+  await replies(page).last().getByRole("button", { name: "More for this line" }).click();
   await page.getByRole("button", { name: "Picture this moment" }).click();
   await expect(picture(page)).toHaveAttribute("data-picture", "drawing");
   await expect(picture(page)).toContainText("Drawing…");
@@ -111,7 +111,7 @@ test("a picture that fails says why and leaves the story alone", async ({ page }
   await setUp(page);
   comfy.breaks = { node_type: "KSampler", exception_message: "Allocation on device 0" };
   await open(page);
-  await replies(page).first().hover();
+  await replies(page).last().getByRole("button", { name: "More for this line" }).click();
   await page.getByRole("button", { name: "Picture this moment" }).click();
   await expect(picture(page)).toContainText("ran out of memory");
   await page.getByRole("button", { name: "Dismiss this line" }).click();
@@ -125,7 +125,7 @@ test("a person's portrait is drawn from their look, and is theirs once it is use
   const world = async (): Promise<WorldDetail> => json<WorldDetail>(await page.request.get(`/api/worlds/${worldId}`));
   const sarah = (await world()).people.find((p) => p.name === "Sarah")!;
   await page.goto(`/#/world/${worldId}/people`);
-  await page.getByRole("button", { name: /Sarah/ }).first().click();
+  await page.getByRole("button", { name: /^Sarah/ }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Draw a picture" }).click();
   await expect(dialog.getByLabel("What to draw")).toHaveValue(/head and shoulders/);
@@ -146,6 +146,7 @@ test("on a phone's width a picture fits the page", async ({ page }) => {
   await setUp(page);
   await open(page);
   await replies(page).first().click();
+  await replies(page).last().getByRole("button", { name: "More for this line" }).click();
   await page.getByRole("button", { name: "Picture this moment" }).click();
   await expect(picture(page).locator("img")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

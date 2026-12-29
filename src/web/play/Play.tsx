@@ -13,13 +13,16 @@ import { Frame, go, href, PageError, useApp, type IndexWord, type StorySection }
 import { PersonForm } from "../forms.tsx";
 import { QUEST_KIND_LABEL, type QuestsNow } from "../../shared/rules.ts";
 import { patternFor } from "../../shared/find.ts";
+import { parseBlocks } from "../../shared/blocks.ts";
+import { inColour } from "../../shared/storylook.ts";
+import { themeOf } from "../../shared/theme-list.ts";
 import { Changes } from "../screens/Changes.tsx";
 import { Find } from "../screens/Find.tsx";
 import { Heard } from "../screens/Heard.tsx";
 import { Memory } from "../screens/Memory.tsx";
 import { askWords, Quests } from "../screens/Quests.tsx";
 import { Settings } from "../screens/Settings.tsx";
-import { Button, Loading, Notice } from "../ui.tsx";
+import { Button, Loading, Modal, Notice } from "../ui.tsx";
 import { CheckAskCard, RulebookContext } from "../rulebook/Check.tsx";
 import { AttackForm } from "../rulebook/Attack.tsx";
 import { CastForm } from "../rulebook/Cast.tsx";
@@ -35,6 +38,7 @@ import { ExperienceForm } from "../rulebook/Experience.tsx";
 import { HitPointsForm, OwnHitPoints } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { below, follows, glides, isAway, spotOf, type Spot } from "./away.ts";
+import { CastColumn, CastRow, CastSheet, type CastOpen } from "./CastView.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
 import { OverStory } from "../rulebook/Filled.tsx";
 import { RollScreen } from "../rulebook/Roll.tsx";
@@ -105,7 +109,28 @@ export function Play({
   const [ending, setEnding] = useState(false);
   /** Whether the list of tellings that were left is open over the story. */
   const [telling, setTelling] = useState(false);
+  /** The line that is about to be deleted with everything below it, once that has been asked. */
+  const [cutting, setCutting] = useState<number | null>(null);
+  /** What Cast View has open over the story. */
+  const [castOpen, setCastOpen] = useState<CastOpen>(null);
   const atStory = section === null;
+
+  // How the story is drawn (Settings, The story page). As the Doom Scroll, each person has a colour of their own.
+  const doom = inColour(app.storyLook);
+  const { ground, evil, chaos } = themeOf(app.look);
+  const theme = useMemo(() => ({ ground, evil, chaos }), [ground, evil, chaos]);
+  const withCast = doom && app.storyLook.cast;
+  // Who spoke last: in the reply being written once somebody has in it, or else in the newest there is.
+  const newestText = state?.messages.findLast((m) => m.role === "narrator")?.text ?? "";
+  const liveText = live?.text ?? "";
+  const speaking = useMemo(() => {
+    if (!withCast) return null;
+    for (const text of [liveText, newestText]) {
+      const said = text ? parseBlocks(text, { knownNames: names, streaming: text === liveText }).findLast((b) => b.type === "speech") : undefined;
+      if (said?.type === "speech") return said.speaker;
+    }
+    return null;
+  }, [withCast, liveText, newestText, names]);
 
   // The world's own pages offer the way back here.
   useEffect(() => noteStory(worldId, storyId), [worldId, storyId]);
@@ -155,6 +180,18 @@ export function Play({
     // Words that arrive below a reader who has let go move the foot away without a scroll.
     if (!stick.current) setAway(isAway(el.scrollHeight, el.scrollTop, el.clientHeight));
   }, [state, live?.text, atStory, draft.text, toBottom]);
+
+  // The box at the foot of the Doom Scroll grows and shrinks (a note, the faces over it). Whoever is at the newest words stays there.
+  const loaded = state !== null;
+  useEffect(() => {
+    const dock = doom && atStory && loaded ? scroller.current?.querySelector(".dock") : null;
+    if (!dock) return;
+    const watch = new ResizeObserver(() => {
+      if (stick.current) toBottom(false);
+    });
+    watch.observe(dock);
+    return () => watch.disconnect();
+  }, [doom, atStory, loaded, toBottom]);
 
   // The running total changes when a reply finishes.
   const wasBusy = useRef(false);
@@ -308,6 +345,20 @@ export function Play({
     });
   }, [act, worldId, storyId, setDraft]);
 
+  /** Undo, or Delete when it is given a line. */
+  const undoFrom = play.undo;
+  const takeBack = useCallback(
+    (from?: number): void => {
+      void undoFrom(from).then((restored) => {
+        // Hand back what was written, unless something newer is already on the line.
+        if (restored && (restored.text || restored.note) && !draftRef.current.text) {
+          setDraft({ text: restored.text, note: restored.note || draftRef.current.note });
+        }
+      });
+    },
+    [undoFrom, setDraft],
+  );
+
   const transcriptActions = useMemo<TranscriptActions>(
     () => ({
       regenerate: () => {
@@ -321,14 +372,8 @@ export function Play({
           if (ok && note) setDraft({ ...draftRef.current, note: "" });
         });
       },
-      undo: () => {
-        void play.undo().then((restored) => {
-          // Hand back what was written, unless something newer is already on the line.
-          if (restored && (restored.text || restored.note) && !draftRef.current.text) {
-            setDraft({ text: restored.text, note: restored.note || draftRef.current.note });
-          }
-        });
-      },
+      undo: () => takeBack(),
+      cut: (messageId) => setCutting(messageId),
       saveEdit: (messageId, text) => act(() => api.editMessage(worldId, storyId, messageId, text)),
       chooseVersion: (messageId, index) => void act(() => api.chooseVersion(worldId, storyId, messageId, index)),
       select: (messageId) => {
@@ -343,8 +388,8 @@ export function Play({
         remove: (messageId) => void act(() => api.removeScenePicture(worldId, storyId, messageId)),
       },
     }),
-    // `play.undo` and `act` keep their identity, so this object does too.
-    [act, play.undo, worldId, storyId, setDraft],
+    // `takeBack` and `act` keep their identity, so this object does too.
+    [act, takeBack, worldId, storyId, setDraft],
   );
 
   const closeTellings = useCallback(() => setTelling(false), []);
@@ -462,11 +507,39 @@ export function Play({
   // ---- the story ----------------------------------------------------------------
 
   if (section === null) {
+    // How the player's character stands, and the way to a fight that is on.
+    const standing = (
+      <>
+        {book?.standing && <OwnHitPoints standing={book.standing} acNow={book.acNow} />}
+        {book?.fight && <FightNow fight={book.fight} to={href.story(worldId, storyId, "fight")} />}
+      </>
+    );
+    const jump = away && (
+          <button
+            type="button"
+            className="jump"
+            aria-label="Jump to the newest words"
+            title="Jump to the newest words"
+            onClick={() => {
+              const el = scroller.current;
+              stick.current = true;
+              setSought(null);
+              toBottom(el ? glides(below(el.scrollHeight, el.scrollTop, el.clientHeight), el.clientHeight, busy) : false);
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v13M6 12.5l6 6 6-6" />
+            </svg>
+          </button>
+        );
     return (
       <RulebookContext.Provider value={book}>
       <div
         className="story pressable"
         ref={scroller}
+        data-chat={app.storyLook.chat}
+        data-doom={doom ? "" : undefined}
+        data-with-cast={withCast ? "" : undefined}
         data-reading={away ? "" : undefined}
         onScroll={(e) => {
           const el = e.currentTarget;
@@ -482,12 +555,13 @@ export function Play({
             Everything else
           </a>
         </div>
+        {withCast && <CastColumn worldId={worldId} state={state} colours={theme} speaking={speaking} onOpen={setCastOpen} />}
         <main className="story-col">
           {/* For whoever has the page read out (Settings, Comfort): the story's name to arrive at, and a line that says when a reply starts and ends. */}
           {comfort.way && <h1 className="sr-only">{state.story.title}</h1>}
           {comfort.say !== "nothing" && <Said say={comfort.say} messages={state.messages} live={live} names={names} />}
           <ReadingScope worldId={worldId} storyId={storyId} busy={busy} messages={state.messages} names={names} asked={play.asked}>
-            <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} show={show} />
+            <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} colours={doom ? theme : null} show={show} />
           </ReadingScope>
           <ReadingNotice />
           {state.quests.asking.length > 0 && (
@@ -605,7 +679,11 @@ export function Play({
             />
           )}
           {state.now && <NowLine now={state.now} to={href.story(worldId, storyId, "who")} />}
+          {doom && standing}
           <Composer
+            inBox={doom}
+            over={doom && jump}
+            faces={withCast && <CastRow worldId={worldId} state={state} colours={theme} speaking={speaking} onOpen={setCastOpen} />}
             ref={line}
             draft={draft}
             onDraft={setDraft}
@@ -653,7 +731,8 @@ export function Play({
               </>
             }
           >
-            {canAct && lastNarrator && lastNarrator.variant?.status !== "failed" && (
+            {/* In the Doom Scroll these stand under the reply itself. */}
+            {!doom && canAct && lastNarrator && lastNarrator.variant?.status !== "failed" && (
               <>
                 {state.canRewrite && (
                   <Button look="quiet" small onClick={transcriptActions.regenerate}>
@@ -689,27 +768,9 @@ export function Play({
               </Button>
             )}
           </Composer>
-          {book?.standing && <OwnHitPoints standing={book.standing} acNow={book.acNow} />}
-          {book?.fight && <FightNow fight={book.fight} to={href.story(worldId, storyId, "fight")} />}
+          {!doom && standing}
         </main>
-        {away && (
-          <button
-            type="button"
-            className="jump"
-            aria-label="Jump to the newest words"
-            title="Jump to the newest words"
-            onClick={() => {
-              const el = scroller.current;
-              stick.current = true;
-              setSought(null);
-              toBottom(el ? glides(below(el.scrollHeight, el.scrollTop, el.clientHeight), el.clientHeight, busy) : false);
-            }}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 5v13M6 12.5l6 6 6-6" />
-            </svg>
-          </button>
-        )}
+        {!doom && jump}
         <a className="hint" href={href.story(worldId, storyId, lastSection.current)}>
           {/* With "find my way by keyboard" on, Tab is not the key for this any more: the words alone are the way there. */}
           {!comfort.way && <span className="key">Tab</span>}
@@ -717,6 +778,32 @@ export function Play({
         </a>
         {!over && !telling && toasts}
         {newFaceForm}
+        {withCast && (
+          <CastSheet
+            open={castOpen}
+            worldId={worldId}
+            state={state}
+            colours={theme}
+            busy={busy}
+            actions={sceneActions}
+            onNew={() => {
+              setCastOpen(null);
+              setNewFace("");
+            }}
+            onOpen={setCastOpen}
+          />
+        )}
+        {cutting !== null && canAct && (
+          <CutAsk
+            state={state}
+            messageId={cutting}
+            onClose={() => setCutting(null)}
+            onCut={() => {
+              setCutting(null);
+              takeBack(cutting);
+            }}
+          />
+        )}
         {telling && canAct && state.tellings.length > 0 && (
           <OverStory title="Other tellings" onClose={closeTellings} notices={toasts}>
             <TellingsList
@@ -957,6 +1044,43 @@ export function Play({
       {toasts}
     </Frame>
     </RulebookContext.Provider>
+  );
+}
+
+/** Before a line is deleted with everything below it: what goes, and whether it can come back. */
+function CutAsk({ state, messageId, onClose, onCut }: { state: PlayState; messageId: number; onClose: () => void; onCut: () => void }) {
+  const at = state.messages.findIndex((m) => m.id === messageId);
+  const message = state.messages[at];
+  if (!message) return null;
+  // A reply and what was written to get it are one: they come off together, whichever of them was pressed.
+  const reply = message.role === "narrator";
+  const pair = reply ? state.messages.slice(0, at).findLast((m) => m.role !== "event") : state.messages.slice(at + 1).find((m) => m.role !== "event");
+  const paired = pair?.role === (reply ? "player" : "narrator");
+  const below = state.messages.length - at - 1 - (!reply && paired ? 1 : 0);
+  const what = reply ? (paired ? "This reply and what you wrote before it" : "This reply") : paired ? "What you wrote and the reply to it" : "What you wrote";
+  return (
+    <Modal
+      title="Delete from here?"
+      onClose={onClose}
+      unsaved={false}
+      footer={
+        <>
+          <Button look="danger" onClick={onCut}>
+            Delete
+          </Button>
+          <Button onClick={onClose}>Keep</Button>
+        </>
+      }
+    >
+      <p>
+        {what} will be deleted{below > 0 ? `, and the ${plural(below, "line", "lines")} below` : ""}.
+      </p>
+      <p className="muted">
+        {message.sceneId !== state.scene.id
+          ? "A newer scene has begun since, so this can't be put back."
+          : "\u201cPut it back\u201d brings it back, one step at a time, until something else happens in the story."}
+      </p>
+    </Modal>
   );
 }
 

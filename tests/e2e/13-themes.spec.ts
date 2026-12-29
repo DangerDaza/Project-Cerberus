@@ -4,7 +4,7 @@ import { contrast } from "../../src/shared/colour.ts";
 import { THEMES } from "../../src/shared/theme-list.ts";
 import { paled, READABLE, toThemeFile, type Theme } from "../../src/shared/themes.ts";
 import type { AppState } from "../../src/shared/types.ts";
-import { ensureConnected, json, openStory, replies, throwAway } from "./helpers.ts";
+import { ensureConnected, json, openStory, replies, throwAway, drawnAs } from "./helpers.ts";
 
 // The look: eleven themes to pick from, your own made on the screen, a theme
 // as a file, and red and blue that stay red and blue in all of them.
@@ -34,6 +34,8 @@ async function openLook(page: Page, request: APIRequestContext, all = true): Pro
 }
 
 // Every test leaves the PC as it found it: on Black, with nothing made here.
+test.afterEach(({ request }) => drawnAs(request, "rows"));
+
 test.afterEach(async ({ request }) => {
   const now = await look(request);
   for (const own of now.own) await request.delete(`/api/look/themes/${own.id}`);
@@ -123,6 +125,8 @@ test("no typeface is fetched from anywhere but Cerberus itself, whichever theme 
 });
 
 test("what a head did keeps its colour in every theme, full on the newest reply and paler after, and can be read in each", async ({ page, request }) => {
+  // Older words pale only in "Only the words". The Doom Scroll keeps them as they were.
+  await drawnAs(request, "words");
   const story = await openStory(page, request);
   // A second reply, so that one is the newest and one is older.
   await request.post(`/api/worlds/${story.worldId}/stories/${story.storyId}/send`, { data: { text: "I put the kettle on.", note: "" } });
