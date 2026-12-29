@@ -165,8 +165,8 @@ describe("darts, rays and beams in a story", () => {
     setSheet(t.world, sarah(), { scores: PLAIN, proficiency: 2, vitals: vitals(200), attacks: [sword], casting: casting("int", 3, ["Shield"]) });
     fightDo(t.world, storyId, { do: "start", fighters: [{ personId: sam(), side: "with", surprised: false }, { personId: sarah(), side: "against", surprised: false }, { personId: walter(), side: "against", surprised: false }] }, { writing: false });
     for (let i = 0; i < 4 && fightNow(t.world, storyId)!.turn !== sam(); i++) fightDo(t.world, storyId, { do: "next" }, { writing: false });
-    // On Sam's turn Sarah casts Shield, her Reaction: it holds until her next turn begins.
-    cast(storyId, { spell: "Shield", targets: [] }, sarah());
+    // Sarah's Shield is up, her Reaction to something before: it holds until her next turn begins.
+    castSpell(t.world, storyId, { personId: sarah(), spell: "Shield", targets: [] }, { writing: false, answering: true });
     const before = hp(storyId, sarah());
     const sent = cast(storyId, { spell: "Magic Missile", targets: [sarah(), walter()] });
     const onSarah = sent.cast!.results.find((r) => r.targetId === sarah())!;

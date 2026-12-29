@@ -30,13 +30,14 @@
 // Reaction's own line, and makes the same attack again with the same dice and
 // the answer in it. With none chosen the fight goes on.
 //
+// Which Reactions there are, and what sets each off, is one table:
+// src/shared/rulebook-reactions.ts (R148).
+//
 // Pure: no database, no AI. The server half is src/server/rulebook/answer.ts.
 
 import type { DamageRolled } from "./rulebook-attack.ts";
 
-export const ANSWER_IDS = ["shield", "uncanny-dodge", "deflect-attacks", "cutting-words", "stones-endurance", "storms-thunder", "chain-resistance"] as const;
-/** Those that leave the hit as it landed and do something else about it: the attack is not made again. */
-export const AFTER_HIT: readonly string[] = ["storms-thunder"];
+export const ANSWER_IDS = ["shield", "uncanny-dodge", "deflect-attacks", "cutting-words", "stones-endurance", "storms-thunder", "chain-resistance", "hellish-rebuke", "counterspell"] as const;
 /** One of the book's, or one of a subclass of the world's own, by "own-" and its id: that one turns the blow as it stands, and the attack is not made again. */
 export type AnswerId = (typeof ANSWER_IDS)[number] | `own-${string}`;
 
@@ -63,11 +64,12 @@ export interface AnswerChoice {
   name: string;
   /** What it would come to, as far as that is known before it is chosen. */
   would: string;
-  /** How many of what it costs are spent, where they may say so. */
+  /** How many of what it costs are spent, where they may say so. For a spell, the level of the slot, or 0 for none. */
   amount?: number;
+  /** What a spell would be paid with, where there is more than one way: "a level 2 slot". */
+  paid?: string;
 }
 
-/** A hit that can still be answered: the newest line of the story. */
 /** What the player answers with: which answer, and whose Reaction it is. */
 export interface AnswerRequest {
   answer: AnswerId;
@@ -75,8 +77,11 @@ export interface AnswerRequest {
   amount?: number;
 }
 
+/** What can still be answered, a hit or an enemy's spell: the newest line of the story. */
 export interface AnswerOffer {
   messageId: number;
+  /** It is a spell, and this is its name. */
+  spell?: string;
   attackerId: number;
   attacker: string;
   targetId: number;

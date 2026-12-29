@@ -369,7 +369,11 @@ export function FightScreen({
           return on.map((target) => ({ ...a, ...(target === undefined ? {} : { target, on: fight.fighters.find((f) => f.personId === target)?.name ?? "" }), personId: u.personId, who: u.name, own: u.own }));
         }));
 
-  /** A spell that answers what has just hurt somebody on the player's side, for whoever a subclass of the world's own gives one. */
+  /**
+   * A spell that answers what has just hurt somebody on the player's side: Hellish Rebuke, or one a subclass of the
+   * world's own gives. One for whoever dealt it is a button for each it can have been, and is not here while the hit
+   * itself still offers it.
+   */
   const fled = fight.fighters
     .filter((f) => f.side === "with" && up(f.personId))
     .flatMap((f) => {
@@ -377,7 +381,9 @@ export function FightScreen({
       return (caster?.spells ?? []).flatMap((s) => {
         const lowest = Math.min(...(caster?.slots ?? []).filter((x) => x.left > 0 && x.level >= s.level).map((x) => x.level));
         const unpaid = (s.free ?? 0) > 0 && !s.way?.free;
-        return s.way?.answers && (s.way.free || unpaid || Number.isFinite(lowest)) ? [{ who: f, spell: s, slot: s.way.free || unpaid ? 0 : lowest, free: unpaid }] : [];
+        if (!s.way?.answers || !(s.way.free || unpaid || s.how === "will" || (s.how === "day" && s.left > 0) || Number.isFinite(lowest))) return [];
+        if (book.answer?.answers.some((x) => x.name === s.name && x.personId === f.personId)) return [];
+        return (s.way.at ?? [undefined]).map((at) => ({ who: f, spell: s, slot: s.way!.free || unpaid || s.how !== "slot" ? 0 : lowest, free: unpaid, at }));
       });
     });
 
@@ -546,6 +552,8 @@ export function FightScreen({
     // A Rage, armour they lack training with, a Beast's form: no new spell, as the server would say it.
     const barred = movesNow(s) || steersNow(s) ? "" : (caster?.barred ?? s.barred ?? "");
     if (barred) return barred;
+    // Set off by what has just hurt them, it is a button of its own (docs/rulebook.md R148), and is for nobody else.
+    if (s.way?.at) return "It is a Reaction, and its button is there now.";
     if (sameCast(s)) return "";
     // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder".
     if (steersNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? `It moves on a later turn than the one it was cast in.` : missing(left, true, ["magic"]);
@@ -957,18 +965,18 @@ export function FightScreen({
     }
     if (waits && offer) {
       return (
-        <div className="fight-choices" role="group" aria-label="Answer the hit" data-fight-answer>
+        <div className="fight-choices" role="group" aria-label={offer.spell ? `Answer ${offer.spell}` : "Answer the hit"} data-fight-answer>
           {offer.answers.map((a) => (
             <button key={`${a.id}/${a.personId}/${a.amount ?? ""}`} type="button" className="fight-choice" disabled={held} onClick={() => void act("move", () => actions.answer({ answer: a.id, personId: a.personId, ...(a.amount === undefined ? {} : { amount: a.amount }) }))} data-answer={a.id}>
               <b>
                 {a.personId === own?.personId ? a.name : `${a.who}: ${a.name}`}
-                {a.amount === undefined ? "" : ` (${a.amount})`}
+                {a.paid ? `, ${a.paid}` : a.amount === undefined || a.id === "hellish-rebuke" ? "" : ` (${a.amount})`}
               </b>
               <span>{a.would}</span>
             </button>
           ))}
           <button type="button" className="fight-choice" disabled={held} onClick={() => setTaken(offer.messageId)} data-answer="none">
-            <b>Take the hit</b>
+            <b>{offer.spell ? "Let it stand" : "Take the hit"}</b>
             <span>No Reaction is spent.</span>
           </button>
         </div>
@@ -1204,7 +1212,7 @@ export function FightScreen({
                 }}
               >
                 <b>{s.name}</b>
-                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !steersNow(s) && (caster?.barred || s.barred) ? "Not now" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
+                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !steersNow(s) && (caster?.barred || (s.barred && !s.reacts)) ? "Not now" : s.reacts || s.way?.at ? "Reaction" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
               </button>
             ))}
             <button type="button" className="fight-choice fight-choice-more" onClick={() => setMove("cast-form")}>
@@ -1627,9 +1635,10 @@ export function FightScreen({
         <InspireStrip book={book} own={own?.personId ?? null} disabled={held} onAgain={(input) => void act("move", () => actions.again(input))} />
         {move !== "end" && fled.length > 0 && (
           <div className="fight-moves" data-fight-escapes>
-            {fled.map(({ who, spell: s, slot: at, free: unpaid }) => (
-              <Button key={`${who.personId}/${s.name}`} disabled={held} title={s.way!.says} onClick={() => void act("move", () => actions.cast({ personId: who.personId, spell: s.name, slot: at, targets: [], free: unpaid }))}>
+            {fled.map(({ who, spell: s, slot: level, free: unpaid, at }) => (
+              <Button key={`${who.personId}/${s.name}/${at ?? ""}`} disabled={held} title={s.way!.says} onClick={() => void act("move", () => actions.cast({ personId: who.personId, spell: s.name, slot: level, targets: at === undefined ? [] : [at], free: unpaid }))}>
                 {who.own ? `Cast ${s.name}` : `${who.name} casts ${s.name}`}
+                {at !== undefined && ` at ${fight.fighters.find((f) => f.personId === at)?.name ?? "them"}`}
               </Button>
             ))}
           </div>

@@ -559,8 +559,10 @@ export interface DiceRoll {
   began?: true;
   /** On an attack's line: what was asked and the dice it drew, so the same attack can be made again when a Reaction answers it (src/shared/rulebook-answers.ts). */
   again?: Again;
-  /** On an attack's line: the Reaction that answered it. It stands as it is, and is not answered twice. */
+  /** On the line of an attack or a spell: the Reaction that answered it. It stands as it is, and is not answered twice. */
   answered?: string;
+  /** On a spell's line: an enemy cast it on their turn of a fight, so the app stops there for whoever has a Reaction to it (docs/rulebook.md R148). */
+  waits?: true;
 }
 
 export interface StoryMessage {

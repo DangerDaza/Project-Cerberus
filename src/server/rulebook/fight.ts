@@ -488,7 +488,9 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     if (begun) return strike(pickTarget(state, id, foe, turnsOn(world, storyId, id), toldToStrike(world, storyId, id)), true);
     const falling = state.fighters.find((f) => f.side === me!.side && f.personId !== id && here.includes(f.personId) && stands(f.personId).state === "dying");
     const heals = falling ? castable(world, storyId, id, "heal").sort((a, b) => a.level - b.level) : [];
-    if (falling && heals[0] && cast(heals[0], falling.personId)) return "";
+    // An enemy's spell is stopped at as a hit is, for whoever has a Reaction to it (docs/rulebook.md R148).
+    const done = (): string => (answersNow(world, storyId) ? WAITS : "");
+    if (falling && heals[0] && cast(heals[0], falling.personId)) return done();
 
     const struckBy = turnsOn(world, storyId, id);
     const told = toldToStrike(world, storyId, id);
@@ -511,8 +513,8 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     const plain = strongest(spells.filter((s) => !s.costs || s.free));
     const dear = strongest(spells.filter((s) => s.costs && !s.free));
     const best = Math.max(blows, plain?.worth ?? 0);
-    if (dear && dear.worth > best && stands(target.personId).hp > best && cast(dear, target.personId)) return "";
-    if (plain && plain.worth > blows && cast(plain, target.personId)) return "";
+    if (dear && dear.worth > best && stands(target.personId).hp > best && cast(dear, target.personId)) return done();
+    if (plain && plain.worth > blows && cast(plain, target.personId)) return done();
     if (planned.length === 0) {
       // Nothing of theirs reaches anybody. What a Strength (Athletics) check breaks, they strain at (breakfree.ts).
       const hold = breakable(lastingNow(world, storyId), id)[0];

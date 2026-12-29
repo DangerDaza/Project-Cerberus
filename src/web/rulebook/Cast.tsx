@@ -176,7 +176,9 @@ export function CastForm({
   const chosen = spell?.choice?.options.includes(choice) ? choice : "";
   // A spell cast as a blow lands names nobody: it is for the one who was hit (docs/rulebook.md R134).
   const strike = spell && !again && !plain ? onHit(spell.name) : undefined;
-  const aimed = strike ? [] : targets.filter((t) => people.some((p) => p.personId === t) && !((effect?.attack || onOther) && t === caster.personId));
+  // A Reaction spell set off by damage is for whoever dealt it, and with one to name nobody has to be (R148).
+  const answers = way?.at?.length === 1;
+  const aimed = strike || answers ? [] : targets.filter((t) => people.some((p) => p.personId === t) && !((effect?.attack || onOther) && t === caster.personId));
   const spent = bySlot && levels.length === 0;
   const noneLeft = !!spell && spell.how === "day" && spell.left <= 0 && !again;
   // Metamagic changes a spell as it is cast: there is none for one cast before.
@@ -202,7 +204,7 @@ export function CastForm({
   // Why no new spell is cast now, as the server would say it: a Rage, armour they lack training with, a Beast's form.
   // What a spell cast before still does is rolled all the same.
   const barred = again && !plain ? "" : (caster.barred ?? spell?.barred ?? "");
-  const ready = !!spell && !barred && !spent && !noneLeft && (!effect || !!strike || aimed.length > 0) && !tooMany && (!needsChoice || chosen !== "" || !!spell.choice?.none) && (!onOther || (moving ? aimed.length === 1 : aimed.length > 0)) && (!spell.named || !!spell.held || plain || !!strike || aimed.length > 0) && !meta?.problem;
+  const ready = !!spell && !barred && !spent && !noneLeft && (!effect || !!strike || answers || aimed.length > 0) && !tooMany && (!needsChoice || chosen !== "" || !!spell.choice?.none) && (!onOther || (moving ? aimed.length === 1 : aimed.length > 0)) && (!spell.named || !!spell.held || plain || !!strike || aimed.length > 0) && !meta?.problem;
   // An Evoker's Overchannel, from Wizard level 14: for a spell that deals damage, cast with a spell slot of level 1 to 5.
   const mayOver = caster.overchannel !== undefined && bySlot && slotLevel >= 1 && slotLevel <= 5 && dice.damage.length > 0;
   const overNow = mayOver && over;

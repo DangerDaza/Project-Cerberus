@@ -516,7 +516,7 @@ describe("in a fight", () => {
 
   it("nothing waits for a miss, for the player's own blow, outside a fight, or once anything else has happened", async () => {
     setSheet(t.world, sam(), { scores: plain, proficiency: 3, vitals: vitals(30, 18, 9), attacks: [fists], casting: wizard } as never);
-    setSheet(t.world, walter(), { scores: plain, vitals: vitals(40, 12, 1), attacks: [fists], casting: wizard } as never);
+    setSheet(t.world, walter(), { scores: plain, vitals: vitals(40, 12, 1), attacks: [fists], casting: { ...wizard, spells: [{ name: "Shield", per: 0, asLevel: 0 }] } } as never);
     const storyId = await brawl();
     // Sam's own hit on Walter, who has Shield too: an enemy is not offered it, and the player's blows go on as pressed.
     expect(attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists" }, { writing: false }).attack!.hit).toBe(true);
@@ -571,18 +571,25 @@ describe("in a fight", () => {
     setSheet(t.world, sam(), { scores: plain, proficiency: 3, vitals: vitals(30, 12, 9), attacks: [fists], casting: wizard, character: cls("barbarian", 5) } as never);
     setSheet(t.world, walter(), { scores: plain, vitals: vitals(40, 12, 1), attacks: [fists] } as never);
     const storyId = await brawl();
-    useFeature(t.world, storyId, { personId: sam(), action: "rage" }, { writing: false });
     next(storyId);
     play(storyId);
     const waiting = offer(storyId)!;
     expect(waiting.answers.map((x) => x.id)).toEqual(["shield"]);
     expect(refusal(() => answer(storyId, "uncanny-dodge", sam()))).toBe("That is not an answer anybody has to this hit.");
-    // No spell is cast in a Rage: the casting is refused, and the hit's line is back as the newest.
-    const before = dice(storyId).length;
-    expect(refusal(() => answer(storyId, "shield", sam()))).not.toBe("");
-    expect(dice(storyId)).toHaveLength(before);
     expect(offer(storyId)!.messageId).toBe(waiting.messageId);
     expect(last(storyId).attack).toMatchObject({ hit: true, personId: walter() });
+  });
+
+  it("no spell is cast in a Rage, so none is offered in one", async () => {
+    setSheet(t.world, sam(), { scores: plain, proficiency: 3, vitals: vitals(30, 12, 9), attacks: [fists], casting: wizard, character: cls("barbarian", 5) } as never);
+    setSheet(t.world, walter(), { scores: plain, vitals: vitals(40, 12, 1), attacks: [fists] } as never);
+    const storyId = await brawl();
+    useFeature(t.world, storyId, { personId: sam(), action: "rage" }, { writing: false });
+    next(storyId);
+    play(storyId);
+    expect(blows(storyId).at(-1)!.attack!.hit).toBe(true);
+    expect(offer(storyId)).toBeUndefined();
+    expect(fightNow(t.world, storyId)!.turn).toBe(sam());
   });
 
   it("taking it back takes the answer and the attack off together, and the enemy's turn is played anew", async () => {
