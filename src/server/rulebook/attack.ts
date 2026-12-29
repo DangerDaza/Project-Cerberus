@@ -7,6 +7,7 @@
 // nowhere else.
 
 import { SIZE_DIE, WITHERS, largerWhy, smallerWhy, witherOf, witherWhy } from "../../shared/rulebook-mind.ts";
+import { mustReach } from "./wards.ts";
 import { gapOf, tooHigh } from "../../shared/rulebook-aloft.ts";
 import { rollLean } from "./lean.ts";
 import {
@@ -493,6 +494,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     plan = planned();
   }
   if (plan.cannot) throw new UserError(plan.cannot, 409);
+  // On another plane, or behind a sphere nothing passes through (docs/rulebook.md R172).
+  mustReach(world, storyId, attacker, target);
   if (aim?.problem && !back) throw new UserError(aim.problem, 409);
   // With no map, a blow by hand gets no higher or lower than its reach (docs/rulebook.md R159).
   if (!aim && !back && how === "melee") {

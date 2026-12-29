@@ -984,6 +984,8 @@ export type SpellEvent =
     }
   /** Their Concentration ended: a failed saving throw, falling, or letting it go. */
   | { type: "lost"; personId: number }
+  /** What they hold is on one of those it was cast on no more. */
+  | { type: "off"; personId: number; spell: string; from: number }
   /** A rest: a Long Rest brings back spell slots and the day's castings, a Short Rest only Pact Magic. */
   | { type: "rest"; personId: number; kind: "short" | "long" }
   /**
@@ -1017,6 +1019,7 @@ export function castingOf(events: readonly SpellEvent[], personId: number): Cast
       continue;
     }
     if (e.personId !== personId) continue;
+    if (e.type === "off") continue;
     if (e.type === "lost") s = { ...s, holding: "" };
     else if (e.type === "slots") {
       const spent = [...s.spent];
@@ -1062,6 +1065,10 @@ export function heldSpells(events: readonly SpellEvent[], moves: (spell: string)
   const held = new Map<number, HeldSpell>();
   for (const e of events) {
     if (e.type === "scene") held.clear();
+    else if (e.type === "off") {
+      const mine = held.get(e.personId);
+      if (mine?.spell === e.spell) held.set(e.personId, { ...mine, on: mine.on.filter((x) => x !== e.from) });
+    }
     else if (e.type === "lost" || (e.type === "rest" && e.kind === "long")) held.delete(e.personId);
     else if (e.type === "cast") {
       if (e.concentration && e.how !== "again") held.set(e.personId, { by: e.personId, spell: e.spell, on: e.on ?? [], choice: e.choice ?? "", slot: e.slot, ...(e.extended ? { extended: true as const } : {}) });

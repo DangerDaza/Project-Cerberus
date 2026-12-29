@@ -440,6 +440,11 @@ export type BookEvent =
        * `by` is the Warlock, whose magic the blow spends. Whether this blow is the one it answers is `endures`.
        */
       page?: { by: number; who: string };
+      /**
+       * Death Ward is on them: "The first time the target would drop to 0 Hit Points before the spell ends, the target
+       * instead drops to 1 Hit Point, and the spell ends" (spells/spell-descriptions/death-ward). However hard the blow.
+       */
+      ward?: true;
       /** What a Resistance held on them took off it, already out of `taken`: 1d4, once a turn (src/shared/rulebook-held.ts). */
       eased?: number;
       /** What dealt it, where the app did so by itself and no attack or spell stands in the same line: a spell's name. */
@@ -467,6 +472,10 @@ export type BookEvent =
        * rolling a 20 on it").
        */
       dice?: number[];
+      /** The spell the Advantage came from, where it was no Defy Death (Beacon of Hope). */
+      better?: string;
+      /** What a Warding Bond adds: "a +1 bonus to AC and saving throws". */
+      bond?: number;
     }
   /**
    * First aid worked. With `rested`, it was the end of a Short Rest that
@@ -528,8 +537,10 @@ function wouldDie(s: Standing, fate: Fate): Standing {
  * Hit Point instead".
  */
 export function endures(s: Standing, e: BookEvent): boolean {
-  if (e.type !== "damage" || (e.endure !== true && e.page === undefined) || e.knockOut || s.state === "dead" || s.hp <= 0) return false;
+  if (e.type !== "damage" || (e.endure !== true && e.page === undefined && e.ward !== true) || e.knockOut || s.state === "dead" || s.hp <= 0) return false;
   const left = e.taken - Math.min(s.temp, e.taken);
+  // A Death Ward asks nothing about being killed outright: they would drop to 0, and drop to 1 instead.
+  if (e.ward) return left >= s.hp;
   return left >= s.hp && left - s.hp < e.max;
 }
 
@@ -537,9 +548,11 @@ export function endures(s: Standing, e: BookEvent): boolean {
  * What a blow that leaves them at 1 Hit Point spends: the magic of the page
  * their name is on, which is no choice of theirs, and otherwise their own
  * Relentless Endurance, which is kept for another day when the page answered.
+ * A Death Ward comes before both: it answers the first such blow whatever else would.
  */
-export function enduredBy(s: Standing, e: BookEvent): "page" | "own" | null {
+export function enduredBy(s: Standing, e: BookEvent): "ward" | "page" | "own" | null {
   if (e.type !== "damage" || !endures(s, e)) return null;
+  if (e.ward) return "ward";
   return e.page ? "page" : "own";
 }
 
@@ -547,8 +560,9 @@ export function enduredBy(s: Standing, e: BookEvent): "page" | "own" | null {
 export interface Endured {
   pages: Set<number>;
   own: Set<number>;
+  wards: Set<number>;
 }
-export const noneEndured = (): Endured => ({ pages: new Set(), own: new Set() });
+export const noneEndured = (): Endured => ({ pages: new Set(), own: new Set(), wards: new Set() });
 
 /**
  * One blow of a line that can hold several. Each answers once, and the line
@@ -569,8 +583,13 @@ export function onceEndured(seen: Endured, before: Standing, made: BookEvent): B
     const { endure: _spent, ...plain } = e;
     e = plain;
   }
+  if (e.ward && seen.wards.has(e.personId)) {
+    const { ward: _spent, ...plain } = e;
+    e = plain;
+  }
   const by = enduredBy(before, e);
-  if (by === "page") seen.pages.add(e.page!.by);
+  if (by === "ward") seen.wards.add(e.personId);
+  else if (by === "page") seen.pages.add(e.page!.by);
   else if (by === "own") seen.own.add(e.personId);
   return e;
 }
@@ -579,12 +598,12 @@ export function onceEndured(seen: Endured, before: Standing, made: BookEvent): B
 const pageWords = (e: { personId: number; page?: { by: number; who: string } }): string => (e.page?.by === e.personId ? "their own Book of Shadows" : `${e.page?.who}'s Book of Shadows`);
 
 /** A Death Saving Throw's total: the die, less what Exhaustion takes off a D20 Test, and with what a Paladin's aura adds to a saving throw. */
-export function deathSaveTotal(e: { rolled: number; off?: number; plus?: { amount: number } }): number {
-  return e.rolled - (e.off ?? 0) + (e.plus?.amount ?? 0);
+export function deathSaveTotal(e: { rolled: number; off?: number; plus?: { amount: number }; bond?: number }): number {
+  return e.rolled - (e.off ?? 0) + (e.plus?.amount ?? 0) + (e.bond ?? 0);
 }
 
 /** Whether it succeeded: "If the roll is 10 or higher, you succeed." A 1 on the die never does, whatever is added: "you suffer two failures". */
-const deathSaved = (e: { rolled: number; off?: number; plus?: { amount: number } }): boolean => e.rolled !== 1 && deathSaveTotal(e) >= 10;
+const deathSaved = (e: { rolled: number; off?: number; plus?: { amount: number }; bond?: number }): boolean => e.rolled !== 1 && deathSaveTotal(e) >= 10;
 
 /**
  * How someone stands after one more thing has happened to them. Every branch
@@ -775,6 +794,7 @@ export function eventLine(e: BookEvent, stood: Stood): string {
       if (e.taken <= 0) return `${e.who} takes ${what} and is not harmed by it at all. ${e.who} is ${now}.`;
       const head = `${e.who} takes ${what}: ${blowWords(e.taken, max)}${e.crit ? ", from a Critical Hit" : ""}.${e.because.length > 0 ? ` ${e.because.join(" ")}` : ""}`;
       // Asked before "no worse than before": someone held at 1 Hit Point who was at 1 already has still spent what held them.
+      if (enduredBy(before, e) === "ward") return `${head} It should have brought ${e.who} down, and it does not: Death Ward holds them at the last of their strength, and is over. ${e.who} is now ${now}.`;
       if (endures(before, e) && e.page) {
         return `${head} It should have brought ${e.who} down, and it does not: their name is written in ${pageWords(e)}, and its magic holds them at the last of their strength, once until ${e.page.by === e.personId ? "they have" : `${e.page.who} has`} had a long rest. ${e.who} is now ${now}.`;
       }
@@ -797,10 +817,10 @@ export function eventLine(e: BookEvent, stood: Stood): string {
     case "set":
       return `Set by the player: ${e.who} is now ${now}.`;
     case "death-save": {
-      const sums = [...(e.off ? [`minus ${e.off} for Exhaustion`] : []), ...(e.plus ? [`plus ${e.plus.amount} for ${e.plus.by}'s Aura of Protection`] : [])];
+      const sums = [...(e.off ? [`minus ${e.off} for Exhaustion`] : []), ...(e.plus ? [`plus ${e.plus.amount} for ${e.plus.by}'s Aura of Protection`] : []), ...(e.bond ? [`plus ${e.bond} for Warding Bond`] : [])];
       const off = sums.length > 0 ? `, ${sums.join(", ")}, total ${deathSaveTotal(e)}` : "";
       const high = e.dice && e.dice.length > 1 ? Math.max(...e.dice) : 0;
-      const fell = high > 0 ? `${e.dice!.join(" and ")} with Advantage (Defy Death)${high >= 18 && high < 20 ? `, and ${high} counts as a 20` : ""}` : `${e.rolled}`;
+      const fell = high > 0 ? `${e.dice!.join(" and ")} with Advantage (${e.better ?? "Defy Death"})${!e.better && high >= 18 && high < 20 ? `, and ${high} counts as a 20` : ""}` : `${e.rolled}`;
       const head = `Death Saving Throw for ${e.who}: d20 rolled ${fell}${e.lucky ? " (Luck: a 1 was rolled again)" : ""}${off}.`;
       if (after.state === "up") return `${head} ${e.who} comes round, on their feet again but only just.`;
       if (after.state === "dead") return `${head} Failed. ${e.who} dies.`;

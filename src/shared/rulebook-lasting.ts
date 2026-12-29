@@ -8,6 +8,8 @@
 // the spell it hangs on being let go, whoever did it going down, and a line that lifts it (a saving throw made again
 // that succeeds, a Paladin's hands).
 
+import { DAMAGE_TYPES } from "./rulebook-full.ts";
+import { BOND_PLUS, bondOf, bondShared, outside, owesFor, shieldBurns, unboundOf, wardSpent, whereGone } from "./rulebook-wards.ts";
 import { RIDES } from "./rulebook-mind.ts";
 import { breakAsks, breakRule } from "./rulebook-breakfree.ts";
 import { areaOf, hurtsDice } from "./rulebook-area.ts";
@@ -239,6 +241,24 @@ export const GIVEN_IDS = [
   /** One size larger, or smaller, with what that does to Strength and to the damage of their attacks (Enlarge/Reduce). */
   "enlarged",
   "reduced",
+  /** The first blow that would bring them to 0 Hit Points leaves them 1, and ends this (Death Ward; src/shared/rulebook-wards.ts). */
+  "deathward",
+  /** +1 to Armor Class and saving throws and Resistance to all damage, and whoever did it takes what damage they take (Warding Bond). */
+  "bonded",
+  /** Flames around them burn whoever hits them by hand; `word` is which shield it is (Fire Shield). */
+  "flames",
+  /** Advantage on their saving throws, Disadvantage on attack rolls against them, and `amount` the spell save DC a Fiend or an Undead that hits them by hand is held to (Holy Aura). */
+  "hallowed",
+  /** No Difficult Terrain, no Speed taken off by a spell, never Paralyzed or Restrained, and out of a grip with no roll (Freedom of Movement). */
+  "unbound",
+  /** Advantage on Wisdom saving throws and Death Saving Throws, and all healing at its highest (Beacon of Hope). */
+  "hopeful",
+  /** They are on another plane: nothing here gets at them, and they at nothing here (Banishment, Maze, Blink). */
+  "gone",
+  /** They are shut in a sphere nothing passes through (Resilient Sphere). */
+  "enclosed",
+  /** A d6 as each of their turns ends says whether they are gone until the next begins (Blink). */
+  "blinks",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -304,6 +324,11 @@ export interface Given {
   tries?: { ability: string; dc: number; when: "hurt" | "move" | "start" };
   /** For `tries` when they are hurt: how many times they were since, with that saving throw still to make. Read from the lines, never written. */
   shaken?: number;
+  /**
+   * For "bonded": the damage they took that whoever did it still has to take. For "flames" and "hallowed": who hit them by hand
+   * and has had no answer yet. Read from the lines, never written; a line's `settled` takes the first off.
+   */
+  owed?: number[];
   /** For "ruled": whom they were told to go for. */
   foe?: number;
   /** Damage to whoever has it ends it. */
@@ -451,12 +476,21 @@ const REST_MINUTES: Readonly<Record<string, number>> = { short: 60, long: 480 };
 
 /** A change to someone's Hit Points inside a line, and what became of a spell they held. */
 interface Blow {
-  book?: { type: string; personId?: number; taken?: number };
-  stood?: { before: { state: string }; after: { state: string } };
+  book?: { type: string; personId?: number; taken?: number; ward?: true };
+  stood?: { before: { state: string; hp?: number; temp?: number }; after: { state: string } };
   held?: { personId: number; kept: boolean; dice?: readonly number[] };
 }
 
+/** What a line of the app's own settles of what one of the wards owes (src/server/rulebook/wards.ts). */
+export interface Settled {
+  what: GivenId;
+  personId: number;
+  by: number;
+}
+
 export interface LastingLine extends Blow {
+  settled?: Settled;
+  stops?: readonly number[];
   gives?: readonly Given[];
   lifts?: readonly Lift[];
   fight?: {
@@ -580,6 +614,7 @@ export const dealtBy = (l: LastingLine): number | undefined => l.attack?.personI
 
 /** Everyone whose held spell a line ended: let go, lost to a blow, or given up for another. */
 const letGoIn = (l: LastingLine): number[] => [
+  ...(l.stops ?? []),
   ...blowsOf(l).flatMap((b) => (b.held && !b.held.kept ? [b.held.personId] : [])),
   ...(l.cast?.concentration && l.cast.how !== "again" ? [l.cast.personId] : []),
 ];
@@ -602,7 +637,7 @@ function parts(l: LastingLine, a: number, b: number): boolean {
 /** The conditions that say "Your Speed is 0 and can't increase" (rules-glossary/rules-definitions). */
 export const SPEED_ZERO: ReadonlySet<string> = new Set(["grappled", "paralyzed", "petrified", "restrained", "unconscious"]);
 /** Whether something left on somebody holds their Speed at 0. Prone is then not got rid of: "If your Speed is 0, you can't right yourself." */
-export const pinned = (on: readonly Given[], personId: number): boolean => on.some((g) => g.personId === personId && (SPEED_ZERO.has(g.what) || (g.what === "speed" && (g.amount ?? 0) <= -200)));
+export const pinned = (on: readonly Given[], personId: number): boolean => on.some((g) => g.personId === personId && (SPEED_ZERO.has(g.what) || g.what === "gone" || g.what === "enclosed" || (g.what === "speed" && (g.amount ?? 0) <= -200 && !(g.cast && unboundOf(on, personId)))));
 
 const lifted = (g: Given, x: Lift): boolean => g.personId === x.personId && (x.what === undefined || g.what === x.what) && (x.by === undefined || g.by === x.by) && (x.source === undefined || g.source === x.source);
 
@@ -714,6 +749,16 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       if (dealer !== undefined && hurt.length > 0) on = on.filter((g) => !(hurt.includes(g.personId) && brokenBy(g, dealer, (id) => sides.get(id))));
       // spells/spell-descriptions/calm-emotions: "if the target takes damage or witnesses its allies taking damage".
       if (hurt.length > 0) on = on.filter((g) => !(g.what === "indifferent" && hurt.some((id) => allied((x) => sides.get(x), id, g.personId))));
+      // Death Ward: "the target instead drops to 1 Hit Point, and the spell ends."
+      on = on.filter((g) => !(g.what === "deathward" && wardSpent(l, g.personId)));
+      // Warding Bond: "The spell ends if you drop to 0 Hit Points".
+      const fell = downIn(l);
+      on = on.filter((g) => !(g.what === "bonded" && fell.includes(g.by)));
+      for (const g of on) {
+        const more = owesFor(g, l);
+        if (more.length > 0) g.owed = [...(g.owed ?? []), ...more];
+        if (l.settled && g.owed && l.settled.what === g.what && l.settled.personId === g.personId && l.settled.by === g.by) g.owed = g.owed.slice(1);
+      }
       // Dominate: "Whenever the target takes damage, it repeats the save", once for each time.
       const due = l.check?.due;
       for (const g of on) {
@@ -738,7 +783,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
             ((x.by === g.by && ((x.personId === g.personId && x.source === g.source) || (g.alone === true && x.alone === true))) || (g.single === true && x.single === true && x.personId === g.personId && x.source === g.source)),
         );
         const joined = g.joins === undefined ? undefined : was.find((x) => (x.what === "within" || x.what === "lays") && x.personId === g.joins && x.by === g.by && x.source === g.source)?.round;
-        on = on.filter((x) => !last.includes(x));
+        on = on.filter((x) => !last.includes(x) && !bondShared(x, g));
         // The last berry eaten: nothing of that casting is left to hold.
         if (g.what === "berries" && !((g.amount ?? 0) > 0)) continue;
         // What is passed on has only as long as it had left, by the round and by the minutes of rest behind it.
@@ -746,6 +791,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         on.push({ ...g, begun: false, round: (g.passed ? last.at(-1)?.round : undefined) ?? joined ?? round, ...(rested ? { rested } : {}) });
       }
     }
+    // Whoever is taken to another plane or shut in a sphere is in nobody's grip, and has nobody in theirs.
+    if (on.some((g) => g.escape !== undefined)) on = on.filter((g) => g.escape === undefined || (!outside(on, g.personId) && !outside(on, g.by)));
     // "While Frightened in this way": what rides on a fright goes with it, however that ended.
     if (on.some((g) => g.what === "one-thing")) on = on.filter((g) => g.what !== "one-thing" || on.some((h) => h.what === "frightened" && h.personId === g.personId && h.by === g.by && h.source === g.source));
     // "While Charmed", "the Frightened target": and with what a spell that rules a mind has ride on one of the two.
@@ -816,6 +863,7 @@ export function lastingLean(on: readonly Given[], by: number, target: number, ta
     if (g.what === "marked" && g.personId === target) better.push(`${g.source}: Advantage on the next attack against ${targetName}.`);
     if (g.what === "feinted" && g.personId === target && g.by === by) better.push(`${g.source}: Advantage against ${targetName}.`);
     if (g.what === "lit" && g.personId === target) better.push(`${g.source}: Advantage against ${targetName}.`);
+    if (g.what === "hallowed" && g.personId === target) worse.push(`${g.source}: Disadvantage against ${targetName}.`);
     if (g.what === "blurred" && g.personId === target) worse.push(`${g.source}: Disadvantage against ${targetName}.`);
     if (g.what === "hindered" && g.personId === by) worse.push(`${g.source}: Disadvantage.`);
     if (g.what === "scorched" && g.personId === by) worse.push(scorchedWhy(g.source));
@@ -840,6 +888,8 @@ export function lastingPlus(on: readonly Given[], by: number, target: number, ta
 export const lastingSaves = (on: readonly Given[], personId: number, caster?: number, ability?: string): { better: string[]; worse: string[] } => ({
   better: [
     ...on.filter((g) => g.what === "steeled" && g.personId === personId).map((g) => `${g.source}: Advantage.`),
+    // Holy Aura: "creatures of your choice have Advantage on all saving throws". Beacon of Hope: "Advantage on Wisdom saving throws".
+    ...[...new Set(on.filter((g) => g.personId === personId && (g.what === "hallowed" || (g.what === "hopeful" && ability === "wis"))).map((g) => `${g.source}: Advantage.`))],
     // spells/spell-descriptions/haste: "it has Advantage on Dexterity saving throws". The same spell twice says it once.
     ...[...new Set(on.filter((g) => g.what === "hasted" && g.personId === personId && ability === "dex").map((g) => g.source))].map((source) => `${source}: Advantage on Dexterity saving throws.`),
   ],
@@ -861,7 +911,9 @@ const kindsListed = (kinds: readonly string[]): string => {
  * or Vulnerability that affect the same damage type count as only one instance"
  * (playing-the-game/damage-and-healing/resistance-and-vulnerability/no-stacking).
  */
-export const lastingResists = (on: readonly Given[], personId: number): string[] => [...new Set(on.filter((g) => g.what === "resists" && g.personId === personId).flatMap((g) => g.kinds ?? []))];
+export const lastingResists = (on: readonly Given[], personId: number): string[] => [
+  ...new Set(on.filter((g) => g.personId === personId).flatMap((g) => (g.what === "resists" ? (g.kinds ?? []) : g.what === "bonded" ? DAMAGE_TYPES : []))),
+];
 
 /**
  * Why a saving throw of theirs to avoid or end these conditions has Advantage from what was left on them, each
@@ -954,11 +1006,14 @@ export function lastingAmount(on: readonly Given[], personId: number, what: "ac"
   const mine = on.filter((g) => g.what === what && g.personId === personId);
   // "The effects of the same spell cast multiple times don't combine. Instead, the most potent effect ... applies".
   const spells = new Map<string, number>();
+  // spells/spell-descriptions/freedom-of-movement: "spells and other magical effects can neither reduce the target's Speed".
+  const free = what === "speed" && unboundOf(on, personId) !== undefined;
   for (const g of mine.filter((x) => x.cast)) {
     const amount = g.amount ?? 0;
+    if (free && amount < 0) continue;
     if (Math.abs(amount) >= Math.abs(spells.get(g.source) ?? 0)) spells.set(g.source, amount);
   }
-  return mine.filter((g) => !g.cast).reduce((n, g) => n + (g.amount ?? 0), 0) + [...spells.values()].reduce((n, x) => n + x, 0);
+  return mine.filter((g) => !g.cast).reduce((n, g) => n + (g.amount ?? 0), 0) + [...spells.values()].reduce((n, x) => n + x, 0) + (what === "ac" && bondOf(on, personId) ? BOND_PLUS : 0);
 }
 
 /** The highest base Armor Class, before their Dexterity modifier, that something left gives them with no armor on; 0 with none. */
@@ -1033,6 +1088,15 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   withered: (g) => `${g.who} takes 1d8 Necrotic damage more whenever whoever did it damages them with an attack roll or a spell`,
   enlarged: (g) => `${g.who} is one size larger, with Advantage on Strength checks and saving throws and 1d4 more damage with each attack that hits`,
   reduced: (g) => `${g.who} is one size smaller, with Disadvantage on Strength checks and saving throws and 1d4 less damage with each attack that hits`,
+  deathward: (g) => `the next blow that would bring ${g.who} down leaves them 1 Hit Point`,
+  bonded: (g) => `${g.who} has +${BOND_PLUS} to Armor Class and saving throws and Resistance to all damage, and whoever did it takes the damage they take`,
+  flames: (g) => `flames burn whoever hits ${g.who} by hand for 2d8 ${shieldBurns(g.word ?? "")} damage`,
+  hallowed: (g) => `${g.who} has Advantage on saving throws, attack rolls against them have Disadvantage, and a Fiend or an Undead that hits them by hand can be Blinded`,
+  unbound: (g) => `nothing slows ${g.who}: no Difficult Terrain and no spell, and none leaves them Paralyzed or Restrained`,
+  hopeful: (g) => `${g.who} has Advantage on Wisdom and Death Saving Throws, and all healing restores the most it can`,
+  gone: (g) => `${g.who} is ${whereGone(g.source)}`,
+  enclosed: (g) => `${g.who} is shut in a sphere that nothing passes through`,
+  blinks: (g) => `${g.who} may vanish into the Ethereal Plane as each of their turns ends`,
   falls: (g) => `${g.who} falls ${g.amount ?? 0} feet`,
   heated: (g) => ((g.amount ?? 0) > 0 ? `${g.who}'s ${g.word ?? "metal"} glows red-hot` : `${g.who}'s ${g.word ?? "weapon"} lies on the ground, red-hot`),
   scorched: (g) => `${g.who} has Disadvantage on attack rolls and ability checks`,

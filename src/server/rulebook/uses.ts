@@ -44,6 +44,8 @@ import { abilityModifier, ABILITY_NAME, bookCondition, incapacitated, planCheck,
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { rageAtTurnEnd } from "../../shared/rulebook-rage.ts";
 import { ENFEEBLED_DIE, feebleDamageWhy, givenWords, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { mustReach } from "./wards.ts";
+import { hopeMore, hopeWhy } from "../../shared/rulebook-wards.ts";
 import { cardOff } from "../../shared/rulebook-restore.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { ridersOf } from "../../shared/rulebook-spell-leaves.ts";
@@ -357,6 +359,8 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     slots: (Array.isArray(r.slots) ? r.slots : []).map(whole).filter((x) => !Number.isNaN(x)).slice(0, 12),
     ...(typeof r.text === "string" ? { text: r.text.replace(/\s+/g, " ").trim().slice(0, 60) } : {}),
   };
+  // Whoever is on another plane or shut in a sphere is out of reach (docs/rulebook.md R172).
+  if (!opts.auto) for (const other of new Set([...(input.target === undefined ? [] : [input.target]), ...input.targets, ...input.share.map((x) => x.personId)])) mustReach(world, storyId, person, { id: other, name: world.getPerson(other)?.name ?? "" });
   // The app rolls, never the AI and never the browser.
   if (opts.auto) noTape();
   else beginRoll("use", raw);
@@ -606,7 +610,10 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       if (before.temp >= effect.amount) notes.push(`${target.name} keeps the ${before.temp} Temporary Hit Points they have: the ${effect.amount} this gives are no more.`);
       else touch(target, { type: "temp", personId: target.id, who: target.name, amount: effect.amount });
     } else if (effect.type === "heal") {
-      touch(target, { type: "heal", personId: target.id, who: target.name, amount: effect.amount, max: maxOf(target.id) });
+      // Beacon of Hope: the dice that heal somebody count as their highest number, where the healing is what they came to.
+      const best = out.dice && out.sides && out.total === effect.amount ? hopeMore(lastingNow(world, storyId), target.id, out.dice, out.sides) : 0;
+      if (best > 0) notes.push(hopeWhy(target.name));
+      touch(target, { type: "heal", personId: target.id, who: target.name, amount: effect.amount + best, max: maxOf(target.id) });
     } else if (effect.type === "harm") {
       // Damage with no roll to avoid it, taken through their defences like any other.
       const { taken, because } = damageAgainst(effect.pierces ? { ...vitalsNow(world, storyId, target.id), resist: [] } : vitalsNow(world, storyId, target.id), effect.amount, effect.kind);
@@ -620,7 +627,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       // The blow is reckoned again with that much less of it, from how they stood before it: it may not have brought them down at all.
       const blow = blowOn(world, storyId, target.id);
       if (!blow) throw new UserError("Nothing has just hurt them.", 409);
-      const { endure: _endure, page: _page, ...plain } = blow.event;
+      const { endure: _endure, page: _page, ward: _ward, ...plain } = blow.event;
       const off = effect.type === "turn" ? turned(blow, effect) : effect.amount;
       const less = Math.max(0, blow.event.taken - off);
       if (target.id === person.id) still = less;

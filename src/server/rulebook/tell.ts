@@ -37,7 +37,7 @@ import { bookDice, countedConditions, ownProof, sheetOf } from "./light.ts";
 import { lastingNow, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
-import { POTIONS, thrown } from "./potions.ts";
+import { healsFor, POTIONS, thrown } from "./potions.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
 import { boardNow, walkOf, walkWay } from "./board.ts";
@@ -335,7 +335,7 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
       if (!held || held.standing.state === "dead") throw new UserError(`${nameOf(deed.who)} is past the help of a potion.`, 409);
       // The thing is given up first: someone who does not carry one cannot give it.
       changeGoods(world, storyId, { personId: deed.from, loses: deed.with }, opts);
-      changeHitPoints(world, storyId, { personId: deed.who, action: "heal", amount: thrown(potion.count, 4, potion.plus) }, opts);
+      changeHitPoints(world, storyId, { personId: deed.who, action: "heal", amount: healsFor(world, storyId, deed.who, potion) }, opts);
       return;
     }
     case "berry":

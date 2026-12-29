@@ -73,6 +73,9 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
       if (c.over) events.push({ type: "lost", personId: c.personId });
     }
     if (d.held && !d.held.kept) events.push({ type: "lost", personId: d.held.personId });
+    // A spell ended on one of those it was on (Dispel Magic) goes on for the others; ended on the last of them, it is held no longer.
+    for (const x of d.lifts ?? []) if (x.what === undefined && x.by !== undefined && x.source) events.push({ type: "off", personId: x.by, spell: x.source, from: x.personId });
+    for (const personId of d.stops ?? []) events.push({ type: "lost", personId });
     // classes/warlock/eldritch-invocation-options/eldritch-smite: "you can expend a Pact Magic spell slot". The hit's own line keeps that it was.
     if (d.attack?.hit && d.attack.extras?.includes(SMITE)) events.push({ type: "slots", personId: d.attack.personId, level: 0, by: 1, pact: true });
     if (d.rest) for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind });

@@ -6,6 +6,7 @@
 // Nothing here rolls a die or reads a story.
 
 import type { Given, GivenId } from "./rulebook-lasting.ts";
+import { SPHERE } from "./rulebook-wards.ts";
 import type { Leaves } from "./rulebook-leaves.ts";
 
 const minute = (what: GivenId, more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
@@ -191,7 +192,7 @@ export const SIZE_KEEPS =
 export const RIDES: Readonly<Partial<Record<GivenId, GivenId>>> = { ruled: "charmed", swayed: "charmed", driven: "charmed", panicked: "frightened" };
 
 /** Whether somebody on the caster's side takes the spell willingly, and makes no saving throw: "If the target is an unwilling creature, it can make a Constitution saving throw." */
-export const takesWilling = (spell: string, choice: string): boolean => spell === RESIZE || (spell === CALM && choice === "Calm");
+export const takesWilling = (spell: string, choice: string): boolean => spell === RESIZE || spell === SPHERE || (spell === CALM && choice === "Calm");
 
 /** How the first line of a casting says what was chosen with it, where "for" would not do; nothing for any other spell. */
 export function choseWords(spell: string, choice: string): string {
