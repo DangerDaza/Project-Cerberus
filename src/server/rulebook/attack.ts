@@ -55,7 +55,7 @@ import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type 
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates, type UseRoll } from "../../shared/rulebook-classes.ts";
-import { attackCost, attacksWith, ledCost, barelyWhy, cantripCost, critStep, loadingWhy, missing, openingCost, lastStriker, reaimed, spellCost, strikeAtBlow, strikeAtMiss, strikeBack, type Spends } from "../../shared/rulebook-turn.ts";
+import { STRIKES, attackCost, attacksWith, barelyWhy, cantripCost, critStep, loadingWhy, missing, lastStriker, reaimed, spellCost, type Spends } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { comesOver, reachInside, walkIn } from "./area.ts";
 import { markTell } from "./fight.ts";
@@ -359,7 +359,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     return { spends: { personId: chain!.holder.id, ...cost }, why: (quick ? chainQuick : chainForgone)(attacker.name, chain!.holder.name) };
   };
   const chainPaid = chain ? chainPays() : null;
-  const paid: { spends?: Spends } = chainPaid ? (chainPaid.spends ? { spends: chainPaid.spends } : {}) : charge(world, storyId, attacker, ({ left, mine, holder }) => opts.chance || (back && runs) ? openingCost(left) : riposte?.x.when === "answer" ? strikeAtBlow(left, lastStriker(linesNow(world, storyId)), attacker.id, target.id, riposte.x.follows !== undefined) : riposte ? strikeAtMiss(left, target.id) : back ? strikeBack(left, target.id) : holder ? ledCost(left, holder.name) : trueStrike ? asCantrip({ left, mine }) : attackCost(left, mine, sheet, onSheet, target.id));
+  const paid: { spends?: Spends } = chainPaid ? (chainPaid.spends ? { spends: chainPaid.spends } : {}) : charge(world, storyId, attacker, ({ left, mine, holder }) => {
+    const way: keyof typeof STRIKES | undefined = opts.chance || (back && runs) ? "opening" : riposte ? (riposte.x.when === "answer" ? "blow" : "miss") : back ? "back" : holder ? "led" : undefined;
+    if (way) return STRIKES[way]({ left, me: attacker.id, targetId: target.id, last: lastStriker(linesNow(world, storyId)), free: riposte?.x.follows !== undefined, ...(holder ? { holder: holder.name } : {}) });
+    return trueStrike ? asCantrip({ left, mine }) : attackCost(left, mine, sheet, onSheet, target.id);
+  });
 
   const how = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
   // What was used this turn already, and who attacks recklessly (docs/rulebook.md R60).

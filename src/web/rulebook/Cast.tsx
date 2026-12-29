@@ -41,6 +41,7 @@ import { api } from "../api.ts";
 import { Button, Field, NumberInput } from "../ui.tsx";
 import { cx } from "../lib.ts";
 import { Choice, Pick, ReadLine, leaning, pressedChoice, useFilled } from "./Filled.tsx";
+import { WISH } from "../../shared/rulebook-free.ts";
 import { SEEN_KEEPS } from "../../shared/rulebook-sight.ts";
 import { kindKeeps, kindRule } from "../../shared/rulebook-kind.ts";
 import { onHit, onHitKeeps } from "../../shared/rulebook-on-hit.ts";
@@ -80,7 +81,12 @@ export function CastForm({
   const [casterId, setCasterId] = useState((casters.find((c) => c.personId === fight?.turn) ?? casters[0])?.personId ?? 0);
   const caster = casters.find((c) => c.personId === casterId) ?? casters[0];
   const [picked, setPicked] = useState("");
-  const spell = caster?.spells.find((s) => s.name === picked) ?? caster?.spells[0];
+  // Divine Intervention: any Cleric spell of level 5 or lower, theirs or not. None of them is picked by itself: it is
+  // there once before a Long Rest (docs/rulebook.md R151).
+  const [asksGod, setAsksGod] = useState(false);
+  const divine = asksGod && !!caster?.divine;
+  const listed = (divine ? caster?.divine : caster?.spells) ?? [];
+  const spell = listed.find((s) => s.name === picked) ?? (divine ? undefined : listed[0]);
   const [slot, setSlot] = useState(0);
   const [targets, setTargets] = useState<number[]>([]);
   // For darts, rays and beams: how many more than one of them somebody is to get.
@@ -89,9 +95,11 @@ export function CastForm({
   // A Ritual in a Wizard's spellbook that is not prepared is cast as a Ritual, and no other way (Ritual Adept).
   const ritual = asRitual || spell?.bookOnly === true;
   // A spell a feature lets them cast without a spell slot is cast that way first, unless they would rather spend one.
-  const [withSlot, setWithSlot] = useState(false);
+  const [asksSlot, setAsksSlot] = useState<boolean | null>(null);
   const [plain, setPlain] = useState(false);
-  const [again, setAgain] = useState(false);
+  const [asksAgain, setAgain] = useState(false);
+  // One that Divine Intervention cast and is not on their sheet is there only to be rolled again.
+  const again = spell?.lent === "roll" || (asksAgain && !divine && spell?.lent !== "aim");
   // What the spell's words have the caster choose: Guidance's skill, Resistance's damage type, Hex's ability.
   const [choice, setChoice] = useState("");
   const [over, setOver] = useState(false);
@@ -110,7 +118,7 @@ export function CastForm({
     setTargets(f.targets);
     setSlot(f.slot);
     // A slot the player named is spent, though the spell could be cast without one.
-    if (f.slot > 0) setWithSlot(true);
+    if (f.slot > 0) setAsksSlot(true);
     setRitual(f.ritual);
     setEdge(f.edge);
     setBecause(f.because);
@@ -155,6 +163,8 @@ export function CastForm({
   const way = spell?.way && !again && !(ritual && spell.ritual) ? spell.way : undefined;
   const mayPoints = !!spell?.points && spell.points.left >= spell.points.cost && !way?.free && !again && !(ritual && spell.ritual);
   const points = mayPoints && byPoints;
+  // One casting for several spells is kept until it is asked for; a spell's own goes before a spell slot does.
+  const withSlot = asksSlot ?? (spell?.freeBy?.shared === true && caster.slots.some((s) => s.left > 0 && s.level >= spell.level));
   const free = freeLeft > 0 && !points && !way?.free && !withSlot && !again && !(ritual && spell?.ritual);
   const bySlot = !!spell && spell.how === "slot" && !(ritual && spell.ritual) && !again && !free && !points && !way?.free;
   const open = caster.slots.filter((s) => s.left > 0 && spell && s.level >= spell.level);
@@ -176,7 +186,9 @@ export function CastForm({
   const chosen = spell?.choice?.options.includes(choice) ? choice : "";
   // A spell cast as a blow lands names nobody: it is for the one who was hit (docs/rulebook.md R134).
   const strike = spell && !again && !plain ? onHit(spell.name) : undefined;
-  const aimed = strike ? [] : targets.filter((t) => people.some((p) => p.personId === t) && !((effect?.attack || onOther) && t === caster.personId));
+  // A Reaction spell set off by damage is for whoever dealt it, and with one to name nobody has to be (R148).
+  const answers = way?.at?.length === 1;
+  const aimed = strike || answers ? [] : targets.filter((t) => people.some((p) => p.personId === t) && !((effect?.attack || onOther) && t === caster.personId));
   const spent = bySlot && levels.length === 0;
   const noneLeft = !!spell && spell.how === "day" && spell.left <= 0 && !again;
   // Metamagic changes a spell as it is cast: there is none for one cast before.
@@ -202,7 +214,7 @@ export function CastForm({
   // Why no new spell is cast now, as the server would say it: a Rage, armour they lack training with, a Beast's form.
   // What a spell cast before still does is rolled all the same.
   const barred = again && !plain ? "" : (caster.barred ?? spell?.barred ?? "");
-  const ready = !!spell && !barred && !spent && !noneLeft && (!effect || !!strike || aimed.length > 0) && !tooMany && (!needsChoice || chosen !== "" || !!spell.choice?.none) && (!onOther || (moving ? aimed.length === 1 : aimed.length > 0)) && (!spell.named || !!spell.held || plain || !!strike || aimed.length > 0) && !meta?.problem;
+  const ready = !!spell && !barred && !spent && !noneLeft && (!effect || !!strike || answers || aimed.length > 0) && !tooMany && (!needsChoice || chosen !== "" || !!spell.choice?.none) && (!onOther || (moving ? aimed.length === 1 : aimed.length > 0)) && (!spell.named || !!spell.held || plain || !!strike || aimed.length > 0) && !meta?.problem;
   // An Evoker's Overchannel, from Wizard level 14: for a spell that deals damage, cast with a spell slot of level 1 to 5.
   const mayOver = caster.overchannel !== undefined && bySlot && slotLevel >= 1 && slotLevel <= 5 && dice.damage.length > 0;
   const overNow = mayOver && over;
@@ -220,6 +232,7 @@ export function CastForm({
       targets: sharedOut ? sharedOut.flatMap((x) => Array.from({ length: x.count }, () => x.id)) : aimed,
       ritual: ritual && spell.ritual && spell.how === "slot" && !again,
       free,
+      ...(divine ? { divine: true } : {}),
       plain,
       again: again && !plain,
       ...(needsChoice && chosen ? { choice: chosen } : {}),
@@ -244,11 +257,33 @@ export function CastForm({
         if (spell.choice?.none) setChoice("");
         // The points are spent: the next casting asks for its own.
         setMetaAsk(NO_META);
+        setAsksSlot(null);
+        // It is there once: what is cast next is a spell of their own.
+        setAsksGod(false);
       }
     });
   }
 
-  const byLevel = [...new Set(caster.spells.map((s) => s.level))];
+  const byLevel = [...new Set(listed.map((s) => s.level))];
+  const list = (
+    <details className="roll-fold cast-spells" open={listing || !spell} onToggle={(e) => setListing(e.currentTarget.open)} data-cast-spells>
+      <summary>{listing || !spell ? "Which spell" : "Pick another spell"}</summary>
+      <div role="group" aria-label="Which spell">
+        {byLevel.map((level) => (
+          <section key={level}>
+            <span className="field-label">{levelName(level)}</span>
+            <div className="roll-choices">
+              {listed
+                .filter((s) => s.level === level)
+                .map((s) => (
+                  <Choice key={s.name} name={s.name} {...(s.bookOnly ? { note: "Ritual" } : s.lent ? { note: "Cast already" } : {})} about={`${s.meta} ${spellWords.get(s.name) ?? ""}`.trim()} picked={s.name === spell?.name} onPick={() => { setPicked(s.name); setAsksSlot(null); }} />
+                ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </details>
+  );
   return (
     <form ref={ref} className={cx("form cast-form", alone && "popover")} aria-label="Cast" onSubmit={submit} onChange={touched} onClickCapture={(e) => pressedChoice(e) && touched()}>
       <ReadLine reading={reading} what="spell" press="Cast it" />
@@ -260,6 +295,8 @@ export function CastForm({
           onPick={(id) => {
             setCasterId(id);
             setPicked("");
+            setAsksSlot(null);
+            setAsksGod(false);
           }}
         />
       )}
@@ -268,27 +305,32 @@ export function CastForm({
         {caster.slots.length > 0 ? `Spell slots left: ${caster.slots.map((s) => `${s.left} of ${s.of} at level ${s.level}${s.pact ? " (Pact Magic)" : ""}`).join(", ")}.` : "No spell slots."}
         {caster.holding && <span data-cast-holding> Concentrating on {caster.holding}.</span>}
       </p>
-      {!spell ? (
+      {caster.divine && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={divine}
+            onChange={(e) => {
+              setAsksGod(e.target.checked);
+              setPicked("");
+              setAsksSlot(null);
+              setListing(true);
+            }}
+            data-cast-divine
+          />
+          <span>
+            Divine Intervention
+            <span className="field-hint">Any Cleric spell of level 5 or lower{caster.divine.some((s) => s.name === WISH) ? ", or a Wish" : ""}, in one Magic action and with no spell slot. Once before a Long Rest.</span>
+          </span>
+        </label>
+      )}
+      {!spell && divine ? (
+        list
+      ) : !spell ? (
         <p className="muted">{caster.name} has no spells on their sheet yet. They are chosen on their sheet, which opens from their own page under People.</p>
       ) : (
         <>
-          <details className="roll-fold cast-spells" open={listing} onToggle={(e) => setListing(e.currentTarget.open)} data-cast-spells>
-            <summary>{listing ? "Which spell" : "Pick another spell"}</summary>
-            <div role="group" aria-label="Which spell">
-              {byLevel.map((level) => (
-                <section key={level}>
-                  <span className="field-label">{levelName(level)}</span>
-                  <div className="roll-choices">
-                    {caster.spells
-                      .filter((s) => s.level === level)
-                      .map((s) => (
-                        <Choice key={s.name} name={s.name} {...(s.bookOnly ? { note: "Ritual" } : {})} about={`${s.meta} ${spellWords.get(s.name) ?? ""}`.trim()} picked={s.name === spell.name} onPick={() => setPicked(s.name)} />
-                      ))}
-                  </div>
-                </section>
-              ))}
-            </div>
-          </details>
+          {list}
           <h3 data-cast-spell>{spell.name}</h3>
           <p className="fine" data-cast-meta>
             {spell.meta}{" "}
@@ -313,7 +355,9 @@ export function CastForm({
               </Field>
             ) : (
               <p className="fine cast-pay" data-cast-pay>
-                {again
+                {divine
+                  ? spell.name === WISH ? "Divine Intervention: one Magic action, and no spell slot. After a Wish it is gone for 2d4 Long Rests." : "Divine Intervention: one Magic action, no spell slot and no Material components."
+                  : again
                   ? "Cast before: nothing more is spent."
                   : ritual && spell.ritual
                     ? `Cast as a Ritual: it takes 10 minutes longer and costs no spell slot.${spell.bookOnly ? " It is read from the spellbook, and needs no preparing: Ritual Adept." : ""}`
@@ -322,7 +366,7 @@ export function CastForm({
                       : points
                         ? `Cast for ${spell.points!.cost} of ${spell.points!.name}: no spell slot.`
                         : free
-                      ? `Cast without a spell slot: ${freeLeft === 1 ? "once more" : `${freeLeft} more times`} before a Long Rest.`
+                      ? spell.freeBy ? `Cast without a spell slot: ${spell.freeBy.feature}, once before ${spell.freeBy.back}.` : `Cast without a spell slot: ${freeLeft === 1 ? "once more" : `${freeLeft} more times`} before a Long Rest.`
                       : payWords(spell)}
               </p>
             )}
@@ -457,8 +501,8 @@ export function CastForm({
             )}
             {freeLeft > 0 && (
               <label className="check">
-                <input type="checkbox" checked={withSlot} onChange={(e) => setWithSlot(e.target.checked)} disabled={again} data-cast-with-slot />
-                <span>Spend a spell slot instead</span>
+                <input type="checkbox" checked={withSlot} onChange={(e) => setAsksSlot(e.target.checked)} disabled={again} data-cast-with-slot />
+                <span>{spell.freeBy ? `Spend a spell slot, and keep ${spell.freeBy.feature}` : "Spend a spell slot instead"}</span>
               </label>
             )}
             {spell.effect && (
@@ -467,7 +511,7 @@ export function CastForm({
                 <span>Only cast it: roll nothing</span>
               </label>
             )}
-            {spell.effect && (
+            {spell.effect && !divine && !spell.lent && (
               <label className="check">
                 <input type="checkbox" checked={again && !plain} onChange={(e) => setAgain(e.target.checked)} disabled={plain} />
                 <span>

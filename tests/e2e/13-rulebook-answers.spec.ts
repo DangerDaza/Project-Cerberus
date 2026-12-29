@@ -17,8 +17,8 @@ const offer = (page: Page) => screen(page).locator("[data-fight-answer]");
 
 const vitals = { speed: 30, resist: [], immune: [], vulnerable: [], deathSaves: false };
 
-/** Sam has Shield, three level 1 spell slots and an Armor Class of 12, and acts before the bandit. */
-async function ready(page: Page, request: APIRequestContext): Promise<{ worldId: string; storyId: number }> {
+/** Sam has one Reaction spell, three level 1 spell slots and an Armor Class of 12, and acts before the bandit. */
+async function ready(page: Page, request: APIRequestContext, spell = "Shield"): Promise<{ worldId: string; storyId: number }> {
   const at = await openStory(page, request);
   const world = await json<WorldDetail>(await request.get(`/api/worlds/${at.worldId}`));
   const id = (name: string): number => world.people.find((p) => p.name === name)!.id;
@@ -29,7 +29,7 @@ async function ready(page: Page, request: APIRequestContext): Promise<{ worldId:
         scores: { str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 10 },
         proficiency: 3,
         vitals: { ...vitals, hpMax: 30, ac: 12, initiative: 9 },
-        casting: { ability: "int", level: 5, slots: [3, 0, 0], spells: [{ name: "Shield" }] },
+        casting: { ability: "int", level: 5, slots: [3, 0, 0], spells: [{ name: spell }] },
       },
     }),
   );
@@ -101,6 +101,47 @@ test("on a phone the answer is pressed with a thumb, is big enough for one, and 
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(390);
     }
+    await at.tap();
+  });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await context.close();
+});
+
+/** Hellish Rebuke: nothing to press on their own turn, and one press the moment the bandit has hurt them (R148). */
+async function rebukes(page: Page, press: (at: ReturnType<Page["locator"]>) => Promise<void>): Promise<void> {
+  await composer(page).fill("I step into the yard. This comes to blows: against Bandit; for a brawl in the yard.");
+  await composer(page).press("Enter");
+  await expect(turn(page)).toHaveText("Your turn", { timeout: 15_000 });
+  await press(button(page, "Cast"));
+  const row = screen(page).getByRole("button", { name: /^Hellish Rebuke/ });
+  await expect(row).toBeDisabled();
+  await expect(row).toContainText("Reaction");
+  await press(button(page, "Cast"));
+
+  await press(button(page, "End turn"));
+  const rebuke = offer(page).locator('[data-answer="hellish-rebuke"]');
+  await expect(rebuke).toContainText("Hellish Rebuke", { timeout: 15_000 });
+  await expect(rebuke).toContainText("The hit stands, and Bandit takes 2d10 Fire damage, half with a Dexterity saving throw of 14.");
+  await press(rebuke);
+  await expect(offer(page)).toHaveCount(0);
+  await expect(card(page, "Sam Calloway")).toHaveAttribute("data-turn", "true", { timeout: 15_000 });
+  // The hit stood, and two d10 of 3 each came back.
+  await expect(card(page, "Sam Calloway")).toContainText("26 of 30");
+  await expect(card(page, "Bandit")).toContainText("Badly hurt");
+  await expect(screen(page).locator("[data-cast]").last()).toContainText("Sam Calloway casts Hellish Rebuke");
+}
+
+test("Hellish Rebuke is not there to cast on their own turn, and is offered the moment a hit hurts them", async ({ page, request }) => {
+  await ready(page, request, "Hellish Rebuke");
+  await rebukes(page, (at) => at.click());
+});
+
+test("on a phone Hellish Rebuke is offered the same way, and nothing runs over the side", async ({ browser, request }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await ready(page, request, "Hellish Rebuke");
+  await rebukes(page, async (at) => {
+    if ((await at.getAttribute("data-answer")) !== null) await page.screenshot({ path: "/tmp/rebuke-phone.png" });
     await at.tap();
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

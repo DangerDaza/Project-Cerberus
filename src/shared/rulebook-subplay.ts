@@ -395,6 +395,7 @@ export function ownActions(s: ClassState, now: UseNow, auto = false): ActionDef[
       name: x.name,
       feature,
       has: () => true,
+      takes: x.takes,
       ...(paid.cost ? { cost: paid.cost } : {}),
       says: () => `${TAKES_WORDS[x.takes]}: ${x.says}${paid.spared ? ` ${spareOf(s)!.name}: a d${paid.sides}, and nothing is spent.` : slot ? ` It takes a level ${slot.level} spell slot now.` : x.cost?.or && paid.cost && paid.cost.id !== countId(own, x.cost.id) ? ` It takes ${paid.cost.by} ${countName(s, paid.cost.id)} now.` : ""}`,
       asks: () => [...asksOf(s, x, now), ...(x.cost?.most !== undefined && !x.cost.fit && paid.cost ? [{ kind: "amount" as const, label: "How many are spent", min: paid.cost.by, max: mostOf(s, now, x.cost, paid.cost), start: paid.cost.by }] : [])],
@@ -412,6 +413,7 @@ export function ownActions(s: ClassState, now: UseNow, auto = false): ActionDef[
       name: on ? `${x.name}: not for the next fight` : `${x.name}: with the next Initiative`,
       feature,
       has: () => true,
+      takes: "free",
       says: () => (on ? "No action: nothing is added when the next fight begins." : "No action: added to their Initiative when the next fight begins, and paid for then."),
       run: () => ({ ...(on ? { off: id } : { on: id }), line: on ? `${now.who} lets their guard down.` : `${now.who} is ready for trouble.` }),
     });
@@ -424,6 +426,7 @@ export function ownActions(s: ClassState, now: UseNow, auto = false): ActionDef[
       name: first ? `${spare.name}: only when none is left` : `${spare.name}: take the free die first`,
       feature: spare.name,
       has: () => true,
+      takes: "free",
       says: () => (first ? `No action: the free d${spare.sides} is taken only when nothing is left to spend.` : `No action: once a turn the free d${spare.sides} is rolled and nothing is spent, whatever is left.`),
       run: () => ({ ...(first ? { off: SPARE } : { on: SPARE }), line: `${now.who} ${first ? "gives all they have again" : "holds something back"}.` }),
     });

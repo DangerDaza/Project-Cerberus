@@ -617,7 +617,8 @@ describe("in a story", () => {
     expect(ac(sarah())).toBe(12);
     // A turn holds one spell slot: the Shield is for the next.
     round(storyId);
-    cast(storyId, "Shield");
+    // It is a Reaction, cast as something hits them (rulebook-reactions.test.ts); here only what it leaves is looked at.
+    castSpell(t.world, storyId, { personId: sam(), spell: "Shield", targets: [] }, { writing: false, answering: true });
     expect(ac(sam())).toBe(15);
     expect(last(storyId).dice.gives!.map(givenWords)).toEqual(["Sam Calloway has 5 more Armor Class until the next turn of whoever did it begins."]);
     // An attack on them is against 15: a 10 on the d20 and +5 only just hits.

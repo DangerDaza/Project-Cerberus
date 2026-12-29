@@ -443,7 +443,11 @@ describe("a choice in a story", () => {
     expect(mine.spells.find((s) => s.name === "Fire Bolt")!.own).toEqual({ ability: "wis", dc: 11, bonus: 3, modifier: 1 });
     const bolt = castSpell(t.world, id, { personId: sam(), spell: "Fire Bolt", targets: [sarah()] }, quiet);
     expect(bolt.cast!.results[0]!.attack).toMatchObject({ bonus: 3, hit: true });
+    // A Reaction to damage (docs/rulebook.md R148): nothing has hurt them yet, and then something has.
+    expect(() => castSpell(t.world, id, { personId: sam(), spell: "Hellish Rebuke", targets: [sarah()], free: true }, quiet)).toThrow("nothing has just hurt them");
+    changeHitPoints(t.world, id, { personId: sam(), action: "damage", amount: 1 }, quiet);
     castSpell(t.world, id, { personId: sam(), spell: "Hellish Rebuke", targets: [sarah()], free: true }, quiet);
+    changeHitPoints(t.world, id, { personId: sam(), action: "damage", amount: 1 }, quiet);
     expect(() => castSpell(t.world, id, { personId: sam(), spell: "Hellish Rebuke", targets: [sarah()], free: true }, quiet)).toThrow();
     takeRest(t.world, id, { kind: "long", people: [{ personId: sam() }] }, quiet);
     expect(castingView(t.world, id).find((c) => c.personId === sam())!.spells.find((s) => s.name === "Hellish Rebuke")!.free).toBe(1);

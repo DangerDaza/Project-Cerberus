@@ -13,7 +13,6 @@ import { standingOf } from "../../shared/rulebook-full.ts";
 import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition } from "../../shared/rulebook-play.ts";
 import { castingOf, type Held } from "../../shared/rulebook-spells.ts";
-import { missing } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -24,7 +23,7 @@ import { bookEvents, changeHitPoints, requireFull, rollCheckNow, sceneIds, stand
 import { roll, toldToFree } from "./grapple.ts";
 import { spellEvents } from "./hold.ts";
 import { countedConditions } from "./light.ts";
-import { charge, lastingNow, turnLeftNow } from "./stance.ts";
+import { lastingNow, pay, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -73,10 +72,7 @@ export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: {
   const holder = turnLeftNow(world, storyId, person.id)?.holder;
   const paid = holder
     ? toldToFree(world, storyId, holder, person)
-    : charge(world, storyId, person, ({ left, mine }) => {
-        const problem = missing(left, mine, ["action"]);
-        return problem ? { problem } : { costs: ["action"] };
-      });
+    : pay(world, storyId, person, "action");
   const check = roll(world, storyId, person, "check", hold.breaks!, "restrained", hold.by, [{ ability: "str", skill: "athletics" }]);
   // "On a success, the spell ends": whoever cast it holds it no longer, and the line says so as one let go does.
   const caster = world.getPerson(hold.by);

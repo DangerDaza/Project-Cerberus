@@ -343,7 +343,7 @@ describe("in a story", () => {
   it("a Cunning Strike's poison follows the hit that had its tick, and its saving throw is made again as each of the target's turns ends", async () => {
     people("rogue", 5);
     const storyId = await brawl();
-    expect(refusal(storyId, "cunning-strike-save", { target: walter(), choice: "poison" })).toBe("No hit of theirs on Walter Brask this turn had a Cunning Strike ticked: tick it on the attack first.");
+    expect(refusal(storyId, "cunning-strike-save", { target: walter(), choice: "poison" })).toBe("It follows a hit with a Cunning Strike, and none was ticked on a hit of theirs this turn.");
     // Sarah stands beside Walter, so the Sneak Attack is there to give a die up from.
     const hit = strike(storyId, sam(), walter(), "Shortsword", { extras: ["sneak-attack", "cunning-strike"] });
     expect(hit.attack!.extras).toEqual(["sneak-attack", "cunning-strike"]);

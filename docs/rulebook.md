@@ -980,6 +980,8 @@ Fully playable classes (R38 to R42):
     a Wizard's Signature Spells), is a use under Features that adds one
     spell slot of the right level. The spell is then cast from the Cast
     panel with it. Nothing new is kept for it, and Undo takes it back.
+    (Since R150 and R151 the casting itself is without a slot, and there is
+    no slot to give: picks 1018 to 1029.)
 92. A Warlock's Mystic Arcanum spells are on the sheet as cast once a day,
     and a Wizard's Spell Mastery spells as cast at will. Casting a mastered
     spell at a higher level with a spell slot is by hand.
@@ -1526,9 +1528,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     saving throw for its Concentration.
 261. A ray or beam meant for somebody an earlier one of the same casting
     killed is not thrown, and the line says so.
-262. Shield lets no dart through while its +5 is up. The Reaction is not
-    offered at the moment someone is aimed at with Magic Missile: R70 offers
-    it for a hit, and a dart is no hit.
+262. Shield lets no dart through while its +5 is up. (Since R148 it is
+    offered at the moment someone is aimed at with Magic Missile as well.)
 263. A Warlock's Agonizing Blast goes to Eldritch Blast when they have it,
     and otherwise to the first of their cantrips that deals damage. The
     sheet keeps the invocation and not the cantrip chosen with it.
@@ -3725,14 +3726,16 @@ lists now runs to level 20.
 **Used under Features.** Forty-five more buttons, each counted and brought
 back by the rest the book names. (Since R72 three of them are no buttons:
 Peerless Skill, Indomitable and Disciplined Survivor are offered by the app
-at the roll that failed.)
+at the roll that failed. Since R150 and R151 four more are none: Signature
+Spells, a Circle spell without a slot and Divine Intervention are cast from
+Cast.)
 
 | Class | What is new under Features |
 | --- | --- |
 | Barbarian | Relentless Rage (at 0 Hit Points: a Constitution saving throw whose DC grows by 5 a use, twice their level in Hit Points on a success), Persistent Rage, a Berserker's Intimidating Presence and a Rage to have it again. |
 | Bard | Superior Inspiration, a Lore Bard's Peerless Skill (spent only when it turns the roll). |
-| Cleric | Divine Intervention (a spell slot of level 1 to 5 to cast with, or told to the narrator; Wish at level 20), the Temporary Hit Points of Potent Spellcasting. |
-| Druid | A Land Druid's Natural Recovery (spell slots, and one Circle spell without a slot) and Nature's Sanctuary, an Archdruid's Evergreen Wild Shape and Nature Magician. |
+| Cleric | the Temporary Hit Points of Potent Spellcasting. |
+| Druid | A Land Druid's Natural Recovery (spell slots) and Nature's Sanctuary, an Archdruid's Evergreen Wild Shape and Nature Magician. |
 | Fighter | Indomitable (the saving throw again with their level added), a Champion's Heroic Rally. |
 | Monk | Wholeness of Body, Disciplined Survivor, Perfect Focus, Superior Defense, an Open Hand Monk's Quivering Palm and its end (10d12 Force against a Constitution saving throw). Flurry of Blows, Patient Defense and Deflect Attacks grow as Heightened Focus and Deflect Energy say. |
 | Paladin | Abjure Foes, Restoring Touch, a Devotion Paladin's Holy Nimbus, its Radiant damage, and a level 5 spell slot to have it again. |
@@ -3740,7 +3743,6 @@ at the roll that failed.)
 | Rogue | The saving throw a Cunning Strike effect asks, Stroke of Luck. |
 | Sorcerer | Innate Sorcery for Sorcery Points, a Draconic Sorcerer's Dragon Wings. Metamagic without points at level 20 was a card here until R74: the casting now leaves the dearest option unpaid by itself. |
 | Warlock | A Fiend Warlock's Dark One's Own Luck, Fiendish Resilience and Hurl Through Hell; Magical Cunning brings every Pact slot back at level 20. |
-| Wizard | The two Signature Spells, each a level 3 spell slot to cast with once before a rest. |
 
 **On an attack.** Eleven more ticks (R42): a Barbarian's Brutal Strike, which
 gives up the Advantage and is refused with Disadvantage; a Rogue's second
@@ -4153,6 +4155,166 @@ Not in it: what lets someone make an Opportunity Attack is not checked, since
 nobody has a place on a map (R58 does since); an enemy's own Multiattack
 (R58 again); "Hit Points" by hand,
 from the story, is for setting things right and takes nothing of a turn.
+
+## R149. What everything takes of a turn, and when it can be used at all
+
+The owner, of the one table for Reactions (R148): "Same for attacks, bonus
+actions, and free actions". What a turn holds was in one place already
+(R53). What each thing takes of it was not: a class feature's cost was read
+out of the sentence the screen shows, and a sentence nobody had thought of
+took nothing. When a feature could be used was mostly left to whoever
+pressed it. At level 20, on a turn of their own with nothing having
+happened, about twenty-five could be pressed that the book has wait for
+something: Uncanny Dodge, Deflect Attacks, Cutting Words and Slow Fall among
+them. Picks 1008 to 1017. Full worlds only; no new table in the world's file
+and no new kind of line.
+
+**By the book.** "On your turn, you can move a distance up to your Speed and
+take one action." And of what waits:
+
+- Uncanny Dodge: "When an attacker that you can see hits you with an attack
+  roll, you can take a Reaction to halve the attack's damage against you
+  (round down)."
+- Uncanny Metabolism: "When you roll Initiative, you can regain all expended
+  Focus Points."
+- Superior Defense: "At the start of your turn, you can expend 3 Focus
+  Points".
+- Superior Hunter's Defense: "When you take damage, you can take a Reaction
+  to give yourself Resistance to that damage and any other damage of the
+  same type until the end of the current turn."
+
+**The shared base** is `src/shared/rulebook-takes.ts`. Every feature says
+two things beside its own rules: `takes` (an action, the Magic action, an
+attack of the Attack action, a Bonus Action, a Reaction or nothing), without
+which it does not compile, and `when`, where it waits for something. One
+gate reads both, for the list under Features and for the server alike.
+`justNow` reads what has just happened from the story's own lines. The
+features of a world's own subclasses say the same in their files, as before.
+
+**Strikes outside one's own attacks** are the table `STRIKES` in
+`src/shared/rulebook-turn.ts`: an Opportunity Attack, Retaliation, a strike
+at whoever missed or attacked, and a companion's at a word. What is plainly
+an action or a Bonus Action (the Help action, breaking free, letting go of a
+grapple, a name on a page) is paid through one function, `pay` in
+`src/server/rulebook/stance.ts`.
+
+**Picks.**
+
+- **What goes with rolling Initiative** (1008) can be used from when a fight
+  begins until they do something in it or a turn of theirs is over.
+- **The start of a turn** (1009) is over once they spend, attack, cast or use
+  anything. Walking is not held against them.
+- **The end of a rest** (1010) lasts until they do something else, or a fight
+  begins.
+- **A minute's rite** (1011) is refused while a fight is on.
+- **A fall** (1012) is damage put in by hand under Hit Points. The app does
+  not know when somebody falls.
+- **An enemy dropped to 0 Hit Points** (1013) is whoever the last line
+  brought down. Whether it was within 10 feet, when somebody else did it, is
+  the player's.
+- **Sacred Weapon** (1014) goes with the Attack action. With none begun it
+  begins it, and its attacks are there to be made.
+- **A roll of somebody else's** (1015), for Cutting Words, is the last thing
+  that happened, and came out well or did damage.
+- **Superior Hunter's Defense** (1016) is a row of R148's table now: the
+  fight stops at the hit and offers it. More damage of the same kinds is
+  halved by the app until that turn ends.
+- **Outside a fight** (1017) no turns are counted, so what is once a turn or
+  follows a hit is not held to it there. Reactions still wait for what sets
+  them off.
+
+Still the player's: what comes by itself when Initiative is rolled is pressed, not
+given. (Signature Spells and Natural Recovery's free casting are held since
+R150.)
+
+Tests: `tests/unit/rulebook-takes.test.ts` and
+`tests/e2e/13-rulebook-takes.spec.ts` (desk and phone).
+
+## R150. A casting without a spell slot is for the spell it was given to
+
+Signature Spells and Natural Recovery let one spell be cast without a spell
+slot. The app gave a spell slot back under Features for it, and that slot
+could then go to any spell of its level or lower. Found while R149 was
+built, and held to the book on the owner's rule that the rules start as
+rigid as possible. Picks 1018 to 1022. Full worlds only; no new table in the
+world's file and no new kind of line.
+
+**By the book.**
+
+- Signature Spells: "you can cast each of them once at level 3 without
+  expending a spell slot. When you do so, you can't cast them in this way
+  again until you finish a Short or Long Rest. To cast either spell at a
+  higher level, you must expend a spell slot."
+- Natural Recovery: "You can cast one of the level 1+ spells that you have
+  prepared from your Circle Spells feature without expending a spell slot,
+  and you must finish a Long Rest before you do so again."
+
+**How it goes.** The two are cast from Cast, on the spell itself, and the
+buttons under Features that gave the slot are gone. What is left of each
+still stands there. `src/shared/rulebook-free.ts` says which spell a casting
+is for; the casting's own line spends it, so Undo gives it back.
+
+**Picks.**
+
+- **A Signature Spell takes its free casting first** (1018), as a Paladin's
+  Divine Smite does. A spell slot can be asked for in its place.
+- **Natural Recovery is asked for** (1019), because it is one casting for all
+  their Circle spells. With no slot left for the spell, or one spent this
+  turn, it is what the spell goes on.
+- **In a fight there is a button for it** (1020) beside the spells, for every
+  spell that has a casting without a slot. Until now such a spell could not
+  be cast with a slot in a fight while its free casting was there.
+- **Which spells they are is read from the sheet** (1021): the two signature
+  spells and the land chosen in the steps. A sheet that names none has no
+  free casting to use.
+- **A casting that comes to nothing** (1022) is spent all the same: turned by
+  a ward, lost to Slow or countered.
+
+Tests: `tests/unit/rulebook-free.test.ts` and
+`tests/e2e/13-rulebook-free.spec.ts` (desk and phone).
+
+## R151. Divine Intervention casts the spell itself
+
+It was a button under Features that took the Magic action and gave a spell
+slot, which any spell could then use, and in a fight the action was gone
+before the spell was cast. Held to the book on the same rule as R150. Picks
+1023 to 1029. Full worlds only; no new table in the world's file and no new
+kind of line.
+
+**By the book.**
+
+- Divine Intervention: "choose any Cleric spell of level 5 or lower that
+  doesn't require a Reaction to cast. As part of the same action, you cast
+  that spell without expending a spell slot or needing Material components.
+  You can't use this feature again until you finish a Long Rest."
+- Greater Divine Intervention, level 20: "you can choose Wish when you select
+  a spell. If you do so, you can't use Divine Intervention again until you
+  finish 2d4 Long Rests."
+
+**How it goes.** It is on Cast and beside the spells in a fight, for as long
+as there is one left. Pressed, it shows every spell it can cast, on the sheet
+or not (`divineSpells` in `src/shared/rulebook-free.ts`), and the app rolls
+the one chosen as it rolls any other. The casting's own line spends it, so
+Undo gives it back.
+
+**Picks.**
+
+- **It takes one Magic action, whatever the spell takes by itself** (1023):
+  a Bonus Action spell takes the action too, and Hallow, which takes 24 hours
+  to cast, is cast in one.
+- **The spell is cast at its own level** (1024), never at a higher one.
+- **Cantrips are among them** (1025), as "level 5 or lower" says.
+- **No spell is picked by itself** (1026), because it is there once a day.
+- **A spell it cast that lasts can be rolled again** (1027) or moved, though
+  it is not on the sheet, until it ends or a Long Rest.
+- **The app counts the Long Rests after a Wish** (1028): the 2d4 are rolled
+  with the casting, and each Long Rest takes one off. What the Wish does is
+  the player's to tell.
+- **A casting that comes to nothing** (1029) is spent all the same, as in
+  R150.
+
+Tests: `tests/unit/rulebook-divine.test.ts` and
+`tests/e2e/13-rulebook-divine.spec.ts` (desk and phone).
 
 ## R54. Weapon masteries happen
 
@@ -4972,12 +5134,76 @@ Reaction changing nothing) and `tests/e2e/13-rulebook-answers.spec.ts`
 (desk and phone).
 
 Still the player's: an Opportunity Attack against them (pick 233); enemies'
-own Reactions (pick 231); Shield against Magic Missile ("you take no damage
-from Magic Missile": since R73 a Shield that is up stops the darts, pick
-262); Cutting Words against a damage roll or a check (pick
+own Reactions (pick 231); Cutting Words against a damage roll or a check (pick
 237); a Monk's Redirect (pick 239); a die added to one's own roll that
 failed (Bardic Inspiration, Tactical Mind in a fight, Indomitable knowing
 its saving throw), which is R72; and anything outside a fight.
+
+## R148. One table for every Reaction, and none on a turn of one's own
+
+The owner, casting Hellish Rebuke on their own turn: "I should not be able
+to cast hellish rebuke on a bonus action its only castable as a reaction to
+being attacked". And of how it was to be built: "You should probably have a
+baseline reaction template so your not building each individualy". A spell
+with a casting time of a Reaction took the Reaction of whoever cast it, and
+nothing asked whether anything had set it off. Now nothing is a Reaction
+without what sets it off. Picks 999 to 1007. Full worlds only; no new table
+in the world's file and no new kind of line.
+
+**By the book.** "A Reaction is an instant response to a trigger of some
+kind, which can occur on your turn or on someone else's."
+
+- Hellish Rebuke: "Reaction, which you take in response to taking damage
+  from a creature that you can see within 60 feet of yourself".
+- Counterspell: "On a failed save, the spell dissipates with no effect, and
+  the action, Bonus Action, or Reaction used to cast it is wasted. If that
+  spell was cast with a spell slot, the slot isn't expended."
+- Shield: "Reaction, which you take when you are hit by an attack roll or
+  targeted by the Magic Missile spell".
+
+**The shared base** is `src/shared/rulebook-reactions.ts`. One row for each
+Reaction says what sets it off (a hit, being hurt, a spell being cast), who
+may take it, how far and whether they must see, and what it would do. The
+seven of R70 and of a Goliath's gifts are rows of it, and so are Hellish
+Rebuke and Counterspell. Finding the moment, who has a Reaction left, what
+it is paid with, the offer, and making the roll again on the same dice are
+written once, in `src/server/rulebook/answer.ts` and `react.ts`. Another
+Reaction is another row.
+
+**How it goes.** An enemy's turn stops at a hit as in R70, and now at a
+spell too. The offer has a line for each level of spell slot that could pay
+(999). On their own turn a Reaction spell stands in the list, greyed, with
+what sets it off; every way of casting it is refused with the same words.
+
+**Picks.**
+
+- **Each spell slot is a line of its own in the offer** (999), and what they
+  have free is its own line, without a slot.
+- **A hit or a spell nobody answered is past** (1000) as soon as the fight
+  goes on. Other damage, such as from a wall of fire, can be answered until
+  the end of the turn of theirs that follows it, as a Goliath's gifts are.
+- **Damage put in from "Hit Points"** (1001) sets Hellish Rebuke off as well.
+  The app does not know who dealt it, so there is a button for each enemy it
+  could have been.
+- **Nobody else can be its target** (1002): it goes to whoever hurt them.
+- **Outside a fight** (1003) Hellish Rebuke still waits for damage. Shield
+  and Counterspell can be cast there, since what set them off may be only in
+  the words of the story.
+- **A spell that is countered** (1004) stays in the story as a line that says
+  so. The enemy's action is spent, and its slot is not.
+- **A spell whose saving throw succeeds** (1005) is made again on the dice it
+  had, so nothing about it changes.
+- **Of several rays** (1006), Shield counts against every one, and Uncanny
+  Dodge against one.
+- **Feather Fall** (1007) has no row: the app does not know when somebody
+  falls. It is cast by hand and costs the Reaction.
+
+Still the player's: enemies' own Reactions (pick 231), and a Counterspell by
+somebody whom the very spell it would answer has just left unable to act.
+
+Tests: `tests/unit/rulebook-reactions.test.ts`,
+`tests/unit/rulebook-answers.test.ts` and
+`tests/e2e/13-rulebook-answers.spec.ts` (desk and phone).
 
 ## R71. The armour and Shield a character wears
 

@@ -821,6 +821,11 @@ export interface CastRoll {
    * the casting cost is spent; the line's own `turned` says what the same spell can still do at somebody else.
    */
   turned?: { target: string; source: string };
+  /**
+   * A Counterspell unmade it as it was cast (docs/rulebook.md R148): it did nothing, what it took of the turn is
+   * spent, and no spell slot is.
+   */
+  countered?: { by: string };
 }
 
 /** spells/spell-descriptions/slow: "there is a 25 percent chance the spell fails". A d100 of this or lower. */
@@ -844,6 +849,8 @@ export interface CastRequest {
   ritual?: boolean;
   /** Cast without a spell slot, as a feature lets them so many times before a Long Rest (a Paladin's Divine Smite, a Ranger's Hunter's Mark). */
   free?: boolean;
+  /** A Cleric's Divine Intervention casts it: any Cleric spell of level 5 or lower, on their sheet or not, for one Magic action (docs/rulebook.md R151). */
+  divine?: boolean;
   /** Spend the slot and roll nothing. */
   plain?: boolean;
   /** The spell is already cast: roll what it does once more, and spend nothing. */
@@ -878,7 +885,8 @@ const netWords = (net: number): string => (net === 0 ? "" : net > 0 ? `, plus ${
 const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /** The first sentence of a casting's line: "Spell. Mara casts Fireball at Sam Calloway and Sarah." */
-export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" | "choice" | "moves" | "steered" | "fizzled" | "turned">): string {
+export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" | "choice" | "moves" | "steered" | "fizzled" | "turned" | "countered">): string {
+  if (c.countered) return `Spell. ${c.who} begins to cast ${c.spell}, and ${c.countered.by}'s Counterspell unmakes it. Nothing comes of it.`;
   if (c.fizzled) return `Spell. ${c.who} makes the gestures of ${c.spell} too slowly, and fails to cast it.`;
   if (c.turned) return `Spell. ${c.who} ${c.how === "again" ? `turns ${c.spell}, cast before, on` : `casts ${c.spell} at`} ${c.turned.target}, and ${c.turned.source} keeps it from them: nothing is done to ${c.turned.target}.`;
   // Someone several rays were thrown at is named once.
@@ -929,7 +937,8 @@ export function castHolds(c: Pick<CastRoll, "personId" | "who" | "spell" | "conc
 }
 
 /** What a casting cost, for the player's screen: "A level 3 spell slot." */
-export function castCost(c: Pick<CastRoll, "how" | "slot" | "level">): string {
+export function castCost(c: Pick<CastRoll, "how" | "slot" | "level" | "countered">): string {
+  if (c.countered && c.how !== "cantrip" && c.how !== "day") return "The spell was countered: no spell slot is spent.";
   switch (c.how) {
     case "cantrip":
       return "A cantrip: no spell slot.";
@@ -1123,6 +1132,8 @@ export interface SpellView {
   asLevel: number;
   /** For a spell cast with a spell slot: castings without one that are left before a Long Rest. Left out when it has none at all. */
   free?: number;
+  /** The feature one of those castings comes from, when a class feature counts it (src/shared/rulebook-free.ts). `shared`: it is one for several spells, so it is asked for and not taken by itself. */
+  freeBy?: { feature: string; back: string; shared?: true };
   /** What the app rolls for it; null when it only casts it. */
   effect: SpellEffect | null;
   /** The numbers of a spell that is not cast with the class's ability: one a species or a feat gives. Left out for the rest. */
@@ -1158,15 +1169,19 @@ export interface SpellView {
   /** Held, it fills an area its caster moves on a later turn: cast again in a fight, it moves onto whoever is named (Moonbeam). */
   steers?: true;
   /** Another way a subclass of the world's own lets them cast it now, which the app takes by itself. `free`: it costs no spell slot. */
-  way?: { free: boolean; says: string; /** What it takes of the turn. Left out: what the spell always does. */ costs?: Cost[]; /** It answers what has just hurt them, whoever's turn it is. */ answers?: true };
+  way?: { free: boolean; says: string; /** What it takes of the turn. Left out: what the spell always does. */ costs?: Cost[]; /** It answers what has just hurt them, whoever's turn it is. */ answers?: true; /** Whom it can be cast at then, when it is for whoever hurt them. */ at?: number[] };
   /** What it can be cast for in place of a spell slot: how many, of what, and how many are left. */
   points?: { cost: number; name: string; left: number };
   /** For a caster with Metamagic: why an option of theirs cannot change this spell, by the option's id. An option not named here can. */
   unfit?: Record<string, string>;
   /** Why this one spell is not cast now, in words: in a Beast's form, one whose Material component has a price or is used up. */
   barred?: string;
+  /** It is a Reaction that nothing has set off, which is why it is not cast now (src/shared/rulebook-reactions.ts). */
+  reacts?: true;
   /** In a Wizard's spellbook and not prepared: Ritual Adept casts it as a Ritual, and no other way. */
   bookOnly?: true;
+  /** Not on their sheet: Divine Intervention cast it. "roll": it still lasts, and is rolled again. "aim": a ward turned it, and it is cast at somebody else. */
+  lent?: "roll" | "aim";
 }
 
 /** One person's spellcasting in play. */
@@ -1188,6 +1203,8 @@ export interface CastingView {
   /** Divine Favor is on them: their hits with weapons deal 1d4 Radiant damage more. */
   favored?: true;
   spells: SpellView[];
+  /** What Divine Intervention casts for them now, whether it is on their sheet or not. Left out for whoever has none left. */
+  divine?: SpellView[];
   /** The type the damage of their spells can be instead, by a subclass of the world's own. */
   turns?: string;
   /** An Evoker who may Overchannel: how often they have since a Long Rest. Left out for everyone else. */

@@ -6,7 +6,8 @@ import type { FightEvent } from "../../src/shared/rulebook-fight.ts";
 import { plainSheet, type Sheet } from "../../src/shared/rulebook-play.ts";
 import { WEAPONS, masteryOf } from "../../src/shared/rulebook-mastery.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
-import { attackCost, feetLeft, missing, spellCost, strikeBack, turnsLeft, useCost, useGives, type Cost, type Spends } from "../../src/shared/rulebook-turn.ts";
+import { takesOf } from "../../src/shared/rulebook-takes.ts";
+import { attackCost, feetLeft, missing, spellCost, strikeBack, turnsLeft, useGives, type Cost, type Spends } from "../../src/shared/rulebook-turn.ts";
 
 const as = (cls: string, level: number, picks: Record<string, string[]> = {}): Sheet => ({ ...plainSheet(), character: { cls, level, choices: { picks } } }) as unknown as Sheet;
 const weapon = (name: string, rider = ""): Pick<Attack, "name" | "rider"> => ({ name, rider });
@@ -33,7 +34,7 @@ describe("what a class makes of a turn", () => {
     expect([after(["cunning-action", 2, "Dash"]), after(["cunning-action", 2, "Disengage"]), after(["second-wind", 5, ""]), after(["second-wind", 4, ""]), after(["adrenaline-rush", 1, ""]), after(["steady-aim", 3, ""])]).toEqual([60, 30, 45, 30, 60, 0]);
   });
   it("gives up one attack for a breath weapon", () => {
-    expect(useCost("One attack of the Attack action: a cone of fire.")).toEqual(["attack"]);
+    expect(takesOf("attack", turnsLeft([])(1), 2)).toEqual({ costs: ["attack"], attacks: 2 });
     const one = [{ spends: { personId: 1, costs: ["attack" as const], attacks: 2 } }];
     expect(missing(turnsLeft(one)(1), true, ["attack"])).toBe("");
     expect(missing(turnsLeft([...one, ...one])(1), true, ["attack"])).toMatch(/no attack left/);
@@ -95,11 +96,11 @@ describe("the rest of a turn", () => {
     expect(missing(after({ costs: ["reaction"] }), false, ["reaction"])).toMatch(/Reaction is used/);
     expect(missing(after(), false, ["bonus"])).toMatch(/not their turn/);
   });
-  it("prices a spell by its casting time and a feature by its own words", () => {
+  it("prices a spell by its casting time and a feature by what it says it takes", () => {
     expect(spellCost(after(), "Bonus Action", true)).toEqual(["bonus", "slot"]);
     expect(spellCost(after(), "Reaction, which you take when you are hit", true)).toEqual(["reaction", "slot"]);
     expect(spellCost(after({ costs: [], gives: { quick: true } }), "Action", true)).toEqual(["bonus", "slot"]);
-    expect([useCost("A Bonus Action: x"), useCost("A Reaction to a hit"), useCost("A Magic action: x"), useCost("With no action: x")]).toEqual([["bonus"], ["reaction"], ["magic"], []]);
+    expect((["bonus", "reaction", "magic", "free"] as const).map((takes) => takesOf(takes, after(), 1).costs)).toEqual([["bonus"], ["reaction"], ["magic"], []]);
   });
   it("holds moving as far as their speed, and twice that with Dash", () => {
     expect(feetLeft(after({ costs: [], feet: 20 }), 30)).toBe(10);
