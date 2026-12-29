@@ -21,6 +21,7 @@ import { bookDice, setSetting, setSheet, withDice } from "../../src/server/ruleb
 import { vitalsNow } from "../../src/server/rulebook/used.ts";
 import { useFeature } from "../../src/server/rulebook/uses.ts";
 import { giveCondition, removeCondition } from "../../src/server/rules/conditions.ts";
+import { offMap } from "../helpers/offmap.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
@@ -185,6 +186,7 @@ describe("in a fight", () => {
   const brawl = async (others: string[] = []): Promise<number> => {
     const storyId = await startStory(t, [...others, "Walter Brask"]);
     await say(storyId, `This comes to blows: against Walter Brask;${others.length > 0 ? ` beside ${others.join(", ")};` : ""} for a brawl in the kitchen.`);
+    offMap(t.world, storyId);
     expect(fightNow(t.world, storyId)!.fighters.map((f) => f.name)).toEqual(["Sam Calloway", ...others, "Walter Brask"]);
     return storyId;
   };

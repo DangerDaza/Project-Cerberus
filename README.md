@@ -1812,9 +1812,11 @@ went, and the narrator reads those and not the rolls, which stay underneath
 as "Blow by blow". "Fight" under the line begins one yourself, on a screen
 that already has everyone in the scene on a side.
 
-A fight can be on a map. Pick one under "Where it is fought" as you begin it:
-one of six ready ones, one drawn from the story's own words, or one you drew
-yourself under "Maps of this world" on the world's Rule book page. Or press "Put it on a map" at any time. Press a lit square to
+A fight begins on a map drawn from the story's own words, whether you begin it
+or the narrator does. Pick another under "Where it is fought" as you begin it, or
+with "Change the map" at any time: one of six ready ones, or one you drew
+yourself under "Maps of this world" on the world's Rule book page. Pick "No map"
+there to go without, and that world's next fights do too. Press a lit square to
 see the way there, what it costs and who could strike at you for leaving, then
 press the button to walk it. Press an enemy to see how far they are and what
 covers them; if your blade does not reach, you walk up first. The app measures

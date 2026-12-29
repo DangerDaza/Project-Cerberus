@@ -3,7 +3,7 @@ import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import { subclassFile } from "../../src/shared/rulebook-subclass.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
 import { kennelKeeper } from "../helpers/subclass.ts";
-import { composer, finished, json, openStory, openPerson } from "./helpers.ts";
+import { composer, finished, json, openStory, openPerson, offMap } from "./helpers.ts";
 
 // A companion that a world's own subclass gives, on the fight's own screen: its
 // attacks under its own name in its holder's turn, and what else it is told.
@@ -34,6 +34,7 @@ async function fighting(page: Page, request: APIRequestContext): Promise<{ world
   await composer(page).fill("I step into the yard. This comes to blows: against Ogre; for a brawl in the yard.");
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
   return at;
 }
 

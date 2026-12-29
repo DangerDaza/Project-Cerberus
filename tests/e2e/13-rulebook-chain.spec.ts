@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory } from "./helpers.ts";
+import { composer, finished, json, openStory, offMap } from "./helpers.ts";
 
 // A Warlock's familiar that attacks (docs/rulebook.md R92): in the Warlock's turn its attack is listed after their own,
 // takes the place of one of theirs or their Bonus Action, deals Radiant damage when ticked, and when an enemy hits it
@@ -49,6 +49,7 @@ async function fight(page: Page, request: APIRequestContext): Promise<At> {
   await composer(page).fill("I step into the yard. This comes to blows: against Ogre; for a fight in the yard.");
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
   await expect(card(page, FAMILIAR)).toBeVisible();
   await expect(turn(page)).toHaveText("Your turn");
   return { ...made, sam };

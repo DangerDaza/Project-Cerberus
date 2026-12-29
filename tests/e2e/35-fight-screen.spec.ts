@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory, setNarratorModel } from "./helpers.ts";
+import { composer, finished, json, openStory, setNarratorModel, offMap } from "./helpers.ts";
 
 // A fight's own screen: the narrator calls it, the red goes across, and the
 // fight is fought there and told in short when the story is back.
@@ -30,10 +30,11 @@ async function ready(page: Page, request: APIRequestContext): Promise<{ worldId:
   return at;
 }
 
-async function blows(page: Page, call: string): Promise<void> {
+async function blows(page: Page, call: string, onMap = false): Promise<void> {
   await composer(page).fill(`I step into the yard. This comes to blows: ${call}.`);
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  if (!onMap) await offMap(page);
 }
 
 test("the narrator calls a fight, the red leads to its screen, it is fought there, and one short telling comes back", async ({ page, request }) => {
@@ -43,6 +44,7 @@ test("the narrator calls a fight, the red leads to its screen, it is fought ther
   // Red, not a jump: the slab is on its way across before the page changes.
   await expect(page.locator(".wipe")).toBeVisible({ timeout: 15_000 });
   await expect(screen(page)).toBeVisible();
+  await offMap(page);
   await expect(page).toHaveURL(/\/fight$/);
   await expect(screen(page).getByRole("heading", { level: 1 })).toHaveText("An ambush in the yard");
   await expect(screen(page)).not.toContainText("<fight");
@@ -149,7 +151,7 @@ test("the narrator is told what no button is for, and a fallen teammate is helpe
 
 test("a fight that is left stands where it was, and the story has the way back", async ({ page, request }) => {
   const { worldId, storyId } = await ready(page, request);
-  await blows(page, "against Goblin Warrior; beside Sarah; for a brawl");
+  await blows(page, "against Goblin Warrior; beside Sarah; for a brawl", true);
   await screen(page).getByRole("link", { name: "The story" }).click();
   await expect(page.locator("[data-fight-now]")).toHaveText("Fight, round 1. Sam Calloway's turn.");
   // Opened afresh, the story stays the story.

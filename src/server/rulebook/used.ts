@@ -72,6 +72,7 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
     if (d.rest) for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind });
     // What somebody who rested with them gave them as it ended: Heroic Inspiration, there to be used once.
     for (const r of d.rest?.results ?? []) if (r.heart) events.push({ type: "use", personId: r.personId, spent: [{ id: INSPIRATION, by: -1 }] });
+    for (const r of d.rest?.results ?? []) if (r.recovered) events.push({ type: "use", personId: r.personId, spent: r.recovered.spent });
     // "A Short Rest is a 1-hour period of downtime" (rules-glossary/rules-definitions/short-rest): each one is an hour
     // of what lasts by the hour, whatever the story's clock says.
     if (d.rest?.kind === "short") {

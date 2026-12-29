@@ -3482,6 +3482,23 @@ export function useAction(s: ClassState, now: UseNow, id: string, input: UseInpu
   };
 }
 
+/** What a Short Rest lets somebody get back once between Long Rests. The app does it for them as the rest ends (docs/rulebook.md R178). */
+const RECOVERIES = ["arcane-recovery", "natural-recovery", "sorcerous-restoration"];
+
+/** Everything of the kind somebody can do now that their Short Rest is over: `pick` says which slots come back, of those that may. */
+export function recoveries(s: ClassState, now: UseNow, pick: (ask: Extract<Ask, { kind: "slots" }>) => number[]): { id: string; name: string; spent: { id: string; by: number }[]; slots?: { level: number; by: number }[]; says: string }[] {
+  const rested: UseNow = { ...now, just: { fight: false, mine: false, initiative: false, turnStart: false, rested: "short", downed: false, failed: false, tested: false, roll: false, deflected: false } };
+  return RECOVERIES.flatMap((id) => {
+    const view = actionsOf(s, rested).find((a) => a.id === id);
+    if (!view || view.why) return [];
+    const ask = view.asks.find((a) => a.kind === "slots");
+    const slots = ask?.kind === "slots" ? pick(ask) : [];
+    if (ask && slots.length === 0) return [];
+    const ran = useAction(s, rested, id, { slots }, () => 0);
+    return "problem" in ran ? [] : [{ id, name: view.feature, spent: ran.spent.map((x) => ({ ...x })), ...(ran.slots ? { slots: ran.slots.map((x) => ({ level: x.level, by: x.by })) } : {}), says: ran.notes.join(" ") }];
+  });
+}
+
 /** Whether something is used at 0 Hit Points, where everything else needs them on their feet. */
 export const usableDown = (id: string): boolean => ACTIONS.some((a) => a.id === id && a.down === true);
 

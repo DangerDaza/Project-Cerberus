@@ -108,8 +108,8 @@ const thingsIn = (words: string): Thing[] => {
 
 const listed = (names: readonly string[]): string => (names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
-/** Draws it. `seed`: a number for another drawing from the same words. */
-export function groundFromWords(said: PlaceWords, seed: number | string): ReadyGround {
+/** Draws it. `seed`: a number for another drawing from the same words. `roomy`: as large as its kind gets, whatever the words say, for a fight that does not fit otherwise. */
+export function groundFromWords(said: PlaceWords, seed: number | string, roomy = false): ReadyGround {
   const place = said.place.trim();
   const near = `${place}. ${said.why ?? ""}`;
   const kind = kindIn(place) ?? kindIn(said.why ?? "") ?? kindIn(said.told ?? "", true) ?? KINDS.find((k) => k.kind === "open")!;
@@ -117,9 +117,9 @@ export function groundFromWords(said: PlaceWords, seed: number | string): ReadyG
   const all = `${near} ${said.told ?? ""}`;
   const rand = chance(`${seed}/${kind.kind}/${near}`);
   const pick = (n: number): number => Math.floor(rand() * n);
-  const large = LARGE.test(near);
+  const large = roomy || LARGE.test(near);
   const small = !large && SMALL.test(near);
-  const [w, h] = kind.kind === "room" ? (small ? [10, 10] : large ? [20, 16] : [16, 13]) : kind.kind === "street" ? [small ? 9 : 14, 18] : small ? [14, 14] : large ? [22, 18] : [18, 16];
+  const [w, h] = kind.kind === "room" ? (small ? [10, 10] : large ? [20, 16] : [16, 13]) : kind.kind === "street" ? [small ? 9 : roomy ? 20 : 14, 18] : small ? [14, 14] : large ? [22, 18] : [18, 16];
   const rows: string[][] = Array.from({ length: h }, () => Array.from({ length: w }, () => "."));
   const mid = Math.floor(w / 2);
   const begins = { with: { x: mid, y: h - 3 }, against: { x: mid, y: small && kind.kind === "room" ? 2 : 3 } };

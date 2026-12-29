@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory } from "./helpers.ts";
+import { composer, finished, json, openStory, offMap } from "./helpers.ts";
 
 // The rule book: what a feature leaves on its target in a fight is kept and
 // ended by the app (docs/rulebook.md R62). A Monk's Stunning Strike, on the
@@ -39,6 +39,7 @@ async function blows(page: Page, call: string): Promise<void> {
   await composer(page).fill(`I step into the yard. This comes to blows: ${call}.`);
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
 }
 
 /** The whole of it, pressed with a mouse or a thumb. */

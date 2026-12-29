@@ -515,9 +515,9 @@ describe("Wild Shape, in a story", () => {
     const storyId = await ready(2);
     shape(storyId, "creature:wolf");
     takeRest(t.world, storyId, { kind: "short", people: [{ personId: sarah() }] }, quiet);
-    expect(inForm(storyId)).toBe(true);
-    takeRest(t.world, storyId, { kind: "short", people: [{ personId: sam() }] }, quiet);
+    // The hour goes by for him too, whoever rests in it.
     expect(inForm(storyId)).toBe(false);
+    takeRest(t.world, storyId, { kind: "short", people: [{ personId: sam() }] }, quiet);
     // The rest gave a use back, and a new form starts its own hour.
     expect(left(storyId)).toBe(2);
     shape(storyId, "creature:wolf");
@@ -534,10 +534,10 @@ describe("Wild Shape, in a story", () => {
 
     shape(storyId, "creature:wolf");
     // An hour and a half on, by the clock, the form still holds; at two hours it is over.
-    t.play.endScene(t.world, storyId, { scene: { place: "The yard behind the house", storyTime: "2026-03-03T21:10", weather: "Rain" }, castIds: [sarah()] });
+    t.play.endScene(t.world, storyId, { scene: { place: "The yard behind the house", storyTime: "2026-03-03T23:10", weather: "Rain" }, castIds: [sarah()] });
     expect(inForm(storyId)).toBe(true);
     expect(vitalsNow(t.world, storyId, sam()).ac).toBe(12);
-    t.play.endScene(t.world, storyId, { scene: { place: "The lane", storyTime: "2026-03-03T21:40", weather: "Rain" }, castIds: [sarah()] });
+    t.play.endScene(t.world, storyId, { scene: { place: "The lane", storyTime: "2026-03-03T23:40", weather: "Rain" }, castIds: [sarah()] });
     expect(inForm(storyId)).toBe(false);
     expect(vitalsNow(t.world, storyId, sam()).ac).toBe(14);
     // A scene whose time is told in words says nothing of the hour: the form holds until something else ends it.

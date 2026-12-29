@@ -720,9 +720,8 @@ chosen without them and is one small place in the code:
     concentrating" ends it by hand.
 25. A stat block's cantrips are cast at caster level 1, since a stat block
     states no level for them. The level box on the sheet changes it.
-26. A rest is taken as finished. The app does not play one being broken, the
-    16 hours the book asks between two Long Rests, or the Short Rest a broken
-    Long Rest still gives after an hour.
+26. The *Rest* screen takes a rest as finished. One that the story breaks, and
+    the 16 hours between two Long Rests, are R177.
 27. In a Short Rest the app stops spending someone's Hit Point Dice as soon
     as they are at full Hit Points. The book lets you decide after each roll,
     and no die is wasted this way.
@@ -12563,11 +12562,11 @@ version changes no fight that was fought on it.
 **The grounds** (`src/shared/rulebook-grounds.ts`). Six ready-made ones:
 open ground, a yard, a road through trees, a tavern room, a ford, a cave.
 
-- **A fight has no map until one is picked** (807): on the form that
+- **A fight had no map until one was picked** (807, changed by R180): on the form that
   begins it under "Where it is fought", or at any time in the fight with
   "Put it on a map". The next fight in that world starts on the same one.
 - **A fight the narrator calls goes on a map by itself only where the
-  world's last fight had one** (808), on the ground its words fit: "an
+  world's last fight had one** (808, changed by R180), on the ground its words fit: "an
   ambush at the ford" is the ford.
 - **Whoever stood beside an enemy still does** when a fight that is on
   goes onto a map (809). Everyone else begins on their own side.
@@ -12719,7 +12718,8 @@ The last of the map's plan that needs no real AI.
   where the drawing shuts one off, a gap is opened.
 - **Asked for again, it is another drawing** (831) of the same words.
 - **A fight the narrator calls is drawn from the story** where the world's
-  last fight was on a map (832). R131 had the nearest ready ground.
+  last fight was on a map (832; since R180, unless it was told to go
+  without). R131 had the nearest ready ground.
 - **A map has 6 to 30 squares to a side, and a world up to 40 maps** (833).
 - **The words are English** (834), as the rest of the app's readers are.
 
@@ -12978,6 +12978,91 @@ In Full worlds, outside a fight:
 Code: `dyingRoll` in `src/server/rulebook/spoken.ts`. Tests:
 `tests/unit/rulebook-dying.test.ts`, `npm run healing-test -- --dying`.
 
+## R176. A rest told in the story is really taken
+
+R173's gap once more: the narrator was told to write up to a rest "and stop
+there", and only the *Rest* screen ever took one. The owner: "In the story the
+AI seems to not want to resolve these". So people lay down, night after night,
+and nobody was ever rested.
+
+In Full worlds, outside a fight:
+
+- **The narrator calls for it as people settle down**, with a `rest` tool or a
+  `<rest kind="long" who="..." hour="21:30" />` line, for everybody here or for
+  those it names. Everything else is as in R173: the app does it at once, the
+  narrator goes on from its far end, and Undo takes all of it back.
+- **Everybody gets what the book gives them**, the player's own character
+  included, with the code of the *Rest* screen (R30): in a Short Rest as many
+  Hit Point Dice as it takes to be whole, and no more.
+- **Whoever cannot rest is said**, with the reason, and the others still do.
+- **The rest moves the story's clock**, by 1 hour or by 8, from the hour the
+  narrator says it is by then or from the clock as it stands. The reader of the
+  story's facts is told the time from before the rest, and of the two the later
+  one holds, so that no night counts twice.
+- **Those hours go by for everybody in the scene**, whoever rests: a spell held
+  by concentration, or a Druid's form, ends when its time is up.
+
+**Picks.**
+
+- Hit Point Dice are spent by the app, on the owner's word (1134).
+- A night that would be over between midnight and six goes on to six in the
+  morning, or to the hour the narrator names, unless only elves rest: the book
+  says "at least 8 hours" (1143).
+- An hour the narrator gives that is up to two hours behind the clock is the
+  clock's own hour, said roughly, and not the same hour tomorrow (1135).
+- People with no sheet rest with the others, and have no Hit Point Dice (1136).
+
+Attunement during a Short Rest is not kept by the app.
+
+Code: `src/shared/rulebook-rest.ts`, `src/server/rulebook/rest.ts`, `doRest` in
+`src/server/rulebook/spoken.ts`, `restsOf` and `facts` in
+`src/server/db/trackdb.ts`. Tests: `tests/unit/rulebook-rest-called.test.ts`,
+`npm run healing-test -- --rest`.
+
+Tried once with a real AI, on 29 December 2026: an hour's stop and a night were
+both called for by tool call and taken, and a second night straight after was
+refused and told so. The night was called for at five in the afternoon and was
+over at one, which is why pick 1143 is here. One scene says that it works, not
+how often a narrator forgets.
+
+## R177. Rests that are broken, and how long before the next
+
+- **A rest that the story breaks** is called for with what broke it: a fight,
+  harm, a spell that is no cantrip, or, for a Long Rest, an hour of walking or
+  hard work. "An interrupted Short Rest confers no benefits." A Long Rest that
+  had gone on for an hour gives those of a Short Rest, and less gives nothing.
+- **A broken Long Rest can be gone on with** within the hour. What was slept
+  counts, and each interruption costs one hour more.
+- **"After you finish a Long Rest, you must wait at least 16 hours before
+  starting another one."** By the story's clock, for each person. The narrator is
+  told why there is no rest, and the *Rest* screen says it beside the name.
+- **An elf's Long Rest takes 4 hours** (Trance), when only elves rest. They stay
+  awake in it, so it does not end the spell they hold unless its time is up.
+
+**Picks.**
+
+- The app rolls for no interruption. Only the story breaks a rest, and the
+  narrator is told not to do it without cause (1137).
+- With others resting too, an elf's rest is as long as theirs (1138).
+- The 16 hours hold nobody where the clock is kept in words, is fixed by hand,
+  or where a dozen replies have gone by and nobody read the time in them (1139).
+- The hours of a broken rest do not move the clock by themselves: they were
+  written as they went by (1140).
+
+## R178. What a Short Rest brings back by itself
+
+A Wizard's Arcane Recovery, a Druid's Natural Recovery and a Sorcerer's
+Sorcerous Restoration come "when you finish a Short Rest", and had to be pressed
+under *Features* after it. Now the rest does it: the highest level that has a
+spent slot first, as far as the feature reaches. It counts as that feature's use
+before the next Long Rest, and Undo gives it back with the rest.
+
+**Picks.** The highest slots first (1141). A feature with nothing to bring back is
+not spent (1142).
+
+Code: `recoveries` in `src/shared/rulebook-classes.ts`, `recoveredNow` in
+`src/server/rulebook/uses.ts`.
+
 ## R179. Whoever fights beside the player takes their own turn, and thinks about it
 
 Dazia, 29 December 2026: "characters in combat that are not yours should act on
@@ -13039,6 +13124,39 @@ Code: `src/shared/rulebook-choose.ts` (the scale), `src/server/rulebook/think.ts
 (what there is to do), `playTurn` in `src/server/rulebook/fight.ts`,
 `FightScreen.tsx`. Tests: `tests/unit/rulebook-think.test.ts`,
 `tests/e2e/52-party-acts.spec.ts`.
+
+## R180. Every fight begins on a map
+
+The owner, 29 December: "I haven't seen the battle map at all what's up with
+that?" A fight had a map only where one was picked, and a fight the narrator
+called only where the last one had, so a world in which nobody ever picked one
+never showed it. Full worlds only. This changes picks 807, 808 and 832.
+
+- **A fight the narrator calls begins on a map** drawn from the story's words
+  (R133), as they stand when it is called. No AI is asked, and what the
+  narrator is told is the same as before.
+- **A fight the player begins is offered that map** under "Where it is
+  fought", or the one the world's last fight was on where that was picked.
+- **"No map" is remembered** (`groundBefore` in
+  `src/server/rulebook/board.ts`). Picked as a fight begins, or in it under
+  "Change the map", it holds for the world's next fights as well, the
+  narrator's too, until a map is picked again. The option says so. It is kept
+  on the fight's own line, `board: { ground: null }`, so Undo takes it back.
+- **Nobody is left without a square** (`beginsOn`). A place too small for
+  everyone in the fight is drawn larger, and a fight that fits on neither
+  begins without a map.
+
+**Picks.**
+
+- A fight from before this that had no map says nothing of what was wanted, so
+  the next one is on a map (1150).
+- A fight that is on as the app is updated stays as it is (1151).
+
+A request that begins a fight and names no ground still begins it on none: the
+screens and the narrator's call always name one.
+
+Tests: `tests/unit/rulebook-grounds.test.ts`,
+`tests/unit/rulebook-fight-called.test.ts`, `tests/e2e/47-battle-map.spec.ts`.
 
 ## R181. Whoever fights beside the player keeps their place, their friends and their life in mind
 

@@ -20,8 +20,11 @@ import { fightNow } from "./fight.ts";
 import { bookEvents, changeHitPoints, rollCheckNow, sceneIds, standingIn } from "./full.ts";
 import { changeGoods } from "./goods.ts";
 import { spellNamed } from "./library.ts";
+import { sleepless } from "../../shared/rulebook-played.ts";
 import { getSetting, hasSheet, sheetOf } from "./light.ts";
 import { doHarm, HARM_TOOL } from "./harm.ts";
+import { BREAKS, listed, type RawRestCall } from "../../shared/rulebook-rest.ts";
+import { endsAtNight, restView, takeRest, tooSoonAt } from "./rest.ts";
 import { healsFor, POTIONS } from "./potions.ts";
 import { useFeature, usesView } from "./uses.ts";
 import { mustReach } from "./wards.ts";
@@ -66,8 +69,26 @@ export const SPELL_TOOL: AiTool = {
   },
 };
 
-/** The two tools, in a world played the Full way. They stay the same while a fight is on, so that the prompt is read again at the cached price. */
-export const spellTools = (world: WorldDb): AiTool[] => (getSetting(world).mode === "full" ? [SPELL_TOOL, HARM_TOOL] : []);
+export const REST_TOOL: AiTool = {
+  name: "rest",
+  description:
+    "Gives people in the scene a rest: a night's sleep or an hour's quiet. Call it when they settle down to one, right after writing the story up to that moment. The app gives everybody what the rest brings them, moves the clock on by as much, and tells you in a <dice> line, and you go on from the far end of it. This is the only way anyone is ever rested. Never for a few minutes' pause, never for a rest a <dice> line has settled, and never while a fight is on.",
+  takes: {
+    type: "object",
+    properties: {
+      kind: { type: "string", enum: ["short", "long"], description: "short: about an hour. long: a night's rest." },
+      who: { type: "array", items: { type: "string" }, description: "Who rests, spelled exactly as in the cast. Left out when everybody here does." },
+      hour: { type: "string", description: "The hour it is in the story as they settle, as 24-hour HH:MM, when your reply has moved on from the hour you were given." },
+      until: { type: "string", description: "Only for a night: the hour they get up at, as 24-hour HH:MM, when they sleep on for longer than eight hours." },
+      broken: { type: "string", enum: [...BREAKS], description: "Only when the story has just broken the rest before its end: what broke it." },
+      hours: { type: "number", description: "Only with broken: the hours they had rested by then." },
+    },
+    required: ["kind"],
+  },
+};
+
+/** The three tools, in a world played the Full way. They stay the same while a fight is on, so that the prompt is read again at the cached price. */
+export const spellTools = (world: WorldDb): AiTool[] => (getSetting(world).mode === "full" ? [SPELL_TOOL, HARM_TOOL, REST_TOOL] : []);
 
 // ---- the call --------------------------------------------------------------------------
 
@@ -130,11 +151,12 @@ export function castCalled(world: WorldDb, storyId: number): boolean {
     const before = world.pendingEvents(storyId).at(-1)?.id ?? 0;
     world.db.transaction(() => {
       try {
-        world.db.transaction(() => ("harm" in body ? doHarm(world, storyId, body, (name) => find(world, storyId, name), (text, shown) => say(world, storyId, text, shown)) : doCall(world, storyId, body)));
+        world.db.transaction(() => ("rest" in body ? doRest(world, storyId, body) : "harm" in body ? doHarm(world, storyId, body, (name) => find(world, storyId, name), (text, shown) => say(world, storyId, text, shown)) : doCall(world, storyId, body)));
       } catch (err) {
         // What the book or a sheet does not allow is said, and the story goes on from that.
         if (!(err instanceof UserError)) throw err;
-        if ("harm" in body) say(world, storyId, `No harm done by ${body.by}. ${err.message}`);
+        if ("rest" in body) say(world, storyId, `Not rested. ${err.message} The hours have not gone by.`, `No rest. ${err.message}`);
+        else if ("harm" in body) say(world, storyId, `No harm done by ${body.by}. ${err.message}`);
         else say(world, storyId, `Not cast: ${body.name}. ${err.message} ${NOTHING}`, notDone(body.name, err.message));
       }
       const line = world.pendingEvents(storyId).find((m) => m.id > before)?.id;
@@ -301,6 +323,45 @@ function doCall(world: WorldDb, storyId: number, call: RawSpellCall): void {
   beyond(entry.name);
 }
 
+/**
+ * A rest for whoever the narrator names, or everybody here. Each is healed with as many of their Hit Point Dice as it
+ * takes and no more, and those who cannot rest are said, so that the others still can.
+ */
+function doRest(world: WorldDb, storyId: number, call: RawRestCall): void {
+  const here = restView(world, storyId);
+  const named = call.who.flatMap((name) => (/^(?:everyone|everybody|all|all of them)$/i.test(name) ? here.map((p) => p.personId) : (find(world, storyId, name)?.id ?? [])));
+  if (call.who.length > 0 && named.length === 0) throw new UserError(`${call.who.join(" and ")} is not among the people here.`);
+  const asked = call.who.length > 0 ? here.filter((p) => named.includes(p.personId)) : here;
+  const off = new Map<number, string>();
+  const late = new Set<number>();
+  for (const p of asked) if (p.why) off.set(p.personId, p.why);
+  // Nobody who lies down for the night at dusk means to get up at one. Elves by themselves are done when they are done.
+  const until = call.until ?? (call.kind === "long" && !asked.every((p) => sleepless(sheetOf(world, p.personId))) && endsAtNight(world, storyId, call.hour) ? "06:00" : "");
+  const take = (people: typeof asked): DiceRoll =>
+    takeRest(world, storyId, { kind: call.kind, hour: call.hour, ...(until ? { until } : {}), ...(call.broken ? { broken: call.broken, hours: call.hours ?? 0 } : {}), people: people.map((p) => ({ personId: p.personId, dice: p.hitDice?.left ?? 0 })) }, { writing: false });
+  // The hour the narrator gives can be later than the clock: who has waited long enough is asked at that hour.
+  if (call.kind === "long") for (const p of asked) if (!off.has(p.personId)) {
+    const why = tooSoonAt(world, storyId, p.personId, call.hour);
+    if (why) {
+      off.set(p.personId, why);
+      late.add(p.personId);
+    }
+  }
+  const able = asked.filter((p) => !off.has(p.personId));
+  // Said once for all of them where only the name differs.
+  const same = new Map<string, string[]>();
+  for (const p of asked) {
+    const why = off.get(p.personId);
+    if (!why) continue;
+    const key = late.has(p.personId) ? why.slice(p.name.length) : why;
+    same.set(key, [...(same.get(key) ?? []), p.name]);
+  }
+  const whys = [...same].map(([why, names]) => (why.startsWith(" ") ? `${listed(names)}${why}` : why));
+  if (able.length === 0) throw new UserError(whys.join(" ") || "Nobody is here to rest.");
+  for (const why of whys) say(world, storyId, `${why} This rest does nothing for them.`, why);
+  take(able);
+}
+
 /** A casting that costs no spell slot is taken before one that does. */
 function freely(world: WorldDb, storyId: number, personId: number, spell: string): { free?: true } {
   const view = castingView(world, storyId).find((c) => c.personId === personId)?.spells.find((s) => s.name === spell);
@@ -329,6 +390,6 @@ export function spellReminder(world: WorldDb, storyId: number, settled: boolean)
     return can.length > 0 && standingIn(world, storyId, c.personId).standing.state === "up" ? [`- ${c.name}: ${can.join(", ")}.`] : [];
   });
   const list = able.length > 0 ? ` Who can cast what now, with everything else beyond them until they have rested:\n${able.join("\n")}` : "";
-  if (settled) return `The newest <dice> lines settle what was cast, and what harm was done. Write what comes of it, as it came out, and do not call for it again.${list}`;
-  return `Nobody is healed and no spell works until it is called for. If the player's line has a spell cast or someone healed, or anyone here casts or heals now, stop where it is done and call for it in this very reply. A healing the story has already begun, with no <dice> line that settled it, is called for now and not begun again. Nobody is hurt until it is called for either: when a fall, a trap, fire, falling stone or the like reaches anyone here now, stop where it does and call for the harm in this very reply.${list}`;
+  if (settled) return `The newest <dice> lines settle what was cast, what harm was done, and what rest was had. Write what comes of it, as it came out, and do not call for it again.${list}`;
+  return `Nobody is healed and no spell works until it is called for. If the player's line has a spell cast or someone healed, or anyone here casts or heals now, stop where it is done and call for it in this very reply. A healing the story has already begun, with no <dice> line that settled it, is called for now and not begun again. Nobody is hurt until it is called for either: when a fall, a trap, fire, falling stone or the like reaches anyone here now, stop where it does and call for the harm in this very reply. And nobody is rested until it is called for: when the player's line has people sleep, make camp or stop for an hour, or they have been settling down to it already, write them settled and call for the rest in this very reply, without putting it off.${list}`;
 }

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory } from "./helpers.ts";
+import { composer, finished, json, openStory, offMap } from "./helpers.ts";
 
 // The two Eldritch Invocations of level 9 the app plays itself (docs/rulebook.md R93). Lifedrinker is two ticks beside
 // an attack with the pact weapon: a die of damage in a type that is chosen, and a Hit Point Die spent to heal on the
@@ -63,6 +63,7 @@ async function fight(page: Page): Promise<void> {
   await composer(page).fill("I step into the yard. This comes to blows: against Ogre; for a fight in the yard.");
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await offMap(page);
   await expect(turn(page)).toHaveText("Your turn");
 }
 
