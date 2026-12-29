@@ -82,7 +82,7 @@ export function Composer({
 
   // The line grows with what is written on it.
   useLayoutEffect(() => {
-    if (box.current) fitHeight(box.current);
+    if (box.current) fitHeight(box.current, inBox ? 2 : 0);
   }, [draft.text]);
 
   const canSend = !busy && (draft.text.trim() !== "" || draft.note.trim() !== "");
