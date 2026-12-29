@@ -7296,6 +7296,11 @@ that wants flowing talk is best given sample lines that flow.
 `npm run talk-test` plays one scene with the rules as they were, as they are,
 and as they are with cards and style reworded, and counts the sentences.
 
+Tried once with a real AI, on 29 December 2026 (Opus 5.6, 21 replies, $0.39).
+The rules as they were: 6 words in the middle sentence, 43% of sentences under
+five words. As they are: 11 words, 18%. With cards and style reworded as well:
+20.5 words, 2%. One short scene played once each way, so the numbers are rough.
+
 ## The story page as the Doom Scroll
 
 **Ds1. A story is drawn like the Doom Scroll.** 2026-12-29. The owner: "We
