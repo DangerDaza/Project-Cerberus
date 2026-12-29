@@ -285,12 +285,12 @@ test("finding your way in a story: it is named, Tab moves through the page, and 
   // The story names the window itself; the heading is not said twice.
   await expect(page).toHaveTitle("A quiet night, Cerberus");
 
-  // Tab from the line you write on goes to the words drawn under it, not to another page.
-  await composer(page).focus();
+  // Tab from the line you write on goes to the button beside it, not to another page.
+  await composer(page).fill("I wait.");
   await page.keyboard.press("Tab");
   await expect(page).toHaveURL(new RegExp(`/story/${story.storyId}$`));
   await expect(elseList(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Another version" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Send" })).toBeFocused();
   // And the way to everything else no longer says that Tab is its key.
   await expect(page.locator(".hint")).toHaveText("everything else");
 

@@ -20,7 +20,7 @@ for (const [name, size] of [["a computer", { width: 1440, height: 900 }], ["a ph
     await expect(personRow(page, "Bandit 2")).toBeHidden();
     await fold.locator("summary").click();
     await expect(fold.locator("[data-person-row]")).toHaveCount(3);
-    await expect(fold.locator('[data-sheet-of="Bandit 2"]')).toBeVisible();
+    await expect(personRow(page, "Bandit 2")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     if (process.env.PICTURES) await page.screenshot({ path: `${process.env.PICTURES}/people-${size.width}.png`, fullPage: true });
 

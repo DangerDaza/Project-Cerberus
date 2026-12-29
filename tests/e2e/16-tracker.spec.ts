@@ -7,7 +7,9 @@
 
 import { expect, test, type Page } from "@playwright/test";
 import type { AppState, PlayState } from "../../src/shared/types.ts";
-import { backToStory, finished, json, openElse, openStory, say, sayFrom, undoFrom, who } from "./helpers.ts";
+import { backToStory, finished, json, openElse, openStory, say, sayFrom, undoFrom, who, drawnAs } from "./helpers.ts";
+
+test.afterEach(({ request }) => drawnAs(request, "rows"));
 
 /** The one line that sits with the story. */
 const nowLine = (page: Page) => page.locator("[data-now-line]");
@@ -17,6 +19,8 @@ const row = (page: Page, what: string) => page.locator(`[data-track="${what}"]`)
 const read = (page: Page) => page.locator("[data-track-read]");
 
 test("the scene keeps itself up to date from what the story shows, and Undo takes it back", async ({ page, request }) => {
+  // On a wide screen the Doom Scroll has this line in its Cast View. In "Only the words" it is under the story.
+  await drawnAs(request, "words");
   await openStory(page, request);
   await expect(nowLine(page)).toHaveText(/7:40 pm · The kitchen at home · Rain · with Sarah$/);
 

@@ -146,7 +146,7 @@ test("words typed on Find in the story list every line that has them, and pressi
   await composer(page).press("Enter");
   await expect(inStory(page, "Sam lets it go.")).toBeInViewport();
   await expect(page.getByRole("button", { name: "Another version" })).toBeVisible({ timeout: 20_000 });
-  expect(await marked(page)).toEqual([]);
+  await expect.poll(() => marked(page)).toEqual([]);
   await expect(replies(page).last()).toBeInViewport();
 });
 

@@ -55,6 +55,7 @@ test("a card's picture comes in as a person, with their picture, and only once S
   // Nothing has been saved yet.
   expect((await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`))).people.length).toBe(before);
 
+  await form.getByRole("tab", { name: "Dialogue" }).click();
   await form.getByLabel("How they talk").fill("Few words, flat.");
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form).toBeHidden();

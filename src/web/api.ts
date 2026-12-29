@@ -7,6 +7,7 @@ import type { SeedAnswer, SeedKeep, SeedKept } from "../shared/seeds.ts";
 import type { AiOptions } from "../shared/aioptions.ts";
 import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
+import type { StoryLook } from "../shared/storylook.ts";
 import type { ThinkingState } from "../shared/thinking.ts";
 import type { ServicesView, WindowChoices } from "../shared/services.ts";
 import type { BranchCheck, UpdateView } from "../shared/update.ts";
@@ -241,6 +242,7 @@ export const api = {
   setKeepTellings: (on: boolean) => call<AppState>("PUT", "/api/tellings", { on }),
   /** Only what is sent changes. */
   setThinking: (change: Partial<Pick<ThinkingState, "show" | "open" | "start" | "end" | "effort" | "ask" | "sendEffort">>) => call<AppState>("PUT", "/api/thinking", change),
+  setStoryLook: (change: Partial<StoryLook>) => call<AppState>("PUT", "/api/storylook", change),
   setLeftOff: (on: boolean) => call<AppState>("PUT", "/api/leftoff", { on }),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */
@@ -350,6 +352,9 @@ export const api = {
   stop: (worldId: string, storyId: number) => call<{ ok: boolean }>("POST", `${storyPath(worldId, storyId)}/stop`, {}),
   undo: (worldId: string, storyId: number) =>
     call<{ restored: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/undo`, {}),
+  /** Deletes a line and everything below it. */
+  cut: (worldId: string, storyId: number, messageId: number) =>
+    call<{ restored: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/messages/${messageId}/cut`, {}),
   redo: (worldId: string, storyId: number) =>
     call<{ line: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/redo`, {}),
   /** Swaps the story over to a telling that was left. Answers with the story as it then stands. */
