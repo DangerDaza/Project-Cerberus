@@ -529,7 +529,7 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
  * What an attack costs a companion who acts in somebody else's turn: one of the strikes it was told to make, and with
  * none left there is nothing it does by itself but guard.
  */
-export const ledCost = (left: TurnLeft, holder: string): Omit<Spends, "personId"> | { problem: string } =>
+const ledCost = (left: TurnLeft, holder: string): Omit<Spends, "personId"> | { problem: string } =>
   left.strikes > 0 ? { costs: ["strike"] } : { problem: `It strikes only when ${holder} tells it to, and nothing is left this turn to tell it with.` };
 
 /** Why a Loading weapon shoots no more in the same action. */
@@ -583,17 +583,6 @@ export function warcastCost(left: TurnLeft, sheet: Sheet, castingTime: string, l
 /** What rolling a spell again on a later turn costs, from the spell's own words. Nothing when they name no action. */
 export const againCost = (text: string): Cost[] => (/\bBonus Action\b/.test(text) ? ["bonus"] : /\bMagic action\b/.test(text) ? ["magic"] : []);
 
-/** What a use of a class feature costs, read from the first words of what the panel says of it. */
-export function useCost(says: string): Cost[] {
-  if (/^A Bonus Action|as a Bonus Action\.|^With Lay On Hands/.test(says)) return ["bonus"];
-  if (/^One of their Unarmed Strikes this turn/.test(says)) return ["strike"];
-  if (/^One attack of the Attack action/.test(says)) return ["attack"];
-  if (/^A Magic action/.test(says)) return ["magic"];
-  if (/^An action/.test(says)) return ["action"];
-  if (/^A Reaction/.test(says)) return ["reaction"];
-  return [];
-}
-
 /** What a use of a class feature does to the turn besides what it costs. */
 export function useGives(action: string, level: number, what: string, steady = false): Pick<Spends, "gives" | "dash" | "still"> {
   if (action === "action-surge") return { gives: { action: 1 } };
@@ -610,7 +599,7 @@ export function useGives(action: string, level: number, what: string, steady = f
 }
 
 /** What an Opportunity Attack costs, or why there is none. */
-export const openingCost = (left: TurnLeft): Omit<Spends, "personId"> | { problem: string } => (left.reaction ? { costs: ["reaction"] } : { problem: "Their Reaction is used until their next turn begins." });
+const openingCost = (left: TurnLeft): Omit<Spends, "personId"> | { problem: string } => (left.reaction ? { costs: ["reaction"] } : { problem: "Their Reaction is used until their next turn begins." });
 
 /** Whom someone may strike back at with Retaliation, and what it costs: nothing of a turn that began after the blow. */
 export function strikeBack(left: TurnLeft, targetId: number): Omit<Spends, "personId"> | { problem: string } {
@@ -619,7 +608,7 @@ export function strikeBack(left: TurnLeft, targetId: number): Omit<Spends, "pers
 }
 
 /** The same against somebody whose melee attack just missed: a riposte. */
-export function strikeAtMiss(left: TurnLeft, targetId: number): Omit<Spends, "personId"> | { problem: string } {
+function strikeAtMiss(left: TurnLeft, targetId: number): Omit<Spends, "personId"> | { problem: string } {
   if (!left.missedBy.includes(targetId)) return { problem: "That answers a melee attack that missed them, and there is none of theirs to answer." };
   return { costs: left.late ? [] : ["reaction"] };
 }
@@ -642,6 +631,35 @@ export function strikeAtBlow(left: TurnLeft, last: { by: number; turn?: number }
   if (last.turn === me && left.kept) return { costs: [] };
   return left.reaction && last.turn !== me ? { costs: ["reaction"] } : { problem: "Their Reaction is used until their next turn begins." };
 }
+
+/** One way to strike that is no attack of their own turn, and what it needs to know. */
+export interface Strike {
+  left: TurnLeft;
+  me: number;
+  targetId: number;
+  /** Whose attack was the last thing that happened (`lastStriker`). */
+  last?: ReturnType<typeof lastStriker>;
+  /** Whatever it goes with has taken the Reaction already. */
+  free?: boolean;
+  /** Whose turn a companion acts in. */
+  holder?: string;
+}
+
+/**
+ * Every way to strike outside one's own attacks, and what each one waits for and takes. Another one is another row.
+ * - `opening`: at whoever leaves their reach, or at whoever a word sent running: an Opportunity Attack
+ * - `back`: at whoever has just hurt them: Retaliation
+ * - `miss`: at whoever has just missed them
+ * - `blow`: at whoever has just attacked, whomever it was made at
+ * - `led`: a companion's, at a word from whoever it serves
+ */
+export const STRIKES: Readonly<Record<"opening" | "back" | "miss" | "blow" | "led", (s: Strike) => Omit<Spends, "personId"> | { problem: string }>> = {
+  opening: ({ left }) => openingCost(left),
+  back: ({ left, targetId }) => strikeBack(left, targetId),
+  miss: ({ left, targetId }) => strikeAtMiss(left, targetId),
+  blow: ({ left, last, me, targetId, free }) => strikeAtBlow(left, last ?? null, me, targetId, free === true),
+  led: ({ left, holder }) => ledCost(left, holder ?? ""),
+};
 
 /** classes/fighter/fighter-subclass-champion/level-3-remarkable-athlete: "immediately after you score a Critical Hit". On one's own turn. */
 export const critStep = (spends: Spends | undefined, crit: boolean, features: readonly string[] | undefined): boolean =>

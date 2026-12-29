@@ -25,7 +25,7 @@ export interface Blow {
   stood: Stood;
   /** Their own turn has begun since. */
   late: boolean;
-  /** An attack in a fight, which the app stops at when it can be answered. */
+  /** An attack in a fight or an enemy's spell, which the app stops at when it can be answered. */
   held?: true;
   /** Something has followed such an attack. */
   past?: true;
@@ -66,7 +66,7 @@ export function blowOn(world: WorldDb, storyId: number, personId: number): Blow 
     if (d.use?.answered && (d.use.answeredFor ?? d.use.personId) === personId) blow = null;
     for (const c of changesOf(d)) {
       if (c.book.personId !== personId) continue;
-      blow = c.book.type === "damage" && c.book.taken > 0 && c.stood?.before.state === "up" ? { by: c.by, ...(c.how ? { how: c.how } : {}), ...(c.roll ? { roll: c.roll } : {}), event: c.book, stood: c.stood, late: false, ...(fighting && d.attack && d.again && !d.attack.chance && !d.answered ? { held: true as const } : {}) } : null;
+      blow = c.book.type === "damage" && c.book.taken > 0 && c.stood?.before.state === "up" ? { by: c.by, ...(c.how ? { how: c.how } : {}), ...(c.roll ? { roll: c.roll } : {}), event: c.book, stood: c.stood, late: false, ...(fighting && ((d.attack && d.again && !d.attack.chance && !d.answered) || d.waits) ? { held: true as const } : {}) } : null;
     }
     const f = d.fight;
     if (blow && (f?.type === "turn" || (f?.type === "leave" && f.next !== ""))) {
