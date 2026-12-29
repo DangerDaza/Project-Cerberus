@@ -202,6 +202,11 @@ export interface Given {
   source: string;
   until: Until;
   amount?: number;
+  /**
+   * For "ac-base": their Dexterity modifier as it was given, so that every line can say the whole number. Only for the
+   * words: an attack rolls against what the sheet says now (vitalsNow). A line from before this was kept has none.
+   */
+  dex?: number;
   /** Dice the attack it waits for deals besides on a hit, thrown when it hits. */
   dice?: { count: number; sides: number; plus: number };
   /**
@@ -817,6 +822,8 @@ export function lastingAmount(on: readonly Given[], personId: number, what: "ac"
 
 /** The highest base Armor Class, before their Dexterity modifier, that something left gives them with no armor on; 0 with none. */
 export const lastingBase = (on: readonly Given[], personId: number): number => on.reduce((n, g) => (g.what === "ac-base" && g.personId === personId ? Math.max(n, g.amount ?? 0) : n), 0);
+/** How a base Armor Class came about: "13 + 3 for Dexterity". */
+export const baseSum = (amount: number, dex: number): string => `${amount} ${dex < 0 ? "-" : "+"} ${Math.abs(dex)} for Dexterity`;
 /** The least their Armor Class can be, whatever else it comes to; 0 with none. */
 export const lastingLeast = (on: readonly Given[], personId: number): number => on.reduce((n, g) => (g.what === "ac-least" && g.personId === personId ? Math.max(n, g.amount ?? 0) : n), 0);
 
@@ -854,7 +861,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   "one-thing": (g) => `${g.who} can do only one thing on their turn (move, take an action or take a Bonus Action)`,
   slowed: (g) => `${g.who} takes ${SLOWED_SAVE} off Dexterity saving throws, takes an action or a Bonus Action on their turn and not both, makes one attack with an Attack action, and fails one time in four at a spell that needs gestures`,
   hasted: (g) => `${g.who} has Advantage on Dexterity saving throws, twice their Speed and one action more on their turn, and loses their next turn when it ends`,
-  "ac-base": (g) => `${g.who}, wearing no armor, has a base Armor Class of ${g.amount ?? 0} plus their Dexterity modifier`,
+  "ac-base": (g) => `${g.who}, wearing no armor, has a base Armor Class of ${g.dex === undefined ? `${g.amount ?? 0} plus their Dexterity modifier` : `${(g.amount ?? 0) + g.dex} (${baseSum(g.amount ?? 0, g.dex)})`}`,
   "ac-least": (g) => `${g.who} has an Armor Class of at least ${g.amount ?? 0}`,
   duplicates: (g) => `${g.who} has ${g.amount ?? 0} illusory duplicate${g.amount === 1 ? "" : "s"} (an attack roll that hits them throws a d6 for each, and on a 3 or higher a duplicate is hit instead and is destroyed)`,
   commanded: (g) => commandWords(g.who, g.word, g.until !== "turn"),

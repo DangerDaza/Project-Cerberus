@@ -8,7 +8,7 @@ import type { AttackRoll } from "./rulebook-attack.ts";
 import { areaOf } from "./rulebook-area.ts";
 import { commandShort } from "./rulebook-command.ts";
 import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
-import type { Given } from "./rulebook-lasting.ts";
+import { baseSum, type Given } from "./rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, signed } from "./rulebook-play.ts";
 import { endedShort } from "./rulebook-restore.ts";
 import type { Ability } from "./rulebook.ts";
@@ -38,7 +38,7 @@ export function givenShort(g: Given): string {
   if (g.what === "grappled" && g.escape !== undefined) return "held";
   if (g.what === "ac") return `Armor Class ${signed(g.amount ?? 0)}`;
   if (g.what === "speed") return (g.amount ?? 0) <= -200 ? "cannot move" : `Speed ${signed(g.amount ?? 0)}`;
-  if (g.what === "ac-base") return `base Armor Class ${g.amount ?? 0}`;
+  if (g.what === "ac-base") return g.dex === undefined ? `base Armor Class ${g.amount ?? 0} + Dexterity` : `base Armor Class ${(g.amount ?? 0) + g.dex} (${baseSum(g.amount ?? 0, g.dex)})`;
   if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
   if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
   if (g.what === "commanded") return commandShort(g.word, g.until !== "turn");
