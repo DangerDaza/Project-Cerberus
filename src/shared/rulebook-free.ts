@@ -3,6 +3,7 @@
 // nothing turns into a spell slot on the way.
 
 import type { ClassState } from "./rulebook-classes.ts";
+import type { SpellEntry } from "./rulebook.ts";
 import { alwaysPrepared, type PickBook } from "./rulebook-picks.ts";
 
 /** What such castings are counted under. */
@@ -34,3 +35,35 @@ export function freeCastingOf(cls: Pick<ClassState, "cls" | "level" | "sub" | "p
   if (cls.level >= 6 && always.some((a) => a.from === "Circle of the Land Spells" && same(a.name))) return { id: "natural-recovery-spell", feature: "Natural Recovery", shared: true, back: "a Long Rest" };
   return null;
 }
+
+// ---- Divine Intervention (docs/rulebook.md R151) -------------------------------------------
+
+/** What Divine Intervention is counted under (resourcesOf). */
+export const DIVINE = "divine-intervention";
+/** What a Cleric of level 20 can ask for with it. */
+export const WISH = "Wish";
+/** The highest level of a spell it casts. */
+const DIVINE_MOST = 5;
+
+type DivineSpell = Pick<SpellEntry, "name" | "level" | "classes" | "castingTime">;
+
+/**
+ * Why Divine Intervention does not cast this spell, or nothing when it does.
+ *
+ * classes/cleric/cleric-class-features/level-10-divine-intervention: "choose any Cleric spell of level 5 or lower that
+ * doesn't require a Reaction to cast."
+ * classes/cleric/cleric-class-features/level-20-greater-divine-intervention: "you can choose Wish when you select a spell."
+ */
+export function notDivine(spell: DivineSpell, level: number): string {
+  if (spell.name === WISH) return level >= 20 ? "" : "Divine Intervention casts Wish only for a Cleric of level 20.";
+  if (!spell.classes.some((c) => c.toLowerCase() === "cleric")) return `${spell.name} is no Cleric spell, and Divine Intervention casts no other.`;
+  if (spell.level > DIVINE_MOST) return `${spell.name} is a level ${spell.level} spell, and Divine Intervention casts none above level ${DIVINE_MOST}.`;
+  if (/^reaction/i.test(spell.castingTime)) return `${spell.name} takes a Reaction, and Divine Intervention casts no such spell.`;
+  return "";
+}
+
+/** Every spell it casts for a Cleric of this level, the lowest first. */
+export const divineSpells = <T extends DivineSpell>(level: number, all: readonly T[]): T[] => all.filter((s) => notDivine(s, level) === "").sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+
+/** How many Long Rests it still waits for: none when it is there to be used. */
+export const divineWaits = (spent: Readonly<Record<string, number>>): number => Math.max(0, spent[DIVINE] ?? 0);

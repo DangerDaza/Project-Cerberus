@@ -403,10 +403,10 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
   cleric: {
     own: [
       n(7, "Blessed Strikes", ["choice", "roll"], "Divine Strike or Potent Spellcasting, chosen in the steps. Divine Strike is a tick on the attack: once a turn a hit with a weapon deals 1d8 more Necrotic or Radiant damage. With Potent Spellcasting the app adds their Wisdom modifier to the damage of a Cleric cantrip."),
-      n(10, "Divine Intervention", ["counted"], "Once before a Long Rest: under Features a Cleric spell of level 5 or lower is cast without a spell slot. The app gives one more slot of that level for it, to cast the spell with at once."),
+      n(10, "Divine Intervention", ["counted"], "Once before a Long Rest any Cleric spell of level 5 or lower, on their sheet or not, is cast with one Magic action and no spell slot: under Cast. A spell that takes a Reaction is not among them."),
       n(14, "Improved Blessed Strikes", ["roll", "counted"], "Divine Strike rolls 2d8. With Potent Spellcasting, a Cleric cantrip that deals damage also gives them or a creature within 60 feet Temporary Hit Points equal to twice their Wisdom modifier: under Features."),
       epicBoon,
-      n(20, "Greater Divine Intervention", ["counted", "yours"], "Divine Intervention can cast Wish. After that it does not come back until 2d4 Long Rests have gone by: the app rolls how many and says so, and leaving it unused that long is yours."),
+      n(20, "Greater Divine Intervention", ["counted", "yours"], "Divine Intervention can cast Wish. After that it does not come back until 2d4 Long Rests have gone by: the app rolls how many and counts them. What the Wish does is yours to tell."),
     ],
     sub: [
       n(6, "Blessed Healer", ["roll"], "A spell cast with a spell slot that heals someone else also heals them, by 2 plus the slot's level. The app adds it when the spell is cast."),
@@ -758,6 +758,8 @@ const hasSub = (s: ClassState): boolean => s.sub && s.level >= SUBCLASS_LEVEL;
  * of it back; "long" only a Long Rest does; "one-short" a Short Rest brings
  * one back and a Long Rest all ("You regain one expended use when you finish
  * a Short Rest, and you regain all expended uses when you finish a Long Rest").
+ * "one-long" a Long Rest takes one off what is spent, however much that is: it
+ * is there again when nothing is ("until you finish 2d4 Long Rests").
  * "state" is for a subclass of the world's own: all of it when `with` begins.
  * "after-short" is for what is done as a Short Rest ends ("Whenever you finish
  * a Short Rest, you can study your spellbook"): there is none of it until a
@@ -765,7 +767,7 @@ const hasSub = (s: ClassState): boolean => s.sub && s.level >= SUBCLASS_LEVEL;
  * "given" is for what somebody else gives them: there is none of it until then,
  * and no rest does anything to it.
  */
-export type Back = "short" | "long" | "one-short" | "state" | "after-short" | "given";
+export type Back = "short" | "long" | "one-short" | "one-long" | "state" | "after-short" | "given";
 
 export interface Resource {
   id: string;
@@ -791,6 +793,7 @@ export const BACK_WORDS: Readonly<Record<Back, string>> = {
   short: "All back with a Short or a Long Rest.",
   long: "All back with a Long Rest.",
   "one-short": "One back with a Short Rest, all with a Long Rest.",
+  "one-long": "Back with a Long Rest.",
   state: "All back the next time that begins, and with a Long Rest.",
   given: "Somebody gives it to them.",
   "after-short": "It is there again when a Short Rest ends, until it is used or a Long Rest ends.",
@@ -867,7 +870,7 @@ export function resourcesOf(s: ClassState): Resource[] {
       break;
     case "cleric":
       add("channel-divinity", "Channel Divinity", "Channel Divinity", at(CLASS_COLUMNS.clericChannel, L), "use", "one-short");
-      if (L >= 10) add("divine-intervention", "Divine Intervention", "Divine Intervention", 1, "use", "long");
+      if (L >= 10) add("divine-intervention", "Divine Intervention", "Divine Intervention", 1, "use", "one-long");
       break;
     case "druid":
       add("wild-shape", "Wild Shape", "Wild Shape", at(CLASS_COLUMNS.wildShape, L), "use", "one-short");
@@ -1095,6 +1098,7 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
         if (r.back === "given") continue;
         else if (r.back === "after-short") spent[r.id] = e.kind === "short" ? 0 : r.max;
         else if (r.empty) spent[r.id] = e.kind === "long" ? r.max : now;
+        else if (r.back === "one-long") spent[r.id] = e.kind === "long" ? Math.max(0, now - 1) : now;
         else if (e.kind === "long" || r.back === "short") spent[r.id] = 0;
         else if (r.back === "one-short") spent[r.id] = Math.max(0, now - 1);
       }
@@ -1118,6 +1122,9 @@ export function leftOf(resources: readonly Resource[], state: UseState): Record<
   return Object.fromEntries(resources.map((r) => [r.id, Math.max(0, r.max - (state.spent[r.id] ?? 0))]));
 }
 
+/** What is not back before several Long Rests have gone by: how many are left of them. */
+export const restsWords = (rests: number): string => `back after ${rests} more Long Rest${rests === 1 ? "" : "s"}`;
+
 /** What a rest brings back, in words for the player's screen: "Second Wind: 1 use back". Empty when nothing was spent. */
 export function backWords(resources: readonly Resource[], state: UseState, kind: "short" | "long"): string[] {
   const out: string[] = [];
@@ -1129,6 +1136,10 @@ export function backWords(resources: readonly Resource[], state: UseState, kind:
       continue;
     }
     if (spent <= 0 || r.tally || r.empty || r.back === "given") continue;
+    if (r.back === "one-long") {
+      if (kind === "long") out.push(`${r.name}: ${spent === 1 ? "all back" : restsWords(spent - 1)}`);
+      continue;
+    }
     const back = kind === "long" || r.back === "short" ? spent : r.back === "one-short" ? 1 : 0;
     if (back > 0) out.push(`${r.name}: ${back >= spent ? "all" : countWords(r, back)} back`);
   }
@@ -2640,47 +2651,6 @@ const ACTIONS: readonly ActionDef[] = [
     },
   },
   // ---- Cleric
-  {
-    id: "divine-intervention",
-    name: "Divine Intervention",
-    feature: "Divine Intervention",
-    has: is("cleric", 10),
-    cost: { id: "divine-intervention", by: 1 },
-    takes: "magic",
-    says: (_s, L) => `A Magic action: a Cleric spell of level 5 or lower that takes no Reaction is cast without a spell slot or Material components.${L >= 20 ? " Greater Divine Intervention: the spell can be Wish, and then this does not come back for 2d4 Long Rests." : ""}`,
-    asks: (_s, _now, L) => [
-      { kind: "text", label: "The spell" },
-      {
-        kind: "choice",
-        label: "How it is cast",
-        options: [
-          ...[1, 2, 3, 4, 5].map((level) => ({ id: `slot-${level}`, name: `It is on their sheet: one more level ${level} slot to cast it with` })),
-          { id: "told", name: "It is not on their sheet: what it does is yours to tell" },
-          ...(L >= 20 ? [{ id: "wish", name: "Wish (Greater Divine Intervention)" }] : []),
-        ],
-      },
-    ],
-    run: ({ now, input, roll, L }) => {
-      const spell = (input.text ?? "").trim().slice(0, 60);
-      const how = input.choice ?? "";
-      if (how === "wish" && L >= 20) {
-        const dice = rollMany(roll, 2, 4);
-        return {
-          dice,
-          sides: 4,
-          total: sumOf(dice),
-          what: "Wish",
-          line: `${now.who} calls on their god to intervene, and asks for a Wish.`,
-          notes: [`${diceWords(dice, 4)}: Divine Intervention does not come back until ${sumOf(dice)} Long Rests have gone by. The app brings it back with the next one, so leave it unused until then.`, "What the Wish does is yours to tell."],
-        };
-      }
-      if (!spell) return { problem: "Say which spell their god casts for them." };
-      const m = /^slot-([1-5])$/.exec(how);
-      if (m) return { slots: [{ level: Number(m[1]), by: -1 }], what: spell, line: `${now.who} calls on their god to intervene, and ${spell} answers.`, notes: [`They have one more level ${m[1]} spell slot. Cast ${spell} with it now, under Cast.`] };
-      if (how === "told") return { what: spell, line: `${now.who} calls on their god to intervene, and casts ${spell} by that power alone.`, notes: ["The app rolls nothing for it: what the spell does is yours to tell."] };
-      return { problem: "Say how it is cast." };
-    },
-  },
   {
     id: "potent-vitality",
     name: "Potent Spellcasting: vitality",

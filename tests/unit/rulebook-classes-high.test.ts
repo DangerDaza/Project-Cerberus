@@ -98,7 +98,6 @@ describe("levels 6 to 20: the notes and what belongs to them", () => {
       ["barbarian", 15, false, "persistent-rage"],
       ["barbarian", 14, true, "intimidating-presence"],
       ["bard", 18, false, "superior-inspiration"],
-      ["cleric", 10, false, "divine-intervention"],
       ["druid", 6, true, "natural-recovery"],
       ["druid", 14, true, "natures-sanctuary"],
       ["druid", 20, false, "nature-magician"],
@@ -146,7 +145,7 @@ describe("levels 6 to 20: what is counted, and which rest brings it back", () =>
     expect(ids(who("barbarian", 11))).toEqual(["rage 4 one-short", `relentless-rage ${TALLY_MOST} short tally`]);
     expect(ids(who("barbarian", 17, { sub: true }))).toEqual(["rage 6 one-short", `relentless-rage ${TALLY_MOST} short tally`, "persistent-rage 1 long", "intimidating-presence 1 long"]);
 
-    expect(ids(who("cleric", 10))).toEqual(["channel-divinity 3 one-short", "divine-intervention 1 long"]);
+    expect(ids(who("cleric", 10))).toEqual(["channel-divinity 3 one-short", "divine-intervention 1 one-long"]);
     expect(ids(who("druid", 6, { sub: true }))).toEqual(["wild-shape 3 one-short", "wild-resurgence 1 long", "natural-recovery-spell 1 long", "natural-recovery 1 long"]);
     expect(ids(who("druid", 20))).toEqual(["wild-shape 4 one-short", "wild-resurgence 1 long", "nature-magician 1 long"]);
 
@@ -283,23 +282,6 @@ describe("levels 6 to 20: using a feature", () => {
     expect(mendersOf({ key: "bard", level: 13, sub: true }, leftWith(s, {}), undefined)).toEqual([]);
     expect(mendersOf({ key: "bard", level: 18, sub: false }, leftWith(s, {}), undefined)).toEqual([]);
     expect(mendersOf({ key: "bard", level: 18, sub: true }, leftWith(s, { "bardic-inspiration": 4 }), undefined)).toEqual([]);
-  });
-
-  it("a Cleric's Divine Intervention gives a spell slot to cast with, and at level 20 a Wish", () => {
-    expect(words("classes/cleric/cleric-class-features/level-10-divine-intervention")).toContain("choose any Cleric spell of level 5 or lower that doesn't require a Reaction to cast. As part of the same action, you cast that spell without expending a spell slot or needing Material components.");
-    expect(words("classes/cleric/cleric-class-features/level-20-greater-divine-intervention")).toContain("you can't use Divine Intervention again until you finish 2d4 Long Rests");
-    const s = who("cleric", 10);
-    const out = used(s, "divine-intervention", { text: "Flame Strike", choice: "slot-5" });
-    expect(out.spent).toEqual([{ id: "divine-intervention", by: 1 }]);
-    expect(out.slots).toEqual([{ level: 5, by: -1 }]);
-    expect(out.what).toBe("Flame Strike");
-    expect(used(s, "divine-intervention", { text: "Hallow", choice: "told" }).slots).toBeUndefined();
-    expect(refused(s, "divine-intervention", { choice: "slot-5" })).toBe("Say which spell their god casts for them.");
-    expect(refused(s, "divine-intervention", { text: "Wish", choice: "wish" })).toBe("Say how it is cast.");
-    expect(refused(s, "divine-intervention", { text: "Heal", choice: "slot-6" })).toBe("Say how it is cast.");
-    const wish = used(who("cleric", 20), "divine-intervention", { choice: "wish" }, nowFor(who("cleric", 20)), falls(3, 2));
-    expect(wish.dice).toEqual([3, 2]);
-    expect(wish.notes[0]).toContain("does not come back until 5 Long Rests have gone by");
   });
 
   it("Potent Spellcasting's vitality goes to a Cleric who chose it, from level 14", () => {
