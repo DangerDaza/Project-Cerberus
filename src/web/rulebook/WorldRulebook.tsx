@@ -193,10 +193,10 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
                   onChange={(e) => change(() => api.setWorldRulebook(world.id, { narratorAsks: e.target.checked }))}
                 />
                 <span>
-                  The narrator may ask for a roll
+                  The narrator calls for rolls
                   <span className="field-hint" style={{ display: "block" }}>
-                    When something uncertain is attempted, the narrator stops there and asks. You roll, or say not now. With this off, a roll is made
-                    only when you make one, from Check under the line you write on.
+                    When something uncertain is attempted, the narrator stops there, the app rolls, and the narrator goes on from how it came out. It
+                    can't be skipped. With this off, a roll is made only when you make one, from Roll under the line you write on.
                   </span>
                 </span>
               </label>

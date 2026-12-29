@@ -49,6 +49,8 @@ async function failureOf(p: Promise<unknown>) {
   throw new Error("Expected the call to fail");
 }
 
+const ROLL = { name: "roll", description: "Rolls.", takes: { type: "object", properties: { ability: { type: "string" } } } };
+
 describe("Claude connection", () => {
   const claude = (url: string, over: Partial<ConstructorParameters<typeof AnthropicConnector>[0]> = {}) =>
     new AnthropicConnector({ name: "My proxy", baseUrl: url, apiKey: "", refusalFallback: false, maxRetries: 0, ...over });
@@ -180,6 +182,23 @@ describe("Claude connection", () => {
     const failure = await failureOf(claude(server.url).stream(request({ signal: abort.signal }), () => {}));
     expect(failure.kind).toBe("stopped");
   });
+  it("sends what may be called for in Claude's format, reads the call, and leaves tools out where there are none", async () => {
+    server = await fakeAnthropic({ text: ["I reach for the lock."], tool: { name: "roll", input: { ability: "Dexterity" } }, stopReason: "tool_use" });
+    const result = await claude(server.url).stream(request({ tools: [ROLL] }), () => {});
+    expect(result).toMatchObject({ text: "I reach for the lock.", problem: null, called: { name: "roll", input: { ability: "Dexterity" } } });
+    expect(server.requests[0]!.body.tools).toEqual([{ name: "roll", description: "Rolls.", input_schema: ROLL.takes }]);
+    // The AI decides when: Claude 5 models refuse a request that forces a call.
+    expect(server.requests[0]!.body).not.toHaveProperty("tool_choice");
+    await claude(server.url).stream(request(), () => {});
+    expect(server.requests[1]!.body).not.toHaveProperty("tools");
+  });
+
+  it("asks again without tools where something in between refuses them, and remembers", async () => {
+    server = await fakeAnthropic((_n, req) => (req.body.tools ? { error: { status: 400, type: "invalid_request_error", message: "tools: not supported here" } } : { text: ["ok"] }));
+    expect((await claude(server.url).stream(request({ tools: [ROLL] }), () => {})).text).toBe("ok");
+    expect((await claude(server.url).stream(request({ tools: [ROLL] }), () => {})).text).toBe("ok");
+    expect(server.requests.map((r) => "tools" in r.body)).toEqual([true, false, false]);
+  });
 });
 
 describe("other AIs (OpenAI-style)", () => {
@@ -228,6 +247,20 @@ describe("other AIs (OpenAI-style)", () => {
     expect(server.requests).toHaveLength(2);
     expect(server.requests[1]!.body).not.toHaveProperty("stream_options");
     expect(result.usage).toBeNull();
+  });
+
+  it("sends what may be called for as functions, and puts a call that comes in pieces together", async () => {
+    server = await fakeOpenAi({ text: ["I reach."], tool: { name: "roll", input: { ability: "Dexterity", difficulty: "hard" } }, finishReason: "tool_calls" });
+    const result = await local(server.url).stream(request({ tools: [ROLL] }), () => {});
+    expect(result).toMatchObject({ text: "I reach.", problem: null, called: { name: "roll", input: { ability: "Dexterity", difficulty: "hard" } } });
+    expect(server.requests[0]!.body.tools).toEqual([{ type: "function", function: { name: "roll", description: "Rolls.", parameters: ROLL.takes } }]);
+  });
+
+  it("asks again without tools where the model knows none, and remembers", async () => {
+    server = await fakeOpenAi((_n, req) => (req.body.tools ? { error: { status: 400, body: '{"error":{"message":"registry/some-model does not support tools"}}' } } : { text: ["ok"] }));
+    expect((await local(server.url).stream(request({ tools: [ROLL] }), () => {})).text).toBe("ok");
+    await local(server.url).stream(request({ tools: [ROLL] }), () => {});
+    expect(server.requests.map((r) => "tools" in r.body)).toEqual([true, false, false]);
   });
 
   it("reports a cut-off reply and a filtered one", async () => {

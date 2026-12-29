@@ -5,7 +5,7 @@
 import type { CheckAsk } from "./rulebook-play.ts";
 
 /** One roll, filled in: everything a request of the narrator's says, and how the moment leans. */
-export interface FilledRoll extends Omit<CheckAsk, "id"> {
+export interface FilledRoll extends Omit<CheckAsk, "id" | "edge" | "because"> {
   edge: "none" | "advantage" | "disadvantage";
   /** What in the story makes it lean, in a few words. Empty where it leans neither way. */
   because: string;

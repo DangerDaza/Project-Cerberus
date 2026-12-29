@@ -102,6 +102,8 @@ export interface PromptInput {
   hour?: string;
   /** Each person's own way of showing a moment, dealt for this reply. Empty or left out when fresh material is off, which then adds nothing. */
   fresh?: string;
+  /** The last word on rolls before this reply, in a world played by the rule book whose narrator may ask for them. Empty or left out otherwise. */
+  rolls?: string;
   /** How a world played by the rule book has its rolls made. Empty or left out in every other world, which then adds nothing. */
   rulebook?: string;
   /**
@@ -423,6 +425,7 @@ function directorPart(input: PromptInput): PromptPart {
   lines.push(LENGTHS[input.replyLength]);
   const last = input.preset?.last?.trim();
   if (last) lines.push(`On how to write, from this world's style notes:\n${last}`);
+  if (input.rolls?.trim()) lines.push(input.rolls.trim());
   if (input.note.trim()) lines.push(`From the player, privately: ${input.note.trim()}`);
   return { label: "For this reply only", text: `<director>\n${lines.join("\n")}\n</director>` };
 }

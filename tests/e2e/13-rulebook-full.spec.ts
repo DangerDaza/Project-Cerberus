@@ -39,7 +39,7 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   // What Full brings can be read while it is not picked.
   await expect(page.locator(`[data-told="full"]`)).toContainText("Death Saving Throws");
   await expect(page.locator("[data-own-may-die]")).toHaveCount(0);
-  await expect(page.getByLabel("The narrator may ask for a roll")).toBeChecked();
+  await expect(page.getByLabel("The narrator calls for rolls")).toBeChecked();
   const sheet = await openSheet(page, worldId, "Sam Calloway");
   await expect(sheet.locator("[data-sheet-fight]")).toHaveCount(0);
   await sheet.getByRole("button", { name: "Cancel" }).click();
@@ -49,7 +49,7 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   await expect(page.locator("[data-told=\"full\"]")).toContainText("Hit Points");
   // Your own character is not killed by the dice unless you say so.
   await expect(page.locator("[data-own-may-die]")).not.toBeChecked();
-  await expect(page.getByLabel("The narrator may ask for a roll")).toBeChecked();
+  await expect(page.getByLabel("The narrator calls for rolls")).toBeChecked();
   // Someone with no sheet is the book's ordinary person.
   await page.goto(`/#/world/${worldId}/people`);
   await openPerson(page, worldId, "Sam Calloway", "Attributes");

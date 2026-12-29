@@ -95,6 +95,7 @@ import { heldLine, readCasting, type Held } from "../../shared/rulebook-spells.t
 import type { DiceRoll } from "../../shared/types.ts";
 import { now } from "../db/sqlite.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
+import type { AiTool } from "../ai/types.ts";
 import { UserError } from "../errors.ts";
 import { countsAt, listConditions } from "../rules/conditions.ts";
 import { spellNamed } from "./library.ts";
@@ -685,12 +686,15 @@ export function rollCheck(
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   let askId: number | null = null;
   let asked: Record<string, unknown> = {};
+  /** Why the narrator said the moment leans the way it does. */
+  let leans = { edge: "", why: "" };
   if (r.askId !== undefined && r.askId !== null) {
     const ask = openAsk(world, storyId);
     if (!ask || ask.id !== r.askId) throw new UserError("That request for a roll is no longer waiting.", 409);
     askId = ask.id;
     // What the narrator said the roll is against stands, and so does anything the player adds to it.
-    asked = { personId: ask.personId, kind: ask.kind, ability: ask.ability, skill: ask.skill, tool: ask.tool ?? "", dc: ask.dc, needsSight: ask.needsSight, needsHearing: ask.needsHearing, label: ask.why, against: [...(ask.against ?? []), ...readAgainst(r.against)] };
+    asked = { personId: ask.personId, kind: ask.kind, ability: ask.ability, skill: ask.skill, tool: ask.tool ?? "", dc: ask.dc, needsSight: ask.needsSight, needsHearing: ask.needsHearing, label: ask.why, against: [...(ask.against ?? []), ...readAgainst(r.against)], ...(ask.edge ? { [ask.edge]: true } : {}) };
+    if (ask.edge && ask.because) leans = { edge: ask.edge === "advantage" ? "Advantage" : "Disadvantage", why: ask.because };
   }
   const input = checkInput({ ...r, ...asked });
   const scene = world.currentScene(storyId);
@@ -707,6 +711,7 @@ export function rollCheck(
     { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false, unworn: getSetting(world).mode !== "full", ...(opts.spell ? { againstSpell: true } : {}), ...(opts.leaning ? { lean: opts.leaning(input) } : {}) },
     input.dc,
   );
+  if (leans.why) plan.because = plan.because.map((line) => (line === `${leans.edge}, as asked.` ? `${leans.edge}: ${leans.why}.` : line));
   if (opts.settles) noTape();
   else beginRoll("check", raw);
   // Bless and Bane: a d4 on a saving throw, or off it. Full worlds only, where a fight's lines can leave them.
@@ -794,7 +799,15 @@ A <dice> line that begins "Check" or "Saving throw" reports one roll made by tho
 
 const ASKING = `Asking for a roll
 
-When someone attempts something whose outcome is truly uncertain and where failing would change what happens next, and no <dice> line has settled it already, do not decide it yourself. Write the story up to the moment of the attempt, stop there, and end your reply with one line of this form, alone on the last line:
+When someone attempts something that could go wrong, and going wrong would change what happens next, it is rolled. You do not decide it, however likely it looks and however well it is written, and you do not pass over it in a sentence. The player does not have to ask. It is so whenever a person, a place or their own body stands against them, for instance:
+
+- moving where the footing, the height, the weather or a wound could beat them, or carrying, forcing or holding something heavy;
+- going unseen or unheard, taking something unnoticed, picking a lock;
+- lying, hiding what they feel, or talking, frightening or charming someone into what that person does not already want to do;
+- searching for, noticing, recalling or making sense of something that is not plain;
+- holding out against pain, poison, fear, magic or a sudden danger. That is a saving throw.
+
+Write the story up to the moment of the attempt and stop there, before anything shows how it goes. Then call the roll tool, if you have one. If you have none, end your reply with one line of this form instead, alone on the last line:
 
 <check ability="Dexterity" skill="Stealth" difficulty="hard">crossing the yard unseen</check>
 
@@ -804,10 +817,46 @@ When someone attempts something whose outcome is truly uncertain and where faili
 - When the attempt is made with a tool, add tool="Thieves' Tools". It is one of: ${TOOL_NAMES}.
 - For something to be withstood or escaped rather than attempted, add save="yes" and leave the skill out.
 - When the roll is made so as not to be, or to stop being, one of these, add against="frightened". It is one of: ${AGAINST_NAMES}. Some people are harder to frighten, to charm or to poison than others, and the app can only count that when you say which.
+- When something the story has shown plainly helps or hinders this attempt beyond how hard it is, such as a friend helping or a gale blowing, add edge="advantage" or edge="disadvantage", and because="a few words". Most rolls have neither. Never give one for a wound, an illness, armour or anything else about the body of whoever rolls: the app counts those itself.
 - The roll is the player's character's unless you add who="Name" for someone else present, spelled exactly as in the cast.
 - The words inside say, in a few words, what the roll is for.
 
-The app takes the line out of the story, rolls, and gives you the result in a <dice> line; then you write what happens. Ask for one roll at most in a reply. Most replies need none: never ask for something certain, trivial, already settled, or where either outcome would leave the story the same.`;
+The app rolls at once and gives you the result in a <dice> line, and you go on from there. Anything you write after the request is thrown away. Ask for one roll at a time, and never again for an attempt a <dice> line has settled. What is certain, trivial or the same either way is not rolled, and neither is ordinary talk or someone agreeing to what they wanted anyway.`;
+
+const oneOf = (names: string): string[] => names.split(", ");
+
+/**
+ * The same request as a tool call, for an AI that knows them. It names nobody
+ * and changes never, so it is read again at the cached price. A call is turned
+ * into the line it stands for (checkTagOf), so nothing after it is told apart.
+ */
+export const ROLL_TOOL: AiTool = {
+  name: "roll",
+  description:
+    "Rolls a d20 check or saving throw for someone in the scene, on their own sheet. Call it whenever someone attempts something that could go wrong and going wrong would change what happens next, right after writing the story up to the moment of the attempt and before anything shows how it goes. The app throws the die at once. The result is final and reaches you as a <dice> line, and you go on from it. Never write how an uncertain attempt went without it. Do not call it for what is certain or trivial, or for an attempt a <dice> line has settled.",
+  takes: {
+    type: "object",
+    properties: {
+      kind: { type: "string", enum: ["check", "save"], description: "check: someone attempts something. save: someone withstands or escapes something." },
+      ability: { type: "string", enum: oneOf(ABILITY_NAMES), description: "The ability it is made with." },
+      skill: { type: "string", enum: oneOf(SKILL_NAMES), description: "The skill that fits a check. Left out when none does, and for a save." },
+      difficulty: { type: "string", enum: oneOf(DIFFICULTY_NAMES), description: "How hard this very attempt is for anyone who tries it. Their own skill is counted by the app." },
+      reason: { type: "string", description: "What the roll is for, in a few words: crossing the yard unseen." },
+      who: { type: "string", description: "Who rolls, spelled exactly as in the cast. Left out for the player's character." },
+      tool: { type: "string", enum: TOOLS.map((t) => t.name), description: "The tool a check is made with, if any." },
+      against: { type: "string", enum: oneOf(AGAINST_NAMES), description: "What the roll is made so as not to be, or to stop being, if it is one of these." },
+      edge: { type: "string", enum: ["advantage", "disadvantage"], description: "Only when something the story has shown plainly helps or hinders the attempt, and never for the body of whoever rolls. Most rolls have neither." },
+      because: { type: "string", description: "What gives that edge, in a few words." },
+    },
+    required: ["ability", "difficulty", "reason"],
+  },
+};
+
+/** What the narrator may call for in this world: a roll, where it is allowed to ask for one. */
+export function toolsOf(world: WorldDb): AiTool[] {
+  const setting = getSetting(world);
+  return setting.mode !== "off" && setting.narratorAsks ? [ROLL_TOOL] : [];
+}
 
 /**
  * What the narrator is told about playing by the book: nothing at all while
@@ -857,7 +906,7 @@ export function takeAsk(
       .map((c) => world.getPerson(c.personId))
       .filter((p) => p !== undefined);
     const named = asked.who.trim().toLowerCase();
-    const who = named === "" ? undefined : present.find((p) => p.name.toLowerCase() === named || p.name.toLowerCase().split(/\s+/)[0] === named);
+    const who = named === "" ? undefined : byName(present, named);
     // A name nobody here answers to is not guessed at: the request is dropped.
     if (named !== "" && !who) dropped(world, storyId, reply, "nobody");
     if (named === "" || who) {
@@ -872,6 +921,7 @@ export function takeAsk(
         needsHearing: asked.needsHearing,
         why: asked.why,
         ...(asked.against && asked.against.length > 0 ? { against: asked.against } : {}),
+        ...(asked.edge ? { edge: asked.edge, ...(asked.because ? { because: asked.because } : {}) } : {}),
         messageId: reply.messageId,
         variantId: reply.variantId,
       };
@@ -887,6 +937,17 @@ export function takeAsk(
   // empty reply with nothing to do about it would be worse than a line of markup.
   if (kept.trim() === "") return taken ? "" : reply.text;
   return kept;
+}
+
+const byName = <P extends { name: string }>(people: P[], name: string): P | undefined => people.find((p) => p.name.toLowerCase() === name || p.name.toLowerCase().split(/\s+/)[0] === name);
+
+/** Whether a request is for somebody who is there to roll: the player's own character, or anyone present by the name it gives. */
+export function someoneRolls(world: WorldDb, storyId: number, who: string): boolean {
+  const name = who.trim().toLowerCase();
+  if (name === "") return true;
+  const scene = world.currentScene(storyId);
+  if (!scene) return false;
+  return byName(world.listCast(scene.id).filter((c) => c.present).map((c) => world.getPerson(c.personId)).filter((p) => p !== undefined), name) !== undefined;
 }
 
 /** Why a request the narrator wrote came to nothing: it could not be read, or it named someone who is not here. */
@@ -929,7 +990,7 @@ export function openAsk(world: WorldDb, storyId: number): CheckAsk | null {
   // Whoever was to roll may have left the scene since.
   if (!world.getPerson(entry.body.personId) || !inScene(world, storyId, entry.body.personId)) return null;
   const b = entry.body;
-  return { id: entry.id, personId: b.personId, kind: b.kind, ability: b.ability, skill: b.skill, tool: b.tool ?? "", dc: b.dc, needsSight: b.needsSight, needsHearing: b.needsHearing, why: b.why, ...(b.against && b.against.length > 0 ? { against: b.against } : {}) };
+  return { id: entry.id, personId: b.personId, kind: b.kind, ability: b.ability, skill: b.skill, tool: b.tool ?? "", dc: b.dc, needsSight: b.needsSight, needsHearing: b.needsHearing, why: b.why, ...(b.against && b.against.length > 0 ? { against: b.against } : {}), ...(b.edge ? { edge: b.edge, ...(b.because ? { because: b.because } : {}) } : {}) };
 }
 
 /** Wave the narrator's request away. The story goes on without the roll. */

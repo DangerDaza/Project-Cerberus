@@ -601,6 +601,8 @@ export interface LiveInfo {
   text: string;
   /** What the narrator has thought so far. Only when Settings says to show it. */
   thinking?: string;
+  /** The reply it goes on from, when a roll that one called for made the app ask for this one by itself. */
+  follows?: number;
 }
 
 /** What a screen asks for, over and over, when it cannot keep a stream open. */
@@ -876,7 +878,7 @@ export interface PromptView {
 }
 
 export type StreamEvent =
-  | { type: "start"; messageId: number; variantId: number; text: string; thinking?: string }
+  | { type: "start"; messageId: number; variantId: number; text: string; thinking?: string; follows?: number }
   | { type: "delta"; text: string }
   /** The next piece of the narrator's thinking. Sent only when Settings says to show it. */
   | { type: "thinking"; text: string }
