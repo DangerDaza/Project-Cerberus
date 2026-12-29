@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - Graph-Database
+      - claude/graph-is-main
     paths:
       - "src/server/db/**"
       - "src/desktop/**"
@@ -81,9 +82,10 @@ jobs:
         run: |
           $env:PATH = $env:BARE
           npx playwright test -c playwright.app.config.ts -g "opens one window|cannot start|does not load here"
-      # The whole way back, on a copy of its own: this version cannot load its
-      # database, nobody presses anything, and what must be there in the end is
-      # the main version in an open window, its packages and its window fetched.
+      # The whole way back, on a copy of its own: a branch that is tried cannot
+      # load its database, nobody presses anything, and what must be there in the
+      # end is the main version in an open window, its packages and its window
+      # fetched. The database loads again once that branch has been left.
       - name: From a version that cannot start to the main one, by itself
         if: always()
         shell: pwsh
@@ -93,8 +95,10 @@ jobs:
           CERBERUS_GOES_BACK_AFTER: "2"
         run: |
           $env:PATH = $env:BARE
-          git branch -f claude/step-7-new-front-end origin/claude/step-7-new-front-end
-          git clone -q --branch Graph-Database . (Join-Path $env:RUNNER_TEMP "goes back")
+          git checkout -q --detach
+          git branch -f Graph-Database
+          git branch -f being-tried
+          git clone -q --branch being-tried . (Join-Path $env:RUNNER_TEMP "goes back")
           $copy = Join-Path $env:RUNNER_TEMP "goes back"
           Set-Location $copy
           npm ci --no-audit --no-fund
@@ -107,6 +111,7 @@ jobs:
           $up = $false
           for ($i = 0; $i -lt 300 -and -not $up; $i++) {
             Start-Sleep 2
+            if ((git symbolic-ref --short HEAD) -eq "Graph-Database") { Set-Content $env:CERBERUS_GRAPH_ENGINE ("module.exports = require(" + (ConvertTo-Json (Join-Path $copy "node_modules\@ladybugdb\core")) + ");") }
             try { $up = (Invoke-WebRequest "http://127.0.0.1:42380/api/state" -TimeoutSec 2 -UseBasicParsing).StatusCode -eq 200 } catch { }
           }
           Get-Content data\logs\cerberus.log
@@ -115,4 +120,4 @@ jobs:
           $windows = @(Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*goes back*" -and $_.MainWindowHandle -ne 0 })
           Write-Host "On $on, answering: $up, windows: $($windows.Count)"
           Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*goes back*" } | Stop-Process -Force
-          if (-not $up -or $on -ne "claude/step-7-new-front-end" -or $windows.Count -lt 1) { throw "It did not end on the main version with an open window." }
+          if (-not $up -or $on -ne "Graph-Database" -or $windows.Count -lt 1) { throw "It did not end on the main version with an open window." }

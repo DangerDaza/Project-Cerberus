@@ -6910,6 +6910,15 @@ now offers the newest version and the main version. When the database itself
 does not load, it goes back after a minute without a press, since a switch made
 from a phone has nobody at the PC. The minute is a pick made while building.
 
+**G9. The graph version is the only one.** 2026-12-29.
+"I think we can switch to just the graph database." `Graph-Database` is now the
+main version: new work goes there, Settings calls it the main version, and a
+branch that does not start is left for it. `claude/step-7-new-front-end` stays
+as it was that day, under a name that says it is the old one, because worlds
+played since are not in it. The main version itself no longer goes back to
+anything by itself: the old one would have opened without a word on worlds from
+before, so its page offers the newest version and waits.
+
 ## The web of a world
 
 Asked for by the owner on 2026-12-26: relationships built before play and

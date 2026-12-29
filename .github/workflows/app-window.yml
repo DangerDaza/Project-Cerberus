@@ -38,7 +38,8 @@ on:
   push:
     branches:
       - main
-      - claude/step-7-new-front-end
+      - Graph-Database
+      - claude/graph-is-main
     paths:
       - "src/desktop/**"
       - "src/server/start.ts"
