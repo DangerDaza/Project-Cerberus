@@ -7276,6 +7276,31 @@ two replies, so what each was doing before it still stood after it: such a
 line is left out once the fight is over, unless it was set by hand. The first
 is wording for an AI and has not been tried with a real one.
 
+## How people talk
+
+**Ta1. People talk in whole sentences.** 2026-12-29. The owner found a line of
+a companion's clumsy ("I feel like a festival") and asked how their other
+front end handles talk. There, a typical spoken sentence was three times as
+long, and hardly any were under five words; here nearly half were. The
+narrator's rules said nothing of how people talk, and their one example was
+clipped ("It's a cat. Cats wander."). They now ask for whole, connected
+sentences with the joke or the reason said in full, keep a word or two for
+when nobody would manage more, and show an example that does so. The owner
+picked this for every world, not as a preset's switch.
+
+**Ta2. A person's voice still holds.** 2026-12-29. My choice. The rule says
+that voice and sample lines give how someone sounds, and that somebody curt
+uses simpler words. Clipped sample lines still pull the other way, so a world
+that wants flowing talk is best given sample lines that flow.
+
+`npm run talk-test` plays one scene with the rules as they were, as they are,
+and as they are with cards and style reworded, and counts the sentences.
+
+Tried once with a real AI, on 29 December 2026 (Opus 5.6, 21 replies, $0.39).
+The rules as they were: 6 words in the middle sentence, 43% of sentences under
+five words. As they are: 11 words, 18%. With cards and style reworded as well:
+20.5 words, 2%. One short scene played once each way, so the numbers are rough.
+
 ## The story page as the Doom Scroll
 
 **Ds1. A story is drawn like the Doom Scroll.** 2026-12-29. The owner: "We
