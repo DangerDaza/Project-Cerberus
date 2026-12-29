@@ -32,6 +32,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     name: "How the story is written",
     parts: [
       ["narrator", "The narrator"],
+      ["thinking", "Thinking"],
       ["presets", "Presets"],
       ["fresh", "Fresh material"],
       ["switches", "The AI's own switches"],
@@ -86,7 +87,8 @@ export const ALSO_CALLED: Record<string, string> = {
   connections: "API key keys provider service proxy OpenRouter Anthropic Claude OpenAI Gemini Ollama LM Studio local model URL",
   look: "theme themes appearance dark light mode colour colours color colors font typeface style background",
   comfort: "accessibility font text size bigger larger letters zoom dyslexia contrast animation screen reader keyboard",
-  narrator: "writer model length effort thinking",
+  narrator: "writer model length",
+  thinking: "reasoning effort think tags prefix suffix parse chain of thought hard",
   presets: "point of view tense tone prose style SillyTavern jailbreak panels",
   fresh: "repetition repeats repeating clichés",
   switches: "temperature top p top k min p sampler samplers penalty repetition frequency presence seed stop thinking tokens max maximum length effort advanced parameters",

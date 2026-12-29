@@ -2,7 +2,7 @@
 // any address that speaks the same format, such as a local proxy.
 
 import Anthropic from "@anthropic-ai/sdk";
-import { claudeTakes, offeredOnly, readExtra } from "../../shared/aioptions.ts";
+import { claudeEffort, claudeTakes, claudeThinks, NO_AI_OPTIONS, offeredOnly, readExtra } from "../../shared/aioptions.ts";
 import type { Usage } from "../../shared/types.ts";
 import { failures, type Where } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector, type PromptPart } from "./types.ts";
@@ -43,20 +43,37 @@ function block(part: PromptPart, hour = false): Anthropic.TextBlockParam {
     : { type: "text", text: part.text };
 }
 
+/** For the older models, which are told how many tokens they may think: the effort as that number. */
+const BUDGETS = { default: 4_096, low: 2_048, medium: 4_096, high: 10_000, xhigh: 20_000, max: 24_000 } as const;
+
+/** The thinking field, or nothing when it is best left out. */
+function thinkingField(req: Pick<AiRequest, "model" | "effort" | "showThinking">, ask: "" | "adaptive" | "off", ceiling: number): Record<string, unknown> | null {
+  if (ask === "off") return { type: "disabled" };
+  const does = claudeThinks(req.model);
+  // A summary is only asked of a model that thinks anyway: asking for it would otherwise switch thinking on.
+  if (ask === "" && !(req.showThinking && does?.unasked)) return null;
+  const display = req.showThinking ? { display: "summarized" } : {};
+  if (!does?.byBudget) return { type: "adaptive", ...display };
+  const budget = Math.min(BUDGETS[req.effort], Math.floor(ceiling / 2));
+  return budget < 1024 ? null : { type: "enabled", budget_tokens: budget };
+}
+
 /**
  * The person's switches for this job as the fields Claude knows them by,
  * with whatever this model doesn't take left out.
  */
-export function claudeFields(req: Pick<AiRequest, "model" | "effort" | "options">): { fields: Record<string, unknown>; maxTokens: number | null; hour: boolean } {
-  if (!req.options) return { fields: {}, maxTokens: null, hour: false };
-  const o = offeredOnly(req.options, claudeTakes(req.model, req.effort));
+export function claudeFields(req: Pick<AiRequest, "model" | "effort" | "options" | "showThinking"> & { maxTokens?: number | null }): { fields: Record<string, unknown>; maxTokens: number | null; hour: boolean } {
+  if (!req.options && !req.showThinking) return { fields: {}, maxTokens: null, hour: false };
+  const o = offeredOnly(req.options ?? NO_AI_OPTIONS, claudeTakes(req.model, req.effort));
   const fields: Record<string, unknown> = {};
   if (o.temperature !== null) fields.temperature = o.temperature;
   if (o.topP !== null) fields.top_p = o.topP;
   if (o.topK !== null) fields.top_k = o.topK;
   if (o.stop.length > 0) fields.stop_sequences = o.stop;
-  if (o.thinking === "adaptive") fields.thinking = { type: "adaptive" };
-  if (o.thinking === "off") fields.thinking = { type: "disabled" };
+  const thinking = thinkingField(req, o.thinking, o.maxTokens ?? req.maxTokens ?? DEFAULT_MAX_TOKENS);
+  if (thinking) fields.thinking = thinking;
+  // A model that still takes the sampling numbers refuses them while it thinks.
+  if (thinking && thinking.type !== "disabled") for (const n of ["temperature", "top_p", "top_k"]) delete fields[n];
   if (o.speed === "fast") fields.speed = "fast";
   Object.assign(fields, readExtra(o.extra).fields);
   return { fields, maxTokens: o.maxTokens, hour: o.cacheTtl === "1h" };
@@ -99,25 +116,25 @@ export class AnthropicConnector implements Connector {
     const where = this.where(req.model);
     const own = claudeFields(req);
     const part = (p: PromptPart): Anthropic.TextBlockParam => block(p, own.hour);
+    const effort = claudeEffort(req.model, req.effort);
     const base = {
       model: req.model,
       max_tokens: own.maxTokens ?? req.maxTokens ?? DEFAULT_MAX_TOKENS,
       system: req.prompt.system.map(part),
       messages: req.prompt.messages.map((m) => ({ role: m.role, content: m.parts.map(part) })),
-      // Thinking is left to the model unless the person set it: current Claude
-      // models think adaptively by default, and the newest reject attempts to
+      // Thinking is left to the model unless the person set it: Claude models
+      // from 5 on think by themselves, and the newest reject attempts to
       // switch it off. Effort is the dial.
-      ...(req.effort !== "default" ? { output_config: { effort: req.effort } } : {}),
+      ...(effort ? { output_config: { effort } } : {}),
       // The person's own switches for this job, and any further fields, last.
       ...(own.fields as object),
     };
 
     let announcedThinking = false;
-    const onThinking = (): void => {
-      if (!announcedThinking) {
-        announcedThinking = true;
-        onEvent({ type: "thinking" });
-      }
+    const onThinking = (delta: string): void => {
+      if (announcedThinking && !delta) return;
+      announcedThinking = true;
+      onEvent({ type: "thinking", text: delta });
     };
     const onText = (delta: string): void => {
       if (delta) onEvent({ type: "text", text: delta });
@@ -142,6 +159,11 @@ export class AnthropicConnector implements Connector {
 
       const text = message.content.map((b) => (b.type === "text" && typeof b.text === "string" ? b.text : "")).join("");
 
+      const thinking = message.content
+        .map((b) => (b.type === "thinking" && typeof b.thinking === "string" ? b.thinking : ""))
+        .filter(Boolean)
+        .join("\n\n");
+
       const usage: Usage = {
         inputTokens: message.usage.input_tokens ?? 0,
         outputTokens: message.usage.output_tokens ?? 0,
@@ -160,6 +182,7 @@ export class AnthropicConnector implements Connector {
 
       return {
         text,
+        thinking,
         stopReason: message.stop_reason ?? "",
         problem,
         problemDetail,
@@ -188,7 +211,7 @@ export class AnthropicConnector implements Connector {
 
 /** The parts of a finished reply this app reads, common to the normal and beta endpoints. */
 interface FinalMessage {
-  content: readonly { type: string; text?: unknown }[];
+  content: readonly { type: string; text?: unknown; thinking?: unknown }[];
   stop_reason: string | null;
   stop_details?: unknown;
   usage: {

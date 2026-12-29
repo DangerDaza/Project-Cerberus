@@ -30,20 +30,13 @@ import { RemoteSection } from "./Remote.tsx";
 import { ServicesSection } from "./Services.tsx";
 import { UpdateSection } from "./Update.tsx";
 import { PicturesSection } from "./Pictures.tsx";
+import { EFFORTS } from "./efforts.ts";
+import { ThinkingForm } from "./Thinking.tsx";
 import { VoicesSection } from "./Voices.tsx";
 import { groupsFor, partIn } from "./settingsOrder.ts";
 import { FoundInSettings, showSetting } from "./SettingsSearch.tsx";
 import type { Setting } from "./settingsSearch.ts";
 import { takeToPart } from "../comfort.ts";
-
-const EFFORTS: [Effort, string][] = [
-  ["default", "The model's own default"],
-  ["low", "Low: fastest and cheapest"],
-  ["medium", "Medium"],
-  ["high", "High"],
-  ["xhigh", "Extra high"],
-  ["max", "Maximum: slowest and dearest"],
-];
 
 const LENGTHS: [ReplyLength, string][] = [
   ["short", "Short: 1 or 2 paragraphs"],
@@ -229,6 +222,13 @@ export function Settings() {
             <section className="section" id="settings-narrator">
               <h3>The narrator</h3>
               <NarratorJobForm key={app.connections.length} />
+            </section>
+          </Part>
+
+          <Part id="thinking">
+            <section className="section" id="settings-thinking" data-thinking>
+              <h3>Thinking</h3>
+              <ThinkingForm />
             </section>
           </Part>
 
@@ -779,7 +779,8 @@ function NarratorJobForm() {
     setJob(next);
     setError(null);
     api
-      .setNarrator(next)
+      // How hard it thinks is set in the part after this one, and may have changed since this form was drawn.
+      .setNarrator({ ...next, effort: app.narrator.effort })
       .then(setApp)
       .catch((err: unknown) => setError(messageOf(err)));
   }
@@ -797,7 +798,7 @@ function NarratorJobForm() {
 
   return (
     <div className="card form">
-      <p className="muted">The narrator writes the story. The two heads have their own choices, under <a href={`${settings}/heads`}>The two heads</a>.</p>
+      <p className="muted">The narrator writes the story. The two heads have their own choices, under <a href={`${settings}/heads`}>The two heads</a>, and how hard it thinks is under <a href={`${settings}/thinking`}>Thinking</a>.</p>
       <div className="form-two">
         <Field label="Which AI narrates">
           <select
@@ -820,15 +821,6 @@ function NarratorJobForm() {
         />
       </div>
       <div className="form-two">
-        <Field label="Effort" hint="How hard a Claude model thinks before it writes. Other AIs ignore this.">
-          <select value={job.effort} onChange={(e) => save({ ...job, effort: e.target.value as Effort })}>
-            {EFFORTS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
         <Field label="Length of a reply">
           <select value={job.replyLength} onChange={(e) => save({ ...job, replyLength: e.target.value as ReplyLength })}>
             {LENGTHS.map(([value, label]) => (

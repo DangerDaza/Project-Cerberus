@@ -7,6 +7,8 @@ import { offeredOnly, openAiTakes, readExtra, type AiOptions } from "../../share
 import type { Sampling } from "../../shared/presets.ts";
 import type { Usage } from "../../shared/types.ts";
 import { failures, type Where } from "./failures.ts";
+import { ThoughtSplitter } from "../../shared/thinking.ts";
+import { thinkingNow } from "./inforce.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector, type Prompt } from "./types.ts";
 
 export interface OpenAiOptions {
@@ -168,7 +170,20 @@ export class OpenAiConnector implements Connector {
     let finish = "";
     let usage: Usage | null = null;
     let served = req.model;
-    let announcedThinking = false;
+    let thinking = "";
+    // Some local AIs write their thinking into the reply itself, between two marks.
+    const marks = thinkingNow();
+    const splitter = new ThoughtSplitter(marks.start, marks.end);
+    const take = (got: { text: string; thinking: string }): void => {
+      if (got.thinking) {
+        thinking += got.thinking;
+        onEvent({ type: "thinking", text: got.thinking });
+      }
+      if (got.text) {
+        text += got.text;
+        onEvent({ type: "text", text: got.text });
+      }
+    };
 
     const handle = (data: string): void => {
       if (data === "[DONE]") return;
@@ -185,14 +200,9 @@ export class OpenAiConnector implements Connector {
       if (chunk.model) served = chunk.model;
       const choice = chunk.choices?.[0];
       const delta = choice?.delta;
-      if ((delta?.reasoning_content || delta?.reasoning) && !announcedThinking) {
-        announcedThinking = true;
-        onEvent({ type: "thinking" });
-      }
-      if (delta?.content) {
-        text += delta.content;
-        onEvent({ type: "text", text: delta.content });
-      }
+      const reasoning = delta?.reasoning_content || delta?.reasoning;
+      if (reasoning) take({ text: "", thinking: reasoning });
+      if (delta?.content) take(splitter.push(delta.content));
       if (choice?.finish_reason) finish = choice.finish_reason;
       if (chunk.usage) {
         const cached = chunk.usage.prompt_tokens_details?.cached_tokens ?? 0;
@@ -219,12 +229,14 @@ export class OpenAiConnector implements Connector {
       }
       const rest = buffer.trim();
       if (rest.startsWith("data:")) handle(rest.slice(5).trim());
+      take(splitter.finish());
     } catch (err) {
       throw translate(err, where);
     }
 
     return {
       text,
+      thinking,
       stopReason: finish,
       problem: finish === "length" ? "cut_off" : finish === "content_filter" ? "refusal" : null,
       problemDetail: "",

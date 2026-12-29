@@ -7216,6 +7216,36 @@ What this gives up: a wrong clock can no longer be typed over. Undo or another
 version of the reply that moved it puts it right, and the clock can still be
 fixed in place. The server's own routes still take a date.
 
+## Thinking, and what replies got wrong
+
+**Th1. Settings for thinking.** 2026-12-28. The owner asked for "some settings
+to set up thinking like st", because some replies did not make sense: they
+named things that had not happened, or used the wrong word. Settings has a
+part of its own, Thinking: how hard the narrator thinks (its Effort, moved
+there), whether a model that does not think by itself is told to, whether the
+thinking is shown, and, for other AIs, the marks some write round it. How it
+is worked out per Claude model follows Anthropic's own pages (Thinking, and
+its configuration reference, read that day): the newest think unasked, 4.6 to
+4.8 do not, 4.5 has to be given a number of tokens.
+
+**Th2. Showing it is off to begin with.** 2026-12-28. My choice. The narrator
+knows what the story is hiding, so its thinking can give that away. The switch
+says so. It is never kept for a sealed story, and it is never sent to an AI
+again, which SillyTavern can do ("Add to Prompts"): it would cost tokens with
+every reply and hand old guesses back as if they were facts.
+
+**Th3. Thinking an AI writes into the reply is always kept out of the story.**
+2026-12-28. Only where the reply begins with it. The same marks further on are
+the story's own words.
+
+**Th4. Two wrong facts mended.** 2026-12-28. The tracker counted companions who
+walked a little ahead as gone, so the narrator was not told they were there
+while it wrote them; its rules now say that a company on the same way is
+together for as long as they hear each other. And a fight is played between
+two replies, so what each was doing before it still stood after it: such a
+line is left out once the fight is over, unless it was set by hand. The first
+is wording for an AI and has not been tried with a real one.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
