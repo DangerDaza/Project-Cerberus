@@ -7320,7 +7320,7 @@ against that number and says it on its line.
 `src/shared/rulebook-play.ts`, filled in `playViewSpells`). The fight's
 screen reads what lasts from the fight's own lines, which do not hold a
 spell cast before it began. The server now sends what lasts by the minute,
-and the screen puts it with its own: a card says "base Armor Class 13",
+and the screen puts it with its own: a card says "base Armor Class 13" (since R147 the whole sum),
 "Armor Class at least 17" or "Speed +10", and Longstrider's ten feet are
 in the move the turn has left. The server also sends everyone's Armor
 Class as it stands now, and the Attack screen's "against Armor Class"
@@ -7343,7 +7343,7 @@ it (Bless, Haste). The app does not move the story's clock for a spell:
 it reads the clock the scenes give. Invisibility, Charm Person and Animal
 Friendship last hours too, and are R101.
 
-Tests: `tests/unit/rulebook-lasting-hours.test.ts` (43),
+Tests: `tests/unit/rulebook-lasting-hours.test.ts` (44),
 `tests/e2e/13-rulebook-lasting-hours.spec.ts` (2).
 
 ## R101. Invisibility and the charm spells: kept, ended as the book says, and held to
@@ -11682,3 +11682,25 @@ of event.
 
 Tests: `tests/unit/rulebook-grounds.test.ts` (8),
 `tests/e2e/47-battle-map.spec.ts` (15 with R131's and R132's).
+
+## R147. Mage Armor's Armor Class is said as the whole number
+
+The owner, playing: "Mage armor does not add the characters dex to their
+new ac". The sum was right (`vitalsNow`, R100) and every attack rolled
+against it, but no screen said it: the casting's line and the fighter's
+card said "base Armor Class 13", and the player's own Armor Class stood
+nowhere on the play screen. Full worlds only.
+
+- **The casting's line and the card in a fight** say the sum: "base Armor
+  Class 16 (13 + 3 for Dexterity)". `Given.dex` keeps the modifier as it
+  was at the casting, for the words only; an attack still rolls against what
+  the sheet says now, and a card says that too, for what was cast before
+  this as well. Only the line of an older casting says "13 + Dexterity".
+- **The player's own Armor Class** stands beside their Hit Points under the
+  line they write on, as it is now (`acNow`), with everything that counts.
+
+**Picks.** The Armor Class is always shown there, not only while a spell
+changes it (998).
+
+Tests: `tests/unit/rulebook-lasting-hours.test.ts`,
+`tests/e2e/13-rulebook-lasting-hours.spec.ts`.

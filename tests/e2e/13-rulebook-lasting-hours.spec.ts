@@ -65,6 +65,9 @@ async function played(page: Page, request: APIRequestContext, at: At, press: (at
   // The Attack screen says the Armor Class the roll will be against, and 12 and 4 miss it.
   await page.reload();
   await finished(page);
+  // Under the line the player's own Armor Class is said as it stands now, and the casting's line says the whole sum.
+  await expect(page.locator("[data-own-hp]")).toContainText("Armor Class 14.");
+  await expect(page.getByText("now base Armor Class 14 (13 + 1 for Dexterity)")).toBeVisible();
   await composer(page).fill("I swing my Dagger at Sarah.");
   await press(page.getByRole("button", { name: "Attack", exact: true }));
   await expect(attack(page).locator("[data-attack-now]")).toHaveText("Sam Calloway attacks Sarah with Dagger");
@@ -85,7 +88,7 @@ async function played(page: Page, request: APIRequestContext, at: At, press: (at
   await page.goto(`/#/world/${at.worldId}/story/${at.storyId}/fight`);
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
   await expect(turn(page)).toHaveText("Your turn");
-  await expect(card(page, "Sam Calloway")).toContainText("base Armor Class 13");
+  await expect(card(page, "Sam Calloway")).toContainText("base Armor Class 14 (13 + 1 for Dexterity)");
   await expect(card(page, "Sam Calloway")).toContainText("Speed +10");
   await expect(card(page, "Sarah")).toContainText("Armor Class at least 17");
   await expect(leftOf(page, "Move")).toHaveText("Move 40 feet");

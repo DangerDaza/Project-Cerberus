@@ -212,15 +212,15 @@ export function BookLine({ roll, text }: { roll: DiceRoll; text: string }) {
   );
 }
 
-/** "Mara: 9 of 12 Hit Points." The player's own character, always in sight under the line. */
-export function OwnHitPoints({ standing }: { standing: StandingView[] }) {
+/** "Mara: 9 of 12 Hit Points. Armor Class 15." The player's own character, always in sight under the line. */
+export function OwnHitPoints({ standing, acNow }: { standing: StandingView[]; acNow?: Record<number, number> }) {
   const own = standing.find((s) => s.own);
   if (!own) return null;
   const { hp, temp, state } = own.standing;
   return (
     <p className="fine own-hp" data-own-hp={state}>
       {own.name}: {hp} of {own.max} Hit Points{temp > 0 ? `, and ${temp} temporary` : ""}
-      {state === "up" ? "" : `, ${own.words}`}.
+      {state === "up" ? "" : `, ${own.words}`}.{acNow?.[own.personId] !== undefined && ` Armor Class ${acNow[own.personId]}.`}
     </p>
   );
 }

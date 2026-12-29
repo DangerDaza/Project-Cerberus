@@ -96,7 +96,7 @@ export interface FromSpell {
 }
 
 /** What is left on one person by one use, as the line keeps it. */
-export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who: string; speed: number }, by: number, source: string, save?: { ability: string; dc: number; worse?: true }, spell?: FromSpell): Given[] {
+export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who: string; speed: number; dex?: number }, by: number, source: string, save?: { ability: string; dc: number; worse?: true }, spell?: FromSpell): Given[] {
   return leaves.map((l) => ({
     what: l.what,
     personId: to.personId,
@@ -106,6 +106,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     until: l.until,
     // rules-glossary/rules-definitions/round-down: half of a Speed of 25 is 12, so 13 feet come off it.
     ...(l.amount === "half" ? { amount: -(to.speed - Math.floor(to.speed / 2)) } : l.amount === "all" ? { amount: -to.speed } : l.amount !== undefined ? { amount: l.amount } : {}),
+    ...(l.what === "ac-base" && to.dex !== undefined ? { dex: to.dex } : {}),
     ...(l.again && save ? { save } : {}),
     ...(l.hurt ? { hurt: true as const } : {}),
     ...(l.allies ? { allies: true as const } : {}),
