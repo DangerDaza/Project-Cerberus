@@ -117,19 +117,16 @@ test("the narrator waits while a failed roll it asked for can be thrown again, a
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);
   const strip = page.locator("[data-inspire]");
-  const roll = page.getByRole("region", { name: "The narrator asks for a roll" }).getByRole("button", { name: "Roll", exact: true });
 
   // 12 on the die and Strength 3 is 15: enough for medium, and nothing is waited for.
-  await say(page, "I haul myself over the wall. This needs a roll: Strength (Athletics), medium.");
   const first = await replies(page).count();
-  await roll.click();
-  await expect(replies(page)).toHaveCount(first + 1);
+  await say(page, "I haul myself over the wall. This needs a roll: Strength (Athletics), medium.");
+  await expect(replies(page)).toHaveCount(first + 2);
   await finished(page);
 
   // Not enough for 20: the die can be thrown again, and the narrator has not written what came of it.
   await say(page, "I try the higher wall. This needs a roll: Strength (Athletics), hard.");
   const second = await replies(page).count();
-  await roll.click();
   await expect(strip.locator("[data-inspire-stand]")).toHaveText("Let it stand");
   await page.waitForTimeout(1_500);
   await expect(replies(page)).toHaveCount(second);
@@ -141,7 +138,6 @@ test("the narrator waits while a failed roll it asked for can be thrown again, a
   // Thrown again it is a 12 once more, the inspiration is spent, and the story goes on by itself.
   await say(page, "I try the highest wall. This needs a roll: Strength (Athletics), hard.");
   const third = await replies(page).count();
-  await roll.click();
   await strip.getByRole("button", { name: "Throw the 12 on the d20 again" }).click();
   await expect(replies(page)).toHaveCount(third + 1);
   await finished(page);

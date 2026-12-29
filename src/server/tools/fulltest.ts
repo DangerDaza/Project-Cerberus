@@ -157,7 +157,8 @@ export async function playFull(play: Play, worlds: Worlds, script: FullScript, o
     const first = script.scenes[0];
     if (!first) throw new Error("The script has no scenes.");
 
-    // The switch and the sheets come before the first word of the story.
+    // The switch and the sheets come before the first word of the story. The test answers each request for a roll itself.
+    play.rollsAtOnce = false;
     setSetting(world, { mode: "full", narratorAsks: true });
     for (const [name, sheet] of Object.entries(script.sheets)) setSheet(world, person(name), sheet);
 

@@ -1710,8 +1710,10 @@ tools where a thing is done with one. "Roll" under the line you write on
 opens a screen for it, filled in from the story and from the line you have
 begun: one small request to the note-taker's AI says which roll is called for
 and how hard it is, and you roll it, change it or pick another. The result
-goes into the story and the narrator has to write from it. The narrator may also stop and ask for a roll, which you can make or
-turn down. Turned off again, a story goes on exactly as it did before.
+goes into the story and the narrator has to write from it. Whenever something
+uncertain is attempted, the narrator itself stops and calls for a roll: the app
+throws the die at once and the narrator goes on from how it came out. It can't
+be skipped, except in a fight. Turned off again, a story goes on exactly as it did before.
 
 The switch has a third position, "Full", which is Light with Hit Points: a
 sheet also says how many someone has, their Armor Class, speed, Initiative and

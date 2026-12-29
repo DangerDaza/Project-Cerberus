@@ -110,25 +110,41 @@ export function ReadingScope({
     if (what === "wait") return;
     replies.settle(key);
     if (what !== "read" || !auto) return;
-    const message = messages.find((m) => m.id === asked.messageId);
-    if (!message) return;
-    const blocks = parseBlocks(message.text, { knownNames: names });
-    const which = readFrom(blocks, 0);
-    if (which.length === 0) return;
+    // Where a roll came in between, the reading begins at the words before it and goes on past it.
+    const parts = messages
+      .filter((m) => m.role === "narrator" && m.id >= (asked.from ?? asked.messageId) && m.id <= asked.messageId)
+      .map((m) => {
+        const blocks = parseBlocks(m.text, { knownNames: names });
+        return { id: m.id, blocks, which: readFrom(blocks, 0) };
+      })
+      .filter((p) => p.which.length > 0);
+    const first = parts[0];
+    if (!first) return;
     // A reply is read whole or not at all, so a visit never ends mid-sentence because of the limit.
-    if (!allowance.room(lettersOf(blocks, which), limit)) {
+    if (!allowance.room(parts.reduce((n, p) => n + lettersOf(p.blocks, p.which), 0), limit)) {
       if (allowance.tellOnce()) reader.tell(limitSentence(limit));
       return;
     }
     reader.listen({
       worldId,
       storyId,
-      messageId: message.id,
-      blocks: which,
+      messageId: first.id,
+      blocks: first.which,
       speed,
       byItself: true,
       // What counts is what was asked of the voice service: a reading stopped early counts only as far as it got.
-      asking: (_reply, block) => allowance.count(lettersOf(blocks, [block])),
+      asking: (reply, block) => {
+        const part = parts.find((p) => p.id === reply);
+        if (part) allowance.count(lettersOf(part.blocks, [block]));
+      },
+      ...(parts.length > 1
+        ? {
+            next: (after: number) => {
+              const part = parts[parts.findIndex((p) => p.id === after) + 1];
+              return part ? { messageId: part.id, blocks: part.which } : null;
+            },
+          }
+        : {}),
     });
   }, [asked, known, messages, busy, auto, limit, names, worldId, storyId, speed]);
 
