@@ -13004,6 +13004,9 @@ In Full worlds, outside a fight:
 **Picks.**
 
 - Hit Point Dice are spent by the app, on the owner's word (1134).
+- A night that would be over between midnight and six goes on to six in the
+  morning, or to the hour the narrator names, unless only elves rest: the book
+  says "at least 8 hours" (1143).
 - An hour the narrator gives that is up to two hours behind the clock is the
   clock's own hour, said roughly, and not the same hour tomorrow (1135).
 - People with no sheet rest with the others, and have no Hit Point Dice (1136).
@@ -13014,6 +13017,12 @@ Code: `src/shared/rulebook-rest.ts`, `src/server/rulebook/rest.ts`, `doRest` in
 `src/server/rulebook/spoken.ts`, `restsOf` and `facts` in
 `src/server/db/trackdb.ts`. Tests: `tests/unit/rulebook-rest-called.test.ts`,
 `npm run healing-test -- --rest`.
+
+Tried once with a real AI, on 29 December 2026: an hour's stop and a night were
+both called for by tool call and taken, and a second night straight after was
+refused and told so. The night was called for at five in the afternoon and was
+over at one, which is why pick 1143 is here. One scene says that it works, not
+how often a narrator forgets.
 
 ## R177. Rests that are broken, and how long before the next
 

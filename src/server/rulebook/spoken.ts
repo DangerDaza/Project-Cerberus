@@ -20,10 +20,11 @@ import { fightNow } from "./fight.ts";
 import { bookEvents, changeHitPoints, rollCheckNow, sceneIds, standingIn } from "./full.ts";
 import { changeGoods } from "./goods.ts";
 import { spellNamed } from "./library.ts";
+import { sleepless } from "../../shared/rulebook-played.ts";
 import { getSetting, hasSheet, sheetOf } from "./light.ts";
 import { doHarm, HARM_TOOL } from "./harm.ts";
 import { BREAKS, listed, type RawRestCall } from "../../shared/rulebook-rest.ts";
-import { restView, takeRest, tooSoonAt } from "./rest.ts";
+import { endsAtNight, restView, takeRest, tooSoonAt } from "./rest.ts";
 import { healsFor, POTIONS } from "./potions.ts";
 import { useFeature, usesView } from "./uses.ts";
 import { mustReach } from "./wards.ts";
@@ -78,6 +79,7 @@ export const REST_TOOL: AiTool = {
       kind: { type: "string", enum: ["short", "long"], description: "short: about an hour. long: a night's rest." },
       who: { type: "array", items: { type: "string" }, description: "Who rests, spelled exactly as in the cast. Left out when everybody here does." },
       hour: { type: "string", description: "The hour it is in the story as they settle, as 24-hour HH:MM, when your reply has moved on from the hour you were given." },
+      until: { type: "string", description: "Only for a night: the hour they get up at, as 24-hour HH:MM, when they sleep on for longer than eight hours." },
       broken: { type: "string", enum: [...BREAKS], description: "Only when the story has just broken the rest before its end: what broke it." },
       hours: { type: "number", description: "Only with broken: the hours they had rested by then." },
     },
@@ -333,8 +335,10 @@ function doRest(world: WorldDb, storyId: number, call: RawRestCall): void {
   const off = new Map<number, string>();
   const late = new Set<number>();
   for (const p of asked) if (p.why) off.set(p.personId, p.why);
+  // Nobody who lies down for the night at dusk means to get up at one. Elves by themselves are done when they are done.
+  const until = call.until ?? (call.kind === "long" && !asked.every((p) => sleepless(sheetOf(world, p.personId))) && endsAtNight(world, storyId, call.hour) ? "06:00" : "");
   const take = (people: typeof asked): DiceRoll =>
-    takeRest(world, storyId, { kind: call.kind, hour: call.hour, ...(call.broken ? { broken: call.broken, hours: call.hours ?? 0 } : {}), people: people.map((p) => ({ personId: p.personId, dice: p.hitDice?.left ?? 0 })) }, { writing: false });
+    takeRest(world, storyId, { kind: call.kind, hour: call.hour, ...(until ? { until } : {}), ...(call.broken ? { broken: call.broken, hours: call.hours ?? 0 } : {}), people: people.map((p) => ({ personId: p.personId, dice: p.hitDice?.left ?? 0 })) }, { writing: false });
   // The hour the narrator gives can be later than the clock: who has waited long enough is asked at that hour.
   if (call.kind === "long") for (const p of asked) if (!off.has(p.personId)) {
     const why = tooSoonAt(world, storyId, p.personId, call.hour);

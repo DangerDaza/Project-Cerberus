@@ -65,6 +65,21 @@ function begins(world: WorldDb, storyId: number, hour: string): { from: string; 
   return on >= 22 * 60 ? { from: now, told: true } : { from: addHours(now, on / 60), told: true };
 }
 
+/** The hours of a night's rest that goes on to an hour of the morning: "at least 8 hours", and as many more as it takes to that hour, short of the whole day. */
+function sleptTill(from: string, least: number, until: string): number {
+  const start = minuteOfDay(from);
+  const at = /^(\d{2}):(\d{2})$/.exec(until);
+  if (start === null || !at) return least;
+  const on = ((Number(at[1]) * 60 + Number(at[2]) - start + 1440) % 1440) / 60;
+  return on > least && on <= 16 ? on : least;
+}
+
+/** Whether a night's rest that begins at this hour, and lasts no longer than it has to, is over in the dead of the night. */
+export function endsAtNight(world: WorldDb, storyId: number, hour: string): boolean {
+  const start = minuteOfDay(begins(world, storyId, hour).from);
+  return start !== null && (start + 8 * 60) % 1440 < 6 * 60;
+}
+
 /**
  * How many hours somebody has still to wait before a Long Rest: "After you finish a Long Rest, you must wait at least
  * 16 hours before starting another one." Nothing where the story's clock cannot tell: it is kept in words, is fixed by
@@ -280,7 +295,8 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
   const by = BREAKS.find((b) => b === r.broken);
   // long-rest: "1 hour of walking or other physical exertion" is not among what stops a Short Rest.
   if (by === "effort" && begun === "short") throw new UserError("Walking or working does not break a Short Rest: it is an hour in which nobody does either. They have not had it yet.", 409);
-  const need = restHours(begun, [...asked.keys()].every((id) => sleepless(sheetOf(world, id))), before);
+  const least = restHours(begun, [...asked.keys()].every((id) => sleepless(sheetOf(world, id))), before);
+  const need = begun === "long" ? sleptTill(from, least, typeof r.until === "string" ? r.until : "") : least;
   const stretch = by ? Math.min(typeof r.hours === "number" && r.hours > 0 ? r.hours : 0, need) : need;
   const broken: BrokenRest | undefined = by ? { kind: begun, by, who: [...asked.keys()], hours: stretch + (before?.hours ?? 0), breaks: 1 + (before?.breaks ?? 0) } : undefined;
   // short-rest: "An interrupted Short Rest confers no benefits." long-rest: "If you rested at least 1 hour before the
@@ -412,9 +428,10 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
 
 const RESTING = `Resting
 Nobody is rested by your words alone. A night's sleep, or an hour's quiet, mends people, brings their magic and their strength back and moves the clock, and the app does all of that when you call for it. Outside a fight, whenever people settle down to sleep, make camp for the night, or stop for an hour to catch their breath and see to their wounds, write up to the moment they have settled and stop there. Then call the rest tool, if you have one. If you have none, end your reply with one line of this form instead, alone on the last line:
-<rest kind="long" who="Name, Other Name" hour="21:30" />
+<rest kind="long" who="Name, Other Name" hour="21:30" until="07:00" />
 - kind: long for a night's rest of about eight hours, short for a stop of about an hour. A few minutes to breathe is neither, and needs no call.
 - who: whoever rests, spelled exactly as in the cast. Leave it out when everybody here does.
+- until: for a night, the hour they get up at in the story, by the same clock, when they mean to sleep on for longer than eight hours. A night begun early otherwise goes on to six in the morning.
 - hour: the hour it is in the story as they settle, by the 24-hour clock, when your reply has moved on from the hour you were given. Otherwise leave it out.
 - When the player says that they rest, let them. Do not put it off, talk them out of it, or break it with trouble of your own making.
 - A rest is broken only when the story itself has given cause: a fight begins, somebody is hurt, somebody casts a spell that is more than a trick, or a night's sleep is given up for an hour's march or hard work. Write up to that, and call for the rest then with broken="fight", "harm", "spell" or "effort" and hours="3", the hours they had rested by then. When they lie down again afterwards, call for the rest as at first.

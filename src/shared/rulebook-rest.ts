@@ -131,10 +131,12 @@ export interface Eased {
  * What the screen sends: which rest, who takes it, and for a Short Rest how many Hit Point Dice each may spend.
  * `keeps`: their Exhaustion comes of hunger or thirst, and the rest takes no level of it off. `hour`: the hour it is in
  * the story as they settle, HH:MM. `broken` and `hours`: what broke it, and after how long.
+ * `until`: the hour a night's rest goes on to, where that is later than it has to be.
  */
 export interface RestRequest {
   kind: RestKind;
   hour?: string;
+  until?: string;
   broken?: BrokenBy;
   hours?: number;
   people: { personId: number; dice?: number; keeps?: boolean }[];
@@ -168,6 +170,8 @@ export interface RawRestCall {
   who: string[];
   /** The hour it is as they settle, "21:30", or empty. */
   hour: string;
+  /** The hour they get up at, where a night's rest goes on for longer than it has to. */
+  until?: string;
   broken?: BrokenBy;
   /** Hours rested before it was broken. */
   hours?: number;
@@ -185,11 +189,15 @@ export function restOf(given: ReadonlyMap<string, string>, who: string[]): RawRe
   const said = given.get("kind") ?? "";
   const kind: RestKind | undefined = /long|night|sleep/i.test(said) ? "long" : /short|hour|brief/i.test(said) ? "short" : undefined;
   if (!kind) return undefined;
-  const at = /^(\d{1,2}):(\d{2})$/.exec(given.get("hour") ?? "");
-  const hour = at && Number(at[1]) < 24 && Number(at[2]) < 60 ? `${at[1]!.padStart(2, "0")}:${at[2]}` : "";
+  const clocked = (said: string): string => {
+    const at = /^(\d{1,2}):(\d{2})$/.exec(said);
+    return at && Number(at[1]) < 24 && Number(at[2]) < 60 ? `${at[1]!.padStart(2, "0")}:${at[2]}` : "";
+  };
+  const hour = clocked(given.get("hour") ?? "");
+  const until = kind === "long" ? clocked(given.get("until") ?? "") : "";
   const broken = BREAKS.find((b) => BREAK_WORDS[b].test(given.get("broken") ?? ""));
   const hours = Number(/\d+(?:\.\d+)?/.exec(given.get("hours") ?? "")?.[0] ?? Number.NaN);
-  return { rest: true, kind, who, hour, ...(broken ? { broken, hours: Number.isNaN(hours) ? 0 : Math.min(24, hours) } : {}) };
+  return { rest: true, kind, who, hour, ...(until ? { until } : {}), ...(broken ? { broken, hours: Number.isNaN(hours) ? 0 : Math.min(24, hours) } : {}) };
 }
 
 // ---- how long one takes ----------------------------------------------------------------
@@ -315,8 +323,8 @@ export function restHead(rest: Pick<RestRoll, "kind" | "results"> & Partial<Rest
     ? `Short Rest. ${who} ${verb} for an hour, doing nothing strenuous, and nothing breaks it.`
     : rest.resumed
       ? `Long Rest. ${who} ${rest.results.length === 1 ? "settles" : "settle"} again and ${verb} for another ${restedWords(rest.hours ?? 8)}, and this time nothing breaks it.`
-      : rest.hours === 4
-        ? `Long Rest. ${who} ${verb} for four hours in a waking trance, and nothing breaks it.`
+      : rest.results.length > 0 && rest.results.every((r) => r.awake)
+        ? `Long Rest. ${who} ${verb} for ${rest.hours === 4 ? "four hours" : restedWords(rest.hours ?? 4)} in a waking trance, and nothing breaks it.`
         : `Long Rest. ${who} ${verb} for at least eight hours, most of them asleep, and nothing breaks it.`;
 }
 

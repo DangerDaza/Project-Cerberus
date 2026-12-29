@@ -114,7 +114,7 @@ export function harmTagsOf(input: Record<string, unknown>): string {
 /** A call of the rest tool as the line it stands for. */
 export function restTagsOf(input: Record<string, unknown>): string {
   const who = (Array.isArray(input.who) ? input.who : [input.who]).map(quoted).filter(Boolean).join(", ");
-  const said = ([["kind", quoted(input.kind)], ["who", who], ["hour", quoted(input.hour)], ["broken", quoted(input.broken)], ["hours", quoted(input.hours)]] as const).filter(([, v]) => v);
+  const said = ([["kind", quoted(input.kind)], ["who", who], ["hour", quoted(input.hour)], ["until", quoted(input.until)], ["broken", quoted(input.broken)], ["hours", quoted(input.hours)]] as const).filter(([, v]) => v);
   return said.length > 0 ? `<rest ${said.map(([k, v]) => `${k}="${v}"`).join(" ")} />` : "";
 }
 

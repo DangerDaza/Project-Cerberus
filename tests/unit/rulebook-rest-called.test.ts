@@ -87,7 +87,8 @@ describe("a rest told in the story", () => {
     expect(last()).toContain("Long Rest. ");
     expect([hp(sam()), hp(sarah())]).toEqual([40, 40]);
     expect(spent(sam()).every((n) => n === 0)).toBe(true);
-    expect(now()).toBe("2026-03-04T03:40");
+    // Eight hours are over at twenty to four, in the dark: they sleep on to the morning.
+    expect(now()).toBe("2026-03-04T06:00");
     expect(shown().map((m) => m.text).join("\n")).not.toContain("<rest");
   });
 
@@ -96,6 +97,9 @@ describe("a rest told in the story", () => {
     await say("We sleep. This is a rest: kind=long who=Sam Calloway, Sarah hour=22:00.");
     expect(now()).toBe("2026-03-04T06:00");
     expect(last()).not.toContain("Walter");
+    hoursLater(t, storyId, 14);
+    await say("We sleep in. This is a rest: kind=long until=07:30.");
+    expect(now()).toBe("2026-03-05T07:30");
   });
 
   it("spends just the Hit Point Dice that heal each of them", async () => {
@@ -146,9 +150,9 @@ describe("a rest told in the story", () => {
       t.world.track.record(storyId, { sceneId: row.id, runId, turnId: reply.turn_id!, messageId: reply.id, since: rest.id }, { facts: [{ fact: "time", value: "", move: { minutes }, quote: "", messageId: reply.id }], lines: [], here: [], rejected: [] });
     // Told as less than the rest took, the rest's own hours stand; told as more, the story's.
     read(400);
-    expect(now()).toBe("2026-03-04T03:40");
-    read(560);
-    expect(now()).toBe("2026-03-04T05:00");
+    expect(now()).toBe("2026-03-04T06:00");
+    read(680);
+    expect(now()).toBe("2026-03-04T07:00");
   });
 
   it("does not hold a rest against someone where the clock is kept in words", () => {
