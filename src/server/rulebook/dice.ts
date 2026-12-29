@@ -11,6 +11,7 @@
 // how it came out, so that one that failed can be mended: a Bardic Inspiration
 // die added to it, or the saving throw made again (src/shared/rulebook-mend.ts).
 
+import { settleWards } from "./wards.ts";
 import { settleMinds } from "./mind.ts";
 import { INSPIRATION } from "../../shared/rulebook-classes.ts";
 import { boardOf, shovedBy } from "../../shared/rulebook-board.ts";
@@ -132,6 +133,8 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   // The bead of a Delayed Blast Fireball whose spell the line ended explodes (docs/rulebook.md R154), once nothing of
   // the line can keep the spell after all.
   if (!could && !answersNow(world, line.storyId)) {
+    // What a ward answers a blow with (R168, R169).
+    settleWards(world, line.storyId);
     settleBeads(world, line.storyId);
     // And whoever a spell held up in the air falls when the line ended it (R159).
     settleFalls(world, line.storyId);

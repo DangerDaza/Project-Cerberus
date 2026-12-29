@@ -3,6 +3,8 @@
 // feature's: whose saving throw it asked for, what it left on them, and what it cost. So Undo takes it back, a roll of
 // it can be mended, and a Rage is kept up by it, with nothing more to do here.
 
+import { SLIP_FEET, slipSays, unboundOf } from "../../shared/rulebook-wards.ts";
+import { mustReach } from "./wards.ts";
 import { giveOrder, shakeAwake } from "./mind.ts";
 import { sizeNow } from "../../shared/rulebook-mind.ts";
 import { UNARMED, ATTACK_EFFECTS, attacksOf, conditionsFor, PLAIN_ATTACK, planAttack } from "../../shared/rulebook-attack.ts";
@@ -15,7 +17,7 @@ import { ABILITY_NAME, bookCondition, chanceOf, planCheckBest, type SkillId, typ
 import type { Ability } from "../../shared/rulebook.ts";
 import { commandsQuick } from "../../shared/rulebook-subplay.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
-import { attackCost, type Spends } from "../../shared/rulebook-turn.ts";
+import { attackCost, feetLeft, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -142,6 +144,12 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   if (way.id === "escape") {
     const grip = heldBy(on, person.id).find((g) => g.by === target.id);
     if (!grip) throw new UserError(`${target.name} is not holding ${person.name}.`, 409);
+    // spells/spell-descriptions/freedom-of-movement: "the target can spend 5 feet of movement to automatically escape
+    // from nonmagical restraints, such as manacles or a creature imposing the Grappled condition on it."
+    if (unboundOf(on, person.id)) {
+      noTape();
+      return write(slipSays(person.name, target.name), {}, { lifts: gripOff(on, person.id, target.id, grip.source), ...slips(world, storyId, person) });
+    }
     beginRoll("grab", raw);
     const paid = holder ? toldToFree(world, storyId, holder, person) : pay(world, storyId, person, "action");
     const check = roll(world, storyId, person, "check", grip.escape!, "grappled", target.id);
@@ -155,6 +163,7 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   // spells/spell-descriptions/find-familiar: "A familiar can't attack". A hold or a shove is an Unarmed Strike, "a melee attack".
   if (familiarLinks(world).has(person.id)) throw new UserError(noAttack(person.name), 409);
 
+  mustReach(world, storyId, person, target);
   // rules-glossary/rules-definitions/unarmed-strike: "grapple, or shove a target within 5 feet of you".
   const far = mapAim(world, storyId, person.id, target, { span: "" }, "melee");
   if (far?.problem) throw new UserError(far.problem, 409);
@@ -191,6 +200,14 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   }
   return write(`${said[0]} ${useSaveLine(save, ABILITY_NAME[save.ability])} ${save.success ? said[2] : said[1]}`, { saves: [save] }, { ...paid, ...(gives.length > 0 ? { gives } : {}), ...(away.length > 0 ? { away } : {}) });
 }
+
+/** The 5 feet of movement that slipping out of a grip takes. A grip's Speed of 0 is no matter: it is what they slip. */
+const slips = (world: WorldDb, storyId: number, person: { id: number; name: string }): { spends?: Spends } =>
+  charge(world, storyId, person, ({ left, mine }) => {
+    if (!mine) return { problem: `It is not ${person.name}'s turn.` };
+    const has = feetLeft(left, vitalsNow(world, storyId, person.id, undefined, true).speed);
+    return has < SLIP_FEET ? { problem: `${person.name} has ${has} feet left this turn, and slipping free takes ${SLIP_FEET}.` } : { costs: [], feet: SLIP_FEET };
+  });
 
 /** What it takes to have a companion try to get free: its holder's Bonus Action, and its own action (docs/rulebook.md R79). */
 export function toldToFree(world: WorldDb, storyId: number, holder: { id: number; name: string }, person: { id: number; name: string }): { spends?: Spends } {

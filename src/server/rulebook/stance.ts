@@ -6,6 +6,7 @@
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
 import { guardLean, lastingDice, lastingGuard, lastingHelp, lastingLean, lastingOf, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
+import { inAura } from "./wards.ts";
 import { helpLean } from "../../shared/rulebook-help.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { guardWhy, leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
@@ -83,7 +84,9 @@ export function lastingNow(world: WorldDb, storyId: number): Given[] {
 const taking = (world: WorldDb, on: Given[]): Given[] => takingHold(on, (id) => ownProof(world, id));
 
 /** Whether something that lasts by the minute can be ended by what a later line does: then no line after it may be left unread. */
-const endsByDoing = (g: Given): boolean => g.minutes !== undefined && !!(g.hurt || g.allies || g.shows || g.bound || g.save);
+const endsByDoing = (g: Given): boolean => g.minutes !== undefined && (WARDS.has(g.what) || !!(g.hurt || g.allies || g.shows || g.bound || g.save));
+/** Those that a blow ends or that answer one: a line after them can matter however old they are. */
+const WARDS: ReadonlySet<string> = new Set(["deathward", "bonded", "flames"]);
 
 /**
  * The d4s that something left on someone puts on an attack roll or a saving throw of theirs, rolled here: "the target
@@ -117,7 +120,7 @@ export function leanNow(world: WorldDb, storyId: number, by: number, target: num
   const idle = stance.guard.has(target) ? dodgeIdle(world, storyId, { id: target, name: targetName }, by) : "";
   if (idle) told.worse = told.worse.filter((w) => w !== guardWhy(targetName));
   const lasting = lastingNow(world, storyId);
-  const given = lastingLean(lasting, by, target, targetName);
+  const given = lastingLean(inAura(world, storyId, lasting), by, target, targetName);
   // spells/spell-descriptions/protection-from-evil-and-good: "Creatures of those types have Disadvantage on attack
   // rolls against the target." What kind somebody is, their sheet says; in a Beast's form, the Beast's.
   const kind = lasting.some((g) => g.what === "guarded" && g.personId === target) ? kindOf(sheetIn(world, storyId, by)) : undefined;

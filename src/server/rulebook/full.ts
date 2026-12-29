@@ -48,7 +48,10 @@ import { hitDiceGone, type HitDiceLine } from "../../shared/rulebook-rest.ts";
 import { PAGE, pageNames, type PageLine } from "../../shared/rulebook-page.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { eatBerry } from "./berries.ts";
-import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
+import { lastingSaves, type Given, type Lift, type Settled } from "../../shared/rulebook-lasting.ts";
+import { BOND_PLUS, bondOf } from "../../shared/rulebook-wards.ts";
+import { lastingNow } from "./stance.ts";
+import { inAura } from "./wards.ts";
 
 export function requireFull(world: WorldDb): void {
   if (getSetting(world).mode !== "full") {
@@ -100,8 +103,9 @@ export function fateOf(world: WorldDb, storyId: number, personId: number): Fate 
  * Rest. Spread into a damage event beside its `fate`; whether the blow is one
  * it answers is the shared rules' to say (`endures`).
  */
-export function endureOf(world: WorldDb, storyId: number, personId: number): { endure?: true; page?: { by: number; who: string } } {
-  const page = pageOver(world, storyId, personId);
+export function endureOf(world: WorldDb, storyId: number, personId: number): { endure?: true; ward?: true; page?: { by: number; who: string } } {
+  // Death Ward stands before both, and in any form (docs/rulebook.md R168).
+  const page = { ...pageOver(world, storyId, personId), ...(lastingNow(world, storyId).some((g) => g.what === "deathward" && g.personId === personId) ? { ward: true as const } : {}) };
   const now = usesNow(world, storyId, personId);
   // Nor in a Beast's form, which keeps no trait of a species (NOT_IN_FORM).
   if (!now || now.state.on.includes("wild-shape") || !now.resources.some((r) => r.id === ENDURE)) return page;
@@ -206,7 +210,10 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
   // classes/fighter/fighter-subclass-champion/level-18-survivor, "Defy Death": "You have Advantage on Death Saving
   // Throws. Moreover, when you roll 18-20 on a Death Saving Throw, you gain the benefit of rolling a 20 on it."
   const defy = hasFeature(features, "defy-death");
-  const dice = defy ? [die(), die()] : [die()];
+  // spells/spell-descriptions/beacon-of-hope: "Advantage on Wisdom saving throws and Death Saving Throws"; and Holy
+  // Aura's "Advantage on all saving throws".
+  const better = lastingSaves(inAura(world, storyId, lastingNow(world, storyId)), person.id, undefined, "wis").better;
+  const dice = defy || better.length > 0 ? [die(), die()] : [die()];
   const high = Math.max(...dice);
   const rolled = defy && high >= 18 ? 20 : high;
   let off = 0;
@@ -215,7 +222,8 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
     off += found ? (BOOK_EFFECTS[found.key]?.offPerLevel ?? 0) * found.level : 0;
   }
   const aura = auraPlus(aurasNow(world, storyId), person.id);
-  return { type: "death-save", personId: person.id, who: person.name, rolled, fate: fateOf(world, storyId, person.id), ...(lucky ? { lucky } : {}), ...(off > 0 ? { off } : {}), ...(aura ? { plus: { amount: aura.amount, by: aura.who } } : {}), ...(defy ? { dice } : {}) };
+  const bond = bondOf(lastingNow(world, storyId), person.id) ? BOND_PLUS : 0;
+  return { type: "death-save", personId: person.id, who: person.name, rolled, fate: fateOf(world, storyId, person.id), ...(lucky ? { lucky } : {}), ...(off > 0 ? { off } : {}), ...(!defy && better[0] ? { better: better[0].split(":")[0]! } : {}), ...(bond ? { bond } : {}), ...(aura ? { plus: { amount: aura.amount, by: aura.who } } : {}), ...(defy ? { dice } : {}) };
 }
 
 /**
@@ -343,6 +351,8 @@ export function changeHitPoints(
     began?: boolean;
     /** What dealt it, where the app did so by itself. */
     from?: string;
+    /** What a ward owed that this answers (wards.ts). */
+    settled?: Settled;
   },
   was?: DiceRoll,
 ): DiceRoll {
@@ -431,7 +441,7 @@ export function changeHitPoints(
   const stood = { before, after, max };
   // Hurt, down or dead while concentrating on a spell: what becomes of it, in the same line.
   const held = holdCheck(world, storyId, person, event.type === "damage" ? event.taken : 0, after);
-  const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: off === 0 ? 0 : -off, total: rolled - off, book: event, stood, ...(held ? { held } : {}), ...(opts.began ? { began: true as const } : {}) };
+  const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: off === 0 ? 0 : -off, total: rolled - off, book: event, stood, ...(held ? { held } : {}), ...(opts.settled ? { settled: opts.settled } : {}), ...(opts.began ? { began: true as const } : {}) };
   writeRoll(world, { storyId, sceneId: scene.id, text: `${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, data: roll });
   return roll;
 }

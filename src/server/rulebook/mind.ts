@@ -6,6 +6,7 @@
 // What has a turn held to one thing is held as Command holds it (src/server/rulebook/command.ts).
 
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
+import { mustReach } from "./wards.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { standOf } from "../../shared/rulebook-board.ts";
 import { SUGGESTS, COMPULSION, EYE_FEET, EYEBITE, cowedWhy, driveSays, driveWord, muddle, muddleSays, orderSays, ruleOrder, shakeSays, sleepOf } from "../../shared/rulebook-mind.ts";
@@ -182,6 +183,7 @@ function doer(world: WorldDb, storyId: number, raw: unknown, opts: { writing: bo
     if (!here.includes(p.id)) throw new UserError(`${p.name} is not in the scene.`);
     if (!fighters.some((f) => f.personId === p.id)) throw new UserError(`${p.name} is not in a fight. Outside one, tell it in the story.`, 409);
   }
+  mustReach(world, storyId, person, target);
   const state = standingIn(world, storyId, person.id).standing.state;
   if (state !== "up") throw new UserError(`${person.name} is ${state === "dead" ? "dead" : "down, and can do nothing until they are on their feet again"}.`, 409);
   const stuck = countedConditions(world, storyId, person.id).map((c) => c.name).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);

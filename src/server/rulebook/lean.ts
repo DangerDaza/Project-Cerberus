@@ -13,6 +13,8 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { countedConditions } from "./light.ts";
 import { heldNow } from "./hold.ts";
 import { lastingNow } from "./stance.ts";
+import { BOND_PLUS, bondOf } from "../../shared/rulebook-wards.ts";
+import { inAura } from "./wards.ts";
 import { sheetIn } from "./shape.ts";
 import { usesNow } from "./used.ts";
 import { auraPlus } from "../../shared/rulebook-aura.ts";
@@ -22,7 +24,7 @@ import { dodgesNow } from "./dodge.ts";
 export function rollLean(world: WorldDb, storyId: number, personId: number, at: LeanAt): RollLean {
   const uses = usesNow(world, storyId, personId);
   const own = uses ? ownLeans(uses.cls, uses.state.on, at) : { better: [], worse: [], extra: [] };
-  const given = at.kind === "save" ? lastingSaves(lastingNow(world, storyId), personId, at.spell ? at.by : undefined, at.ability) : { better: [], worse: [] };
+  const given = at.kind === "save" ? lastingSaves(inAura(world, storyId, lastingNow(world, storyId)), personId, at.spell ? at.by : undefined, at.ability) : { better: [], worse: [] };
   const doer = at.kind === "save" && at.by !== undefined && at.by !== personId ? usesNow(world, storyId, at.by) : null;
   const burdens = doer ? ownBurdens(doer.cls, [...doer.state.on, ...(countedConditions(world, storyId, at.by!).some((c) => bookCondition(c.name)?.key === "invisible") ? ["invisible"] : [])], at.kinds ?? [], at.spell === true) : [];
   // spells/spell-descriptions/hex: "The target has Disadvantage on ability checks made with the chosen ability."
@@ -35,6 +37,8 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   const aura = at.kind === "save" ? auraPlus(aurasNow(world, storyId), personId) : undefined;
   // spells/spell-descriptions/slow: "it takes a −2 penalty to AC and Dexterity saving throws".
   const slowed = at.kind === "save" ? lastingPenalty(lastingNow(world, storyId), personId, at.ability) : null;
+  // spells/spell-descriptions/warding-bond: "it gains a +1 bonus to AC and saving throws".
+  const bond = at.kind === "save" ? bondOf(lastingNow(world, storyId), personId) : undefined;
   // spells/spell-descriptions/ray-of-enfeeblement: "the target has Disadvantage on Strength-based D20 Tests for the
   // duration": a Strength check and a Strength saving throw here, an attack made with Strength in attack.ts.
   const feeble = (at.kind === "check" || at.kind === "save") && at.ability === "str" ? lastingFeeble(lastingNow(world, storyId), personId) : undefined;
@@ -60,5 +64,5 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   // next turn begins and not while they are Incapacitated or their Speed is 0 (dodge.ts).
   const name = at.kind === "save" && at.ability === "dex" ? world.getPerson(personId)?.name : undefined;
   const dodging = name !== undefined && dodgesNow(world, storyId, { id: personId, name }) ? [DODGE_WORDS.save(name)] : [];
-  return { ...own, better: [...own.better, ...given.better, ...braced, ...guarded, ...dodging, ...enhanced, ...sized.better], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak, ...scorched, ...sized.worse, ...dulled], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
+  return { ...own, better: [...own.better, ...given.better, ...braced, ...guarded, ...dodging, ...enhanced, ...sized.better], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak, ...scorched, ...sized.worse, ...dulled], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : []), ...(bond ? [{ amount: BOND_PLUS, why: "Warding Bond: +1 on the saving throw." }] : [])] };
 }

@@ -4666,6 +4666,103 @@ narrator's.
 Tests of R162 to R166: `tests/unit/rulebook-mind.test.ts`, and on the screen
 `tests/e2e/13-rulebook-mind.spec.ts` (desk and phone).
 
+## R168. Death Ward, Warding Bond, Fire Shield and Holy Aura
+
+**By the book.** Death Ward: "The first time the target would drop to 0 Hit
+Points before the spell ends, the target instead drops to 1 Hit Point, and the
+spell ends." What would kill "instantly without dealing damage" is negated.
+Warding Bond: "+1 bonus to AC and saving throws", "Resistance to all damage",
+and "each time it takes damage, you take the same amount of damage". Fire
+Shield: "whenever a creature within 5 feet of you hits you with a melee attack
+roll, the shield erupts with flame". Holy Aura: "Advantage on all saving
+throws, and other creatures have Disadvantage on attack rolls against them".
+
+The rules of R168 to R172 are in `src/shared/rulebook-wards.ts` and
+`src/shared/rulebook-dispel.ts`, and what the app does with them in play in
+`src/server/rulebook/wards.ts` and `src/server/rulebook/dispel.ts`. Each spell
+has its own handling. Picks 1104 to 1109.
+
+- **Death Ward answers first** (1104), before a Warlock's page and an Orc's
+  Relentless Endurance, which stay for the next time.
+- **It answers a blow of any size** (1105), also one so great that it would
+  have killed outright.
+- **The harm a Warding Bond shares has no type** (1106), so no Resistance of the
+  caster's lessens it.
+- **The bond is for a friend** (1107): nobody on the other side of a fight is
+  willing.
+- **Holy Aura always covers its caster** (1108).
+- **How far things reach is asked on a map only** (1109): the bond's 60 feet,
+  the flames' 5 feet and the aura's 30 feet.
+
+## R169. What the wards answer with
+
+The harm the bond shares, the flames, the flare of the aura and Blink's die are
+lines of the app's own. The blow is written first, so what mends it (a Shield, a
+die given) still can, and the answer comes with the next thing done or as the
+turn passes. Undo takes an answer back like any line.
+
+## R170. Beacon of Hope and Freedom of Movement
+
+**By the book.** Beacon of Hope: "Advantage on Wisdom saving throws and Death
+Saving Throws", and "the maximum number of Hit Points possible from any
+healing". Freedom of Movement: "spells and other magical effects can neither
+reduce the target's Speed nor cause the target to have the Paralyzed or
+Restrained conditions", and "5 feet of movement to automatically escape".
+
+- **Every healing die counts as its highest** (1110): a spell's, a potion's, a
+  feature's.
+- **Freedom of Movement keeps off every Paralyzed and Restrained** (1111) that a
+  line of the fight would give, whatever gave it.
+- **The 5 feet are there though a grip makes their Speed 0** (1112): it is the
+  grip they are spent on.
+
+**Not done.** The Swim Speed, manacles and nets are told in the story.
+
+## R171. Dispel Magic, Remove Curse and Greater Restoration
+
+**By the book.** Dispel Magic: "Any ongoing spell of level 3 or lower on the
+target ends. For each ongoing spell of level 4 or higher on the target, make an
+ability check using your spellcasting ability (DC 10 plus that spell's level)."
+A higher slot ends as high a level at once. Remove Curse: "all curses affecting
+one creature or object end". Greater Restoration removes one of "1 Exhaustion
+level", "The Charmed or Petrified condition", "A curse", and two more.
+
+- **A spell's level is the level it was cast at** (1113).
+- **It ends on that one alone** (1114). A Bless on three goes on for the other
+  two; ended on the last, its caster holds it no longer.
+- **Every spell on them, good or bad** (1115): the book leaves no choice.
+- **The curses are Bestow Curse, Hex and any card with the word in it** (1116).
+
+**Not done.** A spell's area on the ground, and a thing with magic on it, are
+dispelled in the story. So are an ability score or a Hit Point maximum made
+lower, and a cursed item.
+
+## R172. Banishment, Maze, Blink and Resilient Sphere
+
+**By the book.** Banishment: "transported to a harmless demiplane for the
+duration", and an Aberration, a Celestial, an Elemental, a Fey or a Fiend
+"doesn't return if the spell lasts for 1 minute". Maze: "a DC 20 Intelligence
+(Investigation) check. If it succeeds, it escapes, and the spell ends." Blink:
+"Roll 1d6 at the end of each of your turns". Resilient Sphere: nothing "can pass
+through the barrier, in or out".
+
+One check says who can get at whom, and everything asks it: a blow, a spell, a
+grip, a feature, the Help action, an area and an Opportunity Attack. The app's
+fighters pass over whoever is out of reach, and one in a maze looks for the way
+out.
+
+- **Whoever is gone keeps their place on the map** (1117), and comes back to it.
+  Blink's choice of a space within 10 feet is not asked.
+- **A grip ends when either of the two is out of reach** (1118).
+- **A friend goes into the sphere without a saving throw** (1119).
+- **Dispel Magic gets at the sphere from outside** (1120), and at nothing in it.
+
+**Not done.** The sphere is not rolled about, and a Disintegrate that breaks it
+is told in the story.
+
+Tests of R168 to R172: `tests/unit/rulebook-wards.test.ts`, and on the screen
+`tests/e2e/13-rulebook-wards.spec.ts` (desk and phone).
+
 ## R54. Weapon masteries happen
 
 The owner, of a miss with a Greatsword that did nothing: "looks like the weapon
@@ -11576,8 +11673,7 @@ line names a kind of creature, as Turn Undead's always has.
 came with R134, when the app began to roll its damage. Protection from
 Evil and Good, Magic Circle,
 Hallow, Dispel Evil and Good and Antilife Shell keep nobody out by
-their kind. Banishment does not ask whether its target is of another
-plane. Holy Nimbus's Advantage against a Fiend or an Undead is still
+their kind. Banishment asks whether its target is of another plane (R172). Holy Nimbus's Advantage against a Fiend or an Undead is still
 a tick. Detect Evil and Good is the narrator's to tell.
 
 Tests: `tests/unit/rulebook-kinds-asked.test.ts` (22),
@@ -11917,8 +12013,8 @@ at which the book says
 the creature dies, is still not given (the card stops at 5). The app
 gives nobody Exhaustion for hunger, thirst, a forced march or a night
 without sleep: those are the story's, and a card by hand. A sealed
-card of Exhaustion is not found by the rest. Greater Restoration,
-which takes a level off, is not played by the app.
+card of Exhaustion is not found by the rest. Greater Restoration
+takes a level off (R171).
 
 Tests: `tests/unit/rulebook-rest-exhaustion.test.ts` (34),
 `tests/unit/rulebook-rest.test.ts`,
@@ -12235,8 +12331,8 @@ with a price is. The line that halves damage says "Resists Poison
 damage: halved." and not which spell gave the Resistance; the card
 does. A saving throw the narrator asks for without saying what it is
 against has the Advantage only when the tick on its card is set. Other
-spells that give Resistance do more besides and are not kept: Warding
-Bond, Gaseous Form, Fire Shield, Aura of Life, Heroes' Feast.
+spells that give Resistance do more besides and are not kept: Gaseous
+Form, Aura of Life, Heroes' Feast. Warding Bond and Fire Shield are R168.
 
 Tests: `tests/unit/rulebook-spell-resistance.test.ts` (29),
 `tests/unit/rulebook-spell-leaves.test.ts`,

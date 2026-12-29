@@ -400,7 +400,7 @@ import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent, FightTalk } from "./rulebook-fight.ts";
 import type { Again } from "./rulebook-answers.ts";
-import type { Given, Lift } from "./rulebook-lasting.ts";
+import type { Given, Lift, Settled } from "./rulebook-lasting.ts";
 import type { OwnDone } from "./rulebook-subplay.ts";
 import type { GiftDone } from "./rulebook-born.ts";
 import type { Tape } from "./rulebook-inspire.ts";
@@ -506,6 +506,8 @@ export interface DiceRoll {
   rolled: number;
   bonus: number;
   total: number;
+  /** Whose held spell this line ended for them, by a spell of somebody else's (docs/rulebook.md R171). */
+  stops?: number[];
   /** Set when the roll was a check or a saving throw made by the rule book: how it was worked out and how it came out. */
   check?: CheckRoll;
   /** Set when this is something the rule book did to someone's Hit Points, in a world played the Full way. */
@@ -552,6 +554,8 @@ export interface DiceRoll {
   mended?: Mended;
   /** What it took off anyone of what earlier lines left on them. */
   lifts?: Lift[];
+  /** The app's own answer of a ward (Warding Bond, Fire Shield, Holy Aura): which one, so that it is not given again. */
+  settled?: Settled;
   /**
    * The cards (a condition given by hand or read from the story) it ended beside that, by their ids. A card is kept
    * apart from the story, so the line names them: taken back, they stand again (docs/rulebook.md R124).

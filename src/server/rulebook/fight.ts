@@ -6,6 +6,8 @@
 // reply written again need nothing more. A new scene ends whatever fight was
 // on.
 
+import { banishedForGood, blinksAtTurnEnd, settleWards } from "./wards.ts";
+import { goneFrom, outOfReach } from "../../shared/rulebook-wards.ts";
 import { awayNow, mindEnds, settleMinds } from "./mind.ts";
 import { atPeace, sidesNow } from "../../shared/rulebook-mind.ts";
 import { heightOf, tooHigh } from "../../shared/rulebook-aloft.ts";
@@ -235,10 +237,12 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // Whoever a blow drove into a spell's area while a Reaction to it was waited for (docs/rulebook.md R132).
   settleAreas(world, storyId);
   // And the bead of a Delayed Blast Fireball whose spell a blow ended while a roll of that could still be mended (R154).
+  settleWards(world, storyId);
   settleBeads(world, storyId);
   settleFalls(world, storyId);
   settleMinds(world, storyId);
   mindEnds(world, storyId, state.turn);
+  blinksAtTurnEnd(world, storyId, state.turn);
   beginRoll("fight", { do: "next" });
   const next = nextUp(state.fighters, from, state.round, noTurn, state.again);
   if (!next) throw new UserError("Nobody left in the fight can take a turn. End the fight.", 409);
@@ -250,7 +254,10 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   restoresAtTurnEnd(world, storyId, state);
   // A companion that was told nothing does no more than Dodge.
   const guards = [...ledBy(state, state.turn).filter((f) => noTurn(f.personId) === "led" && (turnLeftNow(world, storyId, f.personId)?.left.actions ?? 0) > 0).map((f) => ({ personId: f.personId, who: f.name })), ...also];
+  const had = lastingNow(world, storyId);
   write(world, storyId, sceneId, { type: "turn", ...next, note, ...(guards.length > 0 ? { guards } : {}) }, next.turn);
+  // A Banishment held for its whole minute keeps some for good (R172).
+  banishedForGood(world, storyId, had);
 }
 
 /** Who struck last at someone since the fight began, or null. */
@@ -376,7 +383,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
   // rules-glossary/rules-definitions/charmed-condition: "You can't attack the charmer". Whoever has them charmed is
   // passed over when the app picks whom they strike.
   const dear = charmersNow(world, storyId, me.personId);
-  const free = (id: number): boolean => up(id) && !dear.includes(id) && !atPeace(minds, me.personId, id, sideOf);
+  const free = (id: number): boolean => up(id) && !dear.includes(id) && !atPeace(minds, me.personId, id, sideOf) && !outOfReach(minds, { id: me.personId, name: "" }, { id, name: "" });
   // rules-glossary/rules-definitions/restrained-condition: "Your Speed is 0 and can't increase." Whoever cannot move
   // strikes only who is within their reach (docs/rulebook.md R106). With nobody there, only what reaches from where
   // they stand is tried: a shot or a spell, and failing those the action goes on breaking free of what holds them.
@@ -465,7 +472,7 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
     for (const c of ledBy(state, me!.personId)) {
       for (let n = 0; n < 4 && up(c.personId); n++) {
         const blow = attacksOf(sheetIn(world, storyId, c.personId))[0]!;
-        const its = onMap ? (id: number): boolean => up(id) && !atPeace(minds, c.personId, id, sideOf) && !!spotFor(world, storyId, c.personId, id, { attack: blow }) : (id: number): boolean => up(id) && !atPeace(minds, c.personId, id, sideOf);
+        const its = onMap ? (id: number): boolean => up(id) && !atPeace(minds, c.personId, id, sideOf) && !outOfReach(minds, { id: c.personId, name: "" }, { id, name: "" }) && !!spotFor(world, storyId, c.personId, id, { attack: blow }) : (id: number): boolean => up(id) && !atPeace(minds, c.personId, id, sideOf) && !outOfReach(minds, { id: c.personId, name: "" }, { id, name: "" });
         const at = pickTarget(state, c.personId, its, lastStruckBy(world, storyId, c.personId), null);
         if (!at) {
           const next = onMap && n === 0 ? pickTarget(state, c.personId, up, lastStruckBy(world, storyId, c.personId), null) : undefined;
@@ -509,7 +516,18 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, really: Figh
     if (left?.none) return `${me!.name} does nothing more. ${noneWhy(left.none)}`;
     const begun = !!left && (left.attacked || left.actions <= 0);
     if (begun) return strike(pickTarget(state, id, foe, turnsOn(world, storyId, id), toldTo(id)), true);
-    const falling = state.fighters.find((f) => f.side === me!.side && f.personId !== id && here.includes(f.personId) && stands(f.personId).state === "dying");
+    // spells/spell-descriptions/maze: "The target can take a Study action to try to escape."
+    const lost = goneFrom(lastingNow(world, storyId), id);
+    if (lost?.breaks !== undefined) {
+      try {
+        grab(world, storyId, { personId: id, targetId: id, does: "break", by: lost.by, source: lost.source }, opts);
+        return "";
+      } catch (err) {
+        if (!(err instanceof UserError)) throw err;
+      }
+    }
+    if (lost) return `${me!.name} is not here.`;
+    const falling = state.fighters.find((f) => f.side === me!.side && f.personId !== id && here.includes(f.personId) && stands(f.personId).state === "dying" && !outOfReach(minds, { id, name: "" }, { id: f.personId, name: "" }));
     const heals = falling ? castable(world, storyId, id, "heal").sort((a, b) => a.level - b.level) : [];
     // An enemy's spell is stopped at as a hit is, for whoever has a Reaction to it (docs/rulebook.md R148).
     const done = (): string => (answersNow(world, storyId) ? WAITS : "");

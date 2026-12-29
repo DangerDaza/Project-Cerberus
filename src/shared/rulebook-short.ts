@@ -11,6 +11,7 @@ import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
 import { baseSum, type Given } from "./rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, signed } from "./rulebook-play.ts";
 import { conditionWord, endedShort } from "./rulebook-restore.ts";
+import { SHIELDS } from "./rulebook-wards.ts";
 import type { Ability } from "./rulebook.ts";
 import type { CastResult } from "./rulebook-spells.ts";
 
@@ -51,6 +52,15 @@ export function givenShort(g: Given): string {
   if (g.what === "falls") return `falls ${g.amount ?? 0} feet`;
   const words: Partial<Record<Given["what"], string>> = {
     flies: "can fly",
+    deathward: "warded against death",
+    bonded: "bonded, shares harm",
+    flames: g.word === SHIELDS[1] ? "chill flames" : "warm flames",
+    hallowed: "in a holy aura",
+    unbound: "moves freely",
+    hopeful: "hopeful, heals best",
+    gone: `gone (${g.source})`,
+    enclosed: "shut in a sphere",
+    blinks: "blinks in and out",
     ruled: g.word === "stay" ? "ruled, stands still" : g.word === "leave" ? "ruled, goes away" : "ruled, fights for the other side",
     swayed: g.word ? `told to ${g.word[0]!.toLowerCase()}${g.word.slice(1)}` : "swayed",
     driven: g.word === "toward" ? "drawn near next turn" : "driven off next turn",

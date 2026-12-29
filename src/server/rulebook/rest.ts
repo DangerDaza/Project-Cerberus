@@ -52,7 +52,7 @@ function cannotRest(name: string, standing: { hp: number; state: string }): stri
  * The card of Exhaustion a rest takes a level off, and the level it carries: the highest, should they have more than
  * one. Only a card: nothing else leaves Exhaustion on somebody.
  */
-function tiredCard(world: WorldDb, storyId: number, personId: number): { id: number; level: number } | undefined {
+export function tiredCard(world: WorldDb, storyId: number, personId: number): { id: number; level: number } | undefined {
   let found: { id: number; level: number } | undefined;
   for (const c of countedConditions(world, storyId, personId)) {
     const read = bookCondition(c.name);

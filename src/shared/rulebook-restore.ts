@@ -18,9 +18,12 @@
 
 import type { GivenCondition } from "./rulebook-lasting.ts";
 
+/** What such a spell can end: a condition, a level of Exhaustion, or a curse. */
+export type Endable = GivenCondition | "exhaustion" | "curse";
+
 export interface SpellEnds {
-  /** The conditions it can end, in the order the spell's own words name them. */
-  ends: readonly GivenCondition[];
+  /** What it can end, in the order the spell's own words name them. */
+  ends: readonly Endable[];
   /** Ending it is not all the spell does: with nothing to end, its line says nothing of that. */
   more?: true;
 }
@@ -31,6 +34,9 @@ export const SPELL_ENDS: Readonly<Record<string, SpellEnds>> = {
   "Lesser Restoration": { ends: ["blinded", "deafened", "paralyzed", "poisoned"] },
   // spells/spell-descriptions/protection-from-poison: "You touch a creature and end the Poisoned condition on it."
   "Protection from Poison": { ends: ["poisoned"], more: true },
+  // spells/spell-descriptions/greater-restoration: "You touch a creature and magically remove one of the following
+  // effects from it": "1 Exhaustion level", "The Charmed or Petrified condition", "A curse".
+  "Greater Restoration": { ends: ["exhaustion", "charmed", "petrified", "curse"] },
 };
 
 const byName = new Map(Object.entries(SPELL_ENDS).map(([name, e]) => [name.toLowerCase(), e]));
@@ -41,14 +47,17 @@ export const spellEnds = (name: string): SpellEnds | undefined => byName.get(nam
 /** A condition by the book's name: "Poisoned". */
 export const conditionWord = (key: string): string => (key ? `${key[0]!.toUpperCase()}${key.slice(1)}` : "");
 
+/** How somebody is who has it on them: "Poisoned", "cursed". */
+const isWord = (key: string): string => (key === "curse" ? "cursed" : key === "exhaustion" ? "worn out by Exhaustion" : conditionWord(key));
+
 const list = (names: readonly string[], last: "and" | "or"): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} ${last} ${names[names.length - 1]}`);
 
 /** What the casting ended on one of those it was cast on. */
 export interface Ended {
   /** The condition that ended, by its key; "" when it ended nothing. */
-  what: GivenCondition | "";
+  what: Endable | "";
   /** The condition the casting named, when they did not have it. */
-  asked?: GivenCondition;
+  asked?: Endable;
 }
 
 /**
@@ -63,14 +72,15 @@ export function endsWhich(spell: string, who: string, has: readonly string[], ch
   const asked = rule.ends.find((key) => key === named);
   if (named && !asked) return { problem: `${spell} ends one of these: ${list(rule.ends.map(conditionWord), "or")}.` };
   if (asked) return { ended: on.includes(asked) ? { what: asked } : { what: "", asked } };
-  if (on.length > 1) return { problem: `${who} is ${list(on.map(conditionWord), "and")}: say which of them ${spell} ends.` };
+  if (on.length > 1) return { problem: `${who} is ${list(on.map(isWord), "and")}: say which of them ${spell} ends.` };
   return { ended: { what: on[0] ?? "" } };
 }
 
 /** The sentence a casting's line says of it: "Sarah is no longer Poisoned." */
 export function endedSays(spell: string, who: string, ended: Ended): string {
-  if (ended.what) return `${who} is no longer ${conditionWord(ended.what)}.`;
-  const none = ended.asked ? `${who} is not ${conditionWord(ended.asked)}` : `${who} has none of ${list((spellEnds(spell)?.ends ?? []).map(conditionWord), "and")}`;
+  if (ended.what === "exhaustion") return `A level of Exhaustion is lifted off ${who}.`;
+  if (ended.what) return `${who} is no longer ${isWord(ended.what)}.`;
+  const none = ended.asked ? `${who} is not ${isWord(ended.asked)}` : `${who} has none of ${list((spellEnds(spell)?.ends ?? []).map(conditionWord), "and")}`;
   return `${none}: no card and no line of the fight says so, and ${spell} ends nothing.`;
 }
 
@@ -81,7 +91,7 @@ export function endedSays(spell: string, who: string, ended: Ended): string {
 export const cardOff = (card: string, who: string): string => `The ${card.trim()} card is taken off ${who}.`;
 
 /** The same in a few words, beside their name on the screen: "no longer Poisoned". */
-export const endedShort = (ended: Ended): string => (ended.what ? `no longer ${conditionWord(ended.what)}` : "nothing to end");
+export const endedShort = (ended: Ended): string => (ended.what === "exhaustion" ? "a level of Exhaustion less" : ended.what ? `no longer ${isWord(ended.what)}` : "nothing to end");
 
 /** The form's words for a casting that names no condition. */
 export const ENDS_ANY = "The one they have";
@@ -90,6 +100,7 @@ export const ENDS_ANY = "The one they have";
 export function endsKeeps(spell: string): string {
   const rule = spellEnds(spell);
   if (!rule) return "";
+  if (rule.ends.includes("curse")) return "The app ends one thing on whoever it is cast on: a level of Exhaustion, the Charmed or the Petrified condition, or a curse. A card that says it is taken off them or goes down a level, and so is what a spell left on them. With more than one of these on them, say which. An ability score or a Hit Point maximum made lower is given back on their sheet by hand.";
   if (rule.ends.length === 1) return `The app ends the ${conditionWord(rule.ends[0]!)} condition on whoever it is cast on: a card of that name is taken off them, and so is what a line of the fight left on them.`;
   return `The app ends one condition on whoever it is cast on: ${list(rule.ends.map(conditionWord), "or")}. A card of that name is taken off them, and so is what a line of the fight left on them. With more than one of these on them, say which.`;
 }

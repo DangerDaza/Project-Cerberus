@@ -45,6 +45,20 @@ export const BREAK_RULES: Readonly<Record<string, BreakRule>> = {
       came: (who, success) => (success ? `${who} stands still again. Irresistible Dance ends.` : `${who} dances on.`),
     },
   },
+  // spells/spell-descriptions/maze: "The target can take a Study action to try to escape. When it does so, it makes a DC
+  // 20 Intelligence (Investigation) check. If it succeeds, it escapes, and the spell ends."
+  Maze: {
+    ends: true,
+    tries: {
+      kind: "check",
+      ability: "int",
+      skill: "investigation",
+      asks: "an Intelligence (Investigation) check",
+      button: "Look for the way out",
+      says: (who) => `${who} looks for the way out of the maze.`,
+      came: (who, success) => (success ? `${who} finds it, and is back. Maze ends.` : `${who} is lost in it still.`),
+    },
+  },
   // spells/spell-descriptions/phantasmal-force: "The target can take a Study action to examine the phantasm with an
   // Intelligence (Investigation) check against your spell save DC. If the check succeeds, the target realizes that the
   // phantasm is an illusion, and the spell ends."

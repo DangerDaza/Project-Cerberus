@@ -21,6 +21,7 @@ import {
   CALM, CALMS, CALM_KEEPS, COMPULSION, COMPULSION_KEEPS, CONFUSION, CURSE, CURSES, CURSE_KEEPS, DOMINATE_KEEPS, EYEBITE, EYEBITE_KEEPS, EYES, MASS_SUGGESTION, RESIZE, SIZE_KEEPS, SIZINGS, SUGGESTION, SUGGESTION_KEEPS, SUGGESTS,
   beastLasts, calmLeaves, compelLeaves, confusedLeaves, curseLasts, curseLeaves, eyeLeaves, massLasts, monsterLasts, monsterLeaves, personLasts, ruleLeaves, sizeLeaves, swayLeaves, type Lasts,
 } from "./rulebook-mind.ts";
+import { AURA, AURA_KEEPS, BANISH, BANISH_KEEPS, BLINK, BLINK_KEEPS, BOND, BOND_KEEPS, DEATH_WARD, FLAMES, FLAMES_KEEPS, HOPE, HOPE_KEEPS, MAZE, MAZE_KEEPS, SHIELDS, SPHERE, SPHERE_KEEPS, UNBOUND, UNBOUND_KEEPS, WARD_KEEPS, shieldKeeps } from "./rulebook-wards.ts";
 import { PHANTASM_KEEPS } from "./rulebook-phantasm.ts";
 import { DIVINE_WORD, POWER_KEEPS, POWER_STUN, stunLeaves, wordLeaves } from "./rulebook-power.ts";
 
@@ -107,6 +108,9 @@ const enhanceLeaves = (name = ""): readonly Leaves[] => [long("enhanced", 60, { 
 /** What the form says the app keeps of it, before an ability is chosen. */
 export const ENHANCE_KEEPS =
   "The target has Advantage on ability checks with the ability chosen with the casting, for an hour at most, while Enhance Ability is held: the app rolls those checks with Advantage by itself, Initiative among them where the ability is Dexterity. Saving throws and attack rolls are no ability checks, and gain nothing.";
+
+/** Fire Shield: "a warm shield or a chill shield, as you choose." */
+const shieldLeaves = (word = ""): readonly Leaves[] => [long("flames", 10, { word }), long("resists", 10, { kinds: word ? [shieldKeeps(word)] : [] })];
 
 /** What the form says the app keeps of Protection from Evil and Good. */
 export const GUARD_KEEPS =
@@ -254,6 +258,9 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // rolls both as each of their turns begins (src/server/rulebook/breakfree.ts). "All the damage increases by 1d6 for
   // each spell slot level above 1."
   "Searing Smite": { on: "target", leaves: [minute("seared", { starts: { count: 1, sides: 6, kind: "Fire", more: 1, save: "con" } })], most: 1, named: true },
+  // "While the target is within 60 feet of you, it gains a +1 bonus to AC and saving throws, and it has Resistance to
+  // all damage. Also, each time it takes damage, you take the same amount of damage."
+  [BOND]: { on: "target", leaves: [long("bonded", 60)], most: 1, named: true, says: BOND_KEEPS },
   // ---- level 3
   Fear: { on: "fail", leaves: [minute("frightened")] },
   // "whenever the Emanation enters a creature's space and whenever a creature enters the Emanation or ends its turn
@@ -299,7 +306,23 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // Fire, Lightning, or Thunder." The type is chosen with the casting. Cast on nobody, it is its caster's.
   "Protection from Energy": { on: "target", leaves: energyLeaves(), most: 1, choice: { what: "damage type", options: ENERGIES, leaves: energyLeaves }, says: ENERGY_KEEPS },
   Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true }), minute("slowed", { again: true })], most: 6 },
+  // "For the duration, each target has Advantage on Wisdom saving throws and Death Saving Throws and regains the
+  // maximum number of Hit Points possible from any healing."
+  [HOPE]: { on: "target", leaves: [minute("hopeful")], says: HOPE_KEEPS },
+  // "Roll 1d6 at the end of each of your turns for the duration."
+  [BLINK]: { on: "self", leaves: [minute("blinks")], says: BLINK_KEEPS },
   // ---- level 4
+  // "be transported to a harmless demiplane for the duration. While there, the target has the Incapacitated condition."
+  [BANISH]: { on: "fail", leaves: [minute("gone"), minute("incapacitated")], most: 1, more: true, endsSaved: true, says: BANISH_KEEPS },
+  // "The first time the target would drop to 0 Hit Points before the spell ends, the target instead drops to 1 Hit Point, and the spell ends."
+  [DEATH_WARD]: { on: "target", leaves: [long("deathward", 480)], most: 1, says: WARD_KEEPS },
+  // "whenever a creature within 5 feet of you hits you with a melee attack roll, the shield erupts with flame."
+  [FLAMES]: { on: "self", leaves: shieldLeaves(), choice: { what: "shield", options: SHIELDS, leaves: shieldLeaves }, says: FLAMES_KEEPS },
+  // "the target’s movement is unaffected by Difficult Terrain, and spells and other magical effects can neither reduce
+  // the target’s Speed nor cause the target to have the Paralyzed or Restrained conditions."
+  [UNBOUND]: { on: "target", leaves: [long("unbound", 60)], most: 1, more: true, says: UNBOUND_KEEPS },
+  // "An unwilling creature must succeed on a Dexterity saving throw or be enclosed for the duration."
+  [SPHERE]: { on: "fail", leaves: [minute("enclosed")], most: 1, endsSaved: true, says: SPHERE_KEEPS },
   "Charm Monster": { on: "fail", leaves: [long("charmed", 60, { allies: true })], most: 1, more: true, fought: true },
   // "Each creature of your choice that you can see within range must succeed on a Wisdom saving throw or have the
   // Charmed condition until the spell ends."
@@ -344,6 +367,12 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // ---- level 7
   [DIVINE_WORD]: { on: "fail", leaves: [], byHp: wordLeaves, says: POWER_KEEPS[DIVINE_WORD]! },
   // ---- level 8
+  // "While in the aura, creatures of your choice have Advantage on all saving throws, and other creatures have
+  // Disadvantage on attack rolls against them."
+  [AURA]: { on: "target", leaves: [minute("hallowed")], says: AURA_KEEPS },
+  // "You banish a creature that you can see within range into a labyrinthine demiplane. The target remains there for the
+  // duration or until it escapes the maze."
+  [MAZE]: { on: "target", leaves: [long("gone", 10, { breaks: true })], most: 1, named: true, says: MAZE_KEEPS },
   "Dominate Monster": { on: "fail", leaves: monsterLeaves, most: 1, fought: true, lasts: monsterLasts, endsSaved: true, says: DOMINATE_KEEPS },
   [POWER_STUN]: { on: "target", leaves: [], byHp: stunLeaves, most: 1, named: true, says: POWER_KEEPS[POWER_STUN]! },
   // ---- level 9

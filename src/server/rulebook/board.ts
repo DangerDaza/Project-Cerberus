@@ -19,6 +19,7 @@ import { STORY_GROUND, groundFromWords, type PlaceWords } from "../../shared/rul
 import { asReady } from "../../shared/rulebook-own-ground.ts";
 import { ownGrounds } from "./grounds.ts";
 import { SPEED_ZERO, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
+import { unboundOf } from "../../shared/rulebook-wards.ts";
 import { isIn, walkedGround, zonesOf, type Zone } from "../../shared/rulebook-zone.ts";
 import { costOf, coverOf, feetApart, freeNear, keyOf, reachOf, sameSquare, squaresApart, terrainAt, type Ground, type Other, type Square, type Stand, type Step } from "../../shared/rulebook-map.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
@@ -199,7 +200,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const blink = turn?.mine && up(personId) ? board.blinks.get(personId) : undefined;
   return {
     personId,
-    walker: { ...at, ...(prone ? { crawls: true } : {}), ...(heightOf(lasting, personId) > 0 ? { flies: true as const } : {}), ...(drags ? { drags: true } : {}), ...(fears.length > 0 ? { fears } : {}) },
+    walker: { ...at, ...(prone ? { crawls: true } : {}), ...(heightOf(lasting, personId) > 0 || unboundOf(lasting, personId) ? { flies: true as const } : {}), ...(drags ? { drags: true } : {}), ...(fears.length > 0 ? { fears } : {}) },
     others,
     feet,
     dashed,
