@@ -12,6 +12,7 @@ import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { dragCost, handsWhy, holding } from "../../shared/rulebook-grapple.ts";
+import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
 import { GROUNDS, groundOf, type ReadyGround } from "../../shared/rulebook-grounds.ts";
 import { STORY_GROUND, groundFromWords, type PlaceWords } from "../../shared/rulebook-ground-make.ts";
 import { asReady } from "../../shared/rulebook-own-ground.ts";
@@ -213,7 +214,7 @@ function strikesFar(world: WorldDb, storyId: number, personId: number): number {
   const sheet = sheetIn(world, storyId, personId);
   const on = lastingNow(world, storyId);
   const name = world.getPerson(personId)?.name ?? "";
-  return Math.max(0, ...attacksOf(sheet).filter((a) => a.reach !== "ranged" && !handsWhy(sheet, on, personId, a, "melee") && wieldable(world, { id: personId, name }, sheet, a)).map((a) => reachFeet(a.span)));
+  return Math.max(0, ...attacksOf(sheet).filter((a) => a.reach !== "ranged" && !handsWhy(sheet, on, personId, a, "melee") && !droppedFor(on, personId, a) && wieldable(world, { id: personId, name }, sheet, a)).map((a) => reachFeet(a.span)));
 }
 
 /**

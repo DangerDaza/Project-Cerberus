@@ -50,6 +50,7 @@ import { LIFEDRINKER, LIFEDRINKER_HEAL, SMITE, strikeOf } from "../../shared/rul
 import { hitDieHeals } from "../../shared/rulebook-rest.ts";
 import { QUICK_ATTACK, chainCost, chainForgone, chainFree, chainKind, chainQuick, chainTurned, chainTurns, castAgain, hasChain, hasInvestment, isChainTick, isInvested, noAttack } from "../../shared/rulebook-familiar.ts";
 import { abilityModifier, bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
+import { droppedFor, droppedWhy, pickedUpWhy } from "../../shared/rulebook-heat-metal.ts";
 import { DIVINE_FAVOR, honedOn, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import type { Stance } from "../../shared/rulebook-tell.ts";
@@ -304,6 +305,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // Nor does whoever leaves through fog that hides them (docs/rulebook.md R116).
   const fogged = r.back === true && runs && !opts.chance ? unseenNow(world, storyId, attacker.id, target.id, { close: true }) : undefined;
   if (fogged) throw new UserError(`${noOpeningAsked(attacker.name, target.name, fogged)}`, 409);
+  // A red-hot weapon they let go of lies on the ground (docs/rulebook.md R152): on their own turn the blow begins with
+  // picking it up, and a blow outside their turn has no time for that.
+  const fallen = droppedFor(lastingHere, attacker.id, onSheet);
+  if (fallen && (back || turn?.mine === false)) throw new UserError(droppedWhy(attacker.name, fallen.word ?? onSheet.name), 409);
   // What goes with a companion's attack is its holder's: they have it, pay for it, and have it once a turn.
   const keeper = (sheet.companion && world.getPerson(sheet.companion.of)) || attacker;
   const led = keeper !== attacker;
@@ -522,6 +527,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const d4 = d4sNow(world, storyId, attacker.id, (sides) => dieOf(attacker.id, sides));
   plan.bonus += d4.plus;
   plan.because.push(...d4.because);
+  if (fallen) plan.because.push(pickedUpWhy(attacker.name, fallen.word ?? onSheet.name));
   // classes/barbarian/barbarian-class-features/level-13-improved-brutal-strike, Sundering Blow, left on whoever is
   // attacked: "the next attack roll made by another creature against the target gains a +5 bonus to the roll".
   const sundered = lastingPlus(lastingHere, attacker.id, target.id, target.name);
@@ -847,6 +853,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // What a subclass of the world's own does to whoever was hit: a saving throw, and what follows from it.
   const gives: Given[] = [];
   const lifts: Lift[] = [];
+  if (fallen) gives.push({ ...fallen, amount: 1, passed: true });
   // A duplicate that was destroyed: the ones that are left, or the spell's end with the last.
   if (mirrored && duplicates) {
     const kept = imageKept(duplicates, image!.left);

@@ -11,7 +11,7 @@
 // that is not here is still cast, rolled and told as before.
 
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
-import { areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnly, steersKeeps, walksKeeps } from "./rulebook-area.ts";
+import { GUARDIAN_KEEPS, areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnly, steersKeeps, walksKeeps } from "./rulebook-area.ts";
 import { hiddenKeeps, hidesKeeps, isObscured } from "./rulebook-sight.ts";
 import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.ts";
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
@@ -157,6 +157,14 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "You touch a nonmagical weapon. Until the spell ends, that weapon becomes a magic weapon with a +1 bonus to attack
   // rolls and damage rolls." Duration: 1 hour. The casting says which weapon and how big the bonus is
   // (src/shared/rulebook-spell-weapons.ts): cast on nobody, it is on a weapon of its caster's.
+  // "A Large spectral guardian appears and hovers for the duration in an unoccupied space": 8 hours, with no
+  // Concentration, of which the app keeps the fight it was cast in.
+  "Guardian of Faith": {
+    on: "target",
+    area: true,
+    leaves: [{ what: "within", until: "fight", out: 10, flat: true, foes: true, most: 60, enters: { ability: "dex", leaves: [], hurts: { count: 0, sides: 0, plus: 20, kind: "Radiant", half: true } } }],
+    says: GUARDIAN_KEEPS,
+  },
   "Magic Weapon": { on: "target", leaves: [long("honed", 60, { amount: 1 })], most: 1, says: MAGIC_WEAPON_KEEPS },
   Sleep: { on: "fail", leaves: [{ what: "incapacitated", until: "their-end", again: true, hurt: true, then: [minute("unconscious", { hurt: true })] }] },
   // ---- level 2

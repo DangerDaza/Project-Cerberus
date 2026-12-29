@@ -8,7 +8,7 @@
 // the spell it hangs on being let go, whoever did it going down, and a line that lifts it (a saving throw made again
 // that succeeds, a Paladin's hands).
 
-import { areaOf } from "./rulebook-area.ts";
+import { areaOf, hurtsDice } from "./rulebook-area.ts";
 import { isObscured } from "./rulebook-sight.ts";
 import { commandWords } from "./rulebook-command.ts";
 import { turnTakers } from "./rulebook-fight.ts";
@@ -190,6 +190,13 @@ export const GIVEN_IDS = [
    * has Advantage on ability checks using the chosen ability."). Checks only: no saving throw and no attack roll.
    */
   "enhanced",
+  /**
+   * The thing named in `word`, theirs, glows red-hot (Heat Metal). `amount` is 1 while they hold or wear it, and 0
+   * once they have let go of it and it lies on the ground (src/shared/rulebook-heat-metal.ts).
+   */
+  "heated",
+  /** Their attack rolls and ability checks have Disadvantage, for keeping hold of red-hot metal (Heat Metal). */
+  "scorched",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -279,7 +286,7 @@ export interface Given {
   minutes?: number;
   /** The story's time when it was given, for `minutes`. */
   since?: string;
-  /** For "commanded": the word they follow, one of the book's five. For "honed": the weapon it is on, by the book's name. */
+  /** For "commanded": the word they follow, one of the book's five. For "honed": the weapon it is on, by the book's name. For "heated": the weapon or the armor. */
   word?: string;
   /**
    * They can take an action to make a Strength (Athletics) check against this, the spell save DC of whoever did it,
@@ -309,7 +316,7 @@ export interface Given {
      * The damage the saving throw is for, thrown with it (Moonbeam: "On a failed save, a creature takes 2d10 Radiant
      * damage", and with `half` "On a successful save, a creature takes half as much damage only").
      */
-    hurts?: { count: number; sides: number; kind: string; half?: true };
+    hurts?: { count: number; sides: number; plus?: number; kind: string; half?: true };
     /** "A creature makes this save only once per turn." */
     once?: true;
     /**
@@ -334,6 +341,12 @@ export interface Given {
    * within 15 feet of its caster and of everybody else in it, and walks up to any of them without leaving it.
    */
   around?: true;
+  /** For "within" and "lays": only the caster's enemies are in it (Guardian of Faith). */
+  foes?: true;
+  /** For "within": they are on its caster's side, and it does nothing to them; an enemy who comes at them comes into it. */
+  safe?: true;
+  /** For "within" and "lays": it is gone once it has dealt this much damage in all, counted from the lines (area.ts). */
+  most?: number;
   /** For "lays": where it was put. */
   at?: AreaAt;
   /**
@@ -724,6 +737,7 @@ export function lastingLean(on: readonly Given[], by: number, target: number, ta
     if (g.what === "lit" && g.personId === target) better.push(`${g.source}: Advantage against ${targetName}.`);
     if (g.what === "blurred" && g.personId === target) worse.push(`${g.source}: Disadvantage against ${targetName}.`);
     if (g.what === "hindered" && g.personId === by) worse.push(`${g.source}: Disadvantage.`);
+    if (g.what === "scorched" && g.personId === by) worse.push(`${g.source}: Disadvantage while they keep hold of red-hot metal.`);
     if (g.what === "awed" && g.personId === by && g.by === target) worse.push(`${g.source}: Disadvantage against ${targetName}.`);
     if (g.what === "goaded" && g.personId === by && g.by !== target) worse.push(`${g.source}: Disadvantage against anyone but whoever goaded them.`);
   }
@@ -785,6 +799,11 @@ export const lastingBraced = (on: readonly Given[], personId: number, against: r
  */
 export const lastingEnhanced = (on: readonly Given[], personId: number, ability: string): string[] => [
   ...new Set(on.filter((g) => g.what === "enhanced" && g.personId === personId && g.ability === ability).map((g) => `${g.source}: Advantage on ${ABILITY_WORDS[ability] ?? ability} checks.`)),
+];
+
+/** Why their ability checks have Disadvantage, each source once: "it has Disadvantage on attack rolls and ability checks" (spells/spell-descriptions/heat-metal). */
+export const lastingScorched = (on: readonly Given[], personId: number): string[] => [
+  ...new Set(on.filter((g) => g.what === "scorched" && g.personId === personId).map((g) => `${g.source}: Disadvantage while they keep hold of red-hot metal.`)),
 ];
 
 /** What protects somebody against a creature of one kind now (Protection from Evil and Good), or nothing: of a kind the app does not know, nothing. */
@@ -913,6 +932,8 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   distracted: (g) => `${g.who} is distracted: the next attack roll against them by an ally of whoever did it has Advantage`,
   sprints: (g) => `${g.who} can take the Dash action as a Bonus Action`,
   enhanced: (g) => `${g.who} has Advantage on ${ABILITY_WORDS[g.ability ?? ""] ?? "some"} checks`,
+  heated: (g) => ((g.amount ?? 0) > 0 ? `${g.who}'s ${g.word ?? "metal"} glows red-hot` : `${g.who}'s ${g.word ?? "weapon"} lies on the ground, red-hot`),
+  scorched: (g) => `${g.who} has Disadvantage on attack rolls and ability checks`,
   berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
   honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,
   guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,
@@ -948,11 +969,12 @@ export function givenWords(g: Given): string {
   // A command says its own turn, and what that turn holds.
   if (g.what === "commanded") return what;
   // Where they stand, and what standing there asks of them.
+  if (g.what === "within" && g.safe) return `${what}, which does them no harm. An enemy who comes at them comes into it.`;
   if (g.what === "within") {
     const asks = [
       g.enters
         ? `${g.enters.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.enters.ability] ?? ""} saving throw against ${g.enters.dc || "the caster's spell save DC"} as each of their turns ${g.enters.when === "end" ? "ends" : "begins"} there${
-            g.enters.hurts ? `, for ${g.enters.hurts.count}d${g.enters.hurts.sides} ${g.enters.hurts.kind} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
+            g.enters.hurts ? `, for ${hurtsDice(g.enters.hurts)} ${g.enters.hurts.kind} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
           }${g.enters.drops ? " (a failed one ends their Concentration)" : ""}`
         : "",
       g.out !== undefined ? `${g.out} feet of movement to get out` : "",
@@ -965,7 +987,7 @@ export function givenWords(g: Given): string {
   if (g.what === "emanates") {
     const asks = g.enters
       ? `: ${g.enters.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.enters.ability] ?? ""} saving throw against ${g.enters.dc || "their spell save DC"} for whoever comes into ${areaOf(g.source)} or ends a turn there${
-          g.enters.hurts ? `, for ${g.enters.hurts.count}d${g.enters.hurts.sides} ${g.enters.hurts.kind} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
+          g.enters.hurts ? `, for ${hurtsDice(g.enters.hurts)} ${g.enters.hurts.kind} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
         }`
       : "";
     return `${what}${g.spell ? ` while ${g.spell} is held` : ""}${asks}.`;

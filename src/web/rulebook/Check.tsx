@@ -29,7 +29,7 @@ import { againWords } from "../../shared/rulebook-inspire.ts";
 import { mendWords } from "../../shared/rulebook-mend.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
-import { lastingBraced, lastingEnhanced } from "../../shared/rulebook-lasting.ts";
+import { lastingBraced, lastingEnhanced, lastingScorched } from "../../shared/rulebook-lasting.ts";
 import { ownChecks, ownLeans, purseOf } from "../../shared/rulebook-subplay.ts";
 import type { DiceRoll, PlayState } from "../../shared/types.ts";
 import { Button } from "../ui.tsx";
@@ -73,7 +73,9 @@ export function plannedFor(book: RulebookPlay, personId: number, input: RollInpu
   // And what one left on them for checks with one ability (Enhance Ability).
   const enhanced = own && input.kind === "check" ? lastingEnhanced(book.lasting ?? [], personId, input.ability) : [];
   const given = [...braced, ...enhanced];
-  const lean = own && given.length > 0 ? { ...own, better: [...own.better, ...given] } : own;
+  // And what red-hot metal in their hands takes from every check (Heat Metal).
+  const scorched = own && input.kind === "check" ? lastingScorched(book.lasting ?? [], personId) : [];
+  const lean = own && given.length + scorched.length > 0 ? { ...own, better: [...own.better, ...given], worse: [...own.worse, ...scorched] } : own;
   const { plan, ability } = planCheckBest(
     sheet,
     conditionsFor(book.counted[personId] ?? [], standing),

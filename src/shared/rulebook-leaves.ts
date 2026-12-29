@@ -61,6 +61,10 @@ export interface Leaves {
   flat?: true;
   /** For "within": the area is around its caster and moves with them (Spirit Guardians' Emanation). */
   around?: true;
+  /** For "within": it asks its saving throw only of the caster's enemies, and nobody else is said to be in it (Guardian of Faith: "Any enemy that moves to a space"). */
+  foes?: true;
+  /** For "within": the area is gone once it has dealt this much damage in all (Guardian of Faith: "when it has dealt a total of 60 damage"). */
+  most?: number;
   /**
    * For "within": the damage the area deals to whoever travels in it, for every `per` feet of the way
    * (src/shared/rulebook-area.ts). Spike Growth: "When a creature moves into or within the area, it takes 2d4
@@ -84,6 +88,8 @@ export interface Leaves {
 export interface AreaHurts {
   count: number;
   sides: number;
+  /** Damage of a number with no dice: "taking 20 Radiant damage on a failed save" (Guardian of Faith). */
+  plus?: number;
   kind: string;
   half?: true;
 }
@@ -130,7 +136,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
             dc: spell?.dc ?? save?.dc ?? 0,
             then: givenFrom(l.enters.leaves, to, by, source, undefined, spell),
             ...(l.enters.when ? { when: l.enters.when } : {}),
-            ...(l.enters.hurts ? { hurts: { count: l.enters.hurts.count + (l.enters.hurts.more ?? 0) * (spell?.above ?? 0), sides: l.enters.hurts.sides, kind: l.enters.hurts.kind, ...(l.enters.hurts.half ? { half: true as const } : {}) } } : {}),
+            ...(l.enters.hurts ? { hurts: { count: l.enters.hurts.count + (l.enters.hurts.more ?? 0) * (spell?.above ?? 0), sides: l.enters.hurts.sides, ...(l.enters.hurts.plus ? { plus: l.enters.hurts.plus } : {}), kind: l.enters.hurts.kind, ...(l.enters.hurts.half ? { half: true as const } : {}) } } : {}),
             ...(l.enters.once ? { once: true as const } : {}),
             ...(l.enters.begins ? { begins: true as const } : {}),
             ...(l.enters.drops ? { drops: true as const } : {}),
@@ -140,6 +146,8 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.out !== undefined ? { out: l.out + (l.outMore ?? 0) * (spell?.above ?? 0) } : {}),
     ...(l.flat ? { flat: true as const } : {}),
     ...(l.around ? { around: true as const } : {}),
+    ...(l.foes ? { foes: true as const } : {}),
+    ...(l.most !== undefined ? { most: l.most } : {}),
     ...(l.walks ? { walks: { ...l.walks } } : {}),
     ...(spell ? { cast: true as const, ...(spell.held && !l.loose ? { spell: source } : {}) } : {}),
     ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),

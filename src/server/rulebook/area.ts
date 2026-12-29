@@ -6,11 +6,11 @@
 // (src/shared/rulebook-tell.ts), which takes that off them again.
 
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
-import { AROUND_STEP, areaOf, beginsCame, beginsLabel, caught, comesOverWords, dropsCame, endsLabel, entersLabel, fellIn, fellOnWay, fellOut, goesInWords, heldIn, hurtsWhy, leavesWords, noHarm, notIn, notOut, notStruck, standsIn, stopsShort, takenOut, tooFar, tooFarIn, turnCame, walkInFeet, walkTimes, walkWorst, walksWhy } from "../../shared/rulebook-area.ts";
+import { AROUND_STEP, areaOf, beginsCame, beginsLabel, caught, comesOverWords, dropsCame, endsLabel, entersLabel, fellIn, fellOnWay, fellOut, goesInWords, heldIn, hurtsPlain, hurtsWhy, leavesWords, noHarm, notIn, notOut, notStruck, standsIn, stopsShort, takenOut, tooFar, tooFarIn, turnCame, walkInFeet, walkTimes, walkWorst, walksWhy, vanishesWords } from "../../shared/rulebook-area.ts";
 import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
 import { canAct, damageTypeFrom, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
 import { holding } from "../../shared/rulebook-grapple.ts";
-import { ENFEEBLED_DIE, GIVEN_CONDITIONS, SPEED_ZERO, feebleDamageWhy, lastingFeeble, lastingSprint, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { ENFEEBLED_DIE, GIVEN_CONDITIONS, SPEED_ZERO, dealtBy, feebleDamageWhy, lastingFeeble, lastingSprint, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { SQUARE_FEET } from "../../shared/rulebook-map.ts";
 import { givenFrom } from "../../shared/rulebook-leaves.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
@@ -82,7 +82,7 @@ export function areaEnds(world: WorldDb, storyId: number, personId: number, made
  */
 export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: boolean; entering?: true }): DiceRoll | null {
   const enters = g.enters;
-  if (!enters || caught(lastingNow(world, storyId), g)) return null;
+  if (!enters || g.safe || caught(lastingNow(world, storyId), g)) return null;
   const entering = opts.entering === true;
   const ends = !entering && enters.when === "end";
   const mark = { by: g.by, source: g.source };
@@ -118,8 +118,8 @@ export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writ
       // throw of the turn's end like any other (lasting.ts); one made on the way in is part of the blow they went
       // in for, and so the doing of whoever struck it.
       ...(entering ? {} : ends ? { due: mark } : { began: true as const }),
-      // The damage of a saving throw made on the way in is the doing of whoever the area is of, as a turn's end's is.
-      ...(entering && hurts ? { dealer: g.by } : {}),
+      // The damage of a saving throw made on the way in, or as a turn begins there, is the doing of whoever the area is of, as a turn's end's is.
+      ...(!ends && hurts ? { dealer: g.by } : {}),
       spell: true,
       gives: (success) => (success ? [] : then),
       comes: (success) => [
@@ -152,17 +152,32 @@ export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writ
  * creature takes 2d10 Radiant damage". "On a successful save, a creature takes half as much damage only." The dice
  * are the caster's, as the spell's are at its casting, and so is what is taken off them (docs/rulebook.md R105).
  */
-function areaHurt(world: WorldDb, storyId: number, g: Given, hurts: NonNullable<NonNullable<Given["enters"]>["hurts"]>, success: boolean): { book?: BookEvent; stood?: Stood; held?: Held; says: string[] } {
+function areaHurt(world: WorldDb, storyId: number, g: Given, hurts: NonNullable<NonNullable<Given["enters"]>["hurts"]>, success: boolean): { book?: BookEvent; stood?: Stood; held?: Held; says: string[]; lifts?: Lift[] } {
   const dice = Array.from({ length: hurts.count }, () => dieOf(g.by, hurts.sides));
   const feeble = lastingFeeble(lastingNow(world, storyId), g.by);
   const off = feeble ? dieOf(g.by, ENFEEBLED_DIE) : 0;
-  const rolled = Math.max(0, dice.reduce((a, b) => a + b, 0) - off);
+  const rolled = Math.max(0, dice.reduce((a, b) => a + b, 0) + (hurts.plus ?? 0) - off);
   // rules-glossary/rules-definitions/round-down: "Whenever you divide or multiply a number in the game, round down if you end up with a fraction".
   const amount = success ? (hurts.half ? Math.floor(rolled / 2) : 0) : rolled;
-  const why = [hurtsWhy(g.source, dice, hurts.sides, hurts.kind, success && hurts.half ? amount : undefined), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
+  const halved = success && hurts.half ? amount : undefined;
+  const why = [hurts.count > 0 ? hurtsWhy(g.source, dice, hurts.sides, hurts.kind, halved) : hurtsPlain(g.source, hurts.plus ?? 0, hurts.kind, halved), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
   const hurt = amount > 0 ? hurtNow(world, storyId, g.personId, amount, damageTypeFrom(hurts.kind) ?? "", { from: g.source }) : null;
   if (!hurt) return { says: [...why, noHarm(g.who)] };
-  return { ...hurt, says: [...why, ...hurtSays(hurt)] };
+  // spells/spell-descriptions/guardian-of-faith: "The guardian vanishes when it has dealt a total of 60 damage."
+  const dealt = g.most === undefined || hurt.book.type !== "damage" ? 0 : areaDealt(world, storyId, g) + hurt.book.taken;
+  const gone = g.most !== undefined && dealt >= g.most;
+  const lifts = gone ? lastingNow(world, storyId).flatMap((x) => ((x.what === "within" || x.what === "lays") && x.by === g.by && x.source === g.source ? [{ personId: x.personId, what: x.what, by: x.by, source: x.source }] : [])) : [];
+  return { ...hurt, says: [...why, ...hurtSays(hurt), ...(gone ? [vanishesWords(dealt)] : [])], ...(gone ? { lifts } : {}) };
+}
+
+/** What an area has dealt in all since it was cast, by the lines of its saving throws. */
+function areaDealt(world: WorldDb, storyId: number, g: Given): number {
+  let sum = 0;
+  for (const l of [...linesNow(world, storyId)].reverse()) {
+    if (l.cast?.personId === g.by && l.cast.spell === g.source && l.cast.how !== "again") break;
+    if (l.book?.type === "damage" && dealtBy(l) === g.by && (l.label === beginsLabel(g.source) || l.label === entersLabel(g.source) || l.label === endsLabel(g.source))) sum += l.book.taken;
+  }
+  return sum;
 }
 
 /** What the damage did, in the words the fight's short lines use, with the reasons it was more or less. */
@@ -199,7 +214,15 @@ export function waysIn(world: WorldDb, storyId: number, meId: number, targetId: 
   if (standsIn(lasting, meId).some((g) => g.out !== undefined)) return [];
   if (stanceNow(world, storyId).near.get(meId)?.has(targetId)) return [];
   const around = lasting.filter((g) => g.what === "emanates" && g.personId === targetId);
-  return [...standsIn(lasting, targetId), ...around].filter((g) => g.out !== undefined && !spared(world, storyId, g, meId) && walkInFeet(g.out, reach, g.flat) > 0);
+  return [...standsIn(lasting, targetId).map(asMet), ...around].filter((g) => g.out !== undefined && !spared(world, storyId, g, meId) && walkInFeet(g.out, reach, g.flat) > 0);
+}
+
+/** An area as an enemy meets it who comes at somebody it leaves alone (Guardian of Faith): with its way in, and all it asks. */
+function asMet(g: Given): Given {
+  if (!g.safe) return g;
+  const { safe: _safe, ...rest } = g;
+  const out = spellLeaves(g.source)?.leaves.find((l) => l.what === "within")?.out;
+  return { ...rest, ...(out !== undefined ? { out } : {}) };
 }
 
 /**
@@ -208,7 +231,8 @@ export function waysIn(world: WorldDb, storyId: number, meId: number, targetId: 
  * caster is taken to have designated their own side of the fight; the area is their own, and never theirs to enter.
  */
 export function spared(world: WorldDb, storyId: number, g: Given, personId: number): boolean {
-  if (!g.around) return false;
+  // Guardian of Faith: "Any enemy that moves to a space within 10 feet of the guardian".
+  if (!g.around && !g.foes) return false;
   if (g.by === personId) return true;
   const fighters = fightNow(world, storyId)?.fighters ?? [];
   const side = (id: number): string | undefined => fighters.find((f) => f.personId === id)?.side;
@@ -596,7 +620,7 @@ export function wayOf(world: WorldDb, storyId: number, meId: number, toId?: numb
   const mine = standsIn(lasting, meId).filter((g) => g.out !== undefined);
   const nearest = (areas: Given[]): Given[] => [...areas].sort((a, b) => (a.out ?? 0) - (b.out ?? 0));
   if (toId === undefined) return { outs: nearest(mine), ins: [] };
-  const theirs = [...standsIn(lasting, toId), ...lasting.filter((g) => g.what === "emanates" && g.personId === toId)].filter((g) => g.out !== undefined);
+  const theirs = [...standsIn(lasting, toId).map(asMet), ...lasting.filter((g) => g.what === "emanates" && g.personId === toId)].filter((g) => g.out !== undefined);
   const same = (a: Given, b: Given): boolean => a.by === b.by && a.source === b.source;
   return {
     outs: nearest(mine.filter((g) => !theirs.some((t) => same(t, g)))),

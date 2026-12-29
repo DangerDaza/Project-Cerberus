@@ -235,7 +235,7 @@ export function rollCheckNow(
     began?: true;
     spell?: true;
     comes?: (success: boolean) => string[];
-    hurts?: (success: boolean) => { book?: BookEvent; stood?: Stood; held?: Held; says: string[] } | null;
+    hurts?: (success: boolean) => { book?: BookEvent; stood?: Stood; held?: Held; says: string[]; lifts?: Lift[] } | null;
     dealer?: number;
   },
 ): DiceRoll {
