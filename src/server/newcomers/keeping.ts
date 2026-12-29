@@ -6,6 +6,7 @@
 // reply and never holds one up. A card that could not be written is tried
 // once more after a later reply, and then left: the stranger stays a stranger.
 
+import { withoutEnemies } from "../../shared/enemies.ts";
 import type { CastEventData, Person } from "../../shared/types.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
 import { aiOptions } from "../ai/inforce.ts";
@@ -79,7 +80,7 @@ export async function keepNewcomers(app: AppDb, world: WorldDb, storyId: number,
               .filter((c) => c.present)
               .map((c) => c.personId)
           : [];
-        const dealt: Dealt | null = dealWant(world.listPeople(), { playerId: story.player_id, presentIds }, dice);
+        const dealt: Dealt | null = dealWant(withoutEnemies(world.listPeople()), { playerId: story.player_id, presentIds }, dice);
         const card = await writeCard(app, { name: stranger.name, passages: passagesOf(replies, stranger.name), dealt, premise: world.getMeta("premise") }, { world, storyId, as: "newcomers" });
         if (!card) continue;
         // Someone may have added them by hand while the card was being written.

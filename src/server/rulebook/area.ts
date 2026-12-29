@@ -10,7 +10,7 @@ import { AROUND_STEP, areaOf, beginsCame, beginsLabel, caught, comesOverWords, d
 import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
 import { canAct, damageTypeFrom, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
 import { holding } from "../../shared/rulebook-grapple.ts";
-import { ENFEEBLED_DIE, GIVEN_CONDITIONS, SPEED_ZERO, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { ENFEEBLED_DIE, GIVEN_CONDITIONS, SPEED_ZERO, feebleDamageWhy, lastingFeeble, lastingSprint, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { SQUARE_FEET } from "../../shared/rulebook-map.ts";
 import { givenFrom } from "../../shared/rulebook-leaves.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
@@ -530,8 +530,11 @@ function walkOut(world: WorldDb, storyId: number, fight: FightState, me: Fighter
     const feet = Math.max(0, need - free);
     const have = feetLeft(left, speed);
     if (have >= need) return { costs: [], feet };
-    const more = left.actions > 0 && !numbed && feetLeft({ ...left, dashes: left.dashes + 1 }, speed) >= need;
-    if (dash && more) return { costs: ["action"], feet, dash: true };
+    // spells/spell-descriptions/expeditious-retreat: "until the spell ends, you can take that action again as a Bonus
+    // Action." While it is on them and their Bonus Action is there, that is what the Dash takes.
+    const sprint = left.bonus && lastingSprint(lasting, me.personId);
+    const more = (left.actions > 0 || sprint) && !numbed && feetLeft({ ...left, dashes: left.dashes + 1 }, speed) >= need;
+    if (dash && more) return { costs: [sprint ? "bonus" : "action"], feet, dash: true };
     return { problem: tooFar(me.name, g.source, need, have, more, g.flat) };
   });
   const spends: Spends | undefined = paid.spends;

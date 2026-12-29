@@ -1118,6 +1118,11 @@ export interface RulebookPlay {
   lasting?: Given[];
   /** And the Armor Class of everyone in the scene as it stands now, by person id: what an attack against them rolls against. */
   acNow?: Record<number, number>;
+  /**
+   * In a fight: whose turn it is, when they stand where the Hide action can be taken and are not hidden already
+   * (src/shared/rulebook-hide.ts). Left out otherwise.
+   */
+  hide?: { personId: number };
 }
 
 /** A world's Rule book page. */

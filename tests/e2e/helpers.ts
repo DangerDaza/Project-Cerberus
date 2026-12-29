@@ -138,7 +138,11 @@ export async function byHand(sheet: Locator): Promise<void> {
 /** Opens someone's sheet from the People page, with its loose numbers showing. */
 export async function openSheet(page: Page, worldId: string, name: string, opts: { folded?: boolean } = {}): Promise<Locator> {
   if (!page.url().endsWith(`#/world/${worldId}/people`)) await page.goto(`/#/world/${worldId}/people`);
-  await page.locator(`[data-sheet-of="${name}"]`).click();
+  const open = page.locator(`[data-sheet-of="${name}"]`);
+  await expect(open).toHaveCount(1);
+  // An enemy out of a fight is under a fold of their own.
+  if (!(await open.isVisible())) await page.locator("[data-enemies] > summary").click();
+  await open.click();
   const sheet = page.getByRole("dialog", { name: `${name}'s sheet` });
   await expect(sheet).toBeVisible();
   if (!opts.folded) await byHand(sheet);

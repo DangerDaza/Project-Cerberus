@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { readCardFile, type CardRead } from "../../shared/stcard.ts";
+import { isOnlyEnemy, keptNote, withoutEnemies } from "../../shared/enemies.ts";
 import type { Person, Place, StorySummary, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { ChatImport } from "../chat/ChatImport.tsx";
@@ -369,8 +370,9 @@ function NewStory({ world, onWorld, onClose }: { world: WorldDetail; onWorld: (w
   // The ready-made story is offered only while the world has none, so a second
   // story never starts as a copy of the first.
   const suggested = world.stories.length === 0 ? world.suggestedStory : null;
-  const players = world.people.filter((p) => p.role === "player");
-  const playable = players.length > 0 ? players : world.people;
+  const folk = withoutEnemies(world.people);
+  const players = folk.filter((p) => p.role === "player");
+  const playable = players.length > 0 ? players : folk;
   const suggestedPlayer = world.people.find((p) => p.name === suggested?.playerName);
 
   const [title, setTitle] = useState(suggested?.title ?? "");
@@ -394,7 +396,7 @@ function NewStory({ world, onWorld, onClose }: { world: WorldDetail; onWorld: (w
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const others = world.people.filter((p) => p.id !== playerId);
+  const others = folk.filter((p) => p.id !== playerId);
   const nameOf = (id: number): string => world.people.find((p) => p.id === id)?.name ?? "";
 
   async function begin(e: FormEvent): Promise<void> {
@@ -425,7 +427,7 @@ function NewStory({ world, onWorld, onClose }: { world: WorldDetail; onWorld: (w
     newCharacter(world.id);
   };
 
-  if (world.people.length === 0) {
+  if (folk.length === 0) {
     // The page of people is one word away, so the dialog leads there itself.
     const toPeople = (): void => {
       onClose();
@@ -686,6 +688,63 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
     }
   }
 
+  const folk = withoutEnemies(world.people);
+  const enemies = world.people.filter(isOnlyEnemy);
+  const [keeping, setKeeping] = useState<number | null>(null);
+  const [keepError, setKeepError] = useState<string | null>(null);
+  async function keep(p: Person): Promise<void> {
+    setKeeping(p.id);
+    setKeepError(null);
+    try {
+      onWorld(await api.updatePerson(world.id, p.id, { ...p, privateNotes: keptNote(p.privateNotes) }));
+    } catch (err) {
+      setKeepError(messageOf(err));
+    } finally {
+      setKeeping(null);
+    }
+  }
+
+  /** One line of the list. An enemy out of a fight has one more button, to be listed with everyone else. */
+  const line = (p: Person, enemy = false): ReactNode => {
+    const row = (
+      <button key={p.id} type="button" className="list-row" onClick={() => setEditing(p)}>
+        <div className="list-row-main">
+          <div className="list-row-title">
+            {p.name}
+            {p.role === "player" && <span className="badge"> You can play them</span>}
+          </div>
+          <div className="list-row-sub">{p.summary || "No description yet."}</div>
+          {played && <SheetLines person={p} view={played} />}
+        </div>
+      </button>
+    );
+    // Played by the rule book, each person has two more buttons: their class and sheet, and what they carry.
+    return played || enemy ? (
+      <div key={p.id} className="person-row" data-person-row={p.name}>
+        {row}
+        <div className="person-row-words">
+          {played && (
+            <>
+              <Button small onClick={() => openSheetOf(p)} data-sheet-of={p.name}>
+                Class and sheet
+              </Button>
+              <Button small onClick={() => setGoodsOf(p)} data-goods-of={p.name}>
+                Belongings
+              </Button>
+            </>
+          )}
+          {enemy && (
+            <Button small onClick={() => void keep(p)} disabled={keeping !== null} aria-label={`Keep ${p.name} in People`} data-keep={p.name}>
+              Keep in People
+            </Button>
+          )}
+        </div>
+      </div>
+    ) : (
+      row
+    );
+  };
+
   return (
     <section className="section">
       <div className="section-head">
@@ -724,43 +783,20 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
           )}
         </p>
       )}
-      {world.people.length === 0 ? (
+      {folk.length === 0 ? (
         <div className="empty">
           <p>Nobody lives here yet. Add the character you'll play, and whoever they'll meet first.</p>
         </div>
       ) : (
-        <div className="card-list">
-          {world.people.map((p) => {
-            const row = (
-              <button key={p.id} type="button" className="list-row" onClick={() => setEditing(p)}>
-                <div className="list-row-main">
-                  <div className="list-row-title">
-                    {p.name}
-                    {p.role === "player" && <span className="badge"> You can play them</span>}
-                  </div>
-                  <div className="list-row-sub">{p.summary || "No description yet."}</div>
-                  {played && <SheetLines person={p} view={played} />}
-                </div>
-              </button>
-            );
-            // Played by the rule book, each person has two more buttons: their class and sheet, and what they carry.
-            return played ? (
-              <div key={p.id} className="person-row" data-person-row={p.name}>
-                {row}
-                <div className="person-row-words">
-                  <Button small onClick={() => openSheetOf(p)} data-sheet-of={p.name}>
-                    Class and sheet
-                  </Button>
-                  <Button small onClick={() => setGoodsOf(p)} data-goods-of={p.name}>
-                    Belongings
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              row
-            );
-          })}
-        </div>
+        <div className="card-list">{folk.map((p) => line(p))}</div>
+      )}
+      {enemies.length > 0 && (
+        <details className="section quest-closed" data-enemies>
+          <summary>Enemies from fights ({enemies.length})</summary>
+          <p className="fine">Made by the app so a fight has their numbers. They are left out of the lists you pick people from. Keep one who has come to matter, and they join everyone above.</p>
+          {keepError && <Notice onDismiss={() => setKeepError(null)}>{keepError}</Notice>}
+          <div className="card-list">{enemies.map((p) => line(p, true))}</div>
+        </details>
       )}
       {editing && (
         <PersonForm
@@ -1025,7 +1061,7 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
   useUnsaved(changed);
   const count = (n: number, one: string, many: string): string => (n === 0 ? `no ${many}` : n === 1 ? `its 1 ${one}` : `its ${n} ${many}`);
   const stories = count(world.stories.length, "story", "stories");
-  const people = count(world.people.length, "person", "people");
+  const people = count(withoutEnemies(world.people).length, "person", "people");
 
   async function save(e: FormEvent): Promise<void> {
     e.preventDefault();

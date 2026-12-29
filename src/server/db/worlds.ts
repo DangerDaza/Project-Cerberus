@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { withoutEnemies } from "../../shared/enemies.ts";
 import type { DeletedWorld, WorldInput, WorldSummary } from "../../shared/types.ts";
 import { failures } from "../ai/failures.ts";
 import { backupKind, unwrapBackup, wrapBackup } from "./backupfile.ts";
@@ -128,7 +129,7 @@ export class Worlds {
         name: meta.name || id,
         premise: meta.premise,
         storyCount: stories.length,
-        peopleCount: world.listPeople().length,
+        peopleCount: withoutEnemies(world.listPeople()).length,
         lastPlayedAt: last ?? null,
         restoredAt: world.getMeta("restored_at") || null,
       });

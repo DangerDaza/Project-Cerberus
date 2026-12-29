@@ -25,6 +25,7 @@
 // read. Nothing sealed is looked at either, so nothing can be told by it.
 
 import { DAY_LIMITS, isAt, lineAt, minutesOf, momentWords, tellsTheHour, turnsAfter, whereWords, type DayLine, type DayLineInput, type DaysView, type HourPerson, type HourView } from "../../shared/days.ts";
+import { isOnlyEnemy } from "../../shared/enemies.ts";
 import { flatten } from "../../shared/quote.ts";
 import { addHours, isLater } from "../../shared/time.ts";
 import type { Fact, Place } from "../../shared/types.ts";
@@ -230,7 +231,8 @@ export function daysView(world: WorldDb, on: boolean): DaysView {
   const dead = theDead(world, world.memory.listFacts(), "", null);
   return {
     on,
-    people: world.listPeople().map((p) => ({ id: p.id, name: p.name, summary: p.summary, paused: held.has(p.id), gone: dead.get(p.id)?.note ?? "", lines: lines.get(p.id) ?? [] })),
+    // An enemy out of a fight has no day to write. One who was given one all the same keeps it.
+    people: world.listPeople().filter((p) => !isOnlyEnemy(p) || lines.has(p.id)).map((p) => ({ id: p.id, name: p.name, summary: p.summary, paused: held.has(p.id), gone: dead.get(p.id)?.note ?? "", lines: lines.get(p.id) ?? [] })),
   };
 }
 

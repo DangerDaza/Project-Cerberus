@@ -187,6 +187,11 @@ export interface WalkView {
   dashed: number;
   /** What the Dash or the Disengage action would take now. Empty when they can take neither. */
   hurry: Cost[];
+  /**
+   * Their Bonus Action takes the Dash action, and nothing else of those two (Expeditious Retreat: "until the spell
+   * ends, you can take that action again as a Bonus Action"). Left out when it is gone, or is in `hurry` already.
+   */
+  sprint?: true;
   /** Who would strike at them as they leave their reach, and how far that is. */
   strikers: (Stand & { reach: number })[];
   /** Whoever's space or line counts in the way of a shot: everyone who is not dead. */
@@ -198,6 +203,9 @@ export interface WalkView {
   /** How many feet away they may appear, after a jump in a blink. */
   blink?: number;
 }
+
+/** Whether a walk can take the Dash action now, beside the Disengage action where it slips away as well. */
+export const canRun = (v: Pick<WalkView, "hurry" | "sprint">, slips: boolean): boolean => v.sprint === true || v.hurry.length > (slips ? 1 : 0);
 
 /** Somebody of the player's side walks to a square. */
 export interface WalkRequest {

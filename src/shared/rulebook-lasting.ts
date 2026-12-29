@@ -173,6 +173,23 @@ export const GIVEN_IDS = [
    * that enemy."). An ally is somebody else on that one's side of the fight; the roll uses it up.
    */
   "distracted",
+  /**
+   * Their Bonus Action takes the Dash action (Expeditious Retreat: "until the spell ends, you can take that action
+   * again as a Bonus Action"). What a turn's feet come to with it is the turn's (src/shared/rulebook-turn.ts).
+   */
+  "sprints",
+  /**
+   * They hold `amount` berries of one casting of Goodberry: "Ten berries appear in your hand and are infused with
+   * magic for the duration." It is no condition and changes no roll. Eating one lowers the count
+   * (src/shared/rulebook-berries.ts), and a casting's berries go as its Duration does: "Uneaten berries disappear when
+   * the spell ends." Each casting's berries are kept apart, by the story's time it was cast at.
+   */
+  "berries",
+  /**
+   * Their ability checks with one ability have Advantage: `ability` (Enhance Ability, "For the duration, the target
+   * has Advantage on ability checks using the chosen ability."). Checks only: no saving throw and no attack roll.
+   */
+  "enhanced",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -228,7 +245,7 @@ export interface Given {
   bound?: true;
   /** An attack roll of theirs, damage they deal or a spell they cast ends it. */
   shows?: true;
-  /** For "jinxed": the ability whose saving throws it is about. */
+  /** For "jinxed": the ability whose saving throws it is about. For "enhanced": the ability whose checks it is about. */
   ability?: string;
   /** For "resists": the damage types they have Resistance to, by the book's names. For "guarded": the kinds of creature they are protected against. */
   kinds?: readonly string[];
@@ -624,10 +641,17 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         const last = on.filter(
           (x) =>
             x.what === g.what &&
+            // Berries of another casting are another ten: only the same casting's count is written anew.
+            (g.what !== "berries" || x.since === g.since) &&
             ((x.by === g.by && ((x.personId === g.personId && x.source === g.source) || (g.alone === true && x.alone === true))) || (g.single === true && x.single === true && x.personId === g.personId && x.source === g.source)),
         );
         const joined = g.joins === undefined ? undefined : was.find((x) => (x.what === "within" || x.what === "lays") && x.personId === g.joins && x.by === g.by && x.source === g.source)?.round;
-        on = [...on.filter((x) => !last.includes(x)), { ...g, begun: false, round: (g.passed ? last.at(-1)?.round : undefined) ?? joined ?? round }];
+        on = on.filter((x) => !last.includes(x));
+        // The last berry eaten: nothing of that casting is left to hold.
+        if (g.what === "berries" && !((g.amount ?? 0) > 0)) continue;
+        // What is passed on has only as long as it had left, by the round and by the minutes of rest behind it.
+        const rested = g.passed ? last.at(-1)?.rested : undefined;
+        on.push({ ...g, begun: false, round: (g.passed ? last.at(-1)?.round : undefined) ?? joined ?? round, ...(rested ? { rested } : {}) });
       }
     }
     // "While Frightened in this way": what rides on a fright goes with it, however that ended.
@@ -678,6 +702,12 @@ export const allied = (sideOf: (id: number) => string | undefined, a: number, b:
  */
 export const lastingHelp = (on: readonly Given[], by: number, target: number, sideOf: (id: number) => string | undefined): Given | undefined =>
   on.find((g) => g.what === "distracted" && g.personId === target && allied(sideOf, by, g.by));
+
+/**
+ * Whether their Bonus Action takes the Dash action now: Expeditious Retreat is on them. "until the spell ends, you can
+ * take that action again as a Bonus Action" (spells/spell-descriptions/expeditious-retreat).
+ */
+export const lastingSprint = (on: readonly Given[], personId: number): boolean => on.some((g) => g.what === "sprints" && g.personId === personId);
 
 /** What of it an attack roll gains or loses, each with why. */
 export function lastingLean(on: readonly Given[], by: number, target: number, targetName: string): { better: string[]; worse: string[] } {
@@ -747,6 +777,14 @@ export const lastingBraced = (on: readonly Given[], personId: number, against: r
       .filter((g) => g.what === "braced" && g.personId === personId && g.against !== undefined && against.includes(g.against))
       .map((g) => `${g.source}: Advantage on a saving throw to avoid or end the ${conditionName(g.against!)} condition.`),
   ),
+];
+
+/**
+ * Why an ability check of theirs with this ability has Advantage from what was left on them (Enhance Ability), each
+ * source once. Initiative is such a check, made with Dexterity (src/shared/rulebook-fight.ts).
+ */
+export const lastingEnhanced = (on: readonly Given[], personId: number, ability: string): string[] => [
+  ...new Set(on.filter((g) => g.what === "enhanced" && g.personId === personId && g.ability === ability).map((g) => `${g.source}: Advantage on ${ABILITY_WORDS[ability] ?? ability} checks.`)),
 ];
 
 /** What protects somebody against a creature of one kind now (Protection from Evil and Good), or nothing: of a kind the app does not know, nothing. */
@@ -873,6 +911,9 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   braced: (g) => `${g.who} has Advantage on saving throws to avoid or end the ${conditionName(g.against ?? "")} condition`,
   seared: (g) => `${g.source}'s fire is on ${g.who}`,
   distracted: (g) => `${g.who} is distracted: the next attack roll against them by an ally of whoever did it has Advantage`,
+  sprints: (g) => `${g.who} can take the Dash action as a Bonus Action`,
+  enhanced: (g) => `${g.who} has Advantage on ${ABILITY_WORDS[g.ability ?? ""] ?? "some"} checks`,
+  berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
   honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,
   guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
