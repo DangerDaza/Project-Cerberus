@@ -3,6 +3,8 @@
 // spellcasting part of a person's sheet. The app spends the slot and does the
 // rolling; this only asks for it and says what will be rolled beforehand.
 
+import { EYEBITE } from "../../shared/rulebook-mind.ts";
+import { isBead } from "../../shared/rulebook-bead.ts";
 import { areaWords, spellArea } from "../../shared/rulebook-zone.ts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { againWords } from "../../shared/rulebook-inspire.ts";
@@ -45,7 +47,7 @@ import { WISH } from "../../shared/rulebook-free.ts";
 import { SEEN_KEEPS } from "../../shared/rulebook-sight.ts";
 import { kindKeeps, kindRule } from "../../shared/rulebook-kind.ts";
 import { onHit, onHitKeeps } from "../../shared/rulebook-on-hit.ts";
-import { SAVED_AT_START, savedAtStart } from "../../shared/rulebook-spell-leaves.ts";
+import { SAVED_AT_START, savedAtStart, savedAtEnd, SAVED_AT_END } from "../../shared/rulebook-spell-leaves.ts";
 import { SpellChooser } from "./SpellList.tsx";
 import { useSpellWords } from "./spellWords.ts";
 import { MetaTicks } from "./Metamagic.tsx";
@@ -182,7 +184,8 @@ export function CastForm({
   const moving = !!spell?.moves && again && !plain;
   // Held in a fight, a spell whose area its caster moves (Moonbeam) is moved by rolling it again (docs/rulebook.md R112).
   const steers = !!spell?.steers && !!fight && caster.holding === spell.name;
-  const needsChoice = !!spell?.choice && !again && !plain;
+  // Eyebite turned on somebody else is one of the three as the first was (docs/rulebook.md R164).
+  const needsChoice = !!spell?.choice && (!again || spell.name === EYEBITE) && !plain;
   const chosen = spell?.choice?.options.includes(choice) ? choice : "";
   // A spell cast as a blow lands names nobody: it is for the one who was hit (docs/rulebook.md R134).
   const strike = spell && !again && !plain ? onHit(spell.name) : undefined;
@@ -516,7 +519,7 @@ export function CastForm({
                 <input type="checkbox" checked={again && !plain} onChange={(e) => setAgain(e.target.checked)} disabled={plain} />
                 <span>
                   {steers ? "It is already cast: move it" : "It is already cast: only roll it again"}
-                  {steers && <span className="field-hint">A Magic action, on a later turn than the one it was cast in. It is on whoever is ticked then, and whoever it moves onto makes the saving throw.</span>}
+                  {steers && <span className="field-hint">A {spell?.name === "Gust of Wind" ? "Bonus Action" : "Magic action"}, on a later turn than the one it was cast in. It is on whoever is ticked then, and whoever it moves onto makes the saving throw.</span>}
                 </span>
               </label>
             )}
@@ -570,12 +573,21 @@ export function CastForm({
                 ? "Anything else the spell does is in its own words, which the narrator is given."
                 : later && !plain && savedAtStart(spell.name)
                   ? <span data-cast-at-start>{SAVED_AT_START}</span>
+                : later && !plain && savedAtEnd(spell.name)
+                  ? <span data-cast-at-end>{SAVED_AT_END}</span>
+                : later && !plain && isBead(spell.name)
+                ? "Nothing is rolled as it is cast: the saving throws and the damage come when the bead explodes."
                 : later && !plain
                 ? `Its saving throw comes ${spell.effect?.when === "end" ? "when the spell ends" : "later, in the moment the spell names"}: tick "It is already cast" then. What the spell does is in its own words, which the narrator is given.`
                 : spell.ends && !plain && !again
                   ? <span data-cast-ends>{spell.ends}</span>
                   : "What the spell does is in its own words, which the narrator is given. Deal any damage from Hit Points."}{" "}
           </span>
+          {will && spell.ends && !plain && !again && (
+            <span className="fine" data-cast-ends>
+              {spell.ends}{" "}
+            </span>
+          )}
           {spell.keeps && !plain && (
             <span className="fine" data-cast-keeps>
               {spell.held ? "" : "In a fight the app keeps what it leaves and ends it by itself. "}

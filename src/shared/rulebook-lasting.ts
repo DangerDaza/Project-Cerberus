@@ -8,14 +8,16 @@
 // the spell it hangs on being let go, whoever did it going down, and a line that lifts it (a saving throw made again
 // that succeeds, a Paladin's hands).
 
-import { areaOf } from "./rulebook-area.ts";
+import { RIDES } from "./rulebook-mind.ts";
+import { breakAsks, breakRule } from "./rulebook-breakfree.ts";
+import { areaOf, hurtsDice } from "./rulebook-area.ts";
 import { isObscured } from "./rulebook-sight.ts";
 import { commandWords } from "./rulebook-command.ts";
 import { turnTakers } from "./rulebook-fight.ts";
 import type { AreaAt } from "./rulebook-map.ts";
 
 /** The rule book's conditions, by the key the app knows each by, and what is no condition but lasts all the same. */
-export const GIVEN_CONDITIONS = ["blinded", "charmed", "deafened", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "poisoned", "prone", "restrained", "stunned", "unconscious"] as const;
+export const GIVEN_CONDITIONS = ["blinded", "charmed", "deafened", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"] as const;
 export const GIVEN_IDS = [
   ...GIVEN_CONDITIONS,
   /** Armor Class and Speed, by an amount. */
@@ -190,6 +192,53 @@ export const GIVEN_IDS = [
    * has Advantage on ability checks using the chosen ability."). Checks only: no saving throw and no attack roll.
    */
   "enhanced",
+  /**
+   * The thing named in `word`, theirs, glows red-hot (Heat Metal). `amount` is 1 while they hold or wear it, and 0
+   * once they have let go of it and it lies on the ground (src/shared/rulebook-heat-metal.ts).
+   */
+  "heated",
+  /** Their attack rolls and ability checks have Disadvantage, for keeping hold of red-hot metal (Heat Metal). */
+  "scorched",
+  /** They believe in the illusion of a Phantasmal Force, which its caster can have hurt them (src/shared/rulebook-phantasm.ts). It is no condition. */
+  "phantasm",
+  /**
+   * They dance on the spot (Irresistible Dance: "While Charmed, the target dances comically, must use all its movement
+   * to dance in place, and has Disadvantage on Dexterity saving throws and attack rolls"). Their Speed and the
+   * Advantage others have against them are kept beside it.
+   */
+  "dances",
+  /** A Fly Speed, in feet, from a spell (Fly). In the air is something else: "aloft". */
+  "flies",
+  /** They are in the air, `amount` feet above the ground (src/shared/rulebook-aloft.ts). */
+  "aloft",
+  /** What kept them up ended, and the app has their fall from `amount` feet still to deal. */
+  "falls",
+  // The spells that rule a mind, and two that work on a body (src/shared/rulebook-mind.ts, docs/rulebook.md R162 to R166).
+  /** They do as whoever did it says (Dominate): `word` is the order, and `foe` whom they were told to go for. */
+  "ruled",
+  /** They follow a suggestion, `word` (Suggestion). */
+  "swayed",
+  /** As their next turn begins they go the way `word` says, away from whoever did it or toward them (Compulsion). */
+  "driven",
+  /** They take no Bonus Action, and a d10 says what each of their turns is (Confusion). */
+  "confused",
+  /** Each of their turns goes on running from whoever did it (Eyebite). */
+  "panicked",
+  /** They cannot be Charmed or Frightened, and what is on them already does nothing meanwhile (Calm Emotions). */
+  "calmed",
+  /** They leave the side of whoever did it alone (Calm Emotions). */
+  "indifferent",
+  /** Their ability checks with one ability, `ability`, have Disadvantage (Bestow Curse). */
+  "dulled",
+  /** A saving throw as each of their turns begins, and a failed one leaves them only the Dodge action (Bestow Curse). */
+  "dithers",
+  /** They failed that one: they guard themselves until their next turn begins, and take no other action. */
+  "cowed",
+  /** An attack roll or a spell of whoever did it that damages them deals 1d8 Necrotic damage more (Bestow Curse). */
+  "withered",
+  /** One size larger, or smaller, with what that does to Strength and to the damage of their attacks (Enlarge/Reduce). */
+  "enlarged",
+  "reduced",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -210,6 +259,16 @@ export const MINUTE_ROUNDS = 10;
 export type Until = (typeof UNTILS)[number];
 
 /** One thing given, as the line keeps it. */
+/** What more hangs on a saving throw made as each of somebody's turns ends. */
+export interface SaveMore {
+  /** Three that succeed end it and three that fail bring what comes after; one alone does neither (Flesh to Stone). */
+  thrice?: true;
+  /** The damage a failed one deals (Phantasmal Killer: "On a failed save, it takes the Psychic damage again"). */
+  wounds?: { count: number; sides: number; kind: string };
+  /** A success ends the spell, and its caster holds it no longer. */
+  over?: true;
+}
+
 export interface Given {
   what: GivenId;
   personId: number;
@@ -231,7 +290,22 @@ export interface Given {
    * as the turn passes. `worse`: with Disadvantage, as a Sorcerer's Heightened Spell has it ("Disadvantage on saves
    * against the spell").
    */
-  save?: { ability: string; dc: number; worse?: true };
+  save?: { ability: string; dc: number; worse?: true } & SaveMore;
+  /**
+   * The saving throw they make as the next turn of whoever did it begins, which ends this either way; a failed one
+   * sends them out of the fight (Prismatic Spray's violet ray).
+   */
+  banishes?: { ability: string; dc: number };
+  /**
+   * A saving throw the app has them make at a moment of its own, which ends everything that casting left on them
+   * (src/server/rulebook/mind.ts): whenever they take damage (Dominate Person), after they were made to move
+   * (Compulsion); or, as each of their turns begins, one that ends nothing (Bestow Curse).
+   */
+  tries?: { ability: string; dc: number; when: "hurt" | "move" | "start" };
+  /** For `tries` when they are hurt: how many times they were since, with that saving throw still to make. Read from the lines, never written. */
+  shaken?: number;
+  /** For "ruled": whom they were told to go for. */
+  foe?: number;
   /** Damage to whoever has it ends it. */
   hurt?: true;
   /**
@@ -279,7 +353,7 @@ export interface Given {
   minutes?: number;
   /** The story's time when it was given, for `minutes`. */
   since?: string;
-  /** For "commanded": the word they follow, one of the book's five. For "honed": the weapon it is on, by the book's name. */
+  /** For "commanded": the word they follow, one of the book's five. For "honed": the weapon it is on, by the book's name. For "heated": the weapon or the armor. */
   word?: string;
   /**
    * They can take an action to make a Strength (Athletics) check against this, the spell save DC of whoever did it,
@@ -309,7 +383,7 @@ export interface Given {
      * The damage the saving throw is for, thrown with it (Moonbeam: "On a failed save, a creature takes 2d10 Radiant
      * damage", and with `half` "On a successful save, a creature takes half as much damage only").
      */
-    hurts?: { count: number; sides: number; kind: string; half?: true };
+    hurts?: { count: number; sides: number; plus?: number; kind: string; half?: true };
     /** "A creature makes this save only once per turn." */
     once?: true;
     /**
@@ -317,6 +391,8 @@ export interface Given {
      * starts its turn in the Sphere must succeed on a Constitution saving throw").
      */
     begins?: true;
+    /** A failed one drives them this many feet from whoever did it (Gust of Wind: "or be pushed 15 feet away from you"). */
+    pushes?: number;
     /** A failed one ends their Concentration (Sleet Storm: "or have the Prone condition and lose Concentration"). */
     drops?: true;
   };
@@ -334,6 +410,12 @@ export interface Given {
    * within 15 feet of its caster and of everybody else in it, and walks up to any of them without leaving it.
    */
   around?: true;
+  /** For "within" and "lays": only the caster's enemies are in it (Guardian of Faith). */
+  foes?: true;
+  /** For "within": they are on its caster's side, and it does nothing to them; an enemy who comes at them comes into it. */
+  safe?: true;
+  /** For "within" and "lays": it is gone once it has dealt this much damage in all, counted from the lines (area.ts). */
+  most?: number;
   /** For "lays": where it was put. */
   at?: AreaAt;
   /**
@@ -394,7 +476,7 @@ export interface LastingLine extends Blow {
   attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean; mastery?: { name: string; save?: unknown } };
   cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; fizzled?: unknown; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
   use?: { personId?: number; action?: string; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
-  check?: { personId: number; dice?: readonly number[]; kind?: string; due?: { by: number }; dealer?: number };
+  check?: { personId: number; dice?: readonly number[]; kind?: string; due?: { by: number; source?: string }; dealer?: number };
   /** A ward turned the attack or the spell of this line from whoever it was aimed at: whose it was. */
   turned?: { personId: number };
   /** What a subclass of the world's own did with an attack, and the saving throws it asked of whoever was hit. */
@@ -630,6 +712,16 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       // Damage nobody is named for (set by hand) ends nothing, and neither does their own.
       const dealer = dealtBy(l);
       if (dealer !== undefined && hurt.length > 0) on = on.filter((g) => !(hurt.includes(g.personId) && brokenBy(g, dealer, (id) => sides.get(id))));
+      // spells/spell-descriptions/calm-emotions: "if the target takes damage or witnesses its allies taking damage".
+      if (hurt.length > 0) on = on.filter((g) => !(g.what === "indifferent" && hurt.some((id) => allied((x) => sides.get(x), id, g.personId))));
+      // Dominate: "Whenever the target takes damage, it repeats the save", once for each time.
+      const due = l.check?.due;
+      for (const g of on) {
+        if (g.tries?.when !== "hurt") continue;
+        const times = hurt.filter((id) => id === g.personId).length;
+        if (times > 0) g.shaken = (g.shaken ?? 0) + times;
+        if (due && l.check?.personId === g.personId && due.by === g.by && due.source === g.source) g.shaken = Math.max(0, (g.shaken ?? 0) - 1);
+      }
     }
     if (on.some((g) => g.escape !== undefined)) on = on.filter((g) => g.escape === undefined || !parts(l, g.by, g.personId));
     // "When the spell ends": what follows it takes hold as it goes, and lasts by its own rule from here.
@@ -656,6 +748,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     }
     // "While Frightened in this way": what rides on a fright goes with it, however that ended.
     if (on.some((g) => g.what === "one-thing")) on = on.filter((g) => g.what !== "one-thing" || on.some((h) => h.what === "frightened" && h.personId === g.personId && h.by === g.by && h.source === g.source));
+    // "While Charmed", "the Frightened target": and with what a spell that rules a mind has ride on one of the two.
+    if (on.some((g) => RIDES[g.what] !== undefined)) on = on.filter((g) => RIDES[g.what] === undefined || on.some((h) => h.what === RIDES[g.what] && h.personId === g.personId && h.by === g.by && h.source === g.source));
     // "While Poisoned in this way": and so with what rides on a poisoning.
     if (on.some((g) => g.what === "no-action")) on = on.filter((g) => g.what !== "no-action" || on.some((h) => h.what === "poisoned" && h.personId === g.personId && h.by === g.by && h.source === g.source));
   }
@@ -668,7 +762,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
 }
 
 /** A saving throw someone has to make again as their turn ends: what a success lifts, and what a failure puts in its place. */
-export interface SaveDue {
+export interface SaveDue extends SaveMore {
   ability: string;
   dc: number;
   worse?: true;
@@ -724,6 +818,8 @@ export function lastingLean(on: readonly Given[], by: number, target: number, ta
     if (g.what === "lit" && g.personId === target) better.push(`${g.source}: Advantage against ${targetName}.`);
     if (g.what === "blurred" && g.personId === target) worse.push(`${g.source}: Disadvantage against ${targetName}.`);
     if (g.what === "hindered" && g.personId === by) worse.push(`${g.source}: Disadvantage.`);
+    if (g.what === "scorched" && g.personId === by) worse.push(scorchedWhy(g.source));
+    if (g.what === "dances" && g.personId === by) worse.push(`${g.source}: Disadvantage.`);
     if (g.what === "awed" && g.personId === by && g.by === target) worse.push(`${g.source}: Disadvantage against ${targetName}.`);
     if (g.what === "goaded" && g.personId === by && g.by !== target) worse.push(`${g.source}: Disadvantage against anyone but whoever goaded them.`);
   }
@@ -748,7 +844,7 @@ export const lastingSaves = (on: readonly Given[], personId: number, caster?: nu
     ...[...new Set(on.filter((g) => g.what === "hasted" && g.personId === personId && ability === "dex").map((g) => g.source))].map((source) => `${source}: Advantage on Dexterity saving throws.`),
   ],
   worse: on
-    .filter((g) => g.personId === personId && ((g.what === "cursed" && g.by === caster) || (g.what === "jinxed" && g.ability === ability) || g.what === "staggered"))
+    .filter((g) => g.personId === personId && ((g.what === "cursed" && g.by === caster) || (g.what === "jinxed" && g.ability === ability) || (g.what === "dances" && ability === "dex") || g.what === "staggered"))
     .map((g) => (g.what === "staggered" ? `${g.source}: Disadvantage on their next saving throw.` : `${g.source}: Disadvantage.`)),
 });
 /** "Bludgeoning, Piercing and Slashing". */
@@ -784,7 +880,14 @@ export const lastingBraced = (on: readonly Given[], personId: number, against: r
  * source once. Initiative is such a check, made with Dexterity (src/shared/rulebook-fight.ts).
  */
 export const lastingEnhanced = (on: readonly Given[], personId: number, ability: string): string[] => [
-  ...new Set(on.filter((g) => g.what === "enhanced" && g.personId === personId && g.ability === ability).map((g) => `${g.source}: Advantage on ${ABILITY_WORDS[ability] ?? ability} checks.`)),
+  ...new Set(on.filter((g) => g.what === "enhanced" && g.personId === personId && (g.ability === ability || g.ability === "any")).map((g) => `${g.source}: Advantage on ${ABILITY_WORDS[ability] ?? ability} checks.`)),
+];
+
+/** Why, by what left it on them: red-hot metal they hold on to, or a spell that says it plainly (Phantasmal Killer). */
+const scorchedWhy = (source: string): string => (source === "Heat Metal" ? `${source}: Disadvantage while they keep hold of red-hot metal.` : `${source}: Disadvantage.`);
+/** Why their ability checks have Disadvantage, each source once: "it has Disadvantage on attack rolls and ability checks" (spells/spell-descriptions/heat-metal). */
+export const lastingScorched = (on: readonly Given[], personId: number): string[] => [
+  ...new Set(on.filter((g) => g.what === "scorched" && g.personId === personId).map((g) => scorchedWhy(g.source))),
 ];
 
 /** What protects somebody against a creature of one kind now (Protection from Evil and Good), or nothing: of a kind the app does not know, nothing. */
@@ -902,7 +1005,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   "ac-base": (g) => `${g.who}, wearing no armor, has a base Armor Class of ${g.dex === undefined ? `${g.amount ?? 0} plus their Dexterity modifier` : `${(g.amount ?? 0) + g.dex} (${baseSum(g.amount ?? 0, g.dex)})`}`,
   "ac-least": (g) => `${g.who} has an Armor Class of at least ${g.amount ?? 0}`,
   duplicates: (g) => `${g.who} has ${g.amount ?? 0} illusory duplicate${g.amount === 1 ? "" : "s"} (an attack roll that hits them throws a d6 for each, and on a 3 or higher a duplicate is hit instead and is destroyed)`,
-  commanded: (g) => commandWords(g.who, g.word, g.until !== "turn"),
+  commanded: (g) => commandWords(g.who, g.word, g.until !== "turn", g.source),
   enfeebled: (g) => `${g.who} has Disadvantage on attack rolls, checks and saving throws made with Strength, and takes 1d${ENFEEBLED_DIE} off every damage roll`,
   within: (g) => `${g.who} stands in ${areaOf(g.source)}`,
   emanates: (g) => `${g.who} has ${areaOf(g.source)} around them`,
@@ -912,7 +1015,27 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   seared: (g) => `${g.source}'s fire is on ${g.who}`,
   distracted: (g) => `${g.who} is distracted: the next attack roll against them by an ally of whoever did it has Advantage`,
   sprints: (g) => `${g.who} can take the Dash action as a Bonus Action`,
-  enhanced: (g) => `${g.who} has Advantage on ${ABILITY_WORDS[g.ability ?? ""] ?? "some"} checks`,
+  enhanced: (g) => (g.ability === "any" ? `${g.who} has Advantage on ability checks` : `${g.who} has Advantage on ${ABILITY_WORDS[g.ability ?? ""] ?? "some"} checks`),
+  phantasm: (g) => `${g.who} believes in the illusion of ${g.source}, which can deal them 2d8 Psychic damage on each turn of its caster's`,
+  dances: (g) => `${g.who} dances on the spot, with Disadvantage on attack rolls and Dexterity saving throws`,
+  flies: (g) => `${g.who} has a Fly Speed of ${g.amount ?? 0} feet`,
+  aloft: (g) => ((g.amount ?? 0) > 0 ? `${g.who} is ${g.amount} feet up in the air` : `${g.who} is on the ground`),
+  ruled: (g) => `${g.who} does as whoever rules them says${g.word === "stay" ? ", and stands still" : g.word === "leave" ? ", and goes away" : ", and fights on their side"}`,
+  swayed: (g) => `${g.who} follows a suggestion${g.word ? `: ${g.word[0]!.toLowerCase()}${g.word.slice(1)}` : ""}`,
+  driven: (g) => `${g.who} goes ${g.word === "toward" ? "toward" : "away from"} whoever compels them as their next turn begins`,
+  confused: (g) => `${g.who} can take no Bonus Action, and throws a d10 as each of their turns begins for what they do in it`,
+  panicked: (g) => `${g.who} runs from whoever did it in each of their turns, with the Dash action`,
+  calmed: (g) => `${g.who} cannot be Charmed or Frightened, and what is on them already does nothing`,
+  indifferent: (g) => `${g.who} leaves the side of whoever did it alone`,
+  dulled: (g) => `${g.who} has Disadvantage on ${ABILITY_WORDS[g.ability ?? ""] ?? "some"} checks`,
+  dithers: (g) => `${g.who} makes a ${ABILITY_WORDS[g.tries?.ability ?? "wis"] ?? "Wisdom"} saving throw as each of their turns begins, and does no more than guard themselves in a turn when it fails`,
+  cowed: (g) => `${g.who} does no more than guard themselves (the Dodge action)`,
+  withered: (g) => `${g.who} takes 1d8 Necrotic damage more whenever whoever did it damages them with an attack roll or a spell`,
+  enlarged: (g) => `${g.who} is one size larger, with Advantage on Strength checks and saving throws and 1d4 more damage with each attack that hits`,
+  reduced: (g) => `${g.who} is one size smaller, with Disadvantage on Strength checks and saving throws and 1d4 less damage with each attack that hits`,
+  falls: (g) => `${g.who} falls ${g.amount ?? 0} feet`,
+  heated: (g) => ((g.amount ?? 0) > 0 ? `${g.who}'s ${g.word ?? "metal"} glows red-hot` : `${g.who}'s ${g.word ?? "weapon"} lies on the ground, red-hot`),
+  scorched: (g) => `${g.who} has Disadvantage on attack rolls and ability checks`,
   berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
   honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,
   guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,
@@ -936,8 +1059,14 @@ export function givenWords(g: Given): string {
     g.hurt ? "until they take damage" : "",
     g.allies ? "until whoever did it or someone on their side damages them" : "",
     g.spell ? `while ${g.spell} is held` : "",
-    g.save ? "with a saving throw to end it as each of their turns ends" : "",
-    g.breaks !== undefined ? `with an action and a Strength (Athletics) check against ${g.breaks || "the caster's spell save DC"} to break free` : "",
+    g.tries && g.tries.when !== "start" ? `with a ${ABILITY_WORDS[g.tries.ability] ?? ""} saving throw to end it ${g.tries.when === "hurt" ? "whenever they take damage" : "each time it has made them move"}` : "",
+    g.save
+      ? g.save.thrice
+        ? "with a saving throw as each of their turns ends, of which three that succeed end it"
+        : `with a saving throw to end it as each of their turns ends${g.save.wounds ? `, and ${g.save.wounds.count}d${g.save.wounds.sides} ${g.save.wounds.kind} damage on a failed one` : ""}`
+      : "",
+    g.banishes ? `with a ${ABILITY_WORDS[g.banishes.ability] ?? ""} saving throw as the next turn of whoever did it begins, which ends it, and sends them to another plane if it fails` : "",
+    g.breaks !== undefined ? `with an action and ${breakAsks(g.source)} against ${g.breaks || "the caster's spell save DC"} to ${breakRule(g.source).tries ? "end it" : "break free"}` : "",
     g.starts
       ? `taking ${g.starts.count}d${g.starts.sides} ${g.starts.kind} damage as each of their turns begins${
           g.starts.save ? `, and then making ${g.starts.save.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.starts.save.ability] ?? ""} saving throw against ${g.starts.save.dc || "the caster's spell save DC"} that ends it on a success` : ""
@@ -948,12 +1077,13 @@ export function givenWords(g: Given): string {
   // A command says its own turn, and what that turn holds.
   if (g.what === "commanded") return what;
   // Where they stand, and what standing there asks of them.
+  if (g.what === "within" && g.safe) return `${what}, which does them no harm. An enemy who comes at them comes into it.`;
   if (g.what === "within") {
     const asks = [
       g.enters
         ? `${g.enters.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.enters.ability] ?? ""} saving throw against ${g.enters.dc || "the caster's spell save DC"} as each of their turns ${g.enters.when === "end" ? "ends" : "begins"} there${
-            g.enters.hurts ? `, for ${g.enters.hurts.count}d${g.enters.hurts.sides} ${g.enters.hurts.kind} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
-          }${g.enters.drops ? " (a failed one ends their Concentration)" : ""}`
+            g.enters.hurts ? `, for ${hurtsDice(g.enters.hurts)} ${g.enters.hurts.kind} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
+          }${g.enters.pushes ? `, or they are driven ${g.enters.pushes} feet back` : ""}${g.enters.drops ? " (a failed one ends their Concentration)" : ""}`
         : "",
       g.out !== undefined ? `${g.out} feet of movement to get out` : "",
       g.walks ? `${g.walks.count}d${g.walks.sides} ${g.walks.kind} damage for every ${g.walks.per} feet they travel there` : "",
@@ -965,7 +1095,7 @@ export function givenWords(g: Given): string {
   if (g.what === "emanates") {
     const asks = g.enters
       ? `: ${g.enters.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.enters.ability] ?? ""} saving throw against ${g.enters.dc || "their spell save DC"} for whoever comes into ${areaOf(g.source)} or ends a turn there${
-          g.enters.hurts ? `, for ${g.enters.hurts.count}d${g.enters.hurts.sides} ${g.enters.hurts.kind} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
+          g.enters.hurts ? `, for ${hurtsDice(g.enters.hurts)} ${g.enters.hurts.kind} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
         }`
       : "";
     return `${what}${g.spell ? ` while ${g.spell} is held` : ""}${asks}.`;

@@ -253,7 +253,7 @@ describe("in a story", () => {
     it("only in their own turn, only who is held, and nobody for them where the spell names nobody else", async () => {
       const storyId = await entangled();
       expect(() => strain(storyId, walter())).toThrow(/turn/);
-      expect(() => strain(storyId, sam())).toThrow("Nothing holds Sam Calloway that a Strength (Athletics) check breaks.");
+      expect(() => strain(storyId, sam())).toThrow("Nothing holds Sam Calloway that an action of theirs ends.");
       expect(() => strain(storyId, sam(), walter())).toThrow("Entangle is broken free of by whoever it holds, and by nobody for them.");
     });
 

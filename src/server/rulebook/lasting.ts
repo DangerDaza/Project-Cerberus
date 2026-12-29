@@ -11,6 +11,7 @@
 // made again as this very saving throw, with what it lifts, and when the turn
 // passes again nothing is asked for a second time.
 
+import { mindAgain } from "./mind.ts";
 import { ledBy, type FightState } from "../../shared/rulebook-fight.ts";
 import { GIVEN_CONDITIONS, savesDue, type SaveDue } from "../../shared/rulebook-lasting.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -19,6 +20,7 @@ import { UserError } from "../errors.ts";
 import { areaAgain, areaEnds } from "./area.ts";
 import { startAgain } from "./breakfree.ts";
 import { rollCheckNow, standingIn } from "./full.ts";
+import { letsGo, spellHurts } from "./wounds.ts";
 import { lastingNow, linesNow } from "./stance.ts";
 
 /** The saving throws the end of the turn that is on asks of whoever has it, and of a companion who acts in it. Called before the turn passes. */
@@ -41,8 +43,24 @@ function madeAlready(world: WorldDb, storyId: number): { personId: number; by: n
   return made;
 }
 
+const thriceSays = (n: number, success: boolean): string => `${n} of the three that ${success ? "end it" : "bring the worst of it"}.`;
+
+/** How many of these saving throws succeeded and failed since the spell was cast, by their lines. */
+function tallyOf(world: WorldDb, storyId: number, personId: number, d: SaveDue): { saved: number; failed: number } {
+  const count = { saved: 0, failed: 0 };
+  for (const l of [...linesNow(world, storyId)].reverse()) {
+    if (l.cast?.personId === d.by && l.cast.spell === d.source && l.cast.how !== "again") break;
+    const c = l.check;
+    if (c?.due && c.personId === personId && c.due.by === d.by && c.due.source === d.source) count[c.success ? "saved" : "failed"] += 1;
+  }
+  return count;
+}
+
 /** One of them, rolled: what a success lifts, and what a failure puts in its place. */
 function rollDue(world: WorldDb, storyId: number, personId: number, d: SaveDue, opts: { writing: boolean }): DiceRoll {
+  const count = d.thrice ? tallyOf(world, storyId, personId, d) : { saved: 0, failed: 0 };
+  const won = count.saved >= 2;
+  const lost = count.failed >= 2;
   const against = d.what.filter((w) => (GIVEN_CONDITIONS as readonly string[]).includes(w));
   return rollCheckNow(
     world,
@@ -54,8 +72,17 @@ function rollDue(world: WorldDb, storyId: number, personId: number, d: SaveDue, 
       // What it ends on a success: everything that one use left on them. Where a failure brings something worse
       // in its place (Sleep: "If the target fails the second save, the target has the Unconscious condition"),
       // what waited on the saving throw goes and that comes.
-      lifts: (success) => (success ? [{ personId, by: d.by, source: d.source }] : d.then.length > 0 ? d.what.map((what) => ({ personId, by: d.by, source: d.source, what })) : []),
-      gives: (success) => (success ? [] : d.then),
+      lifts: (success) => (d.thrice && !(success ? won : lost) ? [] : success ? [{ personId, by: d.by, source: d.source }] : d.then.length > 0 ? d.what.map((what) => ({ personId, by: d.by, source: d.source, what })) : []),
+      gives: (success) => (success || (d.thrice && !lost) ? [] : d.then),
+      // Flesh to Stone: "keep track of both until the target collects three of a kind."
+      ...(d.thrice ? { comes: (success: boolean) => [thriceSays(success ? count.saved + 1 : count.failed + 1, success)] } : {}),
+      // Phantasmal Killer: "On a failed save, it takes the Psychic damage again. On a successful save, the spell ends."
+      ...(d.wounds || d.over
+        ? {
+            dealer: d.by,
+            hurts: (success: boolean) => (success ? (d.over && (!d.thrice || won) ? letsGo(world, storyId, d.by, d.source) : null) : d.wounds ? spellHurts(world, storyId, { personId, by: d.by, source: d.source }, d.wounds) : null),
+          }
+        : {}),
     },
   );
 }
@@ -87,5 +114,5 @@ export function checkAgain(world: WorldDb, storyId: number, request: unknown, op
   if (c && d) return rollDue(world, storyId, c.personId, d, opts);
   // One a turn began or ended with in a spell's area is made again as that, with what a failure leaves (area.ts).
   // And one that followed the damage of a turn's beginning, with what a success ends (breakfree.ts).
-  return areaAgain(world, storyId, request, opts) ?? startAgain(world, storyId, request, opts) ?? rollCheckNow(world, storyId, request, opts);
+  return mindAgain(world, storyId, request, opts) ?? areaAgain(world, storyId, request, opts) ?? startAgain(world, storyId, request, opts) ?? rollCheckNow(world, storyId, request, opts);
 }

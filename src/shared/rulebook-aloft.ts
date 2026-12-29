@@ -1,0 +1,67 @@
+// Being up in the air, for every spell that takes somebody there (docs/rulebook.md R159).
+//
+// How high somebody is, is one thing given to them ("aloft", in feet), whatever took them up: Fly, with which they rise
+// and come down on their own feet of movement, and Levitate, whose caster has them float. What it means for a blow, a
+// step on the ground and a fall is said here once.
+
+import { SQUARE_FEET } from "./rulebook-map.ts";
+import type { Given } from "./rulebook-lasting.ts";
+
+export const FLY = "Fly";
+export const LEVITATE = "Levitate";
+/** spells/spell-descriptions/fly: "the target gains a Fly Speed of 60 feet and can hover." */
+export const FLY_FEET = 60;
+/** spells/spell-descriptions/levitate: "rises vertically up to 20 feet". */
+export const LIFT_FEET = 20;
+/** The highest the app counts: a minute's flight. */
+export const HIGHEST = 600;
+
+/** How many feet somebody is above the ground. */
+export const heightOf = (on: readonly Given[], personId: number): number => Math.max(0, ...on.filter((g) => g.what === "aloft" && g.personId === personId).map((g) => g.amount ?? 0));
+
+/** How many feet higher one of two is than the other. */
+export const gapOf = (on: readonly Given[], a: number, b: number): number => Math.abs(heightOf(on, a) - heightOf(on, b));
+
+/** Why a blow by hand does not get there, or nothing. A blow of 5 feet strikes somebody 5 feet up, and nobody higher. */
+export const tooHigh = (on: readonly Given[], by: number, target: { id: number; name: string }, reach: number): string => {
+  const gap = gapOf(on, by, target.id);
+  if (gap <= reach) return "";
+  return `${target.name} is ${gap} feet ${heightOf(on, target.id) > heightOf(on, by) ? "up in the air" : "below"}, and this strikes ${reach} feet far.`;
+};
+
+/** Areas that lie on the ground and do nothing to whoever is above it. */
+const ON_GROUND: ReadonlySet<string> = new Set(["Grease", "Entangle", "Spike Growth", "Black Tentacles"]);
+export const passesOver = (on: readonly Given[], source: string, personId: number): boolean => ON_GROUND.has(source) && heightOf(on, personId) >= SQUARE_FEET;
+
+/** What somebody flies with, when they do. */
+export const wingsOf = (on: readonly Given[], personId: number): Given | undefined => on.find((g) => g.what === "flies" && g.personId === personId);
+/** The feet somebody has with a Fly Speed, where that takes them farther than their own: `less` is what comes off either (docs/rulebook.md R159). */
+export const withWings = (on: readonly Given[], personId: number, walks: number, less: number): number => {
+  const wings = wingsOf(on, personId);
+  return wings ? Math.max(walks, (wings.amount ?? 0) + less) : walks;
+};
+/** Whom somebody's Levitate has up. */
+export const liftedBy = (on: readonly Given[], caster: number): Given | undefined => on.find((g) => g.what === "aloft" && g.by === caster && g.source === LEVITATE);
+
+/** What its line calls itself among the things done. */
+export const HEIGHT_ID = "height";
+
+/** Whether somebody moved what they levitate since the turn that is on began: "by up to 20 feet in either direction on your turn". */
+export function liftedAlready(lines: readonly ({ fight?: { type: string; next?: string }; use?: { action: string; personId: number } } | null | undefined)[], caster: number): boolean {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const l = lines[i];
+    if (l?.fight && l.fight.type !== "join" && (l.fight.type !== "leave" || l.fight.next)) return false;
+    if (l?.use?.action === HEIGHT_ID && l.use.personId === caster) return true;
+  }
+  return false;
+}
+
+export const heightSays = (who: string, was: number, now: number): string => (now === 0 ? `${who} comes down to the ground.` : `${who} ${now > was ? "rises" : "sinks"} to ${now} feet above the ground.`);
+export const liftSays = (caster: string, who: string, was: number, now: number): string => (caster === who ? heightSays(who, was, now) : now === 0 ? `${caster} lets ${who} down to the ground.` : `${caster} has ${who} ${now > was ? "rise" : "sink"} to ${now} feet above the ground.`);
+
+/** rules-glossary/rules-definitions/falling: "1d6 Bludgeoning damage at the end of the fall for every 10 feet it fell, to a maximum of 20d6". */
+export const fallDice = (feet: number): number => Math.min(20, Math.floor(feet / 10));
+export const fallSays = (who: string, feet: number): string => `${who} falls ${feet} feet.`;
+
+export const FLY_KEEPS = "They have a Fly Speed of 60 feet for 10 minutes, while Fly is held. In a fight they rise and come down with their feet of movement. In the air no blow by hand from the ground gets to them. If Fly ends while they are up they fall: 1d6 for every 10 feet.";
+export const LEVITATE_KEEPS = "They float 20 feet up for 10 minutes, while Levitate is held, and cannot move from there. No blow by hand from the ground gets to them, and theirs get to nobody on it. Its caster can have them up to 20 feet higher or lower on each turn of their own. Somebody of the caster's own side goes up without a saving throw. When it ends they come down gently.";

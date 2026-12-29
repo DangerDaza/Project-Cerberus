@@ -5,6 +5,7 @@
 // strikes right before it does, which cuts the way in two. The other side's fighters walk by the same steps, and by
 // none that would give anybody an opening.
 
+import { gapOf, heightOf } from "../../shared/rulebook-aloft.ts";
 import { ATTACK_EFFECTS, attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { areaOf, reachFeet, standsIn } from "../../shared/rulebook-area.ts";
 import { aimAt, besideOf, bestSpot, boardOf, canRun, hurtsOf, spellFeet, standOf, walkWords, waysOf, wayTo, worstOn, type Board, type MapView, type OnMap, type WalkView, type Way } from "../../shared/rulebook-board.ts";
@@ -12,6 +13,7 @@ import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Fighter, FightState, Side } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
 import { dragCost, handsWhy, holding } from "../../shared/rulebook-grapple.ts";
+import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
 import { GROUNDS, groundOf, type ReadyGround } from "../../shared/rulebook-grounds.ts";
 import { STORY_GROUND, groundFromWords, type PlaceWords } from "../../shared/rulebook-ground-make.ts";
 import { asReady } from "../../shared/rulebook-own-ground.ts";
@@ -197,7 +199,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const blink = turn?.mine && up(personId) ? board.blinks.get(personId) : undefined;
   return {
     personId,
-    walker: { ...at, ...(prone ? { crawls: true } : {}), ...(drags ? { drags: true } : {}), ...(fears.length > 0 ? { fears } : {}) },
+    walker: { ...at, ...(prone ? { crawls: true } : {}), ...(heightOf(lasting, personId) > 0 ? { flies: true as const } : {}), ...(drags ? { drags: true } : {}), ...(fears.length > 0 ? { fears } : {}) },
     others,
     feet,
     dashed,
@@ -212,11 +214,11 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
 }
 
 /** The farthest somebody strikes by hand with what they can use now, in feet. 0 when with nothing. */
-function strikesFar(world: WorldDb, storyId: number, personId: number): number {
+export function strikesFar(world: WorldDb, storyId: number, personId: number): number {
   const sheet = sheetIn(world, storyId, personId);
   const on = lastingNow(world, storyId);
   const name = world.getPerson(personId)?.name ?? "";
-  return Math.max(0, ...attacksOf(sheet).filter((a) => a.reach !== "ranged" && !handsWhy(sheet, on, personId, a, "melee") && wieldable(world, { id: personId, name }, sheet, a)).map((a) => reachFeet(a.span)));
+  return Math.max(0, ...attacksOf(sheet).filter((a) => a.reach !== "ranged" && !handsWhy(sheet, on, personId, a, "melee") && !droppedFor(on, personId, a) && wieldable(world, { id: personId, name }, sheet, a)).map((a) => reachFeet(a.span)));
 }
 
 /**
@@ -242,7 +244,7 @@ function strikersAt(world: WorldDb, storyId: number, fight: FightState, me: Figh
     // Nor does whoever cannot see them through the fog one of them stands in (docs/rulebook.md R116).
     if (unseenNow(world, storyId, f.personId, me.personId, { close: true, lasting }) !== undefined) return [];
     const reach = strikesFar(world, storyId, f.personId);
-    return reach > 0 ? [{ ...at, reach }] : [];
+    return reach > 0 && gapOf(lasting, f.personId, me.personId) <= reach ? [{ ...at, reach }] : [];
   });
 }
 
@@ -252,7 +254,9 @@ export function mapView(world: WorldDb, storyId: number): MapView | null {
   const fight = fightNow(world, storyId);
   if (!board || !fight) return null;
   const now = fight.fighters.filter((f) => f.personId === fight.turn || f.of === fight.turn);
-  return { ground: board.ground, stands: board.stands, walks: now.flatMap((f) => (f.side === "with" ? (walkOf(world, storyId, f.personId, board) ?? []) : [])), zones: zoneViews(world, storyId, board) };
+  const lasting = lastingNow(world, storyId);
+  const heights = Object.fromEntries(board.stands.flatMap((s) => (heightOf(lasting, s.personId) > 0 ? [[s.personId, heightOf(lasting, s.personId)]] : [])));
+  return { ground: board.ground, stands: board.stands, walks: now.flatMap((f) => (f.side === "with" ? (walkOf(world, storyId, f.personId, board) ?? []) : [])), zones: zoneViews(world, storyId, board), ...(Object.keys(heights).length > 0 ? { heights } : {}) };
 }
 
 // ---- the walk
@@ -462,9 +466,15 @@ function blinkTo(world: WorldDb, storyId: number, person: { id: number; name: st
   const end: Stand = { personId: person.id, size: v.walker.size, ...to };
   const free = freeNear(board.ground, to, end.size, v.others, (s) => sameSquare(s, to));
   if (!free) throw new UserError("That square is taken.", 409);
-  if (feetApart(v.walker, end) > v.blink) throw new UserError(`That is ${feetApart(v.walker, end)} feet away, and it reaches ${v.blink}.`, 409);
-  if (coverOf(board.ground, v.walker, end) === "total") throw new UserError(`${person.name} cannot see that square from there.`, 409);
-  writeMove(world, storyId, { who: "", you: "", says: `${person.name} stands ${feetApart(v.walker, end)} feet from where they were.`, moved: { personId: person.id, left: [], near: [], path: [] } }, { board: { stands: [end] } });
+  if (feetApart(v.walker, end) > v.blink.feet) throw new UserError(`That is ${feetApart(v.walker, end)} feet away, and it reaches ${v.blink.feet}.`, 409);
+  if (!v.blink.unseen && coverOf(board.ground, v.walker, end) === "total") throw new UserError(`${person.name} cannot see that square from there.`, 409);
+  // spells/spell-descriptions/dimension-door: "it teleports to a space within 5 feet of your destination space."
+  const other = v.blink.brings === undefined ? undefined : standOf(board, v.blink.brings);
+  const others = [...board.stands.filter((s) => s.personId !== person.id && s.personId !== other?.personId), end];
+  const beside = other && freeNear(board.ground, to, other.size, others, (s) => squaresApart({ ...s, size: other.size }, end) <= 1);
+  if (other && !beside) throw new UserError(`There is no room beside that square for ${world.getPerson(other.personId)?.name ?? "whoever comes along"}.`, 409);
+  const stands = [end, ...(other && beside ? [{ personId: other.personId, size: other.size, x: beside.x, y: beside.y }] : [])];
+  writeMove(world, storyId, { who: "", you: "", says: `${person.name} stands ${feetApart(v.walker, end)} feet from where they were${other ? `, with ${world.getPerson(other.personId)?.name ?? ""} beside them` : ""}.`, moved: { personId: person.id, left: [], near: [], path: [] } }, { board: { stands } });
   settleAreas(world, storyId);
 }
 
@@ -508,9 +518,10 @@ export function spotFor(world: WorldDb, storyId: number, personId: number, targe
   const names = { target: fight.fighters.find((f) => f.personId === targetId)?.name ?? "" };
   const ranged = "attack" in wants ? wants.attack.reach === "ranged" : wants.spell.ranged;
   const most = "spell" in wants ? spellFeet(wants.spell.range) : null;
+  const gap = gapOf(lastingNow(world, storyId), personId, targetId);
   const good = (at: Stand): number | null => {
     if (personId === targetId) return 0;
-    const aim = aimAt(board.ground, at, target, { span: "attack" in wants ? wants.attack.span : "" }, ranged || "spell" in wants ? "ranged" : "melee", v.bodies, names);
+    const aim = aimAt(board.ground, at, target, { span: "attack" in wants ? wants.attack.span : "" }, ranged || "spell" in wants ? "ranged" : "melee", v.bodies, names, gap);
     if (aim.problem || (most !== null && aim.feet > most + ("spell" in wants ? wants.spell.area : 0))) return null;
     // A spell that goes out from its caster reaches as far as its area does.
     if ("spell" in wants && most === null && wants.spell.area > 0 && aim.feet > wants.spell.area) return null;
@@ -550,6 +561,17 @@ export function runsNearer(world: WorldDb, storyId: number, personId: number, ta
   const target = board && standOf(board, targetId);
   if (!board || !v || !target) return null;
   return nearerWay(board, v, target, feetFor(v, how), false);
+}
+
+/** The way that goes farthest north, east, south or west (1 to 4), by the fewest feet. Null where no step goes that way at all. */
+export function windWay(board: Board, v: WalkView, wind: number, feet: number): Way | null {
+  const ways = waysOf(board.ground, v, feet);
+  const at = standOf(board, v.walker.personId);
+  const [dx, dy] = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[wind - 1] ?? [0, -1];
+  let best: Step | undefined;
+  const far = (s: Square): number => (at ? (s.x - at.x) * dx + (s.y - at.y) * dy : 0);
+  for (const s of ways.any.values()) if (!s.taken && far(s) > 0 && (!best || far(s) > far(best) || (far(s) === far(best) && s.feet < best.feet))) best = s;
+  return best ? wayTo(ways, v, best) : null;
 }
 
 /** The way that ends nearest to another, or farthest from them (`from`). Null where no step does any good. */

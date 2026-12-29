@@ -28,6 +28,10 @@ export function proofNow(world: WorldDb, storyId: number, personId: number, raw:
   if (getSetting(world).mode !== "full") return [];
   // Heroism: "immune to the Frightened condition" for as long as it is held on them. The card waits it out.
   const out: Proof[] = heldProof(heldNow(world, storyId), personId).map((key) => ({ key, by: "Heroism", when: "while the spell is held on them", own: false }));
+  // Calm Emotions: "The creature has Immunity to the Charmed and Frightened conditions until the spell ends. If the
+  // creature was already Charmed or Frightened, those conditions are suppressed for the duration."
+  const calm = lastingNow(world, storyId).find((g) => g.what === "calmed" && g.personId === personId);
+  if (calm) out.push(...GUARD_OFF.map((key) => ({ key, by: calm.source, when: "until the spell ends", own: false })));
   // Aura of Courage, Aura of Devotion: "You and your allies have Immunity ... while in your Aura of Protection." The
   // Paladin's own is their class's, below; this is for whoever is said to stand in it. Theirs waits too: "If a
   // Frightened ally enters the aura, that condition has no effect on that ally while there."

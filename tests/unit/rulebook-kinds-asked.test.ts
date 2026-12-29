@@ -61,10 +61,11 @@ describe("what the book says", () => {
     expect(words("classes/warlock/warlock-subclass-fiend-patron/level-14-hurl-through-hell")).toContain("The target takes 8d10 Psychic damage if it isn't a Fiend");
   });
 
-  it("a Construct is worse off against Shatter, and a Plant fails against Blight", () => {
+  it("a Construct is worse off against Shatter, and a Plant fails against Blight, and a Construct never fails against Flesh to Stone", () => {
     expect(spell("Shatter")).toContain("A Construct has Disadvantage on the save.");
     expect(spell("Blight")).toContain("A Plant creature automatically fails the save.");
-    expect(Object.keys(KIND_SAVES)).toEqual(["Shatter", "Blight"]);
+    expect(spell("Flesh to Stone")).toContain("Constructs automatically succeed on the save.");
+    expect(Object.keys(KIND_SAVES)).toEqual(["Shatter", "Blight", "Flesh to Stone"]);
   });
 });
 

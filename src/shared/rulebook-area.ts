@@ -17,6 +17,7 @@
 // of movement take somebody out, wherever in it they stand: with no map the app takes the longest way for everyone.
 
 import type { Given } from "./rulebook-lasting.ts";
+import type { SpellEffect } from "./rulebook-spells.ts";
 
 /** What an area is called in a sentence, by the spell's name in the book. */
 const AREA_NAMES: Readonly<Record<string, string>> = {
@@ -24,12 +25,14 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
   Grease: "the grease",
   Entangle: "the plants",
   Moonbeam: "the beam",
+  "Gust of Wind": "the wind",
   "Spirit Guardians": "the spirits",
   "Stinking Cloud": "the cloud",
   "Fog Cloud": "the fog",
   Darkness: "the darkness",
   "Sleet Storm": "the sleet",
   "Spike Growth": "the spikes",
+  "Guardian of Faith": "the guardian's reach",
 };
 
 /** "the webs"; for a spell with no name of its own for it, "the area of" the spell. */
@@ -161,6 +164,25 @@ export const standsKeeps = (source: string, ability: string, out: number, held: 
 // its space and when it enters the spell's area or ends its turn there. A creature makes this save only once per
 // turn." The damage is thrown with the saving throw and stands in the saving throw's own line.
 
+/** What an area deals, before it is thrown: "2d10", or a number with no dice, "20". */
+export const hurtsDice = (h: { count: number; sides: number; plus?: number }): string => [h.count > 0 ? `${h.count}d${h.sides}` : "", h.plus ? String(h.plus) : ""].filter(Boolean).join(" + ");
+/** The same reason for damage of a number with no dice. */
+export const hurtsPlain = (source: string, amount: number, kind: string, halved?: number): string => `${source}: ${amount} ${kind} damage${halved !== undefined ? `, and half of it after a saving throw that succeeded: ${halved}` : ""}.`;
+
+// ---- an area that is only for the caster's enemies, and wears out (docs/rulebook.md R153)
+//
+// spells/spell-descriptions/guardian-of-faith: "Any enemy that moves to a space within 10 feet of the guardian for the
+// first time on a turn or starts its turn there makes a Dexterity saving throw, taking 20 Radiant damage on a failed
+// save or half as much damage on a successful one. The guardian vanishes when it has dealt a total of 60 damage."
+
+export const GUARDIAN = "Guardian of Faith";
+export const GUARDIAN_KEEPS =
+  "In a fight nobody makes the saving throw at the casting. Whichever enemies it is cast around stand within the guardian's reach, and make the Dexterity saving throw as each of their turns begins there, for 20 Radiant damage or half as much; whoever goes in after them makes it on the way in, once a turn. It leaves the caster's own side alone: whoever of them is named has it beside them, and an enemy who comes at them comes into its reach. Getting out takes 10 feet of movement. The guardian vanishes once it has dealt 60 damage in all.";
+/** What is rolled for it outside a fight, where the story says who comes near it: the saving throw it asks later. */
+export const GUARDIAN_EFFECT: SpellEffect = { attack: null, save: "dex", half: true, when: "later", damage: [{ count: 0, sides: 0, plus: 20, kind: "Radiant", mod: false }], heal: null, perSlot: null, cantrip: null };
+/** Under the saving throw whose damage was the last it had. */
+export const vanishesWords = (dealt: number): string => `The guardian has dealt ${dealt} damage in all, and vanishes.`;
+
 /** The damage dice of an area's saving throw, as the reason under its line: `halved` is what a success leaves of them. */
 export const hurtsWhy = (source: string, dice: readonly number[], sides: number, kind: string, halved?: number): string =>
   `${source}: ${dice.length}d${sides} ${kind} damage, ${dice.join(" + ")}${dice.length > 1 ? ` = ${dice.reduce((a, b) => a + b, 0)}` : ""}${halved !== undefined ? `, and half of it after a saving throw that succeeded: ${halved}` : ""}.`;
@@ -176,7 +198,7 @@ export const noHarm = (who: string): string => `It does ${who} no harm.`;
 
 /** What the form says of it before the casting. */
 export const steersKeeps = (source: string): string =>
-  `On a later turn, casting ${source} again from the fight's screen moves ${areaOf(source)} for a Magic action: it is on whoever is pressed then, and whoever it moves onto makes the saving throw.`;
+  `On a later turn, casting ${source} again from the fight's screen moves ${areaOf(source)} for a ${source === "Gust of Wind" ? "Bonus Action" : "Magic action"}: it is on whoever is pressed then, and whoever it moves onto makes the saving throw.`;
 
 /** The line under the move: who it is on now, and who stands in it no more. */
 export const steersWords = (source: string, onto: readonly string[], kept: readonly string[], off: readonly string[]): string =>

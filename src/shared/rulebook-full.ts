@@ -476,7 +476,8 @@ export type BookEvent =
    * spell did what first aid does, and the line names it (Spare the Dying).
    */
   | { type: "aid"; personId: number; who: string; rested?: true; by?: string }
-  | { type: "dead"; personId: number; who: string }
+  /** `fate`: in a world that spares them, what kills outright leaves them down and not dying (Power Word Kill). */
+  | { type: "dead"; personId: number; who: string; fate?: "spared" }
   | { type: "revive"; personId: number; who: string; hp: number; max: number }
   /** A Long Rest finished: all lost Hit Points back, Temporary Hit Points gone. */
   | { type: "rest"; personId: number; who: string; max: number };
@@ -654,6 +655,7 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
       if (s.state === "out") return { ...s, state: "up" };
       return s;
     case "dead":
+      if (e.fate === "spared") return wouldDie(s, "spared");
       return down(s, { state: "dead", temp: 0, spared: false });
     case "rest":
       // rules-glossary/rules-definitions/long-rest: "To start a Long Rest, you must have at least 1 Hit
@@ -812,7 +814,7 @@ export function eventLine(e: BookEvent, stood: Stood): string {
       if (e.by) return `${e.by} takes hold of ${e.who}: no longer dying, still unconscious.`;
       return before.state === "out" ? `First aid for ${e.who} worked: they come round.` : `First aid for ${e.who} worked: no longer dying, still unconscious.`;
     case "dead":
-      return `${e.who} is dead.`;
+      return after.state === "dead" ? `${e.who} is dead.` : `${e.who} is left unconscious at death's door and does not die: down, and no longer dying.`;
     case "revive":
       return `${e.who} is brought back to life. ${e.who} is now ${now}.`;
     case "rest":

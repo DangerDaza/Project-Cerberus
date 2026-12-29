@@ -5,6 +5,7 @@
 // success took off them, and the action it cost. It is asked for as one more thing done with the hands, so the line is
 // made again, mended and taken back as those are.
 
+import { mindBegins } from "./mind.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { BREAK_FREE, BREAK_FREE_ID, breakable, breakCame, breakRule, breakTries, notTheirSide, startsCame, startsLabel, startsWhy } from "../../shared/rulebook-breakfree.ts";
 import { useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
@@ -17,6 +18,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { areaBegins } from "./area.ts";
+import { sentAway } from "./away.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, changeHitPoints, requireFull, rollCheckNow, sceneIds, standingIn } from "./full.ts";
@@ -53,7 +55,7 @@ export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: {
   const by = whole(r.by);
   const source = typeof r.source === "string" ? r.source.trim() : "";
   const hold = breakable(on, held.id).find((g) => (Number.isNaN(by) || g.by === by) && (source === "" || g.source === source));
-  if (!hold) throw new UserError(`Nothing holds ${held.name} that a Strength (Athletics) check breaks.`, 409);
+  if (!hold) throw new UserError(`Nothing holds ${held.name} that an action of theirs ends.`, 409);
   const rule = breakRule(hold.source);
   if (person.id !== held.id) {
     if (!rule.others) throw new UserError(`${hold.source} is broken free of by whoever it holds, and by nobody for them.`, 409);
@@ -73,7 +75,8 @@ export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: {
   const paid = holder
     ? toldToFree(world, storyId, holder, person)
     : pay(world, storyId, person, "action");
-  const check = roll(world, storyId, person, "check", hold.breaks!, "restrained", hold.by, [{ ability: "str", skill: "athletics" }]);
+  const tries = rule.tries;
+  const check = roll(world, storyId, person, tries?.kind ?? "check", hold.breaks!, tries ? hold.what : "restrained", hold.by, [tries ? { ability: tries.ability, skill: tries.skill ?? "" } : { ability: "str", skill: "athletics" }]);
   // "On a success, the spell ends": whoever cast it holds it no longer, and the line says so as one let go does.
   const caster = world.getPerson(hold.by);
   const ends = check.success && rule.ends === true && castingOf(spellEvents(world, storyId), hold.by).holding === hold.source;
@@ -81,9 +84,9 @@ export function breakFree(world: WorldDb, storyId: number, raw: unknown, opts: {
   // Everything that casting left on them goes with it, but not where they stand: free of the webs' hold, they are in
   // the webs still (src/shared/rulebook-area.ts).
   const lifts: Lift[] = check.success ? on.filter((g) => g.personId === held.id && g.by === hold.by && g.source === hold.source && g.what !== "within").map((g) => ({ personId: held.id, what: g.what, by: g.by, source: g.source })) : [];
-  const use: UseRoll = { personId: person.id, who: person.name, action: BREAK_FREE_ID, name: BREAK_FREE, spent: [], notes: [], saves: [check] };
+  const use: UseRoll = { personId: person.id, who: person.name, action: BREAK_FREE_ID, name: tries?.button ?? BREAK_FREE, spent: [], notes: [], saves: [check] };
   const data: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(lifts.length > 0 ? { lifts } : {}), ...(stopped ? { held: stopped } : {}) };
-  writeRoll(world, { storyId, sceneId: scene.id, text: `${breakTries(person.name, held.name, hold.source)} ${useSaveLine(check, ABILITY_NAME[check.ability])} ${breakCame(held.name, hold.source, check.success, rule.ends === true)}`, data });
+  writeRoll(world, { storyId, sceneId: scene.id, text: `${tries ? tries.says(person.name) : breakTries(person.name, held.name, hold.source)} ${useSaveLine(check, ABILITY_NAME[check.ability])} ${tries ? tries.came(held.name, check.success) : breakCame(held.name, hold.source, check.success, rule.ends === true)}`, data });
   return data;
 }
 
@@ -106,8 +109,34 @@ export function turnBegins(world: WorldDb, storyId: number): void {
         if (!(err instanceof UserError)) throw err;
       }
     }
+    // What rules a mind does what it does as their turn begins (mind.ts).
+    mindBegins(world, storyId, personId);
     // Web: "starts its turn there, it must succeed on a Dexterity saving throw" (area.ts).
     areaBegins(world, storyId, personId);
+  }
+  // spells/spell-descriptions/prismatic-spray, the violet ray: "makes a Wisdom saving throw at the start of your next turn."
+  const fights = new Set(fight.fighters.map((f) => f.personId));
+  for (const g of lastingNow(world, storyId)) {
+    // It comes as the turn of whoever cast it does, or with the next turn of anybody when theirs will not come again.
+    if (!g.banishes || (g.by !== fight.turn && fights.has(g.by) && standingIn(world, storyId, g.by).standing.state === "up")) continue;
+    if (standingIn(world, storyId, g.personId).standing.state === "dead") continue;
+    try {
+      const line = rollCheckNow(
+        world,
+        storyId,
+        { personId: g.personId, kind: "save", ability: g.banishes.ability, dc: g.banishes.dc, label: g.source, against: [g.what] },
+        {
+          writing: false,
+          began: true,
+          spell: true,
+          lifts: () => [{ personId: g.personId, what: g.what, by: g.by, source: g.source }],
+          comes: (success) => [success ? `${g.who} sees again.` : `${g.who} is thrown onto another plane, and is gone from here.`],
+        },
+      );
+      if (line.check?.success === false) sentAway(world, storyId, g.personId);
+    } catch (err) {
+      if (!(err instanceof UserError)) throw err;
+    }
   }
 }
 

@@ -11,6 +11,7 @@
 // Every table and number below is held against the book's data by the unit
 // tests, section by section.
 
+import { choseWords, EYEBITE } from "./rulebook-mind.ts";
 import type { MetaDone, MetaView } from "./rulebook-metamagic.ts";
 import type { Ended } from "./rulebook-restore.ts";
 import type { Shots } from "./rulebook-shots.ts";
@@ -676,6 +677,7 @@ export function effectWords(effect: SpellEffect | null, dice: { damage: DamagePa
     if (!damage) return `${head} The app rolls the saving throw only.`;
     return `${head} ${damage} damage, rolled once for all of them, ${effect.half ? "half on a success" : "none on a success"}.`;
   }
+  if (damage) return `${damage} damage, with no roll of theirs.`;
   return dice.heal ? `Each target regains ${diceWords(dice.heal)} Hit Points.` : "";
 }
 
@@ -758,6 +760,8 @@ export interface CastResult {
   sure?: { one: string; count: number; stopped?: string };
   /** The condition the spell ended on them, or that it ended none (src/shared/rulebook-restore.ts; docs/rulebook.md R121). */
   ended?: Ended;
+  /** Every condition it ended on them, by key: Power Word Heal, Mass Heal, Heal (src/shared/rulebook-power.ts). */
+  freed?: readonly string[];
   /**
    * The hit the spell was cast after and went with (src/shared/rulebook-on-hit.ts; docs/rulebook.md R134): the
    * attack's name, and `crit` when the hit was a Critical Hit and the spell's own dice were rolled twice for it.
@@ -894,10 +898,11 @@ export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" |
   if (c.moves) return `Spell. ${c.who}'s ${c.spell}, cast before, is now on ${list([...new Set(c.results.map((r) => r.target))])}.`;
   // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder up to 60 feet."
   if (c.steered) return `Spell. ${c.who} moves ${c.spell}, cast before. ${c.steered}`;
+  if (c.how === "again" && c.spell === EYEBITE && c.choice) return `Spell. ${c.who} turns their eyes${at.replace(" at ", " on ")}${choseWords(c.spell, c.choice)}: ${c.spell}, cast before.`;
   if (c.how === "again") return `Spell. ${c.who}'s ${c.spell}, cast before, works again${at}.`;
   // Command's word is spoken, not chosen for somebody.
   // Magic Weapon is on a weapon of whoever it is cast at, or of its caster's own.
-  const chose = !c.choice ? "" : c.spell === "Command" && commandWord(c.choice) ? `, with the word ${c.choice}` : c.spell === "Magic Weapon" ? `, on their ${c.choice}` : `, for ${c.choice}`;
+  const chose = !c.choice ? "" : c.spell === "Command" && commandWord(c.choice) ? `, with the word ${c.choice}` : c.spell === "Magic Weapon" ? `, on their ${c.choice}` : choseWords(c.spell, c.choice) || `, for ${c.choice}`;
   return `Spell. ${c.who} casts ${c.spell}${at}${chose}${c.how === "ritual" ? ", as a ritual" : ""}.`;
 }
 
@@ -1168,6 +1173,8 @@ export interface SpellView {
   moves?: true;
   /** Held, it fills an area its caster moves on a later turn: cast again in a fight, it moves onto whoever is named (Moonbeam). */
   steers?: true;
+  /** Held, it deals its damage again for a Bonus Action on each later turn, to whoever it is on (Heat Metal). */
+  repeats?: true;
   /** Another way a subclass of the world's own lets them cast it now, which the app takes by itself. `free`: it costs no spell slot. */
   way?: { free: boolean; says: string; /** What it takes of the turn. Left out: what the spell always does. */ costs?: Cost[]; /** It answers what has just hurt them, whoever's turn it is. */ answers?: true; /** Whom it can be cast at then, when it is for whoever hurt them. */ at?: number[] };
   /** What it can be cast for in place of a spell slot: how many, of what, and how many are left. */

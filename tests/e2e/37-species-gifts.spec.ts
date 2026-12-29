@@ -83,6 +83,7 @@ test("a species of the world's own that plays as a Dragonborn chooses a dragon a
   await expect(gifts.locator("[data-born-sum]")).toHaveText("Blue: Lightning");
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toBeHidden();
+  await atRest(page);
 
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);

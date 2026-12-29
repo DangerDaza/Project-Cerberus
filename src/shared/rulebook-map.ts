@@ -101,6 +101,8 @@ export interface Walker extends Stand {
   crawls?: boolean;
   /** Each foot costs 1 more: they drag somebody along. */
   drags?: boolean;
+  /** They are in the air: no ground is Difficult Terrain to them. */
+  flies?: true;
   /** Whom they cannot willingly come closer to: what they are Frightened of. */
   fears?: readonly Stand[];
 }
@@ -136,7 +138,7 @@ export function stepCost(g: Ground, me: Walker, others: readonly Other[], from: 
   if (met.some((o) => !passes(me, o))) return null;
   // rules-glossary/rules-definitions/frightened-condition: "You can't willingly move closer to the source of fear."
   if ((me.fears ?? []).some((f) => squaresApart(here, f) < squaresApart({ ...from, size: me.size }, f))) return null;
-  const rough = squaresOf(to, me.size).some((s) => roughAt(g, s)) || met.some((o) => !o.ally && o.size !== "tiny");
+  const rough = (!me.flies && squaresOf(to, me.size).some((s) => roughAt(g, s))) || met.some((o) => !o.ally && o.size !== "tiny");
   return SQUARE_FEET * (1 + (rough ? 1 : 0) + (me.crawls ? 1 : 0) + (me.drags ? 1 : 0));
 }
 

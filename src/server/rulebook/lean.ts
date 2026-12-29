@@ -1,10 +1,11 @@
 // What helps or hinders someone's check or saving throw besides their sheet and their conditions: what a line of the
 // fight left on them, and what a subclass of the world's own says is always so.
 
+import { sizeLean } from "../../shared/rulebook-mind.ts";
 import { hexedChecks } from "../../shared/rulebook-held.ts";
 import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
 import { kindOf } from "../../shared/rulebook-kind.ts";
-import { feebleRollWhy, lastingBraced, lastingEnhanced, lastingFeeble, lastingGuardSave, lastingPenalty, lastingSaves } from "../../shared/rulebook-lasting.ts";
+import { feebleRollWhy, lastingBraced, lastingEnhanced, lastingFeeble, lastingScorched, lastingGuardSave, lastingPenalty, lastingSaves } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, type RollLean } from "../../shared/rulebook-play.ts";
 import { ownBurdens, ownLeans, type LeanAt } from "../../shared/rulebook-subplay.ts";
 import { DODGE_WORDS } from "../../shared/rulebook-tell.ts";
@@ -38,6 +39,10 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   // duration": a Strength check and a Strength saving throw here, an attack made with Strength in attack.ts.
   const feeble = (at.kind === "check" || at.kind === "save") && at.ability === "str" ? lastingFeeble(lastingNow(world, storyId), personId) : undefined;
   const weak = feeble ? [feebleRollWhy(feeble.source)] : [];
+  // spells/spell-descriptions/enlarge-reduce: "Advantage on Strength checks and Strength saving throws", or the reverse.
+  const sized = (at.kind === "check" || at.kind === "save") && at.ability === "str" ? sizeLean(lastingNow(world, storyId), personId) : { better: [], worse: [] };
+  // spells/spell-descriptions/bestow-curse: "The target has Disadvantage on ability checks and saving throws made with that ability."
+  const dulled = at.kind === "check" || at.kind === "initiative" ? lastingNow(world, storyId).filter((g) => g.what === "dulled" && g.personId === personId && g.ability === at.ability).map((g) => `${g.source}: Disadvantage.`) : [];
   // spells/spell-descriptions/protection-from-poison: "the target has Advantage on saving throws to avoid or end the
   // Poisoned condition".
   const braced = at.kind === "save" && at.against && at.against.length > 0 ? lastingBraced(lastingNow(world, storyId), personId, at.against) : [];
@@ -49,9 +54,11 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   // chosen ability." Initiative is one of them: "they make a Dexterity check that determines their place in the
   // Initiative order" (playing-the-game/combat/the-order-of-combat/initiative).
   const enhanced = at.kind === "check" || at.kind === "initiative" ? lastingEnhanced(lastingNow(world, storyId), personId, at.ability) : [];
+  // spells/spell-descriptions/heat-metal: whoever keeps the red-hot thing "has Disadvantage on attack rolls and ability checks".
+  const scorched = at.kind === "check" || at.kind === "initiative" ? lastingScorched(lastingNow(world, storyId), personId) : [];
   // rules-glossary/rules-definitions/dodge-action: "you make Dexterity saving throws with Advantage", until their
   // next turn begins and not while they are Incapacitated or their Speed is 0 (dodge.ts).
   const name = at.kind === "save" && at.ability === "dex" ? world.getPerson(personId)?.name : undefined;
   const dodging = name !== undefined && dodgesNow(world, storyId, { id: personId, name }) ? [DODGE_WORDS.save(name)] : [];
-  return { ...own, better: [...own.better, ...given.better, ...braced, ...guarded, ...dodging, ...enhanced], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
+  return { ...own, better: [...own.better, ...given.better, ...braced, ...guarded, ...dodging, ...enhanced, ...sized.better], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak, ...scorched, ...sized.worse, ...dulled], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
 }

@@ -7,6 +7,7 @@
 // feature itself, because a rest, an attack and a casting each need to know
 // how things stand.
 
+import { withWings } from "../../shared/rulebook-aloft.ts";
 import { ENDURE, GIANT, GIVEN_INSPIRATION, INSPIRATION, RESIST, backWords, classStateOf, leftOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
 import { PAGE } from "../../shared/rulebook-page.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -168,6 +169,8 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
     const kind = DAMAGE_TYPES.find((t) => t === name);
     if (kind) more.add(kind);
   }
+  // rules-glossary/rules-definitions/petrified-condition: "You have Resistance to all damage."
+  if (countedConditions(world, storyId, personId).some((c) => bookCondition(c.name)?.key === "petrified")) for (const kind of DAMAGE_TYPES) more.add(kind);
   const added = [...more].filter((kind) => !vitals.resist.includes(kind));
   // character-origins/character-species/species-descriptions/goliath, Large Form: "your Speed increases by 10 feet".
   // "Your Speed is 0 and can't increase": Grappled, Restrained, and whoever cannot move at all.
@@ -176,7 +179,9 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   // rules-glossary/rules-definitions/exhaustion-condition: "Your Speed is reduced by a number of feet equal to 5
   // times your Exhaustion level." Never below 0 (the line that answers).
   const tired = tiredFeet(counted.map((c) => c.name));
-  const speed = held ? 0 : vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed") - tired;
+  const walks = vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed") - tired;
+  // spells/spell-descriptions/fly: "a Fly Speed of 60 feet". They go by whichever takes them farther, on the ground or off it.
+  const speed = held ? 0 : withWings(given, personId, walks, lastingAmount(given, personId, "speed") - tired);
   const weak = own.vulnerable.filter((kind) => !vitals.vulnerable.includes(kind));
   return added.length > 0 || weak.length > 0 || speed !== vitals.speed || ac !== vitals.ac ? { ...vitals, ac, speed: Math.max(0, speed), resist: [...vitals.resist, ...added], vulnerable: [...vitals.vulnerable, ...weak] } : vitals;
 }

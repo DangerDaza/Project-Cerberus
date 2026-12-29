@@ -9,6 +9,8 @@
 // this says, by the spell's name, who may make it and what a success ends.
 
 import type { Given } from "./rulebook-lasting.ts";
+import type { SkillId } from "./rulebook-play.ts";
+import type { Ability } from "./rulebook.ts";
 
 /** The action's name, and the id a line keeps it by. */
 export const BREAK_FREE = "Break free";
@@ -19,6 +21,8 @@ export interface BreakRule {
   others?: true;
   /** "On a success, the spell ends": the caster holds it no longer. */
   ends?: true;
+  /** What is rolled, where it is no Strength (Athletics) check. */
+  tries?: { kind: "save" | "check"; ability: Ability; skill?: SkillId; asks: string; button: string; says: (who: string) => string; came: (who: string, success: boolean) => string };
 }
 
 /** By the spell's name in the book. A spell that is not here is broken free of by whoever it holds, and goes on for the others. */
@@ -28,11 +32,44 @@ export const BREAK_RULES: Readonly<Record<string, BreakRule>> = {
   // "A creature Restrained by the webs can take an action to make a Strength (Athletics) check against your spell save
   // DC. If it succeeds, it is no longer Restrained." They stand in the webs still (src/shared/rulebook-area.ts).
   Web: {},
+  // spells/spell-descriptions/irresistible-dance: "On each of its turns, the target can take an action to collect itself
+  // and repeat the save, ending the spell on itself on a success."
+  "Irresistible Dance": {
+    ends: true,
+    tries: {
+      kind: "save",
+      ability: "wis",
+      asks: "a Wisdom saving throw",
+      button: "Collect themselves",
+      says: (who) => `${who} tries to stop dancing.`,
+      came: (who, success) => (success ? `${who} stands still again. Irresistible Dance ends.` : `${who} dances on.`),
+    },
+  },
+  // spells/spell-descriptions/phantasmal-force: "The target can take a Study action to examine the phantasm with an
+  // Intelligence (Investigation) check against your spell save DC. If the check succeeds, the target realizes that the
+  // phantasm is an illusion, and the spell ends."
+  "Phantasmal Force": {
+    ends: true,
+    tries: {
+      kind: "check",
+      ability: "int",
+      skill: "investigation",
+      asks: "an Intelligence (Investigation) check",
+      button: "Study what they see",
+      says: (who) => `${who} looks closely at what they see.`,
+      came: (who, success) => (success ? `${who} sees that it is not real. Phantasmal Force ends.` : `${who} still takes it for real.`),
+    },
+  },
 };
+
+/** What the try is, in words: "a Strength (Athletics) check". */
+export const breakAsks = (source: string): string => breakRule(source).tries?.asks ?? "a Strength (Athletics) check";
+/** The button that asks for it. */
+export const breakButton = (source: string): string => (breakRule(source).tries ? `${breakRule(source).tries!.button} (${source})` : `Break free of ${source}`);
 
 export const breakRule = (source: string): BreakRule => BREAK_RULES[source] ?? {};
 
-/** What holds someone that a Strength (Athletics) check can break. */
+/** What holds someone that an action of theirs can end. */
 export const breakable = (on: readonly Given[], personId: number): Given[] => on.filter((g) => g.breaks !== undefined && g.personId === personId);
 
 /**

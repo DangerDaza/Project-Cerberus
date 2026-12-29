@@ -4,6 +4,8 @@
 // the app, one after another, slowly enough to follow. The server rolls and
 // keeps everything; this only asks and shows.
 
+import { COMPULSION, DRIVES, EYEBITE, sizeNow, sleepOf } from "../../shared/rulebook-mind.ts";
+import { gapOf, heightOf, HIGHEST, LIFT_FEET, liftedAlready, liftedBy, wingsOf, withWings } from "../../shared/rulebook-aloft.ts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { UNARMED, attacksOf, damageWords, howOf, type Attack, type AttackRequest } from "../../shared/rulebook-attack.ts";
 import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
@@ -14,6 +16,8 @@ import { OUTCOMES, TALK_MOST, ledBy, type FightRequest, type FightState, type Fi
 import { canRun, castWhy, hurtsSays, lastMoved, spellFeet, strikePlan, waysOf, wayTo, type StrikePlan, type WalkRequest, type Way } from "../../shared/rulebook-board.ts";
 import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
+import { isPhantasm, phantasmOf, struckAlready } from "../../shared/rulebook-phantasm.ts";
+import { isBead } from "../../shared/rulebook-bead.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
 import { HELP, HELP_DOES } from "../../shared/rulebook-help.ts";
 import { BERRY_DOES, berryFrom, berryMay } from "../../shared/rulebook-berries.ts";
@@ -21,7 +25,7 @@ import { HIDE, HIDE_DOES } from "../../shared/rulebook-hide.ts";
 import { areaOf, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
-import { breakable, freeable } from "../../shared/rulebook-breakfree.ts";
+import { breakAsks, breakButton, breakable, freeable } from "../../shared/rulebook-breakfree.ts";
 import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
 import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, noneWords, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
 import { commandHint } from "../../shared/rulebook-command.ts";
@@ -34,6 +38,7 @@ import { takingHold } from "../../shared/rulebook-proof.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { giftTick, giftsLeft, hitDiceOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { casterScene, honedAttack, honedOn } from "../../shared/rulebook-spell-weapons.ts";
+import { heatedBy, letGoOf } from "../../shared/rulebook-heat-metal.ts";
 import { droppedThisTurn, plainName } from "../../shared/rulebook-held.ts";
 import { NO_META, distantRange, metaAsked } from "../../shared/rulebook-metamagic.ts";
 import { cardOnWords, cardsOn, givenShort } from "../../shared/rulebook-short.ts";
@@ -475,7 +480,10 @@ export function FightScreen({
       if (ok) setMove(null);
     });
   const grabbing = hands === "help" ? (noHelp ? "" : hands) : noHands ? "" : hands;
-  const sized = (id: number) => ({ ...(book.sheets[id] ?? plainSheet()), ...((book.uses ?? []).some((u) => u.personId === id && u.on.some((o) => o.id === "large-form")) ? { size: "large" as const } : {}) });
+  const sized = (id: number) => {
+    const own = { ...(book.sheets[id] ?? plainSheet()), ...((book.uses ?? []).some((u) => u.personId === id && u.on.some((o) => o.id === "large-form")) ? { size: "large" as const } : {}) };
+    return { ...own, size: sizeNow(lasting, id, own.size ?? "medium") };
+  };
   const grounded = (id: number): boolean => stance.prone.has(id) || lasting.some((g) => g.what === "prone" && g.personId === id);
   const canGrab = (f: Fighter): boolean => !!grabbing && (grabbing === "help" || !grabWhy(grabbing, sized(fight.turn), { sheet: sized(f.personId), name: f.name, personId: f.personId, prone: grounded(f.personId) }, lasting, fight.turn));
   const nameOf = (id: number): string => fight.fighters.find((f) => f.personId === id)?.name ?? "";
@@ -488,6 +496,35 @@ export function FightScreen({
       setMove(null);
       setHands("");
     });
+  // Up in the air (docs/rulebook.md R159): whoever flies goes up and down on their feet, and whoever holds Levitate moves whom they have up.
+  const floats = liftedBy(lasting, fight.turn);
+  const airs = [...(wingsOf(lasting, fight.turn) && floats?.personId !== fight.turn ? [{ id: fight.turn, wings: true }] : []), ...(floats ? [{ id: floats.personId, wings: false }] : [])];
+  const [heights, setHeights] = useState<Record<number, number>>({});
+  const airWhy = (id: number, wings: boolean): string => (wings ? "" : liftedAlready(lines.map((m) => m.dice), fight.turn) ? "It has moved them this turn already." : id === fight.turn ? "" : missing(left, true, ["action"]));
+  /** The heights they can be at after it, highest first. */
+  const airTo = (id: number, wings: boolean): number[] => {
+    const at = heightOf(lasting, id);
+    const far = wings ? feetLeft(left, pace) : LIFT_FEET;
+    const out: number[] = [];
+    for (let h = Math.min(HIGHEST, at + far); h >= Math.max(0, at - far); h--) if (h % 5 === 0 && h !== at) out.push(h);
+    return out;
+  };
+  const toHeight = (id: number, feet: number): void =>
+    void act("move", () => actions.grab({ personId: fight.turn, targetId: id, does: "height", feet })).then((ok) => {
+      if (ok) setMove(null);
+    });
+  // The spells that rule a mind (docs/rulebook.md R162 to R166): a word to whoever they rule, the way a Compulsion points,
+  // and a spell's sleep that somebody beside them shakes them out of.
+  const ruled = lasting.filter((g) => g.what === "ruled" && g.by === fight.turn);
+  const orderOf = (g: Given): string => (g.word === "fight" && g.foe !== undefined ? `at/${g.foe}` : (g.word ?? "fight"));
+  const [biddings, setBiddings] = useState<Record<number, string>>({});
+  const compelled = lasting.filter((g) => g.what === "charmed" && g.source === COMPULSION && g.by === fight.turn);
+  const sleepers = fight.fighters.filter((f) => f.personId !== fight.turn && f.side === now?.side && sleepOf(lasting, f.personId) !== undefined);
+  const tellRuled = (targetId: number, told: string): void => {
+    const at = told.startsWith("at/") ? Number(told.slice(3)) : undefined;
+    void act("move", () => actions.grab({ personId: fight.turn, targetId, does: "order", word: at === undefined ? told : "fight", ...(at === undefined ? {} : { at }) }));
+  };
+  const wake = (targetId: number): void => void act("move", () => actions.grab({ personId: fight.turn, targetId, does: "wake" }));
   /** What a spell holds the one whose turn it is with, and whom of their side beside them they could free, where the spell lets another try (docs/rulebook.md R106). */
   const holds = breakable(lasting, fight.turn);
   const frees = freeable(lasting, fight.fighters.filter((f) => f.side === now?.side && f.personId !== fight.turn).map((f) => f.personId));
@@ -526,7 +563,9 @@ export function FightScreen({
   const pinned = (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
   // What Exhaustion takes off their Speed: 5 feet for each level (docs/rulebook.md R126).
   const tired = tiredFeet(book.counted[fight.turn] ?? []);
-  const pace = pinned ? 0 : Math.max(0, vitalsOf(sheet).speed - tired + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed") - slowedBy(stance, fight.turn));
+  const walks = vitalsOf(sheet).speed - tired + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed");
+  // Whoever flies has the feet of that, as the app counts them (src/server/rulebook/used.ts).
+  const pace = pinned ? 0 : Math.max(0, withWings(lasting, fight.turn, walks, lastingAmount(lasting, fight.turn, "speed") - tired) - slowedBy(stance, fight.turn));
   const feet = feetLeft(left, pace);
   /** Expeditious Retreat is on them and their Bonus Action is there: that takes the Dash action (docs/rulebook.md R144). */
   const sprint = left.bonus && lastingSprint(lasting, fight.turn);
@@ -562,10 +601,16 @@ export function FightScreen({
   const movesNow = (s: SpellView): boolean => !divine && !!s.moves && caster?.holding === s.name && (caster.on ?? []).length > 0 && (caster.on ?? []).every((id) => ((book.standing ?? []).find((x) => x.personId === id)?.standing.hp ?? 0) === 0);
   /** A Moonbeam they hold: cast again, the beam moves onto whoever is pressed, for a Magic action (docs/rulebook.md R112). */
   const steersNow = (s: SpellView): boolean => !divine && !!s.steers && caster?.holding === s.name;
+  /** A Heat Metal they hold: pressed again it deals its damage again, to whoever it is on, for a Bonus Action (docs/rulebook.md R167). */
+  const repeatsNow = (s: SpellView): boolean => !divine && !!s.repeats && caster?.holding === s.name;
+  /** It is cast already, and pressing it is no new casting. */
+  const castAlready = (s: SpellView): boolean => steersNow(s) || repeatsNow(s);
+  const phantasm = phantasmOf(lasting, fight.turn);
+  const heated = heatedBy(lasting, fight.turn);
   /** They have a casting of it without a spell slot, and it goes on that: one that is for several spells only when it is asked for, or with no slot to be had. */
   const canFree = (s: SpellView): boolean => s.how === "slot" && (s.free ?? 0) > 0 && !s.way?.free;
   const onFree = (s: SpellView): boolean => canFree(s) && (left.slot || slotsFor(s).length === 0 || !((s.name === spellName ? onSlot : null) ?? s.freeBy?.shared === true));
-  const takesSlot = (s: SpellView): boolean => s.how === "slot" && !onFree(s) && !s.way?.free && !forPoints(s) && !movesNow(s) && !steersNow(s);
+  const takesSlot = (s: SpellView): boolean => s.how === "slot" && !onFree(s) && !s.way?.free && !forPoints(s) && !movesNow(s) && !castAlready(s);
   /** Their cantrips of this turn: one of the attacks can be one of them, for some. */
   const hadCantrip = lines.slice(lastTurn + 1).some((m) => m.dice?.cast?.personId === fight.turn && m.dice.cast.how === "cantrip");
   /** A Sorcerer's Quickened Spell, pressed: a spell that takes an action is cast as a Bonus Action. */
@@ -586,13 +631,20 @@ export function FightScreen({
   /** A spell the turn has no room for, by its casting time and its slot, or by the other way they have to cast it. */
   const noTime = (s: SpellView): string => {
     // A Rage, armour they lack training with, a Beast's form: no new spell, as the server would say it.
-    const barred = movesNow(s) || steersNow(s) ? "" : (caster?.barred ?? s.barred ?? "");
+    const barred = movesNow(s) || castAlready(s) ? "" : (caster?.barred ?? s.barred ?? "");
     if (barred) return barred;
     // Set off by what has just hurt them, it is a button of its own (docs/rulebook.md R148), and is for nobody else.
     if (s.way?.at) return "It is a Reaction, and its button is there now.";
     if (sameCast(s)) return "";
     // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder".
-    if (steersNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? `It moves on a later turn than the one it was cast in.` : missing(left, true, ["magic"]);
+    if (steersNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? `It moves on a later turn than the one it was cast in.` : missing(left, true, s.name === "Gust of Wind" ? ["bonus"] : ["magic"]);
+    // spells/spell-descriptions/heat-metal: "you can take a Bonus Action on each of your later turns to deal this damage again".
+    if (repeatsNow(s) && isBead(s.name)) return "";
+    // spells/spell-descriptions/phantasmal-force: "On each of your turns, such a phantasm can deal 2d8 Psychic damage".
+    if (repeatsNow(s) && isPhantasm(s.name)) return !phantasm ? "Nobody believes in it, so it hurts nobody." : struckAlready(lines.map((m) => m.dice), fight.turn) ? "It has hurt them this turn already." : "";
+    // spells/spell-descriptions/eyebite: "On each of your turns until the spell ends, you can take a Magic action to target another creature".
+    if (repeatsNow(s) && plainName(s.name) === EYEBITE) return missing(left, true, ["magic"]);
+    if (repeatsNow(s)) return castsNow.some((c) => plainName(c.spell) === plainName(s.name)) ? "It does its damage again on a later turn." : heated && letGoOf(heated) ? `${heated.who} let go of it.` : missing(left, true, ["bonus"]);
     if (divine) return missing(left, true, ["magic"]);
     if (isLong(s.castingTime)) return "It takes too long for a fight.";
     const waiting = hitWaits(s);
@@ -606,13 +658,16 @@ export function FightScreen({
     if (s.way?.costs) return missing(left, true, s.way.costs.filter((c) => c !== "slot" || takesSlot(s)));
     return instead(s) ? "" : missing(left, true, spellCost(left, s.castingTime, takesSlot(s)));
   };
-  const noneLeft = (s: SpellView): boolean => !sameCast(s) && !steersNow(s) && ((s.how === "day" && s.left <= 0) || (takesSlot(s) && slotsFor(s).length === 0));
+  const noneLeft = (s: SpellView): boolean => !sameCast(s) && !castAlready(s) && ((s.how === "day" && s.left <= 0) || (takesSlot(s) && slotsFor(s).length === 0));
   const moving = !!spell && movesNow(spell);
   const steering = !!spell && steersNow(spell);
-  const needsChoice = !!spell?.choice && !moving;
+  const repeating = !!spell && repeatsNow(spell);
+  /** Eyebite turned on somebody else, who is one of the three as the first was (docs/rulebook.md R164). */
+  const looking = repeating && plainName(spell.name) === EYEBITE;
+  const needsChoice = !!spell?.choice && !moving && (!repeating || looking);
   const choiceNow = needsChoice && spell.choice!.options.includes(chosen) ? chosen : "";
-  const pointed = !!spell && !moving && !steering && forPoints(spell);
-  const free = !!spell && !moving && !steering && onFree(spell) && !pointed;
+  const pointed = !!spell && !moving && !steering && !repeating && forPoints(spell);
+  const free = !!spell && !moving && !steering && !repeating && onFree(spell) && !pointed;
   const bySlot = !!spell && takesSlot(spell);
   const levels = spell && bySlot ? slotsFor(spell) : [];
   const slotNow = levels.includes(slot) ? slot : (levels[0] ?? 0);
@@ -625,7 +680,7 @@ export function FightScreen({
   /** The type the damage of their spells can be instead, where this one does damage. */
   const turns = rolls && rolls.damage.length > 0 && !spell?.own ? caster?.turns : undefined;
   // A Sorcerer's Metamagic: the options that need nothing said are pressed here, the others on the whole form.
-  const meta = caster?.meta && !moving && !steering ? metaAsked(caster.meta, { ...NO_META, ids: metaOn }, { ...(spell?.unfit ? { unfit: spell.unfit } : {}), rolls: !!rolls || !spell, aimed: [], kinds: [] }) : null;
+  const meta = caster?.meta && !moving && !steering && !repeating ? metaAsked(caster.meta, { ...NO_META, ids: metaOn }, { ...(spell?.unfit ? { unfit: spell.unfit } : {}), rolls: !!rolls || !spell, aimed: [], kinds: [] }) : null;
   const metaQuick = meta?.options.filter((o) => !SAID.includes(o.id)) ?? [];
   const metaIds = meta?.ids.filter((i) => !SAID.includes(i)) ?? [];
   const most = spell?.most ? spell.most + (spell.more && spell.level > 0 ? Math.max(0, slotNow - spell.level) + (metaIds.includes("twinned-spell") ? 1 : 0) : 0) : 0;
@@ -641,7 +696,7 @@ export function FightScreen({
         ...(area ? { area } : {}),
         free,
         ...(divine ? { divine: true } : {}),
-        ...(moving || steering ? { again: true } : {}),
+        ...(moving || steering || repeating ? { again: true } : {}),
         ...(choiceNow ? { choice: choiceNow } : {}),
         ...(pointed ? { points: true } : {}),
         ...(turns && turned ? { turned: true } : {}),
@@ -691,7 +746,7 @@ export function FightScreen({
       for (let y = 0; y < map.ground.rows.length; y++)
         for (let x = 0; x < (map.ground.rows[0]?.length ?? 0); x++) {
           const to = { x, y, size: me.size };
-          if (feetApart(me, to) > walk.blink! || sameSquare(me, to) || !freeNear(map.ground, to, me.size, walk.others, (s) => sameSquare(s, to)) || coverOf(map.ground, me, to) === "total") continue;
+          if (feetApart(me, to) > walk.blink!.feet || sameSquare(me, to) || !freeNear(map.ground, to, me.size, walk.others, (s) => sameSquare(s, to)) || (!walk.blink!.unseen && coverOf(map.ground, me, to) === "total")) continue;
           out.set(keyOf(to), "blink");
         }
       return out;
@@ -715,7 +770,7 @@ export function FightScreen({
   const foes = new Set(fight.fighters.filter((f) => f.side === "against").map((f) => f.personId));
   const planOf = (target: number, a: { span: string }, by: "melee" | "ranged"): StrikePlan | null => {
     const to = placed(target);
-    return map && strikeWalk && strikeWays && to ? strikePlan(map.ground, strikeWalk, strikeWays, to, a, by, foes, { target: nameOf(target) }) : null;
+    return map && strikeWalk && strikeWays && to ? strikePlan(map.ground, strikeWalk, strikeWays, to, a, by, foes, { target: nameOf(target) }, gapOf(lasting, striker1, target)) : null;
   };
   const HANDS = { span: "reach 5 ft." };
   const plan = mark && move === "attack" ? planOf(mark, grabbing ? HANDS : attack, grabbing ? "melee" : how) : null;
@@ -737,7 +792,7 @@ export function FightScreen({
   /** Why a spell does not get to somebody from where its caster stands. */
   const spellRange = spell?.far ? (metaIds.includes("distant-spell") ? (distantRange(spell.far.range) ?? spell.far.range) : spell.far.range) : "";
   // A spell with an area of its own: the squares say whom it catches, so it is the area that is aimed (docs/rulebook.md R132).
-  const area = map && move === "cast" && canMove && spell && !moving && placed(fight.turn) ? spellArea(spell.name, bySlot ? slotNow : spell.asLevel || spell.level) : undefined;
+  const area = map && move === "cast" && canMove && spell && !moving && !(repeating && isBead(spell.name)) && placed(fight.turn) ? spellArea(spell.name, bySlot ? slotNow : spell.asLevel || spell.level) : undefined;
   const heals = !!spell?.effect?.heal;
   const laid = useMemo((): { at: AreaAt; squares: Set<string>; why: string; most: number | null } | null => {
     const me = map?.stands.find((x) => x.personId === fight.turn);
@@ -770,7 +825,7 @@ export function FightScreen({
   };
   const castProblem = (id: number): string => {
     const [me, to] = [placed(fight.turn), placed(id)];
-    return map && spell?.far && me && to ? castWhy(map.ground, me, to, spellRange, spell.far.area, nameOf(id)) : "";
+    return map && spell?.far && me && to ? castWhy(map.ground, me, to, spellRange, spell.far.area, nameOf(id), gapOf(lasting, fight.turn, id)) : "";
   };
   const castStops = move === "cast" && spell ? ((atOnce ? (mark ? [mark] : []) : picked).map(castProblem).find((x) => x !== "") ?? "") : "";
   const castWords = (id: number): string => {
@@ -946,7 +1001,7 @@ export function FightScreen({
     if (!mine) return typing ? "They wait until you have said it." : stuck === turnKey ? "The app could not play this turn." : "They make their move.";
     if (!canMove) return now?.own ? "You are down. End your turn." : "They are down.";
     // spells/spell-descriptions/command: they "follow the command on its next turn", and the turn holds nothing else.
-    if (left.told) return commandHint(left.told.word, now?.name ?? "", now?.own === true, obeyed);
+    if (left.told) return commandHint(left.told.word, now?.name ?? "", now?.own === true, obeyed, left.told.source);
     // spells/spell-descriptions/stinking-cloud: "the creature can't take an action or a Bonus Action."
     if (left.none) return `No action this turn. ${now?.own ? "You" : "They"} can still move.`;
     if (move === "attack" && grabbing) return mark ? "" : grabbing === "help" ? "Press the enemy to distract." : grabbing === "grapple" ? "Press whom to grab." : "Press whom to shove.";
@@ -954,6 +1009,10 @@ export function FightScreen({
     if (area) return "";
     if (castStops) return castStops;
     if (move === "cast" && spell && moving) return "The creature it is on is down. Press the one it moves to, then move it.";
+    if (move === "cast" && spell && repeating && isBead(spell.name)) return `Letting go of the bead explodes it, and costs nothing of the turn.${map ? "" : " Press everyone who is near it now, or nobody for whoever it was cast at."}`;
+    if (move === "cast" && spell && repeating && isPhantasm(spell.name)) return phantasm ? `${phantasm.who} believes in what they see. If it could hurt them, it can now: 2d8 Psychic damage, for nothing of the turn.` : "Nobody believes in it.";
+    if (move === "cast" && spell && looking) return "Press whom they look at next, and what it does to them. It takes the action, and whoever withstood this casting cannot be looked at again.";
+    if (move === "cast" && spell && repeating) return heated ? `${spell.name} is on ${heated.who}'s ${heated.word}. It does its damage again for a Bonus Action.` : "Press whoever it is on.";
     if (move === "cast" && spell && steering) return `Press everyone ${areaOf(spell.name)} is on after the move, then move it.`;
     if (move === "cast" && spell && !atOnce && most > 0) {
       const many = most === 1 ? "the one it is for" : `whom it is for, ${most} at most`;
@@ -1085,10 +1144,62 @@ export function FightScreen({
           </Button>
         ))}
         {holds.map((g) => (
-          <Button key={`break/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: a Strength (Athletics) check against ${g.breaks}`} onClick={() => breakOut(fight.turn, g)} data-grab="break">
-            Break free of {g.source}
+          <Button key={`break/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: ${breakAsks(g.source)} against ${g.breaks}`} onClick={() => breakOut(fight.turn, g)} data-grab="break">
+            {breakButton(g.source)}
           </Button>
         ))}
+        {ruled.map((g) => {
+          const told = biddings[g.personId] ?? orderOf(g);
+          return (
+            <span key={`rule/${g.personId}`} className="fight-air" data-rule={g.personId}>
+              <select aria-label={`What ${nameOf(g.personId)} is to do`} value={told} disabled={held} onChange={(e) => setBiddings({ ...biddings, [g.personId]: e.target.value })}>
+                <option value="fight">fight on our side</option>
+                {fight.fighters.filter((x) => x.personId !== g.personId && x.personId !== fight.turn && x.side !== now?.side).map((x) => (
+                  <option key={x.personId} value={`at/${x.personId}`}>
+                    go for {x.name}
+                  </option>
+                ))}
+                <option value="stay">stand still</option>
+                <option value="leave">go away</option>
+              </select>
+              <Button disabled={held || told === orderOf(g)} title={told === orderOf(g) ? "That is what they are doing" : "It takes nothing of the turn"} onClick={() => tellRuled(g.personId, told)} data-grab="order">
+                Tell {nameOf(g.personId)}
+              </Button>
+            </span>
+          );
+        })}
+        {compelled[0] &&
+          DRIVES.map((way) => (
+            <Button key={`drive/${way}`} disabled={held || missing(left, true, ["bonus"]) !== ""} title={missing(left, true, ["bonus"]) || `A Bonus Action: ${compelled.map((g) => g.who).join(", ")} go that way as their next turn begins`} onClick={() => tellRuled(compelled[0]!.personId, way)} data-grab={`drive-${way}`}>
+              {way === "away" ? "Send them away" : "Draw them near"}
+            </Button>
+          ))}
+        {sleepers.map((x) => (
+          <Button key={`wake/${x.personId}`} disabled={held || left.actions <= 0} title="Their action, from within 5 feet" onClick={() => wake(x.personId)} data-grab="wake">
+            Shake {x.name} awake
+          </Button>
+        ))}
+        {airs.map(({ id, wings }) => {
+          const to = airTo(id, wings);
+          const at = heightOf(lasting, id);
+          const goal = to.includes(heights[id] ?? -1) ? heights[id]! : at === 0 ? (to.find((h) => h <= 30) ?? to[0]) : to.at(-1);
+          const why = airWhy(id, wings);
+          if (goal === undefined) return null;
+          return (
+            <span key={`air/${id}`} className="fight-air" data-air={id}>
+              <select aria-label={`How high ${nameOf(id)} is to be`} value={goal} disabled={held || why !== ""} onChange={(e) => setHeights({ ...heights, [id]: Number(e.target.value) })}>
+                {to.map((h) => (
+                  <option key={h} value={h}>
+                    {h === 0 ? "the ground" : `${h} feet up`}
+                  </option>
+                ))}
+              </select>
+              <Button disabled={held || why !== ""} title={why || (wings ? `${Math.abs(goal - at)} feet of movement` : id === fight.turn ? "Part of their move" : "Their action")} onClick={() => toHeight(id, goal)} data-grab="height">
+                {wings ? "Fly there" : id === fight.turn ? "Float there" : `Move ${nameOf(id)} there`}
+              </Button>
+            </span>
+          );
+        })}
         {frees.map((g) => (
           <Button key={`free/${g.personId}/${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: a Strength (Athletics) check against ${g.breaks}, to free ${nameOf(g.personId)}`} onClick={() => breakOut(fight.turn, g)} data-grab="break-other">
             Free {nameOf(g.personId)} of {g.source}
@@ -1119,8 +1230,8 @@ export function FightScreen({
         {commandsQuick(classStateOf(sheet)) &&
           pets.flatMap((p) =>
             breakable(lasting, p.f.personId).map((g) => (
-              <Button key={`break/${p.f.personId}/${g.by}/${g.source}`} disabled={held || !left.bonus || p.left.actions <= 0} title={`A Bonus Action: ${p.f.name} makes a Strength (Athletics) check against ${g.breaks}`} onClick={() => breakOut(p.f.personId, g)} data-grab="companion-break">
-                {p.f.name}: break free of {g.source}
+              <Button key={`break/${p.f.personId}/${g.by}/${g.source}`} disabled={held || !left.bonus || p.left.actions <= 0} title={`A Bonus Action: ${p.f.name} makes ${breakAsks(g.source)} against ${g.breaks}`} onClick={() => breakOut(p.f.personId, g)} data-grab="companion-break">
+                {p.f.name}: {breakButton(g.source)}
               </Button>
             )),
           )}
@@ -1282,7 +1393,7 @@ export function FightScreen({
                 }}
               >
                 <b>{s.name}</b>
-                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !steersNow(s) && (caster?.barred || (s.barred && !s.reacts)) ? "Not now" : s.reacts || s.way?.at ? "Reaction" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
+                <span>{noneLeft(s) ? "None left" : !movesNow(s) && !castAlready(s) && (caster?.barred || (s.barred && !s.reacts)) ? "Not now" : s.reacts || s.way?.at ? "Reaction" : noTime(s) ? (noTime(s) === hitWaits(s) ? "After a hit" : "Not this turn") : steersNow(s) ? "Move it" : repeatsNow(s) ? "Burn again" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
               </button>
             ))}
             {caster?.divine && (
@@ -1321,7 +1432,7 @@ export function FightScreen({
               <span>No spell slot, {spell.points!.left} left</span>
             </button>
           )}
-          {spell && canFree(spell) && !moving && !steering && !left.slot && slotsFor(spell).length > 0 && (
+          {spell && canFree(spell) && !moving && !steering && !repeating && !left.slot && slotsFor(spell).length > 0 && (
             <button type="button" className="fight-choice" aria-pressed={free} onClick={() => setOnSlot(free)} data-cast-free>
               <b>{spell.freeBy ? spell.freeBy.feature : "Without a spell slot"}</b>
               <span>{spell.freeBy ? `No spell slot, once before ${spell.freeBy.back}` : `${spell.free} left`}</span>
@@ -1384,8 +1495,8 @@ export function FightScreen({
                 </select>
               )}
               {!atOnce && !area && (
-                <Button look="primary" disabled={held || castStops !== "" || (!!strike && hitWaits(spell) !== "") || (!strike && (!!rolls || !!spell.named) && picked.length === 0) || (moving ? picked.length !== 1 : !strike && most > 0 && picked.length > most) || (needsChoice && !choiceNow && !spell.choice!.none) || !!meta?.problem} onClick={() => castAt(strike ? [] : picked)}>
-                  {moving || steering ? "Move" : "Cast"} {spell.name}
+                <Button look="primary" disabled={held || castStops !== "" || (!!strike && hitWaits(spell) !== "") || (!strike && (!!rolls || !!spell.named) && picked.length === 0 && !(repeating && (heated || isBead(spell.name) || isPhantasm(spell.name)))) || (moving ? picked.length !== 1 : !strike && most > 0 && picked.length > most) || (needsChoice && !choiceNow && !spell.choice!.none) || !!meta?.problem} onClick={() => castAt(strike ? [] : picked)}>
+                  {moving || steering ? "Move" : repeating ? (isBead(spell.name) ? "Explode" : isPhantasm(spell.name) ? "Strike with" : looking ? "Look again with" : "Burn again with") : "Cast"} {spell.name}
                 </Button>
               )}
             </div>

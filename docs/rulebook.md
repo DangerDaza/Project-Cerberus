@@ -4316,6 +4316,356 @@ Undo gives it back.
 Tests: `tests/unit/rulebook-divine.test.ts` and
 `tests/e2e/13-rulebook-divine.spec.ts` (desk and phone).
 
+## R167. Heat Metal burns whoever holds the metal
+
+The owner's rule, that the app holds the book itself, reached the spells: some
+that deal damage dealt none. R153 to R158 and R167 are the first of them, each in its
+own way, because their effects are not alike. Picks 1034 to 1062 and 1100 to 1103. Full worlds
+only; no new table in the world's file and no new kind of line.
+
+**By the book.** "Any creature in physical contact with the object takes 2d8
+Fire damage when you cast the spell. Until the spell ends, you can take a Bonus
+Action on each of your later turns to deal this damage again if the object is
+within range." Whoever holds or wears it makes a Constitution saving throw "or
+drop the object if it can", and with it still on them "has Disadvantage on
+attack rolls and ability checks until the start of your next turn".
+
+**How it goes.** The casting asks who, and which weapon or armor of theirs. In
+a fight it burns again for a Bonus Action, with nobody to name.
+
+**Picks.**
+
+- **Which weapons are metal** (1100) is the app's list; a Shield is not
+  offered, as the book does not say what it is made of, and Hide armor is not
+  metal (1101).
+- **The saving throw comes only when damage was really taken** (1102).
+- **Whoever makes it, or wears it, keeps it and has the Disadvantage** (1103).
+- **A dropped weapon can be picked up again** on their own turn (1034).
+- **Outside a fight only the damage is kept** (1035).
+
+Tests: `tests/unit/rulebook-heat-metal.test.ts`.
+
+## R153. Guardian of Faith stands and strikes
+
+**By the book.** "Any enemy that moves to a space within 10 feet of the
+guardian for the first time on a turn or starts its turn there makes a
+Dexterity saving throw, taking 20 Radiant damage on a failed save or half as
+much damage on a successful one. The guardian vanishes when it has dealt a
+total of 60 damage."
+
+**Picks.**
+
+- **On a map it is a square of 30 feet** (1036): Large, with 10 feet on every
+  side.
+- **One guardian for each caster** (1037).
+- **The caster's own side is never struck** (1038). With no map, whoever is
+  named stands beside it.
+- **The 60 counts damage really taken** (1039).
+- **After the fight it is the narrator's** (1040).
+
+Tests: `tests/unit/rulebook-guardian-of-faith.test.ts`.
+
+## R154. Delayed Blast Fireball waits, grows and explodes
+
+**By the book.** "When the spell ends, the bead explodes, and each creature in
+a 20-foot-radius Sphere centered on that point makes a Dexterity saving
+throw." "The spell's base damage is 12d6, and the damage increases by 1d6
+whenever your turn ends and the spell hasn't ended."
+
+**Picks.**
+
+- **Letting it go costs nothing of the turn** (1041).
+- **It explodes by itself** (1042) when its caster loses it, casts another
+  spell that needs Concentration, or has had ten turns with it (twenty with
+  Extended Spell). It waits a line where a roll can still be mended.
+- **With no map, whoever was named at the casting is caught** (1043).
+- **Outside a fight it does not grow** (1044): there are no turns.
+- **Touching or throwing the bead is the narrator's** (1045), and so is a bead
+  left behind by a scene change or a rest.
+
+Tests: `tests/unit/rulebook-bead.test.ts`.
+
+## R155. Words of power, and healing that ends what holds them
+
+These go by the Hit Points somebody has, or give all of them back
+(`src/shared/rulebook-power.ts`).
+
+**By the book.**
+
+- Power Word Kill: "If the target has 100 Hit Points or fewer, it dies.
+  Otherwise, it takes 12d12 Psychic damage."
+- Power Word Stun: "If the target has 150 Hit Points or fewer, it has the
+  Stunned condition. Otherwise, its Speed is 0 until the start of your next
+  turn." No roll as it is cast; a Constitution saving throw as each of their
+  turns ends.
+- Power Word Heal: "The target regains all its Hit Points", and five
+  conditions end.
+- Mass Heal: "You restore up to 700 Hit Points, divided as you choose". It,
+  and Heal, end Blinded, Deafened and Poisoned.
+- Divine Word: whoever fails and has 50 Hit Points or fewer is left Deafened,
+  Blinded, Stunned or dead by how few, and a Celestial, an Elemental, a Fey or
+  a Fiend "is forced back to its plane of origin".
+
+**Picks.**
+
+- **The app says nothing of how many Hit Points an enemy had** (1046), only
+  what the word did.
+- **A world that spares somebody spares them here too** (1047): the word that
+  kills leaves them down and not dying.
+- **Mass Heal goes in the order they are named** (1048), each given what they
+  lack, until the 700 are gone.
+- **The dead are refused** (1049): these words do nothing for them.
+- **Standing up with a Reaction after Power Word Heal** is only told (1050).
+- **Whoever is forced back leaves the fight** (1051), not the scene's list.
+
+## R156. A phantasm that hurts, and one that kills
+
+**By the book.** Phantasmal Force: "On each of your turns, such a phantasm can
+deal 2d8 Psychic damage to the target if it is in the phantasm's area or within
+5 feet of the phantasm." They "can take a Study action to examine the phantasm
+with an Intelligence (Investigation) check", and seeing through it ends it.
+Phantasmal Killer: 4d10 Psychic and Disadvantage on ability checks and attack
+rolls, then a Wisdom saving throw as each of their turns ends: "On a failed
+save, it takes the Psychic damage again. On a successful save, the spell ends."
+
+**Picks.**
+
+- **The phantasm is near enough and dangerous when its caster says so**
+  (1052): the button is theirs, once in each of their own turns, for nothing of
+  the turn.
+- **It can hurt in the turn it was cast** (1053).
+- **An enemy the app plays studies it when nothing is in reach** (1054), as it
+  breaks free of a Web.
+- **A spell that ended on its only target is no longer held** (1055).
+
+## R157. Prismatic Spray: a ray for each of them
+
+**By the book.** "For each target, roll 1d8 to determine which color ray
+affects it, consulting the Prismatic Rays table." Five colors deal 12d6, indigo
+turns to stone by three saving throws, violet blinds and then sends away, and
+an 8 is "struck by two rays".
+
+**Picks.**
+
+- **The damage of a color is rolled once** for all it strikes (1056).
+- **Whoever the violet ray sends away leaves the fight** (1057); which plane is
+  the narrator's.
+- **If its caster is down or gone, that saving throw comes with the next turn
+  of anybody** (1058).
+- **Outside a fight indigo and violet are only told** (1059).
+
+## R158. Stone, dance and foresight
+
+**By the book.**
+
+- Flesh to Stone: Restrained, then "If it successfully saves against this spell
+  three times, the spell ends. If it fails its saves three times, it is turned
+  to stone and has the Petrified condition for the duration." "Constructs
+  automatically succeed on the save."
+- Irresistible Dance: Charmed, Speed 0, worse at attacks and Dexterity saving
+  throws, easier to hit, and "the target can take an action to collect itself
+  and repeat the save".
+- Foresight: "the target has Advantage on D20 Tests, and other creatures have
+  Disadvantage on attack rolls against it. The spell ends early if you cast it
+  again."
+
+**Picks.**
+
+- **The saving throw at the casting is not one of the three** (1060).
+- **Petrified lasts the fight while the spell is held** (1061). Whoever is
+  stone has Resistance to all damage, as the condition says.
+- **Whoever makes the first saving throw against the dance** has a Speed of 0
+  to the end of their next turn, and nothing else (1062).
+
+Tests of R155 to R158: `tests/unit/rulebook-power.test.ts`, and on the screen
+`tests/e2e/13-rulebook-fight-spells.spec.ts` (desk and phone).
+
+## R159. Up in the air: Fly and Levitate
+
+How high somebody is, is one thing given to them (`aloft`, in feet), whatever
+took them up. What it means for a blow, for the ground and for a fall is said
+once, in `src/shared/rulebook-aloft.ts`; `src/server/rulebook/height.ts` moves
+them. Picks 1063 to 1074. Full worlds only; no new kind of line.
+
+**By the book.**
+
+- Fly: "the target gains a Fly Speed of 60 feet and can hover. When the spell
+  ends, the target falls if it is still aloft".
+- Levitate: "rises vertically up to 20 feet and remains suspended there". "An
+  unwilling creature that succeeds on a Constitution saving throw is
+  unaffected." "You can change the target’s altitude by up to 20 feet in
+  either direction on your turn." For their caster that is part of their move,
+  and for somebody else it is a Magic action. "When the spell ends, the target
+  floats gently to the ground if it is still aloft."
+- Falling: "1d6 Bludgeoning damage at the end of the fall for every 10 feet it
+  fell, to a maximum of 20d6", and then Prone.
+
+**Picks.**
+
+- **Height is told in steps of 5 feet, up to 600** (1063), from the fight's
+  screen, beside the buttons that break free.
+- **Rising and coming down cost the feet they go** (1064), like a walk. Whoever
+  flies has 60 feet in a turn for both, or their own Speed if that is more.
+- **A blow by hand gets as far up as its reach** (1065): one of 5 feet strikes
+  somebody 5 feet up and nobody higher, and the same downward. A shot and a
+  spell with a range reach them. On a map the greater of the two counts, how
+  far off on the squares or how high.
+- **Rising out of a foe's reach lets them strike first** (1066), as walking out
+  of it does. Being lifted by somebody else does not.
+- **The app's enemies pass over whoever they cannot reach** (1067), as long as
+  they can reach somebody else.
+- **Grease, Entangle, Spike Growth and Black Tentacles lie on the ground**
+  (1068) and do nothing to whoever is 5 feet up or higher. No ground is
+  Difficult Terrain to whoever is in the air.
+- **Levitate lifts to 20 feet at the casting** (1069), the most its words
+  allow. Its caster lowers them on a later turn, or at once if it is
+  themselves.
+- **The caster's own side goes up without a saving throw** (1070).
+- **Whoever floats has a Speed of 0** (1071): the app keeps no wall or ceiling
+  to pull on.
+- **Whoever a Fly leaves in the air falls at once** (1072), however it ended.
+  A fall of less than 10 feet deals nothing, and still leaves them Prone.
+- **With no map, whoever goes up more than 5 feet stands beside nobody**
+  (1073).
+- **Height is kept in a fight** (1074). Outside one the narrator tells it.
+
+**Not done.** Feather Fall catches nobody by itself. A grip is not broken by
+being lifted. An ally in the air still counts as beside somebody for Sneak
+Attack on a map.
+
+## R160. Dimension Door goes its own distance
+
+**By the book.** "Range: 500 feet." "It can be a place you can see, one you can
+visualize, or one you can describe". "You can also teleport one willing
+creature. The creature must be within 5 feet of you when you teleport, and it
+teleports to a space within 5 feet of your destination space."
+
+Every jump in a blink was one of 30 feet to a place in sight. Now the spell
+says its own (`Blink`, `src/shared/rulebook-board.ts`). Picks 1075 to 1077.
+
+- **Whoever is pressed for the casting comes along** (1075). Nobody pressed, its
+  caster goes alone. Willing means on the caster's side of the fight.
+- **The one who comes along stands on the nearest free square** (1076) beside
+  the caster.
+- **A square somebody stands on is refused** (1077), so the 4d6 Force damage of
+  arriving on somebody never comes up.
+
+## R161. Thunderwave and Gust of Wind drive people back
+
+**By the book.** Thunderwave: "pushed 10 feet away from you". Gust of Wind:
+"must succeed on a Strength saving throw or be pushed 15 feet away from you in
+a direction following the Line. A creature that ends its turn in the Line must
+make the same save." "As a Bonus Action on your later turns, you can change the
+direction in which the Line blasts from you."
+
+How far each drives is in `src/shared/rulebook-shove.ts`. Gust of Wind is an
+area that stays, 60 feet long and 10 wide, with its own line in `SPELL_AREAS`.
+Picks 1078 to 1080.
+
+- **They are driven straight away from the caster** (1078), as every push is.
+- **Whoever the wind is turned onto makes the saving throw** (1079).
+- **The wind stays where it was cast** (1080) until it is turned, also when its
+  caster walks.
+
+**Not done.** In the wind a step nearer to its caster costs no more than any
+other.
+
+Tests of R159 to R161: `tests/unit/rulebook-aloft.test.ts`, and on the screen
+`tests/e2e/13-rulebook-aloft.spec.ts` (desk and phone).
+
+## R162. Suggestion holds somebody's turns
+
+**By the book.** Suggestion: "The Charmed target pursues the suggestion to the
+best of its ability." It lasts "for the duration or until you or your allies
+deal damage to the target". Mass Suggestion is the same for "twelve or fewer
+creatures", and nobody concentrates on it.
+
+The rules of R162 to R166 are in `src/shared/rulebook-mind.ts`, and what the
+app does with them as turns come and go is in `src/server/rulebook/mind.ts`.
+Each spell has its own handling. A turn that one of them holds to a single
+thing is held as Command holds it (R104). Picks 1081 to 1084.
+
+- **Two suggestions matter to a fight** (1081): leave it, or stand aside. Any
+  other is told in the story.
+- **Whoever leaves runs from the caster** (1082), and is out of the fight once
+  they are 60 feet away on a map, or can get no farther. With no map one turn
+  of running is enough.
+- **One casting has one suggestion** (1083), also for twelve.
+- **The app's fighters on the caster's side leave them alone** (1084), since a
+  blow would end it. What you press yourself is yours.
+
+## R163. Dominate has somebody fight for you
+
+**By the book.** "On your turn, you can use this link to issue commands to the
+target (no action required)". "The target does its best to obey on its turn."
+"Whenever the target takes damage, it repeats the save, ending the spell on
+itself on a success."
+
+Dominate Beast, Dominate Person and Dominate Monster. In your turn the fight's
+screen has a row for whoever you rule: fight on our side, go for somebody,
+stand still, go away. The saving throw after damage is rolled by the app, once
+for each time they were hurt. Higher spell slots last as long as the book says.
+Picks 1085 to 1087.
+
+- **They fight on your side from the start** (1085), before any order.
+- **An order stands until you give another** (1086).
+- **They make no Opportunity Attack at your side** (1087).
+
+**Not done.** "You can command the target to take a Reaction but must take your
+own Reaction to do so." Your own character, ruled by somebody else, is still
+played by you.
+
+## R164. Compulsion, Confusion and Eyebite
+
+**By the book.** Compulsion: "you can take a Bonus Action to designate a
+direction", and each Charmed target "must use as much of its movement as
+possible to move in that direction on its next turn", and then "repeats the
+save". Confusion: "must roll 1d10 at the start of each of its turns". Eyebite:
+"you can take a Magic action to target another creature but can't target a
+creature again if it has succeeded on a save against this casting".
+
+- **A direction is away from the caster or toward them** (1088).
+- **The move and the saving throw are made as their turn begins** (1089), and
+  the rest of that turn is theirs.
+- **Confusion's 1 has them wander** (1090) north, east, south or west by a d4 on
+  a map. With no map they leave whoever they stood beside.
+- **Confusion's 7 and 8 fall on anybody within reach** (1091), friend or foe, by
+  a die, with their strongest attack by hand.
+- **Whoever is panicked spends the whole turn running** (1092).
+- **Shaking somebody awake** (1093) is an action, from within 5 feet, and ends
+  Eyebite's sleep and Sleep's. The app's enemies do not do it.
+
+## R165. Calm Emotions and Bestow Curse
+
+**By the book.** Calm Emotions: "Immunity to the Charmed and Frightened
+conditions", or "Indifferent about creatures of your choice", which "ends if
+the target takes damage or witnesses its allies taking damage". Bestow Curse:
+Disadvantage with one ability, Disadvantage on attack rolls against the caster,
+a Wisdom saving throw each turn "or be forced to take the Dodge action on that
+turn", or "an extra 1d8 Necrotic damage".
+
+- **One casting of Calm Emotions does one of the two for everybody** (1094). The
+  book lets it be chosen for each creature.
+- **A friend who is to be calm makes no saving throw** (1095).
+- **Whoever is forced to Dodge keeps their move and Bonus Action** (1096).
+- **"Until dispelled" is a hundred years** (1097), for the curse of a level 9
+  spell slot.
+
+## R166. Enlarge/Reduce
+
+**By the book.** "The target's size increases by one category", with "Advantage
+on Strength checks and Strength saving throws" and "an extra 1d4 damage on a
+hit". Reduced is the reverse, and "this can't reduce the damage below 1".
+
+- **The caster's own side makes no saving throw** (1098).
+- **The size counts for a grip and a shove** (1099).
+
+**Not done.** On a map they stand on as many squares as before. Objects are the
+narrator's.
+
+Tests of R162 to R166: `tests/unit/rulebook-mind.test.ts`, and on the screen
+`tests/e2e/13-rulebook-mind.spec.ts` (desk and phone).
+
 ## R54. Weapon masteries happen
 
 The owner, of a miss with a Greatsword that did nothing: "looks like the weapon
@@ -12238,8 +12588,7 @@ of the book's spells are (`SPELL_AREAS`, `src/shared/rulebook-zone.ts`).
 and *Take it back* hang on what they did. A new spell with an area needs a
 line in `SPELL_AREAS`, and nothing else for the map.
 
-**Not done.** Spells still aimed at people: Meteor Swarm, Delayed Blast
-Fireball, Call Lightning, Flaming Sphere, Gust of Wind, Earthquake, Reverse
+**Not done.** Spells still aimed at people: Meteor Swarm, Call Lightning, Flaming Sphere, Earthquake, Reverse
 Gravity, Daylight, Plant Growth. Somebody made to walk by *Command* meets
 only the areas on the square they end on. Two areas of one spell by one
 caster are kept as one.

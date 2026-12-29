@@ -11,6 +11,7 @@
 // how it came out, so that one that failed can be mended: a Bardic Inspiration
 // die added to it, or the saving throw made again (src/shared/rulebook-mend.ts).
 
+import { settleMinds } from "./mind.ts";
 import { INSPIRATION } from "../../shared/rulebook-classes.ts";
 import { boardOf, shovedBy } from "../../shared/rulebook-board.ts";
 import { againWords, type Rolled, type Tape } from "../../shared/rulebook-inspire.ts";
@@ -24,6 +25,8 @@ import { linesNow } from "./stance.ts";
 import { usesNow } from "./used.ts";
 import { answersNow } from "./answer.ts";
 import { settleAreas } from "./zones.ts";
+import { settleBeads } from "./bead.ts";
+import { settleFalls } from "./height.ts";
 
 let open: { did: Tape["did"]; request: unknown; dice: Rolled[]; tests: Tested[] } | null = null;
 /** How many attack rolls, checks and saving throws the line being made has thrown so far, tape or none. */
@@ -126,6 +129,15 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   // Whoever it drove into a spell's area is in it now (docs/rulebook.md R132). A blow that a Reaction can still answer
   // waits for that first, since answered it may drive nobody anywhere: the turn settles it as it goes on (fight.ts).
   if (shoved.length > 0 && !answersNow(world, line.storyId)) settleAreas(world, line.storyId);
+  // The bead of a Delayed Blast Fireball whose spell the line ended explodes (docs/rulebook.md R154), once nothing of
+  // the line can keep the spell after all.
+  if (!could && !answersNow(world, line.storyId)) {
+    settleBeads(world, line.storyId);
+    // And whoever a spell held up in the air falls when the line ended it (R159).
+    settleFalls(world, line.storyId);
+    // And whoever a Dominate holds makes its saving throw again when the line hurt them (R163).
+    settleMinds(world, line.storyId);
+  }
   return row;
 }
 
