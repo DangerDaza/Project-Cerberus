@@ -241,6 +241,8 @@ export interface MapView {
   walks: WalkView[];
   /** The areas of spells that stay. */
   zones: AreaView[];
+  /** How many feet up in the air somebody is, for whoever is. */
+  heights?: Record<number, number>;
 }
 
 export interface Way {

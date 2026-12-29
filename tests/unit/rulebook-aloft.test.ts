@@ -212,7 +212,10 @@ describe("on a map", () => {
   });
   it("height counts for a blow on the squares too", () => {
     f.put(f.walter, 4, 5);
+    expect(mapView(f.t.world, f.storyId)!.heights).toBeUndefined();
     f.cast(LEVITATE, [f.walter]);
+    // For the attack's own form, which measures as the app will.
+    expect(mapView(f.t.world, f.storyId)!.heights).toEqual({ [f.walter]: 20 });
     f.until(f.sarah);
     expect(() => f.hit(f.sarah, f.walter)).toThrow(/20 feet/);
   });

@@ -251,7 +251,9 @@ export function mapView(world: WorldDb, storyId: number): MapView | null {
   const fight = fightNow(world, storyId);
   if (!board || !fight) return null;
   const now = fight.fighters.filter((f) => f.personId === fight.turn || f.of === fight.turn);
-  return { ground: board.ground, stands: board.stands, walks: now.flatMap((f) => (f.side === "with" ? (walkOf(world, storyId, f.personId, board) ?? []) : [])), zones: zoneViews(world, storyId, board) };
+  const lasting = lastingNow(world, storyId);
+  const heights = Object.fromEntries(board.stands.flatMap((s) => (heightOf(lasting, s.personId) > 0 ? [[s.personId, heightOf(lasting, s.personId)]] : [])));
+  return { ground: board.ground, stands: board.stands, walks: now.flatMap((f) => (f.side === "with" ? (walkOf(world, storyId, f.personId, board) ?? []) : [])), zones: zoneViews(world, storyId, board), ...(Object.keys(heights).length > 0 ? { heights } : {}) };
 }
 
 // ---- the walk
