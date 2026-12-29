@@ -109,8 +109,10 @@ while the window is open.
 Settings has a part called **Update**. It shows the branch and
 version in use. **Look for updates** asks git whether the branch has anything
 newer and lists it, and changes nothing. **Update** moves the branch forward.
-**Another branch** lists every branch, and **Switch** asks first and then
-moves to that branch at its newest version. Afterwards Cerberus has to start
+The version that is played is the branch `Graph-Database`, shown as the main
+version. A tick box lists every other branch, and **Switch** asks first and
+then moves to that branch at its newest version. The older
+`claude/step-7-new-front-end` stays as it was on 2026-12-29 and gets nothing new. Afterwards Cerberus has to start
 over: as one window it does that by itself and rebuilds as described above;
 started from a console, close it and start it again.
 
