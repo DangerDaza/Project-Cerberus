@@ -1,6 +1,7 @@
 // The line you write on. It has no box: it is the next line of the story,
 // with the same mark in the margin that your earlier lines have. Under it, in
-// one quiet row, is everything that can be done next.
+// one quiet row, is everything that can be done next. In the Doom Scroll it is
+// a box that stays at the bottom of the window, and the row stands above it.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { fitHeight } from "../lib.ts";
@@ -23,6 +24,9 @@ export function Composer({
   playerName,
   rolls,
   children,
+  inBox = false,
+  over,
+  faces,
 }: {
   /** The line itself, so the page can put the cursor on it. */
   ref?: Ref<HTMLTextAreaElement>;
@@ -38,6 +42,12 @@ export function Composer({
   children?: ReactNode;
   /** What can be rolled: Roll, and what the rule book adds to it (an attack, a fight). */
   rolls?: ReactNode;
+  /** The Doom Scroll: a box that stays at the bottom of the window, with Send beside it. The words stand above it, in the story. */
+  inBox?: boolean;
+  /** Drawn over the box's corner: the way back to the newest words. */
+  over?: ReactNode;
+  /** Drawn on top of the box: who is in the scene, on a narrow screen. */
+  faces?: ReactNode;
 }) {
   // The note line shows whenever it has been opened or there is a note in it,
   // so a note that comes back from Undo or a failed send is never hidden.
@@ -61,6 +71,11 @@ export function Composer({
       setIdeas({ error: err instanceof Error ? err.message : "The ideas could not be written." });
     }
   }
+  // While you write on a phone, the faces over the box make room. They come back a moment after you leave the line,
+  // not at once: the press that left it would find its button moved from under the finger.
+  const [typing, setTyping] = useState(false);
+  const typed = useRef(0);
+  useEffect(() => () => window.clearTimeout(typed.current), []);
   const box = useRef<HTMLTextAreaElement | null>(null);
   const noteBox = useRef<HTMLInputElement>(null);
   const way = useComfort().way;
@@ -90,18 +105,19 @@ export function Composer({
     with the story as it stands, what to add to your own line, and what is
     rolled. The first keeps a row to itself.
   */
+  const sender = busy ? (
+    <Button look={inBox ? "default" : "quiet"} small onClick={onStop}>
+      Stop
+    </Button>
+  ) : (
+    <Button look={inBox ? "primary" : "quiet"} small onClick={send} disabled={!canSend} title="Enter sends. Shift+Enter starts a new line.">
+      Send
+    </Button>
+  );
   const next = (
       <div className="next" role="group" aria-label="What to do next">
         <span className="next-group">
-          {busy ? (
-            <Button look="quiet" small onClick={onStop}>
-              Stop
-            </Button>
-          ) : (
-            <Button look="quiet" small onClick={send} disabled={!canSend} title="Enter sends. Shift+Enter starts a new line.">
-              Send
-            </Button>
-          )}
+          {!inBox && sender}
           {children}
         </span>
         <span className="next-group">
@@ -137,81 +153,93 @@ export function Composer({
         story's other pages. With "find my way by keyboard" on (Settings,
         Comfort), Tab is left alone, and they stand where they are drawn.
       */}
-      {!way && next}
+      {(!way || inBox) && next}
 
-      <div className="line">
-        <textarea
-          ref={(el) => {
-            box.current = el;
-            if (typeof ref === "function") ref(el);
-            else if (ref) ref.current = el;
-          }}
-          value={draft.text}
-          onChange={(e) => onDraft({ ...draft, text: e.target.value })}
-          onKeyDown={onKeyDown}
-          placeholder=" "
-          aria-label={`What ${playerName} does or says`}
-          rows={1}
-        />
-        <span className="caret" aria-hidden="true" />
+      <div className="dock" data-typing={typing ? "" : undefined}>
+        {over}
+        {faces}
+        <div className="line">
+          <textarea
+            ref={(el) => {
+              box.current = el;
+              if (typeof ref === "function") ref(el);
+              else if (ref) ref.current = el;
+            }}
+            value={draft.text}
+            onChange={(e) => onDraft({ ...draft, text: e.target.value })}
+            onKeyDown={onKeyDown}
+            onFocus={() => {
+              window.clearTimeout(typed.current);
+              setTyping(true);
+            }}
+            onBlur={() => {
+              typed.current = window.setTimeout(() => setTyping(false), 400);
+            }}
+            placeholder={inBox ? `Write as ${playerName}` : " "}
+            aria-label={`What ${playerName} does or says`}
+            rows={1}
+          />
+          {inBox ? sender : <span className="caret" aria-hidden="true" />}
+        </div>
+
+        {noteOpen && (
+          <div className="note-line">
+            <label htmlFor="note-line">Private note to the narrator</label>
+            <input
+              id="note-line"
+              ref={noteBox}
+              type="text"
+              value={draft.note}
+              onChange={(e) => onDraft({ ...draft, note: e.target.value })}
+              onKeyDown={onKeyDown}
+              placeholder="Shapes the next reply. Never part of the story."
+              maxLength={4000}
+            />
+            <Button
+              look="quiet"
+              small
+              aria-label="Remove the private note"
+              onClick={() => {
+                onDraft({ ...draft, note: "" });
+                setNoteOpened(false);
+              }}
+            >
+              Remove
+            </Button>
+          </div>
+        )}
+
+        {ideas !== null && ideas !== "asking" && (
+          <div className="ideas" role="group" aria-label="Ideas for what to do next">
+            {"error" in ideas ? (
+              <p className="ideas-none" role="alert">
+                {ideas.error}
+              </p>
+            ) : (
+              <>
+                <p className="ideas-head">Press one to put it on your line. Nothing is sent until you send it.</p>
+                {ideas.list.map((idea) => (
+                  <button
+                    key={idea}
+                    type="button"
+                    className="idea"
+                    onClick={() => {
+                      onDraft({ ...draft, text: idea });
+                      setIdeas(null);
+                      requestAnimationFrame(() => box.current?.focus());
+                    }}
+                  >
+                    {idea}
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+        )}
+
       </div>
 
-      {noteOpen && (
-        <div className="note-line">
-          <label htmlFor="note-line">Private note to the narrator</label>
-          <input
-            id="note-line"
-            ref={noteBox}
-            type="text"
-            value={draft.note}
-            onChange={(e) => onDraft({ ...draft, note: e.target.value })}
-            onKeyDown={onKeyDown}
-            placeholder="Shapes the next reply. Never part of the story."
-            maxLength={4000}
-          />
-          <Button
-            look="quiet"
-            small
-            aria-label="Remove the private note"
-            onClick={() => {
-              onDraft({ ...draft, note: "" });
-              setNoteOpened(false);
-            }}
-          >
-            Remove
-          </Button>
-        </div>
-      )}
-
-      {ideas !== null && ideas !== "asking" && (
-        <div className="ideas" role="group" aria-label="Ideas for what to do next">
-          {"error" in ideas ? (
-            <p className="ideas-none" role="alert">
-              {ideas.error}
-            </p>
-          ) : (
-            <>
-              <p className="ideas-head">Press one to put it on your line. Nothing is sent until you send it.</p>
-              {ideas.list.map((idea) => (
-                <button
-                  key={idea}
-                  type="button"
-                  className="idea"
-                  onClick={() => {
-                    onDraft({ ...draft, text: idea });
-                    setIdeas(null);
-                    requestAnimationFrame(() => box.current?.focus());
-                  }}
-                >
-                  {idea}
-                </button>
-              ))}
-            </>
-          )}
-        </div>
-      )}
-
-      {way && next}
+      {way && !inBox && next}
     </div>
   );
 }

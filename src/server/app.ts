@@ -1963,6 +1963,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ restored, state: play.getState(w, id(c, "story")) });
   });
 
+  // Deletes a line and everything below it.
+  hono.post(`${base}/messages/:message/cut`, (c) => {
+    const w = world(c);
+    const restored = play.cutFrom(w, id(c, "story"), id(c, "message"));
+    return c.json({ restored, state: play.getState(w, id(c, "story")) });
+  });
+
   // Swaps the story over to a telling that was left. The one it is swapped from is kept in its place.
   hono.post(`${base}/telling`, async (c) => {
     const b = await body(c);

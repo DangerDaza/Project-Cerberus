@@ -44,7 +44,7 @@ test("switched on, a person gets ways of their own, the narrator is handed them,
   // On their page: read, change by hand, have them written again.
   await page.goto(`/#/world/${story.worldId}/people`);
   await page
-    .getByRole("button", { name: /Sarah/ })
+    .getByRole("button", { name: /^Sarah/ })
     .first()
     .click();
   await page.getByRole("tab", { name: "Dialogue" }).click();
