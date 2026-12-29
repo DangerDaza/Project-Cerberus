@@ -84,7 +84,6 @@ test("the narrator waits while a roll it asked for can be mended, and carries on
   // 12 on the die and Strength 1 is 13: two short of 15.
   await say(page, "I haul myself over the wall. This needs a roll: Strength (Athletics), medium.");
   const before = await replies(page).count();
-  await askCard(page).getByRole("button", { name: "Roll", exact: true }).click();
   await expect(checks(page).last().locator("[data-check-result]")).toHaveText("Failed.");
   await expect(strip(page)).toContainText("Sam Calloway's Strength (Athletics) check failed by 2.");
   await expect(strip(page).locator("[data-mend-stand]")).toHaveText("Let it stand");
@@ -105,7 +104,6 @@ test("the narrator waits while a roll it asked for can be mended, and carries on
   // Seven short of 20: the die is offered all the same, and the roll can be let stand.
   await say(page, "I try the higher wall. This needs a roll: Strength (Athletics), hard.");
   const then = await replies(page).count();
-  await askCard(page).getByRole("button", { name: "Roll", exact: true }).click();
   await expect(strip(page)).toContainText("Sam Calloway's Strength (Athletics) check failed by 7.");
   await strip(page).locator("[data-mend-stand]").click();
   await expect(replies(page)).toHaveCount(then + 1);

@@ -127,19 +127,14 @@ test("a Halfling's Brave counts when a saving throw is against being Frightened:
   await expect(checks(page).last()).toContainText("Brave: Advantage on a saving throw to avoid or end the Frightened condition.");
 
   // The narrator says what the roll is against: nothing is left to tick, and the edge is counted.
-  await say(page, "I stand my ground. This needs a saving throw: Wisdom, medium, against Frightened.");
-  await expect(askCard(page)).toContainText("against the Frightened condition");
-  await expect(askCard(page).locator('[data-check-against="frightened"]')).toHaveCount(0);
-  await expect(askCard(page)).toContainText("Brave: Advantage on a saving throw to avoid or end the Frightened condition.");
-  // The narrator writes on from the roll: wait for that reply before the next line is said.
   const before = await replies(page).count();
-  await askCard(page).getByRole("button", { name: "Roll", exact: true }).click();
+  await say(page, "I stand my ground. This needs a saving throw: Wisdom, medium, against Frightened.");
   await expect(checks(page)).toHaveCount(2);
   await expect(checks(page).last()).toContainText("Brave: Advantage on a saving throw to avoid or end the Frightened condition.");
-  await expect(replies(page)).toHaveCount(before + 1);
+  await expect(replies(page)).toHaveCount(before + 2);
   await finished(page);
 
-  // Asked without saying so, the card offers the tick.
+  // Asked without saying so, it waits, and the card offers the tick.
   await say(page, "I hold the door. This needs a saving throw: Wisdom, medium.");
   await expect(askCard(page).locator('[data-check-against="frightened"]')).not.toBeChecked();
   await expect(askCard(page)).not.toContainText("Brave: Advantage");

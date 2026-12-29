@@ -5,7 +5,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { claudeEffort, claudeTakes, claudeThinks, NO_AI_OPTIONS, offeredOnly, readExtra } from "../../shared/aioptions.ts";
 import type { Usage } from "../../shared/types.ts";
 import { failures, type Where } from "./failures.ts";
-import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector, type PromptPart } from "./types.ts";
+import { AiError, refusesTools, toolsFor, type AiEvent, type AiRequest, type AiResult, type Connector, type PromptPart } from "./types.ts";
 
 export interface AnthropicOptions {
   name: string;
@@ -117,6 +117,7 @@ export class AnthropicConnector implements Connector {
     const own = claudeFields(req);
     const part = (p: PromptPart): Anthropic.TextBlockParam => block(p, own.hour);
     const effort = claudeEffort(req.model, req.effort);
+    const tools = toolsFor(req, this.address);
     const base = {
       model: req.model,
       max_tokens: own.maxTokens ?? req.maxTokens ?? DEFAULT_MAX_TOKENS,
@@ -126,6 +127,7 @@ export class AnthropicConnector implements Connector {
       // from 5 on think by themselves, and the newest reject attempts to
       // switch it off. Effort is the dial.
       ...(effort ? { output_config: { effort } } : {}),
+      ...(tools.length > 0 ? { tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.takes as Anthropic.Tool.InputSchema })) } : {}),
       // The person's own switches for this job, and any further fields, last.
       ...(own.fields as object),
     };
@@ -171,6 +173,8 @@ export class AnthropicConnector implements Connector {
         cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
       };
 
+      const call = tools.length > 0 ? message.content.find((b) => b.type === "tool_use") : undefined;
+
       let problem: AiResult["problem"] = null;
       let problemDetail = "";
       if (message.stop_reason === "refusal") {
@@ -188,8 +192,11 @@ export class AnthropicConnector implements Connector {
         problemDetail,
         usage,
         model: message.model || req.model,
+        ...(call && typeof call.name === "string" ? { called: { name: call.name, input: call.input && typeof call.input === "object" ? (call.input as Record<string, unknown>) : {} } } : {}),
       };
     } catch (err) {
+      // Something in between that knows no tools: the same request once more, without them.
+      if (tools.length > 0 && err instanceof Anthropic.APIError && (err.status === 400 || err.status === 422) && refusesTools(err.message, this.address, req.model)) return this.stream(req, onEvent);
       throw translate(err, where);
     }
   }
@@ -211,7 +218,7 @@ export class AnthropicConnector implements Connector {
 
 /** The parts of a finished reply this app reads, common to the normal and beta endpoints. */
 interface FinalMessage {
-  content: readonly { type: string; text?: unknown; thinking?: unknown }[];
+  content: readonly { type: string; text?: unknown; thinking?: unknown; name?: unknown; input?: unknown }[];
   stop_reason: string | null;
   stop_details?: unknown;
   usage: {

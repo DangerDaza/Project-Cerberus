@@ -9,6 +9,8 @@
 //   stand-in-cut-off    stops at the length limit
 //   stand-in-empty      answers with nothing
 //   stand-in-fails      cannot be reached
+//   stand-in-tools      calls for a roll with the tool it was handed, not with a line
+//   stand-in-runs-on    writes on past its own request for a roll
 //
 // It can also stand in for the note-taker. It has no understanding, so it
 // follows a script anyone can predict: every sentence the player wrote becomes
@@ -73,6 +75,8 @@ export const STANDIN_MODELS = [
   "stand-in-cut-off",
   "stand-in-empty",
   "stand-in-fails",
+  "stand-in-tools",
+  "stand-in-runs-on",
   "stand-in-bad-notes",
   "stand-in-unreadable-notes",
   "stand-in-one-bad-note",
@@ -868,6 +872,15 @@ export class StandinConnector implements Connector {
       }
 
       let full = standinReply(req, calls++);
+      // The same request as the line it would have written, given to the tool instead. With no tool in hand it writes the line.
+      let called: AiResult["called"];
+      const line = /<check ability="([^"]*)"(?: skill="([^"]*)")?(?: tool="([^"]*)")? difficulty="([^"]*)"( save="yes")?(?: against="([^"]*)")?(?: who="([^"]*)")?>([^<]*)<\/check>/.exec(full);
+      if (line && req.model === "stand-in-tools" && req.tools?.[0]) {
+        const [whole, ability, skill, tool, difficulty, save, against, who, reason] = line;
+        called = { name: req.tools[0].name, input: { ability, difficulty, reason, ...(skill ? { skill } : {}), ...(tool ? { tool } : {}), ...(save ? { kind: "save" } : {}), ...(against ? { against } : {}), ...(who ? { who } : {}) } };
+        full = full.replace(whole, "").trimEnd();
+      }
+      if (line && req.model === "stand-in-runs-on") full += "\n\nAnd it goes perfectly, with nobody the wiser.";
       if (req.model === "stand-in-cut-off") full = full.slice(0, Math.floor(full.length / 2));
 
       const words = full.split(/(?<=\s)/);
@@ -880,11 +893,12 @@ export class StandinConnector implements Connector {
       const cut = req.model === "stand-in-cut-off";
       return {
         text: sent,
-        stopReason: cut ? "max_tokens" : "end_turn",
+        stopReason: cut ? "max_tokens" : called ? "tool_use" : "end_turn",
         problem: cut ? "cut_off" : null,
         problemDetail: "",
         usage: usage(sent.length),
         model: req.model,
+        ...(called ? { called } : {}),
       };
     } catch (err) {
       if (err instanceof AiError) throw err;

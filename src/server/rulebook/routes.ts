@@ -82,6 +82,7 @@ import { bringOpponents } from "./opponents.ts";
 import { takeRest } from "./rest.ts";
 import { useFeature } from "./uses.ts";
 import { changeHitPoints, rollCheckNow } from "./full.ts";
+import { mustRoll } from "./forced.ts";
 import { clearSheet, setSetting, setSheet, skipAsk, worldView } from "./light.ts";
 import { addExperience } from "./levels.ts";
 import { setOwnSpecies } from "./species.ts";
@@ -449,6 +450,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
   hono.post(`${base}/check/asks/:id/skip`, (c) => {
     const w = world(c);
     const s = story(c, w);
+    if (mustRoll(w, s)) throw new UserError("This roll has to be made. The story goes on from how it comes out.", 409);
     skipAsk(w, s, id(c, "id"));
     play.nudge(w, s);
     return c.json(play.getState(w, s));
