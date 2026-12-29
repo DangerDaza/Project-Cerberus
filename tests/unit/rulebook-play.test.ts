@@ -363,7 +363,7 @@ describe("a world played by the rule book", () => {
     const on = promptOf(storyId);
     expect(on.system.filter((p) => p.label !== "The rule book")).toEqual(before.system);
     // And one sentence at the very end, for this reply only: what is uncertain is rolled.
-    const without = JSON.stringify(on.messages).replace(/If something is being attempted now[^\n]*?resolves in the same reply\.\\n/, "");
+    const without = JSON.stringify(on.messages).replace(/If something is being attempted now[^\\"]*?ask for the roll\.\\n/, "");
     expect(without).toBe(JSON.stringify(before.messages));
   });
 
