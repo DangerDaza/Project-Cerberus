@@ -80,7 +80,9 @@ import { openFightCall, startCalledFight, takeFight } from "./rulebook/callfight
 import { srd } from "./rulebook/library.ts";
 import { bookPartGoods, goodsLines, takeGoods, withGoods } from "./rulebook/goods.ts";
 import { sheetLines } from "./rulebook/told.ts";
-import { takeAsk } from "./rulebook/light.ts";
+import { takeAsk, toolsOf } from "./rulebook/light.ts";
+import { mustRoll, owedNow, playerSays, rollAsked, rolledSince, rollReminder, settledIn, stopsAt, withForced } from "./rulebook/forced.ts";
+import { checkTagOf, firstCheck, ROLLS_IN_A_ROW } from "../shared/rulebook-force.ts";
 import { takesHold } from "./rulebook/proof.ts";
 import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
 import { getThinking, keepThought } from "./thoughts.ts";
@@ -96,6 +98,8 @@ interface Live {
   text: string;
   /** What was thought so far, when it is to be shown. */
   thinking: string;
+  /** The reply it goes on from by itself, after a roll. */
+  follows?: number;
   listeners: Set<(e: StreamEvent) => void>;
   abort: AbortController;
   done: Promise<void>;
@@ -214,6 +218,12 @@ export class Play {
   /** Where the narrator reads its rules. Changed only by the comparison in tools/rules-test.ts. */
   rulesAt: RulesAt = "beside";
 
+  /** Whether a roll the narrator calls for is made by the app at once. Off only in the tests of a real narrator that answer each request themselves (tools/book.ts, tools/fulltest.ts). */
+  rollsAtOnce = true;
+
+  /** How many rolls in a row each story's narrator has called for since the player last did something. */
+  private readonly inARow = new Map<string, number>();
+
   /** Newcomers being kept in the background, so a test can wait for them. */
   newcomerWork: Promise<unknown> = Promise.resolve();
 
@@ -274,7 +284,7 @@ export class Play {
     const key = this.key(world, storyId);
     const live = this.live.get(key);
     return {
-      live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text, ...(live.thinking ? { thinking: live.thinking } : {}) } : null,
+      live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text, ...(live.thinking ? { thinking: live.thinking } : {}), ...(live.follows ? { follows: live.follows } : {}) } : null,
       stamp: this.stamps.get(key) ?? this.stampBase,
     };
   }
@@ -408,7 +418,7 @@ export class Play {
       people: world.listPeople(),
       places: world.listPlaces(),
       messages,
-      live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text, ...(live.thinking ? { thinking: live.thinking } : {}) } : null,
+      live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text, ...(live.thinking ? { thinking: live.thinking } : {}), ...(live.follows ? { follows: live.follows } : {}) } : null,
       canUndo: pending || (lastTurn !== undefined && lastTurn.kind !== "opening"),
       canRedo: !live && canPutBack(world, storyId),
       tellings: !live && getTellings(this.app) ? tellingsInReach(world, storyId).map((t) => describeTelling(world, t)) : [],
@@ -427,7 +437,7 @@ export class Play {
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
       now: this.sceneNow(world, storyId),
-      rulebook: withGoods(world, storyId, playViewMend(world, storyId)),
+      rulebook: withForced(world, storyId, withGoods(world, storyId, playViewMend(world, storyId))),
       pictures: this.studio.view(world, storyId),
     };
   }
@@ -439,7 +449,7 @@ export class Play {
     this.lore.warm(world);
     const live = this.live.get(this.key(world, storyId));
     if (live) {
-      listener({ type: "start", messageId: live.messageId, variantId: live.variantId, text: live.text, ...(live.thinking ? { thinking: live.thinking } : {}) });
+      listener({ type: "start", messageId: live.messageId, variantId: live.variantId, text: live.text, ...(live.thinking ? { thinking: live.thinking } : {}), ...(live.follows ? { follows: live.follows } : {}) });
       live.listeners.add(listener);
     } else {
       listener({ type: "idle" });
@@ -717,6 +727,7 @@ export class Play {
       presentIds,
       action: opts.action,
       note: opts.note,
+      rolls: this.rollsAtOnce ? rollReminder(world, storyId, settledIn(history)) : "",
       replyLength: job.replyLength,
       accounts,
       tails,
@@ -765,7 +776,7 @@ export class Play {
   // ---- writing a reply -------------------------------------------------------
 
   /** Start the narrator on a new version of `message`. Returns at once. */
-  private startReply(world: WorldDb, storyId: number, message: MessageRow, turn: TurnRow): void {
+  private startReply(world: WorldDb, storyId: number, message: MessageRow, turn: TurnRow, follows?: number): void {
     const key = this.key(world, storyId);
     const job = this.app.getNarrator();
     const row = job.connectionId === null ? undefined : this.app.getConnection(job.connectionId);
@@ -814,6 +825,7 @@ export class Play {
       listeners: new Set(this.waiting.get(key) ?? []),
       abort: new AbortController(),
       done: Promise.resolve(),
+      ...(follows ? { follows } : {}),
     };
     this.live.set(key, live);
     const emit = (e: StreamEvent): void => {
@@ -826,7 +838,7 @@ export class Play {
         }
       }
     };
-    emit({ type: "start", messageId: message.id, variantId: variant.id, text: "" });
+    emit({ type: "start", messageId: message.id, variantId: variant.id, text: "", ...(follows ? { follows } : {}) });
 
     const finish = (f: {
       status: VariantRow["status"];
@@ -840,6 +852,9 @@ export class Play {
       world.db.transaction(() => {
         // In a world played by the rule book, what the narrator says changed hands and a roll it asked for come out of its words here.
         const reply = { turnId: turn.id, messageId: message.id, variantId: variant.id, status: f.status };
+        // What was written past a request was written without its roll.
+        const stop = f.status === "done" && this.rollsAtOnce ? stopsAt(world, storyId, live.text) : null;
+        if (stop?.past) live.text = live.text.slice(0, stop.end);
         live.text = takeGoods(world, storyId, { ...reply, text: live.text });
         live.text = takeFight(world, storyId, { ...reply, text: live.text });
         live.text = takeAsk(world, storyId, { ...reply, text: live.text });
@@ -876,7 +891,10 @@ export class Play {
       if (f.status === "done") this.freshAfter(world, storyId, live.text);
       // A picture of it, when pictures are set to be drawn by themselves and enough replies have gone by.
       if (f.status === "done" && world.getMessage(message.id)?.active_variant_id === variant.id) this.studio.afterReply(world, storyId, message.id);
+      // It called for a roll: the die is thrown before any screen hears that the reply is over, and the narrator goes on from it.
+      const goesOn = f.status === "done" && world.getMessage(message.id)?.active_variant_id === variant.id && this.rollCalled(world, storyId);
       emit({ type: "end", ok: f.status === "done" });
+      if (goesOn) this.goOnFromRoll(world, storyId, message.id);
     };
 
     const started = Date.now();
@@ -894,10 +912,13 @@ export class Play {
       const sampling = hasSampling(asked) ? asked : undefined;
       // A sealed story's thinking is neither shown nor kept.
       const showThinking = getThinking(this.app).show && world.getStory(storyId)?.sealed !== 1;
+      const tools = this.rollsAtOnce ? toolsOf(world) : [];
+      /** The reply was stopped by the app, because it wrote on past a request for a roll. */
+      let ranPast = false;
       try {
         const connector = makeConnector(row);
         const result = await connector.stream(
-          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal, ...(sampling ? { sampling } : {}), options: aiOptions("narrator"), showThinking },
+          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal, ...(sampling ? { sampling } : {}), options: aiOptions("narrator"), showThinking, ...(tools.length > 0 ? { tools } : {}) },
           (e) => {
             if (e.type === "thinking") {
               if (!showThinking) return;
@@ -906,12 +927,23 @@ export class Play {
               return;
             }
             if (firstTextMs === null) firstTextMs = Date.now() - started;
+            if (ranPast) return;
             live.text += e.text;
+            const stop = this.rollsAtOnce ? stopsAt(world, storyId, live.text) : null;
+            if (stop?.past) {
+              ranPast = true;
+              live.abort.abort();
+              return;
+            }
             emit({ type: "delta", text: e.text });
           },
         );
         // Trust the finished text over the pieces, in case any piece was missed.
         if (result.text.length >= live.text.length) live.text = result.text;
+        // A tool call is the same request as the line, and is read as one from here on.
+        if (result.called && tools.some((t) => t.name === result.called!.name) && !firstCheck(live.text)) {
+          live.text = `${live.text.trimEnd()}\n\n${checkTagOf(result.called.input)}`.trimStart();
+        }
         if (showThinking && (result.thinking ?? "").length >= live.thinking.length) live.thinking = result.thinking ?? "";
         const common = { stopReason: result.stopReason, usage: result.usage, timing: timing(), servedModel: result.model };
         if (result.problem === "refusal") {
@@ -926,13 +958,58 @@ export class Play {
       } catch (err) {
         const failure =
           err instanceof AiError ? err.failure : failures.unknown(where, err instanceof Error ? (err.stack ?? err.message) : String(err));
-        if (failure.kind === "stopped") {
+        if (failure.kind === "stopped" && ranPast) {
+          finish({ status: "done", stopReason: "stopped at the roll", timing: timing() });
+        } else if (failure.kind === "stopped") {
           finish({ status: "stopped", timing: timing(), failure: live.text.trim() ? null : failure });
         } else {
           finish({ status: "failed", timing: timing(), failure });
         }
       }
     })();
+  }
+
+  /**
+   * Makes the roll the newest reply called for. Answers whether the narrator
+   * goes on from it now. It does not while the player has something to say
+   * about the roll, before it or because it failed and can be helped, in a
+   * story the app plays by itself, or after several rolls in a row.
+   */
+  private rollCalled(world: WorldDb, storyId: number): boolean {
+    if (!this.rollsAtOnce) return false;
+    try {
+      const ask = mustRoll(world, storyId);
+      if (!ask || playerSays(world, storyId, ask)) return false;
+      rollAsked(world, storyId, ask);
+      const key = this.key(world, storyId);
+      const row = (this.inARow.get(key) ?? 0) + 1;
+      this.inARow.set(key, row);
+      return row <= ROLLS_IN_A_ROW && world.getStory(storyId)?.sealed === 0 && owedNow(world, storyId) === 0;
+    } catch (err) {
+      if (!(err instanceof UserError)) console.error("A roll the narrator called for could not be made.", err);
+      return false;
+    }
+  }
+
+  private goOnFromRoll(world: WorldDb, storyId: number, from: number): void {
+    try {
+      this.carryOn(world, storyId, "", from);
+    } catch (err) {
+      // The roll stands, and the player can press Continue.
+      if (!(err instanceof UserError)) console.error("The narrator could not go on from a roll.", err);
+    }
+  }
+
+  /** The player goes on: a roll the story waits for is made first, whatever they press or write. */
+  private rollFirst(world: WorldDb, storyId: number): void {
+    this.inARow.delete(this.key(world, storyId));
+    const ask = this.rollsAtOnce ? mustRoll(world, storyId) : null;
+    if (ask) rollAsked(world, storyId, ask);
+  }
+
+  /** A reply whose roll has been made is not written again, or left for another version: that would be a way out of the roll. */
+  private requireNotRolled(world: WorldDb, storyId: number): void {
+    if (this.rollsAtOnce && rolledSince(world, storyId)) throw new UserError("The roll this reply called for has been made. Take it back with Undo first, or go on from here.", 409);
   }
 
   /**
@@ -991,7 +1068,8 @@ export class Play {
 
   /** Wait for the reply in progress, if any, and for its notes. Used by tests and on shutdown. */
   async settled(world: WorldDb, storyId: number): Promise<void> {
-    await this.live.get(this.key(world, storyId))?.done;
+    // A reply that calls for a roll is followed by another.
+    for (let live = this.live.get(this.key(world, storyId)); live; live = this.live.get(this.key(world, storyId))) await live.done;
     await this.notes.settled(world, storyId);
   }
 
@@ -1154,6 +1232,7 @@ export class Play {
     if (!text && !note) throw new UserError("Write what you do or say, or add a private note for the narrator.");
     const scene = world.currentScene(storyId)!;
     world.db.transaction(() => {
+      this.rollFirst(world, storyId);
       const turn = world.createTurn(storyId, scene.id, "send", note);
       world.adoptPendingEvents(storyId, turn.id);
       if (text) world.addMessage({ storyId, sceneId: scene.id, turnId: turn.id, role: "player", text });
@@ -1173,12 +1252,19 @@ export class Play {
   continueStory(world: WorldDb, storyId: number, input: { note: string }): void {
     this.requireStory(world, storyId);
     this.requireIdle(world, storyId);
+    world.db.transaction(() => {
+      this.rollFirst(world, storyId);
+      this.carryOn(world, storyId, input.note.trim());
+    });
+  }
+
+  private carryOn(world: WorldDb, storyId: number, note: string, follows?: number): void {
     const scene = world.currentScene(storyId)!;
     world.db.transaction(() => {
-      const turn = world.createTurn(storyId, scene.id, "continue", input.note.trim());
+      const turn = world.createTurn(storyId, scene.id, "continue", note);
       world.adoptPendingEvents(storyId, turn.id);
       const message = world.addMessage({ storyId, sceneId: scene.id, turnId: turn.id, role: "narrator" });
-      this.startReply(world, storyId, message, turn);
+      this.startReply(world, storyId, message, turn, follows);
     });
   }
 
@@ -1190,6 +1276,8 @@ export class Play {
     const turn = message?.turn_id ? world.getTurn(message.turn_id) : undefined;
     if (!message || !turn) throw new UserError("There is no reply to write another version of yet.");
     this.requireSameScene(world, storyId, message);
+    this.requireNotRolled(world, storyId);
+    this.inARow.delete(this.key(world, storyId));
     world.db.transaction(() => {
       this.leaveCalledFight(world, storyId);
       this.startReply(world, storyId, message, turn);
@@ -1203,6 +1291,7 @@ export class Play {
       throw new UserError("Only the latest reply can be switched to another version, because the story after it was written from this one.");
     }
     this.requireSameScene(world, storyId, last);
+    this.requireNotRolled(world, storyId);
     const variant = world.listVariants(messageId)[index];
     if (!variant) throw new UserError("That version doesn't exist.", 404);
     world.db.transaction(() => {

@@ -177,6 +177,10 @@ and end its reply with one request: which ability, which skill if any, how
 hard, and for what. The app takes the request out of the reply before anyone
 reads it and shows a card: Roll, Roll then I write, or Not now.
 
+**Changed by R152:** outside a fight there is no card to wave away any more.
+The app makes the roll at once and the narrator goes on from it. What follows
+here holds for both.
+
 How it is held together:
 
 - The request belongs to the reply it came in. Another version of that reply,
@@ -12105,3 +12109,62 @@ their Hit Points are kept, and it stays. What changes is where they show
   until kept: a name alone does not say they matter.
 
 Tests: `tests/unit/enemies.test.ts`, `tests/e2e/50-enemies-apart.spec.ts`.
+
+## R152. A roll the narrator calls for is made at once
+
+The owner: "What about the ai forcing rolls during rp? Like the tool call from
+des". R14 left it to the narrator whether to ask and to the player whether to
+roll. In the owner's own play that came to nothing: 53 replies in a world with
+the asking on, and not one roll, with some sixteen uncertain moments simply
+decided. The rules were in the prompt; their wording ("most replies need
+none") was the cause.
+
+In both ways of playing, Light and Full, wherever the narrator may ask:
+
+- **The narrator is told it must.** What could go wrong, and would matter, is
+  rolled and not decided. One sentence says so again at the very end of the
+  prompt, for that reply only.
+- **Two ways to call, one request.** An AI that knows tool calls is handed a
+  `roll` tool; any other writes the `<check>` line of R14. The call is turned
+  into that line, so everything after it is the same. A service that refuses
+  tools is asked again without them, and is not sent them again until
+  Cerberus is started anew. No call is ever forced on the AI by the request:
+  the newest Claude models refuse that.
+- **The app throws the die at once**, on the sheet, and the narrator is asked
+  to go on. Nobody presses anything, and it cannot be skipped. The roll is an
+  ordinary line of the story, so Undo and versions work as they did.
+- **What was written past the request is thrown away**, and the reply is
+  stopped there.
+- **No way round it.** A reply whose roll was made is not written again, or
+  switched to another version, until the roll is taken back with Undo. After
+  an Undo the card offers only Roll, and writing on or pressing Continue makes
+  the roll first.
+- **How the moment leans** may come with the request (`edge`, `because`), and
+  the roll's line says why.
+- **It waits for the player** in two cases: when they have something to say
+  before the die is thrown (a die of their subclass to spend, whether what
+  frightens the one who rolls is in sight, or that a saving throw is against
+  something their species withstands better, where the narrator left that
+  out), and when the roll failed and can
+  be mended or thrown again (R72). Then the narrator goes on after that.
+- **A fight is left as it was.** It has turns and rolls of its own, and there
+  a request still waits as a card that can be waved away.
+
+**Picks.**
+
+- The player's own rolls are thrown at once too, not on a press (1030).
+- After three rolls in a row (`ROLLS_IN_A_ROW`) the last is still made, but
+  the player has the next word (1031).
+- A story the app plays by itself is rolled for and does not go on by itself
+  (1032).
+- With reading aloud by itself on, the words before the roll and after it are
+  read as one (1033).
+
+Not known yet: how often a real narrator calls for a roll with these words,
+and whether every proxy lets a tool call through. Where one does not, the
+line in the words does the same.
+
+Code: `src/shared/rulebook-force.ts`, `src/server/rulebook/forced.ts`,
+`startReply` in `src/server/play.ts`. Tests:
+`tests/unit/rulebook-forced.test.ts`, `tests/unit/connectors.test.ts`,
+`tests/e2e/12-rulebook.spec.ts`.

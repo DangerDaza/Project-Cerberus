@@ -169,7 +169,7 @@ export function CheckAskCard({
   onRoll: (input: CheckRequest, goOn: boolean) => Promise<boolean>;
   onSkip: () => Promise<boolean>;
 }) {
-  const [edge, setEdge] = useState<Edge>("none");
+  const [edge, setEdge] = useState<Edge>(ask.edge ?? "none");
   const [fearOutOfSight, setFearOutOfSight] = useState(false);
   const [against, setAgainst] = useState<string[]>([]);
   const [adds, setAdds] = useState("");
@@ -215,16 +215,17 @@ export function CheckAskCard({
         {ask.why && `, for ${ask.why}`}
         {said.length > 0 && `, against ${againstWords(said)}`}.
       </p>
-      <PlanWords book={book} personId={ask.personId} input={input} dc={ask.dc} />
+      <PlanWords book={book} personId={ask.personId} input={input} dc={ask.dc} {...(ask.because ? { leansFor: ask.because } : {})} />
       <div className="row">
-        <label className="check-lean">
+        {/* How the moment leans is the narrator's to say where the roll has to be made. */}
+        {!ask.must && <label className="check-lean">
           <span className="sr-only">How the moment leans</span>
           <select value={edge} onChange={(e) => setEdge(e.target.value as Edge)} disabled={sent}>
             <option value="none">As it stands</option>
             <option value="advantage">With Advantage</option>
             <option value="disadvantage">With Disadvantage</option>
           </select>
-        </label>
+        </label>}
         {ask.kind === "check" && asks.fear && (
           <label className="check">
             <input type="checkbox" checked={fearOutOfSight} onChange={(e) => setFearOutOfSight(e.target.checked)} disabled={sent} />
@@ -251,12 +252,16 @@ export function CheckAskCard({
         <Button look="primary" disabled={sent} onClick={() => roll(true)} title="Rolls, and the narrator writes what happens.">
           Roll
         </Button>
-        <Button disabled={sent} onClick={() => roll(false)} title="Rolls, and leaves the next line to you.">
-          Roll, then I write
-        </Button>
-        <Button disabled={sent} onClick={() => answer(onSkip)} title="No roll. The story goes on without one.">
-          Not now
-        </Button>
+        {!ask.must && (
+          <>
+            <Button disabled={sent} onClick={() => roll(false)} title="Rolls, and leaves the next line to you.">
+              Roll, then I write
+            </Button>
+            <Button disabled={sent} onClick={() => answer(onSkip)} title="No roll. The story goes on without one.">
+              Not now
+            </Button>
+          </>
+        )}
       </div>
     </section>
   );

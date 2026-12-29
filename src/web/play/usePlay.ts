@@ -153,7 +153,7 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
     const onEvent = (event: StreamEvent): void => {
       if (event.type === "start") {
         pending = "";
-        setLive({ messageId: event.messageId, variantId: event.variantId, text: event.text, ...(event.thinking ? { thinking: event.thinking } : {}) });
+        setLive({ messageId: event.messageId, variantId: event.variantId, text: event.text, ...(event.thinking ? { thinking: event.thinking } : {}), ...(event.follows ? { follows: event.follows } : {}) });
         // A reply this screen did not ask for, for example one started in another tab.
         if (!stateRef.current?.messages.some((m) => m.id === event.messageId)) void reload();
       } else if (event.type === "delta") {
@@ -302,6 +302,16 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
       if (frame) cancelAnimationFrame(frame);
     };
   }, [worldId, storyId, reload]);
+
+  // A reply that went on by itself from a roll belongs to the one this screen asked for.
+  const now = live ?? state?.live ?? null;
+  const follows = now?.follows;
+  const nowId = now?.messageId;
+  const nowVariant = now?.variantId;
+  useEffect(() => {
+    if (follows === undefined || nowId === undefined || nowVariant === undefined) return;
+    setAsked((was) => (was?.messageId === follows ? { messageId: nowId, variantId: nowVariant, from: was.from ?? was.messageId } : was));
+  }, [follows, nowId, nowVariant]);
 
   const act = useCallback(
     async (request: () => Promise<PlayState>): Promise<boolean> => {

@@ -362,7 +362,9 @@ describe("a world played by the rule book", () => {
     await t.play.settled(t.world, storyId);
     const on = promptOf(storyId);
     expect(on.system.filter((p) => p.label !== "The rule book")).toEqual(before.system);
-    expect(on.messages).toEqual(before.messages);
+    // And one sentence at the very end, for this reply only: what is uncertain is rolled.
+    const without = JSON.stringify(on.messages).replace(/If something is being attempted now[^\\"]*?ask for the roll\.\\n/, "");
+    expect(without).toBe(JSON.stringify(before.messages));
   });
 
   it("leaves a reply's words alone while the switch is off, even words shaped like a request", () => {
@@ -490,6 +492,8 @@ describe("a world played by the rule book", () => {
   });
 
   it("takes the narrator's request out of the story and offers it as a roll", async () => {
+    // The request itself, answered by hand. Rolling it at once is in rulebook-forced.test.ts.
+    t.play.rollsAtOnce = false;
     const storyId = await startStory(t);
     setSetting(t.world, { mode: "light" });
     setSheet(t.world, sam(), { scores: { dex: 14 }, skills: ["stealth"] });
@@ -522,6 +526,8 @@ describe("a world played by the rule book", () => {
   });
 
   it("takes a reply that is nothing but a request: it becomes a roll to make, and no markup is left in the story", async () => {
+    // The request itself, answered by hand. Rolling it at once is in rulebook-forced.test.ts.
+    t.play.rollsAtOnce = false;
     const storyId = await startStory(t);
     setSetting(t.world, { mode: "light" });
     setSheet(t.world, sam(), { scores: { dex: 14 }, skills: ["sleight-of-hand"] });
@@ -558,6 +564,8 @@ describe("a world played by the rule book", () => {
   });
 
   it("lets the player wave a request away, and forgets a request with its reply", async () => {
+    // The request itself, answered by hand. Rolling it at once is in rulebook-forced.test.ts.
+    t.play.rollsAtOnce = false;
     const storyId = await startStory(t);
     setSetting(t.world, { mode: "light" });
     await say(storyId, "I listen at the door. This needs a roll: Wisdom (Perception), medium.");
@@ -584,6 +592,8 @@ describe("a world played by the rule book", () => {
   });
 
   it("asks for someone else's roll by name, and drops a request for someone who is not there", async () => {
+    // The request itself, answered by hand. Rolling it at once is in rulebook-forced.test.ts.
+    t.play.rollsAtOnce = false;
     const storyId = await startStory(t);
     setSetting(t.world, { mode: "light" });
     await say(storyId, "I throw the pan. This needs a saving throw: Dexterity, easy, for Sarah.");
@@ -804,6 +814,8 @@ describe("tools", () => {
   it("reach the roll, the story's line and the narrator, and a request with a tool is answered with that tool", async () => {
     const t = makeTestApp();
     const d20 = bookDice.d20;
+    // The request itself, answered by hand. Rolling it at once is in rulebook-forced.test.ts.
+    t.play.rollsAtOnce = false;
     try {
       t.connect({});
       const storyId = await startStory(t);

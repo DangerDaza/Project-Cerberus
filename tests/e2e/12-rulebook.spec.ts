@@ -5,7 +5,7 @@ import { backToStory, byHand, composer, expectOnlyDice, finished, json, openElse
 
 // The rule book. A world is played without it unless it is turned on for that
 // world. Turned on ("Light"), people have sheets, a check is rolled by the app,
-// the book's conditions change rolls, and the narrator may ask for a roll.
+// the book's conditions change rolls, and the narrator may call for a roll.
 //
 // The test server's d20 always comes up 12. The stand-in narrator asks for a
 // roll when the player's line says "This needs a roll: Dexterity (Stealth), hard."
@@ -40,9 +40,9 @@ test("a world is played without the rule book until you turn it on, then a sheet
   // The world's Rule book page turns it on.
   await page.goto(`/#/world/${worldId}/rulebook`);
   await expect(told(page, "How this world is played", "off")).toBeChecked();
-  await expect(page.getByLabel("The narrator may ask for a roll")).toHaveCount(0);
+  await expect(page.getByLabel("The narrator calls for rolls")).toHaveCount(0);
   await told(page, "How this world is played", "light").click();
-  await expect(page.getByLabel("The narrator may ask for a roll")).toBeChecked();
+  await expect(page.getByLabel("The narrator calls for rolls")).toBeChecked();
   const info = await json<RulebookInfo>(await request.get("/api/rulebook"));
   await expect(page.locator("[data-rule-credit]")).toHaveText(info.attribution);
 
@@ -260,51 +260,45 @@ test("a sheet is started from a class, a level, a background and a species, and 
   await expect(row).toContainText("Tools: Thieves' Tools.");
 });
 
-test("the narrator asks for a roll, and the story goes on from how it came out", async ({ page, request }) => {
+test("the narrator calls for a roll, the app makes it at once, and the story goes on from how it came out", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
   await turnOn(request, worldId);
   await page.reload();
   await finished(page);
 
-  await say(page, "I slip out by the back door. This needs a roll: Dexterity (Stealth), hard.");
-  // The request is not part of the story. It is a card under it.
-  await expect(replies(page).last()).not.toContainText("<check");
-  await expect(replies(page).last()).not.toContainText("what was just tried");
-  await expect(askCard(page)).toContainText("Sam Calloway: Dexterity (Stealth), hard (20), for what was just tried.");
-  await expect(askCard(page)).toContainText("They have no sheet");
-
+  // Nobody presses anything: the roll stands in the story, and the narrator has gone on from it.
   const before = await replies(page).count();
-  await askCard(page).getByRole("button", { name: "Roll", exact: true }).click();
+  await say(page, "I slip out by the back door. This needs a roll: Dexterity (Stealth), hard.");
   await expect(checks(page)).toHaveText(["Sam Calloway, Dexterity (Stealth) against hard (20), what was just tried: d20 rolled 12, total 12. Failed."]);
-  await expect(replies(page)).toHaveCount(before + 1);
+  await expect(replies(page)).toHaveCount(before + 2);
   await finished(page);
   await expect(replies(page).last()).toContainText("Sam Calloway does not manage it.");
+  await expect(page.locator("main")).not.toContainText("<check");
   await expect(askCard(page)).toHaveCount(0);
 
-  // A narrator may write the request and not a word more. The card is there all the same, and no markup is.
+  // A narrator may write the request and not a word more.
   await say(page, "I try the lock. This needs only a roll: Dexterity (Sleight of Hand), medium.");
-  const bare = replies(page).last();
-  await expect(bare.locator("[data-only-asked]")).toHaveText("The narrator stopped here and asked for a roll.");
-  await expect(bare).not.toContainText("<check");
-  await expect(askCard(page)).toContainText("Sam Calloway: Dexterity (Sleight of Hand), medium (15), for what was just tried.");
-  await askCard(page).getByRole("button", { name: "Roll", exact: true }).click();
   await expect(checks(page)).toHaveCount(2);
+  await expect(replies(page)).toHaveCount(before + 4);
   await finished(page);
+  await expect(page.locator("[data-only-asked]")).toHaveText("The narrator stopped here and asked for a roll.");
   await expect(replies(page).last()).toContainText("Sam Calloway does not manage it.");
-  await expect(replies(page).last().locator("[data-only-asked]")).toHaveCount(0);
-  await expect(askCard(page)).toHaveCount(0);
 
-  // Not now: no roll, and the card goes.
-  await say(page, "I listen at the door. This needs a roll: Wisdom (Perception), easy.");
-  await expect(askCard(page)).toContainText("Wisdom (Perception), easy (10)");
-  await askCard(page).getByRole("button", { name: "Not now" }).click();
-  await expect(askCard(page)).toHaveCount(0);
+  // Undo takes the last reply back and its roll with it. The request waits: it can be rolled, and nothing else.
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(replies(page)).toHaveCount(before + 3);
+  await expect(askCard(page)).toContainText("Sam Calloway: Dexterity (Sleight of Hand), medium (15), for what was just tried.");
+  await expect(askCard(page).getByRole("button")).toHaveText(["Roll"]);
+  await askCard(page).getByRole("button", { name: "Roll", exact: true }).click();
+  await expect(replies(page)).toHaveCount(before + 4);
+  await finished(page);
   await expect(checks(page)).toHaveCount(2);
 
   // With the narrator not allowed to ask, the same line asks for nothing.
   await turnOn(request, worldId, { narratorAsks: false });
   await say(page, "I try the window. This needs a roll: Strength (Athletics), medium.");
   await expect(askCard(page)).toHaveCount(0);
+  await expect(checks(page)).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Roll", exact: true })).toBeVisible();
 });
 

@@ -231,7 +231,8 @@ export async function playBook(play: Play, worlds: Worlds, script: BookScript, o
     const first = script.scenes[0];
     if (!first) throw new Error("The script has no scenes.");
 
-    // The switch and the sheets come before the first word of the story.
+    // The switch and the sheets come before the first word of the story. The test answers each request for a roll itself, with a die it knows.
+    play.rollsAtOnce = false;
     setSetting(world, { mode: "light", narratorAsks: true });
     for (const [name, sheet] of Object.entries(opts.sheets ?? script.sheets)) setSheet(world, person(name), sheet);
 
