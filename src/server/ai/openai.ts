@@ -9,7 +9,7 @@ import type { Usage } from "../../shared/types.ts";
 import { failures, type Where } from "./failures.ts";
 import { ThoughtSplitter } from "../../shared/thinking.ts";
 import { thinkingNow } from "./inforce.ts";
-import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector, type Prompt } from "./types.ts";
+import { AiError, refusesTools, toolsFor, type AiEvent, type AiRequest, type AiResult, type Connector, type Prompt } from "./types.ts";
 
 export interface OpenAiOptions {
   name: string;
@@ -85,7 +85,7 @@ export function toChatMessages(prompt: Prompt): ChatMessage[] {
 }
 
 interface Chunk {
-  choices?: { delta?: { content?: string | null; reasoning_content?: string | null; reasoning?: string | null }; finish_reason?: string | null }[];
+  choices?: { delta?: { content?: string | null; reasoning_content?: string | null; reasoning?: string | null; tool_calls?: { index?: number; function?: { name?: string | null; arguments?: string | null } }[] | null }; finish_reason?: string | null }[];
   usage?: {
     prompt_tokens?: number;
     completion_tokens?: number;
@@ -124,6 +124,8 @@ export class OpenAiConnector implements Connector {
     };
     if (withUsage) body.stream_options = { include_usage: true };
     if (req.maxTokens) body.max_tokens = req.maxTokens;
+    const tools = toolsFor(req, this.base);
+    if (tools.length > 0) body.tools = tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.takes } }));
     Object.assign(body, optionFields(req.options, req.effort));
     if (withSampling) Object.assign(body, samplingFields(req.sampling));
     // Further fields the person wrote out, as they are, last.
@@ -143,6 +145,11 @@ export class OpenAiConnector implements Connector {
     let res: Response;
     try {
       res = await this.post(req, true);
+      // Many local models and servers know no tool calls, and say so in ways of their own.
+      if (!res.ok && toolsFor(req, this.base).length > 0) {
+        const words = await res.clone().text();
+        if (refusesTools(words, this.base, req.model)) res = await this.post(req, true);
+      }
       if (res.status === 400) {
         // A few older local servers reject the request for usage numbers.
         const text = await res.text();
@@ -171,6 +178,8 @@ export class OpenAiConnector implements Connector {
     let usage: Usage | null = null;
     let served = req.model;
     let thinking = "";
+    // A tool call arrives in pieces like the words do: its name once, what it is given bit by bit.
+    let called: { index: number; name: string; given: string } | null = null;
     // Some local AIs write their thinking into the reply itself, between two marks.
     const marks = thinkingNow();
     const splitter = new ThoughtSplitter(marks.start, marks.end);
@@ -203,6 +212,13 @@ export class OpenAiConnector implements Connector {
       const reasoning = delta?.reasoning_content || delta?.reasoning;
       if (reasoning) take({ text: "", thinking: reasoning });
       if (delta?.content) take(splitter.push(delta.content));
+      for (const c of delta?.tool_calls ?? []) {
+        const index = c.index ?? 0;
+        called ??= { index, name: "", given: "" };
+        if (called.index !== index) continue;
+        called.name ||= c.function?.name ?? "";
+        called.given += c.function?.arguments ?? "";
+      }
       if (choice?.finish_reason) finish = choice.finish_reason;
       if (chunk.usage) {
         const cached = chunk.usage.prompt_tokens_details?.cached_tokens ?? 0;
@@ -242,6 +258,7 @@ export class OpenAiConnector implements Connector {
       problemDetail: "",
       usage,
       model: served,
+      ...calledWith(called),
     };
   }
 
@@ -255,6 +272,17 @@ export class OpenAiConnector implements Connector {
     } catch {
       return [];
     }
+  }
+}
+
+/** A finished tool call. One whose words are no JSON object was not finished and is left out. */
+function calledWith(call: { name: string; given: string } | null): Pick<AiResult, "called"> {
+  if (!call?.name) return {};
+  try {
+    const input: unknown = JSON.parse(call.given || "{}");
+    return input && typeof input === "object" && !Array.isArray(input) ? { called: { name: call.name, input: input as Record<string, unknown> } } : {};
+  } catch {
+    return {};
   }
 }
 

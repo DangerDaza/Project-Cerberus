@@ -55,17 +55,15 @@ test("the narrator waits while Sarah can answer a failed saving throw against a 
   await expect(strip(page)).toHaveCount(0);
 
   // A saving throw against nothing of the kind: 12 against 20 fails, nothing is offered, and the narrator carries on at once.
-  await say(page, "The floor gives way under me. This needs a saving throw: Wisdom, hard.");
   const first = await replies(page).count();
-  await askCard(page).getByRole("button", { name: "Roll", exact: true }).click();
-  await expect(replies(page)).toHaveCount(first + 1);
+  await say(page, "The floor gives way under me. This needs a saving throw: Wisdom, hard.");
+  await expect(replies(page)).toHaveCount(first + 2);
   await finished(page);
   await expect(strip(page)).toHaveCount(0);
 
   // One against a fright: Sarah's Countercharm is offered, and the narrator has not written what came of it.
   await say(page, "The thing in the well looks back at me. This needs a saving throw: Wisdom, hard, against Frightened.");
   const before = await replies(page).count();
-  await askCard(page).getByRole("button", { name: "Roll", exact: true }).click();
   await expect(checks(page).last().locator("[data-check-result]")).toHaveText("Failed.");
   await expect(strip(page)).toContainText("Sam Calloway's Wisdom saving throw failed by 8.");
   const counter = strip(page).locator('[data-mend-how="countercharm"]');

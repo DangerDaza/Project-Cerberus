@@ -28,6 +28,14 @@ export interface Prompt {
   messages: PromptMessage[];
 }
 
+/** Something an AI may call for in the middle of its answer. Each connector translates it. */
+export interface AiTool {
+  name: string;
+  description: string;
+  /** A JSON Schema of what it takes. */
+  takes: Record<string, unknown>;
+}
+
 export interface AiRequest {
   prompt: Prompt;
   model: string;
@@ -47,6 +55,12 @@ export interface AiRequest {
   options?: AiOptions;
   /** Ask for the thinking in words, where the service gives it only when asked. */
   showThinking?: boolean;
+  /**
+   * What it may call for. A service or model that knows no tool calls is asked
+   * again without them, so whoever sends one must say in the prompt what to
+   * write in its place.
+   */
+  tools?: AiTool[];
 }
 
 /** `text` is the next piece of the thinking, or empty when only the fact of it is known. */
@@ -60,6 +74,8 @@ export interface AiResult {
   stopReason: string;
   /** Set when the reply stopped for a reason the player should know about. */
   problem: "cut_off" | "refusal" | null;
+  /** The tool it stopped to call, with what it was given. The first, when it called several. */
+  called?: { name: string; input: Record<string, unknown> };
   /** More about the problem from the service, if it gave any. */
   problemDetail: string;
   usage: Usage | null;
@@ -71,6 +87,22 @@ export interface Connector {
   readonly name: string;
   stream(req: AiRequest, onEvent: (e: AiEvent) => void): Promise<AiResult>;
   listModels(): Promise<string[]>;
+}
+
+/** The addresses and models that refused a request because of its tools. Asked without them until Cerberus is started again. */
+const toolless = new Set<string>();
+const at = (address: string, model: string): string => `${address}\n${model}`;
+
+/** The tools to send with a request: none to a service that has already refused them. */
+export function toolsFor(req: AiRequest, address: string): AiTool[] {
+  return toolless.has(at(address, req.model)) ? [] : (req.tools ?? []);
+}
+
+/** Whether a refusal is about the tools that were sent. If it is, that model at that address is not sent any again. */
+export function refusesTools(words: string, address: string, model: string): boolean {
+  if (!/\btools?\b|tool_|function.?call|--jinja/i.test(words)) return false;
+  toolless.add(at(address, model));
+  return true;
 }
 
 /** A failed AI call, already translated into plain words. */

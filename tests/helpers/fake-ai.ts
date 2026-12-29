@@ -63,6 +63,8 @@ export interface AnthropicScript {
   text?: string[];
   /** Think first. Words are sent as the summary Claude gives when it is asked for one. */
   thinking?: boolean | string;
+  /** Call this tool after the words. */
+  tool?: { name: string; input: Record<string, unknown> };
   stopReason?: string;
   stopDetails?: unknown;
   usage?: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
@@ -117,6 +119,14 @@ export function fakeAnthropic(script: AnthropicScript | ((n: number, req: Record
         events.push({ event: "content_block_delta", data: { type: "content_block_delta", index, delta: { type: "text_delta", text: t } } });
       }
       events.push({ event: "content_block_stop", data: { type: "content_block_stop", index } });
+      index++;
+    }
+    if (s.tool) {
+      events.push(
+        { event: "content_block_start", data: { type: "content_block_start", index, content_block: { type: "tool_use", id: "toolu_test", name: s.tool.name, input: {} } } },
+        { event: "content_block_delta", data: { type: "content_block_delta", index, delta: { type: "input_json_delta", partial_json: JSON.stringify(s.tool.input) } } },
+        { event: "content_block_stop", data: { type: "content_block_stop", index } },
+      );
     }
     events.push(
       {
@@ -135,6 +145,8 @@ export function fakeAnthropic(script: AnthropicScript | ((n: number, req: Record
 
 export interface OpenAiScript {
   text?: string[];
+  /** Call this tool after the words, its input in two pieces. */
+  tool?: { name: string; input: Record<string, unknown> };
   reasoning?: boolean;
   finishReason?: string;
   usage?: { prompt_tokens: number; completion_tokens: number; prompt_tokens_details?: { cached_tokens: number } };
@@ -166,6 +178,14 @@ export function fakeOpenAi(script: OpenAiScript | ((n: number, req: Recorded) =>
     const events: { data: unknown }[] = [];
     if (s.reasoning) events.push({ data: { model, choices: [{ delta: { reasoning_content: "hm" }, finish_reason: null }] } });
     for (const t of s.text ?? []) events.push({ data: { model, choices: [{ delta: { content: t }, finish_reason: null }] } });
+    if (s.tool) {
+      const given = JSON.stringify(s.tool.input);
+      events.push(
+        { data: { model, choices: [{ delta: { tool_calls: [{ index: 0, id: "call_test", type: "function", function: { name: s.tool.name, arguments: "" } }] }, finish_reason: null }] } },
+        { data: { model, choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: given.slice(0, 9) } }] }, finish_reason: null }] } },
+        { data: { model, choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: given.slice(9) } }] }, finish_reason: null }] } },
+      );
+    }
     events.push({ data: { model, choices: [{ delta: {}, finish_reason: s.finishReason ?? "stop" }] } });
     if (s.usage && req.body.stream_options) events.push({ data: { model, choices: [], usage: s.usage } });
     events.push({ data: "[DONE]" });

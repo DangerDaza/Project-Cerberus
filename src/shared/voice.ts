@@ -394,6 +394,8 @@ export function withinLimit(spent: number, letters: number, limit: number): bool
 export interface AskedReply {
   messageId: number;
   variantId: number;
+  /** The reply it began with, when the narrator stopped there for a roll and went on by itself. The two are read as one. */
+  from?: number;
 }
 
 /** As much of a story's line as reading aloud needs to know. */

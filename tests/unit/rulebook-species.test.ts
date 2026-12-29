@@ -397,6 +397,8 @@ describe("a species in a story", () => {
   });
 
   it("takes what a roll is against from the narrator's own request", async () => {
+    // The request itself, answered by hand. Rolling it at once is in rulebook-forced.test.ts.
+    t.play.rollsAtOnce = false;
     const storyId = await ready("species:halfling", 1, "light");
     expect(bookPart(t.world)).toContain('add against="frightened". It is one of: blinded, charmed, deafened, frightened, grappled, incapacitated, paralyzed, petrified, poisoned, prone, restrained, stunned, unconscious.');
     // Small letters on purpose: the narrator is never taught the game's names for what is wrong with someone.
