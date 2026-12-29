@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookInfo } from "../../src/shared/rulebook.ts";
 import type { PlayState, PromptView } from "../../src/shared/types.ts";
-import { atRest, backToStory, byHand, composer, expectOnlyDice, finished, json, openElse, openRoll, openSheet, openStory, personRow, quickStart, replies, say, throwAway, told } from "./helpers.ts";
+import { atRest, backToStory, byHand, composer, expectOnlyDice, finished, json, openElse, openRoll, openSheet, openStory, openPerson, quickStart, replies, say, throwAway, told } from "./helpers.ts";
 
 // The rule book. A world is played without it unless it is turned on for that
 // world. Turned on ("Light"), people have sheets, a check is rolled by the app,
@@ -51,7 +51,8 @@ test("a world is played without the rule book until you turn it on, then a sheet
   await page.locator("[data-sheets-moved]").getByRole("link", { name: "People" }).click();
 
   // A sheet for the character you play, from the People page. Its loose numbers are behind a fold.
-  const row = personRow(page, "Sam Calloway");
+  const row = page.locator("[data-person-class]");
+  await openPerson(page, worldId, "Sam Calloway", "Attributes");
   await expect(row).toContainText("No sheet");
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
   await expect(field(sheet, "Dexterity")).toBeHidden();
@@ -72,6 +73,8 @@ test("a world is played without the rule book until you turn it on, then a sheet
   await expect(sheet.getByRole("alert")).toContainText("Strength should be a whole number from 1 to 30");
   await sheet.getByRole("button", { name: "Cancel" }).click();
   await throwAway(page);
+  // Their own page is still there behind the sheet.
+  await page.getByRole("dialog", { name: "Sam Calloway", exact: true }).getByRole("button", { name: "Close" }).click();
   await atRest(page);
 
   // Back in the story there is a Check, and it rolls from the sheet.
@@ -106,7 +109,7 @@ test("a world is played without the rule book until you turn it on, then a sheet
 test("a sheet is filled from one of the book's stat blocks, Expertise and all, and rolls the book's numbers", async ({ page, request }) => {
   const { worldId, storyId } = await openStory(page, request);
   await turnOn(request, worldId);
-  const row = personRow(page, "Sam Calloway");
+  const row = page.locator("[data-person-class]");
   const sheet = await openSheet(page, worldId, "Sam Calloway");
   const proficient = sheet.getByRole("group", { name: "Skills they are proficient in" });
   const expert = sheet.getByRole("group", { name: "Skills they have Expertise in" });
@@ -197,7 +200,7 @@ test("a sheet is filled from one of the book's stat blocks, Expertise and all, a
 test("a sheet is started from a class, a level, a background and a species, and says what the book leaves to choose", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
   await turnOn(request, worldId);
-  const row = personRow(page, "Sam Calloway");
+  const row = page.locator("[data-person-class]");
   const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
   const from = await quickStart(sheet);
 

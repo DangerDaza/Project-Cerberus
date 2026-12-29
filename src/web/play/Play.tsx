@@ -10,7 +10,7 @@ import type { Person, PlayState, SinceScene } from "../../shared/types.ts";
 import { sameSquare } from "../../shared/rulebook-map.ts";
 import { api, ApiError } from "../api.ts";
 import { Frame, go, href, PageError, useApp, type IndexWord, type StorySection } from "../App.tsx";
-import { PersonForm } from "../forms.tsx";
+import { PersonForm } from "../people/PersonForm.tsx";
 import { QUEST_KIND_LABEL, type QuestsNow } from "../../shared/rules.ts";
 import { patternFor } from "../../shared/find.ts";
 import { parseBlocks } from "../../shared/blocks.ts";

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { choose, finished, json, makeFrom, makerPage, openStory } from "./helpers.ts";
+import { choose, finished, json, makeFrom, makerPage, openStory, openPerson } from "./helpers.ts";
 
 // The rule book: classes at levels 6 to 20. A tick on an attack that deals a
 // damage type of the player's choosing, an Evoker's Overchannel on the Cast
@@ -182,7 +182,7 @@ test("the steps ask a Wizard of level 20 for their mastered and signature spells
   const { worldId } = await openStory(page, request);
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
   await page.goto(`/#/world/${worldId}/people`);
-  await page.getByRole("button", { name: /^Sam Calloway/ }).first().click();
+  await openPerson(page, worldId, "Sam Calloway", "Attributes");
   await page.locator("[data-person-class-open]").click();
   const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
   const maker = await makeFrom(sheet, { cls: "Wizard", level: "20", background: "Sage", species: "Human" });

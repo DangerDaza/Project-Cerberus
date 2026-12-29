@@ -3,7 +3,7 @@ import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import { subclassFile } from "../../src/shared/rulebook-subclass.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
 import { kennelKeeper } from "../helpers/subclass.ts";
-import { composer, finished, json, openStory } from "./helpers.ts";
+import { composer, finished, json, openStory, openPerson } from "./helpers.ts";
 
 // A companion that a world's own subclass gives, on the fight's own screen: its
 // attacks under its own name in its holder's turn, and what else it is told.
@@ -100,6 +100,7 @@ test("a companion that is held gets free at a word", async ({ page, request }, i
 test("its sheet has nothing to fill in", async ({ page, request }) => {
   const { worldId } = await fighting(page, request);
   await page.goto(`/#/world/${worldId}/people`);
+  await openPerson(page, worldId, HOUND, "Attributes");
   await page.locator(`[data-sheet-of="${HOUND}"]`).click();
   await expect(page.locator(`[data-companion-sheet="${HOUND}"]`)).toContainText("Jaws");
   await page.screenshot({ path: test.info().outputPath("sheet.png") });

@@ -7277,6 +7277,49 @@ one exchange, so they go together, and your words go back in the box.
 **Ds5. Not brought over.** 2026-12-29. The triple tap that clears the screen,
 and the pages a swipe brings in from the side.
 
+## People, as the Character Workshop does it
+
+**Pw1. People is a wall of portraits.** 2026-12-29. The owner: "style the
+people pages like the workshop in Des. That is functionally what it was meant
+to be". So it does that Workshop's work and is laid out like it. Everyone is
+a portrait with their name on its foot, a dashed tile first in the wall adds
+someone, a box finds them by name, and three words choose between everyone,
+the ones you can play and the ones the narrator plays. The enemies out of
+fights keep their closed fold at the foot of the page.
+
+**Pw2. A person's page is a portrait and tabs.** 2026-12-29. Their portrait
+fills one side with their name on it. What they are is on tabs beside it, in
+the Workshop's order and with its words: Identity, Appearance, Dialogue,
+Description, Secrets, Attributes, Voice. A tab with nothing to ask is absent:
+Secrets for someone you play, Attributes in a world without the rule book.
+Every tab stays on the page while another is read, so nothing typed is lost,
+and one Save keeps them all. On a phone the portrait is a band on top and the
+tabs stand in rows, all in sight: a row that slides sideways hides the last.
+
+**Pw3. Class, sheet and belongings moved onto the person.** 2026-12-29. They
+were buttons beside each row of the list. They are the Attributes tab now, as
+in the Workshop, with what the sheet says above them. A tile in a world played
+by the rule book says the class and level in place of the one line.
+
+**Pw4. A dialogue colour is set on Appearance.** 2026-12-29. The story brings
+back a colour for each person, and this is where it is given: picked by the
+app, one of twelve that can be told apart on the theme and from both heads, or
+any colour at all. One too near a head's own colour is allowed, and said. This
+replaces part of C108 here: pictures on People are in colour whenever the story
+is. Where the story is set to only the words, People is grey too, and the
+colour is kept and not shown.
+
+**Pw5. Picks.** 2026-12-29. My choices. A person's lorebooks are ticked on
+their Description tab and saved at once, because a lorebook is not part of the
+person; leaving never asks about a tick. A picture is kept up to 1024 pixels
+on its longer side, where it was 512, since it now fills the side of a screen;
+one already kept stays as it is until it is chosen again.
+
+**Pw6. What the Workshop has and this does not.** 2026-12-29. A version of a
+person for each campaign, a picture for each mood, pinning, and taking someone
+out of a chat from here. The first two have nothing in Cerberus to hold them
+yet; who is in a scene is chosen on *Who is here*.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
