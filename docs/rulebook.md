@@ -4316,11 +4316,11 @@ Undo gives it back.
 Tests: `tests/unit/rulebook-divine.test.ts` and
 `tests/e2e/13-rulebook-divine.spec.ts` (desk and phone).
 
-## R152. Heat Metal burns whoever holds the metal
+## R167. Heat Metal burns whoever holds the metal
 
 The owner's rule, that the app holds the book itself, reached the spells: some
-that deal damage dealt none. R152 to R158 are the first of them, each in its
-own way, because their effects are not alike. Picks 1030 to 1062. Full worlds
+that deal damage dealt none. R153 to R158 and R167 are the first of them, each in its
+own way, because their effects are not alike. Picks 1034 to 1062 and 1100 to 1103. Full worlds
 only; no new table in the world's file and no new kind of line.
 
 **By the book.** "Any creature in physical contact with the object takes 2d8
@@ -4335,11 +4335,11 @@ a fight it burns again for a Bonus Action, with nobody to name.
 
 **Picks.**
 
-- **Which weapons are metal** (1030) is the app's list; a Shield is not
+- **Which weapons are metal** (1100) is the app's list; a Shield is not
   offered, as the book does not say what it is made of, and Hide armor is not
-  metal (1031).
-- **The saving throw comes only when damage was really taken** (1032).
-- **Whoever makes it, or wears it, keeps it and has the Disadvantage** (1033).
+  metal (1101).
+- **The saving throw comes only when damage was really taken** (1102).
+- **Whoever makes it, or wears it, keeps it and has the Disadvantage** (1103).
 - **A dropped weapon can be picked up again** on their own turn (1034).
 - **Outside a fight only the damage is kept** (1035).
 
@@ -4572,6 +4572,99 @@ other.
 
 Tests of R159 to R161: `tests/unit/rulebook-aloft.test.ts`, and on the screen
 `tests/e2e/13-rulebook-aloft.spec.ts` (desk and phone).
+
+## R162. Suggestion holds somebody's turns
+
+**By the book.** Suggestion: "The Charmed target pursues the suggestion to the
+best of its ability." It lasts "for the duration or until you or your allies
+deal damage to the target". Mass Suggestion is the same for "twelve or fewer
+creatures", and nobody concentrates on it.
+
+The rules of R162 to R166 are in `src/shared/rulebook-mind.ts`, and what the
+app does with them as turns come and go is in `src/server/rulebook/mind.ts`.
+Each spell has its own handling. A turn that one of them holds to a single
+thing is held as Command holds it (R104). Picks 1081 to 1084.
+
+- **Two suggestions matter to a fight** (1081): leave it, or stand aside. Any
+  other is told in the story.
+- **Whoever leaves runs from the caster** (1082), and is out of the fight once
+  they are 60 feet away on a map, or can get no farther. With no map one turn
+  of running is enough.
+- **One casting has one suggestion** (1083), also for twelve.
+- **The app's fighters on the caster's side leave them alone** (1084), since a
+  blow would end it. What you press yourself is yours.
+
+## R163. Dominate has somebody fight for you
+
+**By the book.** "On your turn, you can use this link to issue commands to the
+target (no action required)". "The target does its best to obey on its turn."
+"Whenever the target takes damage, it repeats the save, ending the spell on
+itself on a success."
+
+Dominate Beast, Dominate Person and Dominate Monster. In your turn the fight's
+screen has a row for whoever you rule: fight on our side, go for somebody,
+stand still, go away. The saving throw after damage is rolled by the app, once
+for each time they were hurt. Higher spell slots last as long as the book says.
+Picks 1085 to 1087.
+
+- **They fight on your side from the start** (1085), before any order.
+- **An order stands until you give another** (1086).
+- **They make no Opportunity Attack at your side** (1087).
+
+**Not done.** "You can command the target to take a Reaction but must take your
+own Reaction to do so." Your own character, ruled by somebody else, is still
+played by you.
+
+## R164. Compulsion, Confusion and Eyebite
+
+**By the book.** Compulsion: "you can take a Bonus Action to designate a
+direction", and each Charmed target "must use as much of its movement as
+possible to move in that direction on its next turn", and then "repeats the
+save". Confusion: "must roll 1d10 at the start of each of its turns". Eyebite:
+"you can take a Magic action to target another creature but can't target a
+creature again if it has succeeded on a save against this casting".
+
+- **A direction is away from the caster or toward them** (1088).
+- **The move and the saving throw are made as their turn begins** (1089), and
+  the rest of that turn is theirs.
+- **Confusion's 1 has them wander** (1090) north, east, south or west by a d4 on
+  a map. With no map they leave whoever they stood beside.
+- **Confusion's 7 and 8 fall on anybody within reach** (1091), friend or foe, by
+  a die, with their strongest attack by hand.
+- **Whoever is panicked spends the whole turn running** (1092).
+- **Shaking somebody awake** (1093) is an action, from within 5 feet, and ends
+  Eyebite's sleep and Sleep's. The app's enemies do not do it.
+
+## R165. Calm Emotions and Bestow Curse
+
+**By the book.** Calm Emotions: "Immunity to the Charmed and Frightened
+conditions", or "Indifferent about creatures of your choice", which "ends if
+the target takes damage or witnesses its allies taking damage". Bestow Curse:
+Disadvantage with one ability, Disadvantage on attack rolls against the caster,
+a Wisdom saving throw each turn "or be forced to take the Dodge action on that
+turn", or "an extra 1d8 Necrotic damage".
+
+- **One casting of Calm Emotions does one of the two for everybody** (1094). The
+  book lets it be chosen for each creature.
+- **A friend who is to be calm makes no saving throw** (1095).
+- **Whoever is forced to Dodge keeps their move and Bonus Action** (1096).
+- **"Until dispelled" is a hundred years** (1097), for the curse of a level 9
+  spell slot.
+
+## R166. Enlarge/Reduce
+
+**By the book.** "The target's size increases by one category", with "Advantage
+on Strength checks and Strength saving throws" and "an extra 1d4 damage on a
+hit". Reduced is the reverse, and "this can't reduce the damage below 1".
+
+- **The caster's own side makes no saving throw** (1098).
+- **The size counts for a grip and a shove** (1099).
+
+**Not done.** On a map they stand on as many squares as before. Objects are the
+narrator's.
+
+Tests of R162 to R166: `tests/unit/rulebook-mind.test.ts`, and on the screen
+`tests/e2e/13-rulebook-mind.spec.ts` (desk and phone).
 
 ## R54. Weapon masteries happen
 

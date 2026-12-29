@@ -11,6 +11,7 @@
 // the damage or the healing. Anything else a spell does is handed to the
 // narrator in the book's words, for the reply that follows the casting.
 
+import { COMPULSION, EYEBITE, WITHERS, eyeAgain, lasting, takesWilling, witherOf, witherWhy } from "../../shared/rulebook-mind.ts";
 import { rollLean } from "./lean.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import { ATTACK_EFFECTS, COVER_AC, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, lessDamage, planAttack, rollDamage, type Attack, type Cover, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
@@ -240,7 +241,7 @@ const powerView = (entry: SpellEntry): Pick<SpellView, "keeps" | "ends" | "most"
   ...(POWER_KEEPS[entry.name] && !spellLeaves(entry.name) ? { ends: POWER_KEEPS[entry.name]! } : {}),
   ...(POWER_ONE.has(entry.name) ? { most: 1 } : {}),
   ...(entry.name === POWER_HEAL || entry.name === MASS_HEAL ? { named: true as const } : {}),
-  ...(isPhantasm(entry.name) ? { repeats: true as const } : {}),
+  ...(isPhantasm(entry.name) || entry.name === EYEBITE ? { repeats: true as const } : {}),
   ...(entry.name === PRISM ? { ends: PRISM_KEEPS } : {}),
   ...(entry.name === DOOR ? { most: 1, ends: DOOR_KEEPS } : {}),
 });
@@ -890,6 +891,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const moving = how === "again" && !effect && r.plain !== true && isMark(entry.name);
   if (how === "again" && !effect && !moving) throw new UserError(`The app rolls nothing for ${entry.name}, so there is nothing to roll again.`);
 
+  // Compulsion's Bonus Action points a way, and asks no saving throw: it has a button of its own (mind.ts).
+  if (how === "again" && r.plain !== true && entry.name === COMPULSION && turnDone(linesNow(world, storyId), caster.id) !== null) throw new UserError(`${COMPULSION} is cast already. Say which way they go, for a Bonus Action; the app rolls their saving throws as they have gone.`, 409);
+
   const stance = stanceNow(world, storyId);
   const reckless = hitsOf(world, storyId);
 
@@ -1153,6 +1157,15 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     const mine = fight?.fighters.find((f) => f.personId === caster.id)?.side;
     if (fight && mine) for (const f of fight.fighters) if (f.side !== mine) foes.add(f.personId);
   }
+  // "can't target a creature again if it has succeeded on a save against this casting of the spell."
+  if (how === "again" && entry.name === EYEBITE && r.plain !== true) {
+    if (targets.length !== 1) throw new UserError(`${EYEBITE} is turned on one creature at a time. Say who.`);
+    for (const l of [...linesNow(world, storyId)].reverse()) {
+      if (l.cast?.personId !== caster.id || l.cast.spell !== EYEBITE) continue;
+      if (l.cast.results.some((x) => x.targetId === targets[0]!.id && x.save?.success)) throw new UserError(eyeAgain(targets[0]!.name), 409);
+      if (l.cast.how !== "again") break;
+    }
+  }
   const most = how === "again" ? 0 : spellMost(entry.name, entry.level, slotFor);
   const twinnedWords = bent("twinned-spell") ? ", twinned" : "";
   if (kept && most > 0 && targets.length > most) {
@@ -1171,7 +1184,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     }
   }
   // What the spell leaves hangs on a choice made with the casting (Command's word): asked for before a die is thrown.
-  if (kept?.choice && how !== "again") {
+  // Eyebite rolled again is its caster looking at somebody else, who is one of the three as the first was (R164).
+  const looks = how === "again" && kept !== undefined && entry.name === EYEBITE;
+  if (kept?.choice && (how !== "again" || looks)) {
     const asked = typeof r.choice === "string" ? r.choice.trim().toLowerCase() : "";
     choice = kept.choice.options.find((o) => o.toLowerCase() === asked) ?? "";
     if (!choice) throw new UserError(`Say which ${kept.choice.what} ${entry.name} gives: ${kept.choice.options.join(", ")}.`);
@@ -1185,7 +1200,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     choice = which.weapon;
   }
   // Heat Metal: "Choose a manufactured metal object, such as a metal weapon or a suit of Heavy or Medium metal armor".
-  // Which thing of whom is settled before anything is spent (docs/rulebook.md R152).
+  // Which thing of whom is settled before anything is spent (docs/rulebook.md R167).
   if (heats) {
     if (targets.length !== 1) throw new UserError(targets.length === 0 ? `Say whose metal ${entry.name} is cast on.` : `${entry.name} is on one thing, so it is for one creature.`);
     const holder = targets[0]!;
@@ -1511,7 +1526,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const halved = rolled.map((d) => ({ ...d, total: Math.floor(d.total / 2) }));
 
   const free = concentrationFreeFrom(entry);
-  const concentration = entry.concentration && how !== "again" && !(free > 0 && slot >= free);
+  // Bestow Curse from a level 5 spell slot: "the spell doesn't require Concentration" (src/shared/rulebook-mind.ts).
+  const lasts = spellLeaves(entry.name)?.lasts?.(slot);
+  const concentration = entry.concentration && how !== "again" && !(free > 0 && slot >= free) && !lasts?.free;
   // "You lose Concentration on an effect the moment you start casting a spell that requires Concentration": should the
   // new spell hurt its own caster, it is the new one that their saving throw keeps.
   const spellsNow: SpellEvent[] = concentration ? [...spellsSoFar, { type: "cast", personId: caster.id, spell: entry.name, how, slot, concentration, ...(bent("extended-spell") ? { extended: true as const } : {}) }] : spellsSoFar;
@@ -1666,7 +1683,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         // Nothing of the spell reaches them: "The duplicates otherwise ignore all other damage and effects."
       } else if (thrown.hit) {
         const spellParts = damageNow();
-        result.damage = empowerNow(feebleNow(rollDamage([...spellParts, ...(mark ? [mark.damage] : [])], thrown.crit, damageDie)), spellParts.length);
+        // Bestow Curse: "If you deal damage to the target with an attack roll or a spell", with the attack's own dice.
+        const wither = spellParts.length > 0 ? witherOf(lastingNow(world, storyId), caster.id, target.id) : undefined;
+        if (wither) result.attack.because.push(witherWhy(wither.source));
+        result.damage = empowerNow(feebleNow(rollDamage([...spellParts, ...(mark ? [mark.damage] : []), ...(wither ? [WITHERS] : [])], thrown.crit, damageDie)), spellParts.length);
         if (mark) result.attack.because.push(mark.why);
         if (answer && (answer.halve || answer.less)) {
           const less = lessened(result.damage, answer);
@@ -1754,6 +1774,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         plan.fails = `${target.name} is willing, and makes no saving throw.`;
         plan.because.push(plan.fails);
       }
+      // Enlarge/Reduce: "If the target is an unwilling creature, it can make a Constitution saving throw." And
+      // whoever wants to be calmed lets it happen.
+      if (kept && how !== "again" && !plan.fails && takesWilling(entry.name, choice) && (target.id === caster.id || sideWith(world, storyId, caster.id, target.id))) {
+        plan.fails = `${target.name} is willing, and makes no saving throw.`;
+        plan.because.push(plan.fails);
+      }
       // playing-the-game/combat/cover: "+2 bonus to AC and Dexterity saving throws", or +5. On a map, for what goes
       // out from its caster, and for an area from the point it goes out from.
       const fromCaster = areaFeet(spellText(entry)) === 0 || /^self/i.test(entry.range);
@@ -1795,6 +1821,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       crit = struckNow.crit;
       result.damage = rollDamage(extra.parts, crit, damageDie);
       ownWhy.push(...extra.why);
+    }
+
+    // Bestow Curse again, for a spell that hurts them with no attack roll.
+    const withers = !effect?.attack && !struckNow && how !== "ritual" && result.damage.some((d) => d.total > 0) ? witherOf(lastingNow(world, storyId), caster.id, target.id) : undefined;
+    if (withers) {
+      result.damage = [...result.damage, ...rollDamage([WITHERS], false, die)];
+      ownWhy.push(witherWhy(withers.source));
     }
 
     if (shoves && result.save?.success === false) {
@@ -1961,7 +1994,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     const spell = { held: how === "again" ? entry.concentration && state.holding === entry.name : concentration, dc, above: entry.level > 0 ? Math.max(0, slot - entry.level) : 0 };
     // Extended Spell doubles a minute: more rounds than the app counts, so what it leaves lasts the fight.
     const chosen = kept.choice && choice ? kept.choice.leaves(choice) : kept.leaves;
-    const leaves = bent("extended-spell") ? longer(chosen) : chosen;
+    const leaves = lasting(bent("extended-spell") ? longer(chosen) : chosen, how === "again" ? undefined : lasts);
     const hold = (p: { id: number; name: string }): void => {
       const takes = kept.byHp ? kept.byHp(hpWas.get(p.id) ?? 0) : leaves;
       // A heightened spell's target makes its saving throws again with Disadvantage as well.

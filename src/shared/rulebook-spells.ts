@@ -11,6 +11,7 @@
 // Every table and number below is held against the book's data by the unit
 // tests, section by section.
 
+import { choseWords, EYEBITE } from "./rulebook-mind.ts";
 import type { MetaDone, MetaView } from "./rulebook-metamagic.ts";
 import type { Ended } from "./rulebook-restore.ts";
 import type { Shots } from "./rulebook-shots.ts";
@@ -897,10 +898,11 @@ export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" |
   if (c.moves) return `Spell. ${c.who}'s ${c.spell}, cast before, is now on ${list([...new Set(c.results.map((r) => r.target))])}.`;
   // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder up to 60 feet."
   if (c.steered) return `Spell. ${c.who} moves ${c.spell}, cast before. ${c.steered}`;
+  if (c.how === "again" && c.spell === EYEBITE && c.choice) return `Spell. ${c.who} turns their eyes${at.replace(" at ", " on ")}${choseWords(c.spell, c.choice)}: ${c.spell}, cast before.`;
   if (c.how === "again") return `Spell. ${c.who}'s ${c.spell}, cast before, works again${at}.`;
   // Command's word is spoken, not chosen for somebody.
   // Magic Weapon is on a weapon of whoever it is cast at, or of its caster's own.
-  const chose = !c.choice ? "" : c.spell === "Command" && commandWord(c.choice) ? `, with the word ${c.choice}` : c.spell === "Magic Weapon" ? `, on their ${c.choice}` : `, for ${c.choice}`;
+  const chose = !c.choice ? "" : c.spell === "Command" && commandWord(c.choice) ? `, with the word ${c.choice}` : c.spell === "Magic Weapon" ? `, on their ${c.choice}` : choseWords(c.spell, c.choice) || `, for ${c.choice}`;
   return `Spell. ${c.who} casts ${c.spell}${at}${chose}${c.how === "ritual" ? ", as a ritual" : ""}.`;
 }
 

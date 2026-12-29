@@ -121,7 +121,7 @@ with a saving throw and damage, 73 with a saving throw only, 7 that heal, and
   back, Sorcerous Burst's extra dice, or Chromatic Orb's leap.
 - Damage written in no regular form, after a saving throw the app does roll:
   Glyph of Warding, Searing Smite. (Delayed Blast Fireball, Guardian of Faith,
-  Heat Metal and Prismatic Spray do since R152 to R157.) Deal it from "Hit Points". Symbol is read
+  Heat Metal and Prismatic Spray do since R153 to R157 and R167.) Deal it from "Hit Points". Symbol is read
   as its Death glyph.
 - A spell that acts when someone walks into its area rolls when it is cast.
   Where nobody is inside yet, use "Only cast it" and later "It is already

@@ -266,6 +266,8 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
     }
     if (roll.gift?.id === "frost") s.chilled.set(roll.gift.targetId, roll.gift.personId);
     if (roll.gift?.id === "hill") s.prone.add(roll.gift.targetId);
+    // Bestow Curse: "be forced to take the Dodge action on that turn."
+    for (const g of roll.gives ?? []) if (g.what === "cowed") s.guard.add(g.personId);
     // Somewhere else in a blink: no longer beside, or behind, what they were.
     if (roll.use?.action === "clouds-jaunt") {
       s.places.delete(roll.use.personId);

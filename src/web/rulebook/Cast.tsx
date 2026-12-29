@@ -3,6 +3,7 @@
 // spellcasting part of a person's sheet. The app spends the slot and does the
 // rolling; this only asks for it and says what will be rolled beforehand.
 
+import { EYEBITE } from "../../shared/rulebook-mind.ts";
 import { isBead } from "../../shared/rulebook-bead.ts";
 import { areaWords, spellArea } from "../../shared/rulebook-zone.ts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -183,7 +184,8 @@ export function CastForm({
   const moving = !!spell?.moves && again && !plain;
   // Held in a fight, a spell whose area its caster moves (Moonbeam) is moved by rolling it again (docs/rulebook.md R112).
   const steers = !!spell?.steers && !!fight && caster.holding === spell.name;
-  const needsChoice = !!spell?.choice && !again && !plain;
+  // Eyebite turned on somebody else is one of the three as the first was (docs/rulebook.md R164).
+  const needsChoice = !!spell?.choice && (!again || spell.name === EYEBITE) && !plain;
   const chosen = spell?.choice?.options.includes(choice) ? choice : "";
   // A spell cast as a blow lands names nobody: it is for the one who was hit (docs/rulebook.md R134).
   const strike = spell && !again && !plain ? onHit(spell.name) : undefined;

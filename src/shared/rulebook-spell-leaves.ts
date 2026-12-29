@@ -17,6 +17,10 @@ import { GIVEN_CONDITIONS, givenWords, type GivenId } from "./rulebook-lasting.t
 import { givenFrom, type Leaves } from "./rulebook-leaves.ts";
 import { GUARDED_KINDS } from "./rulebook-kind.ts";
 import { FLY, FLY_FEET, FLY_KEEPS, LEVITATE, LEVITATE_KEEPS, LIFT_FEET } from "./rulebook-aloft.ts";
+import {
+  CALM, CALMS, CALM_KEEPS, COMPULSION, COMPULSION_KEEPS, CONFUSION, CURSE, CURSES, CURSE_KEEPS, DOMINATE_KEEPS, EYEBITE, EYEBITE_KEEPS, EYES, MASS_SUGGESTION, RESIZE, SIZE_KEEPS, SIZINGS, SUGGESTION, SUGGESTION_KEEPS, SUGGESTS,
+  beastLasts, calmLeaves, compelLeaves, confusedLeaves, curseLasts, curseLeaves, eyeLeaves, massLasts, monsterLasts, monsterLeaves, personLasts, ruleLeaves, sizeLeaves, swayLeaves, type Lasts,
+} from "./rulebook-mind.ts";
 import { PHANTASM_KEEPS } from "./rulebook-phantasm.ts";
 import { DIVINE_WORD, POWER_KEEPS, POWER_STUN, stunLeaves, wordLeaves } from "./rulebook-power.ts";
 
@@ -44,6 +48,8 @@ export interface SpellLeaves {
   choice?: { what: string; options: readonly string[]; leaves: (choice: string) => readonly Leaves[] };
   /** What it leaves goes by the Hit Points they have as it reaches them, in place of `leaves` (Power Word Stun, Divine Word). */
   byHp?: (hp: number) => readonly Leaves[];
+  /** How long it lasts with this spell slot, where that hangs on the slot (Dominate Person, Bestow Curse). */
+  lasts?: (slot: number) => Lasts | undefined;
   /** What the form says the app keeps, in place of the words of each thing left. */
   says?: string;
   /** What a saving throw that succeeds leaves on them all the same, at the casting and not when it is made again. */
@@ -222,6 +228,16 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // foot costs 1 extra: 40 feet of movement, and the damage four times.
   "Spike Growth": { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 40, walks: { count: 2, sides: 4, kind: "Piercing", per: 5 } }] },
   Web: { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 20, enters: { ability: "dex", leaves: [{ what: "restrained", until: "fight", breaks: true }] } }] },
+  // The spells that rule a mind each have their own handling (src/shared/rulebook-mind.ts).
+  // "The target must succeed on a Wisdom saving throw or have the Charmed condition for the duration or until you or
+  // your allies deal damage to the target." Up to 8 hours.
+  [SUGGESTION]: { on: "fail", leaves: swayLeaves(480)(), most: 1, choice: { what: "suggestion", options: SUGGESTS, leaves: swayLeaves(480) }, says: SUGGESTION_KEEPS },
+  // "Each Humanoid in a 20-foot-radius Sphere centered on a point you choose within range must succeed on a Charisma
+  // saving throw or be affected by one of the following effects (choose for each creature)".
+  [CALM]: { on: "fail", leaves: [], choice: { what: "mood", options: CALMS, leaves: calmLeaves }, says: CALM_KEEPS },
+  // "If the target is an unwilling creature, it can make a Constitution saving throw. On a successful save, the spell
+  // has no effect."
+  [RESIZE]: { on: "fail", leaves: [], most: 1, choice: { what: "change", options: SIZINGS, leaves: sizeLeaves }, endsSaved: true, says: SIZE_KEEPS },
   Invisibility: { on: "target", leaves: [long("invisible", 60, { shows: true })], most: 1, more: true },
   // "For the duration, the target has Advantage on saving throws to avoid or end the Poisoned condition, and it has
   // Resistance to Poison damage." An hour, and nobody concentrates on it. "You touch a creature and end the Poisoned
@@ -271,6 +287,9 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
     area: true,
     leaves: [{ what: "within", until: "minute", out: 40, enters: { ability: "dex", drops: true, leaves: [{ what: "prone", until: "their-start", loose: true }] } }],
   },
+  // "You touch a creature, which must succeed on a Wisdom saving throw or become cursed for the duration. Until the
+  // curse ends, the target suffers one of the following effects of your choice".
+  [CURSE]: { on: "fail", leaves: [], most: 1, choice: { what: "curse", options: CURSES, leaves: curseLeaves }, lasts: curseLasts, endsSaved: true, says: CURSE_KEEPS },
   "Hypnotic Pattern": { on: "fail", leaves: [minute("charmed", { hurt: true }), minute("incapacitated", { hurt: true, with: "charmed" }), minute("speed", { amount: "all", hurt: true, with: "charmed" })] },
   // "For the duration, the target gains a Fly Speed of 60 feet and can hover. When the spell ends, the target falls if
   // it is still aloft unless it can stop the fall."
@@ -282,6 +301,15 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   Slow: { on: "fail", leaves: [minute("speed", { amount: "half", again: true }), minute("ac", { amount: -2, again: true }), minute("no-reaction", { again: true }), minute("slowed", { again: true })], most: 6 },
   // ---- level 4
   "Charm Monster": { on: "fail", leaves: [long("charmed", 60, { allies: true })], most: 1, more: true, fought: true },
+  // "Each creature of your choice that you can see within range must succeed on a Wisdom saving throw or have the
+  // Charmed condition until the spell ends."
+  [COMPULSION]: { on: "fail", leaves: compelLeaves, says: COMPULSION_KEEPS },
+  // "that target can't take Bonus Actions or Reactions and must roll 1d10 at the start of each of its turns to determine
+  // its behavior for that turn". "At the end of each of its turns, an affected target repeats the save".
+  [CONFUSION]: { on: "fail", leaves: confusedLeaves },
+  // "One Beast you can see within range must succeed on a Wisdom saving throw or have the Charmed condition for the
+  // duration. The target has Advantage on the save if you or your allies are fighting it."
+  "Dominate Beast": { on: "fail", leaves: ruleLeaves, most: 1, fought: true, lasts: beastLasts, endsSaved: true, says: DOMINATE_KEEPS },
   "Greater Invisibility": { on: "target", leaves: [minute("invisible")], most: 1 },
   // "On a failed save, the target takes 4d10 Psychic damage and has Disadvantage on ability checks and attack rolls for
   // the duration. On a successful save, the target takes half as much damage, and the spell ends." Then a Wisdom saving
@@ -291,8 +319,14 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "Until the spell ends, one willing creature you touch has Resistance to Bludgeoning, Piercing, and Slashing damage."
   Stoneskin: { on: "target", leaves: [long("resists", 60, { kinds: ["Bludgeoning", "Piercing", "Slashing"] })], most: 1 },
   // ---- level 5
+  "Dominate Person": { on: "fail", leaves: ruleLeaves, most: 1, fought: true, lasts: personLasts, endsSaved: true, says: DOMINATE_KEEPS },
   "Hold Monster": { on: "fail", leaves: [minute("paralyzed", { again: true })], most: 1, more: true },
   // ---- level 6
+  // "One creature of your choice within 60 feet of you that you can see must succeed on a Wisdom saving throw or be
+  // affected by one of the following effects of your choice for the duration."
+  [EYEBITE]: { on: "fail", leaves: [], most: 1, choice: { what: "effect", options: EYES, leaves: eyeLeaves }, says: EYEBITE_KEEPS },
+  // "to twelve or fewer creatures you can see within range that can hear and understand you". 24 hours, held by nobody.
+  [MASS_SUGGESTION]: { on: "fail", leaves: swayLeaves(1440)(), most: 12, choice: { what: "suggestion", options: SUGGESTS, leaves: swayLeaves(1440) }, lasts: massLasts, says: SUGGESTION_KEEPS },
   // "On a failed save, it has the Restrained condition for the duration. On a successful save, its Speed is 0 until the
   // start of your next turn." "If it successfully saves against this spell three times, the spell ends. If it fails its
   // saves three times, it is turned to stone and has the Petrified condition for the duration." Held for all of that
@@ -310,6 +344,7 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // ---- level 7
   [DIVINE_WORD]: { on: "fail", leaves: [], byHp: wordLeaves, says: POWER_KEEPS[DIVINE_WORD]! },
   // ---- level 8
+  "Dominate Monster": { on: "fail", leaves: monsterLeaves, most: 1, fought: true, lasts: monsterLasts, endsSaved: true, says: DOMINATE_KEEPS },
   [POWER_STUN]: { on: "target", leaves: [], byHp: stunLeaves, most: 1, named: true, says: POWER_KEEPS[POWER_STUN]! },
   // ---- level 9
   // "For the duration, the target has Advantage on D20 Tests, and other creatures have Disadvantage on attack rolls

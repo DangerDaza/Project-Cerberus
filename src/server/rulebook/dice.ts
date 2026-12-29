@@ -11,6 +11,7 @@
 // how it came out, so that one that failed can be mended: a Bardic Inspiration
 // die added to it, or the saving throw made again (src/shared/rulebook-mend.ts).
 
+import { settleMinds } from "./mind.ts";
 import { INSPIRATION } from "../../shared/rulebook-classes.ts";
 import { boardOf, shovedBy } from "../../shared/rulebook-board.ts";
 import { againWords, type Rolled, type Tape } from "../../shared/rulebook-inspire.ts";
@@ -134,6 +135,8 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
     settleBeads(world, line.storyId);
     // And whoever a spell held up in the air falls when the line ended it (R159).
     settleFalls(world, line.storyId);
+    // And whoever a Dominate holds makes its saving throw again when the line hurt them (R163).
+    settleMinds(world, line.storyId);
   }
   return row;
 }

@@ -11,6 +11,7 @@
 // made again as this very saving throw, with what it lifts, and when the turn
 // passes again nothing is asked for a second time.
 
+import { mindAgain } from "./mind.ts";
 import { ledBy, type FightState } from "../../shared/rulebook-fight.ts";
 import { GIVEN_CONDITIONS, savesDue, type SaveDue } from "../../shared/rulebook-lasting.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -113,5 +114,5 @@ export function checkAgain(world: WorldDb, storyId: number, request: unknown, op
   if (c && d) return rollDue(world, storyId, c.personId, d, opts);
   // One a turn began or ended with in a spell's area is made again as that, with what a failure leaves (area.ts).
   // And one that followed the damage of a turn's beginning, with what a success ends (breakfree.ts).
-  return areaAgain(world, storyId, request, opts) ?? startAgain(world, storyId, request, opts) ?? rollCheckNow(world, storyId, request, opts);
+  return mindAgain(world, storyId, request, opts) ?? areaAgain(world, storyId, request, opts) ?? startAgain(world, storyId, request, opts) ?? rollCheckNow(world, storyId, request, opts);
 }

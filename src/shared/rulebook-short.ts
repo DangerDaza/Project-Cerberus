@@ -42,7 +42,7 @@ export function givenShort(g: Given): string {
   if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
   if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
   if (g.what === "berries") return `holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"}`;
-  if (g.what === "commanded") return commandShort(g.word, g.until !== "turn");
+  if (g.what === "commanded") return commandShort(g.word, g.until !== "turn", g.source);
   if (g.what === "honed") return `magic ${g.word ?? "weapon"}, ${signed(g.amount ?? 1)}`;
   if (g.what === "resists") return `resists ${(g.kinds ?? []).join(", ")}`.trim();
   if (g.what === "braced") return `better saves against ${g.against ? `${g.against[0]!.toUpperCase()}${g.against.slice(1)}` : "a condition"}`;
@@ -51,6 +51,19 @@ export function givenShort(g: Given): string {
   if (g.what === "falls") return `falls ${g.amount ?? 0} feet`;
   const words: Partial<Record<Given["what"], string>> = {
     flies: "can fly",
+    ruled: g.word === "stay" ? "ruled, stands still" : g.word === "leave" ? "ruled, goes away" : "ruled, fights for the other side",
+    swayed: g.word ? `told to ${g.word[0]!.toLowerCase()}${g.word.slice(1)}` : "swayed",
+    driven: g.word === "toward" ? "drawn near next turn" : "driven off next turn",
+    confused: "confused",
+    panicked: "runs each turn",
+    calmed: "calm",
+    indifferent: "indifferent",
+    dulled: `worse ${ABILITY_NAME[g.ability as Ability] ?? ""} checks`,
+    dithers: "may lose each turn",
+    cowed: "only guards themselves",
+    withered: "wounds go deeper, +1d8",
+    enlarged: "a size larger, +1d4 damage",
+    reduced: "a size smaller, -1d4 damage",
     scorched: "worse at attacks and checks",
     phantasm: "believes in an illusion",
     dances: "dances on the spot",

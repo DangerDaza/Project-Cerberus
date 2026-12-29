@@ -384,13 +384,13 @@ describe("in a story", () => {
   it("Bestow Curse from a level 5 slot needs no Concentration, and leaves the spell they hold", async () => {
     const storyId = await ready();
     cast(storyId, { spell: "Bless" });
-    expect(cast(storyId, { spell: "Bestow Curse", targets: [sarah()], slot: 5 }).cast).toMatchObject({ slot: 5, concentration: false, dropped: "" });
+    expect(cast(storyId, { spell: "Bestow Curse", targets: [sarah()], slot: 5, choice: "Strength" }).cast).toMatchObject({ slot: 5, concentration: false, dropped: "" });
     expect(holding(storyId)).toBe("Bless");
     // The narrator is told how long it lasts now, and not that it hangs on anyone's Concentration.
     expect(spellLines(t.world, storyId)).toContain("What Bestow Curse does, in the rule book's words. Range: Touch. It lasts: 8 hours. You touch a creature");
     // It lasts without being held, so it can be rolled again.
     expect(cast(storyId, { spell: "Bestow Curse", targets: [sarah()], again: true }).cast!.how).toBe("again");
-    expect(cast(storyId, { spell: "Bestow Curse", targets: [sarah()], slot: 4 }).cast).toMatchObject({ concentration: true, dropped: "Bless" });
+    expect(cast(storyId, { spell: "Bestow Curse", targets: [sarah()], slot: 4, choice: "Strength" }).cast).toMatchObject({ concentration: true, dropped: "Bless" });
     expect(holding(storyId)).toBe("Bestow Curse");
     const tenMinutes = "Range: Touch. It lasts: for as long as its caster concentrates, up to 10 minutes. You touch a creature";
     expect(spellLines(t.world, storyId)).toContain(tenMinutes);

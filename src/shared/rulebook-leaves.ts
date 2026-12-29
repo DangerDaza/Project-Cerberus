@@ -19,6 +19,8 @@ export interface Leaves {
   over?: true;
   /** The ability of the saving throw made as the next turn of whoever did it begins, which ends it and, failed, sends them away (Prismatic Spray). */
   banishes?: string;
+  /** A saving throw like the casting's that the app has them make at a moment of its own (src/shared/rulebook-mind.ts). */
+  tries?: "hurt" | "move" | "start";
   /** Damage to them ends it. */
   hurt?: true;
   /** Damage to them from whoever did it, or from someone on that one's side of a fight, ends it. */
@@ -136,6 +138,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
         }
       : {}),
     ...(l.banishes ? { banishes: { ability: l.banishes, dc: spell?.dc ?? save?.dc ?? 0 } } : {}),
+    ...(l.tries ? { tries: { ability: save?.ability ?? "wis", dc: spell?.dc ?? save?.dc ?? 0, when: l.tries } } : {}),
     ...(l.hurt ? { hurt: true as const } : {}),
     ...(l.allies ? { allies: true as const } : {}),
     ...(l.bound ? { bound: true as const } : {}),

@@ -8,6 +8,7 @@
 // the spell it hangs on being let go, whoever did it going down, and a line that lifts it (a saving throw made again
 // that succeeds, a Paladin's hands).
 
+import { RIDES } from "./rulebook-mind.ts";
 import { breakAsks, breakRule } from "./rulebook-breakfree.ts";
 import { areaOf, hurtsDice } from "./rulebook-area.ts";
 import { isObscured } from "./rulebook-sight.ts";
@@ -212,6 +213,32 @@ export const GIVEN_IDS = [
   "aloft",
   /** What kept them up ended, and the app has their fall from `amount` feet still to deal. */
   "falls",
+  // The spells that rule a mind, and two that work on a body (src/shared/rulebook-mind.ts, docs/rulebook.md R162 to R166).
+  /** They do as whoever did it says (Dominate): `word` is the order, and `foe` whom they were told to go for. */
+  "ruled",
+  /** They follow a suggestion, `word` (Suggestion). */
+  "swayed",
+  /** As their next turn begins they go the way `word` says, away from whoever did it or toward them (Compulsion). */
+  "driven",
+  /** They take no Bonus Action, and a d10 says what each of their turns is (Confusion). */
+  "confused",
+  /** Each of their turns goes on running from whoever did it (Eyebite). */
+  "panicked",
+  /** They cannot be Charmed or Frightened, and what is on them already does nothing meanwhile (Calm Emotions). */
+  "calmed",
+  /** They leave the side of whoever did it alone (Calm Emotions). */
+  "indifferent",
+  /** Their ability checks with one ability, `ability`, have Disadvantage (Bestow Curse). */
+  "dulled",
+  /** A saving throw as each of their turns begins, and a failed one leaves them only the Dodge action (Bestow Curse). */
+  "dithers",
+  /** They failed that one: they guard themselves until their next turn begins, and take no other action. */
+  "cowed",
+  /** An attack roll or a spell of whoever did it that damages them deals 1d8 Necrotic damage more (Bestow Curse). */
+  "withered",
+  /** One size larger, or smaller, with what that does to Strength and to the damage of their attacks (Enlarge/Reduce). */
+  "enlarged",
+  "reduced",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -269,6 +296,16 @@ export interface Given {
    * sends them out of the fight (Prismatic Spray's violet ray).
    */
   banishes?: { ability: string; dc: number };
+  /**
+   * A saving throw the app has them make at a moment of its own, which ends everything that casting left on them
+   * (src/server/rulebook/mind.ts): whenever they take damage (Dominate Person), after they were made to move
+   * (Compulsion); or, as each of their turns begins, one that ends nothing (Bestow Curse).
+   */
+  tries?: { ability: string; dc: number; when: "hurt" | "move" | "start" };
+  /** For `tries` when they are hurt: how many times they were since, with that saving throw still to make. Read from the lines, never written. */
+  shaken?: number;
+  /** For "ruled": whom they were told to go for. */
+  foe?: number;
   /** Damage to whoever has it ends it. */
   hurt?: true;
   /**
@@ -439,7 +476,7 @@ export interface LastingLine extends Blow {
   attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean; mastery?: { name: string; save?: unknown } };
   cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; fizzled?: unknown; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
   use?: { personId?: number; action?: string; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
-  check?: { personId: number; dice?: readonly number[]; kind?: string; due?: { by: number }; dealer?: number };
+  check?: { personId: number; dice?: readonly number[]; kind?: string; due?: { by: number; source?: string }; dealer?: number };
   /** A ward turned the attack or the spell of this line from whoever it was aimed at: whose it was. */
   turned?: { personId: number };
   /** What a subclass of the world's own did with an attack, and the saving throws it asked of whoever was hit. */
@@ -675,6 +712,16 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       // Damage nobody is named for (set by hand) ends nothing, and neither does their own.
       const dealer = dealtBy(l);
       if (dealer !== undefined && hurt.length > 0) on = on.filter((g) => !(hurt.includes(g.personId) && brokenBy(g, dealer, (id) => sides.get(id))));
+      // spells/spell-descriptions/calm-emotions: "if the target takes damage or witnesses its allies taking damage".
+      if (hurt.length > 0) on = on.filter((g) => !(g.what === "indifferent" && hurt.some((id) => allied((x) => sides.get(x), id, g.personId))));
+      // Dominate: "Whenever the target takes damage, it repeats the save", once for each time.
+      const due = l.check?.due;
+      for (const g of on) {
+        if (g.tries?.when !== "hurt") continue;
+        const times = hurt.filter((id) => id === g.personId).length;
+        if (times > 0) g.shaken = (g.shaken ?? 0) + times;
+        if (due && l.check?.personId === g.personId && due.by === g.by && due.source === g.source) g.shaken = Math.max(0, (g.shaken ?? 0) - 1);
+      }
     }
     if (on.some((g) => g.escape !== undefined)) on = on.filter((g) => g.escape === undefined || !parts(l, g.by, g.personId));
     // "When the spell ends": what follows it takes hold as it goes, and lasts by its own rule from here.
@@ -701,6 +748,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     }
     // "While Frightened in this way": what rides on a fright goes with it, however that ended.
     if (on.some((g) => g.what === "one-thing")) on = on.filter((g) => g.what !== "one-thing" || on.some((h) => h.what === "frightened" && h.personId === g.personId && h.by === g.by && h.source === g.source));
+    // "While Charmed", "the Frightened target": and with what a spell that rules a mind has ride on one of the two.
+    if (on.some((g) => RIDES[g.what] !== undefined)) on = on.filter((g) => RIDES[g.what] === undefined || on.some((h) => h.what === RIDES[g.what] && h.personId === g.personId && h.by === g.by && h.source === g.source));
     // "While Poisoned in this way": and so with what rides on a poisoning.
     if (on.some((g) => g.what === "no-action")) on = on.filter((g) => g.what !== "no-action" || on.some((h) => h.what === "poisoned" && h.personId === g.personId && h.by === g.by && h.source === g.source));
   }
@@ -956,7 +1005,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   "ac-base": (g) => `${g.who}, wearing no armor, has a base Armor Class of ${g.dex === undefined ? `${g.amount ?? 0} plus their Dexterity modifier` : `${(g.amount ?? 0) + g.dex} (${baseSum(g.amount ?? 0, g.dex)})`}`,
   "ac-least": (g) => `${g.who} has an Armor Class of at least ${g.amount ?? 0}`,
   duplicates: (g) => `${g.who} has ${g.amount ?? 0} illusory duplicate${g.amount === 1 ? "" : "s"} (an attack roll that hits them throws a d6 for each, and on a 3 or higher a duplicate is hit instead and is destroyed)`,
-  commanded: (g) => commandWords(g.who, g.word, g.until !== "turn"),
+  commanded: (g) => commandWords(g.who, g.word, g.until !== "turn", g.source),
   enfeebled: (g) => `${g.who} has Disadvantage on attack rolls, checks and saving throws made with Strength, and takes 1d${ENFEEBLED_DIE} off every damage roll`,
   within: (g) => `${g.who} stands in ${areaOf(g.source)}`,
   emanates: (g) => `${g.who} has ${areaOf(g.source)} around them`,
@@ -971,6 +1020,19 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   dances: (g) => `${g.who} dances on the spot, with Disadvantage on attack rolls and Dexterity saving throws`,
   flies: (g) => `${g.who} has a Fly Speed of ${g.amount ?? 0} feet`,
   aloft: (g) => ((g.amount ?? 0) > 0 ? `${g.who} is ${g.amount} feet up in the air` : `${g.who} is on the ground`),
+  ruled: (g) => `${g.who} does as whoever rules them says${g.word === "stay" ? ", and stands still" : g.word === "leave" ? ", and goes away" : ", and fights on their side"}`,
+  swayed: (g) => `${g.who} follows a suggestion${g.word ? `: ${g.word[0]!.toLowerCase()}${g.word.slice(1)}` : ""}`,
+  driven: (g) => `${g.who} goes ${g.word === "toward" ? "toward" : "away from"} whoever compels them as their next turn begins`,
+  confused: (g) => `${g.who} can take no Bonus Action, and throws a d10 as each of their turns begins for what they do in it`,
+  panicked: (g) => `${g.who} runs from whoever did it in each of their turns, with the Dash action`,
+  calmed: (g) => `${g.who} cannot be Charmed or Frightened, and what is on them already does nothing`,
+  indifferent: (g) => `${g.who} leaves the side of whoever did it alone`,
+  dulled: (g) => `${g.who} has Disadvantage on ${ABILITY_WORDS[g.ability ?? ""] ?? "some"} checks`,
+  dithers: (g) => `${g.who} makes a ${ABILITY_WORDS[g.tries?.ability ?? "wis"] ?? "Wisdom"} saving throw as each of their turns begins, and does no more than guard themselves in a turn when it fails`,
+  cowed: (g) => `${g.who} does no more than guard themselves (the Dodge action)`,
+  withered: (g) => `${g.who} takes 1d8 Necrotic damage more whenever whoever did it damages them with an attack roll or a spell`,
+  enlarged: (g) => `${g.who} is one size larger, with Advantage on Strength checks and saving throws and 1d4 more damage with each attack that hits`,
+  reduced: (g) => `${g.who} is one size smaller, with Disadvantage on Strength checks and saving throws and 1d4 less damage with each attack that hits`,
   falls: (g) => `${g.who} falls ${g.amount ?? 0} feet`,
   heated: (g) => ((g.amount ?? 0) > 0 ? `${g.who}'s ${g.word ?? "metal"} glows red-hot` : `${g.who}'s ${g.word ?? "weapon"} lies on the ground, red-hot`),
   scorched: (g) => `${g.who} has Disadvantage on attack rolls and ability checks`,
@@ -997,6 +1059,7 @@ export function givenWords(g: Given): string {
     g.hurt ? "until they take damage" : "",
     g.allies ? "until whoever did it or someone on their side damages them" : "",
     g.spell ? `while ${g.spell} is held` : "",
+    g.tries && g.tries.when !== "start" ? `with a ${ABILITY_WORDS[g.tries.ability] ?? ""} saving throw to end it ${g.tries.when === "hurt" ? "whenever they take damage" : "each time it has made them move"}` : "",
     g.save
       ? g.save.thrice
         ? "with a saving throw as each of their turns ends, of which three that succeed end it"

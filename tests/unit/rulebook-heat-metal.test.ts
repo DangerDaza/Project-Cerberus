@@ -1,4 +1,4 @@
-// Heat Metal (docs/rulebook.md R152): the damage at the casting and again for a Bonus Action, the saving throw about
+// Heat Metal (docs/rulebook.md R167): the damage at the casting and again for a Bonus Action, the saving throw about
 // letting go, and what red-hot metal does to whoever keeps it. Every rule is held against the book's sentence.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

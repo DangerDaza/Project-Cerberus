@@ -3,6 +3,8 @@
 // feature's: whose saving throw it asked for, what it left on them, and what it cost. So Undo takes it back, a roll of
 // it can be mended, and a Rage is kept up by it, with nothing more to do here.
 
+import { giveOrder, shakeAwake } from "./mind.ts";
+import { sizeNow } from "../../shared/rulebook-mind.ts";
 import { UNARMED, ATTACK_EFFECTS, attacksOf, conditionsFor, PLAIN_ATTACK, planAttack } from "../../shared/rulebook-attack.ts";
 import { classStateOf, useSaveLine, type UseRoll, type UseSave } from "../../shared/rulebook-classes.ts";
 import { noAttack } from "../../shared/rulebook-familiar.ts";
@@ -39,7 +41,10 @@ const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger
 /** The sheet of someone as large as they are now: a Goliath in their Large Form is Large. */
 export function sizedSheet(world: WorldDb, storyId: number, personId: number): Sheet {
   const sheet = sheetIn(world, storyId, personId);
-  return isOn(world, storyId, personId, "large-form") ? { ...sheet, size: "large" } : sheet;
+  const own = isOn(world, storyId, personId, "large-form") ? { ...sheet, size: "large" as const } : sheet;
+  // Enlarge/Reduce: "The target's size increases by one category", or "decreases by one category".
+  const size = sizeNow(lastingNow(world, storyId), personId, own.size ?? "medium");
+  return size === (own.size ?? "medium") ? own : { ...own, size };
 }
 
 /** The ways out of a grip or a shove, of which whoever rolls takes the one more likely to succeed: "it chooses which". */
@@ -93,6 +98,8 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   // And the Hide action (hide.ts): an action and a Dexterity (Stealth) check, done to nobody.
   if (r.does === "hide") return hideOut(world, storyId, raw, opts);
   // And going up or down in the air (height.ts): feet of movement, with no die in it.
+  if (r.does === "order") return giveOrder(world, storyId, raw, opts);
+  if (r.does === "wake") return shakeAwake(world, storyId, raw, opts);
   if (r.does === "height") return toHeight(world, storyId, raw, opts);
   const way = GRABS.find((g) => g.id === r.does);
   const scene = world.currentScene(storyId);
