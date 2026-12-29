@@ -79,6 +79,7 @@ test("a picture chosen on a person's page stands beside what they say, and can b
   await expect(saidBy(page, "Sarah").locator(".face")).toHaveAttribute("data-face", "letter");
 
   let person = await openPerson(page, story.worldId, "Sarah");
+  await person.getByRole("tab", { name: "Appearance" }).click();
   await person.getByLabel("Picture file").setInputFiles({ name: "her.png", mimeType: "image/png", buffer: PICTURE });
   await expect(person.getByRole("button", { name: "Choose another picture" })).toBeVisible();
   await expect(person.locator(".face img")).toBeVisible();
@@ -106,6 +107,7 @@ test("a picture chosen on a person's page stands beside what they say, and can b
   await expect(page.locator(".beat-you").last().locator(".face")).toHaveAttribute("data-face", "letter");
 
   person = await openPerson(page, story.worldId, "Sarah");
+  await person.getByRole("tab", { name: "Appearance" }).click();
   await expect(person.locator(".face img")).toBeVisible();
   await person.getByRole("button", { name: "Take the picture away" }).click();
   await expect(person.getByRole("button", { name: "Choose a picture" })).toBeVisible();
@@ -123,6 +125,7 @@ test("a picture chosen on a person's page stands beside what they say, and can b
 test("a file that is not a picture is refused in plain words, on the page and by the server", async ({ page, request }) => {
   const story = await openStory(page, request);
   const person = await openPerson(page, story.worldId, "Sarah");
+  await person.getByRole("tab", { name: "Appearance" }).click();
   await person.getByLabel("Picture file").setInputFiles({ name: "notes.png", mimeType: "image/png", buffer: Buffer.from("These are words, not a picture.") });
   await expect(person).toContainText("That file could not be read as a picture.");
   await expect(person.getByRole("button", { name: "Choose a picture" })).toBeVisible();

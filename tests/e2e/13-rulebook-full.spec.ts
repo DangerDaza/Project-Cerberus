@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { choose, chosen, closeOver, finished, json, openRoll, openSheet, openStory, say, told } from "./helpers.ts";
+import { choose, chosen, closeOver, finished, json, openRoll, openSheet, openStory, say, told, openPerson } from "./helpers.ts";
 
 // The rule book, the Full way: a world's switch has a third position, a sheet
 // says what a fight needs, and the app keeps Hit Points through a story.
@@ -52,6 +52,7 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   await expect(page.getByLabel("The narrator may ask for a roll")).toBeChecked();
   // Someone with no sheet is the book's ordinary person.
   await page.goto(`/#/world/${worldId}/people`);
+  await openPerson(page, worldId, "Sam Calloway", "Attributes");
   await expect(page.locator('[data-vitals-of="Sam Calloway"]')).toHaveText("Hit Points 4, Armor Class 10, speed 30 feet, Initiative +0.");
 
   // The numbers of a fight, with Armor Class worked out from the book's armour table.
@@ -200,6 +201,7 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
 
   // A sheet's attacks: from a stat block, from the book's weapons, and by hand.
   await page.goto(`/#/world/${worldId}/people`);
+  await openPerson(page, worldId, "Sam Calloway", "Attributes");
   await expect(page.locator('[data-attacks-of="Sam Calloway"]')).toHaveText("Attacks: Unarmed Strike.");
   const hers = await openSheet(page, worldId, "Sarah");
   await field(hers, "Take the numbers from the rule book").fill("Skeleton");
@@ -507,9 +509,11 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
 
   // On the People page the sheet lists the spellcasting, and a spell is added from the list of the book's spells.
   await page.goto(`/#/world/${worldId}/people`);
+  await openPerson(page, worldId, "Sam Calloway", "Attributes");
   await expect(page.locator('[data-casting-of="Sam Calloway"]')).toHaveText(
     "Casts spells with Wisdom. Spell slots: 4 of level 1, 3 of level 2, 2 of level 3. Spells: Fire Bolt, Fireball, Cure Wounds, Hold Person, Bless.",
   );
+  await openPerson(page, worldId, "Sarah", "Attributes");
   await expect(page.locator('[data-casting-of="Sarah"]')).toHaveCount(0);
   const sheet = await openSheet(page, worldId, "Sam Calloway");
   const casting = sheet.locator("[data-sheet-casting]");
@@ -660,7 +664,9 @@ test("features that change a roll are ticked on a sheet, named before the roll, 
 
   // On a person's sheet the features are a list of tick boxes, each with where it is from and what it does.
   await page.goto(`/#/world/${worldId}/people`);
+  await openPerson(page, worldId, "Sarah", "Attributes");
   await expect(page.locator('[data-features-of="Sarah"]')).toHaveText("Features: Evasion.");
+  await openPerson(page, worldId, "Sam Calloway", "Attributes");
   await expect(page.locator('[data-features-of="Sam Calloway"]')).toHaveCount(0);
   const sheet = await openSheet(page, worldId, "Sam Calloway");
   const features = sheet.locator("[data-sheet-features]");

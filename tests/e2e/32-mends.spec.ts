@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { closeOver, composer, finished, json, openStory, say } from "./helpers.ts";
+import { closeOver, composer, finished, json, openStory, say, openPerson } from "./helpers.ts";
 
 // What people carry, who stands with whom in a fight, ending a scene from the
 // story screen, and a new world that says what it is missing.
@@ -16,6 +16,7 @@ test("belongings are written down, change in the story, and are asked about when
   await ruleBook(request, worldId);
   const story = page.url();
   await page.goto(`/#/world/${worldId}/people`);
+  await openPerson(page, worldId, "Sam Calloway", "Attributes");
   await page.locator('[data-goods-of="Sam Calloway"]').click();
   const list = page.getByRole("dialog", { name: "Sam Calloway's belongings" });
   await list.getByRole("textbox").fill("Rope\n2 torches\n10 GP");

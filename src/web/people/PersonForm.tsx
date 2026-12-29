@@ -1,0 +1,399 @@
+// A person's page, laid out as the Character Workshop of the owner's own
+// extension is: their portrait fills one side with their name on it, and what
+// they are is on tabs beside it.
+
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { readableOn } from "../../shared/personcolour.ts";
+import type { Arc, Cover } from "../../shared/rules.ts";
+import type { Person, PersonInput } from "../../shared/types.ts";
+import { api, messageOf } from "../api.ts";
+import { PersonWays } from "../fresh/PersonWays.tsx";
+import { PortraitMaker } from "../pictures/PortraitMaker.tsx";
+import { Face, shrinkPicture } from "../pictures.tsx";
+import { CoversEditor } from "../play/Covers.tsx";
+import { PhasesEditor } from "../play/Phases.tsx";
+import { Button, Field, Modal, Notice } from "../ui.tsx";
+import { PersonVoiceField } from "../voice/VoicePicker.tsx";
+import { useVoices } from "../voice/store.ts";
+import { href } from "../App.tsx";
+import { ColourPick, personColour, usePeopleColour } from "./ColourPick.tsx";
+import { PersonBooks } from "./PersonBooks.tsx";
+
+type Tab = "identity" | "appearance" | "dialogue" | "description" | "secrets" | "attributes" | "voice";
+
+const TABS: [Tab, string][] = [
+  ["identity", "Identity"],
+  ["appearance", "Appearance"],
+  ["dialogue", "Dialogue"],
+  ["description", "Description"],
+  ["secrets", "Secrets"],
+  ["attributes", "Attributes"],
+  ["voice", "Voice"],
+];
+
+const EMPTY_PERSON: PersonInput = {
+  name: "",
+  role: "cast",
+  summary: "",
+  look: "",
+  voice: "",
+  sampleLines: "",
+  want: "",
+  refuses: "",
+  notes: "",
+  privateNotes: "",
+};
+
+export function PersonForm({
+  worldId,
+  existing,
+  preset,
+  presetPicture,
+  said,
+  attributes,
+  startAt = "identity",
+  onSaved,
+  onClose,
+  onDelete,
+}: {
+  worldId: string;
+  existing?: Person;
+  /** In a world played by the rule book: their class, their sheet and what they carry. */
+  attributes?: ReactNode;
+  /** The tab it opens on. Read once: afterwards only a press changes tabs. */
+  startAt?: Tab;
+  preset?: Partial<PersonInput>;
+  /** A picture that came with the preset, already made small. It is saved with the rest unless another is chosen. */
+  presetPicture?: Blob;
+  /** Things to say above the form about where its words came from. */
+  said?: string[];
+  /** Called with the saved person once the world has them. */
+  onSaved: (person: Person) => void;
+  onClose: () => void;
+  /** Given where this person can be deleted from: asks first, so nothing is deleted by pressing it. */
+  onDelete?: () => void;
+}) {
+  const [p, setP] = useState<PersonInput>({ ...EMPTY_PERSON, ...preset, ...(existing ?? {}) });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Their picture is chosen here and saved with the rest: a file to put in its place, "none" to take it away, or null to leave it.
+  const [picture, setPicture] = useState<{ file: Blob; shown: string } | "none" | null>(() =>
+    presetPicture ? { file: presetPicture, shown: URL.createObjectURL(presetPicture) } : null,
+  );
+  const [reading, setReading] = useState(false);
+  const chooser = useRef<HTMLInputElement>(null);
+  const shownPicture = picture && picture !== "none" ? picture.shown : null;
+  useEffect(() => {
+    if (!shownPicture) return;
+    return () => URL.revokeObjectURL(shownPicture);
+  }, [shownPicture]);
+  const hasPicture = picture === null ? !!existing?.picture : picture !== "none";
+  async function choosePicture(file: Blob | undefined): Promise<void> {
+    if (!file) return;
+    setReading(true);
+    setError(null);
+    try {
+      const small = await shrinkPicture(file);
+      setPicture({ file: small, shown: URL.createObjectURL(small) });
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setReading(false);
+      if (chooser.current) chooser.current.value = "";
+    }
+  }
+  const set = <K extends keyof PersonInput>(key: K, value: PersonInput[K]): void => setP((old) => ({ ...old, [key]: value }));
+  // Their phases, if they have any you can see. Kept apart from the card: they save by themselves.
+  const [arc, setArc] = useState<Arc | undefined>(undefined);
+  const [writingPhases, setWritingPhases] = useState(false);
+  const existingId = existing?.id;
+  useEffect(() => {
+    if (existingId === undefined) return;
+    let gone = false;
+    void api
+      .arcs(worldId)
+      .then((r) => {
+        if (!gone) setArc(r.arcs.find((a) => a.personId === existingId));
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [worldId, existingId]);
+  // What they hide, if it is something you wrote. It saves by itself too.
+  const [covers, setCovers] = useState<Cover[]>([]);
+  const [writingCovers, setWritingCovers] = useState(false);
+  useEffect(() => {
+    if (existingId === undefined) return;
+    let gone = false;
+    void api
+      .covers(worldId)
+      .then((r) => {
+        if (!gone) setCovers(r.covers.filter((c) => c.personId === existingId));
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [worldId, existingId]);
+  const saveCovers = async (work: () => Promise<{ covers: Cover[] }>): Promise<boolean> => {
+    try {
+      setCovers((await work()).covers.filter((c) => c.personId === existingId));
+      setError(null);
+      return true;
+    } catch (err) {
+      setError(messageOf(err));
+      return false;
+    }
+  };
+  const savePhases = async (work: () => Promise<{ arcs: Arc[] }>): Promise<boolean> => {
+    try {
+      setArc((await work()).arcs.find((a) => a.personId === existingId));
+      setError(null);
+      return true;
+    } catch (err) {
+      setError(messageOf(err));
+      return false;
+    }
+  };
+
+  // Their name on the portrait is in their own colour, where the story is in colour at all.
+  const colours = usePeopleColour();
+  const nameColour = !colours.on ? null : p.colour ? readableOn(p.colour, colours.theme.ground) : existing ? colours.of({ ...existing, colour: "" }) : null;
+  const voices = useVoices();
+  const noVoices = voices !== null && voices.services.length === 0;
+  // Which tab is open. Every tab stays on the page, so nothing typed on one is lost by looking at another.
+  const [tab, setTab] = useState<Tab>(startAt);
+  const tabs = TABS.filter(([id]) => (id !== "secrets" || (existing && existing.role === "cast")) && (id !== "attributes" || attributes !== undefined));
+  const ids = useId();
+  const tabRow = useRef<HTMLDivElement>(null);
+  const panel = (id: Tab, ...children: ReactNode[]): ReactNode => (
+    <div key={id} role="tabpanel" id={`${ids}-${id}`} aria-labelledby={`${ids}-tab-${id}`} className="workshop-pane" hidden={tab !== id} data-pane={id}>
+      {children.map((child, i) => (
+        <Fragment key={i}>{child}</Fragment>
+      ))}
+    </div>
+  );
+  /** The arrow keys go along the tabs, as they do on any row of tabs. */
+  function alongTabs(e: KeyboardEvent): void {
+    const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!by) return;
+    e.preventDefault();
+    const at = tabs.findIndex(([id]) => id === tab);
+    const next = tabs[(at + by + tabs.length) % tabs.length]![0];
+    setTab(next);
+    tabRow.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus({ preventScroll: true });
+  }
+
+  async function save(e: FormEvent): Promise<void> {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      let saved: Person | undefined;
+      if (existing) saved = (await api.updatePerson(worldId, existing.id, p)).people.find((x) => x.id === existing.id);
+      else saved = (await api.createPerson(worldId, p)).person;
+      if (saved && picture !== null) {
+        const id = saved.id;
+        const world = picture === "none" ? await api.clearPicture(worldId, id) : await api.setPicture(worldId, id, picture.file);
+        saved = world.people.find((x) => x.id === id) ?? saved;
+      }
+      if (saved) onSaved(saved);
+    } catch (err) {
+      setError(messageOf(err));
+      setSaving(false);
+    }
+  }
+
+  const stagePicture = picture === null ? undefined : picture === "none" ? null : picture.shown;
+
+  return (
+    <Modal
+      title={existing ? existing.name : "A new person"}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button look="primary" type="submit" form="person-form" disabled={saving || !p.name.trim()}>
+            {saving ? "Saving…" : "Save"}
+          </Button>
+          {existing && onDelete && <Button onClick={onDelete}>Delete this person</Button>}
+        </>
+      }
+    >
+      <form id="person-form" className="workshop" data-in-colour={colours.on ? "" : undefined} onSubmit={(e) => void save(e)}>
+        <aside className="workshop-stage" data-stage>
+          <Face worldId={worldId} person={existing} name={p.name || "?"} src={stagePicture} />
+          <div className="workshop-stage-words">
+            <p className="workshop-name" style={nameColour ? personColour(nameColour) : undefined}>
+              {p.name || "No name yet"}
+            </p>
+            <p className="workshop-role">{p.role === "player" ? "You can play them" : "Played by the narrator"}</p>
+            {p.summary && <p className="workshop-line">{p.summary}</p>}
+          </div>
+        </aside>
+        <div className="workshop-editor">
+          <div ref={tabRow} className="workshop-tabs" role="tablist" aria-label="Parts of this person" onKeyDown={alongTabs}>
+            {tabs.map(([id, word]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`${ids}-tab-${id}`}
+                aria-selected={tab === id}
+                aria-controls={`${ids}-${id}`}
+                tabIndex={tab === id ? 0 : -1}
+                onClick={() => setTab(id)}
+                data-tab={id}
+              >
+                {word}
+              </button>
+            ))}
+          </div>
+          {said && said.length > 0 && (
+            <Notice kind="info">
+              <div data-card-said>
+                {said.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+              </div>
+            </Notice>
+          )}
+
+          {panel(
+            "identity",
+            <>
+              <Field label="Name">
+                <input type="text" value={p.name} onChange={(e) => set("name", e.target.value)} maxLength={80} required autoFocus={!existing} />
+              </Field>
+              <Field label="Who are they in the world">
+                <select value={p.role} onChange={(e) => set("role", e.target.value as PersonInput["role"])}>
+                  <option value="cast">Someone the narrator plays</option>
+                  <option value="player">A character you can play</option>
+                </select>
+              </Field>
+              <Field label="In one line" hint="Shown in lists, and all the narrator knows about them until they join a story.">
+                <input type="text" value={p.summary} onChange={(e) => set("summary", e.target.value)} maxLength={300} />
+              </Field>
+              <Field label="What they want">
+                <textarea value={p.want} onChange={(e) => set("want", e.target.value)} rows={3} />
+              </Field>
+              <Field label="What they will not do">
+                <textarea value={p.refuses} onChange={(e) => set("refuses", e.target.value)} rows={3} />
+              </Field>
+            </>,
+          )}
+          {panel(
+            "appearance",
+            <>
+              <div className="field" role="group" aria-label="Picture">
+                <span className="field-label">Portrait</span>
+                <div className="row">
+                  <Button onClick={() => chooser.current?.click()} disabled={reading}>
+                    {reading ? "Reading the file…" : hasPicture ? "Choose another picture" : "Choose a picture"}
+                  </Button>
+                  {hasPicture && <Button onClick={() => setPicture("none")}>Take the picture away</Button>}
+                </div>
+                <span className="field-hint">Shown on their tile, here, and beside what they say in a story. It is saved with the rest when you press Save.</span>
+                <input
+                  ref={chooser}
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-label="Picture file"
+                  onChange={(e) => void choosePicture(e.target.files?.[0])}
+                />
+                <PortraitMaker look={p.look} summary={p.summary} name={p.name} onUse={choosePicture} />
+              </div>
+              <ColourPick value={p.colour ?? ""} personId={existing?.id} name={p.name} onPick={(hex) => set("colour", hex)} />
+              <Field label="How they look">
+                <textarea value={p.look} onChange={(e) => set("look", e.target.value)} rows={6} />
+              </Field>
+            </>,
+          )}
+          {panel(
+            "dialogue",
+            <>
+              <Field label="How they talk">
+                <textarea value={p.voice} onChange={(e) => set("voice", e.target.value)} rows={5} />
+              </Field>
+              <Field label="A few lines in their voice" hint="For the sound of them only. The narrator is told not to reuse these word for word.">
+                <textarea value={p.sampleLines} onChange={(e) => set("sampleLines", e.target.value)} rows={7} />
+              </Field>
+              {existing && existing.role === "cast" && <PersonWays worldId={worldId} personId={existing.id} />}
+            </>,
+          )}
+          {panel(
+            "description",
+            <>
+              <Field label="Anything else the narrator should know">
+                <textarea value={p.notes} onChange={(e) => set("notes", e.target.value)} rows={10} />
+              </Field>
+              <PersonBooks worldId={worldId} personId={existing?.id} />
+              <Field label="Your own notes" hint="Never sent to any AI.">
+                <textarea value={p.privateNotes} onChange={(e) => set("privateNotes", e.target.value)} rows={4} />
+              </Field>
+            </>,
+          )}
+          {existing &&
+            existing.role === "cast" &&
+            panel(
+              "secrets",
+              <div className="field">
+                <span className="field-label">Phases</span>
+                <div className="row">
+                  <span className="muted">
+                    {arc ? `${arc.phases.length} phases. Now in "${arc.phases[arc.current]?.name ?? ""}".` : "None. They stay who this page says they are for the whole story."}
+                  </span>
+                  <Button onClick={() => setWritingPhases(true)}>{arc ? "Edit phases" : "Write phases"}</Button>
+                </div>
+              </div>,
+              <div className="field">
+                <span className="field-label">What they hide</span>
+                <div className="row">
+                  <span className="muted">
+                    {covers.length > 0
+                      ? `${covers.length === 1 ? "One thing" : `${covers.length} things`}, each with the answer they give instead.`
+                      : "Nothing. They answer everything as this page says."}
+                  </span>
+                  <Button onClick={() => setWritingCovers(true)}>{covers.length > 0 ? "Edit what they hide" : "Give them something to hide"}</Button>
+                </div>
+              </div>,
+            )}
+          {attributes !== undefined && panel("attributes", attributes)}
+          {panel(
+            "voice",
+            !existing ? (
+              <p className="muted">Save them first. Then you can give them a voice of their own.</p>
+            ) : noVoices ? (
+              <p className="muted">
+                No voice service is set up, so nothing is read aloud. <a href={href.settings("voices")}>Set one up in Settings</a>
+              </p>
+            ) : (
+              <PersonVoiceField worldId={worldId} personId={existing.id} />
+            ),
+          )}
+          {error && <Notice>{error}</Notice>}
+        </div>
+      </form>
+      {writingCovers && existing && (
+        <CoversEditor
+          person={existing}
+          existing={covers}
+          onClose={() => setWritingCovers(false)}
+          onSave={(list, skill) => saveCovers(() => api.setCovers(worldId, existing.id, list, skill))}
+        />
+      )}
+      {writingPhases && existing && (
+        <PhasesEditor
+          person={existing}
+          existing={arc?.phases}
+          onClose={() => setWritingPhases(false)}
+          onSave={(phases) => savePhases(() => api.setPhases(worldId, existing.id, phases))}
+          onClear={arc ? () => savePhases(() => api.removePhases(worldId, existing.id)) : undefined}
+        />
+      )}
+    </Modal>
+  );
+}
