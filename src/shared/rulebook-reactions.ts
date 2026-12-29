@@ -1,0 +1,122 @@
+// The shared base of the Reactions that answer something just done to somebody (docs/rulebook.md R148).
+//
+// playing-the-game/actions/reactions: "A Reaction is an instant response to a trigger of some kind, which can occur
+// on your turn or on someone else's."
+//
+// Every Reaction is a row of one table, and a row says five things: what sets it off, who may take it, what they
+// have to see and how near it has to be, what it is (a spell to cast or a feature to use), and what it would come to.
+// The rest is the same for all of them and is done in one place (src/server/rulebook/answer.ts): the app stops when
+// one is set off, offers it to whoever has it and still has their Reaction, takes what it costs, and carries on. A
+// Reaction that is new to the app is a new row here, and no new code there.
+//
+// Pure: no database, no AI.
+
+import { deflects, shieldWould, type ANSWER_IDS } from "./rulebook-answers.ts";
+import { bardicDie } from "./rulebook-classes.ts";
+import { signed } from "./rulebook-play.ts";
+
+/** What sets a Reaction off: an attack roll that hit (or Magic Missile), damage taken, or a spell being cast. */
+export type Trigger = "hit" | "hurt" | "cast";
+
+/** What has just been done to somebody, as a Reaction reads it. */
+export interface Moment {
+  /** Who did it, and who it was done to. For a spell being cast, whoever takes the Reaction. */
+  by: string;
+  to: string;
+  /** The attack rolls that hit them, in order: usually one, more for a spell of several rays. */
+  hits: readonly { total: number; ac: number; rolled20: boolean }[];
+  /** Darts of Magic Missile flew at them. */
+  darts?: true;
+  /** The damage of the first of those hits, or of the whole spell, before any Resistance, and of what kinds. */
+  dealt: number;
+  kinds: readonly string[];
+  /** The spell it was, when it was one. */
+  spell?: string;
+}
+
+/** Whoever would take the Reaction, as far as the words need them. */
+export interface Reactor {
+  level: number;
+  /** Their Monk level, or 0. */
+  monk: number;
+  dex: number;
+  con: number;
+  /** The saving throw their spell asks for, and what it does with the slot it would be cast with. */
+  dc?: number;
+  damage?: string;
+}
+
+export interface ReactionRule {
+  id: (typeof ANSWER_IDS)[number];
+  name: string;
+  on: Trigger;
+  /** Whoever it was done to, anybody on their side, or whoever a familiar serves. */
+  who: "target" | "side" | "holder";
+  is: "spell" | "feature";
+  /**
+   * When it comes. "before": what set it off is made again with the Reaction in it, on the same dice. "after": what
+   * set it off stands, and whoever it brought down takes no Reaction.
+   */
+  order: "before" | "after";
+  /** How it answers a spell, where that is another way than an attack. "never": the app does not offer it there. */
+  spells?: "before" | "after" | "never";
+  /** They have to see whoever did it. */
+  sees?: true;
+  /** How far off whoever did it may be, on a map. */
+  feet?: number;
+  /** Only for something that did damage. */
+  harm?: true;
+  /** A spell that does more from a higher spell slot is offered once for each level there is to spend. */
+  grows?: true;
+  /** It is aimed at whoever set it off. */
+  back?: true;
+  fits?(m: Moment, r: Reactor): boolean;
+  would(m: Moment, r: Reactor): string;
+}
+
+/** What Shield would do to all that hit them. */
+function shielded(m: Moment): string {
+  if (m.darts) return "No dart would do any damage.";
+  if (m.hits.length === 1) return shieldWould(m.hits[0]!).words;
+  const off = m.hits.filter((h) => shieldWould(h).misses).length;
+  return off === 0 ? `All ${m.hits.length} would still hit.` : off === m.hits.length ? `All ${off} would miss.` : `${off} of the ${m.hits.length} that hit would miss.`;
+}
+
+/** In the order they are offered in. */
+export const REACTIONS: readonly ReactionRule[] = [
+  { id: "shield", name: "Shield", on: "hit", who: "target", is: "spell", order: "before", would: shielded },
+  { id: "uncanny-dodge", name: "Uncanny Dodge", on: "hit", who: "target", is: "feature", order: "before", sees: true, harm: true, would: (m) => `Its ${m.dealt} damage would be halved, to ${Math.floor(m.dealt / 2)}.` },
+  { id: "deflect-attacks", name: "Deflect Attacks", on: "hit", who: "target", is: "feature", order: "before", harm: true, fits: (m, r) => deflects(m.kinds, r.monk), would: (m, r) => `1d10 ${signed(r.dex + r.level)} would come off its ${m.dealt} damage.` },
+  { id: "stones-endurance", name: "Stone's Endurance", on: "hurt", who: "target", is: "feature", order: "before", spells: "after", would: (m, r) => `1d12 ${signed(r.con)} would come off its ${m.dealt} damage.` },
+  { id: "storms-thunder", name: "Storm's Thunder", on: "hurt", who: "target", is: "feature", order: "after", feet: 60, would: (m) => `The ${m.spell ? "damage" : "hit"} stands, and ${m.by} takes 1d8 Thunder damage.` },
+  {
+    id: "hellish-rebuke",
+    name: "Hellish Rebuke",
+    on: "hurt",
+    who: "target",
+    is: "spell",
+    order: "after",
+    sees: true,
+    feet: 60,
+    harm: true,
+    grows: true,
+    back: true,
+    would: (m, r) => `The ${m.spell ? "damage" : "hit"} stands, and ${m.by} takes ${r.damage ?? "Fire"} damage, half with a Dexterity saving throw of ${r.dc}.`,
+  },
+  { id: "chain-resistance", name: "Investment of the Chain Master", on: "hurt", who: "holder", is: "feature", order: "before", spells: "never", harm: true, would: (m) => `${m.to} would have Resistance against its ${m.dealt} damage, which halves it.` },
+  { id: "cutting-words", name: "Cutting Words", on: "hit", who: "side", is: "feature", order: "before", sees: true, feet: 60, would: (m, r) => `A d${bardicDie(r.level)} would come off the attack roll of ${m.hits[0]?.total}, which needs ${m.hits[0]?.ac}.` },
+  { id: "counterspell", name: "Counterspell", on: "cast", who: "side", is: "spell", order: "before", sees: true, feet: 60, back: true, would: (m, r) => `${m.by} makes a Constitution saving throw of ${r.dc}. Failed, ${m.spell} comes to nothing.` },
+];
+
+export const reactionNamed = (id: string): ReactionRule | undefined => REACTIONS.find((r) => r.id === id);
+
+const plain = (name: string): string => name.replace(/\u2019/g, "'").toLowerCase();
+/** The row of a Reaction spell, by its name in the book. Feather Fall has none: the app cannot see anybody fall. */
+export const reactionSpell = (name: string): ReactionRule | undefined => REACTIONS.find((r) => r.is === "spell" && plain(r.name) === plain(name));
+
+/** Why a Reaction spell is not cast now: nothing has set it off. */
+export function notSetOff(rule: ReactionRule): string {
+  if (rule.on === "hurt") return `${rule.name} is a Reaction: it is cast the moment a creature damages its caster, at that creature, and nothing has just hurt them.`;
+  if (rule.on === "hit") return `${rule.name} is a Reaction: it is cast the moment an attack roll hits its caster, or Magic Missile is cast at them. The fight stops and offers it then.`;
+  return `${rule.name} is a Reaction: it is cast the moment an enemy casts a spell. The fight stops and offers it then.`;
+}

@@ -57,7 +57,7 @@ import { bookPartFight, fightNow, playViewFight } from "./fight.ts";
 import { sizedSheet } from "./grapple.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds, standingIn } from "./full.ts";
-import { beginRoll, dieOf, writeRoll } from "./dice.ts";
+import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { heldNow, holdCheck, spellEvents } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
@@ -73,6 +73,9 @@ import { imageKept, imageOn, imageThrow, unfooled } from "./image.ts";
 import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { heldOff } from "./proof.ts";
 import { cannotSee, unseenNow } from "./sight.ts";
+import { setOffNow } from "./react.ts";
+import { reactionSpell } from "../../shared/rulebook-reactions.ts";
+import { lessWhy, lessened, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { hiddenWords, hidesWords, isObscured, needsSight, unseenAttackerWhy, unseenSpell, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
 import { kindOf, kindRule, kindSaid, kindSave, wrongKind } from "../../shared/rulebook-kind.ts";
 import { hitDropped, hitFor, noHitWhy, notTheOneHit, onHit, onHitDamage, onHitSays, wrongHit, type Hit } from "../../shared/rulebook-on-hit.ts";
@@ -262,7 +265,7 @@ const metaOf = (e: SpellEntry, casterLevel: number): string =>
 // ---- what the play screen is told ----------------------------------------------------
 
 /** The way a subclass of the world's own lets someone cast a spell now: one that costs nothing at once after another spell, one with a Bonus Action while they have it, or a Reaction when something has just hurt them. */
-function wayNow(world: WorldDb, storyId: number, person: { id: number }, entry: SpellEntry): { free: boolean; costs?: Cost[]; says: string; answers?: true } | null {
+function wayNow(world: WorldDb, storyId: number, person: { id: number }, entry: SpellEntry): { free: boolean; costs?: Cost[]; says: string; answers?: true; at?: number[] } | null {
   const uses = usesNow(world, storyId, person.id);
   if (!uses) return null;
   const lines = linesNow(world, storyId);
@@ -394,6 +397,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...spareView(entry),
         ...weaponView(entry, weapons),
         ...wayView(cls?.own ? wayNow(world, storyId, person, entry) : null),
+        ...reactView(setOffNow(world, storyId, person, entry.name)),
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
         ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : {}),
@@ -450,6 +454,9 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
 }
 
 const wayView = (way: ReturnType<typeof wayNow>): Pick<SpellView, "way"> => (way ? { way } : {});
+
+/** A Reaction spell (docs/rulebook.md R148): the way it is cast now that something has set it off, or why it waits. */
+const reactView = (set: ReturnType<typeof setOffNow>): Pick<SpellView, "way" | "barred" | "reacts"> => (!set ? {} : set.way ? { way: set.way } : { barred: set.why, reacts: true });
 
 /** What Metamagic asks about a spell: `effect` is what the app rolls for this casting of it. */
 function metaSpellOf(entry: SpellEntry, effect: SpellEffect | null, casterLevel: number): MetaSpell {
@@ -558,13 +565,22 @@ function untoldLines(world: WorldDb, storyId: number): DiceRoll[] {
   return lines;
 }
 
-export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+/** How a spell is cast, beside what was asked for. */
+export interface CastOpts {
+  writing: boolean;
+  /** It answers what the app has stopped at (answer.ts), which is what sets a Reaction spell off. */
+  answering?: true;
+  /** The spell is made again as it was, with a Reaction's answer in it: at whom, and which of the spell's rolls at them (R148). */
+  again?: { answer: HitAnswer; at: number; roll: number };
+}
+
+export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts): DiceRoll {
   // Find Familiar writes more than its line: the familiar itself, its sheet and its coming into the scene. They stand or fall together.
   const spell = raw && typeof raw === "object" ? (raw as Record<string, unknown>).spell : undefined;
   return typeof spell === "string" && isFamiliarSpell(spell) ? world.db.transaction(() => castOnce(world, storyId, raw, opts)) : castOnce(world, storyId, raw, opts);
 }
 
-function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts): DiceRoll {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
   requireFull(world);
@@ -630,7 +646,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   let slot = 0;
   // What a subclass of the world's own does to the casting, kept beside it: what it spent, and what goes once a turn.
   const owns: OwnDone = { personId: caster.id, who: caster.name, spent: [], done: [] };
-  const way = r.again === true || r.ritual === true ? null : wayNow(world, storyId, caster, entry);
+  // A Reaction spell waits for what sets it off, on their own turn as on any other (docs/rulebook.md R148).
+  const reacts = opts.answering ? undefined : reactionSpell(entry.name);
+  if (reacts && r.again === true) throw new UserError(`${entry.name} is over as soon as it has answered, and there is nothing of it to roll again.`, 409);
+  const setOff = opts.answering && reactionSpell(entry.name)?.on !== "hurt" ? null : setOffNow(world, storyId, caster, entry.name);
+  if (setOff?.why) throw new UserError(setOff.why, 409);
+  const way = r.again === true || r.ritual === true ? null : (setOff?.way ?? wayNow(world, storyId, caster, entry));
   // A spell a ward turned from somebody (docs/rulebook.md R102), cast next at somebody it was not turned from: "choose a
   // new target". It is the same casting, so it takes no spell slot and nothing more of the turn.
   const turnNow = turnLeftNow(world, storyId, caster.id);
@@ -835,6 +856,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     if (targetIds.length === 0) targetIds.push(struckNow.targetId);
   }
   if (rule?.self && how !== "again" && targetIds.length === 0) targetIds.push(caster.id);
+  // spells/spell-descriptions/hellish-rebuke: "The creature that damaged you is momentarily surrounded by hellish flames."
+  const back = setOff?.way?.at;
+  if (back) {
+    if (targetIds.length === 0 && back.length === 1) targetIds.push(back[0]!);
+    if (targetIds.length > 1 || targetIds.some((t) => !back.includes(t))) throw new UserError(`${entry.name} is for the creature that damaged ${caster.name}${back.length === 1 ? `: ${world.getPerson(back[0]!)?.name ?? ""}` : ""}, and for nobody else.`, 409);
+  }
   if (targetIds.length > CAST_TARGETS_MOST) throw new UserError(`A casting takes at most ${CAST_TARGETS_MOST} targets at once.`);
   const targets = targetIds.map((t) => {
     const person = world.getPerson(t);
@@ -1358,6 +1385,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         plan.bonus += sundered.amount;
         plan.because.push(sundered.why);
       }
+      // A Reaction that answers this roll of the spell, made again on the same dice (docs/rulebook.md R148).
+      const answer = opts.again?.at === target.id && opts.again.roll === results.length ? opts.again.answer : undefined;
+      if (answer?.off) {
+        plan.penalty += answer.off;
+        plan.because.push(`${answer.name}: ${answer.off} comes off the attack roll.`);
+      }
       const thrown = attackFor(world, storyId, caster.id, plan);
       // "Each time a creature hits you with an attack roll": a d6 for each duplicate that is left, thrown by whoever
       // has them. Struck, the ray does nothing a hit does, and nothing a miss does either.
@@ -1392,6 +1425,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
         const spellParts = damageNow();
         result.damage = empowerNow(feebleNow(rollDamage([...spellParts, ...(mark ? [mark.damage] : [])], thrown.crit, damageDie)), spellParts.length);
         if (mark) result.attack.because.push(mark.why);
+        if (answer && (answer.halve || answer.less)) {
+          const less = lessened(result.damage, answer);
+          result.damage = less.parts;
+          result.attack.because.push(lessWhy(answer, less.before, less.after));
+        }
       }
       // Acid Arrow: "On a miss, the arrow splashes the target with acid for half as much of the initial damage only."
       // An Evoker's Potent Cantrip does the same for a cantrip that misses.
@@ -1853,6 +1891,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   parts.push(castHolds(made));
   parts.push(...ended);
   if (came) parts.push(familiarComes({ holder: caster.name, name: came.name, form: came.form, how: came.how }));
+  // An enemy's spell on its own turn of a fight is stopped at, for whoever has a Reaction to it (docs/rulebook.md R148).
+  const fight = opts.again || how === "again" ? null : fightNow(world, storyId);
+  const waits = !!fight && fight.turn === caster.id && fight.fighters.some((f) => f.personId === caster.id && f.side === "against");
+  // Answered, it stands as it is: none of its dice is thrown again.
+  if (opts.again) noTape();
   const line = write(parts.filter((p) => p !== "").join(" "), {
     label: "",
     sides: 0,
@@ -1860,6 +1903,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
     bonus: 0,
     total: 0,
     cast: made,
+    ...(opts.again ? { answered: opts.again.answer.name } : {}),
+    ...(waits ? { waits: true as const } : {}),
     ...paid,
     ...(owns.done.length > 0 ? { own: [owns] } : {}),
     ...(gives.length > 0 ? { gives } : {}),
@@ -1874,6 +1919,25 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
   });
   if (came) familiarArrives(world, storyId, caster, came, opts);
   return line;
+}
+
+/**
+ * An enemy's spell that a Counterspell unmade, in place of the line it was taken back from.
+ *
+ * spells/spell-descriptions/counterspell: "On a failed save, the spell dissipates with no effect, and the action, Bonus
+ * Action, or Reaction used to cast it is wasted. If that spell was cast with a spell slot, the slot isn’t expended."
+ */
+export function castCountered(world: WorldDb, storyId: number, was: DiceRoll, by: string): DiceRoll {
+  const cast = was.cast!;
+  const scene = world.currentScene(storyId)!;
+  const slot = cast.how === "slot" || cast.how === "pact";
+  // "You lose Concentration on an effect the moment you start casting a spell that requires Concentration."
+  const stopped: Held | undefined = cast.dropped ? { personId: cast.personId, who: cast.who, spell: cast.dropped, why: "stopped", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] } : undefined;
+  const made: CastRoll = { personId: cast.personId, who: cast.who, spell: cast.spell, level: cast.level, how: slot ? "will" : cast.how, slot: cast.slot, concentration: false, dropped: cast.dropped, dc: cast.dc, bonus: cast.bonus, rolled: [], results: [], countered: { by } };
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, cast: made, answered: "Counterspell", ...(was.spends ? { spends: { ...was.spends, costs: was.spends.costs.filter((c) => c !== "slot") } } : {}), ...(stopped ? { held: stopped } : {}) };
+  noTape();
+  writeRoll(world, { storyId, sceneId: scene.id, text: [castHead(made), castHolds(made)].filter((p) => p !== "").join(" "), data: roll });
+  return roll;
 }
 
 /** Where a casting's area lies on the map, and who is in it. */
@@ -2007,7 +2071,7 @@ export function spellLines(world: WorldDb, storyId: number): string {
       // A fight told in short stands for every spell cast in it.
       if (roll?.fight?.type === "end" && roll.fight.summary) cast.clear();
       const made = roll?.cast;
-      if (made) {
+      if (made && !made.countered) {
         cast.set(made.spell, made.slot);
         castBy.set(made.spell, made.personId);
       }

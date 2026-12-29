@@ -821,6 +821,11 @@ export interface CastRoll {
    * the casting cost is spent; the line's own `turned` says what the same spell can still do at somebody else.
    */
   turned?: { target: string; source: string };
+  /**
+   * A Counterspell unmade it as it was cast (docs/rulebook.md R148): it did nothing, what it took of the turn is
+   * spent, and no spell slot is.
+   */
+  countered?: { by: string };
 }
 
 /** spells/spell-descriptions/slow: "there is a 25 percent chance the spell fails". A d100 of this or lower. */
@@ -878,7 +883,8 @@ const netWords = (net: number): string => (net === 0 ? "" : net > 0 ? `, plus ${
 const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /** The first sentence of a casting's line: "Spell. Mara casts Fireball at Sam Calloway and Sarah." */
-export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" | "choice" | "moves" | "steered" | "fizzled" | "turned">): string {
+export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" | "choice" | "moves" | "steered" | "fizzled" | "turned" | "countered">): string {
+  if (c.countered) return `Spell. ${c.who} begins to cast ${c.spell}, and ${c.countered.by}'s Counterspell unmakes it. Nothing comes of it.`;
   if (c.fizzled) return `Spell. ${c.who} makes the gestures of ${c.spell} too slowly, and fails to cast it.`;
   if (c.turned) return `Spell. ${c.who} ${c.how === "again" ? `turns ${c.spell}, cast before, on` : `casts ${c.spell} at`} ${c.turned.target}, and ${c.turned.source} keeps it from them: nothing is done to ${c.turned.target}.`;
   // Someone several rays were thrown at is named once.
@@ -929,7 +935,8 @@ export function castHolds(c: Pick<CastRoll, "personId" | "who" | "spell" | "conc
 }
 
 /** What a casting cost, for the player's screen: "A level 3 spell slot." */
-export function castCost(c: Pick<CastRoll, "how" | "slot" | "level">): string {
+export function castCost(c: Pick<CastRoll, "how" | "slot" | "level" | "countered">): string {
+  if (c.countered && c.how !== "cantrip" && c.how !== "day") return "The spell was countered: no spell slot is spent.";
   switch (c.how) {
     case "cantrip":
       return "A cantrip: no spell slot.";
@@ -1158,13 +1165,15 @@ export interface SpellView {
   /** Held, it fills an area its caster moves on a later turn: cast again in a fight, it moves onto whoever is named (Moonbeam). */
   steers?: true;
   /** Another way a subclass of the world's own lets them cast it now, which the app takes by itself. `free`: it costs no spell slot. */
-  way?: { free: boolean; says: string; /** What it takes of the turn. Left out: what the spell always does. */ costs?: Cost[]; /** It answers what has just hurt them, whoever's turn it is. */ answers?: true };
+  way?: { free: boolean; says: string; /** What it takes of the turn. Left out: what the spell always does. */ costs?: Cost[]; /** It answers what has just hurt them, whoever's turn it is. */ answers?: true; /** Whom it can be cast at then, when it is for whoever hurt them. */ at?: number[] };
   /** What it can be cast for in place of a spell slot: how many, of what, and how many are left. */
   points?: { cost: number; name: string; left: number };
   /** For a caster with Metamagic: why an option of theirs cannot change this spell, by the option's id. An option not named here can. */
   unfit?: Record<string, string>;
   /** Why this one spell is not cast now, in words: in a Beast's form, one whose Material component has a price or is used up. */
   barred?: string;
+  /** It is a Reaction that nothing has set off, which is why it is not cast now (src/shared/rulebook-reactions.ts). */
+  reacts?: true;
   /** In a Wizard's spellbook and not prepared: Ritual Adept casts it as a Ritual, and no other way. */
   bookOnly?: true;
 }

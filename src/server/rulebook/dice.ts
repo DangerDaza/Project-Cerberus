@@ -117,7 +117,7 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
     ...(shoved.length > 0 ? { board: { ...line.data.board, stands: shoved } } : {}),
     ...(by ? { inspired: by } : {}),
     ...(mended ? { mended } : {}),
-    ...(made && could ? { tape: { did: made.did, request: made.request, dice: made.dice, ...(made.tests.length > 0 ? { tests: made.tests } : {}) } } : {}),
+    ...(made && (could || line.data.waits) ? { tape: { did: made.did, request: made.request, dice: made.dice, ...(made.tests.length > 0 ? { tests: made.tests } : {}) } } : {}),
   };
   const text = [line.text, ...(by ? [againWords(by)] : []), ...(mended ? [mendWords(mended)] : [])].join(" ");
   const row = world.addMessage({ storyId: line.storyId, sceneId: line.sceneId, turnId: null, role: "event", kind: "dice", text, data });
