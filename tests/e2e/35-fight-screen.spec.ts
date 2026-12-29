@@ -30,11 +30,11 @@ async function ready(page: Page, request: APIRequestContext): Promise<{ worldId:
   return at;
 }
 
-async function blows(page: Page, call: string): Promise<void> {
+async function blows(page: Page, call: string, onMap = false): Promise<void> {
   await composer(page).fill(`I step into the yard. This comes to blows: ${call}.`);
   await composer(page).press("Enter");
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
-  await offMap(page);
+  if (!onMap) await offMap(page);
 }
 
 test("the narrator calls a fight, the red leads to its screen, it is fought there, and one short telling comes back", async ({ page, request }) => {
@@ -151,7 +151,7 @@ test("the narrator is told what no button is for, and a fallen teammate is helpe
 
 test("a fight that is left stands where it was, and the story has the way back", async ({ page, request }) => {
   const { worldId, storyId } = await ready(page, request);
-  await blows(page, "against Goblin Warrior; beside Sarah; for a brawl");
+  await blows(page, "against Goblin Warrior; beside Sarah; for a brawl", true);
   await screen(page).getByRole("link", { name: "The story" }).click();
   await expect(page.locator("[data-fight-now]")).toHaveText("Fight, round 1. Sam Calloway's turn.");
   // Opened afresh, the story stays the story.
