@@ -16,7 +16,7 @@ import { keptSheet, setSetting, setSheet, worldView } from "../../src/server/rul
 import { lastRests } from "../../src/server/rulebook/longrest.ts";
 import { askedOf } from "../../src/server/rulebook/pickswap.ts";
 import { takeRest } from "../../src/server/rulebook/rest.ts";
-import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+import { hoursLater, makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
 const fail = (why: string): never => {
@@ -347,6 +347,7 @@ describe("a sheet that is saved", () => {
     expect(kept().pickedAt?.forms).not.toBe(MONDAY);
     // That rest is used.
     expect(() => save("druid", 2, { forms: [a, b, c, f] })).toThrow(/none since the last one was replaced/);
+    hoursLater(t, storyId);
     rest(storyId, "long");
     save("druid", 2, { forms: [a, b, c, f] });
   });

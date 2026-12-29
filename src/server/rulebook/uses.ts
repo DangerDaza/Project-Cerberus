@@ -29,6 +29,7 @@ import {
   type UseNow,
   type UsePerson,
   type UseRoll,
+  recoveries,
   type ClassState,
   type UseSave,
   type UseState,
@@ -73,6 +74,8 @@ import { playViewLevels } from "./levels.ts";
 import { countedConditions, getSetting, keptSheet, setSheet, sheetOf } from "./light.ts";
 import { spellNamed } from "./library.ts";
 import { bookPartRest } from "./rest.ts";
+import { fillSlots } from "../../shared/rulebook-openings.ts";
+import type { Recovered } from "../../shared/rulebook-rest.ts";
 import { justNow, takesOf, type Takes } from "../../shared/rulebook-takes.ts";
 import { feetLeft, missing, useGives, type Cost, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import { fightOf } from "../../shared/rulebook-fight.ts";
@@ -173,6 +176,13 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     kept: keptDice(world, storyId, person.id),
     ...(study ? { study } : {}),
   };
+}
+
+/** What somebody gets back by themselves as a Short Rest ends: the highest spell slots first. */
+export function recoveredNow(world: WorldDb, storyId: number, person: { id: number; name: string }): Recovered[] {
+  const uses = usesNow(world, storyId, person.id);
+  if (!uses) return [];
+  return recoveries(uses.cls, nowOf(world, storyId, person, sheetOf(world, person.id), uses, bookEvents(world, storyId), linesNow(world, storyId)), fillSlots);
 }
 
 /** Who is said to stand in a Paladin's aura, and in a fight who is no ally of theirs: what the use that says it reads. */

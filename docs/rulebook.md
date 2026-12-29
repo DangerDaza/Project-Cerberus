@@ -720,9 +720,8 @@ chosen without them and is one small place in the code:
     concentrating" ends it by hand.
 25. A stat block's cantrips are cast at caster level 1, since a stat block
     states no level for them. The level box on the sheet changes it.
-26. A rest is taken as finished. The app does not play one being broken, the
-    16 hours the book asks between two Long Rests, or the Short Rest a broken
-    Long Rest still gives after an hour.
+26. The *Rest* screen takes a rest as finished. One that the story breaks, and
+    the 16 hours between two Long Rests, are R177.
 27. In a Short Rest the app stops spending someone's Hit Point Dice as soon
     as they are at full Hit Points. The book lets you decide after each roll,
     and no die is wasted this way.
@@ -12977,3 +12976,88 @@ In Full worlds, outside a fight:
 
 Code: `dyingRoll` in `src/server/rulebook/spoken.ts`. Tests:
 `tests/unit/rulebook-dying.test.ts`, `npm run healing-test -- --dying`.
+
+## R176. A rest told in the story is really taken
+
+R173's gap once more: the narrator was told to write up to a rest "and stop
+there", and only the *Rest* screen ever took one. The owner: "In the story the
+AI seems to not want to resolve these". So people lay down, night after night,
+and nobody was ever rested.
+
+In Full worlds, outside a fight:
+
+- **The narrator calls for it as people settle down**, with a `rest` tool or a
+  `<rest kind="long" who="..." hour="21:30" />` line, for everybody here or for
+  those it names. Everything else is as in R173: the app does it at once, the
+  narrator goes on from its far end, and Undo takes all of it back.
+- **Everybody gets what the book gives them**, the player's own character
+  included, with the code of the *Rest* screen (R30): in a Short Rest as many
+  Hit Point Dice as it takes to be whole, and no more.
+- **Whoever cannot rest is said**, with the reason, and the others still do.
+- **The rest moves the story's clock**, by 1 hour or by 8, from the hour the
+  narrator says it is by then or from the clock as it stands. The reader of the
+  story's facts is told the time from before the rest, and of the two the later
+  one holds, so that no night counts twice.
+- **Those hours go by for everybody in the scene**, whoever rests: a spell held
+  by concentration, or a Druid's form, ends when its time is up.
+
+**Picks.**
+
+- Hit Point Dice are spent by the app, on the owner's word (1134).
+- A night that would be over between midnight and six goes on to six in the
+  morning, or to the hour the narrator names, unless only elves rest: the book
+  says "at least 8 hours" (1143).
+- An hour the narrator gives that is up to two hours behind the clock is the
+  clock's own hour, said roughly, and not the same hour tomorrow (1135).
+- People with no sheet rest with the others, and have no Hit Point Dice (1136).
+
+Attunement during a Short Rest is not kept by the app.
+
+Code: `src/shared/rulebook-rest.ts`, `src/server/rulebook/rest.ts`, `doRest` in
+`src/server/rulebook/spoken.ts`, `restsOf` and `facts` in
+`src/server/db/trackdb.ts`. Tests: `tests/unit/rulebook-rest-called.test.ts`,
+`npm run healing-test -- --rest`.
+
+Tried once with a real AI, on 29 December 2026: an hour's stop and a night were
+both called for by tool call and taken, and a second night straight after was
+refused and told so. The night was called for at five in the afternoon and was
+over at one, which is why pick 1143 is here. One scene says that it works, not
+how often a narrator forgets.
+
+## R177. Rests that are broken, and how long before the next
+
+- **A rest that the story breaks** is called for with what broke it: a fight,
+  harm, a spell that is no cantrip, or, for a Long Rest, an hour of walking or
+  hard work. "An interrupted Short Rest confers no benefits." A Long Rest that
+  had gone on for an hour gives those of a Short Rest, and less gives nothing.
+- **A broken Long Rest can be gone on with** within the hour. What was slept
+  counts, and each interruption costs one hour more.
+- **"After you finish a Long Rest, you must wait at least 16 hours before
+  starting another one."** By the story's clock, for each person. The narrator is
+  told why there is no rest, and the *Rest* screen says it beside the name.
+- **An elf's Long Rest takes 4 hours** (Trance), when only elves rest. They stay
+  awake in it, so it does not end the spell they hold unless its time is up.
+
+**Picks.**
+
+- The app rolls for no interruption. Only the story breaks a rest, and the
+  narrator is told not to do it without cause (1137).
+- With others resting too, an elf's rest is as long as theirs (1138).
+- The 16 hours hold nobody where the clock is kept in words, is fixed by hand,
+  or where a dozen replies have gone by and nobody read the time in them (1139).
+- The hours of a broken rest do not move the clock by themselves: they were
+  written as they went by (1140).
+
+## R178. What a Short Rest brings back by itself
+
+A Wizard's Arcane Recovery, a Druid's Natural Recovery and a Sorcerer's
+Sorcerous Restoration come "when you finish a Short Rest", and had to be pressed
+under *Features* after it. Now the rest does it: the highest level that has a
+spent slot first, as far as the feature reaches. It counts as that feature's use
+before the next Long Rest, and Undo gives it back with the rest.
+
+**Picks.** The highest slots first (1141). A feature with nothing to bring back is
+not spent (1142).
+
+Code: `recoveries` in `src/shared/rulebook-classes.ts`, `recoveredNow` in
+`src/server/rulebook/uses.ts`.

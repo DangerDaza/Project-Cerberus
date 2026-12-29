@@ -13,7 +13,7 @@ import { keptSheet, setSetting, setSheet, worldView } from "../../src/server/rul
 import { takeRest } from "../../src/server/rulebook/rest.ts";
 import { chosenOf, mostPrepared } from "../../src/server/rulebook/spellswap.ts";
 import { useFeature } from "../../src/server/rulebook/uses.ts";
-import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+import { hoursLater, makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
 const fail = (why: string): never => {
@@ -295,6 +295,7 @@ describe("a sheet that is saved", () => {
     expect(mine()).toEqual([...CANTRIPS3, ...other]);
     // That rest is used.
     expect(() => save("cleric", 1, [...CANTRIPS3, ...FOUR])).toThrow(/none since the list was last changed/);
+    hoursLater(t, storyId);
     sleep(storyId);
     save("cleric", 1, [...CANTRIPS3, ...FOUR]);
     // The cantrips stayed through all of it: a Long Rest does not change a Cleric's.
