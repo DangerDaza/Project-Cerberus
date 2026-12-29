@@ -107,12 +107,13 @@ import {
   type MetaSpell,
   type MetaView,
 } from "../../shared/rulebook-metamagic.ts";
-import { spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
+import { dashesSays, spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
 import { ENDS_ANY, cardOff, conditionWord, endedSays, endsKeeps, endsWhich, spellEnds, type Ended } from "../../shared/rulebook-restore.ts";
 import { SPARE_KEEPS, isSpare, spareWhy } from "../../shared/rulebook-spare.ts";
 import { REVIVE_KEEPS, deathAge, isRevivify, reviveWhy, type DeathAge, type DeathLine } from "../../shared/rulebook-revive.ts";
 import { ONLY_WEAPON, isMagicWeapon, magicWeaponBonus, plainWeapons, weaponFor } from "../../shared/rulebook-spell-weapons.ts";
 import { mapAim, pressedBy } from "./attack.ts";
+import { hideView } from "./hide.ts";
 import { boardNow } from "./board.ts";
 import { areaFeet, castWhy, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
 import { SQUARE_FEET, coverFrom, type AreaAt, type Stand } from "../../shared/rulebook-map.ts";
@@ -543,7 +544,8 @@ export function playViewSpells(world: WorldDb, storyId: number): RulebookPlay | 
     .map((g) => (g.what === "ac-base" ? { ...g, dex: abilityModifier(sheetIn(world, storyId, g.personId, events).scores.dex) } : g));
   const acNow: Record<number, number> = {};
   for (const s of view.standing ?? []) acNow[s.personId] = vitalsNow(world, storyId, s.personId, events).ac;
-  return { ...view, casting: castingView(world, storyId), lasting, acNow };
+  const hide = hideView(world, storyId);
+  return { ...view, casting: castingView(world, storyId), lasting, acNow, ...(hide ? { hide } : {}) };
 }
 
 // ---- one casting ---------------------------------------------------------------------
@@ -799,7 +801,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
 
   // What it takes of a turn in a fight. A spell rolled again costs what its own words say it does.
   beginRoll("cast", raw);
-  const paid = charge(world, storyId, caster, ({ left, mine }) => {
+  const charged = charge(world, storyId, caster, ({ left, mine }) => {
     if (how === "ritual" || (how !== "again" && isLong(castTime))) return { problem: `${entry.name} takes ${how === "ritual" ? "ten minutes longer as a Ritual" : castTime} to cast, and a turn is six seconds. End the fight first.` };
     if (reaim) return { costs: [] };
     // Quickened Spell: "change the casting time to a Bonus Action for this casting."
@@ -824,6 +826,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     const problem = missing(left, mine, costs);
     return problem ? { problem } : { costs, ...(left.quick && how !== "again" ? { gives: { quick: false } } : {}) };
   });
+  // spells/spell-descriptions/expeditious-retreat: "You take the Dash action". The casting is the Dash as well: the
+  // turn it is cast in has the action's feet, and it takes nothing more of the turn than the spell does.
+  const dashes = how !== "again" && !reaim && r.plain !== true && spellLeaves(entry.name)?.dashes === true;
+  const paid = dashes && charged.spends ? { spends: { ...charged.spends, dash: true } } : charged;
 
   // Who it is cast at.
   const namedIds = Array.isArray(r.targets) ? r.targets.map(id) : [];
@@ -1074,6 +1080,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // spell they held is let go of where this one would have been held ("You lose Concentration on an effect the
   // moment you start casting a spell that requires Concentration", rules-glossary/rules-definitions/concentration).
   // Subtle Spell casts "without any Verbal, Somatic, or Material components", so there is nothing to make too slowly.
+  // rules-glossary/rules-definitions/hide-action: hidden until "you cast a spell with a Verbal component". A spell
+  // that has none, or is cast with Subtle Spell, is said by its line to be one: whoever was hidden stays so.
+  const silent = !entry.components.verbal || bent("subtle-spell") ? { silent: true as const } : {};
   const slowedBy = how !== "again" && entry.components.somatic && !bent("subtle-spell") ? lastingNow(world, storyId).find((g) => g.what === "slowed" && g.personId === caster.id) : undefined;
   if (slowedBy) {
     const gestures = die(100);
@@ -1086,6 +1095,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       const spent = how === "slot" || how === "pact" ? `${castCost({ how, slot, level: entry.level })} It is spent all the same.` : how === "day" ? "One of its castings for the day is spent all the same." : "What it took of the turn is spent all the same.";
       const failed: CastRoll = {
         personId: caster.id,
+        ...silent,
         who: caster.name,
         spell: entry.name,
         level: entry.level,
@@ -1137,6 +1147,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       const turned: Turned = { personId: caster.id, who: caster.name, targetId: t.id, target: t.name, source: ward.source, by: ward.by, kind: "spell", name: entry.name, ...(entry.level > 0 ? { slot } : {}) };
       const lost: CastRoll = {
         personId: caster.id,
+        ...silent,
         who: caster.name,
         spell: entry.name,
         level: entry.level,
@@ -1732,6 +1743,13 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     }
     const since = world.currentScene(storyId)?.storyTime ?? "";
     if (since) for (const [i, g] of gives.entries()) if (g.minutes !== undefined) gives[i] = { ...g, since };
+    // Goodberry cast again at the same hour of the story: those ten join the ones of that hour still held, since they
+    // end together. Cast at another hour they are kept apart, each with its own 24 hours (src/shared/rulebook-berries.ts).
+    for (const [i, g] of gives.entries()) {
+      if (g.what !== "berries") continue;
+      const same = lastingNow(world, storyId).find((x) => x.what === "berries" && x.personId === g.personId && x.by === g.by && x.source === g.source && x.since === g.since);
+      if (same) gives[i] = { ...g, amount: (g.amount ?? 0) + (same.amount ?? 0) };
+    }
     // A ward is met with a saving throw against its caster's spell save DC (src/server/rulebook/ward.ts).
     for (const [i, g] of gives.entries()) if (g.what === "warded") gives[i] = { ...g, amount: dc };
     // Magic Weapon: the weapon it is on, and its bonus by the spell slot. "The spell ends early if you cast it
@@ -1832,6 +1850,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const over = concentration && kept?.endsSaved === true && results.length > 0 && results.every((res) => res.save?.success === true);
   const made: CastRoll = {
     personId: caster.id,
+    ...silent,
     who: caster.name,
     spell: entry.name,
     level: entry.level,
@@ -1868,6 +1887,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     parts.push(eventLine(ownEvent, ownStood));
     if (ownHeld) parts.push(heldLine(ownHeld));
   }
+  if (paid.spends?.dash) parts.push(dashesSays(caster.name));
   parts.push(castHolds(made));
   parts.push(...ended);
   if (came) parts.push(familiarComes({ holder: caster.name, name: came.name, form: came.form, how: came.how }));

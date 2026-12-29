@@ -20,6 +20,7 @@ import { UserError } from "../errors.ts";
 import { leaveArea } from "./area.ts";
 import { breakFree } from "./breakfree.ts";
 import { helpOut } from "./help.ts";
+import { hideOut } from "./hide.ts";
 import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull, sceneIds } from "./full.ts";
@@ -88,6 +89,8 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   if (r.does === "leave") return leaveArea(world, storyId, raw, opts);
   // And the Help action against an enemy (help.ts): an action, with no die in it.
   if (r.does === "help") return helpOut(world, storyId, raw, opts);
+  // And the Hide action (hide.ts): an action and a Dexterity (Stealth) check, done to nobody.
+  if (r.does === "hide") return hideOut(world, storyId, raw, opts);
   const way = GRABS.find((g) => g.id === r.does);
   const scene = world.currentScene(storyId);
   const person = world.getPerson(whole(r.personId));

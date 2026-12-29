@@ -36,6 +36,8 @@ export interface Leaves {
   kinds?: readonly string[];
   /** For "braced": the condition their saving throws to avoid or end have Advantage on, by key. */
   against?: string;
+  /** For "enhanced": the ability their checks have Advantage with, by key. */
+  ability?: string;
   /** An action and a Strength (Athletics) check against the spell save DC of whoever did it ends it (src/shared/rulebook-breakfree.ts). */
   breaks?: true;
   /**
@@ -116,6 +118,7 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     ...(l.word !== undefined ? { word: l.word } : {}),
     ...(l.kinds !== undefined ? { kinds: [...l.kinds] } : {}),
     ...(l.against !== undefined ? { against: l.against } : {}),
+    ...(l.ability !== undefined ? { ability: l.ability } : {}),
     ...(l.breaks ? { breaks: spell?.dc ?? save?.dc ?? 0 } : {}),
     ...(l.starts
       ? { starts: { count: l.starts.count + (l.starts.more ?? 0) * (spell?.above ?? 0), sides: l.starts.sides, kind: l.starts.kind, ...(l.starts.save ? { save: { ability: l.starts.save, dc: spell?.dc ?? save?.dc ?? 0 } } : {}) } }

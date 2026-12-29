@@ -45,6 +45,7 @@ import { ENDURE } from "../../shared/rulebook-classes.ts";
 import { hitDiceGone, type HitDiceLine } from "../../shared/rulebook-rest.ts";
 import { PAGE, pageNames, type PageLine } from "../../shared/rulebook-page.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
+import { eatBerry } from "./berries.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 
 export function requireFull(world: WorldDb): void {
@@ -358,6 +359,8 @@ export function changeHitPoints(
   const person = world.getPerson(count(r.personId));
   if (!scene || !person) throw new UserError("That person isn't in this world.", 404);
   if (!sceneIds(world, storyId).includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
+  // A berry of Goodberry is eaten here too (berries.ts): its line is the Hit Point it restores and the count left.
+  if (action === "berry") return eatBerry(world, storyId, scene.id, person, r, raw);
 
   beginRoll("hp", opts.began ? { ...r, began: { why: opts.why ?? [], ...(opts.from ? { from: opts.from } : {}) } } : raw);
   // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.

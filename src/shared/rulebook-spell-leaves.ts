@@ -64,6 +64,8 @@ export interface SpellLeaves {
    * it is on whoever is named from then on, and whoever it moved onto makes its saving throw.
    */
   steers?: true;
+  /** "You take the Dash action": in a fight the casting is that action as well, and the turn has its feet (Expeditious Retreat). */
+  dashes?: true;
 }
 
 const minute = (what: Leaves["what"], more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
@@ -86,6 +88,14 @@ export const ENERGIES = ["Acid", "Cold", "Fire", "Lightning", "Thunder"] as cons
 const energyLeaves = (kind = ""): readonly Leaves[] => [long("resists", 60, { kinds: kind ? [kind] : [] })];
 /** What the form says the app keeps of it, before a type is chosen. */
 export const ENERGY_KEEPS = "The target has Resistance to damage of the type chosen with the casting, for an hour at most, while Protection from Energy is held: the app halves that damage by itself.";
+
+/** Enhance Ability: "You touch a creature and choose Strength, Dexterity, Intelligence, Wisdom, or Charisma." */
+export const ENHANCES = ["Strength", "Dexterity", "Intelligence", "Wisdom", "Charisma"] as const;
+/** What it leaves with the ability chosen: "Concentration, up to 1 hour". */
+const enhanceLeaves = (name = ""): readonly Leaves[] => [long("enhanced", 60, { ability: Object.entries(ABILITY_WORDS).find(([, word]) => word === name)?.[0] ?? "" })];
+/** What the form says the app keeps of it, before an ability is chosen. */
+export const ENHANCE_KEEPS =
+  "The target has Advantage on ability checks with the ability chosen with the casting, for an hour at most, while Enhance Ability is held: the app rolls those checks with Advantage by itself, Initiative among them where the ability is Dexterity. Saving throws and attack rolls are no ability checks, and gain nothing.";
 
 /** What the form says the app keeps of Protection from Evil and Good. */
 export const GUARD_KEEPS =
@@ -113,7 +123,14 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // ground in the area into Difficult Terrain." From its middle it is 10 feet to the edge, and every foot costs 1
   // extra: 20 feet of movement take somebody out. Its saving throw is asked once, "when you cast the spell".
   Entangle: { on: "fail", leaves: [minute("restrained", { breaks: true })], stands: [minute("within", { out: 20 })] },
+  // "You take the Dash action, and until the spell ends, you can take that action again as a Bonus Action." The
+  // casting is that first Dash (src/server/rulebook/cast.ts). After it their Bonus Action takes the action for as long
+  // as the spell is held: ten minutes at most, so it outlasts the fight.
+  "Expeditious Retreat": { on: "self", leaves: [long("sprints", 10)], dashes: true },
   "Faerie Fire": { on: "fail", leaves: [minute("lit")] },
+  // "Ten berries appear in your hand and are infused with magic for the duration." They are their caster's to hold
+  // for the spell's 24 hours, and what is left of the ten is the count (src/shared/rulebook-berries.ts).
+  Goodberry: { on: "self", leaves: [long("berries", 24 * 60, { amount: 10 })] },
   // "You create a 20-foot-radius Sphere of fog centered on a point within range. The Sphere is Heavily Obscured."
   // Nobody makes a saving throw for it: whoever it is cast around stands in it, where nobody sees them and they see
   // nobody (src/shared/rulebook-sight.ts). Fog is no Difficult Terrain, and it is 20 feet from its middle to its
@@ -150,6 +167,10 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // Darkvision can't see through it, and nonmagical light can't illuminate it." An area of Darkness is Heavily
   // Obscured (rules-glossary/rules-definitions/darkness), as the fog is. Held for up to 10 minutes.
   Darkness: { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 15, flat: true }] },
+  // "You touch a creature and choose Strength, Dexterity, Intelligence, Wisdom, or Charisma. For the duration, the
+  // target has Advantage on ability checks using the chosen ability." The ability is chosen with the casting, and
+  // "You can target one additional creature for each spell slot level above 2." Cast on nobody, it is its caster's.
+  "Enhance Ability": { on: "target", leaves: enhanceLeaves(), most: 1, more: true, choice: { what: "ability", options: ENHANCES, leaves: enhanceLeaves }, says: ENHANCE_KEEPS },
   "Mirror Image": { on: "self", leaves: [minute("duplicates", { amount: 3 })] },
   // "A silvery beam of pale light shines down in a 5-foot-radius, 40-foot-high Cylinder centered on a point within
   // range." Its saving throw and damage are the casting's own ("When the Cylinder appears, each creature in it makes a
@@ -242,6 +263,9 @@ const byName = new Map(Object.entries(SPELL_LEAVES).map(([name, l]) => [name.toL
 /** What a spell leaves, by its name; nothing for a spell the app does not keep anything of. */
 export const spellLeaves = (name: string): SpellLeaves | undefined => byName.get(name.trim().toLowerCase());
 
+/** What a casting's line says where the casting is the Dash action as well (Expeditious Retreat). */
+export const dashesSays = (who: string): string => `${who} takes the Dash action with it.`;
+
 /**
  * Whether what a spell of this name leaves asks a saving throw after its damage as each of their turns begins
  * (Searing Smite). In a fight the app rolls it by itself; outside one there are no turns, and it is rolled by hand.
@@ -307,5 +331,6 @@ export function spellKeeps(name: string, caster: string, held: boolean): string 
   const stays = stands?.enters ? ` ${standsKeeps(name, ABILITY_WORDS[stands.enters.ability] ?? "", stands.out ?? 0, held, stands.enters.hurts)}` : stands ? ` ${standsOnly(name, stands.out ?? 0, held)}` : "";
   // A spell that leaves nothing but where they stand says only that.
   if (l.leaves.length === 0 && !l.saved && !l.endsSaved) return `${stays.trim()}${l.steers ? ` ${steersKeeps(name)}` : ""}`;
-  return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}${saved.length > 0 ? ` On a successful one: ${saved.join(" ")}` : ""}${l.endsSaved ? ` On a successful one ${name} ends.` : ""}${stays}`;
+  const runs = l.dashes ? ` In a fight ${who} takes the Dash action as it is cast.` : "";
+  return `${WHEN[l.on]}${said.join(" ")}${then.length > 0 ? ` If that saving throw fails: ${then.join(" ")}` : ""}${saved.length > 0 ? ` On a successful one: ${saved.join(" ")}` : ""}${l.endsSaved ? ` On a successful one ${name} ends.` : ""}${stays}${runs}`;
 }

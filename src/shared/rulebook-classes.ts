@@ -1438,7 +1438,7 @@ const quickMove = (now: UseNow, choice: string | undefined): Ran | { problem: st
     // rules-glossary/rules-definitions/hide-action: "you must succeed on a DC 15 Dexterity (Stealth) check while you're Heavily Obscured or behind Three-Quarters Cover or Total Cover".
     return { what: "Hide", line: `${now.who} tries to slip out of sight.`, saves: [{ target: now.personId, ability: "dex", skill: "stealth", dc: 15, pass: "is out of sight, and nobody against them knows quite where", fail: "is still seen" }] };
   }
-  return { problem: choice === "Hide" ? "There is nothing to hide behind. Tell the narrator where they go first." : "Say which of them." };
+  return { problem: choice === "Hide" ? "There is nothing to hide behind, and no fog or darkness that no enemy sees into. Tell the narrator where they go first." : "Say which of them." };
 };
 
 const is = (key: ClassKey, from = 1) => (s: ClassState, L: number): boolean => classKeyOf(s.cls) === key && L >= from;
@@ -2006,7 +2006,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Cunning Action",
     has: is("rogue", 2),
     takes: "bonus",
-    says: () => "A Bonus Action: Dash, Disengage or Hide. To hide they have to be behind three-quarters cover: tell the narrator where they go first. It is a Dexterity (Stealth) check against 15, and once hidden their next attack has Advantage.",
+    says: () => "A Bonus Action: Dash, Disengage or Hide. To hide they have to be behind three-quarters cover from every enemy, or in fog or darkness none of them sees into: tell the narrator where they go first. It is a Dexterity (Stealth) check against 15, and once hidden their next attack has Advantage.",
     asks: (_s, now) => [{ kind: "choice", label: "Which", options: ["Dash", "Disengage", ...(now.fight?.covered ? ["Hide"] : [])].map((x) => ({ id: x, name: x })) }],
     blocked: (_s, now) => (now.fight ? "" : FIGHT_ONLY),
     run: ({ now, input }) => quickMove(now, input.choice),
