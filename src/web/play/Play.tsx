@@ -686,7 +686,7 @@ export function Play({
               </Button>
             )}
           </Composer>
-          {book?.standing && <OwnHitPoints standing={book.standing} />}
+          {book?.standing && <OwnHitPoints standing={book.standing} acNow={book.acNow} />}
           {book?.fight && <FightNow fight={book.fight} to={href.story(worldId, storyId, "fight")} />}
         </main>
         {away && (

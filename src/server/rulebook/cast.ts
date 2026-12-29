@@ -529,8 +529,11 @@ const ownNumbers = (sheet: Sheet, ability: Ability): NonNullable<SpellView["own"
 export function playViewSpells(world: WorldDb, storyId: number): RulebookPlay | null {
   const view = playViewFight(world, storyId);
   if (!view || view.mode !== "full") return view;
-  const lasting = lastingNow(world, storyId).filter((g) => g.minutes !== undefined);
   const events = useEvents(world, storyId);
+  // A base Armor Class is said with the Dexterity modifier as it is now, on a line from before it was kept as well.
+  const lasting = lastingNow(world, storyId)
+    .filter((g) => g.minutes !== undefined)
+    .map((g) => (g.what === "ac-base" ? { ...g, dex: abilityModifier(sheetIn(world, storyId, g.personId, events).scores.dex) } : g));
   const acNow: Record<number, number> = {};
   for (const s of view.standing ?? []) acNow[s.personId] = vitalsNow(world, storyId, s.personId, events).ac;
   return { ...view, casting: castingView(world, storyId), lasting, acNow };
@@ -1632,7 +1635,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: { writing
       // What they cannot have does not take hold of them (docs/rulebook.md R94), in a fight or out of one.
       const off = heldOff(world, storyId, p, leaves, caster.id);
       unheld.push(...off.said);
-      gives.push(...givenFrom(off.leaves, { personId: p.id, who: p.name, speed: vitalsNow(world, storyId, p.id).speed }, caster.id, entry.name, theirs, spell));
+      gives.push(...givenFrom(off.leaves, { personId: p.id, who: p.name, speed: vitalsNow(world, storyId, p.id).speed, dex: abilityModifier(sheetIn(world, storyId, p.id).scores.dex) }, caster.id, entry.name, theirs, spell));
     };
     const gone = (res: CastResult): boolean => res.stood?.after.state === "dead";
     if (steering && kept.stands) {
