@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from "@
 import type { DiceRoll, PlayState, WorldDetail } from "../../src/shared/types.ts";
 import { ensureConnected, finished, json, newStreet } from "./helpers.ts";
 
-// Spells that do in a fight what the book says of them (docs/rulebook.md R152 to R158), pressed on its screen: Heat Metal
+// Spells that do in a fight what the book says of them (docs/rulebook.md R153 to R158 and R167), pressed on its screen: Heat Metal
 // burns again, Phantasmal Force hurts and is seen through, and Power Word Kill kills. At a desk and on a phone.
 //
 // The test server's d20 always comes up 12 and every other die 3. Sam's spell save DC is 16, so everybody fails, but for

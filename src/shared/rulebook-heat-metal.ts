@@ -1,6 +1,6 @@
 // Heat Metal (spells/spell-descriptions/heat-metal), which is nothing like the other spells that hurt: it is on a thing
 // and not on a creature, whoever touches the thing is hurt with no roll to avoid it, and the saving throw is about
-// letting go (docs/rulebook.md R152).
+// letting go (docs/rulebook.md R167).
 //
 // Pure rules, held against the spell's sentences in the book by tests/unit/rulebook-heat-metal.test.ts.
 

@@ -1200,7 +1200,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     choice = which.weapon;
   }
   // Heat Metal: "Choose a manufactured metal object, such as a metal weapon or a suit of Heavy or Medium metal armor".
-  // Which thing of whom is settled before anything is spent (docs/rulebook.md R152).
+  // Which thing of whom is settled before anything is spent (docs/rulebook.md R167).
   if (heats) {
     if (targets.length !== 1) throw new UserError(targets.length === 0 ? `Say whose metal ${entry.name} is cast on.` : `${entry.name} is on one thing, so it is for one creature.`);
     const holder = targets[0]!;

@@ -311,7 +311,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // Nor does whoever leaves through fog that hides them (docs/rulebook.md R116).
   const fogged = r.back === true && runs && !opts.chance ? unseenNow(world, storyId, attacker.id, target.id, { close: true }) : undefined;
   if (fogged) throw new UserError(`${noOpeningAsked(attacker.name, target.name, fogged)}`, 409);
-  // A red-hot weapon they let go of lies on the ground (docs/rulebook.md R152): on their own turn the blow begins with
+  // A red-hot weapon they let go of lies on the ground (docs/rulebook.md R167): on their own turn the blow begins with
   // picking it up, and a blow outside their turn has no time for that.
   const fallen = droppedFor(lastingHere, attacker.id, onSheet);
   if (fallen && (back || turn?.mine === false)) throw new UserError(droppedWhy(attacker.name, fallen.word ?? onSheet.name), 409);

@@ -601,7 +601,7 @@ export function FightScreen({
   const movesNow = (s: SpellView): boolean => !divine && !!s.moves && caster?.holding === s.name && (caster.on ?? []).length > 0 && (caster.on ?? []).every((id) => ((book.standing ?? []).find((x) => x.personId === id)?.standing.hp ?? 0) === 0);
   /** A Moonbeam they hold: cast again, the beam moves onto whoever is pressed, for a Magic action (docs/rulebook.md R112). */
   const steersNow = (s: SpellView): boolean => !divine && !!s.steers && caster?.holding === s.name;
-  /** A Heat Metal they hold: pressed again it deals its damage again, to whoever it is on, for a Bonus Action (docs/rulebook.md R152). */
+  /** A Heat Metal they hold: pressed again it deals its damage again, to whoever it is on, for a Bonus Action (docs/rulebook.md R167). */
   const repeatsNow = (s: SpellView): boolean => !divine && !!s.repeats && caster?.holding === s.name;
   /** It is cast already, and pressing it is no new casting. */
   const castAlready = (s: SpellView): boolean => steersNow(s) || repeatsNow(s);

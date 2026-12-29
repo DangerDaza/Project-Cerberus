@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, makeFrom, makerPage, openRoll, openSheet, openStory, replies, say } from "./helpers.ts";
+import { atRest, composer, finished, json, makeFrom, makerPage, openRoll, openSheet, openStory, replies, say } from "./helpers.ts";
 
 // What a species lets its people choose, and what the app then does by itself:
 // a Goliath's gift, a Dragonborn's breath, a lineage's spells, and a Human's
@@ -83,6 +83,7 @@ test("a species of the world's own that plays as a Dragonborn chooses a dragon a
   await expect(gifts.locator("[data-born-sum]")).toHaveText("Blue: Lightning");
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toBeHidden();
+  await atRest(page);
 
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);
@@ -246,6 +247,7 @@ test.describe("on a small touch screen", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await sheet.getByRole("button", { name: "Save" }).click();
     await expect(sheet).toBeHidden();
+    await atRest(page);
 
     await page.goto(`/#/world/${worldId}/story/${storyId}`);
     await finished(page);

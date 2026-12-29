@@ -4316,11 +4316,11 @@ Undo gives it back.
 Tests: `tests/unit/rulebook-divine.test.ts` and
 `tests/e2e/13-rulebook-divine.spec.ts` (desk and phone).
 
-## R152. Heat Metal burns whoever holds the metal
+## R167. Heat Metal burns whoever holds the metal
 
 The owner's rule, that the app holds the book itself, reached the spells: some
-that deal damage dealt none. R152 to R158 are the first of them, each in its
-own way, because their effects are not alike. Picks 1030 to 1062. Full worlds
+that deal damage dealt none. R153 to R158 and R167 are the first of them, each in its
+own way, because their effects are not alike. Picks 1034 to 1062 and 1100 to 1103. Full worlds
 only; no new table in the world's file and no new kind of line.
 
 **By the book.** "Any creature in physical contact with the object takes 2d8
@@ -4335,11 +4335,11 @@ a fight it burns again for a Bonus Action, with nobody to name.
 
 **Picks.**
 
-- **Which weapons are metal** (1030) is the app's list; a Shield is not
+- **Which weapons are metal** (1100) is the app's list; a Shield is not
   offered, as the book does not say what it is made of, and Hide armor is not
-  metal (1031).
-- **The saving throw comes only when damage was really taken** (1032).
-- **Whoever makes it, or wears it, keeps it and has the Disadvantage** (1033).
+  metal (1101).
+- **The saving throw comes only when damage was really taken** (1102).
+- **Whoever makes it, or wears it, keeps it and has the Disadvantage** (1103).
 - **A dropped weapon can be picked up again** on their own turn (1034).
 - **Outside a fight only the damage is kept** (1035).
 
