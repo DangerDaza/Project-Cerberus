@@ -4,7 +4,7 @@
 import { hexedChecks } from "../../shared/rulebook-held.ts";
 import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
 import { kindOf } from "../../shared/rulebook-kind.ts";
-import { feebleRollWhy, lastingBraced, lastingFeeble, lastingGuardSave, lastingPenalty, lastingSaves } from "../../shared/rulebook-lasting.ts";
+import { feebleRollWhy, lastingBraced, lastingEnhanced, lastingFeeble, lastingGuardSave, lastingPenalty, lastingSaves } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, type RollLean } from "../../shared/rulebook-play.ts";
 import { ownBurdens, ownLeans, type LeanAt } from "../../shared/rulebook-subplay.ts";
 import { DODGE_WORDS } from "../../shared/rulebook-tell.ts";
@@ -45,9 +45,13 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   // Frightened by such a creature, the target has Advantage on any new saving throw against the relevant effect." A
   // saving throw made again is asked for by the name of what left it.
   const guarded = at.kind === "save" && at.label ? lastingGuardSave(lastingNow(world, storyId), personId, at.label, (id) => kindOf(sheetIn(world, storyId, id)), at.by) : [];
+  // spells/spell-descriptions/enhance-ability: "For the duration, the target has Advantage on ability checks using the
+  // chosen ability." Initiative is one of them: "they make a Dexterity check that determines their place in the
+  // Initiative order" (playing-the-game/combat/the-order-of-combat/initiative).
+  const enhanced = at.kind === "check" || at.kind === "initiative" ? lastingEnhanced(lastingNow(world, storyId), personId, at.ability) : [];
   // rules-glossary/rules-definitions/dodge-action: "you make Dexterity saving throws with Advantage", until their
   // next turn begins and not while they are Incapacitated or their Speed is 0 (dodge.ts).
   const name = at.kind === "save" && at.ability === "dex" ? world.getPerson(personId)?.name : undefined;
   const dodging = name !== undefined && dodgesNow(world, storyId, { id: personId, name }) ? [DODGE_WORDS.save(name)] : [];
-  return { ...own, better: [...own.better, ...given.better, ...braced, ...guarded, ...dodging], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
+  return { ...own, better: [...own.better, ...given.better, ...braced, ...guarded, ...dodging, ...enhanced], worse: [...given.worse, ...burdens, ...hexed, ...heightened, ...weak], extra: [...own.extra, ...(aura ? [{ amount: aura.amount, why: aura.why }] : []), ...(slowed ? [slowed] : [])] };
 }

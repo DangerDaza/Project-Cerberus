@@ -89,6 +89,14 @@ const energyLeaves = (kind = ""): readonly Leaves[] => [long("resists", 60, { ki
 /** What the form says the app keeps of it, before a type is chosen. */
 export const ENERGY_KEEPS = "The target has Resistance to damage of the type chosen with the casting, for an hour at most, while Protection from Energy is held: the app halves that damage by itself.";
 
+/** Enhance Ability: "You touch a creature and choose Strength, Dexterity, Intelligence, Wisdom, or Charisma." */
+export const ENHANCES = ["Strength", "Dexterity", "Intelligence", "Wisdom", "Charisma"] as const;
+/** What it leaves with the ability chosen: "Concentration, up to 1 hour". */
+const enhanceLeaves = (name = ""): readonly Leaves[] => [long("enhanced", 60, { ability: Object.entries(ABILITY_WORDS).find(([, word]) => word === name)?.[0] ?? "" })];
+/** What the form says the app keeps of it, before an ability is chosen. */
+export const ENHANCE_KEEPS =
+  "The target has Advantage on ability checks with the ability chosen with the casting, for an hour at most, while Enhance Ability is held: the app rolls those checks with Advantage by itself, Initiative among them where the ability is Dexterity. Saving throws and attack rolls are no ability checks, and gain nothing.";
+
 /** What the form says the app keeps of Protection from Evil and Good. */
 export const GUARD_KEEPS =
   'The target is protected against Aberrations, Celestials, Elementals, Fey, Fiends and Undead for 10 minutes at most, while Protection from Evil and Good is held. The app rolls their attack rolls against the target with Disadvantage, leaves nothing of theirs on the target that is Charmed or Frightened, and gives a saving throw made again against what one of them already left Advantage. What somebody is, "Kind of creature" on their sheet says.';
@@ -159,6 +167,10 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // Darkvision can't see through it, and nonmagical light can't illuminate it." An area of Darkness is Heavily
   // Obscured (rules-glossary/rules-definitions/darkness), as the fog is. Held for up to 10 minutes.
   Darkness: { on: "target", area: true, leaves: [{ what: "within", until: "fight", out: 15, flat: true }] },
+  // "You touch a creature and choose Strength, Dexterity, Intelligence, Wisdom, or Charisma. For the duration, the
+  // target has Advantage on ability checks using the chosen ability." The ability is chosen with the casting, and
+  // "You can target one additional creature for each spell slot level above 2." Cast on nobody, it is its caster's.
+  "Enhance Ability": { on: "target", leaves: enhanceLeaves(), most: 1, more: true, choice: { what: "ability", options: ENHANCES, leaves: enhanceLeaves }, says: ENHANCE_KEEPS },
   "Mirror Image": { on: "self", leaves: [minute("duplicates", { amount: 3 })] },
   // "A silvery beam of pale light shines down in a 5-foot-radius, 40-foot-high Cylinder centered on a point within
   // range." Its saving throw and damage are the casting's own ("When the Cylinder appears, each creature in it makes a

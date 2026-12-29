@@ -2039,7 +2039,10 @@ Speed takes the Bonus Action and leaves the action. Goodberry leaves
 ten berries with whoever cast it for 24 hours of the story: eating one
 restores 1 Hit Point, from the Hit Points screen or, in a fight, with
 "Eat a berry" for the Bonus Action of whoever eats it, so whoever is
-down is fed none. A card that a spell or a feature
+down is fed none. Enhance Ability asks its ability with the casting,
+and for as long as it is held every ability check with that ability is
+rolled with Advantage by itself, Initiative among them with Dexterity
+chosen; saving throws and attack rolls gain nothing. A card that a spell or a feature
 ended comes back when that is taken back, with Undo or with "Take it
 back", so the spell slot or the pool never comes back alone; "Put it
 back" ends the card again. Protection from Poison, Protection
