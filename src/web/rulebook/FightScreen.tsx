@@ -17,6 +17,7 @@ import { canRun, castWhy, hurtsSays, lastMoved, spellFeet, strikePlan, waysOf, w
 import { coverOf, SQUARE_FEET, feetApart, freeNear, keyOf, sameSquare, squaresApart, wideOf, type AreaAt, type Square, type Stand } from "../../shared/rulebook-map.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { isPhantasm, phantasmOf, struckAlready } from "../../shared/rulebook-phantasm.ts";
+import { SLIP_FEET, UNBOUND, outside, unboundOf } from "../../shared/rulebook-wards.ts";
 import { isBead } from "../../shared/rulebook-bead.ts";
 import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest } from "../../shared/rulebook-grapple.ts";
 import { HELP, HELP_DOES } from "../../shared/rulebook-help.ts";
@@ -560,7 +561,8 @@ export function FightScreen({
   const blowSheet = pet?.sheet ?? sheet;
   const how = howOf(attack, thrown ? "ranged" : "melee");
   const spent = left.actions <= 0 && left.attacks <= 0;
-  const pinned = (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
+  const loose = unboundOf(lasting, fight.turn) !== undefined;
+  const pinned = outside(lasting, fight.turn) || (book.counted[fight.turn] ?? []).some((c) => SPEED_ZERO.has(bookCondition(c)?.key ?? ""));
   // What Exhaustion takes off their Speed: 5 feet for each level (docs/rulebook.md R126).
   const tired = tiredFeet(book.counted[fight.turn] ?? []);
   const walks = vitalsOf(sheet).speed - tired + ((book.uses ?? []).some((u) => u.personId === fight.turn && u.on.some((o) => o.id === "large-form")) ? 10 : 0) + ownGiven(classStateOf(sheet), (book.uses ?? []).find((u) => u.personId === fight.turn)?.on.map((o) => o.id) ?? []).speed + lastingAmount(lasting, fight.turn, "speed");
@@ -928,7 +930,7 @@ export function FightScreen({
             {grounded(f.personId) && ", on the ground"}
             {stance.hidden.has(f.personId) && ", hidden"}
             {stance.guard.has(f.personId) && up(f.personId) && ", guards themselves"}
-            {f.side === "against" && up(f.personId) && beside.has(f.personId) && `, within reach${whom?.own ? "" : ` of ${whom?.name}`}`}
+            {f.side === "against" && up(f.personId) && beside.has(f.personId) && !outside(lasting, f.personId) && `, within reach${whom?.own ? "" : ` of ${whom?.name}`}`}
             {(book.bardic ?? [])
               .filter((d) => d.personId === f.personId)
               .map((d) => (
@@ -1139,8 +1141,8 @@ export function FightScreen({
           </Button>
         )}
         {grips.map((g) => (
-          <Button key={`${g.by}/${g.source}`} disabled={held || left.actions <= 0} title={`Their action: Athletics or Acrobatics against ${g.escape}`} onClick={() => grab(fight.turn, g.by, "escape")} data-grab="escape">
-            Get free of {nameOf(g.by)}
+          <Button key={`${g.by}/${g.source}`} disabled={held || (loose ? feetLeft(left, walks) < SLIP_FEET : left.actions <= 0)} title={loose ? `${UNBOUND}: 5 feet of movement, and no roll` : `Their action: Athletics or Acrobatics against ${g.escape}`} onClick={() => grab(fight.turn, g.by, "escape")} data-grab="escape">
+            {loose ? "Slip free of" : "Get free of"} {nameOf(g.by)}
           </Button>
         ))}
         {holds.map((g) => (

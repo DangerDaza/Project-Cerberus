@@ -12,8 +12,9 @@ import { ENDURE, GIANT, GIVEN_INSPIRATION, INSPIRATION, RESIST, backWords, class
 import { PAGE } from "../../shared/rulebook-page.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
-import { DAMAGE_TYPES, endures, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
+import { DAMAGE_TYPES, enduredBy, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
 import { SPEED_ZERO, lastingAmount, lastingBase, lastingLeast, lastingResists, rolledIn } from "../../shared/rulebook-lasting.ts";
+import { outside } from "../../shared/rulebook-wards.ts";
 import { SHIELD_BONUS, armorNamed, trainingOf } from "../../shared/rulebook-armor.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { hitsOf } from "./hits.ts";
@@ -60,7 +61,9 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
       // dragonborn, Draconic Flight: "until you retract the wings (no action required) or have the Incapacitated condition".
       if (b.book && b.stood?.before.state === "up" && b.stood.after.state !== "up") events.push({ type: "use", personId: b.book.personId, spent: [], off: "draconic-flight" });
       // A name on a Warlock's page is answered first, and spends the page's magic: their own Relentless Endurance is kept.
-      if (b.book?.type === "damage" && b.stood && endures(b.stood.before, b.book)) events.push(b.book.page ? { type: "use", personId: b.book.page.by, spent: [{ id: PAGE, by: 1 }] } : { type: "use", personId: b.book.personId, spent: [{ id: ENDURE, by: 1 }] });
+      const by = b.book?.type === "damage" && b.stood ? enduredBy(b.stood.before, b.book) : null;
+      if (b.book?.type === "damage" && by === "page") events.push({ type: "use", personId: b.book.page!.by, spent: [{ id: PAGE, by: 1 }] });
+      if (b.book?.type === "damage" && by === "own") events.push({ type: "use", personId: b.book.personId, spent: [{ id: ENDURE, by: 1 }] });
       // Down at 0 Hit Points is Unconscious, and so Incapacitated: a Rage, a Beast's shape and the like end with it.
       if (b.book && b.stood && b.stood.before.state === "up" && b.stood.after.state !== "up") events.push({ type: "out", personId: b.book.personId, unconscious: true });
     }
@@ -141,7 +144,7 @@ export function isOn(world: WorldDb, storyId: number, personId: number, id: stri
  * Patron Warlock's Fiendish Resilience is Resistance to the one type they
  * chose (classes/warlock/warlock-subclass-fiend-patron/level-10-fiendish-resilience).
  */
-export function vitalsNow(world: WorldDb, storyId: number, personId: number, events?: UseEvent[]): Vitals {
+export function vitalsNow(world: WorldDb, storyId: number, personId: number, events?: UseEvent[], /** Their Speed as it is with nobody holding them: what slips a grip goes by it. */ ungripped = false): Vitals {
   // In a Beast's form the Armor Class, the Speed and what is resisted are the Beast's (shape.ts).
   const sheet = sheetIn(world, storyId, personId, events);
   const vitals = vitalsOf(sheet);
@@ -175,7 +178,7 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   // character-origins/character-species/species-descriptions/goliath, Large Form: "your Speed increases by 10 feet".
   // "Your Speed is 0 and can't increase": Grappled, Restrained, and whoever cannot move at all.
   const counted = countedConditions(world, storyId, personId);
-  const held = counted.some((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? ""));
+  const held = outside(given, personId) || counted.some((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? "") && !(ungripped && bookCondition(c.name)?.key === "grappled"));
   // rules-glossary/rules-definitions/exhaustion-condition: "Your Speed is reduced by a number of feet equal to 5
   // times your Exhaustion level." Never below 0 (the line that answers).
   const tired = tiredFeet(counted.map((c) => c.name));

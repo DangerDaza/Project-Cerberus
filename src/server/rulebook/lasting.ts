@@ -22,6 +22,7 @@ import { startAgain } from "./breakfree.ts";
 import { rollCheckNow, standingIn } from "./full.ts";
 import { letsGo, spellHurts } from "./wounds.ts";
 import { lastingNow, linesNow } from "./stance.ts";
+import { flareAgain } from "./wards.ts";
 
 /** The saving throws the end of the turn that is on asks of whoever has it, and of a companion who acts in it. Called before the turn passes. */
 export function savesAtTurnEnd(world: WorldDb, storyId: number, state: FightState): void {
@@ -114,5 +115,5 @@ export function checkAgain(world: WorldDb, storyId: number, request: unknown, op
   if (c && d) return rollDue(world, storyId, c.personId, d, opts);
   // One a turn began or ended with in a spell's area is made again as that, with what a failure leaves (area.ts).
   // And one that followed the damage of a turn's beginning, with what a success ends (breakfree.ts).
-  return mindAgain(world, storyId, request, opts) ?? areaAgain(world, storyId, request, opts) ?? startAgain(world, storyId, request, opts) ?? rollCheckNow(world, storyId, request, opts);
+  return flareAgain(world, storyId, request, opts) ?? mindAgain(world, storyId, request, opts) ?? areaAgain(world, storyId, request, opts) ?? startAgain(world, storyId, request, opts) ?? rollCheckNow(world, storyId, request, opts);
 }

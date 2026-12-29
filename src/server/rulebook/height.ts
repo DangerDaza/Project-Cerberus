@@ -1,6 +1,7 @@
 // Up in the air (src/shared/rulebook-aloft.ts, docs/rulebook.md R159): rising and coming down in a fight, and the fall
 // of whoever the spell that kept them up leaves in the air.
 
+import { mustReach } from "./wards.ts";
 import { fallDice, fallSays, FLY, HEIGHT_ID, heightOf, HIGHEST, LEVITATE, LIFT_FEET, liftedAlready, liftedBy, liftSays, passesOver, wingsOf } from "../../shared/rulebook-aloft.ts";
 import { standsIn } from "../../shared/rulebook-area.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
@@ -48,6 +49,7 @@ export function toHeight(world: WorldDb, storyId: number, raw: unknown, opts: { 
   const stuck = countedConditions(world, storyId, person.id).map((c) => c.name).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);
 
+  mustReach(world, storyId, person, target);
   const on = lastingNow(world, storyId);
   const lifted = liftedBy(on, person.id);
   const wings = person.id === target.id && lifted?.personId !== person.id ? wingsOf(on, person.id) : undefined;

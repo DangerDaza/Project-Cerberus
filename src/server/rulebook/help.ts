@@ -4,6 +4,7 @@
 // cost, and what it left on the enemy. It is asked for as one more thing done with the hands, so the line is made
 // again and taken back as those are.
 
+import { mustReach } from "./wards.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import type { UseRoll } from "../../shared/rulebook-classes.ts";
 import { standingOf } from "../../shared/rulebook-full.ts";
@@ -55,6 +56,7 @@ export function helpOut(world: WorldDb, storyId: number, raw: unknown, opts: { w
   if (holder) throw new UserError(`${person.name} does only what ${holder.name} can tell it to, and this is none of it.`, 409);
   if (stands(target.id) === "dead") throw new UserError(`${target.name} is dead already.`, 409);
 
+  mustReach(world, storyId, person, target);
   // "an enemy within 5 feet of you": on a map the squares say so. Off one, taking it is the player's word that they
   // have walked up, as a blow by hand is; whoever cannot walk is held to who is within their reach already.
   const far = mapAim(world, storyId, person.id, target, { span: "" }, "melee");

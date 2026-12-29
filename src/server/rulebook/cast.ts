@@ -118,6 +118,12 @@ import {
   type MetaView,
 } from "../../shared/rulebook-metamagic.ts";
 import { ridersOf, dashesSays, spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
+import { DISPEL, DISPEL_KEEPS, UNCURSE, UNCURSE_KEEPS } from "../../shared/rulebook-dispel.ts";
+import { AURA, BOND, MAZE, SPHERE, UNBOUND, enclosedIn, hopeMore, hopeWhy, outOfReach, outside, wardSays } from "../../shared/rulebook-wards.ts";
+import { exhaustionName } from "../../shared/rulebook-rest.ts";
+import { tiredCard } from "./rest.ts";
+import { mustReach } from "./wards.ts";
+import { cursesOn, dispels, uncurses, type Endings } from "./dispel.ts";
 import { ENDS_ANY, cardOff, conditionWord, endedSays, endsKeeps, endsWhich, spellEnds, type Ended } from "../../shared/rulebook-restore.ts";
 import { SPARE_KEEPS, isSpare, spareWhy } from "../../shared/rulebook-spare.ts";
 import { REVIVE_KEEPS, deathAge, isRevivify, reviveWhy, type DeathAge, type DeathLine } from "../../shared/rulebook-revive.ts";
@@ -244,6 +250,8 @@ const powerView = (entry: SpellEntry): Pick<SpellView, "keeps" | "ends" | "most"
   ...(isPhantasm(entry.name) || entry.name === EYEBITE ? { repeats: true as const } : {}),
   ...(entry.name === PRISM ? { ends: PRISM_KEEPS } : {}),
   ...(entry.name === DOOR ? { most: 1, ends: DOOR_KEEPS } : {}),
+  ...(entry.name === DISPEL ? { most: 1, named: true as const, ends: DISPEL_KEEPS } : {}),
+  ...(entry.name === UNCURSE ? { most: 1, named: true as const, ends: UNCURSE_KEEPS } : {}),
 });
 const heatView = (entry: SpellEntry, metal: () => string[]): Pick<SpellView, "keeps" | "most" | "named" | "choice" | "repeats"> =>
   isHeatMetal(entry.name) ? { keeps: HEAT_KEEPS, most: 1, named: true, choice: { what: "object", options: metal(), none: ONLY_METAL }, repeats: true } : {};
@@ -1048,6 +1056,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     if (targetIds.length === 0 && back.length === 1) targetIds.push(back[0]!);
     if (targetIds.length > 1 || targetIds.some((t) => !back.includes(t))) throw new UserError(`${entry.name} is for the creature that damaged ${caster.name}${back.length === 1 ? `: ${world.getPerson(back[0]!)?.name ?? ""}` : ""}, and for nobody else.`, 409);
   }
+  // spells/spell-descriptions/holy-aura: "you emit an aura in a 30-foot Emanation": its caster is in it, always.
+  if (entry.name === AURA && how !== "again" && r.plain !== true && !targetIds.includes(caster.id)) targetIds.unshift(caster.id);
   if (targetIds.length > CAST_TARGETS_MOST) throw new UserError(`A casting takes at most ${CAST_TARGETS_MOST} targets at once.`);
   const targets = targetIds.map((t) => {
     const person = world.getPerson(t);
@@ -1055,6 +1065,20 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     if (!here.includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
     return person;
   });
+  // Whoever is on another plane or shut in a sphere is out of reach (docs/rulebook.md R172). Dispel Magic is for the
+  // sphere itself, which is on this side of it.
+  const now = lastingNow(world, storyId);
+  for (const t of targets) if (!(entry.name === DISPEL && enclosedIn(now, t.id) && !outOfReach(now, caster, { ...t, id: -1 }))) mustReach(world, storyId, caster, t);
+  if (how !== "again" && r.plain !== true) {
+    // "You touch another creature that is willing", and "You touch a willing creature."
+    if (entry.name === BOND && targets.some((t) => t.id === caster.id)) throw new UserError(`${BOND} is between ${caster.name} and another: say whom.`);
+    const unwilling = entry.name === BOND || entry.name === UNBOUND ? targets.find((t) => fightNow(world, storyId) && !sideWith(world, storyId, caster.id, t.id)) : undefined;
+    if (unwilling) throw new UserError(`${unwilling.name} is not willing: ${entry.name} is for somebody who is.`, 409);
+    // "encloses a Large or smaller creature".
+    const big = entry.name === SPHERE ? targets.find((t) => !largeOrSmaller(sizedSheet(world, storyId, t.id))) : undefined;
+    if (big) throw new UserError(`${big.name} is too large for ${SPHERE}: it is for a Large or smaller creature.`, 409);
+    if ((entry.name === DISPEL || entry.name === UNCURSE) && targets.length !== 1) throw new UserError(targets.length === 0 ? `Say who ${entry.name} is cast on.` : `${entry.name} is for one creature.`);
+  }
   // On a map the squares say whom it reaches (docs/rulebook.md R131). What is cast already is where it was cast.
   const board = (how === "again" && !heats) || laid ? null : boardNow(world, storyId);
   const stand = board && standOf(board, caster.id);
@@ -1218,6 +1242,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     if (targets.length !== 1) throw new UserError(targets.length === 0 ? `Say who ${entry.name} is cast on.` : `${entry.name} is for one creature.`);
     const touched = targets[0]!;
     const has = allConditions(world, storyId, touched.id).map((c) => bookCondition(c.name)?.key ?? "");
+    if (restores.ends.includes("curse")) {
+      const cursed = cursesOn(world, storyId, touched.id);
+      if (cursed.spells.length + cursed.cards.length > 0) has.push("curse");
+    }
     const which = endsWhich(entry.name, touched.name, has, restores.ends.length > 1 && typeof r.choice === "string" ? r.choice : "");
     if ("problem" in which) throw new UserError(which.problem, 409);
     // A spell that does more than end it was not cast for nothing where there is nothing to end: its line says only
@@ -1562,6 +1590,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const said = new Map<CastResult, string[]>();
   const saying = (res: CastResult, words: string): void => void said.set(res, [...(said.get(res) ?? []), words]);
   let pool = MASS_HEAL_POOL;
+  /** Whose Death Ward stood before what would have killed them outright. */
+  const warded_: number[] = [];
   // Prismatic Spray: the damage of a color is rolled once for all it strikes, and what the other two leave (rulebook-prism.ts).
   const ofColor = new Map<string, DamageRolled[]>();
   const rayLeaves = new Map<number, Leaves[]>();
@@ -1853,7 +1883,11 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     }
 
     let event: BookEvent | undefined;
-    if (deed?.dies) {
+    if (deed?.dies && lastingNow(world, storyId).some((g) => g.what === "deathward" && g.personId === target.id)) {
+      // spells/spell-descriptions/death-ward: "that effect is negated against the target, and the spell ends."
+      warded_.push(target.id);
+      saying(result, wardSays(target.name));
+    } else if (deed?.dies) {
       // "it dies": no damage is dealt, and nothing that answers a blow answers this. Whoever the world spares is spared.
       event = { type: "dead", personId: target.id, who: target.name, ...(fateOf(world, storyId, target.id) === "spared" ? { fate: "spared" as const } : {}) };
     } else if (deed?.heals !== undefined) {
@@ -1864,8 +1898,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         if (plus > 0) result.more = `Disciple of Life: ${plus} more Hit Points.`;
       }
     } else if (effect?.heal && rolled[0]) {
-      event = { type: "heal", personId: target.id, who: target.name, amount: Math.max(1, rolled[0].total) + disciple, max };
-      if (disciple > 0) result.more = `Disciple of Life: ${disciple} more Hit Points.`;
+      const best = hopeMore(lastingNow(world, storyId), target.id, rolled[0].dice, rolled[0].sides);
+      event = { type: "heal", personId: target.id, who: target.name, amount: Math.max(1, rolled[0].total) + disciple + best, max };
+      const adds = [...(disciple > 0 ? [`Disciple of Life: ${disciple} more Hit Points.`] : []), ...(best > 0 ? [hopeWhy(target.name)] : [])];
+      if (adds.length > 0) result.more = adds.join(" ");
     } else if (result.damage.length > 0) {
       if (wants && !gift && result.attack?.hit) {
         const plain = damageTaken(result.damage, vitals).taken;
@@ -2077,7 +2113,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     // Foresight: "The spell ends early if you cast it again."
     if (entry.name === "Foresight") for (const [i, g] of gives.entries()) gives[i] = { ...g, alone: true };
     // A ward is met with a saving throw against its caster's spell save DC (src/server/rulebook/ward.ts).
-    for (const [i, g] of gives.entries()) if (g.what === "warded") gives[i] = { ...g, amount: dc };
+    for (const [i, g] of gives.entries()) if (g.what === "warded" || g.what === "hallowed") gives[i] = { ...g, amount: dc };
+    // Maze: "it makes a DC 20 Intelligence (Investigation) check", whatever its caster's spell save DC is.
+    if (entry.name === MAZE) for (const [i, g] of gives.entries()) if (g.breaks !== undefined) gives[i] = { ...g, breaks: 20 };
     // Magic Weapon: the weapon it is on, and its bonus by the spell slot. "The spell ends early if you cast it
     // again": one at a time from one caster, in a fight or out of one.
     for (const [i, g] of gives.entries()) if (g.what === "honed") gives[i] = { ...g, amount: magicWeaponBonus(slot), word: choice, alone: true };
@@ -2106,10 +2144,20 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // What a spell that ends a condition takes off whoever it was cast on: every line of the fight that left it on
   // them. What rides on a poisoning goes with it by itself (src/shared/rulebook-lasting.ts). The spell that gave it is
   // not ended: its caster holds it still, on nobody.
+  // What ends on them by Dispel Magic or Remove Curse, or by the curse Greater Restoration lifts (dispel.ts).
+  let lifted: (Endings & { cards?: { id: number; name: string }[] }) | undefined;
+  if (how !== "again" && r.plain !== true && entry.name === DISPEL) lifted = dispels(world, storyId, caster, targets[0]!, by.ability, slot);
+  if (how !== "again" && r.plain !== true && entry.name === UNCURSE) lifted = uncurses(world, storyId, targets[0]!, true);
+  for (const personId of warded_) lifts.push({ personId, what: "deathward" });
   const restored = ending ? results.find((res) => res.targetId === targets[0]?.id) : undefined;
   if (ending && restored) {
     restored.ended = ending;
-    if (ending.what) lifts.push({ personId: restored.targetId, what: ending.what });
+    const { what } = ending;
+    if (what === "curse") lifted = uncurses(world, storyId, targets[0]!, false);
+    else if (what && what !== "exhaustion") {
+      lifts.push({ personId: restored.targetId, what });
+      for (const g of lastingNow(world, storyId)) if (g.personId === restored.targetId && g.what === what) for (const rider of ridersOf(g.source, what)) lifts.push({ personId: restored.targetId, what: rider, source: g.source });
+    }
   }
   // Heat Metal: "must succeed on a Constitution saving throw or drop the object if it can. If it doesn't drop the
   // object, it has Disadvantage on attack rolls and ability checks until the start of your next turn." Whoever is down
@@ -2188,7 +2236,22 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
 
   // A card that says the same goes with it, as the line is written (cards.ts): a sealed one cannot be found through this door.
   const cards: number[] = [];
-  if (ending?.what && restored) {
+  const named: { id: number; name: string }[] = [];
+  if (lifted) {
+    lifts.push(...lifted.lifts);
+    for (const c of lifted.cards ?? []) {
+      cards.push(c.id);
+      lifted.says.push(cardOff(c.name, targets[0]!.name));
+    }
+    ownWhy.push(...lifted.says);
+    if (!ending) ended.push(...lifted.says);
+  }
+  if (ending?.what === "exhaustion" && restored) {
+    // "1 Exhaustion level": the card goes down by one, and is taken off with the last.
+    const tired = tiredCard(world, storyId, restored.targetId);
+    if (tired && tired.level > 1) named.push({ id: tired.id, name: exhaustionName(tired.level - 1) });
+    else if (tired) cards.push(tired.id);
+  } else if (ending?.what && restored) {
     for (const c of allConditions(world, storyId, restored.targetId)) {
       if (c.id === undefined || bookCondition(c.name)?.key !== ending.what) continue;
       cards.push(c.id);
@@ -2285,6 +2348,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     ...(gives.length > 0 ? { gives } : {}),
     ...(lifts.length > 0 ? { lifts } : {}),
     ...(cards.length > 0 ? { cards } : {}),
+    ...(named.length > 0 ? { named } : {}),
+    ...(lifted && lifted.stops.length > 0 ? { stops: lifted.stops } : {}),
     ...(ownEvent && ownStood ? { book: ownEvent, stood: ownStood } : came?.book && came.stood ? { book: came.book, stood: came.stood } : {}),
     ...(ownHeld ? { held: ownHeld } : {}),
     ...(use ? { use } : {}),
@@ -2352,7 +2417,9 @@ function putArea(world: WorldDb, storyId: number, caster: { id: number; name: st
   const me = board && standOf(board, caster.id);
   if (!area || !board || !me) return null;
   const here = sceneIds(world, storyId);
-  const bodies = board.stands.filter((s) => here.includes(s.personId) && standingIn(world, storyId, s.personId).standing.state !== "dead");
+  const on = lastingNow(world, storyId);
+  // Whoever is on another plane or shut in a sphere is in no area (docs/rulebook.md R172).
+  const bodies = board.stands.filter((s) => here.includes(s.personId) && standingIn(world, storyId, s.personId).standing.state !== "dead" && !outOfReach(on, caster, { id: s.personId, name: "" }));
   const nameOf = (id: number): string => world.getPerson(id)?.name ?? "";
   const side = (id: number): string | undefined => fightNow(world, storyId)?.fighters.find((f) => f.personId === id)?.side;
   const most = area.self ? null : spellFeet(how.range);
@@ -2390,7 +2457,8 @@ function beadLaid(world: WorldDb, storyId: number, bead: { at?: AreaAt }): Laid 
   const board = bead.at ? boardNow(world, storyId) : null;
   if (!bead.at || !board) return null;
   const here = sceneIds(world, storyId);
-  const bodies = board.stands.filter((s) => here.includes(s.personId) && standingIn(world, storyId, s.personId).standing.state !== "dead");
+  const on = lastingNow(world, storyId);
+  const bodies = board.stands.filter((s) => here.includes(s.personId) && standingIn(world, storyId, s.personId).standing.state !== "dead" && !outside(on, s.personId));
   const squares = squaresIn(board.ground, bead.at);
   const there = bodies.filter((s) => isIn(squares, s)).map((s) => s.personId);
   return { board, at: bead.at, there, for: there, bodies };

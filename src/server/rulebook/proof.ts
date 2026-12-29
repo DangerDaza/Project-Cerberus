@@ -18,6 +18,7 @@ import { aurasNow } from "./aura.ts";
 import { sheetIn } from "./shape.ts";
 import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
 import { GUARD_OFF, lastingGuard } from "../../shared/rulebook-lasting.ts";
+import { unboundOf } from "../../shared/rulebook-wards.ts";
 import { lastingNow } from "./stance.ts";
 
 /**
@@ -32,6 +33,10 @@ export function proofNow(world: WorldDb, storyId: number, personId: number, raw:
   // creature was already Charmed or Frightened, those conditions are suppressed for the duration."
   const calm = lastingNow(world, storyId).find((g) => g.what === "calmed" && g.personId === personId);
   if (calm) out.push(...GUARD_OFF.map((key) => ({ key, by: calm.source, when: "until the spell ends", own: false })));
+  // spells/spell-descriptions/freedom-of-movement: "spells and other magical effects can neither reduce the target's Speed
+  // nor cause the target to have the Paralyzed or Restrained conditions."
+  const free = unboundOf(lastingNow(world, storyId), personId);
+  if (free) out.push(...["paralyzed", "restrained"].map((key) => ({ key, by: free.source, when: "until the spell ends", own: false })));
   // Aura of Courage, Aura of Devotion: "You and your allies have Immunity ... while in your Aura of Protection." The
   // Paladin's own is their class's, below; this is for whoever is said to stand in it. Theirs waits too: "If a
   // Frightened ally enters the aura, that condition has no effect on that ally while there."

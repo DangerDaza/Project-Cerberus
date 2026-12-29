@@ -12,6 +12,7 @@ import type { Fighter, FightState } from "../../shared/rulebook-fight.ts";
 import { canAct, damageTypeFrom, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
 import { holding } from "../../shared/rulebook-grapple.ts";
 import { ENFEEBLED_DIE, GIVEN_CONDITIONS, SPEED_ZERO, dealtBy, feebleDamageWhy, lastingFeeble, lastingSprint, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { outside } from "../../shared/rulebook-wards.ts";
 import { SQUARE_FEET } from "../../shared/rulebook-map.ts";
 import { givenFrom } from "../../shared/rulebook-leaves.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
@@ -237,6 +238,8 @@ function asMet(g: Given): Given {
 export function spared(world: WorldDb, storyId: number, g: Given, personId: number): boolean {
   // What lies on the ground does nothing to whoever is above it (docs/rulebook.md R159).
   if (passesOver(lastingNow(world, storyId), g.source, personId)) return true;
+  // Nor does any area reach somebody on another plane, or shut in a sphere (R172).
+  if (outside(lastingNow(world, storyId), personId)) return true;
   // Guardian of Faith: "Any enemy that moves to a space within 10 feet of the guardian".
   if (!g.around && !g.foes) return false;
   if (g.by === personId) return true;
