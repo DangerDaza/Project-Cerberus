@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory } from "./helpers.ts";
+import { composer, finished, json, offMap, openStory } from "./helpers.ts";
 
 // Whoever fights beside the player takes their own turn (docs/rulebook.md R179): by themselves, with the reason in a
 // line, unless the player takes it over. The test server's worlds are started the other way (CERBERUS_PARTY), so that
@@ -60,6 +60,8 @@ test("a companion takes their own turn and says why, and Take it back gives it t
 
 test("a turn taken over waits for the player, and so does one begun for them", async ({ page, request }) => {
   await ready(page, request);
+  // Without the squares a press on the ogre is an attack, wherever she stands.
+  await offMap(page);
   await button(page, "End turn").click();
   await button(page, "Take over").click();
   await expect(button(page, "Let them decide")).toBeVisible();
