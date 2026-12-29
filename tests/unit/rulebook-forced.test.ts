@@ -93,10 +93,11 @@ describe("a roll the narrator calls for", () => {
   });
 
   it("is not a way round the die: another version of the reply waits until the roll is taken back", async () => {
-    // A story the app plays by itself is rolled for and does not go on by itself, so the roll stands last.
-    t.world.db.run("UPDATE stories SET sealed = 1 WHERE id = ?", storyId);
-    await say("I slip out. This needs a roll: Dexterity (Stealth), hard.");
-    t.world.db.run("UPDATE stories SET sealed = 0 WHERE id = ?", storyId);
+    // As if it were one too many in a row: the roll is made, and stands last.
+    const { inARow } = t.play as unknown as { inARow: Map<string, number> };
+    t.play.send(t.world, storyId, { text: "I slip out. This needs a roll: Dexterity (Stealth), hard.", note: "" });
+    inARow.set(`${t.world.id}:${storyId}`, ROLLS_IN_A_ROW);
+    await t.play.settled(t.world, storyId);
     expect(kinds().slice(-2)).toEqual(["narrator", "roll"]);
     expect(() => t.play.regenerate(t.world, storyId)).toThrow(/Undo/);
     t.play.undo(t.world, storyId);
