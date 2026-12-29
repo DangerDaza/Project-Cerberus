@@ -64,6 +64,7 @@ describe("what the book says of each spell on the list", () => {
     ],
     "Expeditious Retreat": ["You take the Dash action, and until the spell ends, you can take that action again as a Bonus Action."],
     "Faerie Fire": ["Each creature in the Cube is also outlined if it fails a Dexterity saving throw.", "Attack rolls against an affected creature or object have Advantage if the attacker can see it."],
+    Goodberry: ["Ten berries appear in your hand and are infused with magic for the duration.", "Uneaten berries disappear when the spell ends."],
     Grease: [
       "Nonflammable grease covers the ground in a 10-foot square centered on a point within range and turns it into Difficult Terrain for the duration.",
       "each creature standing in its area must succeed on a Dexterity saving throw or have the Prone condition.",

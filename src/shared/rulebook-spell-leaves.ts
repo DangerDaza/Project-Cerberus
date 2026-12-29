@@ -120,6 +120,9 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // as the spell is held: ten minutes at most, so it outlasts the fight.
   "Expeditious Retreat": { on: "self", leaves: [long("sprints", 10)], dashes: true },
   "Faerie Fire": { on: "fail", leaves: [minute("lit")] },
+  // "Ten berries appear in your hand and are infused with magic for the duration." They are their caster's to hold
+  // for the spell's 24 hours, and what is left of the ten is the count (src/shared/rulebook-berries.ts).
+  Goodberry: { on: "self", leaves: [long("berries", 24 * 60, { amount: 10 })] },
   // "You create a 20-foot-radius Sphere of fog centered on a point within range. The Sphere is Heavily Obscured."
   // Nobody makes a saving throw for it: whoever it is cast around stands in it, where nobody sees them and they see
   // nobody (src/shared/rulebook-sight.ts). Fog is no Difficult Terrain, and it is 20 feet from its middle to its

@@ -31,6 +31,7 @@ What the app can do, under "does", three things at most
 - {"do": "cast", "who": "", "spell": "one of their spells", "at": ["names"]}
 - {"do": "first aid", "who": "the one who is down"}: they stop dying, and stay unconscious. A Medicine check (Wisdom, easy) unless a Healer's Kit is used.
 - {"do": "potion", "who": "who drinks it", "from": "who carries it", "with": "Potion of Healing"}: only one that someone is listed as carrying. This does wake someone who is down.
+- {"do": "berry", "who": "who eats it", "from": "who carries them"}: one of the berries a spell made, only where someone is listed as carrying them. Whoever eats one does it themselves, in their own turn, so someone who is down cannot be fed one. It is counted by itself, so "uses" is "none" for it.
 - {"do": "grab", "who": "", "target": ""}: takes hold of someone, who then cannot move away. {"do": "shove down", "who": "", "target": ""} puts them on the ground, {"do": "shove back", "who": "", "target": ""} drives them off. Each is in place of a blow, and the app rolls whether it works.
 - {"do": "break free", "who": "", "target": "who holds them"}: someone who is held tries to get loose. The app rolls it. {"do": "let go", "who": "", "target": "whom they hold"} takes no effort.
 - {"do": "hide", "who": ""}: someone tries to get out of sight where they are. Only behind something that covers nearly all of them, which you give under "where" with "cover" three-quarters in the same answer, or in fog or darkness. The app rolls it, and it takes their action.
@@ -130,6 +131,8 @@ export type Deed =
   | { do: "cast"; who: number; spell: string; at: number[] }
   | { do: "first aid"; who: number }
   | { do: "potion"; who: number; from: number; with: string }
+  /** A berry of Goodberry (src/shared/rulebook-berries.ts). `from`: whose it is, where the answer names them. */
+  | { do: "berry"; who: number; from?: number }
   | { do: "hurt"; who: number; count: number; sides: number; plus: number; kind: string }
   | { do: "leaves"; who: number };
 
@@ -226,7 +229,14 @@ export function readTell(answer: string, people: readonly { personId: number; na
       case "first aid":
         return { do: "first aid", who: must(d.who) };
       case "potion":
+        // A berry written as a potion is a berry all the same.
+        if (/berr(?:y|ies)\b/i.test(flat(d.with, 80))) return { do: "berry", who: must(d.who), ...(d.from ? { from: must(d.from) } : {}) };
         return { do: "potion", who: must(d.who), from: d.from ? must(d.from) : must(d.who), with: flat(d.with, 80) || "Potion of Healing" };
+      case "berry":
+      case "goodberry":
+      case "eat berry":
+      case "eat a berry":
+        return { do: "berry", who: must(d.who), ...(d.from ? { from: must(d.from) } : {}) };
       case "hurt": {
         const dice = /^(?:(\d+)d(\d+))?\s*\+?\s*(\d+)?$/.exec(typeof d.dice === "string" ? d.dice.trim() : "");
         const [count, sides, plus] = [Number(dice?.[1] ?? 0), Number(dice?.[2] ?? 0), Number(dice?.[3] ?? 0)];
@@ -284,7 +294,9 @@ export function readTell(answer: string, people: readonly { personId: number; na
   const slips = raw.slips === true;
   // What the book prices is priced so, whatever was written: first aid, guarding and running take the action, a potion the Bonus Action.
   // Hiding and helping are priced as they are done: an action written beside one of them is that same action, counted once.
-  const paid = first.does.some((d) => d.do === "hide" || (d.do === "grab" && d.does === "help"));
+  // So is a berry of Goodberry, which takes the Bonus Action of whoever eats it: what is written beside it for a run
+  // is the run's, and stays.
+  const paid = first.does.some((d) => d.do === "hide" || (d.do === "grab" && d.does === "help")) || (first.does.some((d) => d.do === "berry") && !dash && !slips);
   const uses =
     first.guard.length > 0 || all.some((d) => d.do === "first aid") || ((dash || slips) && raw.uses !== "bonus") ? "action" : all.some((d) => d.do === "potion") && raw.uses !== "action" ? "bonus" : paid ? "none" : raw.uses === "action" || raw.uses === "bonus" ? raw.uses : "none";
   const feet = typeof raw.feet === "number" && Number.isFinite(raw.feet) ? Math.min(500, Math.max(0, Math.round(raw.feet))) : 0;

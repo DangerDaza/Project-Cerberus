@@ -7,6 +7,7 @@
 import { moveFirst, standsIn } from "../../shared/rulebook-area.ts";
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classKeyOf, classStateOf, fastHands } from "../../shared/rulebook-classes.ts";
+import { berriesCarried, berriesHeld } from "../../shared/rulebook-berries.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
 import { takesHold } from "./proof.ts";
 import { unseenNow } from "./sight.ts";
@@ -83,7 +84,8 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       near: [...(stance.near.get(f.personId) ?? [])].flatMap((id) => state.fighters.find((x) => x.personId === id && x.side !== f.side)?.name ?? []),
       held: heldBy(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
       holds: holding(lasting, f.personId).map((g) => g.who),
-      carries: goods && !noGoods(goods) ? goodsWords(goods) : "",
+      // The berries of Goodberry they hold are told with what they carry: the narrator needs no other word for them.
+      carries: [goods && !noGoods(goods) ? goodsWords(goods) : "", mine && berriesHeld(lasting, f.personId) > 0 ? berriesCarried(berriesHeld(lasting, f.personId)) : ""].filter(Boolean).join(", "),
     };
   };
   const now = state.fighters.find((f) => f.personId === state.turn);
@@ -154,7 +156,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     // spells/spell-descriptions/expeditious-retreat: "until the spell ends, you can take that action again as a Bonus
     // Action." Running alone, with nothing told beside it that the answer prices: their Bonus Action takes it while
     // it is there, whatever the answer wrote. Slipping away is another action, and stays what it was.
-    const priced = read.guard.length > 0 || read.roll !== null || read.does.some((d) => d.do === "first aid" || d.do === "potion");
+    const priced = read.guard.length > 0 || read.roll !== null || read.does.some((d) => d.do === "first aid" || d.do === "potion" || d.do === "berry");
     const sprint = read.dash && !read.slips && !quick && !priced && left.bonus && lastingSprint(lasting, state.turn);
     const costs: Cost[] = read.uses === "none" ? [] : [sprint ? "bonus" : swift ? "haste" : (read.dash || read.slips) && !quick ? "action" : read.uses];
     const acts = costs.length > 0 || read.feet > 0 || steps !== null || read.does.some((d) => d.do !== "hurt" && d.do !== "leaves");
@@ -343,6 +345,10 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
       changeHitPoints(world, storyId, { personId: deed.who, action: "heal", amount: thrown(potion.count, 4, potion.plus) }, opts);
       return;
     }
+    case "berry":
+      // Eaten at the Hit Points door (berries.ts), which takes the Bonus Action of whoever eats it.
+      changeHitPoints(world, storyId, { personId: deed.who, action: "berry", ...(deed.from !== undefined ? { from: deed.from } : {}) }, opts);
+      return;
     case "hurt":
       changeHitPoints(world, storyId, { personId: deed.who, action: "damage", amount: thrown(deed.count, deed.sides, deed.plus), kind: deed.kind }, opts);
       return;

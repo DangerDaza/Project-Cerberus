@@ -178,6 +178,13 @@ export const GIVEN_IDS = [
    * again as a Bonus Action"). What a turn's feet come to with it is the turn's (src/shared/rulebook-turn.ts).
    */
   "sprints",
+  /**
+   * They hold `amount` berries of one casting of Goodberry: "Ten berries appear in your hand and are infused with
+   * magic for the duration." It is no condition and changes no roll. Eating one lowers the count
+   * (src/shared/rulebook-berries.ts), and a casting's berries go as its Duration does: "Uneaten berries disappear when
+   * the spell ends." Each casting's berries are kept apart, by the story's time it was cast at.
+   */
+  "berries",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -629,10 +636,17 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         const last = on.filter(
           (x) =>
             x.what === g.what &&
+            // Berries of another casting are another ten: only the same casting's count is written anew.
+            (g.what !== "berries" || x.since === g.since) &&
             ((x.by === g.by && ((x.personId === g.personId && x.source === g.source) || (g.alone === true && x.alone === true))) || (g.single === true && x.single === true && x.personId === g.personId && x.source === g.source)),
         );
         const joined = g.joins === undefined ? undefined : was.find((x) => (x.what === "within" || x.what === "lays") && x.personId === g.joins && x.by === g.by && x.source === g.source)?.round;
-        on = [...on.filter((x) => !last.includes(x)), { ...g, begun: false, round: (g.passed ? last.at(-1)?.round : undefined) ?? joined ?? round }];
+        on = on.filter((x) => !last.includes(x));
+        // The last berry eaten: nothing of that casting is left to hold.
+        if (g.what === "berries" && !((g.amount ?? 0) > 0)) continue;
+        // What is passed on has only as long as it had left, by the round and by the minutes of rest behind it.
+        const rested = g.passed ? last.at(-1)?.rested : undefined;
+        on.push({ ...g, begun: false, round: (g.passed ? last.at(-1)?.round : undefined) ?? joined ?? round, ...(rested ? { rested } : {}) });
       }
     }
     // "While Frightened in this way": what rides on a fright goes with it, however that ended.
@@ -885,6 +899,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   seared: (g) => `${g.source}'s fire is on ${g.who}`,
   distracted: (g) => `${g.who} is distracted: the next attack roll against them by an ally of whoever did it has Advantage`,
   sprints: (g) => `${g.who} can take the Dash action as a Bonus Action`,
+  berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
   honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,
   guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,

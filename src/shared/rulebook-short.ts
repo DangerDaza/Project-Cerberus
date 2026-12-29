@@ -41,6 +41,7 @@ export function givenShort(g: Given): string {
   if (g.what === "ac-base") return g.dex === undefined ? `base Armor Class ${g.amount ?? 0} + Dexterity` : `base Armor Class ${(g.amount ?? 0) + g.dex} (${baseSum(g.amount ?? 0, g.dex)})`;
   if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
   if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
+  if (g.what === "berries") return `holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"}`;
   if (g.what === "commanded") return commandShort(g.word, g.until !== "turn");
   if (g.what === "honed") return `magic ${g.word ?? "weapon"}, ${signed(g.amount ?? 1)}`;
   if (g.what === "resists") return `resists ${(g.kinds ?? []).join(", ")}`.trim();

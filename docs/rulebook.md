@@ -9722,6 +9722,125 @@ Tests: `tests/unit/rulebook-spike-growth.test.ts` (31),
 `tests/unit/rulebook-spell-leaves.test.ts` (the list),
 `tests/e2e/13-rulebook-spikes.spec.ts`.
 
+## R145. Goodberry makes ten berries, and eating one is a Bonus Action
+
+Goodberry was cast, took its spell slot, and gave nothing: no berry
+was anywhere, and the healing was the player's to do by hand. The
+owner: "we start with the rules as rigid as possible then make them
+lose not the other way around". Picks 984 to 990. Full worlds only; no
+new kind of line, and nothing new is kept beside the story.
+
+**The book.**
+
+- Goodberry, a level 1 spell with a casting time of an action and a
+  Duration of 24 hours: "Ten berries appear in your hand and are
+  infused with magic for the duration. A creature can take a Bonus
+  Action to eat one berry. Eating a berry restores 1 Hit Point, and
+  the berry provides enough nourishment to sustain a creature for one
+  day."
+- "Uneaten berries disappear when the spell ends."
+- A Bonus Action: "You can’t take more than one Bonus Action on a
+  turn, and you have a Bonus Action to take only if a rule explicitly
+  says so."
+- Whoever is Incapacitated: "You can’t take any action, Bonus Action,
+  or Reaction." And whoever is Unconscious: "You have the
+  Incapacitated and Prone conditions, and you drop whatever you’re
+  holding."
+- A night's rest is shorter than the spell: "A Long Rest is a period
+  of extended downtime—at least 8 hours—available to any creature."
+
+**The berries are with their caster for 24 hours of the story** (pick
+984; `berries` among what lasts on somebody,
+`src/shared/rulebook-lasting.ts`, and Goodberry's entry in
+`src/shared/rulebook-spell-leaves.ts`). The casting leaves ten on the
+caster, with the story's time beside them, as every spell that lasts
+by the hour is kept (R100): they outlast the fight and the scene, are
+still there after a Long Rest, and are gone when the story's clock is
+24 hours past the casting. Their card in a fight says "holds 10
+berries", and the long words are "Sam Calloway holds 10 berries
+(eating one takes a Bonus Action and restores 1 Hit Point) for 24
+hours." The spell is not held with Concentration.
+
+**Each casting's ten are their own** (pick 985;
+`src/shared/rulebook-lasting.ts`, `src/server/rulebook/cast.ts`). Cast
+again at another hour of the story, the second ten are kept beside the
+first, each with its own 24 hours, and the casting that ends first is
+eaten from first (`berriesOf` in `src/shared/rulebook-berries.ts`).
+Cast again in the same hour, the ten join the ones of that hour still
+held, since they end together. Every other thing that lasts is as it
+was: given again by the same caster, it takes the place of the first.
+
+**Eating one restores 1 Hit Point and leaves one fewer** (pick 986;
+`src/server/rulebook/berries.ts`, asked for at the Hit Points door as
+`{ action: "berry" }`). The line carries the healing and the same
+casting's count written anew, one lower: "Sam Calloway eats one of
+Sarah's berries of Goodberry. Sam Calloway is healed. Sam Calloway is
+now hurt. Sarah has 9 berries left." The tenth one eaten ends that
+casting. Whoever is unhurt eats it all the same, and the line says it
+restores nothing. With nobody named it is the eater's own berry, and
+then that of the first holder in the scene who would hand them one;
+`from` names another. In a fight nobody hands one to the other side.
+
+**It is the Bonus Action of whoever eats it** (pick 987). In a fight
+the line spends the eater's Bonus Action, in the eater's own turn: a
+second berry in the turn is refused with "Their Bonus Action is used
+this turn.", and nobody eats in somebody else's turn. Whoever is down
+can take no Bonus Action, so nobody is fed one: "Sam Calloway is down.
+Eating a berry takes a Bonus Action of their own, and they can take
+none." So with whoever a condition keeps from acting. Outside a fight
+there is no turn to take anything of.
+
+**On the screens** (pick 988; `src/web/rulebook/Full.tsx`,
+`src/web/rulebook/FightScreen.tsx`). The Hit Points screen offers "Eat
+a berry" for whoever is on their feet where somebody holds one, and
+says before it is pressed "Sam Calloway eats one of their 10 berries
+of Goodberry and regains 1 Hit Point." In a fight "Eat a berry" stands
+among the moves of whoever's turn it is, greyed with the reason once
+the Bonus Action is gone. The short line in the story and in the
+fight's log is "Sam Calloway eats a berry and is healed by 1. Sam
+Calloway is hurt. Sam Calloway has 8 berries left."
+
+**Told to the narrator in a fight** (pick 989;
+`src/server/rulebook/tellwords.ts`, `src/server/rulebook/tell.ts`).
+The narrator can answer `{"do": "berry", "who": "", "from": ""}`, and
+a berry written as a potion is read as a berry. It is told who carries
+berries with what else they carry ("10 berries a spell made"), and no
+word of the game besides. The berry is priced by itself, the eater's
+Bonus Action; told with a run, the run takes the action, also for
+somebody who could run for the Bonus Action by a spell (R144), so that
+both can be done. A Rogue's or a Monk's run takes what the narrator
+writes for it (R56): where that is the Bonus Action, the berry is
+refused and the reason said. Told for somebody whose turn it is not,
+nothing is eaten and the reason is said.
+
+**A count written anew keeps the time behind it** (pick 990;
+`lastingOf` in `src/shared/rulebook-lasting.ts`). Something passed on
+(`passed`) kept the round it began in; it now keeps the minutes of
+rest behind it as well, so a berry eaten between two rests does not
+begin the 24 hours again where no clock tells the hour. A count of
+none ends the casting in the line that wrote it, which every later
+scene reads.
+
+**For other threads.** One more thing can last on somebody: `berries`
+(a new id among `gives`; nothing of `lifts` changed), kept apart by
+`since`. `HP_ACTIONS` has `berry`, and `HpRequest` an optional `from`.
+A told deed can be `{ do: "berry", who, from? }`. The fight screen's
+actions have `hp`. `berriesOf`, `berriesHeld`, `berryFrom`, `berryMay`
+and `berryEaten` are in `src/shared/rulebook-berries.ts`.
+
+**Not done.** The day's nourishment a berry gives: the app keeps no
+hunger. Who holds which berry once they are handed round: they stay
+with their caster, and whoever is in the scene eats from them. With
+two holders the screens take the eater's own first and then the first
+other holder's; only the narrator's answer names whose. Where the
+story's time is words and tells no hour, the berries end as every
+spell of hours does there, after 24 hours of rests (R100). The app's
+own fighters eat none by themselves.
+
+Tests: `tests/unit/rulebook-goodberry.test.ts` (41),
+`tests/unit/rulebook-spell-leaves.test.ts`,
+`tests/e2e/13-rulebook-goodberry.spec.ts`.
+
 ## R144. Expeditious Retreat is the Dash action, and then the Bonus Action runs
 
 Expeditious Retreat was cast, took its spell slot and its Bonus
