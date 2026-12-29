@@ -12563,11 +12563,11 @@ version changes no fight that was fought on it.
 **The grounds** (`src/shared/rulebook-grounds.ts`). Six ready-made ones:
 open ground, a yard, a road through trees, a tavern room, a ford, a cave.
 
-- **A fight had no map until one was picked** (807, changed by R176): on the form that
+- **A fight had no map until one was picked** (807, changed by R180): on the form that
   begins it under "Where it is fought", or at any time in the fight with
   "Put it on a map". The next fight in that world starts on the same one.
 - **A fight the narrator calls goes on a map by itself only where the
-  world's last fight had one** (808, changed by R176), on the ground its words fit: "an
+  world's last fight had one** (808, changed by R180), on the ground its words fit: "an
   ambush at the ford" is the ford.
 - **Whoever stood beside an enemy still does** when a fight that is on
   goes onto a map (809). Everyone else begins on their own side.
@@ -12719,7 +12719,7 @@ The last of the map's plan that needs no real AI.
   where the drawing shuts one off, a gap is opened.
 - **Asked for again, it is another drawing** (831) of the same words.
 - **A fight the narrator calls is drawn from the story** where the world's
-  last fight was on a map (832; since R176, unless it was told to go
+  last fight was on a map (832; since R180, unless it was told to go
   without). R131 had the nearest ready ground.
 - **A map has 6 to 30 squares to a side, and a world up to 40 maps** (833).
 - **The words are English** (834), as the rest of the app's readers are.
@@ -12979,7 +12979,7 @@ In Full worlds, outside a fight:
 Code: `dyingRoll` in `src/server/rulebook/spoken.ts`. Tests:
 `tests/unit/rulebook-dying.test.ts`, `npm run healing-test -- --dying`.
 
-## R176. Every fight begins on a map
+## R180. Every fight begins on a map
 
 The owner, 29 December: "I haven't seen the battle map at all what's up with
 that?" A fight had a map only where one was picked, and a fight the narrator
@@ -13003,8 +13003,8 @@ never showed it. Full worlds only. This changes picks 807, 808 and 832.
 **Picks.**
 
 - A fight from before this that had no map says nothing of what was wanted, so
-  the next one is on a map (1134).
-- A fight that is on as the app is updated stays as it is (1135).
+  the next one is on a map (1150).
+- A fight that is on as the app is updated stays as it is (1151).
 
 A request that begins a fight and names no ground still begins it on none: the
 screens and the narrator's call always name one.
