@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { MAX_RUMOURS, type BendKind, type Rumour, type RumourInput, type RumourVersion } from "../../shared/rules.ts";
+import { isOnlyEnemy } from "../../shared/enemies.ts";
 import type { WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { KeptLine } from "../starters.tsx";
@@ -130,7 +131,7 @@ function RumourForm({ world, existing, onSaved, onClose }: { world: WorldDetail;
   const reached = new Set((existing?.versions ?? []).flatMap((v) => v.holders.filter((h) => h.passed).map((h) => h.personId)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cast = world.people.filter((p) => p.role === "cast");
+  const cast = world.people.filter((p) => p.role === "cast" && (!isOnlyEnemy(p) || p.id === sourceId || holderIds.includes(p.id)));
 
   async function save(e: FormEvent): Promise<void> {
     e.preventDefault();
