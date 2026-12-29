@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { openStory, replies } from "./helpers.ts";
+import { editLast, openStory, replies } from "./helpers.ts";
 
 // Something written inside the story (a message, a letter, a sign) is drawn
 // by the page from a plain mark in the reply. The narrator writes no markup.
 
 test("a message, a letter and a sign in a reply are each set apart, with a few words that say what they are", async ({ page, request }) => {
   await openStory(page, request);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editLast(page);
   await page
     .getByRole("textbox", { name: "Edit the text" })
     .fill(

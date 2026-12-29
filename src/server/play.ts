@@ -1250,19 +1250,41 @@ export class Play {
    * else has happened to the story.
    */
   undo(world: WorldDb, storyId: number): { text: string; note: string } {
+    return this.undoWhile(world, storyId, () => false);
+  }
+
+  /**
+   * Deletes a line and everything below it: Undo, again and again, until that
+   * line is off the story. An exchange comes off whole, so a reply takes what
+   * was written to get it along. Each Undo can be put back like any other.
+   */
+  cutFrom(world: WorldDb, storyId: number, messageId: number): { text: string; note: string } {
+    const message = world.getMessage(messageId);
+    if (!message || message.story_id !== storyId || newestLine(world, storyId) < messageId) throw new UserError("That line is not in this story any more.", 404);
+    return this.undoWhile(world, storyId, () => newestLine(world, storyId) >= messageId);
+  }
+
+  /** One Undo, and more for as long as `more` says so. All of them or none. Answers with what the earliest of them hands back. */
+  private undoWhile(world: WorldDb, storyId: number, more: () => boolean): { text: string; note: string } {
     this.requireStory(world, storyId);
     this.requireIdle(world, storyId);
     return world.db.transaction(() => {
-      // Only Undos made one straight after another can be put back, newest first.
-      const earlier = undoneStack(world, storyId);
-      const fresh = earlier.at(-1)?.mark === standing(world, storyId);
-      // The story moved on from what an earlier Undo took off. Where tellings are kept, that is one.
-      if (!fresh && getTellings(this.app)) keepStaleStack(world, storyId, earlier);
-      const stack = fresh ? earlier : [];
-      const took = this.takeOff(world, storyId);
-      keepStack(world, storyId, took.cast === null ? [] : [...stack, { kind: took.kind, id: took.id, cast: took.cast, line: took.line, mark: standing(world, storyId) }]);
-      return took.line;
+      let line = this.undoOnce(world, storyId);
+      while (more()) line = this.undoOnce(world, storyId);
+      return line;
     });
+  }
+
+  private undoOnce(world: WorldDb, storyId: number): { text: string; note: string } {
+    // Only Undos made one straight after another can be put back, newest first.
+    const earlier = undoneStack(world, storyId);
+    const fresh = earlier.at(-1)?.mark === standing(world, storyId);
+    // The story moved on from what an earlier Undo took off. Where tellings are kept, that is one.
+    if (!fresh && getTellings(this.app)) keepStaleStack(world, storyId, earlier);
+    const stack = fresh ? earlier : [];
+    const took = this.takeOff(world, storyId);
+    keepStack(world, storyId, took.cast === null ? [] : [...stack, { kind: took.kind, id: took.id, cast: took.cast, line: took.line, mark: standing(world, storyId) }]);
+    return took.line;
   }
 
   /**

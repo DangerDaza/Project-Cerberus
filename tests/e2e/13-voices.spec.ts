@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
 import type { PersonVoices, VoicesView } from "../../src/shared/voice.ts";
-import { composer, ensureConnected, json, openElse, openStory, replies } from "./helpers.ts";
+import { editLast, composer, ensureConnected, json, openElse, openStory, replies } from "./helpers.ts";
 
 // Reading a story aloud, as a player meets it. The voice is the pretend one,
 // which hums and asks no service anything, so no test ever reaches a real
@@ -23,7 +23,7 @@ async function voicesOn(request: APIRequestContext): Promise<number> {
 
 /** Writes words of our own in place of the reply's, the way a player edits one. */
 async function rewrite(page: Page, text: string): Promise<void> {
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editLast(page);
   await page.getByRole("textbox", { name: "Edit the text" }).fill(text);
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("textbox", { name: "Edit the text" })).toBeHidden();

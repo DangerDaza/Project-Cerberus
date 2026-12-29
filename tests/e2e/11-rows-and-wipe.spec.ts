@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
 import { WIPE_COVER_MS, WIPE_REVEAL_MS } from "../../src/web/wipe.ts";
-import { composer, elseList, ensureConnected, finished, json, newStory, openStory, replies, say } from "./helpers.ts";
+import { editLast, composer, elseList, ensureConnected, finished, json, newStory, openStory, replies, say } from "./helpers.ts";
 
 // The story is laid out in rows, each speaker's picture beside what they say,
 // and red crosses the screen whenever you go to another page.
@@ -26,7 +26,7 @@ async function openPerson(page: Page, worldId: string, name: string) {
 
 test("what someone says is a row of its own: their name over the words, and a letter beside them until they have a picture", async ({ page, request }) => {
   await openStory(page, request);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editLast(page);
   await page
     .getByRole("textbox", { name: "Edit the text" })
     .fill('The kettle clicks off.\n\nNobody pours it.\n\n[Sarah] "You\'re late."\n\n[Sarah] "Sit down."\n\nShe does not turn round.');
