@@ -315,8 +315,8 @@ export class TrackDb {
     if (t.rests) return t.rests;
     const rests = new Map<number, Entry<TrackBody>[]>();
     for (const m of this.db.all<{ id: number; scene_id: number; data: string | null }>(
-      "SELECT id, scene_id, data FROM messages WHERE story_id = ? AND kind = 'dice' AND undone_at IS NULL AND data LIKE '%\"rest\":{%' ORDER BY id",
-      t.storyId,
+      "MATCH (n:Message) WHERE n.story_id = $storyId AND n.kind = 'dice' AND n.undone_at IS NULL AND n.data CONTAINS '\"rest\":{' RETURN n.id AS id, n.scene_id AS scene_id, n.data AS data ORDER BY id",
+      { storyId: t.storyId },
     )) {
       const rest = (JSON.parse(m.data ?? "{}") as { rest?: { hours?: number; from?: string; told?: true } }).rest;
       if (!rest || !(typeof rest.hours === "number" && rest.hours > 0)) continue;
