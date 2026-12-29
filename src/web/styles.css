@@ -7739,9 +7739,17 @@ button.track-value:hover {
   border-bottom-color: var(--now);
 }
 
+/* A wall is wider than a column of words: it takes the empty room to its right, and the list of pages stays where it is on every page. */
+@media (min-width: 1100px) {
+  .frame-main:has(> .page > .section > .people-wall) {
+    max-width: none;
+    margin-right: calc(-1 * clamp(0px, (100vw - 1080px) / 2, 420px));
+  }
+}
+
 .people-wall {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(calc(148px * var(--text-scale)), 44%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(calc(156px * var(--text-scale)), 44%), 1fr));
   gap: 14px;
   margin: 0;
   padding: 0;
