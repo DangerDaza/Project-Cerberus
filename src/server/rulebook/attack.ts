@@ -77,7 +77,7 @@ import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import { ENFEEBLED_DIE, chargeWhy, feebleDamageWhy, feebleRollWhy, lastingCharge, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
 import { slowedBy } from "../../shared/rulebook-tell.ts";
-import { ownBolts, ownShot, ownSoaks, ownFury, ownRethrows, pierced, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
+import { ownBolts, ownPoint, ownShot, ownSoaks, ownFury, ownRethrows, pierced, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
 import { keptOff, keptOffWhy } from "./proof.ts";
 import { unseenNow } from "./sight.ts";
 import { noOpeningAsked, unseenAttackerWhy, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
@@ -402,6 +402,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const larger = favors.find((g) => g.what === "enlarged");
   const smaller = favors.find((g) => g.what === "reduced");
   const weak: string[] = enfeebled && strength ? [feebleRollWhy(enfeebled.source)] : [];
+  const fleet = opts.chance || (back && runs) ? ownPoint(classStateOf(sheetIn(world, storyId, target.id)), "fleet") : "";
+  if (fleet) weak.push(`${fleet}: Disadvantage on Opportunity Attacks against ${target.name}.`);
   const wild: string[] = [];
   if (turn && hits.reckless.has(attacker.id) && strength) wild.push("Reckless Attack: Advantage on their attacks made with Strength until their next turn begins.");
   if (hits.fighting && hits.reckless.has(target.id)) wild.push(wildAgainst(target.name));
@@ -1058,7 +1060,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const ownSays = done.map((d) => d.says).filter((x) => x !== "").join(" ");
 
   // Hurt while concentrating on a spell: a saving throw to keep it, in the same line.
-  const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after, undefined, staggerWaits ? [STAGGERED_WHY] : []) : undefined;
+  const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after, undefined, staggerWaits ? [STAGGERED_WHY] : [], attacker.id) : undefined;
   if (held && held.dice.length > 0) staggerWaits = false;
   // What the Brutal Strike's effects come to: who was pushed and who followed, and what lasts on whoever was hit.
   const brutalDid = brutal
@@ -1127,7 +1129,7 @@ function sweep(world: WorldDb, storyId: number, sceneId: number, by: { id: numbe
   const { taken, because } = damageAgainst(v, amount, kind);
   const event: BookEvent = { type: "damage", personId: second.id, who: second.name, amount, kind, taken, crit: false, knockOut: false, max: v.hpMax, fate: fateOf(world, storyId, second.id), because, ...endureOf(world, storyId, second.id) };
   const stood = { before, after: applyEvent(before, event), max: v.hpMax };
-  const held = holdCheck(world, storyId, second, taken, stood.after);
+  const held = holdCheck(world, storyId, second, taken, stood.after, undefined, [], by.id);
   start(`${by.name}'s swing carries on into ${second.name}. ${feeble ? `${feebleDamageWhy(feeble.source, off)} ` : ""}${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, [{ book: event, stood, ...(held ? { held } : {}) }], dice, amount);
 }
 

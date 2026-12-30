@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { featFile, type OwnFeat } from "../../src/shared/rulebook-own-feat.ts";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { gongStriker, kiteRunner, stoneStance } from "../helpers/feats.ts";
+import { askingFeats, gongStriker, kiteRunner, stoneStance } from "../helpers/feats.ts";
 import { json, makeFrom, makerPage, openSheet, openStory } from "./helpers.ts";
 
 // A world's own feats: brought in as files, saved as files, and chosen where a feat is chosen.
@@ -69,3 +69,32 @@ for (const phone of [false, true]) {
     expect(kept.born).toMatchObject({ feat: "own-feat:kite-runner", trained: ["nature"] });
   });
 }
+
+test("what a feat taken with a level asks is answered in the steps: a skill and Expertise in it, and a spell", async ({ page, request }, info) => {
+  const { worldId } = await openStory(page, request);
+  const sam = (await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`))).people.find((p) => p.name === "Sam Calloway")!.id;
+  await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
+  await json(await request.post(`/api/worlds/${worldId}/rulebook/feats`, { data: { files: askingFeats.map((f) => ({ name: f.id, text: featFile(f) })) } }));
+  await page.reload();
+  const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  const maker = await makeFrom(sheet, { cls: "Fighter", level: "8", background: "Criminal", species: "Orc" });
+  await makerPage(maker, "scores");
+  for (const [level, feat] of [["4", "knot-tier"], ["6", "well-listener"]] as const) {
+    const at = maker.locator(`[data-feat-level="${level}"]`);
+    if ((await at.locator("[data-feat-fold][open]").count()) === 0) await at.locator("summary").first().click();
+    await at.locator(`[data-pick-option="own-feat:${feat}"] input`).check();
+  }
+  await maker.locator('[data-feat-raise="6"]').selectOption("wis");
+  const step = await makerPage(maker, "feats");
+  await step.locator('[data-pick="trained"] [data-pick-option="arcana"] input').check();
+  // The skill just chosen is one they can have Expertise in.
+  await step.locator('[data-pick="expert"] [data-pick-option="arcana"] input').check();
+  await info.attach("asked", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  await step.locator('[data-pick="learned"] [data-pick-option="Detect Magic"] input').check();
+  await makerPage(maker, "check");
+  await maker.locator("[data-maker-take]").click();
+  await sheet.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  const kept = (await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`))).sheets[sam]!.character!;
+  expect(kept.feats).toMatchObject({ "level-4": { trained: ["arcana"], expert: ["arcana"] }, "level-6": { learned: ["Detect Magic"] } });
+});

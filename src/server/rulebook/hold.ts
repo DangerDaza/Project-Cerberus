@@ -22,6 +22,7 @@ import { bookDice, countedConditions, sheetOf } from "./light.ts";
 import { dieOf } from "./dice.ts";
 import { checkFor, evenOut } from "./throw.ts";
 import { d4sNow } from "./stance.ts";
+import { ownPoint } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
 
 /**
@@ -128,6 +129,8 @@ export function holdCheck(
   events = spellEvents(world, storyId),
   /** What the blow itself puts on this saving throw before any line keeps it: a Staggering Blow's Disadvantage. */
   worse: readonly string[] = [],
+  /** Who did the damage, when somebody did. */
+  by?: number,
 ): Held | undefined {
   const spell = castingOf(events, person.id).holding;
   if (!spell) return undefined;
@@ -144,7 +147,9 @@ export function holdCheck(
   // you make to maintain Concentration."
   const mind = theirs !== null && classKeyOf(theirs.cls) === "warlock" && (theirs.picks?.invocations ?? []).includes("eldritch-mind");
   const leant = steadied(rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), extended ? spell : "");
-  const lean = worse.length > 0 ? { ...leant, worse: [...leant.worse, ...worse] } : leant;
+  const breaks = by !== undefined && by !== person.id ? ownPoint(classStateOf(sheetIn(world, storyId, by)), "breaks") : "";
+  const against = [...worse, ...(breaks ? [`${breaks}: Disadvantage.`] : [])];
+  const lean = against.length > 0 ? { ...leant, worse: [...leant.worse, ...against] } : leant;
   const plan = planCheck(
     sheetIn(world, storyId, person.id),
     countedConditions(world, storyId, person.id).map((c) => c.name),

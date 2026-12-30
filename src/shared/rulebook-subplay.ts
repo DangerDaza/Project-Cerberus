@@ -111,6 +111,8 @@ export interface LeanAt {
   holds?: boolean;
   /** What it would deal. */
   kinds?: readonly string[];
+  /** A fight is on. */
+  fights?: boolean;
   /** What the roll is for, in a few words: the name of what left a saving throw to be made again. */
   label?: string;
 }
@@ -126,6 +128,7 @@ export function ownLeans(s: Of | null | undefined, on: readonly string[], at: Le
   const n = numbersOf(s);
   for (const { x, feature } of gather(s, (f) => f.leans)) {
     if (x.kind !== at.kind || !there(s, on, x)) continue;
+    if (x.fights && !at.fights) continue;
     if (x.abilities && !x.abilities.includes(at.ability)) continue;
     if (x.skills && !x.skills.some((k) => k === at.skill)) continue;
     // Any one of what it is against will do.
@@ -253,6 +256,8 @@ export function ownHeartens(s: Of | null | undefined): { count: number; group: T
 
 /** Whether they drag whoever they hold at no extra cost, one of their own size or smaller. */
 export const ownDrags = (s: Of | null | undefined): boolean => !!s && !!ownOf(s) && ownFeatures(s).some((f) => f.gives?.drags);
+/** Why somebody has Advantage or Disadvantage on a roll that a feature of this one's is about: the feature's name, or "". */
+export const ownPoint = (s: Of | null | undefined, what: "dogged" | "breaks" | "fleet"): string => (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.[what])?.name ?? "") : "");
 /** The damage types of theirs that ignore Resistance, with the feature that says so. */
 export function ownPierces(s: Of | null | undefined, spell = false): { kinds: readonly DamageType[]; feature: string } | undefined {
   const spells = spell && s && ownOf(s) ? ownFeatures(s).filter((x) => x.gives?.types?.does === "spells") : [];

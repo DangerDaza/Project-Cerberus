@@ -11,6 +11,10 @@ import { masteryOf } from "../../src/shared/rulebook-mastery.ts";
 import { SKILLS, TOOLS, type Sheet } from "../../src/shared/rulebook-play.ts";
 import { featFile, readOwnFeat } from "../../src/shared/rulebook-own-feat.ts";
 import type { ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../src/shared/rulebook.ts";
+import { attackWith } from "../../src/server/rulebook/attack.ts";
+import { fightDo, fightNow } from "../../src/server/rulebook/fight.ts";
+import { changeHitPoints, standingIn } from "../../src/server/rulebook/full.ts";
+import { rollLean } from "../../src/server/rulebook/lean.ts";
 import { castSpell } from "../../src/server/rulebook/cast.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
@@ -140,5 +144,37 @@ describe("on a sheet", () => {
     expect(gate()).toBeUndefined();
     put("fighter", 4, { 4: { id: own("gate-keeper") } }, undefined, { worn: { armor: "", shield: true } });
     expect(gate()).toBeDefined();
+  });
+
+  it("leans the four rolls a feat can say something of", async () => {
+    const quiet = { writing: false };
+    put("fighter", 4, { 4: { id: own("burr-coat") } });
+    const [walter, sarah] = [personId(t.world, "Walter Brask"), personId(t.world, "Sarah")];
+    const someone = (more: object = {}) => ({ vitals: { hpMax: 100, ac: 5, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: true }, attacks: [{ name: "Fists", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 4, plus: 3, kind: "Bludgeoning" }], rider: "" }], ...more }) as never;
+    const casting = { ability: "int", level: 5, slots: [4, 3, 2], pact: null, dc: null, attack: null, spells: [{ name: "Bless", per: 0, asLevel: 0 }] };
+    setSheet(t.world, walter, someone({ casting }));
+    setSheet(t.world, sarah, someone());
+    const story = await startStory(t, ["Walter Brask", "Sarah"]);
+    const stealth = { kind: "check", ability: "dex", skill: "stealth" } as const;
+    expect(rollLean(t.world, story, sam(), stealth).better).toEqual([]);
+    bookDice.d20 = () => 12;
+    bookDice.die = () => 2;
+    fightDo(t.world, story, { do: "start", fighters: [{ personId: sam(), side: "with" }, { personId: sarah, side: "against" }, { personId: walter, side: "against" }] }, quiet);
+    expect(rollLean(t.world, story, sam(), stealth).better).toEqual(["Burr Coat: Advantage."]);
+    const till = (id: number): void => { for (let i = 0; i < 4 && fightNow(t.world, story)!.turn !== id; i++) fightDo(t.world, story, { do: "next" }, quiet); };
+    till(walter);
+    castSpell(t.world, story, { personId: walter, spell: "Bless", targets: [walter] }, quiet);
+    till(sam());
+    const held = attackWith(t.world, story, { personId: sam(), targetId: walter, attack: "Unarmed Strike" }, quiet).held!;
+    expect(held).toMatchObject({ mode: "disadvantage", because: expect.arrayContaining(["Burr Coat: Disadvantage."]) });
+    // Who runs from two is struck at by each: the one with the feat is hard to catch.
+    const run = attackWith(t.world, story, { personId: sarah, targetId: sam(), attack: "Fists" }, { ...quiet, chance: "An Opportunity Attack." });
+    expect(run.attack).toMatchObject({ mode: "disadvantage" });
+    fightDo(t.world, story, { do: "end" }, quiet);
+    changeHitPoints(t.world, story, { action: "damage", personId: sam(), amount: 1, kind: "Fire" }, quiet);
+    while (standingIn(t.world, story, sam()).standing.state === "up") changeHitPoints(t.world, story, { action: "damage", personId: sam(), amount: standingIn(t.world, story, sam()).standing.hp, kind: "Fire" }, quiet);
+    const faces = [3, 15];
+    bookDice.d20 = () => faces.shift() ?? 1;
+    expect(changeHitPoints(t.world, story, { action: "death-save", personId: sam() }, quiet).book).toMatchObject({ rolled: 15, better: "Burr Coat" });
   });
 });

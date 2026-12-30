@@ -2094,7 +2094,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       result.book = event;
       result.stood = stood;
       // Their own Concentration, if this hurt them while they held a spell.
-      const held = holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after, spellsNow);
+      const held = holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after, spellsNow, [], caster.id);
       if (held) result.held = held;
       // Someone named twice is not; but the next target must see what this one's blow did to the story so far.
       events.push(event);

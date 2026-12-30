@@ -12,7 +12,7 @@ import { DODGE_WORDS } from "../../shared/rulebook-tell.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { countedConditions } from "./light.ts";
 import { heldNow } from "./hold.ts";
-import { lastingNow } from "./stance.ts";
+import { lastingNow, turnLeftNow } from "./stance.ts";
 import { BOND_PLUS, bondOf } from "../../shared/rulebook-wards.ts";
 import { inAura } from "./wards.ts";
 import { sheetIn } from "./shape.ts";
@@ -23,7 +23,7 @@ import { dodgesNow } from "./dodge.ts";
 
 export function rollLean(world: WorldDb, storyId: number, personId: number, at: LeanAt): RollLean {
   const uses = usesNow(world, storyId, personId);
-  const own = uses ? ownLeans(uses.cls, uses.state.on, at) : { better: [], worse: [], extra: [] };
+  const own = uses ? ownLeans(uses.cls, uses.state.on, { ...at, fights: turnLeftNow(world, storyId, personId) !== null }) : { better: [], worse: [], extra: [] };
   const given = at.kind === "save" ? lastingSaves(inAura(world, storyId, lastingNow(world, storyId)), personId, at.spell ? at.by : undefined, at.ability, at.spell === true) : { better: [], worse: [] };
   const doer = at.kind === "save" && at.by !== undefined && at.by !== personId ? usesNow(world, storyId, at.by) : null;
   const burdens = doer ? ownBurdens(doer.cls, [...doer.state.on, ...(countedConditions(world, storyId, at.by!).some((c) => bookCondition(c.name)?.key === "invisible") ? ["invisible"] : [])], at.kinds ?? [], at.spell === true) : [];

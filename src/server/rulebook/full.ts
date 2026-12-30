@@ -42,7 +42,8 @@ import { bookDice, bookPart, calledLinks, companionLinks, countedConditions, fam
 import { familiarGone } from "../../shared/rulebook-familiar.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import { d20For } from "./throw.ts";
-import { diceShape, ownCheck, type OwnDone } from "../../shared/rulebook-subplay.ts";
+import { classStateOf } from "../../shared/rulebook-classes.ts";
+import { diceShape, ownCheck, ownPoint, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { ENDURE } from "../../shared/rulebook-classes.ts";
 import { hitDiceGone, type HitDiceLine } from "../../shared/rulebook-rest.ts";
 import { PAGE, pageNames, type PageLine } from "../../shared/rulebook-page.ts";
@@ -217,7 +218,9 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
   const defy = hasFeature(features, "defy-death");
   // spells/spell-descriptions/beacon-of-hope: "Advantage on Wisdom saving throws and Death Saving Throws"; and Holy
   // Aura's "Advantage on all saving throws".
-  const better = lastingSaves(inAura(world, storyId, lastingNow(world, storyId)), person.id, undefined, "wis").better;
+  const better = [...lastingSaves(inAura(world, storyId, lastingNow(world, storyId)), person.id, undefined, "wis").better];
+  const dogged = ownPoint(classStateOf(sheetOf(world, person.id)), "dogged");
+  if (dogged) better.push(`${dogged}: Advantage.`);
   const dice = defy || better.length > 0 ? [die(), die()] : [die()];
   const high = Math.max(...dice);
   const rolled = defy && high >= 18 ? 20 : high;

@@ -13461,6 +13461,11 @@ the player raised is put there.
 1190. A feat that gives a saving throw they lack (`lacking`) goes by the two
     their class gives. One from elsewhere is not looked for.
 1191. What asks for a Shield (`shielded`) goes by what the sheet says is worn.
+1192. Four small things a feat can say of rolls: Advantage on Death Saving
+    Throws (`dogged`), Disadvantage on keeping Concentration for whoever they
+    damage (`breaks`), Disadvantage on Opportunity Attacks against them
+    (`fleet`), and a lean of theirs that holds only while a fight is on
+    (`fights`).
 
 A file is read piece by piece into one shape, and whatever is not in that
 shape is refused with a sentence that says where. Nothing in it is run.

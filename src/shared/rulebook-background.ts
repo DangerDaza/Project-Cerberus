@@ -37,7 +37,7 @@ export interface OwnBackground {
 }
 
 /** What a feat can give. The rest of what a subclass can is of a class, and a feat has none. */
-const FEAT_GIVES: readonly (keyof SubGift)[] = ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "armor", "strikes", "rethrows", "heartens", "told", "drags", "pierces", "fury", "recalls", "shots", "loads", "adds", "soaks", "lighter", "every", "expert", "taught", "learns", "types", "masters", "martial"];
+const FEAT_GIVES: readonly (keyof SubGift)[] = ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "armor", "strikes", "rethrows", "heartens", "told", "drags", "pierces", "fury", "recalls", "shots", "loads", "adds", "soaks", "lighter", "every", "expert", "taught", "learns", "types", "masters", "martial", "dogged", "breaks", "fleet"];
 /** What only a feat taken with a level can give, since what it asks is kept with the level. */
 export const LEVEL_GIVES: readonly (keyof SubGift)[] = ["expert", "learns", "types", "masters"];
 /** How a feat's own ids begin, so that none of them can be a subclass's. */

@@ -237,6 +237,8 @@ export interface SubLean extends Needs {
   against?: string[];
   spells?: boolean;
   holds?: boolean;
+  /** Only while a fight is on. */
+  fights?: boolean;
   /** What it does: Advantage, something added, a lowest number the die counts as. */
   better?: boolean;
   plus?: Num;
@@ -594,6 +596,12 @@ export interface SubGift {
   masters?: number;
   /** Proficiency with Martial weapons. */
   martial?: boolean;
+  /** Death Saving Throws of theirs have Advantage. */
+  dogged?: boolean;
+  /** Whoever they damage has Disadvantage on the saving throw to keep Concentration. */
+  breaks?: boolean;
+  /** Opportunity Attacks against them have Disadvantage. */
+  fleet?: boolean;
 }
 /** Attacks with weapons, attacks with crossbows, or the attack rolls of spells. */
 export const SHOTS = ["weapons", "crossbows", "spells"] as const;
@@ -805,7 +813,7 @@ const stateAt = (raw: unknown, where: string): SubState => {
 };
 const whileAt = (raw: unknown, where: string): SubWhile => maybe<SubWhile>(known(objectAt(raw, where), where, [...NEEDS, "resist", "speed", "ac", "acLeast", "beside", "burdens", "plain"]), where, { ...needs, resist: kindsAt, speed: numAt, ac: numAt, acLeast: numAt, beside: besideAt, plain: yes, burdens: (x, w) => (x === "all" || x === "spells" ? x : kindsAt(x, w)) });
 const leanAt = (raw: unknown, where: string): SubLean => {
-  const r = known(objectAt(raw, where), where, [...NEEDS, "kind", "abilities", "skills", "against", "spells", "holds", "better", "plus", "floor"]);
+  const r = known(objectAt(raw, where), where, [...NEEDS, "kind", "abilities", "skills", "against", "spells", "holds", "fights", "better", "plus", "floor"]);
   const out: SubLean = {
     kind: oneOf(r.kind, ["check", "save", "initiative", "attack"], where),
     ...maybe<SubLean>(r, where, {
@@ -815,6 +823,7 @@ const leanAt = (raw: unknown, where: string): SubLean => {
       against: (x, w) => several(x, GIVEN_CONDITIONS, w),
       spells: yes,
       holds: yes,
+      fights: yes,
       better: yes,
       plus: numAt,
       floor: (x, w) => whole(x, w, 2, 20),
@@ -1048,7 +1057,7 @@ const strikeAt = (raw: unknown, where: string): SubStrike => {
   };
 };
 const giftAt = (raw: unknown, where: string): SubGift => {
-  const r = known(objectAt(raw, where), where, ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "attacks", "unarmored", "spells", "free", "strikes", "cantrip", "warcast", "steady", "casts", "points", "turns", "spellPlus", "spellproof", "ward", "shapes", "armor", "scribes", "rethrows", "heartens", "told", "drags", "pierces", "fury", "recalls", "shots", "loads", "adds", "soaks", "lighter", "every", "expert", "taught", "learns", "types", "masters", "martial"]);
+  const r = known(objectAt(raw, where), where, ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "attacks", "unarmored", "spells", "free", "strikes", "cantrip", "warcast", "steady", "casts", "points", "turns", "spellPlus", "spellproof", "ward", "shapes", "armor", "scribes", "rethrows", "heartens", "told", "drags", "pierces", "fury", "recalls", "shots", "loads", "adds", "soaks", "lighter", "every", "expert", "taught", "learns", "types", "masters", "martial", "dogged", "breaks", "fleet"]);
   return maybe<SubGift>(r, where, {
     drags: yes,
     pierces: kindsAt,
@@ -1064,6 +1073,9 @@ const giftAt = (raw: unknown, where: string): SubGift => {
     lighter: yes,
     every: yes,
     martial: yes,
+    dogged: yes,
+    breaks: yes,
+    fleet: yes,
     masters: (x, w) => whole(x, w, 1, 3),
     expert: (x, w) => {
       const e = known(objectAt(x, w), w, ["count", "from"]);
