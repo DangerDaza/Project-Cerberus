@@ -14,6 +14,7 @@ import { PhoneLink } from "./screens/PhoneLink.tsx";
 import { notePlace } from "./guide/from.ts";
 import { Guide } from "./guide/Guide.tsx";
 import { Settings } from "./screens/Settings.tsx";
+import { openWorldSpells } from "./rulebook/ownSpells.ts";
 import { Welcome } from "./screens/Welcome.tsx";
 import { World } from "./screens/World.tsx";
 import { Worlds } from "./screens/Worlds.tsx";
@@ -386,6 +387,7 @@ export function App() {
   const { route, wipe } = useRoute();
   const [app, setApp] = useState<AppState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [, setSpellsRead] = useState(0);
   // Set while this device still has to sign in. Never set at the PC itself.
   const [signIn, setSignIn] = useState<DoorInfo | null>(null);
 
@@ -461,6 +463,8 @@ export function App() {
     );
   }
 
+  // What the world has of its own is asked for before any page of it opens, since the rules look a spell up by its name.
+  openWorldSpells(route.screen === "world" || route.screen === "play" ? route.worldId : "", api.worldSpells, () => setSpellsRead((n) => n + 1));
   // The first launch stands where the front page and the list of worlds would be, on a PC that has never had one.
   const welcome = value.app.firstLaunch && (route.screen === "intro" || route.screen === "worlds" || route.screen === "welcome");
   const phoneOn = value.app.phoneLink;

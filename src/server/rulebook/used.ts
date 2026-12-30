@@ -13,6 +13,7 @@ import { PAGE } from "../../shared/rulebook-page.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { DAMAGE_TYPES, enduredBy, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
+import { inAura } from "./wards.ts";
 import { SPEED_ZERO, lastingAmount, lastingBase, lastingLeast, lastingResists, rolledIn } from "../../shared/rulebook-lasting.ts";
 import { outside } from "../../shared/rulebook-wards.ts";
 import { SHIELD_BONUS, armorNamed, trainingOf } from "../../shared/rulebook-armor.ts";
@@ -30,14 +31,20 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
   const events: UseEvent[] = [];
   // What lasts a number of hours, by who has it on: a Druid's Wild Shape (src/shared/rulebook-shape.ts).
   const hours = new Map<number, { on: string; hours: number; since: string; rests: number }>();
+  // Whose turn it is, so that a turn that begins because somebody left the fight is seen to begin.
+  let whose: number | null = null;
   for (const m of world.listMessages(storyId)) {
     if (m.kind === "scene") {
+      whose = null;
       events.push({ type: "scene" });
       continue;
     }
     if (m.kind !== "dice") continue;
     const d = parseJson<DiceRoll>(m.data);
     if (!d) continue;
+    if (d.fight?.type === "start") events.push({ type: "fight-start" });
+    if (d.fight && "turn" in d.fight && (d.fight.type === "turn" || (d.fight.type === "leave" && d.fight.turn !== whose))) events.push({ type: "turn", personId: d.fight.turn });
+    if (d.fight && "turn" in d.fight) whose = d.fight.turn;
     // Whoever threw a d20 has used up what waited for their next roll.
     for (const personId of rolledIn(d)) events.push({ type: "rolled", personId });
     if (d.use) {
@@ -169,7 +176,7 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
     if (kind) more.add(kind);
   }
   // What a spell left on them: Protection from Energy, Protection from Poison, Stoneskin (src/shared/rulebook-lasting.ts).
-  for (const name of lastingResists(given, personId)) {
+  for (const name of lastingResists(inAura(world, storyId, given), personId)) {
     const kind = DAMAGE_TYPES.find((t) => t === name);
     if (kind) more.add(kind);
   }

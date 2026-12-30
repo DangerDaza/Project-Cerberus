@@ -44,7 +44,12 @@ import { hasFeature } from "../../shared/rulebook-features.ts";
 import { abilityModifier, ABILITY_NAME, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { rageAtTurnEnd } from "../../shared/rulebook-rage.ts";
-import { ENFEEBLED_DIE, feebleDamageWhy, givenWords, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { ENFEEBLED_DIE, feebleDamageWhy, givenWords, lastingFeeble, gazedBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { gapOf } from "../../shared/rulebook-aloft.ts";
+import { boardNow } from "./board.ts";
+import { sideWith } from "./cast.ts";
+import { standOf } from "../../shared/rulebook-board.ts";
+import { SQUARE_FEET, feetApart } from "../../shared/rulebook-map.ts";
 import { mustReach } from "./wards.ts";
 import { hopeMore, hopeWhy } from "../../shared/rulebook-wards.ts";
 import { cardOff } from "../../shared/rulebook-restore.ts";
@@ -58,7 +63,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { kitsUsed, packFor } from "./goods.ts";
 import { bookEvents, hitDiceSpentIn, endureOf, fateOf, pagesNow, requireFull, sceneIds } from "./full.ts";
-import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownWants, ownStates, ownSteady } from "../../shared/rulebook-subplay.ts";
+import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownWants, ownStates, ownSteady, pierced } from "../../shared/rulebook-subplay.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { attackWith, strongestAttack } from "./attack.ts";
 import { hideSpot } from "./hide.ts";
@@ -70,6 +75,7 @@ import { bringCompanion, companionNow } from "./companion.ts";
 import { familiarArrives, familiarOf, makeFamiliar } from "./familiar.ts";
 import { FAMILIAR_FORMS, familiarComes } from "../../shared/rulebook-familiar.ts";
 import { PAGE } from "../../shared/rulebook-page.ts";
+import { GAZE } from "../../shared/rulebook-classes.ts";
 import { playViewLevels } from "./levels.ts";
 import { countedConditions, getSetting, keptSheet, setSheet, sheetOf } from "./light.ts";
 import { spellNamed } from "./library.ts";
@@ -152,6 +158,12 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
   const pack = wants.pack ? packFor(world, person.id) : null;
   const holds = spellsHeld(world, storyId).find((h) => h.by === person.id);
   return {
+    ...(((): boolean => {
+      const last = lines.findLast((l) => l.fight?.type === "turn" || l.spends?.personId === person.id);
+      return last?.spends?.personId === person.id && last.spends.costs.some((c) => c === "action" || c === "magic" || c === "attack");
+    })()
+      ? { acted: true }
+      : {}),
     ...(hit ? { struck: { by: hit.attack!.personId, at: hit.attack!.targetId, kind: hit.attack!.damage[0]?.kind ?? "" } } : {}),
     ...(holds ? { holds: { spell: holds.spell, choice: holds.choice } } : {}),
     ...(uses.state.fell ? { fell: true } : {}),
@@ -371,6 +383,14 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   };
   // Whoever is on another plane or shut in a sphere is out of reach (docs/rulebook.md R172).
   if (!opts.auto) for (const other of new Set([...(input.target === undefined ? [] : [input.target]), ...input.targets, ...input.share.map((x) => x.personId)])) mustReach(world, storyId, person, { id: other, name: world.getPerson(other)?.name ?? "" });
+  // Gaze of Two Minds touches somebody willing. Kept up on a later turn, it asks for neither again.
+  if (r.action === GAZE && input.target !== undefined && gazedBy(lastingNow(world, storyId), person.id)?.personId !== input.target) {
+    const other = world.getPerson(input.target)?.name ?? "";
+    const board = boardNow(world, storyId);
+    const [me, at] = [board && standOf(board, person.id), board && standOf(board, input.target)];
+    if (turnDone(linesNow(world, storyId), person.id) !== null && !sideWith(world, storyId, person.id, input.target)) throw new UserError(`${other} is not willing: Gaze of Two Minds is for somebody who is.`, 409);
+    if (Math.max(me && at ? feetApart(me, at) : 0, gapOf(lastingNow(world, storyId), person.id, input.target)) > SQUARE_FEET) throw new UserError(`${other} is too far away to touch. Walk nearer first.`, 409);
+  }
   // The app rolls, never the AI and never the browser.
   if (opts.auto) noTape();
   else beginRoll("use", raw);
@@ -632,7 +652,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       touch(target, { type: "heal", personId: target.id, who: target.name, amount: effect.amount + best, max: maxOf(target.id) });
     } else if (effect.type === "harm") {
       // Damage with no roll to avoid it, taken through their defences like any other.
-      const { taken, because } = damageAgainst(effect.pierces ? { ...vitalsNow(world, storyId, target.id), resist: [] } : vitalsNow(world, storyId, target.id), effect.amount, effect.kind);
+      const { taken, because } = damageAgainst(effect.pierces ? { ...vitalsNow(world, storyId, target.id), resist: [] } : pierced(classStateOf(sheet), vitalsNow(world, storyId, target.id), []).v, effect.amount, effect.kind);
       touch(target, { type: "damage", personId: target.id, who: target.name, amount: effect.amount, kind: effect.kind, taken, crit: false, knockOut: false, max: maxOf(target.id), fate: fateOf(world, storyId, target.id), because, ...endureOf(world, storyId, target.id) });
     } else if (effect.type === "stand") {
       // The blow leaves them standing with that much, and not down at 0: it is as if they never fell.

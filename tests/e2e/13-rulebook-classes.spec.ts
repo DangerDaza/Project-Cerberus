@@ -305,16 +305,16 @@ test("going up a level asks what the class newly chooses, and keeps what was cho
   const asks = rise.locator('[data-level-step="class"]');
   await expect(asks.locator('[data-pick="invocations"] [data-pick-count]')).toContainText("1 of 3 chosen: Pact of the Tome.");
   await expect(pick(asks, "invocations", "pact-of-the-tome")).toBeChecked();
-  await expect(pick(asks, "invocations", "agonizing-blast")).toBeEnabled();
+  await expect(pick(asks, "invocations", "agonizing-blast:eldritch-blast")).toBeEnabled();
   await expect(pick(asks, "invocations", "ascendant-step")).toBeDisabled();
-  await pick(asks, "invocations", "agonizing-blast").check();
+  await pick(asks, "invocations", "agonizing-blast:eldritch-blast").check();
   await pick(asks, "invocations", "mask-of-many-faces").check();
   await expect(asks.locator('[data-pick="invocations"] [data-pick-count]')).toContainText("3 of 3 chosen");
   await rise.locator("[data-level-take]").click();
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toBeHidden();
   const saved = (await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`))).sheets[id("Sam Calloway")]!;
-  expect(saved.character).toMatchObject({ level: 2, choices: { picks: { invocations: ["pact-of-the-tome", "agonizing-blast", "mask-of-many-faces"] } } });
+  expect(saved.character).toMatchObject({ level: 2, choices: { picks: { invocations: ["pact-of-the-tome", "agonizing-blast:eldritch-blast", "mask-of-many-faces"] } } });
   // Mask of Many Faces lets them cast Disguise Self without a spell slot: it is among their spells.
   expect(saved.casting!.spells.find((x) => x.name === "Disguise Self")).toMatchObject({ per: -1 });
 });
@@ -329,9 +329,9 @@ test.describe("on a small touch screen", () => {
     const sheet = await classFromOwnPage(page, worldId, "Sam Calloway");
     const maker = await makeFrom(sheet, { cls: "Warlock", level: "5", background: "Acolyte", species: "Human" });
     const step = maker.locator('[data-maker-step="options"]');
-    // Twenty-eight invocations, five to take: one that asks for more than they have says why and cannot be ticked.
+    // Twenty-eight invocations, three of them once for each cantrip they fit (3, 2 and 3), five to take: one that asks for more than they have says why and cannot be ticked.
     await makerPage(maker, "options");
-    await expect(step.locator('[data-pick="invocations"] [data-pick-option]')).toHaveCount(28);
+    await expect(step.locator('[data-pick="invocations"] [data-pick-option]')).toHaveCount(33);
     await expect(step.locator('[data-pick="invocations"] [data-pick-count]')).toContainText("0 of 5 chosen.");
     await expect(pick(maker, "invocations", "thirsting-blade")).toBeDisabled();
     await expect(step.locator('[data-pick-option="thirsting-blade"]')).toContainText("It asks for Pact of the Blade.");

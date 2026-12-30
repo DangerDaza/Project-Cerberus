@@ -81,7 +81,8 @@ import { LevelUp } from "./LevelUp.tsx";
 import { BornOnSheet } from "./BornPicks.tsx";
 import { SheetMasteries } from "./WeaponList.tsx";
 import { bornKeeps, featKeeps } from "../../shared/rulebook-born-swap.ts";
-import { backgroundsIn, ownFeat, type OwnBackground } from "../../shared/rulebook-background.ts";
+import { featFeatures } from "../../shared/rulebook-featlist.ts";
+import { backgroundsIn, type OwnBackground } from "../../shared/rulebook-background.ts";
 import { featFrom, featTitle, featsAsking, featsWith, takenBeside } from "../../shared/rulebook-feats.ts";
 import { swapRule } from "../../shared/rulebook-mastery-swap.ts";
 import type { SpellHold } from "../../shared/rulebook-spell-swap.ts";
@@ -94,6 +95,7 @@ import type { Waiting } from "./waiting.ts";
 import { OwnSpeciesSection } from "./Species.tsx";
 import { SubclassOnSheet, SubclassesSection } from "./Subclasses.tsx";
 import { BackgroundsSection } from "./Backgrounds.tsx";
+import { SpellsSection } from "./WorldSpells.tsx";
 import { GroundsSection } from "./Grounds.tsx";
 import { ChoicesOnSheet } from "./ChoicesOnSheet.tsx";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
@@ -222,6 +224,24 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
                 <label className="check">
                   <input
                     type="checkbox"
+                    checked={view.setting.partyActs}
+                    disabled={busy}
+                    data-party-acts
+                    onChange={(e) => change(() => api.setWorldRulebook(world.id, { partyActs: e.target.checked }))}
+                  />
+                  <span>
+                    Your companions take their own turns in a fight
+                    <span className="field-hint" style={{ display: "block" }}>
+                      On, as it starts: whoever fights beside you decides for themselves, by the rules and what would help most, and the fight says
+                      why. You can take over any of their turns. Off: each of their turns waits for you to choose, or to press Let them decide.
+                    </span>
+                  </span>
+                </label>
+              )}
+              {full && (
+                <label className="check">
+                  <input
+                    type="checkbox"
                     checked={!view.setting.shotsFree}
                     disabled={busy}
                     data-close-shots
@@ -264,6 +284,8 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
       <SubclassesSection worldId={world.id} subclasses={view.subclasses} onChanged={setView} />
 
       <BackgroundsSection worldId={world.id} backgrounds={view.backgrounds} onChanged={setView} />
+
+      <SpellsSection worldId={world.id} spells={view.spells} onChanged={setView} />
 
       <GroundsSection worldId={world.id} grounds={view.grounds ?? []} onChanged={setView} />
 
@@ -1162,7 +1184,7 @@ export function SheetForm({
                 <BornOnSheet
                   key={`${from}/${from === "background" ? character.background : ""}`}
                   mark={from}
-                  title={from === "lessons" ? "The feat of Lessons of the First Ones" : featTitle(character, from, madeFrom.background?.name)}
+                  title={from.startsWith("lessons") ? `The feat of ${featTitle(character, from, undefined)}` : featTitle(character, from, madeFrom.background?.name)}
                   kin={madeFrom.species ? speciesKey(madeFrom.species) : undefined}
                   background={character.background}
                   has={[...skills, ...tools]}
@@ -1665,7 +1687,7 @@ export function SheetForm({
  */
 function ClassGives({ character, name, numbers, full }: { character: Character; name: string; numbers: Pick<Sheet, "scores" | "proficiency"> | null; full: boolean }) {
   const sub = character.choices?.subclass === true;
-  const notes = featuresAt(character.cls, character.level, sub, character.own, ownFeat(character)?.features);
+  const notes = featuresAt(character.cls, character.level, sub, character.own, featFeatures(character));
   if (notes.length === 0) return null;
   const state = numbers ? classStateOf({ character, ...numbers }) : null;
   // A count that only grows with each use (Relentless Rage's DC, Overchannel's cost) is the app's to keep, and is not listed.

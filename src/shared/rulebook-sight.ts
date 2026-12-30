@@ -29,6 +29,7 @@
 // reach whoever stands beside them or trades a blow by hand with them, and one of 30 feet or more to reach across the
 // fight.
 
+import { ownDoes } from "./rulebook-own-now.ts";
 import { areaOf, standsIn } from "./rulebook-area.ts";
 import type { Given } from "./rulebook-lasting.ts";
 
@@ -45,8 +46,13 @@ export const OBSCURED: Readonly<Record<string, { dark?: true }>> = {
   "Sleet Storm": {},
 };
 
+const hiding = (source: string): { dark?: true } | undefined => {
+  const own = ownDoes(source)?.hides;
+  return OBSCURED[source] ?? (own === "dark" ? { dark: true } : own ? {} : undefined);
+};
+
 /** Whether a spell's area hides whoever stands in it. */
-export const isObscured = (source: string): boolean => OBSCURED[source] !== undefined;
+export const isObscured = (source: string): boolean => hiding(source) !== undefined;
 
 /** What somebody has to see with where others see nothing. */
 export interface Sight {
@@ -64,7 +70,7 @@ export const NO_SIGHT: Sight = { all: false, close: false, dark: false };
 export const obscuring = (on: readonly Given[], personId: number): Given[] => standsIn(on, personId).filter((g) => isObscured(g.source));
 
 /** Whether somebody's senses see in an area. `close`: the one they look at is within their reach. */
-const seesIn = (sight: Sight, source: string, close: boolean): boolean => sight.all || (sight.close && close) || (sight.dark && OBSCURED[source]?.dark === true);
+const seesIn = (sight: Sight, source: string, close: boolean): boolean => sight.all || (sight.close && close) || (sight.dark && hiding(source)?.dark === true);
 
 /** The area that keeps one from seeing another, and which of the two stands in it. */
 export interface Unseen {
@@ -110,7 +116,7 @@ export const hiddenWords = (names: readonly string[], source: string): string =>
 /** What the form of such a spell says the app keeps, after what else it keeps of it. */
 export const hidesKeeps = (source: string): string =>
   `Nobody sees who stands in ${areaOf(source)}, and whoever stands in it sees nobody: an attack roll has Disadvantage against a target its maker cannot see and Advantage against one who cannot see its maker, and nobody makes an Opportunity Attack at somebody they cannot see. Blindsight sees there all the same${
-    OBSCURED[source]?.dark ? ", and so do Truesight and Devil's Sight" : ""
+    hiding(source)?.dark ? ", and so do Truesight and Devil's Sight" : ""
   }.`;
 
 /**
@@ -192,7 +198,7 @@ export const SEEN_SPELLS: ReadonlySet<string> = new Set([
 ]);
 
 /** Whether a spell is cast at somebody its caster has to see. */
-export const needsSight = (spell: string): boolean => SEEN_SPELLS.has(spell.replace(/\u2019/g, "'"));
+export const needsSight = (spell: string): boolean => SEEN_SPELLS.has(spell.replace(/\u2019/g, "'")) || ownDoes(spell)?.sees === true;
 
 /** Why its caster cannot see somebody, apart from fog: with no full stop, for a sentence that goes on. */
 export const blindedWhy = (looker: string): string => `${looker} is Blinded`;

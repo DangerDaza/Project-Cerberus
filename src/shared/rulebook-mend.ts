@@ -72,6 +72,10 @@ export interface Mender {
   kinds: readonly TestKind[];
   /** A die is rolled and added: how many sides. */
   die?: number;
+  /** How many of them, when it is more than one. */
+  dice?: number;
+  /** It is for a roll that succeeded, of somebody on the other side, and is taken off it. */
+  spoils?: true;
   /** Whose die it is: the Bard who gave it. */
   from?: string;
   /** The d20 is thrown anew, and the new roll stands. */
@@ -108,7 +112,9 @@ export interface Mended {
   what: string;
   /** What was added to the roll, all told. */
   plus: number;
-  die?: { sides: number; n: number };
+  die?: { sides: number; n: number; /** How many were thrown, when it is more than one. */ count?: number };
+  /** It was taken off a roll that had succeeded. */
+  spoils?: true;
   from?: string;
   anew?: true;
   spent?: { id: string; by: number };
@@ -146,7 +152,7 @@ export interface MendRequest {
 
 /** Whether a roll is one this way can still change. */
 const fits = (t: Tested, who: number, m: Mender): boolean =>
-  t.who === who && !t.ok && t.count > 0 && m.kinds.includes(t.kind) && (m.anew === true || (!t.flat && t.short > 0)) && (!m.against || (t.against ?? []).some((a) => m.against!.includes(a)));
+  t.who === who && t.ok === (m.spoils === true) && t.count > 0 && m.kinds.includes(t.kind) && (m.anew === true || (m.spoils ? !t.flat && t.short <= 0 : !t.flat && t.short > 0)) && (!m.against || (t.against ?? []).some((a) => m.against!.includes(a)));
 
 /**
  * The roll of someone's on a line that a way of mending is for, by its place
@@ -156,7 +162,8 @@ const fits = (t: Tested, who: number, m: Mender): boolean =>
 export function testFor(tests: readonly Tested[], who: number, m: Mender): number {
   let best = -1;
   tests.forEach((t, i) => {
-    if (fits(t, who, m) && (best < 0 || t.short < tests[best]!.short)) best = i;
+    // Of rolls that succeeded, the one that did so by the least: `short` is then how far over it went, below nothing.
+    if (fits(t, who, m) && (best < 0 || (m.spoils ? t.short > tests[best]!.short : t.short < tests[best]!.short))) best = i;
   });
   return best;
 }
@@ -164,13 +171,15 @@ export function testFor(tests: readonly Tested[], who: number, m: Mender): numbe
 const bare = (what: string): string => what.replace(/^the /, "");
 
 /** "Sam Calloway's attack roll missed by 2." */
-export const failedWords = (name: string, t: Pick<Tested, "kind" | "what" | "short" | "flat">): string =>
-  `${name}'s ${bare(t.what)} ${t.kind === "attack" ? "missed" : "failed"}${t.flat || t.short <= 0 ? "" : ` by ${t.short}`}.`;
+export const failedWords = (name: string, t: Pick<Tested, "kind" | "what" | "short" | "flat"> & { ok?: boolean }): string =>
+  t.ok
+    ? `${name}'s ${bare(t.what)} ${t.kind === "attack" ? "hit" : "succeeded"}${t.short < 0 ? ` by ${-t.short}` : ""}.`
+    : `${name}'s ${bare(t.what)} ${t.kind === "attack" ? "missed" : "failed"}${t.flat || t.short <= 0 ? "" : ` by ${t.short}`}.`;
 
 /** What the button says. */
 export function mendLabel(m: Mender): string {
   if (m.id === "bardic-inspiration") return `Add the Bardic Inspiration die (1d${m.die})`;
-  if (m.die) return `${m.name}: add 1d${m.die}${m.plus ? ` + ${m.plus}` : ""}${m.by !== undefined && m.from ? `, from ${m.from}` : ""}`;
+  if (m.die) return `${m.name}: ${m.spoils ? "take off" : "add"} ${m.dice ?? 1}d${m.die}${m.plus ? ` + ${m.plus}` : ""}${m.by !== undefined && m.from ? `, from ${m.from}` : ""}`;
   // Whose Reaction it takes is said where the new roll has Advantage: a Bard's Countercharm, for themselves or for somebody else.
   const takes = m.better && m.reaction ? (m.by !== undefined && m.from ? `, ${m.from}'s Reaction` : ", their Reaction") : "";
   return `${m.name}: roll it again${m.better ? " with Advantage" : ""}${m.plus ? ` with ${m.plus} more` : ""}${m.spell && m.spent ? `, for ${m.spent.by} Sorcery Point` : ""}${takes}`;
@@ -181,8 +190,9 @@ export function mendWords(m: Mended): string {
   if (m.anew && m.kind === "attack") return `${m.name}: ${m.who} makes ${m.what} again, and ${m.made ? "it hits after all" : "it misses again"}.`;
   if (m.anew && m.better) return `${m.name}${m.reaction ? (m.from ? ` (${m.from}'s Reaction)` : " (their Reaction)") : ""}: ${m.who} makes ${m.what} again with Advantage, and ${m.made ? "holds after all" : "fails it again"}.`;
   if (m.anew) return `${m.name}: ${m.who} makes ${m.what} again${m.plus ? ` with ${m.plus} more` : ""}, and ${m.made ? "holds after all" : "fails it again"}.`;
+  if (m.spoils) return `${m.name}: a ${m.die?.n ?? 0} (${m.die?.count ?? 1}d${m.die?.sides ?? 4}${m.from ? `, from ${m.from}` : ""}) comes off ${m.who}'s ${bare(m.what)}, and ${m.kind === "attack" ? (m.made ? "it still hits" : "it misses after all") : m.made ? "it still succeeds" : "it fails after all"}.`;
   const end = m.kind === "attack" ? (m.made ? "it hits after all" : "it still misses") : m.made ? "it succeeds after all" : "it still fails";
-  const die = m.die ? `a ${m.die.n} (1d${m.die.sides}${m.plus > m.die.n ? ` + ${m.plus - m.die.n}` : ""}${m.from ? `, given by ${m.from}` : ""})` : `${m.plus}`;
+  const die = m.die ? `a ${m.die.n} (${m.die.count ?? 1}d${m.die.sides}${m.plus > m.die.n ? ` + ${m.plus - m.die.n}` : ""}${m.from ? `, given by ${m.from}` : ""})` : `${m.plus}`;
   // What is paid only for a success is not paid for a failure. A Bardic Inspiration die that was given is gone either way.
   return `${m.name}: ${m.who} adds ${die} to ${m.what}, and ${end}.${!m.made && !m.spent && !m.reaction && m.how !== "bardic-inspiration" ? " Nothing is spent for it." : ""}`;
 }

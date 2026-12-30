@@ -99,7 +99,7 @@ export function turnBegins(world: WorldDb, storyId: number): void {
   const fight = fightNow(world, storyId);
   if (!fight) return;
   for (const personId of [fight.turn, ...ledBy(fight, fight.turn).map((f) => f.personId)]) {
-    for (const g of lastingNow(world, storyId).filter((x) => x.personId === personId && x.starts !== undefined)) {
+    for (const g of lastingNow(world, storyId).filter((x) => x.personId === personId && x.starts !== undefined && !(x.what === "lays" || x.what === "emanates" || x.safe))) {
       hurtAtStart(world, storyId, g);
       // Searing Smite: "the target takes 1d6 Fire damage and then makes a Constitution saving throw."
       try {

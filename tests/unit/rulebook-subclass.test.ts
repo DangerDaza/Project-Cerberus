@@ -145,7 +145,7 @@ describe("in a world", () => {
       expect(put([{ name: "a.json", text: subclassFile(other) }, { name: "b.json", text: subclassFile({ ...inkThief, about: "New words." }) }])()).toEqual({ added: ["Reed Boatswain"], replaced: ["Ink Thief"] });
       expect(ownSubclasses(t.world).find((s) => s.id === "ink-thief")!.about).toBe("New words.");
       expect(put([{ name: "a.json", text: subclassFile(other) }, { name: "b.json", text: subclassFile(other) }])).toThrow("another of these files");
-      expect(put([{ name: "c.json", text: subclassFile({ ...inkThief, casting: { ...inkThief.casting!, with: ["Wish Harder"] } }) }])).toThrow('"Wish Harder" is not a spell of the rule book');
+      expect(put([{ name: "c.json", text: subclassFile({ ...inkThief, casting: { ...inkThief.casting!, with: ["Wish Harder"] } }) }])).toThrow('"Wish Harder" is neither a spell of the rule book');
       expect(put([])).toThrow("one to sixty");
     });
 

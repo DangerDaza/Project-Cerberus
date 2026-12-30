@@ -20,6 +20,8 @@ import { GEAR_AT, TOOLS_AT, featAt, optionAt, speciesAt, thingWords, toolWords }
 import { Field } from "../ui.tsx";
 import { BookWords, useBook } from "./BookWords.tsx";
 import { ReadMore, type PickReading } from "./ClassPicks.tsx";
+import { FeatChoice } from "./FeatChoice.tsx";
+import type { TakenFeat } from "../../shared/rulebook-featlist.ts";
 import { Credit } from "./RulebookPage.tsx";
 import { SubclassFeatures, subclassesFor } from "./Subclasses.tsx";
 
@@ -297,7 +299,7 @@ const METHODS: readonly { id: ScoreMethod; name: string; words: string }[] = [
   { id: "own", name: "Typed in", words: "For scores rolled with dice at your table, or agreed there. The app does not roll them." },
 ];
 
-export function ScoresPage({ draft, plan, made, choices, set }: PageProps) {
+export function ScoresPage({ draft, plan, made, choices, set, onTaken }: PageProps & { /** The feat of a level, or nothing for what the level starts as. */ onTaken: (level: number, taken: TakenFeat | undefined) => void }) {
   const typedOf = (scores: Record<Ability, number>) => Object.fromEntries(ABILITIES.map((a) => [a, Number.isNaN(scores[a]) ? "" : String(scores[a])])) as Record<Ability, string>;
   // Scores are kept as typed, so a box can be emptied on the way to another number.
   const [typed, setTyped] = useState<Record<Ability, string>>(() => typedOf(choices.scores));
@@ -323,9 +325,6 @@ export function ScoresPage({ draft, plan, made, choices, set }: PageProps) {
   function typeScore(ability: Ability, text: string): void {
     setTyped({ ...typed, [ability]: text });
     set({ scores: { ...choices.scores, [ability]: /^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN } });
-  }
-  function improve(i: number, slot: 0 | 1, ability: Ability | null): void {
-    set({ improvements: choices.improvements.map((pair, at) => (at === i ? (slot === 0 ? [ability, pair[1] ?? null] : [pair[0] ?? null, ability]) : pair)) });
   }
   const spent = choices.method === "points" ? pointsSpent(choices.scores) : null;
   const abilityOptions = (among: readonly Ability[], none: string) => (
@@ -445,25 +444,24 @@ export function ScoresPage({ draft, plan, made, choices, set }: PageProps) {
           )}
         </section>
       )}
-      {plan.improvements.length > 0 && (
+      {made.feats.length > 0 && (
         <section className="create-part" role="group" aria-label="Ability Score Improvements">
-          <Heading hint="Each raises one score by 2 or two scores by 1, and none above 20. Pick the same score twice for 2. One traded for another feat stays unplaced.">Ability Score Improvements</Heading>
-          {plan.improvements.map((at, i) => (
-            <div key={at} className="maker-improve">
-              <span className="fine">Level {at}</span>
-              {([0, 1] as const).map((slot) => (
-                <select
-                  key={slot}
-                  aria-label={`Level ${at}, point ${slot + 1}`}
-                  value={choices.improvements[i]?.[slot] ?? ""}
-                  onChange={(e) => improve(i, slot, (e.target.value || null) as Ability | null)}
-                  data-maker-improve={`${at}-${slot}`}
-                >
-                  {abilityOptions(ABILITIES, "Not placed")}
-                </select>
-              ))}
-            </div>
-          ))}
+          <Heading hint="At each of these levels they raise one score by 2 or two scores by 1, or take a feat in its place.">What their levels raise, and feats</Heading>
+          {made.feats.map((slot) => {
+            const i = plan.improvements.indexOf(slot.level);
+            return (
+              <FeatChoice
+                key={slot.level}
+                slot={slot}
+                pair={choices.improvements[i] ?? []}
+                scores={made.scores}
+                open={made.feats.length === 1}
+                mark={(point) => ({ "data-maker-improve": `${slot.level}-${point}` })}
+                onPair={(pair) => set({ improvements: choices.improvements.map((p, at) => (at === i ? pair : p)) })}
+                onTaken={(taken) => onTaken(slot.level, taken)}
+              />
+            );
+          })}
         </section>
       )}
       <p className="maker-sum" data-maker-scores>

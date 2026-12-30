@@ -117,6 +117,8 @@ export interface SubGives {
   alone?: boolean;
   /** An attack roll, damage or a spell of whoever has it ends it. */
   shows?: boolean;
+  /** An action, a Bonus Action or a Reaction of whoever has it ends it. */
+  stirs?: boolean;
   /** It lasts only while whoever did it holds this spell. */
   holds?: string;
   /** For "jinxed": the ability whose saving throws it is about. "pick": the player says which. */
@@ -131,8 +133,11 @@ export interface SubCount {
   max: Num;
   unit: "use" | "point" | "die";
   /** "state": all of it is back when `with` begins, and with a Long Rest. */
-  back: "short" | "long" | "one-short" | "state";
+  /** "turn": it is there again when a turn of theirs begins. */
+  back: "short" | "long" | "one-short" | "state" | "turn";
   with?: string;
+  /** All of it is back when they roll Initiative, too. */
+  fight?: boolean;
   /** From this level a Short Rest brings it all back as well. */
   short?: number;
   /** There is none of it until something fills it, and a Long Rest empties it: a ward. */
@@ -143,6 +148,8 @@ export interface SubCount {
 export interface SubAim extends Needs {
   /** Only in the first round of a fight, against whoever has not had a turn in it. */
   opening?: boolean;
+  /** Only against whoever they have hold of. */
+  holds?: boolean;
 }
 
 /** An attack of the subclass's own, worked out for their level and put with the attacks of their sheet. */
@@ -308,6 +315,8 @@ export interface SubUse extends Needs {
   cost?: Price;
   /** Once in a turn. */
   once?: boolean;
+  /** In a fight only right after they took the Attack action or did something with an action, and once for it. */
+  acted?: boolean;
   /** Of those of one group that are once a turn, only one is used in a turn. */
   group?: string;
   /** The dice it throws are kept until a Long Rest, for something else to draw on. */
@@ -341,6 +350,8 @@ export interface SubUse extends Needs {
   table?: { to: number; says: string; starts?: string; /** Not one that can be chosen. */ never?: boolean }[];
   /** An ability check of whoever it is used on, offered the moment it fails: the roll is added to it. "kept": what it costs is only spent when the check succeeds by it. */
   mends?: "spent" | "kept";
+  /** With `mends`: it is for a roll of an enemy's that has just succeeded, and is taken off it. */
+  spoils?: boolean;
   /** Which rolls that failed it is offered for, when it is not only an ability check. An attack roll fails when it misses. */
   rolls?: ("check" | "save" | "attack")[];
   /** Only for a check with their Proficiency Bonus in it. */
@@ -460,6 +471,8 @@ export interface SubHit extends Needs {
   line?: string;
   /** Who is moved by it. With a saving throw, only on a failure. */
   away?: Away;
+  /** The target is grappled too, unless it makes the saving throw a grapple asks for. */
+  grabs?: boolean;
   /** What is rolled goes on someone else beside the target, when the same attack roll would have hit them. */
   second?: boolean;
   /** The attack's own damage is of the type picked instead. */
@@ -531,6 +544,14 @@ export interface SubGift {
   heartens?: { count: Num; group: ToolGroup };
   /** What of it only the story can hold, in a sentence for the narrator that begins after the name: "is given a fair price by any merchant". */
   told?: string;
+  /** Dragging somebody they have hold of costs no extra movement when that one is their own size or smaller. */
+  drags?: boolean;
+  /** Damage of these types that they deal ignores Resistance. */
+  pierces?: DamageType[];
+  /** A 20 on the d20 of an attack roll of theirs that hits: extra damage of the attack's type, as much as this score. */
+  fury?: Ability;
+  /** A d4 with each spell cast with a slot of level 1 to 4: when it shows the level, the slot is not spent. */
+  recalls?: boolean;
 }
 export const RETHROWS = ["healing", "unarmed"] as const;
 export type ToolGroup = (typeof TOOL_GROUPS)[number]["id"];

@@ -49,6 +49,7 @@ import {
   withoutCheckTag,
   type CheckAsk,
   type CompanionOf,
+  type CalledOf,
   type FamiliarOf,
   type CheckInput,
   type RollLean,
@@ -65,6 +66,9 @@ import { eventLine, readVitals, type BookEvent, type Stood } from "../../shared/
 import { readChallenge } from "../../shared/rulebook-encounter.ts";
 import { readCharacter, readExperience, type Character, type OwnSpecies } from "../../shared/rulebook-levels.ts";
 import { bornProblem, bornSettled, featProblem } from "../../shared/rulebook-born-swap.ts";
+import { CLASS_EXTRAS } from "../../shared/rulebook-character.ts";
+import { takenProblem } from "../../shared/rulebook-featlist.ts";
+import { featsBeside } from "../../shared/rulebook-feats.ts";
 import { drilledAt, swapProblem } from "../../shared/rulebook-mastery-swap.ts";
 import { settledAt, spellSwapProblem } from "../../shared/rulebook-spell-swap.ts";
 import { chosenOf, mostPrepared, spellHolds, syncChoices } from "./spellswap.ts";
@@ -72,7 +76,7 @@ import { FEATURES, featuresFor, readFeatures } from "../../shared/rulebook-featu
 import { classKeyOf } from "../../shared/rulebook-classes.ts";
 import type { Drawn } from "../../shared/rulebook-answers.ts";
 import { companionSheet, readCompanion } from "../../shared/rulebook-companion.ts";
-import { readFamiliar } from "../../shared/rulebook-familiar.ts";
+import { readCalled, readFamiliar } from "../../shared/rulebook-familiar.ts";
 import { readKind } from "../../shared/rulebook-kind.ts";
 import { playedSheet } from "../../shared/rulebook-played.ts";
 import type { OwnDone } from "../../shared/rulebook-subplay.ts";
@@ -81,6 +85,7 @@ import { heldPicks } from "../../shared/rulebook-subpath.ts";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { groundOf, type OwnBackground } from "../../shared/rulebook-background.ts";
 import { groundIn, ownBackgrounds } from "./backgrounds.ts";
+import { ownSpells } from "./ownspells.ts";
 import { ownGrounds } from "./grounds.ts";
 import { ownSubclasses } from "./subclasses.ts";
 import { lastingConditions, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
@@ -90,7 +95,7 @@ import { heldNow } from "./hold.ts";
 import { guided } from "../../shared/rulebook-held.ts";
 import { proofNow } from "./proof.ts";
 import { checkFor, evenOut } from "./throw.ts";
-import { srd } from "./library.ts";
+import { allSpells, srd } from "./library.ts";
 import { heldLine, readCasting, type Held } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { now } from "../db/sqlite.ts";
@@ -109,6 +114,7 @@ import { sheetIn, sheetsIn } from "./shape.ts";
 const MODE_KEY = "rulebook";
 const ASKS_KEY = "rulebook_asks";
 const DEATH_KEY = "rulebook_death";
+const PARTY_KEY = "rulebook_party";
 const SHOTS_KEY = "rulebook_close_shots";
 const SHEET = "book_sheet";
 const ASK = "book_ask";
@@ -117,14 +123,20 @@ const ASK_DROPPED = "book_ask_dropped";
 
 // ---- the switch -------------------------------------------------------------------
 
+/**
+ * Whether the party of a world that was never asked acts for itself. It does; the browser tests that make everybody's
+ * moves by hand start with CERBERUS_PARTY set to "hand".
+ */
+const partyAtFirst = (): boolean => process.env.CERBERUS_PARTY !== "hand";
+
 /** How a world is played. A world that has never been asked is played without the book. */
 export function getSetting(world: WorldDb): RulebookSetting {
   const stored = world.getMeta(MODE_KEY);
   const mode = RULEBOOK_MODES.find((m) => m === stored) ?? "off";
-  return { mode, narratorAsks: world.getMeta(ASKS_KEY) !== "no", ownMayDie: world.getMeta(DEATH_KEY) === "dice", ...(world.getMeta(SHOTS_KEY) === "free" ? { shotsFree: true as const } : {}) };
+  return { mode, narratorAsks: world.getMeta(ASKS_KEY) !== "no", ownMayDie: world.getMeta(DEATH_KEY) === "dice", partyActs: ((kept) => (kept === "acts" || kept === "hand" ? kept === "acts" : partyAtFirst()))(world.getMeta(PARTY_KEY)), ...(world.getMeta(SHOTS_KEY) === "free" ? { shotsFree: true as const } : {}) };
 }
 
-export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks?: unknown; ownMayDie?: unknown; shotsFree?: unknown }): RulebookSetting {
+export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks?: unknown; ownMayDie?: unknown; partyActs?: unknown; shotsFree?: unknown }): RulebookSetting {
   const now = getSetting(world);
   let mode = now.mode;
   if (input.mode !== undefined) {
@@ -134,7 +146,9 @@ export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks
   }
   const asks = typeof input.narratorAsks === "boolean" ? input.narratorAsks : now.narratorAsks;
   const ownMayDie = typeof input.ownMayDie === "boolean" ? input.ownMayDie : now.ownMayDie;
+  const partyActs = typeof input.partyActs === "boolean" ? input.partyActs : now.partyActs;
   world.db.transaction(() => {
+    if (typeof input.partyActs === "boolean") world.setMeta(PARTY_KEY, partyActs ? "acts" : "hand");
     world.setMeta(MODE_KEY, mode);
     world.setMeta(ASKS_KEY, asks ? "yes" : "no");
     world.setMeta(DEATH_KEY, ownMayDie ? "dice" : "spared");
@@ -248,6 +262,8 @@ export function checkSheet(raw: unknown): Sheet {
   if (companion) sheet.companion = companion;
   const familiar = readFamiliar(r.familiar);
   if (familiar) sheet.familiar = familiar;
+  const called = readCalled(r.called);
+  if (called) sheet.called = called;
   const experience = readExperience(r.experience);
   if (experience.error) throw new UserError(experience.error);
   if (experience.experience !== null && experience.experience > 0) sheet.experience = experience.experience;
@@ -279,7 +295,7 @@ export function heldSheet(sheet: Sheet, own: () => readonly OwnSpecies[], full: 
   // The subclass of the world's own they took, as the world has it now, and only the choices it allows at their level.
   delete character.own;
   const mine = c.path && subclasses().find((s) => s.id === c.path!.id && s.cls === classKeyOf(c.cls));
-  if (mine) Object.assign(character, { own: mine, path: { id: mine.id, picks: heldPicks(mine, sheet, c.path!.picks, { spells: srd().ofKind("spell") as SpellEntry[] }) } });
+  if (mine) Object.assign(character, { own: mine, path: { id: mine.id, picks: heldPicks(mine, sheet, c.path!.picks, { spells: allSpells() }) } });
   // And the background of the world's own they have, for the feat it gives.
   delete character.ground;
   const ground = groundOf(c.background, backgrounds);
@@ -381,6 +397,14 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: {
     const same = saved && saved.cls === sheet.character.cls ? saved : undefined;
     // The world's own subclass they keep, for what it changes of the class's questions; it is never kept from what was sent.
     const asked: Character = same?.own && sheet.character.path?.id === same.own.id ? { ...sheet.character, own: same.own } : sheet.character;
+    if (full && sheet.character.choices?.feats) {
+      const improves = CLASS_EXTRAS[classKeyOf(sheet.character.cls) ?? ""]?.improvements ?? [];
+      const wrong = takenProblem(saved, sheet.character, sheet.scores, improves, featsBeside(sheet.character), asked.own);
+      if (wrong) throw new UserError(wrong, 409);
+    } else if (full && saved?.choices?.feats && same) {
+      const wrong = takenProblem(saved, sheet.character, sheet.scores, [], [], asked.own);
+      if (wrong) throw new UserError(wrong, 409);
+    }
     if (saved && full) {
       const rests = lastRests(world);
       const rested = rests.long[personId];
@@ -423,6 +447,7 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: {
     if (kept?.body.companion && !sheet.companion) sheet.companion = kept.body.companion;
     // Nor whose familiar they are: the casting that gives them a form writes it, and nothing else takes it off.
     if (kept?.body.familiar && !sheet.familiar) sheet.familiar = kept.body.familiar;
+    if (kept?.body.called && !sheet.called) sheet.called = kept.body.called;
     if (kept) world.rules.open.setBody(kept.id, sheet);
     else world.rules.open.add({ kind: SHEET, personId, body: sheet });
   });
@@ -459,6 +484,21 @@ export function familiarLinks(world: WorldDb): ReadonlyMap<number, FamiliarOf> {
   return found;
 }
 
+const spirits = new WeakMap<WorldDb, { at: number; links: ReadonlyMap<number, CalledOf> }>();
+/** Everyone in the world who is a spirit somebody's spell called, and whose. Read again only when something was written. */
+export function calledLinks(world: WorldDb): ReadonlyMap<number, CalledOf> {
+  const at = world.db.version();
+  const kept = spirits.get(world);
+  if (kept?.at === at) return kept.links;
+  const found = new Map<number, CalledOf>();
+  for (const e of world.rules.open.list<Sheet>(SHEET)) {
+    const link = e.personId === null ? undefined : readCalled(e.body.called);
+    if (link) found.set(e.personId!, link);
+  }
+  spirits.set(world, { at, links: found });
+  return found;
+}
+
 /** Takes a person's sheet away. They roll as someone average from then on. */
 export function clearSheet(world: WorldDb, personId: number): void {
   for (const e of world.rules.open.list<Sheet>(SHEET, { personId })) world.rules.open.remove(e.id);
@@ -466,11 +506,11 @@ export function clearSheet(world: WorldDb, personId: number): void {
 
 export function worldView(world: WorldDb): RulebookWorldView {
   const setting = getSetting(world);
-  if (setting.mode !== "full") return { setting, sheets: keptSheets(world), species: ownSpecies(world), subclasses: ownSubclasses(world), backgrounds: ownBackgrounds(world), grounds: ownGrounds(world) };
+  if (setting.mode !== "full") return { setting, sheets: keptSheets(world), species: ownSpecies(world), subclasses: ownSubclasses(world), backgrounds: ownBackgrounds(world), spells: ownSpells(world), grounds: ownGrounds(world) };
   const sheets = keptSheets(world);
   const rests = lastRests(world);
   const rested = rests.long;
-  return { setting, sheets, species: ownSpecies(world), subclasses: ownSubclasses(world), backgrounds: ownBackgrounds(world), grounds: ownGrounds(world), rested, holds: spellHolds(sheets, rested), picksHeld: pickHolds(sheets, rested, rests.any), pathsHeld: pathHolds(sheets, rested, rests.any) };
+  return { setting, sheets, species: ownSpecies(world), subclasses: ownSubclasses(world), backgrounds: ownBackgrounds(world), spells: ownSpells(world), grounds: ownGrounds(world), rested, holds: spellHolds(sheets, rested), picksHeld: pickHolds(sheets, rested, rests.any), pathsHeld: pathHolds(sheets, rested, rests.any) };
 }
 
 // ---- the die ----------------------------------------------------------------------
@@ -717,8 +757,8 @@ export function rollCheck(
   if (opts.settles) noTape();
   else beginRoll("check", raw);
   // Bless and Bane: a d4 on a saving throw, or off it. Full worlds only, where a fight's lines can leave them.
-  if (input.kind === "save" && !plan.fails && getSetting(world).mode === "full") {
-    const d4 = d4sNow(world, storyId, person.id, (sides) => dieOf(person.id, sides));
+  if (!plan.fails && getSetting(world).mode === "full") {
+    const d4 = d4sNow(world, storyId, person.id, (sides) => dieOf(person.id, sides), { kind: input.kind });
     plan.extra += d4.plus;
     plan.because.push(...d4.because);
   }

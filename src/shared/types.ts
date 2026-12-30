@@ -508,6 +508,8 @@ export interface DiceRoll {
   total: number;
   /** Whose held spell this line ended for them, by a spell of somebody else's (docs/rulebook.md R171). */
   stops?: number[];
+  /** The damage of this line is a spell area's, dealt with no saving throw: whose area it is, and what it is of (docs/rulebook.md R200). */
+  harms?: { by: number; source: string };
   /** Set when the roll was a check or a saving throw made by the rule book: how it was worked out and how it came out. */
   check?: CheckRoll;
   /** Set when this is something the rule book did to someone's Hit Points, in a world played the Full way. */

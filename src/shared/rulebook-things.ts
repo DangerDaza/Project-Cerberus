@@ -80,7 +80,7 @@ const INSIDE: Readonly<Record<string, string>> = {
 
 /** The section that prints an option of a question, or nothing where the option's own line says all there is. `cls` and `kin` are the book's ids without what they are. */
 export function optionAt(question: string, option: string, cls: string, kin: string): string | undefined {
-  if (question === "invocations") return `classes/warlock/eldritch-invocation-options/${option}`;
+  if (question === "invocations") return `classes/warlock/eldritch-invocation-options/${option.split(":")[0]}`;
   if (question === "metamagic") return `classes/sorcerer/metamagic-options/${option}`;
   if (question === "style") return /-warrior$/.test(option) ? `classes/${cls}/${cls}-class-features/level-2-fighting-style` : `feats/feat-descriptions/fighting-style-feats/${option}`;
   if (question === "order") return `classes/${cls}/${cls}-class-features/level-1-${cls === "cleric" ? "divine" : "primal"}-order`;

@@ -184,7 +184,7 @@ describe("a sheet started from a class, a level, a background and a species", ()
     });
     expect(left).toEqual([
       "The scores are the book's suggested Standard Array for a Rogue. A Criminal then raises Dexterity, Constitution and Intelligence: one of them by 2 and another by 1, or all three by 1, none above 20.",
-      "By level 6 a Rogue has had 1 Ability Score Improvement. Each raises one score by 2 or two scores by 1, or is traded for another feat. They are not added here.",
+      "By level 6 a Rogue has had 1 Ability Score Improvement. Each raises one score by 2 or two scores by 1, or is traded for another feat. The steps that make a character ask for each.",
       "A Rogue of level 6 chooses 4 skills from Acrobatics, Athletics, Deception, Insight, Intimidation, Investigation, Perception, Persuasion, Sleight of Hand and Stealth.",
       "A Human is also proficient in one more skill of their choice.",
       `A Human also chooses their size and one more Origin feat. It is asked on this sheet, under "Class and level".`,

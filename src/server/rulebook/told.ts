@@ -16,7 +16,7 @@ import { makerPlan, type MakerBook } from "../../shared/rulebook-maker.ts";
 import type { Sheet } from "../../shared/rulebook-play.ts";
 import { toldBlock, toldOf, type ToldNames } from "../../shared/rulebook-told.ts";
 import type { WorldDb } from "../db/worlddb.ts";
-import { srd, type Rulebook } from "./library.ts";
+import { allSpells, srd, type Rulebook } from "./library.ts";
 import { getSetting, hasSheet, sheetOf } from "./light.ts";
 import { ownSpecies } from "./species.ts";
 
@@ -69,7 +69,7 @@ export function sheetLines(world: WorldDb, storyId: number, book: Rulebook = srd
   const gear: MakerBook = {
     armor: book.ofKind("armor").filter((e): e is ArmorEntry => e.kind === "armor"),
     weapons: book.ofKind("weapon").filter((e): e is WeaponEntry => e.kind === "weapon"),
-    spells: book.ofKind("spell").filter((e): e is SpellEntry => e.kind === "spell"),
+    spells: allSpells(book),
   };
   return toldBlock(
     sheets.map(({ id, sheet }) => ({

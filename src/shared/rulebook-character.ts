@@ -405,7 +405,7 @@ export function sheetFromClass(
   }
   const improved = extras.improvements.filter((l) => l <= lvl).length;
   if (improved > 0 && !made.scores) {
-    left.push(`By level ${lvl} ${an(cls.name)} has had ${times(improved, "Ability Score Improvement", "Ability Score Improvements")}. Each raises one score by 2 or two scores by 1, or is traded for another feat. They are not added here.`);
+    left.push(`By level ${lvl} ${an(cls.name)} has had ${times(improved, "Ability Score Improvement", "Ability Score Improvements")}. Each raises one score by 2 or two scores by 1, or is traded for another feat. The steps that make a character ask for each.`);
   }
 
   const raises = extras.raises;

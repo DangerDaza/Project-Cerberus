@@ -31,6 +31,7 @@ import { UserError } from "../errors.ts";
 import { spared, squareHurt } from "./area.ts";
 import { fightNow, markTell } from "./fight.ts";
 import { requireFull, sceneIds, standingIn, standingView } from "./full.ts";
+import { ownDrags } from "../../shared/rulebook-subplay.ts";
 import { sizedSheet } from "./grapple.ts";
 import { countedConditions, familiarLinks, sheetOf } from "./light.ts";
 import { sheetIn } from "./shape.ts";
@@ -154,7 +155,7 @@ export function setGround(world: WorldDb, storyId: number, state: FightState, ra
 }
 
 /** One line of it, as every move told in a fight is written. Answers its number. */
-function writeMove(world: WorldDb, storyId: number, tell: FightTell, more: Pick<DiceRoll, "spends" | "gives" | "lifts" | "board">): number {
+export function writeMove(world: WorldDb, storyId: number, tell: FightTell, more: Pick<DiceRoll, "spends" | "gives" | "lifts" | "board">): number {
   const scene = world.currentScene(storyId);
   if (!scene) throw new UserError("That story has no scene to fight in.", 404);
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, tell, ...more };
@@ -184,7 +185,7 @@ export function walkOf(world: WorldDb, storyId: number, personId: number, board:
   const turn = turnLeftNow(world, storyId, personId);
   const speed = Math.max(0, vitalsNow(world, storyId, personId).speed - slowedBy(stance, personId));
   const held = holding(lasting, personId);
-  const drags = held.length > 0 && dragCost(sizedSheet(world, storyId, personId), held.map((h) => sizedSheet(world, storyId, h.personId))) === 2;
+  const drags = held.length > 0 && dragCost(sizedSheet(world, storyId, personId), held.map((h) => sizedSheet(world, storyId, h.personId)), ownDrags(classStateOf(sheetIn(world, storyId, personId)))) === 2;
   const prone = stance.prone.has(personId) || keyed(mine).includes("prone");
   const fears = lasting.filter((g) => g.what === "frightened" && g.personId === personId).flatMap((g) => standOf(board, g.by) ?? []);
   const stuck = mine.find((c) => SPEED_ZERO.has(bookCondition(c.name)?.key ?? ""));

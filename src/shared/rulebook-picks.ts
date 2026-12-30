@@ -14,6 +14,8 @@
 
 import type { SpellEntry, WeaponEntry } from "./rulebook.ts";
 import { CLASS_COLUMNS, METAMAGIC, SUBCLASS_LEVEL, classKeyOf, masteryCount, type ClassKey } from "./rulebook-classes.ts";
+import { LESSONS_MOST } from "./rulebook-classkeys.ts";
+import { ownDoes } from "./rulebook-own-now.ts";
 import type { DamageType } from "./rulebook-full.ts";
 import { SKILLS } from "./rulebook-play.ts";
 import { formsFor, shapesAt } from "./rulebook-shape.ts";
@@ -204,26 +206,32 @@ export interface Invocation {
   /** Another invocation it asks for, by id. */
   needs?: string;
   does: string;
+  /**
+   * "You can gain this invocation more than once. Each time you do so, choose a different eligible cantrip.": which of
+   * their Warlock cantrips it can be for. One that deals damage, one that does so with an attack roll, or one that
+   * deals damage and has a range of 10 feet or more (docs/rulebook.md R190).
+   */
+  cantrip?: "damage" | "attack" | "far";
   /** A spell it lets them cast without a spell slot: at will (-1), or so many times before a Long Rest. */
   spell?: { name: string; per: number };
 }
 
 /** classes/warlock/eldritch-invocation-options. */
 export const INVOCATIONS: readonly Invocation[] = [
-  { id: "agonizing-blast", name: "Agonizing Blast", from: 2, does: "One of their Warlock cantrips that deals damage adds their Charisma modifier to its damage rolls. The app adds it to Eldritch Blast, or to their first cantrip that deals damage when they have no Eldritch Blast." },
+  { id: "agonizing-blast", name: "Agonizing Blast", from: 2, cantrip: "damage", does: "One of their Warlock cantrips that deals damage adds their Charisma modifier to its damage rolls. It can be taken again for another cantrip. The app adds it." },
   { id: "armor-of-shadows", name: "Armor of Shadows", from: 1, does: "Mage Armor on themselves without a spell slot.", spell: { name: "Mage Armor", per: -1 } },
   { id: "ascendant-step", name: "Ascendant Step", from: 5, does: "Levitate on themselves without a spell slot.", spell: { name: "Levitate", per: -1 } },
   { id: "devils-sight", name: "Devil's Sight", from: 2, does: "They see normally in Dim Light and Darkness, magical or not, within 120 feet." },
   { id: "devouring-blade", name: "Devouring Blade", from: 12, needs: "thirsting-blade", does: "Thirsting Blade gives two more attacks with the pact weapon in place of one." },
   { id: "eldritch-mind", name: "Eldritch Mind", from: 1, does: "Advantage on Constitution saving throws to keep Concentration. The app gives it to the throw it rolls for them when they are hurt while they concentrate." },
   { id: "eldritch-smite", name: "Eldritch Smite", from: 5, needs: "pact-of-the-blade", does: "Once a turn on a hit with the pact weapon, a Pact Magic slot deals 1d8 Force damage and 1d8 more for each level of the slot, and can knock a Huge or smaller target Prone. A tick beside the attack while a slot is left: the app rolls it, spends the slot on a hit and holds it to once a turn." },
-  { id: "eldritch-spear", name: "Eldritch Spear", from: 2, does: "One of their Warlock cantrips that deals damage reaches 30 feet farther for each Warlock level." },
+  { id: "eldritch-spear", name: "Eldritch Spear", from: 2, cantrip: "far", does: "One of their Warlock cantrips that deals damage reaches 30 feet farther for each Warlock level. It can be taken again for another cantrip. The app reckons with it on a map." },
   { id: "fiendish-vigor", name: "Fiendish Vigor", from: 2, does: "False Life on themselves without a spell slot, for the highest number its die can show.", spell: { name: "False Life", per: -1 } },
-  { id: "gaze-of-two-minds", name: "Gaze of Two Minds", from: 5, does: "As a Bonus Action they touch a willing creature and perceive through its senses until the end of their next turn." },
+  { id: "gaze-of-two-minds", name: "Gaze of Two Minds", from: 5, does: "As a Bonus Action they touch a willing creature and perceive through its senses until the end of their next turn, and another Bonus Action keeps it up. Within 60 feet of it they can cast spells from its space. It is under Features, and a tick beside Cast in a fight." },
   { id: "gift-of-the-depths", name: "Gift of the Depths", from: 5, does: "They breathe underwater and swim as fast as they walk. Water Breathing once before a Long Rest without a spell slot.", spell: { name: "Water Breathing", per: 1 } },
   { id: "gift-of-the-protectors", name: "Gift of the Protectors", from: 9, needs: "pact-of-the-tome", does: "A creature whose name is in their Book of Shadows drops to 1 Hit Point in place of 0, once before a Long Rest. Names are written and erased under Features, as many as their Charisma modifier, and the app answers the blow." },
   { id: "investment-of-the-chain-master", name: "Investment of the Chain Master", from: 5, needs: "pact-of-the-chain", does: "A familiar called with it attacks for their Bonus Action, deals Necrotic or Radiant damage in place of Bludgeoning, Piercing or Slashing when they say so, and has Resistance against a hit for their Reaction." },
-  { id: "lessons-of-the-first-ones", name: "Lessons of the First Ones", from: 2, does: "One Origin feat of their choice, chosen beside the choices of the class and played by the app." },
+  { id: "lessons-of-the-first-ones", name: "Lessons of the First Ones", from: 2, does: "One Origin feat of their choice, chosen beside the choices of the class and played by the app. It can be taken again, for a different Origin feat each time." },
   { id: "lifedrinker", name: "Lifedrinker", from: 9, needs: "pact-of-the-blade", does: "Once a turn on a hit with the pact weapon, 1d6 more Necrotic, Psychic or Radiant damage, and they can spend a Hit Point Die to heal. Two ticks beside the attack: the app rolls both, spends the die on a hit and holds it to once a turn." },
   { id: "mask-of-many-faces", name: "Mask of Many Faces", from: 2, does: "Disguise Self without a spell slot.", spell: { name: "Disguise Self", per: -1 } },
   { id: "master-of-myriad-forms", name: "Master of Myriad Forms", from: 5, does: "Alter Self without a spell slot.", spell: { name: "Alter Self", per: -1 } },
@@ -233,12 +241,90 @@ export const INVOCATIONS: readonly Invocation[] = [
   { id: "pact-of-the-blade", name: "Pact of the Blade", from: 1, does: "As a Bonus Action they conjure a pact weapon, a Simple or Martial Melee weapon they are proficient with while it is theirs. The weapon is chosen in the steps, and its attack is written with their Charisma modifier where that is the better one, in the damage type chosen with it." },
   { id: "pact-of-the-chain", name: "Pact of the Chain", from: 1, does: "Find Familiar as a Magic action without a spell slot, with special forms to choose from at its casting. In their turn the familiar makes one attack in place of one of theirs, with its Reaction.", spell: { name: "Find Familiar", per: -1 } },
   { id: "pact-of-the-tome", name: "Pact of the Tome", from: 1, does: "A Book of Shadows with three cantrips and two level 1 Ritual spells from any class's list, chosen in the steps and always prepared. A Short or a Long Rest lets them be chosen again." },
-  { id: "repelling-blast", name: "Repelling Blast", from: 2, does: "One of their Warlock cantrips that attacks pushes a Large or smaller creature it hits up to 10 feet away. The app does it for Eldritch Blast, or for their first cantrip that attacks when they have no Eldritch Blast." },
+  { id: "repelling-blast", name: "Repelling Blast", from: 2, cantrip: "attack", does: "One of their Warlock cantrips that attacks pushes a Large or smaller creature it hits up to 10 feet away. It can be taken again for another cantrip. The app does it." },
   { id: "thirsting-blade", name: "Thirsting Blade", from: 5, needs: "pact-of-the-blade", does: "Two attacks with the pact weapon with one Attack action. In a fight the app counts them." },
   { id: "visions-of-distant-realms", name: "Visions of Distant Realms", from: 9, does: "Arcane Eye without a spell slot.", spell: { name: "Arcane Eye", per: -1 } },
   { id: "whispers-of-the-grave", name: "Whispers of the Grave", from: 7, does: "Speak with Dead without a spell slot.", spell: { name: "Speak with Dead", per: -1 } },
   { id: "witch-sight", name: "Witch Sight", from: 15, does: "Truesight within 30 feet. A Mirror Image's duplicates do nothing against their attack rolls." },
 ];
+
+/** A cantrip as the answer about an invocation names it: "spell:eldritch-blast" is "eldritch-blast". */
+const cantripKey = (spellId: string): string => spellId.replace(/^spell:/, "");
+/** The answer that takes such an invocation for one cantrip: "agonizing-blast:eldritch-blast". */
+export const blastPick = (invocation: string, spellId: string): string => `${invocation}:${cantripKey(spellId)}`;
+
+/**
+ * The book's cantrips that deal damage of their own, and by what: an attack roll or a saving throw. The screen has no
+ * spell's words to read it from; tests/unit/rulebook-invocations.test.ts holds the list against them. True Strike is
+ * an attack with a weapon, and its damage is the weapon's (pick 1202).
+ */
+export const HURTING_CANTRIPS: Readonly<Record<string, "attack" | "save">> = {
+  "Acid Splash": "save",
+  "Chill Touch": "attack",
+  "Eldritch Blast": "attack",
+  "Fire Bolt": "attack",
+  "Poison Spray": "attack",
+  "Produce Flame": "attack",
+  "Ray of Frost": "attack",
+  "Sacred Flame": "save",
+  "Shocking Grasp": "attack",
+  "Sorcerous Burst": "attack",
+  "Starry Wisp": "attack",
+  "Vicious Mockery": "save",
+};
+
+/** How a cantrip deals damage of its own, or undefined: the book's by the list, one of the world's own by what its file says (docs/rulebook.md R200). */
+function hurtsBy(name: string): "attack" | "save" | undefined {
+  const own = ownDoes(name)?.effect;
+  if (own && own.damage.length > 0) return own.attack ? "attack" : own.save ? "save" : undefined;
+  return HURTING_CANTRIPS[name];
+}
+
+/** Whether a cantrip is one such an invocation can be for. */
+export function blastFits(kind: NonNullable<Invocation["cantrip"]>, spell: SpellEntry): boolean {
+  if (spell.level !== 0) return false;
+  const by = hurtsBy(spell.name);
+  if (!by) return false;
+  if (kind === "attack") return by === "attack";
+  return kind === "damage" || Number(/^(\d+) feet$/.exec(spell.range.trim())?.[1] ?? 0) >= 10;
+}
+
+/**
+ * Whether an invocation of theirs is for this cantrip. A sheet from before the cantrip was asked for keeps the
+ * invocation alone: it is then for Eldritch Blast when they have it, otherwise for the first of `cantrips` it fits.
+ */
+export function blastIsFor(picks: Picks | undefined, id: string, spell: SpellEntry, cantrips: readonly SpellEntry[]): boolean {
+  const mine = picks?.invocations ?? [];
+  if (mine.includes(blastPick(id, spell.id))) return true;
+  const kind = INVOCATIONS.find((i) => i.id === id)?.cantrip;
+  if (!kind || !mine.includes(id)) return false;
+  const fits = cantrips.filter((s) => blastFits(kind, s));
+  return (fits.find((s) => s.name === "Eldritch Blast") ?? fits[0])?.id === spell.id;
+}
+
+/** "Your range increases by a number of feet equal to 30 times your Warlock level": the range as the book writes one. */
+export const spearRange = (range: string, level: number): string => range.replace(/^(\d+) feet$/, (_, feet: string) => `${Number(feet) + 30 * level} feet`);
+
+/** What an answer about Eldritch Invocations is: the invocation, and the cantrip it is for. */
+const invocationOf = (answer: string): Invocation | undefined => INVOCATIONS.find((i) => i.id === answer.split(":")[0]);
+
+/**
+ * classes/warlock/eldritch-invocation-options/lessons-of-the-first-ones: "You can gain this invocation more than once.
+ * Each time you do so, choose a different Origin feat." Each further one is an answer of its own, "lessons-of-the-first-ones-2",
+ * so that each has its own feat (rulebook-feats.ts). One more than they have is offered at a time.
+ */
+export const LESSONS = "lessons-of-the-first-ones";
+export const lessonsId = (n: number): string => (n <= 1 ? LESSONS : `${LESSONS}-${n}`);
+/** Which of their Lessons an answer is, or 0 for another invocation. */
+export const lessonsAt = (id: string): number => (id === LESSONS ? 1 : id.startsWith(`${LESSONS}-`) ? Number(id.slice(LESSONS.length + 1)) || 0 : 0);
+function lessonsAgain(mine: readonly string[]): PickOption[] {
+  const out: PickOption[] = [];
+  for (let n = 2; n <= LESSONS_MOST && (mine.includes(lessonsId(n - 1)) || mine.includes(lessonsId(n))); n += 1) {
+    const kept = mine.includes(lessonsId(n - 1));
+    out.push({ id: lessonsId(n), name: `Lessons of the First Ones, feat ${n}`, does: "Another Origin feat, different from the ones before.", ...(kept ? {} : { why: `It asks for the ${n === 2 ? "first" : "one before"}.` }) });
+  }
+  return out;
+}
 
 /**
  * classes/warlock/eldritch-invocation-options/pact-of-the-blade: "you can cause the weapon to deal Necrotic, Psychic,
@@ -275,10 +361,14 @@ export interface PickInput {
   picks: Picks;
   /** Whether the class is proficient with a weapon. */
   proficient: (weapon: WeaponEntry) => boolean;
+  /** The cantrips of their class they have chosen, by name, and how many they choose in all. Left out where nobody knows. */
+  cantrips?: { names: readonly string[]; of: number };
   /** Skills they are proficient in already, by id. */
   skills: readonly string[];
   /** A subclass of their world, for what it changes of the class's own choices. */
   own?: OwnSubclass;
+  /** Fighting Styles they have as feats of a level (rulebook-featlist.ts): a feat is taken once. */
+  styles?: readonly string[];
 }
 
 const chosen = (picks: Picks, id: PickId): string[] => picks[id] ?? [];
@@ -328,7 +418,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
       feature: "Fighting Style",
       says: count === 1 ? "One Fighting Style." : "Two Fighting Styles: the Champion has a second from level 7.",
       count,
-      options: [...STYLES, ...(key === "paladin" ? [BLESSED] : key === "ranger" ? [DRUIDIC] : [])],
+      options: [...STYLES.map((s) => (input.styles?.includes(s.id) ? { ...s, why: "They have it already, as a feat of a level." } : s)), ...(key === "paladin" ? [BLESSED] : key === "ranger" ? [DRUIDIC] : [])],
     });
     const other = has(input.picks, "style", BLESSED.id) && key === "paladin" ? "Cleric" : has(input.picks, "style", DRUIDIC.id) && key === "ranger" ? "Druid" : "";
     if (other) out.push({ id: "style-cantrips", feature: "Fighting Style", says: `Two ${other} cantrips. They count as ${key === "paladin" ? "Paladin" : "Ranger"} spells for them.`, count: 2, options: cantripsOf(book, other) });
@@ -367,10 +457,21 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
       feature: "Eldritch Invocations",
       says: `${times(count, "invocation", "invocations")}. Each new Warlock level lets one be changed.`,
       count,
-      options: INVOCATIONS.map((i) => {
+      options: INVOCATIONS.flatMap((i): PickOption[] => {
         const needs = i.needs ? INVOCATIONS.find((x) => x.id === i.needs) : undefined;
         const why = L < i.from ? `It asks for a Warlock of level ${i.from}.` : needs && !mine.includes(needs.id) ? `It asks for ${needs.name}.` : "";
-        return { id: i.id, name: i.name, does: i.does, ...(why ? { why } : {}) };
+        const plain = { id: i.id, name: i.name, does: i.does, ...(why ? { why } : {}) };
+        if (!i.cantrip || why) return [plain, ...(i.id === LESSONS ? lessonsAgain(mine) : [])];
+        // Once for each cantrip it can be for. The cantrips of a Book of Shadows "function as Warlock spells for you".
+        const tome = mine.includes("pact-of-the-tome") ? chosen(input.picks, "tome-cantrips") : [];
+        const known = input.cantrips;
+        const fits = book.spells.filter((s) => blastFits(i.cantrip!, s) && (s.classes.includes("Warlock") || tome.includes(s.id)));
+        const each = fits.map((s): PickOption => {
+          const theirs = !known || known.names.length < known.of || tome.includes(s.id) || known.names.some((n) => n.toLowerCase() === s.name.toLowerCase());
+          return { id: blastPick(i.id, s.id), name: `${i.name} (${s.name})`, does: i.does, ...(theirs ? {} : { why: `${s.name} is not one of their cantrips.` }) };
+        });
+        // One taken before the cantrip was asked for stands until it is given one.
+        return mine.includes(i.id) || each.length === 0 ? [plain, ...each] : each;
       }),
     });
     if (mine.includes("pact-of-the-blade")) {
@@ -594,7 +695,11 @@ export function giftsOf(input: Pick<PickInput, "cls" | "level" | "sub" | "picks"
     if (mine.length > 0) out.lines.push(`Metamagic: ${listed(mine.map((m) => m.name))}. Each is a tick on Cast while playing, and the app does what it says to the spell.`);
   }
   if (key === "warlock") {
-    for (const i of INVOCATIONS.filter((x) => has(p, "invocations", x.id))) out.lines.push(`Eldritch Invocation, ${i.name}: ${i.does}`);
+    for (const i of INVOCATIONS)
+      for (const answer of chosen(p, "invocations").filter((x) => invocationOf(x) === i)) {
+        const spell = answer === i.id ? undefined : book.spells.find((s) => blastPick(i.id, s.id) === answer);
+        out.lines.push(`Eldritch Invocation, ${i.name}${spell ? ` (${spell.name})` : ""}: ${i.does}`);
+      }
     const weapon = pactWeaponId(p);
     if (weapon && pactWeapons(book.weapons).some((w) => w.id === weapon)) {
       const kind = PACT_KINDS[chosen(p, "pact-damage")[0] ?? ""];

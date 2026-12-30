@@ -806,7 +806,8 @@ chosen without them and is one small place in the code:
 50. An Ability Score Improvement traded for another feat is left unplaced.
     The maker knows the one feat whose effect is a number on a sheet at the
     start (Alert, through R34); every other feat stays a line to play by
-    hand. A Human's extra Origin feat is chosen since R59.
+    hand. A Human's extra Origin feat is chosen since R59. Changed in R185:
+    every feat of the book can be taken with a level.
 51. Starting equipment is one of the book's lettered choices for the class
     and one for the background. Buying equipment with the gold of the last
     choice is left to the player: the sheet then gets no armour and no
@@ -1968,7 +1969,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     another place, and Magic Initiate offers only the spell lists no other
     of theirs has: "you must choose a different spell list each time".
 403. The app takes the invocation once. The book lets a Warlock take it
-    again for a different feat, and that second one is still by hand.
+    again for a different feat, and that second one is still by hand. Changed in
+    R188: it is taken as often as the book lets it.
 404. The spells of a feat take no room among a class's prepared spells, so
     the room pick 388 kept for them is gone. A sheet that holds more than
     its number already, as one does that had such a spell written by hand,
@@ -3790,8 +3792,8 @@ Cunning Strike's own effects after the roll, the auras of a Paladin (their
 bonus to saving throws is typed into the roll's box), a Monk's and a
 Rogue's movement, Extra Attack's further attacks (press Attack again),
 Reliable or Advantage on a roll that a feature gives only in some cases
-(tick Advantage), the Epic Boon feat at level 19 (its numbers by hand, as
-every feat but the background's), a Beast's numbers in Wild Shape (played
+(tick Advantage), the Epic Boon feat at level 19 (picked and played since
+R185), a Beast's numbers in Wild Shape (played
 by the app since R75), and
 conditions a feature gives, which are given as any condition is. Each such
 feature says so in its note on the sheet.
@@ -7219,7 +7221,7 @@ Orc's own endurance kept, and whose action a name takes in a fight) and
 `tests/e2e/13-rulebook-nine.spec.ts`.
 
 With these, no Warlock feature is marked "Yours to call" but the Epic Boon
-of level 19.
+of level 19, and since R185 not that one either.
 
 ## R94. What a class keeps off someone
 
@@ -13063,6 +13065,68 @@ not spent (1142).
 Code: `recoveries` in `src/shared/rulebook-classes.ts`, `recoveredNow` in
 `src/server/rulebook/uses.ts`.
 
+## R179. Whoever fights beside the player takes their own turn, and thinks about it
+
+Dazia, 29 December 2026: "characters in combat that are not yours should act on
+their own and make smart decisions." One of theirs had been held by something
+big with a third of her Hit Points left, and swung a Sickle at it. The app had
+played her: `playTurn` knew an attack, a spell cast with an action and healing
+for somebody dying, and nothing else, so getting out of a grip was never weighed.
+
+In Full worlds, in a fight:
+
+- **Everything they could do is listed and weighed.** Attacks on each enemy they
+  get to, spells of an Action and of a Bonus Action, what a spell they hold can
+  still do, healing, potions, first aid, getting out of a grip or a spell's
+  hold, what their class gives, the Dodge and the Help action. Each has the odds
+  it really has, from the code that would roll it.
+- **One scale:** how many Hit Points it is worth to their side. A blow that
+  brings somebody down is worth what that one would have dealt. Healing is worth
+  most when the next blows could bring somebody down. A spell slot is worth
+  keeping, a big one more so, and less against somebody who will stand long.
+- **The best is done, and then the rest of the turn is weighed again**, until
+  nothing left of it is worth doing. Everything goes through the function its
+  button uses, so the rules hold as they do for the player. What is refused is
+  taken back whole and the next best is done.
+- **One line says why**, before the first thing they do, with no number in it.
+  The narrator is told it as well.
+- **Whom the player told them to go for, they go for.** Healing somebody or
+  getting free can still come first.
+- **Their turns run by themselves**, as the enemies' do, after a little more
+  than two seconds. *Take over*, or any move pressed for them, makes that turn
+  the player's. *Let them decide* gives it back. *Take it back* takes off
+  everything they did in the turn in one press, and leaves the turn to the
+  player.
+- A world can be set to wait for the player at each of their turns, on its
+  *Rule book* page.
+- No AI is asked, and nothing here costs anything.
+
+Enemies go by the plain rules, as before. So do a familiar, whoever follows a
+command, and whoever is ruled by somebody.
+
+**Picks.**
+
+- It is on in every Full world unless switched off (1144).
+- They keep the spell they concentrate on, and cast no other that would end it
+  (1145).
+- They dodge only when Bloodied and in danger, since it only puts off what is
+  coming (1146).
+- A first aid check goes before a blow of middling worth, and matters more with
+  each failed Death Saving Throw (1147).
+- A burst that would catch a friend counts against itself, a wide one twice
+  (1148).
+- Spells that ask for a choice the app cannot weigh are left to the player: a
+  form, a summoning, a wall, an illusion (1149).
+
+Tried with 65 fights of four random characters against the book's creatures,
+the same fights played both ways, with real dice: 51 won against 45, 87 of
+theirs down at the end against 111, none dead against 25.
+
+Code: `src/shared/rulebook-choose.ts` (the scale), `src/server/rulebook/think.ts`
+(what there is to do), `playTurn` in `src/server/rulebook/fight.ts`,
+`FightScreen.tsx`. Tests: `tests/unit/rulebook-think.test.ts`,
+`tests/e2e/52-party-acts.spec.ts`.
+
 ## R180. Every fight begins on a map
 
 The owner, 29 December: "I haven't seen the battle map at all what's up with
@@ -13095,6 +13159,42 @@ screens and the narrator's call always name one.
 
 Tests: `tests/unit/rulebook-grounds.test.ts`,
 `tests/unit/rulebook-fight-called.test.ts`, `tests/e2e/47-battle-map.spec.ts`.
+
+## R181. Whoever fights beside the player keeps their place, their friends and their life in mind
+
+The second half of R179, for whoever takes their own turn there.
+
+- **What could reach them is counted by the map.** An enemy who can't walk to
+  them and strike before their next turn counts for nothing by hand, and a shot
+  counts for less behind cover.
+- **An area goes where it does most good.** On a map a burst is weighed by whom
+  it would really catch from the place they would cast it from, and a friend
+  caught counts twice against it.
+- **Whoever fights from afar keeps their distance.** Once the turn holds nothing
+  else, somebody with a bow or a cantrip that reaches uses what is left of
+  their feet to stand where the least can come at them. They stay within 60 feet
+  of an enemy, go into no harmful area, and give nobody an opening.
+- **Whoever is badly hurt falls back.** With somebody at arm's length that takes
+  the Disengage action, weighed against healing, the Dodge action and one more
+  blow. A Rogue and a Monk do it with their Bonus Action.
+- **They look after each other.** Somebody who stands it better goes for whoever
+  is after a badly hurt friend, since an enemy turns on whoever struck them last.
+  This one needs no map.
+- **They leave a fight only when it is lost:** the player's character is dead or
+  no longer in it, nobody of theirs is left to save, and they are badly hurt
+  against more than they can bring down. They take the Disengage action and go.
+
+**Picks.**
+
+- Nobody leaves while the player's character lives and is in the fight (1152).
+- Falling back never takes the action of somebody who is not Bloodied (1153).
+- Fighters with a blade stay where the fight is while they are well (1154).
+
+Not covered: standing in a doorway to block it, hiding, and going round behind
+an enemy for the Help action's sake.
+
+Code: `src/server/rulebook/think.ts`, `areaCatches` in
+`src/server/rulebook/cast.ts`. Tests: `tests/unit/rulebook-think.test.ts`.
 
 ## R182. What is left to answer a blow with
 
@@ -13159,3 +13259,195 @@ they were made against.
 
 Code: `DIFFICULTIES` in `src/shared/rulebook-play.ts`. Tests:
 `tests/unit/rulebook-play.test.ts`, `tests/e2e/12-rulebook.spec.ts`.
+
+## R190. Invocations for one cantrip, and Gaze of Two Minds
+
+Four of the book's 28 Eldritch Invocations are Repeatable, and the app let each
+be taken once. Agonizing Blast, Eldritch Spear and Repelling Blast are now
+chosen with the cantrip they are for, once for each: "Agonizing Blast (Eldritch
+Blast)". The choices are the Warlock cantrips the book allows (damage; damage
+and a range of 10 feet or more; an attack roll), those of a Book of Shadows as
+well, and once their cantrips are chosen only those they know. Lessons of the
+First Ones, the fourth, comes with the feats.
+
+- A sheet from before names no cantrip. It stays as it was: Eldritch Blast when
+  they know it, otherwise the first that fits (pick 1200, in place of pick 461).
+- Giving such an invocation its cantrip replaces nothing, so it is allowed
+  between levels (pick 1201).
+- True Strike is left out: its damage is the weapon's (pick 1202).
+- Eldritch Spear's range is worked out: 30 feet more for each Warlock level, on
+  the map, in what is refused as too far, and in what the narrator is told.
+
+Gaze of Two Minds was words only. It is a Bonus Action under Features: a willing
+creature within 5 feet, until the end of the Warlock's next turn; another Bonus
+Action keeps it up with no touch. While it lasts and the two are within 60 feet,
+Cast has a button, "From Sarah's space". Range, cover, the area and enemies close
+by are then measured from there.
+
+- Willing is the same side in a fight, and anybody outside one (pick 1203).
+- They see whom the other sees, and keep their own senses too (pick 1204).
+- A spell that goes with its caster, as Spirit Guardians does, is cast from
+  their own space (pick 1205).
+- With no fight on there is no turn to end: what they perceive is told
+  (pick 1206).
+
+Code: `blastIsFor` and `spearRange` in `src/shared/rulebook-picks.ts`,
+`gazeSpot` in `src/server/rulebook/cast.ts`, `GAZE` in
+`src/shared/rulebook-classes.ts`. Tests:
+`tests/unit/rulebook-invocations.test.ts`,
+`tests/e2e/13-rulebook-classes.spec.ts`.
+
+## R191. On a phone, what has happened is a panel beside the map
+
+The owner, 30 December: "during combat when the battle screen comes up I would
+like the chat that scrolls in the middle to actually be a panel on the right
+that you can swipe to get to so you can swipe it to come in and swipe it to go
+out to go back to the battle map because it's kind of hard to read sometimes",
+and then: "But just for mobile". It had four lines under the map.
+
+In a window up to 900 pixels wide, a fight on a map keeps what has happened on
+a page beyond the right edge. A swipe to the left brings it in and one to the
+right puts it away, under the finger. A computer, and a fight without a map,
+are as they were. Picks, all mine:
+
+- The map is dragged by a finger, so on the map a swipe counts only where it
+  begins within 64 pixels of the right edge; under the map it counts anywhere
+  but on a row that slides itself (pick 1207). While a spell's area is aimed
+  it is the same.
+- A line under the map, "What has happened", does it with a press and says how
+  many lines are new. The panel never comes in by itself (pick 1208).
+- The panel has the whole screen, says whose turn it is, and has the line to
+  the narrator at its foot, the same one as under the map (pick 1209).
+- The phone's Back, Esc and "Back to the map" put it away too (pick 1210).
+
+The enemies' turns go on while it is open, as they did. A form still takes the
+place of the map as before.
+
+Code: `src/web/rulebook/sidePanel.ts`. Tests: `tests/unit/side-panel.test.ts`,
+`tests/e2e/52-fight-chat-panel.spec.ts`.
+
+## R185. Feats when they go up a level
+
+The owner, 30 December: "We need to do feats next". Until now a feat taken in
+place of an Ability Score Improvement was left unplaced, to add by hand.
+
+At each level whose class gives the improvement ("You gain the Ability Score
+Improvement feat (see “Feats”) or another feat of your choice for which you
+qualify.") the pages that make a character and the level that opens on a sheet
+ask: raise scores, or take a feat. Level 19, the Epic Boon of every class, is
+asked the same way with the boons first. All seventeen feats the book prints
+are there. Each says what it does before it is picked, and one they do not
+qualify for is grey and says why.
+
+1164. A level nothing was picked for is the Ability Score Improvement, as
+    before, so no saved sheet changes. Level 19 starts with nothing picked.
+1165. A feat is taken for good, since the book has no way to change one. A
+    saved improvement cannot be traded for a feat either: the character is
+    made anew. What was left open (which score, a boon) is filled at any time.
+1166. "A feat can be taken only once unless its description states otherwise":
+    a feat had from a background, a species, Lessons or another level is grey.
+    A Fighting Style is too when their class's own style is that one, and the
+    other way round.
+1167. The boons are listed at level 19 only. Before it nobody qualifies.
+1168. Spell Recall asks for the Spellcasting feature. A Warlock has Pact Magic
+    and does not qualify; a subclass that casts spells does.
+1169. An Origin feat taken with a level asks what it always asks, on the page
+    of feats, on the level and on the sheet. Its answers are in `feats`, under
+    the level.
+1170. A sheet with a class and none of the steps' choices is asked nothing: its
+    feats stay by hand.
+
+What was taken is `choices.feats`, by level. What a feat gives is written as
+the features of a world's own subclass are, and played by the same lines.
+Nothing of it is saved into the sheet's numbers but the score it raises. The
+server holds a sheet to it in Full (`takenProblem`).
+
+Code: `src/shared/rulebook-featlist.ts`, `src/shared/rulebook-feats.ts`,
+`src/web/rulebook/FeatChoice.tsx`. Tests of R185 to R188:
+`tests/unit/rulebook-featlist.test.ts`, `tests/e2e/13-rulebook-featlist.spec.ts`.
+
+## R186. Grappler
+
+A tick on an Unarmed Strike, once a turn: a hit of the Attack action grapples
+as well, with the saving throw a Grapple asks for. Attack rolls against
+whoever they hold have Advantage by themselves, and dragging one of their own
+size or smaller costs nothing extra, on the map and told.
+
+1171. The tick does nothing with an Unarmed Strike of a Bonus Action, and the
+    line says so. Outside a fight there is no hold to keep.
+
+## R187. The Epic Boons
+
+- Combat Prowess: a tick on the attack, spent only by a miss, back as their
+  next turn starts.
+- Dimensional Travel: a button right after the Attack or the Magic action.
+- Fate: offered at the roll, 2d4 on a failed one or off an enemy's that
+  succeeded. Back with Initiative and any rest.
+- Irresistible Offense: Resistance to their Bludgeoning, Piercing and Slashing
+  damage is not counted, and a 20 on the die adds the raised score, which a
+  Critical Hit does not double.
+- Spell Recall: a d4 with each slot of level 1 to 4. The slot stays when the
+  die shows its level, and does not count as the turn's one slot.
+- The Night Spirit: they say when they are in the dark, since the app does not
+  know the light. Then the Resistance, and Merge with Shadows.
+- Truesight, as the features that have it already.
+
+1172. Outside a fight a use that is back "until the start of your next turn"
+    is never counted as spent.
+1173. Fate is offered against enemies in a fight only: outside one the app does
+    not know who is an enemy. The 60 feet are not measured.
+1174. A natural 20 on an attack is not offered to be made a miss: it hits
+    whatever is taken off.
+1175. Dimensional Travel is once for an action, and the next thing done with a
+    Bonus Action ends the moment.
+
+## R188. Lessons of the First Ones more than once
+
+"You can gain this invocation more than once. Each time you do so, choose a
+different Origin feat." One more is offered each time the last is ticked, and
+each asks for its own feat.
+
+1176. Each further one is an answer of its own among the invocations
+    (`lessons-of-the-first-ones-2` and on), so that swapping one leaves the
+    others and their feats alone.
+
+## R200. A world's own spells
+
+A world can have spells beside the 339 the book prints, as it can have
+subclasses (R96) and backgrounds (R110) of its own: each from a file, brought in
+on the world's Rule book page, saved from there as a file again, and taken out.
+The app ships none. A file is data. It is read piece by piece into one shape,
+what the app does not know is refused with the place it stands in, and nothing
+in it is ever run (pick 1300).
+
+- All the files of one go come in, or none. One with the id of a spell the world
+  has takes its place. The name of a spell the book prints is refused (pick 1301).
+- A spell of the world's own is offered wherever a spell is chosen, by its
+  classes and its level, and only in its own world (pick 1302).
+- What it does is made of the pieces the book's own spells are played with: an
+  attack roll or a saving throw, damage and healing with what a higher slot or a
+  cantrip's levels bring, an area, a hold on somebody, a spell cast as a blow
+  lands, something chosen with the casting, another go on a later turn,
+  Temporary Hit Points, Hit Point Dice spent, a spirit called.
+- What the app does not play is said in the file's own words, "Left to you". A
+  file with no `does` is a spell with words only: the slot is spent and the rest
+  is told (pick 1303).
+- A spirit comes with the numbers of the slot, takes its turn straight after its
+  caster, and is gone at 0 Hit Points or when the spell ends (pick 1304).
+- Damage beside a blow is for the blow just struck. One that also works on a miss
+  says so, and what lies round whoever was struck has cover from them, not from
+  the archer (pick 1305).
+- Another go at whoever it was cast at is no new casting: no slot, no new target,
+  and not in the turn it was cast in (pick 1306).
+- A spell taken out stays on a sheet by its name and cannot be cast until it is
+  brought in again (pick 1307).
+
+A spell is asked by its name from everywhere, so the world a request is for is
+known for as long as the request lasts (`inWorld`), and `ownSpell` answers for
+that world alone. The page asks once for each world it opens.
+
+Code: `rulebook-own-spell.ts` (the file) and `rulebook-own-now.ts` in
+`src/shared`, `ownspells.ts` and `called.ts` in `src/server/rulebook`,
+`WorldSpells.tsx` and `ownSpells.ts` in `src/web/rulebook`. Tests:
+`tests/unit/rulebook-own-spell.test.ts`, `rulebook-own-spell-play.test.ts`,
+`tests/e2e/44-own-spells.spec.ts`; every spell in them is made up.

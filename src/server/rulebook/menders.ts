@@ -34,21 +34,25 @@ export function heldNow(world: WorldDb, storyId: number): DieHeld[] {
  * before that: "When you take a Reaction, you can't take another one until the start of your next turn", and the turn
  * that began since is no reason to have one again for a roll made before it.
  *
+ * `spoils`: what the other side of the fight has against a roll of theirs that succeeded, and nothing else.
+ *
  * Whoever the failed roll itself left unable to act cannot answer it: "a Reaction takes place immediately after its
  * trigger" (playing-the-game/actions/reactions), and by then they have what the failure gave. So a Bard held by a
  * Hypnotic Pattern has no Countercharm for their own saving throw against it.
  */
-export function mendersNow(world: WorldDb, storyId: number, personId: number, at: { passed?: boolean } = {}): Mender[] {
+export function mendersNow(world: WorldDb, storyId: number, personId: number, at: { passed?: boolean; spoils?: boolean } = {}): Mender[] {
+  const state = foughtNow(world, storyId);
+  if (at.spoils && !state) return [];
   const uses = usesNow(world, storyId, personId);
   const die = heldNow(world, storyId).find((h) => h.personId === personId);
-  const out = mendersOf(uses ? { key: classKeyOf(uses.cls.cls), level: uses.cls.level, sub: uses.cls.sub, meta: metaOptions(uses.cls).map((m) => m.id) } : null, uses ? leftOf(uses.resources, uses.state) : {}, die);
-  const state = foughtNow(world, storyId);
+  const out = at.spoils ? [] : mendersOf(uses ? { key: classKeyOf(uses.cls.cls), level: uses.cls.level, sub: uses.cls.sub, meta: metaOptions(uses.cls).map((m) => m.id) } : null, uses ? leftOf(uses.resources, uses.state) : {}, die);
   const side = state?.fighters.find((f) => f.personId === personId)?.side;
   for (const by of sceneIds(world, storyId)) {
-    if (state && state.fighters.find((f) => f.personId === by)?.side !== side) continue;
+    const foe = state !== null && state.fighters.find((f) => f.personId === by)?.side !== side;
+    if (foe !== (at.spoils === true)) continue;
     const theirs = by === personId ? uses : usesNow(world, storyId, by);
-    const ways = theirs ? ownMenders(theirs.cls, { left: leftOf(theirs.resources, theirs.state), on: theirs.state.on }, by === personId) : [];
-    const counter = theirs ? counterCharm({ key: classKeyOf(theirs.cls.cls), level: theirs.cls.level }) : null;
+    const ways = theirs ? ownMenders(theirs.cls, { left: leftOf(theirs.resources, theirs.state), on: theirs.state.on }, by === personId).filter((w) => (w.spoils === true) === (at.spoils === true)) : [];
+    const counter = theirs && !at.spoils ? counterCharm({ key: classKeyOf(theirs.cls.cls), level: theirs.cls.level }) : null;
     if (ways.length === 0 && !counter) continue;
     const { hpMax } = vitalsOf(sheetOf(world, by));
     const stuck = countedConditions(world, storyId, by).some((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);

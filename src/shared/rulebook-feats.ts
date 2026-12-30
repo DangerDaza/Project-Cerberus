@@ -9,15 +9,29 @@
 import { bookFeat, ownFeat, ownFeatChoice } from "./rulebook-background.ts";
 import { featAsks, readBorn, type Born, type BornAsk, type BornBook, type OriginFeat, type SpellListName } from "./rulebook-born.ts";
 import type { Character } from "./rulebook-levels.ts";
+import { BOON_LEVEL, LESSONS_MOST } from "./rulebook-classkeys.ts";
+import { isOrigin, takenFeats } from "./rulebook-featlist.ts";
+import { LESSONS, lessonsId } from "./rulebook-picks.ts";
 
-/** Where a feat comes from, beside a species. */
-export type FeatFrom = "background" | "lessons";
-export const FEATS_FROM: readonly FeatFrom[] = ["background", "lessons"];
+/**
+ * Where a feat comes from, beside a species: a background, each time Lessons of the First Ones was taken, and a level
+ * at which an Origin feat was taken in place of an Ability Score Improvement (rulebook-featlist.ts).
+ */
+export type FeatFrom = "background" | "lessons" | `lessons-${number}` | `level-${number}`;
+const LESSONS_FROM: readonly FeatFrom[] = Array.from({ length: LESSONS_MOST }, (_, i): FeatFrom => (i === 0 ? "lessons" : `lessons-${i + 1}`));
+const LEVELS_FROM: readonly FeatFrom[] = Array.from({ length: BOON_LEVEL - 3 }, (_, i): FeatFrom => `level-${i + 4}`);
+export const FEATS_FROM: readonly FeatFrom[] = ["background", ...LESSONS_FROM, ...LEVELS_FROM];
+/** Which of their Lessons a place is, or 0. */
+const lessonsOf = (from: FeatFrom): number => LESSONS_FROM.indexOf(from) + 1;
+/** The level a place is, or 0. */
+export const levelOfFeat = (from: FeatFrom): number => (from.startsWith("level-") ? Number(from.slice("level-".length)) : 0);
+/** The place of an Origin feat taken with a level. */
+export const featAtLevel = (level: number): FeatFrom => `level-${level}`;
 export type Feats = Partial<Record<FeatFrom, Born>>;
 
-export const LESSONS = "lessons-of-the-first-ones";
+export { LESSONS };
 
-type Of = Pick<Character, "background" | "choices" | "feats" | "born" | "ground">;
+type Of = Pick<Character, "background" | "choices" | "feats" | "born" | "ground" | "level">;
 
 /** Reads what a sheet says was chosen. Nothing chosen gives nothing. */
 export function readFeats(raw: unknown): Feats | undefined {
@@ -42,7 +56,16 @@ export function featsWith(feats: Feats | undefined, from: FeatFrom, born: Born |
  * kept from another background, or from an invocation they gave up, count for nothing.
  */
 export function featFrom(c: Of, from: FeatFrom): Born | undefined {
-  if (from === "lessons") return (c.choices?.picks.invocations ?? []).includes(LESSONS) ? (c.feats?.lessons ?? {}) : undefined;
+  const nth = lessonsOf(from);
+  if (nth > 0) return (c.choices?.picks.invocations ?? []).includes(lessonsId(nth)) ? (c.feats?.[from] ?? {}) : undefined;
+  const at = levelOfFeat(from);
+  if (at > 0) {
+    // Which feat it is stands with the choices of the level. Only the answers to what it asks are kept here.
+    const id = takenFeats(c).find((t) => t.level === at)?.taken.id;
+    if (!isOrigin(id)) return undefined;
+    const { feat: _feat, ...rest } = c.feats?.[from] ?? {};
+    return { ...rest, feat: id as OriginFeat };
+  }
   const book = bookFeat(c);
   if (book?.book === "magic-initiate") return { ...c.feats?.background, feat: book.book, list: book.list! };
   if (book?.book === "skilled") return { ...(c.feats?.background?.trained ? { trained: c.feats.background.trained } : {}), feat: book.book };
@@ -60,7 +83,10 @@ export function trainedBy(c: Of, from: FeatFrom): string[] {
 
 /** What stands over a feat's questions: "Magic Initiate, from being a Sage". `background`: the background's name. */
 export function featTitle(c: Of, from: FeatFrom, background: string | undefined): string {
-  if (from === "lessons") return "Lessons of the First Ones";
+  const nth = lessonsOf(from);
+  if (nth > 0) return nth === 1 ? "Lessons of the First Ones" : `Lessons of the First Ones, feat ${nth}`;
+  const at = levelOfFeat(from);
+  if (at > 0) return `${takenFeats(c).find((t) => t.level === at)?.feat.name ?? "A feat"}, from level ${at}`;
   const feat = ownFeat(c)?.name ?? (bookFeat(c)?.book === "skilled" ? "Skilled" : "Magic Initiate");
   const name = background ?? "initiate";
   return `${feat}, from being ${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
@@ -76,14 +102,22 @@ export function takenBeside(c: Of, kin: string | undefined, from: FeatFrom | "sp
   // Alert and Savage Attacker ask nothing, and are taken all the same.
   const book = bookFeat(c)?.book;
   const own = book === "alert" || book === "savage-attacker" ? book : undefined;
+  // "Each time you do so, choose a different Origin feat": so not one that another of the Lessons gave, whichever it is.
+  const lessons = from !== "species" && lessonsOf(from) > 0 ? LESSONS_FROM.filter((f) => f !== from).flatMap((f) => featFrom(c, f)?.feat ?? []) : [];
   return {
-    feats: [...(own ? [own] : []), ...others.flatMap((b) => (b.feat === "alert" || b.feat === "savage-attacker" ? [b.feat] : []))],
+    feats: [...(own ? [own] : []), ...lessons, ...others.flatMap((b) => (b.feat === "alert" || b.feat === "savage-attacker" ? [b.feat] : []))],
     lists: others.flatMap((b) => (b.feat === "magic-initiate" && b.list ? [b.list] : [])),
   };
 }
 
 /** The places whose feat asks something. In a world played the Light way, which has no spells, only what gives a skill or a tool. */
-export const featsAsking = (c: Of, full: boolean): FeatFrom[] => FEATS_FROM.filter((from) => (full ? featFrom(c, from) : from === "background" && featFrom(c, from) && featFrom(c, from)!.feat !== "magic-initiate"));
+export const featsAsking = (c: Of, full: boolean): FeatFrom[] => FEATS_FROM.filter((from) => {
+    const born = featFrom(c, from);
+    if (!born) return false;
+    // A feat of a level that asks nothing has nothing to show here.
+    if (levelOfFeat(from) > 0 && (born.feat === "alert" || born.feat === "savage-attacker")) return false;
+    return full || (lessonsOf(from) === 0 && born.feat !== "magic-initiate");
+  });
 
 /** What is asked about the feat from this place. */
 export function askedOf(c: Of, kin: string | undefined, from: FeatFrom, book: Omit<BornBook, "background" | "taken">): BornAsk[] {
@@ -92,5 +126,17 @@ export function askedOf(c: Of, kin: string | undefined, from: FeatFrom, book: Om
   const own = from === "background" ? ownFeatChoice(c) : undefined;
   // What the sheet has without it is not offered: a proficiency is had once.
   if (own) return [{ id: "trained", label: own.label, count: own.count, options: own.among.filter((x) => !book.has.includes(x.id)).map((x) => ({ ...x, does: "" })) }];
-  return featAsks(born, { ...book, taken: takenBeside(c, kin, from) }).filter((a) => from === "lessons" || (a.id !== "feat" && a.id !== "list"));
+  return featAsks(born, { ...book, taken: takenBeside(c, kin, from) }).filter((a) => lessonsOf(from) > 0 || (a.id !== "feat" && (a.id !== "list" || levelOfFeat(from) > 0)));
+}
+
+/**
+ * The feats they have from anywhere but their levels, by id: what a feat of a level is held against, since most can be
+ * taken only once.
+ */
+export function featsBeside(c: Of & { species?: string | null; kin?: string }): string[] {
+  const kin = c.kin ?? (c.species?.startsWith("species:") ? c.species.slice("species:".length) : undefined);
+  const book = bookFeat(c)?.book;
+  const human = kin === "human" ? c.born?.feat : undefined;
+  const lessons = LESSONS_FROM.flatMap((from) => featFrom(c, from)?.feat ?? []);
+  return [...new Set([...(book ? [book] : []), ...(human ? [human] : []), ...lessons])];
 }

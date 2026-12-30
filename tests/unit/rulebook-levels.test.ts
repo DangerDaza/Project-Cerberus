@@ -372,6 +372,7 @@ describe("going up a level", () => {
     expect({ ...up.sheet, vitals: undefined, character: undefined }).toEqual({ ...sheet, vitals: undefined, character: undefined });
     expect(levelNews(fighter.cls, makerPlan(fighter.cls, 1, fighter.background, fighter.species, tables), makerPlan(fighter.cls, 2, fighter.background, fighter.species, tables))).toEqual({
       level: 2,
+      feat: false,
       features: ["Action Surge", "Tactical Mind"],
       improvement: null,
       skills: 0,

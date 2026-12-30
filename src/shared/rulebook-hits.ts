@@ -12,7 +12,8 @@ import type { Attack, AttackRoll, DamageRolled } from "./rulebook-attack.ts";
 import { isBrutalTick } from "./rulebook-brutal.ts";
 import { classKeyOf, classStateOf } from "./rulebook-classes.ts";
 import { bookFeat } from "./rulebook-background.ts";
-import { featFrom } from "./rulebook-feats.ts";
+import { stylesTaken } from "./rulebook-featlist.ts";
+import { featsPlayed } from "./rulebook-feats.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
 import { weaponOf } from "./rulebook-mastery.ts";
 import { abilityModifier, type Sheet } from "./rulebook-play.ts";
@@ -82,8 +83,8 @@ export function withStrength(sheet: Pick<Sheet, "scores" | "character">, attack:
 /**
  * The feats a sheet has that the app plays in an attack: the Origin feat of
  * their background, the one a species lets them choose (a Human's
- * Versatile, kept as `born.feat`), the one a Warlock's Lessons of the First
- * Ones gives, and the Fighting Style chosen for their class. Whatever else gives someone a feat is added here.
+ * Versatile, kept as `born.feat`), those a Warlock's Lessons of the First
+ * Ones and their levels give, and the Fighting Style chosen for their class. Whatever else gives someone a feat is added here.
  */
 export function featsOf(sheet: Pick<Sheet, "character">): string[] {
   const c = sheet.character;
@@ -93,9 +94,8 @@ export function featsOf(sheet: Pick<Sheet, "character">): string[] {
   if (from) out.push(from);
   const born = (c as { born?: { feat?: unknown } }).born?.feat;
   if (typeof born === "string" && born !== "" && !out.includes(born)) out.push(born);
-  const taught = featFrom(c, "lessons")?.feat;
-  if (taught && !out.includes(taught)) out.push(taught);
-  for (const style of c.choices?.picks?.style ?? []) out.push(style);
+  for (const { feat } of featsPlayed(c)) if (feat && !out.includes(feat)) out.push(feat);
+  for (const style of [...(c.choices?.picks?.style ?? []), ...stylesTaken(c)]) if (!out.includes(style)) out.push(style);
   return out;
 }
 

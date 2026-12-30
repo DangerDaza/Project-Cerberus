@@ -13,7 +13,7 @@
 // Pure rules, with no server and no screen in them.
 
 import type { ClassState } from "./rulebook-classes.ts";
-import type { FamiliarOf } from "./rulebook-play.ts";
+import type { CalledOf, FamiliarOf } from "./rulebook-play.ts";
 import { BEASTS } from "./rulebook-shape.ts";
 
 export const FIND_FAMILIAR = "Find Familiar";
@@ -224,3 +224,10 @@ export function chainWhy(theirs: Purse, its: Purse, o: { name: string; holder: s
 export const CHAIN_RESISTANCE = "chain-resistance";
 /** What the Reaction's line says. */
 export const chainGuards = (holder: string, name: string): string => `${holder} lends ${name} a measure of their power, and the blow does less harm.`;
+
+/** Whose spirit someone is, read from a kept sheet: one that a spell of the world's own called. */
+export function readCalled(raw: unknown): CalledOf | undefined {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  if (typeof r.of !== "number" || !Number.isInteger(r.of) || r.of < 1 || typeof r.spell !== "string" || r.spell === "" || r.spell.length > 120) return undefined;
+  return { of: r.of, spell: r.spell };
+}

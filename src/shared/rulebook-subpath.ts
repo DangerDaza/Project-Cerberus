@@ -9,7 +9,7 @@ import { ABILITIES, SKILLS, TOOLS, abilityModifier, type Sheet, type SkillId } f
 import { FEATURES, type FeatureId } from "./rulebook-features.ts";
 import { MASTERY_WORDS } from "./rulebook-picks.ts";
 import { slotsFor, type Casting, type SheetSpell } from "./rulebook-spells.ts";
-import { ownFeat } from "./rulebook-background.ts";
+import { featFeatures } from "./rulebook-featlist.ts";
 import { numOf, type NumState, type OwnSubclass, type SubGift } from "./rulebook-subclass.ts";
 
 export interface PathAsk {
@@ -75,8 +75,8 @@ function strikeOf(x: NonNullable<SubGift["strikes"]>[number], sheet: Numbers): A
   return { name: x.name, reach: x.reach, span: x.span, bonus: mod + sheet.proficiency, damage: [{ count: numOf(x.dice.count, n), sides: numOf(x.dice.sides, n), plus: numOf(x.dice.plus, n) + (x.bare ? 0 : mod), kind: x.kind }], rider: [x.says ?? "", x.mastery ? `Mastery, ${x.mastery}: ${MASTERY_WORDS[x.mastery] ?? ""}`.trim() : ""].filter(Boolean).join(" ") };
 }
 
-/** What the features of a feat of the world's own give, at their level. */
-const groundGives = (sheet: Pick<Sheet, "character">): SubGift[] => (sheet.character ? (ownFeat(sheet.character)?.features ?? []) : []).flatMap((f) => (f.gives && f.level <= sheet.character!.level ? [f.gives] : []));
+/** What the features of their feats give, at their level: one of the world's own from their background, and those taken with levels. */
+const groundGives = (sheet: Pick<Sheet, "character">): SubGift[] => (sheet.character ? featFeatures(sheet.character) : []).flatMap((f) => (f.gives && f.level <= sheet.character!.level ? [f.gives] : []));
 
 /** The attacks a feat of the world's own gives. */
 export const groundStrikes = (sheet: Pick<Sheet, "scores" | "proficiency"> & Partial<Pick<Sheet, "character">>): Attack[] =>
@@ -93,6 +93,8 @@ export function withGround(sheet: Sheet, full: boolean): Sheet {
   const saves = new Set([...sheet.saves, ...gives.flatMap((g) => g.saves ?? [])]);
   const out: Sheet = { ...sheet, saves: ABILITIES.filter((a) => saves.has(a)) };
   if (!full) return out;
+  const ticks = new Set<string>([...(sheet.features ?? []), ...gives.flatMap((g) => g.features ?? [])]);
+  if (ticks.size > (sheet.features ?? []).length) out.features = FEATURES.filter((f) => ticks.has(f.id)).map((f) => f.id as FeatureId);
   const v = vitalsOf(sheet);
   const add = (get: (g: SubGift) => number): number => gives.reduce((t, g) => t + get(g), 0);
   out.vitals = {

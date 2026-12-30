@@ -74,9 +74,9 @@ describe("the book's words", () => {
     expect(kept.does).toMatch(/Names are written and erased under Features, as many as their Charisma modifier, and the app answers the blow\.$/);
   });
 
-  it("leave no Warlock feature of any level marked as the player's but the Epic Boon", () => {
+  it("leave no Warlock feature of any level marked as the player's", () => {
     const left = featuresAt("warlock", 20, true).filter((f) => f.ways.includes("yours")).map((f) => f.name);
-    expect(left).toEqual(["Epic Boon"]);
+    expect(left).toEqual([]);
     expect(CLASS_NOTES.warlock.own.find((f) => f.name === "Eldritch Invocations")!.ways).toEqual(["choice", "roll", "counted"]);
     // Nothing of levels 1 to 5 is the player's to call in any class.
     expect(CLASS_KEYS.flatMap((key) => featuresAt(key, 5, true).filter((f) => f.ways.includes("yours")))).toEqual([]);

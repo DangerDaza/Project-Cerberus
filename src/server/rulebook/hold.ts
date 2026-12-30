@@ -64,6 +64,7 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
         slot: c.slot,
         concentration: c.concentration,
         on: [...new Set(c.results.map((r) => r.targetId))],
+        ...(c.recalled ? { recalled: true as const } : {}),
         ...(c.choice ? { choice: c.choice } : {}),
         ...(c.meta?.some((m) => m.id === "extended-spell") ? { extended: true as const } : {}),
         ...(heightened !== undefined ? { heightened } : {}),
@@ -152,7 +153,7 @@ export function holdCheck(
   const dc = concentrationDc(taken);
   // It is a saving throw: Bless adds its d4, and Bane takes one off.
   if (!plan.fails) {
-    const d4 = d4sNow(world, storyId, person.id, (sides) => dieOf(person.id, sides));
+    const d4 = d4sNow(world, storyId, person.id, (sides) => dieOf(person.id, sides), { kind: "hold" });
     plan.extra += d4.plus;
     plan.because.push(...d4.because);
   }
