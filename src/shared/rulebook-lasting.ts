@@ -259,6 +259,8 @@ export const GIVEN_IDS = [
   "enclosed",
   /** A d6 as each of their turns ends says whether they are gone until the next begins (Blink). */
   "blinks",
+  /** Whoever did it perceives through their senses, and can cast from their space (a Warlock's Gaze of Two Minds; docs/rulebook.md R190). It is no condition. */
+  "gazed",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -850,6 +852,11 @@ export const lastingHelp = (on: readonly Given[], by: number, target: number, si
  */
 export const lastingSprint = (on: readonly Given[], personId: number): boolean => on.some((g) => g.what === "sprints" && g.personId === personId);
 
+/** Whose senses somebody perceives through now, as well as their own: Gaze of Two Minds. */
+export const gazedBy = (on: readonly Given[], by: number): Given | undefined => on.find((g) => g.what === "gazed" && g.by === by);
+/** "if the two of you are within 60 feet of each other" (classes/warlock/eldritch-invocation-options/gaze-of-two-minds). */
+export const GAZE_FEET = 60;
+
 /** What of it an attack roll gains or loses, each with why. */
 export function lastingLean(on: readonly Given[], by: number, target: number, targetName: string): { better: string[]; worse: string[] } {
   const better: string[] = [];
@@ -1069,6 +1076,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   braced: (g) => `${g.who} has Advantage on saving throws to avoid or end the ${conditionName(g.against ?? "")} condition`,
   seared: (g) => `${g.source}'s fire is on ${g.who}`,
   distracted: (g) => `${g.who} is distracted: the next attack roll against them by an ally of whoever did it has Advantage`,
+  gazed: (g) => `somebody perceives through ${g.who}'s senses`,
   sprints: (g) => `${g.who} can take the Dash action as a Bonus Action`,
   enhanced: (g) => (g.ability === "any" ? `${g.who} has Advantage on ability checks` : `${g.who} has Advantage on ${ABILITY_WORDS[g.ability ?? ""] ?? "some"} checks`),
   phantasm: (g) => `${g.who} believes in the illusion of ${g.source}, which can deal them 2d8 Psychic damage on each turn of its caster's`,

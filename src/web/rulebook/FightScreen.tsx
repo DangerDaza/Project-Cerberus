@@ -34,7 +34,7 @@ import { vitalsOf, type HpRequest, type StandingView } from "../../shared/rulebo
 import { bookCondition, plainSheet, signed, tiredFeet, tiredWords, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
 import { OWN, SPARE, commandsQuick, strikeOrders, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
-import { SPEED_ZERO, givenWords, lastingAmount, lastingOf, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
+import { GAZE_FEET, SPEED_ZERO, gazedBy, givenWords, lastingAmount, lastingOf, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { giftTick, giftsLeft, hitDiceOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
@@ -209,6 +209,8 @@ export function FightScreen({
   const [turned, setTurned] = useState(false);
   /** The Metamagic options pressed for the spell about to be cast. */
   const [metaOn, setMetaOn] = useState<string[]>([]);
+  /** A Warlock's Gaze of Two Minds: the turn in which the casting goes out from the other's space. */
+  const [throughOn, setThroughOn] = useState("");
   const [picked, setPicked] = useState<number[]>([]);
   // What a spell's words have its caster choose: Guidance's skill, Resistance's damage type, Hex's ability.
   const [chosen, setChosen] = useState("");
@@ -687,6 +689,14 @@ export function FightScreen({
   const metaIds = meta?.ids.filter((i) => !SAID.includes(i)) ?? [];
   const most = spell?.most ? spell.most + (spell.more && spell.level > 0 ? Math.max(0, slotNow - spell.level) + (metaIds.includes("twinned-spell") ? 1 : 0) : 0) : 0;
 
+  // Gaze of Two Minds: they may cast from the space of whoever's senses they share, within 60 feet of each other.
+  const eye = gazedBy(lasting, fight.turn);
+  const [here1, there1] = eye ? [fight.turn, eye.personId].map((id) => book.map?.stands.find((x) => x.personId === id)) : [];
+  const eyeWhy = !eye || Math.max(here1 && there1 ? feetApart(here1, there1) : 0, gapOf(lasting, fight.turn, eye.personId)) <= GAZE_FEET ? "" : `${eye.who} is more than ${GAZE_FEET} feet away.`;
+  const through = !!eye && eyeWhy === "" && throughOn === turnKey;
+  /** Whose space a spell goes out from. */
+  const caster1 = through ? eye.personId : fight.turn;
+
   const castAt = (targets: number[], area?: Square): void => {
     if (!spell) return;
     void act("move", () =>
@@ -696,6 +706,7 @@ export function FightScreen({
         slot: bySlot ? slotNow : 0,
         targets,
         ...(area ? { area } : {}),
+        ...(through ? { through: true } : {}),
         free,
         ...(divine ? { divine: true } : {}),
         ...(moving || steering || repeating ? { again: true } : {}),
@@ -710,6 +721,7 @@ export function FightScreen({
         setMove(null);
         setGodLevel(null);
         setMetaOn([]);
+        setThroughOn("");
         // What was chosen was for that casting: the next one says its own.
         setChosen("");
       }
@@ -797,7 +809,7 @@ export function FightScreen({
   const area = map && move === "cast" && canMove && spell && !moving && !(repeating && isBead(spell.name)) && placed(fight.turn) ? spellArea(spell.name, bySlot ? slotNow : spell.asLevel || spell.level) : undefined;
   const heals = !!spell?.effect?.heal;
   const laid = useMemo((): { at: AreaAt; squares: Set<string>; why: string; most: number | null } | null => {
-    const me = map?.stands.find((x) => x.personId === fight.turn);
+    const me = map?.stands.find((x) => x.personId === caster1);
     if (!map || !area || !me || !spell) return null;
     const most = area.self ? null : spellFeet(spellRange || "");
     const lies = steering ? lasting.find((g) => g.what === "lays" && g.by === fight.turn && g.source === spell.name)?.at : undefined;
@@ -813,7 +825,7 @@ export function FightScreen({
     const at = point ? areaAt(area, me, point) : (lies ?? bestArea(map.ground, me, area, most, [], heals ? ours : theirs, heals ? theirs : ours) ?? ahead());
     const moved = lies ? Math.max(Math.abs(at.from.x - lies.from.x), Math.abs(at.from.y - lies.from.y)) * SQUARE_FEET : 0;
     return { at, squares: squaresIn(map.ground, at), why: lies ? (moved > 60 ? `That is ${moved} feet from where it is, and it moves up to 60 feet at a time.` : "") : areaWhy(map.ground, me, area, at, most), most };
-  }, [map, area, spell, spellRange, steering, heals, point, fight.turn, book]);
+  }, [map, area, spell, spellRange, steering, heals, point, fight.turn, caster1, book]);
   /** Everyone alive in it, and whom of them it is for. */
   const inIt = laid && map ? fight.fighters.filter((f) => !dead(f.personId) && !!placed(f.personId) && isIn(laid.squares, placed(f.personId)!)) : [];
   const meant = (f: Fighter): boolean => ((f.side === now?.side) === heals) !== other.includes(f.personId);
@@ -826,12 +838,12 @@ export function FightScreen({
     if (laid && !areaStops) castAt(sparing ? caughtIn.map((f) => f.personId) : [], laid.at.to ?? laid.at.from);
   };
   const castProblem = (id: number): string => {
-    const [me, to] = [placed(fight.turn), placed(id)];
-    return map && spell?.far && me && to ? castWhy(map.ground, me, to, spellRange, spell.far.area, nameOf(id), gapOf(lasting, fight.turn, id)) : "";
+    const [me, to] = [placed(caster1), placed(id)];
+    return map && spell?.far && me && to ? castWhy(map.ground, me, to, spellRange, spell.far.area, nameOf(id), gapOf(lasting, caster1, id)) : "";
   };
   const castStops = move === "cast" && spell ? ((atOnce ? (mark ? [mark] : []) : picked).map(castProblem).find((x) => x !== "") ?? "") : "";
   const castWords = (id: number): string => {
-    const [me, to] = [placed(fight.turn), placed(id)];
+    const [me, to] = [placed(caster1), placed(id)];
     if (!map || !me || !to) return "";
     const crowd = (strikeWalk?.others ?? []).some((o) => foes.has(o.personId) && !o.helpless && squaresApart(me, o) <= 1);
     return `${[`${feetApart(me, to)} feet away`, COVER_SAYS[coverOf(map.ground, me, to, (strikeWalk?.bodies ?? []).filter((b) => b.personId !== id))], crowd && !/^touch/i.test(spellRange) ? "an enemy is beside them: Disadvantage" : ""].filter(Boolean).join(", ")}.`;
@@ -839,13 +851,13 @@ export function FightScreen({
   /** The squares beyond what is being aimed: a spell's range, or a shot's normal range. */
   const dim = useMemo(() => {
     const out = new Set<string>();
-    const me = map?.stands.find((x) => x.personId === striker1);
+    const me = map?.stands.find((x) => x.personId === (move === "cast" ? caster1 : striker1));
     const said = move === "cast" ? spellRange : move === "attack" && !grabbing && how === "ranged" ? (/range\s+(\d+)/i.exec(attack.span)?.[1] ?? "") + " feet" : "";
     const feet = said ? spellFeet(said) : null;
     if (!map || !me || feet === null) return out;
     map.ground.rows.forEach((row, y) => [...row].forEach((_, x) => feetApart(me, { x, y, size: "medium" }) > feet && out.add(`${x},${y}`)));
     return out;
-  }, [map, striker1, move, spellRange, grabbing, how, attack.span]);
+  }, [map, striker1, caster1, move, spellRange, grabbing, how, attack.span]);
 
   const doStrike = (): void => {
     if (!mark || !map || !!plan?.problem) return;
@@ -1444,6 +1456,12 @@ export function FightScreen({
             <button type="button" className="fight-choice" aria-pressed={turned} onClick={() => setTurned(!turned)} data-cast-turned>
               <b>{turns} damage</b>
               <span>In place of its own</span>
+            </button>
+          )}
+          {eye && (
+            <button type="button" className="fight-choice" disabled={eyeWhy !== ""} title={eyeWhy} aria-pressed={through} onClick={() => setThroughOn(through ? "" : turnKey)} data-cast-through>
+              <b>From {eye.who}'s space</b>
+              <span>Gaze of Two Minds</span>
             </button>
           )}
           {metaQuick.map((o) => (

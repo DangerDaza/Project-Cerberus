@@ -145,3 +145,35 @@ test("on a phone the two ticks fit beside the attack, big enough to press", asyn
   await expect(screen(page).locator("[data-attack]").last()).toContainText("18 damage.");
   await context.close();
 });
+
+test("a Warlock shares Sarah's senses and casts from Sarah's space", async ({ page, request }) => {
+  const at = await ready(page, request);
+  const { sam } = await ids(request, at.worldId);
+  const picks = { invocations: ["gaze-of-two-minds", "eldritch-spear:eldritch-blast", "agonizing-blast:eldritch-blast", "agonizing-blast:chill-touch", "eldritch-mind"] };
+  const casting = { ability: "cha", level: 5, slots: [], pact: { count: 2, level: 3 }, spells: [{ name: "Eldritch Blast" }, { name: "Chill Touch" }] };
+  const character = { cls: "class:warlock", level: 5, species: null, background: null, choices: { method: "own", scores: SCORES, subclass: false, picks, cantrips: ["Eldritch Blast", "Chill Touch"], spells: [] } };
+  await json(await request.put(`/api/worlds/${at.worldId}/people/${sam}/sheet`, { data: { remade: true, scores: SCORES, proficiency: 3, vitals: { ...vitals, hpMax: 90, ac: 15, initiative: 9 }, attacks: [longsword], casting, character } }));
+  await page.reload();
+  await finished(page);
+  await blows(page, "against Ogre; beside Sarah; for a fight in the yard");
+  await expect(turn(page)).toHaveText("Your turn");
+  await button(page, "Cast").click();
+  await screen(page).getByRole("button", { name: /^Eldritch Blast/ }).click();
+  await expect(screen(page).locator("[data-cast-through]")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await button(page, "Features").click();
+  await page.locator('[data-action="gaze-of-two-minds"] .use-name').click();
+  await page.locator("[data-use-target]").selectOption({ label: "Sarah" });
+  await page.locator("[data-use-go]").click();
+  await expect(page.locator('[data-left="Bonus Action"]')).toHaveText("Bonus Action used");
+  await button(page, "Cast").click();
+  await screen(page).getByRole("button", { name: /^Eldritch Blast/ }).click();
+  const through = screen(page).locator("[data-cast-through]");
+  await expect(through).toContainText("From Sarah's space");
+  await through.click();
+  await expect(through).toHaveAttribute("aria-pressed", "true");
+  await card(page, "Ogre").click();
+  const cast = screen(page).locator("[data-cast]").last();
+  await expect(cast).toContainText("Eldritch Blast");
+  await expect(cast).toContainText("from Sarah's space");
+});

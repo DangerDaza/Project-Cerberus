@@ -7,7 +7,7 @@ import type { Attack } from "../../src/shared/rulebook-attack.ts";
 import { SPELL_SHOTS, shareShots, shotCount, shotsWords, spellShots } from "../../src/shared/rulebook-shots.ts";
 import { effectWords } from "../../src/shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
-import { agonized, castSpell, castingView, effectOf } from "../../src/server/rulebook/cast.ts";
+import { castSpell, castingView, effectOf } from "../../src/server/rulebook/cast.ts";
 import { standingIn } from "../../src/server/rulebook/full.ts";
 import { fightDo, fightNow } from "../../src/server/rulebook/fight.ts";
 import { spellNamed, srd } from "../../src/server/rulebook/library.ts";
@@ -235,9 +235,7 @@ describe("darts, rays and beams in a story", () => {
     const blast = cast(storyId, { spell: "Eldritch Blast", targets: [sarah()] });
     expect(blast.cast!.own).toEqual(["Two beams: 2 at Sarah.", "Agonizing Blast: 3 more on each damage roll, their Charisma modifier."]);
     expect(hp(storyId, sarah())).toBe(200 - 12);
-    // It is for the one cantrip: Eldritch Blast when they have it.
-    expect(agonized({ spells: [{ name: "Chill Touch" }, { name: "Eldritch Blast" }] as never })).toBe("Eldritch Blast");
-    expect(agonized({ spells: [{ name: "Mage Hand" }, { name: "Chill Touch" }, { name: "Poison Spray" }] as never })).toBe("Chill Touch");
+    // A sheet that names no cantrip has it for the one: Eldritch Blast when they have it.
     const touch = cast(storyId, { spell: "Chill Touch", targets: [walter()] });
     expect(touch.cast!.own).toBeUndefined();
     // Without the invocation, and below level 2, nothing is added.

@@ -115,6 +115,13 @@ export interface PickSwapAsk {
   at?: Readonly<Record<string, string>> | undefined;
 }
 
+/**
+ * An invocation kept from before its cantrip was asked for, which now has one: nothing was replaced
+ * (docs/rulebook.md R190).
+ */
+const named = (id: string, was: readonly string[], now: readonly string[]): boolean => unnamed(id) && now.some((x) => x.startsWith(`${id}:`) && !was.includes(x));
+const unnamed = (id: string): boolean => INVOCATIONS.some((i) => i.id === id && i.cantrip !== undefined);
+
 interface GroupState {
   group: string;
   when: PickWhen;
@@ -134,7 +141,7 @@ function groupsOf(cls: string, saved: Picks, next: Picks, asked: readonly PickAs
     const group = pickGroup(ask.id);
     const state = out.get(group) ?? { group, when, feature: ask.feature, saved: 0, gone: [] };
     state.saved += was.length;
-    state.gone.push(...was.filter((id) => !now.includes(id)).map((id) => ask.names[id] ?? id));
+    state.gone.push(...was.filter((id) => !now.includes(id) && !named(id, was, now)).map((id) => ask.names[id] ?? id));
     out.set(group, state);
   }
   return [...out.values()];
@@ -249,12 +256,12 @@ export const askedFor = (id: PickId, answers: Picks, option: string): boolean =>
 
 /** Whether a saved answer can be unticked, with the answers as they stand. One that is not saved yet always can. */
 export function canUntick(hold: PickHold | undefined, phase: "now" | "rising", answers: Picks, id: PickId, option: string): boolean {
-  if (!hold || !(hold.picks[id] ?? []).includes(option)) return true;
+  if (!hold || !(hold.picks[id] ?? []).includes(option) || (id === "invocations" && unnamed(option))) return true;
   const group = pickGroup(id);
   let gone = 0;
   for (const [other, saved] of Object.entries(hold.picks) as [PickId, string[]][]) {
     if (pickGroup(other) !== group) continue;
-    gone += saved.filter((x) => !(answers[other] ?? []).includes(x)).length;
+    gone += saved.filter((x) => !(answers[other] ?? []).includes(x) && !named(x, saved, answers[other] ?? [])).length;
   }
   return gone < (hold[phase][group] ?? 0);
 }

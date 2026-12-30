@@ -562,7 +562,7 @@ export function makeCharacter(
   }
   // The class's own choices. One that is not allowed is named and left out; the rest give what they give.
   const sub = plan.subclass !== null && choices.subclass;
-  const picks = classPicks({ cls: cls.id, level: plan.level, sub, picks: choices.picks, proficient: (w) => proficientWith(cls, w), skills: [...proficient], ...(opts.own ? { own: opts.own } : {}) }, book);
+  const picks = classPicks({ cls: cls.id, level: plan.level, sub, picks: choices.picks, proficient: (w) => proficientWith(cls, w), skills: [...proficient], ...(plan.spells ? { cantrips: { names: choices.cantrips, of: plan.spells.cantrips } } : {}), ...(opts.own ? { own: opts.own } : {}) }, book);
   const asked = pickState(picks, choices.picks);
   problems.push(...asked.problems);
   open.push(...asked.open);

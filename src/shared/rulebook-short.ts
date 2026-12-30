@@ -84,6 +84,7 @@ export function givenShort(g: Given): string {
     hindered: "next attack worse",
     helped: "next attack better",
     distracted: "distracted",
+    gazed: "shares their senses",
     sprints: "runs for a Bonus Action",
     "no-reaction": "no Reaction",
     "no-action": "no action, no Bonus Action",
