@@ -116,7 +116,7 @@ test("a raging Barbarian's Stealth check is made with Strength, and the panel sa
   await expect(plan).toContainText("Primal Knowledge: made with Strength in place of Dexterity, which gives the better chance while their Rage is on.");
   await form.getByRole("button", { name: "Roll", exact: true }).click();
   await expect(form).toBeHidden();
-  await expect(page.locator(".check-line").last()).toContainText("Sam Calloway, Strength (Stealth) against medium (15)");
+  await expect(page.locator(".check-line").last()).toContainText("Sam Calloway, Strength (Stealth) against medium (13)");
 });
 
 test("on a phone the Rage's note fits the Features panel in a fight", async ({ browser, request }) => {

@@ -77,8 +77,8 @@ describe("the book's numbers", () => {
     expect(checked).toBe(30);
   });
 
-  it("has the book's six difficulties and reads them by name or number", () => {
-    expect(DIFFICULTIES.map((d) => d.dc)).toEqual([5, 10, 15, 20, 25, 30]);
+  it("has the book's six difficulties, with medium at 13, and reads them by name or number", () => {
+    expect(DIFFICULTIES.map((d) => d.dc)).toEqual([5, 10, 13, 20, 25, 30]);
     expect(difficultyFrom("hard")).toBe(20);
     expect(difficultyFrom("Very Easy")).toBe(5);
     expect(difficultyFrom("nearly impossible")).toBe(30);
@@ -242,7 +242,11 @@ describe("the narrator's request for a roll", () => {
     expect(askedDifficulty("very hard, 25")).toBe(25);
     expect(askedDifficulty("DC 15")).toBe(15);
     expect(askedDifficulty("DC15")).toBe(15);
-    expect(askedDifficulty("Medium.")).toBe(15);
+    expect(askedDifficulty("Medium.")).toBe(13);
+    // The book's own number for it beside the name is no quarrel; a number alone is taken as it is.
+    expect(askedDifficulty("medium (15)")).toBe(13);
+    expect(askedDifficulty("medium (13)")).toBe(13);
+    expect(askedDifficulty("medium (14)")).toBeUndefined();
     expect(askedDifficulty("17")).toBe(17);
     // A name and a number that say different things, words off the table, two numbers, a number out of range.
     expect(askedDifficulty("hard (15)")).toBeUndefined();
@@ -306,7 +310,7 @@ describe("a world played by the rule book", () => {
   };
   const sam = (): number => personId(t.world, "Sam Calloway");
   const sarah = (): number => personId(t.world, "Sarah");
-  const check = (more: Record<string, unknown> = {}) => ({ personId: sam(), kind: "check", ability: "dex", skill: "stealth", dc: 15, ...more });
+  const check = (more: Record<string, unknown> = {}) => ({ personId: sam(), kind: "check", ability: "dex", skill: "stealth", dc: 13, ...more });
   const give = (who: number, name: string, more: Partial<ConditionInput> = {}) => {
     const card = BOOK_CONDITIONS.find((c) => c.name === name.replace(/ \d$/, ""))!;
     return giveCondition(t.world, { ...card, name, cause: "", target: "", how: "", strength: 2, seen: "open", ...more }, { personId: who, origin: more.seen === "sealed" ? "knife" : "player", since: "" });
@@ -399,11 +403,11 @@ describe("a world played by the rule book", () => {
     bookDice.d20 = dieOf(9);
     const roll = rollCheck(t.world, storyId, check({ label: "crossing the yard" }), { writing: false });
     expect(roll).toMatchObject({ sides: 20, rolled: 9, bonus: 6, total: 15, label: "crossing the yard" });
-    expect(roll.check).toMatchObject({ who: "Sam Calloway", ability: "dex", skill: "stealth", dc: 15, dice: [9], mode: "normal", modifier: 3, proficiency: 3, penalty: 0, success: true });
+    expect(roll.check).toMatchObject({ who: "Sam Calloway", ability: "dex", skill: "stealth", dc: 13, dice: [9], mode: "normal", modifier: 3, proficiency: 3, penalty: 0, success: true });
     const line = t.play.getState(t.world, storyId).messages.at(-1)!;
     expect(line.kind).toBe("dice");
     expect(line.dice?.check?.success).toBe(true);
-    expect(line.text).toBe("Check for Sam Calloway, Dexterity (Stealth), for: crossing the yard. Difficulty: medium (15). d20 rolled 9, plus 6, total 15. Succeeded.");
+    expect(line.text).toBe("Check for Sam Calloway, Dexterity (Stealth), for: crossing the yard. Difficulty: medium (13). d20 rolled 9, plus 6, total 15. Succeeded.");
 
     // The narrator is sent the line with the next message, and the stand-in carries the result into the story.
     await say(storyId, "I go.");
@@ -570,7 +574,7 @@ describe("a world played by the rule book", () => {
     setSetting(t.world, { mode: "light" });
     await say(storyId, "I listen at the door. This needs a roll: Wisdom (Perception), medium.");
     const first = openAsk(t.world, storyId)!;
-    expect(first).toMatchObject({ ability: "wis", skill: "perception", dc: 15 });
+    expect(first).toMatchObject({ ability: "wis", skill: "perception", dc: 13 });
     skipAsk(t.world, storyId, first.id);
     expect(openAsk(t.world, storyId)).toBeNull();
     expect(() => skipAsk(t.world, storyId, first.id)).toThrow(/no longer waiting/);
@@ -792,9 +796,9 @@ describe("tools", () => {
   });
 
   it("are read from a narrator's request, in either apostrophe, and an unknown one is no tool", () => {
-    expect(readCheckTag('<check ability="Dexterity" tool="Thieves\' Tools" difficulty="medium">the lock</check>')).toMatchObject({ ability: "dex", skill: "", tool: "thieves-tools", dc: 15 });
+    expect(readCheckTag('<check ability="Dexterity" tool="Thieves\' Tools" difficulty="medium">the lock</check>')).toMatchObject({ ability: "dex", skill: "", tool: "thieves-tools", dc: 13 });
     expect(readCheckTag('<check ability="Dexterity" skill="Sleight of Hand" tool="Thieves’ Tools" difficulty="hard">the lock</check>')).toMatchObject({ skill: "sleight-of-hand", tool: "thieves-tools" });
-    expect(readCheckTag('<check ability="Strength" tool="Crowbar" difficulty="medium">the door</check>')).toMatchObject({ ability: "str", tool: "", dc: 15 });
+    expect(readCheckTag('<check ability="Strength" tool="Crowbar" difficulty="medium">the door</check>')).toMatchObject({ ability: "str", tool: "", dc: 13 });
   });
 
   it("are told to a narrator who may ask, by name", () => {
@@ -825,9 +829,9 @@ describe("tools", () => {
 
       // By hand, with the tool alone: +3 for Dexterity, +3 for the tool, one die.
       bookDice.d20 = () => 9;
-      const alone = rollCheck(t.world, storyId, { personId: sam, kind: "check", ability: "dex", tool: "thieves-tools", dc: 15, label: "the cellar lock" }, { writing: false });
+      const alone = rollCheck(t.world, storyId, { personId: sam, kind: "check", ability: "dex", tool: "thieves-tools", dc: 13, label: "the cellar lock" }, { writing: false });
       expect(alone.check).toMatchObject({ tool: "thieves-tools", modifier: 3, proficiency: 3, mode: "normal", dice: [9], success: true });
-      expect(checkLine(alone)).toBe("Check for Sam Calloway, Dexterity with Thieves' Tools, for: the cellar lock. Difficulty: medium (15). d20 rolled 9, plus 6, total 15. Succeeded.");
+      expect(checkLine(alone)).toBe("Check for Sam Calloway, Dexterity with Thieves' Tools, for: the cellar lock. Difficulty: medium (13). d20 rolled 9, plus 6, total 15. Succeeded.");
       expect(() => rollCheck(t.world, storyId, { personId: sam, kind: "check", ability: "dex", tool: "crowbar", dc: 15 }, { writing: false })).toThrow(/not a tool the rule book has/);
       t.play.undo(t.world, storyId);
 

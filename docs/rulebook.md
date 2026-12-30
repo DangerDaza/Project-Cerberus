@@ -13142,3 +13142,20 @@ and everything else stay. The setting is `shotsFree`, there only when off.
 
 Tests: `tests/unit/rulebook-close-shots.test.ts`,
 `tests/e2e/13-rulebook-full.spec.ts`.
+
+## R184. Medium is 13
+
+The owner, 30 December: "Medium difficulty should be 13 btw". The book's table
+has 15. It is 13 for every roll that is set by name: the ones the narrator
+calls for, the ones a person's tricks and spells ask in the story's telling,
+and the ones the player picks on the roll screen, which opens on it. The other
+five are the book's.
+
+A number the book itself gives stays as printed: the Hide action, a dive into
+water, a block's or a spell's own DC. So does a number written without a name
+(pick 1162). A narrator who knows the book by heart may write "medium (15)";
+that is read as medium (pick 1163). Rolls already in a story keep the number
+they were made against.
+
+Code: `DIFFICULTIES` in `src/shared/rulebook-play.ts`. Tests:
+`tests/unit/rulebook-play.test.ts`, `tests/e2e/12-rulebook.spec.ts`.

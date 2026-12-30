@@ -37,10 +37,10 @@ async function begin(page: Page, request: APIRequestContext): Promise<At> {
   return { ...at, sam: id("Sam Calloway"), sarah: id("Sarah") };
 }
 
-/** Sam is a level 2 Fighter with a Strength of 12. */
+/** Sam is a level 2 Fighter with a Strength of 10. */
 async function fighter(page: Page, request: APIRequestContext): Promise<At> {
   const at = await begin(page, request);
-  const scores = { str: 12, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+  const scores = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
   await json(
     await request.put(`/api/worlds/${at.worldId}/people/${at.sam}/sheet`, {
       data: { scores, proficiency: 2, vitals: { ...vitals, hpMax: 20, ac: 12, initiative: 0 }, character: { cls: "class:fighter", level: 2, species: null, background: null, choices: { method: "own", scores, subclass: false } } },
@@ -81,17 +81,17 @@ test("the narrator waits while a roll it asked for can be mended, and carries on
   await fighter(page, request);
   await expect(strip(page)).toHaveCount(0);
 
-  // 12 on the die and Strength 1 is 13: two short of 15.
+  // 12 on the die and Strength 0 is 12: one short of 13.
   await say(page, "I haul myself over the wall. This needs a roll: Strength (Athletics), medium.");
   const before = await replies(page).count();
   await expect(checks(page).last().locator("[data-check-result]")).toHaveText("Failed.");
-  await expect(strip(page)).toContainText("Sam Calloway's Strength (Athletics) check failed by 2.");
+  await expect(strip(page)).toContainText("Sam Calloway's Strength (Athletics) check failed by 1.");
   await expect(strip(page).locator("[data-mend-stand]")).toHaveText("Let it stand");
   // The narrator has not written what came of it: the roll may still change.
   await page.waitForTimeout(1_500);
   await expect(replies(page)).toHaveCount(before);
 
-  // A d10 comes up 3: 16 against 15. The same check is made again, and only then does the narrator carry on.
+  // A d10 comes up 3: 15 against 13. The same check is made again, and only then does the narrator carry on.
   await strip(page).getByRole("button", { name: "Tactical Mind: add 1d10" }).click();
   await expect(replies(page)).toHaveCount(before + 1);
   await finished(page);
@@ -101,10 +101,10 @@ test("the narrator waits while a roll it asked for can be mended, and carries on
   await expect(replies(page).last()).toContainText("Sam Calloway manages it.");
   await expect(strip(page)).toHaveCount(0);
 
-  // Seven short of 20: the die is offered all the same, and the roll can be let stand.
+  // Eight short of 20: the die is offered all the same, and the roll can be let stand.
   await say(page, "I try the higher wall. This needs a roll: Strength (Athletics), hard.");
   const then = await replies(page).count();
-  await expect(strip(page)).toContainText("Sam Calloway's Strength (Athletics) check failed by 7.");
+  await expect(strip(page)).toContainText("Sam Calloway's Strength (Athletics) check failed by 8.");
   await strip(page).locator("[data-mend-stand]").click();
   await expect(replies(page)).toHaveCount(then + 1);
   await finished(page);

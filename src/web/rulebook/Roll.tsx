@@ -37,6 +37,9 @@ import { href } from "../App.tsx";
 import { Button, Field, Modal } from "../ui.tsx";
 import { AddTicks, PlanWords, addsFor, asksOf, plannedFor, sheetFor, type CheckRequest, type Edge, type RollInput } from "./Check.tsx";
 
+/** What the screen opens on until the story, or the player, says otherwise. */
+const MEDIUM = String(DIFFICULTIES.find((d) => d.id === "medium")!.dc);
+
 const DICE = [4, 6, 8, 10, 12, 20, 100];
 
 export function RollScreen({
@@ -103,8 +106,8 @@ function CheckForm({
   const [ability, setAbility] = useState<Ability | "">("");
   const [skill, setSkill] = useState<SkillId | "">("");
   const [tool, setTool] = useState<ToolId | "">("");
-  const [level, setLevel] = useState<string>("15");
-  const [own, setOwn] = useState("15");
+  const [level, setLevel] = useState<string>(MEDIUM);
+  const [own, setOwn] = useState(MEDIUM);
   const [edge, setEdge] = useState<Edge>("none");
   const [because, setBecause] = useState("");
   const [needsSight, setNeedsSight] = useState(false);
