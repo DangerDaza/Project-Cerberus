@@ -64,6 +64,7 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
         slot: c.slot,
         concentration: c.concentration,
         on: [...new Set(c.results.map((r) => r.targetId))],
+        ...(c.recalled ? { recalled: true as const } : {}),
         ...(c.choice ? { choice: c.choice } : {}),
         ...(c.meta?.some((m) => m.id === "extended-spell") ? { extended: true as const } : {}),
         ...(heightened !== undefined ? { heightened } : {}),

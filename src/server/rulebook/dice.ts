@@ -84,7 +84,7 @@ export function rollBegins(who: number): { plus: number; why: string; /** The ne
     anew = who;
     return { plus: m.plus, why: `${m.name}: the roll is made again, and the new roll has Advantage.`, better: true };
   }
-  return { plus: m.plus, why: m.die ? `${m.name}: ${m.die.n} more, a d${m.die.sides}${m.from ? ` given by ${m.from}` : ""}.` : m.plus ? `${m.name}: ${m.plus} more, and the roll is made again.` : `${m.name}: the roll is made again.` };
+  return { plus: m.plus, why: m.die && m.spoils ? `${m.name}: ${m.die.n} less, ${m.die.count ?? 1}d${m.die.sides}${m.from ? ` from ${m.from}` : ""}.` : m.die ? `${m.name}: ${m.die.n} more, ${(m.die.count ?? 1) > 1 ? `${m.die.count}d` : "a d"}${m.die.sides}${m.from ? ` given by ${m.from}` : ""}.` : m.plus ? `${m.name}: ${m.plus} more, and the roll is made again.` : `${m.name}: the roll is made again.` };
 }
 
 /** How that roll came out. `from`: how many dice the line had before it. */
@@ -112,7 +112,8 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
     !mended &&
     !!made &&
     ([...new Set(made.dice.map((d) => d.who))].some((who) => who !== by?.personId && inspired(world, line.storyId, who)) ||
-      [...new Set(made.tests.filter((t) => !t.ok && t.count > 0).map((t) => t.who))].some((who) => mendersNow(world, line.storyId, who).length > 0));
+      [...new Set(made.tests.filter((t) => !t.ok && t.count > 0).map((t) => t.who))].some((who) => mendersNow(world, line.storyId, who).length > 0) ||
+      [...new Set(made.tests.filter((t) => t.ok && !t.flat && t.count > 0).map((t) => t.who))].some((who) => mendersNow(world, line.storyId, who, { spoils: true }).length > 0));
   // In a fight on a map, whoever the line drives off or draws near stands somewhere else after it (docs/rulebook.md R131).
   const moves = !line.data.board?.stands && (line.data.away?.length || line.data.attack?.mastery?.name === "Push");
   const shoved = moves ? shovedBy(boardOf(linesNow(world, line.storyId)), line.data) : [];

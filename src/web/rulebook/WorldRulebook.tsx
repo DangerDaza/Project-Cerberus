@@ -81,7 +81,8 @@ import { LevelUp } from "./LevelUp.tsx";
 import { BornOnSheet } from "./BornPicks.tsx";
 import { SheetMasteries } from "./WeaponList.tsx";
 import { bornKeeps, featKeeps } from "../../shared/rulebook-born-swap.ts";
-import { backgroundsIn, ownFeat, type OwnBackground } from "../../shared/rulebook-background.ts";
+import { featFeatures } from "../../shared/rulebook-featlist.ts";
+import { backgroundsIn, type OwnBackground } from "../../shared/rulebook-background.ts";
 import { featFrom, featTitle, featsAsking, featsWith, takenBeside } from "../../shared/rulebook-feats.ts";
 import { swapRule } from "../../shared/rulebook-mastery-swap.ts";
 import type { SpellHold } from "../../shared/rulebook-spell-swap.ts";
@@ -1180,7 +1181,7 @@ export function SheetForm({
                 <BornOnSheet
                   key={`${from}/${from === "background" ? character.background : ""}`}
                   mark={from}
-                  title={from === "lessons" ? "The feat of Lessons of the First Ones" : featTitle(character, from, madeFrom.background?.name)}
+                  title={from.startsWith("lessons") ? `The feat of ${featTitle(character, from, undefined)}` : featTitle(character, from, madeFrom.background?.name)}
                   kin={madeFrom.species ? speciesKey(madeFrom.species) : undefined}
                   background={character.background}
                   has={[...skills, ...tools]}
@@ -1683,7 +1684,7 @@ export function SheetForm({
  */
 function ClassGives({ character, name, numbers, full }: { character: Character; name: string; numbers: Pick<Sheet, "scores" | "proficiency"> | null; full: boolean }) {
   const sub = character.choices?.subclass === true;
-  const notes = featuresAt(character.cls, character.level, sub, character.own, ownFeat(character)?.features);
+  const notes = featuresAt(character.cls, character.level, sub, character.own, featFeatures(character));
   if (notes.length === 0) return null;
   const state = numbers ? classStateOf({ character, ...numbers }) : null;
   // A count that only grows with each use (Relentless Rage's DC, Overchannel's cost) is the app's to keep, and is not listed.

@@ -64,7 +64,7 @@ export function checkFor(world: WorldDb, storyId: number, personId: number, plan
   return thrown;
 }
 
-/** An attack roll of someone's, thrown now, in the same way. A 1 on the die misses whatever is added. */
+/** An attack roll of someone's, thrown now, in the same way. A 1 on the die misses whatever is added, and a 20 hits whatever is taken off. */
 export function attackFor(world: WorldDb, storyId: number, personId: number, plan: AttackPlan): AttackThrow {
   const mend = rollBegins(personId);
   if (mend) {
@@ -73,6 +73,6 @@ export function attackFor(world: WorldDb, storyId: number, personId: number, pla
   }
   const from = diceSoFar().length;
   const thrown = throwAttack(plan, d20For(world, storyId, personId, plan.because, true));
-  rollEnds({ who: personId, kind: "attack", what: "the attack roll", ok: thrown.hit, short: plan.ac - thrown.total, ...(thrown.used === 1 ? { flat: true as const } : {}) }, from);
+  rollEnds({ who: personId, kind: "attack", what: "the attack roll", ok: thrown.hit, short: plan.ac - thrown.total, ...(thrown.used === 1 || thrown.used === 20 ? { flat: true as const } : {}) }, from);
   return thrown;
 }

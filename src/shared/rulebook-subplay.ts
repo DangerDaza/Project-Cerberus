@@ -61,7 +61,7 @@ const stateId = (own: OwnSubclass, id: string): string => (own.features.some((f)
 export function ownResources(s: Of): Resource[] {
   const n = numbersOf(s);
   return gather(s, (f) => f.counts)
-    .map(({ x, feature }): Resource => ({ id: `${OWN}${x.id}`, name: x.name, feature, max: numOf(x.max, n), unit: x.unit, back: x.short !== undefined && n.level >= x.short ? ("short" as const) : x.back, ...(x.empty ? { empty: true as const } : {}), ...(x.with ? { with: stateId(ownOf(s)!, x.with) } : {}) }))
+    .map(({ x, feature }): Resource => ({ id: `${OWN}${x.id}`, name: x.name, feature, max: numOf(x.max, n), unit: x.unit, back: x.short !== undefined && n.level >= x.short ? ("short" as const) : x.back, ...(x.empty ? { empty: true as const } : {}), ...(x.fight ? { fight: true as const } : {}), ...(x.with ? { with: stateId(ownOf(s)!, x.with) } : {}) }))
     .filter((r) => r.max > 0);
 }
 
@@ -148,8 +148,8 @@ export function ownFloor(s: Of | null | undefined, on: readonly string[]): { at:
 export const ownPlain = (s: Of | null | undefined, on: readonly string[]): string => (s && ownOf(s) ? (gather(s, (f) => f.whiles).find(({ x }) => x.plain && there(s, on, x))?.feature ?? "") : "");
 
 /** What of the subclass gives an attack roll of theirs Advantage. `opening`: the first round is on, and the target has not had a turn. */
-export const ownAims = (s: Of | null | undefined, on: readonly string[], at: { opening: boolean }): string[] =>
-  s && ownOf(s) ? gather(s, (f) => f.aims).flatMap(({ x, feature }) => (there(s, on, x) && (!x.opening || at.opening) ? [`${feature}: Advantage.`] : [])) : [];
+export const ownAims = (s: Of | null | undefined, on: readonly string[], at: { opening: boolean; /** They have hold of whoever is attacked. */ holds?: boolean }): string[] =>
+  s && ownOf(s) ? gather(s, (f) => f.aims).flatMap(({ x, feature }) => (there(s, on, x) && (!x.opening || at.opening) && (!x.holds || at.holds) ? [`${feature}: Advantage.`] : [])) : [];
 
 /** An attack of the subclass's own that takes a Bonus Action, by its name. */
 export const ownBonusStrike = (s: Of | null | undefined, attack: string): SubStrike | undefined => (s && ownOf(s) ? gather(s, (f) => f.gives?.strikes).find((g) => g.x.bonus && g.x.name.toLowerCase() === attack.toLowerCase())?.x : undefined);
@@ -251,6 +251,29 @@ export function ownHeartens(s: Of | null | undefined): { count: number; group: T
   return f ? { count: numOf(f.gives!.heartens!.count, numbersOf(s!)), group: f.gives!.heartens!.group, feature: f.name } : undefined;
 }
 
+/** Whether they drag whoever they hold at no extra cost, one of their own size or smaller. */
+export const ownDrags = (s: Of | null | undefined): boolean => !!s && !!ownOf(s) && ownFeatures(s).some((f) => f.gives?.drags);
+/** The damage types of theirs that ignore Resistance, with the feature that says so. */
+export function ownPierces(s: Of | null | undefined): { kinds: readonly DamageType[]; feature: string } | undefined {
+  const f = s && ownOf(s) ? ownFeatures(s).find((x) => x.gives?.pierces) : undefined;
+  return f && { kinds: f.gives!.pierces!, feature: f.name };
+}
+/** What someone's defences are against damage of theirs: without the Resistance it ignores, with why where that changes anything. */
+export function pierced<V extends { resist: DamageType[] }>(s: Of | null | undefined, v: V, kinds: readonly string[]): { v: V; why: string } {
+  const p = ownPierces(s);
+  const through = p ? v.resist.filter((k) => p.kinds.includes(k)) : [];
+  if (through.length === 0) return { v, why: "" };
+  const met = through.filter((k) => kinds.includes(k));
+  return { v: { ...v, resist: v.resist.filter((k) => !through.includes(k)) }, why: met.length > 0 ? `${p!.feature}: Resistance to ${met.join(" and ")} damage is ignored.` : "" };
+}
+/** What a 20 on the d20 of an attack roll that hits adds to the damage, with the feature that says so. */
+export function ownFury(s: Of | null | undefined): { plus: number; feature: string } | undefined {
+  const f = s && ownOf(s) ? ownFeatures(s).find((x) => x.gives?.fury) : undefined;
+  return f && { plus: s!.scores[f.gives!.fury!], feature: f.name };
+}
+/** The feature that can leave a spell slot of level 1 to 4 unspent, or nothing. */
+export const ownRecalls = (s: Of | null | undefined): string => (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.recalls)?.name ?? "") : "");
+
 /** How many attacks the subclass gives with one Attack action, when it says. */
 export const ownAttacks = (s: Of | null | undefined): number => (s && ownOf(s) ? Math.max(1, ...ownFeatures(s).map((f) => numOf(f.gives?.attacks, numbersOf(s)))) : 1);
 
@@ -333,7 +356,7 @@ export const dcOf = (s: Of, save: SubSave): number => 8 + s.proficiency + Math.m
 export function givenBy(s: Of, by: number, from: string, g: SubGives, to: { personId: number; name: string }, rolled: number, dice?: { count: number; sides: number; plus: number }, save?: SubSave, picked?: string): Given {
   const amount = g.amount === undefined ? undefined : g.amount === "roll" ? rolled : numOf(g.amount, numbersOf(s));
   // Read by the same rules as a class's own: a saving throw each turn, and what ends it early.
-  const early = { ...(g.repeats && save ? { save: { ability: save.ability, dc: dcOf(s, save) } } : {}), ...(g.hurt ? { hurt: true as const } : {}), ...(g.bound ? { bound: true as const } : {}), ...(g.alone ? { alone: true as const } : {}), ...(g.shows ? { shows: true as const } : {}), ...(g.holds ? { spell: g.holds } : {}), ...(g.ability ? { ability: g.ability === "pick" ? (picked ?? "str") : g.ability } : {}) };
+  const early = { ...(g.repeats && save ? { save: { ability: save.ability, dc: dcOf(s, save) } } : {}), ...(g.hurt ? { hurt: true as const } : {}), ...(g.bound ? { bound: true as const } : {}), ...(g.alone ? { alone: true as const } : {}), ...(g.shows ? { shows: true as const } : {}), ...(g.stirs ? { stirs: true as const } : {}), ...(g.holds ? { spell: g.holds } : {}), ...(g.ability ? { ability: g.ability === "pick" ? (picked ?? "str") : g.ability } : {}) };
   return { what: g.what, personId: to.personId, who: to.name, by, source: from, until: g.until, ...early, ...(amount === undefined ? {} : { amount }), ...(g.dice && dice ? { dice } : {}) };
 }
 
@@ -368,7 +391,7 @@ export function ownMenders(s: ClassState, purse: Purse, self: boolean): Mender[]
         id: `${OWN}${x.id}`,
         name: x.name,
         kinds: x.mends ? (x.rolls ?? ["check"]) : ["save"],
-        ...(x.mends ? { die: numOf(x.roll!.sides, n) } : { anew: true as const }),
+        ...(x.mends ? { die: numOf(x.roll!.sides, n), ...(numOf(x.roll!.count, n) > 1 ? { dice: numOf(x.roll!.count, n) } : {}), ...(x.spoils ? { spoils: true as const } : {}) } : { anew: true as const }),
         ...(plus !== 0 ? { plus } : {}),
         ...(cost ? { spent: cost } : {}),
         ...(x.mends === "kept" ? { ifMade: true as const } : {}),
@@ -577,6 +600,7 @@ function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): str
   if (x.cost?.and && (now.left[countId(own, x.cost.and.id)] ?? 0) < numOf(x.cost.and.by, numbersOf(s))) return `Nothing is left of ${countName(s, countId(own, x.cost.and.id))}.`;
   if (x.foe && now.blow?.by === null) return "Nobody is named who dealt that blow.";
   if (x.mine && now.fight && !now.fight.mine) return "It is only for their own turn.";
+  if (x.acted && now.fight && !now.acted) return "It is for right after they take the Attack action or the Magic action.";
   if (x.fresh && now.fight && !now.used?.includes(`${BEGUN}${stateId(own, x.on!)}`)) return "It goes with the turn that began it, and that is over.";
   if (x.follows && now.fight) {
     if (!followed(own, { id: x.id, follows: x.follows }, now.used)) return "It goes with something else they use in the same turn, and that has not been used.";

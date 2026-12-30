@@ -21,6 +21,7 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { conditionLines, countsAt, listConditions } from "../rules/conditions.ts";
 import { attackWith } from "./attack.ts";
+import { ownDrags } from "../../shared/rulebook-subplay.ts";
 import { grab, sizedSheet } from "./grapple.ts";
 import { dragCost, handsWhy, heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
@@ -173,7 +174,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     if (inside) throw new UserError(moveFirst(goes, inside.source, inside.out ?? 0, inside.flat), 409);
     // Whoever they hold comes with them, and every foot costs another one.
     const drags = mover && read.feet > 0 ? holding(lasting, mover.personId) : [];
-    const each = mover && drags.length > 0 ? dragCost(sizedSheet(world, storyId, mover.personId), drags.map((g) => sizedSheet(world, storyId, g.personId))) : 1;
+    const each = mover && drags.length > 0 ? dragCost(sizedSheet(world, storyId, mover.personId), drags.map((g) => sizedSheet(world, storyId, g.personId)), ownDrags(classStateOf(sheetIn(world, storyId, mover.personId)))) : 1;
     const reach = feetLeft(read.dash ? { ...its, dashes: its.dashes + 1 } : its, pace);
     if (each > 1 && read.feet * each > reach) {
       throw new UserError(`${goes} drags ${drags.map((g) => g.who).join(" and ")} along, so ${read.feet} feet cost ${read.feet * each}, and ${feetLeft(its, pace)} are left. Let go first, or go less far.`, 409);

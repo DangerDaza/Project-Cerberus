@@ -14,6 +14,7 @@
 
 import type { SpellEntry, WeaponEntry } from "./rulebook.ts";
 import { CLASS_COLUMNS, METAMAGIC, SUBCLASS_LEVEL, classKeyOf, masteryCount, type ClassKey } from "./rulebook-classes.ts";
+import { LESSONS_MOST } from "./rulebook-classkeys.ts";
 import type { DamageType } from "./rulebook-full.ts";
 import { SKILLS } from "./rulebook-play.ts";
 import { formsFor, shapesAt } from "./rulebook-shape.ts";
@@ -229,7 +230,7 @@ export const INVOCATIONS: readonly Invocation[] = [
   { id: "gift-of-the-depths", name: "Gift of the Depths", from: 5, does: "They breathe underwater and swim as fast as they walk. Water Breathing once before a Long Rest without a spell slot.", spell: { name: "Water Breathing", per: 1 } },
   { id: "gift-of-the-protectors", name: "Gift of the Protectors", from: 9, needs: "pact-of-the-tome", does: "A creature whose name is in their Book of Shadows drops to 1 Hit Point in place of 0, once before a Long Rest. Names are written and erased under Features, as many as their Charisma modifier, and the app answers the blow." },
   { id: "investment-of-the-chain-master", name: "Investment of the Chain Master", from: 5, needs: "pact-of-the-chain", does: "A familiar called with it attacks for their Bonus Action, deals Necrotic or Radiant damage in place of Bludgeoning, Piercing or Slashing when they say so, and has Resistance against a hit for their Reaction." },
-  { id: "lessons-of-the-first-ones", name: "Lessons of the First Ones", from: 2, does: "One Origin feat of their choice, chosen beside the choices of the class and played by the app." },
+  { id: "lessons-of-the-first-ones", name: "Lessons of the First Ones", from: 2, does: "One Origin feat of their choice, chosen beside the choices of the class and played by the app. It can be taken again, for a different Origin feat each time." },
   { id: "lifedrinker", name: "Lifedrinker", from: 9, needs: "pact-of-the-blade", does: "Once a turn on a hit with the pact weapon, 1d6 more Necrotic, Psychic or Radiant damage, and they can spend a Hit Point Die to heal. Two ticks beside the attack: the app rolls both, spends the die on a hit and holds it to once a turn." },
   { id: "mask-of-many-faces", name: "Mask of Many Faces", from: 2, does: "Disguise Self without a spell slot.", spell: { name: "Disguise Self", per: -1 } },
   { id: "master-of-myriad-forms", name: "Master of Myriad Forms", from: 5, does: "Alter Self without a spell slot.", spell: { name: "Alter Self", per: -1 } },
@@ -300,6 +301,24 @@ export const spearRange = (range: string, level: number): string => range.replac
 const invocationOf = (answer: string): Invocation | undefined => INVOCATIONS.find((i) => i.id === answer.split(":")[0]);
 
 /**
+ * classes/warlock/eldritch-invocation-options/lessons-of-the-first-ones: "You can gain this invocation more than once.
+ * Each time you do so, choose a different Origin feat." Each further one is an answer of its own, "lessons-of-the-first-ones-2",
+ * so that each has its own feat (rulebook-feats.ts). One more than they have is offered at a time.
+ */
+export const LESSONS = "lessons-of-the-first-ones";
+export const lessonsId = (n: number): string => (n <= 1 ? LESSONS : `${LESSONS}-${n}`);
+/** Which of their Lessons an answer is, or 0 for another invocation. */
+export const lessonsAt = (id: string): number => (id === LESSONS ? 1 : id.startsWith(`${LESSONS}-`) ? Number(id.slice(LESSONS.length + 1)) || 0 : 0);
+function lessonsAgain(mine: readonly string[]): PickOption[] {
+  const out: PickOption[] = [];
+  for (let n = 2; n <= LESSONS_MOST && (mine.includes(lessonsId(n - 1)) || mine.includes(lessonsId(n))); n += 1) {
+    const kept = mine.includes(lessonsId(n - 1));
+    out.push({ id: lessonsId(n), name: `Lessons of the First Ones, feat ${n}`, does: "Another Origin feat, different from the ones before.", ...(kept ? {} : { why: `It asks for the ${n === 2 ? "first" : "one before"}.` }) });
+  }
+  return out;
+}
+
+/**
  * classes/warlock/eldritch-invocation-options/pact-of-the-blade: "you can cause the weapon to deal Necrotic, Psychic,
  * or Radiant damage or its normal damage type". `own` is the weapon's normal type.
  */
@@ -340,6 +359,8 @@ export interface PickInput {
   skills: readonly string[];
   /** A subclass of their world, for what it changes of the class's own choices. */
   own?: OwnSubclass;
+  /** Fighting Styles they have as feats of a level (rulebook-featlist.ts): a feat is taken once. */
+  styles?: readonly string[];
 }
 
 const chosen = (picks: Picks, id: PickId): string[] => picks[id] ?? [];
@@ -389,7 +410,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
       feature: "Fighting Style",
       says: count === 1 ? "One Fighting Style." : "Two Fighting Styles: the Champion has a second from level 7.",
       count,
-      options: [...STYLES, ...(key === "paladin" ? [BLESSED] : key === "ranger" ? [DRUIDIC] : [])],
+      options: [...STYLES.map((s) => (input.styles?.includes(s.id) ? { ...s, why: "They have it already, as a feat of a level." } : s)), ...(key === "paladin" ? [BLESSED] : key === "ranger" ? [DRUIDIC] : [])],
     });
     const other = has(input.picks, "style", BLESSED.id) && key === "paladin" ? "Cleric" : has(input.picks, "style", DRUIDIC.id) && key === "ranger" ? "Druid" : "";
     if (other) out.push({ id: "style-cantrips", feature: "Fighting Style", says: `Two ${other} cantrips. They count as ${key === "paladin" ? "Paladin" : "Ranger"} spells for them.`, count: 2, options: cantripsOf(book, other) });
@@ -432,7 +453,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
         const needs = i.needs ? INVOCATIONS.find((x) => x.id === i.needs) : undefined;
         const why = L < i.from ? `It asks for a Warlock of level ${i.from}.` : needs && !mine.includes(needs.id) ? `It asks for ${needs.name}.` : "";
         const plain = { id: i.id, name: i.name, does: i.does, ...(why ? { why } : {}) };
-        if (!i.cantrip || why) return [plain];
+        if (!i.cantrip || why) return [plain, ...(i.id === LESSONS ? lessonsAgain(mine) : [])];
         // Once for each cantrip it can be for. The cantrips of a Book of Shadows "function as Warlock spells for you".
         const tome = mine.includes("pact-of-the-tome") ? chosen(input.picks, "tome-cantrips") : [];
         const known = input.cantrips;

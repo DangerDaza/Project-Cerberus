@@ -15,6 +15,7 @@ import type { DiceRoll, SceneEventData } from "../../shared/types.ts";
 import { hoursBetween } from "../../shared/time.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { holding } from "../../shared/rulebook-grapple.ts";
 import { ownAims, ownBeside, ownPlain } from "../../shared/rulebook-subplay.ts";
 import { ownProof } from "./light.ts";
 import { usesNow } from "./used.ts";
@@ -135,7 +136,7 @@ export function leanNow(world: WorldDb, storyId: number, by: number, target: num
   if (help) given.better.push(helpLean(fighter(help.by)?.name ?? "Somebody", targetName));
   const place = (id: number): number => fight?.fighters.findIndex((f) => f.personId === id) ?? -1;
   const uses = usesNow(world, storyId, by);
-  const aims = uses ? ownAims(uses.cls, uses.state.on, { opening: fight?.round === 1 && !fight.again && place(target) > place(fight.turn) }) : [];
+  const aims = uses ? ownAims(uses.cls, uses.state.on, { opening: fight?.round === 1 && !fight.again && place(target) > place(fight.turn), holds: holding(lasting, by).some((g) => g.personId === target) }) : [];
   return { better: [...told.better, ...given.better, ...beside.better, ...aims], worse: [...told.worse, ...given.worse, ...beside.worse], notes: idle ? [idle] : [] };
 }
 

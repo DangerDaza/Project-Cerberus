@@ -30,14 +30,20 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
   const events: UseEvent[] = [];
   // What lasts a number of hours, by who has it on: a Druid's Wild Shape (src/shared/rulebook-shape.ts).
   const hours = new Map<number, { on: string; hours: number; since: string; rests: number }>();
+  // Whose turn it is, so that a turn that begins because somebody left the fight is seen to begin.
+  let whose: number | null = null;
   for (const m of world.listMessages(storyId)) {
     if (m.kind === "scene") {
+      whose = null;
       events.push({ type: "scene" });
       continue;
     }
     if (m.kind !== "dice") continue;
     const d = parseJson<DiceRoll>(m.data);
     if (!d) continue;
+    if (d.fight?.type === "start") events.push({ type: "fight-start" });
+    if (d.fight && "turn" in d.fight && (d.fight.type === "turn" || (d.fight.type === "leave" && d.fight.turn !== whose))) events.push({ type: "turn", personId: d.fight.turn });
+    if (d.fight && "turn" in d.fight) whose = d.fight.turn;
     // Whoever threw a d20 has used up what waited for their next roll.
     for (const personId of rolledIn(d)) events.push({ type: "rolled", personId });
     if (d.use) {

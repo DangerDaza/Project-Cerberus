@@ -15,7 +15,8 @@ import type { Ability, BackgroundEntry, ClassEntry, SpeciesEntry } from "./ruleb
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass } from "./rulebook-character.ts";
 import { readBorn, type Born } from "./rulebook-born.ts";
 import { OWN_GROUND, type OwnBackground } from "./rulebook-background.ts";
-import { readFeats, type Feats } from "./rulebook-feats.ts";
+import { BOON_LEVEL, readTaken } from "./rulebook-featlist.ts";
+import { featsBeside, readFeats, type Feats } from "./rulebook-feats.ts";
 import { readPath, type OwnSubclass, type Path } from "./rulebook-subclass.ts";
 import { XP_BUDGET, type Budget } from "./rulebook-encounter.ts";
 import { AC_HIGH, AC_LOW, HIT_DICE_MOST, HP_HIGH, HP_LOW, INITIATIVE_HIGH, INITIATIVE_LOW, SPEED_HIGH, type Vitals } from "./rulebook-full.ts";
@@ -261,6 +262,7 @@ export function readChoices(raw: unknown): MakerChoices | null {
   }
   const rawRaise = (r.raise && typeof r.raise === "object" ? r.raise : null) as Record<string, unknown> | null;
   const raise: Raise | null = rawRaise ? { pattern: rawRaise.pattern === "1-1-1" ? "1-1-1" : "2-1", two: abilityOf(rawRaise.two), one: abilityOf(rawRaise.one) } : null;
+  const feats = readTaken(r.feats);
   return {
     method: METHODS.find((m) => m === r.method) ?? "own",
     scores,
@@ -269,6 +271,7 @@ export function readChoices(raw: unknown): MakerChoices | null {
       const p = listOf(pair, 2);
       return [abilityOf(p[0]), abilityOf(p[1])];
     }),
+    ...(feats ? { feats } : {}),
     classSkills: namesOf(r.classSkills, 18).filter((id): id is SkillId => skillIds.includes(id)),
     speciesSkill: typeof r.speciesSkill === "string" && skillIds.includes(r.speciesSkill) ? (r.speciesSkill as SkillId) : null,
     expertise: namesOf(r.expertise, 18).filter((id): id is SkillId => skillIds.includes(id)),
@@ -532,6 +535,8 @@ export interface LevelNews {
   features: string[];
   /** It is one of the class's Ability Score Improvement levels: the place of that improvement in the plan. Null: it is not. */
   improvement: number | null;
+  /** It gives a feat: the improvement or another at one of those levels, or an Epic Boon at level 19. */
+  feat: boolean;
   /** How many more skills of the class's list there are to choose. */
   skills: number;
   /** How many more skills Expertise goes to. */
@@ -549,6 +554,7 @@ export function levelNews(cls: ClassEntry, before: MakerPlan, after: MakerPlan):
     level: after.level,
     features: cls.features.filter((f) => f.level === after.level).map((f) => f.name),
     improvement: after.improvements.length > before.improvements.length ? after.improvements.length - 1 : null,
+    feat: after.improvements.length > before.improvements.length || (after.level >= BOON_LEVEL && before.level < BOON_LEVEL),
     skills: more(after.classSkills?.count, before.classSkills?.count),
     expertise: more(after.expertise?.count, before.expertise?.count),
     cantrips: more(after.spells?.cantrips, before.spells?.cantrips),
@@ -589,6 +595,8 @@ export function levelUp(mine: Sheet, origin: Origin, choices: MakerChoices | nul
   const from = character.level;
   const to = from + 1;
   const full = opts.full;
+  // What they have from anywhere but their levels: a feat is taken once.
+  const had = featsBeside(character);
 
   let before: Sheet;
   let after: Sheet;
@@ -597,9 +605,9 @@ export function levelUp(mine: Sheet, origin: Origin, choices: MakerChoices | nul
   let left: string[];
   let kept: MakerChoices | null = null;
   if (character.choices && choices) {
-    const b = makeCharacter(cls, from, background, species, grownChoices(character.choices, makerPlan(cls, from, background, species, book)), book, { full, ...(character.own ? { own: character.own } : {}) });
+    const b = makeCharacter(cls, from, background, species, grownChoices(character.choices, makerPlan(cls, from, background, species, book)), book, { full, had, ...(character.own ? { own: character.own } : {}) });
     const own = opts.own ?? character.own;
-    const a = makeCharacter(cls, to, background, species, choices, book, { full, ...(own ? { own } : {}) });
+    const a = makeCharacter(cls, to, background, species, choices, book, { full, had, ...(own ? { own } : {}) });
     before = b.sheet;
     after = a.sheet;
     open = a.open.filter((line) => !b.open.includes(line));
@@ -680,7 +688,7 @@ export function takeSubclass(mine: Sheet, origin: Origin, t: Taken, full: boolea
   const { cls, background, species, book } = origin;
   const from = grownChoices(c.choices, makerPlan(cls, c.level, background, species, book));
   const to = { ...from, subclass: t.printed };
-  const make = (choices: MakerChoices, own: OwnSubclass | undefined): Sheet => makeCharacter(cls, c.level, background, species, choices, book, { full, ...(own ? { own } : {}) }).sheet;
+  const make = (choices: MakerChoices, own: OwnSubclass | undefined): Sheet => makeCharacter(cls, c.level, background, species, choices, book, { full, had: featsBeside(c), ...(own ? { own } : {}) }).sheet;
   return { ...sheetAfterLevel(mine, make(from, c.own), make(to, t.own)).sheet, character: withTaken({ ...c, choices: to }, t) };
 }
 
@@ -695,7 +703,7 @@ export function withPicks(mine: Sheet, origin: Origin, picks: Picks, full: boole
   const { cls, background, species, book } = origin;
   const from = grownChoices(c.choices, makerPlan(cls, c.level, background, species, book));
   const to = { ...from, picks };
-  const make = (choices: MakerChoices): Sheet => makeCharacter(cls, c.level, background, species, choices, book, { full, ...(c.own ? { own: c.own } : {}) }).sheet;
+  const make = (choices: MakerChoices): Sheet => makeCharacter(cls, c.level, background, species, choices, book, { full, had: featsBeside(c), ...(c.own ? { own: c.own } : {}) }).sheet;
   return { ...sheetAfterLevel(mine, make(from), make(to)).sheet, character: { ...c, choices: to } };
 }
 

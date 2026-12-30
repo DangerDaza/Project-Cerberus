@@ -806,7 +806,8 @@ chosen without them and is one small place in the code:
 50. An Ability Score Improvement traded for another feat is left unplaced.
     The maker knows the one feat whose effect is a number on a sheet at the
     start (Alert, through R34); every other feat stays a line to play by
-    hand. A Human's extra Origin feat is chosen since R59.
+    hand. A Human's extra Origin feat is chosen since R59. Changed in R185:
+    every feat of the book can be taken with a level.
 51. Starting equipment is one of the book's lettered choices for the class
     and one for the background. Buying equipment with the gold of the last
     choice is left to the player: the sheet then gets no armour and no
@@ -1968,7 +1969,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     another place, and Magic Initiate offers only the spell lists no other
     of theirs has: "you must choose a different spell list each time".
 403. The app takes the invocation once. The book lets a Warlock take it
-    again for a different feat, and that second one is still by hand.
+    again for a different feat, and that second one is still by hand. Changed in
+    R188: it is taken as often as the book lets it.
 404. The spells of a feat take no room among a class's prepared spells, so
     the room pick 388 kept for them is gone. A sheet that holds more than
     its number already, as one does that had such a spell written by hand,
@@ -3790,8 +3792,8 @@ Cunning Strike's own effects after the roll, the auras of a Paladin (their
 bonus to saving throws is typed into the roll's box), a Monk's and a
 Rogue's movement, Extra Attack's further attacks (press Attack again),
 Reliable or Advantage on a roll that a feature gives only in some cases
-(tick Advantage), the Epic Boon feat at level 19 (its numbers by hand, as
-every feat but the background's), a Beast's numbers in Wild Shape (played
+(tick Advantage), the Epic Boon feat at level 19 (picked and played since
+R185), a Beast's numbers in Wild Shape (played
 by the app since R75), and
 conditions a feature gives, which are given as any condition is. Each such
 feature says so in its note on the sheet.
@@ -7219,7 +7221,7 @@ Orc's own endurance kept, and whose action a name takes in a fight) and
 `tests/e2e/13-rulebook-nine.spec.ts`.
 
 With these, no Warlock feature is marked "Yours to call" but the Epic Boon
-of level 19.
+of level 19, and since R185 not that one either.
 
 ## R94. What a class keeps off someone
 
@@ -13323,3 +13325,88 @@ place of the map as before.
 
 Code: `src/web/rulebook/sidePanel.ts`. Tests: `tests/unit/side-panel.test.ts`,
 `tests/e2e/52-fight-chat-panel.spec.ts`.
+
+## R185. Feats when they go up a level
+
+The owner, 30 December: "We need to do feats next". Until now a feat taken in
+place of an Ability Score Improvement was left unplaced, to add by hand.
+
+At each level whose class gives the improvement ("You gain the Ability Score
+Improvement feat (see “Feats”) or another feat of your choice for which you
+qualify.") the pages that make a character and the level that opens on a sheet
+ask: raise scores, or take a feat. Level 19, the Epic Boon of every class, is
+asked the same way with the boons first. All seventeen feats the book prints
+are there. Each says what it does before it is picked, and one they do not
+qualify for is grey and says why.
+
+1164. A level nothing was picked for is the Ability Score Improvement, as
+    before, so no saved sheet changes. Level 19 starts with nothing picked.
+1165. A feat is taken for good, since the book has no way to change one. A
+    saved improvement cannot be traded for a feat either: the character is
+    made anew. What was left open (which score, a boon) is filled at any time.
+1166. "A feat can be taken only once unless its description states otherwise":
+    a feat had from a background, a species, Lessons or another level is grey.
+    A Fighting Style is too when their class's own style is that one, and the
+    other way round.
+1167. The boons are listed at level 19 only. Before it nobody qualifies.
+1168. Spell Recall asks for the Spellcasting feature. A Warlock has Pact Magic
+    and does not qualify; a subclass that casts spells does.
+1169. An Origin feat taken with a level asks what it always asks, on the page
+    of feats, on the level and on the sheet. Its answers are in `feats`, under
+    the level.
+1170. A sheet with a class and none of the steps' choices is asked nothing: its
+    feats stay by hand.
+
+What was taken is `choices.feats`, by level. What a feat gives is written as
+the features of a world's own subclass are, and played by the same lines.
+Nothing of it is saved into the sheet's numbers but the score it raises. The
+server holds a sheet to it in Full (`takenProblem`).
+
+Code: `src/shared/rulebook-featlist.ts`, `src/shared/rulebook-feats.ts`,
+`src/web/rulebook/FeatChoice.tsx`. Tests of R185 to R188:
+`tests/unit/rulebook-featlist.test.ts`, `tests/e2e/13-rulebook-featlist.spec.ts`.
+
+## R186. Grappler
+
+A tick on an Unarmed Strike, once a turn: a hit of the Attack action grapples
+as well, with the saving throw a Grapple asks for. Attack rolls against
+whoever they hold have Advantage by themselves, and dragging one of their own
+size or smaller costs nothing extra, on the map and told.
+
+1171. The tick does nothing with an Unarmed Strike of a Bonus Action, and the
+    line says so. Outside a fight there is no hold to keep.
+
+## R187. The Epic Boons
+
+- Combat Prowess: a tick on the attack, spent only by a miss, back as their
+  next turn starts.
+- Dimensional Travel: a button right after the Attack or the Magic action.
+- Fate: offered at the roll, 2d4 on a failed one or off an enemy's that
+  succeeded. Back with Initiative and any rest.
+- Irresistible Offense: Resistance to their Bludgeoning, Piercing and Slashing
+  damage is not counted, and a 20 on the die adds the raised score, which a
+  Critical Hit does not double.
+- Spell Recall: a d4 with each slot of level 1 to 4. The slot stays when the
+  die shows its level, and does not count as the turn's one slot.
+- The Night Spirit: they say when they are in the dark, since the app does not
+  know the light. Then the Resistance, and Merge with Shadows.
+- Truesight, as the features that have it already.
+
+1172. Outside a fight a use that is back "until the start of your next turn"
+    is never counted as spent.
+1173. Fate is offered against enemies in a fight only: outside one the app does
+    not know who is an enemy. The 60 feet are not measured.
+1174. A natural 20 on an attack is not offered to be made a miss: it hits
+    whatever is taken off.
+1175. Dimensional Travel is once for an action, and the next thing done with a
+    Bonus Action ends the moment.
+
+## R188. Lessons of the First Ones more than once
+
+"You can gain this invocation more than once. Each time you do so, choose a
+different Origin feat." One more is offered each time the last is ticked, and
+each asks for its own feat.
+
+1176. Each further one is an answer of its own among the invocations
+    (`lessons-of-the-first-ones-2` and on), so that swapping one leaves the
+    others and their feats alone.

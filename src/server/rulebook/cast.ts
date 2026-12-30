@@ -144,7 +144,7 @@ import { isOn, purseNow, useEvents, usesNow, vitalsNow } from "./used.ts";
 import { blowOn } from "./blow.ts";
 import { castsNow } from "./casts.ts";
 import { ownFormSpells } from "../../shared/rulebook-subclass.ts";
-import { SPELL_ANSWER, SPELL_PLUS, ownPoints, ownRethrows, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, rethrown, rethrownWhy, type OwnDone } from "../../shared/rulebook-subplay.ts";
+import { SPELL_ANSWER, SPELL_PLUS, ownFury, ownPoints, ownRecalls, ownRethrows, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, pierced, rethrown, rethrownWhy, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
 
 /** Whether someone may Overchannel: an Evoker of level 14 (classes/wizard/wizard-subclass-evoker/level-14-overchannel). */
@@ -1607,7 +1607,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     const plainVitals = vitalsNow(world, storyId, target.id);
     // Somebody whom spells hurt half as much has Resistance to all a spell does.
     const proof = ownSpellproof(classStateOf(targetSheet));
-    const vitals = proof ? { ...plainVitals, resist: [...DAMAGE_TYPES] } : plainVitals;
+    const theirs_ = proof ? { ...plainVitals, resist: [...DAMAGE_TYPES] } : plainVitals;
+    const vitals = pierced(classStateOf(sheet), theirs_, []).v;
     const max = vitals.hpMax;
     const before = standingOf(events, target.id, max);
     if (effect && before.state === "dead") {
@@ -1709,6 +1710,12 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         const wither = spellParts.length > 0 ? witherOf(lastingNow(world, storyId), caster.id, target.id) : undefined;
         if (wither) result.attack.because.push(witherWhy(wither.source));
         result.damage = empowerNow(feebleNow(rollDamage([...spellParts, ...(mark ? [mark.damage] : []), ...(wither ? [WITHERS] : [])], thrown.crit, damageDie)), spellParts.length);
+        // A boon's: a 20 on the die, and the raised score is extra damage of the spell's own type (docs/rulebook.md R187).
+        const fury = thrown.used === 20 && result.damage.length > 0 ? ownFury(classStateOf(sheet)) : undefined;
+        if (fury) {
+          result.damage = [...result.damage, { kind: result.damage[0]!.kind, dice: [], sides: 0, plus: fury.plus, total: fury.plus }];
+          result.attack.because.push(`${fury.feature}: a 20 on the die, ${fury.plus} more damage.`);
+        }
         if (mark) result.attack.because.push(mark.why);
         if (answer && (answer.halve || answer.less)) {
           const less = lessened(result.damage, answer);
@@ -1910,8 +1917,9 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       const ease = easeNow(world, storyId, target, result.damage, through.taken);
       const { dealt } = through;
       const taken = ease.taken;
-      const because = [...through.because, ...ease.because];
       const kinds = new Set(result.damage.map((d) => d.kind));
+      const pierces = pierced(classStateOf(sheet), theirs_, [...kinds]).why;
+      const because = [...(pierces ? [pierces] : []), ...through.because, ...ease.because];
       event = {
         type: "damage",
         personId: target.id,
@@ -2193,6 +2201,14 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const ended = [...(how !== "again" || harmed.length > 0 ? showsSays(world, storyId, caster, gives) : []), ...harmed.flatMap((res) => breaksSays(world, storyId, caster.id, { id: res.targetId, name: res.target }))];
   ownWhy.push(...ended);
 
+  // feats/feat-descriptions/epic-boon-feats/boon-of-spell-recall: "Whenever you cast a spell with a level 1–4 spell slot, roll 1d4.
+  // If the number you roll is the same as the slot's level, the slot isn't expended."
+  const recalls = how === "slot" && slot >= 1 && slot <= 4 ? ownRecalls(classStateOf(sheet)) : "";
+  const recall = recalls ? dieOf(caster.id, 4) : 0;
+  const recalled = recall > 0 && recall === slot;
+  if (recalls) ownWhy.push(recalled ? `${recalls}: a ${recall} on the d4, and the level ${slot} spell slot is not spent.` : `${recalls}: a ${recall} on the d4, and the level ${slot} spell slot is spent.`);
+  if (recalled && paid.spends) paid.spends = { ...paid.spends, costs: paid.spends.costs.filter((c) => c !== "slot") };
+
   // A ward that spells of one school make and mend, when a spell slot paid for this one.
   const purse = how === "slot" || how === "pact" ? purseNow(world, storyId, caster.id) : null;
   const warded = purse ? ownWarded(purse.cls, purse.purse, entry.school, slot) : undefined;
@@ -2285,6 +2301,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     how,
     slot,
     concentration,
+    ...(recalled ? { recalled: true as const } : {}),
     ...(over || (bead && beadHeld) ? { over: true as const } : {}),
     dropped: concentration && state.holding && state.holding !== entry.name ? state.holding : "",
     dc,

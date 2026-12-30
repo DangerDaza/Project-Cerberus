@@ -38,10 +38,11 @@ import {
 } from "./rulebook-character.ts";
 import { ABILITIES, ABILITY_NAME, SKILLS, TOOLS, abilityFrom, abilityModifier, skillOf, type SkillId, type ToolId } from "./rulebook-play.ts";
 import { slotsFor, type SheetSpell } from "./rulebook-spells.ts";
-import { SUBCLASS_LEVEL, subclassOf } from "./rulebook-classes.ts";
+import { SUBCLASS_LEVEL, classKeyOf, subclassOf } from "./rulebook-classes.ts";
 import type { OwnSubclass } from "./rulebook-subclass.ts";
 import { BOOK_CLASS, bookNames, bookOpen, bookProblem, inBook, savantOf } from "./rulebook-spellbook.ts";
-import { MASTERY_WORDS, SECRET_LISTS, alwaysPrepared, classPicks, giftsOf, keptPicks, pickState, type AlwaysSpell, type ClassPick, type Picks } from "./rulebook-picks.ts";
+import { BOON_LEVEL, IMPROVE, featEntry, featOptions, featWhy, styleFrom, type FeatHolder, type TakenFeat, type TakenFeats } from "./rulebook-featlist.ts";
+import { MASTERY_WORDS, SECRET_LISTS, alwaysPrepared, classPicks, giftsOf, keptPicks, pickState, type AlwaysSpell, type ClassPick, type PickOption, type Picks } from "./rulebook-picks.ts";
 
 // ---- a Monk's Martial Arts --------------------------------------------------------------
 
@@ -383,6 +384,11 @@ export interface MakerChoices {
   raise: Raise | null;
   /** Each Ability Score Improvement: where its two points go. The same ability twice raises it by 2. */
   improvements: (Ability | null)[][];
+  /**
+   * The feats taken with a level, by that level. A level of the plan's `improvements` with none here is the Ability
+   * Score Improvement itself. Level 19 is the Epic Boon's, and has no place among the improvements.
+   */
+  feats?: TakenFeats;
   classSkills: SkillId[];
   speciesSkill: SkillId | null;
   expertise: SkillId[];
@@ -441,12 +447,29 @@ export interface MadeCharacter extends StartedSheet {
   problems: string[];
   /** The six scores as they end up. */
   scores: Scores;
+  /** What there is to choose at each level that gives a feat, lowest first. */
+  feats: FeatSlot[];
   /** The class's own choices at this level, as they stand with the answers given: what the steps ask under "What the class lets them choose". */
   picks: ClassPick[];
   /** The spells they have prepared whatever they choose. They are not chosen, and count against nothing. */
   always: AlwaysSpell[];
   /** How many cantrips they choose from the class's own list: the table's number, and one more for a Thaumaturge or a Magician. */
   cantrips: number;
+}
+
+/** One level that gives a feat, as it is asked about. */
+export interface FeatSlot {
+  level: number;
+  /** Everything there is, the improvement itself among it. What they do not qualify for says why. */
+  options: PickOption[];
+  /** What was taken, or nothing while nothing is: an improvement level starts as the improvement. */
+  taken: TakenFeat | null;
+}
+
+/** What else somebody has that a feat is held against. */
+export interface FeatsBeside {
+  /** The feats they have from anywhere but their levels, by id. */
+  had?: readonly string[];
 }
 
 /**
@@ -461,7 +484,7 @@ export function makeCharacter(
   species: SpeciesEntry | null,
   choices: MakerChoices,
   book: MakerBook,
-  opts: { full?: boolean; /** A subclass of their world, for what it changes of the class's own choices. */ own?: OwnSubclass } = {},
+  opts: { full?: boolean; /** A subclass of their world, for what it changes of the class's own choices. */ own?: OwnSubclass } & FeatsBeside = {},
 ): MadeCharacter {
   const plan = makerPlan(cls, level, background, species, book);
   const open: string[] = [];
@@ -504,26 +527,69 @@ export function makeCharacter(
       words.push(`${background.name} raised ${raisedWords(plus)}.`);
     }
   }
+  const slots: FeatSlot[] = [];
+  const holder = (at: number): FeatHolder => ({ cls: classKeyOf(cls.id), level: at, scores: { ...final }, had: [...(opts.had ?? []), ...(styleFrom(classKeyOf(cls.id)) > 0 ? (choices.picks.style ?? []) : []), ...slots.flatMap((s) => (s.taken ? [s.taken.id] : []))], own: opts.own });
+  const featPlus: Partial<Scores> = {};
+  /** The feat of one level, held to what it asks for as things stood then, and the score it raises. */
+  const take = (at: number): TakenFeat | null => {
+    const h = holder(at);
+    const taken = choices.feats?.[at] ?? null;
+    const feat = featEntry(taken?.id);
+    if (taken && feat) {
+      const why = featWhy(feat, h);
+      if (why) problems.push(`${feat.name}, at level ${at}: ${why}`);
+      if (feat.raises && !why) {
+        const { among, most } = feat.raises;
+        if (!taken.ability) open.push(`Scores: ${feat.name} (level ${at}) raises ${listed(among.map((a) => ABILITY_NAME[a]), "or")} by 1.`);
+        else if (final[taken.ability] >= most) problems.push(`${feat.name} raises a score to ${most} at most: ${ABILITY_NAME[taken.ability]} is there already.`);
+        else {
+          final[taken.ability] += 1;
+          featPlus[taken.ability] = (featPlus[taken.ability] ?? 0) + 1;
+        }
+      }
+    }
+    slots.push({ level: at, options: featOptions(h), taken });
+    return taken;
+  };
   if (plan.improvements.length > 0) {
     const plus: Partial<Scores> = {};
     let unplaced = 0;
-    plan.improvements.forEach((_, i) => {
+    const improving: number[] = [];
+    plan.improvements.forEach((at, i) => {
+      if (take(at)) return;
+      improving.push(at);
       const pair = choices.improvements[i] ?? [];
       for (const slot of [0, 1]) {
         const ability = pair[slot];
-        if (ability && ABILITIES.includes(ability)) plus[ability] = (plus[ability] ?? 0) + 1;
-        else unplaced += 1;
+        if (ability && ABILITIES.includes(ability)) {
+          plus[ability] = (plus[ability] ?? 0) + 1;
+          final[ability] += 1;
+        } else unplaced += 1;
       }
     });
-    for (const ability of ABILITIES) final[ability] += plus[ability] ?? 0;
     if (Object.keys(plus).length > 0) words.push(`Ability Score Improvements raised ${raisedWords(plus)}.`);
     if (unplaced > 0) {
       open.push(
-        `Scores: ${times(unplaced, "point", "points")} of ${times(plan.improvements.length, "Ability Score Improvement", "Ability Score Improvements")} (${listed(plan.improvements.map((l) => `level ${l}`))}) ${unplaced === 1 ? "is" : "are"} not placed. Each improvement raises one score by 2 or two scores by 1, or is traded for another feat.`,
+        `Scores: ${times(unplaced, "point", "points")} of ${times(improving.length, "Ability Score Improvement", "Ability Score Improvements")} (${listed(improving.map((l) => `level ${l}`))}) ${unplaced === 1 ? "is" : "are"} not placed. Each improvement raises one score by 2 or two scores by 1, or is traded for another feat.`,
       );
     }
   }
-  const over = ABILITIES.filter((ability) => final[ability] > SCORE_MOST);
+  let over = ABILITIES.filter((ability) => final[ability] > SCORE_MOST);
+  // The feature of level 19: "You gain an Epic Boon feat (see "Feats") or another feat of your choice for which you qualify."
+  if (level >= BOON_LEVEL) {
+    const taken = take(BOON_LEVEL);
+    if (!taken) open.push(`Scores: level ${BOON_LEVEL} gives an Epic Boon or another feat, and none is chosen.`);
+    else if (taken.id === IMPROVE) {
+      const placed = (taken.points ?? []).filter((a): a is Ability => a !== null);
+      for (const a of placed) {
+        final[a] += 1;
+        featPlus[a] = (featPlus[a] ?? 0) + 1;
+      }
+      over = ABILITIES.filter((a) => final[a] > SCORE_MOST);
+      if (placed.length < 2) open.push(`Scores: ${times(2 - placed.length, "point", "points")} of the Ability Score Improvement of level ${BOON_LEVEL}.`);
+    }
+  }
+  if (Object.keys(featPlus).length > 0) words.push(`Feats raised ${raisedWords(featPlus)}.`);
   if (over.length > 0) {
     problems.push(`No score can be raised above ${SCORE_MOST}: ${listed(over.map((x) => ABILITY_NAME[x]))} would be.`);
     for (const ability of over) final[ability] = SCORE_MOST;
@@ -562,12 +628,14 @@ export function makeCharacter(
   }
   // The class's own choices. One that is not allowed is named and left out; the rest give what they give.
   const sub = plan.subclass !== null && choices.subclass;
-  const picks = classPicks({ cls: cls.id, level: plan.level, sub, picks: choices.picks, proficient: (w) => proficientWith(cls, w), skills: [...proficient], ...(plan.spells ? { cantrips: { names: choices.cantrips, of: plan.spells.cantrips } } : {}), ...(opts.own ? { own: opts.own } : {}) }, book);
+  const styles = slots.flatMap((x) => (x.taken && featEntry(x.taken.id)?.kind === "style" ? [x.taken.id] : []));
+  const picks = classPicks({ cls: cls.id, level: plan.level, sub, picks: choices.picks, ...(styles.length > 0 ? { styles } : {}), proficient: (w) => proficientWith(cls, w), skills: [...proficient], ...(plan.spells ? { cantrips: { names: choices.cantrips, of: plan.spells.cantrips } } : {}), ...(opts.own ? { own: opts.own } : {}) }, book);
   const asked = pickState(picks, choices.picks);
   problems.push(...asked.problems);
   open.push(...asked.open);
   const answers = keptPicks(picks, choices.picks);
-  const gifts = giftsOf({ cls: cls.id, level: plan.level, sub, picks: answers }, book);
+  // A Fighting Style taken as a feat counts beside the one of the class.
+  const gifts = giftsOf({ cls: cls.id, level: plan.level, sub, picks: styles.length > 0 ? { ...answers, style: [...(answers.style ?? []), ...styles] } : answers }, book);
   for (const id of gifts.skills) proficient.add(id as SkillId);
   const always = alwaysPrepared({ cls: cls.id, level: plan.level, sub, picks: answers }, book);
   made.picks = answers;
@@ -730,6 +798,7 @@ export function makeCharacter(
     open,
     problems,
     scores: final,
+    feats: slots,
     picks,
     always,
     cantrips: (plan.spells?.cantrips ?? 0) + gifts.moreCantrips,

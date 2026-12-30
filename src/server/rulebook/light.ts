@@ -65,6 +65,9 @@ import { eventLine, readVitals, type BookEvent, type Stood } from "../../shared/
 import { readChallenge } from "../../shared/rulebook-encounter.ts";
 import { readCharacter, readExperience, type Character, type OwnSpecies } from "../../shared/rulebook-levels.ts";
 import { bornProblem, bornSettled, featProblem } from "../../shared/rulebook-born-swap.ts";
+import { CLASS_EXTRAS } from "../../shared/rulebook-character.ts";
+import { takenProblem } from "../../shared/rulebook-featlist.ts";
+import { featsBeside } from "../../shared/rulebook-feats.ts";
 import { drilledAt, swapProblem } from "../../shared/rulebook-mastery-swap.ts";
 import { settledAt, spellSwapProblem } from "../../shared/rulebook-spell-swap.ts";
 import { chosenOf, mostPrepared, spellHolds, syncChoices } from "./spellswap.ts";
@@ -390,6 +393,14 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: {
     const same = saved && saved.cls === sheet.character.cls ? saved : undefined;
     // The world's own subclass they keep, for what it changes of the class's questions; it is never kept from what was sent.
     const asked: Character = same?.own && sheet.character.path?.id === same.own.id ? { ...sheet.character, own: same.own } : sheet.character;
+    if (full && sheet.character.choices?.feats) {
+      const improves = CLASS_EXTRAS[classKeyOf(sheet.character.cls) ?? ""]?.improvements ?? [];
+      const wrong = takenProblem(saved, sheet.character, sheet.scores, improves, featsBeside(sheet.character), asked.own);
+      if (wrong) throw new UserError(wrong, 409);
+    } else if (full && saved?.choices?.feats && same) {
+      const wrong = takenProblem(saved, sheet.character, sheet.scores, [], [], asked.own);
+      if (wrong) throw new UserError(wrong, 409);
+    }
     if (saved && full) {
       const rests = lastRests(world);
       const rested = rests.long[personId];
