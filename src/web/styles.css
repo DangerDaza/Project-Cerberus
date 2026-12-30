@@ -110,7 +110,6 @@
   --doom-round: 6px;
   --doom-tag: 11px;
   --doom-cast: 284px;
-  --doom-heads: 292px;
 
   /* The block that waits where you write, and the mark in the margin beside it. */
   --caret-w: 9px;
@@ -8362,116 +8361,8 @@ button.track-value:hover {
   text-decoration: underline;
 }
 
-/* Evil and Chaos talking: a column where there is room for one, a strip of two lines where there is not. */
-.heads-col {
-  display: none;
-}
-
-.heads-strip {
-  display: block;
-  width: 100%;
-  font: inherit;
-  font-size: var(--small);
-  line-height: 1.4;
-  text-align: left;
-  color: var(--k2);
-  background: none;
-  border: 0;
-  border-left: var(--doom-edge) solid var(--hair);
-  padding: 0 0 0 10px;
-  cursor: pointer;
-}
-
-/* Always the same height, whatever they say, so that a new line moves nothing. */
-.heads-strip > span {
-  display: -webkit-box;
-  height: 2.8em;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.heads-strip[data-head="evil"] {
-  border-left-color: var(--evil);
-}
-
-.heads-strip[data-head="chaos"] {
-  border-left-color: var(--chaos);
-}
-
-.heads-strip:hover {
-  color: var(--now);
-}
-
-[data-head="evil"] > b,
-.heads-strip[data-head="evil"] b {
-  color: var(--evil);
-}
-
-[data-head="chaos"] > b,
-.heads-strip[data-head="chaos"] b {
-  color: var(--chaos);
-}
-
-.heads-said {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.heads-said li {
-  overflow-wrap: anywhere;
-}
-
-.heads-said li[data-round] {
-  margin-top: 6px;
-  padding-top: 16px;
-  border-top: var(--rule) solid var(--hair);
-}
-
-.heads-said small {
-  display: block;
-  margin-top: 4px;
-  font-size: var(--small);
-  color: var(--k3);
-}
-
-.heads-lines {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--hair) transparent;
-}
-
-.heads-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 44px;
-}
-
-.heads-state {
-  font-size: var(--small);
-  color: var(--k3);
-}
-
-.heads-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.heads-sheet .heads-lines {
-  height: min(66vh, 560px);
-}
-
 /* With the keyboard up there is no room for the faces (Composer.tsx says when). */
 @media (pointer: coarse) {
-  .dock[data-typing] .heads-strip,
   .dock[data-typing] .cast-row {
     display: none;
   }
@@ -8581,39 +8472,6 @@ button.track-value:hover {
   .story[data-with-cast] .hint {
     left: 18px;
     z-index: 1;
-  }
-}
-
-/* Room for all three: who is here, the story, and the two who watch it. */
-@media (min-width: 1360px) {
-  .story[data-with-heads] .heads-strip {
-    display: none;
-  }
-
-  .story[data-with-heads] {
-    padding-right: calc(var(--doom-heads) + 32px);
-  }
-
-  .heads-col {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    /* Clear of the story's own scroll bar. */
-    right: 12px;
-    width: var(--doom-heads);
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 24px 12px 18px 18px;
-    border-left: var(--rule) solid var(--hair);
-    font-size: var(--size);
-    line-height: var(--lead);
-  }
-
-  .heads-col .heads-lines {
-    flex: 1;
-    min-height: 0;
-    padding-right: 6px;
   }
 }
 

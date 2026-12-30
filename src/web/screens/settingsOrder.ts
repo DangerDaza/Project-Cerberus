@@ -57,7 +57,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     name: "More in a story",
     parts: [
       ["heads", "The two heads"],
-      ["headschat", "Evil and Chaos talking"],
       ["pretend", "The pretend player"],
       ["ideas", "Ideas"],
       ["word", "Word of you"],
@@ -102,7 +101,6 @@ export const ALSO_CALLED: Record<string, string> = {
   seeds: "generate suggest suggestions world building",
   meaning: "memory semantic embedding embeddings vector recall",
   heads: "Evil Chaos Cerberus events",
-  headschat: "commentary comment comments commenting chat side nudge narrator influence hint",
   pretend: "test second story simulate autopilot",
   ideas: "suggestions stuck help",
   word: "reputation rumours rumors gossip fame",

@@ -264,8 +264,6 @@ export const GUIDE: GuideGroup[] = [
               "After either one has looked, both leave the next few replies alone.",
             ],
           },
-          { h: "What they say about it" },
-          { p: "Every few replies the two talk about the story, beside it on a wide screen and over the line you write on when there is less room. They know only what you have been shown. Now and then a line is meant: the narrator is quietly handed something small that grows out of what has happened, and may use it or leave it. When the story takes one up, the line says so. How often they speak, and whether they may move the story at all, is in *Settings*, under *Evil and Chaos talking*." },
           { h: "Seeing what they did" },
           { p: "In the story, words a head caused are in its colour: red for Evil, blue for Chaos. The page *The two heads* shows all of it: the scores, Evil's points, the roll, the pieces a head was handed, what it made of each, which ideas were thrown out and why, and the note the narrator got." },
           { p: "Three words judge each thing a head did. *Good* is a record. *Stale* puts that piece away for every story in the world. *Too much* doubles the quiet after it. On the same page you can change the numbers the heads run on, put both to sleep, or hide what they are doing so that you play without knowing what is coming." },
