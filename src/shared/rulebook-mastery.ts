@@ -69,6 +69,10 @@ export function weaponOf(attack: Pick<Attack, "name">): (typeof WEAPONS)[number]
 
 const HEAVY = ["Glaive", "Greataxe", "Greatsword", "Halberd", "Lance", "Maul", "Pike", "Heavy Crossbow", "Longbow"];
 const VERSATILE = ["Quarterstaff", "Spear", "Battleaxe", "Longsword", "Trident", "Warhammer", "War Pick"];
+const FINESSE = ["Dagger", "Dart", "Rapier", "Scimitar", "Shortsword", "Whip"];
+const THROWN = ["Dagger", "Handaxe", "Javelin", "Light Hammer", "Spear", "Dart", "Trident"];
+const TWO_HANDED = ["Greatclub", "Light Crossbow", "Shortbow", "Glaive", "Greataxe", "Greatsword", "Halberd", "Lance", "Maul", "Pike", "Heavy Crossbow", "Longbow", "Musket"];
+const REACH = ["Glaive", "Halberd", "Lance", "Pike", "Whip"];
 /** equipment/weapons/properties/loading, by the Weapons table. A test holds this against it. */
 export const LOADING: readonly string[] = ["Light Crossbow", "Blowgun", "Hand Crossbow", "Heavy Crossbow", "Musket", "Pistol"];
 /**
@@ -77,13 +81,25 @@ export const LOADING: readonly string[] = ["Light Crossbow", "Blowgun", "Hand Cr
  */
 export const loads = (attack: Pick<Attack, "name">): boolean => LOADING.includes(weaponOf(attack)?.name ?? "");
 
+/** Whether it is made with a crossbow. */
+export const isCrossbow = (attack: Pick<Attack, "name">): boolean => /crossbow/i.test(weaponOf(attack)?.name ?? "");
+/** Whether it is made with a Ranged weapon, and not with a Melee weapon that is thrown. */
+export const isRangedWeapon = (attack: Pick<Attack, "name" | "reach">): boolean => (weaponOf(attack) ? weaponOf(attack)!.with === "dex" : attack.reach === "ranged");
+
 /** Which of the properties that something may ask for the weapon of an attack has. */
 export function propertiesOf(attack: Pick<Attack, "name">): string[] {
-  const name = weaponOf(attack)?.name ?? "";
-  return [...(HEAVY.includes(name) ? ["Heavy"] : []), ...(VERSATILE.includes(name) ? ["Versatile"] : [])];
+  const weapon = weaponOf(attack);
+  const name = weapon?.name ?? "";
+  // A Versatile weapon swung in both hands counts here as one that takes two.
+  const both = TWO_HANDED.includes(name) || (VERSATILE.includes(name) && /\(two hands\)/i.test(attack.name));
+  const has: [string, boolean][] = [["Heavy", HEAVY.includes(name)], ["Versatile", VERSATILE.includes(name)], ["Light", weapon?.light === true], ["Finesse", FINESSE.includes(name)], ["Thrown", THROWN.includes(name)], ["Two-Handed", both], ["Reach", REACH.includes(name)], ["Loading", LOADING.includes(name)]];
+  return has.flatMap(([property, yes]) => (yes ? [property] : []));
 }
 
 const WRITTEN = /\bMastery, (Cleave|Graze|Nick|Push|Sap|Slow|Topple|Vex)\b/;
+
+/** Whether an attack has its mastery written on it. */
+export const masteryWritten = (attack: Pick<Attack, "rider">): boolean => WRITTEN.test(attack.rider);
 
 /**
  * The mastery property someone uses with an attack, or nothing.

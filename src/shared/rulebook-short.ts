@@ -74,6 +74,7 @@ export function givenShort(g: Given): string {
     withered: "wounds go deeper, +1d8",
     enlarged: "a size larger, +1d4 damage",
     reduced: "a size smaller, -1d4 damage",
+    maimed: "worse at attacks",
     scorched: "worse at attacks and checks",
     phantasm: "believes in an illusion",
     dances: "dances on the spot",

@@ -71,6 +71,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     id: "pc",
     name: "This PC",
     parts: [
+      ["backups", "Backups"],
       ["devices", "Other devices"],
       ["services", "In the background"],
       ["update", "Update"],
@@ -85,7 +86,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
  * doesn't say, or shows after a press.
  */
 export const ALSO_CALLED: Record<string, string> = {
-  connections: "API key keys provider service proxy OpenRouter Anthropic Claude OpenAI Gemini Ollama LM Studio local model URL",
+  connections: "encrypted encryption locked safe API key keys provider service proxy OpenRouter Anthropic Claude OpenAI Gemini Ollama LM Studio local model URL",
   look: "theme themes appearance dark light mode colour colours color colors font typeface style background",
   story: "chat Doom Scroll rows cards bubbles cast view dialogue colour colours color portraits faces only the words minimal",
   comfort: "accessibility font text size bigger larger letters zoom dyslexia contrast animation screen reader keyboard",
@@ -109,6 +110,7 @@ export const ALSO_CALLED: Record<string, string> = {
   leftoff: "recap summary resume reminder",
   voices: "TTS text to speech read aloud speak audio sound narration ElevenLabs Google",
   pictures: "images image generation art portrait portraits ComfyUI Moss Anima draw",
+  backups: "backup back up copy copies restore save saved second place drive disk OneDrive cloud recover lost",
   devices: "phone mobile tablet remote tunnel Cloudflare password login sign out",
   services: "server tray window start close",
   update: "upgrade version branch newest latest git",

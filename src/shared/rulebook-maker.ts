@@ -41,7 +41,9 @@ import { slotsFor, type SheetSpell } from "./rulebook-spells.ts";
 import { SUBCLASS_LEVEL, classKeyOf, subclassOf } from "./rulebook-classes.ts";
 import type { OwnSubclass } from "./rulebook-subclass.ts";
 import { BOOK_CLASS, bookNames, bookOpen, bookProblem, inBook, savantOf } from "./rulebook-spellbook.ts";
-import { BOON_LEVEL, IMPROVE, featEntry, featOptions, featWhy, styleFrom, type FeatHolder, type TakenFeat, type TakenFeats } from "./rulebook-featlist.ts";
+import type { OwnFeat } from "./rulebook-own-feat.ts";
+import type { ClassKey } from "./rulebook-classkeys.ts";
+import { BOON_LEVEL, IMPROVE, featEntry, featFeatures, featOptions, featWhy, raiseWhy, styleFrom, type FeatHolder, type TakenFeat, type TakenFeats } from "./rulebook-featlist.ts";
 import { MASTERY_WORDS, SECRET_LISTS, alwaysPrepared, classPicks, giftsOf, keptPicks, pickState, type AlwaysSpell, type ClassPick, type PickOption, type Picks } from "./rulebook-picks.ts";
 
 // ---- a Monk's Martial Arts --------------------------------------------------------------
@@ -217,6 +219,8 @@ export interface MakerBook {
   armor: readonly ArmorEntry[];
   weapons: readonly WeaponEntry[];
   spells: readonly SpellEntry[];
+  /** The feats the world has of its own. */
+  feats?: readonly OwnFeat[];
 }
 
 const same = (x: string, y: string): boolean => tidy(x).toLowerCase() === tidy(y).toLowerCase();
@@ -464,6 +468,8 @@ export interface FeatSlot {
   options: PickOption[];
   /** What was taken, or nothing while nothing is: an improvement level starts as the improvement. */
   taken: TakenFeat | null;
+  /** Their class, for a feat that asks for a saving throw it does not give. */
+  cls: ClassKey | null;
 }
 
 /** What else somebody has that a feat is held against. */
@@ -528,19 +534,20 @@ export function makeCharacter(
     }
   }
   const slots: FeatSlot[] = [];
-  const holder = (at: number): FeatHolder => ({ cls: classKeyOf(cls.id), level: at, scores: { ...final }, had: [...(opts.had ?? []), ...(styleFrom(classKeyOf(cls.id)) > 0 ? (choices.picks.style ?? []) : []), ...slots.flatMap((s) => (s.taken ? [s.taken.id] : []))], own: opts.own });
+  const holder = (at: number): FeatHolder => ({ cls: classKeyOf(cls.id), level: at, scores: { ...final }, had: [...(opts.had ?? []), ...(styleFrom(classKeyOf(cls.id)) > 0 ? (choices.picks.style ?? []) : []), ...slots.flatMap((s) => (s.taken ? [s.taken.id] : []))], own: opts.own, feats: book.feats, picks: choices.picks });
   const featPlus: Partial<Scores> = {};
   /** The feat of one level, held to what it asks for as things stood then, and the score it raises. */
   const take = (at: number): TakenFeat | null => {
     const h = holder(at);
     const taken = choices.feats?.[at] ?? null;
-    const feat = featEntry(taken?.id);
+    const feat = featEntry(taken?.id, book.feats);
     if (taken && feat) {
       const why = featWhy(feat, h);
       if (why) problems.push(`${feat.name}, at level ${at}: ${why}`);
       if (feat.raises && !why) {
         const { among, most } = feat.raises;
         if (!taken.ability) open.push(`Scores: ${feat.name} (level ${at}) raises ${listed(among.map((a) => ABILITY_NAME[a]), "or")} by 1.`);
+        else if (raiseWhy(feat, taken.ability, h.cls)) problems.push(raiseWhy(feat, taken.ability, h.cls));
         else if (final[taken.ability] >= most) problems.push(`${feat.name} raises a score to ${most} at most: ${ABILITY_NAME[taken.ability]} is there already.`);
         else {
           final[taken.ability] += 1;
@@ -548,7 +555,7 @@ export function makeCharacter(
         }
       }
     }
-    slots.push({ level: at, options: featOptions(h), taken });
+    slots.push({ level: at, options: featOptions(h), taken, cls: h.cls });
     return taken;
   };
   if (plan.improvements.length > 0) {
@@ -628,7 +635,7 @@ export function makeCharacter(
   }
   // The class's own choices. One that is not allowed is named and left out; the rest give what they give.
   const sub = plan.subclass !== null && choices.subclass;
-  const styles = slots.flatMap((x) => (x.taken && featEntry(x.taken.id)?.kind === "style" ? [x.taken.id] : []));
+  const styles = slots.flatMap((x) => (x.taken && featEntry(x.taken.id, book.feats)?.kind === "style" ? [x.taken.id] : []));
   const picks = classPicks({ cls: cls.id, level: plan.level, sub, picks: choices.picks, ...(styles.length > 0 ? { styles } : {}), proficient: (w) => proficientWith(cls, w), skills: [...proficient], ...(plan.spells ? { cantrips: { names: choices.cantrips, of: plan.spells.cantrips } } : {}), ...(opts.own ? { own: opts.own } : {}) }, book);
   const asked = pickState(picks, choices.picks);
   problems.push(...asked.problems);
@@ -707,9 +714,10 @@ export function makeCharacter(
     if (chosen > 0) {
       made.worn = { armor, shield };
       const sheetSoFar = { scores: final, proficiency: proficiencyAtLevel(plan.level) };
+      const martial = featFeatures({ cls: cls.id, level: plan.level, choices, ownFeats: book.feats }).some((f) => f.gives?.martial && f.level <= plan.level);
       const attacks: Attack[] = weapons.map((w) => {
         // A Protector and a Warden are proficient with Martial weapons, whatever the class's own line says.
-        const plain = attackFromWeapon(w, sheetSoFar, { proficient: proficientWith(cls, w) || (gifts.martial && /^Martial/i.test(w.category)) });
+        const plain = attackFromWeapon(w, sheetSoFar, { proficient: proficientWith(cls, w) || ((gifts.martial || martial) && /^Martial/i.test(w.category)) });
         const attack = monk && !armor && !shield ? asMonkWeapon(plain, w, final, plan.level) : plain;
         // feats/feat-descriptions/fighting-style-feats/archery: "a +2 bonus to attack rolls you make with Ranged weapons".
         if (gifts.ranged > 0 && /Ranged/i.test(w.category)) attack.bonus += gifts.ranged;

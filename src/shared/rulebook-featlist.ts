@@ -10,11 +10,13 @@
 // gives is written as the features of a subclass of a world's own are (rulebook-subclass.ts), and played by the same
 // lines. None of it is saved into the numbers of a sheet but the score it raises.
 
+import { trainingOf } from "./rulebook-armor.ts";
 import type { OwnBackground } from "./rulebook-background.ts";
-import { BOON_LEVEL, CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
-import { STYLES, type PickOption, type Picks } from "./rulebook-picks.ts";
+import { BOON_LEVEL, CLASS_KEYS, LESSONS_MOST, type ClassKey } from "./rulebook-classkeys.ts";
+import { OWN_FEAT, isOwnFeat, ownFeatEntry, type OwnFeat } from "./rulebook-own-feat.ts";
+import { STYLES, lessonsId, type PickOption, type Picks } from "./rulebook-picks.ts";
 import { ABILITIES, ABILITY_NAME } from "./rulebook-play.ts";
-import type { OwnSubclass, SubFeature } from "./rulebook-subclass.ts";
+import type { OwnSubclass, SubFeature, SubGift } from "./rulebook-subclass.ts";
 import { DAMAGE_TYPES } from "./rulebook-full.ts";
 import type { Ability } from "./rulebook.ts";
 
@@ -38,6 +40,9 @@ export type TakenFeats = Partial<Record<string, TakenFeat>>;
 export type FeatKind = "origin" | "general" | "style" | "boon";
 export const FEAT_KINDS: Readonly<Record<FeatKind, string>> = { origin: "Origin feat", general: "General feat", style: "Fighting Style feat", boon: "Epic Boon feat" };
 
+/** What a feat can ask for besides a level and a score: a feature, or the training with a kind of armor. "magic": Spellcasting or Pact Magic. */
+export type FeatNeed = "style" | "spells" | "magic" | "light" | "medium" | "heavy" | "shield";
+
 export interface FeatEntry {
   id: string;
   name: string;
@@ -47,14 +52,16 @@ export interface FeatEntry {
   from?: number;
   /** One of these scores has to be at least this. */
   least?: { among: readonly Ability[]; score: number };
-  /** The class feature it asks for. */
-  needs?: "style" | "spells";
+  /** The class feature or the training it asks for. */
+  needs?: FeatNeed;
   /** It raises one of these scores by 1, to this at most. */
-  raises?: { among: readonly Ability[]; most: number };
+  raises?: { among: readonly Ability[]; most: number; /** Only one whose saving throw their class does not give. */ lacking?: true };
   /** "You can take this feat more than once." */
   again?: true;
   /** What the app plays of it, worked out with the ability it raised. */
-  features?: (ability: Ability | undefined) => Omit<SubFeature, "level">[];
+  features?: (ability: Ability | undefined) => (Omit<SubFeature, "level"> & { level?: number })[];
+  /** One of the world's own, as its file has it. */
+  own?: OwnFeat;
 }
 
 const PHYSICAL = ["Bludgeoning", "Piercing", "Slashing"] as const;
@@ -160,15 +167,22 @@ const list = (): FeatEntry[] => [
 let all: readonly FeatEntry[] | undefined;
 /** Made when it is first asked for: the styles are written where a class's choices are, and that file reads this one. */
 export const bookFeats = (): readonly FeatEntry[] => (all ??= list());
-export const featEntry = (id: string | undefined): FeatEntry | undefined => bookFeats().find((f) => f.id === id);
+/** A feat by its id: one of the book's, or one of those the world has of its own. */
+export function featEntry(id: string | undefined, own?: readonly OwnFeat[]): FeatEntry | undefined {
+  if (!isOwnFeat(id)) return bookFeats().find((f) => f.id === id);
+  const mine = own?.find((f) => `${OWN_FEAT}:${f.id}` === id);
+  return mine && ownFeatEntry(mine);
+}
+/** Every feat there is in a world: the book's, then its own by name. */
+export const featsIn = (own: readonly OwnFeat[] | undefined): readonly FeatEntry[] => (own && own.length > 0 ? [...bookFeats(), ...own.map(ownFeatEntry)] : bookFeats());
 /** The Origin feat the rule book prints under this id: it asks questions of its own (rulebook-born.ts). */
-export const isOrigin = (id: string | undefined): boolean => featEntry(id)?.kind === "origin";
+export const isOrigin = (id: string | undefined, own?: readonly OwnFeat[]): boolean => featEntry(id, own)?.kind === "origin";
 
 // ---- reading what came in -----------------------------------------------------------------------------
 
 const abilityOf = (v: unknown): Ability | null => ABILITIES.find((a) => a === v) ?? null;
 
-/** The feats kept with the choices. A level or a feat the book does not know is dropped. */
+/** The feats kept with the choices. A level or a feat the book does not know is dropped; one of the world's own is kept by its name, since only the world can say whether it has it. */
 export function readTaken(raw: unknown): TakenFeats | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const out: TakenFeats = {};
@@ -181,9 +195,13 @@ export function readTaken(raw: unknown): TakenFeats | undefined {
       out[level] = { id: IMPROVE, points: [abilityOf(p[0]), abilityOf(p[1])] };
       continue;
     }
+    const raised = abilityOf(ability);
+    if (isOwnFeat(id)) {
+      out[level] = { id, ...(raised ? { ability: raised } : {}) };
+      continue;
+    }
     const feat = typeof id === "string" ? featEntry(id) : undefined;
     if (!feat) continue;
-    const raised = abilityOf(ability);
     out[level] = { id: feat.id, ...(raised && feat.raises?.among.includes(raised) ? { ability: raised } : {}) };
   }
   return Object.keys(out).length > 0 ? out : undefined;
@@ -209,6 +227,10 @@ export interface FeatHolder {
   had: readonly string[];
   /** A subclass of their world's that casts spells. */
   own?: OwnSubclass | undefined;
+  /** The feats their world has of its own. */
+  feats?: readonly OwnFeat[] | undefined;
+  /** The class's choices so far, for the armor they are trained with. */
+  picks?: Picks | undefined;
 }
 
 /** "Fighting Style Feature": a Fighter's from level 1, a Paladin's and a Ranger's from level 2. */
@@ -222,16 +244,50 @@ const either = (among: readonly Ability[]): string => {
   return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
 };
 
+/** What a feat asks for, in a sentence. Nothing for one that asks for nothing. */
+export function featAsks(f: FeatEntry): string {
+  const need = f.needs === "style" ? "the Fighting Style feature" : f.needs === "spells" ? "the Spellcasting feature" : f.needs === "magic" ? "the Spellcasting or the Pact Magic feature" : f.needs ? `training with ${TRAINING[f.needs]}` : "";
+  const asks = [f.from ? `level ${f.from}` : "", need, f.least ? `${either(f.least.among)} of ${f.least.score} or more` : ""].filter(Boolean);
+  return asks.length > 0 ? `It asks for ${asks.join(", and ")}.` : "";
+}
+
+const TRAINING: Readonly<Record<"light" | "medium" | "heavy" | "shield", string>> = { light: "Light armor", medium: "Medium armor", heavy: "Heavy armor", shield: "Shields" };
+/** Whether they are trained with a kind of armor at that level: by their class, its choices, a subclass or a feat they had. */
+const trains = (h: FeatHolder, kind: keyof typeof TRAINING): boolean =>
+  trainingOf({ character: { cls: h.cls ?? "", level: h.level, choices: { picks: h.picks ?? {} }, ...(h.own ? { own: h.own } : {}) } })[kind] ||
+  h.had.some((id) => featEntry(id, h.feats)?.features?.(undefined).some((f) => f.gives?.armor?.includes(kind)) ?? false);
+
 /** Why somebody cannot take a feat, or nothing. */
 export function featWhy(feat: FeatEntry, h: FeatHolder): string {
   if (feat.from && h.level < feat.from) return `It asks for level ${feat.from}.`;
   if (feat.needs === "style" && !(styleFrom(h.cls) > 0 && h.level >= styleFrom(h.cls))) return "It asks for the Fighting Style feature, which their class does not have.";
   if (feat.needs === "spells" && !casts(h)) return h.cls === "warlock" ? "It asks for the Spellcasting feature, and a Warlock has Pact Magic." : "It asks for the Spellcasting feature, which their class does not have.";
+  if (feat.needs === "magic" && !casts(h) && h.cls !== "warlock") return "It asks for the Spellcasting or the Pact Magic feature, which their class does not have.";
+  if (feat.needs && feat.needs in TRAINING && !trains(h, feat.needs as keyof typeof TRAINING)) return `It asks for training with ${TRAINING[feat.needs as keyof typeof TRAINING]}.`;
   if (feat.least && !feat.least.among.some((a) => h.scores[a] >= feat.least!.score)) return `It asks for ${either(feat.least.among)} of ${feat.least.score} or more.`;
   // feats/feat-descriptions/parts-of-a-feat: "A feat can be taken only once unless its description states otherwise".
   if (!feat.again && h.had.includes(feat.id)) return "They have it already, and it is taken once.";
   return "";
 }
+
+/** Why a feat cannot raise this score for them, or nothing. */
+export const raiseWhy = (feat: FeatEntry, ability: Ability | undefined, cls: ClassKey | null): string =>
+  ability && feat.raises?.lacking && cls && CLASS_SAVES[cls].includes(ability) ? `${feat.name} asks for a saving throw they lack, and they are proficient in ${ABILITY_NAME[ability]} saving throws.` : "";
+/** classes: the "Saving Throw Proficiencies" line of each. */
+export const CLASS_SAVES: Readonly<Record<ClassKey, readonly Ability[]>> = {
+  barbarian: ["str", "con"],
+  bard: ["dex", "cha"],
+  cleric: ["wis", "cha"],
+  druid: ["int", "wis"],
+  fighter: ["str", "con"],
+  monk: ["str", "dex"],
+  paladin: ["wis", "cha"],
+  ranger: ["str", "dex"],
+  rogue: ["dex", "int"],
+  sorcerer: ["con", "cha"],
+  warlock: ["wis", "cha"],
+  wizard: ["int", "wis"],
+};
 
 /** Every feat they are asked to choose among at a level, those they do not qualify for with the reason. The improvement itself comes first; at level 19 the boons do. */
 export function featOptions(h: FeatHolder): PickOption[] {
@@ -239,22 +295,32 @@ export function featOptions(h: FeatHolder): PickOption[] {
   const order: readonly FeatKind[] = h.level >= BOON_LEVEL ? ["boon", "general", "origin", "style"] : ["general", "origin", "style", "boon"];
   const feats = order.flatMap((kind) =>
     // A boon is years away from most of the levels that ask: it is listed where it can be taken.
-    bookFeats().filter((f) => f.kind === kind && (kind !== "boon" || h.level >= BOON_LEVEL)).map((f): PickOption => {
+    featsIn(h.feats).filter((f) => f.kind === kind && (kind !== "boon" || h.level >= BOON_LEVEL)).map((f): PickOption => {
       const why = featWhy(f, h);
       return { id: f.id, name: `${f.name} (${FEAT_KINDS[f.kind]})`, does: f.does, ...(why ? { why } : {}) };
     }),
   );
-  return h.level >= BOON_LEVEL ? [...feats.filter((f) => featEntry(f.id)?.kind === "boon"), improve, ...feats.filter((f) => featEntry(f.id)?.kind !== "boon")] : [improve, ...feats];
+  return h.level >= BOON_LEVEL ? [...feats.filter((f) => featEntry(f.id, h.feats)?.kind === "boon"), improve, ...feats.filter((f) => featEntry(f.id, h.feats)?.kind !== "boon")] : [improve, ...feats];
 }
 
 // ---- what they have of it -------------------------------------------------------------------------------
 
-type Of = { cls?: string; level: number; choices: { feats?: TakenFeats; picks?: Picks } | null; ground?: OwnBackground };
+type Of = {
+  cls?: string;
+  level: number;
+  choices: { feats?: TakenFeats; picks?: Picks } | null;
+  ground?: OwnBackground;
+  species?: string | null;
+  kin?: string;
+  born?: { feat?: string };
+  feats?: Readonly<Partial<Record<string, { feat?: string; types?: string[] }>>>;
+  ownFeats?: readonly OwnFeat[];
+};
 
 /** The feats taken with their levels, those of a level they have reached. */
 export const takenFeats = (c: Of): { level: number; taken: TakenFeat; feat: FeatEntry }[] =>
   Object.entries(c.choices?.feats ?? {}).flatMap(([at, taken]) => {
-    const feat = featEntry(taken?.id);
+    const feat = featEntry(taken?.id, c.ownFeats);
     const level = Number(at);
     return taken && feat && level <= c.level ? [{ level, taken, feat }] : [];
   });
@@ -266,25 +332,44 @@ const NONE: readonly SubFeature[] = [];
 const made = new Map<string, readonly SubFeature[]>();
 const joined = new WeakMap<readonly SubFeature[], Map<string, readonly SubFeature[]>>();
 
-/** The features of the feats taken with their levels. The same feats always give the same list, since what reads it remembers by it. */
-function takenFeatures(c: Of): readonly SubFeature[] {
-  const list = takenFeats(c).filter((t) => t.feat.features);
-  if (list.length === 0) return NONE;
-  const key = list.map((t) => `${t.level}:${t.feat.id}:${t.taken.ability ?? ""}`).join("|");
+/** The feats of the world's own they have from anywhere but a level: a Human's, those of Lessons of the First Ones, and their class's Fighting Style. */
+function ownBeside(c: Of): FeatEntry[] {
+  if (!c.ownFeats || c.ownFeats.length === 0) return [];
+  const picks = c.choices?.picks ?? {};
+  const kin = c.kin ?? (c.species?.startsWith("species:") ? c.species.slice("species:".length) : undefined);
+  const ids: (string | undefined)[] = [kin === "human" ? c.born?.feat : undefined];
+  for (let n = 1; n <= LESSONS_MOST; n += 1) if (picks.invocations?.includes(lessonsId(n))) ids.push(c.feats?.[n === 1 ? "lessons" : `lessons-${n}`]?.feat);
+  ids.push(...(picks.style ?? []));
+  return ids.flatMap((id) => (isOwnFeat(id) ? (featEntry(id, c.ownFeats) ?? []) : []));
+}
+
+type Had = { level: number; feat: FeatEntry; ability?: Ability | undefined; types?: readonly string[] | undefined };
+const hadOf = (c: Of): Had[] => [...ownBeside(c).map((feat) => ({ level: 1, feat })), ...takenFeats(c).map((t) => ({ level: t.level, feat: t.feat, ability: t.taken.ability, types: c.feats?.[`level-${t.level}`]?.types }))].filter((t) => t.feat.features);
+const keyOf = (had: readonly Had[]): string => had.map((t) => `${t.level}:${t.feat.id}:${t.ability ?? ""}:${(t.types ?? []).join()}${t.feat.own ? `:${JSON.stringify(t.feat.own)}` : ""}`).join("|");
+
+/** What a feature gives, with the damage types that were chosen for it in their place. */
+function withTypes(gives: SubGift, types: NonNullable<SubGift["types"]>, chosen: readonly string[] | undefined): SubGift {
+  const mine = types.from.filter((k) => chosen?.includes(k)).slice(0, types.count);
+  return { ...gives, types: { ...types, from: mine }, ...(types.does === "resist" && mine.length > 0 ? { resist: [...(gives.resist ?? []), ...mine] } : {}) };
+}
+/** The features of the feats taken with their levels and of the world's own they have. The same feats always give the same list, since what reads it remembers by it. */
+function takenFeatures(had: readonly Had[], key: string): readonly SubFeature[] {
   let out = made.get(key);
-  if (!out) made.set(key, (out = list.flatMap((t) => t.feat.features!(t.taken.ability).map((f): SubFeature => ({ ...f, level: t.level })))));
+  // One taken twice is played once: what a feat gives again is its answers, which are kept by the place it came from.
+  if (!out) made.set(key, (out = had.filter((t, i) => had.findIndex((x) => x.feat.id === t.feat.id && (x.types ?? []).join() === (t.types ?? []).join()) === i).flatMap((t) => t.feat.features!(t.ability).map((f): SubFeature => ({ ...f, ...(f.gives?.types ? { gives: withTypes(f.gives, f.gives.types, t.types) } : {}), level: Math.max(t.level, f.level ?? 1) })))));
   return out;
 }
 
 /** What every feat of theirs that is written as features gives: the one a background of the world's own has, and those taken with levels. */
 export function featFeatures(c: Of): readonly SubFeature[] {
   const ground = c.ground && "features" in c.ground.feat ? c.ground.feat.features : NONE;
-  const taken = takenFeatures(c);
-  if (taken.length === 0) return ground;
+  const had = hadOf(c);
+  if (had.length === 0) return ground;
+  const key = keyOf(had);
+  const taken = takenFeatures(had, key);
   if (ground.length === 0) return taken;
   const by = joined.get(ground) ?? new Map<string, readonly SubFeature[]>();
   joined.set(ground, by);
-  const key = takenFeats(c).map((t) => `${t.level}:${t.feat.id}:${t.taken.ability ?? ""}`).join("|");
   let out = by.get(key);
   if (!out) by.set(key, (out = [...ground, ...taken]));
   return out;
@@ -309,7 +394,7 @@ export function takenProblem(saved: Saved | undefined, next: Saved, scores: Feat
     const old = was?.choices?.feats?.[at];
     const now = next.choices?.feats?.[at];
     if (sameTaken(old, now)) continue;
-    const name = featEntry(now?.id)?.name ?? "The Ability Score Improvement";
+    const name = featEntry(now?.id, next.ownFeats)?.name ?? "The Ability Score Improvement";
     // One kept from a level they are not at counts for nothing.
     if (at > next.level) continue;
     if (now && !(at === BOON_LEVEL || improves.includes(at))) return `${name}: level ${at} gives them no feat.`;
@@ -317,12 +402,15 @@ export function takenProblem(saved: Saved | undefined, next: Saved, scores: Feat
       const open = at === BOON_LEVEL ? !old || (old.id === now?.id && !old.ability && (old.points ?? []).every((p, i) => p === null || p === now?.points?.[i])) : old !== undefined && old.id === now?.id && !old.ability;
       if (!open) return `The feat of level ${at} was taken for good. To choose another, make the character anew.`;
     }
-    const feat = featEntry(now?.id);
+    const feat = featEntry(now?.id, next.ownFeats);
+    if (!feat && isOwnFeat(now?.id)) return `The feat of level ${at} is one this world does not have.`;
     if (!feat) continue;
     const others = takenFeats(next).flatMap((t) => (t.level < at ? [t.feat.id] : []));
     const style = cls && styleFrom(cls) > 0 ? (next.choices?.picks?.style ?? []) : [];
-    const why = featWhy(feat, { cls, level: at, scores, had: [...had, ...style, ...others], own });
+    const why = featWhy(feat, { cls, level: at, scores, had: [...had, ...style, ...others], own, feats: next.ownFeats, picks: next.choices?.picks });
     if (why) return `${feat.name}: ${why}`;
+    const held = raiseWhy(feat, now?.ability, cls);
+    if (held) return held;
   }
   return "";
 }

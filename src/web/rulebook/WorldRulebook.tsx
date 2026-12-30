@@ -95,6 +95,9 @@ import type { Waiting } from "./waiting.ts";
 import { OwnSpeciesSection } from "./Species.tsx";
 import { SubclassOnSheet, SubclassesSection } from "./Subclasses.tsx";
 import { BackgroundsSection } from "./Backgrounds.tsx";
+import { OwnFeatsSection } from "./OwnFeats.tsx";
+import { WorldFeats, useWorldFeats } from "./worldFeats.ts";
+import type { OwnFeat } from "../../shared/rulebook-own-feat.ts";
 import { SpellsSection } from "./WorldSpells.tsx";
 import { GroundsSection } from "./Grounds.tsx";
 import { ChoicesOnSheet } from "./ChoicesOnSheet.tsx";
@@ -285,6 +288,7 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
 
       <BackgroundsSection worldId={world.id} backgrounds={view.backgrounds} onChanged={setView} />
 
+      <OwnFeatsSection worldId={world.id} feats={view.feats} onChanged={setView} />
       <SpellsSection worldId={world.id} spells={view.spells} onChanged={setView} />
 
       <GroundsSection worldId={world.id} grounds={view.grounds ?? []} onChanged={setView} />
@@ -707,8 +711,17 @@ function WhatTheyAre({
 /** What is said before a sheet is taken away. */
 const SHEET_GOES = "Their class, level, scores, spells and every other number on the sheet go, and cannot be had back. The person stays in the world.";
 
-/** One person's sheet: six scores, a Proficiency Bonus, and what they are proficient in. */
-export function SheetForm({
+/** One person's sheet, with the feats of their world for whatever in it asks about one. */
+export function SheetForm({ feats, ...props }: Parameters<typeof SheetPage>[0] & { feats: OwnFeat[] }) {
+  return (
+    <WorldFeats.Provider value={feats}>
+      <SheetPage {...props} />
+    </WorldFeats.Provider>
+  );
+}
+
+/** Six scores, a Proficiency Bonus, and what they are proficient in. */
+function SheetPage({
   worldId,
   person,
   existing,
@@ -795,7 +808,10 @@ export function SheetForm({
   // Their spellcasting, the same way: kept as it is in a world played Light.
   const [casting, setCasting] = useState<Casting | null>(start.casting ?? null);
   // What the sheet was made from, and their Experience Points: what going up a level needs.
-  const [character, setCharacter] = useState<Character | null>(start.character ?? null);
+  const [mineKept, setCharacter] = useState<Character | null>(start.character ?? null);
+  const worldFeats = useWorldFeats();
+  // With every feat of the world, so that one chosen here is known before it is saved. The server keeps only its name.
+  const character = useMemo<Character | null>(() => (mineKept && worldFeats.length > 0 ? { ...mineKept, ownFeats: worldFeats } : mineKept), [mineKept, worldFeats]);
   /** The sheet was filled anew from a class or a stat block here: every choice of it is a first one again. */
   const [remade, setRemade] = useState(false);
   const [experience, setExperience] = useState(String(start.experience ?? 0));
@@ -1188,6 +1204,7 @@ export function SheetForm({
                   kin={madeFrom.species ? speciesKey(madeFrom.species) : undefined}
                   background={character.background}
                   has={[...skills, ...tools]}
+                  expert={expertise}
                   feat={{ from, character }}
                   born={featFrom(character, from)}
                   keeps={!remade && existing?.character ? featKeeps(existing.character, character, from) : undefined}

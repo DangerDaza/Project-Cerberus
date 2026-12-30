@@ -43,9 +43,9 @@ import { giftsLeft, hitDiceOf, strikeOf, strikeTicks } from "../../shared/rulebo
 import { DIVINE_FAVOR, casterScene, honedOn, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { markStrike } from "../../shared/rulebook-held.ts";
 import { canStrike } from "../../shared/rulebook-openings.ts";
-import { masteryOf, propertiesOf, riderOpen, weaponOf } from "../../shared/rulebook-mastery.ts";
+import { isCrossbow, isRangedWeapon, masteryOf, propertiesOf, riderOpen, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { MASTERY_WORDS } from "../../shared/rulebook-picks.ts";
-import { isAnswer, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
+import { isAnswer, ownShot, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { hitWords } from "../../shared/rulebook-hits.ts";
 import { takesWhy, wielding } from "../../shared/rulebook-wield.ts";
 import { afterWords, didWords, strikeWords } from "../../shared/rulebook-short.ts";
@@ -142,7 +142,7 @@ export function AttackForm({
   const keeperId = sheetOf(attacker?.personId).companion?.of ?? attacker?.personId;
   const led = keeperId !== attacker?.personId;
   const keepers = led ? (book.uses ?? []).find((u) => u.personId === keeperId) : usesOf;
-  const ofOwn = ownTicks(led ? classStateOf(sheetOf(keeperId)) : klass, purseOf(keepers), { ...(led ? { companion: true } : {}), held: (book.casting ?? []).find((c) => c.personId === keeperId)?.holding ?? "", how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), ...(book.fight ? { mine: book.fight.turn === attacker?.personId || book.fight.turn === keeperId, opening: book.fight.round === 1 } : {}), used: keepers?.used ?? [] }).filter((t) => !isAnswer(t.when));
+  const ofOwn = ownTicks(led ? classStateOf(sheetOf(keeperId)) : klass, purseOf(keepers), { ...(led ? { companion: true } : {}), held: (book.casting ?? []).find((c) => c.personId === keeperId)?.holding ?? "", how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), deals: attack.damage[0]?.kind ?? "", ...(book.fight ? { mine: book.fight.turn === attacker?.personId || book.fight.turn === keeperId, opening: book.fight.round === 1 } : {}), used: keepers?.used ?? [] }).filter((t) => !isAnswer(t.when));
   const ticks = [...strikeTicks(klass, switchedOn, how, strikeScene), ...ofOwn];
   /** Whom a swing that carries on is for. */
   const [secondId, setSecondId] = useState(0);
@@ -184,7 +184,7 @@ export function AttackForm({
   // On a map the squares say all of this, as the app will measure it when it rolls (src/server/rulebook/attack.ts).
   const [here, there] = [attacker, target].map((x) => book.map?.stands.find((s) => s.personId === x?.personId));
   const measured = book.map && here && there && target ? aimAt(book.map.ground, here, there, attack, how, book.map.walks.find((w) => w.personId === attacker?.personId)?.bodies ?? [], { target: target.name }, Math.abs((book.map.heights?.[attacker?.personId ?? 0] ?? 0) - (book.map.heights?.[target.personId] ?? 0))) : null;
-  const input: AttackInput = {
+  const aimed: AttackInput = {
     ...PLAIN_ATTACK,
     how,
     close,
@@ -199,11 +199,13 @@ export function AttackForm({
     knockOut: how === "melee" && knockOut,
     ...(measured ? { close: measured.close, longRange: measured.longRange, cover: measured.cover === "total" ? "none" : measured.cover, crowded: false } : {}),
   };
+  // The box ticked goes to the app as it is; the plan shown leaves out what a feat passes by.
+  const shot = ownShot(attacker ? classStateOf(sheetOf(attacker.personId)) : null, aimed, { ranged: how === "ranged", weapon: isRangedWeapon(attack), crossbow: isCrossbow(attack) });
   // What the weapon asks of whoever holds it, said before the roll as the app will hold them to it (src/shared/rulebook-wield.ts).
   const carried = (book.goods ?? []).find((g) => g.personId === attacker?.personId);
   const wield = attacker ? wielding(sheetOf(attacker.personId), attack, how, attacker.name, { kept: carried?.kept === true, things: carried?.things ?? [] }) : null;
   const plan = target
-    ? planAttack(made, own, theirs, book.acNow?.[target.personId] ?? vitalsOf(sheetOf(target.personId)).ac, input, {
+    ? planAttack(made, own, theirs, book.acNow?.[target.personId] ?? vitalsOf(sheetOf(target.personId)).ac, shot.input, {
         features: attacker ? sheetOf(attacker.personId).features : undefined,
         targetFeatures: sheetOf(target.personId).features,
         untrained: attacker ? hindersOf(sheetOf(attacker.personId)).untrained : "",
@@ -217,7 +219,7 @@ export function AttackForm({
     e.preventDefault();
     if (!attacker || !target || !plan || plan.cannot || wield?.cannot || measured?.problem) return;
     setWorking(true);
-    void onAttack({ personId: attacker.personId, targetId: target.personId, attack: attack.name, ...input, extras: ticked, ...(swings && second ? { secondId: second.personId } : {}) }).then((ok) => {
+    void onAttack({ personId: attacker.personId, targetId: target.personId, attack: attack.name, ...aimed, extras: ticked, ...(swings && second ? { secondId: second.personId } : {}) }).then((ok) => {
       if (ok && over) {
         onClose();
         return;

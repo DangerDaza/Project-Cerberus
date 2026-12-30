@@ -6,6 +6,7 @@ import type { ConnectionInfo, ConnectionInput, HeadJob, MeaningJob, NarratorJob,
 import { BUILTIN_PRESETS, cleanPreset, PRESET_LIMITS, type Preset, type PresetInput } from "../../shared/presets.ts";
 import type { PretendJob } from "../../shared/world.ts";
 import { randomBytes } from "node:crypto";
+import type { Wrapper } from "./keylock.ts";
 import { SettingsGraph, type ConnectionRow } from "./settingsgraph.ts";
 
 export type { ConnectionRow };
@@ -92,8 +93,8 @@ export class AppDb {
   readonly db: SettingsGraph;
 
   /** `dataDir` is the folder that holds this PC's settings and worlds. */
-  constructor(dataDir: string) {
-    this.db = new SettingsGraph(dataDir);
+  constructor(dataDir: string, by?: Wrapper | null) {
+    this.db = new SettingsGraph(dataDir, by);
   }
 
   listConnections(): ConnectionRow[] {

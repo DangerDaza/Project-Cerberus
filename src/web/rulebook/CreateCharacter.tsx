@@ -31,6 +31,7 @@ import { Attacks, BackgroundPage, ClassPage, GearPage, RacePage, ScoresPage, Ski
 import { Credit } from "./RulebookPage.tsx";
 import { SpellPicks } from "./SpellPicks.tsx";
 import type { Waiting } from "./waiting.ts";
+import { useBookWithFeats } from "./worldFeats.ts";
 
 /** Where someone being made stands: the answers so far, and the page they were left on. */
 export interface Creating {
@@ -65,7 +66,8 @@ const upper = (text: string): string => `${text[0]?.toUpperCase() ?? ""}${text.s
 
 /** Opens the book's armour, weapons and spells once, then shows the pages. */
 export function CreateCharacter(props: Props) {
-  const [book, setBook] = useState<MakerBook | null>(null);
+  const [loaded, setBook] = useState<MakerBook | null>(null);
+  const book = useBookWithFeats(loaded);
   const [about, setAbout] = useState<ReadonlyMap<string, string>>(new Map());
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -128,14 +130,14 @@ function Pages({ classes, backgrounds, species, ownSpecies, subclasses, full, re
 
   // ---- what their species, their feats and their subclass ask, as the sheet stands ----
   const kin = draft.species ? speciesKey(draft.species) : undefined;
-  const plainCharacter = cls && choices ? { ...characterOf(cls, level, background, draft.species, choices), ...(draft.born ? { born: draft.born } : {}), ...(draft.feats ? { feats: draft.feats } : {}) } : null;
+  const plainCharacter = cls && choices ? { ...characterOf(cls, level, background, draft.species, choices), ...(draft.born ? { born: draft.born } : {}), ...(draft.feats ? { feats: draft.feats } : {}), ...(book.feats ? { ownFeats: book.feats } : {}) } : null;
   const has = made ? [...made.sheet.skills, ...made.sheet.tools] : [];
   const bornProps = { kin, background: background?.id ?? null, has, born: draft.born, ...(plainCharacter ? { taken: takenBeside(plainCharacter, kin, "species") } : {}) };
-  const bornAsked = bornQuestions(bornProps, book.spells);
+  const bornAsked = bornQuestions(bornProps, book.spells, book.feats);
   const featAsked = (plainCharacter ? featsAsking(plainCharacter, full) : []).map((from) => {
     const props = { kin, background: background?.id ?? null, has, born: featFrom(plainCharacter!, from), feat: { from, character: plainCharacter! } };
     const title = featTitle(plainCharacter!, from, background?.name);
-    return { from, props, title, left: bornOpen(bornQuestions(props, book.spells), props.born) };
+    return { from, props, title, left: bornOpen(bornQuestions(props, book.spells, book.feats), props.born) };
   });
   const character = plainCharacter && { ...plainCharacter, ...draft.path };
   const sheet = made && character ? { ...made.sheet, character } : null;

@@ -27,13 +27,13 @@ import { areaOf, standsIn, walkCosts, walkShort } from "../../shared/rulebook-ar
 import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
 import { breakAsks, breakButton, breakable, freeable } from "../../shared/rulebook-breakfree.ts";
-import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
+import { SWAPS, canSwap, isCrossbow, isRangedWeapon, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
 import { attackCost, attacksWith, cantripCost, feetLeft, isLong, lastStriker, missing, noneWords, oneWords, slowWords, spellCost, strikeAtBlow, toldWords, turnsLeft, warcastCost } from "../../shared/rulebook-turn.ts";
 import { commandHint } from "../../shared/rulebook-command.ts";
 import { vitalsOf, type HpRequest, type StandingView } from "../../shared/rulebook-full.ts";
 import { bookCondition, plainSheet, signed, tiredFeet, tiredWords, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
-import { OWN, SPARE, commandsQuick, strikeOrders, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
+import { OWN, SPARE, commandsQuick, strikeOrders, isAnswer, ownAnswers, ownGiven, ownShot, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { GAZE_FEET, SPEED_ZERO, gazedBy, givenWords, lastingAmount, lastingOf, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
@@ -641,12 +641,17 @@ export function FightScreen({
   const sprint = left.bonus && lastingSprint(lasting, fight.turn);
   /** What the Dash action would make of it, for the way out of a spell's area. */
   const feetRunning = left.actions > 0 || sprint ? feetLeft({ ...left, dashes: left.dashes + 1 }, pace) : feet;
+  /** A plan for a blow without what does not trouble it: the world's own rule, or a feat of theirs. */
+  const passedBy = (p: StrikePlan): StrikePlan => {
+    const { input } = ownShot(pet ? null : classStateOf(sheet), { close: false, longRange: p.aim.longRange, crowded: p.crowded === true, closeFree: book.shotsFree === true, cover: p.aim.cover }, { ranged: how === "ranged" && !grabbing, weapon: isRangedWeapon(attack), crossbow: isCrossbow(attack) });
+    return { ...p, crowded: input.crowded && !input.closeFree, aim: { ...p.aim, longRange: input.longRange, cover: input.cover } };
+  };
   /** Cleave gives one attack more, and never at who was just hit. */
   const reaches = (a: (typeof attacks)[number], target: number): boolean => !!pet || !("problem" in attackCost(left, true, sheet, a, target));
   const spellWords = useSpellWords();
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
   // What goes with a familiar's attack is the Warlock's to tick, and nothing of their class's own goes with it.
-  const ofOwn = pet?.chain ? [] : ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [], opening: fight.round === 1, held: caster?.holding ?? "", ...(pet ? { companion: true } : {}) }).filter((t) => !isAnswer(t.when));
+  const ofOwn = pet?.chain ? [] : ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), deals: attack.damage[0]?.kind ?? "", used: usesOfTurn?.used ?? [], opening: fight.round === 1, held: caster?.holding ?? "", ...(pet ? { companion: true } : {}) }).filter((t) => !isAnswer(t.when));
   const ofChain = pet?.chain ? chainTicks(classStateOf(sheet), pet.sheet.familiar, { fighting: true, bonus: left.bonus, attack: (left.attacks > 0 || left.actions > 0) && pet.left.reaction, kinds: attack.damage.map((d) => d.kind) }) : [];
   const ticks = [...(pet ? [] : strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, ...casterScene(caster), gifts: giftsLeft(usesOfTurn), ...hitDiceOf(book, fight.turn) })), ...ofOwn, ...ofChain];
   const ticked = ticks.filter((t) => extras[t.id] ?? t.start);
@@ -1795,7 +1800,7 @@ export function FightScreen({
       return (
         <div className="fight-offer" role="group" aria-label={`Attack ${striking.name}`} data-map-strike>
           <p aria-live="polite">
-            <b>{striking.name}.</b> {plan ? planWords(book.shotsFree ? { ...plan, crowded: false } : plan, nameOf) : ""}
+            <b>{striking.name}.</b> {plan ? planWords(passedBy(plan), nameOf) : ""}
           </p>
           <div className="fight-moves">
             {forget}

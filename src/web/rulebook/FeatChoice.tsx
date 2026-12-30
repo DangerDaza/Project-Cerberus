@@ -2,12 +2,13 @@
 // R185). Asked the same way in the pages that make a character and in going up a level. Every feat can be read before it
 // is taken, and one they do not qualify for says why. The rules are in src/shared/rulebook-featlist.ts.
 
-import { BOON_LEVEL, IMPROVE, featEntry, type TakenFeat } from "../../shared/rulebook-featlist.ts";
+import { BOON_LEVEL, IMPROVE, featEntry, raiseWhy, type TakenFeat } from "../../shared/rulebook-featlist.ts";
 import type { FeatSlot } from "../../shared/rulebook-maker.ts";
 import { ABILITIES, ABILITY_NAME } from "../../shared/rulebook-play.ts";
 import type { Ability } from "../../shared/rulebook.ts";
 import { Fold } from "../ui.tsx";
 import { ClassPicks } from "./ClassPicks.tsx";
+import { useWorldFeats } from "./worldFeats.ts";
 
 type Pair = readonly (Ability | null)[];
 
@@ -35,7 +36,7 @@ export function FeatChoice({
 }) {
   const { level, taken, options } = slot;
   const boon = level >= BOON_LEVEL;
-  const feat = featEntry(taken?.id);
+  const feat = featEntry(taken?.id, useWorldFeats());
   const improves = !feat && (!boon || taken?.id === IMPROVE);
   const points: Pair = boon ? (taken?.points ?? []) : pair;
   const chosen = feat?.id ?? (improves ? IMPROVE : undefined);
@@ -90,7 +91,7 @@ export function FeatChoice({
           <select aria-label={`${feat.name}, the score it raises`} value={taken?.ability ?? ""} onChange={(e) => onTaken({ id: feat.id, ...(e.target.value ? { ability: e.target.value as Ability } : {}) })} data-feat-raise={level}>
             <option value="">Choose</option>
             {feat.raises.among.map((a) => (
-              <option key={a} value={a} disabled={taken?.ability !== a && scores[a] >= feat.raises!.most}>
+              <option key={a} value={a} disabled={taken?.ability !== a && (scores[a] >= feat.raises!.most || raiseWhy(feat, a, slot.cls) !== "")}>
                 {ABILITY_NAME[a]} ({scores[a]})
               </option>
             ))}

@@ -164,6 +164,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     })()
       ? { acted: true }
       : {}),
+    ...(lines.slice(lines.findLastIndex((l) => l.fight !== undefined) + 1).some((l) => l.attack?.personId === person.id && l.attack.how === "melee" && l.attack.hit && (l.attack.crit || (l.stood !== undefined && l.stood.before.state === "up" && l.stood.after.state !== "up"))) ? { felled: true } : {}),
     ...(hit ? { struck: { by: hit.attack!.personId, at: hit.attack!.targetId, kind: hit.attack!.damage[0]?.kind ?? "" } } : {}),
     ...(holds ? { holds: { spell: holds.spell, choice: holds.choice } } : {}),
     ...(uses.state.fell ? { fell: true } : {}),
@@ -359,7 +360,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   if (own.state === "dead" && r.action !== "stones-endurance" && !parries) throw new UserError(`${person.name} is dead.`, 409);
   // One thing is used at 0 Hit Points and takes no action: a Barbarian's Relentless Rage ("If you drop to 0 Hit
   // Points while your Rage is active and don't die outright, you can make a DC 10 Constitution saving throw").
-  const rises = ownRises(uses.cls, typeof r.action === "string" ? r.action : "") && r.target === person.id;
+  const rises = ownRises(uses.cls, typeof r.action === "string" ? r.action : "") && (r.target === undefined || r.target === null || r.target === person.id);
   const atZero = usableDown(typeof r.action === "string" ? r.action : "") || ((parries || rises) && own.state !== "up");
   if (own.state !== "up" && !atZero) throw new UserError(`${person.name} is down, and can do nothing until they are on their feet again.`, 409);
   // rules-glossary/rules-definitions/incapacitated: no action, Bonus Action or Reaction.
@@ -470,7 +471,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     standing.set(target.id, after);
     const stood = { before, after, max };
     // Hurt while holding a spell: what becomes of it, in the same line.
-    const held: Held | undefined = event.type === "damage" ? holdCheck(world, storyId, target, event.taken, after, spellsNow) : undefined;
+    const held: Held | undefined = event.type === "damage" ? holdCheck(world, storyId, target, event.taken, after, spellsNow, [], person.id) : undefined;
     results.push({ book: event, stood, ...(held ? { held } : {}) });
     said.push(words ? words(after, max) : eventLine(event, stood));
     if (held) said.push(heldLine(held));

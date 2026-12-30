@@ -67,7 +67,7 @@ export function plannedFor(book: RulebookPlay, personId: number, input: RollInpu
   const standing = (book.standing ?? []).find((s) => s.personId === personId)?.standing;
   // What is switched on for them counts as the server counts it: a Rage, a Goliath's Large Form.
   const on = (book.uses ?? []).find((u) => u.personId === personId)?.on.map((o) => o.id) ?? [];
-  const own = book.mode === "full" ? ownLeans(classStateOf(sheet), purseOf((book.uses ?? []).find((u) => u.personId === personId)).on, input) : undefined;
+  const own = book.mode === "full" ? ownLeans(classStateOf(sheet), purseOf((book.uses ?? []).find((u) => u.personId === personId)).on, { ...input, fights: !!book.fight }) : undefined;
   // What a spell left on them against a condition counts as the server counts it (Protection from Poison).
   const braced = own && input.kind === "save" ? lastingBraced(book.lasting ?? [], personId, input.against ?? []) : [];
   // And what one left on them for checks with one ability (Enhance Ability).

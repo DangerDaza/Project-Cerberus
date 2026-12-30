@@ -21,6 +21,7 @@ import type { Challenge } from "./rulebook-encounter.ts";
 import type { CreatureKind } from "./rulebook-kind.ts";
 import type { Character, ExperienceView, OwnSpecies } from "./rulebook-levels.ts";
 import type { OwnBackground } from "./rulebook-background.ts";
+import type { OwnFeat } from "./rulebook-own-feat.ts";
 import type { OwnSubclass } from "./rulebook-subclass.ts";
 import { hasFeature, withLuck, type FeatureId } from "./rulebook-features.ts";
 import type { GoodsOffer, GoodsView } from "./rulebook-goods.ts";
@@ -1182,6 +1183,8 @@ export interface RulebookWorldView {
   subclasses: OwnSubclass[];
   /** The backgrounds it has beside the rule book's (src/shared/rulebook-background.ts). */
   backgrounds: OwnBackground[];
+  /** The feats it has beside the rule book's (src/shared/rulebook-own-feat.ts). */
+  feats: OwnFeat[];
   /** The spells it has beside the rule book's (src/shared/rulebook-own-spell.ts). */
   spells: readonly OwnSpell[];
   /** The maps of its own it can be fought on. */

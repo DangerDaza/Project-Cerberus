@@ -697,6 +697,8 @@ export interface ClassState {
   heavy?: string;
   /** Their sheet says they wear armour or carry a Shield. */
   clad?: true;
+  /** They carry a Shield, by what the sheet says is worn. */
+  shield?: true;
 }
 
 /**
@@ -734,6 +736,7 @@ export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "profic
     ...(sheet.tools ? { tools: sheet.tools } : {}),
     ...(heavy ? { heavy } : {}),
     ...(clad(sheet) ? { clad: true as const } : {}),
+    ...(sheet.worn?.shield ? { shield: true as const } : {}),
   };
 }
 
@@ -1224,6 +1227,8 @@ export interface UseNow {
   blow?: { by: number | null; byName: string; how?: "melee" | "ranged"; taken?: number; kind?: string; /** What of somebody's own has turned it already, as "own-id/person". */ used?: readonly string[]; /** An attack of a fight, and something has followed it: a Goliath's gift is too late for it. */ past?: true; /** The app has stopped at it. */ held?: true };
   /** The last thing they did this turn was an attack of the Attack action or something done with an action: what follows right after one. */
   acted?: boolean;
+  /** This turn a melee attack of theirs was a Critical Hit, or brought someone to 0 Hit Points. */
+  felled?: boolean;
   /** What of the story's lines so far bears on when something may be used. */
   just?: Just;
   /** The free die a subclass of their world gives once a turn has been had. */
@@ -1274,7 +1279,7 @@ export type Ask =
   // `first` is who the app already knows it is about (the one just hit, in a fight): the form starts on them.
   | { kind: "target"; label: string; self: boolean; others: boolean; /** Nobody but these. */ only?: number[]; first?: number }
   // `only`: nobody but these can be ticked. `none`: what the form says where that leaves nobody.
-  | { kind: "targets"; label: string; only?: number[]; none?: string }
+  | { kind: "targets"; label: string; only?: number[]; none?: string; /** Whoever does it can be one of them. */ self?: true; most?: number }
   | { kind: "amount"; label: string; min: number; max: number; start: number }
   | { kind: "share"; label: string; total: number }
   | { kind: "choice"; label: string; options: { id: string; name: string }[] }

@@ -9,7 +9,10 @@
 // trace of the old one.
 
 import { bornResists, bornSpells, featSpells, lineageOf, MIND, type Born } from "./rulebook-born.ts";
-import { FEATS_FROM, featsPlayed, trainedBy } from "./rulebook-feats.ts";
+import { featFeatures } from "./rulebook-featlist.ts";
+import { MASTERY_WORDS } from "./rulebook-picks.ts";
+import { masteryWritten, weaponOf } from "./rulebook-mastery.ts";
+import { FEATS_FROM, featsPlayed, levelGifts, trainedBy, trainedOf } from "./rulebook-feats.ts";
 import { withGround, withPath } from "./rulebook-subpath.ts";
 import { classKeyOf, kinOf, speedBonus } from "./rulebook-classes.ts";
 import { INITIATIVE_HIGH, vitalsOf } from "./rulebook-full.ts";
@@ -41,17 +44,25 @@ export function playedSheet(kept: Sheet, full: boolean): Sheet {
   const { kin, born } = bornOf(sheet);
   // A Human's own feat and those of a background and an invocation are played alike.
   const feats: Born[] = c ? [...(kin === "human" && born ? [born] : []), ...featsPlayed(c)] : [];
-  if (!c || (!kin && feats.length === 0)) return sheet;
+  const gifts = c?.ownFeats && c.ownFeats.length > 0 ? levelGifts(c) : undefined;
+  if (!c || (!kin && feats.length === 0 && !gifts)) return sheet;
   const out: Sheet = { ...sheet };
 
   // feats/feat-descriptions/origin-feats/skilled: "proficiency in any combination of three skills or tools of your choice".
   // What a feat of the world's own has them choose is theirs the same way.
-  const more = [...feats.flatMap((f) => (f.feat === "skilled" ? (f.trained ?? []) : [])), ...FEATS_FROM.flatMap((from) => trainedBy(c, from))];
+  const more = [...feats.flatMap((f) => trainedOf(f, c.ownFeats)), ...FEATS_FROM.flatMap((from) => trainedBy(c, from))];
   if (more.length > 0) {
     out.skills = SKILLS.map((s) => s.id).filter((id) => sheet.skills.includes(id) || more.includes(id));
     out.tools = TOOLS.map((t) => t.id).filter((id) => sheet.tools.includes(id) || more.includes(id));
   }
+  // A world's own feat can give every skill, and Expertise in one they have: as Expertise needs it, by then or by the same feat.
+  if (gifts && featFeatures(c).some((f) => f.gives?.every && f.level <= c.level)) out.skills = SKILLS.map((s) => s.id);
+  const expert = [...(gifts?.expert ?? []).filter((id) => out.skills.some((s) => s === id)), ...(gifts?.deepen ?? []).filter((id) => sheet.skills.some((s) => s === id))];
+  if (expert.length > 0) out.expertise = SKILLS.map((s) => s.id).filter((id) => sheet.expertise.includes(id) || expert.includes(id));
   if (!full) return out;
+
+  // The mastery of a kind of weapon they chose is written on their attacks with it, as the steps write a class's.
+  if (gifts && gifts.weapons.length > 0 && out.attacks) out.attacks = out.attacks.map((a) => { const w = weaponOf(a); return w && gifts.weapons.includes(w.name) && !masteryWritten(a) ? { ...a, rider: `${a.rider} Mastery, ${w.mastery}: ${MASTERY_WORDS[w.mastery] ?? ""}`.trim() } : a; });
 
   const v = vitalsOf(sheet);
   const resist = bornResists(kin, born).filter((kind) => !v.resist.includes(kind));
@@ -66,6 +77,7 @@ export function playedSheet(kept: Sheet, full: boolean): Sheet {
   const gives = [
     ...bornSpells(kin, born, c.level, sheet.proficiency).map((g) => ({ ...g, ability: bornAbility(sheet, born) })),
     ...featsPlayed(c).flatMap((f) => featSpells(f).map((g) => ({ ...g, ability: bornAbility(sheet, f) }))),
+    ...(gifts?.spells ?? []),
   ];
   if (gives.length > 0) {
     const casting: Casting = sheet.casting ?? { ability: gives[0]!.ability, level: c.level, slots: Array.from({ length: 9 }, () => 0), pact: null, dc: null, attack: null, spells: [] };

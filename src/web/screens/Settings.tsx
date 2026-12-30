@@ -19,6 +19,7 @@ import { useApp, useSettingsHref } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
+import { BackupsSection, KeyLockNote } from "./Backups.tsx";
 import { ComfortSection } from "./Comfort.tsx";
 import { LookSection } from "./Look.tsx";
 import { StoryLookSection } from "./StoryLook.tsx";
@@ -193,6 +194,7 @@ export function Settings() {
                   ))}
                 </div>
               )}
+              <KeyLockNote again={app.connections} />
             </section>
           </Part>
 
@@ -544,6 +546,13 @@ export function Settings() {
             <section className="section" id="settings-pictures">
               <h3>Pictures</h3>
               <PicturesSection />
+            </section>
+          </Part>
+
+          <Part id="backups">
+            <section className="section" id="settings-backups">
+              <h3>Backups</h3>
+              <BackupsSection />
             </section>
           </Part>
 

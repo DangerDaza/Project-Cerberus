@@ -15,6 +15,7 @@ import type { Ability, BackgroundEntry, ClassEntry, SpeciesEntry } from "./ruleb
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass } from "./rulebook-character.ts";
 import { readBorn, type Born } from "./rulebook-born.ts";
 import { OWN_GROUND, type OwnBackground } from "./rulebook-background.ts";
+import type { OwnFeat } from "./rulebook-own-feat.ts";
 import { BOON_LEVEL, readTaken } from "./rulebook-featlist.ts";
 import { featsBeside, readFeats, type Feats } from "./rulebook-feats.ts";
 import { readPath, type OwnSubclass, type Path } from "./rulebook-subclass.ts";
@@ -217,6 +218,8 @@ export interface Character {
   own?: OwnSubclass;
   /** The background of the world's own they have, as the world has it. The server puts it here at each reading too, and what is sent back is never kept. */
   ground?: OwnBackground;
+  /** The feats of the world's own that this sheet names, as the world has them. The server puts them here at each reading too, and what is sent back is never kept. */
+  ownFeats?: readonly OwnFeat[];
 }
 
 /** The time of a choice of a subclass of the world's own (PATH_TIME in rulebook-path-swap.ts). */

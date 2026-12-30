@@ -1587,6 +1587,10 @@ saved in Settings, under "Pictures".
 Everything is saved in the `data` folder next to this file, on this PC only:
 
 - `data/settings.graph` holds the settings and the AI connections, including any keys.
+  On Windows the keys in it are encrypted.
+- `data/keys.lock` is what unlocks them. It opens only for the same Windows
+  account on the same PC.
+- `data/backups/` holds the backups Cerberus makes by itself, a folder per world.
 - `data/app.db`, if you have it, is where an earlier Cerberus keeps the same.
   It is read at each start and never changed: what was changed there since, and
   not here, is taken over.
@@ -1602,7 +1606,15 @@ Everything is saved in the `data` folder next to this file, on this PC only:
   holds any of your story, and both can be removed while Cerberus is closed.
 - `data/models/` holds the small model for search by meaning, once you have downloaded it.
 
-Copy the folder to back it up, or use "Save a backup" on a world's page to get
+**Backups make themselves.** A world that changed is backed up about ten minutes
+after you stop playing, and about once an hour while you play. The newest three
+are kept, then one a day for a week and one a week for a month. "Backups" in
+Settings lists them, brings one back as a new world, and takes a second place
+to copy them to: another drive, or a folder a cloud service watches. Pick one,
+because a backup on the same disk is lost with that disk. Settings and
+connections are not in these; they are copied before each update.
+
+To back up by hand, copy the folder, or use "Save a backup" on a world's page to get
 that one world as a single file. "Restore a backup" on the Worlds page adds
 such a file back as a new world, beside the one it was saved from; the list
 says which of the two came from a backup. The file can only be read by
@@ -1610,8 +1622,14 @@ restoring it, on this PC or any other. That keeps it from being read by
 accident; it is not a lock, and there is no password to lose. Backups made
 before this, which any database program could open, are restored as before. A
 Cerberus from before this can't restore the new ones. The folder is never added to the repository.
-An API key is kept in `settings.graph` and is never shown again after you save it. Only
-its last few characters are, so you can tell keys apart.
+An API key is kept in `settings.graph`, encrypted on Windows, and is never shown again after you save it. Only
+its last few characters are, so you can tell keys apart. Moved to another PC or
+Windows account, the folder keeps every story, but each key has to be typed
+again. The same goes for returning to a Cerberus from before the encryption. It
+does not protect a key from another program running under your own account.
+Copies from before the encryption (`data/app.db`, `data/kept-before-update/`)
+still hold keys as they were typed until you press "Clear old keys" under the
+connections in Settings.
 
 ### A story as a file
 

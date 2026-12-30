@@ -304,6 +304,7 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
           own={played.species}
           subclasses={played.subclasses}
           backgrounds={played.backgrounds}
+          feats={played.feats}
           full={played.setting.mode === "full"}
           rested={played.rested?.[sheetOf.id]}
           hold={played.holds?.[sheetOf.id]}

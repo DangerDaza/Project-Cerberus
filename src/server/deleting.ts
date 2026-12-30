@@ -22,7 +22,7 @@ export function lastPlayedStillThere(worlds: Worlds, last: LastPlayed): LastPlay
 }
 
 /** Whether anything is being written in this world right now: a reply, its notes, or the story the app plays. */
-function busyIn(play: Play, world: WorldDb): boolean {
+export function busyIn(play: Play, world: WorldDb): boolean {
   if (play.second.status(world)?.playing) return true;
   return world.listStories({ sealed: "all" }).some((s) => play.isWriting(world, s.id) || play.notes.isBusy(world, s.id));
 }
@@ -30,6 +30,8 @@ function busyIn(play: Play, world: WorldDb): boolean {
 export interface DeletingDeps {
   worlds: Worlds;
   play: Play;
+  /** Also deletes the copies Cerberus made of a world by itself. */
+  forgetBackups?: (id: string) => Promise<void>;
   /** The world an address names, or a refusal in plain words. */
   world: (c: Context) => WorldDb;
   /** A whole number from an address. */
@@ -159,8 +161,10 @@ export function deletingRoutes(hono: Hono, d: DeletingDeps): void {
   /** The one thing here that can't be taken back, so the screen asks a second time. */
   hono.delete(
     "/api/deleted-worlds/:world",
-    (c) => {
-      if (!worlds.deleteForGood(c.req.param("world") ?? "")) throw new UserError("That world isn't among the deleted ones.", 404);
+    async (c) => {
+      const id = c.req.param("world") ?? "";
+      if (!worlds.deleteForGood(id)) throw new UserError("That world isn't among the deleted ones.", 404);
+      await d.forgetBackups?.(id);
       return c.json(deletedWorlds());
     },
   );

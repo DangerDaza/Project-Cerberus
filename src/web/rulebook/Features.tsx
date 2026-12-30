@@ -173,10 +173,10 @@ export function FeaturesForm({
         <div className="use-ticks" role="group" aria-label={ask.label} key={i}>
           <span className="field-label">{ask.label}</span>
           {scene
-            .filter((p) => p.personId !== who?.personId && (!ask.only || ask.only.includes(p.personId)))
+            .filter((p) => (ask.self || p.personId !== who?.personId) && (!ask.only || ask.only.includes(p.personId)))
             .map((p) => (
               <label className="check" key={p.personId}>
-                <input type="checkbox" checked={v.targets.includes(p.personId)} onChange={(e) => set({ targets: e.target.checked ? [...v.targets, p.personId] : v.targets.filter((id) => id !== p.personId) })} />
+                <input type="checkbox" checked={v.targets.includes(p.personId)} disabled={ask.most !== undefined && v.targets.length >= ask.most && !v.targets.includes(p.personId)} onChange={(e) => set({ targets: e.target.checked ? [...v.targets, p.personId] : v.targets.filter((id) => id !== p.personId) })} />
                 <span>{p.name}</span>
               </label>
             ))}

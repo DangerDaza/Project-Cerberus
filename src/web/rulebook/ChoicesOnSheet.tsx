@@ -14,6 +14,7 @@ import type { Sheet } from "../../shared/rulebook-play.ts";
 import { api, messageOf } from "../api.ts";
 import { Notice } from "../ui.tsx";
 import { ClassPicks } from "./ClassPicks.tsx";
+import { useBookWithFeats } from "./worldFeats.ts";
 
 /** The weapons whose mastery they use have a list of their own on the sheet; a world played Light keeps only what is no fight's. */
 const here = (full: boolean) => (p: Pick<ClassPick, "id">): boolean => p.id !== "masteries" && (full || p.id === "order" || p.id === "lore-skills");
@@ -40,7 +41,8 @@ export function ChoicesOnSheet({
 }) {
   const character = sheet?.character;
   const choices = character?.choices ?? null;
-  const [book, setBook] = useState<MakerBook | null>(null);
+  const [loaded, setBook] = useState<MakerBook | null>(null);
+  const book = useBookWithFeats(loaded);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   // Which questions the class asks at this level is known without the rule book's lists; their options are not.

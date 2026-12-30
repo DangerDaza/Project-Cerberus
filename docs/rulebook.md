@@ -13411,6 +13411,70 @@ each asks for its own feat.
     (`lessons-of-the-first-ones-2` and on), so that swapping one leaves the
     others and their feats alone.
 
+## R189. Feats of a world's own
+
+The rule book prints seventeen feats. A world can have others beside them,
+each brought in from a file on the world's Rule book page, saved as a file
+again and taken out, as its subclasses and backgrounds are. The app ships
+none.
+
+A feat says its kind (Origin, General, Fighting Style, Epic Boon), what it
+asks for, which scores it can raise and what it does. What it does is written
+as a subclass's features are and played by the same lines. A number that goes
+by "the ability increased by this feat" is written as `raised`, and the score
+the player raised is put there.
+
+1177. It is offered wherever a feat of its kind is chosen: at a level, to a
+    Human, by Lessons of the First Ones, and as a class's Fighting Style.
+1178. It is taken once, unless its file says that it can be taken again.
+1179. A sheet keeps its name alone. Taken out of the world, the feat gives
+    nothing until it is brought in again; the score it raised stays.
+1180. What it lets someone choose is skills or tools, once, and three of them
+    at most, as with the feat of a background (R110).
+1181. The level it asks for goes by its kind: 4 for a General feat, 19 for a
+    boon, none for the others.
+1182. What is used on several can say how many at most (`upTo`), and then
+    whoever does it can be one of them.
+1183. What goes with a hit can go by the attack's own damage type (`deals`),
+    by the properties its weapon has or lacks (`props`, `lacks`), and by a
+    Critical Hit (`crit`), of which no added die is doubled.
+1184. A die thrown again (`redo`) is the one that fell the farthest short of
+    its average. With none short, the once a turn is not used up.
+1185. What troubles a shot can be passed by (`shots`): an enemy within 5 feet,
+    long range, Half and Three-Quarters Cover, for weapons, for crossbows or
+    for the attack rolls of spells. Total Cover stays. Only a Ranged weapon is
+    helped up close and from afar; a thrown one is helped past cover alone.
+1186. An attack that follows a Critical Hit or a fall (`fells`) is a use that
+    gives one attack. That it is made with the same weapon is left to the
+    player.
+1187. In Heavy armor (`soaks`) the number comes off the Bludgeoning, Piercing
+    and Slashing damage of one attack together, before Resistance halves it.
+    What the sheet says is worn decides.
+1188. A feat taken with a level can ask for more than a skill or a tool:
+    Expertise (`expert`), spells (`learns`, beside the fixed ones of
+    `taught`), damage types (`types`) and the mastery of a kind of weapon
+    (`masters`). The answers are kept with the level. An Origin feat and a
+    Fighting Style ask for none of these.
+1189. Expertise, spells and a type chosen for good stay. Types a feat has
+    chosen anew after a rest, and the weapon of a mastery, can be changed on
+    the sheet at any time: the rest is not asked about yet.
+1190. A feat that gives a saving throw they lack (`lacking`) goes by the two
+    their class gives. One from elsewhere is not looked for.
+1191. What asks for a Shield (`shielded`) goes by what the sheet says is worn.
+1192. Four small things a feat can say of rolls: Advantage on Death Saving
+    Throws (`dogged`), Disadvantage on keeping Concentration for whoever they
+    damage (`breaks`), Disadvantage on Opportunity Attacks against them
+    (`fleet`), and a lean of theirs that holds only while a fight is on
+    (`fights`).
+
+A file is read piece by piece into one shape, and whatever is not in that
+shape is refused with a sentence that says where. Nothing in it is run.
+
+Code: `src/shared/rulebook-own-feat.ts`, `src/server/rulebook/ownfeats.ts`,
+`src/web/rulebook/OwnFeats.tsx`. Tests: `tests/unit/rulebook-own-feat.test.ts`,
+`tests/unit/rulebook-own-feat-blows.test.ts`,
+`tests/unit/rulebook-own-feat-asks.test.ts`, `tests/e2e/13-rulebook-own-feats.spec.ts`.
+
 ## R200. A world's own spells
 
 A world can have spells beside the 339 the book prints, as it can have

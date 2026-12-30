@@ -23,7 +23,7 @@ export const SPARE = "own-spare";
 /** Before the id of something that is to be added to the next Initiative: a fight can begin at the narrator's word, with no moment to ask. */
 export const READY = "own-ready-";
 
-type Of = Pick<ClassState, "cls" | "level" | "own" | "feat" | "tools" | "scores" | "proficiency" | "picks" | "clad">;
+type Of = Pick<ClassState, "cls" | "level" | "own" | "feat" | "tools" | "scores" | "proficiency" | "picks" | "clad" | "shield">;
 
 const levelOf = (s: Pick<ClassState, "level">): number => Math.min(20, Math.max(1, Math.trunc(s.level)));
 
@@ -111,6 +111,8 @@ export interface LeanAt {
   holds?: boolean;
   /** What it would deal. */
   kinds?: readonly string[];
+  /** A fight is on. */
+  fights?: boolean;
   /** What the roll is for, in a few words: the name of what left a saving throw to be made again. */
   label?: string;
 }
@@ -126,6 +128,7 @@ export function ownLeans(s: Of | null | undefined, on: readonly string[], at: Le
   const n = numbersOf(s);
   for (const { x, feature } of gather(s, (f) => f.leans)) {
     if (x.kind !== at.kind || !there(s, on, x)) continue;
+    if (x.fights && !at.fights) continue;
     if (x.abilities && !x.abilities.includes(at.ability)) continue;
     if (x.skills && !x.skills.some((k) => k === at.skill)) continue;
     // Any one of what it is against will do.
@@ -253,23 +256,79 @@ export function ownHeartens(s: Of | null | undefined): { count: number; group: T
 
 /** Whether they drag whoever they hold at no extra cost, one of their own size or smaller. */
 export const ownDrags = (s: Of | null | undefined): boolean => !!s && !!ownOf(s) && ownFeatures(s).some((f) => f.gives?.drags);
+/** Why somebody has Advantage or Disadvantage on a roll that a feature of this one's is about: the feature's name, or "". */
+export const ownPoint = (s: Of | null | undefined, what: "dogged" | "breaks" | "fleet"): string => (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.[what])?.name ?? "") : "");
 /** The damage types of theirs that ignore Resistance, with the feature that says so. */
-export function ownPierces(s: Of | null | undefined): { kinds: readonly DamageType[]; feature: string } | undefined {
+export function ownPierces(s: Of | null | undefined, spell = false): { kinds: readonly DamageType[]; feature: string } | undefined {
+  const spells = spell && s && ownOf(s) ? ownFeatures(s).filter((x) => x.gives?.types?.does === "spells") : [];
+  if (spells.length > 0) return { kinds: [...spells.flatMap((x) => x.gives!.types!.from), ...(ownPierces(s)?.kinds ?? [])], feature: spells[0]!.name };
   const f = s && ownOf(s) ? ownFeatures(s).find((x) => x.gives?.pierces) : undefined;
   return f && { kinds: f.gives!.pierces!, feature: f.name };
 }
 /** What someone's defences are against damage of theirs: without the Resistance it ignores, with why where that changes anything. */
-export function pierced<V extends { resist: DamageType[] }>(s: Of | null | undefined, v: V, kinds: readonly string[]): { v: V; why: string } {
-  const p = ownPierces(s);
+export function pierced<V extends { resist: DamageType[] }>(s: Of | null | undefined, v: V, kinds: readonly string[], spell = false): { v: V; why: string } {
+  const p = ownPierces(s, spell);
   const through = p ? v.resist.filter((k) => p.kinds.includes(k)) : [];
   if (through.length === 0) return { v, why: "" };
   const met = through.filter((k) => kinds.includes(k));
   return { v: { ...v, resist: v.resist.filter((k) => !through.includes(k)) }, why: met.length > 0 ? `${p!.feature}: Resistance to ${met.join(" and ")} damage is ignored.` : "" };
 }
+/** The damage dice of a spell with each 1 counted as a 2, where a feature of theirs has it so for that type. */
+export function ownTwos<R extends { kind: string; dice: number[]; total: number }>(s: Of | null | undefined, rolls: readonly R[]): R[] {
+  const kinds = s && ownOf(s) ? ownFeatures(s).flatMap((x) => (x.gives?.types?.does === "spells" ? x.gives.types.from : [])) : [];
+  return rolls.map((r) => {
+    const ones = kinds.some((k) => k === r.kind) ? r.dice.filter((n) => n === 1).length : 0;
+    return ones > 0 ? { ...r, dice: r.dice.map((n) => (n === 1 ? 2 : n)), total: r.total + ones } : r;
+  });
+}
 /** What a 20 on the d20 of an attack roll that hits adds to the damage, with the feature that says so. */
 export function ownFury(s: Of | null | undefined): { plus: number; feature: string } | undefined {
   const f = s && ownOf(s) ? ownFeatures(s).find((x) => x.gives?.fury) : undefined;
   return f && { plus: s!.scores[f.gives!.fury!], feature: f.name };
+}
+/** What does not trouble a ranged attack of theirs, taken out of how it is made, with why. */
+export function ownShot<I extends { close: boolean; longRange: boolean; crowded: boolean; closeFree?: boolean; cover: "none" | "half" | "three-quarters" | "total" }>(s: Of | null | undefined, input: I, by: { ranged: boolean; spell?: boolean; weapon?: boolean; crossbow?: boolean }): { input: I; why: string[] } {
+  const why: string[] = [];
+  let now = input;
+  if (!s || !by.ranged || !ownOf(s)) return { input, why };
+  for (const f of ownFeatures(s)) {
+    const g = f.gives?.shots;
+    if (!g || (g.for === "spells") !== (by.spell === true) || (g.for === "crossbows" && !by.crossbow)) continue;
+    // "your ranged attacks with weapons" pass cover by, a thrown one too; the rest is for Ranged weapons.
+    const own = g.for !== "weapons" || by.weapon === true;
+    const said: string[] = [];
+    if (g.close && own && !now.closeFree && (now.close || now.crowded)) {
+      now = { ...now, closeFree: true };
+      said.push("an enemy within 5 feet");
+    }
+    if (g.far && own && now.longRange) {
+      now = { ...now, longRange: false };
+      said.push("long range");
+    }
+    if (g.cover && (now.cover === "half" || now.cover === "three-quarters")) {
+      now = { ...now, cover: "none" };
+      said.push("cover");
+    }
+    if (said.length > 0) why.push(`${f.name}: ${said.join(" and ")} makes no difference.`);
+  }
+  return { input: now, why };
+}
+/** The feet a spell with an attack roll reaches farther for them. */
+export const ownSpellReach = (s: Of | null | undefined): number => (s && ownOf(s) ? ownFeatures(s).reduce((n, f) => n + (f.gives?.shots?.reach ?? 0), 0) : 0);
+/** The feature that lets them ignore the Loading property of crossbows, that adds the ability modifier to the extra attack with one, or "". */
+export const ownBolts = (s: Of | null | undefined, what: "loads" | "adds"): string => (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.[what])?.name ?? "") : "");
+const BLOWS: readonly string[] = ["Bludgeoning", "Piercing", "Slashing"];
+/** An attack's damage as it reaches somebody whose feature takes some off in Heavy armor. Each lot gives what it has, until all of it is off. */
+export function ownSoaks<R extends { kind: string; total: number }>(s: Of | null | undefined, heavy: boolean, rolls: readonly R[]): { rolls: readonly R[]; why: string } {
+  const f = s && heavy && ownOf(s) ? ownFeatures(s).find((x) => x.gives?.soaks !== undefined) : undefined;
+  const most = f ? numOf(f.gives!.soaks, numbersOf(s!)) : 0;
+  let left = most;
+  const out = rolls.map((r) => {
+    const off = BLOWS.includes(r.kind) ? Math.min(left, r.total) : 0;
+    left -= off;
+    return off > 0 ? { ...r, total: r.total - off } : r;
+  });
+  return left < most ? { rolls: out, why: `${f!.name}: ${most - left} less damage in Heavy armor.` } : { rolls, why: "" };
 }
 /** The feature that can leave a spell slot of level 1 to 4 unspent, or nothing. */
 export const ownRecalls = (s: Of | null | undefined): string => (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.recalls)?.name ?? "") : "");
@@ -284,11 +343,12 @@ function spareOf(s: Of): { id: string; sides: number; name: string } | null {
 }
 
 /** Whether something is theirs now: chosen, begun, and not for a later level. */
-function there(s: Of, on: readonly string[], x: { pick?: string; on?: string; not?: readonly string[]; from?: number; below?: number; unclad?: boolean }): boolean {
+function there(s: Of, on: readonly string[], x: { pick?: string; on?: string; not?: readonly string[]; from?: number; below?: number; unclad?: boolean; shielded?: boolean }): boolean {
   const own = ownOf(s)!;
   if (x.from !== undefined && levelOf(s) < x.from) return false;
   if (x.below !== undefined && levelOf(s) >= x.below) return false;
   if (x.unclad && s.clad) return false;
+  if (x.shielded && !s.shield) return false;
   if (x.on && !on.includes(stateId(own, x.on))) return false;
   if ((x.not ?? []).some((id) => on.includes(stateId(own, id)))) return false;
   if (x.pick) {
@@ -500,7 +560,7 @@ function asksOf(s: Of, x: SubUse, now: UseNow): Ask[] {
   if (x.commands && ordersOf(x, now).length > 1) asks.push({ kind: "choice", label: "What it is to do", options: ordersOf(x, now) });
   const who = x.who ?? "self";
   if (x.share && fixed) asks.push({ kind: "share", label: x.does === "heal" ? "Hit Points for each" : "Temporary Hit Points for each", total: fixed });
-  else if (who === "many") asks.push({ kind: "targets", label: "Who it is used on" });
+  else if (who === "many") asks.push({ kind: "targets", label: x.upTo ? `Who it is used on, ${x.upTo} at most` : "Who it is used on", ...(x.upTo ? { self: true as const, most: x.upTo } : {}) });
   else if (x.answers && who !== "self") {
     // Only whoever that blow hurt.
     const hurt = now.people.filter((p) => answered(x, p, now)).map((p) => p.personId);
@@ -601,6 +661,7 @@ function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): str
   if (x.foe && now.blow?.by === null) return "Nobody is named who dealt that blow.";
   if (x.mine && now.fight && !now.fight.mine) return "It is only for their own turn.";
   if (x.acted && now.fight && !now.acted) return "It is for right after they take the Attack action or the Magic action.";
+  if (x.fells && now.fight && !now.felled) return "It follows a Critical Hit of theirs with a melee attack, or one that brought someone to 0 Hit Points, in the same turn.";
   if (x.fresh && now.fight && !now.used?.includes(`${BEGUN}${stateId(own, x.on!)}`)) return "It goes with the turn that began it, and that is over.";
   if (x.follows && now.fight) {
     if (!followed(own, { id: x.id, follows: x.follows }, now.used)) return "It goes with something else they use in the same turn, and that has not been used.";
@@ -650,8 +711,9 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   const fixed = fixedShare(s, x);
   const parts = fixed ? (input.share ?? []).filter((y) => y.amount > 0) : [];
   if (parts.reduce((t, y) => t + y.amount, 0) > fixed) return { problem: `There are ${fixed} Hit Points to divide, and more were given.` };
-  const targets = who === "self" ? [self] : who === "many" ? (fixed ? parts.map((y) => y.personId) : (input.targets ?? [])).map(find).filter((p): p is UsePerson => !!p && (p.personId !== now.personId || x.share === true) && !p.dead) : [find(input.target)].filter((p): p is UsePerson => !!p);
+  const targets = who === "self" ? [self] : who === "many" ? (fixed ? parts.map((y) => y.personId) : (input.targets ?? [])).map(find).filter((p): p is UsePerson => !!p && (p.personId !== now.personId || x.share === true || x.upTo !== undefined) && !p.dead) : [find(input.target)].filter((p): p is UsePerson => !!p);
   if (targets.length === 0) return { problem: "Say who it is used on." };
+  if (x.upTo !== undefined && targets.length > x.upTo) return { problem: `It is for ${x.upTo} people at most.` };
   if (x.answers && !targets.every((t) => answered(x, t, now))) return { problem: `Nothing of that kind has just hurt ${targets[0]!.name}.` };
   if ((x.does === "raise") !== targets[0]!.dead && (x.does === "raise" || !x.answers)) return { problem: x.does === "raise" ? `${targets[0]!.name} is not dead.` : `${targets[0]!.name} is dead.` };
   if (who === "other" && targets[0]!.personId === now.personId) return { problem: "It is used on somebody else." };
@@ -812,6 +874,10 @@ export interface OwnScene {
   held?: string;
   /** It is an Opportunity Attack. */
   flees?: boolean;
+  /** The type of the attack's own damage. */
+  deals?: string;
+  /** It hit, and was or was not a Critical Hit. Left out: it is not thrown yet. */
+  crit?: boolean;
   /** Their companion makes it: only what names its attack goes with it. */
   companion?: boolean;
 }
@@ -826,6 +892,8 @@ const goesWith = (s: Of, x: SubHit, scene: OwnScene): boolean =>
   (!x.marks || !scene.marks || scene.marks.includes(x.marks)) &&
   (!x.holds || scene.held === undefined || plainName(scene.held).toLowerCase() === plainName(x.holds).toLowerCase()) &&
   (!x.flees || scene.flees === true) &&
+  (!x.deals || x.deals.some((k) => k === scene.deals)) &&
+  (!x.lacks || !x.lacks.some((p) => scene.props?.includes(p))) &&
   (!x.follows || followed(ownOf(s)!, { id: x.id, follows: x.follows }, scene.used, true));
 
 /** Whether something that is once a turn has been had this turn: itself, or another of its group that is once a turn too. */
@@ -893,7 +961,7 @@ export function ridersOf(s: ClassState | null, purse: Purse, scene: OwnScene, ti
   for (const { x } of gather(s, (f) => f.hits)) {
     const id = `${OWN}${x.id}`;
     const tick = ticked.find((t) => t.split(":")[0] === id);
-    if (!tick || !when.includes(x.when)) continue;
+    if (!tick || !when.includes(x.when) || (x.crit && scene.crit === false)) continue;
     if (!fits(s, purse, x, scene)) {
       why.push(`${x.name} was left out: ${had(s, x, scene.used) ? "it is once a turn, and this turn has had it" : "it does not go with this attack"}.`);
       continue;
