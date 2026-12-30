@@ -500,7 +500,7 @@ function asksOf(s: Of, x: SubUse, now: UseNow): Ask[] {
   if (x.commands && ordersOf(x, now).length > 1) asks.push({ kind: "choice", label: "What it is to do", options: ordersOf(x, now) });
   const who = x.who ?? "self";
   if (x.share && fixed) asks.push({ kind: "share", label: x.does === "heal" ? "Hit Points for each" : "Temporary Hit Points for each", total: fixed });
-  else if (who === "many") asks.push({ kind: "targets", label: "Who it is used on" });
+  else if (who === "many") asks.push({ kind: "targets", label: x.upTo ? `Who it is used on, ${x.upTo} at most` : "Who it is used on", ...(x.upTo ? { self: true as const, most: x.upTo } : {}) });
   else if (x.answers && who !== "self") {
     // Only whoever that blow hurt.
     const hurt = now.people.filter((p) => answered(x, p, now)).map((p) => p.personId);
@@ -650,8 +650,9 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   const fixed = fixedShare(s, x);
   const parts = fixed ? (input.share ?? []).filter((y) => y.amount > 0) : [];
   if (parts.reduce((t, y) => t + y.amount, 0) > fixed) return { problem: `There are ${fixed} Hit Points to divide, and more were given.` };
-  const targets = who === "self" ? [self] : who === "many" ? (fixed ? parts.map((y) => y.personId) : (input.targets ?? [])).map(find).filter((p): p is UsePerson => !!p && (p.personId !== now.personId || x.share === true) && !p.dead) : [find(input.target)].filter((p): p is UsePerson => !!p);
+  const targets = who === "self" ? [self] : who === "many" ? (fixed ? parts.map((y) => y.personId) : (input.targets ?? [])).map(find).filter((p): p is UsePerson => !!p && (p.personId !== now.personId || x.share === true || x.upTo !== undefined) && !p.dead) : [find(input.target)].filter((p): p is UsePerson => !!p);
   if (targets.length === 0) return { problem: "Say who it is used on." };
+  if (x.upTo !== undefined && targets.length > x.upTo) return { problem: `It is for ${x.upTo} people at most.` };
   if (x.answers && !targets.every((t) => answered(x, t, now))) return { problem: `Nothing of that kind has just hurt ${targets[0]!.name}.` };
   if ((x.does === "raise") !== targets[0]!.dead && (x.does === "raise" || !x.answers)) return { problem: x.does === "raise" ? `${targets[0]!.name} is not dead.` : `${targets[0]!.name} is dead.` };
   if (who === "other" && targets[0]!.personId === now.personId) return { problem: "It is used on somebody else." };

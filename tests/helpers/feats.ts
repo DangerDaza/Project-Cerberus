@@ -74,4 +74,21 @@ export const boonOfTheTide: OwnFeat = {
   features: [{ level: 1, name: "Boon of the Tide", does: "Cold damage passes Resistance by, and a 20 on the die deals the raised score more.", gives: { fury: "raised", pierces: ["Cold"] } }],
 };
 
-export const ownFeatsAll: OwnFeat[] = [boonOfTheTide, gongStriker, kiteRunner, plateWearer, stoneStance];
+/** One used on several at once, two at most, whoever does it among them. */
+export const drumCaller: OwnFeat = {
+  id: "drum-caller",
+  name: "Drum Caller",
+  kind: "origin",
+  does: "Once a rest, two people at most gain Temporary Hit Points.",
+  features: [
+    {
+      level: 1,
+      name: "Drum Caller",
+      does: "Two people at most gain 5 Temporary Hit Points.",
+      counts: [{ id: "feat-drum", name: "Drum Caller", max: 1, unit: "use", back: "short" }],
+      uses: [{ id: "feat-drum-call", name: "Drum Call", takes: "free", who: "many", upTo: 2, cost: { id: "feat-drum", by: 1 }, roll: { count: 0, sides: 6, plus: 5 }, does: "temp", says: "two people at most gain 5 Temporary Hit Points.", line: "{who} beats a drum." }],
+    },
+  ],
+};
+
+export const ownFeatsAll: OwnFeat[] = [boonOfTheTide, drumCaller, gongStriker, kiteRunner, plateWearer, stoneStance];

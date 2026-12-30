@@ -340,6 +340,8 @@ export interface SubUse extends Needs {
   /** Only against a blow that has just hurt whoever it is used on: "melee" by hand, "any" however it came. */
   answers?: "melee" | "any";
   who?: "self" | "other" | "any" | "many";
+  /** Of several: so many at most, and whoever does it can be one of them. */
+  upTo?: number;
   roll?: Dice;
   /** What the roll does to whom it is used on. "raise" brings someone dead back to life with that many Hit Points. "less" takes it off the blow that has just hurt them, and "stand" leaves someone it brought down with that many Hit Points. Of an attack roll that hit them, "miss" makes it a miss, "armor" holds it against that much more Armor Class, "again" has it rolled with Disadvantage, and "half" halves the damage of any blow. */
   does?: "heal" | "temp" | "harm" | "raise" | "less" | "stand" | "miss" | "armor" | "again" | "half" | /** Someone down has half of their most Hit Points again. */ "rouse";
@@ -791,7 +793,7 @@ const pickAt = (raw: unknown, where: string): SubPick => {
   return options.length > 0 ? { id: idAt(r.id, where), says: words(r.says, where, 300), count: numAt(r.count, where), options, ...(r.swaps === undefined ? {} : { swaps: oneOf(r.swaps, SWAPS, where) }) } : bad(where, "a choice needs something to choose from.");
 };
 const useAt = (raw: unknown, where: string): SubUse => {
-  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "acted", "spoils", "group", "keeps", "draws", "chooses", "slotBack", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share", "inspired", "rolls", "skilled", "brings", "wakes", "commands", "rethrows", "theirs", "kit", "makes"]);
+  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "acted", "spoils", "group", "keeps", "draws", "chooses", "slotBack", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share", "inspired", "rolls", "skilled", "brings", "wakes", "commands", "rethrows", "theirs", "kit", "makes", "upTo"]);
   const out: SubUse = {
     id: idAt(r.id, where),
     name: words(r.name, where, 60),
@@ -845,6 +847,7 @@ const useAt = (raw: unknown, where: string): SubUse => {
       orders: yes,
       pierces: yes,
       share: yes,
+      upTo: (x, w) => whole(x, w, 1, 12),
       inspired: yes,
       skilled: yes,
       away: awayAt,
@@ -900,6 +903,7 @@ const useAt = (raw: unknown, where: string): SubUse => {
   if (out.does === "raise" && (out.who ?? "self") !== "other") return bad(where, "somebody else is brought back to life.");
   if (out.pierces && out.does !== "harm") return bad(where, "only damage passes Resistance by.");
   if (out.share && (out.who !== "many" || (out.does !== "heal" && out.does !== "temp"))) return bad(where, "only Hit Points for several are divided.");
+  if (out.upTo !== undefined && (out.who !== "many" || out.share)) return bad(where, "only what is used on several says how many at most.");
   if (out.mends && (!out.roll || out.does || out.save || out.who === "many" || out.cost?.most !== undefined)) return bad(where, "it adds a roll to one that failed, and does nothing else.");
   if (out.skilled && (!out.mends || out.rolls)) return bad(where, "only a check that failed can have their Proficiency Bonus in it.");
   if (out.rolls && !out.mends) return bad(where, "it says which rolls it is added to, and is added to none.");

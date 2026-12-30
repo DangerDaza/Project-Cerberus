@@ -13269,6 +13269,8 @@ the player raised is put there.
     at most, as with the feat of a background (R110).
 1181. The level it asks for goes by its kind: 4 for a General feat, 19 for a
     boon, none for the others.
+1182. What is used on several can say how many at most (`upTo`), and then
+    whoever does it can be one of them.
 
 A file is read piece by piece into one shape, and whatever is not in that
 shape is refused with a sentence that says where. Nothing in it is run.

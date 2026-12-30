@@ -1271,7 +1271,7 @@ export type Ask =
   // `first` is who the app already knows it is about (the one just hit, in a fight): the form starts on them.
   | { kind: "target"; label: string; self: boolean; others: boolean; /** Nobody but these. */ only?: number[]; first?: number }
   // `only`: nobody but these can be ticked. `none`: what the form says where that leaves nobody.
-  | { kind: "targets"; label: string; only?: number[]; none?: string }
+  | { kind: "targets"; label: string; only?: number[]; none?: string; /** Whoever does it can be one of them. */ self?: true; most?: number }
   | { kind: "amount"; label: string; min: number; max: number; start: number }
   | { kind: "share"; label: string; total: number }
   | { kind: "choice"; label: string; options: { id: string; name: string }[] }

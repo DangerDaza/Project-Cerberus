@@ -12,6 +12,7 @@ import { makeCharacter, makerPlan, startChoices, type MakerBook, type MakerChoic
 import { featFile, ownFeatFeatures, readFeatFile, readOwnFeat, type OwnFeat } from "../../src/shared/rulebook-own-feat.ts";
 import type { Sheet } from "../../src/shared/rulebook-play.ts";
 import type { ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../src/shared/rulebook.ts";
+import { standingIn } from "../../src/server/rulebook/full.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, keptSheet, setSetting, setSheet, sheetOf, worldView } from "../../src/server/rulebook/light.ts";
 import { importFeats, ownFeats, removeFeat } from "../../src/server/rulebook/ownfeats.ts";
@@ -99,7 +100,7 @@ describe("beside the book's", () => {
   it("is offered to a Human and by Lessons of the First Ones, with its own question", () => {
     const trades = [{ id: "acrobatics", name: "Acrobatics" }];
     const asks = bornAsks("human", { feat: "own-feat:kite-runner" }, { spells: [], trades, has: ["athletics"], own: ownOrigins(ownFeatsAll) });
-    expect(asks.find((a) => a.id === "feat")!.options.map((o) => o.id)).toEqual(["alert", "magic-initiate", "savage-attacker", "skilled", "own-feat:kite-runner"]);
+    expect(asks.find((a) => a.id === "feat")!.options.map((o) => o.id)).toEqual(["alert", "magic-initiate", "savage-attacker", "skilled", "own-feat:drum-caller", "own-feat:kite-runner"]);
     expect(asks.find((a) => a.id === "trained")).toMatchObject({ count: 2 });
     expect(asks.find((a) => a.id === "trained")!.options.map((o) => o.id)).toEqual(["acrobatics", "nature", "survival"]);
     const c = { ...made("warlock", 4, undefined, { picks: { invocations: ["lessons-of-the-first-ones", "lessons-of-the-first-ones-2"] } }, human, { born: { feat: "own-feat:kite-runner" } }).sheet.character!, ownFeats: ownFeatsAll };
@@ -133,11 +134,11 @@ describe("in a world", () => {
   });
 
   it("comes in, is replaced and goes out, and one bad file changes nothing", () => {
-    expect(ownFeats(t.world).map((f) => f.name)).toEqual(["Boon of the Tide", "Gong Striker", "Kite Runner", "Plate Wearer", "Stone Stance"]);
+    expect(ownFeats(t.world).map((f) => f.name)).toEqual(["Boon of the Tide", "Drum Caller", "Gong Striker", "Kite Runner", "Plate Wearer", "Stone Stance"]);
     expect(importFeats(t.world, [files[0]])).toEqual({ added: [], replaced: ["Boon of the Tide"] });
     expect(() => importFeats(t.world, [files[0], { name: "letter.json", text: "{}" }])).toThrow("letter.json");
     removeFeat(t.world, "kite-runner");
-    expect(worldView(t.world).feats).toHaveLength(4);
+    expect(worldView(t.world).feats).toHaveLength(5);
     expect(() => removeFeat(t.world, "kite-runner")).toThrow();
   });
 
@@ -160,6 +161,17 @@ describe("in a world", () => {
     removeFeat(t.world, "kite-runner");
     expect(sheetOf(t.world, sam()).vitals!.speed).toBe(kept.vitals!.speed);
     expect(keptSheet(t.world, sam()).character!.choices!.feats![6]).toEqual({ id: "own-feat:kite-runner" });
+  });
+
+  it("is used on several, so many at most and themselves among them", async () => {
+    setSheet(t.world, sam(), { ...made("fighter", 4, { 4: { id: "own-feat:drum-caller" } }).sheet, remade: true });
+    const story = await startStory(t, ["Sarah", "Walter Brask"]);
+    const [sarah, walter] = [personId(t.world, "Sarah"), personId(t.world, "Walter Brask")];
+    const call = (targets: number[]) => useFeature(t.world, story, { personId: sam(), action: "own-feat-drum-call", targets }, { writing: false });
+    expect(() => call([sam(), sarah, walter])).toThrow("2 people at most");
+    call([sam(), sarah]);
+    expect([sam(), sarah, walter].map((id) => standingIn(t.world, story, id).standing.temp)).toEqual([5, 5, 0]);
+    expect(() => call([sarah])).toThrow();
   });
 
   it("refuses one the world does not have, and one they do not qualify for", () => {
