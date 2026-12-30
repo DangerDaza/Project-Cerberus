@@ -188,7 +188,7 @@ describe("in a story", () => {
   });
 
   it("a Fighting Style taken with a level counts, beside the one of the class", () => {
-    const own = { picks: { style: ["archery"] }, equipment: [0, 0] };
+    const own = { picks: { style: ["archery"] }, equipment: ["A", "A"] };
     const ac = (feats?: TakenFeats) => made("fighter", 6, feats, own).sheet.vitals!.ac;
     expect(ac({ 6: { id: "defense" } })).toBe(ac() + 1);
     expect(made("fighter", 6, { 6: { id: "archery" } }, own).problems.join(" ")).toContain("They have it already");
