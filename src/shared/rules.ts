@@ -650,8 +650,6 @@ export interface HeadIdea {
    */
   fate: "chosen" | "passed" | "unfit" | "rejected";
   why: string;
-  /** A line that teases it and gives nothing away, for the heads' chat. Only asked for while that chat is on. */
-  hint?: string;
 }
 
 /**
