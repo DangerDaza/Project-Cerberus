@@ -16,6 +16,7 @@
 // movement in that space costs 1 extra foot." From the middle of a 20-foot Cube it is 10 feet to its edge, so 20 feet
 // of movement take somebody out, wherever in it they stand: with no map the app takes the longest way for everyone.
 
+import { ownDoes } from "./rulebook-own-now.ts";
 import type { Given } from "./rulebook-lasting.ts";
 import type { SpellEffect } from "./rulebook-spells.ts";
 
@@ -36,7 +37,7 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
 };
 
 /** "the webs"; for a spell with no name of its own for it, "the area of" the spell. */
-export const areaOf = (source: string): string => AREA_NAMES[source] ?? `the area of ${source}`;
+export const areaOf = (source: string): string => AREA_NAMES[source] ?? ownDoes(source)?.areaName ?? `the area of ${source}`;
 
 /** "Web's", "Spirit Guardians'". */
 const whose = (source: string): string => (source.endsWith("s") ? `${source}'` : `${source}'s`);
@@ -83,6 +84,10 @@ export const standsWords = (names: readonly string[], source: string, ability: s
   names.length === 0
     ? `Nobody stands in ${areaOf(source)}.`
     : `${list(names)} ${names.length === 1 ? "stands" : "stand"} in ${areaOf(source)}: ${ability === "Intelligence" ? "an" : "a"} ${ability} saving throw as each of their turns ${when === "end" ? "ends" : "begins"} there.`;
+
+/** And where it hurts them without one, as a spell of the world's own can. */
+export const standsHurt = (names: readonly string[], source: string): string =>
+  names.length === 0 ? `Nobody stands in ${areaOf(source)}.` : `${list(names)} ${names.length === 1 ? "stands" : "stand"} in ${areaOf(source)}, which hurts them with no saving throw.`;
 
 /** And where the area asks no saving throw of whoever stays (Entangle): it is Difficult Terrain, and no more. */
 export const standsPlain = (names: readonly string[], source: string): string =>

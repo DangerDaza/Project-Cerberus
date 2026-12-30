@@ -13159,3 +13159,44 @@ they were made against.
 
 Code: `DIFFICULTIES` in `src/shared/rulebook-play.ts`. Tests:
 `tests/unit/rulebook-play.test.ts`, `tests/e2e/12-rulebook.spec.ts`.
+
+## R200. A world's own spells
+
+A world can have spells beside the 339 the book prints, as it can have
+subclasses (R96) and backgrounds (R110) of its own: each from a file, brought in
+on the world's Rule book page, saved from there as a file again, and taken out.
+The app ships none. A file is data. It is read piece by piece into one shape,
+what the app does not know is refused with the place it stands in, and nothing
+in it is ever run (pick 1300).
+
+- All the files of one go come in, or none. One with the id of a spell the world
+  has takes its place. The name of a spell the book prints is refused (pick 1301).
+- A spell of the world's own is offered wherever a spell is chosen, by its
+  classes and its level, and only in its own world (pick 1302).
+- What it does is made of the pieces the book's own spells are played with: an
+  attack roll or a saving throw, damage and healing with what a higher slot or a
+  cantrip's levels bring, an area, a hold on somebody, a spell cast as a blow
+  lands, something chosen with the casting, another go on a later turn,
+  Temporary Hit Points, Hit Point Dice spent, a spirit called.
+- What the app does not play is said in the file's own words, "Left to you". A
+  file with no `does` is a spell with words only: the slot is spent and the rest
+  is told (pick 1303).
+- A spirit comes with the numbers of the slot, takes its turn straight after its
+  caster, and is gone at 0 Hit Points or when the spell ends (pick 1304).
+- Damage beside a blow is for the blow just struck. One that also works on a miss
+  says so, and what lies round whoever was struck has cover from them, not from
+  the archer (pick 1305).
+- Another go at whoever it was cast at is no new casting: no slot, no new target,
+  and not in the turn it was cast in (pick 1306).
+- A spell taken out stays on a sheet by its name and cannot be cast until it is
+  brought in again (pick 1307).
+
+A spell is asked by its name from everywhere, so the world a request is for is
+known for as long as the request lasts (`inWorld`), and `ownSpell` answers for
+that world alone. The page asks once for each world it opens.
+
+Code: `rulebook-own-spell.ts` (the file) and `rulebook-own-now.ts` in
+`src/shared`, `ownspells.ts` and `called.ts` in `src/server/rulebook`,
+`WorldSpells.tsx` and `ownSpells.ts` in `src/web/rulebook`. Tests:
+`tests/unit/rulebook-own-spell.test.ts`, `rulebook-own-spell-play.test.ts`,
+`tests/e2e/44-own-spells.spec.ts`; every spell in them is made up.

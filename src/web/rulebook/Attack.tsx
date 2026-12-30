@@ -32,6 +32,8 @@ import {
 } from "../../shared/rulebook-attack.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { mendWords } from "../../shared/rulebook-mend.ts";
+import { chargeWhy, lastingCharge } from "../../shared/rulebook-lasting.ts";
+import { madeWith } from "../../shared/rulebook-on-hit.ts";
 import { DAMAGE_TYPES, eventNumbers, vitalsOf, type DamageType } from "../../shared/rulebook-full.ts";
 import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { ABILITY_NAME, bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
@@ -155,12 +157,14 @@ export function AttackForm({
   // What a spell does to this attack, said before the roll as the app will make it: True Strike and Shillelagh have
   // it made with the spellcasting ability, a mark and Divine Favor add to a hit (src/shared/rulebook-spell-weapons.ts).
   // Magic Weapon lasts by the minute, in a fight and out of one: it is among what the screen is given as lasting.
-  const spelled = attacker ? spelledAttack(sheetOf(attacker.personId), attack, how, { trueStrike: strikeScene.trueStrike && ticked.includes("true-strike"), cudgel: strikeScene.shillelagh, honed: honedOn(book.lasting ?? [], attacker.personId, attack) }) : null;
+  const spelled = attacker ? spelledAttack(sheetOf(attacker.personId), attack, how, { trueStrike: strikeScene.trueStrike && ticked.includes("true-strike"), cudgel: strikeScene.shillelagh, honed: honedOn(book.lasting ?? [], attacker.personId, attack), honedBy: (book.lasting ?? []).find((g) => g.what === "honed" && g.personId === attacker.personId && g.word === weaponOf(attack)?.name)?.source }) : null;
   const made = spelled ? { ...attack, bonus: spelled.bonus, damage: spelled.damage } : attack;
   const marked = caster && target ? markStrike([{ by: caster.personId, spell: caster.holding, on: caster.on ?? [], choice: "", slot: 0 }], caster.personId, target.personId, klass) : null;
   const favored = caster?.favored === true && weaponOf(attack) !== undefined;
-  const spellDamage = [...(marked ? [marked.damage] : []), ...(favored ? [DIVINE_FAVOR] : [])];
-  const spellWhy = [...(spelled?.why ?? []), ...(marked ? [marked.why] : []), ...(favored ? ["Divine Favor: 1d4 Radiant damage more."] : [])];
+  // What a spell of the world's own adds to it (docs/rulebook.md R200).
+  const charges = attacker ? lastingCharge(book.lasting ?? [], attacker.personId, { how, weapon: weaponOf(attack)?.name, unarmed: madeWith({ name: attack.name, how }) === "unarmed" }) : [];
+  const spellDamage = [...(marked ? [marked.damage] : []), ...(favored ? [DIVINE_FAVOR] : []), ...charges.map((c) => ({ count: c.count, sides: c.sides, plus: 0, kind: c.kind as DamageType }))];
+  const spellWhy = [...(spelled?.why ?? []), ...(marked ? [marked.why] : []), ...(favored ? ["Divine Favor: 1d4 Radiant damage more."] : []), ...charges.map(chargeWhy)];
   // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
   const ownDamage = strike.kind ? made.damage.map((d) => ({ ...d, kind: strike.kind! })) : made.damage;
 

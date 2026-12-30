@@ -24,7 +24,7 @@ import { dodgesNow } from "./dodge.ts";
 export function rollLean(world: WorldDb, storyId: number, personId: number, at: LeanAt): RollLean {
   const uses = usesNow(world, storyId, personId);
   const own = uses ? ownLeans(uses.cls, uses.state.on, at) : { better: [], worse: [], extra: [] };
-  const given = at.kind === "save" ? lastingSaves(inAura(world, storyId, lastingNow(world, storyId)), personId, at.spell ? at.by : undefined, at.ability) : { better: [], worse: [] };
+  const given = at.kind === "save" ? lastingSaves(inAura(world, storyId, lastingNow(world, storyId)), personId, at.spell ? at.by : undefined, at.ability, at.spell === true) : { better: [], worse: [] };
   const doer = at.kind === "save" && at.by !== undefined && at.by !== personId ? usesNow(world, storyId, at.by) : null;
   const burdens = doer ? ownBurdens(doer.cls, [...doer.state.on, ...(countedConditions(world, storyId, at.by!).some((c) => bookCondition(c.name)?.key === "invisible") ? ["invisible"] : [])], at.kinds ?? [], at.spell === true) : [];
   // spells/spell-descriptions/hex: "The target has Disadvantage on ability checks made with the chosen ability."
@@ -49,7 +49,7 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   const dulled = at.kind === "check" || at.kind === "initiative" ? lastingNow(world, storyId).filter((g) => g.what === "dulled" && g.personId === personId && g.ability === at.ability).map((g) => `${g.source}: Disadvantage.`) : [];
   // spells/spell-descriptions/protection-from-poison: "the target has Advantage on saving throws to avoid or end the
   // Poisoned condition".
-  const braced = at.kind === "save" && at.against && at.against.length > 0 ? lastingBraced(lastingNow(world, storyId), personId, at.against) : [];
+  const braced = at.kind === "save" && at.against && at.against.length > 0 ? lastingBraced(inAura(world, storyId, lastingNow(world, storyId)), personId, at.against) : [];
   // spells/spell-descriptions/protection-from-evil-and-good: "If the target is already possessed, Charmed, or
   // Frightened by such a creature, the target has Advantage on any new saving throw against the relevant effect." A
   // saving throw made again is asked for by the name of what left it.

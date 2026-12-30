@@ -766,7 +766,7 @@ export interface CastResult {
    * The hit the spell was cast after and went with (src/shared/rulebook-on-hit.ts; docs/rulebook.md R134): the
    * attack's name, and `crit` when the hit was a Critical Hit and the spell's own dice were rolled twice for it.
    */
-  strike?: { with: string; crit?: true };
+  strike?: { with: string; crit?: true; missed?: true };
 }
 
 /** One casting, kept with the dice line it made. */

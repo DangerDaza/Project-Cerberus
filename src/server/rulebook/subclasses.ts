@@ -7,7 +7,7 @@
 import { readOwnSubclasses, readSubclassFile, type OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { spellKey, srd, type Rulebook } from "./library.ts";
+import { allSpells, spellKey, srd, type Rulebook } from "./library.ts";
 
 const KEY = "rulebook_subclasses";
 
@@ -22,10 +22,10 @@ export function ownSubclasses(world: WorldDb): OwnSubclass[] {
 
 /** Every spell one names has to be one of the rule book's: a sheet can hold no other. Each is kept as the book spells it, so it is the same spell as one the sheet has already. */
 function withSpells(s: OwnSubclass, book: Rulebook): OwnSubclass {
-  const names = new Map(book.ofKind("spell").map((e) => [spellKey(e.name), e.name]));
+  const names = new Map(allSpells(book).map((e) => [spellKey(e.name), e.name]));
   const known = (n: string): string => {
     const name = names.get(spellKey(n));
-    if (!name) throw new UserError(`${s.name}: "${n}" is not a spell of the rule book, and a sheet holds only those.`);
+    if (!name) throw new UserError(`${s.name}: "${n}" is neither a spell of the rule book nor one of this world's own, and a sheet holds only those.`);
     return name;
   };
   return {

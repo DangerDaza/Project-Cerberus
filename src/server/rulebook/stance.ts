@@ -5,7 +5,7 @@
 
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
-import { guardLean, lastingDice, lastingGuard, lastingHelp, lastingLean, lastingOf, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
+import { guardLean, lastingDice, lastingGuard, lastingHelp, lastingLean, lastingLess, lastingOf, type DiceFor, type Given, type SceneMark } from "../../shared/rulebook-lasting.ts";
 import { inAura } from "./wards.ts";
 import { helpLean } from "../../shared/rulebook-help.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
@@ -84,16 +84,17 @@ export function lastingNow(world: WorldDb, storyId: number): Given[] {
 const taking = (world: WorldDb, on: Given[]): Given[] => takingHold(on, (id) => ownProof(world, id));
 
 /** Whether something that lasts by the minute can be ended by what a later line does: then no line after it may be left unread. */
-const endsByDoing = (g: Given): boolean => g.minutes !== undefined && (WARDS.has(g.what) || !!(g.hurt || g.allies || g.shows || g.bound || g.save));
+const endsByDoing = (g: Given): boolean => g.minutes !== undefined && (WARDS.has(g.what) || !!(g.hurt || g.allies || g.shows || g.fades || g.bound || g.save));
 /** Those that a blow ends or that answer one: a line after them can matter however old they are. */
-const WARDS: ReadonlySet<string> = new Set(["deathward", "bonded", "flames"]);
+const WARDS: ReadonlySet<string> = new Set(["deathward", "bonded", "flames", "barbed"]);
 
 /**
  * The d4s that something left on someone puts on an attack roll or a saving throw of theirs, rolled here: "the target
  * adds 1d4 to the attack roll or save" (Bless), "must subtract 1d4 from the attack roll or save" (Bane).
  */
-export function d4sNow(world: WorldDb, storyId: number, personId: number, die: (sides: number) => number): { plus: number; because: string[] } {
-  const { adds, takes } = lastingDice(lastingNow(world, storyId), personId);
+export function d4sNow(world: WorldDb, storyId: number, personId: number, die: (sides: number) => number, roll: DiceFor = { kind: "save" }): { plus: number; because: string[] } {
+  const on = lastingNow(world, storyId);
+  const { adds, takes } = roll.kind === "check" ? { adds: [], takes: [] } : lastingDice(on, personId);
   let plus = 0;
   const because: string[] = [];
   for (const name of adds) {
@@ -105,6 +106,11 @@ export function d4sNow(world: WorldDb, storyId: number, personId: number, die: (
     const d = die(4);
     plus -= d;
     because.push(`${name}: 1d4 less on the roll, a ${d}.`);
+  }
+  for (const { source, count, sides } of lastingLess(on, personId, roll)) {
+    const d = Array.from({ length: count }, () => die(sides)).reduce((a, b) => a + b, 0);
+    plus -= d;
+    because.push(`${source}: ${count}d${sides} less on the roll, a ${d}.`);
   }
   return { plus, because };
 }

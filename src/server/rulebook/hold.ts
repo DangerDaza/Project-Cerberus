@@ -152,7 +152,7 @@ export function holdCheck(
   const dc = concentrationDc(taken);
   // It is a saving throw: Bless adds its d4, and Bane takes one off.
   if (!plan.fails) {
-    const d4 = d4sNow(world, storyId, person.id, (sides) => dieOf(person.id, sides));
+    const d4 = d4sNow(world, storyId, person.id, (sides) => dieOf(person.id, sides), { kind: "hold" });
     plan.extra += d4.plus;
     plan.because.push(...d4.because);
   }

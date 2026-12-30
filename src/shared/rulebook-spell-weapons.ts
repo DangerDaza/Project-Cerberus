@@ -100,7 +100,7 @@ export function honedOn(lasting: readonly Given[], personId: number, attack: Pic
 export function honedAttack(attack: Pick<Attack, "bonus" | "damage">, by: number): { bonus: number; damage: DamagePart[] } {
   return { bonus: attack.bonus + by, damage: attack.damage.map((d, i) => (i === 0 ? { ...d, plus: d.plus + by } : d)) };
 }
-export const honedWhy = (by: number): string => `Magic Weapon: +${by} to the attack roll and the damage roll.`;
+export const honedWhy = (by: number, source = "Magic Weapon"): string => `${source}: +${by} to the attack roll and the damage roll.`;
 
 /** An attack as a spell has it made, and why. */
 export interface Spelled {
@@ -118,7 +118,7 @@ export interface Spelled {
  * attack and damage rolls instead of using Strength or Dexterity." Shillelagh: "you can use your spellcasting ability
  * instead of Strength", so the better of the two, "and the weapon's damage die becomes a d8".
  */
-export function spelledAttack(sheet: Pick<Sheet, "scores" | "casting" | "character">, attack: Pick<Attack, "name" | "bonus" | "damage">, how: "melee" | "ranged", by: { trueStrike: boolean; cudgel: boolean; honed?: number }): Spelled {
+export function spelledAttack(sheet: Pick<Sheet, "scores" | "casting" | "character">, attack: Pick<Attack, "name" | "bonus" | "damage">, how: "melee" | "ranged", by: { trueStrike: boolean; cudgel: boolean; honed?: number; honedBy?: string }): Spelled {
   const casting = sheet.casting;
   const modifier = modifierWith(sheet as Sheet, attack);
   const spellMod = casting ? abilityModifier(sheet.scores[casting.ability]) : null;
@@ -132,7 +132,7 @@ export function spelledAttack(sheet: Pick<Sheet, "scores" | "casting" | "charact
   const why: string[] = [];
   if (casting && swung !== null) why.push(`${by.trueStrike ? "True Strike" : "Shillelagh"}: made with their ${ABILITY_NAME[casting.ability]}, ${swung} in place of ${modifier}.`);
   if (die) why.push(`Shillelagh: the weapon's damage die is ${die.count}d${die.sides}.`);
-  if (honed > 0) why.push(honedWhy(honed));
+  if (honed > 0) why.push(honedWhy(honed, by.honedBy));
   return { ...made, swung, shillelagh, why };
 }
 

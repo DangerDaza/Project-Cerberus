@@ -22,6 +22,7 @@ import type {
   SpellEntry,
 } from "../../shared/rulebook.ts";
 import type { SpellListed } from "../../shared/rulebook-spell-list.ts";
+import { isOwnSpell, ownSpell, ownSpellEntry, ownSpellsNow, ownSpellText } from "../../shared/rulebook-own-now.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // From src/server/rulebook (run directly) or dist/server/rulebook (built), the project is three folders up.
@@ -383,14 +384,30 @@ let spellsByName: Map<string, SpellEntry> | undefined;
 /** A spell's name for comparing: no capitals, and one kind of apostrophe. */
 export const spellKey = (name: string): string => name.trim().toLowerCase().replace(/[\u2018\u2019]/g, "'");
 
-/** One of the rule book's spells by its name, however it is capitalised and whichever apostrophe it is typed with. */
+/** Every spell there is: the book's, and the world's own beside them (docs/rulebook.md R200). */
+export const allSpells = (book: Rulebook = srd()): SpellEntry[] => {
+  const mine = ownSpellsNow();
+  const printed = book.ofKind("spell") as SpellEntry[];
+  return mine.length === 0 ? printed : [...printed, ...mine.map(ownSpellEntry)];
+};
+
+/** A spell by its name, however it is capitalised and whichever apostrophe it is typed with: the book's, or the world's own. */
 export function spellNamed(name: string): SpellEntry | undefined {
+  const mine = ownSpell(name);
+  return bookSpell(name) ?? (mine ? ownSpellEntry(mine) : undefined);
+}
+/** One of the rule book's own. */
+export function bookSpell(name: string): SpellEntry | undefined {
   spellsByName ??= new Map((srd().ofKind("spell") as SpellEntry[]).map((e) => [spellKey(e.name), e]));
   return spellsByName.get(spellKey(name));
 }
 
 /** A spell's text as the book prints it, plain words. */
 export function spellText(entry: SpellEntry): string {
+  if (isOwnSpell(entry)) {
+    const mine = ownSpell(entry.name);
+    return mine ? ownSpellText(mine) : "";
+  }
   const view = srd().entry(entry.id);
   return view ? srd().textOf(view) : "";
 }

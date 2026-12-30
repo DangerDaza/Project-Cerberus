@@ -76,8 +76,8 @@ export function roll(world: WorldDb, storyId: number, who: { id: number; name: s
   });
   const way = ways[1] && ways[1].chance > ways[0]!.chance ? ways[1] : ways[0]!;
   const { plan, ability, skill } = way;
-  if (kind === "save" && !plan.fails) {
-    const d4 = d4sNow(world, storyId, who.id, (sides) => dieOf(who.id, sides));
+  if (!plan.fails) {
+    const d4 = d4sNow(world, storyId, who.id, (sides) => dieOf(who.id, sides), { kind });
     plan.extra += d4.plus;
     plan.because.push(...d4.because);
   }

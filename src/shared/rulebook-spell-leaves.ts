@@ -10,6 +10,7 @@
 // Every entry is held against the spell's sentence in the book by tests/unit/rulebook-spell-leaves.test.ts. A spell
 // that is not here is still cast, rolled and told as before.
 
+import { ownDoes, ownLeaves } from "./rulebook-own-now.ts";
 import { COMMAND_KEEPS, COMMANDS, commandLeaves } from "./rulebook-command.ts";
 import { GUARDIAN_KEEPS, areaKeeps, aroundKeeps, beginsKeeps, fallsKeeps, standsKeeps, standsOnly, steersKeeps, walksKeeps } from "./rulebook-area.ts";
 import { hiddenKeeps, hidesKeeps, isObscured } from "./rulebook-sight.ts";
@@ -383,8 +384,17 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
 
 const byName = new Map(Object.entries(SPELL_LEAVES).map(([name, l]) => [name.toLowerCase(), l]));
 
+const ownLeft = new WeakMap<object, SpellLeaves | undefined>();
+/** What one of the world's own leaves (docs/rulebook.md R200). */
+function ownLeavesOf(name: string): SpellLeaves | undefined {
+  const does = ownDoes(name);
+  if (!does) return undefined;
+  if (!ownLeft.has(does)) ownLeft.set(does, ownLeaves(does));
+  return ownLeft.get(does);
+}
+
 /** What a spell leaves, by its name; nothing for a spell the app does not keep anything of. */
-export const spellLeaves = (name: string): SpellLeaves | undefined => byName.get(name.trim().toLowerCase());
+export const spellLeaves = (name: string): SpellLeaves | undefined => byName.get(name.trim().toLowerCase()) ?? ownLeavesOf(name);
 
 /** What a casting's line says where the casting is the Dash action as well (Expeditious Retreat). */
 export const dashesSays = (who: string): string => `${who} takes the Dash action with it.`;

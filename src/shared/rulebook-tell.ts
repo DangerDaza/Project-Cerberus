@@ -8,7 +8,7 @@ import type { Square } from "./rulebook-map.ts";
 import type { AttackRoll, Cover } from "./rulebook-attack.ts";
 import type { GiftDone } from "./rulebook-born.ts";
 import { HELP_ID } from "./rulebook-help.ts";
-import { BLINKS, lastingOf, pinned, type LastingLine } from "./rulebook-lasting.ts";
+import { blinksWith, lastingOf, pinned, type LastingLine } from "./rulebook-lasting.ts";
 import type { Order } from "./rulebook-subclass.ts";
 
 /** The most letters one telling may have. Longer than a call to the team, still a move and not a chapter. */
@@ -247,7 +247,7 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       if (struck.includes(s.vex.get(by)?.targetId)) s.vex.delete(by);
     }
     const target = roll.attack?.targetId;
-    if (roll.cast && !roll.cast.fizzled && BLINKS.has(roll.cast.spell ?? "")) part(roll.cast.personId);
+    if (roll.cast && !roll.cast.fizzled && blinksWith(roll.cast.spell ?? "")) part(roll.cast.personId);
     if (roll.cast?.spell === "Shocking Grasp") for (const r of roll.cast.results) if ((r.attack as { hit?: boolean } | undefined)?.hit) s.numb.add(r.targetId);
     if (by !== undefined && target !== undefined) {
       // One who ran is struck at from behind, and nobody stands beside them after it.

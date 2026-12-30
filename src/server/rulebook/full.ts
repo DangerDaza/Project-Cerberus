@@ -36,9 +36,9 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { heldLine, type Held } from "../../shared/rulebook-spells.ts";
-import { holdCheck } from "./hold.ts";
+import { heldNow, holdCheck } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
-import { bookDice, bookPart, companionLinks, countedConditions, familiarLinks, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
+import { bookDice, bookPart, calledLinks, companionLinks, countedConditions, familiarLinks, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
 import { familiarGone } from "../../shared/rulebook-familiar.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import { d20For } from "./throw.ts";
@@ -154,11 +154,16 @@ export function sceneIds(world: WorldDb, storyId: number): number[] {
   // A companion is gone when whoever it belongs to dies.
   const links = companionLinks(world);
   const served = familiarLinks(world);
-  if (!here.some((id) => links.has(id) || served.has(id))) return here;
+  const called = calledLinks(world);
+  if (!here.some((id) => links.has(id) || served.has(id) || called.has(id))) return here;
   const events = bookEvents(world, storyId);
+  const held = here.some((id) => called.has(id)) ? heldNow(world, storyId) : [];
   return here.filter((id) => {
     // spells/spell-descriptions/find-familiar: "When the familiar drops to 0 Hit Points, it disappears."
     if (served.has(id) && standingIn(world, storyId, id, events).standing.hp <= 0) return false;
+    // A spirit a spell called is gone at 0 Hit Points, and when the spell is.
+    const spirit = called.get(id);
+    if (spirit && (standingIn(world, storyId, id, events).standing.hp <= 0 || !held.some((h) => h.by === spirit.of && h.spell === spirit.spell))) return false;
     const of = links.get(id)?.of;
     return of === undefined || standingIn(world, storyId, of, events).standing.state !== "dead";
   });
@@ -293,19 +298,21 @@ function damageTo(
   vitals: ReturnType<typeof vitalsNow>,
   amount: number,
   kind: DamageType | "",
-  more: { why?: readonly string[]; from?: string; crit?: boolean; knockOut?: boolean },
+  more: { why?: readonly string[]; from?: string; crit?: boolean; knockOut?: boolean; beside?: { amount: number; kind: DamageType | "" } },
 ): Extract<BookEvent, { type: "damage" }> {
   const dealt = damageAgainst(vitals, amount, kind);
   // Resistance held on them takes 1d4 off damage of the type chosen with it (src/shared/rulebook-held.ts).
   const ease = kind ? easeNow(world, storyId, person, [{ sides: 0, kind, plus: amount, dice: [], total: amount }], dealt.taken) : null;
-  const taken = ease?.taken ?? dealt.taken;
-  const because = [...(more.why ?? []), ...dealt.because, ...(ease?.because ?? [])];
+  // Damage of a second type in the same blow, against what they resist of that one.
+  const second = more.beside && more.beside.amount > 0 ? damageAgainst(vitals, more.beside.amount, more.beside.kind) : null;
+  const taken = (ease?.taken ?? dealt.taken) + (second?.taken ?? 0);
+  const because = [...(more.why ?? []), ...dealt.because, ...(ease?.because ?? []), ...(second?.because ?? [])];
   return {
     type: "damage",
     personId: person.id,
     who: person.name,
-    amount,
-    kind,
+    amount: amount + (second ? more.beside!.amount : 0),
+    kind: second ? "" : kind,
     taken,
     crit: more.crit === true,
     knockOut: more.knockOut === true,
@@ -322,7 +329,7 @@ function damageTo(
  * Damage the app deals inside another line (a spell's area with its saving throw, area.ts): what it does to them,
  * how they stand after it, and what becomes of a spell they hold. Nothing is written: the line that asked keeps it.
  */
-export function hurtNow(world: WorldDb, storyId: number, personId: number, amount: number, kind: DamageType | "", more: { why?: readonly string[]; from?: string }): { book: BookEvent; stood: Stood; held?: Held } | null {
+export function hurtNow(world: WorldDb, storyId: number, personId: number, amount: number, kind: DamageType | "", more: { why?: readonly string[]; from?: string; beside?: { amount: number; kind: DamageType | "" } }): { book: BookEvent; stood: Stood; held?: Held } | null {
   const person = world.getPerson(personId);
   if (!person || !(amount >= 1 && amount <= DAMAGE_HIGH)) return null;
   const vitals = vitalsNow(world, storyId, person.id);
@@ -488,15 +495,17 @@ export function hurtLines(world: WorldDb, storyId: number): string {
 /** The familiars this scene names that are at 0 Hit Points, and so are gone until they are called again. */
 function vanished(world: WorldDb, storyId: number): { name: string; holder: string }[] {
   const served = familiarLinks(world);
+  const called = calledLinks(world);
   const scene = world.currentScene(storyId);
-  if (served.size === 0 || !scene) return [];
+  if (served.size + called.size === 0 || !scene) return [];
+  const here = new Set(sceneIds(world, storyId));
   const events = bookEvents(world, storyId);
   return world
     .listCast(scene.id)
-    .filter((c) => c.present && served.has(c.personId) && standingIn(world, storyId, c.personId, events).standing.hp <= 0)
+    .filter((c) => c.present && ((served.has(c.personId) && standingIn(world, storyId, c.personId, events).standing.hp <= 0) || (called.has(c.personId) && !here.has(c.personId))))
     .flatMap((c) => {
       const person = world.getPerson(c.personId);
-      return person ? [{ name: person.name, holder: world.getPerson(served.get(c.personId)!.of)?.name ?? "whoever it serves" }] : [];
+      return person ? [{ name: person.name, holder: world.getPerson((served.get(c.personId) ?? called.get(c.personId))!.of)?.name ?? "whoever it serves" }] : [];
     });
 }
 
