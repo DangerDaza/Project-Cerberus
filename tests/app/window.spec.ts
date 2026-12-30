@@ -431,8 +431,8 @@ test("the window's own ground is the ground of the theme that is on", async () =
   const choose = (chosen: string): Promise<Response> =>
     fetch(`http://127.0.0.1:${port}/api/look`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ chosen }) });
 
-  expect(await ground()).toBe("#000000");
-  expect(await win.locator("html").getAttribute("data-theme")).toBe("black");
+  expect(await ground()).toBe("#050202");
+  expect(await win.locator("html").getAttribute("data-theme")).toBe("block");
 
   // A light theme: the page arrives in it, and the window behind the page follows.
   expect((await choose("bone")).ok).toBe(true);

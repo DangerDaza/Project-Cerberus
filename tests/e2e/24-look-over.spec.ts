@@ -69,12 +69,12 @@ test("a part of Settings is as you left it after a look at another, and Back goe
   await page.goto("/#/settings/look");
   await page.getByRole("button", { name: /^Show all \d+ themes$/ }).click();
   const themes = page.getByRole("list", { name: "Themes" }).locator(".look-item");
-  await expect(themes).toHaveCount(11);
+  await expect(themes).toHaveCount(12);
   await parts(page).getByRole("link", { name: "Voices" }).click();
   await expect(themes.first()).toBeHidden();
   await page.goBack();
   await expect(themes.first()).toBeVisible();
-  await expect(themes).toHaveCount(11);
+  await expect(themes).toHaveCount(12);
 });
 
 test("going Back from under an open dialog closes it, so the page can still be used", async ({ page, request }) => {
@@ -186,7 +186,7 @@ test("the words under the line come in three groups, and the first keeps a row t
   const groups = page.getByRole("group", { name: "What to do next" }).locator(".next-group");
   await expect(groups).toHaveCount(3);
 
-  const words = async (n: number): Promise<string[]> => (await groups.nth(n).getByRole("button").allInnerTexts()).map((w) => w.trim());
+  const words = async (n: number): Promise<string[]> => (await groups.nth(n).getByRole("button").allTextContents()).map((w) => w.trim());
   // What to do with the story as it stands.
   expect(await words(0)).toEqual(["Send", "Another version", "Edit", "Continue", "Undo", "End the scene"]);
   // What you add to your own line. Ideas joins it when ideas are switched on.

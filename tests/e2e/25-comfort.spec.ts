@@ -31,9 +31,9 @@ async function openComfort(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Comfort", exact: true })).toBeVisible();
 }
 
-// The look is the PC's, not the test's: every test leaves it on Black.
+// The look is the PC's, not the test's: every test leaves it on Block letters.
 test.afterEach(async ({ request }) => {
-  await request.put("/api/look", { data: { chosen: "black" } });
+  await request.put("/api/look", { data: { chosen: "block" } });
 });
 
 test("comfort starts switched off, and switched off it changes nothing", async ({ page, request }) => {
@@ -42,10 +42,10 @@ test("comfort starts switched off, and switched off it changes nothing", async (
 
   // Nothing is laid over the theme, and the page is marked in no way.
   expect(await page.evaluate(() => document.documentElement.getAttribute("style") ?? "")).toBe("");
-  expect(await page.evaluate(() => ({ ...document.documentElement.dataset }))).toEqual({ theme: "black" });
+  expect(await page.evaluate(() => ({ ...document.documentElement.dataset }))).toEqual({ theme: "block", dress: "block" });
   await expect(page).toHaveTitle("Cerberus");
   await expect(page.locator(".skip")).toHaveCount(0);
-  expect((await body(page)).size).toBe(sizeOf("black"));
+  expect((await body(page)).size).toBe(sizeOf("block"));
 
   await expect(part(page).getByLabel("Size of the letters")).toHaveValue("100");
   await expect(part(page).getByRole("radio", { name: "As the theme has it" })).toBeChecked();
@@ -59,19 +59,20 @@ test("the letters grow at once, stay that size on this device, and follow a chan
   await ensureConnected(request);
   await openComfort(page);
   const before = await body(page);
+  const heading = (): Promise<number> => page.getByRole("heading", { name: "Settings", level: 1 }).evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+  const headBefore = await heading();
 
   await part(page).getByLabel("Size of the letters").selectOption("150");
   await expect.poll(async () => (await body(page)).size).toBeCloseTo(before.size * 1.5, 1);
   // Headings and the small words grow with the rest.
-  const head = await page.getByRole("heading", { name: "Settings", level: 1 }).evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
-  expect(head).toBeCloseTo(px(themeVars(THEMES.find((t) => t.id === "black")!)["--size-head"]) * 1.5, 1);
+  expect(await heading()).toBeCloseTo(headBefore * 1.5, 1);
 
   // Kept on the device: it is still there when the page is loaded again.
   await page.reload();
   await expect(part(page).getByLabel("Size of the letters")).toHaveValue("150");
   expect((await body(page)).size).toBeCloseTo(before.size * 1.5, 1);
 
-  // Another theme, picked on the screen: one and a half times that theme's letters, not Black's.
+  // Another theme, picked on the screen: one and a half times that theme's letters, not the last one's.
   // (Settings shows a part at a time: the look is the part before this one.)
   await page.getByRole("navigation", { name: "Parts of Settings" }).getByRole("link", { name: "The look" }).click();
   await page.locator("#settings-look").getByRole("button", { name: /^Show all \d+ themes$/ }).click();

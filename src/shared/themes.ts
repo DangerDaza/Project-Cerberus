@@ -39,6 +39,7 @@ export const FACES: readonly Face[] = [
   { id: "jetbrains", name: "JetBrains Mono", kind: "one width, terminal", stack: `"JetBrains Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace` },
   { id: "courier", name: "Courier Prime", kind: "one width, typewriter", stack: `"Courier Prime", "Courier New", Courier, monospace` },
   { id: "grenze", name: "Grenze Gotisch", kind: "black letter", stack: `"Grenze Gotisch Variable", "Old English Text MT", Georgia, serif`, headsOnly: true },
+  { id: "league", name: "League Gothic", kind: "tall and narrow, like a poster", stack: `"League Gothic", "Arial Narrow", Impact, sans-serif`, headsOnly: true },
 ];
 
 /** A typeface that is installed on the device itself is written "device:Its Name". */
@@ -84,6 +85,14 @@ export type HeadCase = (typeof HEAD_CASES)[number];
 
 export const PICTURES = ["grey", "colour"] as const;
 export type Pictures = (typeof PICTURES)[number];
+
+/**
+ * How the pages are dressed. "plain" is words and hairs of line. "block" is
+ * the front page carried on: a page's name in red blocks over a thick red
+ * line, square corners, and buttons in the front page's tall capitals.
+ */
+export const DRESSES = ["plain", "block"] as const;
+export type Dress = (typeof DRESSES)[number];
 
 /** The mark that hangs in the margin beside the line you write on. The last one is no mark at all. */
 export const MARKS = ["›", ">", "—", "·", "*", "+", "/", "~", "†", "¶", "§", ""] as const;
@@ -160,6 +169,7 @@ export interface Theme {
   faceSize: number;
   faceShape: FaceShape;
   pictures: Pictures;
+  dress: Dress;
 }
 
 /** Every number in a theme, with the least and most it may be. Anything outside is pulled back in. */
@@ -193,11 +203,11 @@ const NUMBER_KEYS = Object.keys(LIMITS) as NumberKey[];
 /** Numbers that may have a part after the point. All the others are whole. */
 const FINE: ReadonlySet<NumberKey> = new Set(["lead", "storyLead", "size", "storySize", "small", "nameSize"]);
 
-/** The look Cerberus starts with. It is also what every missing part of a theme falls back on. */
+/** Plain letters on true black: the look Cerberus started with until Block letters. It is what every missing part of a theme falls back on. */
 export const BLACK: Theme = {
   id: "black",
   name: "Black",
-  about: "True black and plain letters. The look Cerberus starts with.",
+  about: "True black and plain letters. Nothing but the words.",
   ground: "#000000",
   text: ["#e2e2e2", "#c2c2c2", "#a6a6a6", "#8e8e8e", "#7c7c7c", "#767676"],
   hair: "#262626",
@@ -233,6 +243,7 @@ export const BLACK: Theme = {
   faceSize: 46,
   faceShape: "tall",
   pictures: "grey",
+  dress: "plain",
 };
 
 // ---- working the greys out ----------------------------------------------------------
@@ -543,6 +554,7 @@ export function readTheme(raw: unknown, base: Theme = BLACK): ReadTheme {
     mark: oneOf(r.mark, MARKS, base.mark),
     faceShape: oneOf(r.faceShape, FACE_SHAPES, base.faceShape),
     pictures: oneOf(r.pictures, PICTURES, base.pictures),
+    dress: oneOf(r.dress, DRESSES, base.dress),
   };
   return { ok: true, theme };
 }

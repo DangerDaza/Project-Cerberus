@@ -6,7 +6,7 @@ import { paled, READABLE, toThemeFile, type Theme } from "../../src/shared/theme
 import type { AppState } from "../../src/shared/types.ts";
 import { ensureConnected, json, openStory, replies, throwAway, drawnAs } from "./helpers.ts";
 
-// The look: eleven themes to pick from, your own made on the screen, a theme
+// The look: twelve themes to pick from, your own made on the screen, a theme
 // as a file, and red and blue that stay red and blue in all of them.
 
 const theme = (id: string): Theme => THEMES.find((t) => t.id === id)!;
@@ -33,34 +33,54 @@ async function openLook(page: Page, request: APIRequestContext, all = true): Pro
   if (all) await page.getByRole("button", { name: /^Show all \d+ themes$/ }).click();
 }
 
-// Every test leaves the PC as it found it: on Black, with nothing made here.
+// Every test leaves the PC as it found it: on Block letters, with nothing made here.
 test.afterEach(({ request }) => drawnAs(request, "rows"));
 
 test.afterEach(async ({ request }) => {
   const now = await look(request);
   for (const own of now.own) await request.delete(`/api/look/themes/${own.id}`);
-  await request.put("/api/look", { data: { chosen: "black" } });
+  await request.put("/api/look", { data: { chosen: "block" } });
 });
 
 test("Settings shows the look that is on, and the rest when asked", async ({ page, request }) => {
   await openLook(page, request, false);
-  await expect(onPage(page)).toHaveAttribute("data-theme", "black");
+  await expect(onPage(page)).toHaveAttribute("data-theme", "block");
   await expect(list(page).locator(".look-item")).toHaveCount(1);
-  await expect(item(page, "Black")).toContainText("on now");
-  await expect(pick(page, "Black")).toHaveAttribute("aria-pressed", "true");
+  await expect(item(page, "Block letters")).toContainText("on now");
+  await expect(pick(page, "Block letters")).toHaveAttribute("aria-pressed", "true");
 
-  await page.getByRole("button", { name: "Show all 11 themes" }).click();
-  await expect(list(page).locator(".look-item")).toHaveCount(11);
+  await page.getByRole("button", { name: "Show all 12 themes" }).click();
+  await expect(list(page).locator(".look-item")).toHaveCount(12);
   for (const t of THEMES) await expect(pick(page, t.name)).toBeVisible();
   // Each is shown in its own colours and its own letters, whichever one is on.
   const sample = item(page, "Bone").locator(".look-sample");
   expect(hex(await sample.evaluate((el) => getComputedStyle(el).backgroundColor))).toBe(theme("bone").ground);
   expect(await sample.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Literata");
   expect(hex(await sample.locator(".look-evil").evaluate((el) => getComputedStyle(el).color))).toBe(theme("bone").evil);
-  expect(await ground(page)).toBe("#000000");
+  expect(await ground(page)).toBe("#050202");
 
   await page.getByRole("button", { name: "Show only the one that is on" }).click();
   await expect(list(page).locator(".look-item")).toHaveCount(1);
+});
+
+test("Block letters carries the front page through the app, and leaves the words of a story alone", async ({ page, request }) => {
+  const story = await openStory(page, request);
+  const font = (at: string): Promise<string> => page.locator(at).first().evaluate((el) => getComputedStyle(el).fontFamily);
+  await expect(onPage(page)).toHaveAttribute("data-dress", "block");
+  expect(await font('article[aria-label="Narrator"] p')).toContain("Instrument Sans");
+  await page.goto(`/#/world/${story.worldId}`);
+  const name = page.getByRole("heading", { level: 1 }).first();
+  await expect(name).toBeVisible();
+  expect(await name.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Bungee");
+  // The front page's red, never Evil's.
+  expect(hex(await name.evaluate((el) => getComputedStyle(el).color))).toBe("#dc1810");
+  await expect.poll(() => page.evaluate(() => document.fonts.check('30px "Bungee"', "A") && document.fonts.check('20px "League Gothic"', "A"))).toBe(true);
+
+  // Black is still there for whoever wants plain letters, and nothing of it is dressed.
+  await request.put("/api/look", { data: { chosen: "black" } });
+  await page.reload();
+  await expect(onPage(page)).toHaveAttribute("data-dress", "plain");
+  expect(await name.evaluate((el) => getComputedStyle(el).fontFamily)).not.toContain("Bungee");
 });
 
 test("picking a theme changes the whole app at once, with no reload, and it is still on at the next visit", async ({ page, request }) => {
@@ -77,7 +97,7 @@ test("picking a theme changes the whole app at once, with no reload, and it is s
   expect(hex(await page.evaluate(() => getComputedStyle(document.body).color))).toBe(candle.text[0]);
   await expect(item(page, "Candle")).toContainText("on now");
   await expect(pick(page, "Candle")).toHaveAttribute("aria-pressed", "true");
-  await expect(pick(page, "Black")).toHaveAttribute("aria-pressed", "false");
+  await expect(pick(page, "Block letters")).toHaveAttribute("aria-pressed", "false");
   // The page was never loaded again.
   expect(await page.evaluate(() => (window as unknown as { samePage?: boolean }).samePage)).toBe(true);
   await expect.poll(async () => (await look(request)).chosen).toBe("candle");
@@ -197,7 +217,7 @@ test("you can make a theme of your own: the page shows it as you go, an unreadab
   await page.getByRole("button", { name: "Make my own from this" }).click();
   const maker = page.getByRole("dialog", { name: "Make your own theme" });
   await expect(maker).toBeVisible();
-  await expect(maker.getByLabel("What it is called")).toHaveValue("My Black");
+  await expect(maker.getByLabel("What it is called")).toHaveValue("My Block letters");
   const save = maker.getByRole("button", { name: "Save it and use it" });
 
   await maker.getByLabel("What it is called").fill("Harbour");
@@ -238,7 +258,7 @@ test("you can make a theme of your own: the page shows it as you go, an unreadab
   await expect(onPage(page)).toHaveAttribute("data-theme", made[0]!.id);
   await expect(item(page, "Harbour")).toContainText("on now");
   await expect(item(page, "Harbour")).toContainText("made here");
-  await expect(list(page).locator(".look-item")).toHaveCount(12);
+  await expect(list(page).locator(".look-item")).toHaveCount(13);
   expect(await ground(page)).toBe("#0b1014");
 
   // It is there after the page is loaded again, already in the page as it arrives.
@@ -266,18 +286,18 @@ test("you can make a theme of your own: the page shows it as you go, an unreadab
   expect((await look(request)).own).toHaveLength(1);
   expect((await look(request)).own[0]!.id).toBe(made[0]!.id);
 
-  // Deleting asks first, and Black comes back.
+  // Deleting asks first, and Block letters comes back.
   await item(page, "Harbour at night").getByRole("button", { name: "Delete" }).click();
   const asking = page.getByRole("dialog", { name: "Delete Harbour at night?" });
-  await expect(asking).toContainText("It is the one that is on, so Cerberus goes back to Black.");
+  await expect(asking).toContainText("It is the one that is on, so Cerberus goes back to Block letters.");
   await asking.getByRole("button", { name: "Keep it" }).click();
   expect((await look(request)).own).toHaveLength(1);
   await item(page, "Harbour at night").getByRole("button", { name: "Delete" }).click();
   await asking.getByRole("button", { name: "Delete the theme" }).click();
   await expect(item(page, "Harbour at night")).toHaveCount(0);
-  await expect(onPage(page)).toHaveAttribute("data-theme", "black");
-  expect(await ground(page)).toBe("#000000");
-  expect(await look(request)).toEqual({ chosen: "black", own: [] });
+  await expect(onPage(page)).toHaveAttribute("data-theme", "block");
+  expect(await ground(page)).toBe("#050202");
+  expect(await look(request)).toEqual({ chosen: "block", own: [] });
 });
 
 test("a theme can be saved as a file and brought in from one, and a file that is not a theme is refused in words", async ({ page, request }) => {
@@ -299,7 +319,7 @@ test("a theme can be saved as a file and brought in from one, and a file that is
   await expect(told.getByRole("status")).toHaveText(/From a friend is in the list\. Pick it to use it\./);
   await expect(item(page, "From a friend")).toContainText("made here");
   // In the list, not yet on.
-  expect((await look(request)).chosen).toBe("black");
+  expect((await look(request)).chosen).toBe("block");
   await pick(page, "From a friend").click();
   await expect.poll(() => ground(page)).toBe("#140c0a");
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain("EB Garamond");
@@ -345,7 +365,7 @@ test("on a phone the themes can be picked and made, and nothing runs off the sid
   await page.goto("/#/settings/look");
   await expect(page.getByRole("heading", { name: "The look" })).toBeVisible();
   await page.getByRole("button", { name: /^Show all \d+ themes$/ }).click();
-  await expect(list(page).locator(".look-item")).toHaveCount(11);
+  await expect(list(page).locator(".look-item")).toHaveCount(12);
   await fits();
 
   for (const name of ["Teletype", "Concrete", "Vigil", "Narrow", "Carbon"]) {

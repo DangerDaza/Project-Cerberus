@@ -3,12 +3,13 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { contrast } from "../../shared/colour.ts";
-import { THEMES, themeOf } from "../../shared/theme-list.ts";
+import { BLOCK, THEMES, themeOf } from "../../shared/theme-list.ts";
 import {
   CARETS,
   checkTheme,
   deviceFace,
   deviceFaceName,
+  DRESSES,
   FACE_SHAPES,
   FACES,
   greysFor,
@@ -214,7 +215,7 @@ export function LookSection() {
           }
         >
           <p>
-            The theme is removed from this PC. {removing.id === look.chosen ? "It is the one that is on, so Cerberus goes back to Black. " : ""}
+            The theme is removed from this PC. {removing.id === look.chosen ? `It is the one that is on, so Cerberus goes back to ${BLOCK.name}. ` : ""}
             Save it as a file first if you may want it again.
           </p>
         </Modal>
@@ -259,6 +260,7 @@ const UNIT: Partial<Record<NumberKey, string>> = {
 const CARET_WORDS: Record<(typeof CARETS)[number], string> = { block: "A block", bar: "A thin bar", under: "A line under the letter" };
 const SHAPE_WORDS: Record<(typeof FACE_SHAPES)[number], string> = { tall: "Tall", square: "Square", round: "Round" };
 const CASE_WORDS: Record<(typeof HEAD_CASES)[number], string> = { none: "As they are written", upper: "All in capitals", lower: "All in small letters" };
+const DRESS_WORDS: Record<(typeof DRESSES)[number], string> = { plain: "Plain: words and thin lines", block: "In blocks, like the front page" };
 const PICTURE_WORDS: Record<(typeof PICTURES)[number], string> = { grey: "In greys, so colour stays what a head did", colour: "In their own colours" };
 
 /** True when a theme's greys and lines are the ones Cerberus would work out from its ground and its strongest words. */
@@ -525,6 +527,15 @@ function ThemeEditor({ start, onClose, onSaved }: { start: Theme; onClose: () =>
             <section className="section">
               <h3>Room and lines</h3>
               <div className="form-two">
+                <Field label="How pages are dressed">
+                  <select value={draft.dress} onChange={(e) => set({ dress: e.target.value as Theme["dress"] })}>
+                    {DRESSES.map((d) => (
+                      <option key={d} value={d}>
+                        {DRESS_WORDS[d]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
                 {number("gap", "Between the parts of a page")}
                 {number("row", "Above and below a row of the story")}
                 {number("para", "Between two paragraphs")}

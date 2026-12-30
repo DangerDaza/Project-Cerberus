@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Hono } from "hono";
 import { apartInColour, cleanHex, contrast, isHex, mix, standingOff } from "../../src/shared/colour.ts";
-import { shipped, themeOf, THEMES } from "../../src/shared/theme-list.ts";
+import { BLOCK, shipped, themeOf, THEMES } from "../../src/shared/theme-list.ts";
 import {
   BLACK,
   checkTheme,
@@ -93,11 +93,12 @@ describe("colours", () => {
 });
 
 describe("the themes that come with Cerberus", () => {
-  it("are Black, the look it starts with, and ten more", () => {
-    expect(THEMES[0]).toBe(BLACK);
-    expect(THEMES).toHaveLength(11);
-    expect(new Set(THEMES.map((t) => t.id)).size).toBe(11);
-    expect(new Set(THEMES.map((t) => t.name)).size).toBe(11);
+  it("are Block letters, the look it starts with, Black, and ten more", () => {
+    expect(THEMES[0]).toBe(BLOCK);
+    expect(THEMES[1]).toBe(BLACK);
+    expect(THEMES).toHaveLength(12);
+    expect(new Set(THEMES.map((t) => t.id)).size).toBe(12);
+    expect(new Set(THEMES.map((t) => t.name)).size).toBe(12);
     for (const t of THEMES) {
       expect(t.id).toMatch(/^[a-z]{3,12}$/);
       expect(isOwnId(t.id)).toBe(false);
@@ -395,15 +396,24 @@ describe("what a theme puts into a page", () => {
     const html = '<!doctype html><html lang="en"><head><meta name="color-scheme" content="dark" /><meta name="theme-color" content="#000000" /><title>Cerberus</title></head><body></body></html>';
     const bone = shipped("bone")!;
     const page = themedPage(html, bone);
-    expect(page).toContain('<html lang="en" data-theme="bone">');
+    expect(page).toContain('<html lang="en" data-theme="bone" data-dress="plain">');
     expect(page).toContain('<meta name="color-scheme" content="light" />');
     expect(page).toContain(`<meta name="theme-color" content="${bone.ground}" />`);
     expect(page).toContain(`<style id="theme">${themeCss(bone)}</style></head>`);
     // Handed out twice, it is not themed twice over.
     const again = themedPage(themedPage(html, bone).replace(/<style id="theme">[^<]*<\/style>/, ""), BLACK);
     expect(again.match(/data-theme=/g)).toHaveLength(1);
+    expect(again.match(/data-dress=/g)).toHaveLength(1);
     expect(again).toContain('data-theme="black"');
     expect(again).toContain('content="dark"');
+  });
+
+  it("says how pages are dressed, and only in a word Cerberus knows", () => {
+    expect(BLOCK.dress).toBe("block");
+    for (const t of THEMES) if (t !== BLOCK) expect(t.dress, t.id).toBe("plain");
+    expect(read({ dress: "block" }).dress).toBe("block");
+    for (const dress of [undefined, 7, 'block"><script>', "pixels"]) expect(read({ dress }).dress).toBe("plain");
+    expect(themedPage("<html><head></head><body></body></html>", BLOCK)).toContain('data-dress="block"');
   });
 
   it("never lets a theme's name or id out into the page as written", () => {
@@ -460,9 +470,9 @@ describe("what the PC keeps about the look", () => {
 
   const mine = (patch: Record<string, unknown> = {}): Record<string, unknown> => ({ name: "Harbour", ground: "#0b1014", ink: "#d8e2ea", ...patch });
 
-  it("starts on Black with nothing made here", () => {
-    expect(look.state()).toEqual({ chosen: "black", own: [] });
-    expect(look.theme()).toBe(BLACK);
+  it("starts on Block letters with nothing made here", () => {
+    expect(look.state()).toEqual({ chosen: "block", own: [] });
+    expect(look.theme()).toBe(BLOCK);
   });
 
   it("puts on any theme that ships, and refuses one that isn't there", () => {
@@ -479,7 +489,7 @@ describe("what the PC keeps about the look", () => {
     expect(look.state().own).toEqual([kept]);
     expect(look.find(kept.id)).toEqual(kept);
     // Saved, it is not yet on.
-    expect(look.state().chosen).toBe("black");
+    expect(look.state().chosen).toBe("block");
     look.choose(kept.id);
     expect(look.theme()).toEqual(kept);
     // A new Cerberus on the same files has it too.
@@ -528,14 +538,14 @@ describe("what the PC keeps about the look", () => {
     expect(() => look.bringIn(JSON.stringify({ cerberus: "theme", version: 1, theme: mine({ ink: "#10161a" }) }))).toThrow(/can't be used as it is/);
   });
 
-  it("deletes one made here, and goes back to Black if it was the one that was on", () => {
+  it("deletes one made here, and goes back to Block letters if it was the one that was on", () => {
     const a = look.save(mine());
     const b = look.save(mine({ name: "Other" }));
     look.choose(a.id);
     look.remove(b.id);
     expect(look.state().chosen).toBe(a.id);
     look.remove(a.id);
-    expect(look.state()).toEqual({ chosen: "black", own: [] });
+    expect(look.state()).toEqual({ chosen: "block", own: [] });
     expect(() => look.remove(a.id)).toThrow("That theme isn't here any more.");
     expect(() => look.remove("candle")).toThrow("The themes that come with Cerberus can't be deleted.");
   });
@@ -567,16 +577,16 @@ describe("what the PC keeps about the look", () => {
     ]);
     t.app.setSetting("look.chosen", { not: "a string" });
     const state = look.state();
-    expect(state.chosen).toBe("black");
+    expect(state.chosen).toBe("block");
     expect(state.own.map((o) => o.id)).toEqual(["own-goodone1", "own-hostile99"]);
     expect(state.own[1]!.face).toBe(BLACK.face);
     expect(state.own[1]!.size).toBe(LIMITS.size[1]);
     t.app.setSetting("look.own", "not a list");
     expect(look.state().own).toEqual([]);
-    // One that was chosen and is gone leaves Black on.
+    // One that was chosen and is gone leaves Block letters on.
     t.app.setSetting("look.chosen", "own-goneaway1");
-    expect(look.state().chosen).toBe("black");
-    expect(themeOf({ chosen: "own-goneaway1", own: [] })).toBe(BLACK);
+    expect(look.state().chosen).toBe("block");
+    expect(themeOf({ chosen: "own-goneaway1", own: [] })).toBe(BLOCK);
   });
 });
 
@@ -605,7 +615,7 @@ describe("the look over the wire", () => {
 
   it("says which look is on with everything else the app knows", async () => {
     const state = (await (await call("GET", "/api/state")).json()) as AppState;
-    expect(state.look).toEqual({ chosen: "black", own: [] });
+    expect(state.look).toEqual({ chosen: "block", own: [] });
   });
 
   it("puts a theme on, keeps one, hands it out as a file, takes it back in and deletes it", async () => {
@@ -634,7 +644,7 @@ describe("the look over the wire", () => {
 
     res = await call("DELETE", `/api/look/themes/${made.id}`);
     const after = (await res.json()) as AppState;
-    expect(after.look.chosen).toBe("black");
+    expect(after.look.chosen).toBe("block");
     expect(after.look.own.map((o) => o.name)).toEqual(["Harbour 2"]);
   });
 
@@ -668,8 +678,8 @@ describe("the look over the wire", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("cache-control")).toBe("no-store");
       const html = await res.text();
-      expect(html).toContain('data-theme="black"');
-      expect(html).toContain(`<style id="theme">${themeCss(BLACK)}</style>`);
+      expect(html).toContain('data-theme="block" data-dress="block"');
+      expect(html).toContain(`<style id="theme">${themeCss(BLOCK)}</style>`);
     }
     await call("PUT", "/api/look", { chosen: "concrete" });
     const html = await (await call("GET", "/")).text();

@@ -29,6 +29,7 @@ export function applyTheme(theme: Theme): void {
   const css = themeCss(theme);
   if (style.textContent !== css) style.textContent = css;
   document.documentElement.dataset.theme = theme.id || "draft";
+  document.documentElement.dataset.dress = theme.dress;
   // The browser's own parts (scroll bars, the bar round the page on a phone) follow the theme too.
   meta("color-scheme", isDark(theme) ? "dark" : "light");
   meta("theme-color", theme.ground);

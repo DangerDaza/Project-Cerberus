@@ -463,7 +463,8 @@ such as fresh material written for a person, and reading aloud.
 
 ## Themes
 
-Cerberus starts in **Black**: true black, grey words, plain letters. Ten more
+Cerberus starts in **Block letters**: the front page carried through the whole
+app, with page names in red blocks and tall capitals on the buttons. Eleven more
 themes come with it, and you can make your own. They are in **Settings**,
 under **The look**. Pick one and the whole app changes at once; nothing is
 restarted and nothing is loaded again. The choice is saved on the PC, so the
@@ -471,7 +472,8 @@ app window, a browser and a phone playing from that PC all open in it.
 
 | Theme | What it is |
 | --- | --- |
-| Black | True black and plain letters. The look Cerberus starts with. |
+| Block letters | The front page, everywhere. Headings in red blocks, tall capitals on the buttons, cream words on black. The look Cerberus starts with. |
+| Black | True black and plain letters. Nothing but the words. |
 | Ash | Black, turned down. Charcoal and softer greys, with a little more air between the lines. |
 | Teletype | A terminal. Every letter one width, pale green on black, a prompt where you write. |
 | Candle | Warm dark, cream words, a book face. For long nights. |

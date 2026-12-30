@@ -1,6 +1,6 @@
-// The themes that ship: the look Cerberus starts with, and ten others.
+// The themes that ship: the look Cerberus starts with, and eleven others.
 //
-// Each of the ten is its own thing, not the first one in another tint: its
+// Each is its own thing, not another one in another tint: its
 // own face, its own sizes and room, its own weight of line. What they share
 // is what every theme must keep: the words can be read, and red is still
 // plainly Evil's and blue plainly Chaos's (tests/unit/themes.test.ts measures
@@ -13,7 +13,21 @@ function theme(id: string, name: string, about: string, ground: string, ink: str
   return { ...BLACK, ...greysFor(ground, ink), ground, ...rest, id, name, about };
 }
 
+/** The look Cerberus starts with: the front page carried on through every page. */
+export const BLOCK: Theme = theme("block", "Block letters", "The front page, everywhere. Headings in red blocks, tall capitals on the buttons, cream words on black. The look Cerberus starts with.", "#050202", "#f3e7da", {
+  headFace: "league",
+  headSize: 27,
+  indexSize: 25,
+  headWeight: 400,
+  headCase: "upper",
+  headTrack: 45,
+  faceShape: "square",
+  faceSize: 48,
+  dress: "block",
+});
+
 export const THEMES: readonly Theme[] = [
+  BLOCK,
   BLACK,
 
   theme("ash", "Ash", "Black, turned down. Charcoal and softer greys, with a little more air between the lines.", "#171717", "#d2d2d2", {
@@ -239,7 +253,7 @@ export function shipped(id: string): Theme | undefined {
   return THEMES.find((t) => t.id === id);
 }
 
-/** The theme that is on: the chosen one if it still exists, among those that ship and those made here, and Black if not. */
+/** The theme that is on: the chosen one if it still exists, among those that ship and those made here, and the one Cerberus starts with if not. */
 export function themeOf(look: { chosen: string; own: readonly Theme[] }): Theme {
-  return shipped(look.chosen) ?? look.own.find((t) => t.id === look.chosen) ?? BLACK;
+  return shipped(look.chosen) ?? look.own.find((t) => t.id === look.chosen) ?? BLOCK;
 }

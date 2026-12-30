@@ -5,7 +5,7 @@
 // into the page itself as it hands it out, so the page arrives already in
 // its theme and never shows another one first.
 
-import { shipped, themeOf, THEMES } from "../shared/theme-list.ts";
+import { BLOCK, shipped, themeOf, THEMES } from "../shared/theme-list.ts";
 import { checkTheme, fromThemeFile, hasStop, isDark, isOwnId, MOST_OWN, newOwnId, readTheme, themeCss, toThemeFile, type LookState, type Theme, type ThemeFile } from "../shared/themes.ts";
 import type { AppDb } from "./db/appdb.ts";
 import { UserError } from "./errors.ts";
@@ -34,8 +34,8 @@ export class Look {
 
   state(): LookState {
     const own = this.own();
-    const chosen = this.app.getSetting<unknown>(CHOSEN, "black");
-    const id = typeof chosen === "string" ? chosen : "black";
+    const chosen = this.app.getSetting<unknown>(CHOSEN, BLOCK.id);
+    const id = typeof chosen === "string" ? chosen : BLOCK.id;
     return { chosen: themeOf({ chosen: id, own }).id, own };
   }
 
@@ -95,7 +95,7 @@ export class Look {
     return kept;
   }
 
-  /** Delete one that was made here. If it was the one that is on, Black is on again. */
+  /** Delete one that was made here. If it was the one that is on, the one Cerberus starts with is on again. */
   remove(id: string): void {
     if (shipped(id)) throw new UserError("The themes that come with Cerberus can't be deleted.");
     const own = this.own();
@@ -104,7 +104,7 @@ export class Look {
       OWN,
       own.filter((t) => t.id !== id),
     );
-    if (this.app.getSetting<unknown>(CHOSEN, "black") === id) this.app.setSetting(CHOSEN, "black");
+    if (this.app.getSetting<unknown>(CHOSEN, BLOCK.id) === id) this.app.setSetting(CHOSEN, BLOCK.id);
   }
 
   /** Any theme as the file it is saved in. */
@@ -127,7 +127,7 @@ export class Look {
 }
 
 /**
- * The screen's one page with a theme written into it: its name on the page,
+ * The screen's one page with a theme written into it: its name and its dress on the page,
  * whether it is dark or light for the browser's own parts, and one rule that
  * sets every name the stylesheet draws from. Everything written here is made
  * by `themeCss` from checked colours and numbers, and the name is a theme's
@@ -138,7 +138,7 @@ export function themedPage(html: string, theme: Theme): string {
   const scheme = isDark(theme) ? "dark" : "light";
   // A "<" can only be here if something upstream went wrong. It never ends the style early.
   const css = themeCss(theme).replace(/</g, "\\3c ");
-  let out = html.replace(/<html\b([^>]*)>/i, (_all, rest: string) => `<html${rest.replace(/\sdata-theme="[^"]*"/, "")} data-theme="${id}">`);
+  let out = html.replace(/<html\b([^>]*)>/i, (_all, rest: string) => `<html${rest.replace(/\sdata-(theme|dress)="[^"]*"/g, "")} data-theme="${id}" data-dress="${theme.dress}">`);
   out = out.replace(/(<meta\s+name="color-scheme"\s+content=")[^"]*(")/i, `$1${scheme}$2`);
   out = out.replace(/(<meta\s+name="theme-color"\s+content=")[^"]*(")/i, `$1${theme.ground}$2`);
   const style = `<style id="theme">${css}</style>`;

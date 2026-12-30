@@ -1394,7 +1394,7 @@ Red, at 6.3 to 1, and blue, at 11.2 to 1, are kept for the heads; their paler
 forms are 5.7 and 8.4 to 1.
 Replaced in part by C104 and C108, which bring a person's picture back, and
 by C109, which lets one more thing move and gives red one more use. These
-are now the rules of Black, one theme of eleven (Th1): the colours, sizes and
+are now the rules of Black, one theme of twelve (Th1, Th12): the colours, sizes and
 typeface named here are its values, and a screen draws from shared names
 (Th3) so that another theme can give them other values.
 
@@ -4942,6 +4942,26 @@ has seen none of it; no real phone and no Windows PC, so how each typeface is
 drawn there has not been looked at; no screen reader; and whether the red and
 the blue can be told apart by someone who does not see colour in the usual
 way was reasoned from the numbers, never tried with such a reader.
+
+**Th12. Block letters, the look Cerberus starts in.** 2026-12-30.
+The owner liked the front page (Fr1 to Fr3) and asked to see its feel of an
+early videogame elsewhere, then doubted it would look good in practice. So it
+was drawn over the real screens first, in two ways, block letters and pixels,
+and the owner picked block letters. It is a twelfth theme, first in the list:
+page names in red blocks (Bungee, SIL Open Font Licence 1.1) over a thick red
+line, parts of a page and buttons in the front page's tall capitals (League
+Gothic), square corners, cream on near black (`#050202`). The words of a story
+stay in Instrument Sans, because they are read for hours.
+A theme gained one more value for it, `dress`, which is `plain` or `block`; it
+is written on the page as `data-dress`, and the rules for it are the last part
+of the stylesheet. It is a word from a list, so Th2 holds. A theme of your own
+may use it too.
+My choices, easy to change: it is what Cerberus starts in, and what it goes
+back to when the theme that is on is deleted, so whoever never picked a theme
+gets it; whoever picked one keeps it. Black is still there, unchanged. The
+red of the names is the front page's, darker than Evil's, and is on names,
+lines and an enemy's health, never on a word of a story, so there red still
+means Evil (C93).
 
 ## Comfort
 
