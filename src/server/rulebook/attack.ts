@@ -7,7 +7,7 @@
 // nowhere else.
 
 import { SIZE_DIE, WITHERS, largerWhy, smallerWhy, witherOf, witherWhy } from "../../shared/rulebook-mind.ts";
-import { mustReach } from "./wards.ts";
+import { inAura, mustReach } from "./wards.ts";
 import { gapOf, tooHigh } from "../../shared/rulebook-aloft.ts";
 import { rollLean } from "./lean.ts";
 import {
@@ -30,7 +30,7 @@ import {
   type AttackRoll,
   type DamageRolled,
 } from "../../shared/rulebook-attack.ts";
-import { applyEvent, damageAgainst, eventLine, standingOf, vitalsOf, type BookEvent, type Stood, type Standing } from "../../shared/rulebook-full.ts";
+import { applyEvent, damageAgainst, eventLine, standingOf, vitalsOf, type BookEvent, type DamageType, type Stood, type Standing } from "../../shared/rulebook-full.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { RollLean, Sheet } from "../../shared/rulebook-play.ts";
@@ -60,6 +60,7 @@ import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates, useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { STRIKES, attackCost, attacksWith, barelyWhy, cantripCost, critStep, loadingWhy, missing, lastStriker, reaimed, spellCost, type Spends } from "../../shared/rulebook-turn.ts";
+import { madeWith } from "../../shared/rulebook-on-hit.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { comesOver, reachInside, walkIn } from "./area.ts";
 import { markTell } from "./fight.ts";
@@ -73,7 +74,7 @@ import { strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
-import { ENFEEBLED_DIE, feebleDamageWhy, feebleRollWhy, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { ENFEEBLED_DIE, chargeWhy, feebleDamageWhy, feebleRollWhy, lastingCharge, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
 import { slowedBy } from "../../shared/rulebook-tell.ts";
 import { ownFury, ownRethrows, pierced, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
@@ -385,9 +386,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // rolls of melee attacks using that weapon, and the weapon's damage die becomes a d8".
   const favors = lastingNow(world, storyId).filter((g) => g.personId === attacker.id);
   const favored = weaponOf(onSheet) !== undefined && favors.some((g) => g.what === "favored");
+  // What a spell of the world's own has their attacks deal more (docs/rulebook.md R200).
+  const charges = lastingCharge(inAura(world, storyId, favors), attacker.id, { how, weapon: weaponOf(onSheet)?.name, unarmed: madeWith({ name: onSheet.name, how }) === "unarmed" });
   // The attack as the spell has it made: another ability's modifier, and for Shillelagh a bigger die.
   // Magic Weapon on the weapon it is made with: "a +1 bonus to attack rolls and damage rolls", or more by its slot.
-  const spelled = spelledAttack(sheet, onSheet, how, { trueStrike, cudgel: favors.some((g) => g.what === "cudgel"), honed: honedOn(favors, attacker.id, onSheet) });
+  const spelled = spelledAttack(sheet, onSheet, how, { trueStrike, cudgel: favors.some((g) => g.what === "cudgel"), honed: honedOn(favors, attacker.id, onSheet), honedBy: favors.find((g) => g.what === "honed" && g.word === weaponOf(onSheet)?.name)?.source });
   const { swung, shillelagh } = spelled;
   const spellWhy = spelled.why;
   const strength = swung === null && withStrength(sheet, onSheet, how);
@@ -442,7 +445,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     const strike = strikeOf(theirs?.cls ?? null, theirs?.state.on ?? [], ticks, strikeScene);
     const ownDamage = strike.kind ? dealtBy.map((d) => ({ ...d, kind: strike.kind! })) : dealtBy;
     // spells/spell-descriptions/divine-favor: "your attacks with weapons deal an extra 1d4 Radiant damage on a hit".
-    return { strike, ownDamage, attack: { ...onSheet, bonus: spelled.bonus + strike.toHit, damage: [...ownDamage, ...strike.damage, ...(mark ? [mark.damage] : []), ...(favored ? [DIVINE_FAVOR] : []), ...(wither ? [WITHERS] : []), ...(larger ? [{ count: 1, sides: SIZE_DIE, plus: 0, kind: strike.kind ?? onSheet.damage[0]?.kind ?? "" }] : [])] } };
+    return { strike, ownDamage, attack: { ...onSheet, bonus: spelled.bonus + strike.toHit, damage: [...ownDamage, ...strike.damage, ...(mark ? [mark.damage] : []), ...(favored ? [DIVINE_FAVOR] : []), ...charges.map((c) => ({ count: c.count, sides: c.sides, plus: 0, kind: c.kind as DamageType })), ...(wither ? [WITHERS] : []), ...(larger ? [{ count: 1, sides: SIZE_DIE, plus: 0, kind: strike.kind ?? onSheet.damage[0]?.kind ?? "" }] : [])] } };
   };
   let ticked = allowed.ticks;
   let { strike, ownDamage, attack } = withTicks(ticked);
@@ -543,7 +546,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   }
   if (paid.spends && paid.spends.costs.length === 0 && turn && reaimed(turn.left, "attack", onSheet.name, [target.id])) plan.because.push(`It is the attack that was turned from somebody else, made at ${target.name} instead: nothing more of the turn.`);
   // Bless and Bane: a d4 on the attack roll, or off it (docs/rulebook.md R64).
-  const d4 = d4sNow(world, storyId, attacker.id, (sides) => dieOf(attacker.id, sides));
+  const d4 = d4sNow(world, storyId, attacker.id, (sides) => dieOf(attacker.id, sides), { kind: "attack", target: target.id });
   plan.bonus += d4.plus;
   plan.because.push(...d4.because);
   if (fallen) plan.because.push(pickedUpWhy(attacker.name, fallen.word ?? onSheet.name));
@@ -761,6 +764,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       ...(thrown.hit ? strike.damageWhy : []),
       ...(thrown.hit && mark ? [mark.why] : []),
       ...(thrown.hit && favored ? ["Divine Favor: 1d4 Radiant damage more."] : []),
+      ...(thrown.hit ? charges.map(chargeWhy) : []),
       ...featWhy,
       ...allowed.why,
       ...ownWhy,

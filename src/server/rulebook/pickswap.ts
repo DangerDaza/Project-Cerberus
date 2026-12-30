@@ -8,7 +8,7 @@ import { INVOCATIONS, classPicks, type Picks } from "../../shared/rulebook-picks
 import type { Sheet } from "../../shared/rulebook-play.ts";
 import { pickHold, pickSwapProblem, pickTimes, type PickAsked, type PickHold, type Rested } from "../../shared/rulebook-pick-swap.ts";
 import { pathHold, pathSaved, pathSwapProblem, type PathHold } from "../../shared/rulebook-path-swap.ts";
-import { srd } from "./library.ts";
+import { allSpells, srd } from "./library.ts";
 
 const picksOf = (c: Character | null | undefined): Picks => c?.choices?.picks ?? {};
 /** Each invocation that asks for another, with the one it asks for. */
@@ -17,7 +17,7 @@ const LEANS: Readonly<Record<string, string>> = Object.fromEntries(INVOCATIONS.f
 /** The questions a character is asked as they stand, each with its options' names. */
 export function askedOf(c: Character): PickAsked[] {
   const book = srd();
-  const spells = book.ofKind("spell") as SpellEntry[];
+  const spells = allSpells(book);
   const weapons = book.ofKind("weapon") as WeaponEntry[];
   // Who is proficient with what and which skills they have only change which options can be ticked, not which are asked.
   const list = classPicks({ cls: c.cls, level: c.level, sub: c.choices?.subclass ?? false, picks: picksOf(c), proficient: () => true, skills: [], ...(c.own ? { own: c.own } : {}) }, { weapons, spells });
@@ -39,7 +39,7 @@ export function pickedAt(saved: Character | undefined, next: Character, now: str
 /** The same for a subclass of the world's own that is saved, and what it had them choose (docs/rulebook.md R80). */
 export function pathProblem(saved: Sheet, next: Sheet, rested: Rested): string {
   const was = pathSaved(saved);
-  return was ? pathSwapProblem(was, next, rested, { spells: srd().ofKind("spell") as SpellEntry[] }) : "";
+  return was ? pathSwapProblem(was, next, rested, { spells: allSpells() }) : "";
 }
 
 /** The hold on each person's subclass of the world's own. */

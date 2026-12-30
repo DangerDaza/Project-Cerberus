@@ -103,7 +103,7 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   // What was saved is what the server holds.
   const view = await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`));
   const id = await people(request, worldId);
-  expect(view.setting).toEqual({ mode: "full", narratorAsks: true, ownMayDie: false });
+  expect(view.setting).toEqual({ mode: "full", narratorAsks: true, ownMayDie: false, partyActs: false });
   expect(view.sheets[id("Sam Calloway")]!.vitals).toEqual({ hpMax: 24, ac: 17, speed: 30, initiative: 3, resist: [], immune: [], vulnerable: [], deathSaves: false });
   expect(view.sheets[id("Sarah")]!.vitals).toMatchObject({ hpMax: 13, ac: 14, immune: ["Poison"], vulnerable: ["Bludgeoning"] });
 });

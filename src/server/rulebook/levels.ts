@@ -26,7 +26,7 @@ import { UserError } from "../errors.ts";
 import { fightEvents } from "./fight.ts";
 import { bookEvents, sceneIds, standingIn } from "./full.ts";
 import { srd, type Rulebook } from "./library.ts";
-import { companionLinks, familiarLinks, getSetting, hasSheet, keptSheet, setSheet, sheetOf } from "./light.ts";
+import { calledLinks, companionLinks, familiarLinks, getSetting, hasSheet, keptSheet, setSheet, sheetOf } from "./light.ts";
 import { playViewRest } from "./rest.ts";
 
 const AWARD = "book_xp";
@@ -48,7 +48,8 @@ function sidesOf(world: WorldDb, storyId: number): { against: Set<number>; besid
   const links = companionLinks(world);
   // Nor does a familiar: it is a spirit that serves, and no one of the party.
   const served = familiarLinks(world);
-  const shares = (id: number): boolean => !links.has(id) && !served.has(id);
+  const called = calledLinks(world);
+  const shares = (id: number): boolean => !links.has(id) && !served.has(id) && !called.has(id);
   let latest = new Set<number>();
   for (const e of fightEvents(world, storyId)) {
     if (e.type === "start") latest = new Set();

@@ -98,6 +98,7 @@ import { BackgroundsSection } from "./Backgrounds.tsx";
 import { OwnFeatsSection } from "./OwnFeats.tsx";
 import { WorldFeats, useWorldFeats } from "./worldFeats.ts";
 import type { OwnFeat } from "../../shared/rulebook-own-feat.ts";
+import { SpellsSection } from "./WorldSpells.tsx";
 import { GroundsSection } from "./Grounds.tsx";
 import { ChoicesOnSheet } from "./ChoicesOnSheet.tsx";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
@@ -226,6 +227,24 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
                 <label className="check">
                   <input
                     type="checkbox"
+                    checked={view.setting.partyActs}
+                    disabled={busy}
+                    data-party-acts
+                    onChange={(e) => change(() => api.setWorldRulebook(world.id, { partyActs: e.target.checked }))}
+                  />
+                  <span>
+                    Your companions take their own turns in a fight
+                    <span className="field-hint" style={{ display: "block" }}>
+                      On, as it starts: whoever fights beside you decides for themselves, by the rules and what would help most, and the fight says
+                      why. You can take over any of their turns. Off: each of their turns waits for you to choose, or to press Let them decide.
+                    </span>
+                  </span>
+                </label>
+              )}
+              {full && (
+                <label className="check">
+                  <input
+                    type="checkbox"
                     checked={!view.setting.shotsFree}
                     disabled={busy}
                     data-close-shots
@@ -270,6 +289,7 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
       <BackgroundsSection worldId={world.id} backgrounds={view.backgrounds} onChanged={setView} />
 
       <OwnFeatsSection worldId={world.id} feats={view.feats} onChanged={setView} />
+      <SpellsSection worldId={world.id} spells={view.spells} onChanged={setView} />
 
       <GroundsSection worldId={world.id} grounds={view.grounds ?? []} onChanged={setView} />
 

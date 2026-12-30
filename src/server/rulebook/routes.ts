@@ -88,6 +88,7 @@ import { mustRoll } from "./forced.ts";
 import { clearSheet, setSetting, setSheet, skipAsk, worldView } from "./light.ts";
 import { addExperience } from "./levels.ts";
 import { setOwnSpecies } from "./species.ts";
+import { importSpells, ownSpells, removeSpell } from "./ownspells.ts";
 import { importBackgrounds, removeBackground } from "./backgrounds.ts";
 import { importFeats, removeFeat } from "./ownfeats.ts";
 import { keepGround, removeGround } from "./grounds.ts";
@@ -177,7 +178,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
   hono.put("/api/worlds/:world/rulebook", async (c) => {
     const w = world(c);
     const b = await body(c);
-    setSetting(w, { mode: b.mode, narratorAsks: b.narratorAsks, ownMayDie: b.ownMayDie, shotsFree: b.shotsFree });
+    setSetting(w, { mode: b.mode, narratorAsks: b.narratorAsks, ownMayDie: b.ownMayDie, partyActs: b.partyActs, shotsFree: b.shotsFree });
     return c.json(worldView(w));
   });
 
@@ -222,6 +223,21 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     removeFeat(w, c.req.param("id"));
     return c.json(worldView(w));
   });
+
+  hono.post("/api/worlds/:world/rulebook/spells", async (c) => {
+    const w = world(c);
+    const came = importSpells(w, (await body(c)).files);
+    return c.json({ ...worldView(w), came });
+  });
+
+  hono.delete("/api/worlds/:world/rulebook/spells/:id", (c) => {
+    const w = world(c);
+    removeSpell(w, c.req.param("id"));
+    return c.json(worldView(w));
+  });
+
+  // Only the world's own: what any page of the world needs to know a spell of its by name.
+  hono.get("/api/worlds/:world/rulebook/spells", (c) => c.json(ownSpells(world(c))));
 
   hono.post("/api/worlds/:world/rulebook/grounds", async (c) => {
     const w = world(c);

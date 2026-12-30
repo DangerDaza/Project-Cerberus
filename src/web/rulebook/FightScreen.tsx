@@ -34,7 +34,7 @@ import { vitalsOf, type HpRequest, type StandingView } from "../../shared/rulebo
 import { bookCondition, plainSheet, signed, tiredFeet, tiredWords, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
 import { OWN, SPARE, commandsQuick, strikeOrders, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
-import { SPEED_ZERO, givenWords, lastingAmount, lastingOf, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
+import { GAZE_FEET, SPEED_ZERO, gazedBy, givenWords, lastingAmount, lastingOf, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { giftTick, giftsLeft, hitDiceOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
@@ -55,7 +55,9 @@ import { FullWord } from "../full.tsx";
 import { cx } from "../lib.ts";
 import { follows, spotOf, type Spot } from "../play/away.ts";
 import { Face } from "../pictures.tsx";
+import { useLayers } from "../leaving.tsx";
 import { Button, Fold, Spinner } from "../ui.tsx";
+import { useSidePanel } from "./sidePanel.ts";
 import { AttackForm } from "./Attack.tsx";
 import { CastForm } from "./Cast.tsx";
 import { InspireStrip } from "./Inspire.tsx";
@@ -74,6 +76,8 @@ const SAID: readonly string[] = ["careful-spell", "heightened-spell", "transmute
 const PLAY_AFTER_MS = 1000;
 /** The first one waits for the red to be off the screen as well. */
 const PLAY_FIRST_MS = 1900;
+/** Somebody on the player's side waits a little longer: that is the time there is to take their turn over. */
+const PARTY_AFTER_MS = 2200;
 
 export interface FightActions {
   fight: (input: FightRequest) => Promise<boolean>;
@@ -209,6 +213,8 @@ export function FightScreen({
   const [turned, setTurned] = useState(false);
   /** The Metamagic options pressed for the spell about to be cast. */
   const [metaOn, setMetaOn] = useState<string[]>([]);
+  /** A Warlock's Gaze of Two Minds: the turn in which the casting goes out from the other's space. */
+  const [throughOn, setThroughOn] = useState("");
   const [picked, setPicked] = useState<number[]>([]);
   // What a spell's words have its caster choose: Guidance's skill, Resistance's damage type, Hex's ability.
   const [chosen, setChosen] = useState("");
@@ -229,6 +235,10 @@ export function FightScreen({
   const [other, setOther] = useState<number[]>([]);
   /** The turn in which whoever jumped in a blink walks on instead of saying where they are. */
   const [stays, setStays] = useState("");
+  /** The turn of a companion's that the player makes for them. */
+  const [byHand, setByHand] = useState("");
+  /** What was just taken back ends in a turn the player makes, whoever's it is. */
+  const undone = useRef(false);
   const log = useRef<HTMLDivElement>(null);
   const first = useRef(true);
 
@@ -283,6 +293,21 @@ export function FightScreen({
     });
   }, []);
 
+  /** Something the player does with the turn that is on. A companion's is theirs to make from then on. */
+  const byPlayer = (run: () => Promise<boolean>): Promise<boolean> => {
+    setByHand(turnKey);
+    return act("move", run);
+  };
+  // A companion's turn that was begun already when the screen opened was begun by the player.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!opened.current && acted && !waits) setByHand(turnKey);
+    opened.current = true;
+    if (!undone.current) return;
+    undone.current = false;
+    setByHand(turnKey);
+  }, [turnKey, state.messages, acted, waits]);
+
   // A new turn starts with nothing pressed.
   useEffect(() => {
     setMove(null);
@@ -329,7 +354,9 @@ export function FightScreen({
   // The enemies' turns. They wait while something is being said or written.
   const typing = line.trim() !== "";
   const { fight: ask } = actions;
-  const plays = !!now && !mine && !over && !waits && !mending && !held && !typing && move === null && stuck !== turnKey && !flees;
+  // Whoever fights beside the player takes their own turn, unless the player takes it over or has begun it for them.
+  const decides = !!now && mine && !now.own && book.partyActs === true && byHand !== turnKey;
+  const plays = !!now && (!mine || decides) && !over && !waits && !mending && !held && !typing && move === null && stuck !== turnKey && !flees;
   useEffect(() => {
     if (!plays) return;
     const timer = window.setTimeout(
@@ -339,10 +366,10 @@ export function FightScreen({
           if (!ok) setStuck(turnKey);
         });
       },
-      first.current ? PLAY_FIRST_MS : PLAY_AFTER_MS,
+      mine ? PARTY_AFTER_MS : first.current ? PLAY_FIRST_MS : PLAY_AFTER_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [plays, turnKey, fight.turn, ask, act]);
+  }, [plays, mine, turnKey, fight.turn, ask, act]);
 
   // The newest line stays in sight for as long as the log stands at its foot. Scrolled up to read, it is left alone.
   // A form that opens in the log's place is shown from its top, and the log comes back at its foot.
@@ -361,16 +388,57 @@ export function FightScreen({
     logSpot.current = spotOf(el);
   }, [count, move, working, inForm]);
 
+  // On a phone, in a fight on a map, what has happened is a panel beyond the right edge (docs/rulebook.md R191).
+  const chatBox = useRef<HTMLDivElement>(null);
+  const chat = useSidePanel(chatBox, () => !!book.map && !inForm && window.matchMedia("(max-width: 900px)").matches, ".fight-map");
+  const { setOpen: setChat } = chat;
+  const reading = chat.open && !!book.map && !inForm;
+  // The phone's Back puts it away first.
+  useLayers(reading ? 1 : 0, () => setChat(false));
+  /** The newest line there was when the panel was last looked at. */
+  const [seen, setSeen] = useState(() => state.messages.at(-1)?.id ?? 0);
+  const newest = state.messages.at(-1)?.id ?? 0;
+  useEffect(() => {
+    if (reading) setSeen(newest);
+  }, [reading, newest]);
+  const unread = shown.filter((m) => m.id > seen).length;
+  // The keyboard makes the panel shorter: the newest line stays in sight above it.
+  useEffect(() => {
+    const el = log.current;
+    if (!el || !reading) return;
+    const watch = new ResizeObserver(() => {
+      if (foot.current) el.scrollTop = el.scrollHeight;
+      logSpot.current = spotOf(el);
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [reading]);
+  // Once it is out of sight it goes back to its newest line, so that it comes in on that one.
+  useLayoutEffect(() => {
+    if (chat.near || inForm || !log.current) return;
+    foot.current = true;
+    log.current.scrollTop = log.current.scrollHeight;
+    logSpot.current = spotOf(log.current);
+  }, [chat.near, inForm]);
+  // Whoever goes by the keys or by ear goes along with it.
+  const wasReading = useRef(false);
+  useLayoutEffect(() => {
+    if (wasReading.current === reading) return;
+    wasReading.current = reading;
+    chatBox.current?.parentElement?.querySelector<HTMLElement>(reading ? "[data-chat-shut]" : "[data-chat-open]")?.focus({ preventScroll: true });
+  }, [reading]);
+
   // Esc puts back whatever was pressed.
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (reading) return setChat(false);
       setMove(null);
       unpress();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [unpress]);
+  }, [unpress, reading, setChat]);
   const close = useCallback(() => setMove(null), []);
 
   // What answers a blow just taken: a Stone or a Storm Goliath's Reaction. It can put someone back on their feet, so it is there when all are down.
@@ -477,7 +545,7 @@ export function FightScreen({
   );
   const noBerry = missing(left, true, ["bonus"]);
   const eat = (personId: number, from: number): void =>
-    void act("move", () => actions.hp({ personId, action: "berry", from })).then((ok) => {
+    void byPlayer(() => actions.hp({ personId, action: "berry", from })).then((ok) => {
       if (ok) setMove(null);
     });
   const grabbing = hands === "help" ? (noHelp ? "" : hands) : noHands ? "" : hands;
@@ -492,7 +560,7 @@ export function FightScreen({
   const grips = heldBy(lasting, fight.turn);
   const grasped = fight.fighters.filter((f) => f.side === "with").flatMap((f) => holding(lasting, f.personId).map((g) => ({ by: f, g })));
   const grab = (personId: number, targetId: number, does: Grab | "help" | "hide"): void =>
-    void act("move", () => actions.grab({ personId, targetId, does })).then((ok) => {
+    void byPlayer(() => actions.grab({ personId, targetId, does })).then((ok) => {
       if (!ok) return;
       setMove(null);
       setHands("");
@@ -511,7 +579,7 @@ export function FightScreen({
     return out;
   };
   const toHeight = (id: number, feet: number): void =>
-    void act("move", () => actions.grab({ personId: fight.turn, targetId: id, does: "height", feet })).then((ok) => {
+    void byPlayer(() => actions.grab({ personId: fight.turn, targetId: id, does: "height", feet })).then((ok) => {
       if (ok) setMove(null);
     });
   // The spells that rule a mind (docs/rulebook.md R162 to R166): a word to whoever they rule, the way a Compulsion points,
@@ -523,20 +591,20 @@ export function FightScreen({
   const sleepers = fight.fighters.filter((f) => f.personId !== fight.turn && f.side === now?.side && sleepOf(lasting, f.personId) !== undefined);
   const tellRuled = (targetId: number, told: string): void => {
     const at = told.startsWith("at/") ? Number(told.slice(3)) : undefined;
-    void act("move", () => actions.grab({ personId: fight.turn, targetId, does: "order", word: at === undefined ? told : "fight", ...(at === undefined ? {} : { at }) }));
+    void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "order", word: at === undefined ? told : "fight", ...(at === undefined ? {} : { at }) }));
   };
-  const wake = (targetId: number): void => void act("move", () => actions.grab({ personId: fight.turn, targetId, does: "wake" }));
+  const wake = (targetId: number): void => void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "wake" }));
   /** What a spell holds the one whose turn it is with, and whom of their side beside them they could free, where the spell lets another try (docs/rulebook.md R106). */
   const holds = breakable(lasting, fight.turn);
   const frees = freeable(lasting, fight.fighters.filter((f) => f.side === now?.side && f.personId !== fight.turn).map((f) => f.personId));
   const breakOut = (personId: number, g: Given): void =>
-    void act("move", () => actions.grab({ personId, targetId: g.personId, does: "break", by: g.by, source: g.source })).then((ok) => {
+    void byPlayer(() => actions.grab({ personId, targetId: g.personId, does: "break", by: g.by, source: g.source })).then((ok) => {
       if (ok) setMove(null);
     });
   /** The areas of spells that the one whose turn it is stands in, and the way out of one (docs/rulebook.md R107). */
   const areas = standsIn(lasting, fight.turn).filter((g) => g.out !== undefined);
   const getOut = (personId: number, g: Given, dash: boolean): void =>
-    void act("move", () => actions.grab({ personId, targetId: personId, does: "leave", by: g.by, source: g.source, ...(dash ? { dash: true } : {}) })).then((ok) => {
+    void byPlayer(() => actions.grab({ personId, targetId: personId, does: "leave", by: g.by, source: g.source, ...(dash ? { dash: true } : {}) })).then((ok) => {
       if (ok) setMove(null);
     });
   // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal."
@@ -687,15 +755,24 @@ export function FightScreen({
   const metaIds = meta?.ids.filter((i) => !SAID.includes(i)) ?? [];
   const most = spell?.most ? spell.most + (spell.more && spell.level > 0 ? Math.max(0, slotNow - spell.level) + (metaIds.includes("twinned-spell") ? 1 : 0) : 0) : 0;
 
+  // Gaze of Two Minds: they may cast from the space of whoever's senses they share, within 60 feet of each other.
+  const eye = gazedBy(lasting, fight.turn);
+  const [here1, there1] = eye ? [fight.turn, eye.personId].map((id) => book.map?.stands.find((x) => x.personId === id)) : [];
+  const eyeWhy = !eye || Math.max(here1 && there1 ? feetApart(here1, there1) : 0, gapOf(lasting, fight.turn, eye.personId)) <= GAZE_FEET ? "" : `${eye.who} is more than ${GAZE_FEET} feet away.`;
+  const through = !!eye && eyeWhy === "" && throughOn === turnKey;
+  /** Whose space a spell goes out from. */
+  const caster1 = through ? eye.personId : fight.turn;
+
   const castAt = (targets: number[], area?: Square): void => {
     if (!spell) return;
-    void act("move", () =>
+    void byPlayer(() =>
       actions.cast({
         personId: fight.turn,
         spell: spell.name,
         slot: bySlot ? slotNow : 0,
         targets,
         ...(area ? { area } : {}),
+        ...(through ? { through: true } : {}),
         free,
         ...(divine ? { divine: true } : {}),
         ...(moving || steering || repeating ? { again: true } : {}),
@@ -710,6 +787,7 @@ export function FightScreen({
         setMove(null);
         setGodLevel(null);
         setMetaOn([]);
+        setThroughOn("");
         // What was chosen was for that casting: the next one says its own.
         setChosen("");
       }
@@ -762,7 +840,7 @@ export function FightScreen({
   const walking = steps && !!spot && !!walk && (blinks ? lit.has(keyOf(spot)) : !!goes);
   const goThere = (): void => {
     if (!spot || !walk || !walking) return;
-    void act("move", () => actions.walk({ personId: walk.personId, to: spot, ...(blinks ? { blink: true } : {}), ...(far1 ? { dash: true } : {}), ...(slipping && !blinks ? { slips: true } : {}) }));
+    void byPlayer(() => actions.walk({ personId: walk.personId, to: spot, ...(blinks ? { blink: true } : {}), ...(far1 ? { dash: true } : {}), ...(slipping && !blinks ? { slips: true } : {}) }));
   };
 
   /** A blow, a shot or a grip at somebody from the map as it stands. Null when the fight is on none. */
@@ -797,7 +875,7 @@ export function FightScreen({
   const area = map && move === "cast" && canMove && spell && !moving && !(repeating && isBead(spell.name)) && placed(fight.turn) ? spellArea(spell.name, bySlot ? slotNow : spell.asLevel || spell.level) : undefined;
   const heals = !!spell?.effect?.heal;
   const laid = useMemo((): { at: AreaAt; squares: Set<string>; why: string; most: number | null } | null => {
-    const me = map?.stands.find((x) => x.personId === fight.turn);
+    const me = map?.stands.find((x) => x.personId === caster1);
     if (!map || !area || !me || !spell) return null;
     const most = area.self ? null : spellFeet(spellRange || "");
     const lies = steering ? lasting.find((g) => g.what === "lays" && g.by === fight.turn && g.source === spell.name)?.at : undefined;
@@ -813,7 +891,7 @@ export function FightScreen({
     const at = point ? areaAt(area, me, point) : (lies ?? bestArea(map.ground, me, area, most, [], heals ? ours : theirs, heals ? theirs : ours) ?? ahead());
     const moved = lies ? Math.max(Math.abs(at.from.x - lies.from.x), Math.abs(at.from.y - lies.from.y)) * SQUARE_FEET : 0;
     return { at, squares: squaresIn(map.ground, at), why: lies ? (moved > 60 ? `That is ${moved} feet from where it is, and it moves up to 60 feet at a time.` : "") : areaWhy(map.ground, me, area, at, most), most };
-  }, [map, area, spell, spellRange, steering, heals, point, fight.turn, book]);
+  }, [map, area, spell, spellRange, steering, heals, point, fight.turn, caster1, book]);
   /** Everyone alive in it, and whom of them it is for. */
   const inIt = laid && map ? fight.fighters.filter((f) => !dead(f.personId) && !!placed(f.personId) && isIn(laid.squares, placed(f.personId)!)) : [];
   const meant = (f: Fighter): boolean => ((f.side === now?.side) === heals) !== other.includes(f.personId);
@@ -826,12 +904,12 @@ export function FightScreen({
     if (laid && !areaStops) castAt(sparing ? caughtIn.map((f) => f.personId) : [], laid.at.to ?? laid.at.from);
   };
   const castProblem = (id: number): string => {
-    const [me, to] = [placed(fight.turn), placed(id)];
-    return map && spell?.far && me && to ? castWhy(map.ground, me, to, spellRange, spell.far.area, nameOf(id), gapOf(lasting, fight.turn, id)) : "";
+    const [me, to] = [placed(caster1), placed(id)];
+    return map && spell?.far && me && to ? castWhy(map.ground, me, to, spellRange, spell.far.area, nameOf(id), gapOf(lasting, caster1, id)) : "";
   };
   const castStops = move === "cast" && spell ? ((atOnce ? (mark ? [mark] : []) : picked).map(castProblem).find((x) => x !== "") ?? "") : "";
   const castWords = (id: number): string => {
-    const [me, to] = [placed(fight.turn), placed(id)];
+    const [me, to] = [placed(caster1), placed(id)];
     if (!map || !me || !to) return "";
     const crowd = (strikeWalk?.others ?? []).some((o) => foes.has(o.personId) && !o.helpless && squaresApart(me, o) <= 1);
     return `${[`${feetApart(me, to)} feet away`, COVER_SAYS[coverOf(map.ground, me, to, (strikeWalk?.bodies ?? []).filter((b) => b.personId !== id))], crowd && !/^touch/i.test(spellRange) ? "an enemy is beside them: Disadvantage" : ""].filter(Boolean).join(", ")}.`;
@@ -839,19 +917,19 @@ export function FightScreen({
   /** The squares beyond what is being aimed: a spell's range, or a shot's normal range. */
   const dim = useMemo(() => {
     const out = new Set<string>();
-    const me = map?.stands.find((x) => x.personId === striker1);
+    const me = map?.stands.find((x) => x.personId === (move === "cast" ? caster1 : striker1));
     const said = move === "cast" ? spellRange : move === "attack" && !grabbing && how === "ranged" ? (/range\s+(\d+)/i.exec(attack.span)?.[1] ?? "") + " feet" : "";
     const feet = said ? spellFeet(said) : null;
     if (!map || !me || feet === null) return out;
     map.ground.rows.forEach((row, y) => [...row].forEach((_, x) => feetApart(me, { x, y, size: "medium" }) > feet && out.add(`${x},${y}`)));
     return out;
-  }, [map, striker1, move, spellRange, grabbing, how, attack.span]);
+  }, [map, striker1, caster1, move, spellRange, grabbing, how, attack.span]);
 
   const doStrike = (): void => {
     if (!mark || !map || !!plan?.problem) return;
     const to = plan?.way?.to;
     const target = mark;
-    void act("move", async () => {
+    void byPlayer(async () => {
       if (to && !(await actions.walk({ personId: striker1, to }))) return false;
       if (grabbing) return actions.grab({ personId: fight.turn, targetId: target, does: grabbing });
       return actions.attack(blowAt(target));
@@ -873,7 +951,7 @@ export function FightScreen({
       // On a map a press shows how it would go, and the button under it does it.
       if (map) return () => choose(f.personId);
       return () =>
-        void act("move", () =>
+        void byPlayer(() =>
           actions.attack(blowAt(f.personId)),
         ).then((ok) => {
           if (ok) setMove(null);
@@ -1001,6 +1079,7 @@ export function FightScreen({
     if (waits && offer) return `${offer.words} A Reaction can answer it.`;
     if (flees) return `${now?.name ?? "They"} moves out of reach. Strike as they go, or end their turn.`;
     if (!mine) return typing ? "They wait until you have said it." : stuck === turnKey ? "The app could not play this turn." : "They make their move.";
+    if (!canMove && decides) return "They are down.";
     if (!canMove) return now?.own ? "You are down. End your turn." : "They are down.";
     // spells/spell-descriptions/command: they "follow the command on its next turn", and the turn holds nothing else.
     if (left.told) return commandHint(left.told.word, now?.name ?? "", now?.own === true, obeyed, left.told.source);
@@ -1035,6 +1114,7 @@ export function FightScreen({
     if (spent && strikes.length === 0 && ready[0]) return `The action is used. ${ready[0].f.name} can still strike.`;
     if (spent) return strikes.length > 0 ? `The action is used. One more attack with ${attack.name} is there.` : "The action is used. End the turn, or do what is left of it.";
     if (acted) return "End the turn, or do something more with it.";
+    if (decides) return typing ? "They wait until you have said it." : `${now?.name ?? "They"} decides what to do. Take over to choose for them.`;
     if (sheet.familiar) return "A familiar makes no attack. Let them decide, or end the turn.";
     if (map) return now?.own ? "Press a lit square to walk, or somebody to attack." : "Walk or strike for them, or let them decide.";
     return now?.own ? "What do you do?" : "Choose for them, or let them decide.";
@@ -1045,7 +1125,7 @@ export function FightScreen({
     setMove(move === m ? null : m);
   };
   const endTurn = (primary: boolean): ReactNode => (
-    <Button look={primary ? "primary" : undefined} disabled={held} onClick={() => void act("move", () => ask({ do: "next", personId: fight.turn }))} data-end-turn>
+    <Button look={primary ? "primary" : undefined} disabled={held} onClick={() => void byPlayer(() => ask({ do: "next", personId: fight.turn }))} data-end-turn>
       End turn
     </Button>
   );
@@ -1245,7 +1325,12 @@ export function FightScreen({
               </Button>
             )),
           )}
-        {!now?.own && !acted && (
+        {decides && (
+          <Button disabled={held} onClick={() => setByHand(turnKey)} data-take-over>
+            Take over
+          </Button>
+        )}
+        {!now?.own && !acted && !decides && (
           <Button disabled={held} onClick={() => void act("move", () => ask({ do: "play", personId: fight.turn }))}>
             Let them decide
           </Button>
@@ -1444,6 +1529,12 @@ export function FightScreen({
             <button type="button" className="fight-choice" aria-pressed={turned} onClick={() => setTurned(!turned)} data-cast-turned>
               <b>{turns} damage</b>
               <span>In place of its own</span>
+            </button>
+          )}
+          {eye && (
+            <button type="button" className="fight-choice" disabled={eyeWhy !== ""} title={eyeWhy} aria-pressed={through} onClick={() => setThroughOn(through ? "" : turnKey)} data-cast-through>
+              <b>From {eye.who}'s space</b>
+              <span>Gaze of Two Minds</span>
             </button>
           )}
           {metaQuick.map((o) => (
@@ -1748,9 +1839,39 @@ export function FightScreen({
   })();
   const shownWay: Way | null = walking && !blinks ? goes : striking ? (plan?.way ?? null) : null;
   const shooter = placed(casting ? fight.turn : striker1);
+  const waiting = (working === "finish" || working === "talk" || working === "tell") && <Spinner label={working === "talk" ? "They are answering" : working === "tell" ? "The narrator is answering" : "Telling it"} />;
+  const turnWords = over ? (over === "won" ? "It is over" : "You are beaten") : whose;
+  const talk = (
+    <form
+      className="fight-talk"
+      onSubmit={(e) => {
+        e.preventDefault();
+        say("tell");
+      }}
+    >
+      <input
+        type="text"
+        aria-label="Tell the narrator what you do"
+        placeholder="Tell the narrator what you do"
+        maxLength={TELL_MOST}
+        value={line}
+        onChange={(e) => setLine(e.target.value)}
+        disabled={working === "talk" || working === "tell" || working === "finish" || busy}
+        enterKeyHint="send"
+      />
+      <Button type="submit" disabled={held || !line.trim()}>
+        Tell
+      </Button>
+      {team.length > 0 && line.trim() !== "" && (
+        <Button className="fight-call" disabled={held || line.trim().length > TALK_MOST} onClick={() => say("talk")}>
+          Say it to your team instead
+        </Button>
+      )}
+    </form>
+  );
 
   return (
-    <div className="fight pressable" data-fight-screen data-map={map ? "" : undefined} data-form={form ? "" : undefined} data-aiming={canMove && (move === "attack" || move === "cast") ? "" : undefined} data-whose={over ? "over" : mine ? "with" : "against"}>
+    <div className="fight pressable" data-fight-screen data-map={map ? "" : undefined} data-form={form ? "" : undefined} data-aiming={canMove && (move === "attack" || move === "cast") ? "" : undefined} data-whose={over ? "over" : mine ? "with" : "against"} data-chat={reading ? "open" : undefined} {...chat.hands}>
       <header className="fight-top">
         <h1>{why ? why.charAt(0).toUpperCase() + why.slice(1) : "A fight"}</h1>
         <span className="fight-count">Round {fight.round}</span>
@@ -1778,41 +1899,58 @@ export function FightScreen({
           onSquare={pressSquare}
           onPerson={pressPerson}
           onEnter={enter}
+          leave={chat.swiping}
         />
       )}
-      <div
-        className="fight-log"
-        ref={log}
-        onScroll={(e) => {
-          if (inForm || e.target !== e.currentTarget) return;
-          const now = spotOf(e.currentTarget);
-          foot.current = follows(foot.current, logSpot.current, now);
-          logSpot.current = now;
-        }}
-      >
-        {form ?? (
-          <div role="log" aria-label="What has happened">
-            {before && (
-              <article className="msg msg-narrator" data-age="0">
-                <StoryText text={before.text} worldId={worldId} people={state.people} knownNames={state.people.map((p) => p.name)} />
-              </article>
-            )}
-            {shown.map((m, i) =>
-              m.role === "event" ? (
-                <EventMessage key={m.id} message={m} seq={1} age={i === shown.length - 1 ? 0 : 1} />
-              ) : (
-                <article key={m.id} className="msg msg-narrator" data-age="0">
-                  <StoryText text={m.text} worldId={worldId} people={state.people} knownNames={state.people.map((p) => p.name)} />
-                </article>
-              ),
-            )}
-          </div>
+      {map && !form && (
+        <button type="button" className="fight-chat-open" onClick={() => setChat(true)} data-chat-open>
+          <span aria-hidden="true">{"\u2039"}</span> What has happened {unread > 0 && <b data-unread={unread}>{unread} new</b>}
+        </button>
+      )}
+      <div className="fight-chat" ref={chatBox} data-fight-chat>
+        {map && !form && (
+          <header className="fight-chat-top">
+            <b>{turnWords}</b> {waiting}
+            <Button small onClick={() => setChat(false)} data-chat-shut>
+              Back to the map
+            </Button>
+          </header>
         )}
+        <div
+          className="fight-log"
+          ref={log}
+          onScroll={(e) => {
+            if (inForm || e.target !== e.currentTarget) return;
+            const now = spotOf(e.currentTarget);
+            foot.current = follows(foot.current, logSpot.current, now);
+            logSpot.current = now;
+          }}
+        >
+          {form ?? (
+            <div role="log" aria-label="What has happened">
+              {before && (
+                <article className="msg msg-narrator" data-age="0">
+                  <StoryText text={before.text} worldId={worldId} people={state.people} knownNames={state.people.map((p) => p.name)} />
+                </article>
+              )}
+              {shown.map((m, i) =>
+                m.role === "event" ? (
+                  <EventMessage key={m.id} message={m} seq={1} age={i === shown.length - 1 ? 0 : 1} />
+                ) : (
+                  <article key={m.id} className="msg msg-narrator" data-age="0">
+                    <StoryText text={m.text} worldId={worldId} people={state.people} knownNames={state.people.map((p) => p.name)} />
+                  </article>
+                ),
+              )}
+            </div>
+          )}
+        </div>
+        {map && !form && chat.near && talk}
       </div>
       <main className="fight-does-now">
         <p className="fight-turn" aria-live="polite">
-          <b data-fight-turn>{over ? (over === "won" ? "It is over" : "You are beaten") : whose}</b> <span>{hint}</span>
-          {(working === "finish" || working === "talk" || working === "tell") && <Spinner label={working === "talk" ? "They are answering" : working === "tell" ? "The narrator is answering" : "Telling it"} />}
+          <b data-fight-turn>{turnWords}</b> <span>{hint}</span>
+          {waiting}
         </p>
         {canMove && !over && (
           <ul className="fight-left" aria-label="Left of this turn">
@@ -1897,34 +2035,14 @@ export function FightScreen({
           </div>
         )}
         {move !== "end" && !offered && moves}
-        <form
-          className="fight-talk"
-          onSubmit={(e) => {
-            e.preventDefault();
-            say("tell");
-          }}
-        >
-          <input
-            type="text"
-            aria-label="Tell the narrator what you do"
-            placeholder="Tell the narrator what you do"
-            maxLength={TELL_MOST}
-            value={line}
-            onChange={(e) => setLine(e.target.value)}
-            disabled={working === "talk" || working === "tell" || working === "finish" || busy}
-            enterKeyHint="send"
-          />
-          <Button type="submit" disabled={held || !line.trim()}>
-            Tell
-          </Button>
-          {team.length > 0 && line.trim() !== "" && (
-            <Button className="fight-call" disabled={held || line.trim().length > TALK_MOST} onClick={() => say("talk")}>
-              Say it to your team instead
-            </Button>
-          )}
-        </form>
+        {talk}
         <div className="fight-less">
-          <Button look="quiet" small disabled={held || !lines.some((m) => m.dice?.talk || m.dice?.tell || m.dice?.attack || m.dice?.cast || m.dice?.use || m.dice?.fight?.type === "turn")} onClick={() => void act("move", actions.back)}>
+          <Button look="quiet" small disabled={held || !lines.some((m) => m.dice?.talk || m.dice?.tell || m.dice?.attack || m.dice?.cast || m.dice?.use || m.dice?.fight?.type === "turn")} onClick={() => {
+            undone.current = true;
+            void act("move", actions.back).then((ok) => {
+              if (!ok) undone.current = false;
+            });
+          }}>
             Take it back
           </Button>
           <Button look="quiet" small disabled={held} aria-pressed={move === "more"} onClick={pressed("more")}>

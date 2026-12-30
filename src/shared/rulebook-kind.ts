@@ -9,6 +9,7 @@
 // with no sheet, or one written by hand that does not say, is taken as a Humanoid too: the people of a world are
 // people. A sheet's page can say otherwise.
 
+import { ownDoes } from "./rulebook-own-now.ts";
 import type { CreatureSize, Sheet } from "./rulebook-play.ts";
 
 /** The game's creature types, in the book's order. */
@@ -87,7 +88,7 @@ export const KIND_SPELLS: Readonly<Record<string, KindRule>> = {
 };
 
 /** What a spell asks of the kind of creature it is cast at, if anything. */
-export const kindRule = (spell: string): KindRule | undefined => KIND_SPELLS[spell.replace(/\u2019/g, "'")];
+export const kindRule = (spell: string): KindRule | undefined => KIND_SPELLS[spell.replace(/\u2019/g, "'")] ?? ownDoes(spell)?.kinds;
 
 /** "a Humanoid", "an Undead". */
 export const aKind = (kind: CreatureKind): string => `${/^[AEIOU]/.test(kind) ? "an" : "a"} ${kind}`;
@@ -136,6 +137,8 @@ export const KIND_SAVES: Readonly<Record<string, KindSave>> = {
 
 /** What a spell's words make of the saving throw of a creature of this kind, if anything. One whose kind is not known is held to nothing. */
 export function kindSave(spell: string, kind: CreatureKind | undefined): KindSave | undefined {
+  const but = ownDoes(spell)?.safe?.but;
+  if (but && kind) return but.includes(kind) ? undefined : { kinds: [kind], how: "succeeds", why: `${spell}: ${aKind(kind)[0]!.toUpperCase()}${aKind(kind).slice(1)} succeeds without a roll.` };
   const rule = KIND_SAVES[spell];
   return rule && kind && rule.kinds.includes(kind) ? rule : undefined;
 }

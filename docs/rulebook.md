@@ -13065,6 +13065,68 @@ not spent (1142).
 Code: `recoveries` in `src/shared/rulebook-classes.ts`, `recoveredNow` in
 `src/server/rulebook/uses.ts`.
 
+## R179. Whoever fights beside the player takes their own turn, and thinks about it
+
+Dazia, 29 December 2026: "characters in combat that are not yours should act on
+their own and make smart decisions." One of theirs had been held by something
+big with a third of her Hit Points left, and swung a Sickle at it. The app had
+played her: `playTurn` knew an attack, a spell cast with an action and healing
+for somebody dying, and nothing else, so getting out of a grip was never weighed.
+
+In Full worlds, in a fight:
+
+- **Everything they could do is listed and weighed.** Attacks on each enemy they
+  get to, spells of an Action and of a Bonus Action, what a spell they hold can
+  still do, healing, potions, first aid, getting out of a grip or a spell's
+  hold, what their class gives, the Dodge and the Help action. Each has the odds
+  it really has, from the code that would roll it.
+- **One scale:** how many Hit Points it is worth to their side. A blow that
+  brings somebody down is worth what that one would have dealt. Healing is worth
+  most when the next blows could bring somebody down. A spell slot is worth
+  keeping, a big one more so, and less against somebody who will stand long.
+- **The best is done, and then the rest of the turn is weighed again**, until
+  nothing left of it is worth doing. Everything goes through the function its
+  button uses, so the rules hold as they do for the player. What is refused is
+  taken back whole and the next best is done.
+- **One line says why**, before the first thing they do, with no number in it.
+  The narrator is told it as well.
+- **Whom the player told them to go for, they go for.** Healing somebody or
+  getting free can still come first.
+- **Their turns run by themselves**, as the enemies' do, after a little more
+  than two seconds. *Take over*, or any move pressed for them, makes that turn
+  the player's. *Let them decide* gives it back. *Take it back* takes off
+  everything they did in the turn in one press, and leaves the turn to the
+  player.
+- A world can be set to wait for the player at each of their turns, on its
+  *Rule book* page.
+- No AI is asked, and nothing here costs anything.
+
+Enemies go by the plain rules, as before. So do a familiar, whoever follows a
+command, and whoever is ruled by somebody.
+
+**Picks.**
+
+- It is on in every Full world unless switched off (1144).
+- They keep the spell they concentrate on, and cast no other that would end it
+  (1145).
+- They dodge only when Bloodied and in danger, since it only puts off what is
+  coming (1146).
+- A first aid check goes before a blow of middling worth, and matters more with
+  each failed Death Saving Throw (1147).
+- A burst that would catch a friend counts against itself, a wide one twice
+  (1148).
+- Spells that ask for a choice the app cannot weigh are left to the player: a
+  form, a summoning, a wall, an illusion (1149).
+
+Tried with 65 fights of four random characters against the book's creatures,
+the same fights played both ways, with real dice: 51 won against 45, 87 of
+theirs down at the end against 111, none dead against 25.
+
+Code: `src/shared/rulebook-choose.ts` (the scale), `src/server/rulebook/think.ts`
+(what there is to do), `playTurn` in `src/server/rulebook/fight.ts`,
+`FightScreen.tsx`. Tests: `tests/unit/rulebook-think.test.ts`,
+`tests/e2e/52-party-acts.spec.ts`.
+
 ## R180. Every fight begins on a map
 
 The owner, 29 December: "I haven't seen the battle map at all what's up with
@@ -13097,6 +13159,42 @@ screens and the narrator's call always name one.
 
 Tests: `tests/unit/rulebook-grounds.test.ts`,
 `tests/unit/rulebook-fight-called.test.ts`, `tests/e2e/47-battle-map.spec.ts`.
+
+## R181. Whoever fights beside the player keeps their place, their friends and their life in mind
+
+The second half of R179, for whoever takes their own turn there.
+
+- **What could reach them is counted by the map.** An enemy who can't walk to
+  them and strike before their next turn counts for nothing by hand, and a shot
+  counts for less behind cover.
+- **An area goes where it does most good.** On a map a burst is weighed by whom
+  it would really catch from the place they would cast it from, and a friend
+  caught counts twice against it.
+- **Whoever fights from afar keeps their distance.** Once the turn holds nothing
+  else, somebody with a bow or a cantrip that reaches uses what is left of
+  their feet to stand where the least can come at them. They stay within 60 feet
+  of an enemy, go into no harmful area, and give nobody an opening.
+- **Whoever is badly hurt falls back.** With somebody at arm's length that takes
+  the Disengage action, weighed against healing, the Dodge action and one more
+  blow. A Rogue and a Monk do it with their Bonus Action.
+- **They look after each other.** Somebody who stands it better goes for whoever
+  is after a badly hurt friend, since an enemy turns on whoever struck them last.
+  This one needs no map.
+- **They leave a fight only when it is lost:** the player's character is dead or
+  no longer in it, nobody of theirs is left to save, and they are badly hurt
+  against more than they can bring down. They take the Disengage action and go.
+
+**Picks.**
+
+- Nobody leaves while the player's character lives and is in the fight (1152).
+- Falling back never takes the action of somebody who is not Bloodied (1153).
+- Fighters with a blade stay where the fight is while they are well (1154).
+
+Not covered: standing in a doorway to block it, hiding, and going round behind
+an enemy for the Help action's sake.
+
+Code: `src/server/rulebook/think.ts`, `areaCatches` in
+`src/server/rulebook/cast.ts`. Tests: `tests/unit/rulebook-think.test.ts`.
 
 ## R182. What is left to answer a blow with
 
@@ -13161,6 +13259,72 @@ they were made against.
 
 Code: `DIFFICULTIES` in `src/shared/rulebook-play.ts`. Tests:
 `tests/unit/rulebook-play.test.ts`, `tests/e2e/12-rulebook.spec.ts`.
+
+## R190. Invocations for one cantrip, and Gaze of Two Minds
+
+Four of the book's 28 Eldritch Invocations are Repeatable, and the app let each
+be taken once. Agonizing Blast, Eldritch Spear and Repelling Blast are now
+chosen with the cantrip they are for, once for each: "Agonizing Blast (Eldritch
+Blast)". The choices are the Warlock cantrips the book allows (damage; damage
+and a range of 10 feet or more; an attack roll), those of a Book of Shadows as
+well, and once their cantrips are chosen only those they know. Lessons of the
+First Ones, the fourth, comes with the feats.
+
+- A sheet from before names no cantrip. It stays as it was: Eldritch Blast when
+  they know it, otherwise the first that fits (pick 1200, in place of pick 461).
+- Giving such an invocation its cantrip replaces nothing, so it is allowed
+  between levels (pick 1201).
+- True Strike is left out: its damage is the weapon's (pick 1202).
+- Eldritch Spear's range is worked out: 30 feet more for each Warlock level, on
+  the map, in what is refused as too far, and in what the narrator is told.
+
+Gaze of Two Minds was words only. It is a Bonus Action under Features: a willing
+creature within 5 feet, until the end of the Warlock's next turn; another Bonus
+Action keeps it up with no touch. While it lasts and the two are within 60 feet,
+Cast has a button, "From Sarah's space". Range, cover, the area and enemies close
+by are then measured from there.
+
+- Willing is the same side in a fight, and anybody outside one (pick 1203).
+- They see whom the other sees, and keep their own senses too (pick 1204).
+- A spell that goes with its caster, as Spirit Guardians does, is cast from
+  their own space (pick 1205).
+- With no fight on there is no turn to end: what they perceive is told
+  (pick 1206).
+
+Code: `blastIsFor` and `spearRange` in `src/shared/rulebook-picks.ts`,
+`gazeSpot` in `src/server/rulebook/cast.ts`, `GAZE` in
+`src/shared/rulebook-classes.ts`. Tests:
+`tests/unit/rulebook-invocations.test.ts`,
+`tests/e2e/13-rulebook-classes.spec.ts`.
+
+## R191. On a phone, what has happened is a panel beside the map
+
+The owner, 30 December: "during combat when the battle screen comes up I would
+like the chat that scrolls in the middle to actually be a panel on the right
+that you can swipe to get to so you can swipe it to come in and swipe it to go
+out to go back to the battle map because it's kind of hard to read sometimes",
+and then: "But just for mobile". It had four lines under the map.
+
+In a window up to 900 pixels wide, a fight on a map keeps what has happened on
+a page beyond the right edge. A swipe to the left brings it in and one to the
+right puts it away, under the finger. A computer, and a fight without a map,
+are as they were. Picks, all mine:
+
+- The map is dragged by a finger, so on the map a swipe counts only where it
+  begins within 64 pixels of the right edge; under the map it counts anywhere
+  but on a row that slides itself (pick 1207). While a spell's area is aimed
+  it is the same.
+- A line under the map, "What has happened", does it with a press and says how
+  many lines are new. The panel never comes in by itself (pick 1208).
+- The panel has the whole screen, says whose turn it is, and has the line to
+  the narrator at its foot, the same one as under the map (pick 1209).
+- The phone's Back, Esc and "Back to the map" put it away too (pick 1210).
+
+The enemies' turns go on while it is open, as they did. A form still takes the
+place of the map as before.
+
+Code: `src/web/rulebook/sidePanel.ts`. Tests: `tests/unit/side-panel.test.ts`,
+`tests/e2e/52-fight-chat-panel.spec.ts`.
 
 ## R185. Feats when they go up a level
 
@@ -13278,3 +13442,44 @@ shape is refused with a sentence that says where. Nothing in it is run.
 Code: `src/shared/rulebook-own-feat.ts`, `src/server/rulebook/ownfeats.ts`,
 `src/web/rulebook/OwnFeats.tsx`. Tests: `tests/unit/rulebook-own-feat.test.ts`,
 `tests/e2e/13-rulebook-own-feats.spec.ts`.
+
+## R200. A world's own spells
+
+A world can have spells beside the 339 the book prints, as it can have
+subclasses (R96) and backgrounds (R110) of its own: each from a file, brought in
+on the world's Rule book page, saved from there as a file again, and taken out.
+The app ships none. A file is data. It is read piece by piece into one shape,
+what the app does not know is refused with the place it stands in, and nothing
+in it is ever run (pick 1300).
+
+- All the files of one go come in, or none. One with the id of a spell the world
+  has takes its place. The name of a spell the book prints is refused (pick 1301).
+- A spell of the world's own is offered wherever a spell is chosen, by its
+  classes and its level, and only in its own world (pick 1302).
+- What it does is made of the pieces the book's own spells are played with: an
+  attack roll or a saving throw, damage and healing with what a higher slot or a
+  cantrip's levels bring, an area, a hold on somebody, a spell cast as a blow
+  lands, something chosen with the casting, another go on a later turn,
+  Temporary Hit Points, Hit Point Dice spent, a spirit called.
+- What the app does not play is said in the file's own words, "Left to you". A
+  file with no `does` is a spell with words only: the slot is spent and the rest
+  is told (pick 1303).
+- A spirit comes with the numbers of the slot, takes its turn straight after its
+  caster, and is gone at 0 Hit Points or when the spell ends (pick 1304).
+- Damage beside a blow is for the blow just struck. One that also works on a miss
+  says so, and what lies round whoever was struck has cover from them, not from
+  the archer (pick 1305).
+- Another go at whoever it was cast at is no new casting: no slot, no new target,
+  and not in the turn it was cast in (pick 1306).
+- A spell taken out stays on a sheet by its name and cannot be cast until it is
+  brought in again (pick 1307).
+
+A spell is asked by its name from everywhere, so the world a request is for is
+known for as long as the request lasts (`inWorld`), and `ownSpell` answers for
+that world alone. The page asks once for each world it opens.
+
+Code: `rulebook-own-spell.ts` (the file) and `rulebook-own-now.ts` in
+`src/shared`, `ownspells.ts` and `called.ts` in `src/server/rulebook`,
+`WorldSpells.tsx` and `ownSpells.ts` in `src/web/rulebook`. Tests:
+`tests/unit/rulebook-own-spell.test.ts`, `rulebook-own-spell-play.test.ts`,
+`tests/e2e/44-own-spells.spec.ts`; every spell in them is made up.

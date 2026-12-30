@@ -46,7 +46,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { sceneIds } from "./full.ts";
-import { srd, type Rulebook } from "./library.ts";
+import { allSpells, srd, type Rulebook } from "./library.ts";
 import { getSetting, sheetOf } from "./light.ts";
 
 /** What was written on someone's own page. */
@@ -76,7 +76,7 @@ export function startingGoods(world: WorldDb, personId: number, book: Rulebook =
   const plan = makerPlan(cls, c.level, background, null, {
     armor: book.ofKind("armor").filter((e): e is ArmorEntry => e.kind === "armor"),
     weapons: book.ofKind("weapon").filter((e): e is WeaponEntry => e.kind === "weapon"),
-    spells: book.ofKind("spell").filter((e): e is SpellEntry => e.kind === "spell"),
+    spells: allSpells(book),
   });
   return sumGoods(
     plan.equipment.map((choice, i) => {

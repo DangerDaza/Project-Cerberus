@@ -311,7 +311,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   warlock: {
     own: [
-      n(1, "Eldritch Invocations", ["choice", "roll", "counted"], "One at first, three from level 2 and five from level 5, chosen in the steps from those their level allows. What each gives is written on the sheet; a spell it lets them cast without a slot is put among their spells. Pact of the Blade asks for the pact weapon and writes its attack, Pact of the Tome asks for the cantrips and rituals of the Book of Shadows, Lessons of the First Ones asks for its Origin feat, Eldritch Mind's Advantage is given by the app, Eldritch Smite is a tick beside an attack with the pact weapon, and Repelling Blast drives back whoever its cantrip hits. Pact of the Chain's familiar comes with the casting of Find Familiar, in the form chosen there, and its attack is offered in their turn in a fight, in place of one of theirs; Investment of the Chain Master's Quick Attack and its Necrotic or Radiant damage are ticks beside that attack, and its Resistance is offered when the familiar is hit. Lifedrinker is a tick beside an attack with the pact weapon, with a second tick that spends a Hit Point Die on its healing. Gift of the Protectors is under Features, where a name is written on the page or erased from it: a blow that would bring whoever is on it to 0 Hit Points leaves them at 1, once before a Long Rest."),
+      n(1, "Eldritch Invocations", ["choice", "roll", "counted"], "One at first, three from level 2 and five from level 5, chosen in the steps from those their level allows. What each gives is written on the sheet; a spell it lets them cast without a slot is put among their spells. Pact of the Blade asks for the pact weapon and writes its attack, Pact of the Tome asks for the cantrips and rituals of the Book of Shadows, Lessons of the First Ones asks for its Origin feat, Eldritch Mind's Advantage is given by the app, Eldritch Smite is a tick beside an attack with the pact weapon, and Repelling Blast drives back whoever its cantrip hits. Agonizing Blast, Eldritch Spear and Repelling Blast are chosen with the cantrip they are for, and again for another. Gaze of Two Minds is under Features, and a tick beside Cast while it lasts. Pact of the Chain's familiar comes with the casting of Find Familiar, in the form chosen there, and its attack is offered in their turn in a fight, in place of one of theirs; Investment of the Chain Master's Quick Attack and its Necrotic or Radiant damage are ticks beside that attack, and its Resistance is offered when the familiar is hit. Lifedrinker is a tick beside an attack with the pact weapon, with a second tick that spends a Hit Point Die on its healing. Gift of the Protectors is under Features, where a name is written on the page or erased from it: a blow that would bring whoever is on it to 0 Hit Points leaves them at 1, once before a Long Rest."),
       n(1, "Pact Magic", ["spells", "choice"], "Cantrips, prepared spells and Pact Magic slots by the Warlock's table, chosen in the steps from the Warlock's own list. Charisma casts them, every slot is of one level, and they come back with a Short or a Long Rest. One prepared spell and one cantrip can be replaced when they gain a level."),
       n(2, "Magical Cunning", ["counted"], "Once before a Long Rest: under Features, half their Pact Magic slots, rounded up, come back."),
       subclassNote("Warlock", "Fiend Patron"),
@@ -1177,6 +1177,9 @@ export function backWords(resources: readonly Resource[], state: UseState, kind:
 }
 
 // ---- using one --------------------------------------------------------------------------------
+
+/** A Warlock's Gaze of Two Minds, the invocation and its use by one id. */
+export const GAZE = "gaze-of-two-minds";
 
 /** Someone in the scene, as a feature that touches them needs to know them. */
 export interface UsePerson {
@@ -2499,6 +2502,23 @@ const ACTIONS: readonly ActionDef[] = [
       if (!(hit >= 1)) return { problem: "Say how much damage it took." };
       const off = hit - Math.floor(hit / 2);
       return { effects: [{ type: "back", target: it.personId, amount: off }], line: chainGuards(now.who, it.name), notes: [`Half of the ${hit} damage, rounded down, stands: ${off} is given back.`] };
+    },
+  },
+  {
+    // classes/warlock/eldritch-invocation-options/gaze-of-two-minds: "You can use a Bonus Action to touch a willing
+    // creature and perceive through its senses until the end of your next turn." And: "you can take a Bonus Action on
+    // subsequent turns to maintain this connection".
+    id: GAZE,
+    name: "Gaze of Two Minds",
+    feature: "Eldritch Invocations",
+    has: (s, L) => is("warlock", 5)(s, L) && (s.picks?.invocations ?? []).includes(GAZE),
+    takes: "bonus",
+    says: () => "A Bonus Action: they touch a willing creature and perceive through its senses until the end of their next turn. Another Bonus Action keeps it up, with no touch. While the two are within 60 feet of each other they can cast from its space.",
+    asks: () => [{ kind: "target", label: "Whose senses", self: false, others: true }],
+    run: ({ now, input }) => {
+      const p = personOf(now, input.target);
+      if (!p || p.personId === now.personId || p.dead) return { problem: "Say whose senses: someone other than themself, who is alive." };
+      return { line: `${now.who} perceives through ${p.name}'s senses.`, gives: [{ target: p.personId, leaves: [{ what: "gazed", until: "end", alone: true }] }], notes: [] };
     },
   },
   {

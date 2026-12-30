@@ -766,7 +766,7 @@ export interface CastResult {
    * The hit the spell was cast after and went with (src/shared/rulebook-on-hit.ts; docs/rulebook.md R134): the
    * attack's name, and `crit` when the hit was a Critical Hit and the spell's own dice were rolled twice for it.
    */
-  strike?: { with: string; crit?: true };
+  strike?: { with: string; crit?: true; missed?: true };
 }
 
 /** One casting, kept with the dice line it made. */
@@ -812,6 +812,8 @@ export interface CastRoll {
   steered?: string;
   /** A Sorcerer's Metamagic on this casting, an option each (src/shared/rulebook-metamagic.ts). */
   meta?: MetaDone[];
+  /** Whose space it was cast from, by a Warlock's Gaze of Two Minds. */
+  from?: string;
   /**
    * It was cast with no Verbal component: the spell has none, or Subtle Spell took it away. Whoever was hidden is
    * hidden still, unless the spell made an attack roll (rules-glossary/rules-definitions/hide-action).
@@ -881,6 +883,8 @@ export interface CastRequest {
   heightened?: number;
   /** Transmuted Spell: the damage type it becomes. */
   transmuted?: string;
+  /** A Warlock's Gaze of Two Minds: cast from the space of whoever's senses they perceive through. */
+  through?: boolean;
   /** Not a casting: they stop concentrating. */
   stop?: boolean;
 }
@@ -891,7 +895,7 @@ const netWords = (net: number): string => (net === 0 ? "" : net > 0 ? `, plus ${
 const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /** The first sentence of a casting's line: "Spell. Mara casts Fireball at Sam Calloway and Sarah." */
-export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" | "choice" | "moves" | "steered" | "fizzled" | "turned" | "countered">): string {
+export function castHead(c: Pick<CastRoll, "from" | "who" | "spell" | "results" | "how" | "choice" | "moves" | "steered" | "fizzled" | "turned" | "countered">): string {
   if (c.countered) return `Spell. ${c.who} begins to cast ${c.spell}, and ${c.countered.by}'s Counterspell unmakes it. Nothing comes of it.`;
   if (c.fizzled) return `Spell. ${c.who} makes the gestures of ${c.spell} too slowly, and fails to cast it.`;
   if (c.turned) return `Spell. ${c.who} ${c.how === "again" ? `turns ${c.spell}, cast before, on` : `casts ${c.spell} at`} ${c.turned.target}, and ${c.turned.source} keeps it from them: nothing is done to ${c.turned.target}.`;
@@ -905,7 +909,7 @@ export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how" |
   // Command's word is spoken, not chosen for somebody.
   // Magic Weapon is on a weapon of whoever it is cast at, or of its caster's own.
   const chose = !c.choice ? "" : c.spell === "Command" && commandWord(c.choice) ? `, with the word ${c.choice}` : c.spell === "Magic Weapon" ? `, on their ${c.choice}` : choseWords(c.spell, c.choice) || `, for ${c.choice}`;
-  return `Spell. ${c.who} casts ${c.spell}${at}${chose}${c.how === "ritual" ? ", as a ritual" : ""}.`;
+  return `Spell. ${c.who} casts ${c.spell}${c.from ? ` from ${c.from}'s space` : ""}${at}${chose}${c.how === "ritual" ? ", as a ritual" : ""}.`;
 }
 
 /** The roll one target met: the spell attack against their Armor Class, or their saving throw. Empty when neither was rolled. */

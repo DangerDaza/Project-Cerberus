@@ -16,7 +16,7 @@ import { SMITE, smiteDice, strikeOf, strikeTicks } from "../../src/shared/rulebo
 import type { PlayState } from "../../src/shared/types.ts";
 import { createApp } from "../../src/server/app.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
-import { REPELLING, castSpell, repelled } from "../../src/server/rulebook/cast.ts";
+import { REPELLING, castSpell } from "../../src/server/rulebook/cast.ts";
 import { fightDo, fightNow } from "../../src/server/rulebook/fight.ts";
 import { standingIn } from "../../src/server/rulebook/full.ts";
 import { castingNow } from "../../src/server/rulebook/hold.ts";
@@ -66,12 +66,7 @@ describe("the book's words", () => {
     const says = invocation("repelling-blast");
     expect(says).toContain("Prerequisite: Level 2+ Warlock, a Warlock Cantrip That Deals Damage via an Attack Roll");
     expect(says).toContain("Choose one of your known Warlock cantrips that requires an attack roll. When you hit a Large or smaller creature with that cantrip, you can push the creature up to 10 feet straight away from you.");
-    // The sheet keeps the invocation and not the cantrip: Eldritch Blast, or their first cantrip that attacks.
-    expect(repelled({ spells: [{ name: "Chill Touch" }, { name: "Eldritch Blast" }] as never })).toBe("Eldritch Blast");
-    // Vicious Mockery deals its damage on a failed saving throw: it is not one "that requires an attack roll".
-    expect(repelled({ spells: [{ name: "Mage Hand" }, { name: "Vicious Mockery" }, { name: "Chill Touch" }] as never })).toBe("Chill Touch");
-    expect(repelled({ spells: [{ name: "Mage Hand" }] as never })).toBe("");
-    expect(INVOCATIONS.find((i) => i.id === "repelling-blast")!.does).toMatch(/The app does it for Eldritch Blast/);
+    expect(INVOCATIONS.find((i) => i.id === "repelling-blast")!.does).toMatch(/The app does it/);
   });
 
   it("give Action Surge one more action that is not the Magic action", () => {

@@ -62,7 +62,7 @@ export interface Leaves {
    * with there, against the spell save DC of whoever did it, and what a failed one leaves on them. With
    * `when: "end"` it is the saving throw each of their turns ends with there.
    */
-  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true; drops?: true; pushes?: number };
+  enters?: { ability: string; leaves: readonly Leaves[]; when?: "end"; hurts?: AreaHurts & { more?: number }; once?: true; begins?: true; drops?: true; pushes?: number; times?: number; timesMore?: number };
   /** For "within": the feet of movement that take them out of it. */
   out?: number;
   /** For "within": the feet more that it takes for each spell slot level above the spell's own (Fog Cloud). */
@@ -87,6 +87,16 @@ export interface Leaves {
    * until they get up, whatever becomes of the storm.
    */
   loose?: true;
+  /** This much more `amount` for each spell slot level above the spell's own. Here and below: for spells of the world's own (docs/rulebook.md R200). */
+  amountMore?: number;
+  /** The dice it takes off a roll, or adds to a damage roll. */
+  dice?: { count: number; sides: number };
+  /** An attack roll of whoever did it, damage they deal or a saving throw they ask for ends it. "others": only at somebody else, and so does damage from an ally of theirs. */
+  fades?: "any" | "others";
+  /** On a map it holds only within this many feet of whoever did it. */
+  near?: number;
+  /** It is theirs for as long as they are in the same spell's area. */
+  rides?: true;
 }
 
 /**
@@ -102,6 +112,8 @@ export interface AreaHurts {
   plus?: number;
   kind: string;
   half?: true;
+  /** As much again of another type, thrown apart. */
+  and?: string;
 }
 
 /** What a spell's casting adds to what it leaves: that it is a spell's, and the spell it lasts with while that is held. */
@@ -123,7 +135,11 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     source,
     until: l.until,
     // rules-glossary/rules-definitions/round-down: half of a Speed of 25 is 12, so 13 feet come off it.
-    ...(l.amount === "half" ? { amount: -(to.speed - Math.floor(to.speed / 2)) } : l.amount === "all" ? { amount: -to.speed } : l.amount !== undefined ? { amount: l.amount } : {}),
+    ...(l.amount === "half" ? { amount: -(to.speed - Math.floor(to.speed / 2)) } : l.amount === "all" ? { amount: -to.speed } : l.amount !== undefined ? { amount: l.amount + (l.amountMore ?? 0) * (spell?.above ?? 0) } : {}),
+    ...(l.dice ? { dice: { ...l.dice, plus: 0 } } : {}),
+    ...(l.fades ? { fades: l.fades } : {}),
+    ...(l.near !== undefined ? { near: l.near } : {}),
+    ...(l.rides ? { rides: true as const } : {}),
     ...(l.what === "ac-base" && to.dex !== undefined ? { dex: to.dex } : {}),
     // A spell with no roll as it is cast names the ability itself (Power Word Stun): against its own save DC.
     ...(l.again && (save || (l.again !== true && spell?.dc !== undefined))
@@ -159,7 +175,8 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
             dc: spell?.dc ?? save?.dc ?? 0,
             then: givenFrom(l.enters.leaves, to, by, source, undefined, spell),
             ...(l.enters.when ? { when: l.enters.when } : {}),
-            ...(l.enters.hurts ? { hurts: { count: l.enters.hurts.count + (l.enters.hurts.more ?? 0) * (spell?.above ?? 0), sides: l.enters.hurts.sides, ...(l.enters.hurts.plus ? { plus: l.enters.hurts.plus } : {}), kind: l.enters.hurts.kind, ...(l.enters.hurts.half ? { half: true as const } : {}) } } : {}),
+            ...(l.enters.hurts ? { hurts: { count: l.enters.hurts.count + (l.enters.hurts.more ?? 0) * (spell?.above ?? 0), sides: l.enters.hurts.sides, ...(l.enters.hurts.plus ? { plus: l.enters.hurts.plus } : {}), kind: l.enters.hurts.kind, ...(l.enters.hurts.half ? { half: true as const } : {}), ...(l.enters.hurts.and ? { and: l.enters.hurts.and } : {}) } } : {}),
+            ...(l.enters.times ? { times: l.enters.times + (l.enters.timesMore ?? 0) * (spell?.above ?? 0) } : {}),
             ...(l.enters.once ? { once: true as const } : {}),
             ...(l.enters.begins ? { begins: true as const } : {}),
             ...(l.enters.pushes ? { pushes: l.enters.pushes } : {}),

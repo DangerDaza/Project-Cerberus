@@ -632,7 +632,7 @@ export function makeCharacter(
   // The class's own choices. One that is not allowed is named and left out; the rest give what they give.
   const sub = plan.subclass !== null && choices.subclass;
   const styles = slots.flatMap((x) => (x.taken && featEntry(x.taken.id, book.feats)?.kind === "style" ? [x.taken.id] : []));
-  const picks = classPicks({ cls: cls.id, level: plan.level, sub, picks: choices.picks, ...(styles.length > 0 ? { styles } : {}), proficient: (w) => proficientWith(cls, w), skills: [...proficient], ...(opts.own ? { own: opts.own } : {}) }, book);
+  const picks = classPicks({ cls: cls.id, level: plan.level, sub, picks: choices.picks, ...(styles.length > 0 ? { styles } : {}), proficient: (w) => proficientWith(cls, w), skills: [...proficient], ...(plan.spells ? { cantrips: { names: choices.cantrips, of: plan.spells.cantrips } } : {}), ...(opts.own ? { own: opts.own } : {}) }, book);
   const asked = pickState(picks, choices.picks);
   problems.push(...asked.problems);
   open.push(...asked.open);

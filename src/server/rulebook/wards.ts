@@ -40,8 +40,11 @@ export function feetBetween(world: WorldDb, storyId: number, a: number, b: numbe
   return from && to ? feetApart(from, to) : undefined;
 }
 
-/** What of it holds now: on a map, a Holy Aura is no more than 30 feet about its caster. */
-export const inAura = (world: WorldDb, storyId: number, on: Given[]): Given[] => (on.some((g) => g.what === "hallowed") ? on.filter((g) => g.what !== "hallowed" || (feetBetween(world, storyId, g.personId, g.by) ?? 0) <= AURA_FEET) : on);
+/** What of it holds now: on a map, a Holy Aura is no more than 30 feet about its caster, and an aura of the world's own as far as it says. */
+export const inAura = (world: WorldDb, storyId: number, on: Given[]): Given[] => {
+  const far = (g: Given): number | undefined => g.near ?? (g.what === "hallowed" ? AURA_FEET : undefined);
+  return on.some((g) => far(g) !== undefined) ? on.filter((g) => far(g) === undefined || g.personId === g.by || (feetBetween(world, storyId, g.personId, g.by) ?? 0) <= far(g)!) : on;
+};
 
 const nameOf = (world: WorldDb, id: number): string => world.getPerson(id)?.name ?? "";
 const alive = (world: WorldDb, storyId: number, id: number): boolean => standingIn(world, storyId, id).standing.state !== "dead";
@@ -106,6 +109,13 @@ function answers(world: WorldDb, storyId: number, g: Given): void {
       if (amount > 0 && hurts(world, storyId, owed, amount, kind, { why, from: FLAMES, settled })) return;
     }
     tells(world, storyId, `The flames around ${g.who} do not reach ${attacker}.`, { settled });
+    return;
+  }
+  if (g.what === "barbed") {
+    const kind = g.kinds?.[0] ?? "";
+    const amount = g.amount ?? 0;
+    if (alive(world, storyId, owed) && hurts(world, storyId, owed, amount, kind, { why: [`${g.source}: ${attacker} hit ${g.who} by hand, ${amount} ${kind} damage.`], from: g.source, settled })) return;
+    tells(world, storyId, `${g.source} does ${attacker} no harm.`, { settled });
     return;
   }
   const kind = kindOf(sheetIn(world, storyId, owed));

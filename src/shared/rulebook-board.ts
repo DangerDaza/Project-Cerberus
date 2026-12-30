@@ -8,7 +8,7 @@
 import type { AttackRoll, Cover } from "./rulebook-attack.ts";
 import { areaOf, reachFeet } from "./rulebook-area.ts";
 import type { FightEvent, FightState } from "./rulebook-fight.ts";
-import { BLINKS } from "./rulebook-lasting.ts";
+import { blinksWith } from "./rulebook-lasting.ts";
 import { SQUARE_FEET, coverOf, drivenFrom, feetApart, freeNear, leavesReach, pathTo, reachOf, sameSquare, squaresApart, wideOf, type AreaAt, type Ground, type Other, type Square, type Stand, type Step, type Walker } from "./rulebook-map.ts";
 import type { Apart } from "./rulebook-tell.ts";
 import type { Cost } from "./rulebook-turn.ts";
@@ -69,7 +69,7 @@ export function boardReader(): { take: (line: BoardLine) => void; now: () => Boa
       if (!board) return;
       if (f?.type === "turn" || f?.type === "leave") board.blinks = new Map();
       if (f?.type === "leave") board.stands = board.stands.filter((s) => s.personId !== f.personId);
-      const jumps = line.cast && !line.cast.fizzled && BLINKS.has(line.cast.spell ?? "") ? line.cast.personId : line.use?.action === "clouds-jaunt" ? line.use.personId : (line.away ?? []).find((a) => a.near === undefined && a.after === undefined && a.along === undefined && a.personId === byOf(line))?.personId;
+      const jumps = line.cast && !line.cast.fizzled && blinksWith(line.cast.spell ?? "") ? line.cast.personId : line.use?.action === "clouds-jaunt" ? line.use.personId : (line.away ?? []).find((a) => a.near === undefined && a.after === undefined && a.along === undefined && a.personId === byOf(line))?.personId;
       const brings = (line.away ?? []).find((a) => a.along !== undefined && a.along === jumps)?.personId;
       if (jumps !== undefined) board.blinks.set(jumps, line.cast?.spell === DOOR ? { feet: DOOR_FEET, unseen: true, ...(brings !== undefined ? { brings } : {}) } : { feet: BLINK_FEET });
       for (const s of line.board?.stands ?? []) {

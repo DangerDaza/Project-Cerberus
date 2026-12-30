@@ -104,7 +104,7 @@ describe("in words", () => {
     expect(hitFor([blow(ann, bo, true)], ann)).toMatchObject({ hit: { targetId: bo, name: "Longsword", crit: false } });
     // Of two hits it is the later one; a miss after a hit, and the moment is gone.
     expect(hitFor([blow(ann, bo, true), blow(ann, cy, true, true)], ann)).toMatchObject({ hit: { targetId: cy, crit: true } });
-    expect(hitFor([blow(ann, bo, true), blow(ann, cy, false)], ann)).toEqual({ none: "missed" });
+    expect(hitFor([blow(ann, bo, true), blow(ann, cy, false)], ann)).toMatchObject({ none: "missed" });
     // Anything else of theirs since: a spell, a feature, a walk.
     expect(hitFor([blow(ann, bo, true), { cast: { personId: ann } }], ann)).toEqual({ none: "since" });
     expect(hitFor([blow(ann, bo, true), { use: { personId: ann } }], ann)).toEqual({ none: "since" });

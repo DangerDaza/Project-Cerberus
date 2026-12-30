@@ -6,7 +6,7 @@
 
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
-import type { Given } from "../../shared/rulebook-lasting.ts";
+import { gazedBy, type Given } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { blindedWhy, hidWhy, invisibleWhy, obscuring, unseenIn, unseenWhy, type Sight, type Unseen } from "../../shared/rulebook-sight.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -48,8 +48,11 @@ export function sightOf(world: WorldDb, storyId: number, personId: number): Sigh
  * - rules-glossary/rules-definitions/hide-action: "On a successful check, you have the Invisible condition while hidden."
  * Whether somebody sees themselves the book does not say: the app lets them.
  */
-export function cannotSee(world: WorldDb, storyId: number, looker: { id: number; name: string }, seen: { id: number; name: string }): string | undefined {
+export function cannotSee(world: WorldDb, storyId: number, looker: { id: number; name: string }, seen: { id: number; name: string }, own = false): string | undefined {
   if (looker.id === seen.id || getSetting(world).mode !== "full") return undefined;
+  // Gaze of Two Minds: they perceive through another's senses as well, and see whom that one sees.
+  const eye = own ? undefined : gazedBy(lastingNow(world, storyId), looker.id);
+  if (eye && cannotSee(world, storyId, { id: eye.personId, name: eye.who }, seen, true) === undefined) return undefined;
   const features = sheetIn(world, storyId, looker.id).features;
   const stance = stanceNow(world, storyId);
   const close = stance.near.get(looker.id)?.has(seen.id) === true;
@@ -63,15 +66,17 @@ export function cannotSee(world: WorldDb, storyId: number, looker: { id: number;
     if (has(seen.id, "invisible")) return invisibleWhy(seen.name);
     if (stance.hidden.has(seen.id)) return hidWhy(seen.name);
   }
-  const fog = unseenNow(world, storyId, looker.id, seen.id, { close });
+  const fog = unseenNow(world, storyId, looker.id, seen.id, { close, own: true });
   return fog ? unseenWhy(looker.name, seen.name, fog) : undefined;
 }
 
-export function unseenNow(world: WorldDb, storyId: number, looker: number, seen: number, opts: { close?: boolean; lasting?: readonly Given[] } = {}): Unseen | undefined {
+export function unseenNow(world: WorldDb, storyId: number, looker: number, seen: number, opts: { close?: boolean; lasting?: readonly Given[]; own?: boolean } = {}): Unseen | undefined {
   if (looker === seen || getSetting(world).mode !== "full") return undefined;
   const on = opts.lasting ?? lastingNow(world, storyId);
   // Neither stands in such an area: the usual case, and no sheet is read for it.
   if (obscuring(on, looker).length === 0 && obscuring(on, seen).length === 0) return undefined;
+  const eye = opts.own ? undefined : gazedBy(on, looker);
+  if (eye && unseenNow(world, storyId, eye.personId, seen, { lasting: on, own: true }) === undefined) return undefined;
   const close = opts.close ?? stanceNow(world, storyId).near.get(looker)?.has(seen) === true;
   return unseenIn(on, looker, seen, sightOf(world, storyId, looker), close);
 }

@@ -3499,6 +3499,7 @@ select.tension-mark-fixed {
     transition: none;
   }
 
+  :root:not([data-motion="full"]) .fight .fight-chat.fight-chat,
   :root:not([data-motion="full"]) .msg,
   :root:not([data-motion="full"]) .scene-mark,
   :root:not([data-motion="full"]) .event-line,
@@ -3526,6 +3527,7 @@ select.tension-mark-fixed {
   transition: none;
 }
 
+:root[data-motion="less"] .fight .fight-chat.fight-chat,
 :root[data-motion="less"] .msg,
 :root[data-motion="less"] .scene-mark,
 :root[data-motion="less"] .event-line,
@@ -5326,6 +5328,16 @@ button.fighter[aria-pressed="true"] {
   }
 }
 
+/* What has happened is a part of the page like the others, except in a fight on a map on a phone (below). */
+.fight-chat {
+  display: contents;
+}
+.fight-chat-open,
+.fight-chat-top,
+.fight-chat > .fight-talk {
+  display: none;
+}
+
 /* A fight on a map. On a PC the map has the middle of the window, with both sides on its left and what has happened
    and what can be done on its right; on a phone both sides are one row, and the map has all the room that is left. */
 .fight-sides {
@@ -5677,14 +5689,94 @@ button.fighter[aria-pressed="true"] {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .fight[data-map] .fight-log {
-    max-height: 4.4em;
-    border-top: 0;
+  /* What has happened waits beyond the right edge, as a page of its own: a swipe or the line under the map brings it
+     in (sidePanel.ts). A finger that goes sideways is ours, and the browser keeps up and down. */
+  .fight[data-map]:not([data-form]) {
+    position: relative;
+    overflow: clip;
+    touch-action: pan-y pinch-zoom;
   }
-  .fight[data-map] .fight-log .beat,
-  .fight[data-map] .fight-log .event-line {
-    margin: 0;
-    padding: 4px 0;
+  .fight[data-map]:not([data-form]) :is(.fight-log, .fight-choices) {
+    touch-action: pan-y pinch-zoom;
+  }
+  .fight[data-map]:not([data-form]) > .fight-chat {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    padding: 6px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: var(--ground);
+    border-left: var(--rule) solid var(--edge);
+    transform: translateX(100%);
+    visibility: hidden;
+    transition: transform 220ms ease-out, visibility 0s 220ms;
+  }
+  .fight[data-map][data-chat="open"] > .fight-chat {
+    transform: none;
+    visibility: visible;
+    transition: transform 220ms ease-out;
+  }
+  .fight[data-map]:not([data-form]) > .fight-chat[data-swiped] {
+    visibility: visible;
+    transition: none;
+  }
+  /* Behind the panel nothing can be pressed or read out. */
+  .fight[data-map][data-chat="open"] > :is(.fight-top, .fight-sides, .fight-map, .fight-chat-open, .fight-does-now) {
+    visibility: hidden;
+    transition: visibility 0s 220ms;
+  }
+  .fight[data-map][data-chat="open"]:has(> .fight-chat[data-swiped]) > :is(.fight-top, .fight-sides, .fight-map, .fight-chat-open, .fight-does-now) {
+    visibility: visible;
+    transition: none;
+  }
+  .fight-chat-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding-bottom: 6px;
+    border-bottom: var(--rule) solid var(--edge);
+  }
+  .fight-chat-top > .btn:last-child {
+    margin-left: auto;
+  }
+  .fight[data-map]:not([data-form]) > .fight-chat > .fight-log {
+    grid-area: 2 / 1;
+    border-top: 0;
+    overscroll-behavior: contain;
+  }
+  /* The face stands at the left edge and the words go round it, so a line has the whole width. */
+  .fight-chat .fight-log .beat-say {
+    padding-left: 0;
+  }
+  .fight-chat .fight-log .beat-say > .face {
+    position: static;
+    float: left;
+    margin: 4px 12px 2px 0;
+  }
+  .fight-chat > .fight-talk {
+    grid-area: 3 / 1;
+    display: flex;
+    padding-top: 10px;
+  }
+  .fight-chat-open {
+    grid-area: log;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--k2);
+    font: inherit;
+    font-size: var(--size-name);
+    text-align: left;
+  }
+  .fight-chat-open > b {
+    margin-left: auto;
+    color: var(--now);
   }
   .fight[data-map] .fight-does-now {
     gap: 8px;
@@ -5706,8 +5798,8 @@ button.fighter[aria-pressed="true"] {
     flex: none;
   }
   /* While something is aimed, the map keeps the room that the last words and the line to write on take otherwise. */
-  .fight[data-map][data-aiming] .fight-log,
-  .fight[data-map][data-aiming] .fight-talk,
+  .fight[data-map][data-aiming] > .fight-chat-open,
+  .fight[data-map][data-aiming] .fight-does-now > .fight-talk,
   .fight[data-map][data-aiming] .fight-less {
     display: none;
   }
@@ -5719,9 +5811,6 @@ button.fighter[aria-pressed="true"] {
   .fight[data-map][data-form] > .fight-sides,
   .fight[data-map][data-form] > .fight-map {
     display: none;
-  }
-  .fight[data-map][data-form] .fight-log {
-    max-height: none;
   }
 }
 

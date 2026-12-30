@@ -15,19 +15,22 @@
 
 import type { AttackRoll, DamagePart } from "./rulebook-attack.ts";
 import { aKind, KIND_FIELD, type CreatureKind } from "./rulebook-kind.ts";
+import { ownDoes } from "./rulebook-own-now.ts";
 import { weaponOf } from "./rulebook-mastery.ts";
 import type { DamageType } from "./rulebook-full.ts";
 
 export interface OnHit {
   /**
    * What the hit has to be made with, by the casting time: "melee" is "a Melee weapon or an Unarmed Strike",
-   * "weapon" is "a weapon", which an Unarmed Strike is not.
+   * "weapon" is "a weapon", which an Unarmed Strike is not. "ranged", for a spell of the world's own: a Ranged weapon.
    */
-  with: "melee" | "weapon";
+  with: "melee" | "weapon" | "ranged";
   /** The extra damage "from the attack", cast with a spell slot of the spell's own level. Left out where it deals none as it hits. */
   dice?: { count: number; sides: number; kind: DamageType };
   /** "The damage increases by 1d8 if the target is a Fiend or an Undead": one die more against these. */
   moreFor?: readonly CreatureKind[];
+  /** A higher spell slot adds no die. Every one the book prints adds one, so only a spell of the world's own says this. */
+  flat?: true;
 }
 
 /** A test holds every line against the spell's own words, and the list against every casting time in the book. */
@@ -39,7 +42,7 @@ export const ON_HIT: Readonly<Record<string, OnHit>> = {
 };
 
 /** What a spell asks of the hit it follows, or nothing for a spell cast in its own time. */
-export const onHit = (spell: string): OnHit | undefined => ON_HIT[spell.replace(/\u2019/g, "'")];
+export const onHit = (spell: string): OnHit | undefined => ON_HIT[spell.replace(/\u2019/g, "'")] ?? ownDoes(spell)?.onHit;
 
 /**
  * equipment/weapons: "A weapon is classified as either Melee or Ranged." The Ranged ones of the Weapons table; a
@@ -67,6 +70,7 @@ export function wrongHit(spell: string, rule: OnHit, who: string, attack: Pick<H
   if (rule.with === "melee" && made === "ranged") {
     return `${spell} goes with a hit made with a Melee weapon or an Unarmed Strike, and ${who} hit with ${attack.name}${weaponOf(attack) ? ", a Ranged weapon" : ", from a distance"}.`;
   }
+  if (rule.with === "ranged" && made !== "ranged") return `${spell} goes with a hit made with a Ranged weapon, and ${who} hit with ${made === "unarmed" ? "an Unarmed Strike" : attack.name}.`;
   if (rule.with === "weapon" && made === "unarmed") return `${spell} goes with a hit made with a weapon, and ${who} hit with an Unarmed Strike.`;
   return "";
 }
@@ -74,6 +78,7 @@ export function wrongHit(spell: string, rule: OnHit, who: string, attack: Pick<H
 /** A dice line of the story, as far as this reads it. */
 export interface HitLine {
   attack?: Hit;
+  book?: { type: string; personId?: number; taken?: number };
   cast?: { personId: number };
   use?: { personId: number };
   spends?: { personId: number };
@@ -89,12 +94,12 @@ export type NoHit = "nothing" | "missed" | "since";
  * passing, and the moment is gone. What others did meanwhile (a Reaction of whoever was hit) takes nothing from it.
  * `lines` are oldest first.
  */
-export function hitFor(lines: readonly HitLine[], personId: number): { hit: Hit } | { none: NoHit } {
+export function hitFor(lines: readonly HitLine[], personId: number): { hit: Hit; took?: number } | { none: NoHit; missed?: Hit } {
   for (let i = lines.length - 1; i >= 0; i--) {
     const l = lines[i]!;
     const f = l.fight;
     if (f && (f.type === "start" || f.type === "turn" || f.type === "end" || (f.type === "leave" && (!!f.next || f.over === true)))) break;
-    if (l.attack?.personId === personId) return l.attack.hit ? { hit: l.attack } : { none: "missed" };
+    if (l.attack?.personId === personId) return l.attack.hit ? { hit: l.attack, ...(l.book?.type === "damage" && l.book.personId === l.attack.targetId ? { took: l.book.taken ?? 0 } : {}) } : { none: "missed", ...(l.attack ? { missed: l.attack } : {}) };
     if (l.cast?.personId === personId || l.use?.personId === personId || l.spends?.personId === personId) return { none: "since" };
   }
   return { none: "nothing" };
@@ -129,7 +134,7 @@ export const hitDropped = (spell: string, target: string, dead: boolean): string
 export function onHitDamage(spell: string, rule: OnHit, opts: { level: number; slot: number; target: string; kind: CreatureKind | undefined }): { parts: DamagePart[]; why: string[] } {
   if (!rule.dice) return { parts: [], why: [] };
   const { count, sides, kind } = rule.dice;
-  const above = Math.max(0, opts.slot - opts.level);
+  const above = slotDice(rule, opts);
   const theirs = rule.moreFor && opts.kind !== undefined && rule.moreFor.includes(opts.kind) ? 1 : 0;
   const why: string[] = [];
   if (above > 0) why.push(`${spell}: ${above}d${sides} more with a level ${opts.slot} spell slot.`);
@@ -140,17 +145,20 @@ export function onHitDamage(spell: string, rule: OnHit, opts: { level: number; s
   return { parts: [{ count: count + above + theirs, sides, plus: 0, kind }], why };
 }
 
+/** One die more for each spell slot level above the spell's own. */
+const slotDice = (rule: OnHit, opts: { level: number; slot: number }): number => (rule.flat ? 0 : Math.max(0, opts.slot - opts.level));
 const kindsWords = (kinds: readonly CreatureKind[]): string => kinds.map(aKind).join(" or ");
 
 /** What the casting's line says of the hit it went with, for the narrator and the player. */
-export function onHitSays(who: string, strike: { with: string; crit?: true }): string {
+export function onHitSays(who: string, strike: { with: string; crit?: true; missed?: true }): string {
+  if (strike.missed) return `It goes with ${who}'s shot with their ${strike.with}, which missed.`;
   return `It goes with ${who}'s hit with their ${strike.with}${strike.crit ? ", a Critical Hit: its dice are rolled twice" : ""}.`;
 }
 
 /** For both cast forms: what the spell waits for, and what the app does with it. */
 export function onHitKeeps(rule: OnHit, opts: { level: number; slot: number }): string {
-  const withWhat = rule.with === "melee" ? "a Melee weapon or an Unarmed Strike" : "a weapon";
-  const dice = rule.dice ? `${rule.dice.count + Math.max(0, opts.slot - opts.level)}d${rule.dice.sides} ${rule.dice.kind} damage` : "";
+  const withWhat = rule.with === "melee" ? "a Melee weapon or an Unarmed Strike" : rule.with === "ranged" ? "a Ranged weapon" : "a weapon";
+  const dice = rule.dice ? `${rule.dice.count + slotDice(rule, opts)}d${rule.dice.sides} ${rule.dice.kind} damage` : "";
   const more = rule.moreFor ? `, and 1d${rule.dice?.sides} more against ${kindsWords(rule.moreFor)} by their sheet` : "";
   return `It goes with a hit: cast it straight after an attack with ${withWhat} hits, and it is for the one who was hit.${dice ? ` The app rolls its ${dice} with the casting${more}, twice the dice when the hit was a Critical Hit.` : ""}`;
 }

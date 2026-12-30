@@ -6,6 +6,7 @@
 // put somewhere by the middle of it. A Cone, a Line and a Cube that come from their caster go out from the edge of the
 // caster's own space toward the point that is aimed at.
 
+import { ownDoes } from "./rulebook-own-now.ts";
 import type { Given } from "./rulebook-lasting.ts";
 import type { Board } from "./rulebook-board.ts";
 import { standOf } from "./rulebook-board.ts";
@@ -88,7 +89,7 @@ export const SPELL_AREAS: Readonly<Record<string, SpellArea>> = {
 
 /** The area of a spell, as large as a spell slot of that level makes it. */
 export function spellArea(name: string, slot = 0): SpellArea | undefined {
-  const area = SPELL_AREAS[name];
+  const area = SPELL_AREAS[name] ?? ownDoes(name)?.area;
   const more = area?.grows ? area.grows.by * Math.max(0, slot - area.grows.above) : 0;
   return area && more > 0 ? { ...area, feet: area.feet + more } : area;
 }

@@ -15,6 +15,8 @@ import { standingIn } from "../../src/server/rulebook/full.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
 import { lastingNow, turnLeftNow } from "../../src/server/rulebook/stance.ts";
+import { enterWorld, importSpells } from "../../src/server/rulebook/ownspells.ts";
+import { ownSpellFile, ownSpellFileName, type OwnSpell } from "../../src/shared/rulebook-own-spell.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "./app.ts";
 
 const plainWords = (blocks: readonly RuleBlock[]): string =>
@@ -69,13 +71,18 @@ export interface SpellFight {
   done(): void;
 }
 
-export function spellFight(spells: readonly string[]): SpellFight {
+/** `own`: spells of the world's own, brought in from their files before anybody has a sheet. */
+export function spellFight(spells: readonly string[], own: readonly OwnSpell[] = []): SpellFight {
   const was = { d20: bookDice.d20, die: bookDice.die };
   const t = makeTestApp();
   t.connect({});
   bookDice.d20 = () => 10;
   bookDice.die = () => 2;
   setSetting(t.world, { mode: "full" });
+  if (own.length > 0) {
+    importSpells(t.world, own.map((spell) => ({ name: ownSpellFileName(spell), text: ownSpellFile(spell) })));
+    enterWorld(t.world);
+  }
   const ids = { sam: personId(t.world, "Sam Calloway"), sarah: personId(t.world, "Sarah"), walter: personId(t.world, "Walter Brask") };
   const casting = { ability: "int", level: 17, slots: [4, 4, 4, 4, 4, 4, 4, 4, 4], pact: null, dc: null, attack: null, spells: spells.map((name) => ({ name, per: 0, asLevel: 0 })) };
   const fists = blow("Fists", 4, "Bludgeoning");
