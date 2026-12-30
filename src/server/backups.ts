@@ -214,10 +214,12 @@ export class Backups {
         const world = this.d.worlds.get(id);
         if (!world) continue;
         if (this.d.busy(world)) busy++;
-        else this.copy(id, world);
+        else if (this.watch(id).safe !== world.db.version()) this.copy(id, world);
       } catch (err) {
         this.failed(id, err);
       }
+      // Someone with many worlds still gets answers from the rest of Cerberus meanwhile.
+      await new Promise((next) => setImmediate(next));
     }
     await this.send();
     return { ...this.info(), busy };

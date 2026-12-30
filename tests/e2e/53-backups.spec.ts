@@ -9,6 +9,8 @@ import { json, newStreet } from "./helpers.ts";
 // The Backups part of Settings, and what the connections say about how their keys are kept.
 
 test("a world is backed up, also in a second place, and brought back as a new one", async ({ page, request }) => {
+  // Late in a whole run there are some two hundred worlds here, and each is backed up.
+  test.setTimeout(90_000);
   const world = await newStreet(request);
   const place = mkdtempSync(join(tmpdir(), "cerberus-e2e-second-"));
   try {
@@ -16,7 +18,7 @@ test("a world is backed up, also in a second place, and brought back as a new on
     await page.goto("/#/settings/backups");
     const part = page.locator("#settings-backups");
     await part.getByRole("button", { name: "Back up now" }).click();
-    await expect(part.getByText("Every world is backed up.")).toBeVisible();
+    await expect(part.getByText("Every world is backed up.")).toBeVisible({ timeout: 40_000 });
 
     await part.getByRole("button", { name: "Pick a second place" }).click();
     const dialog = page.getByRole("dialog");
@@ -25,7 +27,7 @@ test("a world is backed up, also in a second place, and brought back as a new on
     await expect(dialog.getByRole("alert")).toContainText("no such folder");
     await dialog.getByLabel("Folder").fill(place);
     await dialog.getByRole("button", { name: "Use this folder" }).click();
-    await expect(dialog).toHaveCount(0);
+    await expect(dialog).toHaveCount(0, { timeout: 20_000 });
     await expect(part).toContainText(place);
     expect(readdirSync(place, { recursive: true }).map(String).some((f) => f.includes(world.id) && f.endsWith(".cerberus"))).toBe(true);
     // Nothing pushes the page sideways on a phone, however long an address is.
