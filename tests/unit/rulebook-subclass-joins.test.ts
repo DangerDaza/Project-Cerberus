@@ -34,7 +34,7 @@ it("comes back from a file as it went in, and is refused when it does not hold t
   expect(wrong(mossWarden, (f) => (f.gives!.shapes!.most = { level: 0.5 }))).toContain("goes by level");
   expect(wrong(mossWarden, (f) => (f.gives!.armor = ["tin" as never]))).toContain("should be one of");
   expect(wrong(mossWarden, (f) => delete f.uses![0]!.mends)).toContain("added to none");
-  expect(wrong(mossWarden, (f) => (f.uses![0]!.roll!.count = 2))).toContain("one die");
+  expect(wrong(mossWarden, (f) => (f.uses![0]!.roll!.count = 5))).toContain("one to four dice");
   expect(wrong(drumMajor, (f) => (f.uses![0]!.who = "any"))).toContain("Bardic Inspiration die");
   expect(wrong(drumMajor, (f) => (f.uses![1]!.does = "heal"))).toContain("Bardic Inspiration die");
 });
