@@ -261,7 +261,7 @@ describe("the answers to a class's choices", () => {
   it("says what is still to choose, and what goes against the book", () => {
     const list = asks("warlock", 2);
     expect(pickState(list, {})).toEqual({ open: ["Eldritch Invocations: 3 more to choose."], problems: [] });
-    expect(pickState(list, { invocations: ["pact-of-the-blade", "agonizing-blast"] })).toEqual({ open: ["Eldritch Invocations: 1 more to choose."], problems: [] });
+    expect(pickState(list, { invocations: ["pact-of-the-blade", "agonizing-blast:eldritch-blast"] })).toEqual({ open: ["Eldritch Invocations: 1 more to choose."], problems: [] });
     expect(pickState(list, { invocations: ["thirsting-blade", "nonsense", "eldritch-mind", "devils-sight"] })).toEqual({
       open: [],
       problems: [

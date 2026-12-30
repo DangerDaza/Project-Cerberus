@@ -13257,3 +13257,40 @@ they were made against.
 
 Code: `DIFFICULTIES` in `src/shared/rulebook-play.ts`. Tests:
 `tests/unit/rulebook-play.test.ts`, `tests/e2e/12-rulebook.spec.ts`.
+
+## R190. Invocations for one cantrip, and Gaze of Two Minds
+
+Four of the book's 28 Eldritch Invocations are Repeatable, and the app let each
+be taken once. Agonizing Blast, Eldritch Spear and Repelling Blast are now
+chosen with the cantrip they are for, once for each: "Agonizing Blast (Eldritch
+Blast)". The choices are the Warlock cantrips the book allows (damage; damage
+and a range of 10 feet or more; an attack roll), those of a Book of Shadows as
+well, and once their cantrips are chosen only those they know. Lessons of the
+First Ones, the fourth, comes with the feats.
+
+- A sheet from before names no cantrip. It stays as it was: Eldritch Blast when
+  they know it, otherwise the first that fits (pick 1200, in place of pick 461).
+- Giving such an invocation its cantrip replaces nothing, so it is allowed
+  between levels (pick 1201).
+- True Strike is left out: its damage is the weapon's (pick 1202).
+- Eldritch Spear's range is worked out: 30 feet more for each Warlock level, on
+  the map, in what is refused as too far, and in what the narrator is told.
+
+Gaze of Two Minds was words only. It is a Bonus Action under Features: a willing
+creature within 5 feet, until the end of the Warlock's next turn; another Bonus
+Action keeps it up with no touch. While it lasts and the two are within 60 feet,
+Cast has a button, "From Sarah's space". Range, cover, the area and enemies close
+by are then measured from there.
+
+- Willing is the same side in a fight, and anybody outside one (pick 1203).
+- They see whom the other sees, and keep their own senses too (pick 1204).
+- A spell that goes with its caster, as Spirit Guardians does, is cast from
+  their own space (pick 1205).
+- With no fight on there is no turn to end: what they perceive is told
+  (pick 1206).
+
+Code: `blastIsFor` and `spearRange` in `src/shared/rulebook-picks.ts`,
+`gazeSpot` in `src/server/rulebook/cast.ts`, `GAZE` in
+`src/shared/rulebook-classes.ts`. Tests:
+`tests/unit/rulebook-invocations.test.ts`,
+`tests/e2e/13-rulebook-classes.spec.ts`.
