@@ -109,7 +109,12 @@ describe("a spell that goes with a hit", () => {
   it("asks for its saving throw only when few enough Hit Points are left", async () => {
     await f.begin();
     f.hit(f.sam, f.walter, "Longsword");
-    expect(cast("Last Word", []).cast!.results[0]!.save).toBeUndefined();
+    const r = cast("Last Word", [], { slot: 4 }).cast!.results[0]!;
+    expect(r.save).toBeUndefined();
+    // Its file says a higher slot adds nothing.
+    expect(r.damage).toMatchObject([{ kind: "Force" }]);
+    // A Longsword's d8 and one d10, every die a 2.
+    expect(f.hp(f.walter)).toBe(200 - 4 - 2);
     expect(f.holding()).toBe("");
   });
   it("and does ask then", async () => {

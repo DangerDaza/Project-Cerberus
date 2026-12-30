@@ -29,6 +29,8 @@ export interface OnHit {
   dice?: { count: number; sides: number; kind: DamageType };
   /** "The damage increases by 1d8 if the target is a Fiend or an Undead": one die more against these. */
   moreFor?: readonly CreatureKind[];
+  /** A higher spell slot adds no die. Every one the book prints adds one, so only a spell of the world's own says this. */
+  flat?: true;
 }
 
 /** A test holds every line against the spell's own words, and the list against every casting time in the book. */
@@ -132,7 +134,7 @@ export const hitDropped = (spell: string, target: string, dead: boolean): string
 export function onHitDamage(spell: string, rule: OnHit, opts: { level: number; slot: number; target: string; kind: CreatureKind | undefined }): { parts: DamagePart[]; why: string[] } {
   if (!rule.dice) return { parts: [], why: [] };
   const { count, sides, kind } = rule.dice;
-  const above = Math.max(0, opts.slot - opts.level);
+  const above = slotDice(rule, opts);
   const theirs = rule.moreFor && opts.kind !== undefined && rule.moreFor.includes(opts.kind) ? 1 : 0;
   const why: string[] = [];
   if (above > 0) why.push(`${spell}: ${above}d${sides} more with a level ${opts.slot} spell slot.`);
@@ -143,6 +145,8 @@ export function onHitDamage(spell: string, rule: OnHit, opts: { level: number; s
   return { parts: [{ count: count + above + theirs, sides, plus: 0, kind }], why };
 }
 
+/** One die more for each spell slot level above the spell's own. */
+const slotDice = (rule: OnHit, opts: { level: number; slot: number }): number => (rule.flat ? 0 : Math.max(0, opts.slot - opts.level));
 const kindsWords = (kinds: readonly CreatureKind[]): string => kinds.map(aKind).join(" or ");
 
 /** What the casting's line says of the hit it went with, for the narrator and the player. */
@@ -154,7 +158,7 @@ export function onHitSays(who: string, strike: { with: string; crit?: true; miss
 /** For both cast forms: what the spell waits for, and what the app does with it. */
 export function onHitKeeps(rule: OnHit, opts: { level: number; slot: number }): string {
   const withWhat = rule.with === "melee" ? "a Melee weapon or an Unarmed Strike" : rule.with === "ranged" ? "a Ranged weapon" : "a weapon";
-  const dice = rule.dice ? `${rule.dice.count + Math.max(0, opts.slot - opts.level)}d${rule.dice.sides} ${rule.dice.kind} damage` : "";
+  const dice = rule.dice ? `${rule.dice.count + slotDice(rule, opts)}d${rule.dice.sides} ${rule.dice.kind} damage` : "";
   const more = rule.moreFor ? `, and 1d${rule.dice?.sides} more against ${kindsWords(rule.moreFor)} by their sheet` : "";
   return `It goes with a hit: cast it straight after an attack with ${withWhat} hits, and it is for the one who was hit.${dice ? ` The app rolls its ${dice} with the casting${more}, twice the dice when the hit was a Critical Hit.` : ""}`;
 }

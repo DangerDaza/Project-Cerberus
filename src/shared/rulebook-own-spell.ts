@@ -271,7 +271,7 @@ const doesAt = (raw: unknown, where: string): OwnDoes => {
       more: yes,
       onHit: shape(
         { with: among(["melee", "weapon", "ranged"] as const) },
-        { dice: shape({ count, sides, kind }), orMiss: yes, instead: yes, burst: num(5, 30), atMost: num(1, 200) },
+        { dice: shape({ count, sides, kind }), orMiss: yes, instead: yes, burst: num(5, 30), atMost: num(1, 200), flat: yes },
       ),
       area: shape(
         { shape: among(["sphere", "cylinder", "square", "cone", "line", "cube", "emanation"] as const), feet: num(5, 120) },
