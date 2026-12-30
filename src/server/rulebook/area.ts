@@ -13,6 +13,7 @@ import { canAct, damageTypeFrom, type BookEvent, type Stood } from "../../shared
 import { holding } from "../../shared/rulebook-grapple.ts";
 import { ENFEEBLED_DIE, GIVEN_CONDITIONS, SPEED_ZERO, dealtBy, feebleDamageWhy, lastingFeeble, lastingSprint, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { outside } from "../../shared/rulebook-wards.ts";
+import { ownDoes } from "../../shared/rulebook-own-now.ts";
 import { SQUARE_FEET } from "../../shared/rulebook-map.ts";
 import { givenFrom } from "../../shared/rulebook-leaves.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
@@ -24,7 +25,7 @@ import { feetLeft, stepFeet, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { dieOf } from "./dice.ts";
+import { dieOf, writeRoll } from "./dice.ts";
 import { fightNow, markTell } from "./fight.ts";
 import { changeHitPoints, hurtNow, requireFull, rollCheckNow, sceneIds, standingIn, standingView } from "./full.ts";
 import { castingNow } from "./hold.ts";
@@ -34,6 +35,7 @@ import { unseenNow } from "./sight.ts";
 import { charge, lastingNow, linesNow, stanceNow } from "./stance.ts";
 import { opening } from "./tell.ts";
 import { vitalsNow } from "./used.ts";
+import { inAura } from "./wards.ts";
 import { boardNow, stepsOut } from "./board.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -84,11 +86,12 @@ export function areaEnds(world: WorldDb, storyId: number, personId: number, made
  */
 export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writing: boolean; entering?: true }): DiceRoll | null {
   const enters = g.enters;
-  if (!enters || g.safe || caught(lastingNow(world, storyId), g)) return null;
+  if (!enters || g.safe || (caught(lastingNow(world, storyId), g) && !(enters.hurts && ownDoes(g.source)))) return null;
   const entering = opts.entering === true;
   const ends = !entering && enters.when === "end";
   const mark = { by: g.by, source: g.source };
   if (standingIn(world, storyId, g.personId).standing.state === "dead") return null;
+  if (enters.ability === "") return enters.hurts ? areaHarm(world, storyId, g, enters.hurts, entering ? entersLabel(g.source, g.around) : ends ? endsLabel(g.source) : beginsLabel(g.source)) : null;
   // What they cannot have does not take hold of them (docs/rulebook.md R94), and then there is nothing to roll for.
   // Neither does what rides on it ("While Poisoned in this way"), which the spell as it is written says of each.
   const written = spellLeaves(g.source)?.leaves.find((l) => l.what === "within")?.enters?.leaves ?? [];
@@ -102,6 +105,7 @@ export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writ
   const pushes = enters.pushes ?? 0;
   if (then.length === 0 && !hurts && !drops && pushes === 0) return null;
   const against = then.map((t) => t.what as string).filter((w) => (GIVEN_CONDITIONS as readonly string[]).includes(w));
+  const spent = lastOf(world, storyId, g);
   return rollCheckNow(
     world,
     storyId,
@@ -125,6 +129,7 @@ export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writ
       ...(!ends && hurts ? { dealer: g.by } : {}),
       spell: true,
       gives: (success) => (success ? [] : then),
+      ...(spent ? { lifts: () => spent } : {}),
       ...(pushes > 0 ? { away: (success: boolean) => (success ? [] : [{ personId: g.personId, feet: pushes, by: g.by }]) } : {}),
       comes: (success) => [
         // An area that only deals damage holds nobody: its line says the damage, and no more.
@@ -152,6 +157,28 @@ export function areaSave(world: WorldDb, storyId: number, g: Given, opts: { writ
   );
 }
 
+/** What an area of so many saving throws takes with it as it asks its last one. */
+function lastOf(world: WorldDb, storyId: number, g: Given): Lift[] | undefined {
+  const times = g.enters?.times;
+  if (!times) return undefined;
+  let made = 1;
+  for (const l of [...linesNow(world, storyId)].reverse()) {
+    if (l.cast?.personId === g.by && l.cast.spell === g.source && l.cast.how !== "again") break;
+    if (l.check && (l.label === beginsLabel(g.source) || l.label === entersLabel(g.source) || l.label === endsLabel(g.source))) made++;
+  }
+  return made < times ? undefined : lastingNow(world, storyId).flatMap((x) => ((x.what === "within" || x.what === "lays") && x.by === g.by && x.source === g.source ? [{ personId: x.personId, what: x.what, by: x.by, source: x.source }] : []));
+}
+
+/** The damage of an area that asks no saving throw for it, in a line of its own. */
+function areaHarm(world: WorldDb, storyId: number, g: Given, hurts: NonNullable<NonNullable<Given["enters"]>["hurts"]>, label: string): DiceRoll | null {
+  const scene = world.currentScene(storyId);
+  if (!scene) return null;
+  const { says, ...hurt } = areaHurt(world, storyId, g, hurts, false);
+  const data: DiceRoll = { label, sides: 0, rolled: 0, bonus: 0, total: 0, ...hurt, began: true, harms: { by: g.by, source: g.source } };
+  writeRoll(world, { storyId, sceneId: scene.id, text: says.join(" "), data });
+  return data;
+}
+
 /**
  * The damage an area's saving throw is for, thrown with it. spells/spell-descriptions/moonbeam: "On a failed save, a
  * creature takes 2d10 Radiant damage". "On a successful save, a creature takes half as much damage only." The dice
@@ -163,10 +190,17 @@ function areaHurt(world: WorldDb, storyId: number, g: Given, hurts: NonNullable<
   const off = feeble ? dieOf(g.by, ENFEEBLED_DIE) : 0;
   const rolled = Math.max(0, dice.reduce((a, b) => a + b, 0) + (hurts.plus ?? 0) - off);
   // rules-glossary/rules-definitions/round-down: "Whenever you divide or multiply a number in the game, round down if you end up with a fraction".
-  const amount = success ? (hurts.half ? Math.floor(rolled / 2) : 0) : rolled;
+  // An aura of the world's own turns the half of a success into nothing.
+  const proof = success && hurts.half && inAura(world, storyId, lastingNow(world, storyId)).some((x) => x.what === "proofed" && x.personId === g.personId);
+  const amount = success ? (hurts.half && !proof ? Math.floor(rolled / 2) : 0) : rolled;
   const halved = success && hurts.half ? amount : undefined;
-  const why = [hurts.count > 0 ? hurtsWhy(g.source, dice, hurts.sides, hurts.kind, halved) : hurtsPlain(g.source, hurts.plus ?? 0, hurts.kind, halved), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
-  const hurt = amount > 0 ? hurtNow(world, storyId, g.personId, amount, damageTypeFrom(hurts.kind) ?? "", { from: g.source }) : null;
+  const why = [hurts.count > 0 ? hurtsWhy(g.source, dice, hurts.sides, hurts.kind, halved) : hurtsPlain(g.source, hurts.plus ?? 0, hurts.kind, halved), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : []), ...(proof ? [`${g.who} takes none of the half.`] : [])];
+  // As much again of a second type, with dice of its own.
+  const more = hurts.and ? Array.from({ length: hurts.count }, () => dieOf(g.by, hurts.sides)) : [];
+  const sum = more.reduce((a, b) => a + b, 0);
+  const beside = hurts.and ? (success ? (hurts.half && !proof ? Math.floor(sum / 2) : 0) : sum) : 0;
+  if (hurts.and) why.push(hurtsWhy(g.source, more, hurts.sides, hurts.and, success && hurts.half ? beside : undefined));
+  const hurt = amount > 0 ? hurtNow(world, storyId, g.personId, amount, damageTypeFrom(hurts.kind) ?? "", { from: g.source, ...(beside > 0 ? { beside: { amount: beside, kind: damageTypeFrom(hurts.and!) ?? "" } } : {}) }) : null;
   if (!hurt) return { says: [...why, noHarm(g.who)] };
   // spells/spell-descriptions/guardian-of-faith: "The guardian vanishes when it has dealt a total of 60 damage."
   const dealt = g.most === undefined || hurt.book.type !== "damage" ? 0 : areaDealt(world, storyId, g) + hurt.book.taken;
@@ -250,9 +284,9 @@ export function spared(world: WorldDb, storyId: number, g: Given, personId: numb
 
 /** What an area around its caster does to the Speed of whoever is in it, as something that lasts on them. */
 export const slowed = (g: Given, to: { id: number; name: string }, speed: number): Given[] =>
-  g.around
+  g.around || ownDoes(g.source)
     ? givenFrom(
-        (spellLeaves(g.source)?.leaves ?? []).filter((l) => l.what === "speed"),
+        (spellLeaves(g.source)?.leaves ?? []).filter((l) => l.rides || (g.around && l.what === "speed")),
         { personId: to.id, who: to.name, speed },
         g.by,
         g.source,
@@ -288,8 +322,8 @@ export function savedThisTurn(world: WorldDb, storyId: number, personId: number,
   for (let i = lines.length - 1; i >= 0; i--) {
     const l = lines[i]!;
     if (l.fight?.type === "turn" || l.fight?.type === "start") return false;
-    if (l.check?.personId === personId && (l.label === beginsLabel(source) || l.label === entersLabel(source) || l.label === entersLabel(source, true))) return true;
-    if (l.cast?.spell === source && l.cast.results.some((r) => r.targetId === personId && r.save !== undefined)) return true;
+    if ((l.check?.personId === personId || (l.harms && l.book?.personId === personId)) && (l.label === beginsLabel(source) || l.label === entersLabel(source) || l.label === entersLabel(source, true))) return true;
+    if (l.cast?.spell === source && l.cast.results.some((r) => r.targetId === personId && (r.save !== undefined || (r.book?.type === "damage" && ownDoes(source))))) return true;
   }
   return false;
 }

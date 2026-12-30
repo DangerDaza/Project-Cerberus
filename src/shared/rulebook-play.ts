@@ -9,6 +9,7 @@
 import type { OwnGround } from "./rulebook-own-ground.ts";
 import type { ConditionCard } from "./rules.ts";
 import type { Ability } from "./rulebook.ts";
+import type { OwnSpell } from "./rulebook-own-spell.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { FightState, Side } from "./rulebook-fight.ts";
 import type { MapView } from "./rulebook-board.ts";
@@ -249,7 +250,15 @@ export interface FamiliarOf {
   invested?: true;
 }
 
+/** Whose spirit someone is, and the spell that called it: one of a spell the world has of its own (docs/rulebook.md R200). */
+export interface CalledOf {
+  of: number;
+  spell: string;
+}
+
 export interface Sheet {
+  /** Set on the sheet of a spirit a spell called. The casting writes that sheet, and the next one writes it anew. */
+  called?: CalledOf;
   /** Set on the sheet of a subclass's companion. The rest of that sheet is worked out from its holder's each time it is read. */
   companion?: CompanionOf;
   /** Set on the sheet of a familiar. The rest of that sheet is the stat block of the form it has. */
@@ -1173,6 +1182,8 @@ export interface RulebookWorldView {
   subclasses: OwnSubclass[];
   /** The backgrounds it has beside the rule book's (src/shared/rulebook-background.ts). */
   backgrounds: OwnBackground[];
+  /** The spells it has beside the rule book's (src/shared/rulebook-own-spell.ts). */
+  spells: readonly OwnSpell[];
   /** The maps of its own it can be fought on. */
   grounds?: OwnGround[];
   /** In a world played the Full way: when each person last finished a Long Rest, by person id. */

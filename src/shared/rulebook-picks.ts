@@ -15,6 +15,7 @@
 import type { SpellEntry, WeaponEntry } from "./rulebook.ts";
 import { CLASS_COLUMNS, METAMAGIC, SUBCLASS_LEVEL, classKeyOf, masteryCount, type ClassKey } from "./rulebook-classes.ts";
 import { LESSONS_MOST } from "./rulebook-classkeys.ts";
+import { ownDoes } from "./rulebook-own-now.ts";
 import type { DamageType } from "./rulebook-full.ts";
 import { SKILLS } from "./rulebook-play.ts";
 import { formsFor, shapesAt } from "./rulebook-shape.ts";
@@ -272,10 +273,17 @@ export const HURTING_CANTRIPS: Readonly<Record<string, "attack" | "save">> = {
   "Vicious Mockery": "save",
 };
 
+/** How a cantrip deals damage of its own, or undefined: the book's by the list, one of the world's own by what its file says (docs/rulebook.md R200). */
+function hurtsBy(name: string): "attack" | "save" | undefined {
+  const own = ownDoes(name)?.effect;
+  if (own && own.damage.length > 0) return own.attack ? "attack" : own.save ? "save" : undefined;
+  return HURTING_CANTRIPS[name];
+}
+
 /** Whether a cantrip is one such an invocation can be for. */
 export function blastFits(kind: NonNullable<Invocation["cantrip"]>, spell: SpellEntry): boolean {
   if (spell.level !== 0) return false;
-  const by = HURTING_CANTRIPS[spell.name];
+  const by = hurtsBy(spell.name);
   if (!by) return false;
   if (kind === "attack") return by === "attack";
   return kind === "damage" || Number(/^(\d+) feet$/.exec(spell.range.trim())?.[1] ?? 0) >= 10;

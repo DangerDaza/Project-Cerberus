@@ -10,9 +10,9 @@ import { PREPARED, makerPlan } from "../../shared/rulebook-maker.ts";
 import { alwaysPrepared, giftsOf } from "../../shared/rulebook-picks.ts";
 import type { Sheet } from "../../shared/rulebook-play.ts";
 import { chosenOn, hasSpell, spellHold, type Chosen, type SpellHold, type SpellKind } from "../../shared/rulebook-spell-swap.ts";
-import { spellNamed, srd } from "./library.ts";
+import { allSpells, spellNamed, srd } from "./library.ts";
 
-const spells = (): SpellEntry[] => srd().ofKind("spell") as SpellEntry[];
+const spells = (): SpellEntry[] => allSpells();
 
 /** The spells of their own choosing on a sheet made from a class. Nothing for a sheet that names no class. */
 export function chosenOf(sheet: Pick<Sheet, "casting" | "character">): Chosen {

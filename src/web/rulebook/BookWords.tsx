@@ -23,6 +23,8 @@ function readBook(what: { section: string } | { creature: string }): Promise<Rea
     "section" in what
       ? api.rulebookSection(what.section).then((v) => ({ title: v.section.title, page: v.section.page, blocks: v.section.blocks, below: v.below }))
       : api.rulebookEntry(what.creature).then((v) => ({ title: v.entry.name, page: v.entry.page, blocks: v.statBlock ? [v.statBlock] : v.at.section.blocks, below: [] }));
+  // One of the world's own can be brought in anew, and another world has others.
+  if (key.startsWith("own-spell:")) return asked;
   kept.set(key, asked);
   // One that failed is asked for again the next time.
   asked.catch(() => kept.delete(key));
@@ -71,7 +73,7 @@ export function BookWords({ section, creature, under }: { section?: string; crea
   return (
     <div className="rule-text" data-book-words={section ?? creature}>
       <p className="fine">
-        {read.title}, page {read.page} of the rule book.
+        {read.page > 0 ? `${read.title}, page ${read.page} of the rule book.` : `${read.title}, a spell of this world's own.`}
       </p>
       <Blocks blocks={read.blocks} titled={creature ? read.title : undefined} />
       {under &&
@@ -81,7 +83,7 @@ export function BookWords({ section, creature, under }: { section?: string; crea
             <Blocks blocks={s.blocks} />
           </Fragment>
         ))}
-      <Credit />
+      {read.page > 0 && <Credit />}
     </div>
   );
 }

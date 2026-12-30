@@ -47,6 +47,7 @@ import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts"
 import { keptOf, seedStarter, starterInfo, starterOf, STARTERS } from "./db/starter.ts";
 import { Welcome } from "./welcome.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
+import { inWorld } from "./rulebook/ownspells.ts";
 import { addRulebookRoutes } from "./rulebook/routes.ts";
 import { cardRefused } from "./rulebook/proof.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
@@ -472,6 +473,14 @@ export function createApp(deps: AppDeps): Hono {
     if (!Number.isInteger(n) || n <= 0) throw new UserError("That address doesn't exist.", 404);
     return n;
   };
+
+  // A world's own spells are known by name for as long as a request for it lasts, with all it sets going (docs/rulebook.md R200).
+  const ofWorld: MiddlewareHandler = async (c, next) => {
+    const w = worlds.get(c.req.param("world") ?? "");
+    await (w ? inWorld(w, next) : next());
+  };
+  hono.use("/api/worlds/:world", ofWorld);
+  hono.use("/api/worlds/:world/*", ofWorld);
 
   // A sealed story is played by the app. Until it is opened, no address reads
   // it or touches it: to every screen it does not exist.

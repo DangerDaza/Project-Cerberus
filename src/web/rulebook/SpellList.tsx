@@ -33,12 +33,12 @@ export function SpellWords({ spell, onClose }: { spell: SpellEntry; onClose: () 
   return (
     <div className="spell-words rule-text" data-spell-words={spell.name}>
       <p className="maker-sum">
-        <b>{spell.name}</b>, page {spell.page} of the rule book.
+        <b>{spell.name}</b>{spell.page > 0 ? `, page ${spell.page} of the rule book.` : ", a spell of this world's own."}
       </p>
       {error && <Notice>{error}</Notice>}
       {!view && !error && <p className="muted">Opening the rule book...</p>}
       {view && <Blocks blocks={view.section.blocks} />}
-      {view && <Credit />}
+      {view && spell.page > 0 && <Credit />}
       <div className="row">
         <Button small onClick={onClose} data-spell-words-close>
           Close

@@ -87,6 +87,8 @@ import type { AnswerRequest } from "../shared/rulebook-answers.ts";
 import type { ExperienceRequest, OwnSpeciesInput } from "../shared/rulebook-levels.ts";
 import type { CastRequest } from "../shared/rulebook-spells.ts";
 import type { Intro, IntroInput } from "../shared/stintro.ts";
+import type { OwnSpell } from "../shared/rulebook-own-spell.ts";
+import { haveWorldSpells, ownSection, withOwnEntries, withOwnListed } from "./rulebook/ownSpells.ts";
 import type { SpellListed } from "../shared/rulebook-spell-list.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
@@ -424,11 +426,14 @@ export const api = {
   rulebook: () => call<RulebookInfo>("GET", "/api/rulebook"),
   rulebookSearch: (q: string, kind?: RuleKind | "section") =>
     call<RuleHit[]>("GET", `/api/rulebook/search?q=${encodeURIComponent(q)}${kind ? `&kind=${kind}` : ""}&limit=30`),
-  rulebookEntries: (kind: RuleKind) => call<RuleEntry[]>("GET", `/api/rulebook/entries?kind=${kind}`),
+  rulebookEntries: (kind: RuleKind) => {
+    const book = call<RuleEntry[]>("GET", `/api/rulebook/entries?kind=${kind}`);
+    return kind === "spell" ? withOwnEntries(book) : book;
+  },
   /** Every spell of the book, each with the start of what it does: the list a sheet's spells are chosen from. */
-  rulebookSpells: () => call<SpellListed[]>("GET", "/api/rulebook/spells"),
+  rulebookSpells: () => withOwnListed(call<SpellListed[]>("GET", "/api/rulebook/spells")),
   rulebookEntry: (id: string) => call<RuleEntryView>("GET", `/api/rulebook/entry?id=${encodeURIComponent(id)}`),
-  rulebookSection: (id: string) => call<RuleSectionView>("GET", `/api/rulebook/section?id=${encodeURIComponent(id)}`),
+  rulebookSection: async (id: string) => (await ownSection(id)) ?? call<RuleSectionView>("GET", `/api/rulebook/section?id=${encodeURIComponent(id)}`),
   worldRulebook: (worldId: string) => call<RulebookWorldView>("GET", `${worldPath(worldId)}/rulebook`),
   setWorldRulebook: (worldId: string, change: Partial<Omit<RulebookSetting, "shotsFree"> & { shotsFree: boolean }>) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook`, change),
   setSheet: (worldId: string, personId: number, sheet: Sheet, remade = false) =>
@@ -441,6 +446,10 @@ export const api = {
   removeSubclass: (worldId: string, id: string) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/rulebook/subclasses/${encodeURIComponent(id)}`),
   /** The same for files of backgrounds. */
   importBackgrounds: (worldId: string, files: { name: string; text: string }[]) => call<RulebookWorldView>("POST", `${worldPath(worldId)}/rulebook/backgrounds`, { files }),
+  /** The spells the world has of its own, and bringing files of them in. */
+  worldSpells: (worldId: string) => call<OwnSpell[]>("GET", `${worldPath(worldId)}/rulebook/spells`),
+  importSpells: (worldId: string, files: { name: string; text: string }[]) => call<RulebookWorldView>("POST", `${worldPath(worldId)}/rulebook/spells`, { files }).then((v) => (haveWorldSpells(worldId, v.spells), v)),
+  removeSpell: (worldId: string, id: string) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/rulebook/spells/${encodeURIComponent(id)}`).then((v) => (haveWorldSpells(worldId, v.spells), v)),
   removeBackground: (worldId: string, id: string) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/rulebook/backgrounds/${encodeURIComponent(id)}`),
   /** Keeps a map to fight on: as another, or over the one whose id it has. */
   keepGround: (worldId: string, ground: Omit<OwnGround, "id"> & { id?: string }) => call<RulebookWorldView>("POST", `${worldPath(worldId)}/rulebook/grounds`, ground),

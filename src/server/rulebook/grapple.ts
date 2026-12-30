@@ -80,8 +80,8 @@ export function bestWay(world: WorldDb, storyId: number, who: { id: number; name
 /** The better of two rolls of someone's, thrown now. `ways`: the rolls to choose among, where they are not a grip's own two. */
 export function roll(world: WorldDb, storyId: number, who: { id: number; name: string }, kind: "save" | "check", dc: number, against: string, by: number, only?: readonly RollWay[]): UseSave {
   const { plan, ability, skill } = bestWay(world, storyId, who, kind, dc, against, by, only);
-  if (kind === "save" && !plan.fails) {
-    const d4 = d4sNow(world, storyId, who.id, (sides) => dieOf(who.id, sides));
+  if (!plan.fails) {
+    const d4 = d4sNow(world, storyId, who.id, (sides) => dieOf(who.id, sides), { kind });
     plan.extra += d4.plus;
     plan.because.push(...d4.because);
   }

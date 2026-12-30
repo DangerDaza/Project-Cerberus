@@ -1,4 +1,6 @@
 // The invocations that are for one cantrip and can be taken again, and Gaze of Two Minds (docs/rulebook.md R190).
+import { ownSpellEntry, setOwnSpells } from "../../src/shared/rulebook-own-now.ts";
+import { madeUp } from "../helpers/ownspells.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import type { SpellEntry, WeaponEntry } from "../../src/shared/rulebook.ts";
@@ -178,5 +180,21 @@ describe("Gaze of Two Minds and Eldritch Spear in a fight", () => {
     const view = castingView(t.world, storyId).find((c) => c.personId === sam)!.spells.find((x) => x.name === "Eldritch Blast")!;
     expect(view.far!.range).toBe("270 feet");
     expect(view.meta).toContain("270 feet");
+  });
+});
+
+describe("a cantrip of the world's own (docs/rulebook.md R190 and R200)", () => {
+  afterEach(() => setOwnSpells(() => []));
+  it("can be the one an invocation is for, by what its file says it does", () => {
+    const own = madeUp("Gravel Toss", { effect: { save: "dex", damage: [{ count: 1, sides: 6, kind: "Bludgeoning" }] }, most: 1 }, { level: 0, classes: ["Warlock"] });
+    const entry = ownSpellEntry(own);
+    expect(blastFits("damage", entry)).toBe(false);
+    setOwnSpells(() => [own]);
+    expect(blastFits("damage", entry)).toBe(true);
+    expect(blastFits("attack", entry)).toBe(false);
+    const asked = classPicks({ cls: "warlock", level: 5, sub: false, picks: {}, proficient: () => true, skills: [] }, { weapons: [], spells: [entry] }).find((p) => p.id === "invocations")!;
+    const id = "agonizing-blast:own-spell:gravel-toss";
+    expect(asked.options.map((o) => o.id)).toContain(id);
+    expect(blastIsFor({ invocations: [id] }, "agonizing-blast", entry, [entry])).toBe(true);
   });
 });

@@ -13,6 +13,7 @@ import { PAGE } from "../../shared/rulebook-page.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { DAMAGE_TYPES, enduredBy, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
+import { inAura } from "./wards.ts";
 import { SPEED_ZERO, lastingAmount, lastingBase, lastingLeast, lastingResists, rolledIn } from "../../shared/rulebook-lasting.ts";
 import { outside } from "../../shared/rulebook-wards.ts";
 import { SHIELD_BONUS, armorNamed, trainingOf } from "../../shared/rulebook-armor.ts";
@@ -175,7 +176,7 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
     if (kind) more.add(kind);
   }
   // What a spell left on them: Protection from Energy, Protection from Poison, Stoneskin (src/shared/rulebook-lasting.ts).
-  for (const name of lastingResists(given, personId)) {
+  for (const name of lastingResists(inAura(world, storyId, given), personId)) {
     const kind = DAMAGE_TYPES.find((t) => t === name);
     if (kind) more.add(kind);
   }

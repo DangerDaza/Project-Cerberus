@@ -8,6 +8,7 @@
 // the spell it hangs on being let go, whoever did it going down, and a line that lifts it (a saving throw made again
 // that succeeds, a Paladin's hands).
 
+import { ownDoes } from "./rulebook-own-now.ts";
 import { DAMAGE_TYPES } from "./rulebook-full.ts";
 import { BOND_PLUS, bondOf, bondShared, outside, owesFor, shieldBurns, unboundOf, wardSpent, whereGone } from "./rulebook-wards.ts";
 import { RIDES } from "./rulebook-mind.ts";
@@ -261,6 +262,21 @@ export const GIVEN_IDS = [
   "blinks",
   /** Whoever did it perceives through their senses, and can cast from their space (a Warlock's Gaze of Two Minds; docs/rulebook.md R190). It is no condition. */
   "gazed",
+  // Left by spells of the world's own (docs/rulebook.md R200).
+  /** Whoever makes an attack roll against them takes `dice` off it. */
+  "fended",
+  /** Their next saving throw is `dice` less. */
+  "rattled",
+  /** Their attack rolls, ability checks and saving throws to keep Concentration are `dice` less. */
+  "muddled",
+  /** Their attacks deal `dice` more of the type in `kinds`. `word`: "strikes" for weapons and Unarmed Strikes, "melee" for melee attacks, or the one weapon it is on. */
+  "charged",
+  /** Whoever hits them with a melee attack roll takes `amount` damage of the type in `kinds`, while they have Temporary Hit Points. */
+  "barbed",
+  /** Advantage on saving throws against spells, and none of the damage where a successful one would leave half. */
+  "proofed",
+  /** They cast no spell with a Verbal component. */
+  "hushed",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -307,6 +323,12 @@ export interface Given {
   dex?: number;
   /** Dice the attack it waits for deals besides on a hit, thrown when it hits. */
   dice?: { count: number; sides: number; plus: number };
+  /** An attack roll of whoever did it, damage they deal or a saving throw they ask for ends it; "others": see `Leaves.fades`. */
+  fades?: "any" | "others";
+  /** On a map it holds only within this many feet of whoever did it. */
+  near?: number;
+  /** It is theirs for as long as they are in the same spell's area. */
+  rides?: true;
   /**
    * Whoever has it makes this saving throw again as each turn of theirs ends, and a success ends it. The app rolls it
    * as the turn passes. `worse`: with Disadvantage, as a Sorcerer's Heightened Spell has it ("Disadvantage on saves
@@ -331,6 +353,8 @@ export interface Given {
    * and has had no answer yet. Read from the lines, never written; a line's `settled` takes the first off.
    */
   owed?: number[];
+  /** For "barbed": the last of their Temporary Hit Points is gone. Read from the lines, never written. */
+  bare?: true | false;
   /** For "ruled": whom they were told to go for. */
   foe?: number;
   /** Damage to whoever has it ends it. */
@@ -412,7 +436,9 @@ export interface Given {
      * The damage the saving throw is for, thrown with it (Moonbeam: "On a failed save, a creature takes 2d10 Radiant
      * damage", and with `half` "On a successful save, a creature takes half as much damage only").
      */
-    hurts?: { count: number; sides: number; plus?: number; kind: string; half?: true };
+    hurts?: { count: number; sides: number; plus?: number; kind: string; half?: true; and?: string };
+    /** It is spent once it has asked this many saving throws. */
+    times?: number;
     /** "A creature makes this save only once per turn." */
     once?: true;
     /**
@@ -481,7 +507,7 @@ const REST_MINUTES: Readonly<Record<string, number>> = { short: 60, long: 480 };
 /** A change to someone's Hit Points inside a line, and what became of a spell they held. */
 interface Blow {
   book?: { type: string; personId?: number; taken?: number; ward?: true };
-  stood?: { before: { state: string; hp?: number; temp?: number }; after: { state: string } };
+  stood?: { before: { state: string; hp?: number; temp?: number }; after: { state: string; temp?: number } };
   held?: { personId: number; kept: boolean; dice?: readonly number[] };
 }
 
@@ -516,6 +542,8 @@ export interface LastingLine extends Blow {
   spends?: { personId: number; costs?: readonly string[] };
   use?: { personId?: number; action?: string; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
   check?: { personId: number; dice?: readonly number[]; kind?: string; due?: { by: number; source?: string }; dealer?: number };
+  /** The damage is a spell area's, dealt with no saving throw. */
+  harms?: { by: number; source: string };
   /** A ward turned the attack or the spell of this line from whoever it was aimed at: whose it was. */
   turned?: { personId: number };
   /** What a subclass of the world's own did with an attack, and the saving throws it asked of whoever was hit. */
@@ -619,7 +647,7 @@ export function brokenBy(g: Given, dealer: number, sideOf: (personId: number) =>
  * Whoever dealt the damage a line holds: the attacker, the caster, or whoever used the feature; and for the damage a
  * spell's area deals with its saving throw as a turn ends there, the spell's caster. Nobody, for damage set by hand.
  */
-export const dealtBy = (l: LastingLine): number | undefined => l.attack?.personId ?? l.cast?.personId ?? l.use?.personId ?? (l.book?.type === "damage" ? (l.check?.due?.by ?? l.check?.dealer) : undefined);
+export const dealtBy = (l: LastingLine): number | undefined => l.attack?.personId ?? l.cast?.personId ?? l.use?.personId ?? (l.book?.type === "damage" ? (l.harms?.by ?? l.check?.due?.by ?? l.check?.dealer) : undefined);
 
 /** Everyone whose held spell a line ended: let go, lost to a blow, or given up for another. */
 const letGoIn = (l: LastingLine): number[] => [
@@ -630,6 +658,19 @@ const letGoIn = (l: LastingLine): number[] => [
 
 /** Spells that take someone away without crossing what lies between: nobody gets an opening, and nobody keeps hold of them. */
 export const BLINKS: ReadonlySet<string> = new Set(["Misty Step", "Dimension Door", "Teleport", "Plane Shift", "Word of Recall", "Tree Stride"]);
+/** Whether a casting of it puts its caster somewhere else. */
+export const blinksWith = (spell: string): boolean => BLINKS.has(spell) || ownDoes(spell)?.jumps !== undefined;
+
+/** Whether a line ended something that lasts until whoever did it turns on somebody (`Leaves.fades`). */
+function fadesIn(g: Given, l: LastingLine, hurt: readonly number[], dealer: number | undefined, sideOf: (personId: number) => string | undefined): boolean {
+  if (!g.fades) return false;
+  const other = (id: number | undefined): boolean => id !== undefined && id !== g.by && (g.fades === "any" || (id !== g.personId && (sideOf(id) === undefined || sideOf(id) !== sideOf(g.by))));
+  if (l.attack?.personId === g.by && other(l.attack.targetId)) return true;
+  if (l.cast?.personId === g.by && (l.cast.results ?? []).some((r) => (r.attack || r.save || r.book?.type === "damage" || g.fades === "others") && other(r.targetId))) return true;
+  if (l.use?.personId === g.by && (l.use.saves ?? []).some((x) => other(x.targetId))) return true;
+  if (dealer === g.by && g.fades === "any" && hurt.some(other)) return true;
+  return g.fades === "others" && dealer !== undefined && dealer !== g.by && hurt.includes(g.personId) && allied(sideOf, dealer, g.by);
+}
 
 /** Whether a line took two people from beside each other: one was pushed, was somewhere else in a blink, or left the fight. */
 function parts(l: LastingLine, a: number, b: number): boolean {
@@ -637,7 +678,7 @@ function parts(l: LastingLine, a: number, b: number): boolean {
   return (
     (l.away ?? []).some((x) => gone(x.personId) && !(x.near !== undefined && gone(x.near))) ||
     (l.attack?.mastery?.name === "Push" && gone(l.attack.targetId)) ||
-    (l.cast !== undefined && !l.cast.fizzled && BLINKS.has(l.cast.spell ?? "") && gone(l.cast.personId)) ||
+    (l.cast !== undefined && !l.cast.fizzled && blinksWith(l.cast.spell ?? "") && gone(l.cast.personId)) ||
     (l.use?.action === "clouds-jaunt" && gone(l.use.personId)) ||
     (l.fight?.type === "leave" && gone(l.fight.personId))
   );
@@ -736,9 +777,9 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       });
     }
     // A saving throw uses up what was waiting for the next one.
-    if (on.some((g) => g.what === "staggered")) {
+    if (on.some((g) => g.what === "staggered" || g.what === "rattled")) {
       const saved = savedIn(l);
-      on = on.filter((g) => !(g.what === "staggered" && saved.includes(g.personId)));
+      on = on.filter((g) => !((g.what === "staggered" || g.what === "rattled") && saved.includes(g.personId)));
     }
     if (on.length > 0) {
       const rolled = rolledIn(l);
@@ -756,6 +797,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       // Damage nobody is named for (set by hand) ends nothing, and neither does their own.
       const dealer = dealtBy(l);
       if (dealer !== undefined && hurt.length > 0) on = on.filter((g) => !(hurt.includes(g.personId) && brokenBy(g, dealer, (id) => sides.get(id))));
+      on = on.filter((g) => !fadesIn(g, l, hurt, dealer, (id) => sides.get(id)));
       // spells/spell-descriptions/calm-emotions: "if the target takes damage or witnesses its allies taking damage".
       if (hurt.length > 0) on = on.filter((g) => !(g.what === "indifferent" && hurt.some((id) => allied((x) => sides.get(x), id, g.personId))));
       // Death Ward: "the target instead drops to 1 Hit Point, and the spell ends."
@@ -767,7 +809,11 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         const more = owesFor(g, l);
         if (more.length > 0) g.owed = [...(g.owed ?? []), ...more];
         if (l.settled && g.owed && l.settled.what === g.what && l.settled.personId === g.personId && l.settled.by === g.by) g.owed = g.owed.slice(1);
+        if (g.what !== "barbed") continue;
+        // Barbs are there for as long as the Temporary Hit Points are, and the blow that took the last of them is answered yet.
+        for (const b of blowsOf(l)) if (b.book?.personId === g.personId && b.stood?.after.temp !== undefined) g.bare = b.stood.after.temp === 0;
       }
+      on = on.filter((g) => !(g.what === "barbed" && g.bare && (g.owed?.length ?? 0) === 0));
       // Dominate: "Whenever the target takes damage, it repeats the save", once for each time.
       const due = l.check?.due;
       for (const g of on) {
@@ -806,6 +852,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     if (on.some((g) => g.what === "one-thing")) on = on.filter((g) => g.what !== "one-thing" || on.some((h) => h.what === "frightened" && h.personId === g.personId && h.by === g.by && h.source === g.source));
     // "While Charmed", "the Frightened target": and with what a spell that rules a mind has ride on one of the two.
     if (on.some((g) => RIDES[g.what] !== undefined)) on = on.filter((g) => RIDES[g.what] === undefined || on.some((h) => h.what === RIDES[g.what] && h.personId === g.personId && h.by === g.by && h.source === g.source));
+    if (on.some((g) => g.rides)) on = on.filter((g) => !g.rides || on.some((h) => h.what === "within" && h.personId === g.personId && h.by === g.by && h.source === g.source));
     // "While Poisoned in this way": and so with what rides on a poisoning.
     if (on.some((g) => g.what === "no-action")) on = on.filter((g) => g.what !== "no-action" || on.some((h) => h.what === "poisoned" && h.personId === g.personId && h.by === g.by && h.source === g.source));
   }
@@ -899,8 +946,9 @@ export function lastingPlus(on: readonly Given[], by: number, target: number, ta
 }
 
 /** What of it helps or hinders someone's saving throws, each with why. `caster`: whose spell it is against, when it is one. */
-export const lastingSaves = (on: readonly Given[], personId: number, caster?: number, ability?: string): { better: string[]; worse: string[] } => ({
+export const lastingSaves = (on: readonly Given[], personId: number, caster?: number, ability?: string, spell = caster !== undefined): { better: string[]; worse: string[] } => ({
   better: [
+    ...(spell ? [...new Set(on.filter((g) => g.what === "proofed" && g.personId === personId).map((g) => `${g.source}: Advantage against spells.`))] : []),
     ...on.filter((g) => g.what === "steeled" && g.personId === personId).map((g) => `${g.source}: Advantage.`),
     // Holy Aura: "creatures of your choice have Advantage on all saving throws". Beacon of Hope: "Advantage on Wisdom saving throws".
     ...[...new Set(on.filter((g) => g.personId === personId && (g.what === "hallowed" || (g.what === "hopeful" && ability === "wis"))).map((g) => `${g.source}: Advantage.`))],
@@ -1002,6 +1050,28 @@ export const lastingFeeble = (on: readonly Given[], personId: number): Given | u
 export const feebleRollWhy = (source: string): string => `${source}: Disadvantage on a roll made with Strength.`;
 /** Why their damage roll came to less, with the d8 as it fell. */
 export const feebleDamageWhy = (source: string, off: number): string => `${source}: 1d${ENFEEBLED_DIE} off the damage roll, a ${off}.`;
+
+/** What a roll is, for the dice something left on somebody takes off it. `target`: who an attack roll is against. */
+export interface DiceFor {
+  kind: "attack" | "save" | "check" | "hold";
+  target?: number;
+}
+/** The dice other than d4s of Bless and Bane that come off a roll of theirs, once for each spell. */
+export function lastingLess(on: readonly Given[], personId: number, roll: DiceFor): { source: string; count: number; sides: number }[] {
+  const save = roll.kind === "save" || roll.kind === "hold";
+  const mine = on.filter(
+    (g) => g.dice && ((g.what === "fended" && roll.kind === "attack" && g.personId === roll.target) || (g.personId === personId && ((g.what === "rattled" && save) || (g.what === "muddled" && roll.kind !== "save")))),
+  );
+  return mine.filter((g, i) => mine.findIndex((x) => x.source === g.source) === i).map((g) => ({ source: g.source, count: g.dice!.count, sides: g.dice!.sides }));
+}
+
+/** What an attack of theirs deals more, once for each spell: with a weapon or an Unarmed Strike, by hand, or with one weapon. */
+export function lastingCharge(on: readonly Given[], personId: number, attack: { how: string; weapon?: string; unarmed: boolean }): { source: string; count: number; sides: number; kind: string }[] {
+  const fits = (word: string | undefined): boolean => (word === "strikes" ? attack.weapon !== undefined || attack.unarmed : word === "melee" ? attack.how === "melee" : word !== undefined && word === attack.weapon);
+  const mine = on.filter((g) => g.what === "charged" && g.personId === personId && g.dice && fits(g.word));
+  return mine.filter((g, i) => mine.findIndex((x) => x.source === g.source) === i).map((g) => ({ source: g.source, count: g.dice!.count, sides: g.dice!.sides, kind: g.kinds?.[0] ?? "" }));
+}
+export const chargeWhy = (c: { source: string; count: number; sides: number; kind: string }): string => `${c.source}: ${c.count}d${c.sides} ${c.kind} damage more.`;
 
 /** The d4s someone adds to an attack roll or a saving throw, and those they take off, each by the name of what gave it. */
 export function lastingDice(on: readonly Given[], personId: number): { adds: string[]; takes: string[] } {
@@ -1111,6 +1181,13 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   hopeful: (g) => `${g.who} has Advantage on Wisdom and Death Saving Throws, and all healing restores the most it can`,
   gone: (g) => `${g.who} is ${whereGone(g.source)}`,
   enclosed: (g) => `${g.who} is shut in a sphere that nothing passes through`,
+  fended: (g) => `attack rolls against ${g.who} are ${diceOf(g)} less`,
+  rattled: (g) => `${g.who}'s next saving throw is ${diceOf(g)} less`,
+  muddled: (g) => `${g.who}'s attack rolls, ability checks and saving throws to keep Concentration are ${diceOf(g)} less`,
+  charged: (g) => `${g.who}'s ${g.word === "strikes" ? "attacks with weapons and Unarmed Strikes deal" : g.word === "melee" ? "melee attacks deal" : `${g.word ?? "weapon"} deals`} ${diceOf(g)} ${g.kinds?.[0] ?? ""} damage more`,
+  barbed: (g) => `whoever hits ${g.who} with a melee attack takes ${g.amount ?? 0} ${g.kinds?.[0] ?? ""} damage while ${g.who} has Temporary Hit Points`,
+  proofed: (g) => `${g.who} has Advantage on saving throws against spells, and takes no damage where a success would leave half`,
+  hushed: (g) => `${g.who} casts no spell with a Verbal component`,
   blinks: (g) => `${g.who} may vanish into the Ethereal Plane as each of their turns ends`,
   falls: (g) => `${g.who} falls ${g.amount ?? 0} feet`,
   heated: (g) => ((g.amount ?? 0) > 0 ? `${g.who}'s ${g.word ?? "metal"} glows red-hot` : `${g.who}'s ${g.word ?? "weapon"} lies on the ground, red-hot`),
@@ -1120,6 +1197,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
+const diceOf = (g: Given): string => `${g.dice?.count ?? 1}d${g.dice?.sides ?? 4}`;
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
   turn: "until this turn ends",
   start: "until the next turn of whoever did it begins",
@@ -1134,6 +1212,9 @@ export function givenWords(g: Given): string {
   const condition = GIVEN_CONDITIONS.find((c) => c === g.what);
   const what = condition ? `${g.who} is ${condition[0]!.toUpperCase()}${condition.slice(1)}` : WORDS[g.what as Exclude<GivenId, GivenCondition>](g);
   const ends = [
+    g.fades === "any" ? "until whoever did it attacks, does damage or asks somebody for a saving throw" : g.fades ? "until whoever did it turns on somebody else, or an ally of theirs damages them" : "",
+    g.near !== undefined ? `within ${g.near} feet of whoever did it` : "",
+    g.rides ? `while they are in ${areaOf(g.source)}` : "",
     g.shows ? "until they attack, do damage or cast a spell" : "",
     g.stirs ? "until they take an action, a Bonus Action or a Reaction" : "",
     g.hurt ? "until they take damage" : "",
@@ -1160,9 +1241,11 @@ export function givenWords(g: Given): string {
   if (g.what === "within" && g.safe) return `${what}, which does them no harm. An enemy who comes at them comes into it.`;
   if (g.what === "within") {
     const asks = [
-      g.enters
+      g.starts ? `${g.starts.count}d${g.starts.sides} ${g.starts.kind} damage as each of their turns begins there` : "",
+      g.enters && !g.enters.ability && g.enters.hurts ? `${hurtsDice(g.enters.hurts)} ${g.enters.hurts.kind} damage as each of their turns ${g.enters.when === "end" ? "ends" : "begins"} there` : "",
+      g.enters && g.enters.ability
         ? `${g.enters.ability === "int" ? "an" : "a"} ${ABILITY_WORDS[g.enters.ability] ?? ""} saving throw against ${g.enters.dc || "the caster's spell save DC"} as each of their turns ${g.enters.when === "end" ? "ends" : "begins"} there${
-            g.enters.hurts ? `, for ${hurtsDice(g.enters.hurts)} ${g.enters.hurts.kind} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
+            g.enters.hurts ? `, for ${hurtsDice(g.enters.hurts)} ${g.enters.hurts.kind}${g.enters.hurts.and ? ` and as much ${g.enters.hurts.and}` : ""} damage${g.enters.hurts.half ? " or half as much" : ""}` : ""
           }${g.enters.pushes ? `, or they are driven ${g.enters.pushes} feet back` : ""}${g.enters.drops ? " (a failed one ends their Concentration)" : ""}`
         : "",
       g.out !== undefined ? `${g.out} feet of movement to get out` : "",

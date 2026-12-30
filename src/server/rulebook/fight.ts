@@ -72,7 +72,7 @@ import { spellNamed, spellText } from "./library.ts";
 // callfight.ts reads this file as well. Neither calls the other while it is being loaded.
 import { openFightCall } from "./callfight.ts";
 import { companionNow } from "./companion.ts";
-import { bookDice, companionLinks, countedConditions, familiarLinks, getSetting, sheetOf } from "./light.ts";
+import { bookDice, calledLinks, companionLinks, countedConditions, familiarLinks, getSetting, sheetOf } from "./light.ts";
 import { familiarGuards } from "../../shared/rulebook-familiar.ts";
 import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { beginRoll, writeRoll } from "./dice.ts";
@@ -193,6 +193,15 @@ function ledFighter(world: WorldDb, storyId: number, holder: Fighter): Fighter[]
   const c = companionNow(world, storyId, holder.personId);
   if (!c || !canAct(standingIn(world, storyId, c.personId).standing)) return [];
   return [{ personId: c.personId, name: c.name, side: holder.side, own: false, dice: [], mode: "normal", bonus: 0, penalty: 0, total: holder.total, surprised: false, of: holder.personId, because: [`It acts in ${holder.name}'s turn.`] }];
+}
+
+/** The spirits somebody's spell called that are here: each shares its caller's Initiative and acts right after them. */
+function calledBy(world: WorldDb, storyId: number, holder: Fighter, but: readonly number[]): Fighter[] {
+  const here = sceneIds(world, storyId);
+  return [...calledLinks(world)].flatMap(([id, link]) => {
+    const person = link.of === holder.personId && here.includes(id) && !but.includes(id) ? world.getPerson(id) : undefined;
+    return person ? [{ personId: id, name: person.name, side: holder.side, own: false, dice: [], mode: "normal" as const, bonus: 0, penalty: 0, total: holder.total, surprised: false, after: holder.personId, because: [`It shares ${holder.name}'s Initiative, and acts right after them.`] }] : [];
+  });
 }
 
 /**
@@ -714,8 +723,9 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
     const owns: OwnDone[] = [];
     // Whoever acts in somebody's turn rolls nothing, and comes with them whether they were named or not.
     const links = companionLinks(world);
-    const rolled = list.filter((f) => !list.some((x) => x.personId === links.get(f.personId)?.of)).map((f) => rollInitiative(world, storyId, f, owns));
-    const fighters = orderFighters([...rolled, ...rolled.flatMap((f) => ledFighter(world, storyId, f))]);
+    const called_ = calledLinks(world);
+    const rolled = list.filter((f) => !list.some((x) => x.personId === links.get(f.personId)?.of || x.personId === called_.get(f.personId)?.of)).map((f) => rollInitiative(world, storyId, f, owns));
+    const fighters = orderFighters([...rolled, ...rolled.flatMap((f) => [...ledFighter(world, storyId, f), ...calledBy(world, storyId, f, [])])]);
     if (rolled.length < 2) throw new UserError("A fight needs at least two people in it.");
     const first = nextUp(fighters, -1, 1, noTurnIn(world, storyId, fighters));
     if (!first) throw new UserError("Nobody named for the fight can take a turn.", 409);
@@ -751,10 +761,18 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
         settleAreas(world, storyId);
         return;
       }
+      const caller = state.fighters.find((f) => f.personId === calledLinks(world).get(input.personId)?.of);
+      const spirit = caller && calledBy(world, storyId, caller, []).find((f) => f.personId === input.personId);
+      if (spirit) {
+        write(world, storyId, scene.id, { type: "join", fighter: spirit }, null, [], joinsAt(world, storyId, state, spirit));
+        settleAreas(world, storyId);
+        return;
+      }
       const owns: OwnDone[] = [];
       const fighter = rollInitiative(world, storyId, input, owns);
       write(world, storyId, scene.id, { type: "join", fighter }, null, owns, joinsAt(world, storyId, state, fighter));
       for (const led of ledFighter(world, storyId, fighter)) write(world, storyId, scene.id, { type: "join", fighter: led }, null, [], joinsAt(world, storyId, state, led));
+      for (const x of calledBy(world, storyId, fighter, state.fighters.map((f) => f.personId))) write(world, storyId, scene.id, { type: "join", fighter: x }, null, [], joinsAt(world, storyId, state, x));
       // Their familiar comes with them, with an Initiative of its own.
       for (const [id, link] of familiarLinks(world)) {
         const person = link.of === fighter.personId && sceneIds(world, storyId).includes(id) && !state.fighters.some((f) => f.personId === id) && state.fighters.length + 1 < FIGHTERS_MOST ? world.getPerson(id) : undefined;

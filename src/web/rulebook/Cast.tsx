@@ -40,7 +40,7 @@ import { canTakeOffSpell, type SpellHold } from "../../shared/rulebook-spell-swa
 import type { FilledCast, Which } from "../../shared/rulebook-whichblow.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { api } from "../api.ts";
-import { Button, Field, NumberInput } from "../ui.tsx";
+import { Button, Field, Fold, NumberInput } from "../ui.tsx";
 import { cx } from "../lib.ts";
 import { Choice, Pick, ReadLine, leaning, pressedChoice, useFilled } from "./Filled.tsx";
 import { WISH } from "../../shared/rulebook-free.ts";
@@ -49,6 +49,7 @@ import { kindKeeps, kindRule } from "../../shared/rulebook-kind.ts";
 import { onHit, onHitKeeps } from "../../shared/rulebook-on-hit.ts";
 import { SAVED_AT_START, savedAtStart, savedAtEnd, SAVED_AT_END } from "../../shared/rulebook-spell-leaves.ts";
 import { SpellChooser } from "./SpellList.tsx";
+import { BookWords } from "./BookWords.tsx";
 import { useSpellWords } from "./spellWords.ts";
 import { MetaTicks } from "./Metamagic.tsx";
 import { HeldNote, Told } from "./Told.tsx";
@@ -342,8 +343,14 @@ export function CastForm({
                 Cast with {ABILITY_NAME[spell.own.ability]}: spell save DC {spell.own.dc}, {signed(spell.own.bonus)} to hit.{" "}
               </span>
             )}
-            <a href={`#/rulebook/${spell.section.split("/").map(encodeURIComponent).join("/")}`}>Read it in the rule book</a>
+            {!spell.section.startsWith("own-spell:") && <a href={`#/rulebook/${spell.section.split("/").map(encodeURIComponent).join("/")}`}>Read it in the rule book</a>}
           </p>
+          {spell.section.startsWith("own-spell:") && (
+            <Fold startsOpen={false} data-cast-own-words>
+              <summary>Read what it does</summary>
+              <BookWords section={spell.section} />
+            </Fold>
+          )}
           <div className="form-two">
             {bySlot ? (
               <Field label="Spell slot" hint={spent ? `No spell slot of level ${spell.level} or higher is left.` : undefined}>
