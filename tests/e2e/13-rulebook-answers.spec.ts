@@ -72,8 +72,13 @@ async function answers(page: Page, press: (at: ReturnType<Page["locator"]>) => P
   await expect(blows).toHaveCount(1);
   await expect(blows.last()).toContainText(/Bandit misses Sam Calloway with [A-Z][a-z ]+\. Shield answered it\./);
   await expect(screen(page).locator("[data-cast]").last()).toContainText("Sam Calloway casts Shield");
+  // On a phone what has happened is a panel beside the map (R191).
+  const panel = page.locator("[data-chat-open]");
+  const aside = await panel.isVisible();
+  if (aside) await press(panel);
   await press(blows.last().getByRole("button", { name: "Dice" }));
   await expect(blows.last()).toContainText("total 15 against Armor Class 17");
+  if (aside) await press(button(page, "Back to the map"));
 
   // The next time round the Reaction is back. The hit is taken, and the fight goes on.
   await press(button(page, "End turn"));

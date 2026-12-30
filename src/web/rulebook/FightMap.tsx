@@ -10,7 +10,7 @@
 // it: a finger anywhere on the map, the mouse on the area itself. Two fingers
 // still move the map.
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import type { MapView, Way } from "../../shared/rulebook-board.ts";
 import type { Side } from "../../shared/rulebook-fight.ts";
 import { STORY_GROUND } from "../../shared/rulebook-ground-make.ts";
@@ -162,6 +162,7 @@ export function FightMap({
   onSquare,
   onPerson,
   onEnter,
+  leave,
 }: {
   map: MapView;
   tokens: readonly Token[];
@@ -186,6 +187,8 @@ export function FightMap({
   onPerson: (personId: number) => void;
   /** The Enter key: does what the button under the map does. */
   onEnter: () => void;
+  /** True while a finger is, or may be, bringing in the panel beside the map: the map stays where it is. */
+  leave?: RefObject<boolean>;
 }) {
   const { ground, stands } = map;
   const [wide, high] = [widthOf(ground), heightOf(ground)];
@@ -280,6 +283,13 @@ export function FightMap({
   const onMove = (e: PointerEvent): void => {
     const was = fingers.current.get(e.pointerId);
     if (!was) return;
+    if (leave?.current) {
+      // As soon as it has gone anywhere it is no press on a square either.
+      const p = spotOf(e);
+      if (Math.hypot(p.x - from.current.x, p.y - from.current.y) >= SLIP) slipped.current = true;
+      fingers.current.set(e.pointerId, p);
+      return;
+    }
     const p = spotOf(e);
     if (!slipped.current && Math.hypot(p.x - from.current.x, p.y - from.current.y) < SLIP) return;
     const start = slipped.current ? was : from.current;

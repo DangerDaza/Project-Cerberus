@@ -55,7 +55,9 @@ import { FullWord } from "../full.tsx";
 import { cx } from "../lib.ts";
 import { follows, spotOf, type Spot } from "../play/away.ts";
 import { Face } from "../pictures.tsx";
+import { useLayers } from "../leaving.tsx";
 import { Button, Fold, Spinner } from "../ui.tsx";
+import { useSidePanel } from "./sidePanel.ts";
 import { AttackForm } from "./Attack.tsx";
 import { CastForm } from "./Cast.tsx";
 import { InspireStrip } from "./Inspire.tsx";
@@ -386,16 +388,57 @@ export function FightScreen({
     logSpot.current = spotOf(el);
   }, [count, move, working, inForm]);
 
+  // On a phone, in a fight on a map, what has happened is a panel beyond the right edge (docs/rulebook.md R191).
+  const chatBox = useRef<HTMLDivElement>(null);
+  const chat = useSidePanel(chatBox, () => !!book.map && !inForm && window.matchMedia("(max-width: 900px)").matches, ".fight-map");
+  const { setOpen: setChat } = chat;
+  const reading = chat.open && !!book.map && !inForm;
+  // The phone's Back puts it away first.
+  useLayers(reading ? 1 : 0, () => setChat(false));
+  /** The newest line there was when the panel was last looked at. */
+  const [seen, setSeen] = useState(() => state.messages.at(-1)?.id ?? 0);
+  const newest = state.messages.at(-1)?.id ?? 0;
+  useEffect(() => {
+    if (reading) setSeen(newest);
+  }, [reading, newest]);
+  const unread = shown.filter((m) => m.id > seen).length;
+  // The keyboard makes the panel shorter: the newest line stays in sight above it.
+  useEffect(() => {
+    const el = log.current;
+    if (!el || !reading) return;
+    const watch = new ResizeObserver(() => {
+      if (foot.current) el.scrollTop = el.scrollHeight;
+      logSpot.current = spotOf(el);
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [reading]);
+  // Once it is out of sight it goes back to its newest line, so that it comes in on that one.
+  useLayoutEffect(() => {
+    if (chat.near || inForm || !log.current) return;
+    foot.current = true;
+    log.current.scrollTop = log.current.scrollHeight;
+    logSpot.current = spotOf(log.current);
+  }, [chat.near, inForm]);
+  // Whoever goes by the keys or by ear goes along with it.
+  const wasReading = useRef(false);
+  useLayoutEffect(() => {
+    if (wasReading.current === reading) return;
+    wasReading.current = reading;
+    chatBox.current?.parentElement?.querySelector<HTMLElement>(reading ? "[data-chat-shut]" : "[data-chat-open]")?.focus({ preventScroll: true });
+  }, [reading]);
+
   // Esc puts back whatever was pressed.
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (reading) return setChat(false);
       setMove(null);
       unpress();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [unpress]);
+  }, [unpress, reading, setChat]);
   const close = useCallback(() => setMove(null), []);
 
   // What answers a blow just taken: a Stone or a Storm Goliath's Reaction. It can put someone back on their feet, so it is there when all are down.
@@ -1796,9 +1839,39 @@ export function FightScreen({
   })();
   const shownWay: Way | null = walking && !blinks ? goes : striking ? (plan?.way ?? null) : null;
   const shooter = placed(casting ? fight.turn : striker1);
+  const waiting = (working === "finish" || working === "talk" || working === "tell") && <Spinner label={working === "talk" ? "They are answering" : working === "tell" ? "The narrator is answering" : "Telling it"} />;
+  const turnWords = over ? (over === "won" ? "It is over" : "You are beaten") : whose;
+  const talk = (
+    <form
+      className="fight-talk"
+      onSubmit={(e) => {
+        e.preventDefault();
+        say("tell");
+      }}
+    >
+      <input
+        type="text"
+        aria-label="Tell the narrator what you do"
+        placeholder="Tell the narrator what you do"
+        maxLength={TELL_MOST}
+        value={line}
+        onChange={(e) => setLine(e.target.value)}
+        disabled={working === "talk" || working === "tell" || working === "finish" || busy}
+        enterKeyHint="send"
+      />
+      <Button type="submit" disabled={held || !line.trim()}>
+        Tell
+      </Button>
+      {team.length > 0 && line.trim() !== "" && (
+        <Button className="fight-call" disabled={held || line.trim().length > TALK_MOST} onClick={() => say("talk")}>
+          Say it to your team instead
+        </Button>
+      )}
+    </form>
+  );
 
   return (
-    <div className="fight pressable" data-fight-screen data-map={map ? "" : undefined} data-form={form ? "" : undefined} data-aiming={canMove && (move === "attack" || move === "cast") ? "" : undefined} data-whose={over ? "over" : mine ? "with" : "against"}>
+    <div className="fight pressable" data-fight-screen data-map={map ? "" : undefined} data-form={form ? "" : undefined} data-aiming={canMove && (move === "attack" || move === "cast") ? "" : undefined} data-whose={over ? "over" : mine ? "with" : "against"} data-chat={reading ? "open" : undefined} {...chat.hands}>
       <header className="fight-top">
         <h1>{why ? why.charAt(0).toUpperCase() + why.slice(1) : "A fight"}</h1>
         <span className="fight-count">Round {fight.round}</span>
@@ -1826,41 +1899,58 @@ export function FightScreen({
           onSquare={pressSquare}
           onPerson={pressPerson}
           onEnter={enter}
+          leave={chat.swiping}
         />
       )}
-      <div
-        className="fight-log"
-        ref={log}
-        onScroll={(e) => {
-          if (inForm || e.target !== e.currentTarget) return;
-          const now = spotOf(e.currentTarget);
-          foot.current = follows(foot.current, logSpot.current, now);
-          logSpot.current = now;
-        }}
-      >
-        {form ?? (
-          <div role="log" aria-label="What has happened">
-            {before && (
-              <article className="msg msg-narrator" data-age="0">
-                <StoryText text={before.text} worldId={worldId} people={state.people} knownNames={state.people.map((p) => p.name)} />
-              </article>
-            )}
-            {shown.map((m, i) =>
-              m.role === "event" ? (
-                <EventMessage key={m.id} message={m} seq={1} age={i === shown.length - 1 ? 0 : 1} />
-              ) : (
-                <article key={m.id} className="msg msg-narrator" data-age="0">
-                  <StoryText text={m.text} worldId={worldId} people={state.people} knownNames={state.people.map((p) => p.name)} />
-                </article>
-              ),
-            )}
-          </div>
+      {map && !form && (
+        <button type="button" className="fight-chat-open" onClick={() => setChat(true)} data-chat-open>
+          <span aria-hidden="true">{"\u2039"}</span> What has happened {unread > 0 && <b data-unread={unread}>{unread} new</b>}
+        </button>
+      )}
+      <div className="fight-chat" ref={chatBox} data-fight-chat>
+        {map && !form && (
+          <header className="fight-chat-top">
+            <b>{turnWords}</b> {waiting}
+            <Button small onClick={() => setChat(false)} data-chat-shut>
+              Back to the map
+            </Button>
+          </header>
         )}
+        <div
+          className="fight-log"
+          ref={log}
+          onScroll={(e) => {
+            if (inForm || e.target !== e.currentTarget) return;
+            const now = spotOf(e.currentTarget);
+            foot.current = follows(foot.current, logSpot.current, now);
+            logSpot.current = now;
+          }}
+        >
+          {form ?? (
+            <div role="log" aria-label="What has happened">
+              {before && (
+                <article className="msg msg-narrator" data-age="0">
+                  <StoryText text={before.text} worldId={worldId} people={state.people} knownNames={state.people.map((p) => p.name)} />
+                </article>
+              )}
+              {shown.map((m, i) =>
+                m.role === "event" ? (
+                  <EventMessage key={m.id} message={m} seq={1} age={i === shown.length - 1 ? 0 : 1} />
+                ) : (
+                  <article key={m.id} className="msg msg-narrator" data-age="0">
+                    <StoryText text={m.text} worldId={worldId} people={state.people} knownNames={state.people.map((p) => p.name)} />
+                  </article>
+                ),
+              )}
+            </div>
+          )}
+        </div>
+        {map && !form && chat.near && talk}
       </div>
       <main className="fight-does-now">
         <p className="fight-turn" aria-live="polite">
-          <b data-fight-turn>{over ? (over === "won" ? "It is over" : "You are beaten") : whose}</b> <span>{hint}</span>
-          {(working === "finish" || working === "talk" || working === "tell") && <Spinner label={working === "talk" ? "They are answering" : working === "tell" ? "The narrator is answering" : "Telling it"} />}
+          <b data-fight-turn>{turnWords}</b> <span>{hint}</span>
+          {waiting}
         </p>
         {canMove && !over && (
           <ul className="fight-left" aria-label="Left of this turn">
@@ -1945,32 +2035,7 @@ export function FightScreen({
           </div>
         )}
         {move !== "end" && !offered && moves}
-        <form
-          className="fight-talk"
-          onSubmit={(e) => {
-            e.preventDefault();
-            say("tell");
-          }}
-        >
-          <input
-            type="text"
-            aria-label="Tell the narrator what you do"
-            placeholder="Tell the narrator what you do"
-            maxLength={TELL_MOST}
-            value={line}
-            onChange={(e) => setLine(e.target.value)}
-            disabled={working === "talk" || working === "tell" || working === "finish" || busy}
-            enterKeyHint="send"
-          />
-          <Button type="submit" disabled={held || !line.trim()}>
-            Tell
-          </Button>
-          {team.length > 0 && line.trim() !== "" && (
-            <Button className="fight-call" disabled={held || line.trim().length > TALK_MOST} onClick={() => say("talk")}>
-              Say it to your team instead
-            </Button>
-          )}
-        </form>
+        {talk}
         <div className="fight-less">
           <Button look="quiet" small disabled={held || !lines.some((m) => m.dice?.talk || m.dice?.tell || m.dice?.attack || m.dice?.cast || m.dice?.use || m.dice?.fight?.type === "turn")} onClick={() => {
             undone.current = true;
