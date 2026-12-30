@@ -23,6 +23,7 @@ import type { Hono } from "hono";
 import type { LoginResult } from "../../src/shared/remote.ts";
 import type { PlayState } from "../../src/shared/types.ts";
 import { createApp } from "../../src/server/app.ts";
+import { Backups } from "../../src/server/backups.ts";
 import { seedStarter, STARTERS } from "../../src/server/db/starter.ts";
 import type { WorldDb } from "../../src/server/db/worlddb.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
@@ -64,8 +65,9 @@ beforeEach(async () => {
   // A connection with a key and an address, and the stand-in as the narrator.
   t.app.createConnection({ name: "My key", kind: "openai", baseUrl: POINTS_AT, apiKey: KEY, defaultModel: "", refusalFallback: false });
   t.connect({});
-  local = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test", remote });
-  outside = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test", remote, door: "outside" });
+  const backups = { backups: new Backups({ app: t.app, worlds: t.worlds, dataDir: t.dir, busy: () => false }), dataDir: t.dir };
+  local = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test", remote, backups });
+  outside = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test", remote, backups, door: "outside" });
   const res = await outside.request("http://localhost/api/login", {
     method: "POST",
     headers: { host: TUNNEL_HOST, "x-forwarded-proto": "https", "cf-connecting-ip": "203.0.113.7", "user-agent": PHONE, "content-type": "application/json" },

@@ -14,6 +14,8 @@ import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import type { ServiceState, ShellKind } from "../shared/services.ts";
 import { createApp } from "./app.ts";
+import { Backups } from "./backups.ts";
+import { busyIn } from "./deleting.ts";
 import { AppDb } from "./db/appdb.ts";
 import { whyNoEngine } from "./db/graph.ts";
 import { Worlds } from "./db/worlds.ts";
@@ -151,6 +153,10 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
   const welcome = new Welcome(app, worlds, options.welcome ?? env.CERBERUS_WELCOME !== "off");
   welcome.atStart();
 
+  // Every world that changed is copied by itself once play goes quiet. See backups.ts.
+  const made = new Backups({ app, worlds, dataDir, busy: (w) => busyIn(play, w) });
+  const backups = { backups: made, dataDir };
+
   const remote = new Remote(app);
   const services = new Services();
   const closeFiles = (): void => {
@@ -184,12 +190,13 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
     instance,
     welcome,
     builtinVoice,
+    backups,
     update: updater,
     restart,
   });
 
   // The same app again, as other devices get it: nothing without signing in.
-  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, services, shell, instance, door: "outside", welcome, builtinVoice, update: updater, restart });
+  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, services, shell, instance, door: "outside", welcome, builtinVoice, backups, update: updater, restart });
   // Cloudflare's tunnel program. Said where it is (CERBERUS_CLOUDFLARED), it
   // is looked for there and nowhere else. Otherwise: beside Cerberus, then the
   // copy Cerberus fetched itself, then wherever the PC keeps its programs.
@@ -280,6 +287,8 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
 
   writeRunning(dataDir, { instance, port, pid: process.pid, since: services.since.toISOString() });
 
+  made.start();
+
   // If playing from other devices was left on, open that door again.
   await remote.apply();
 
@@ -294,6 +303,7 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
       await new Promise((done) => setTimeout(done, 300));
       // Screens that are still listening would keep the port open for ever.
       server.closeAllConnections();
+      await made.stop();
       closeFiles();
       clearRunning(dataDir, instance);
     })();

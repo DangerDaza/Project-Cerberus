@@ -7442,6 +7442,44 @@ files, unread. To bring it back, revert the commit that took it out, then
 rewrite how they talk before anything else: blunt, to the player and to each
 other.
 
+## Backups that make themselves, and keys under lock
+
+The owner asked for both on 2026-12-30, after a comparison with what is usual
+elsewhere. How they work is my choice.
+
+**Bk1. When a world is backed up.** 2026-12-30. Ten minutes after the last
+write, hourly while writing goes on, and soon after a start for what was
+missed. Not at closing: the window gives the server six seconds. A world's own
+count of writes says that something changed, and a hash of the backup says
+whether it really did, because reading a world already changes its file's date.
+
+**Bk2. Which stay.** 2026-12-30. The newest three, the last of each of seven
+days, the last of each of five weeks. A copy is the file "Save a backup" gives,
+so there is one way back and it is tested already.
+
+**Bk3. A second place.** 2026-12-30. Offered, never picked for the player. A
+folder that is missing is not made: an unplugged drive would turn into a folder
+on the disk it was meant to be apart from. Without it the backup here goes on.
+
+**Bk4. Deleting.** 2026-12-30. A deleted world keeps its backups. "Delete for
+good" takes them along in both places, or it would not be for good.
+
+**Kl1. Keys are locked by Windows.** 2026-12-30. One random lock (AES-256-GCM)
+kept beside the settings, wrapped by Windows' DPAPI for this account on this
+PC. Electron's own safeStorage is DPAPI as well, but works only in the app
+window, and Cerberus also runs from a console. PowerShell is asked once per
+start, and never when no key is saved. The secret goes by pipe, not on the
+command line. Another program under the same account can still ask Windows.
+
+**Kl2. No key is ever lost to it.** 2026-12-30. Where no lock can be made, keys
+are saved as before and Settings says so. A key that can't be unlocked stays in
+the file until another is typed. Outside Windows nothing changes yet.
+
+**Kl3. Older copies are left until asked.** 2026-12-30. The earlier Cerberus's
+file and the copies from before an update still hold keys as typed. They are
+the way back to an earlier version, which can't read locked keys, so clearing
+them takes a press.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

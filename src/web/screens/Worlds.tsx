@@ -171,7 +171,7 @@ export function Worlds() {
           }}
         >
           <p>
-            <b>This can't be taken back.</b> The world's file is removed from {thePc()}, with every story, person and note in it.
+            <b>This can't be taken back.</b> The world's file is removed from {thePc()}, with every story, person and note in it, and so are the backups Cerberus made of it by itself. A backup you saved yourself stays.
           </p>
           <p>If you may want it again one day, keep it: put it back, save a backup of it, and delete it then.</p>
         </ConfirmDelete>

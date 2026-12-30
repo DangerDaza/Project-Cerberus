@@ -717,9 +717,11 @@ export const GUIDE: GuideGroup[] = [
         title: "Where your stories are",
         line: "One folder on this PC. How to back it up and bring it back.",
         body: [
-          { p: "Everything is saved on this PC, in Cerberus's data folder, and nowhere else. Each world is one file with every story in it. The settings and the AI connections, with any keys, are in a file of their own." },
+          { p: "Everything is saved on this PC, in Cerberus's data folder, and nowhere else. Each world is one file with every story in it. The settings and the AI connections, with any keys, are in a file of their own. On Windows the keys are encrypted, and only your own Windows account on that PC can unlock them." },
+          { h: "Backups" },
+          { p: "Cerberus backs up each world by itself, about ten minutes after you stop playing and about once an hour while you play. *Backups* in *Settings* lists them and brings one back as a new world. Pick a second place there, on another drive or in a cloud folder, so that a broken disk doesn't take both." },
           { p: "Worlds and settings from an earlier Cerberus are copied over at the start. The old files are never changed, so the earlier version still finds everything as it left it. What you play in one version is not in the other." },
-          { p: "*Save a backup*, in a world's index, gives you that one world as a single file, which only Cerberus reads. Keys are not in it. *Restore a backup* on the Worlds page adds such a file back as a new world. Copying the whole data folder backs up everything at once." },
+          { p: "To keep one yourself, *Save a backup*, in a world's index, gives you that one world as a single file, which only Cerberus reads. Keys are not in it. *Restore a backup* on the Worlds page adds such a file back as a new world. Copying the whole data folder backs up everything at once." },
           { h: "Deleting, and putting back" },
           { p: "A story, a person, a place or a whole world can be deleted from the screen. Each asks first, and says what goes and what stays. None of it destroys anything: under each list is what was deleted from it, with *Put it back*, which brings it back as it was. The one step that cannot be taken back is *Delete for good*, beside a deleted world on the Worlds page." },
           { p: "A deleted story leaves what the world learned from it: its memory notes, what has happened and what people are saying all stay." },
