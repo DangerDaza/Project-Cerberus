@@ -29,5 +29,7 @@ import "@fontsource/courier-prime/700.css";
 import "@fontsource/courier-prime/700-italic.css";
 // Headings only.
 import "@fontsource-variable/grenze-gotisch/wght.css";
-// The name on the front page, and nothing else.
-import "@fontsource/league-gothic/latin-400.css";
+// The words on the front page, and the headings, lists of pages and buttons of Block letters.
+import "@fontsource/league-gothic/400.css";
+// The name of each page in a theme dressed in blocks.
+import "@fontsource/bungee/400.css";

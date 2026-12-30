@@ -214,7 +214,7 @@ for (const theme of themes) {
   await shoot(pc, `${base}/#/settings`, `${tag}-settings.png`, settingsReady);
   console.log(`${++n} of ${themes.length}: ${theme.name}`);
 }
-await api("PUT", "/api/look", { chosen: "black" });
+await api("PUT", "/api/look", { chosen: "block" });
 
 await browser.close();
 console.log(`The pictures are in ${out}`);

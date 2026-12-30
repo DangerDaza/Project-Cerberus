@@ -97,7 +97,7 @@ export const SIZED = ["--size", "--size-story", "--small", "--size-head", "--siz
 export const READ_FROM_THEME = [...SIZED, "--column", "--lead", "--lead-story", "--track", "--track-head", "--para"] as const;
 
 /** Every name comfort may set. They are cleared before the theme is read, so the theme's own values are what is read. */
-export const COMFORT_NAMES = [...READ_FROM_THEME, "--text-scale", "--word-gap", "--type", "--type-head", "--focus-line", "--focus-field"] as const;
+export const COMFORT_NAMES = [...READ_FROM_THEME, "--text-scale", "--word-gap", "--type", "--type-head", "--type-block", "--type-label", "--focus-line", "--focus-field"] as const;
 
 const EASY = FACES.find((face) => face.id === "atkinson")!.stack;
 
@@ -151,6 +151,9 @@ export function comfortVars(comfort: Comfort, theme: Readonly<Record<string, str
   if (comfort.easyFace) {
     out["--type"] = EASY;
     out["--type-head"] = EASY;
+    // The two faces of a theme dressed in blocks: a page's name, and its buttons.
+    out["--type-block"] = EASY;
+    out["--type-label"] = EASY;
   }
 
   if (comfort.focus) {

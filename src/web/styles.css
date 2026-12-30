@@ -128,6 +128,11 @@
   --intro-red: #dc1810;
   --type-intro: "League Gothic", "Arial Narrow", Impact, sans-serif;
 
+  /* A theme dressed in blocks (the last part of this file): a page's name, and the thick red line. */
+  --type-block: "Bungee", "Arial Black", Impact, sans-serif;
+  --type-label: var(--type-intro);
+  --block-line: 7px;
+
   /* What is typed exactly as it stands: a prompt, a file's name, a key. The same in every theme. */
   --type-code: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
   --size-code: 13px;
@@ -4964,7 +4969,7 @@ dialog.modal:has(.create) .modal-box {
   gap: 4px var(--words);
   padding-bottom: 14px;
 }
-.fight-top > h1 {
+.fight-top > h1:not(.sr-only) {
   font-size: var(--size-head);
   margin-right: auto;
   min-width: 0;
@@ -5293,7 +5298,7 @@ button.fighter[aria-pressed="true"] {
     column-gap: 14px;
     padding-bottom: 4px;
   }
-  .fight-top > h1 {
+  .fight-top > h1:not(.sr-only) {
     font-size: var(--size-name);
   }
   .fight-top > a {
@@ -6652,7 +6657,7 @@ button.track-value:hover {
   font-size: inherit;
 }
 
-/* Eleven themes are a long way to scroll in one file; side by side where there is room. */
+/* Twelve themes are a long way to scroll in one file; side by side where there is room. */
 .welcome-looks {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -9047,4 +9052,203 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
     width: 40px;
     height: 40px;
   }
+}
+
+/* ---- dressed in blocks ----------------------------------------------------------- */
+
+/*
+ * The front page carried on through every page, for a theme whose dress is
+ * "block" (Block letters is the one that ships). A page's name stands in red
+ * blocks over a thick red line, corners are square, lines are thick, and
+ * buttons speak in the front page's tall capitals. The words of a story are
+ * left exactly as the theme has them, because they are what is read for
+ * hours.
+ *
+ * The red here is the front page's, never a head's: it is on page names,
+ * lines and an enemy's health, and never on a word of the story. What Evil
+ * did keeps its own red, brighter, and underlined.
+ */
+:root[data-dress="block"] :is(.frame-main, .page-alone, .welcome, .story, .fight, .modal-head) h1:not(.sr-only),
+:root[data-dress="block"] .modal-head h2 {
+  font-family: var(--type-block);
+  font-size: calc(clamp(26px, 3.4vw, 42px) * var(--text-scale));
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: var(--intro-red);
+}
+
+:root[data-dress="block"] .fight-top > h1:not(.sr-only) {
+  font-size: calc(clamp(17px, 2.3vw, 30px) * var(--text-scale));
+}
+
+:root[data-dress="block"] :is(.page-head, .modal-head) {
+  padding-bottom: 14px;
+  border-bottom: var(--block-line) solid var(--intro-red);
+}
+
+:root[data-dress="block"] .fight-top {
+  align-items: center;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: var(--block-line) solid var(--intro-red);
+}
+
+/* Headings that keep their letters as written in a plain theme speak in capitals with the rest here. */
+:root[data-dress="block"] :is(.create-page > h3, .spell-level-head, .workshop-name) {
+  letter-spacing: var(--track-head);
+  text-transform: var(--case-head);
+}
+
+/* The page you are on, in the list of pages. */
+:root[data-dress="block"] :is(.frame-index, .frame-near) a[aria-current="page"] {
+  font-weight: 400;
+  box-shadow: inset 0 -3px 0 var(--intro-red);
+}
+
+:root[data-dress="block"] .frame-near {
+  font-size: calc(21px * var(--text-scale));
+}
+
+@media (min-width: 761px) {
+  :root[data-dress="block"] .frame-index a[aria-current="page"] {
+    padding-left: 12px;
+    box-shadow: inset 6px 0 0 var(--intro-red);
+  }
+}
+
+/* Buttons. The small words under a line of the story stay small words. */
+:root[data-dress="block"] .pressable.pressable.pressable .btn:not(.btn-x, .foot .btn) {
+  border-width: 2px;
+  border-radius: 0;
+  font-family: var(--type-label);
+  font-size: calc(20px * var(--text-scale));
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+:root[data-dress="block"] .pressable.pressable.pressable .btn-small:not(.foot .btn) {
+  font-size: calc(18px * var(--text-scale));
+}
+
+:root[data-dress="block"] .pressable.pressable.pressable .btn:not(:disabled, .btn-x, .foot .btn):hover {
+  border-color: var(--intro-red);
+  background: var(--intro-red);
+  color: var(--intro-black);
+}
+
+/* Square corners. */
+:root[data-dress="block"] :is(.look-use, .choice, .fighter, .fighter-bar, .key, .fight-choice, .roll-choice, .person-open) {
+  border-radius: 0;
+}
+
+:root[data-dress="block"] .story[data-doom] {
+  --doom-round: 0;
+}
+
+/* A world is a block to press. */
+:root[data-dress="block"] .world-grid {
+  gap: 12px;
+  border-bottom: 0;
+}
+
+:root[data-dress="block"] .world-card {
+  padding: 14px 16px;
+  border: 2px solid var(--edge);
+}
+
+:root[data-dress="block"] .world-card:hover {
+  border-color: var(--intro-red);
+}
+
+:root[data-dress="block"] .world-card h2 {
+  font-size: var(--size-head);
+  line-height: 1.2;
+  color: var(--now);
+}
+
+/* The box you write in, under the front page's red line. */
+:root[data-dress="block"] .story[data-doom] .dock {
+  border-top: var(--block-line) solid var(--intro-red);
+}
+
+/* A fight. */
+:root[data-dress="block"] .fight-side > h2 {
+  font-size: calc(19px * var(--text-scale));
+  color: var(--now);
+}
+
+:root[data-dress="block"] .fighter {
+  border-width: 2px;
+  border-left-width: 5px;
+}
+
+:root[data-dress="block"] .fighter[data-turn="true"] {
+  border-left-color: var(--intro-red);
+}
+
+:root[data-dress="block"] .fighter-bar {
+  height: 7px;
+}
+
+:root[data-dress="block"] .fight-side[data-side="against"] .fighter-bar > span {
+  background: var(--intro-red);
+}
+
+:root[data-dress="block"] :is(.map-look button, .map-away) {
+  border-radius: 0;
+}
+
+:root[data-dress="block"] .map-look button {
+  font-family: var(--type-label);
+  font-size: calc(18px * var(--text-scale));
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* The parts of a page. */
+:root[data-dress="block"] :is(.section-head > :is(h2, h3), .section > :is(h2, h3)) {
+  font-family: var(--type-head);
+  font-size: calc(24px * var(--text-scale));
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: var(--track-head);
+  text-transform: var(--case-head);
+  color: var(--now);
+}
+
+/* A column no wider than its list: the name fits it on one line. */
+@media (min-width: 1041px) {
+  :root[data-dress="block"] .settings-side h1:not(.sr-only) {
+    font-size: calc(25px * var(--text-scale));
+    line-height: 1.3;
+  }
+}
+
+@media (max-width: 760px) {
+  :root[data-dress="block"] .frame-index {
+    font-size: calc(21px * var(--text-scale));
+  }
+
+  /* On a phone the map needs the height, so a fight's name is in the narrow capitals and shares its line. */
+  :root[data-dress="block"] .fight-top {
+    margin-bottom: 6px;
+    padding-bottom: 0;
+    border-bottom-width: 4px;
+  }
+
+  :root[data-dress="block"] .fight-top > h1:not(.sr-only) {
+    font-family: var(--type-label);
+    font-size: calc(25px * var(--text-scale));
+    letter-spacing: 0.03em;
+  }
+}
+
+/* Comfort's room between letters wins over the dress. */
+:root[data-dress="block"][data-letters="roomy"] .pressable.pressable.pressable .btn.btn.btn,
+:root[data-dress="block"][data-letters="roomy"] .map-look button {
+  letter-spacing: inherit;
 }

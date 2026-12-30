@@ -609,9 +609,9 @@ export const GUIDE: GuideGroup[] = [
       {
         id: "themes",
         title: "Themes",
-        line: "Eleven looks, and a way to make your own.",
+        line: "Twelve looks, and a way to make your own.",
         body: [
-          { p: "Cerberus starts in *Black*: true black, grey words, plain letters. Ten more themes come with it. A theme is more than its colours: each has its own typeface, sizes, width of column, weight of line and shape of a face." },
+          { p: "Cerberus starts in *Block letters*: the front page carried through the whole app, with page names in red blocks and tall capitals on the buttons. Eleven more themes come with it, and *Black* is the plain one. A theme is more than its colours: each has its own typeface, sizes, width of column, weight of line and shape of a face." },
           { p: "Pick one and the whole app changes at once. Nothing is restarted. The choice is saved on the PC, so the app window, a browser and a phone playing from that PC all open in it." },
           { p: "*Make my own from this* starts from any theme and lets you change every colour and number. A theme in which the words, the red or the blue could not be read is refused, with the reason. A theme saves as a file and can be brought in from one." },
           { p: "In every theme red is what Evil did and blue is what Chaos did." },

@@ -108,7 +108,7 @@ test.describe("the first launch", () => {
     // 2. A look. The page changes the moment one is picked, and the PC remembers it.
     await page.getByRole("button", { name: "Next: a look" }).click();
     await expect(page.getByRole("heading", { name: "A look" })).toBeVisible();
-    await expect(page.getByRole("list", { name: "Themes" }).getByRole("button")).toHaveCount(11);
+    await expect(page.getByRole("list", { name: "Themes" }).getByRole("button")).toHaveCount(12);
     const ground = (): Promise<string> => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ground").trim());
     const before = await ground();
     await page.getByRole("button", { name: /^Bone\./ }).click();
