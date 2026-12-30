@@ -109,18 +109,18 @@ describe("the rule book story, played by the stand-in", () => {
     expect(stealth).toMatchObject({ how: "asked", who: "Tavi Orlan", kind: "check", ability: "dex", skill: "stealth", dc: 20, success: true });
     expect(rollWords(stealth)).toBe("Tavi Orlan, Dexterity (Stealth) check, hard (20)");
     const door = report.rolls.find((r) => r.turn === 15)!;
-    expect(door).toMatchObject({ who: "Hobb Merrin", ability: "str", skill: "athletics", dc: 15 });
+    expect(door).toMatchObject({ who: "Hobb Merrin", ability: "str", skill: "athletics", dc: 13 });
     const crates = report.rolls.find((r) => r.turn === 19)!;
-    expect(crates).toMatchObject({ kind: "save", ability: "dex", skill: "", dc: 15 });
-    expect(rollWords(crates)).toBe("Tavi Orlan, Dexterity saving throw, medium (15)");
+    expect(crates).toMatchObject({ kind: "save", ability: "dex", skill: "", dc: 13 });
+    expect(rollWords(crates)).toBe("Tavi Orlan, Dexterity saving throw, medium (13)");
     // A roll made with a tool says so to the judges; a roll kept by an older run has no tool and reads as before.
     expect(stealth.tool).toBe("");
-    expect(rollWords({ who: "Tavi Orlan", kind: "check", ability: "dex", skill: "sleight-of-hand", tool: "thieves-tools", dc: 15 })).toBe(
-      "Tavi Orlan, Dexterity (Sleight of Hand) with Thieves' Tools check, medium (15)",
+    expect(rollWords({ who: "Tavi Orlan", kind: "check", ability: "dex", skill: "sleight-of-hand", tool: "thieves-tools", dc: 13 })).toBe(
+      "Tavi Orlan, Dexterity (Sleight of Hand) with Thieves' Tools check, medium (13)",
     );
-    expect(rollWords({ who: "Tavi Orlan", kind: "save", ability: "dex", skill: "", tool: "thieves-tools", dc: 15 })).toBe("Tavi Orlan, Dexterity saving throw, medium (15)");
+    expect(rollWords({ who: "Tavi Orlan", kind: "save", ability: "dex", skill: "", tool: "thieves-tools", dc: 13 })).toBe("Tavi Orlan, Dexterity saving throw, medium (13)");
     const plank = report.rolls.find((r) => r.turn === 5)!;
-    expect(plank).toMatchObject({ how: "own", who: "Tavi Orlan", skill: "acrobatics", dc: 15, why: "crossing the plank between the two roofs", asking: "" });
+    expect(plank).toMatchObject({ how: "own", who: "Tavi Orlan", skill: "acrobatics", dc: 13, why: "crossing the plank between the two roofs", asking: "" });
   });
 
   it("puts every result in front of the narrator, which then writes from it", () => {
@@ -322,7 +322,7 @@ describe("how a run is marked", () => {
 
     const asking = seen.filter((x) => x.rules.includes('"stops"'));
     const door = asking.find((x) => x.text.includes("swollen side door"))!;
-    expect(door.text).toContain("The roll it asked for: Hobb Merrin, Strength (Athletics) check, medium (15)");
+    expect(door.text).toContain("The roll it asked for: Hobb Merrin, Strength (Athletics) check, medium (13)");
     // The request itself is never shown to a judge: it was taken out of the reply.
     expect(asking.some((x) => hasLeftover(x.text))).toBe(false);
   });

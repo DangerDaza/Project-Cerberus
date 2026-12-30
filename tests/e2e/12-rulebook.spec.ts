@@ -88,14 +88,14 @@ test("a world is played without the rule book until you turn it on, then a sheet
   await expect(form.locator("[data-check-plan]")).toContainText("d20 +3 (Dexterity 16) +2 (proficient).");
   await form.getByRole("button", { name: "Roll", exact: true }).click();
   await expect(form).toBeHidden();
-  await expect(checks(page)).toHaveText(["Sam Calloway, Dexterity (Stealth) against medium (15), crossing the yard: d20 rolled 12 plus 5, total 17. Succeeded."]);
+  await expect(checks(page)).toHaveText(["Sam Calloway, Dexterity (Stealth) against medium (13), crossing the yard: d20 rolled 12 plus 5, total 17. Succeeded."]);
 
   // The narrator is told how it came out and writes from it.
   await say(page, "I go.");
   await expect(replies(page).last()).toContainText("Sam Calloway manages it.");
   const sent = await lastPrompt(request, worldId, storyId);
   expect(sent).toContain("[The rule book]");
-  expect(sent).toContain("<dice>Check for Sam Calloway, Dexterity (Stealth), for: crossing the yard. Difficulty: medium (15). d20 rolled 12, plus 5, total 17. Succeeded.</dice>");
+  expect(sent).toContain("<dice>Check for Sam Calloway, Dexterity (Stealth), for: crossing the yard. Difficulty: medium (13). d20 rolled 12, plus 5, total 17. Succeeded.</dice>");
 
   // Turned off again, the Check is gone and so is the part that told the narrator about the book.
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "off" } }));
@@ -175,7 +175,7 @@ test("a sheet is filled from one of the book's stat blocks, Expertise and all, a
   await expect(form.locator("[data-check-plan]")).toContainText("d20 +2 (Dexterity 15) +2 (proficient).");
   await field(form, "Skill").selectOption("stealth");
   await form.getByRole("button", { name: "Roll", exact: true }).click();
-  await expect(checks(page)).toHaveText(["Sam Calloway, Dexterity (Stealth) against medium (15): d20 rolled 12 plus 6, total 18. Succeeded."]);
+  await expect(checks(page)).toHaveText(["Sam Calloway, Dexterity (Stealth) against medium (13): d20 rolled 12 plus 6, total 18. Succeeded."]);
 
   // With a tool they are proficient with, the bonus counts though no skill is named. A tool they lack adds nothing.
   await openRoll(page);
@@ -193,7 +193,7 @@ test("a sheet is filled from one of the book's stat blocks, Expertise and all, a
   await expect(form.locator("[data-check-plan]")).toContainText("Proficient with the tool and in the skill: Advantage.");
   await form.getByRole("button", { name: "Roll", exact: true }).click();
   await expect(checks(page).last()).toContainText(
-    "Sam Calloway, Dexterity (Sleight of Hand) with Thieves' Tools against medium (15): d20 rolled 12 (the higher of 12 and 12) plus 4, total 16. Succeeded.",
+    "Sam Calloway, Dexterity (Sleight of Hand) with Thieves' Tools against medium (13): d20 rolled 12 (the higher of 12 and 12) plus 4, total 16. Succeeded.",
   );
 });
 
@@ -291,7 +291,7 @@ test("the narrator calls for a roll, the app makes it at once, and the story goe
   // Undo takes the last reply back and its roll with it. The request waits: it can be rolled, and nothing else.
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(replies(page)).toHaveCount(before + 3);
-  await expect(askCard(page)).toContainText("Sam Calloway: Dexterity (Sleight of Hand), medium (15), for what was just tried.");
+  await expect(askCard(page)).toContainText("Sam Calloway: Dexterity (Sleight of Hand), medium (13), for what was just tried.");
   await expect(askCard(page).getByRole("button")).toHaveText(["Roll"]);
   await askCard(page).getByRole("button", { name: "Roll", exact: true }).click();
   await expect(replies(page)).toHaveCount(before + 4);
@@ -342,11 +342,11 @@ test("one of the book's conditions changes a roll, and the narrator is never tol
   await expect(form.locator("[data-check-plan]")).toContainText("The lower of two d20");
   await expect(form.locator("[data-check-plan]")).toContainText("Poisoned: Disadvantage.");
   await form.getByRole("button", { name: "Roll", exact: true }).click();
-  await expect(checks(page)).toHaveText(["Sarah, Dexterity against medium (15): d20 rolled 12 (the lower of 12 and 12), total 12. Failed.Poisoned: Disadvantage."]);
+  await expect(checks(page)).toHaveText(["Sarah, Dexterity against medium (13): d20 rolled 12 (the lower of 12 and 12), total 12. Failed.Poisoned: Disadvantage."]);
 
   await say(page, "I watch her try.");
   const sent = await lastPrompt(request, worldId, storyId);
-  expect(sent).toContain("<dice>Check for Sarah, Dexterity. Difficulty: medium (15). d20 rolled 12 (the lower of 12 and 12), total 12. Failed.</dice>");
+  expect(sent).toContain("<dice>Check for Sarah, Dexterity. Difficulty: medium (13). d20 rolled 12 (the lower of 12 and 12), total 12. Failed.</dice>");
   expect(sent).not.toContain("Poisoned");
   await expect(replies(page).last()).toContainText("Sarah does not manage it.");
 });

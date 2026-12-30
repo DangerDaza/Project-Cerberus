@@ -715,7 +715,7 @@ test("features that change a roll are ticked on a sheet, named before the roll, 
   await check.getByRole("button", { name: "Roll", exact: true }).click();
   await expect(check).toBeHidden();
   const rolled = page.locator(".check-line").last();
-  await expect(rolled).toContainText("Sam Calloway, Constitution saving throw against medium (15): d20 rolled 12 plus 3, total 15. Succeeded.");
+  await expect(rolled).toContainText("Sam Calloway, Constitution saving throw against medium (13): d20 rolled 12 plus 3, total 15. Succeeded.");
   await expect(rolled).toContainText("Aura of Protection: +3.");
 
   // The Attack panel says from which number a hit is a Critical Hit.

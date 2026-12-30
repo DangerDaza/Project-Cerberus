@@ -139,7 +139,7 @@ describe("a roll the narrator calls for", () => {
   });
 
   it("waits while a failed roll can still be mended, then goes on", async () => {
-    const scores = { str: 12, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+    const scores = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
     setSetting(t.world, { mode: "full" });
     setSheet(t.world, sam(), { scores, proficiency: 2, vitals: { hpMax: 20, ac: 12, speed: 30, initiative: 0 }, character: { cls: "class:fighter", level: 2, species: null, background: null, choices: { method: "own", scores, subclass: false } } } as never);
     bookDice.d20 = () => 12;

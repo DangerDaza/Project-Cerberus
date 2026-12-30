@@ -85,7 +85,7 @@ test("with no roll called for, or nothing that can be read, it says so and a rol
   await expect(form(page).locator("[data-roll-reading]")).toHaveText("The AI wrote nothing that could be read. Pick a roll below.");
   await form(page).locator('[data-roll-choice="check athletics"]').click();
   await press(page).click();
-  await expect(page.locator(".check-line")).toContainText("Sam Calloway, Strength (Athletics) against medium (15)");
+  await expect(page.locator(".check-line")).toContainText("Sam Calloway, Strength (Athletics) against medium (13)");
 });
 
 test.describe("on a phone", () => {

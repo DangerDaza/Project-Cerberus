@@ -349,15 +349,20 @@ export function signed(n: number): string {
 
 // ---- how hard --------------------------------------------------------------------------
 
-/** The Typical Difficulty Classes table of playing-the-game/d20-tests/ability-checks/difficulty-class. */
+/**
+ * The Typical Difficulty Classes table of playing-the-game/d20-tests/ability-checks/difficulty-class,
+ * but for Medium, which is 15 in the book and 13 here by the owner's word (docs/rulebook.md R184).
+ */
 export const DIFFICULTIES = [
   { id: "very-easy", name: "Very easy", dc: 5 },
   { id: "easy", name: "Easy", dc: 10 },
-  { id: "medium", name: "Medium", dc: 15 },
+  { id: "medium", name: "Medium", dc: 13 },
   { id: "hard", name: "Hard", dc: 20 },
   { id: "very-hard", name: "Very hard", dc: 25 },
   { id: "nearly-impossible", name: "Nearly impossible", dc: 30 },
 ] as const;
+
+const MEDIUM_IN_THE_BOOK = 15;
 
 export const DC_MIN = 1;
 export const DC_MAX = 40;
@@ -392,11 +397,13 @@ export function askedDifficulty(text: string): number | undefined {
   if (words !== "" && byName === undefined) return undefined;
   const byNumber = numbers[0] === undefined ? undefined : difficultyFrom(numbers[0]);
   if (numbers[0] !== undefined && byNumber === undefined) return undefined;
+  // "medium (15)" is the book's own pair, which a narrator may know by heart. It is medium all the same.
+  if (byName !== undefined && byNumber === MEDIUM_IN_THE_BOOK && byName === difficultyFrom("medium")) return byName;
   if (byName !== undefined && byNumber !== undefined) return byName === byNumber ? byName : undefined;
   return byName ?? byNumber;
 }
 
-/** "hard (20)" for a number on the book's table, the number alone otherwise. */
+/** "hard (20)" for a number on the table, the number alone otherwise. */
 export function difficultyWords(dc: number): string {
   const named = DIFFICULTIES.find((d) => d.dc === dc);
   return named ? `${named.name.toLowerCase()} (${dc})` : String(dc);
