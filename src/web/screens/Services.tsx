@@ -2,7 +2,6 @@
 //
 // Cerberus is one window. The story server, the door for other devices and
 // the tunnel have no window of their own, so this is where they can be seen.
-// It is only shown at the PC.
 
 import { useCallback, useEffect, useState } from "react";
 import type { ServiceState, ServicesView } from "../../shared/services.ts";

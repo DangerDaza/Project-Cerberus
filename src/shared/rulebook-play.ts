@@ -62,6 +62,12 @@ export interface RulebookSetting {
    * in a world played the Full way. On unless switched off, and any one turn can be taken over on the fight's screen.
    */
   partyActs: boolean;
+  /**
+   * Whether a ranged attack is as good with an enemy within 5 feet as from
+   * afar. There only in a world where the book's Disadvantage for it was
+   * switched off, and then for everybody in it.
+   */
+  shotsFree?: true;
 }
 
 export const RULEBOOK_OFF: RulebookSetting = { mode: "off", narratorAsks: true, ownMayDie: false, partyActs: true };
@@ -1101,6 +1107,9 @@ export interface RulebookPlay {
   ownMayDie?: boolean;
   /** In a world played the Full way: whether the others on the player's side take their turns by themselves. */
   partyActs?: boolean;
+  /**
+  /** In a world played the Full way: an enemy within 5 feet makes no ranged attack worse. */
+  shotsFree?: true;
   /** In a world played the Full way: the fight that is on, or null. */
   fight?: FightState | null;
   /** In a world played the Full way: the map the fight is on, with everyone's place, or null for a fight on none. */

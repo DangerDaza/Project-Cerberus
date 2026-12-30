@@ -1228,6 +1228,7 @@ the address can shut the door from outside. The address is random, shutting
 it lets nobody in, and the PC opens it with one press, so that is accepted.
 Each check takes about 128 MB while it runs, so checks run one after another
 and at most three may wait.
+*Changed 2026-12-29, see Fp3.*
 
 **C84. A signed-in device holds a cookie, and only its hash is saved.** 2026-12-24.
 Signing in gives the device 32 random bytes in a cookie. The app saves their
@@ -1266,6 +1267,7 @@ before the message is shown or saved. A world backup is the world's file and
 holds no key. A world file can only be brought in at the PC. And everything
 about the door itself is set at the PC. Which connection and model does each
 job can still be chosen from anywhere.
+*Changed 2026-12-29, see Fp1 and Fp2.*
 
 **C87. A reply is written on the PC, whoever is watching.** 2026-12-24.
 A reply never depended on the screen that asked for it (C4): the PC writes
@@ -2203,6 +2205,7 @@ no fingerprints, and Settings says so.
 *The stand-in*, for tests: no model, a handful of made-up groups of words
 that mean the same. It tests everything around the model and says nothing
 about how well a real one finds things.
+*Changed 2026-12-29, see Fp1.*
 
 **M7. Off until switched on.** 2026-12-25.
 A new install has it off, and nothing is downloaded, fingerprinted or added
@@ -2424,6 +2427,7 @@ There is no merge of the two.
 read nor changed from another device, signed in or not, like connections.
 Nothing sealed is in them: they are the instructions as written in the code,
 never a world's content.
+*Changed 2026-12-29, see Fp1.*
 
 **E7. What has and has not been checked.** 2026-12-25. 10 unit tests, one
 more beside the two doors' tests, and 2 browser tests, with the stand-in.
@@ -2482,6 +2486,7 @@ Like the person's own prompts (E4, E6): the tools that play a test story
 never load them, so a test measures the services as they come. The box of
 further fields cannot set the fields the app sets itself (model, messages,
 system, stream, tools).
+*Changed 2026-12-29, see Fp1.*
 
 **A7. What has and has not been checked.** 2026-12-25. 21 unit tests, one
 beside the two doors' tests, and 2 browser tests, against pretend services
@@ -2518,6 +2523,14 @@ an extra that is off until switched on, so it can be kept or dropped.
 - **I7. Each press is one request and nothing is asked unpressed.** An answer
   that can't be read is said so; nothing is retried by itself.
 
+- **I11. The ideas open as a page over the story, closed with an X.**
+  2026-12-29, the owner's ask: "Ideas should be a pop up page that you can x
+  out of and it should just paste it into the text field if you choose one".
+  Under the line they pushed the story off a phone's screen. The page opens at
+  the press and says it is thinking; closed before the answer comes, it stays
+  closed. Esc and a phone's Back close it too. Picked without being asked:
+  words already in the box are kept and the idea goes after them, and picking
+  again swaps an idea that was not changed.
 - **I8. An idea stops where somebody else, or luck, has to answer.** 2026-12-25,
   after its first real run (below). It holds what the player's own character
   says, does or tries, and never how it turns out or what anybody else does.
@@ -2672,6 +2685,7 @@ door: another device may delete a world and put it back, never destroy one.
 Deleted worlds are kept until then; nothing clears them by itself. Moving a
 just-closed file is tried a few times before a refusal is believed, for
 Windows. Not tried on Windows yet.
+*Changed 2026-12-29, see Fp1.*
 
 **P8. Every delete asks first.** 2026-12-25.
 The question has the name in it ("Delete Saltmarsh?"), says what goes, what
@@ -4005,6 +4019,7 @@ letter of its key. An empty key box keeps the saved key. If a service repeats
 the key in an error, it is taken out before the sentence is shown. From
 another device a story can still be listened to, a voice picked and heard,
 and the switch flipped: none of that shows or changes a key.
+*Changed 2026-12-29, see Fp1 and Fp2.*
 
 **V8. When a voice service lets a line down.** 2026-12-25.
 The reading ends and says why in a sentence, with the service's own words in
@@ -4212,6 +4227,7 @@ Downloading, trying and removing are done at the PC only. Another device is
 told how it stands, can pick its voices and can listen. There is also
 `npm run voice-test`, which reads a few made-up lines and prints the same
 measure, for trying it without the screens.
+*Changed 2026-12-29, see Fp1.*
 
 **V24. What was tested of it, and what was not.** 2026-12-25.
 46 unit tests and 3 browser tests, all with a stand-in engine that hums and
@@ -4333,6 +4349,7 @@ the voice. People in worlds are not gone through: see V32. Of the fields
 Google offers beside the description (language, gender, pitch), none is sent:
 Google's two pages place them differently, and the description can say all
 three.
+*Changed 2026-12-29, see Fp1.*
 
 **V31. A voice from a recording keeps Google's consent step whole.** 2026-12-26.
 Google makes such a voice only from two recordings: 10 to 30 seconds of the
@@ -4411,6 +4428,7 @@ service answers (V7), and a reply's own failures go out without an address
 "nothing answered at its address" and to check at the PC Cerberus runs on.
 At the PC the sentence is as it was. This covers a line read in a story, the
 Narrator's fall-back and a sample.
+*Changed 2026-12-29, see Fp2.*
 
 **V37. What was tested of it, and what was not.** 2026-12-26.
 Nine browser tests on a phone-sized touch screen (`13-voices-press.spec.ts`),
@@ -5558,6 +5576,7 @@ that names no address, and without its technical words
 (`failuresForOtherDevice`). It is done once, at the door, by the failure's
 shape, so it holds for whatever carries a failure later. The PC's own door
 says what it always said.
+*Changed 2026-12-29, see Fp2.*
 
 **F8. A file that is brought in cannot make the page hang.** 2026-12-25.
 A character card and a SillyTavern preset are read in the page. Two things
@@ -6355,7 +6374,8 @@ drawn in a story keep their own typefaces in every theme (W1): they are
 meant to look like the thing. Forms open at two widths, the wider for the
 preset and theme editors. A rumour is listed by what it is about, written as
 its form asks ("what happened to the hives on the green"), so it starts in
-lower case. Ideas and one of the rule book's panels can be open at once. No colour was found written outside
+lower case. (Until I11,
+ideas and one of the rule book's panels could be open at once.) No colour was found written outside
 the theme, and no screen is wider than a phone in any of the five themes.
 
 **O11. What has and has not been shown.** 2026-12-25.
@@ -6730,6 +6750,7 @@ sight. Another device is not shown the word, is not told whether the link is
 on, and is shown the Worlds page at the page's address; every address behind
 it is refused there as before (C81). It is not a part of Settings, so the
 order file has no line for it.
+*Changed 2026-12-29, see Fp1 and Fp3.*
 
 **Ph5. Cerberus can fetch Cloudflare's tunnel program, on a press.**
 2026-12-26. This changes one sentence of C88, "It does not download the
@@ -6999,8 +7020,8 @@ The owner asked for pictures from local models, "specifically comfy ui", with
 ("very fast") and Anima ("the quality im looking for"). The rest is Claude's
 pick.
 
-- **Pi1. Only the server talks to ComfyUI.** The address is typed at the PC and
-  never told to another device. A phone can have a picture drawn without
+- **Pi1. Only the server talks to ComfyUI.** (That the address was typed and
+  shown only at the PC changed 2026-12-29, see Fp1.) A phone can have a picture drawn without
   ComfyUI being open to it.
 - **Pi2. A way to draw is a model with its files, or a whole workflow.**
   Portraits and scenes each name theirs: Anima and Moss Image to begin with.
@@ -7255,6 +7276,31 @@ two replies, so what each was doing before it still stood after it: such a
 line is left out once the fight is over, unless it was set by hand. The first
 is wording for an AI and has not been tried with a real one.
 
+## How people talk
+
+**Ta1. People talk in whole sentences.** 2026-12-29. The owner found a line of
+a companion's clumsy ("I feel like a festival") and asked how their other
+front end handles talk. There, a typical spoken sentence was three times as
+long, and hardly any were under five words; here nearly half were. The
+narrator's rules said nothing of how people talk, and their one example was
+clipped ("It's a cat. Cats wander."). They now ask for whole, connected
+sentences with the joke or the reason said in full, keep a word or two for
+when nobody would manage more, and show an example that does so. The owner
+picked this for every world, not as a preset's switch.
+
+**Ta2. A person's voice still holds.** 2026-12-29. My choice. The rule says
+that voice and sample lines give how someone sounds, and that somebody curt
+uses simpler words. Clipped sample lines still pull the other way, so a world
+that wants flowing talk is best given sample lines that flow.
+
+`npm run talk-test` plays one scene with the rules as they were, as they are,
+and as they are with cards and style reworded, and counts the sentences.
+
+Tried once with a real AI, on 29 December 2026 (Opus 5.6, 21 replies, $0.39).
+The rules as they were: 6 words in the middle sentence, 43% of sentences under
+five words. As they are: 11 words, 18%. With cards and style reworded as well:
+20.5 words, 2%. One short scene played once each way, so the numbers are rough.
+
 ## The story page as the Doom Scroll
 
 **Ds1. A story is drawn like the Doom Scroll.** 2026-12-29. The owner: "We
@@ -7329,6 +7375,53 @@ person for each campaign, a picture for each mood, pinning, and taking someone
 out of a chat from here. The first two have nothing in Cerberus to hold them
 yet; who is in a scene is chosen on *Who is here*.
 
+## Everything from a phone
+
+2026-12-29. Asked for by the owner: no part of Cerberus should say that it
+can't be done on a phone. It undoes C86, E6, V7, V30, V36, F7, Ph4 and the
+other rules marked above.
+
+**Fp1. A signed-in device can do what the PC can.** 2026-12-29. No address
+refuses because of the door it was asked at. Connections, voice services,
+custom voices, Cerberus's own voice, ComfyUI, the prompts, the AI's switches,
+the model for search by meaning, world files, the first launch, "Delete for
+good", the background services and the door itself all answer on both. What
+stands in front is unchanged: the sign-in, the lockout, and the refusal of
+pages from other sites. So the password now guards everything, where before
+it guarded the stories: whoever is signed in can change and delete all of it.
+
+**Fp2. A saved key can be used from a phone and not taken.** 2026-12-29. My
+choice. No answer holds a key (C12). A phone now sees the address and the last
+four letters, as the PC does, and a failure in the same words. The one way
+left to get a key out was to point its connection at another address and let
+Cerberus send it there. So from another device a change of address or kind,
+saved or only tried, takes typing the key again. From there a saved
+key only ever goes to the address it was saved for. At the PC nothing changed.
+
+**Fp3. The door, from a phone.** 2026-12-29. My choice. A new password takes
+the one in use, so a phone left lying signed in is not enough to lock its
+owner out; a wrong one counts as a wrong guess, in the same line and with the
+same waits (C83). The device that sets it stays signed in. A device that is
+still signed in can open a door that wrong guesses have shut. Switching off
+and fetching a newer tunnel program ask first on a phone: both cut it off, and
+a new address is shown only at the PC. They answer before they act, or the
+answer could not arrive.
+
+**Fp4. Sizes.** 2026-12-29. Before the sign-in a request may still be 8 KB,
+and nothing larger is read. After it, 128 MB, and a world's backup as much as
+at the PC. Cloudflare's tunnel stops one request at about 100 MB before it
+reaches Cerberus; the screen says so when that happens.
+
+## Evil and Chaos talking beside the story: on the shelf
+
+**Hc7. Taken out for now.** 2026-12-30. A chat of the two heads beside the
+story was in for a day (pull request 245, Hc1 to Hc6 there). The owner put it
+on the shelf: its lines were cryptic, not funny, and the two sounded alike.
+The heads themselves work as before. What was said stays in the worlds'
+files, unread. To bring it back, revert the commit that took it out, then
+rewrite how they talk before anything else: blunt, to the player and to each
+other.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -7385,8 +7478,7 @@ yet; who is in a scene is chosen on *Who is here*.
 - The owner asked for deleting with a clear warning and a way back. That a
   deleted story leaves what the world learned from it in place (P6), that a
   deleted world waits until it is deleted for good and is never cleared by
-  itself (P7), and that only the PC may delete one for good, are picks made
-  while building.
+  itself (P7) are picks made while building.
 - Voices were asked for by the owner as "good to have later" and built
   before they had seen any of it. Reading to the end of one reply only and
   never reading a new reply by itself unless each is switched on, the word

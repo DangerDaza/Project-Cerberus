@@ -38,7 +38,7 @@ import { changeGoods, goodsOf } from "./goods.ts";
 import { bestWay, grab } from "./grapple.ts";
 import { spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
-import { countedConditions, sheetOf } from "./light.ts";
+import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { rollLean } from "./lean.ts";
 import { POTIONS, healsFor } from "./potions.ts";
 import { sheetIn } from "./shape.ts";
@@ -153,7 +153,7 @@ function deedsOf(m: Mind): Deed[] {
   const keys = (x: number): string[] => once(`keys ${x}`, () => keysOf(world, storyId, x));
   const conditions = (x: number): string[] => once(`conditions ${x}`, () => conditionsFor(countedConditions(world, storyId, x).map((c) => c.name), stands.get(x)));
   const leanAt = (by: number, at: number): ReturnType<typeof leanNow> => once(`lean ${by} ${at}`, () => leanNow(world, storyId, by, at, nameOf(at), stance));
-  const pressed = (x: number): boolean => once(`pressed ${x}`, () => pressedBy(world, storyId, stance, x));
+  const pressed = (x: number): boolean => once(`pressed ${x}`, () => getSetting(world).shotsFree !== true && pressedBy(world, storyId, stance, x));
   const acts = (x: number): boolean => up(x) && !keys(x).some((k) => ATTACK_EFFECTS[k]?.noAction);
   const free = (costs: readonly Cost[]): boolean => missing(left, true, costs) === "" && limitMissing(left, { costs }) === "";
 

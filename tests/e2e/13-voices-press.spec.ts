@@ -341,16 +341,14 @@ test.describe("through the phone link", () => {
     await page.context().close();
   });
 
-  test("a voice program that is not running is said beside the button, without its address", async ({ browser, request }) => {
+  test("a voice program that is not running is said beside the button, and where to look for it", async ({ browser, request }) => {
     await voiceThatFails(request);
     const page = await phone(browser, request);
     const row = rows(page).first();
     await play(row).tap();
     const said = row.getByRole("alert");
-    await expect(said).toContainText("Couldn't reach Kitchen voice: nothing answered at its address. If it is a program on the PC Cerberus runs on, check there that it is running.");
+    await expect(said).toContainText("Couldn't reach Kitchen voice: nothing answered at http://127.0.0.1:9. If it is a program on the PC Cerberus runs on, check there that it is running.");
     expect(await wholeInView(said)).toBe(true);
-    // Where the voice program is stays at the PC.
-    expect(await page.content()).not.toContain("127.0.0.1");
     await page.context().close();
   });
 });

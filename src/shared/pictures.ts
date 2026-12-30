@@ -49,9 +49,8 @@ export const EVERY_CHOICES = [0, 1, 3, 5, 8, 12] as const;
 export interface PicturesView {
   /** True once an address is saved. Until then nothing about drawing shows anywhere but in Settings. */
   on: boolean;
-  /** Where ComfyUI answers. Always empty on another device. */
+  /** Where ComfyUI answers. */
   address: string;
-  /** On another device each way has its id, name and kind and nothing else. */
   ways: Way[];
   job: PictureJob;
 }

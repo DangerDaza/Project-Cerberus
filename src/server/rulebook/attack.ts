@@ -43,9 +43,9 @@ import { beginRoll, diceSoFar, dieOf, noTape, withMend, writeRoll } from "./dice
 import { castingNow, heldNow, holdCheck } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
 import { markOf, markStrike } from "../../shared/rulebook-held.ts";
-import { countedConditions, sheetOf, withDice } from "./light.ts";
+import { countedConditions, getSetting, sheetOf, withDice } from "./light.ts";
 import { hindersOf } from "../../shared/rulebook-armor.ts";
-import { askedOf, lessWhy, lessened, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
+import { askedOf, lessenedBy, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine, slotsLeft } from "../../shared/rulebook-spells.ts";
 import { handsWhy, heldBy, holding, riderDone, sizesOver, type RiderDone } from "../../shared/rulebook-grapple.ts";
@@ -207,7 +207,7 @@ function attackOnce(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // (src/shared/rulebook-answers.ts): its line keeps every die it was made of, in order, and what was asked.
   const { out } = withDice(() => makeAttack(world, storyId, raw, opts), opts.again?.drawn);
   const by = opts.again?.inspired;
-  const roll: DiceRoll = { ...out.roll, again: { asked: askedOf(raw), drawn: out.drawn }, ...(opts.again ? { answered: opts.again.answer.name } : {}), ...(by ? { inspired: by } : {}) };
+  const roll: DiceRoll = { ...out.roll, again: { asked: askedOf(raw), drawn: out.drawn, ...(opts.again ? { answers: opts.again.answers, ...(opts.again.used ? { used: opts.again.used } : {}) } : {}) }, ...(opts.again ? { answered: opts.again.answers.map((a) => a.name).join(" and ") } : {}), ...(by ? { inspired: by } : {}) };
   // An answered attack stands as it is: the moment right after its dice fell has passed, so none of them is thrown
   // again (dice.ts). A die that was thrown again before the answer stays spent, and stays said.
   if (opts.again) noTape();
@@ -229,7 +229,7 @@ export interface AttackOpts {
    * The attack is made again as it was, with a Reaction's answer in it: the dice it drew the first time, what the
    * answer does, and who had thrown one of those dice again with Heroic Inspiration.
    */
-  again?: { drawn: Drawn; answer: HitAnswer; inspired?: NonNullable<DiceRoll["inspired"]>; mended?: NonNullable<DiceRoll["mended"]> };
+  again?: { drawn: Drawn; answers: HitAnswer[]; used?: string[]; inspired?: NonNullable<DiceRoll["inspired"]>; mended?: NonNullable<DiceRoll["mended"]> };
 }
 
 /**
@@ -453,6 +453,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     close: aim ? aim.close : how === "ranged" && stance.near.get(attacker.id)?.has(target.id) ? true : typeof r.close === "boolean" ? r.close : how === "melee",
     longRange: aim ? aim.longRange : r.longRange === true,
     crowded: (!aim && r.crowded === true) || (how === "ranged" && pressedBy(world, storyId, stance, attacker.id)),
+    closeFree: getSetting(world).shotsFree === true,
     cover,
     advantage: r.advantage === true || lean.better.length > 0 || wild.length > 0,
     disadvantage: r.disadvantage === true || lean.worse.length > 0 || weak.length > 0,
@@ -554,10 +555,13 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     plan.because.push(sundered.why);
   }
   // A Bard's Cutting Words: "subtract the number rolled from the creature's roll".
-  const answer = opts.again?.answer;
-  if (answer?.off) {
-    plan.penalty += answer.off;
-    plan.because.push(`${answer.name}: ${answer.off} comes off the attack roll.`);
+  const answers = opts.again?.answers ?? [];
+  for (const a of answers) {
+    if (a.off) {
+      plan.penalty += a.off;
+      plan.because.push(`${a.name}: ${a.off} comes off the attack roll.`);
+    }
+    if (a.die) plan.because.push(`${a.name}: the die was thrown again, and is a ${a.die}.`);
   }
 
   const thrown = attackFor(world, storyId, attacker.id, plan);
@@ -778,16 +782,17 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const grazed = mastery === "Graze" && !thrown.hit && !mirrored && modifier > 0 && onSheet.damage[0] ? [{ sides: 0, kind: ownDamage[0]!.kind, plus: modifier, dice: [], total: modifier }] : [];
   const whole = thrown.hit ? rolled : grazed;
   // Uncanny Dodge halves a hit's damage and Deflect Attacks takes a number off it, before the target's defences.
-  const less = answer && thrown.hit && (answer.halve || answer.less) ? lessened(whole, answer) : undefined;
+  const less = thrown.hit && answers.some((a) => a.halve || a.less) ? lessenedBy(whole, answers) : undefined;
   const hurt = less ? less.parts : whole;
-  if (less) made.because.push(lessWhy(answer!, less.before, less.after));
-  if (answer?.resist && hurt.length > 0) made.because.push(`${answer.name}: ${target.name} has Resistance against this damage.`);
+  if (less) made.because.push(...less.why);
+  const lender = answers.find((a) => a.resist);
+  if (lender && hurt.length > 0) made.because.push(`${lender.name}: ${target.name} has Resistance against this damage.`);
   /** What an amount of rolled damage does to them, as the line keeps it. */
   let easeDie: number | undefined;
   const struck = (rolls: readonly DamageRolled[]): { event: BookEvent; stood: Stood } => {
     // A Warlock's Reaction for their familiar: "to grant it Resistance against that damage". A Resistance it has already is not had twice.
     // Damage with no type on the sheet is halved here, since no defence is read for it.
-    const lent = answer?.resist === true;
+    const lent = lender !== undefined;
     const through = damageTaken(lent ? rolls.map((d) => (d.kind === "" ? { ...d, total: Math.floor(d.total / 2) } : d)) : rolls, lent ? { ...targetVitals, resist: [...new Set([...targetVitals.resist, ...rolls.flatMap((d) => (d.kind === "" ? [] : [d.kind]))])] } : targetVitals);
     // A Resistance held on them takes 1d4 off, once a turn (heldon.ts).
     const ease = easeNow(world, storyId, target, rolls, through.taken, easeDie);
@@ -826,7 +831,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       const more = giftDamage(wants, thrown.crit, (sides) => dieOf(attacker.id, sides));
       if (more.length > 0) {
         rolled.push(...more);
-        ({ event, stood } = struck(less ? lessened(rolled, answer!).parts : rolled));
+        ({ event, stood } = struck(less ? lessenedBy(rolled, answers).parts : rolled));
       }
     }
   }

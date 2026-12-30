@@ -1646,7 +1646,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         ...PLAIN_ATTACK,
         how: effect.attack,
         close: effect.attack === "melee" || stance.near.get(caster.id)?.has(target.id) === true,
-        ...(effect.attack === "ranged" ? { crowded: pressedBy(world, storyId, stance, caster.id), cover: mapAim(world, storyId, caster.id, target, { span: "" }, "ranged")?.cover ?? "none" } : {}),
+        ...(effect.attack === "ranged" ? { closeFree: getSetting(world).shotsFree === true, crowded: pressedBy(world, storyId, stance, caster.id), cover: mapAim(world, storyId, caster.id, target, { span: "" }, "ranged")?.cover ?? "none" } : {}),
         advantage: r.advantage === true || innate || lean.better.length > 0 || wild.length > 0 || !!mark?.advantage,
         disadvantage: r.disadvantage === true || lean.worse.length > 0,
       }, {
@@ -2329,7 +2329,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   parts.push(...ended);
   if (came) parts.push(familiarComes({ holder: caster.name, name: came.name, form: came.form, how: came.how }));
   // An enemy's spell on its own turn of a fight is stopped at, for whoever has a Reaction to it (docs/rulebook.md R148).
-  const fight = opts.again || how === "again" ? null : fightNow(world, storyId);
+  const fight = how === "again" ? null : fightNow(world, storyId);
   const waits = !!fight && fight.turn === caster.id && fight.fighters.some((f) => f.personId === caster.id && f.side === "against");
   // Answered, it stands as it is: none of its dice is thrown again.
   if (opts.again) noTape();

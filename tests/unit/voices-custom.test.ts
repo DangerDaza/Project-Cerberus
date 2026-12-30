@@ -495,16 +495,16 @@ describe("the custom voices, from another device than the PC", () => {
     expect(google!.requests).toHaveLength(0);
   });
 
-  it("signed in, none can be listed with its details, made or deleted, and Google is asked nothing", async () => {
+  it("signed in, they are listed, made and deleted as at the PC", async () => {
     const id = await setUp();
     const res = await phone("POST", "/api/login", { password: PASSWORD });
     cookie = (res.headers.get("set-cookie") ?? "").split(";")[0]!;
-    for (const [method, path] of ADDRESSES) {
-      const refused = await phone<{ error: string }>(method, `/api/voices/services/${id}${path}`, method === "POST" ? { name: "Theirs", description: "From outside.", sample: clip(12), consent: clip(5), agreed: true } : undefined);
-      expect(refused.status, `${method} ${path}`).toBe(403);
-      expect(refused.json.error).toBe("That can only be done at the PC Cerberus runs on.");
-    }
-    expect(google!.requests).toHaveLength(0);
+    expect((await phone("GET", `/api/voices/services/${id}/custom`)).status).toBe(200);
+    expect((await phone("POST", `/api/voices/services/${id}/custom/described`, { name: "Theirs", description: "Low, slow and a little hoarse." })).status).toBe(200);
+    expect(google!.custom()).toHaveLength(2);
+    const made = google!.custom().find((v) => v.display_name === "Theirs")!;
+    expect(made).toBeDefined();
+    expect((await phone("DELETE", `/api/voices/services/${id}/custom/${made.id}`)).status).toBe(200);
     expect(google!.custom()).toHaveLength(1);
 
     // It is picked from like any other voice: by its name, and nothing of the key or the address comes along.

@@ -51,6 +51,8 @@ export interface HitAnswer {
   less?: number;
   /** This much comes off the attack roll. */
   off?: number;
+  /** The attack's d20 counts as this now: it was thrown again before the attack is made again. */
+  die?: number;
   /** Whoever was hit has Resistance to the attack's damage: a Warlock's Investment of the Chain Master, for their familiar. */
   resist?: true;
 }
@@ -98,6 +100,10 @@ export type Drawn = [sides: number, fell: number][];
 export interface Again {
   asked: Record<string, unknown>;
   drawn: Drawn;
+  /** What has answered it already: made again once more, all of that is in it still. */
+  answers?: HitAnswer[];
+  /** What of a use of their own turned it already, as "own-id/person": none of those is offered for it twice. */
+  used?: string[];
 }
 
 /** What may be asked of an attack, kept with its line. Nothing else of a request is. */
@@ -147,6 +153,28 @@ const BLUNT = ["Bludgeoning", "Piercing", "Slashing"];
 
 /** Whether a Monk can deflect it: before level 13 the damage has to have Bludgeoning, Piercing or Slashing in it. */
 export const deflects = (kinds: readonly string[], monkLevel: number): boolean => monkLevel >= 13 || kinds.some((k) => BLUNT.includes(k));
+
+/** The attack's damage with everything that answered it taken off, one after the other, and why each took what it did. */
+export function lessenedBy(parts: readonly DamageRolled[], answers: readonly HitAnswer[]): { parts: DamageRolled[]; why: string[] } {
+  let out = [...parts];
+  const why: string[] = [];
+  for (const a of answers) {
+    if (!a.halve && !a.less) continue;
+    const less = lessened(out, a);
+    out = less.parts;
+    why.push(lessWhy(a, less.before, less.after));
+  }
+  return { parts: out, why };
+}
+
+/**
+ * The dice of an attack with another number on its d20, or null when they are
+ * not dice this can be done to: the attack roll is what an attack throws first.
+ */
+export function withDie(drawn: Drawn, threw: readonly number[], die: number): Drawn | null {
+  if (!threw.every((n, i) => drawn[i]?.[0] === 20 && drawn[i]![1] === n)) return null;
+  return drawn.map(([sides, fell], i) => [sides, i < threw.length ? die : fell]);
+}
 
 /** Why the attack's line says its damage came to less. */
 export function lessWhy(answer: HitAnswer, before: number, after: number): string {

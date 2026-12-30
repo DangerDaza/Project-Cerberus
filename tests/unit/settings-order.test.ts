@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { groupsFor, ONLY_AT_THE_PC, partIn, SETTINGS_GROUPS } from "../../src/web/screens/settingsOrder.ts";
+import { groupsFor, partIn, SETTINGS_GROUPS } from "../../src/web/screens/settingsOrder.ts";
 
 // The order of Settings: one list says which parts there are and
 // where each stands, and the page has to have a part for every line of it.
@@ -45,9 +45,9 @@ describe("the order of Settings", () => {
     for (const m of wrapped) if (m[2]) expect(m[2]).toBe(m[1]);
   });
 
-  it("leaves out, away from the PC, the parts only the PC has", () => {
+  it("leaves nothing out on another device", () => {
     const away = groupsFor(true).flatMap((g) => g.parts.map(([id]) => id));
-    expect(away).toEqual(parts.filter((id) => !ONLY_AT_THE_PC.has(id)));
+    expect(away).toEqual(parts);
     expect(groupsFor(false).flatMap((g) => g.parts.map(([id]) => id))).toEqual(parts);
     expect(groupsFor(true).find((g) => g.id === "pc")!.name).not.toBe(groupsFor(false).find((g) => g.id === "pc")!.name);
   });

@@ -36,7 +36,9 @@ Narration is plain paragraphs with a blank line between them.
 
 When someone speaks, give the line its own paragraph. Start the paragraph with their name in square brackets, spelled exactly as in the cast, then what they say in quotation marks. A gesture or a tone of voice can follow in the same paragraph:
 
-[Hanne Lund] "It's a cat. Cats wander." She doesn't look up from the nets.
+[Hanne Lund] "It's only the cat, and she'll be back when she's hungry, so I wouldn't lose any sleep over it." She doesn't look up from the nets.
+
+People talk the way someone talks when they have something on their mind: in whole sentences that run on into each other, with the reason, the feeling or the joke said out in full. Anyone who heard the line and nothing else would know what was meant. Say one thing all the way through before going on to the next, and make a comparison or a joke complete, so that it needs no working out. A line of a word or two is for the moments when nobody would manage more: pain, a shout in a fight, a flat refusal. A person's "Voice" and sample lines give their words, their manner and their humour, and hold for how they sound. Someone plain or curt says it in simpler words, and still says the whole of it.
 
 Never put the player's character in square brackets. Use no headings, lists, asterisks or other markup.
 

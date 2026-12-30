@@ -289,6 +289,13 @@ describe("a story's time and cost, played", () => {
     expect(t.world.rules.open.list(USE, { storyId })).toHaveLength(1);
   });
 
+  it("counts what the heads' shelved talk used with the heads, in a story from when they had it", async () => {
+    const storyId = await startStory(t);
+    keepUse({ world: t.world, storyId, as: "headsChat" as "heads" }, { ok: true, model: "m", usage: use(7, 0, 0, 3), ms: 5 });
+    expect(usageRows(t.world, storyId).filter((r) => r.usage?.inputTokens === 7).map((r) => r.job)).toEqual(["heads"]);
+    expect(() => summariseUsage(usageRows(t.world, storyId))).not.toThrow();
+  });
+
   it("answers in words for a story that is not there", async () => {
     const missing = await get(`/api/worlds/${t.world.id}/stories/9999/usage`);
     expect(missing.status).toBe(404);

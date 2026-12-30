@@ -5,18 +5,15 @@
 import { useState } from "react";
 import type { PromptEdit } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
-import { useApp } from "../App.tsx";
 import { useUnsaved } from "../leaving.tsx";
 import { Button, Modal, Notice, Spinner } from "../ui.tsx";
 
 export function PromptsSection() {
-  const { app } = useApp();
   const [asking, setAsking] = useState(false);
   const [prompts, setPrompts] = useState<PromptEdit[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [confirmAll, setConfirmAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const away = app.door === "outside";
 
   async function letIn(): Promise<void> {
     setAsking(false);
@@ -53,11 +50,7 @@ export function PromptsSection() {
           </Button>
         )}
       </div>
-      {away ? (
-        <p className="muted">
-          These can only be read and changed at the PC Cerberus runs on.
-        </p>
-      ) : prompts === null ? (
+      {prompts === null ? (
         <>
           <p className="muted">
             The instructions behind every AI job: the narrator, the note-taker,

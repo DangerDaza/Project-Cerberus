@@ -184,44 +184,87 @@ test("on the phone: a reply can be followed where no live stream gets through", 
   await context.close();
 });
 
-test("on the phone: keys and connections stay with the PC", async ({ browser, request }) => {
-  await json(
-    await request.post("/api/connections", {
-      data: { name: "Keyed", kind: "openai", baseUrl: "http://localhost:9", apiKey: "sk-test-PHONEMUSTNOTSEE-TAILWXYZ", defaultModel: "m" },
-    }),
-  );
+test("on the phone: a connection is added, and a saved key is neither shown nor sent somewhere new", async ({ browser, request }) => {
   const { context, page } = await phone(browser);
   await signIn(page);
   await page.goto("/#/settings/connections");
-  await expect(page.getByText("Connections hold keys, and keys never leave the PC")).toBeVisible();
+  await page.getByRole("button", { name: "Add a connection" }).click();
+  const form = page.getByRole("dialog");
+  await form.getByRole("button", { name: /^A local or other AI/ }).click();
+  await form.getByLabel(/^Name/).fill("Keyed");
+  await form.getByLabel(/^Address/).fill("http://localhost:9");
+  await form.getByLabel(/^Key/).fill("sk-test-PHONEMUSTNOTSEE-TAILWXYZ");
+  await form.getByRole("button", { name: /^(Save|Add)/ }).click();
   const card = page.locator(".card-list > .card", { hasText: "Keyed" });
-  await expect(card).toContainText("Set up on the PC");
-  await expect(card).toContainText("has a key");
-  await expect(page.locator("body")).not.toContainText("WXYZ");
-  await expect(page.locator("body")).not.toContainText("localhost:9");
-  await expect(page.getByRole("button", { name: "Add a connection" })).toHaveCount(0);
-  await expect(card.getByRole("button")).toHaveCount(0);
-  // The PC's own page about the door is not offered here.
-  await expect(page.getByText("Password for other devices")).toHaveCount(0);
+  await expect(card).toContainText("localhost:9");
+  await expect(card).toContainText("WXYZ");
+  await expect(page.locator("body")).not.toContainText("PHONEMUSTNOTSEE");
+  const app = await json<AppState>(await context.request.get("/api/state"));
+  expect(JSON.stringify(app)).not.toContain("PHONEMUSTNOTSEE");
+  const keyed = app.connections.find((c) => c.name === "Keyed")!;
 
-  // Asking the server directly gets no further than the screen does.
-  const state = await json<AppState>(await context.request.get("/api/state"));
-  const keyed = state.connections.find((c) => c.name === "Keyed")!;
-  expect(keyed).toMatchObject({ hasKey: true, keyHint: "", baseUrl: "" });
-  expect(JSON.stringify(state)).not.toContain("PHONEMUSTNOTSEE");
-  const moved = await context.request.put(`/api/connections/${keyed.id}`, {
-    data: { name: "Keyed", kind: "openai", baseUrl: "https://elsewhere.example", apiKey: "", defaultModel: "m" },
-  });
-  expect(moved.status()).toBe(403);
-  expect((await context.request.get("/api/remote")).status()).toBe(403);
+  // Pointed somewhere else, the key has to be typed again. The page says so, and nothing is changed.
+  await card.getByRole("button", { name: "Change" }).click();
+  await form.getByLabel(/^Address/).fill("http://localhost:10");
+  await form.getByRole("button", { name: /^(Save|Add)/ }).click();
+  await expect(form.getByRole("alert")).toContainText("Type the key again");
+  expect((await json<AppState>(await request.get("/api/state"))).connections.find((c) => c.id === keyed.id)!.baseUrl).toBe("http://localhost:9");
+  await form.getByLabel(/^Key/).fill("sk-typed-again-QRST");
+  await form.getByRole("button", { name: /^(Save|Add)/ }).click();
+  await expect(card).toContainText("localhost:10");
+  await request.delete(`/api/connections/${keyed.id}`);
+  await context.close();
+});
+
+test("on the phone: every part of Settings is there, and none sends you to the PC", async ({ browser, request }) => {
+  const { context, page } = await phone(browser);
+  await signIn(page);
+  await page.goto("/#/settings");
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  for (const path of ["/api/prompts", "/api/ai-switches", "/api/services", "/api/remote", "/api/pictures/files"]) expect((await context.request.get(path)).status(), path).toBe(200);
+  const refusal = /(only|can(no|')t) be (done|set up|changed|added)[^.]* at the PC|Set up on the PC|stays? with the PC|never leave the PC/i;
+  const parts = await page.locator('a[href^="#/settings/"]').evaluateAll((all) => [...new Set(all.map((a) => a.getAttribute("href")!))]);
+  expect(parts.length).toBeGreaterThan(8);
+  for (const part of parts) {
+    await page.goto(`/${part}`);
+    await expect(page.locator("main")).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(refusal);
+    // Nothing runs off the side of the phone's screen.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), part).toBeLessThanOrEqual(0);
+  }
+  expect((await request.get("/api/state")).status()).toBe(200);
+  await context.close();
+});
+
+test("on the phone: a new password takes the old one, and this phone stays signed in", async ({ browser }) => {
+  const { context, page } = await phone(browser);
+  await signIn(page);
+  await page.goto("/#/settings/devices");
+  const section = page.locator("section", { has: page.getByRole("heading", { name: "Playing from other devices" }) });
+  await section.getByRole("button", { name: "Change the password" }).click();
+  await section.getByRole("button", { name: "Make one for me" }).click();
+  await expect(section.getByLabel("New password")).toHaveValue(/-/);
+  const next = await section.getByLabel("New password").inputValue();
+  await section.getByLabel("The password in use now").fill("not-the-password-at-all");
+  await section.getByRole("button", { name: "Set this password" }).click();
+  await expect(section.getByRole("alert").first()).toContainText("not the password in use");
+  await section.getByLabel("The password in use now").fill(password);
+  await section.getByRole("button", { name: "Set this password" }).click();
+  await expect(section.getByText("Password: set")).toBeVisible();
+  password = next;
+  await expect(section.getByText("this device, since")).toBeVisible();
+  await expect(section.locator("li", { hasText: "last here" })).toHaveCount(1);
+
+  // Switching the link off asks first, and "No" leaves it on.
+  await section.getByRole("button", { name: "Switch off" }).click();
+  await expect(section.getByText("This device is cut off at once")).toBeVisible();
+  await section.getByRole("button", { name: "No", exact: true }).click();
+  await expect(section.getByText("let in, with the password")).toBeVisible();
 
   // Signing out on the phone ends it there.
-  await page.goto("/#/settings/devices");
   await page.getByRole("button", { name: "Sign out on this device" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   expect((await context.request.get("/api/state")).status()).toBe(401);
-
-  await request.delete(`/api/connections/${keyed.id}`);
   await context.close();
 });
 
@@ -229,10 +272,12 @@ test("at the PC: a device can be signed out, and switching off closes the door",
   const { context, page } = await phone(browser);
   await signIn(page);
   await expect(page.getByRole("heading", { name: "Worlds" })).toBeVisible();
+  // Two more phones, so there are several to choose from.
+  const others = [await phone(browser), await phone(browser)];
+  for (const other of others) await signIn(other.page);
 
   await pc.goto("/#/settings/devices");
   const section = pc.locator("section", { has: pc.getByRole("heading", { name: "Playing from other devices" }) });
-  // Earlier tests left their phones signed in, so there are several to choose from.
   const rows = section.locator("li", { hasText: "last here" });
   await expect(section.getByText("Signed in now")).toBeVisible();
   await expect.poll(() => rows.count()).toBeGreaterThan(1);
@@ -250,5 +295,6 @@ test("at the PC: a device can be signed out, and switching off closes the door",
   await section.getByRole("button", { name: "Switch off" }).click();
   await expect(section.getByText("not let in")).toBeVisible();
   await expect.poll(async () => (await request.get(`${OUTSIDE}/api/door`).catch(() => null)) === null).toBe(true);
+  for (const other of others) await other.context.close();
   await context.close();
 });
