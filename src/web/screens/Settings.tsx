@@ -12,7 +12,6 @@ import type {
   ReplyLength,
   TrackerJob,
 } from "../../shared/types.ts";
-import { CHAT_EVERY, type HeadsChatJob } from "../../shared/headschat.ts";
 import { HEAD_LABEL, type HeadName } from "../../shared/rules.ts";
 import type { PretendJob } from "../../shared/world.ts";
 import { api, messageOf, thePc } from "../api.ts";
@@ -396,17 +395,6 @@ export function Settings() {
                 <HeadJobForm head="evil" key={app.connections.length} />
                 <HeadJobForm head="chaos" key={app.connections.length} />
               </div>
-            </section>
-          </Part>
-
-          <Part id="headschat">
-            <section className="section" id="settings-headschat">
-              <h3>Evil and Chaos talking</h3>
-              <p className="muted">
-                The two heads watch the story with you and talk about it, beside the page on a wide screen and over the line you write on when there is less room. They are told only what you have been
-                shown, so they cannot give anything away. The narrator never reads what they say, and nothing they say is remembered as part of the story. They keep quiet during a fight.
-              </p>
-              <HeadsChatForm key={app.connections.length} />
             </section>
           </Part>
 
@@ -924,84 +912,6 @@ function HeadJobForm({ head }: { head: HeadName }) {
       />
       <Field label="Effort" hint="How hard a Claude model thinks first. Other AIs ignore this.">
         <select value={job.effort} disabled={!job.enabled} onChange={(e) => save({ ...job, effort: e.target.value as Effort })}>
-          {EFFORTS.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {error && <Notice>{error}</Notice>}
-    </div>
-  );
-}
-
-function HeadsChatForm() {
-  const { app, setApp } = useApp();
-  const [job, setJob] = useState<HeadsChatJob>(app.headsChat);
-  const [error, setError] = useState<string | null>(null);
-  const usedId = job.connectionId ?? app.narrator.connectionId;
-  const connection = app.connections.find((c) => c.id === usedId);
-  const models = useModels(usedId);
-
-  function save(next: HeadsChatJob): void {
-    setJob(next);
-    setError(null);
-    api
-      .setHeadsChat(next)
-      .then(setApp)
-      .catch((err: unknown) => setError(messageOf(err)));
-  }
-
-  if (app.connections.length === 0) {
-    return (
-      <div className="card muted">
-        <p><ConnectFirst /> first. They use the narrator's AI unless you choose another.</p>
-      </div>
-    );
-  }
-
-  const fallbackModel =
-    (usedId === app.narrator.connectionId && app.narrator.model) ||
-    connection?.defaultModel ||
-    (connection?.kind === "anthropic" ? "claude-opus-5-6" : connection?.kind === "standin" ? "stand-in" : "");
-
-  return (
-    <div className="card form" data-heads-chat>
-      <label className="check">
-        <input type="checkbox" checked={job.on} onChange={(e) => save({ ...job, on: e.target.checked })} />
-        <span>Let them talk beside the story</span>
-      </label>
-      <Field label="How often they speak" hint="One small request to their AI each time.">
-        <select value={job.every} disabled={!job.on} onChange={(e) => save({ ...job, every: Number(e.target.value) })}>
-          {Array.from({ length: CHAT_EVERY.max - CHAT_EVERY.min + 1 }, (_, i) => CHAT_EVERY.min + i).map((n) => (
-            <option key={n} value={n}>
-              {n === 1 ? "After every reply" : `After every ${n} replies`}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <label className="check">
-        <input type="checkbox" checked={job.influence} disabled={!job.on} onChange={(e) => save({ ...job, influence: e.target.checked })} />
-        <span>Let what they say move the story</span>
-      </label>
-      <p className="muted">
-        Now and then a line is meant: the narrator is quietly handed something small that grows out of what has happened, and may use it or leave it. When one of them has something coming, it may tease
-        you first. It never touches dice, rules or what your character does. Switched off, they only comment.
-      </p>
-      <Field label="Which AI writes it">
-        <select value={job.connectionId ?? ""} disabled={!job.on} onChange={(e) => save({ ...job, connectionId: e.target.value === "" ? null : Number(e.target.value), model: "" })}>
-          <option value="">The same as the narrator</option>
-          {app.connections.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <ModelField value={job.model} models={models} usual={fallbackModel} disabled={!job.on} onPick={(model) => save({ ...job, model })} />
-      <Field label="Effort" hint="How hard a Claude model thinks first. Other AIs ignore this.">
-        <select value={job.effort} disabled={!job.on} onChange={(e) => save({ ...job, effort: e.target.value as Effort })}>
           {EFFORTS.map(([value, label]) => (
             <option key={value} value={value}>
               {label}

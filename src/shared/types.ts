@@ -2,7 +2,6 @@
 // either side, so both can depend on it.
 
 import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
-import type { HeadsChatJob, HeadsChatView } from "./headschat.ts";
 import type { Preset } from "./presets.ts";
 import type { ThinkingState } from "./thinking.ts";
 import type { DoorKind } from "./remote.ts";
@@ -157,8 +156,6 @@ export interface AppState {
   fresh: { trim: boolean; stock: boolean };
   evil: HeadJob;
   chaos: HeadJob;
-  /** Evil and Chaos talking beside the story. */
-  headsChat: HeadsChatJob;
   /** Which AI plays the pretend player of a second story. */
   pretend: PretendJob;
   /** True when that would be the very AI that narrates. */
@@ -857,8 +854,6 @@ export interface PlayState {
   changes: number;
   /** Where the two heads stand in this story. */
   heads: HeadsNow;
-  /** What the two heads say to each other beside the story. Null while that is switched off, and in a story the app plays by itself. */
-  headsChat: HeadsChatView | null;
   /**
    * Every reply on this screen in which a head's doing was shown, and the words that
    * showed it, so that a screen can tell which part of the story a head caused. Never

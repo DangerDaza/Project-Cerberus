@@ -80,7 +80,8 @@ export function usageRows(world: WorldDb, storyId: number): UsageRow[] {
     // A silent helper's row carries what it used and nothing else, whatever was saved with it.
     const beside = body.beside === true;
     rows.push({
-      job: body.job,
+      // The heads' talk beside a story, since shelved, kept its use under a name of its own: it is counted with the heads.
+      job: (body.job as string) === "headsChat" ? "heads" : body.job,
       ok: beside ? true : body.ok === true,
       usage: body.usage ?? null,
       costUsd: body.costUsd ?? null,

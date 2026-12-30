@@ -54,7 +54,6 @@ import { BEATS as BEAT_KINDS } from "../../shared/rules.ts";
 import { questKindFromWords } from "../rules/quests.ts";
 import { flatten, words } from "../memory/words.ts";
 import { PRETEND_RULES_LABEL } from "../pretend.ts";
-import { HEADS_CHAT_RULES_LABEL } from "../rules/headschat.ts";
 import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
 import { NEWCOMER_RULES_LABEL } from "../newcomers/newcomers.ts";
 import { FOUGHT_RULES_LABEL, TALK_RULES_LABEL } from "../rulebook/fightwords.ts";
@@ -150,10 +149,6 @@ export function standinReply(req: AiRequest, salt = 0): string {
   const happens = /<happens>\nThis happens in this reply: (.+)\n/.exec(last)?.[1]?.trim();
   if (happens && !last.includes("Nothing may happen now.")) parts.push(happens);
   else parts.push("Nothing else happens, because nobody is here to imagine it.");
-  // What the heads' talk nudged it towards is taken up word for word, unless the
-  // player's line says "Leave it be."
-  const nudge = /<nudge>\nYou may use this in this reply, or leave it: (.+)\n/.exec(last)?.[1]?.trim();
-  if (nudge && !last.includes("Leave it be.")) parts.push(nudge);
   // A person's own way of showing a moment is used, word for word, when the
   // player's line says "Show how they are.", and otherwise passed over.
   const way = /<fresh>[\s\S]*?\n- [^:\n]+: (.+)\n/.exec(last)?.[1]?.trim();
@@ -698,29 +693,9 @@ export function standinHead(req: AiRequest): string {
     const piece = m[2] ?? "";
     if (piece.includes("(never fits)")) return { piece: Number(m[1]), idea: "", kind: "other", likely: 0 };
     const kind = HEAD_KINDS.find(([re]) => re.test(piece))?.[1] ?? "other";
-    return { piece: Number(m[1]), idea: `(Stand-in head) ${piece.replace(/[.!?]+$/, "")}. It comes to a head now.`, kind, likely: 3, ...(text.includes("# One more thing") ? { hint: "I do so enjoy being patient." } : {}) };
+    return { piece: Number(m[1]), idea: `(Stand-in head) ${piece.replace(/[.!?]+$/, "")}. It comes to a head now.`, kind, likely: 3 };
   });
   return `My ideas.\n${JSON.stringify({ ideas })}`;
-}
-
-/**
- * Evil and Chaos talking, scripted: a line each about the newest thing the
- * player wrote. The second is meant when the passage says "They may mean it."
- */
-export function standinHeadsChat(req: AiRequest): string {
-  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
-  const said = (/# What they said lately\n([\s\S]*?)(?:\n\n# |$)/.exec(text)?.[1] ?? "").split("\n").filter(Boolean).length;
-  const no = Math.floor(said / 2) + 1;
-  const passage = /# The newest passage\n([\s\S]*?)(?:\n\n# |$)/.exec(text)?.[1] ?? "";
-  const lines = [
-    { head: "evil", text: `(Stand-in Evil, round ${no}) I saw what you did there.` },
-    { head: "chaos", text: `(Stand-in Chaos, round ${no}) I was looking at something else.` },
-  ];
-  const nudge =
-    text.includes("One line may be meant") && passage.includes("They may mean it.")
-      ? { line: 2, note: "A dog barks twice somewhere behind the wall.", rests: "They may mean it.", kind: "arrival" }
-      : undefined;
-  return JSON.stringify({ lines, nudge });
 }
 
 /** The scripted grapevine. It has no ear for talk: it tacks one fixed ending onto the telling it was given. */
@@ -900,10 +875,6 @@ export class StandinConnector implements Connector {
       const job = req.prompt.system[0]?.label;
       if (job === SUGGEST_RULES_LABEL) {
         const answer = req.model === "stand-in-unreadable-notes" ? "I have no ideas in the form you asked for." : standinIdeas(req);
-        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
-      }
-      if (job === HEADS_CHAT_RULES_LABEL) {
-        const answer = req.model === "stand-in-unreadable-notes" ? "Evil and Chaos have nothing to say." : standinHeadsChat(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       if (job === TELL_RULES_LABEL) {

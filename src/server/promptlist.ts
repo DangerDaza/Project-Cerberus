@@ -11,7 +11,6 @@ import { ACCOUNT_RULES, NOTE_RULES } from "./memory/notetaker.ts";
 import { LORE_WORDS } from "./lore/words.ts";
 import { NARRATOR_RULES } from "./narrator/rules.ts";
 import { PRETEND_RULES } from "./pretend.ts";
-import { HEADS_CHAT_RULES } from "./rules/headschat.ts";
 import { SUGGEST_RULES } from "./suggest.ts";
 import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
@@ -51,7 +50,7 @@ export const PROMPT_LIST: readonly Listed[] = [
     about:
       "What the narrator is told about its job, before every reply in every world.",
     leansOn:
-      "It explains each tag the app sends (<memory>, <now>, <says>, <here>, <heard>, <news>, <conditions>, <happens>, <nudge>, <director>). Sealed secrets rest on those lines: without them the narrator can give away what a person hides. It also sets how a spoken line is written, with the name in square brackets, which is how the story is drawn.",
+      "It explains each tag the app sends (<memory>, <now>, <says>, <here>, <heard>, <news>, <conditions>, <happens>, <director>). Sealed secrets rest on those lines: without them the narrator can give away what a person hides. It also sets how a spoken line is written, with the name in square brackets, which is how the story is drawn.",
     theDefault: NARRATOR_RULES,
   },
   {
@@ -195,13 +194,6 @@ export const PROMPT_LIST: readonly Listed[] = [
     leansOn:
       "The answer is sent to that story's narrator as the player's message.",
     theDefault: PRETEND_RULES,
-  },
-  {
-    id: "headsChat",
-    name: "The rules for Evil and Chaos talking",
-    about: "What the two heads say to each other beside the story, every few replies.",
-    leansOn: `${JSON_SHAPE} Each line names its head, evil or chaos. A nudge is passed on to the narrator only when its "rests" is copied word for word from the story.`,
-    theDefault: HEADS_CHAT_RULES,
   },
   {
     id: "suggest",

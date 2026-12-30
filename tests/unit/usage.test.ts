@@ -272,7 +272,7 @@ describe("a story's time and cost, played", () => {
     const ownTokens = own.reduce((n, r) => n + (r.usage ? sent(r.usage) + r.usage.outputTokens : 0), 0);
     expect(sent(u.notes.tokens) + u.notes.tokens.outputTokens).toBeGreaterThan(ownTokens);
     // No key of the answer names a silent helper.
-    expect(Object.keys(u).sort()).toEqual(["all", "fights", "heads", "headsChat", "ideas", "links", "newcomers", "notes", "opponents", "pictures", "pretend", "recent", "reply", "reread", "rolls", "scene", "tracker"]);
+    expect(Object.keys(u).sort()).toEqual(["all", "fights", "heads", "ideas", "links", "newcomers", "notes", "opponents", "pictures", "pretend", "recent", "reply", "reread", "rolls", "scene", "tracker"]);
   });
 
   it("never lets keeping a count stop the work it counts", () => {
@@ -287,6 +287,13 @@ describe("a story's time and cost, played", () => {
     // A silent helper that used nothing leaves nothing.
     keepUse({ world: t.world, storyId, as: "notes", beside: true }, { ok: false, model: "m", usage: null, ms: 9 });
     expect(t.world.rules.open.list(USE, { storyId })).toHaveLength(1);
+  });
+
+  it("counts what the heads' shelved talk used with the heads, in a story from when they had it", async () => {
+    const storyId = await startStory(t);
+    keepUse({ world: t.world, storyId, as: "headsChat" as "heads" }, { ok: true, model: "m", usage: use(7, 0, 0, 3), ms: 5 });
+    expect(usageRows(t.world, storyId).filter((r) => r.usage?.inputTokens === 7).map((r) => r.job)).toEqual(["heads"]);
+    expect(() => summariseUsage(usageRows(t.world, storyId))).not.toThrow();
   });
 
   it("answers in words for a story that is not there", async () => {

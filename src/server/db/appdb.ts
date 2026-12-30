@@ -125,8 +125,6 @@ export class AppDb {
       const own = this.getHead(head);
       if (own.connectionId === id) this.setHead(head, { ...own, connectionId: null });
     }
-    const chat = this.getSetting<{ connectionId?: number | null }>("job.headsChat", {});
-    if (chat.connectionId === id) this.setSetting("job.headsChat", { ...chat, connectionId: null });
     const pretend = this.getPretend();
     if (pretend.connectionId === id) this.setPretend({ ...pretend, connectionId: null });
     const tracker = this.getTracker();
