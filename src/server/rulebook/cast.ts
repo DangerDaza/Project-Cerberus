@@ -146,7 +146,7 @@ import { isOn, purseNow, useEvents, usesNow, vitalsNow } from "./used.ts";
 import { blowOn } from "./blow.ts";
 import { castsNow } from "./casts.ts";
 import { ownFormSpells } from "../../shared/rulebook-subclass.ts";
-import { SPELL_ANSWER, SPELL_PLUS, ownShot, ownSpellReach, ownFury, ownPoints, ownRecalls, ownRethrows, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, pierced, rethrown, rethrownWhy, type OwnDone } from "../../shared/rulebook-subplay.ts";
+import { SPELL_ANSWER, SPELL_PLUS, ownShot, ownSpellReach, ownTwos, ownFury, ownPoints, ownRecalls, ownRethrows, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, pierced, rethrown, rethrownWhy, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
 
 /** Whether someone may Overchannel: an Evoker of level 14 (classes/wizard/wizard-subclass-evoker/level-14-overchannel). */
@@ -1570,7 +1570,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // spells/spell-descriptions/ray-of-enfeeblement: "it also subtracts 1d8 from all its damage rolls". A spell's damage
   // roll is one of theirs: the d8 is thrown for each roll the casting makes, and never for healing.
   const feeble = lastingFeeble(lastingNow(world, storyId), caster.id);
-  const feebleNow = (thrown: DamageRolled[]): DamageRolled[] => {
+  const feebleNow = (fell: DamageRolled[]): DamageRolled[] => {
+    const thrown = ownTwos(classStateOf(sheet), fell);
     if (!feeble || !thrown.some((d) => d.dice.length > 0)) return thrown;
     const off = die(ENFEEBLED_DIE);
     ownWhy.push(feebleDamageWhy(feeble.source, off));
@@ -1700,7 +1701,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     // Somebody whom spells hurt half as much has Resistance to all a spell does.
     const proof = ownSpellproof(classStateOf(targetSheet));
     const theirs_ = proof ? { ...plainVitals, resist: [...DAMAGE_TYPES] } : plainVitals;
-    const vitals = pierced(classStateOf(sheet), theirs_, []).v;
+    const vitals = pierced(classStateOf(sheet), theirs_, [], true).v;
     const max = vitals.hpMax;
     const before = standingOf(events, target.id, max);
     if (effect && before.state === "dead") {
@@ -2058,7 +2059,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       const { dealt } = through;
       const taken = ease.taken;
       const kinds = new Set(result.damage.map((d) => d.kind));
-      const pierces = pierced(classStateOf(sheet), theirs_, [...kinds]).why;
+      const pierces = pierced(classStateOf(sheet), theirs_, [...kinds], true).why;
       const because = [...(pierces ? [pierces] : []), ...through.because, ...ease.because];
       event = {
         type: "damage",

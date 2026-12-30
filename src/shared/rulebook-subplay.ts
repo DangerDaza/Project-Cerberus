@@ -23,7 +23,7 @@ export const SPARE = "own-spare";
 /** Before the id of something that is to be added to the next Initiative: a fight can begin at the narrator's word, with no moment to ask. */
 export const READY = "own-ready-";
 
-type Of = Pick<ClassState, "cls" | "level" | "own" | "feat" | "tools" | "scores" | "proficiency" | "picks" | "clad">;
+type Of = Pick<ClassState, "cls" | "level" | "own" | "feat" | "tools" | "scores" | "proficiency" | "picks" | "clad" | "shield">;
 
 const levelOf = (s: Pick<ClassState, "level">): number => Math.min(20, Math.max(1, Math.trunc(s.level)));
 
@@ -254,17 +254,27 @@ export function ownHeartens(s: Of | null | undefined): { count: number; group: T
 /** Whether they drag whoever they hold at no extra cost, one of their own size or smaller. */
 export const ownDrags = (s: Of | null | undefined): boolean => !!s && !!ownOf(s) && ownFeatures(s).some((f) => f.gives?.drags);
 /** The damage types of theirs that ignore Resistance, with the feature that says so. */
-export function ownPierces(s: Of | null | undefined): { kinds: readonly DamageType[]; feature: string } | undefined {
+export function ownPierces(s: Of | null | undefined, spell = false): { kinds: readonly DamageType[]; feature: string } | undefined {
+  const spells = spell && s && ownOf(s) ? ownFeatures(s).filter((x) => x.gives?.types?.does === "spells") : [];
+  if (spells.length > 0) return { kinds: [...spells.flatMap((x) => x.gives!.types!.from), ...(ownPierces(s)?.kinds ?? [])], feature: spells[0]!.name };
   const f = s && ownOf(s) ? ownFeatures(s).find((x) => x.gives?.pierces) : undefined;
   return f && { kinds: f.gives!.pierces!, feature: f.name };
 }
 /** What someone's defences are against damage of theirs: without the Resistance it ignores, with why where that changes anything. */
-export function pierced<V extends { resist: DamageType[] }>(s: Of | null | undefined, v: V, kinds: readonly string[]): { v: V; why: string } {
-  const p = ownPierces(s);
+export function pierced<V extends { resist: DamageType[] }>(s: Of | null | undefined, v: V, kinds: readonly string[], spell = false): { v: V; why: string } {
+  const p = ownPierces(s, spell);
   const through = p ? v.resist.filter((k) => p.kinds.includes(k)) : [];
   if (through.length === 0) return { v, why: "" };
   const met = through.filter((k) => kinds.includes(k));
   return { v: { ...v, resist: v.resist.filter((k) => !through.includes(k)) }, why: met.length > 0 ? `${p!.feature}: Resistance to ${met.join(" and ")} damage is ignored.` : "" };
+}
+/** The damage dice of a spell with each 1 counted as a 2, where a feature of theirs has it so for that type. */
+export function ownTwos<R extends { kind: string; dice: number[]; total: number }>(s: Of | null | undefined, rolls: readonly R[]): R[] {
+  const kinds = s && ownOf(s) ? ownFeatures(s).flatMap((x) => (x.gives?.types?.does === "spells" ? x.gives.types.from : [])) : [];
+  return rolls.map((r) => {
+    const ones = kinds.some((k) => k === r.kind) ? r.dice.filter((n) => n === 1).length : 0;
+    return ones > 0 ? { ...r, dice: r.dice.map((n) => (n === 1 ? 2 : n)), total: r.total + ones } : r;
+  });
 }
 /** What a 20 on the d20 of an attack roll that hits adds to the damage, with the feature that says so. */
 export function ownFury(s: Of | null | undefined): { plus: number; feature: string } | undefined {
@@ -328,11 +338,12 @@ function spareOf(s: Of): { id: string; sides: number; name: string } | null {
 }
 
 /** Whether something is theirs now: chosen, begun, and not for a later level. */
-function there(s: Of, on: readonly string[], x: { pick?: string; on?: string; not?: readonly string[]; from?: number; below?: number; unclad?: boolean }): boolean {
+function there(s: Of, on: readonly string[], x: { pick?: string; on?: string; not?: readonly string[]; from?: number; below?: number; unclad?: boolean; shielded?: boolean }): boolean {
   const own = ownOf(s)!;
   if (x.from !== undefined && levelOf(s) < x.from) return false;
   if (x.below !== undefined && levelOf(s) >= x.below) return false;
   if (x.unclad && s.clad) return false;
+  if (x.shielded && !s.shield) return false;
   if (x.on && !on.includes(stateId(own, x.on))) return false;
   if ((x.not ?? []).some((id) => on.includes(stateId(own, id)))) return false;
   if (x.pick) {

@@ -697,6 +697,8 @@ export interface ClassState {
   heavy?: string;
   /** Their sheet says they wear armour or carry a Shield. */
   clad?: true;
+  /** They carry a Shield, by what the sheet says is worn. */
+  shield?: true;
 }
 
 /**
@@ -734,6 +736,7 @@ export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "profic
     ...(sheet.tools ? { tools: sheet.tools } : {}),
     ...(heavy ? { heavy } : {}),
     ...(clad(sheet) ? { clad: true as const } : {}),
+    ...(sheet.worn?.shield ? { shield: true as const } : {}),
   };
 }
 

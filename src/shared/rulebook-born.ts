@@ -45,7 +45,13 @@ export interface Born {
   spell?: string;
   /** Skilled: three skills or tools, by id. */
   trained?: string[];
+  /** A feat of the world's own taken with a level: the skills they gain Expertise in, the spells and the damage types they choose, and the weapons whose mastery they use. */
+  expert?: string[];
+  learned?: string[];
+  types?: string[];
+  weapons?: string[];
 }
+const LISTS: readonly (keyof Born)[] = ["spells", "trained", "expert", "learned", "types", "weapons"];
 
 // ---- the tables --------------------------------------------------------------------------
 
@@ -135,6 +141,8 @@ export const ORIGIN_FEATS: readonly (Option & { id: OriginFeat })[] = [
 export const MIND: readonly MindAbility[] = ["int", "wis", "cha"];
 export const SPELL_LISTS: readonly SpellListName[] = ["cleric", "druid", "wizard"];
 export const TRAINED_MOST = 3;
+/** As many as the highest Proficiency Bonus. */
+const LEARNED_MOST = 6;
 export const INITIATE_CANTRIPS = 2;
 
 /** The species that offer a choice at all. */
@@ -240,6 +248,10 @@ export function readBorn(raw: unknown): Born | undefined {
     spells: wordList(r.spells, INITIATE_CANTRIPS),
     spell: word(r.spell),
     trained: wordList(r.trained, TRAINED_MOST),
+    expert: wordList(r.expert, TRAINED_MOST),
+    learned: wordList(r.learned, LEARNED_MOST),
+    types: wordList(r.types, TRAINED_MOST),
+    weapons: wordList(r.weapons, TRAINED_MOST),
   };
   const kept = Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined)) as Born;
   return Object.keys(kept).length > 0 ? kept : undefined;
@@ -266,10 +278,12 @@ export interface BornAsk {
 
 /** What the questions about spells and skills need from outside: the rule book's spells, and what they have already. */
 export interface BornBook {
-  spells: readonly { name: string; level: number; classes: readonly string[]; school?: string }[];
+  spells: readonly { name: string; level: number; classes: readonly string[]; school?: string; ritual?: boolean }[];
   /** Every skill and tool, and those the sheet has without this choice. */
   trades: readonly { id: string; name: string }[];
   has: readonly string[];
+  /** The skills they have Expertise in without this choice. */
+  expert?: readonly string[];
   /** The Origin feat of their background, which is not taken twice unless the book says it can be. */
   background?: string | null;
   /** The feats and the spell lists other feats of theirs have taken (rulebook-feats.ts). */
@@ -338,7 +352,7 @@ const answersOf = (born: Born | undefined, id: keyof Born): string[] => {
 export function bornWith(born: Born | undefined, ask: Pick<BornAsk, "id" | "count">, picked: readonly string[]): Born | undefined {
   const next: Record<string, unknown> = { ...born };
   if (picked.length === 0) delete next[ask.id];
-  else next[ask.id] = ask.count > 1 ? [...picked] : picked[0];
+  else next[ask.id] = ask.count > 1 || LISTS.includes(ask.id) ? [...picked] : picked[0];
   if (ask.id === "list" || ask.id === "feat") {
     delete next.spells;
     delete next.spell;

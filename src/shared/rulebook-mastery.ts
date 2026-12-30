@@ -98,6 +98,9 @@ export function propertiesOf(attack: Pick<Attack, "name">): string[] {
 
 const WRITTEN = /\bMastery, (Cleave|Graze|Nick|Push|Sap|Slow|Topple|Vex)\b/;
 
+/** Whether an attack has its mastery written on it. */
+export const masteryWritten = (attack: Pick<Attack, "rider">): boolean => WRITTEN.test(attack.rider);
+
 /**
  * The mastery property someone uses with an attack, or nothing.
  *

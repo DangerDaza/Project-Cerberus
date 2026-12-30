@@ -25,6 +25,8 @@ interface Props {
   background: string | null;
   /** The skills and tools they have without this. */
   has: readonly string[];
+  /** Those they have Expertise in without this. */
+  expert?: readonly string[];
   born: Born | undefined;
   /** The questions are about a feat from this place, of this character, and not about the species. */
   feat?: { from: FeatFrom; character: Character };
@@ -36,8 +38,8 @@ interface Props {
 }
 
 /** The questions of a species, and what is asked of them with the answers so far. */
-export function bornQuestions({ kin, background, has, born, feat, taken }: Omit<Props, "onChange" | "keeps">, spells: readonly SpellEntry[], own: readonly OwnFeat[] = []): BornAsk[] {
-  if (feat) return askedOf(own.length > 0 ? { ...feat.character, ownFeats: own } : feat.character, kin, feat.from, { spells, trades: TRADES, has });
+export function bornQuestions({ kin, background, has, expert, born, feat, taken }: Omit<Props, "onChange" | "keeps">, spells: readonly SpellEntry[], own: readonly OwnFeat[] = []): BornAsk[] {
+  if (feat) return askedOf(own.length > 0 ? { ...feat.character, ownFeats: own } : feat.character, kin, feat.from, { spells, trades: TRADES, has, ...(expert ? { expert } : {}) });
   return bornAsks(kin, born, { spells, trades: TRADES, has, background, own: ownOrigins(own), ...(taken ? { taken } : {}) });
 }
 
@@ -67,7 +69,7 @@ export function BornOnSheet({ title, mark = "species", ...props }: Props & { tit
   const [error, setError] = useState<string | null>(null);
   const own = useWorldFeats();
   const asks = useMemo(() => bornQuestions(props, spells ?? [], own), [props, spells, own]);
-  const wanted = asks.some((a) => a.id === "cantrip" || a.id === "spells");
+  const wanted = asks.some((a) => a.id === "cantrip" || a.id === "spells" || a.id === "learned");
   useEffect(() => {
     if (!wanted || spells) return;
     let gone = false;

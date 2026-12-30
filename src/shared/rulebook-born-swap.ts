@@ -13,7 +13,7 @@
 // it what can be changed.
 
 import { bornAnswer, type Born } from "./rulebook-born.ts";
-import { FEATS_FROM, featFrom, type FeatFrom } from "./rulebook-feats.ts";
+import { FEATS_FROM, featFrom, typesAnew, type FeatFrom } from "./rulebook-feats.ts";
 import type { Character } from "./rulebook-levels.ts";
 
 /** What is chosen once, and how a refusal names it. */
@@ -26,12 +26,14 @@ const FOR_GOOD: readonly { id: keyof Born; name: string }[] = [
   { id: "feat", name: "Origin feat" },
   { id: "list", name: "spell list" },
   { id: "trained", name: "skills and tools" },
+  { id: "expert", name: "Expertise" },
+  { id: "learned", name: "spells of the feat" },
 ];
 /** The spells of Magic Initiate: two cantrips, and one of level 1. */
 const INITIATE = ["spells", "spell"] as const;
 
 type Of = Pick<Character, "species" | "level" | "born" | "bornAt">;
-type OfFeats = Pick<Character, "background" | "level" | "choices" | "feats" | "ground">;
+type OfFeats = Pick<Character, "background" | "level" | "choices" | "feats" | "ground" | "ownFeats">;
 
 const holds = (list: readonly string[], name: string): boolean => list.some((x) => x.toLowerCase() === name.toLowerCase());
 const gone = (saved: readonly string[], next: readonly string[]): string[] => saved.filter((x) => !holds(next, x));
@@ -49,7 +51,7 @@ export function bornProblem(saved: Of, next: Of, rested: string | undefined, by 
   if (!was || saved.species !== next.species) return "";
   const fixed = FOR_GOOD.filter((f) => gone(bornAnswer(was, f.id), bornAnswer(next.born, f.id)).length > 0);
   if (fixed.length > 0) {
-    return `Their ${listed(fixed.map((f) => f.name))} ${fixed.length === 1 && fixed[0]!.id !== "trained" ? "was" : "were"} chosen once, with ${by}, and the rule book does not let that change. Only a character made anew chooses again.`;
+    return `Their ${listed(fixed.map((f) => f.name))} ${fixed.length === 1 && fixed[0]!.id !== "trained" && fixed[0]!.id !== "learned" ? "was" : "were"} chosen once, with ${by}, and the rule book does not let that change. Only a character made anew chooses again.`;
   }
   const cantrip = elfCantrip(was);
   if (cantrip && cantrip.toLowerCase() !== elfCantrip(next.born)?.toLowerCase() && !rests(rested, saved.bornAt)) {
@@ -119,6 +121,7 @@ export function featProblem(saved: OfFeats, next: OfFeats): string {
     const both = bothOf(saved, next, from);
     const problem = both ? bornProblem(...both, undefined, "the feat") : "";
     if (problem) return problem;
+    if (both && !typesAnew(next, from) && gone(bornAnswer(both[0].born, "types"), bornAnswer(both[1].born, "types")).length > 0) return "The damage type of a feat was chosen once, and the rule book does not let that change. Only a character made anew chooses again.";
   }
   return "";
 }
@@ -126,5 +129,7 @@ export function featProblem(saved: OfFeats, next: OfFeats): string {
 /** What of the answers saved for one of these feats cannot be changed now. */
 export function featKeeps(saved: OfFeats, next: OfFeats, from: FeatFrom): Partial<Record<keyof Born, BornKeep>> {
   const both = bothOf(saved, next, from);
-  return both ? bornKeeps(...both, undefined, "the feat") : {};
+  if (!both) return {};
+  const types = bornAnswer(both[0].born, "types");
+  return { ...bornKeeps(...both, undefined, "the feat"), ...(types.length > 0 && !typesAnew(next, from) ? { types: { keep: [...types], says: "Chosen once, with the feat, and it stays." } } : {}) };
 }

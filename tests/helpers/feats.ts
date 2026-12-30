@@ -141,3 +141,17 @@ export const barrelBack: OwnFeat = {
 export const ownFeatsAll: OwnFeat[] = [boonOfTheTide, drumCaller, gongStriker, kiteRunner, plateWearer, stoneStance];
 /** Those that go by a blow or a shot, and by armor. */
 export const blowFeats: OwnFeat[] = [barrelBack, farCaster, farShooter, nettleHand];
+
+/** Those that ask something besides a skill or a tool. */
+const plain = (id: string, name: string, more: Partial<OwnFeat>, gives: Record<string, unknown>): OwnFeat => ({ id, name, kind: "general", does: `${name}, a feat that asks.`, ...more, features: [{ level: 1, name, does: `${name}.`, gives }] });
+export const askingFeats: OwnFeat[] = [
+  plain("clock-mender", "Clock Mender", {}, { skills: { count: 1, from: ["history", "nature"], deepen: true } }),
+  plain("knot-tier", "Knot Tier", {}, { skills: { count: 1 }, expert: { count: 1 } }),
+  plain("iron-nerve", "Iron Nerve", { raises: ["str", "dex", "con", "int", "wis", "cha"], lacking: true }, { saves: ["raised"] }),
+  plain("well-listener", "Well Listener", { raises: ["int", "wis"] }, { taught: { by: "raised", spells: [["Detect Thoughts", 1]] }, learns: { by: "raised", count: { proficiency: 1 }, level: 1, schools: ["Divination"], free: 1 } }),
+  plain("frost-friend", "Frost Friend", { again: true }, { types: { count: 1, from: ["Cold", "Fire"], does: "spells" } }),
+  plain("lime-coat", "Lime Coat", {}, { types: { count: 2, from: ["Acid", "Cold", "Fire"], does: "resist", anew: true } }),
+  plain("stave-hand", "Stave Hand", {}, { masters: 1, martial: true }),
+  { id: "boon-of-the-almanac", name: "Boon of the Almanac", kind: "boon", does: "Every skill, and Expertise in one.", raises: ["int"], features: [{ level: 1, name: "Boon of the Almanac", does: "Every skill.", gives: { every: true, expert: { count: 1 } } }] },
+  { id: "gate-keeper", name: "Gate Keeper", kind: "general", does: "Behind a Shield a blow is turned.", features: [{ level: 1, name: "Gate Keeper", does: "A Bonus Action behind a Shield.", uses: [{ id: "feat-gate", name: "Close the Gate", takes: "bonus", shielded: true, says: "a Shield is set.", line: "{who} sets their shield.", gives: [{ what: "ac", to: "self", until: "start", amount: 1 }] }] }] },
+];

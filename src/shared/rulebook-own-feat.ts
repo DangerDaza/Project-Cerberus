@@ -5,7 +5,7 @@
 // same lines. Where a number goes by "the ability increased by this feat", the file says "raised" in its place, and the
 // score the player raised is put there when the feat is read for them. The app ships none.
 
-import { featFeaturesAt } from "./rulebook-background.ts";
+import { LEVEL_GIVES, featFeaturesAt } from "./rulebook-background.ts";
 import type { FeatEntry, FeatKind, FeatNeed } from "./rulebook-featlist.ts";
 import { ABILITIES } from "./rulebook-play.ts";
 import { Bad, bad, idAt, known, listAt, objectAt, oneOf, several, whole, words, type Raw, type SubFeature } from "./rulebook-subclass.ts";
@@ -38,6 +38,8 @@ export interface OwnFeat {
   needs?: FeatNeed;
   /** It raises one of these scores by 1: to 20 at most, and a boon to 30. */
   raises?: Ability[];
+  /** Only a score whose saving throw they are not proficient in can be raised. */
+  lacking?: true;
   again?: boolean;
   /** As the file has them, with "raised" for the score the player raised. They were read once with every score it can be. */
   features: unknown[];
@@ -62,7 +64,7 @@ export function ownFeatFeatures(feat: Pick<OwnFeat, "name" | "features" | "raise
 /** Reads one feat. Says in plain words what is wrong with it, and where. */
 export function readOwnFeat(raw: unknown): { feat?: OwnFeat; error?: string } {
   try {
-    const r = known(objectAt(raw, "The feat"), "The feat", ["id", "name", "kind", "does", "least", "needs", "raises", "again", "features"]);
+    const r = known(objectAt(raw, "The feat"), "The feat", ["id", "name", "kind", "does", "least", "needs", "raises", "lacking", "again", "features"]);
     const name = words(r.name, "The feat's name", 80);
     const kind = oneOf<FeatKind>(r.kind, KINDS, name);
     const raises = r.raises === undefined ? undefined : several<Ability>(r.raises, ABILITIES, `${name}, raises`);
@@ -79,11 +81,17 @@ export function readOwnFeat(raw: unknown): { feat?: OwnFeat; error?: string } {
       ...(least ? { least: { among: several<Ability>(least.among, ABILITIES, name), score: whole(least.score, name, 1, 30) } } : {}),
       ...(r.needs === undefined ? {} : { needs: oneOf<FeatNeed>(r.needs, NEEDS, name) }),
       ...(raises ? { raises } : {}),
+      ...(r.lacking === true ? { lacking: true as const } : {}),
       ...(r.again === true ? { again: true } : {}),
       features: list,
     };
     if (list.length === 0 && !raises) bad(name, "it gives nothing.");
-    for (const ability of raises ?? [undefined]) ownFeatFeatures(feat, ability);
+    if (feat.lacking && !raises) bad(name, "it asks for a saving throw they lack, and raises no score.");
+    for (const ability of raises ?? [undefined]) {
+      const asks = ownFeatFeatures(feat, ability).flatMap((f) => LEVEL_GIVES.filter((k) => f.gives?.[k] !== undefined));
+      if (asks.length > 0 && kind !== "general" && kind !== "boon") bad(name, `only a feat that is taken with a level gives "${asks[0]}".`);
+      if (new Set(asks).size < asks.length) bad(name, `it gives "${asks.find((k, i) => asks.indexOf(k) !== i)}" twice.`);
+    }
     return { feat };
   } catch (e) {
     if (e instanceof Bad) return { error: e.message };
@@ -135,7 +143,7 @@ export function ownFeatEntry(own: OwnFeat): FeatEntry {
     ...(from > 0 ? { from } : {}),
     ...(own.kind === "style" ? { needs: "style" as const } : own.needs ? { needs: own.needs } : {}),
     ...(own.least ? { least: own.least } : {}),
-    ...(own.raises ? { raises: { among: own.raises, most: MOST_OF(own.kind) } } : {}),
+    ...(own.raises ? { raises: { among: own.raises, most: MOST_OF(own.kind), ...(own.lacking ? { lacking: true as const } : {}) } } : {}),
     ...(own.again ? { again: true as const } : {}),
     ...(own.features.length > 0 ? { features: (ability) => ownFeatFeatures(own, ability) } : {}),
     own,

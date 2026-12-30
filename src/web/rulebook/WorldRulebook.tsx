@@ -1204,6 +1204,7 @@ function SheetPage({
                   kin={madeFrom.species ? speciesKey(madeFrom.species) : undefined}
                   background={character.background}
                   has={[...skills, ...tools]}
+                  expert={expertise}
                   feat={{ from, character }}
                   born={featFrom(character, from)}
                   keeps={!remade && existing?.character ? featKeeps(existing.character, character, from) : undefined}

@@ -289,6 +289,8 @@ interface Needs {
   mine?: boolean;
   /** Only with no armour on and no Shield. A sheet that does not say what is worn is taken to have none. */
   unclad?: boolean;
+  /** Only with a Shield, by what the sheet says is worn. */
+  shielded?: boolean;
   /** Only in the turn that began what it waits for: what comes with a Rage as it begins. */
   fresh?: boolean;
   /** From this level, when it comes later than the feature it belongs to. */
@@ -512,7 +514,7 @@ export interface SubCheck extends Needs {
 /** What is simply theirs, put on the sheet. */
 export interface SubGift {
   /** Skills to choose, from these or from any. */
-  skills?: { count: number; from?: SkillId[] };
+  skills?: { count: number; from?: SkillId[]; /** One they are proficient in already can be chosen, and they gain Expertise in it. */ deepen?: boolean };
   /** Tools to choose, by the ids the app knows them by. */
   tools?: { count: number; from?: string[] };
   hp?: Num;
@@ -578,6 +580,20 @@ export interface SubGift {
   soaks?: Num;
   /** In Medium armor, 3 of the Dexterity modifier counts. */
   lighter?: boolean;
+  /** Proficiency in every skill. */
+  every?: boolean;
+  /** Expertise in so many skills they are proficient in and lack it in: from these, or from any. */
+  expert?: { count: number; from?: SkillId[] };
+  /** Spells always prepared, cast with this score, each with how often a day it costs no slot. */
+  taught?: { by: Ability; spells: [name: string, free: number][] };
+  /** The same for spells they choose: of this level, of these schools or any, rituals alone or any. */
+  learns?: { by: Ability; count: Num; level: number; schools?: string[]; ritual?: boolean; free?: number };
+  /** Damage types they choose: to have Resistance to, or whose Resistance their spells pass by. */
+  types?: { count: number; from: DamageType[]; does: "resist" | "spells"; /** They are chosen anew after a Long Rest. */ anew?: boolean };
+  /** The mastery property of so many kinds of weapon they choose. */
+  masters?: number;
+  /** Proficiency with Martial weapons. */
+  martial?: boolean;
 }
 /** Attacks with weapons, attacks with crossbows, or the attack rolls of spells. */
 export const SHOTS = ["weapons", "crossbows", "spells"] as const;
@@ -762,8 +778,9 @@ const needs = {
   from: (raw: unknown, where: string): number => whole(raw, where, 3, 20),
   below: (raw: unknown, where: string): number => whole(raw, where, 4, 20),
   unclad: yes,
+  shielded: yes,
 };
-const NEEDS = ["pick", "on", "not", "mine", "fresh", "from", "below", "unclad"];
+const NEEDS = ["pick", "on", "not", "mine", "fresh", "from", "below", "unclad", "shielded"];
 const AWAY = ["self", "target", "drawn"] as const;
 const awayAt = (raw: unknown, where: string): Away => oneOf(raw, AWAY, where);
 const BESIDE = ["allies", "guards"] as const;
@@ -1031,7 +1048,7 @@ const strikeAt = (raw: unknown, where: string): SubStrike => {
   };
 };
 const giftAt = (raw: unknown, where: string): SubGift => {
-  const r = known(objectAt(raw, where), where, ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "attacks", "unarmored", "spells", "free", "strikes", "cantrip", "warcast", "steady", "casts", "points", "turns", "spellPlus", "spellproof", "ward", "shapes", "armor", "scribes", "rethrows", "heartens", "told", "drags", "pierces", "fury", "recalls", "shots", "loads", "adds", "soaks", "lighter"]);
+  const r = known(objectAt(raw, where), where, ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "attacks", "unarmored", "spells", "free", "strikes", "cantrip", "warcast", "steady", "casts", "points", "turns", "spellPlus", "spellproof", "ward", "shapes", "armor", "scribes", "rethrows", "heartens", "told", "drags", "pierces", "fury", "recalls", "shots", "loads", "adds", "soaks", "lighter", "every", "expert", "taught", "learns", "types", "masters", "martial"]);
   return maybe<SubGift>(r, where, {
     drags: yes,
     pierces: kindsAt,
@@ -1045,6 +1062,25 @@ const giftAt = (raw: unknown, where: string): SubGift => {
     adds: yes,
     soaks: numAt,
     lighter: yes,
+    every: yes,
+    martial: yes,
+    masters: (x, w) => whole(x, w, 1, 3),
+    expert: (x, w) => {
+      const e = known(objectAt(x, w), w, ["count", "from"]);
+      return { count: whole(e.count, w, 1, 3), ...(e.from === undefined ? {} : { from: several(e.from, skillIds, w) }) };
+    },
+    taught: (x, w) => {
+      const e = known(objectAt(x, w), w, ["by", "spells"]);
+      return { by: oneOf(e.by, ABILITIES, w), spells: listAt(e.spells, w, 6, (y, v): [string, number] => (Array.isArray(y) && y.length === 2 ? [words(y[0], v, 60), whole(y[1], v, 0, 6)] : bad(v, "a spell and how often a day it costs no slot are needed."))) };
+    },
+    learns: (x, w) => {
+      const e = known(objectAt(x, w), w, ["by", "count", "level", "schools", "ritual", "free"]);
+      return { by: oneOf(e.by, ABILITIES, w), count: numAt(e.count, w), level: whole(e.level, w, 0, 9), ...maybe<Omit<NonNullable<SubGift["learns"]>, "by" | "count" | "level">>(e, w, { schools: (y, v) => several<string>(y, SCHOOLS, v), ritual: yes, free: (y, v) => whole(y, v, 1, 6) }) };
+    },
+    types: (x, w) => {
+      const e = known(objectAt(x, w), w, ["count", "from", "does", "anew"]);
+      return { count: whole(e.count, w, 1, 3), from: kindsAt(e.from, w), does: oneOf(e.does, ["resist", "spells"], w), ...(e.anew === undefined ? {} : { anew: yes(e.anew, w) }) };
+    },
     rethrows: (x, w) => several(x, RETHROWS, w),
     heartens: (x, w) => {
       const h = known(objectAt(x, w), w, ["count", "group"]);
@@ -1081,8 +1117,8 @@ const giftAt = (raw: unknown, where: string): SubGift => {
     armor: (x, w) => several(x, ARMOR_TRAINING, w),
     scribes: (x, w) => oneOf(x, SCHOOLS, w),
     skills: (x, w) => {
-      const s = known(objectAt(x, w), w, ["count", "from"]);
-      return { count: whole(s.count, w, 1, 6), ...(s.from === undefined ? {} : { from: several(s.from, skillIds, w) }) };
+      const s = known(objectAt(x, w), w, ["count", "from", "deepen"]);
+      return { count: whole(s.count, w, 1, 6), ...(s.from === undefined ? {} : { from: several(s.from, skillIds, w) }), ...(s.deepen === undefined ? {} : { deepen: yes(s.deepen, w) }) };
     },
     tools: (x, w) => {
       const t = known(objectAt(x, w), w, ["count", "from"]);

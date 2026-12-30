@@ -37,7 +37,9 @@ export interface OwnBackground {
 }
 
 /** What a feat can give. The rest of what a subclass can is of a class, and a feat has none. */
-const FEAT_GIVES: readonly (keyof SubGift)[] = ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "armor", "strikes", "rethrows", "heartens", "told", "drags", "pierces", "fury", "recalls", "shots", "loads", "adds", "soaks", "lighter"];
+const FEAT_GIVES: readonly (keyof SubGift)[] = ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "armor", "strikes", "rethrows", "heartens", "told", "drags", "pierces", "fury", "recalls", "shots", "loads", "adds", "soaks", "lighter", "every", "expert", "taught", "learns", "types", "masters", "martial"];
+/** What only a feat taken with a level can give, since what it asks is kept with the level. */
+export const LEVEL_GIVES: readonly (keyof SubGift)[] = ["expert", "learns", "types", "masters"];
 /** How a feat's own ids begin, so that none of them can be a subclass's. */
 const FEAT_ID = "feat-";
 /** How many skills or tools a feat can have someone choose: what the sheet keeps of an answer. */
@@ -208,7 +210,7 @@ export const ownFeat = (c: Of): { name: string; about: string; features: SubFeat
 
 /** What a feat of the world's own has someone choose: so many of these skills or tools. */
 export const ownFeatChoice = (c: Of): FeatChoiceOf | undefined => choiceIn(ownFeat(c)?.features ?? []);
-export type FeatChoiceOf = { count: number; label: string; among: { id: string; name: string }[] };
+export type FeatChoiceOf = { count: number; label: string; among: { id: string; name: string }[]; deepen?: true };
 /** The same, of any list of features. */
 export function choiceIn(features: readonly SubFeature[]): FeatChoiceOf | undefined {
   for (const f of features) {
@@ -218,7 +220,7 @@ export function choiceIn(features: readonly SubFeature[]): FeatChoiceOf | undefi
     const all: readonly { id: string; name: string }[] = skills ? SKILLS : TOOLS;
     const from = gift.from as readonly string[] | undefined;
     const what = skills ? (gift.count === 1 ? "skill" : "skills") : gift.count === 1 ? "tool" : "tools";
-    return { count: gift.count, label: `${f.name}: ${gift.count} ${what}`, among: all.filter((x) => !from || from.includes(x.id)).map(({ id, name }) => ({ id, name })) };
+    return { count: gift.count, label: `${f.name}: ${gift.count} ${what}`, among: all.filter((x) => !from || from.includes(x.id)).map(({ id, name }) => ({ id, name })), ...(skills?.deepen ? { deepen: true as const } : {}) };
   }
   return undefined;
 }

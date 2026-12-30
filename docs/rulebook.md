@@ -13450,13 +13450,25 @@ the player raised is put there.
 1187. In Heavy armor (`soaks`) the number comes off the Bludgeoning, Piercing
     and Slashing damage of one attack together, before Resistance halves it.
     What the sheet says is worn decides.
+1188. A feat taken with a level can ask for more than a skill or a tool:
+    Expertise (`expert`), spells (`learns`, beside the fixed ones of
+    `taught`), damage types (`types`) and the mastery of a kind of weapon
+    (`masters`). The answers are kept with the level. An Origin feat and a
+    Fighting Style ask for none of these.
+1189. Expertise, spells and a type chosen for good stay. Types a feat has
+    chosen anew after a rest, and the weapon of a mastery, can be changed on
+    the sheet at any time: the rest is not asked about yet.
+1190. A feat that gives a saving throw they lack (`lacking`) goes by the two
+    their class gives. One from elsewhere is not looked for.
+1191. What asks for a Shield (`shielded`) goes by what the sheet says is worn.
 
 A file is read piece by piece into one shape, and whatever is not in that
 shape is refused with a sentence that says where. Nothing in it is run.
 
 Code: `src/shared/rulebook-own-feat.ts`, `src/server/rulebook/ownfeats.ts`,
 `src/web/rulebook/OwnFeats.tsx`. Tests: `tests/unit/rulebook-own-feat.test.ts`,
-`tests/unit/rulebook-own-feat-blows.test.ts`, `tests/e2e/13-rulebook-own-feats.spec.ts`.
+`tests/unit/rulebook-own-feat-blows.test.ts`,
+`tests/unit/rulebook-own-feat-asks.test.ts`, `tests/e2e/13-rulebook-own-feats.spec.ts`.
 
 ## R200. A world's own spells
 
