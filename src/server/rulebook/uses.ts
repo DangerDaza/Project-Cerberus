@@ -111,7 +111,7 @@ function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[],
     // What kind of creature they are, as the story plays them: a Beast's form changes no kind.
     const theirs = sheetIn(world, storyId, personId);
     const kind = kindOf(theirs);
-    out.push({ personId, name: person.name, ...(kind ? { kind, ...(kindSaid(theirs) ? { kindSaid: true } : {}) } : {}), ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(die ? { die: die.sides, dieBy: die.by } : {}), ...(hitDice && hd ? { hitDice: { die: hd.die, left: Math.max(0, hd.count - hitDiceSpentIn(world, storyId, personId)) } } : {}) });
+    out.push({ personId, name: person.name, ...(kind ? { kind, ...(kindSaid(theirs) ? { kindSaid: true } : {}) } : {}), ...(blow ? { blow: { ...(blow.how ? { how: blow.how } : {}), taken: blow.event.taken, ...(blow.past ? { past: true as const } : {}), ...(blow.used ? { used: blow.used } : {}) } } : {}), hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable }, conditions, ...(die ? { die: die.sides, dieBy: die.by } : {}), ...(hitDice && hd ? { hitDice: { die: hd.die, left: Math.max(0, hd.count - hitDiceSpentIn(world, storyId, personId)) } } : {}) });
   }
   return out;
 }
@@ -165,7 +165,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     did: lastingNow(world, storyId).flatMap((g) => (g.by === person.id ? [{ personId: g.personId, what: g.what }] : [])),
     just: justNow(lines, person.id, waitsFor),
     lastHit: blow?.event.taken ?? lastHitOf(events, person.id),
-    ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), taken: blow.event.taken, kind: blow.event.kind, ...(blow.how ? { how: blow.how } : {}), ...(blow.held && !blow.past ? { held: true as const } : {}), ...(blow.past ? { past: true as const } : {}) } } : {}),
+    ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), taken: blow.event.taken, kind: blow.event.kind, ...(blow.how ? { how: blow.how } : {}), ...(blow.held && !blow.past ? { held: true as const } : {}), ...(blow.past ? { past: true as const } : {}), ...(blow.used ? { used: blow.used } : {}) } } : {}),
     ...(turn && hitsOf(world, storyId).used(person.id).includes(SPARED) ? { spared: true } : {}),
     ...(turn ? { fight: { moved: turn.left.feet > 0, covered: hideSpot(world, storyId, person.id), mine: turn.mine, done: turnDone(lines, person.id) ?? { hits: [], used: [] } }, used: hitsOf(world, storyId).used(person.id).filter((id) => id.startsWith(OWN)) } : {}),
     ...companionOf(world, storyId, person.id, events),
@@ -575,6 +575,9 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   }
 
   let missed = false;
+  /** What is left of the blow it answered, and the attack roll as that counts now. */
+  let left_: number | undefined;
+  let rollNow: UseRoll["rollNow"];
   /** How much of a blow is gone once it is another one: all of it when it misses now. */
   const turned = (blow: Blow, effect: { how: "miss" | "armor" | "again" | "half"; amount: number }): number => {
     const { roll, event } = blow;
@@ -587,6 +590,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     if (!roll) throw new UserError("What hurt them was no attack roll.", 409);
     let used = roll.used;
     let ac = roll.ac;
+    let mode = roll.mode as "normal" | "advantage" | "disadvantage";
     if (effect.how === "armor") {
       ac += effect.amount;
       notes.push(`The attack's ${roll.total} against Armor Class ${ac} now.`);
@@ -594,8 +598,10 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     else {
       // Advantage and Disadvantage cancel, which leaves the first die. With neither, another is thrown and the lower counts.
       used = roll.mode === "advantage" ? roll.dice[0]! : Math.min(roll.used, d20Of(roll.by));
+      mode = roll.mode === "advantage" ? "normal" : "disadvantage";
       notes.push(`With Disadvantage the die is a ${used}, and was a ${roll.used}: ${roll.total - roll.used + used} against ${ac}.`);
     }
+    rollNow = { mode, used, ac };
     // A 20 on the die hits whatever the Armor Class, and a 1 never does.
     if (used === 20 || (used !== 1 && roll.total - roll.used + used >= ac)) {
       said.push("The attack hits all the same.");
@@ -641,6 +647,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       const off = effect.type === "turn" ? turned(blow, effect) : effect.amount;
       const less = Math.max(0, blow.event.taken - off);
       if (target.id === person.id) still = less;
+      left_ = less;
       const should = applyEvent(blow.stood.before, { ...(endures(blow.stood.before, blow.event) ? blow.event : plain), taken: less });
       const max = maxOf(target.id);
       const said_ = (after: Standing, most: number): string => `${target.name} is now ${standingWords(after, most)}.`;
@@ -698,6 +705,9 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     ...(missed ? { turned: true as const } : {}),
     ...(out.answered ? { answered: out.answered } : {}),
     ...(out.answeredFor ? { answeredFor: out.answeredFor } : {}),
+    ...(out.goesOn ? { goesOn: true as const } : {}),
+    ...(out.answered && left_ !== undefined ? { left: left_ } : {}),
+    ...(rollNow ? { rollNow } : {}),
     notes,
   };
   // What it does to what they carry: a kit used up, a thing made.

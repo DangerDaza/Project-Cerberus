@@ -57,6 +57,12 @@ export interface RulebookSetting {
    * dying.
    */
   ownMayDie: boolean;
+  /**
+   * Whether a ranged attack is as good with an enemy within 5 feet as from
+   * afar. There only in a world where the book's Disadvantage for it was
+   * switched off, and then for everybody in it.
+   */
+  shotsFree?: true;
 }
 
 export const RULEBOOK_OFF: RulebookSetting = { mode: "off", narratorAsks: true, ownMayDie: false };
@@ -1094,6 +1100,8 @@ export interface RulebookPlay {
   standing?: StandingView[];
   /** In a world played the Full way: whether the dice may kill the player's own character. */
   ownMayDie?: boolean;
+  /** In a world played the Full way: an enemy within 5 feet makes no ranged attack worse. */
+  shotsFree?: true;
   /** In a world played the Full way: the fight that is on, or null. */
   fight?: FightState | null;
   /** In a world played the Full way: the map the fight is on, with everyone's place, or null for a fight on none. */

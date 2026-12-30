@@ -505,5 +505,5 @@ function vanished(world: WorldDb, storyId: number): { name: string; holder: stri
 export function playViewFull(world: WorldDb, storyId: number): RulebookPlay | null {
   const view = playView(world, storyId);
   if (!view || view.mode !== "full") return view;
-  return { ...view, standing: standingView(world, storyId), ownMayDie: getSetting(world).ownMayDie };
+  return { ...view, standing: standingView(world, storyId), ownMayDie: getSetting(world).ownMayDie, ...(getSetting(world).shotsFree ? { shotsFree: true as const } : {}) };
 }

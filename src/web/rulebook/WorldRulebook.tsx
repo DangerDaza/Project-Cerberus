@@ -218,6 +218,24 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
                   </span>
                 </label>
               )}
+              {full && (
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={!view.setting.shotsFree}
+                    disabled={busy}
+                    data-close-shots
+                    onChange={(e) => change(() => api.setWorldRulebook(world.id, { shotsFree: !e.target.checked }))}
+                  />
+                  <span>
+                    Ranged attacks are harder with an enemy beside you
+                    <span className="field-hint" style={{ display: "block" }}>
+                      On, as the book has it: a bow, a thrown weapon or a spell like Eldritch Blast is rolled with Disadvantage while an enemy who can
+                      see the attacker is within 5 feet. Off: it makes no difference, for you or for your enemies.
+                    </span>
+                  </span>
+                </label>
+              )}
             </>
           )}
         </div>

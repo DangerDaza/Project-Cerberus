@@ -1,5 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
+import { subclassFile } from "../../src/shared/rulebook-subclass.ts";
+import { coinTurner } from "../helpers/subclass.ts";
 import { composer, finished, json, openStory } from "./helpers.ts";
 
 // The rule book: a Reaction that answers a hit is offered the moment an
@@ -144,6 +146,49 @@ test("on a phone Hellish Rebuke is offered the same way, and nothing runs over t
     if ((await at.getAttribute("data-answer")) !== null) await page.screenshot({ path: "/tmp/rebuke-phone.png" });
     await at.tap();
   });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await context.close();
+});
+
+/** Something that takes no Reaction answers the hit, which still lands: the fight asks again, with the Reaction there (R182). */
+async function goesOn(page: Page, request: APIRequestContext, press: (at: ReturnType<Page["locator"]>) => Promise<void>, picture: string): Promise<void> {
+  const at = await ready(page, request, "Hellish Rebuke");
+  await json(await request.post(`/api/worlds/${at.worldId}/rulebook/subclasses`, { data: { files: [{ name: "a.json", text: subclassFile(coinTurner) }] } }));
+  const world = await json<WorldDetail>(await request.get(`/api/worlds/${at.worldId}`));
+  const sam = world.people.find((p) => p.name === "Sam Calloway")!.id;
+  const kept = await json<{ sheets: Record<string, object> }>(await request.get(`/api/worlds/${at.worldId}/rulebook`));
+  await json(await request.put(`/api/worlds/${at.worldId}/people/${sam}/sheet`, { data: { ...kept.sheets[sam], character: { cls: "class:wizard", level: 5, species: null, background: null, choices: null, path: { id: "coin-turner", picks: {} } } } }));
+  await page.reload();
+  await finished(page);
+  await composer(page).fill("I step into the yard. This comes to blows: against Bandit; for a brawl in the yard.");
+  await composer(page).press("Enter");
+  await expect(turn(page)).toHaveText("Your turn", { timeout: 15_000 });
+  await press(button(page, "End turn"));
+  const coin = offer(page).locator('[data-answer="own-turn"]');
+  const rebuke = offer(page).locator('[data-answer="hellish-rebuke"]');
+  await expect(coin).toBeVisible({ timeout: 15_000 });
+  await expect(rebuke).toBeVisible();
+  await press(coin);
+  await expect(coin).toHaveCount(0);
+  await expect(screen(page).locator(".fight-turn")).toContainText("Bandit still hits Sam Calloway");
+  // The enemy's turn waits for this one as it did for the first.
+  await page.waitForTimeout(2_500);
+  await expect(turn(page)).toHaveText("Bandit's turn");
+  await expect(rebuke).toBeVisible();
+  await page.screenshot({ path: picture });
+  await press(rebuke);
+  await expect(card(page, "Sam Calloway")).toHaveAttribute("data-turn", "true", { timeout: 15_000 });
+  await expect(card(page, "Bandit")).toContainText("Badly hurt");
+}
+
+test("something that takes no Reaction leaves Hellish Rebuke for the same hit", async ({ page, request }) => {
+  await goesOn(page, request, (at) => at.click(), "/tmp/left-desk.png");
+});
+
+test("on a phone Hellish Rebuke is still there as well, and nothing runs over the side", async ({ browser, request }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await goesOn(page, request, (at) => at.tap(), "/tmp/left-phone.png");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await context.close();
 });
