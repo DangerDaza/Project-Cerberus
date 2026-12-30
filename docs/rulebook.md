@@ -13159,3 +13159,32 @@ they were made against.
 
 Code: `DIFFICULTIES` in `src/shared/rulebook-play.ts`. Tests:
 `tests/unit/rulebook-play.test.ts`, `tests/e2e/12-rulebook.spec.ts`.
+
+## R185. On a phone, what has happened is a panel beside the map
+
+The owner, 30 December: "during combat when the battle screen comes up I would
+like the chat that scrolls in the middle to actually be a panel on the right
+that you can swipe to get to so you can swipe it to come in and swipe it to go
+out to go back to the battle map because it's kind of hard to read sometimes",
+and then: "But just for mobile". It had four lines under the map.
+
+In a window up to 900 pixels wide, a fight on a map keeps what has happened on
+a page beyond the right edge. A swipe to the left brings it in and one to the
+right puts it away, under the finger. A computer, and a fight without a map,
+are as they were. Picks, all mine:
+
+- The map is dragged by a finger, so on the map a swipe counts only where it
+  begins within 64 pixels of the right edge; under the map it counts anywhere
+  but on a row that slides itself (pick 1164). While a spell's area is aimed
+  it is the same.
+- A line under the map, "What has happened", does it with a press and says how
+  many lines are new. The panel never comes in by itself (pick 1165).
+- The panel has the whole screen, says whose turn it is, and has the line to
+  the narrator at its foot, the same one as under the map (pick 1166).
+- The phone's Back, Esc and "Back to the map" put it away too (pick 1167).
+
+The enemies' turns go on while it is open, as they did. A form still takes the
+place of the map as before.
+
+Code: `src/web/rulebook/sidePanel.ts`. Tests: `tests/unit/side-panel.test.ts`,
+`tests/e2e/52-fight-chat-panel.spec.ts`.
