@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { grownChoices, withPicks } from "../../shared/rulebook-levels.ts";
 import { makeCharacter, makerPlan, type MakerBook } from "../../shared/rulebook-maker.ts";
+import { featsBeside } from "../../shared/rulebook-feats.ts";
 import { askedFor, canUntick, type PickHold } from "../../shared/rulebook-pick-swap.ts";
 import { classPicks, pickState, type ClassPick, type PickId, type Picks } from "../../shared/rulebook-picks.ts";
 import type { Sheet } from "../../shared/rulebook-play.ts";
@@ -70,7 +71,7 @@ export function ChoicesOnSheet({
   const asks = useMemo(() => {
     if (!book || !character || !choices) return [];
     const from = grownChoices(choices, makerPlan(cls, character.level, background, species, book));
-    return makeCharacter(cls, character.level, background, species, from, book, { full, ...(character.own ? { own: character.own } : {}) }).picks.filter(here(full));
+    return makeCharacter(cls, character.level, background, species, from, book, { full, had: featsBeside(character), ...(character.own ? { own: character.own } : {}) }).picks.filter(here(full));
   }, [book, character, choices, cls, background, species, full]);
   if (!sheet || !character || !choices || names.length === 0) return null;
   const still = book ? pickState(asks, choices.picks).open : [];

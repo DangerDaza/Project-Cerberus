@@ -33,6 +33,7 @@ import type { Inspires } from "./rulebook-mend.ts";
 import { clad, hindersOf } from "./rulebook-armor.ts";
 import type { Given, GivenId } from "./rulebook-lasting.ts";
 import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone } from "./rulebook-leaves.ts";
+import { featFeatures } from "./rulebook-featlist.ts";
 import { ownForms, ownFormSpells, type OwnSubclass } from "./rulebook-subclass.ts";
 import { OWN, ownActions, ownResources, ownStates } from "./rulebook-subplay.ts";
 import { formsKnown, shapeHours } from "./rulebook-shape.ts";
@@ -95,7 +96,7 @@ export interface ClassNotes {
 }
 
 const n = (level: number, name: string, ways: Way[], does: string): FeatureNote => ({ level, name, ways, does });
-const improvement = n(4, "Ability Score Improvement", ["choice"], "Two points for their scores, placed in the steps, and no score above 20. A feat taken in its place is added by hand.");
+const improvement = n(4, "Ability Score Improvement", ["choice"], "Two points for their scores, placed in the steps, and no score above 20. Or a feat in its place, picked from the list there.");
 const extraAttack = n(5, "Extra Attack", ["turn"], "Two attacks with one Attack action. In a fight the app counts them, and refuses a third.");
 const subclassNote = (cls: string, name: string): FeatureNote => n(3, `${cls} Subclass`, ["choice"], `The rule book prints one: ${name}. Take it in the steps, and its features come with each level.`);
 const mastery = (kinds: string): FeatureNote =>
@@ -103,7 +104,7 @@ const mastery = (kinds: string): FeatureNote =>
 const casting = (cls: string, ability: string, how: string): FeatureNote =>
   n(1, "Spellcasting", ["spells", "choice"], `Cantrips, prepared spells and spell slots by the ${cls}'s table, chosen in the steps from the ${cls}'s own list and only at levels they have slots for. ${ability} casts them. ${how}`);
 
-const epicBoon = n(19, "Epic Boon", ["yours"], "An Epic Boon feat, or another feat they qualify for. The app has no feats to choose from: add what it gives to the sheet by hand.");
+const epicBoon = n(19, "Epic Boon", ["choice"], "An Epic Boon feat, or another feat they qualify for, picked in the steps. What it gives is played by the app and told under the feat.");
 
 /** Levels 1 to 5. */
 const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
@@ -717,6 +718,7 @@ export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "profic
   if (c.own) for (const [id, list] of Object.entries(c.path?.picks ?? {})) picks[`${OWN}${id}`] = list;
   const species = kinOf(c);
   const heavy = hindersOf(sheet).heavy;
+  const feat = featFeatures(c);
   return {
     cls: c.cls,
     level: c.level,
@@ -728,7 +730,7 @@ export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "profic
     ...(species ? { species } : {}),
     ...(c.born ? { born: c.born } : {}),
     ...(c.own ? { own: c.own } : {}),
-    ...(c.ground && "features" in c.ground.feat ? { feat: c.ground.feat.features } : {}),
+    ...(feat.length > 0 ? { feat } : {}),
     ...(sheet.tools ? { tools: sheet.tools } : {}),
     ...(heavy ? { heavy } : {}),
     ...(clad(sheet) ? { clad: true as const } : {}),
@@ -766,8 +768,9 @@ const hasSub = (s: ClassState): boolean => s.sub && s.level >= SUBCLASS_LEVEL;
  * Short Rest fills it, and a Long Rest empties it again.
  * "given" is for what somebody else gives them: there is none of it until then,
  * and no rest does anything to it.
+ * "turn" is there again when a turn of theirs begins, and outside a fight at once.
  */
-export type Back = "short" | "long" | "one-short" | "one-long" | "state" | "after-short" | "given";
+export type Back = "short" | "long" | "one-short" | "one-long" | "state" | "after-short" | "given" | "turn";
 
 export interface Resource {
   id: string;
@@ -784,6 +787,8 @@ export interface Resource {
   tally?: true;
   /** There is none of it until something fills it, and a Long Rest empties it: a ward. */
   empty?: true;
+  /** All of it is back when they roll Initiative, too. */
+  fight?: true;
 }
 
 /** The level a Wizard's Memorize Spell comes at (classes/wizard/wizard-class-features/level-5-memorize-spell). */
@@ -796,6 +801,7 @@ export const BACK_WORDS: Readonly<Record<Back, string>> = {
   "one-long": "Back with a Long Rest.",
   state: "All back the next time that begins, and with a Long Rest.",
   given: "Somebody gives it to them.",
+  turn: "Back when their next turn starts.",
   "after-short": "It is there again when a Short Rest ends, until it is used or a Long Rest ends.",
 };
 
@@ -1059,6 +1065,10 @@ export type UseEvent =
   /** They threw a d20 for an attack roll, a check or a saving throw. */
   | { type: "rolled"; personId: number }
   | { type: "scene" }
+  /** Initiative was rolled: a fight began. */
+  | { type: "fight-start" }
+  /** Whose turn it is from here on, in a fight. */
+  | { type: "turn"; personId: number }
   | { type: "fight-end" };
 
 export interface UseState {
@@ -1083,12 +1093,26 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
   const together = (): void => {
     on = on.filter((id) => !own[id]?.with || on.includes(own[id].with));
   };
+  let fighting = false;
+  const fill = (which: (r: Resource) => boolean): void => {
+    for (const r of resources) if (which(r)) spent[r.id] = 0;
+  };
   for (const e of events) {
     if (e.type === "scene") {
       ending("scene");
       fell = false;
-    } else if (e.type === "fight-end") ending("fight");
+      fighting = false;
+      fill((r) => r.back === "turn");
+    } else if (e.type === "fight-start") {
+      fighting = true;
+      fill((r) => r.back === "turn" || r.fight === true);
+    } else if (e.type === "fight-end") {
+      ending("fight");
+      fighting = false;
+      fill((r) => r.back === "turn");
+    }
     else if (e.personId !== personId) continue;
+    else if (e.type === "turn") fill((r) => r.back === "turn");
     else if (e.type === "rolled") ending("roll");
     else if (e.type === "out") {
       // Persistent Rage, from level 15: "Your Rage ends early if you have the Unconscious condition (not just the Incapacitated condition)".
@@ -1110,7 +1134,7 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
       }
     } else {
       fell = false;
-      for (const s of e.spent) spent[s.id] = Math.max(0, (spent[s.id] ?? 0) + s.by);
+      for (const s of e.spent) if (fighting || resources.find((r) => r.id === s.id)?.back !== "turn") spent[s.id] = Math.max(0, (spent[s.id] ?? 0) + s.by);
       if (e.off) on = on.filter((id) => id !== e.off);
       if (e.on && !on.includes(e.on)) {
         const group = own[e.on]?.group;
@@ -1195,6 +1219,8 @@ export interface UseNow {
   lastHit: number;
   /** That blow, when it is still the last thing that happened to them and the story has not moved on: who dealt it, and what it was taken for. */
   blow?: { by: number | null; byName: string; how?: "melee" | "ranged"; taken?: number; kind?: string; /** What of somebody's own has turned it already, as "own-id/person". */ used?: readonly string[]; /** An attack of a fight, and something has followed it: a Goliath's gift is too late for it. */ past?: true; /** The app has stopped at it. */ held?: true };
+  /** The last thing they did this turn was an attack of the Attack action or something done with an action: what follows right after one. */
+  acted?: boolean;
   /** What of the story's lines so far bears on when something may be used. */
   just?: Just;
   /** The free die a subclass of their world gives once a turn has been had. */

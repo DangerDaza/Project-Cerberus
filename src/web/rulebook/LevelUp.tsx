@@ -23,6 +23,12 @@ import type { PathHold } from "../../shared/rulebook-path-swap.ts";
 import { savantOf } from "../../shared/rulebook-spellbook.ts";
 import { subclassesFor, SubclassPicks } from "./Subclasses.tsx";
 import { ClassPicks } from "./ClassPicks.tsx";
+import { BornPicks, bornQuestions } from "./BornPicks.tsx";
+import { FeatChoice } from "./FeatChoice.tsx";
+import { bornOpen } from "../../shared/rulebook-born.ts";
+import { speciesKey } from "../../shared/rulebook-character.ts";
+import { takenWith } from "../../shared/rulebook-featlist.ts";
+import { featAtLevel, featFrom, featsAsking, featsBeside, featsWith, featTitle, type Feats } from "../../shared/rulebook-feats.ts";
 
 /** "a Fighter", "an Elf". */
 const aOr = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
@@ -102,19 +108,25 @@ function Rise({ mine, cls, background, species, full, subclasses, swap, hold, pi
   // The choices of the steps, when the sheet keeps them: what was chosen stays chosen, and each new question starts unanswered.
   const [choices, setChoices] = useState<MakerChoices | null>(() => (character.choices ? grownChoices(character.choices, plan) : null));
   const [rolled, setRolled] = useState("");
+  // What the feats ask, with the answers of a feat taken here among them.
+  const [feats, setFeats] = useState<Feats | undefined>(character.feats);
   const set = (patch: Partial<MakerChoices>): void => setChoices((c) => (c ? { ...c, ...patch } : c));
 
   const die = mine.vitals?.hitDice?.die ?? null;
   const face = rolled.trim() === "" ? null : /^\d+$/.test(rolled.trim()) ? Number(rolled.trim()) : Number.NaN;
   /** One of the world's own subclasses, taken now or before. */
   const [path, setPath] = useState<Omit<Taken, "printed">>(() => ({ ...(character.path ? { path: character.path } : {}), ...(character.own ? { own: character.own } : {}) }));
+  const mineNow = useMemo((): Sheet => {
+    const { feats: _was, ...rest } = character;
+    return { ...mine, character: { ...rest, ...(feats ? { feats } : {}) } };
+  }, [mine, character, feats]);
   const taken: Taken = path.path ? { printed: false, ...path } : { printed: choices?.subclass === true };
   const up = useMemo(() => {
-    const plain = levelUp(mine, { cls, background, species, book }, choices, { full, rolled: face, ...(path.own ? { own: path.own } : {}) });
+    const plain = levelUp(mineNow, { cls, background, species, book }, choices, { full, rolled: face, ...(path.own ? { own: path.own } : {}) });
     const t: Taken = path.path ? { printed: false, ...path } : { printed: choices?.subclass === true };
     const raised = levelWith(plain, t, []);
     return levelWith(plain, t, path.own ? pathOpen(path.own, raised.sheet) : []);
-  }, [mine, cls, background, species, book, choices, full, face, path]);
+  }, [mineNow, cls, background, species, book, choices, full, face, path]);
   // Save on the sheet does the same as "Go up" before it saves, so that the answers given here are never lost.
   const upRef = useRef(up);
   upRef.current = up;
@@ -130,7 +142,7 @@ function Rise({ mine, cls, background, species, full, subclasses, swap, hold, pi
     });
   }, [stops, onWaiting, to]);
   // The skills the steps come to at the new level: Expertise goes only to one of these.
-  const made = useMemo(() => (choices ? makeCharacter(cls, to, background, species, choices, book, { full, ...(path.own ? { own: path.own } : {}) }) : null), [choices, cls, to, background, species, book, full, path.own]);
+  const made = useMemo(() => (choices ? makeCharacter(cls, to, background, species, choices, book, { full, had: featsBeside(character), ...(path.own ? { own: path.own } : {}) }) : null), [character, choices, cls, to, background, species, book, full, path.own]);
   const proficient = made?.sheet.skills ?? [];
   // The class's own choices: the ones with an answer still to give are asked, and the others can be changed under a fold.
   const classAsks = (made?.picks ?? []).filter((p) => full || p.id === "order" || p.id === "lore-skills");
@@ -138,7 +150,7 @@ function Rise({ mine, cls, background, species, full, subclasses, swap, hold, pi
   const [settled] = useState<string[]>(() => {
     const start = character.choices ? grownChoices(character.choices, plan) : null;
     if (!start) return [];
-    return makeCharacter(cls, to, background, species, start, book, { full, ...(character.own ? { own: character.own } : {}) })
+    return makeCharacter(cls, to, background, species, start, book, { full, had: featsBeside(character), ...(character.own ? { own: character.own } : {}) })
       .picks.filter((p) => (start.picks[p.id] ?? []).length >= p.count)
       .map((p) => p.id);
   });
@@ -156,7 +168,12 @@ function Rise({ mine, cls, background, species, full, subclasses, swap, hold, pi
   const theirs = subclassesFor(subclasses, cls.id);
   const takesSubclass = !!plan.subclass && !takenOf(character).printed && (!!choices || theirs.length > 0 || !!path.path);
   const expertAmong = plan.expertise ? proficient.filter((id) => plan.expertise!.among === null || plan.expertise!.among.includes(id)) : [];
-  const improvement = news.improvement;
+  const slot = made?.feats.find((f) => f.level === to);
+  // An Origin feat taken at this level asks what it always asks, about the character as they are with it.
+  const at = featAtLevel(to);
+  const withFeat = { ...up.sheet.character!, ...(choices ? { choices } : {}) };
+  const featAsk = slot && featsAsking(withFeat, full).includes(at) ? { kin: species ? speciesKey(species) : undefined, background: character.background, has: [...proficient, ...(made?.sheet.tools ?? [])], born: featFrom(withFeat, at), feat: { from: at, character: withFeat } } : null;
+  const featOpen = featAsk ? bornOpen(bornQuestions(featAsk, book.spells), featAsk.born) : [];
   const toggle = <T,>(list: readonly T[], item: T, on: boolean): T[] => (on ? [...list, item] : list.filter((x) => x !== item));
   const con = abilityModifier(up.sheet.scores.con);
 
@@ -177,36 +194,24 @@ function Rise({ mine, cls, background, species, full, subclasses, swap, hold, pi
         )}
       </section>
 
-      {choices && improvement !== null && (
+      {choices && slot && (
         <section className="maker-step" data-level-step="improvement">
-          <div className="field" role="group" aria-label="Ability Score Improvement">
-            <span className="field-label">Ability Score Improvement</span>
-            <span className="field-hint">It raises one score by 2 or two scores by 1, none above 20. Pick the same score twice for 2. One traded for another feat stays unplaced.</span>
-            <div className="maker-improve">
-              <span className="fine">Level {to}</span>
-              {([0, 1] as const).map((slot) => (
-                <select
-                  key={slot}
-                  aria-label={`Level ${to}, point ${slot + 1}`}
-                  value={choices.improvements[improvement]?.[slot] ?? ""}
-                  onChange={(e) => {
-                    const ability = (e.target.value || null) as Ability | null;
-                    set({
-                      improvements: choices.improvements.map((pair, at) => (at === improvement ? (slot === 0 ? [ability, pair[1] ?? null] : [pair[0] ?? null, ability]) : pair)),
-                    });
-                  }}
-                  data-level-improve={slot}
-                >
-                  <option value="">Not placed</option>
-                  {ABILITIES.map((a) => (
-                    <option key={a} value={a}>
-                      {ABILITY_NAME[a]}
-                    </option>
-                  ))}
-                </select>
-              ))}
-            </div>
-          </div>
+          <FeatChoice
+            slot={slot}
+            pair={news.improvement === null ? [] : (choices.improvements[news.improvement] ?? [])}
+            scores={made!.scores}
+            open
+            mark={(point) => ({ "data-level-improve": point })}
+            onPair={(pair) => set({ improvements: choices.improvements.map((p, i) => (i === news.improvement ? pair : p)) })}
+            onTaken={(taken) => {
+              const { feats: _was, ...rest } = choices;
+              const next = takenWith(choices.feats, to, taken);
+              setChoices(next ? { ...rest, feats: next } : rest);
+              // Another feat asks other things: what was answered for the one before goes with it.
+              if (taken?.id !== choices.feats?.[to]?.id) setFeats(featsWith(feats, at, undefined));
+            }}
+          />
+          {featAsk && <BornPicks {...featAsk} spells={book.spells} onChange={(born) => setFeats(featsWith(feats, at, born))} />}
         </section>
       )}
 
@@ -336,11 +341,11 @@ function Rise({ mine, cls, background, species, full, subclasses, swap, hold, pi
             <li key={line}>{line}</li>
           ))}
         </ul>
-        {up.open.length > 0 && (
+        {up.open.length + featOpen.length > 0 && (
           <div data-level-open-lines>
             <p className="muted">Still to choose. You can go up as it is, and each of these stays a line to do by hand.</p>
             <ul className="maker-list">
-              {up.open.map((line) => (
+              {[...up.open, ...featOpen.map((label) => `${featTitle(withFeat, at, undefined)}: ${label}.`)].map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>

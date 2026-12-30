@@ -10,7 +10,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { bornAnswer, bornOpen } from "../../shared/rulebook-born.ts";
-import { featFrom, featTitle, featsAsking, featsWith, takenBeside } from "../../shared/rulebook-feats.ts";
+import { takenWith, type TakenFeat } from "../../shared/rulebook-featlist.ts";
+import { featAtLevel, featFrom, featTitle, featsAsking, featsWith, takenBeside } from "../../shared/rulebook-feats.ts";
 import { speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
 import { bornLines, changeDraft, madeOf, neededFirst, pageOfLine, pagesOf, planOf, trainedBeside, type Draft, type OpenChoice, type PageId } from "../../shared/rulebook-creation.ts";
 import type { MakerBook, MakerChoices } from "../../shared/rulebook-maker.ts";
@@ -115,6 +116,15 @@ function Pages({ classes, backgrounds, species, ownSpecies, subclasses, full, re
   const set = (patch: Partial<MakerChoices>): void => {
     if (choices) change({ choices: { ...choices, ...patch } });
   };
+
+  /** Another feat at a level asks other things: what was answered for the one before goes with it. */
+  function takeFeat(at: number, taken: TakenFeat | undefined): void {
+    if (!choices) return;
+    const { feats: _was, ...rest } = choices;
+    const feats = takenWith(choices.feats, at, taken);
+    const same = taken?.id === choices.feats?.[at]?.id;
+    change({ choices: feats ? { ...rest, feats } : rest, ...(same ? {} : { feats: featsWith(draft.feats, featAtLevel(at), undefined) }) });
+  }
 
   // ---- what their species, their feats and their subclass ask, as the sheet stands ----
   const kin = draft.species ? speciesKey(draft.species) : undefined;
@@ -246,7 +256,7 @@ function Pages({ classes, backgrounds, species, ownSpecies, subclasses, full, re
         )}
         {here === "class" && <ClassPage classes={classes} chosen={cls} level={level} full={full} change={change} />}
         {here === "background" && <BackgroundPage backgrounds={backgrounds} chosen={background} cls={cls} full={full} change={change} />}
-        {here === "scores" && props && <ScoresPage {...props} />}
+        {here === "scores" && props && <ScoresPage {...props} onTaken={takeFeat} />}
         {here === "skills" && props && <SkillsPage {...props} beside={trainedBeside(draft)} />}
         {here === "subclass" && props && <SubclassPage draft={draft} plan={props.plan} choices={props.choices} subclasses={subclasses} change={change} />}
         {here === "options" && choices && cls && (

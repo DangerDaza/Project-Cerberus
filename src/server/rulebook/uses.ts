@@ -58,7 +58,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { kitsUsed, packFor } from "./goods.ts";
 import { bookEvents, hitDiceSpentIn, endureOf, fateOf, pagesNow, requireFull, sceneIds } from "./full.ts";
-import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownWants, ownStates, ownSteady } from "../../shared/rulebook-subplay.ts";
+import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownWants, ownStates, ownSteady, pierced } from "../../shared/rulebook-subplay.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { attackWith, strongestAttack } from "./attack.ts";
 import { hideSpot } from "./hide.ts";
@@ -152,6 +152,12 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
   const pack = wants.pack ? packFor(world, person.id) : null;
   const holds = spellsHeld(world, storyId).find((h) => h.by === person.id);
   return {
+    ...(((): boolean => {
+      const last = lines.findLast((l) => l.fight?.type === "turn" || l.spends?.personId === person.id);
+      return last?.spends?.personId === person.id && last.spends.costs.some((c) => c === "action" || c === "magic" || c === "attack");
+    })()
+      ? { acted: true }
+      : {}),
     ...(hit ? { struck: { by: hit.attack!.personId, at: hit.attack!.targetId, kind: hit.attack!.damage[0]?.kind ?? "" } } : {}),
     ...(holds ? { holds: { spell: holds.spell, choice: holds.choice } } : {}),
     ...(uses.state.fell ? { fell: true } : {}),
@@ -632,7 +638,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       touch(target, { type: "heal", personId: target.id, who: target.name, amount: effect.amount + best, max: maxOf(target.id) });
     } else if (effect.type === "harm") {
       // Damage with no roll to avoid it, taken through their defences like any other.
-      const { taken, because } = damageAgainst(effect.pierces ? { ...vitalsNow(world, storyId, target.id), resist: [] } : vitalsNow(world, storyId, target.id), effect.amount, effect.kind);
+      const { taken, because } = damageAgainst(effect.pierces ? { ...vitalsNow(world, storyId, target.id), resist: [] } : pierced(classStateOf(sheet), vitalsNow(world, storyId, target.id), []).v, effect.amount, effect.kind);
       touch(target, { type: "damage", personId: target.id, who: target.name, amount: effect.amount, kind: effect.kind, taken, crit: false, knockOut: false, max: maxOf(target.id), fate: fateOf(world, storyId, target.id), because, ...endureOf(world, storyId, target.id) });
     } else if (effect.type === "stand") {
       // The blow leaves them standing with that much, and not down at 0: it is as if they never fell.

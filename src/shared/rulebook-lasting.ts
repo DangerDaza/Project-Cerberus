@@ -344,6 +344,8 @@ export interface Given {
   bound?: true;
   /** An attack roll of theirs, damage they deal or a spell they cast ends it. */
   shows?: true;
+  /** An action, a Bonus Action or a Reaction of theirs ends it. */
+  stirs?: true;
   /** For "jinxed": the ability whose saving throws it is about. For "enhanced": the ability whose checks it is about. */
   ability?: string;
   /** For "resists": the damage types they have Resistance to, by the book's names. For "guarded": the kinds of creature they are protected against. */
@@ -509,6 +511,7 @@ export interface LastingLine extends Blow {
   };
   attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean; mastery?: { name: string; save?: unknown } };
   cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; fizzled?: unknown; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
+  spends?: { personId: number; costs?: readonly string[] };
   use?: { personId?: number; action?: string; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
   check?: { personId: number; dice?: readonly number[]; kind?: string; due?: { by: number; source?: string }; dealer?: number };
   /** A ward turned the attack or the spell of this line from whoever it was aimed at: whose it was. */
@@ -573,6 +576,10 @@ export const shownIn = (l: LastingLine): number[] => [
   ...(l.cast && (l.cast.how !== "again" || l.cast.results.some((r) => harms(r, l.cast!.personId))) ? [l.cast.personId] : []),
   ...(l.use?.personId !== undefined && l.use.results?.some((r) => r.book?.type === "damage" && r.book.personId !== l.use!.personId) ? [l.use.personId] : []),
 ];
+
+const STIRS: ReadonlySet<string> = new Set(["action", "magic", "bonus", "reaction", "attack", "strike", "nick", "horde", "cleave", "haste"]);
+/** Whoever a line has taking an action, a Bonus Action or a Reaction, or nobody. */
+export const stirredIn = (l: LastingLine): number | undefined => (l.spends?.costs?.some((c) => STIRS.has(c)) ? l.spends.personId : undefined);
 
 /**
  * Everyone who has someone Charmed by a line of the story, which says who did it: "You can't attack the charmer or
@@ -734,7 +741,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     if (on.length > 0) {
       const rolled = rolledIn(l);
       const shown = shownIn(l);
-      on = on.filter((g) => !(FOR_A_ROLL.has(g.what) && rolled.includes(g.personId)) && !(g.shows && shown.includes(g.personId)));
+      on = on.filter((g) => !(FOR_A_ROLL.has(g.what) && rolled.includes(g.personId)) && !(g.shows && shown.includes(g.personId)) && !(g.stirs && stirredIn(l) === g.personId));
     }
     if (l.cast) on = on.filter((g) => !(g.what === "cursed" && g.by === l.cast!.personId && l.cast!.results.some((r) => r.targetId === g.personId && r.save)));
     // What the line ended before it gave anything: damage, a spell let go, whoever did it going down, and what it lifts.
@@ -1120,6 +1127,7 @@ export function givenWords(g: Given): string {
   const what = condition ? `${g.who} is ${condition[0]!.toUpperCase()}${condition.slice(1)}` : WORDS[g.what as Exclude<GivenId, GivenCondition>](g);
   const ends = [
     g.shows ? "until they attack, do damage or cast a spell" : "",
+    g.stirs ? "until they take an action, a Bonus Action or a Reaction" : "",
     g.hurt ? "until they take damage" : "",
     g.allies ? "until whoever did it or someone on their side damages them" : "",
     g.spell ? `while ${g.spell} is held` : "",

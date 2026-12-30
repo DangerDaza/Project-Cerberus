@@ -11,7 +11,8 @@
 import type { Ability, BackgroundEntry, ClassEntry, SpeciesEntry } from "./rulebook.ts";
 import { bornOpen, type Born, type BornAsk } from "./rulebook-born.ts";
 import { speciesKey } from "./rulebook-character.ts";
-import type { Feats } from "./rulebook-feats.ts";
+import { BOON_LEVEL } from "./rulebook-featlist.ts";
+import { featsBeside, type Feats } from "./rulebook-feats.ts";
 import { SUBCLASS_LEVEL } from "./rulebook-classes.ts";
 import { makeCharacter, makerPlan, startChoices, type MadeCharacter, type MakerBook, type MakerChoices, type MakerPlan } from "./rulebook-maker.ts";
 import { keptPicks } from "./rulebook-picks.ts";
@@ -50,12 +51,25 @@ export interface MakeOptions {
   full: boolean;
 }
 
+/** The feats a draft has from anywhere but its levels. */
+const featsOfDraft = (d: Draft): string[] =>
+  featsBeside({
+    background: d.background?.id ?? null,
+    ...(d.background?.own ? { ground: d.background.own } : {}),
+    level: d.level,
+    choices: d.choices,
+    species: d.species?.id ?? null,
+    ...(d.species ? { kin: speciesKey(d.species) } : {}),
+    ...(d.born ? { born: d.born } : {}),
+    ...(d.feats ? { feats: d.feats } : {}),
+  });
+
 /** What a draft comes to as a sheet. Null without a class. */
 export const madeOf = (d: Draft, book: MakerBook, opts: MakeOptions): MadeCharacter | null =>
-  d.cls && d.choices ? makeCharacter(d.cls, d.level, d.background, d.species, d.choices, book, { full: opts.full, ...(d.path ? { own: d.path.own } : {}) }) : null;
+  d.cls && d.choices ? makeCharacter(d.cls, d.level, d.background, d.species, d.choices, book, { full: opts.full, had: featsOfDraft(d), ...(d.path ? { own: d.path.own } : {}) }) : null;
 
 /** The skills and tools that the feats and the species' answers train them in, by id. */
-export const trainedBeside = (d: Draft): string[] => [...(d.born?.trained ?? []), ...(d.feats?.lessons?.trained ?? [])];
+export const trainedBeside = (d: Draft): string[] => [...(d.born?.trained ?? []), ...Object.entries(d.feats ?? {}).flatMap(([from, born]) => (from === "background" ? [] : (born?.trained ?? [])))];
 
 /**
  * The draft with something of it changed. What the change does not touch stays as it was answered; what no longer
@@ -101,6 +115,10 @@ function carried(old: MakerChoices, before: MakerPlan, after: MakerPlan, what: {
       return i >= 0 && kept(e.from) ? (old.equipment[i] ?? null) : null;
     }),
   };
+  // A feat of a level goes with the levels, and with the class: another one has them at other levels.
+  const feats = Object.fromEntries(Object.entries(old.feats ?? {}).filter(([at]) => !what.newClass && (after.improvements.includes(Number(at)) || (Number(at) === BOON_LEVEL && after.level >= BOON_LEVEL))));
+  if (Object.keys(feats).length > 0) next.feats = feats;
+  else delete next.feats;
   if (!what.newClass) return next;
   const { spellbook: _book, ...rest } = next;
   return { ...rest, classSkills: [], expertise: [], cantrips: [], spells: [], subclass: false, picks: {}, ...(fresh.spellbook ? { spellbook: [] } : {}) };

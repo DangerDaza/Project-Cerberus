@@ -108,8 +108,9 @@ export function grabWhy(does: "grapple" | "prone" | "push", by: Pick<Sheet, "siz
 /**
  * How many feet of moving one foot costs somebody who drags whom they hold (grappled-condition): "every foot of movement
  * costs it 1 extra foot unless you are Tiny or two or more sizes smaller than it".
+ * `fast`: they are a Grappler, for whom one of their own size or smaller costs nothing extra (docs/rulebook.md R186).
  */
-export const dragCost = (by: Pick<Sheet, "size">, held: readonly Pick<Sheet, "size">[]): 1 | 2 => (held.some((h) => h.size !== "tiny" && sizesOver(by, h) < 2) ? 2 : 1);
+export const dragCost = (by: Pick<Sheet, "size">, held: readonly Pick<Sheet, "size">[], fast = false): 1 | 2 => (held.some((h) => h.size !== "tiny" && sizesOver(by, h) < (fast ? 0 : 2)) ? 2 : 1);
 
 // ---- what a stat block's own attack does ------------------------------------------------------------
 

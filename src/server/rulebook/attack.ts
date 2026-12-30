@@ -48,17 +48,17 @@ import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { askedOf, lessenedBy, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine, slotsLeft } from "../../shared/rulebook-spells.ts";
-import { handsWhy, heldBy, holding, riderDone, sizesOver, type RiderDone } from "../../shared/rulebook-grapple.ts";
+import { GRAPPLE, grabDc, grabWhy, handsWhy, heldBy, holding, riderDone, sizesOver, type RiderDone } from "../../shared/rulebook-grapple.ts";
 import { LIFEDRINKER, LIFEDRINKER_HEAL, SMITE, strikeOf } from "../../shared/rulebook-strikes.ts";
 import { hitDieHeals } from "../../shared/rulebook-rest.ts";
 import { QUICK_ATTACK, chainCost, chainForgone, chainFree, chainKind, chainQuick, chainTurned, chainTurns, castAgain, hasChain, hasInvestment, isChainTick, isInvested, noAttack } from "../../shared/rulebook-familiar.ts";
-import { abilityModifier, bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
+import { ABILITY_NAME, abilityModifier, bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
 import { droppedFor, droppedWhy, pickedUpWhy } from "../../shared/rulebook-heat-metal.ts";
 import { DIVINE_FAVOR, honedOn, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
-import { GIANT, classKeyOf, classStateOf, retaliates, type UseRoll } from "../../shared/rulebook-classes.ts";
+import { GIANT, classKeyOf, classStateOf, retaliates, useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { STRIKES, attackCost, attacksWith, barelyWhy, cantripCost, critStep, loadingWhy, missing, lastStriker, reaimed, spellCost, type Spends } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { comesOver, reachInside, walkIn } from "./area.ts";
@@ -76,13 +76,13 @@ import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import { ENFEEBLED_DIE, feebleDamageWhy, feebleRollWhy, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
 import { slowedBy } from "../../shared/rulebook-tell.ts";
-import { ownRethrows, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
+import { ownFury, ownRethrows, pierced, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
 import { keptOff, keptOffWhy } from "./proof.ts";
 import { unseenNow } from "./sight.ts";
 import { noOpeningAsked, unseenAttackerWhy, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
 import { sheetIn } from "./shape.ts";
 import { useFeature } from "./uses.ts";
-import { sizedSheet } from "./grapple.ts";
+import { roll as grabRoll, sizedSheet } from "./grapple.ts";
 import { cannotWalkUp } from "../../shared/rulebook-breakfree.ts";
 import { reachFeet, standsIn, walkFirst } from "../../shared/rulebook-area.ts";
 import { shotWhy } from "../../shared/rulebook-wield.ts";
@@ -683,6 +683,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     }
     rolled = [kept.rolled, ...rolled.slice(1)];
   }
+  // A boon's: a 20 on the die, and the raised score is extra damage of the attack's own type, no die of it (docs/rulebook.md R187).
+  const fury = thrown.hit && thrown.used === 20 ? ownFury(classStateOf(sheet)) : undefined;
+  if (fury) {
+    rolled = [...rolled, { kind: rolled[0]?.kind ?? baseKind, dice: [], sides: 0, plus: fury.plus, total: fury.plus }];
+    ownWhy.push(`${fury.feature}: a 20 on the die, ${fury.plus} more damage.`);
+  }
   // The d8 is thrown once for the whole damage roll of the blow, and is theirs to throw. A Critical Hit doubles the
   // attack's damage dice, and this is none of them. "A fixed damage amount that doesn't use a roll"
   // (playing-the-game/damage-and-healing/damage-rolls) is no damage roll, and nothing comes off it.
@@ -793,13 +799,14 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     // A Warlock's Reaction for their familiar: "to grant it Resistance against that damage". A Resistance it has already is not had twice.
     // Damage with no type on the sheet is halved here, since no defence is read for it.
     const lent = lender !== undefined;
-    const through = damageTaken(lent ? rolls.map((d) => (d.kind === "" ? { ...d, total: Math.floor(d.total / 2) } : d)) : rolls, lent ? { ...targetVitals, resist: [...new Set([...targetVitals.resist, ...rolls.flatMap((d) => (d.kind === "" ? [] : [d.kind]))])] } : targetVitals);
+    const through_ = pierced(classStateOf(sheet), lent ? { ...targetVitals, resist: [...new Set([...targetVitals.resist, ...rolls.flatMap((d) => (d.kind === "" ? [] : [d.kind]))])] } : targetVitals, rolls.map((d) => d.kind));
+    const through = damageTaken(lent ? rolls.map((d) => (d.kind === "" ? { ...d, total: Math.floor(d.total / 2) } : d)) : rolls, through_.v);
     // A Resistance held on them takes 1d4 off, once a turn (heldon.ts).
     const ease = easeNow(world, storyId, target, rolls, through.taken, easeDie);
     easeDie = ease.die ?? easeDie;
     const dealt = lent ? rolls.reduce((n, d) => n + d.total, 0) : through.dealt;
     const taken = ease.taken;
-    const because = [...through.because, ...ease.because];
+    const because = [...(through_.why ? [through_.why] : []), ...through.because, ...ease.because];
     const kinds = new Set(rolls.map((d) => d.kind));
     const event: BookEvent = {
       type: "damage",
@@ -935,6 +942,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       if (x.x.line) says.push(x.x.line.replaceAll("{who}", attacker.name).replaceAll("{target}", target.name));
       if (x.x.away && x.x.away !== "self") away.push(...awayOf(x.x.away, attacker.id, target.id));
     }
+    if (x.x.grabs && reaches) says.push(gripOn());
     if (thrown.hit && x.x.away === "self") away.push(...awayOf("self", attacker.id, target.id));
     for (const g of x.x.gives ?? []) {
       if (!purse || !(g.to === "self" ? thrown.hit : reaches) || (x.x.save && !g.always && save?.success !== false)) continue;
@@ -948,6 +956,22 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       gives.push(givenBy(purse.cls, attacker.id, x.name, g, to, 0, x.dice, x.x.save));
     }
     done.push({ id: x.id, name: x.name, says: says.join(" "), ...(save ? { save } : {}) });
+  }
+  /**
+   * feats/feat-descriptions/general-feats/grappler, Punch and Grab: "When you hit a creature with an Unarmed Strike as
+   * part of the Attack action on your turn, you can use both the Damage and the Grapple option."
+   */
+  function gripOn(): string {
+    if (!turn) return "Outside a fight a hold is told in the story.";
+    if (!paid.spends?.costs.includes("attack")) return "Only an Unarmed Strike of the Attack action grabs as well.";
+    const why = grabWhy("grapple", sizedSheet(world, storyId, attacker!.id), { sheet: sizedSheet(world, storyId, target!.id), name: target!.name, personId: target!.id, prone: false }, lastingHere, attacker!.id);
+    if (why) return why;
+    const off = keptOff(world, storyId, target!.id, "grappled", attacker!.id);
+    if (off) return keptOffWhy(target!.name, "grappled", off);
+    const dc = grabDc(sheet);
+    const save = grabRoll(world, storyId, target!, "save", dc, "grappled", attacker!.id);
+    if (!save.success) gives.push({ what: "grappled", personId: target!.id, who: target!.name, by: attacker!.id, source: GRAPPLE, until: "fight", bound: true, escape: dc });
+    return `${useSaveLine(save, ABILITY_NAME[save.ability])} ${save.success ? `${target!.name} slips the grip.` : `${target!.name} is held, and cannot move away.`}`;
   }
   /** Does to whoever was hit what the attack's own words say, and answers with the sentence for it. */
   function layOn(does: RiderDone): string {

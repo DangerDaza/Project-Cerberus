@@ -781,6 +781,8 @@ export interface CastRoll {
   /** The level of the spell slot spent, or the level it was cast at. 0 for a cantrip. */
   slot: number;
   concentration: boolean;
+  /** A boon of theirs left the slot unspent. */
+  recalled?: true;
   /**
    * It ended as it was cast, by its own words: everyone it was cast at made the saving throw (Ensnaring Strike's "On
    * a successful save, the vines shrivel away, and the spell ends"). Nobody concentrates on it.
@@ -973,6 +975,8 @@ export type SpellEvent =
       how: CastHow;
       slot: number;
       concentration: boolean;
+      /** The slot was not spent. */
+      recalled?: true;
       /** Whom the casting named. */
       on?: readonly number[];
       /** What was chosen with it. */
@@ -1036,7 +1040,7 @@ export function castingOf(events: readonly SpellEvent[], personId: number): Cast
       const spent = [...s.spent];
       let { pactSpent } = s;
       const used = { ...s.used };
-      if (e.how === "slot" && e.slot >= 1 && e.slot <= SLOT_LEVELS) spent[e.slot - 1] = (spent[e.slot - 1] ?? 0) + 1;
+      if (e.how === "slot" && !e.recalled && e.slot >= 1 && e.slot <= SLOT_LEVELS) spent[e.slot - 1] = (spent[e.slot - 1] ?? 0) + 1;
       if (e.how === "pact") pactSpent += 1;
       if (e.how === "day") used[e.spell.toLowerCase()] = (used[e.spell.toLowerCase()] ?? 0) + 1;
       s = { spent, pactSpent, used, holding: e.concentration && e.how !== "again" ? e.spell : s.holding };
