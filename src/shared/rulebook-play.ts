@@ -58,6 +58,11 @@ export interface RulebookSetting {
    */
   ownMayDie: boolean;
   /**
+   * Whether the others on the player's side take their turns in a fight by themselves, as the enemies do. Counts only
+   * in a world played the Full way. On unless switched off, and any one turn can be taken over on the fight's screen.
+   */
+  partyActs: boolean;
+  /**
    * Whether a ranged attack is as good with an enemy within 5 feet as from
    * afar. There only in a world where the book's Disadvantage for it was
    * switched off, and then for everybody in it.
@@ -65,7 +70,7 @@ export interface RulebookSetting {
   shotsFree?: true;
 }
 
-export const RULEBOOK_OFF: RulebookSetting = { mode: "off", narratorAsks: true, ownMayDie: false };
+export const RULEBOOK_OFF: RulebookSetting = { mode: "off", narratorAsks: true, ownMayDie: false, partyActs: true };
 
 // ---- abilities and skills ----------------------------------------------------------
 
@@ -1107,6 +1112,9 @@ export interface RulebookPlay {
   standing?: StandingView[];
   /** In a world played the Full way: whether the dice may kill the player's own character. */
   ownMayDie?: boolean;
+  /** In a world played the Full way: whether the others on the player's side take their turns by themselves. */
+  partyActs?: boolean;
+  /**
   /** In a world played the Full way: an enemy within 5 feet makes no ranged attack worse. */
   shotsFree?: true;
   /** In a world played the Full way: the fight that is on, or null. */

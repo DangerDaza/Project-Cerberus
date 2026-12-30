@@ -74,6 +74,8 @@ const SAID: readonly string[] = ["careful-spell", "heightened-spell", "transmute
 const PLAY_AFTER_MS = 1000;
 /** The first one waits for the red to be off the screen as well. */
 const PLAY_FIRST_MS = 1900;
+/** Somebody on the player's side waits a little longer: that is the time there is to take their turn over. */
+const PARTY_AFTER_MS = 2200;
 
 export interface FightActions {
   fight: (input: FightRequest) => Promise<boolean>;
@@ -229,6 +231,10 @@ export function FightScreen({
   const [other, setOther] = useState<number[]>([]);
   /** The turn in which whoever jumped in a blink walks on instead of saying where they are. */
   const [stays, setStays] = useState("");
+  /** The turn of a companion's that the player makes for them. */
+  const [byHand, setByHand] = useState("");
+  /** What was just taken back ends in a turn the player makes, whoever's it is. */
+  const undone = useRef(false);
   const log = useRef<HTMLDivElement>(null);
   const first = useRef(true);
 
@@ -283,6 +289,21 @@ export function FightScreen({
     });
   }, []);
 
+  /** Something the player does with the turn that is on. A companion's is theirs to make from then on. */
+  const byPlayer = (run: () => Promise<boolean>): Promise<boolean> => {
+    setByHand(turnKey);
+    return act("move", run);
+  };
+  // A companion's turn that was begun already when the screen opened was begun by the player.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!opened.current && acted && !waits) setByHand(turnKey);
+    opened.current = true;
+    if (!undone.current) return;
+    undone.current = false;
+    setByHand(turnKey);
+  }, [turnKey, state.messages, acted, waits]);
+
   // A new turn starts with nothing pressed.
   useEffect(() => {
     setMove(null);
@@ -329,7 +350,9 @@ export function FightScreen({
   // The enemies' turns. They wait while something is being said or written.
   const typing = line.trim() !== "";
   const { fight: ask } = actions;
-  const plays = !!now && !mine && !over && !waits && !mending && !held && !typing && move === null && stuck !== turnKey && !flees;
+  // Whoever fights beside the player takes their own turn, unless the player takes it over or has begun it for them.
+  const decides = !!now && mine && !now.own && book.partyActs === true && byHand !== turnKey;
+  const plays = !!now && (!mine || decides) && !over && !waits && !mending && !held && !typing && move === null && stuck !== turnKey && !flees;
   useEffect(() => {
     if (!plays) return;
     const timer = window.setTimeout(
@@ -339,10 +362,10 @@ export function FightScreen({
           if (!ok) setStuck(turnKey);
         });
       },
-      first.current ? PLAY_FIRST_MS : PLAY_AFTER_MS,
+      mine ? PARTY_AFTER_MS : first.current ? PLAY_FIRST_MS : PLAY_AFTER_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [plays, turnKey, fight.turn, ask, act]);
+  }, [plays, mine, turnKey, fight.turn, ask, act]);
 
   // The newest line stays in sight for as long as the log stands at its foot. Scrolled up to read, it is left alone.
   // A form that opens in the log's place is shown from its top, and the log comes back at its foot.
@@ -477,7 +500,7 @@ export function FightScreen({
   );
   const noBerry = missing(left, true, ["bonus"]);
   const eat = (personId: number, from: number): void =>
-    void act("move", () => actions.hp({ personId, action: "berry", from })).then((ok) => {
+    void byPlayer(() => actions.hp({ personId, action: "berry", from })).then((ok) => {
       if (ok) setMove(null);
     });
   const grabbing = hands === "help" ? (noHelp ? "" : hands) : noHands ? "" : hands;
@@ -492,7 +515,7 @@ export function FightScreen({
   const grips = heldBy(lasting, fight.turn);
   const grasped = fight.fighters.filter((f) => f.side === "with").flatMap((f) => holding(lasting, f.personId).map((g) => ({ by: f, g })));
   const grab = (personId: number, targetId: number, does: Grab | "help" | "hide"): void =>
-    void act("move", () => actions.grab({ personId, targetId, does })).then((ok) => {
+    void byPlayer(() => actions.grab({ personId, targetId, does })).then((ok) => {
       if (!ok) return;
       setMove(null);
       setHands("");
@@ -511,7 +534,7 @@ export function FightScreen({
     return out;
   };
   const toHeight = (id: number, feet: number): void =>
-    void act("move", () => actions.grab({ personId: fight.turn, targetId: id, does: "height", feet })).then((ok) => {
+    void byPlayer(() => actions.grab({ personId: fight.turn, targetId: id, does: "height", feet })).then((ok) => {
       if (ok) setMove(null);
     });
   // The spells that rule a mind (docs/rulebook.md R162 to R166): a word to whoever they rule, the way a Compulsion points,
@@ -523,20 +546,20 @@ export function FightScreen({
   const sleepers = fight.fighters.filter((f) => f.personId !== fight.turn && f.side === now?.side && sleepOf(lasting, f.personId) !== undefined);
   const tellRuled = (targetId: number, told: string): void => {
     const at = told.startsWith("at/") ? Number(told.slice(3)) : undefined;
-    void act("move", () => actions.grab({ personId: fight.turn, targetId, does: "order", word: at === undefined ? told : "fight", ...(at === undefined ? {} : { at }) }));
+    void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "order", word: at === undefined ? told : "fight", ...(at === undefined ? {} : { at }) }));
   };
-  const wake = (targetId: number): void => void act("move", () => actions.grab({ personId: fight.turn, targetId, does: "wake" }));
+  const wake = (targetId: number): void => void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "wake" }));
   /** What a spell holds the one whose turn it is with, and whom of their side beside them they could free, where the spell lets another try (docs/rulebook.md R106). */
   const holds = breakable(lasting, fight.turn);
   const frees = freeable(lasting, fight.fighters.filter((f) => f.side === now?.side && f.personId !== fight.turn).map((f) => f.personId));
   const breakOut = (personId: number, g: Given): void =>
-    void act("move", () => actions.grab({ personId, targetId: g.personId, does: "break", by: g.by, source: g.source })).then((ok) => {
+    void byPlayer(() => actions.grab({ personId, targetId: g.personId, does: "break", by: g.by, source: g.source })).then((ok) => {
       if (ok) setMove(null);
     });
   /** The areas of spells that the one whose turn it is stands in, and the way out of one (docs/rulebook.md R107). */
   const areas = standsIn(lasting, fight.turn).filter((g) => g.out !== undefined);
   const getOut = (personId: number, g: Given, dash: boolean): void =>
-    void act("move", () => actions.grab({ personId, targetId: personId, does: "leave", by: g.by, source: g.source, ...(dash ? { dash: true } : {}) })).then((ok) => {
+    void byPlayer(() => actions.grab({ personId, targetId: personId, does: "leave", by: g.by, source: g.source, ...(dash ? { dash: true } : {}) })).then((ok) => {
       if (ok) setMove(null);
     });
   // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal."
@@ -689,7 +712,7 @@ export function FightScreen({
 
   const castAt = (targets: number[], area?: Square): void => {
     if (!spell) return;
-    void act("move", () =>
+    void byPlayer(() =>
       actions.cast({
         personId: fight.turn,
         spell: spell.name,
@@ -762,7 +785,7 @@ export function FightScreen({
   const walking = steps && !!spot && !!walk && (blinks ? lit.has(keyOf(spot)) : !!goes);
   const goThere = (): void => {
     if (!spot || !walk || !walking) return;
-    void act("move", () => actions.walk({ personId: walk.personId, to: spot, ...(blinks ? { blink: true } : {}), ...(far1 ? { dash: true } : {}), ...(slipping && !blinks ? { slips: true } : {}) }));
+    void byPlayer(() => actions.walk({ personId: walk.personId, to: spot, ...(blinks ? { blink: true } : {}), ...(far1 ? { dash: true } : {}), ...(slipping && !blinks ? { slips: true } : {}) }));
   };
 
   /** A blow, a shot or a grip at somebody from the map as it stands. Null when the fight is on none. */
@@ -851,7 +874,7 @@ export function FightScreen({
     if (!mark || !map || !!plan?.problem) return;
     const to = plan?.way?.to;
     const target = mark;
-    void act("move", async () => {
+    void byPlayer(async () => {
       if (to && !(await actions.walk({ personId: striker1, to }))) return false;
       if (grabbing) return actions.grab({ personId: fight.turn, targetId: target, does: grabbing });
       return actions.attack(blowAt(target));
@@ -873,7 +896,7 @@ export function FightScreen({
       // On a map a press shows how it would go, and the button under it does it.
       if (map) return () => choose(f.personId);
       return () =>
-        void act("move", () =>
+        void byPlayer(() =>
           actions.attack(blowAt(f.personId)),
         ).then((ok) => {
           if (ok) setMove(null);
@@ -1001,6 +1024,7 @@ export function FightScreen({
     if (waits && offer) return `${offer.words} A Reaction can answer it.`;
     if (flees) return `${now?.name ?? "They"} moves out of reach. Strike as they go, or end their turn.`;
     if (!mine) return typing ? "They wait until you have said it." : stuck === turnKey ? "The app could not play this turn." : "They make their move.";
+    if (!canMove && decides) return "They are down.";
     if (!canMove) return now?.own ? "You are down. End your turn." : "They are down.";
     // spells/spell-descriptions/command: they "follow the command on its next turn", and the turn holds nothing else.
     if (left.told) return commandHint(left.told.word, now?.name ?? "", now?.own === true, obeyed, left.told.source);
@@ -1035,6 +1059,7 @@ export function FightScreen({
     if (spent && strikes.length === 0 && ready[0]) return `The action is used. ${ready[0].f.name} can still strike.`;
     if (spent) return strikes.length > 0 ? `The action is used. One more attack with ${attack.name} is there.` : "The action is used. End the turn, or do what is left of it.";
     if (acted) return "End the turn, or do something more with it.";
+    if (decides) return typing ? "They wait until you have said it." : `${now?.name ?? "They"} decides what to do. Take over to choose for them.`;
     if (sheet.familiar) return "A familiar makes no attack. Let them decide, or end the turn.";
     if (map) return now?.own ? "Press a lit square to walk, or somebody to attack." : "Walk or strike for them, or let them decide.";
     return now?.own ? "What do you do?" : "Choose for them, or let them decide.";
@@ -1045,7 +1070,7 @@ export function FightScreen({
     setMove(move === m ? null : m);
   };
   const endTurn = (primary: boolean): ReactNode => (
-    <Button look={primary ? "primary" : undefined} disabled={held} onClick={() => void act("move", () => ask({ do: "next", personId: fight.turn }))} data-end-turn>
+    <Button look={primary ? "primary" : undefined} disabled={held} onClick={() => void byPlayer(() => ask({ do: "next", personId: fight.turn }))} data-end-turn>
       End turn
     </Button>
   );
@@ -1245,7 +1270,12 @@ export function FightScreen({
               </Button>
             )),
           )}
-        {!now?.own && !acted && (
+        {decides && (
+          <Button disabled={held} onClick={() => setByHand(turnKey)} data-take-over>
+            Take over
+          </Button>
+        )}
+        {!now?.own && !acted && !decides && (
           <Button disabled={held} onClick={() => void act("move", () => ask({ do: "play", personId: fight.turn }))}>
             Let them decide
           </Button>
@@ -1924,7 +1954,12 @@ export function FightScreen({
           )}
         </form>
         <div className="fight-less">
-          <Button look="quiet" small disabled={held || !lines.some((m) => m.dice?.talk || m.dice?.tell || m.dice?.attack || m.dice?.cast || m.dice?.use || m.dice?.fight?.type === "turn")} onClick={() => void act("move", actions.back)}>
+          <Button look="quiet" small disabled={held || !lines.some((m) => m.dice?.talk || m.dice?.tell || m.dice?.attack || m.dice?.cast || m.dice?.use || m.dice?.fight?.type === "turn")} onClick={() => {
+            undone.current = true;
+            void act("move", actions.back).then((ok) => {
+              if (!ok) undone.current = false;
+            });
+          }}>
             Take it back
           </Button>
           <Button look="quiet" small disabled={held} aria-pressed={move === "more"} onClick={pressed("more")}>

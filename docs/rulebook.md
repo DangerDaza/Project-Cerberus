@@ -13063,6 +13063,68 @@ not spent (1142).
 Code: `recoveries` in `src/shared/rulebook-classes.ts`, `recoveredNow` in
 `src/server/rulebook/uses.ts`.
 
+## R179. Whoever fights beside the player takes their own turn, and thinks about it
+
+Dazia, 29 December 2026: "characters in combat that are not yours should act on
+their own and make smart decisions." One of theirs had been held by something
+big with a third of her Hit Points left, and swung a Sickle at it. The app had
+played her: `playTurn` knew an attack, a spell cast with an action and healing
+for somebody dying, and nothing else, so getting out of a grip was never weighed.
+
+In Full worlds, in a fight:
+
+- **Everything they could do is listed and weighed.** Attacks on each enemy they
+  get to, spells of an Action and of a Bonus Action, what a spell they hold can
+  still do, healing, potions, first aid, getting out of a grip or a spell's
+  hold, what their class gives, the Dodge and the Help action. Each has the odds
+  it really has, from the code that would roll it.
+- **One scale:** how many Hit Points it is worth to their side. A blow that
+  brings somebody down is worth what that one would have dealt. Healing is worth
+  most when the next blows could bring somebody down. A spell slot is worth
+  keeping, a big one more so, and less against somebody who will stand long.
+- **The best is done, and then the rest of the turn is weighed again**, until
+  nothing left of it is worth doing. Everything goes through the function its
+  button uses, so the rules hold as they do for the player. What is refused is
+  taken back whole and the next best is done.
+- **One line says why**, before the first thing they do, with no number in it.
+  The narrator is told it as well.
+- **Whom the player told them to go for, they go for.** Healing somebody or
+  getting free can still come first.
+- **Their turns run by themselves**, as the enemies' do, after a little more
+  than two seconds. *Take over*, or any move pressed for them, makes that turn
+  the player's. *Let them decide* gives it back. *Take it back* takes off
+  everything they did in the turn in one press, and leaves the turn to the
+  player.
+- A world can be set to wait for the player at each of their turns, on its
+  *Rule book* page.
+- No AI is asked, and nothing here costs anything.
+
+Enemies go by the plain rules, as before. So do a familiar, whoever follows a
+command, and whoever is ruled by somebody.
+
+**Picks.**
+
+- It is on in every Full world unless switched off (1144).
+- They keep the spell they concentrate on, and cast no other that would end it
+  (1145).
+- They dodge only when Bloodied and in danger, since it only puts off what is
+  coming (1146).
+- A first aid check goes before a blow of middling worth, and matters more with
+  each failed Death Saving Throw (1147).
+- A burst that would catch a friend counts against itself, a wide one twice
+  (1148).
+- Spells that ask for a choice the app cannot weigh are left to the player: a
+  form, a summoning, a wall, an illusion (1149).
+
+Tried with 65 fights of four random characters against the book's creatures,
+the same fights played both ways, with real dice: 51 won against 45, 87 of
+theirs down at the end against 111, none dead against 25.
+
+Code: `src/shared/rulebook-choose.ts` (the scale), `src/server/rulebook/think.ts`
+(what there is to do), `playTurn` in `src/server/rulebook/fight.ts`,
+`FightScreen.tsx`. Tests: `tests/unit/rulebook-think.test.ts`,
+`tests/e2e/52-party-acts.spec.ts`.
+
 ## R180. Every fight begins on a map
 
 The owner, 29 December: "I haven't seen the battle map at all what's up with
@@ -13095,6 +13157,42 @@ screens and the narrator's call always name one.
 
 Tests: `tests/unit/rulebook-grounds.test.ts`,
 `tests/unit/rulebook-fight-called.test.ts`, `tests/e2e/47-battle-map.spec.ts`.
+
+## R181. Whoever fights beside the player keeps their place, their friends and their life in mind
+
+The second half of R179, for whoever takes their own turn there.
+
+- **What could reach them is counted by the map.** An enemy who can't walk to
+  them and strike before their next turn counts for nothing by hand, and a shot
+  counts for less behind cover.
+- **An area goes where it does most good.** On a map a burst is weighed by whom
+  it would really catch from the place they would cast it from, and a friend
+  caught counts twice against it.
+- **Whoever fights from afar keeps their distance.** Once the turn holds nothing
+  else, somebody with a bow or a cantrip that reaches uses what is left of
+  their feet to stand where the least can come at them. They stay within 60 feet
+  of an enemy, go into no harmful area, and give nobody an opening.
+- **Whoever is badly hurt falls back.** With somebody at arm's length that takes
+  the Disengage action, weighed against healing, the Dodge action and one more
+  blow. A Rogue and a Monk do it with their Bonus Action.
+- **They look after each other.** Somebody who stands it better goes for whoever
+  is after a badly hurt friend, since an enemy turns on whoever struck them last.
+  This one needs no map.
+- **They leave a fight only when it is lost:** the player's character is dead or
+  no longer in it, nobody of theirs is left to save, and they are badly hurt
+  against more than they can bring down. They take the Disengage action and go.
+
+**Picks.**
+
+- Nobody leaves while the player's character lives and is in the fight (1152).
+- Falling back never takes the action of somebody who is not Bloodied (1153).
+- Fighters with a blade stay where the fight is while they are well (1154).
+
+Not covered: standing in a doorway to block it, hiding, and going round behind
+an enemy for the Help action's sake.
+
+Code: `src/server/rulebook/think.ts`, `areaCatches` in
+`src/server/rulebook/cast.ts`. Tests: `tests/unit/rulebook-think.test.ts`.
 
 ## R182. What is left to answer a blow with
 

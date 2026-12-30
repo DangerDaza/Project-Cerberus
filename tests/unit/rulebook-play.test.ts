@@ -330,7 +330,7 @@ describe("a world played by the rule book", () => {
   }
 
   it("starts with the switch off, and off means nothing of the book is there", async () => {
-    expect(getSetting(t.world)).toEqual({ mode: "off", narratorAsks: true, ownMayDie: false });
+    expect(getSetting(t.world)).toEqual({ mode: "off", narratorAsks: true, ownMayDie: false, partyActs: true });
     const storyId = await startStory(t);
     expect(bookPart(t.world)).toBe("");
     expect(playView(t.world, storyId)).toBeNull();
@@ -379,10 +379,10 @@ describe("a world played by the rule book", () => {
   });
 
   it("is switched on and off, and says no to a setting it does not know", () => {
-    expect(setSetting(t.world, { mode: "light" })).toEqual({ mode: "light", narratorAsks: true, ownMayDie: false });
-    expect(setSetting(t.world, { narratorAsks: false })).toEqual({ mode: "light", narratorAsks: false, ownMayDie: false });
+    expect(setSetting(t.world, { mode: "light" })).toEqual({ mode: "light", narratorAsks: true, ownMayDie: false, partyActs: true });
+    expect(setSetting(t.world, { narratorAsks: false })).toEqual({ mode: "light", narratorAsks: false, ownMayDie: false, partyActs: true });
     expect(() => setSetting(t.world, { mode: "fuller" })).toThrow(/"off", "light" or "full"/);
-    expect(getSetting(t.world)).toEqual({ mode: "light", narratorAsks: false, ownMayDie: false });
+    expect(getSetting(t.world)).toEqual({ mode: "light", narratorAsks: false, ownMayDie: false, partyActs: true });
     expect(setSetting(t.world, { mode: "off" }).mode).toBe("off");
   });
 
@@ -613,7 +613,7 @@ describe("a world played by the rule book", () => {
     const base = `/api/worlds/${slug}`;
     const off = await call<RulebookWorldView>("GET", `${base}/rulebook`);
     // A world starts with no species of its own (R37).
-    expect(off.json).toEqual({ setting: { mode: "off", narratorAsks: true, ownMayDie: false }, sheets: {}, species: [], subclasses: [], backgrounds: [], grounds: [] });
+    expect(off.json).toEqual({ setting: { mode: "off", narratorAsks: true, ownMayDie: false, partyActs: true }, sheets: {}, species: [], subclasses: [], backgrounds: [], grounds: [] });
     const refused = await call<{ error: string }>("POST", `${base}/stories/${storyId}/check`, check());
     expect(refused.status).toBe(409);
     expect(refused.json.error).toMatch(/Rule book page/);

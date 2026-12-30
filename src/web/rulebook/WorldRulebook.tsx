@@ -222,6 +222,24 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
                 <label className="check">
                   <input
                     type="checkbox"
+                    checked={view.setting.partyActs}
+                    disabled={busy}
+                    data-party-acts
+                    onChange={(e) => change(() => api.setWorldRulebook(world.id, { partyActs: e.target.checked }))}
+                  />
+                  <span>
+                    Your companions take their own turns in a fight
+                    <span className="field-hint" style={{ display: "block" }}>
+                      On, as it starts: whoever fights beside you decides for themselves, by the rules and what would help most, and the fight says
+                      why. You can take over any of their turns. Off: each of their turns waits for you to choose, or to press Let them decide.
+                    </span>
+                  </span>
+                </label>
+              )}
+              {full && (
+                <label className="check">
+                  <input
+                    type="checkbox"
                     checked={!view.setting.shotsFree}
                     disabled={busy}
                     data-close-shots

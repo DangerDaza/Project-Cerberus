@@ -21,7 +21,7 @@ export default defineConfig({
   webServer: {
     command: "node scripts/e2e-server.mjs",
     url: `http://localhost:${PORT}/api/state`,
-    env: { CERBERUS_PORT: String(PORT), CERBERUS_OUTSIDE_PORT: String(PORT + 1) },
+    env: { CERBERUS_PORT: String(PORT), CERBERUS_OUTSIDE_PORT: String(PORT + 1), CERBERUS_PARTY: "hand" },
     reuseExistingServer: false,
     stdout: "ignore",
     stderr: "pipe",
