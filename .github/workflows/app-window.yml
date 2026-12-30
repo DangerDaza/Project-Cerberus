@@ -17,6 +17,10 @@ on:
     paths:
       - "src/desktop/**"
       - "src/server/start.ts"
+      - "src/server/db/keylock.ts"
+      - "src/server/backups.ts"
+      - "tests/unit/keylock.test.ts"
+      - "tests/unit/backups.test.ts"
       - "src/server/service.ts"
       - "src/server/running.ts"
       - "src/server/services.ts"
@@ -42,6 +46,10 @@ on:
     paths:
       - "src/desktop/**"
       - "src/server/start.ts"
+      - "src/server/db/keylock.ts"
+      - "src/server/backups.ts"
+      - "tests/unit/keylock.test.ts"
+      - "tests/unit/backups.test.ts"
       - "src/server/service.ts"
       - "src/server/running.ts"
       - "src/server/services.ts"
@@ -91,6 +99,9 @@ jobs:
       # this machine is asked; nothing is fetched from Cloudflare.
       - name: Fetching the tunnel program, as Windows keeps files
         run: npx vitest run tests/unit/cloudflared.test.ts -t "fetching the program"
+      # Saved keys are locked by Windows itself, and backups are renamed and deleted the way Windows allows.
+      - name: The lock on the keys, and the backups
+        run: npx vitest run tests/unit/keylock.test.ts tests/unit/backups.test.ts
       - name: Fetch the window's own program
         run: node node_modules/electron/install.js
       - name: The app window itself

@@ -51,6 +51,8 @@ import { inWorld } from "./rulebook/ownspells.ts";
 import { addRulebookRoutes } from "./rulebook/routes.ts";
 import { cardRefused } from "./rulebook/proof.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
+import { backupRoutes } from "./backuproutes.ts";
+import type { Backups } from "./backups.ts";
 import { deletingRoutes, lastPlayedStillThere } from "./deleting.ts";
 import { storyFileRoutes } from "./storyfile.ts";
 import { usageRoutes } from "./usage.ts";
@@ -130,6 +132,8 @@ export interface AppDeps {
   restart?: (unattended: boolean) => void;
   /** Whether the first launch is waiting. Left out, one is made that goes by the worlds folder alone. */
   welcome?: Welcome;
+  /** The backups that make themselves, and the folder all is saved in. Left out in most tests. */
+  backups?: { backups: Backups; dataDir: string };
   /** Cerberus's own voice: one for both doors. Left out in tests, where there is then none. */
   builtinVoice?: BuiltinVoice;
 }
@@ -1497,7 +1501,11 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   // Deleting a world, a story, a person or a place, putting it back, and giving a story another title.
-  deletingRoutes(hono, { worlds, play, world, id, fullWorld, title: async (c) => str(await body(c), "title", 200) });
+  if (deps.backups) {
+    const { backups, dataDir } = deps.backups;
+    backupRoutes(hono, { backups, app: appDb, dataDir, fullWorld, folder: async (c) => str(await body(c), "folder", 1000) });
+  }
+  deletingRoutes(hono, { worlds, play, forgetBackups: async (gone) => deps.backups?.backups.forget(gone), world, id, fullWorld, title: async (c) => str(await body(c), "title", 200) });
   storyFileRoutes(hono, { play, world, id });
 
   // How long a story's replies took and what was sent for them, added up from what each request saved.

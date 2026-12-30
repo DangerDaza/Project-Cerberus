@@ -11,6 +11,7 @@ import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
 import type { StoryLook } from "../shared/storylook.ts";
 import type { ThinkingState } from "../shared/thinking.ts";
 import type { ServicesView, WindowChoices } from "../shared/services.ts";
+import type { BackupsInfo, KeyLockInfo } from "../shared/backups.ts";
 import type { BranchCheck, UpdateView } from "../shared/update.ts";
 import type {
   AppState,
@@ -209,6 +210,12 @@ export const api = {
   setWindow: (choices: WindowChoices) => call<ServicesView>("PUT", "/api/window", choices),
 
   // Updating Cerberus itself.
+  backups: () => call<BackupsInfo>("GET", "/api/backups"),
+  backUpNow: () => call<BackupsInfo>("POST", "/api/backups/now", {}),
+  secondPlace: (folder: string) => call<BackupsInfo>("PUT", "/api/backups/second", { folder }),
+  bringBackup: (world: string, file: string) => call<WorldDetail>("POST", `/api/backups/${encodeURIComponent(world)}/${encodeURIComponent(file)}/restore`, {}),
+  keyLock: () => call<KeyLockInfo>("GET", "/api/keys"),
+  clearOlderKeys: () => call<KeyLockInfo>("POST", "/api/keys/clear-older", {}),
   update: () => call<UpdateView>("GET", "/api/update"),
   updateLook: () => call<UpdateView>("POST", "/api/update/look", {}),
   updateNow: () => call<UpdateView>("POST", "/api/update", {}),
