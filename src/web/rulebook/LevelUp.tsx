@@ -29,6 +29,7 @@ import { bornOpen } from "../../shared/rulebook-born.ts";
 import { speciesKey } from "../../shared/rulebook-character.ts";
 import { takenWith } from "../../shared/rulebook-featlist.ts";
 import { featAtLevel, featFrom, featsAsking, featsBeside, featsWith, featTitle, type Feats } from "../../shared/rulebook-feats.ts";
+import { useBookWithFeats } from "./worldFeats.ts";
 
 /** "a Fighter", "an Elf". */
 const aOr = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
@@ -60,7 +61,8 @@ interface Props {
 
 /** Opens the book's armour, weapons and spells once, then asks what the new level leaves to choose. */
 export function LevelUp(props: Props) {
-  const [book, setBook] = useState<MakerBook | null>(null);
+  const [loaded, setBook] = useState<MakerBook | null>(null);
+  const book = useBookWithFeats(loaded);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -171,9 +173,9 @@ function Rise({ mine, cls, background, species, full, subclasses, swap, hold, pi
   const slot = made?.feats.find((f) => f.level === to);
   // An Origin feat taken at this level asks what it always asks, about the character as they are with it.
   const at = featAtLevel(to);
-  const withFeat = { ...up.sheet.character!, ...(choices ? { choices } : {}) };
+  const withFeat = { ...up.sheet.character!, ...(choices ? { choices } : {}), ...(book.feats ? { ownFeats: book.feats } : {}) };
   const featAsk = slot && featsAsking(withFeat, full).includes(at) ? { kin: species ? speciesKey(species) : undefined, background: character.background, has: [...proficient, ...(made?.sheet.tools ?? [])], born: featFrom(withFeat, at), feat: { from: at, character: withFeat } } : null;
-  const featOpen = featAsk ? bornOpen(bornQuestions(featAsk, book.spells), featAsk.born) : [];
+  const featOpen = featAsk ? bornOpen(bornQuestions(featAsk, book.spells, book.feats), featAsk.born) : [];
   const toggle = <T,>(list: readonly T[], item: T, on: boolean): T[] => (on ? [...list, item] : list.filter((x) => x !== item));
   const con = abilityModifier(up.sheet.scores.con);
 

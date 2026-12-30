@@ -8,6 +8,7 @@ import { ABILITIES, ABILITY_NAME } from "../../shared/rulebook-play.ts";
 import type { Ability } from "../../shared/rulebook.ts";
 import { Fold } from "../ui.tsx";
 import { ClassPicks } from "./ClassPicks.tsx";
+import { useWorldFeats } from "./worldFeats.ts";
 
 type Pair = readonly (Ability | null)[];
 
@@ -35,7 +36,7 @@ export function FeatChoice({
 }) {
   const { level, taken, options } = slot;
   const boon = level >= BOON_LEVEL;
-  const feat = featEntry(taken?.id);
+  const feat = featEntry(taken?.id, useWorldFeats());
   const improves = !feat && (!boon || taken?.id === IMPROVE);
   const points: Pair = boon ? (taken?.points ?? []) : pair;
   const chosen = feat?.id ?? (improves ? IMPROVE : undefined);

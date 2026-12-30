@@ -37,7 +37,7 @@ export interface OwnBackground {
 }
 
 /** What a feat can give. The rest of what a subclass can is of a class, and a feat has none. */
-const FEAT_GIVES: readonly (keyof SubGift)[] = ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "strikes", "rethrows", "heartens", "told"];
+const FEAT_GIVES: readonly (keyof SubGift)[] = ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "armor", "strikes", "rethrows", "heartens", "told", "drags", "pierces", "fury", "recalls"];
 /** How a feat's own ids begin, so that none of them can be a subclass's. */
 const FEAT_ID = "feat-";
 /** How many skills or tools a feat can have someone choose: what the sheet keeps of an answer. */
@@ -53,8 +53,14 @@ function featAt(raw: unknown, where: string): GroundFeat {
   }
   known(r, where, ["name", "about", "features"]);
   const name = words(r.name, where, 80);
-  const features = listAt(r.features, name, 12, featureFrom(1)).sort((a, b) => a.level - b.level);
+  const features = featFeaturesAt(r.features, name);
   if (features.length === 0) return bad(name, "it has no features.");
+  return { name, about: words(r.about ?? "", name, 600, true), features };
+}
+
+/** The features of a feat, a background's or one of the world's own (rulebook-own-feat.ts): what of a subclass a feat can have, and nothing else. */
+export function featFeaturesAt(raw: unknown, name: string): SubFeature[] {
+  const features = listAt(raw, name, 12, featureFrom(1)).sort((a, b) => a.level - b.level);
   for (const f of features) {
     if (f.picks || f.companions) return bad(f.name, "a feat has nobody choose among features, and brings no companion.");
     const more = Object.keys(f.gives ?? {}).find((k) => !(FEAT_GIVES as readonly string[]).includes(k));
@@ -71,7 +77,7 @@ function featAt(raw: unknown, where: string): GroundFeat {
   if (chosen.length === 1 && features.some((f) => (f.gives?.skills ?? f.gives?.tools) && f.level > 1)) return bad(name, "what a feat has someone choose is chosen from level 1.");
   // A feat can only name what it brings itself, as a subclass of a class that counts nothing would.
   joined({ id: "feat", name, cls: "ranger", about: "", features });
-  return { name, about: words(r.about ?? "", name, 600, true), features };
+  return features;
 }
 
 const thingAt = (raw: unknown, where: string): string => {
@@ -201,8 +207,11 @@ export function bookFeat(c: Of): { book: OriginFeat; list?: SpellListName } | un
 export const ownFeat = (c: Of): { name: string; about: string; features: SubFeature[] } | undefined => (c.ground && "features" in c.ground.feat ? c.ground.feat : undefined);
 
 /** What a feat of the world's own has someone choose: so many of these skills or tools. */
-export function ownFeatChoice(c: Of): { count: number; label: string; among: { id: string; name: string }[] } | undefined {
-  for (const f of ownFeat(c)?.features ?? []) {
+export const ownFeatChoice = (c: Of): FeatChoiceOf | undefined => choiceIn(ownFeat(c)?.features ?? []);
+export type FeatChoiceOf = { count: number; label: string; among: { id: string; name: string }[] };
+/** The same, of any list of features. */
+export function choiceIn(features: readonly SubFeature[]): FeatChoiceOf | undefined {
+  for (const f of features) {
     const { skills, tools } = f.gives ?? {};
     const gift = skills ?? tools;
     if (!gift) continue;

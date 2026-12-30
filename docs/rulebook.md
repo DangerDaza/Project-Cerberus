@@ -13246,3 +13246,33 @@ each asks for its own feat.
 1176. Each further one is an answer of its own among the invocations
     (`lessons-of-the-first-ones-2` and on), so that swapping one leaves the
     others and their feats alone.
+
+## R189. Feats of a world's own
+
+The rule book prints seventeen feats. A world can have others beside them,
+each brought in from a file on the world's Rule book page, saved as a file
+again and taken out, as its subclasses and backgrounds are. The app ships
+none.
+
+A feat says its kind (Origin, General, Fighting Style, Epic Boon), what it
+asks for, which scores it can raise and what it does. What it does is written
+as a subclass's features are and played by the same lines. A number that goes
+by "the ability increased by this feat" is written as `raised`, and the score
+the player raised is put there.
+
+1177. It is offered wherever a feat of its kind is chosen: at a level, to a
+    Human, by Lessons of the First Ones, and as a class's Fighting Style.
+1178. It is taken once, unless its file says that it can be taken again.
+1179. A sheet keeps its name alone. Taken out of the world, the feat gives
+    nothing until it is brought in again; the score it raised stays.
+1180. What it lets someone choose is skills or tools, once, and three of them
+    at most, as with the feat of a background (R110).
+1181. The level it asks for goes by its kind: 4 for a General feat, 19 for a
+    boon, none for the others.
+
+A file is read piece by piece into one shape, and whatever is not in that
+shape is refused with a sentence that says where. Nothing in it is run.
+
+Code: `src/shared/rulebook-own-feat.ts`, `src/server/rulebook/ownfeats.ts`,
+`src/web/rulebook/OwnFeats.tsx`. Tests: `tests/unit/rulebook-own-feat.test.ts`,
+`tests/e2e/13-rulebook-own-feats.spec.ts`.

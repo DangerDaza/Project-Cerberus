@@ -16,6 +16,7 @@ import { api, messageOf } from "../api.ts";
 import { ConfirmDelete } from "../deleting.tsx";
 import { Button, Field, Modal, Notice, ToldPick } from "../ui.tsx";
 import { ClassPicks } from "./ClassPicks.tsx";
+import { useBookWithFeats } from "./worldFeats.ts";
 
 const upper = (word: string): string => `${word[0]!.toUpperCase()}${word.slice(1)}`;
 const aOr = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
@@ -303,7 +304,8 @@ export function SubclassOnSheet({
 }) {
   const character = sheet?.character;
   const taken = takenOf(character);
-  const [book, setBook] = useState<MakerBook | null>(null);
+  const [loaded, setBook] = useState<MakerBook | null>(null);
+  const book = useBookWithFeats(loaded);
   const [error, setError] = useState<string | null>(null);
   const shown = !!character && character.level >= SUBCLASS_LEVEL && (subclassesFor(subclasses, cls.id).length > 0 || !!character.path);
   useEffect(() => {

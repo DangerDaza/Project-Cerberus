@@ -1,0 +1,77 @@
+// Feats a world could have of its own. All of them are made up.
+
+import type { OwnFeat } from "../../src/shared/rulebook-own-feat.ts";
+
+/** An Origin feat: two skills or so to choose, and a little more Speed. */
+export const kiteRunner: OwnFeat = {
+  id: "kite-runner",
+  name: "Kite Runner",
+  kind: "origin",
+  does: "Proficiency in two skills from a short list, and 5 more feet of Speed.",
+  features: [{ level: 1, name: "Kite Runner", does: "Two skills, and 5 more feet of Speed.", gives: { skills: { count: 2, from: ["acrobatics", "athletics", "nature", "survival"] }, speed: 5 } }],
+};
+
+/** A general feat that raises one of two scores and goes by the one it raised. */
+export const gongStriker: OwnFeat = {
+  id: "gong-striker",
+  name: "Gong Striker",
+  kind: "general",
+  does: "Strength or Wisdom goes up by 1. As a Bonus Action a clang hurts someone, unless they make a saving throw.",
+  least: { among: ["str", "wis"], score: 13 },
+  raises: ["str", "wis"],
+  features: [
+    {
+      level: 1,
+      name: "Gong Striker",
+      does: "A Bonus Action: someone near makes a Constitution saving throw or takes 1d8 Thunder damage. As often as the Proficiency Bonus, back with a Long Rest.",
+      counts: [{ id: "feat-gongs", name: "Gongs", max: { proficiency: 1 }, unit: "use", back: "long" }],
+      uses: [
+        {
+          id: "feat-gong",
+          name: "Strike the Gong",
+          takes: "bonus",
+          who: "other",
+          says: "someone near makes a Constitution saving throw or takes 1d8 Thunder damage.",
+          line: "{who} strikes a gong at {target}.",
+          cost: { id: "feat-gongs", by: 1 },
+          roll: { count: 1, sides: 8 },
+          does: "harm",
+          kinds: ["Thunder"],
+          save: { ability: "con", dc: ["raised"], fail: "reels from the clang", pass: "covers their ears" },
+        },
+      ],
+    },
+  ],
+};
+
+/** One that asks for training with Medium armor and gives that with Heavy. */
+export const plateWearer: OwnFeat = {
+  id: "plate-wearer",
+  name: "Plate Wearer",
+  kind: "general",
+  does: "Constitution goes up by 1, and they are trained with Heavy armor.",
+  needs: "medium",
+  raises: ["con"],
+  features: [{ level: 1, name: "Plate Wearer", does: "Trained with Heavy armor.", gives: { armor: ["heavy"] } }],
+};
+
+/** A Fighting Style. */
+export const stoneStance: OwnFeat = {
+  id: "stone-stance",
+  name: "Stone Stance",
+  kind: "style",
+  does: "Two more Hit Points for each two levels, and a hit with a two-handed swing can leave its mark once a turn.",
+  features: [{ level: 1, name: "Stone Stance", does: "More Hit Points.", gives: { hp: { level: 1 } } }],
+};
+
+/** A boon that goes by its raised score, for every way the book's own boons are written. */
+export const boonOfTheTide: OwnFeat = {
+  id: "boon-of-the-tide",
+  name: "Boon of the Tide",
+  kind: "boon",
+  does: "Any score goes up by 1, to 30 at most. A 20 on the die deals that much more, and Cold damage passes Resistance by.",
+  raises: ["str", "dex", "con", "int", "wis", "cha"],
+  features: [{ level: 1, name: "Boon of the Tide", does: "Cold damage passes Resistance by, and a 20 on the die deals the raised score more.", gives: { fury: "raised", pierces: ["Cold"] } }],
+};
+
+export const ownFeatsAll: OwnFeat[] = [boonOfTheTide, gongStriker, kiteRunner, plateWearer, stoneStance];

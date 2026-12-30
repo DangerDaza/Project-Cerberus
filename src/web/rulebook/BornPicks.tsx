@@ -8,12 +8,14 @@ import { useEffect, useMemo, useState } from "react";
 import { bornAnswer, bornAsks, bornOpen, bornWith, type Born, type BornAsk, type BornBook } from "../../shared/rulebook-born.ts";
 import { elfCantrip, type BornKeep } from "../../shared/rulebook-born-swap.ts";
 import { SKILLS, TOOLS } from "../../shared/rulebook-play.ts";
-import { askedOf, type FeatFrom } from "../../shared/rulebook-feats.ts";
+import { askedOf, ownOrigins, type FeatFrom } from "../../shared/rulebook-feats.ts";
 import type { Character } from "../../shared/rulebook-levels.ts";
 import type { SpellEntry } from "../../shared/rulebook.ts";
 import { api, messageOf } from "../api.ts";
 import { Notice } from "../ui.tsx";
 import { ClassPicks, type PickReading } from "./ClassPicks.tsx";
+import { useWorldFeats } from "./worldFeats.ts";
+import type { OwnFeat } from "../../shared/rulebook-own-feat.ts";
 
 const TRADES: BornBook["trades"] = [...SKILLS, ...TOOLS].map((t) => ({ id: t.id, name: t.name }));
 
@@ -34,14 +36,14 @@ interface Props {
 }
 
 /** The questions of a species, and what is asked of them with the answers so far. */
-export function bornQuestions({ kin, background, has, born, feat, taken }: Omit<Props, "onChange" | "keeps">, spells: readonly SpellEntry[]): BornAsk[] {
-  if (feat) return askedOf(feat.character, kin, feat.from, { spells, trades: TRADES, has });
-  return bornAsks(kin, born, { spells, trades: TRADES, has, background, ...(taken ? { taken } : {}) });
+export function bornQuestions({ kin, background, has, born, feat, taken }: Omit<Props, "onChange" | "keeps">, spells: readonly SpellEntry[], own: readonly OwnFeat[] = []): BornAsk[] {
+  if (feat) return askedOf(own.length > 0 ? { ...feat.character, ownFeats: own } : feat.character, kin, feat.from, { spells, trades: TRADES, has });
+  return bornAsks(kin, born, { spells, trades: TRADES, has, background, own: ownOrigins(own), ...(taken ? { taken } : {}) });
 }
 
 export function BornPicks({ spells, keeps, reading, onChange, ...props }: Props & { spells: readonly SpellEntry[]; reading?: PickReading }) {
   const { born } = props;
-  const asks = bornQuestions(props, spells);
+  const asks = bornQuestions(props, spells, useWorldFeats());
   // A High Elf who chose no cantrip has the book's own, and it is shown as theirs.
   const shown = (id: keyof Born): string[] => (id === "cantrip" ? [elfCantrip(born) ?? ""].filter(Boolean) : bornAnswer(born, id));
   return (
@@ -63,7 +65,8 @@ export function BornPicks({ spells, keeps, reading, onChange, ...props }: Props 
 export function BornOnSheet({ title, mark = "species", ...props }: Props & { title: string; mark?: string }) {
   const [spells, setSpells] = useState<SpellEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const asks = useMemo(() => bornQuestions(props, spells ?? []), [props, spells]);
+  const own = useWorldFeats();
+  const asks = useMemo(() => bornQuestions(props, spells ?? [], own), [props, spells, own]);
   const wanted = asks.some((a) => a.id === "cantrip" || a.id === "spells");
   useEffect(() => {
     if (!wanted || spells) return;

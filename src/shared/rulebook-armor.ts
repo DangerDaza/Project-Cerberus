@@ -99,8 +99,10 @@ export interface Worn {
 /** The little of a sheet's character this needs: the class, and the choices of the steps where they were kept. */
 export interface WearerClass {
   cls: string;
-  choices?: { picks?: Readonly<Record<string, readonly string[] | undefined>> } | null;
+  choices?: { picks?: Readonly<Record<string, readonly string[] | undefined>>; feats?: Readonly<Partial<Record<string, { id: string }>>> } | null;
   level?: number;
+  /** The feats of their world's own, for the armour training one taken with a level gives (rulebook-own-feat.ts). */
+  ownFeats?: readonly { id: string; features: readonly unknown[] }[];
   /** The subclass of their world's own, for the armour training it gives and an Armor Class of its own with no armour on (rulebook-subclass.ts). */
   own?: { cls: string; features: readonly { level: number; name: string; gives?: { armor?: readonly (keyof Training)[]; unarmored?: readonly Unarmored[] } }[] };
 }
@@ -144,9 +146,14 @@ export function trainingOf(who: Pick<Wearer, "character">): Training {
   const out = { ...own };
   if (key === "cleric" && order.includes("protector")) out.heavy = true;
   if (key === "druid" && order.includes("warden")) out.medium = true;
-  for (const f of ownGifts(who)) for (const kind of f.gives?.armor ?? []) out[kind] = true;
+  const c = who.character;
+  for (const f of [...ownGifts(who), ...featGifts(c)]) for (const kind of f.gives?.armor ?? []) out[kind] = true;
   return out;
 }
+
+/** What the feats of their world's own that they took with a level give, as the files have it: this file is read before the one that knows a feat. */
+const featGifts = (c: WearerClass | null | undefined): { gives?: { armor?: readonly (keyof Training)[] } }[] =>
+  Object.entries(c?.choices?.feats ?? {}).flatMap(([at, taken]) => (Number(at) <= (c?.level ?? 0) ? ((c?.ownFeats?.find((f) => taken?.id === `own-feat:${f.id}`)?.features ?? []) as { gives?: { armor?: readonly (keyof Training)[] } }[]) : []));
 
 /** The features a subclass of their world's own has brought them. */
 const ownGifts = (who: Pick<Wearer, "character">): NonNullable<WearerClass["own"]>["features"] => {

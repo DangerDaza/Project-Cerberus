@@ -442,6 +442,9 @@ export const api = {
   /** The same for files of backgrounds. */
   importBackgrounds: (worldId: string, files: { name: string; text: string }[]) => call<RulebookWorldView>("POST", `${worldPath(worldId)}/rulebook/backgrounds`, { files }),
   removeBackground: (worldId: string, id: string) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/rulebook/backgrounds/${encodeURIComponent(id)}`),
+  /** The same for files of feats. */
+  importFeats: (worldId: string, files: { name: string; text: string }[]) => call<RulebookWorldView>("POST", `${worldPath(worldId)}/rulebook/feats`, { files }),
+  removeFeat: (worldId: string, id: string) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/rulebook/feats/${encodeURIComponent(id)}`),
   /** Keeps a map to fight on: as another, or over the one whose id it has. */
   keepGround: (worldId: string, ground: Omit<OwnGround, "id"> & { id?: string }) => call<RulebookWorldView>("POST", `${worldPath(worldId)}/rulebook/grounds`, ground),
   removeGround: (worldId: string, id: string) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/rulebook/grounds/${encodeURIComponent(id)}`),

@@ -16,6 +16,7 @@ import type { SpellEntry, WeaponEntry } from "./rulebook.ts";
 import { CLASS_COLUMNS, METAMAGIC, SUBCLASS_LEVEL, classKeyOf, masteryCount, type ClassKey } from "./rulebook-classes.ts";
 import { LESSONS_MOST } from "./rulebook-classkeys.ts";
 import type { DamageType } from "./rulebook-full.ts";
+import { OWN_FEAT, type OwnFeat } from "./rulebook-own-feat.ts";
 import { SKILLS } from "./rulebook-play.ts";
 import { formsFor, shapesAt } from "./rulebook-shape.ts";
 import { ownForms, type OwnSubclass } from "./rulebook-subclass.ts";
@@ -283,6 +284,8 @@ export const metamagicCount = (level: number): number => (level >= 17 ? 6 : leve
 export interface PickBook {
   weapons: readonly WeaponEntry[];
   spells: readonly SpellEntry[];
+  /** The feats the world has of its own: a Fighting Style among them is chosen as the book's are. */
+  feats?: readonly OwnFeat[];
 }
 
 export interface PickInput {
@@ -349,7 +352,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
       feature: "Fighting Style",
       says: count === 1 ? "One Fighting Style." : "Two Fighting Styles: the Champion has a second from level 7.",
       count,
-      options: [...STYLES.map((s) => (input.styles?.includes(s.id) ? { ...s, why: "They have it already, as a feat of a level." } : s)), ...(key === "paladin" ? [BLESSED] : key === "ranger" ? [DRUIDIC] : [])],
+      options: ([...STYLES, ...(book.feats ?? []).filter((f) => f.kind === "style").map((f): PickOption => ({ id: `${OWN_FEAT}:${f.id}`, name: f.name, does: f.does }))] as PickOption[]).map((s) => (input.styles?.includes(s.id) ? { ...s, why: "They have it already, as a feat of a level." } : s)).concat(key === "paladin" ? [BLESSED] : key === "ranger" ? [DRUIDIC] : []),
     });
     const other = has(input.picks, "style", BLESSED.id) && key === "paladin" ? "Cleric" : has(input.picks, "style", DRUIDIC.id) && key === "ranger" ? "Druid" : "";
     if (other) out.push({ id: "style-cantrips", feature: "Fighting Style", says: `Two ${other} cantrips. They count as ${key === "paladin" ? "Paladin" : "Ranger"} spells for them.`, count: 2, options: cantripsOf(book, other) });

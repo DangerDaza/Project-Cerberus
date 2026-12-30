@@ -13,6 +13,7 @@
 
 import type { Ability } from "./rulebook.ts";
 import type { DamageType } from "./rulebook-full.ts";
+import type { OwnFeatId } from "./rulebook-own-feat.ts";
 
 // ---- the answers -------------------------------------------------------------------------
 
@@ -37,7 +38,7 @@ export interface Born {
   /** A High Elf's Wizard cantrip, in place of Prestidigitation. */
   cantrip?: string;
   /** A Human's Origin feat, from Versatile. */
-  feat?: OriginFeat;
+  feat?: OriginFeat | OwnFeatId;
   /** Magic Initiate: whose list, its two cantrips and its level 1 spell. */
   list?: SpellListName;
   spells?: string[];
@@ -221,6 +222,7 @@ const wordList = (raw: unknown, most: number): string[] | undefined => {
   return all.length > 0 ? all : undefined;
 };
 
+const OWN = /^own-feat:[a-z0-9][a-z0-9-]{0,47}$/;
 /** Reads what a sheet says was chosen. Anything the book does not offer is dropped. Nothing chosen gives nothing. */
 export function readBorn(raw: unknown): Born | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
@@ -232,7 +234,8 @@ export function readBorn(raw: unknown): Born | undefined {
     ability: among(r.ability, MIND),
     size: among(r.size, ["medium", "small"] as const),
     cantrip: word(r.cantrip),
-    feat: among(r.feat, ORIGIN_FEATS.map((f) => f.id)),
+    // One of the world's own is kept by its name: only the world can say whether it has it.
+    feat: typeof r.feat === "string" && OWN.test(r.feat) ? (r.feat as OwnFeatId) : among(r.feat, ORIGIN_FEATS.map((f) => f.id)),
     list: among(r.list, SPELL_LISTS),
     spells: wordList(r.spells, INITIATE_CANTRIPS),
     spell: word(r.spell),
@@ -243,6 +246,12 @@ export function readBorn(raw: unknown): Born | undefined {
 }
 
 // ---- the questions -------------------------------------------------------------------------
+
+/** An Origin feat of the world's own, as far as its questions go. */
+export interface OwnOrigin extends Option {
+  id: OwnFeatId;
+  choice?: { count: number; label: string; among: { id: string; name: string }[] } | undefined;
+}
 
 export interface BornAsk {
   id: keyof Born;
@@ -264,7 +273,9 @@ export interface BornBook {
   /** The Origin feat of their background, which is not taken twice unless the book says it can be. */
   background?: string | null;
   /** The feats and the spell lists other feats of theirs have taken (rulebook-feats.ts). */
-  taken?: { feats: readonly OriginFeat[]; lists: readonly SpellListName[] };
+  taken?: { feats: readonly string[]; lists: readonly SpellListName[] };
+  /** The Origin feats the world has of its own, and what each has someone choose. */
+  own?: readonly OwnOrigin[];
 }
 
 const ABILITY_WORD: Record<MindAbility & Ability, string> = { int: "Intelligence", wis: "Wisdom", cha: "Charisma" };
@@ -283,7 +294,9 @@ const spellsOf = (book: Pick<BornBook, "spells">, list: string, level: number): 
 
 /** What is asked of an Origin feat of someone's choice, a Human's or another's: which one, and then what that one asks. */
 export function featAsks(b: Born, book: Omit<BornBook, "background">): BornAsk[] {
-  const out: BornAsk[] = [{ id: "feat", label: "An Origin feat", hint: "The rule book recommends Skilled.", count: 1, options: ORIGIN_FEATS.filter((f) => !book.taken?.feats.includes(f.id)).map(({ id, name, does }) => ({ id, name, does })) }];
+  const out: BornAsk[] = [{ id: "feat", label: "An Origin feat", hint: "The rule book recommends Skilled.", count: 1, options: [...ORIGIN_FEATS, ...(book.own ?? [])].filter((f) => !book.taken?.feats.includes(f.id)).map(({ id, name, does }) => ({ id, name, does })) }];
+  const choice = book.own?.find((f) => f.id === b.feat)?.choice;
+  if (choice) out.push({ id: "trained", label: choice.label, count: choice.count, options: choice.among.filter((t) => !book.has.includes(t.id)).map((t) => ({ ...t, does: "" })) });
   if (b.feat === "skilled") out.push({ id: "trained", label: "Three skills or tools", count: TRAINED_MOST, options: book.trades.filter((t) => !book.has.includes(t.id)).map((t) => ({ ...t, does: "" })) });
   if (b.feat === "magic-initiate") {
     out.push({ id: "list", label: "Whose spells", count: 1, options: SPELL_LISTS.filter((l) => !book.taken?.lists.includes(l)).map((l) => ({ id: l, name: `The ${l[0]!.toUpperCase()}${l.slice(1)} list`, does: "" })) });

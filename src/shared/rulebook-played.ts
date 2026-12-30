@@ -9,7 +9,7 @@
 // trace of the old one.
 
 import { bornResists, bornSpells, featSpells, lineageOf, MIND, type Born } from "./rulebook-born.ts";
-import { FEATS_FROM, featsPlayed, trainedBy } from "./rulebook-feats.ts";
+import { FEATS_FROM, featsPlayed, trainedBy, trainedOf } from "./rulebook-feats.ts";
 import { withGround, withPath } from "./rulebook-subpath.ts";
 import { classKeyOf, kinOf, speedBonus } from "./rulebook-classes.ts";
 import { INITIATIVE_HIGH, vitalsOf } from "./rulebook-full.ts";
@@ -46,7 +46,7 @@ export function playedSheet(kept: Sheet, full: boolean): Sheet {
 
   // feats/feat-descriptions/origin-feats/skilled: "proficiency in any combination of three skills or tools of your choice".
   // What a feat of the world's own has them choose is theirs the same way.
-  const more = [...feats.flatMap((f) => (f.feat === "skilled" ? (f.trained ?? []) : [])), ...FEATS_FROM.flatMap((from) => trainedBy(c, from))];
+  const more = [...feats.flatMap((f) => trainedOf(f, c.ownFeats)), ...FEATS_FROM.flatMap((from) => trainedBy(c, from))];
   if (more.length > 0) {
     out.skills = SKILLS.map((s) => s.id).filter((id) => sheet.skills.includes(id) || more.includes(id));
     out.tools = TOOLS.map((t) => t.id).filter((id) => sheet.tools.includes(id) || more.includes(id));
