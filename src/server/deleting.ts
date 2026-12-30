@@ -6,7 +6,7 @@
 // whole world that is deleted has its file moved aside (worlds.ts). Either can
 // be put back as it was.
 
-import type { Context, Handler, Hono } from "hono";
+import type { Context, Hono } from "hono";
 import type { AppState, DeletedWorld, WorldDetail } from "../shared/types.ts";
 import type { WorldDb } from "./db/worlddb.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
@@ -35,8 +35,6 @@ export interface DeletingDeps {
   /** A whole number from an address. */
   id: (c: Context, name: string) => number;
   fullWorld: (w: WorldDb) => WorldDetail;
-  /** Wraps what only the PC's own door may do. */
-  atPc: (handler: Handler) => Handler;
   /** Text from what was sent. */
   title: (c: Context) => Promise<string>;
 }
@@ -158,12 +156,12 @@ export function deletingRoutes(hono: Hono, d: DeletingDeps): void {
     }
   });
 
-  /** The one thing here that can't be taken back, so it is done only where the files are: at the PC. */
+  /** The one thing here that can't be taken back, so the screen asks a second time. */
   hono.delete(
     "/api/deleted-worlds/:world",
-    d.atPc((c) => {
+    (c) => {
       if (!worlds.deleteForGood(c.req.param("world") ?? "")) throw new UserError("That world isn't among the deleted ones.", 404);
       return c.json(deletedWorlds());
-    }),
+    },
   );
 }

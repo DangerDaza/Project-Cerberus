@@ -9,7 +9,7 @@ import type {
   ConnectionTestResult,
   Failure,
 } from "../shared/types.ts";
-import { api, messageOf } from "./api.ts";
+import { api, isAway, messageOf, thePc } from "./api.ts";
 import { seconds } from "./lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "./ui.tsx";
 
@@ -48,7 +48,7 @@ export const PRESETS: { id: string; title: string; blurb: string; preset: Connec
   {
     id: "proxy",
     title: "Claude through a proxy",
-    blurb: "A proxy running on this PC that speaks Claude's format.",
+    blurb: "A proxy running on the PC that speaks Claude's format.",
     preset: { kind: "anthropic", name: "My proxy", baseUrl: "http://localhost:42068", refusalFallback: false },
   },
   {
@@ -187,7 +187,7 @@ export function ConnectionForm({
               label="Address"
               hint={
                 kind === "anthropic"
-                  ? "Leave empty for Anthropic's own service. For a proxy on this PC, its address and port, such as http://localhost:42068."
+                  ? `Leave empty for Anthropic's own service. For a proxy on ${isAway() ? "the PC Cerberus runs on" : "this PC"}, its address and port, such as http://localhost:42068.`
                   : "Where the AI answers. Ollama is usually http://localhost:11434 and LM Studio http://localhost:1234."
               }
             >
@@ -210,8 +210,8 @@ export function ConnectionForm({
                 existing?.hasKey
                   ? `A key is saved (${existing.keyHint}). Leave this empty to keep it.`
                   : official
-                    ? "Your Anthropic API key. It is saved on this PC only and sent nowhere except Anthropic."
-                    : "Most proxies and local models need no key. It is saved on this PC only."
+                    ? `Your Anthropic API key. It is saved on ${thePc()} only and sent nowhere except Anthropic.`
+                    : `Most proxies and local models need no key. It is saved on ${thePc()} only.`
               }
             >
               <input

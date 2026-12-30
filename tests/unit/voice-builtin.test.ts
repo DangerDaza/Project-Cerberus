@@ -554,7 +554,7 @@ describe("through the app's addresses", () => {
     // Switched on with nothing set up, it is the first thing pointed to.
     const on = (await call<VoicesView>("PUT", "/api/voices", { enabled: true })).json;
     expect(on.ready).toBe(false);
-    expect(on.missing).toBe("No voice service is set up yet. Download Cerberus's own voice, which needs no key, or add a voice service: both are in Settings, under Voices, at the PC Cerberus runs on.");
+    expect(on.missing).toBe("No voice service is set up yet. Download Cerberus's own voice, which needs no key, or add a voice service: both are in Settings, under Voices.");
     expect(engine.calls.pipelines).toEqual([]);
   });
 
@@ -680,7 +680,7 @@ describe("through the app's addresses", () => {
 
   it("is tried by having it read one line, which says how fast it is on this PC", async () => {
     const before = await call<BuiltinTryResult>("POST", "/api/voices/builtin/try", {});
-    expect(before.json).toEqual({ ok: false, ms: 0, soundMs: 0, warm: false, error: "Cerberus's own voice is not on this PC yet. Download it in Settings, under Voices, at the PC Cerberus runs on." });
+    expect(before.json).toEqual({ ok: false, ms: 0, soundMs: 0, warm: false, error: "Cerberus's own voice is not on this PC yet. Download it in Settings, under Voices." });
     await download();
     const found = await call<BuiltinTryResult>("POST", "/api/voices/builtin/try", {});
     expect(found.status).toBe(200);
@@ -758,30 +758,20 @@ describe("through the app's addresses", () => {
       expect(engine.calls.pipelines).toEqual([]);
     });
 
-    it("it cannot be downloaded, tried or removed, and can be listened to once it is there", async () => {
+    it("it can be downloaded, tried, listened to and removed", async () => {
       await signIn();
-      for (const [method, path] of [
-        ["POST", "/api/voices/builtin/fetch"],
-        ["POST", "/api/voices/builtin/try"],
-        ["DELETE", "/api/voices/builtin"],
-      ] as const) {
-        const res = await phone<{ error: string }>(method, path, method === "DELETE" ? undefined : { agreed: true });
-        expect(res.status, `${method} ${path}`).toBe(403);
-        expect(res.json.error).toBe("That can only be done at the PC Cerberus runs on.");
-      }
+      expect((await phone("POST", "/api/voices/builtin/fetch", { agreed: false })).status).toBe(400);
+      expect((await phone("POST", "/api/voices/builtin/fetch", { agreed: true })).status).toBe(200);
       await builtin.settled();
-      expect(engine.calls.pipelines).toEqual([]);
-      expect((await phone<VoicesView>("GET", "/api/voices")).json.builtin).toEqual({ installed: true, downloaded: false, megabytes: 263, fetching: null, error: "" });
-
-      // Downloaded at the PC, it reads for the phone as well, and still cannot be removed from there.
-      await download();
+      expect(builtin.downloaded()).toBe(true);
+      expect((await phone<BuiltinTryResult>("POST", "/api/voices/builtin/try", {})).json.ok).toBe(true);
       await call("PUT", "/api/voices", { enabled: true });
       const s = await story();
       const heard = await phone("POST", `${s.base}/speak`, { message: s.reply.id, block: 0 });
       expect(heard.status).toBe(200);
       expect(soundKind(heard.bytes)).toBe("audio/wav");
-      expect((await phone("DELETE", "/api/voices/builtin")).status).toBe(403);
-      expect(builtin.downloaded()).toBe(true);
+      expect((await phone("DELETE", "/api/voices/builtin")).status).toBe(200);
+      expect(builtin.downloaded()).toBe(false);
     });
   });
 });

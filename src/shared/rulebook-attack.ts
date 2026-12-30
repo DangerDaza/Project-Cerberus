@@ -481,6 +481,8 @@ export interface AttackInput {
   longRange: boolean;
   /** A ranged attack with some other enemy within 5 feet who can see them and can act. */
   crowded: boolean;
+  /** In this world an enemy within 5 feet makes no ranged attack worse. */
+  closeFree?: boolean;
   cover: Cover;
   /** Advantage or Disadvantage the player gives for a reason the app does not know. */
   advantage: boolean;
@@ -673,7 +675,7 @@ export function planAttack(attack: Attack, own: readonly string[], theirs: reado
       because.push("Beyond normal range: Disadvantage.");
     }
     const besideTarget = input.close && !targetHelpless && !targetBlind && !attackerUnseen;
-    if (besideTarget || input.crowded) {
+    if ((besideTarget || input.crowded) && !input.closeFree) {
       worse = true;
       because.push("A ranged attack with an enemy within 5 feet: Disadvantage.");
     }

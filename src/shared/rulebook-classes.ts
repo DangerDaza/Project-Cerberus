@@ -1024,6 +1024,12 @@ export interface UseRoll {
   answered?: true;
   /** Whose blow it answered, when it was somebody else's. */
   answeredFor?: number;
+  /** It answered with no Reaction of theirs, so the Reaction they have can still answer the same blow. */
+  goesOn?: true;
+  /** What the blow it answered still does, once it has. */
+  left?: number;
+  /** The attack roll it answered, as that counts now. */
+  rollNow?: { mode: "normal" | "advantage" | "disadvantage"; used: number; ac: number };
   /** It rolled the free die a subclass gives once a turn. */
   spared?: true;
   /** Its number is one of the dice another use kept: which use, and the number. `all`: the others are gone with it. */
@@ -1158,7 +1164,7 @@ export interface UsePerson {
   down: boolean;
   dead: boolean;
   /** What has just hurt them, when it is still the last thing that happened to them: how it came. */
-  blow?: { how?: "melee" | "ranged"; taken?: number };
+  blow?: { how?: "melee" | "ranged"; taken?: number; past?: true; used?: readonly string[] };
   /** What damage does less, nothing or twice as much to them, for a feature that reads it. */
   defences?: { resist: readonly DamageType[]; immune: readonly DamageType[]; vulnerable: readonly DamageType[] };
   /** The book's conditions they have, by key: what a card says and what a line of the fight left on them. */
@@ -1188,7 +1194,7 @@ export interface UseNow {
   /** The damage of the last thing that hurt them, when nothing has happened to their Hit Points since. */
   lastHit: number;
   /** That blow, when it is still the last thing that happened to them and the story has not moved on: who dealt it, and what it was taken for. */
-  blow?: { by: number | null; byName: string; how?: "melee" | "ranged"; taken?: number; kind?: string; /** An attack of a fight, and something has followed it: a Goliath's gift is too late for it. */ past?: true; /** The app has stopped at it. */ held?: true };
+  blow?: { by: number | null; byName: string; how?: "melee" | "ranged"; taken?: number; kind?: string; /** What of somebody's own has turned it already, as "own-id/person". */ used?: readonly string[]; /** An attack of a fight, and something has followed it: a Goliath's gift is too late for it. */ past?: true; /** The app has stopped at it. */ held?: true };
   /** What of the story's lines so far bears on when something may be used. */
   just?: Just;
   /** The free die a subclass of their world gives once a turn has been had. */
@@ -1336,6 +1342,8 @@ export interface UseOutcome {
   answered?: true;
   /** Whose blow it answered, when it was somebody else's. */
   answeredFor?: number;
+  /** It took no Reaction of theirs. */
+  goesOn?: true;
   /** Who is somewhere else after it. */
   away?: Apart[];
   /** The free die of the turn was the one rolled. */

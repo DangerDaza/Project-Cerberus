@@ -532,6 +532,9 @@ function answered(x: SubUse, p: UsePerson, now: UseNow): boolean {
   const blow = self ? (now.blow ?? p.blow) : p.blow;
   if (x.foe?.kinds && !x.foe.kinds.some((k) => k === now.blow?.kind)) return false;
   const rolled = x.does === "miss" || x.does === "armor" || x.does === "again";
+  // The attack roll is changed as it lands. In a fight the app stops there and asks, and afterwards it is too late;
+  // and the same thing answers the same blow once.
+  if ((rolled && blow?.past) || blow?.used?.includes(`${OWN}${x.id}/${now.personId}`)) return false;
   return !!blow && (!rolled || blow.how !== undefined) && (x.answers !== "melee" || blow.how === "melee") && (x.does !== "stand" || p.down);
 }
 
@@ -725,7 +728,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
     ...(drawn !== undefined ? { drew: { from: x.draws!.from, n: drawn, ...(x.draws!.all ? { all: true as const } : {}) } } : {}),
     ...(paid.spared ? { spared: true as const } : {}),
     ...(holder ? { dieOf: holder.personId, ...(x.answers ? { reacts: holder.personId } : {}) } : {}),
-    ...(x.answers ? { answered: true as const, ...(targets[0] === self ? {} : { answeredFor: targets[0]!.personId }) } : {}),
+    ...(x.answers ? { answered: true as const, ...(x.takes === "free" ? { goesOn: true as const } : {}), ...(targets[0] === self ? {} : { answeredFor: targets[0]!.personId }) } : {}),
     ...(x.starts || row?.starts ? { on: stateId(own, x.starts ?? row!.starts!) } : {}),
     ...(lifts.length > 0 ? { lifts: targets.map((t) => ({ target: t.personId, what: [...lifts] })) } : {}),
     ...(x.stops ? { off: stateId(own, x.stops) } : {}),

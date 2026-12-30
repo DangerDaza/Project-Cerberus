@@ -1734,7 +1734,7 @@ export function FightScreen({
       return (
         <div className="fight-offer" role="group" aria-label={`Attack ${striking.name}`} data-map-strike>
           <p aria-live="polite">
-            <b>{striking.name}.</b> {plan ? planWords(plan, nameOf) : ""}
+            <b>{striking.name}.</b> {plan ? planWords(book.shotsFree ? { ...plan, crowded: false } : plan, nameOf) : ""}
           </p>
           <div className="fight-moves">
             {forget}

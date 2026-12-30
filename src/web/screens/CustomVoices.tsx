@@ -1,7 +1,6 @@
 // Custom voices on Google's voice service: the ones you made yourself, which
 // Google keeps with your key. Listed with when each runs out, made from a few
-// written sentences or from a recording, and deleted. All of it at the PC:
-// the button that opens this is not there on another device.
+// written sentences or from a recording, and deleted.
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
@@ -15,7 +14,7 @@ import {
   type VoicePick,
   type VoiceServiceInfo,
 } from "../../shared/voice.ts";
-import { messageOf } from "../api.ts";
+import { messageOf, thePc } from "../api.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
 import { voiceApi } from "../voice/api.ts";
 import { ReadingNotice } from "../voice/Listen.tsx";
@@ -493,7 +492,7 @@ function FromRecording({ service, speed, onChanged, onBack }: { service: VoiceSe
             <input type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={CUSTOM_VOICE_NAME_MAX} autoComplete="off" />
           </Field>
           <p className="fine">
-            Both recordings go from this PC to Google and nowhere else. Cerberus keeps neither: they are gone when this is closed, so a voice that is lost has to be recorded again. Google
+            Both recordings go from {thePc()} to Google and nowhere else. Cerberus keeps neither: they are gone when this is closed, so a voice that is lost has to be recorded again. Google
             does not offer this in every country or state, and says so when it refuses.
           </p>
           {note && <Notice kind="info">{note}</Notice>}

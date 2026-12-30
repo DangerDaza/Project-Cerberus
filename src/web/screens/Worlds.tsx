@@ -3,7 +3,7 @@
 import type { RulebookMode } from "../../shared/rulebook-play.ts";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { DeletedWorld, WorldDetail, WorldSummary } from "../../shared/types.ts";
-import { api, messageOf } from "../api.ts";
+import { api, messageOf, thePc } from "../api.ts";
 import { ConfirmDelete, DeletedList } from "../deleting.tsx";
 import { go, href, PageError, useApp } from "../App.tsx";
 import { ConnectionForm, PRESETS, type ConnectionPreset } from "../forms.tsx";
@@ -68,7 +68,7 @@ export function Worlds() {
       <main className="page">
         <div className="page-head">
           <h1>Worlds</h1>
-          <p>Each world is saved as one file on this PC. Stories set in the same world share its people and places.</p>
+          <p>Each world is saved as one file on {thePc()}. Stories set in the same world share its people and places.</p>
         </div>
 
         {app.connections.length === 0 && (
@@ -150,14 +150,11 @@ export function Worlds() {
                 await api.restoreDeletedWorld(id);
                 await load();
               }}
-              more={(w) =>
-                // Destroying a world's file is done where the file is: at the PC.
-                app.door === "outside" ? null : (
-                  <Button onClick={() => setForGood(w)} aria-label={`Delete ${w.name} for good`}>
-                    Delete for good
-                  </Button>
-                )
-              }
+              more={(w) => (
+                <Button onClick={() => setForGood(w)} aria-label={`Delete ${w.name} for good`}>
+                  Delete for good
+                </Button>
+              )}
             />
           </>
         )}
@@ -174,7 +171,7 @@ export function Worlds() {
           }}
         >
           <p>
-            <b>This can't be taken back.</b> The world's file is removed from this PC, with every story, person and note in it.
+            <b>This can't be taken back.</b> The world's file is removed from {thePc()}, with every story, person and note in it.
           </p>
           <p>If you may want it again one day, keep it: put it back, save a backup of it, and delete it then.</p>
         </ConfirmDelete>

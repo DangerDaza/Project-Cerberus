@@ -731,7 +731,7 @@ describe("only the words a narrator's reply shows are sent to a voice service", 
     // The voice addresses alone, with none of the app's own guards in front of them.
     const bare = new Hono();
     bare.onError((err, c) => c.json({ error: err.message }, err instanceof UserError ? (err.status as 400) : 500));
-    voiceRoutes(bare, { app: t.app, play: t.play, builtin: new BuiltinVoice({ modelsDir: null }), outside: false, atPc: (handler) => handler, world: () => t.world, id: (c, name) => Number(c.req.param(name)) });
+    voiceRoutes(bare, { app: t.app, play: t.play, builtin: new BuiltinVoice({ modelsDir: null }), outside: false, world: () => t.world, id: (c, name) => Number(c.req.param(name)) });
     const res = await ask<{ error: string }>(bare, "POST", `${s.base}/speak`, { message: s.reply.id, block: 0 });
     expect(res.status).toBe(404);
     expect(res.json.error).toBe("That story doesn't exist in this world.");
@@ -750,7 +750,7 @@ describe("only the words a narrator's reply shows are sent to a voice service", 
     const writing = Object.create(t.play, { isWriting: { value: () => true } }) as Play;
     const bare = new Hono();
     bare.onError((err, c) => c.json({ error: err.message }, err instanceof UserError ? (err.status as 400) : 500));
-    voiceRoutes(bare, { app: t.app, play: writing, builtin: new BuiltinVoice({ modelsDir: null }), outside: false, atPc: (handler) => handler, world: () => t.world, id: (c, name) => Number(c.req.param(name)) });
+    voiceRoutes(bare, { app: t.app, play: writing, builtin: new BuiltinVoice({ modelsDir: null }), outside: false, world: () => t.world, id: (c, name) => Number(c.req.param(name)) });
     const newest = await ask<{ error: string }>(bare, "POST", `${s.base}/speak`, { message: replies[1]!.id, block: 0 });
     expect(newest.status).toBe(409);
     expect(newest.json.error).toMatch(/still being written/);
@@ -931,26 +931,40 @@ describe("from another device than the PC", () => {
     expect(voice!.requests).toHaveLength(0);
   });
 
-  it("a voice service cannot be added, changed, tried or deleted, and neither its address nor its key is told", async () => {
+  it("a voice service can be added, changed, tried and deleted, and its key is never told", async () => {
     await setUp();
     await signIn();
-    const input = { name: "Theirs", kind: "openai", baseUrl: "http://10.0.0.5:8880", apiKey: "sk-from-outside-1234", model: "" };
-    for (const [method, path] of [
-      ["POST", "/api/voices/services"],
-      ["PUT", "/api/voices/services/1"],
-      ["DELETE", "/api/voices/services/1"],
-      ["POST", "/api/voices/services/test"],
-    ] as const) {
-      const res = await phone<{ error: string }>(method, path, method === "DELETE" ? undefined : input);
-      expect(res.status, `${method} ${path}`).toBe(403);
-      expect(res.json.error).toBe("That can only be done at the PC Cerberus runs on.");
-    }
+    const added = await phone<VoicesView>("POST", "/api/voices/services", { name: "Theirs", kind: "openai", baseUrl: "http://10.0.0.5:8880", apiKey: "sk-from-outside-1234", model: "" });
+    expect(added.status).toBe(200);
+    expect(added.text).not.toContain("sk-from-outside");
+    expect(added.text).not.toContain(KEY);
+    const id = added.json.services.at(-1)!.id;
+    expect((await phone("PUT", `/api/voices/services/${id}`, { name: "Renamed", kind: "openai", baseUrl: "http://10.0.0.5:8880", apiKey: "", model: "" })).status).toBe(200);
+    expect(listVoiceServices(t.app).find((s) => s.id === id)).toMatchObject({ name: "Renamed", apiKey: "sk-from-outside-1234" });
+    expect((await phone("DELETE", `/api/voices/services/${id}`)).status).toBe(200);
     expect(listVoiceServices(t.app)).toHaveLength(1);
-    expect(listVoiceServices(t.app)[0]!.apiKey).toBe(KEY);
-    const view = await phone<VoicesView>("GET", "/api/voices");
-    expect(view.json.services).toEqual([{ id: 1, name: "My voices", kind: "elevenlabs", baseUrl: "", hasKey: true, keyHint: "", model: "" }]);
-    expect(view.text).not.toContain(voice!.url);
-    expect(view.text).not.toContain("6789");
+    const saved = { id: 1, name: "My voices", kind: "elevenlabs", baseUrl: voice!.url, apiKey: "", model: "" };
+    expect((await phone<{ ok: boolean }>("POST", "/api/voices/services/test", saved)).json.ok).toBe(true);
+  });
+
+  it("a saved key is not sent to another address unless it is typed again", async () => {
+    await setUp();
+    await signIn();
+    const asked = voice!.requests.length;
+    const moved = { id: 1, name: "My voices", kind: "elevenlabs", baseUrl: "http://127.0.0.1:9", apiKey: "", model: "" };
+    for (const [method, path, body] of [
+      ["PUT", "/api/voices/services/1", moved],
+      ["POST", "/api/voices/services/test", moved],
+      ["PUT", "/api/voices/services/1", { ...moved, kind: "openai", baseUrl: voice!.url }],
+    ] as const) {
+      const res = await phone<{ error: string }>(method, path, body);
+      expect(res.status, `${method} ${path}`).toBe(409);
+      expect(res.json.error).toMatch(/Type the key again/);
+    }
+    expect(voice!.requests).toHaveLength(asked);
+    expect(listVoiceServices(t.app)[0]).toMatchObject({ baseUrl: voice!.url, apiKey: KEY });
+    expect((await phone("PUT", "/api/voices/services/1", { ...moved, apiKey: "typed-again" })).status).toBe(200);
+    expect(listVoiceServices(t.app)[0]).toMatchObject({ baseUrl: "http://127.0.0.1:9", apiKey: "typed-again" });
   });
 
   it("a story can still be listened to, and a voice picked and heard", async () => {
@@ -969,7 +983,7 @@ describe("from another device than the PC", () => {
     expect(voice!.texts()).toEqual([SAMPLE_LINE, "Rain ticks against the window."]);
   });
 
-  it("is told that a voice program did not answer, without being told where it is", async () => {
+  it("is told that a voice program did not answer, in words that fit another device", async () => {
     // A voice program on the PC that is not running: nothing listens at its address.
     const gone = "http://127.0.0.1:9";
     const made = await call<VoicesView>("POST", "/api/voices/services", { name: "Kitchen voice", kind: "openai", baseUrl: gone, apiKey: "", model: "" });
@@ -984,15 +998,14 @@ describe("from another device than the PC", () => {
     expect(here.status).toBe(424);
     expect(here.json.error).toBe(`Couldn't reach Kitchen voice: nothing answered at ${gone}. If it is a program on this PC, check that it is running.`);
 
-    // Another device hears the same, and not the address: from a story's line, and from a voice being tried.
+    // Another device hears the same, and that the program is on the PC, not on it: from a story's line, and from a voice being tried.
     for (const [path, body] of [
       [`${s.base}/speak`, { message: s.reply.id, block: 0 }],
       ["/api/voices/sample", { service: id, voice: "alloy", label: "Alloy" }],
     ] as const) {
       const there = await phone<{ error: string }>("POST", path, body);
       expect(there.status, path).toBe(424);
-      expect(there.json.error, path).toBe("Couldn't reach Kitchen voice: nothing answered at its address. If it is a program on the PC Cerberus runs on, check there that it is running.");
-      expect(there.text, path).not.toContain("127.0.0.1");
+      expect(there.json.error, path).toBe("Couldn't reach Kitchen voice: nothing answered at http://127.0.0.1:9. If it is a program on the PC Cerberus runs on, check there that it is running.");
     }
   });
 });

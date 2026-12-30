@@ -181,7 +181,7 @@ test("at the PC: a password, one switch, and a code that reads as the address", 
   expect(await readCode(page, page.getByTestId("qr"))).toBe(TUNNEL_ADDRESS);
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // A phone that scanned it is asked for the password, and is shown no Phone link of its own.
+  // A phone that scanned it is asked for the password, and has the same page there.
   const context = await browser.newContext({ ...devices["iPhone 14"], baseURL: copy.outside });
   const phone = await context.newPage();
   await phone.goto("/#/");
@@ -189,14 +189,16 @@ test("at the PC: a password, one switch, and a code that reads as the address", 
   await phone.getByLabel("Password").fill(PASSWORD);
   await phone.getByRole("button", { name: "Sign in" }).click();
   await expect(phone.getByRole("heading", { name: "Worlds", level: 1 })).toBeVisible();
-  await expect(phone.getByRole("link", { name: /Phone link/ })).toHaveCount(0);
-  expect(((await (await context.request.get("/api/state")).json()) as AppState).phoneLink).toBe(false);
+  expect(((await (await context.request.get("/api/state")).json()) as AppState).phoneLink).toBe(true);
   await phone.goto("/#/phone");
-  await expect(phone.getByRole("heading", { name: "Worlds", level: 1 })).toBeVisible();
-  await expect(phone.getByTestId("qr")).toHaveCount(0);
-  await expect(phone.getByRole("button", { name: /Switch o/ })).toHaveCount(0);
-  expect((await context.request.post("/api/remote/program", { data: {} })).status()).toBe(403);
-  expect((await context.request.post("/api/remote/off", { data: {} })).status()).toBe(403);
+  await expect(phone.getByRole("heading", { name: "Phone link", level: 1 })).toBeVisible();
+  await expect(phone.getByTestId("remote-address")).toHaveText(TUNNEL_ADDRESS);
+  await fits(phone);
+  // Switching off from here would cut this phone off, so it asks first.
+  await phone.getByRole("button", { name: "Switch off" }).click();
+  await expect(phone.getByText("This device is cut off at once")).toBeVisible();
+  await phone.getByRole("button", { name: "No", exact: true }).click();
+  await expect(phone.getByRole("button", { name: "Switch off" })).toBeVisible();
 
   await expect(stateLine(page)).toContainText("1 device is signed in.");
 

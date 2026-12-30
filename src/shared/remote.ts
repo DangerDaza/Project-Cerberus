@@ -37,6 +37,8 @@ export interface RemoteDevice {
   device: string;
   since: string;
   seen: string;
+  /** On the line of the very device that is asking. */
+  you?: true;
 }
 
 export type RemoteEventKind =
@@ -73,7 +75,7 @@ export interface TunnelStatus {
 
 /**
  * Cloudflare's tunnel program, when Cerberus fetches it itself. It only ever
- * does on a press at the PC, from Cloudflare's own releases, and keeps the
+ * does on a press, from Cloudflare's own releases, and keeps the
  * file only when it is the one Cloudflare published.
  */
 export interface TunnelProgram {
@@ -92,7 +94,7 @@ export interface TunnelProgram {
   have: { version: string; fetched: string } | null;
 }
 
-/** Everything the PC's Settings page shows about playing from other devices. */
+/** Everything the Settings page shows about playing from other devices. */
 export interface RemoteStatus {
   hasPassword: boolean;
   on: boolean;

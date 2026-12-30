@@ -186,6 +186,7 @@ export function AttackForm({
     close,
     longRange: how === "ranged" && longRange,
     crowded: how === "ranged" && crowded,
+    closeFree: book.shotsFree === true,
     cover,
     advantage: edge === "advantage",
     disadvantage: edge === "disadvantage",
@@ -370,10 +371,12 @@ export function AttackForm({
                   <input type="checkbox" checked={longRange} onChange={(e) => setLongRange(e.target.checked)} />
                   <span>Beyond normal range</span>
                 </label>
-                <label className="check">
-                  <input type="checkbox" checked={crowded} onChange={(e) => setCrowded(e.target.checked)} />
-                  <span>Another enemy is within 5 feet of them</span>
-                </label>
+                {!book.shotsFree && (
+                  <label className="check">
+                    <input type="checkbox" checked={crowded} onChange={(e) => setCrowded(e.target.checked)} />
+                    <span>Another enemy is within 5 feet of them</span>
+                  </label>
+                )}
               </>
             )}
           </div>

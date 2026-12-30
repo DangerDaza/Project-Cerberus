@@ -97,9 +97,8 @@ export class ServiceRefused extends UserError {
 }
 
 /**
- * Nothing answered at a voice service's address. The sentence names the
- * address, which is right at the PC. `away` is the same thing said to another
- * device, which is never told a voice service's address.
+ * Nothing answered at a voice service's address. `away` is the same thing
+ * said on another device, where "this PC" would be the wrong one.
  */
 export class Unreachable extends UserError {
   readonly away: string;
@@ -170,7 +169,7 @@ export async function ask(service: VoiceService, url: string, init: RequestInit,
     if (!service.baseUrl) throw fail(`Couldn't reach ${service.name}. This PC may be offline, or the service may be down.`);
     throw new Unreachable(
       `Couldn't reach ${service.name}: nothing answered at ${service.baseUrl}. If it is a program on this PC, check that it is running.`,
-      `Couldn't reach ${service.name}: nothing answered at its address. If it is a program on the PC Cerberus runs on, check there that it is running.`,
+      `Couldn't reach ${service.name}: nothing answered at ${service.baseUrl}. If it is a program on the PC Cerberus runs on, check there that it is running.`,
     );
   }
   if (!res.ok) throw await refusal(service, res);

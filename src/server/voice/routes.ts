@@ -11,12 +11,13 @@
 //   - The address for reading sits under a story's own address, where a
 //     sealed story does not exist. Nothing in a sealed story can be read.
 //   - Trying a voice reads one fixed sentence.
-//   - A key is typed, changed and tried at the PC only, and no answer of
-//     these addresses holds one.
-//   - Cerberus's own voice is fetched, tried and removed at the PC only, and
-//     its files are fetched only by the button that says so.
+//   - No answer of these addresses holds a key, and from another device than
+//     the PC a saved key can't be pointed at another address: it has to be
+//     typed again for that.
+//   - The files of Cerberus's own voice are fetched only by the button that
+//     says so.
 
-import type { Context, Handler, Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { parseBlocks } from "../../shared/blocks.ts";
 import {
   BUILTIN_PIECE_MAX,
@@ -42,7 +43,7 @@ import {
 } from "../../shared/voice.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
-import { UserError } from "../errors.ts";
+import { KEY_AGAIN, UserError } from "../errors.ts";
 import type { Play } from "../play.ts";
 import type { BuiltinVoice } from "./builtin.ts";
 import { customVoiceRoutes } from "./custom-routes.ts";
@@ -68,8 +69,6 @@ export interface VoiceRouteDeps {
   builtin: BuiltinVoice;
   /** True for the door other devices come in by. */
   outside: boolean;
-  /** Wraps what only the PC's own door does. */
-  atPc: (handler: Handler) => Handler;
   world: (c: Context) => WorldDb;
   id: (c: Context, name: string) => number;
 }
@@ -135,10 +134,9 @@ const NO_NARRATOR = "No voice is picked for the Narrator yet. Pick one in Settin
 const OWN_ONLY = "Cerberus's own voice is not changed or deleted here. It has its own buttons in Settings, under Voices.";
 
 export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
-  const { app, play, builtin, outside, atPc, world, id } = deps;
+  const { app, play, builtin, outside, world, id } = deps;
 
-  // Another device is never told a voice service's address: not in the list of
-  // services, and not in the sentence about one that did not answer either.
+  // Said on another device, "this PC" would be the wrong one.
   const speak: typeof speakAtPc = async (...asked) => {
     try {
       return await speakAtPc(...asked);
@@ -170,8 +168,8 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
       ? ""
       : services.length === 0
         ? builtin.status().installed
-          ? "No voice service is set up yet. Download Cerberus's own voice, which needs no key, or add a voice service: both are in Settings, under Voices, at the PC Cerberus runs on."
-          : "No voice service is set up yet. One is added in Settings, under Voices, at the PC Cerberus runs on."
+          ? "No voice service is set up yet. Download Cerberus's own voice, which needs no key, or add a voice service: both are in Settings, under Voices."
+          : "No voice service is set up yet. One is added in Settings, under Voices."
         : !job.narrator
           ? NO_NARRATOR
           : !narratorThere
@@ -179,13 +177,17 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
             : "";
     return {
       job,
-      // Another device is told that a voice service is set up and what it is called.
-      // Where it answers, and the last letters of its key, stay on the PC.
-      services: services.map(toVoiceServiceInfo).map((info) => (outside ? { ...info, baseUrl: "", keyHint: "" } : info)),
+      services: services.map(toVoiceServiceInfo),
       ready: job.enabled && narratorThere,
       missing,
       builtin: builtin.status(),
     };
+  };
+
+  /** From another device a saved key goes to the address it was saved for and no other. */
+  const keyStays = (saved: VoiceService | undefined, input: VoiceServiceInput): void => {
+    if (!outside || !saved?.apiKey || input.apiKey?.trim()) return;
+    if (saved.kind !== input.kind || saved.baseUrl !== input.baseUrl.trim().replace(/\/+$/, "")) throw new UserError(KEY_AGAIN, 409);
   };
 
   const serviceOf = (pick: VoicePick | null | undefined): VoiceService | undefined => (pick ? getVoiceService(app, pick.service) : undefined);
@@ -211,56 +213,58 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
     return c.json(view());
   });
 
-  // ---- voice services: made, changed, tried and removed at the PC only ----------------
+  // ---- voice services: made, changed, tried and removed ----------------
 
   hono.post(
     "/api/voices/services",
-    atPc(async (c) => {
+    async (c) => {
       createVoiceService(app, serviceInput(await read(c)));
       return c.json(view());
-    }),
+    },
   );
 
   hono.put(
     "/api/voices/services/:id",
-    atPc(async (c) => {
+    async (c) => {
       if (getVoiceService(app, id(c, "id"))?.kind === "builtin") throw new UserError(OWN_ONLY, 409);
-      if (!updateVoiceService(app, id(c, "id"), serviceInput(await read(c)))) throw new UserError("That voice service doesn't exist.", 404);
+      const input = serviceInput(await read(c));
+      keyStays(getVoiceService(app, id(c, "id")), input);
+      if (!updateVoiceService(app, id(c, "id"), input)) throw new UserError("That voice service doesn't exist.", 404);
       // What it said before may not be what it would say now.
       forgetSpoken();
       return c.json(view());
-    }),
+    },
   );
 
   hono.delete(
     "/api/voices/services/:id",
-    atPc((c) => {
+    (c) => {
       if (getVoiceService(app, id(c, "id"))?.kind === "builtin") throw new UserError(OWN_ONLY, 409);
       deleteVoiceService(app, id(c, "id"));
       forgetSpoken();
       return c.json(view());
-    }),
+    },
   );
 
-  // ---- Cerberus's own voice: fetched, tried and removed at the PC only -----------------
+  // ---- Cerberus's own voice: fetched, tried and removed -----------------
 
   // The one thing that ever fetches its files. The screen shows what it is, how
   // large, and what its makers forbid, and sends "agreed" with the button under that.
   hono.post(
     "/api/voices/builtin/fetch",
-    atPc(async (c) => {
+    async (c) => {
       const b = await read(c);
       if (b.agreed !== true) throw new UserError("Read what the voice may not be used for first, then download it with the button under that.");
       if (!builtin.status().installed) throw new UserError('The part of Cerberus that runs its own voice is not installed. Run "npm install" in the Cerberus folder first.', 409);
       builtin.fetch(ownIsHere);
       return c.json(view());
-    }),
+    },
   );
 
   // Has it read one fixed sentence, to find out that it works and how fast it is on this PC.
   hono.post(
     "/api/voices/builtin/try",
-    atPc(async (c) => {
+    async (c) => {
       let result: BuiltinTryResult;
       try {
         result = { ok: true, ...(await builtin.measure(BUILTIN_VOICES[0]!.id, SAMPLE_LINE)), error: "" };
@@ -269,28 +273,29 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
         result = { ok: false, ms: 0, soundMs: 0, warm: false, error: err.message };
       }
       return c.json(result);
-    }),
+    },
   );
 
   // Takes its files off this PC again. Anyone who was read in it is read in the Narrator's voice from then on.
   hono.delete(
     "/api/voices/builtin",
-    atPc(async (c) => {
+    async (c) => {
       await builtin.remove();
       for (const s of listVoiceServices(app)) if (s.kind === "builtin") deleteVoiceService(app, s.id);
       forgetSpoken();
       return c.json(view());
-    }),
+    },
   );
 
   // Does it answer, and does it take the key? No word is read, so trying costs nothing.
   hono.post(
     "/api/voices/services/test",
-    atPc(async (c) => {
+    async (c) => {
       const b = await read(c);
       const input = serviceInput(b);
       // An empty key box means "the key that is saved", as it does when saving.
       const saved = typeof b.id === "number" ? getVoiceService(app, b.id) : undefined;
+      keyStays(saved, input);
       const service: VoiceService = {
         id: saved?.id ?? 0,
         name: input.name,
@@ -309,11 +314,11 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
         result = { ok: false, ms: Date.now() - started, voices: 0, error: err.message };
       }
       return c.json(result);
-    }),
+    },
   );
 
-  // Custom voices that Google keeps: listed, made and deleted at the PC only.
-  customVoiceRoutes(hono, { app, atPc, id, view });
+  // Custom voices that Google keeps: listed, made and deleted.
+  customVoiceRoutes(hono, { app, id, view });
 
   // The voices one service offers, to pick from. Names only: nothing of the key or the address.
   hono.get("/api/voices/services/:id/voices", async (c) => {

@@ -13,11 +13,11 @@
 // line as it is. All of it in one go: when the Reaction is refused after all,
 // nothing has changed.
 
-import { ANSWER_IDS, type AnswerChoice, type AnswerId, type AnswerOffer, type HitAnswer } from "../../shared/rulebook-answers.ts";
+import { ANSWER_IDS, withDie, type Drawn, type AnswerChoice, type AnswerId, type AnswerOffer, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { standingOf, vitalsOf } from "../../shared/rulebook-full.ts";
 import { OWN, ownAnswerUses } from "../../shared/rulebook-subplay.ts";
-import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
+import { classKeyOf, classStateOf, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { abilityModifier, bookCondition } from "../../shared/rulebook-play.ts";
 import { REACTIONS, reactionNamed, type Moment, type ReactionRule, type Reactor } from "../../shared/rulebook-reactions.ts";
 import { effectDice, type CastingView, type CastResult, type SpellView } from "../../shared/rulebook-spells.ts";
@@ -28,6 +28,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { attackWith } from "./attack.ts";
+import { blowOn } from "./blow.ts";
 import { castCountered, castSpell, castingView } from "./cast.ts";
 import { withDice } from "./dice.ts";
 import { fightNow } from "./fight.ts";
@@ -40,18 +41,37 @@ import { unseenNow } from "./sight.ts";
 import { playViewUses, useFeature, usesView } from "./uses.ts";
 import { HELD } from "../../shared/rulebook-takes.ts";
 
-/** The newest line of the story, when it is an attack that hit or an enemy's spell, and nothing has followed it. */
-function newestMoment(world: WorldDb, storyId: number): { id: number; roll: DiceRoll } | null {
-  const latest = world.pendingEvents(storyId).at(-1);
-  if (!latest || latest.kind !== "dice") return null;
-  const roll = parseJson<DiceRoll>(latest.data);
-  if (!roll || roll.answered) return null;
-  if (roll.cast) return roll.waits ? { id: latest.id, roll } : null;
+/** What waits for an answer. */
+interface Waiting {
+  /** The line of the attack or the spell. */
+  id: number;
+  /** The newest line of the story: that one, or the last of what has turned it since. */
+  newest: number;
+  roll: DiceRoll;
+  /** What of somebody's own has turned it since, in order. Each costs what it costs, and the blow that is left can still be answered. */
+  since: UseRoll[];
+}
+
+/** The newest line of the story, when it is an attack that hit or an enemy's spell, and nothing has followed it but what turned it. */
+function newestMoment(world: WorldDb, storyId: number): Waiting | null {
+  const pending = world.pendingEvents(storyId);
+  const since: UseRoll[] = [];
+  const newest = pending.at(-1)?.id ?? 0;
+  let latest = pending.at(-1);
+  let roll = latest?.kind === "dice" ? parseJson<DiceRoll>(latest.data) : null;
+  while (roll?.use?.answered && roll.use.action.startsWith(OWN)) {
+    since.unshift(roll.use);
+    latest = pending[pending.length - 1 - since.length];
+    roll = latest?.kind === "dice" ? parseJson<DiceRoll>(latest.data) : null;
+  }
+  if (!latest || !roll) return null;
+  const moment = { id: latest.id, newest, roll, since };
+  if (roll.cast) return roll.waits ? moment : null;
   const a = roll.attack;
   // A blow struck at someone who turns to run is made in the middle of what the player told the narrator, and lines
   // that depend on it follow at once: it is not answered (docs/rulebook.md, pick 233).
   if (!a || !a.hit || a.chance || !roll.again) return null;
-  return { id: latest.id, roll };
+  return moment;
 }
 
 /** One way a Reaction spell can be paid for. */
@@ -114,6 +134,37 @@ function momentOf(roll: DiceRoll, personId: number, name: string): { m: Moment; 
   return { m: { by: c.who, to: name, hits, dealt, kinds, spell: c.spell, ...(darts ? { darts: true as const } : {}) }, hit: landed.length > 0 || darts, hurt: hurts.some((b) => b.taken > 0), up: (at.find((r) => r.stood)?.stood?.before.state ?? "up") === "up" };
 }
 
+/**
+ * The attack that waits, to be made again with one more answer in it: the
+ * dice it drew, and all that has answered it so far. Null when it cannot be:
+ * what turned it since has given Hit Points back, which stands as it is.
+ */
+function remakeOf(w: Waiting): { drawn: Drawn; answers: HitAnswer[]; used: string[] } | null {
+  const { roll, since } = w;
+  if (!roll.again || !roll.attack || since.some((u) => (u.results?.length ?? 0) > 0)) return null;
+  let drawn = roll.again.drawn;
+  let used = usedOf(roll.attack);
+  let ac = roll.attack.ac;
+  /** The first of the dice it drew are the attack roll's, once what has thrown them again is in them. */
+  let threw = roll.attack.dice;
+  const answers = [...(roll.again.answers ?? [])];
+  for (const u of since) {
+    const now = u.rollNow;
+    if (!now) continue;
+    const die = now.used !== used ? now.used : undefined;
+    if (die !== undefined) {
+      const again = withDie(drawn, threw, die);
+      if (!again) return null;
+      drawn = again;
+      threw = threw.map(() => die);
+    }
+    answers.push({ name: u.name, ...(die === undefined ? {} : { die }), ...(now.ac > ac ? { off: now.ac - ac } : {}) });
+    used = now.used;
+    ac = now.ac;
+  }
+  return { drawn, answers, used: [...(roll.again.used ?? []), ...since.map((u) => `${u.action}/${u.personId}`)] };
+}
+
 /** What a row does about the line that waits: a spell can be answered another way than an attack. */
 const orderOf = (rule: ReactionRule, roll: DiceRoll): "before" | "after" | "never" => (roll.cast ? (rule.spells ?? rule.order) : rule.order);
 
@@ -126,7 +177,7 @@ export function answersNow(world: WorldDb, storyId: number): AnswerOffer | null 
   const waits = newestMoment(world, storyId);
   const fight = fightNow(world, storyId);
   if (!waits || !fight) return null;
-  const { roll } = waits;
+  const { roll, since } = waits;
   const doer = fight.fighters.find((f) => f.personId === (roll.attack ?? roll.cast)!.personId);
   // Only what an enemy does on its own turn waits for an answer: the player's own blows go on as they are pressed.
   if (!doer || doer.side === "with" || fight.turn !== doer.personId) return null;
@@ -134,9 +185,18 @@ export function answersNow(world: WorldDb, storyId: number): AnswerOffer | null 
   /** Everyone on the player's side it was done to. */
   const done = ours.flatMap((f) => {
     const was = momentOf(roll, f.personId, f.name);
-    return was ? [{ f, ...was }] : [];
+    if (!was) return [];
+    if (since.length === 0) return [{ f, ...was }];
+    // Something has turned it since: what is left of it is what there is to answer.
+    const blow = blowOn(world, storyId, f.personId);
+    if (!blow) return [];
+    const hits = blow.roll ? [{ total: blow.roll.total, ac: blow.roll.ac, rolled20: blow.roll.used === 20 }] : was.m.hits;
+    return [{ f, ...was, m: { ...was.m, hits, dealt: blow.event.taken } }];
   });
-  if (roll.attack && done.length === 0) return null;
+  // Whether it can be made again as it was, with an answer that comes before it: an attack always, unless what turned
+  // it has given Hit Points back since. A spell is made again once.
+  const remakes = roll.attack ? remakeOf(waits) !== null : since.length === 0 && !roll.answered && !roll.mended;
+  if ((roll.attack || since.length > 0) && done.length === 0) return null;
 
   const uses = usesView(world, storyId);
   const casters = castingView(world, storyId);
@@ -166,7 +226,7 @@ export function answersNow(world: WorldDb, storyId: number): AnswerOffer | null 
     const order = orderOf(rule, roll);
     const { personId } = who;
     // A roll that was mended is not made again a second time.
-    if (order === "never" || (order === "before" && roll.cast && roll.mended) || taken.has(`${rule.id}/${personId}`)) return;
+    if (order === "never" || (order === "before" && !remakes) || taken.has(`${rule.id}/${personId}`)) return;
     // One that comes before is taken as they stood before; by the time of one that comes after, it has landed.
     if (!(order === "before" ? wasUp(personId) : usable(world, storyId, personId)) || !free(personId)) return;
     if ((rule.harm && m.dealt <= 0) || (rule.sees && !sees(personId)) || (rule.feet !== undefined && !near(personId, rule.feet))) return;
@@ -211,8 +271,9 @@ export function answersNow(world: WorldDb, storyId: number): AnswerOffer | null 
     const theirs = ownAnswerUses(classStateOf(sheetOf(world, f.personId)));
     const actions = theirs.length > 0 ? (uses.find((u) => u.personId === f.personId)?.actions ?? []) : [];
     for (const { id, reaction } of theirs) {
+      // A spell that hurt several of them is not one blow: then nobody is asked for whom.
       const use = actions.find((x) => x.id === id && x.why === "");
-      const target = roll.attack?.targetId;
+      const target = roll.attack?.targetId ?? (done.length === 1 && done[0]!.hurt ? done[0]!.f.personId : undefined);
       if (!use || target === undefined) continue;
       // On the feet it takes to do anything for somebody else, and with a Reaction left when it takes one.
       const standing = f.personId === target ? true : usable(world, storyId, f.personId);
@@ -229,8 +290,9 @@ export function answersNow(world: WorldDb, storyId: number): AnswerOffer | null 
   const a = roll.attack;
   if (a) {
     const { m } = done[0]!;
-    const words = `${a.who} hits ${a.target} with ${a.name}: ${roll.total} against Armor Class ${a.ac}${m.dealt > 0 ? `, for ${m.dealt} damage` : ""}.`;
-    return { messageId: waits.id, attackerId: a.personId, attacker: a.who, targetId: a.targetId, target: a.target, words, answers };
+    const now = m.hits[0]!;
+    const words = `${a.who} ${roll.answered || since.length > 0 ? "still hits" : "hits"} ${a.target} with ${a.name}: ${now.total} against Armor Class ${now.ac}${m.dealt > 0 ? `, for ${m.dealt} damage` : ""}.`;
+    return { messageId: waits.newest, attackerId: a.personId, attacker: a.who, targetId: a.targetId, target: a.target, words, answers };
   }
   const c = roll.cast!;
   const names = [...new Set(c.results.map((r) => r.target))];
@@ -241,7 +303,7 @@ export function answersNow(world: WorldDb, storyId: number): AnswerOffer | null 
   const list = (xs: string[]): string => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
   const words = `${c.who} casts ${c.spell}${names.length > 0 ? ` at ${list(names)}` : ""}${hurt.length > 0 ? `: ${list(hurt)}` : ""}.`;
   const at = done[0]?.f ?? { personId: c.personId, name: c.who };
-  return { messageId: waits.id, spell: c.spell, attackerId: c.personId, attacker: c.who, targetId: at.personId, target: at.name, words, answers };
+  return { messageId: waits.newest, spell: c.spell, attackerId: c.personId, attacker: c.who, targetId: at.personId, target: at.name, words, answers };
 }
 
 /** What the play screen needs: everything before it, and in a fight what waits for an answer. */
@@ -291,6 +353,7 @@ export function answerHit(world: WorldDb, storyId: number, raw: unknown, opts: {
     return castSpell(world, storyId, { personId: chosen.personId, spell: rule.name, slot: pay.slot, targets: rule.back ? [offer.attackerId] : [], ...(pay.free ? { free: true } : {}) }, { ...opts, answering: true });
   };
   if (order === "after") return react();
+  const remake = remakeOf(waits);
 
   return world.db.transaction(() => {
     // It never landed as it was: the Reaction comes before it, and it is made again after.
@@ -309,7 +372,7 @@ export function answerHit(world: WorldDb, storyId: number, raw: unknown, opts: {
       return withDice(tape.dice, roll.inspired, () => castSpell(world, storyId, tape.request, { ...opts, again: { answer, at: target, roll: at } }));
     }
     // A die of it that somebody threw again with Heroic Inspiration stays thrown again, and stays spent.
-    return attackWith(world, storyId, roll.again!.asked, { ...opts, again: { drawn: roll.again!.drawn, answer, ...(roll.inspired ? { inspired: roll.inspired } : {}), ...(roll.mended ? { mended: roll.mended } : {}) } });
+    return attackWith(world, storyId, roll.again!.asked, { ...opts, again: { drawn: remake!.drawn, answers: [...remake!.answers, answer], ...(remake!.used.length > 0 ? { used: remake!.used } : {}), ...(roll.inspired ? { inspired: roll.inspired } : {}), ...(roll.mended ? { mended: roll.mended } : {}) } });
   });
 }
 

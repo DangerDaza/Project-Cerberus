@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import type { BuiltinTryResult, BuiltinVoiceStatus } from "../../shared/voice.ts";
-import { messageOf } from "../api.ts";
+import { messageOf, thePc } from "../api.ts";
 import { seconds } from "../lib.ts";
 import { Button, Modal, Notice, Spinner } from "../ui.tsx";
 import { voiceApi } from "../voice/api.ts";
@@ -41,12 +41,12 @@ function megabytes(bytes: number): string {
 function tryWords(found: BuiltinTryResult): string {
   if (!found.ok) return found.error;
   const pace = found.ms > 0 && found.soundMs > 0 ? found.soundMs / found.ms : 0;
-  const how = pace >= 1.5 ? `about ${pace.toFixed(1)} times faster than it is spoken` : pace >= 1 ? "about as fast as it is spoken" : "slower than it is spoken, so reading will have gaps on this PC";
+  const how = pace >= 1.5 ? `about ${pace.toFixed(1)} times faster than it is spoken` : pace >= 1 ? "about as fast as it is spoken" : "slower than it is spoken, so reading will have gaps";
   const first = found.warm ? "" : " That includes starting the voice, which only the first reading pays for. Try again to see its usual pace.";
   return `It works. A line that lasts ${seconds(found.soundMs)} was ready in ${seconds(found.ms)}: ${how}.${first}`;
 }
 
-export function OwnVoice({ own, away, narrates }: { own: BuiltinVoiceStatus; away: boolean; narrates: boolean }) {
+export function OwnVoice({ own, narrates }: { own: BuiltinVoiceStatus; narrates: boolean }) {
   const [asking, setAsking] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [trying, setTrying] = useState(false);
@@ -88,10 +88,10 @@ export function OwnVoice({ own, away, narrates }: { own: BuiltinVoiceStatus; awa
             {narrates && <span className="badge badge-accent">Narrator</span>}
           </div>
           <div className="conn-detail">
-            {state === "here" ? "On this PC. Ten voices, English only." : state === "downloading" ? "Being downloaded." : `Not on this PC yet. About ${own.megabytes} MB to download.`}
+            {state === "here" ? `On ${thePc()}. Ten voices, English only.` : state === "downloading" ? "Being downloaded." : `Not on ${thePc()} yet. About ${own.megabytes} MB to download.`}
           </div>
         </div>
-        {!away && state === "here" && (
+        {state === "here" && (
           <div className="row">
             <Button small onClick={() => void tryIt()} disabled={trying}>
               {trying ? "Reading…" : "Try it"}
@@ -101,7 +101,7 @@ export function OwnVoice({ own, away, narrates }: { own: BuiltinVoiceStatus; awa
             </Button>
           </div>
         )}
-        {!away && state === "not-here" && (
+        {state === "not-here" && (
           <div className="row">
             <Button small onClick={() => setAsking(true)}>
               Download the voice ({own.megabytes} MB)
@@ -120,7 +120,6 @@ export function OwnVoice({ own, away, narrates }: { own: BuiltinVoiceStatus; awa
           This copy of Cerberus was installed without the part that runs its own voice. Run <code>npm install</code> in the Cerberus folder on the PC, or add a voice service below.
         </Notice>
       )}
-      {state === "not-here" && away && <p className="muted">It has not been downloaded yet. That is done at the PC Cerberus runs on.</p>}
       {fetching && (
         <p role="status">
           Downloading: {megabytes(fetching.loaded)} of {fetching.total > 0 ? megabytes(fetching.total) : own.megabytes} MB.
@@ -186,7 +185,7 @@ export function OwnVoice({ own, away, narrates }: { own: BuiltinVoiceStatus; awa
 
       {removing && (
         <Modal
-          title="Remove Cerberus's own voice from this PC?"
+          title={`Remove Cerberus's own voice from ${thePc()}?`}
           onClose={() => setRemoving(false)}
           footer={
             <>
@@ -208,7 +207,7 @@ export function OwnVoice({ own, away, narrates }: { own: BuiltinVoiceStatus; awa
           }
         >
           <p>
-            Its files (about {own.megabytes} MB) are removed from this PC, and nothing else is. Anyone who was read in it is read in the Narrator's voice from now on.
+            Its files (about {own.megabytes} MB) are removed from {thePc()}, and nothing else is. Anyone who was read in it is read in the Narrator's voice from now on.
             {narrates && " The Narrator will have no voice until you pick another."} It can be downloaded again whenever you like.
           </p>
         </Modal>
