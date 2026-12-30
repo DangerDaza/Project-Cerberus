@@ -429,3 +429,24 @@ export const kennelKeeper: OwnSubclass = {
     },
   ],
 };
+
+/** Something that costs a count and no Reaction, and one that is a Reaction on somebody's behalf. */
+export const coinTurner: OwnSubclass = {
+  id: "coin-turner",
+  name: "Coin Turner",
+  cls: "wizard",
+  about: "",
+  features: [
+    {
+      level: 3,
+      name: "Spare Coins",
+      does: "Coins that turn what falls.",
+      counts: [{ id: "coins", name: "Spare Coins", max: 3, unit: "point", back: "long" }],
+      uses: [
+        { id: "turn", name: "Turn a Coin", takes: "free", says: "The attack that has just hit them is rolled with Disadvantage.", line: "A coin turns for {who}.", cost: { id: "coins", by: 1 }, answers: "any", does: "again" },
+        { id: "dull", name: "Dull the Blow", takes: "free", says: "Half of the blow.", line: "{who} dulls the blow.", cost: { id: "coins", by: 1 }, answers: "any", does: "half" },
+        { id: "step", name: "Step Between", takes: "reaction", says: "A Reaction: 2 more Armor Class for a friend.", line: "{who} steps between.", who: "other", answers: "any", does: "armor", roll: { count: 0, sides: 6, plus: 2 } },
+      ],
+    },
+  ],
+};

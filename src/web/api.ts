@@ -432,7 +432,7 @@ export const api = {
   rulebookEntry: (id: string) => call<RuleEntryView>("GET", `/api/rulebook/entry?id=${encodeURIComponent(id)}`),
   rulebookSection: (id: string) => call<RuleSectionView>("GET", `/api/rulebook/section?id=${encodeURIComponent(id)}`),
   worldRulebook: (worldId: string) => call<RulebookWorldView>("GET", `${worldPath(worldId)}/rulebook`),
-  setWorldRulebook: (worldId: string, change: Partial<RulebookSetting>) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook`, change),
+  setWorldRulebook: (worldId: string, change: Partial<Omit<RulebookSetting, "shotsFree"> & { shotsFree: boolean }>) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook`, change),
   setSheet: (worldId: string, personId: number, sheet: Sheet, remade = false) =>
     call<RulebookWorldView>("PUT", `${worldPath(worldId)}/people/${personId}/sheet`, remade ? { ...sheet, remade } : sheet),
   clearSheet: (worldId: string, personId: number) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/people/${personId}/sheet`),

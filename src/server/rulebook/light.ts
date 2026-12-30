@@ -109,6 +109,7 @@ import { sheetIn, sheetsIn } from "./shape.ts";
 const MODE_KEY = "rulebook";
 const ASKS_KEY = "rulebook_asks";
 const DEATH_KEY = "rulebook_death";
+const SHOTS_KEY = "rulebook_close_shots";
 const SHEET = "book_sheet";
 const ASK = "book_ask";
 const ASK_SKIPPED = "book_ask_skipped";
@@ -120,10 +121,10 @@ const ASK_DROPPED = "book_ask_dropped";
 export function getSetting(world: WorldDb): RulebookSetting {
   const stored = world.getMeta(MODE_KEY);
   const mode = RULEBOOK_MODES.find((m) => m === stored) ?? "off";
-  return { mode, narratorAsks: world.getMeta(ASKS_KEY) !== "no", ownMayDie: world.getMeta(DEATH_KEY) === "dice" };
+  return { mode, narratorAsks: world.getMeta(ASKS_KEY) !== "no", ownMayDie: world.getMeta(DEATH_KEY) === "dice", ...(world.getMeta(SHOTS_KEY) === "free" ? { shotsFree: true as const } : {}) };
 }
 
-export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks?: unknown; ownMayDie?: unknown }): RulebookSetting {
+export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks?: unknown; ownMayDie?: unknown; shotsFree?: unknown }): RulebookSetting {
   const now = getSetting(world);
   let mode = now.mode;
   if (input.mode !== undefined) {
@@ -137,8 +138,9 @@ export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks
     world.setMeta(MODE_KEY, mode);
     world.setMeta(ASKS_KEY, asks ? "yes" : "no");
     world.setMeta(DEATH_KEY, ownMayDie ? "dice" : "spared");
+    if (typeof input.shotsFree === "boolean") world.setMeta(SHOTS_KEY, input.shotsFree ? "free" : "book");
   });
-  return { mode, narratorAsks: asks, ownMayDie };
+  return getSetting(world);
 }
 
 function requireOn(world: WorldDb): RulebookSetting {

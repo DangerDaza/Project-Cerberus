@@ -13095,3 +13095,50 @@ screens and the narrator's call always name one.
 
 Tests: `tests/unit/rulebook-grounds.test.ts`,
 `tests/unit/rulebook-fight-called.test.ts`, `tests/e2e/47-battle-map.spec.ts`.
+
+## R182. What is left to answer a blow with
+
+The owner, 30 December: "When you have the option of multiple reactions you
+should be given a choice". They told of one thing that robbed them of a Hellish
+Rebuke. Something of a world's own that costs a count and no Reaction had
+answered a hit, the hit still landed, and the app took it for answered: Hellish
+Rebuke was gone though the Reaction was not spent. This changes picks 233 to
+239 where they say an answered attack is not answered again. Full worlds only.
+
+- **The fight asks again** (pick 1155) for as long as the blow lands and
+  somebody has something left for it. The words are the attack as it stands
+  now: "still hits", with the die as it was thrown again, the Armor Class it
+  met and the damage that is left. The enemy's turn waits as before.
+- **What is offered then** is every Reaction still unspent, on anyone of the
+  player's side, and whatever takes none and has not answered this blow yet.
+  One thing answers one blow once (pick 1156).
+- **One that comes before the hit** (Shield, Uncanny Dodge) makes the attack
+  again with all that answered it so far still in it: the die thrown again, the
+  number off the roll. It is not offered once something has given Hit Points
+  back (pick 1157): what comes after a hit still is.
+- **A spell is made again once.** After an answer to it only what comes after
+  is offered, so a Counterspell that fails leaves Hellish Rebuke (pick 1158).
+- **What changes the attack roll is for the moment it lands** (pick 1159). In a
+  fight its button is no longer there on the player's own turn afterwards,
+  where it read as if it were about an attack of their own.
+
+A Barbarian's Retaliation, a riposte and the like are buttons beside the
+offer, as before, and stay until the end of their own next turn.
+
+On the lines: `goesOn`, `left` and `rollNow` on a use, `answers` and `used` on
+an attack's `again`. No new kind of line and no new table.
+
+Tests: `tests/unit/rulebook-answers-left.test.ts`,
+`tests/e2e/13-rulebook-answers.spec.ts`.
+
+## R183. Ranged attacks with an enemy beside them, by choice
+
+The owner, 30 December, on the Disadvantage an Eldritch Blast had with an enemy
+within 5 feet: "That has to be an optional rule". The switch in Full has a tick
+more, "Ranged attacks are harder with an enemy beside you". It is on as a world
+starts, as the book has it (pick 1160). Off, it makes no difference for
+anybody, the enemies' shots and spells included (pick 1161); long range, cover
+and everything else stay. The setting is `shotsFree`, there only when off.
+
+Tests: `tests/unit/rulebook-close-shots.test.ts`,
+`tests/e2e/13-rulebook-full.spec.ts`.

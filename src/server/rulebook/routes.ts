@@ -174,7 +174,7 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
   hono.put("/api/worlds/:world/rulebook", async (c) => {
     const w = world(c);
     const b = await body(c);
-    setSetting(w, { mode: b.mode, narratorAsks: b.narratorAsks, ownMayDie: b.ownMayDie });
+    setSetting(w, { mode: b.mode, narratorAsks: b.narratorAsks, ownMayDie: b.ownMayDie, shotsFree: b.shotsFree });
     return c.json(worldView(w));
   });
 
