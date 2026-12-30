@@ -271,6 +271,50 @@ export function ownFury(s: Of | null | undefined): { plus: number; feature: stri
   const f = s && ownOf(s) ? ownFeatures(s).find((x) => x.gives?.fury) : undefined;
   return f && { plus: s!.scores[f.gives!.fury!], feature: f.name };
 }
+/** What does not trouble a ranged attack of theirs, taken out of how it is made, with why. */
+export function ownShot<I extends { close: boolean; longRange: boolean; crowded: boolean; closeFree?: boolean; cover: "none" | "half" | "three-quarters" | "total" }>(s: Of | null | undefined, input: I, by: { ranged: boolean; spell?: boolean; weapon?: boolean; crossbow?: boolean }): { input: I; why: string[] } {
+  const why: string[] = [];
+  let now = input;
+  if (!s || !by.ranged || !ownOf(s)) return { input, why };
+  for (const f of ownFeatures(s)) {
+    const g = f.gives?.shots;
+    if (!g || (g.for === "spells") !== (by.spell === true) || (g.for === "crossbows" && !by.crossbow)) continue;
+    // "your ranged attacks with weapons" pass cover by, a thrown one too; the rest is for Ranged weapons.
+    const own = g.for !== "weapons" || by.weapon === true;
+    const said: string[] = [];
+    if (g.close && own && !now.closeFree && (now.close || now.crowded)) {
+      now = { ...now, closeFree: true };
+      said.push("an enemy within 5 feet");
+    }
+    if (g.far && own && now.longRange) {
+      now = { ...now, longRange: false };
+      said.push("long range");
+    }
+    if (g.cover && (now.cover === "half" || now.cover === "three-quarters")) {
+      now = { ...now, cover: "none" };
+      said.push("cover");
+    }
+    if (said.length > 0) why.push(`${f.name}: ${said.join(" and ")} makes no difference.`);
+  }
+  return { input: now, why };
+}
+/** The feet a spell with an attack roll reaches farther for them. */
+export const ownSpellReach = (s: Of | null | undefined): number => (s && ownOf(s) ? ownFeatures(s).reduce((n, f) => n + (f.gives?.shots?.reach ?? 0), 0) : 0);
+/** The feature that lets them ignore the Loading property of crossbows, that adds the ability modifier to the extra attack with one, or "". */
+export const ownBolts = (s: Of | null | undefined, what: "loads" | "adds"): string => (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.[what])?.name ?? "") : "");
+const BLOWS: readonly string[] = ["Bludgeoning", "Piercing", "Slashing"];
+/** An attack's damage as it reaches somebody whose feature takes some off in Heavy armor. Each lot gives what it has, until all of it is off. */
+export function ownSoaks<R extends { kind: string; total: number }>(s: Of | null | undefined, heavy: boolean, rolls: readonly R[]): { rolls: readonly R[]; why: string } {
+  const f = s && heavy && ownOf(s) ? ownFeatures(s).find((x) => x.gives?.soaks !== undefined) : undefined;
+  const most = f ? numOf(f.gives!.soaks, numbersOf(s!)) : 0;
+  let left = most;
+  const out = rolls.map((r) => {
+    const off = BLOWS.includes(r.kind) ? Math.min(left, r.total) : 0;
+    left -= off;
+    return off > 0 ? { ...r, total: r.total - off } : r;
+  });
+  return left < most ? { rolls: out, why: `${f!.name}: ${most - left} less damage in Heavy armor.` } : { rolls, why: "" };
+}
 /** The feature that can leave a spell slot of level 1 to 4 unspent, or nothing. */
 export const ownRecalls = (s: Of | null | undefined): string => (s && ownOf(s) ? (ownFeatures(s).find((f) => f.gives?.recalls)?.name ?? "") : "");
 
@@ -601,6 +645,7 @@ function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): str
   if (x.foe && now.blow?.by === null) return "Nobody is named who dealt that blow.";
   if (x.mine && now.fight && !now.fight.mine) return "It is only for their own turn.";
   if (x.acted && now.fight && !now.acted) return "It is for right after they take the Attack action or the Magic action.";
+  if (x.fells && now.fight && !now.felled) return "It follows a Critical Hit of theirs with a melee attack, or one that brought someone to 0 Hit Points, in the same turn.";
   if (x.fresh && now.fight && !now.used?.includes(`${BEGUN}${stateId(own, x.on!)}`)) return "It goes with the turn that began it, and that is over.";
   if (x.follows && now.fight) {
     if (!followed(own, { id: x.id, follows: x.follows }, now.used)) return "It goes with something else they use in the same turn, and that has not been used.";
@@ -813,6 +858,10 @@ export interface OwnScene {
   held?: string;
   /** It is an Opportunity Attack. */
   flees?: boolean;
+  /** The type of the attack's own damage. */
+  deals?: string;
+  /** It hit, and was or was not a Critical Hit. Left out: it is not thrown yet. */
+  crit?: boolean;
   /** Their companion makes it: only what names its attack goes with it. */
   companion?: boolean;
 }
@@ -827,6 +876,8 @@ const goesWith = (s: Of, x: SubHit, scene: OwnScene): boolean =>
   (!x.marks || !scene.marks || scene.marks.includes(x.marks)) &&
   (!x.holds || scene.held === undefined || plainName(scene.held).toLowerCase() === plainName(x.holds).toLowerCase()) &&
   (!x.flees || scene.flees === true) &&
+  (!x.deals || x.deals.some((k) => k === scene.deals)) &&
+  (!x.lacks || !x.lacks.some((p) => scene.props?.includes(p))) &&
   (!x.follows || followed(ownOf(s)!, { id: x.id, follows: x.follows }, scene.used, true));
 
 /** Whether something that is once a turn has been had this turn: itself, or another of its group that is once a turn too. */
@@ -894,7 +945,7 @@ export function ridersOf(s: ClassState | null, purse: Purse, scene: OwnScene, ti
   for (const { x } of gather(s, (f) => f.hits)) {
     const id = `${OWN}${x.id}`;
     const tick = ticked.find((t) => t.split(":")[0] === id);
-    if (!tick || !when.includes(x.when)) continue;
+    if (!tick || !when.includes(x.when) || (x.crit && scene.crit === false)) continue;
     if (!fits(s, purse, x, scene)) {
       why.push(`${x.name} was left out: ${had(s, x, scene.used) ? "it is once a turn, and this turn has had it" : "it does not go with this attack"}.`);
       continue;

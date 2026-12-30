@@ -164,6 +164,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     })()
       ? { acted: true }
       : {}),
+    ...(lines.slice(lines.findLastIndex((l) => l.fight !== undefined) + 1).some((l) => l.attack?.personId === person.id && l.attack.how === "melee" && l.attack.hit && (l.attack.crit || (l.stood !== undefined && l.stood.before.state === "up" && l.stood.after.state !== "up"))) ? { felled: true } : {}),
     ...(hit ? { struck: { by: hit.attack!.personId, at: hit.attack!.targetId, kind: hit.attack!.damage[0]?.kind ?? "" } } : {}),
     ...(holds ? { holds: { spell: holds.spell, choice: holds.choice } } : {}),
     ...(uses.state.fell ? { fell: true } : {}),

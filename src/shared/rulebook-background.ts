@@ -37,7 +37,7 @@ export interface OwnBackground {
 }
 
 /** What a feat can give. The rest of what a subclass can is of a class, and a feat has none. */
-const FEAT_GIVES: readonly (keyof SubGift)[] = ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "armor", "strikes", "rethrows", "heartens", "told", "drags", "pierces", "fury", "recalls"];
+const FEAT_GIVES: readonly (keyof SubGift)[] = ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "armor", "strikes", "rethrows", "heartens", "told", "drags", "pierces", "fury", "recalls", "shots", "loads", "adds", "soaks", "lighter"];
 /** How a feat's own ids begin, so that none of them can be a subclass's. */
 const FEAT_ID = "feat-";
 /** How many skills or tools a feat can have someone choose: what the sheet keeps of an answer. */

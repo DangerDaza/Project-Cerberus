@@ -275,7 +275,7 @@ export const HURTING_CANTRIPS: Readonly<Record<string, "attack" | "save">> = {
 };
 
 /** How a cantrip deals damage of its own, or undefined: the book's by the list, one of the world's own by what its file says (docs/rulebook.md R200). */
-function hurtsBy(name: string): "attack" | "save" | undefined {
+export function hurtsBy(name: string): "attack" | "save" | undefined {
   const own = ownDoes(name)?.effect;
   if (own && own.damage.length > 0) return own.attack ? "attack" : own.save ? "save" : undefined;
   return HURTING_CANTRIPS[name];
@@ -304,7 +304,9 @@ export function blastIsFor(picks: Picks | undefined, id: string, spell: SpellEnt
 }
 
 /** "Your range increases by a number of feet equal to 30 times your Warlock level": the range as the book writes one. */
-export const spearRange = (range: string, level: number): string => range.replace(/^(\d+) feet$/, (_, feet: string) => `${Number(feet) + 30 * level} feet`);
+export const spearRange = (range: string, level: number): string => fartherBy(range, 30 * level);
+/** A range the book writes in feet, so many feet farther. */
+export const fartherBy = (range: string, feet: number): string => range.replace(/^(\d+) feet$/, (_, had: string) => `${Number(had) + feet} feet`);
 
 /** What an answer about Eldritch Invocations is: the invocation, and the cantrip it is for. */
 const invocationOf = (answer: string): Invocation | undefined => INVOCATIONS.find((i) => i.id === answer.split(":")[0]);

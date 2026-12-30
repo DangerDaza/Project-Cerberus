@@ -1224,6 +1224,8 @@ export interface UseNow {
   blow?: { by: number | null; byName: string; how?: "melee" | "ranged"; taken?: number; kind?: string; /** What of somebody's own has turned it already, as "own-id/person". */ used?: readonly string[]; /** An attack of a fight, and something has followed it: a Goliath's gift is too late for it. */ past?: true; /** The app has stopped at it. */ held?: true };
   /** The last thing they did this turn was an attack of the Attack action or something done with an action: what follows right after one. */
   acted?: boolean;
+  /** This turn a melee attack of theirs was a Critical Hit, or brought someone to 0 Hit Points. */
+  felled?: boolean;
   /** What of the story's lines so far bears on when something may be used. */
   just?: Just;
   /** The free die a subclass of their world gives once a turn has been had. */

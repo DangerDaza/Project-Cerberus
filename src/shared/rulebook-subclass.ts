@@ -317,6 +317,8 @@ export interface SubUse extends Needs {
   once?: boolean;
   /** In a fight only right after they took the Attack action or did something with an action, and once for it. */
   acted?: boolean;
+  /** In a fight only in a turn in which a melee attack of theirs was a Critical Hit or brought someone to 0 Hit Points. */
+  fells?: boolean;
   /** Of those of one group that are once a turn, only one is used in a turn. */
   group?: string;
   /** The dice it throws are kept until a Long Rest, for something else to draw on. */
@@ -481,6 +483,18 @@ export interface SubHit extends Needs {
   as?: boolean;
   /** Only one of this group goes with an attack, and of those that are once a turn only one in a turn. */
   group?: string;
+  /** Only with an attack whose own damage is of one of these types. */
+  deals?: DamageType[];
+  /** Only with a Critical Hit, and no die of it is doubled. */
+  crit?: boolean;
+  /** One more of the attack's own damage dice. */
+  die?: boolean;
+  /** One damage die of the attack that shows less than its average is thrown again, and the new roll stands. With none, it is not used up. */
+  redo?: boolean;
+  /** Only against someone no more than one size larger than they are. */
+  near?: boolean;
+  /** Only with a weapon that has none of these properties. */
+  lacks?: string[];
 }
 
 /** Something added to a check or to Initiative. */
@@ -554,7 +568,19 @@ export interface SubGift {
   fury?: Ability;
   /** A d4 with each spell cast with a slot of level 1 to 4: when it shows the level, the slot is not spent. */
   recalls?: boolean;
+  /** What does not trouble a ranged attack of theirs: an enemy within 5 feet, long range, cover short of total. */
+  shots?: { for: (typeof SHOTS)[number]; close?: boolean; far?: boolean; cover?: boolean; /** For spells: so many feet more for one with an attack roll and a range of 10 feet or more. */ reach?: number };
+  /** They ignore the Loading property of crossbows. */
+  loads?: boolean;
+  /** The extra attack with a second Light weapon adds the ability modifier when it is made with a crossbow. */
+  adds?: boolean;
+  /** In Heavy armor, Bludgeoning, Piercing and Slashing damage of an attack that hits them is this much less. */
+  soaks?: Num;
+  /** In Medium armor, 3 of the Dexterity modifier counts. */
+  lighter?: boolean;
 }
+/** Attacks with weapons, attacks with crossbows, or the attack rolls of spells. */
+export const SHOTS = ["weapons", "crossbows", "spells"] as const;
 export const RETHROWS = ["healing", "unarmed"] as const;
 export type ToolGroup = (typeof TOOL_GROUPS)[number]["id"];
 export const ARMOR_TRAINING = ["light", "medium", "heavy", "shield"] as const;
@@ -742,7 +768,7 @@ const AWAY = ["self", "target", "drawn"] as const;
 const awayAt = (raw: unknown, where: string): Away => oneOf(raw, AWAY, where);
 const BESIDE = ["allies", "guards"] as const;
 const besideAt = (raw: unknown, where: string): Beside => oneOf(raw, BESIDE, where);
-const PROPERTIES = ["Heavy", "Versatile"] as const;
+const PROPERTIES = ["Heavy", "Versatile", "Light", "Finesse", "Thrown", "Two-Handed", "Reach", "Loading"] as const;
 const SCHOOLS = ["Abjuration", "Conjuration", "Divination", "Enchantment", "Evocation", "Illusion", "Necromancy", "Transmutation"] as const;
 const TAKES = ["action", "magic", "bonus", "reaction", "attack", "strike", "free"] as const;
 const ENDS = ["fight", "scene", "short", "long", "roll"] as const;
@@ -793,7 +819,7 @@ const pickAt = (raw: unknown, where: string): SubPick => {
   return options.length > 0 ? { id: idAt(r.id, where), says: words(r.says, where, 300), count: numAt(r.count, where), options, ...(r.swaps === undefined ? {} : { swaps: oneOf(r.swaps, SWAPS, where) }) } : bad(where, "a choice needs something to choose from.");
 };
 const useAt = (raw: unknown, where: string): SubUse => {
-  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "acted", "spoils", "group", "keeps", "draws", "chooses", "slotBack", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share", "inspired", "rolls", "skilled", "brings", "wakes", "commands", "rethrows", "theirs", "kit", "makes", "upTo"]);
+  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "acted", "spoils", "group", "keeps", "draws", "chooses", "slotBack", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share", "inspired", "rolls", "skilled", "brings", "wakes", "commands", "rethrows", "theirs", "kit", "makes", "upTo", "fells"]);
   const out: SubUse = {
     id: idAt(r.id, where),
     name: words(r.name, where, 60),
@@ -804,6 +830,7 @@ const useAt = (raw: unknown, where: string): SubUse => {
       ...needs,
       once: yes,
       acted: yes,
+      fells: yes,
       spoils: yes,
       group: idAt,
       keeps: yes,
@@ -929,10 +956,12 @@ const hitAt = (raw: unknown, where: string): SubHit => {
   if (out.double && !out.save) return bad(where, "a saving throw decides whether damage is doubled, and there is none.");
   if (out.flees && (out.when !== "hit" || out.cost)) return bad(where, "what goes with an Opportunity Attack by itself goes with a hit and costs nothing.");
   if (((out.when === "miss" && !out.sure) || out.second) && !out.roll) return bad(where, "it adds dice, and has none.");
+  if ((out.crit || out.die || out.redo) && out.when !== "hit") return bad(where, "what goes by the damage of an attack goes with a hit.");
+  if (out.die && out.roll) return bad(where, "it adds one of the attack's own dice or dice of its own, not both.");
   return out;
 };
 const hitRead = (raw: unknown, where: string): SubHit => {
-  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "says", "cost", "when", "reach", "with", "props", "start", "once", "opening", "roll", "kinds", "save", "large", "gives", "line", "away", "second", "as", "group", "ticks", "names", "marks", "holds", "flees", "follows", "sure", "double", "attacks", "grabs"]);
+  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "says", "cost", "when", "reach", "with", "props", "start", "once", "opening", "roll", "kinds", "save", "large", "gives", "line", "away", "second", "as", "group", "ticks", "names", "marks", "holds", "flees", "follows", "sure", "double", "attacks", "grabs", "deals", "crit", "die", "redo", "near", "lacks"]);
   return {
     id: idAt(r.id, where),
     name: words(r.name, where, 60),
@@ -965,6 +994,12 @@ const hitRead = (raw: unknown, where: string): SubHit => {
       sure: yes,
       double: yes,
       grabs: yes,
+      deals: kindsAt,
+      crit: yes,
+      die: yes,
+      redo: yes,
+      near: yes,
+      lacks: (x, w) => several(x, PROPERTIES, w),
       attacks: (x, w) => whole(x, w, 1, 2),
       group: idAt,
     }),
@@ -996,12 +1031,20 @@ const strikeAt = (raw: unknown, where: string): SubStrike => {
   };
 };
 const giftAt = (raw: unknown, where: string): SubGift => {
-  const r = known(objectAt(raw, where), where, ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "attacks", "unarmored", "spells", "free", "strikes", "cantrip", "warcast", "steady", "casts", "points", "turns", "spellPlus", "spellproof", "ward", "shapes", "armor", "scribes", "rethrows", "heartens", "told", "drags", "pierces", "fury", "recalls"]);
+  const r = known(objectAt(raw, where), where, ["skills", "tools", "hp", "speed", "initiative", "saves", "resist", "features", "attacks", "unarmored", "spells", "free", "strikes", "cantrip", "warcast", "steady", "casts", "points", "turns", "spellPlus", "spellproof", "ward", "shapes", "armor", "scribes", "rethrows", "heartens", "told", "drags", "pierces", "fury", "recalls", "shots", "loads", "adds", "soaks", "lighter"]);
   return maybe<SubGift>(r, where, {
     drags: yes,
     pierces: kindsAt,
     fury: (x, w) => oneOf(x, ABILITIES, w),
     recalls: yes,
+    shots: (x, w) => {
+      const h = known(objectAt(x, w), w, ["for", "close", "far", "cover", "reach"]);
+      return { for: oneOf(h.for, SHOTS, w), ...maybe<Omit<NonNullable<SubGift["shots"]>, "for">>(h, w, { close: yes, far: yes, cover: yes, reach: (y, v) => whole(y, v, 5, 120) }) };
+    },
+    loads: yes,
+    adds: yes,
+    soaks: numAt,
+    lighter: yes,
     rethrows: (x, w) => several(x, RETHROWS, w),
     heartens: (x, w) => {
       const h = known(objectAt(x, w), w, ["count", "group"]);

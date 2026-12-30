@@ -104,7 +104,7 @@ export interface WearerClass {
   /** The feats of their world's own, for the armour training one taken with a level gives (rulebook-own-feat.ts). */
   ownFeats?: readonly { id: string; features: readonly unknown[] }[];
   /** The subclass of their world's own, for the armour training it gives and an Armor Class of its own with no armour on (rulebook-subclass.ts). */
-  own?: { cls: string; features: readonly { level: number; name: string; gives?: { armor?: readonly (keyof Training)[]; unarmored?: readonly Unarmored[] } }[] };
+  own?: { cls: string; features: readonly { level: number; name: string; gives?: { armor?: readonly (keyof Training)[]; lighter?: boolean; unarmored?: readonly Unarmored[] } }[] };
 }
 type Unarmored = "str" | "dex" | "con" | "int" | "wis" | "cha";
 
@@ -152,8 +152,8 @@ export function trainingOf(who: Pick<Wearer, "character">): Training {
 }
 
 /** What the feats of their world's own that they took with a level give, as the files have it: this file is read before the one that knows a feat. */
-const featGifts = (c: WearerClass | null | undefined): { gives?: { armor?: readonly (keyof Training)[] } }[] =>
-  Object.entries(c?.choices?.feats ?? {}).flatMap(([at, taken]) => (Number(at) <= (c?.level ?? 0) ? ((c?.ownFeats?.find((f) => taken?.id === `own-feat:${f.id}`)?.features ?? []) as { gives?: { armor?: readonly (keyof Training)[] } }[]) : []));
+const featGifts = (c: WearerClass | null | undefined): { name?: string; gives?: { armor?: readonly (keyof Training)[]; lighter?: boolean } }[] =>
+  Object.entries(c?.choices?.feats ?? {}).flatMap(([at, taken]) => (Number(at) <= (c?.level ?? 0) ? ((c?.ownFeats?.find((f) => taken?.id === `own-feat:${f.id}`)?.features ?? []) as { name?: string; gives?: { armor?: readonly (keyof Training)[]; lighter?: boolean } }[]) : []));
 
 /** The features a subclass of their world's own has brought them. */
 const ownGifts = (who: Pick<Wearer, "character">): NonNullable<WearerClass["own"]>["features"] => {
@@ -255,9 +255,11 @@ export function armorClassOf(who: Wearer, worn: Worn, opts: { defense?: boolean;
   const why: string[] = [];
   let ac: number;
   if (armor) {
-    const counted = armor.dex ? (armor.dexMax === null ? dex : Math.min(dex, armor.dexMax)) : 0;
+    const light = armor.kind === "medium" && dex > 2 ? [...ownGifts(who), ...featGifts(who.character)].find((f) => f.gives?.lighter) : undefined;
+    const most = light ? 3 : armor.dexMax;
+    const counted = armor.dex ? (most === null ? dex : Math.min(dex, most)) : 0;
     ac = armor.base + counted;
-    why.push(`${armor.name}: ${armor.base}${armor.dex ? ` and the Dexterity modifier${armor.dexMax === null ? "" : `, ${armor.dexMax} at most`}` : ""}.`);
+    why.push(`${armor.name}: ${armor.base}${armor.dex ? ` and the Dexterity modifier${most === null ? "" : `, ${most} at most`}` : ""}.${light ? ` ${light.name ?? "A feat"} has it so.` : ""}`);
     if (opts.defense) {
       ac += 1;
       why.push("The Defense style: 1 more in armor.");

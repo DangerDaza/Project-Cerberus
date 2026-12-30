@@ -91,4 +91,53 @@ export const drumCaller: OwnFeat = {
   ],
 };
 
+/** What goes by an attack as it was made: its damage type, a Critical Hit, its own dice, the weapon's properties. */
+export const nettleHand: OwnFeat = {
+  id: "nettle-hand",
+  name: "Nettle Hand",
+  kind: "general",
+  does: "Slashing hits throw a low die again and slow. A Critical Hit adds a die and leaves someone maimed. After one, or after someone falls, there is an attack as a Bonus Action.",
+  features: [
+    {
+      level: 1,
+      name: "Nettle Hand",
+      does: "Slashing hits sting.",
+      hits: [
+        { id: "feat-redo", name: "Second Sting", says: "a low die is thrown again.", when: "hit", deals: ["Slashing"], once: true, start: true, redo: true },
+        { id: "feat-slow", name: "Slow Sting", says: "someone no more than a size larger is 10 feet slower.", when: "hit", deals: ["Slashing"], near: true, start: true, gives: [{ what: "speed", to: "target", until: "start", amount: -10 }] },
+        { id: "feat-deep", name: "Deep Sting", says: "a Critical Hit adds one of the weapon's dice, and they are worse at attacks.", when: "hit", crit: true, die: true, start: true, gives: [{ what: "maimed", to: "target", until: "start" }] },
+        { id: "feat-lone", name: "Lone Blade", says: "2 more damage with a weapon in one hand.", when: "hit", with: "weapon", reach: "melee", lacks: ["Two-Handed"], start: true, roll: { count: 0, sides: 6, plus: 2 } },
+      ],
+      uses: [{ id: "feat-after", name: "After It", takes: "bonus", fells: true, mine: true, says: "one attack more.", line: "{who} swings again.", turn: { attacks: 1 } }],
+    },
+  ],
+};
+
+/** Shots nothing gets in the way of, and a crossbow that needs no loading. */
+export const farShooter: OwnFeat = {
+  id: "far-shooter",
+  name: "Far Shooter",
+  kind: "general",
+  does: "Cover, long range and an enemy beside them make no difference to their shots.",
+  features: [{ level: 1, name: "Far Shooter", does: "Nothing gets in the way.", gives: { shots: { for: "weapons", close: true, far: true, cover: true }, loads: true, adds: true } }],
+};
+export const farCaster: OwnFeat = {
+  id: "far-caster",
+  name: "Far Caster",
+  kind: "general",
+  does: "Cover makes no difference to the attack rolls of their spells, and those reach 60 feet farther.",
+  features: [{ level: 1, name: "Far Caster", does: "Spells reach farther.", gives: { shots: { for: "spells", close: true, cover: true, reach: 60 } } }],
+};
+
+/** What armor gives someone who is used to it. */
+export const barrelBack: OwnFeat = {
+  id: "barrel-back",
+  name: "Barrel Back",
+  kind: "general",
+  does: "Blows do less in Heavy armor, and 3 of the Dexterity modifier counts in Medium armor.",
+  features: [{ level: 1, name: "Barrel Back", does: "Armor sits well.", gives: { soaks: { proficiency: 1 }, lighter: true } }],
+};
+
 export const ownFeatsAll: OwnFeat[] = [boonOfTheTide, drumCaller, gongStriker, kiteRunner, plateWearer, stoneStance];
+/** Those that go by a blow or a shot, and by armor. */
+export const blowFeats: OwnFeat[] = [barrelBack, farCaster, farShooter, nettleHand];

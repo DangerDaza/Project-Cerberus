@@ -59,7 +59,7 @@ import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type 
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates, useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
-import { STRIKES, attackCost, attacksWith, barelyWhy, cantripCost, critStep, loadingWhy, missing, lastStriker, reaimed, spellCost, type Spends } from "../../shared/rulebook-turn.ts";
+import { STRIKES, attackCost, attacksWith, barelyWhy, cantripCost, critStep, loadingWhy, missing, lastStriker, reaimed, spellCost, spent as loadSpent, type Spends } from "../../shared/rulebook-turn.ts";
 import { madeWith } from "../../shared/rulebook-on-hit.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { comesOver, reachInside, walkIn } from "./area.ts";
@@ -71,13 +71,13 @@ import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
-import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
+import { isCrossbow, isRangedWeapon, propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import { ENFEEBLED_DIE, chargeWhy, feebleDamageWhy, feebleRollWhy, lastingCharge, lastingFeeble, lastingPlus, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
 import { slowedBy } from "../../shared/rulebook-tell.ts";
-import { ownFury, ownRethrows, pierced, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
+import { ownBolts, ownShot, ownSoaks, ownFury, ownRethrows, pierced, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
 import { keptOff, keptOffWhy } from "./proof.ts";
 import { unseenNow } from "./sight.ts";
 import { noOpeningAsked, unseenAttackerWhy, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
@@ -330,7 +330,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // What a Warlock ticks beside their familiar's attack is theirs, and is read by itself (src/shared/rulebook-familiar.ts).
   const chainAsk = chain ? ticked_.filter(isChainTick) : [];
   const ticks = ticked_.filter((t) => !isChainTick(t));
-  const scene_ = { how: howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee"), bare: onSheet.name === UNARMED, props: propertiesOf(onSheet), mine: !back && (turn?.mine ?? true), used: hitsOf(world, storyId).used(keeper.id), ...(led ? { companion: true } : {}), held: heldNow(world, storyId).find((h) => h.by === keeper.id && h.on.includes(target.id))?.spell ?? "", opening: openingNow(world, storyId), name: onSheet.name, marks: lastingNow(world, storyId).filter((g) => g.by === keeper.id && g.personId === target.id).map((g) => g.what as string), flees: !!opts.chance || (back && runs) };
+  const scene_ = { how: howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee"), bare: onSheet.name === UNARMED, props: propertiesOf(onSheet), mine: !back && (turn?.mine ?? true), used: hitsOf(world, storyId).used(keeper.id), ...(led ? { companion: true } : {}), held: heldNow(world, storyId).find((h) => h.by === keeper.id && h.on.includes(target.id))?.spell ?? "", opening: openingNow(world, storyId), name: onSheet.name, deals: onSheet.damage[0]?.kind ?? "", marks: lastingNow(world, storyId).filter((g) => g.by === keeper.id && g.personId === target.id).map((g) => g.what as string), flees: !!opts.chance || (back && runs) };
   // A blow against somebody who just missed them, by something of a subclass of the world's own.
   const riposte = back && !opts.chance && !runs && purse ? ridersOf(purse.cls, purse.purse, scene_, ticks, ["riposte", "answer"]).riders[0] : undefined;
   if (back && !opts.chance && !runs && !riposte && !retaliates(classStateOf(sheet))) throw new UserError(`${attacker.name} has no Retaliation to strike back with.`, 409);
@@ -353,7 +353,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const asCantrip = ({ left, mine }: { left: Parameters<typeof spellCost>[0]; mine: boolean }) => {
     const had = scene_.used.includes("true-strike") || hitsOf(world, storyId).casts(attacker.id).some((c) => c.level === 0);
     const swap = !left.quick && mine ? cantripCost(left, sheet, "Action", had) : null;
-    if (swap) return left.attacks > 0 && left.shot.includes(onSheet.name) ? { problem: loadingWhy(onSheet.name) } : swap;
+    if (swap) return left.attacks > 0 && loadSpent(left, sheet, onSheet) ? { problem: loadingWhy(onSheet.name) } : swap;
     const costs = spellCost(left, "Action", false);
     const problem = missing(left, mine, costs);
     return problem ? { problem } : { costs, ...(left.quick ? { gives: { quick: false } } : {}) };
@@ -438,7 +438,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, hitDice, ...(pactSlot !== undefined ? { pactSlot } : {}), holding: spellsNow.holding, markKnown: markOf(heldAll, attacker.id) !== undefined, trueStrike: knowsTrue, shillelagh, casterLevel: sheet.casting?.level } as const;
   // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
   // equipment/weapons/properties/light and mastery-properties/cleave: "don't add your ability modifier to that damage unless that modifier is negative".
-  const barely = paid.spends ? barelyWhy(paid.spends, JSON.stringify(sheet.character ?? {}).includes('"two-weapon-fighting"')) : "";
+  const barely = paid.spends ? barelyWhy(paid.spends, JSON.stringify(sheet.character ?? {}).includes('"two-weapon-fighting"') || (isCrossbow(onSheet) && ownBolts(classStateOf(sheet), "adds") !== "")) : "";
   // A blow that adds no ability modifier to its damage adds none of the spell's either.
   const dealtBy = barely ? spelled.damage.map((d, i) => (i === 0 ? { ...d, plus: d.plus - Math.max(0, Math.min(d.plus, swung ?? modifier)) } : d)) : spelled.damage;
   const withTicks = (ticks: readonly string[]) => {
@@ -449,7 +449,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   };
   let ticked = allowed.ticks;
   let { strike, ownDamage, attack } = withTicks(ticked);
-  const input: AttackInput = {
+  const aimed: AttackInput = {
     ...PLAIN_ATTACK,
     how,
     // A blow by hand is struck from beside them unless the player says it reached farther; a shot is not.
@@ -465,6 +465,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     onGrappler: grips.length > 0 ? grips.every((g) => g.by === target.id) : r.onGrappler === true,
     knockOut: r.knockOut === true,
   };
+  // What of a shot a feat of the world's own passes by (docs/rulebook.md R189).
+  const { input, why: unheeded } = ownShot(classStateOf(sheet), aimed, { ranged: how === "ranged", weapon: isRangedWeapon(onSheet), crossbow: isCrossbow(onSheet) });
   const names = (personId: number): string[] => countedConditions(world, storyId, personId).map((c) => c.name);
   /** Laid down by Topple, until their own turn begins. */
   const down = (personId: number): string[] => (stance.prone.has(personId) && !names(personId).some((n) => /^prone$/i.test(n.trim())) ? ["Prone"] : []);
@@ -487,6 +489,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       ...(blindOf ? { unseenAttacker: unseenAttackerWhy(attacker.name, target.name, blindOf) } : {}),
     });
     evenOut(world, storyId, attacker.id, made);
+    made.because.push(...unheeded);
     return made;
   };
   let plan = planned();
@@ -622,12 +625,14 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   let baseKind = ownDamage[0]?.kind ?? "";
   const waiting = lastingNow(world, storyId).filter((g) => g.dice && ((g.what === "feinted" && g.by === attacker.id && g.personId === target.id) || (g.what === "more" && g.personId === attacker.id && how === "melee")));
   const ownDice: DamagePart[] = [];
+  /** What a Critical Hit adds, of which no die is doubled. */
+  const critDice: DamagePart[] = [];
   if (thrown.hit) {
     if (purse) {
       const spare = riders.some((x) => x.spared);
       const left = { ...purse.purse.left };
       for (const x of riders) if (x.cost) left[x.cost.id] = (left[x.cost.id] ?? 0) - x.cost.by;
-      const { riders: more, why } = ridersOf(purse.cls, { ...purse.purse, left, ...(spare ? { spared: true } : {}) }, { ...scene_, ticked }, ticks, ["hit"], riders.flatMap((x) => (x.x.group ? [x.x.group] : [])));
+      const { riders: more, why } = ridersOf(purse.cls, { ...purse.purse, left, ...(spare ? { spared: true } : {}) }, { ...scene_, ticked, deals: baseKind, crit: thrown.crit }, ticks, ["hit"], riders.flatMap((x) => (x.x.group ? [x.x.group] : [])));
       // What goes with the attack is of its own type, or of the one a tick turned it into.
       baseKind = more.find((x) => x.x.as && x.kind)?.kind || baseKind;
       riders.push(...more);
@@ -635,8 +640,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     }
     for (const x of riders) {
       if (x.x.when === "miss") continue;
-      const parts = riderDamage(x, baseKind);
-      ownDice.push(...parts);
+      const die = ownDamage[0];
+      const parts: DamagePart[] = x.x.die ? (die && die.count > 0 ? [{ count: 1, sides: die.sides, plus: 0, kind: baseKind }] : []) : riderDamage(x, baseKind);
+      (x.x.crit ? critDice : ownDice).push(...parts);
       if (parts.length > 0) ownWhy.push(`${x.name}: ${diceShape(parts[0]!)} more damage.`);
     }
     for (const g of waiting) {
@@ -661,7 +667,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // A feat of the world's own can have a 1 on an Unarmed Strike's own dice thrown again.
   const redo = onSheet.name === UNARMED ? ownRethrows(classStateOf(sheet), "unarmed") : "";
   let redone = 0;
-  let rolled = thrown.hit ? [...rollDamage(plain, thrown.crit, redo ? rethrown(throwDie, () => (redone += 1)) : throwDie), ...rollDamage(ownDice, thrown.crit, throwDie)] : [];
+  let rolled = thrown.hit ? [...rollDamage(plain, thrown.crit, redo ? rethrown(throwDie, () => (redone += 1)) : throwDie), ...rollDamage(ownDice, thrown.crit, throwDie), ...rollDamage(critDice, false, throwDie)] : [];
   if (redone > 0) ownWhy.push(rethrownWhy(redo, redone));
   // What a feat does to the weapon's own dice, the first on the sheet's attack: Savage Attacker rolls them twice, once a turn, and
   // Great Weapon Fighting counts a 1 or a 2 as 3. A die that a class feature or a spell adds is not the weapon's.
@@ -685,6 +691,20 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       featsDone.push(GREAT);
     }
     rolled = [kept.rolled, ...rolled.slice(1)];
+  }
+  // A feat's: the die that fell the farthest short of its average is thrown again. With none short, nothing is used up.
+  const redoAt = thrown.hit ? riders.findIndex((x) => x.x.redo) : -1;
+  if (redoAt >= 0) {
+    const short = rolled.flatMap((d, lot) => d.dice.map((n, at) => ({ lot, at, n, sides: d.sides, by: (d.sides + 1) / 2 - n }))).sort((a, b) => b.by - a.by)[0];
+    if (short && short.by > 0) {
+      const n = throwDie(short.sides);
+      rolled = rolled.map((d, lot) => {
+        if (lot !== short.lot) return d;
+        const dice = d.dice.map((x, at) => (at === short.at ? n : x));
+        return { ...d, dice, total: Math.max(0, dice.reduce((a, b) => a + b, 0) + d.plus) };
+      });
+      ownWhy.push(`${riders[redoAt]!.name}: a ${short.n} on a d${short.sides} is thrown again, and shows ${n}.`);
+    } else riders.splice(redoAt, 1);
   }
   // A boon's: a 20 on the die, and the raised score is extra damage of the attack's own type, no die of it (docs/rulebook.md R187).
   const fury = thrown.hit && thrown.used === 20 ? ownFury(classStateOf(sheet)) : undefined;
@@ -799,7 +819,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (lender && hurt.length > 0) made.because.push(`${lender.name}: ${target.name} has Resistance against this damage.`);
   /** What an amount of rolled damage does to them, as the line keeps it. */
   let easeDie: number | undefined;
-  const struck = (rolls: readonly DamageRolled[]): { event: BookEvent; stood: Stood } => {
+  const worn = sheetIn(world, storyId, target.id);
+  const struck = (all: readonly DamageRolled[]): { event: BookEvent; stood: Stood } => {
+    const soaked = ownSoaks(classStateOf(worn), hindersOf(worn).heavy !== "", all);
+    const rolls = soaked.rolls;
     // A Warlock's Reaction for their familiar: "to grant it Resistance against that damage". A Resistance it has already is not had twice.
     // Damage with no type on the sheet is halved here, since no defence is read for it.
     const lent = lender !== undefined;
@@ -810,7 +833,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     easeDie = ease.die ?? easeDie;
     const dealt = lent ? rolls.reduce((n, d) => n + d.total, 0) : through.dealt;
     const taken = ease.taken;
-    const because = [...(through_.why ? [through_.why] : []), ...through.because, ...ease.because];
+    const because = [...(soaked.why ? [soaked.why] : []), ...(through_.why ? [through_.why] : []), ...through.because, ...ease.because];
     const kinds = new Set(rolls.map((d) => d.kind));
     const event: BookEvent = {
       type: "damage",
@@ -936,8 +959,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   for (const x of riders) {
     const says: string[] = [];
     let save: OwnDone["done"][number]["save"];
-    const reaches = thrown.hit && stands && !(x.x.large && !largeOrSmaller(sheetIn(world, storyId, target.id)));
-    if (thrown.hit && x.x.large && stands && !reaches) says.push(`${target.name} is too large for it.`);
+    const reaches = thrown.hit && stands && !(x.x.large && !largeOrSmaller(sheetIn(world, storyId, target.id))) && !(x.x.near && sizesOver(sizedSheet(world, storyId, target.id), sizedSheet(world, storyId, attacker.id)) > 1);
+    if (thrown.hit && (x.x.large || x.x.near) && stands && !reaches) says.push(`${target.name} is too large for it.`);
     if (x.x.save && reaches && purse) {
       save = early.get(x.id) ?? savedAgainst(x, stood?.after ?? before)!;
       says.push(`${target.name} ${save.success ? x.x.save.pass : x.x.save.fail}.`);

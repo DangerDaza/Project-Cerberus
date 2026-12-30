@@ -13435,13 +13435,28 @@ the player raised is put there.
     boon, none for the others.
 1182. What is used on several can say how many at most (`upTo`), and then
     whoever does it can be one of them.
+1183. What goes with a hit can go by the attack's own damage type (`deals`),
+    by the properties its weapon has or lacks (`props`, `lacks`), and by a
+    Critical Hit (`crit`), of which no added die is doubled.
+1184. A die thrown again (`redo`) is the one that fell the farthest short of
+    its average. With none short, the once a turn is not used up.
+1185. What troubles a shot can be passed by (`shots`): an enemy within 5 feet,
+    long range, Half and Three-Quarters Cover, for weapons, for crossbows or
+    for the attack rolls of spells. Total Cover stays. Only a Ranged weapon is
+    helped up close and from afar; a thrown one is helped past cover alone.
+1186. An attack that follows a Critical Hit or a fall (`fells`) is a use that
+    gives one attack. That it is made with the same weapon is left to the
+    player.
+1187. In Heavy armor (`soaks`) the number comes off the Bludgeoning, Piercing
+    and Slashing damage of one attack together, before Resistance halves it.
+    What the sheet says is worn decides.
 
 A file is read piece by piece into one shape, and whatever is not in that
 shape is refused with a sentence that says where. Nothing in it is run.
 
 Code: `src/shared/rulebook-own-feat.ts`, `src/server/rulebook/ownfeats.ts`,
 `src/web/rulebook/OwnFeats.tsx`. Tests: `tests/unit/rulebook-own-feat.test.ts`,
-`tests/e2e/13-rulebook-own-feats.spec.ts`.
+`tests/unit/rulebook-own-feat-blows.test.ts`, `tests/e2e/13-rulebook-own-feats.spec.ts`.
 
 ## R200. A world's own spells
 

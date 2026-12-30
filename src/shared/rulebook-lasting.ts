@@ -202,6 +202,8 @@ export const GIVEN_IDS = [
   "heated",
   /** Their attack rolls and ability checks have Disadvantage, for keeping hold of red-hot metal (Heat Metal). */
   "scorched",
+  /** Disadvantage on every attack roll they make, and on nothing else. */
+  "maimed",
   /** They believe in the illusion of a Phantasmal Force, which its caster can have hurt them (src/shared/rulebook-phantasm.ts). It is no condition. */
   "phantasm",
   /**
@@ -927,6 +929,7 @@ export function lastingLean(on: readonly Given[], by: number, target: number, ta
     if (g.what === "hallowed" && g.personId === target) worse.push(`${g.source}: Disadvantage against ${targetName}.`);
     if (g.what === "blurred" && g.personId === target) worse.push(`${g.source}: Disadvantage against ${targetName}.`);
     if (g.what === "hindered" && g.personId === by) worse.push(`${g.source}: Disadvantage.`);
+    if (g.what === "maimed" && g.personId === by) worse.push(`${g.source}: Disadvantage.`);
     if (g.what === "scorched" && g.personId === by) worse.push(scorchedWhy(g.source));
     if (g.what === "dances" && g.personId === by) worse.push(`${g.source}: Disadvantage.`);
     if (g.what === "awed" && g.personId === by && g.by === target) worse.push(`${g.source}: Disadvantage against ${targetName}.`);
@@ -1191,6 +1194,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   blinks: (g) => `${g.who} may vanish into the Ethereal Plane as each of their turns ends`,
   falls: (g) => `${g.who} falls ${g.amount ?? 0} feet`,
   heated: (g) => ((g.amount ?? 0) > 0 ? `${g.who}'s ${g.word ?? "metal"} glows red-hot` : `${g.who}'s ${g.word ?? "weapon"} lies on the ground, red-hot`),
+  maimed: (g) => `${g.who} has Disadvantage on attack rolls`,
   scorched: (g) => `${g.who} has Disadvantage on attack rolls and ability checks`,
   berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
   honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,

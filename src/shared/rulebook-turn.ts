@@ -11,11 +11,11 @@ import { attacksATurn, classKeyOf, classStateOf } from "./rulebook-classes.ts";
 import { commandLeft, commandWhy } from "./rulebook-command.ts";
 import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
-import { loads, masteryOf, pactWeaponIs, weaponOf } from "./rulebook-mastery.ts";
+import { isCrossbow, loads, masteryOf, pactWeaponIs, weaponOf } from "./rulebook-mastery.ts";
 import { holds, mostWith, readMultiattack } from "./rulebook-multiattack.ts";
 import { lastingOf, pinned, type Given, type LastingLine } from "./rulebook-lasting.ts";
 import { takingHold } from "./rulebook-proof.ts";
-import { ownAttacks, ownBonusStrike, ownCantrip, ownWarcast } from "./rulebook-subplay.ts";
+import { ownAttacks, ownBolts, ownBonusStrike, ownCantrip, ownWarcast } from "./rulebook-subplay.ts";
 import { turnTakers, type FightEvent } from "./rulebook-fight.ts";
 import type { Sheet } from "./rulebook-play.ts";
 
@@ -519,7 +519,7 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
     if (holds(ways, [...left.multi, attack.name])) return { costs: ["attack"], with: attack.name };
     return { problem: `Their Multiattack has no ${attack.name} left in it: ${sheet.multiattack}` };
   }
-  if (left.attacks > 0 && left.shot.includes(attack.name)) {
+  if (left.attacks > 0 && spent(left, sheet, attack)) {
     if (left.actions > 0) return { costs: ["attack"], attacks: attacksWith(sheet, attack), fresh: true, ...(light ? { light: attack.name } : {}) };
     return { problem: loadingWhy(attack.name) };
   }
@@ -535,7 +535,7 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
   // wielding a Shield" (src/shared/rulebook-armor.ts).
   const ended = bare && cls === "monk" && left.bonus ? martialArtsEnded(sheet) : "";
   if (bare && cls === "monk" && left.bonus && !ended) return { costs: ["bonus"] };
-  if (left.last && !left.horde && !left.shot.includes(attack.name) && left.last.name === attack.name && left.last.targetId !== targetId && picksOf(sheet).includes("horde-breaker")) return { costs: ["horde"] };
+  if (left.last && !left.horde && !spent(left, sheet, attack) && left.last.name === attack.name && left.last.targetId !== targetId && picksOf(sheet).includes("horde-breaker")) return { costs: ["horde"] };
   if (left.haste) return { costs: ["haste"] };
   // equipment/weapons/mastery-properties/cleave: "against a second creature within 5 feet of the first".
   if (left.cleave && !left.cleaved && left.cleave.name === attack.name && left.cleave.targetId !== targetId) return { costs: ["cleave"] };
@@ -551,6 +551,9 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
  */
 const ledCost = (left: TurnLeft, holder: string): Omit<Spends, "personId"> | { problem: string } =>
   left.strikes > 0 ? { costs: ["strike"] } : { problem: `It strikes only when ${holder} tells it to, and nothing is left this turn to tell it with.` };
+
+/** Whether a Loading weapon has had its one shot of this action, for whoever that holds. */
+export const spent = (left: Pick<TurnLeft, "shot">, sheet: Sheet, attack: Pick<Attack, "name">): boolean => left.shot.includes(attack.name) && !(isCrossbow(attack) && ownBolts(classStateOf(sheet), "loads") !== "");
 
 /** Why a Loading weapon shoots no more in the same action. */
 export const loadingWhy = (name: string): string => `${name} has to be loaded again, and shoots once in an action. Attack with something else, or end the turn.`;

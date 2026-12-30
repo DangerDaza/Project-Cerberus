@@ -75,7 +75,7 @@ import { allSpells, spellNamed, spellText, srd } from "./library.ts";
 import { allConditions, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, leftOf, resourcesOf, type ClassState, type UseEvent, type UseRoll } from "../../shared/rulebook-classes.ts";
-import { AFFINITIES, blastIsFor, spearRange } from "../../shared/rulebook-picks.ts";
+import { AFFINITIES, blastIsFor, fartherBy, hurtsBy, spearRange } from "../../shared/rulebook-picks.ts";
 import { againCost, isLong, missing, cantripCost, reaimed, spellCost, warcastCost, type Cost, type Turned } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { fillsArea, passedWhy, turnedWhy, wardOn, wardSave } from "./ward.ts";
@@ -146,7 +146,7 @@ import { isOn, purseNow, useEvents, usesNow, vitalsNow } from "./used.ts";
 import { blowOn } from "./blow.ts";
 import { castsNow } from "./casts.ts";
 import { ownFormSpells } from "../../shared/rulebook-subclass.ts";
-import { SPELL_ANSWER, SPELL_PLUS, ownFury, ownPoints, ownRecalls, ownRethrows, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, pierced, rethrown, rethrownWhy, type OwnDone } from "../../shared/rulebook-subplay.ts";
+import { SPELL_ANSWER, SPELL_PLUS, ownShot, ownSpellReach, ownFury, ownPoints, ownRecalls, ownRethrows, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, pierced, rethrown, rethrownWhy, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
 
 /** Whether someone may Overchannel: an Evoker of level 14 (classes/wizard/wizard-subclass-evoker/level-14-overchannel). */
@@ -324,7 +324,10 @@ function blastOf(sheet: Sheet, id: string, entry: SpellEntry): boolean {
 /** How far a spell reaches for whoever has this sheet: "its range increases by a number of feet equal to 30 times your Warlock level" (Eldritch Spear). */
 const reachFor = (sheet: Sheet, entry: SpellEntry): string => {
   const range = rangeAt(entry, sheet.casting?.level ?? 0);
-  return blastOf(sheet, "eldritch-spear", entry) ? spearRange(range, classStateOf(sheet)!.level) : range;
+  const own = blastOf(sheet, "eldritch-spear", entry) ? spearRange(range, classStateOf(sheet)!.level) : range;
+  // A feat of the world's own can have a spell with an attack roll reach farther, one that reaches 10 feet at least.
+  const more = ownSpellReach(classStateOf(sheet));
+  return more > 0 && hurtsBy(entry.name) === "attack" && Number(/^(\d+) feet$/.exec(range)?.[1] ?? 0) >= 10 ? fartherBy(own, more) : own;
 };
 /** What a line says of someone a Repelling Blast drove back, as a weapon's Push says it. */
 export const REPELLING = "Repelling Blast";
@@ -1727,14 +1730,16 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
       const within = effect.attack === "melee" || stance.near.get(spot.id)?.has(target.id) === true;
       const blindTo = unseenNow(world, storyId, caster.id, target.id, { close: within });
       const blindOf = unseenNow(world, storyId, target.id, caster.id, { close: within });
-      const plan = planAttack(attack, conditionsFor(names(caster.id), own), conditionsFor([...names(target.id), ...(stance.prone.has(target.id) ? ["Prone"] : [])], before), vitals.ac, {
+      // What of a spell's shot a feat of the world's own passes by (docs/rulebook.md R189).
+      const shot = ownShot(classStateOf(sheet), {
         ...PLAIN_ATTACK,
         how: effect.attack,
         close: effect.attack === "melee" || stance.near.get(spot.id)?.has(target.id) === true,
         ...(effect.attack === "ranged" ? { closeFree: getSetting(world).shotsFree === true, crowded: pressedBy(world, storyId, stance, spot.id), cover: mapAim(world, storyId, spot.id, target, { span: "" }, "ranged")?.cover ?? "none" } : {}),
         advantage: r.advantage === true || innate || lean.better.length > 0 || wild.length > 0 || !!mark?.advantage,
         disadvantage: r.disadvantage === true || lean.worse.length > 0,
-      }, {
+      }, { ranged: effect.attack === "ranged", spell: true });
+      const plan = planAttack(attack, conditionsFor(names(caster.id), own), conditionsFor([...names(target.id), ...(stance.prone.has(target.id) ? ["Prone"] : [])], before), vitals.ac, shot.input, {
         features: sheet.features,
         weapon: false,
         targetFeatures: targetSheet.features,
@@ -1744,6 +1749,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
         ...(blindOf ? { unseenAttacker: unseenAttackerWhy(caster.name, target.name, blindOf) } : {}),
       });
       evenOut(world, storyId, caster.id, plan);
+      plan.because.push(...shot.why);
       if (innate && r.advantage !== true) plan.because.unshift("Innate Sorcery: Advantage.");
       if (mark?.advantage) plan.because.unshift(mark.advantage);
       plan.because.unshift(...lean.better, ...wild, ...lean.worse, ...lean.notes);
