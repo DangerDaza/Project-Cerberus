@@ -1,7 +1,7 @@
 // Settings: how a story is drawn, and whether who is in the scene stands beside it.
 
 import { useState } from "react";
-import { CHAT_LOOK_NAMES, type ChatLook, type StoryLook } from "../../shared/storylook.ts";
+import { CHAT_LOOK_NAMES, SCENE_NAMES, type ChatLook, type SceneName, type StoryLook } from "../../shared/storylook.ts";
 import { api, messageOf } from "../api.ts";
 import { useApp } from "../App.tsx";
 import { Notice, ToldPick, type ToldOption } from "../ui.tsx";
@@ -17,6 +17,15 @@ const LOOKS: readonly ToldOption<ChatLook>[] = [
     id: "words",
     name: CHAT_LOOK_NAMES.words,
     about: "No colour but Evil's red and Chaos's blue, pictures as the theme has them, and older lines dimmer. There is no box: you write on the story's next line, and the buttons are under it.",
+  },
+];
+
+const BEHIND: readonly ToldOption<SceneName>[] = [
+  { id: "none", name: SCENE_NAMES.none, about: "The theme's own plain ground." },
+  {
+    id: "dungeon",
+    name: SCENE_NAMES.dungeon,
+    about: "A stone hall with burning torches, in pixel art. The words stand on a dark panel that it shows through. With less motion (Comfort) the fire stands still.",
   },
 ];
 
@@ -49,6 +58,7 @@ export function StoryLookSection() {
           <span className="field-hint">Who is in the scene: a column beside the story, or a row of faces over the box on a phone. Only in the Doom Scroll.</span>
         </span>
       </label>
+      <ToldPick label="Behind the story" hint="A moving picture behind the words, in every story." options={BEHIND} value={look.scene} onPick={(scene) => save({ scene })} />
     </div>
   );
 }

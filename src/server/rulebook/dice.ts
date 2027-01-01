@@ -19,7 +19,7 @@ import { againWords, type Rolled, type Tape } from "../../shared/rulebook-inspir
 import { mendWords, type Mended, type Tested } from "../../shared/rulebook-mend.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { MessageRow, WorldDb } from "../db/worlddb.ts";
-import { endCards } from "./cards.ts";
+import { endCards, healedCards } from "./cards.ts";
 import { bookDice } from "./light.ts";
 import { mendersNow } from "./menders.ts";
 import { lastingNow, linesNow } from "./stance.ts";
@@ -118,14 +118,16 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
   // In a fight on a map, whoever the line drives off or draws near stands somewhere else after it (docs/rulebook.md R131).
   const moves = !line.data.board?.stands && (line.data.away?.length || line.data.attack?.mastery?.name === "Push");
   const shoved = moves ? shovedBy(boardOf(linesNow(world, line.storyId)), line.data, (id) => clingersOf(lastingNow(world, line.storyId), id).map((g) => g.by)) : [];
+  const healed = healedCards(world, line.storyId, line.data);
   const data: DiceRoll = {
     ...line.data,
+    ...(healed.length > 0 ? { cards: [...new Set([...(line.data.cards ?? []), ...healed.map((h) => h.id)])] } : {}),
     ...(shoved.length > 0 ? { board: { ...line.data.board, stands: shoved } } : {}),
     ...(by ? { inspired: by } : {}),
     ...(mended ? { mended } : {}),
     ...(made && (could || line.data.waits) ? { tape: { did: made.did, request: made.request, dice: made.dice, ...(made.tests.length > 0 ? { tests: made.tests } : {}) } } : {}),
   };
-  const text = [line.text, ...(by ? [againWords(by)] : []), ...(mended ? [mendWords(mended)] : [])].join(" ");
+  const text = [line.text, ...(by ? [againWords(by)] : []), ...(mended ? [mendWords(mended)] : []), ...healed.map((h) => `${h.who} is no longer Hurt.`)].join(" ");
   const row = world.addMessage({ storyId: line.storyId, sceneId: line.sceneId, turnId: null, role: "event", kind: "dice", text, data });
   // The cards the line says it ended are ended as it is written, and as its doing, so that taking it back finds them.
   endCards(world, row);

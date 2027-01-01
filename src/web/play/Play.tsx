@@ -16,6 +16,7 @@ import { QUEST_KIND_LABEL, type QuestsNow } from "../../shared/rules.ts";
 import { patternFor } from "../../shared/find.ts";
 import { parseBlocks } from "../../shared/blocks.ts";
 import { inColour } from "../../shared/storylook.ts";
+import { DungeonScreen } from "../dungeon/DungeonScreen.tsx";
 import { themeOf } from "../../shared/theme-list.ts";
 import { Changes } from "../screens/Changes.tsx";
 import { Mystery } from "../screens/Mystery.tsx";
@@ -25,6 +26,7 @@ import { Memory } from "../screens/Memory.tsx";
 import { askWords, Quests } from "../screens/Quests.tsx";
 import { Settings } from "../screens/Settings.tsx";
 import { Button, Loading, Modal, Notice } from "../ui.tsx";
+import { SceneBehind } from "../scenes/SceneBehind.tsx";
 import { CheckAskCard, RulebookContext } from "../rulebook/Check.tsx";
 import { AttackForm } from "../rulebook/Attack.tsx";
 import { CastForm } from "../rulebook/Cast.tsx";
@@ -233,7 +235,7 @@ function PlayPages({
   const lastSection = useRef<StorySection>("who");
   const firstPage = useRef(true);
   useEffect(() => {
-    if (section !== null && section !== "fight" && !atIndex) lastSection.current = section;
+    if (section !== null && section !== "fight" && section !== "dungeon" && !atIndex) lastSection.current = section;
     if (section === null && soughtRef.current) {
       // The story has opened at a line that was looked for. Where that leaves the reader is read off the page.
       const el = scroller.current;
@@ -258,18 +260,20 @@ function PlayPages({
   // A fight has a screen of its own. Where one begins while the story is being read, the story goes there, and
   // when it is over it comes back. A story opened with a fight already on stays where it was opened: the way there is on it.
   const fighting = state ? !!state.rulebook?.fight : null;
+  const inDungeon = !!state?.dungeon?.now;
   const wasFighting = useRef<boolean | null>(null);
   useEffect(() => {
     if (fighting === null) return;
     const was = wasFighting.current;
     wasFighting.current = fighting;
-    if (fighting && was === false && section === null) {
+    if (fighting && was === false && (section === null || section === "dungeon")) {
       setOver(null);
       go(href.story(worldId, storyId, "fight"));
     }
     // At the fight's address with none on: it is over, or there never was one.
-    if (!fighting && section === "fight") go(href.story(worldId, storyId));
-  }, [fighting, section, worldId, storyId]);
+    // One that began on a dungeon's map goes back to it.
+    if (!fighting && section === "fight") go(href.story(worldId, storyId, inDungeon ? "dungeon" : undefined));
+  }, [fighting, inDungeon, section, worldId, storyId]);
 
   const fightActions = useMemo<FightActions>(
     () => ({
@@ -360,7 +364,7 @@ function PlayPages({
   const send = useCallback((): void => {
     const { text, note } = draftRef.current;
     stick.current = true;
-    const go = (out: { text: string; note: string }): Promise<boolean> => act(() => api.send(worldId, storyId, out.text, out.note));
+    const go = (out: { text: string; note: string }): Promise<boolean> => act(() => api.send(worldId, storyId, out.text, out.note, section === "dungeon"));
     // Extensions that may have their moment with it first. With none, it goes at once.
     if (handed.current) return;
     handed.current = changesMessages;
@@ -375,7 +379,7 @@ function PlayPages({
     ).then((ok) => {
       if (ok) setDraft(EMPTY);
     });
-  }, [act, beforeSend, changesMessages, worldId, storyId, setDraft]);
+  }, [act, beforeSend, changesMessages, worldId, storyId, section, setDraft]);
 
   /** Undo, or Delete when it is given a line. */
   const undoFrom = play.undo;
@@ -536,6 +540,30 @@ function PlayPages({
     );
   }
 
+  // ---- a dungeon ----------------------------------------------------------------
+
+  if (section === "dungeon") {
+    return (
+      <DungeonScreen
+        worldId={worldId}
+        state={state}
+        live={live}
+        busy={busy}
+        colours={doom ? theme : null}
+        storyHref={href.story(worldId, storyId)}
+        fightHref={href.story(worldId, storyId, "fight")}
+        draft={draft.text}
+        onDraft={(text) => setDraft({ ...draft, text })}
+        onSend={send}
+        onStop={play.stop}
+        onUndo={() => takeBack()}
+        act={(input) => act(() => api.dungeon(worldId, storyId, input))}
+        toStory={() => go(href.story(worldId, storyId))}
+        notices={toasts}
+      />
+    );
+  }
+
   // ---- the story ----------------------------------------------------------------
 
   if (section === null) {
@@ -544,6 +572,13 @@ function PlayPages({
       <>
         {book?.standing && <OwnHitPoints standing={book.standing} acNow={book.acNow} />}
         {book?.fight && <FightNow fight={book.fight} to={href.story(worldId, storyId, "fight")} />}
+        {inDungeon && !book?.fight && (
+          <p className="row dungeon-on">
+            <a className="btn btn-primary" href={href.story(worldId, storyId, "dungeon")}>
+              Back to the map
+            </a>
+          </p>
+        )}
       </>
     );
     const jump = away && (
@@ -591,6 +626,7 @@ function PlayPages({
       offer(true, "Edit", () => setEditing(lastNarrator.id));
       offer(true, "Continue", transcriptActions.continueStory);
     }
+    offer(!!state.dungeon && !inDungeon && !book?.fight, "Go into a dungeon", () => go(href.story(worldId, storyId, "dungeon")), { opens: true });
     offer(state.canUndo && state.messages.length > 0, "Undo", transcriptActions.undo);
     offer(state.canRedo, "Put it back", putBack);
     offer(state.messages.some((m) => m.role === "narrator"), "End the scene", () => setEnding(true), {
@@ -605,6 +641,7 @@ function PlayPages({
         data-chat={app.storyLook.chat}
         data-doom={doom ? "" : undefined}
         data-with-cast={withCast ? "" : undefined}
+        data-scene={app.storyLook.scene === "none" ? undefined : app.storyLook.scene}
         data-reading={away ? "" : undefined}
         onScroll={(e) => {
           const el = e.currentTarget;
@@ -614,6 +651,7 @@ function PlayPages({
           setAway(!stick.current && isAway(el.scrollHeight, el.scrollTop, el.clientHeight));
         }}
       >
+        {app.storyLook.scene !== "none" && <SceneBehind />}
         <div className="story-top">
           <FullWord />
           <a className="story-else" href={href.storyElse(worldId, storyId)}>
