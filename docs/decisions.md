@@ -7490,6 +7490,16 @@ file and the copies from before an update still hold keys as typed. They are
 the way back to an earlier version, which can't read locked keys, so clearing
 them takes a press.
 
+## Every test on GitHub before a merge
+
+**Gt1. What runs.** 2027-01-01. The types, the unit tests and every browser
+test, on each pull request into `Graph-Database` and again on what lands there.
+My choice: four machines for the browser tests, since on one they can only run
+one after another, and one last line, "All tests", that stands for the rest.
+Making that line required is a setting of the repository and the owner's to
+switch on, once it has shown for a few pull requests that it fails only for
+good reason.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
