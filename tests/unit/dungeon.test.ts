@@ -8,6 +8,7 @@ import { standinHeard } from "../../src/server/ai/standin.ts";
 import { giveCondition } from "../../src/server/rules/conditions.ts";
 import { changeHitPoints } from "../../src/server/rulebook/full.ts";
 import { fightDo, writeEnd } from "../../src/server/rulebook/fight.ts";
+import { plainVitals } from "../../src/shared/rulebook-full.ts";
 import type { Outcome } from "../../src/shared/rulebook-fight.ts";
 import { setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
 import { DUNGEONS, CRYPT } from "../../src/shared/dungeon-crypt.ts";
@@ -125,9 +126,9 @@ describe("in a story", () => {
 
   const atLevel = (who: number, level: number): void => {
     const sheet = sheetOf(t.world, who);
-    setSheet(t.world, who, { ...sheet, vitals: { ...sheet.vitals, hitDice: { count: level, die: 10 } } as never });
+    setSheet(t.world, who, { ...sheet, vitals: { ...plainVitals(sheet), hitDice: { count: level, die: 10 } } });
   };
-  const down = (who: number): void => changeHitPoints(t.world, storyId, { personId: who, action: "damage", amount: 400, kind: "" }, { writing: false });
+  const down = (who: number): void => void changeHitPoints(t.world, storyId, { personId: who, action: "damage", amount: 400, kind: "" }, { writing: false });
   /** Into the ossuary, by the door from the hall. */
   const toBones = (): void => {
     use("hall-door");
@@ -187,6 +188,16 @@ describe("in a story", () => {
     t.play.undo(t.world, storyId);
     expect(here()).toEqual(expect.arrayContaining(all.map((f) => f.personId)));
     expect(now().foes).toHaveLength(all.length);
+  });
+
+  it("has a picture of everyone in the fight, and of whoever dies in it", () => {
+    does({ do: "enter", dungeon: "crypt", party: [sarah] });
+    toBones();
+    down(sarah);
+    expect(now().walks.map((w) => w.personId)).toEqual([sam()]);
+    expect(new Set(now().looks.map((l) => l.personId))).toEqual(new Set(fight()!.fighters.map((f) => f.personId)));
+    over("won");
+    expect(now().foes.find((f) => f.personId === sarah)).toMatchObject({ down: true });
   });
 
   it("keeps those the party ran from where they were, and the party is back at the stairs", () => {

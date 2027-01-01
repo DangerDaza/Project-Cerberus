@@ -72,6 +72,7 @@ import { mendRequest, mendRows } from "./Mend.tsx";
 import { CARRIED } from "../../shared/rulebook-carried.ts";
 import { FeaturesForm } from "./Features.tsx";
 import { FightForm } from "./Fight.tsx";
+import { isDungeonGround } from "../../shared/dungeon.ts";
 import { FightMap, GroundForm, shortNames, type Lit, type Token } from "./FightMap.tsx";
 import { useSpellWords } from "./spellWords.ts";
 import { MASTERY_WORDS } from "../../shared/rulebook-picks.ts";
@@ -272,6 +273,7 @@ export function FightScreen({
   const shown = lines.filter((m) => !onlyPasses(m));
   /** The ways the last to move took, for the map. */
   const came = useMemo(() => (book.map ? lastMoved(lines.map((m) => m.dice)) : []), [book.map, state.messages]);
+  const blows = useMemo(() => lines.flatMap((m) => (m.dice?.attack ? [{ id: m.id, by: m.dice.attack.personId, to: m.dice.attack.targetId }] : [])), [state.messages]);
   /** Where the last spell went off, until something else is done. What stays there is on the map by itself. */
   const struck = useMemo(() => {
     const last = lines.findLast((m) => m.dice?.cast || m.dice?.attack || m.dice?.tell?.moved)?.dice;
@@ -1962,6 +1964,8 @@ export function FightScreen({
           aiming={area && laid ? { squares: laid.squares, point: laid.at.to ?? laid.at.from, wrong: laid.why !== "", people: sparing, ...(isAimed(area) && !held ? { onPoint: setPoint } : {}) } : null}
           struck={struck}
           came={came}
+          blows={blows}
+          dungeon={state.dungeon?.now ?? null}
           onSquare={pressSquare}
           onPerson={pressPerson}
           onEnter={enter}
@@ -2119,7 +2123,7 @@ export function FightScreen({
           <Button look="quiet" small disabled={held} aria-pressed={move === "more"} onClick={pressed("more")}>
             Who is in it
           </Button>
-          {!over && (
+          {!over && !isDungeonGround(map?.ground) && (
             <Button look="quiet" small disabled={held} aria-pressed={move === "ground"} onClick={pressed("ground")}>
               {map ? "Change the map" : "Put it on a map"}
             </Button>

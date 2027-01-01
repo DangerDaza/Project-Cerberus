@@ -196,6 +196,8 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
   const fighting = !!state.rulebook?.fight;
   const asks = !!state.rulebook?.ask;
   const room = roomAt(d, now.at);
+  const lies = now.walks[0]?.down === true;
+  const carried = now.walks.slice(1).filter((w) => w.down).map((w) => w.name.split(" ")[0]!);
   return (
     <div className="dungeon" data-dungeon={d.id}>
       <header className="dungeon-top">
@@ -265,6 +267,16 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
             {told}
           </p>
         )}
+        {!fighting && lies && (
+          <p className="dungeon-told" data-lies>
+            {own} is down, and the party goes nowhere until they are up again. <a href={storyHref}>Heal or rest in the story</a>
+          </p>
+        )}
+        {!fighting && !lies && carried.length > 0 && (
+          <p className="dungeon-told" data-lies>
+            {listed(carried)} {carried.length > 1 ? "are" : "is"} down, and the others carry them. <a href={storyHref}>Heal or rest in the story</a>
+          </p>
+        )}
         {fighting ? (
           <p className="dungeon-told">
             A fight is on. <a href={fightHref}>To the fight</a>
@@ -306,5 +318,7 @@ function Inside({ worldId, state, live, busy, colours, storyHref, fightHref, dra
     </div>
   );
 }
+
+const listed = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? ""));
 
 const versionOf = (state: PlayState): string => `${state.lastNarratorId}/${state.messages.find((m) => m.id === state.lastNarratorId)?.variant?.id ?? 0}`;

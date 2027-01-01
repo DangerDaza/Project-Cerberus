@@ -5621,6 +5621,58 @@ button.fighter[aria-pressed="true"] {
   fill: none;
   stroke: var(--k3);
 }
+/* In a dungeon the ground is a picture with the colours of its own (the same in every theme), and whoever stands on it
+   is drawn as themselves. What the map lays over it is light on dark. */
+.fight-map[data-pictured] {
+  --now: #ffe9b8;
+  --ground: #07080c;
+  --hair: #33384a;
+  --edge: #737b93;
+  --k1: #f0e6d0;
+  --k2: #d8cfbd;
+  --k3: #b9b2a5;
+  --k4: #a19cb0;
+  background: var(--ground);
+}
+.fight-map > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+[data-pictured] .map-lit {
+  fill: #8fc4ff;
+  opacity: 0.24;
+}
+[data-pictured] .map-far {
+  fill: #8fc4ff;
+  opacity: 0.1;
+}
+[data-pictured] .map-dim {
+  opacity: 0.45;
+}
+.map-foot ellipse,
+.map-piece.map-foot path,
+.map-piece.map-foot[data-side="against"] path {
+  fill: none;
+  stroke-width: 2;
+  stroke: var(--now);
+}
+.map-piece.map-foot[data-side="against"] path {
+  stroke: #ff7a5c;
+}
+.map-piece.map-foot[data-side] text {
+  fill: var(--now);
+  stroke: var(--ground);
+  stroke-width: 3;
+  paint-order: stroke;
+}
+.map-piece.map-foot[data-side="against"] text {
+  fill: #ffb49f;
+}
+.map-piece.map-foot[data-marked] > ellipse:first-of-type,
+.map-piece.map-foot[data-marked] > path:first-of-type {
+  stroke-width: 5;
+}
 .map-away {
   position: absolute;
   width: 44px;

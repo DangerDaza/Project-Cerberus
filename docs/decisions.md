@@ -7668,7 +7668,7 @@ hint. A request with something sealed in it is kept as the screen may see it.
 The owner's idea of 2026-12-26, started on 2027-01-01 on their word: an
 old-school map seen from above, a party that follows, bubbles over their heads
 you can answer, fights by the rules on the same map, and the story for what
-little figures can't show. This is the first piece, walking and talking. The
+little figures can't show. Walking and talking came first, then the fights. The
 art is made with PixelLab, as the owner asked. How it works is mine.
 
 **Du1. The story is the one record of a dungeon.** 2027-01-01. What matters
@@ -7687,13 +7687,34 @@ yet, and moves nobody. On the map the answer is 30 to 90 words, from one or
 two of them. *Into the story* gives the usual length, and that is how a moment
 is told in full.
 
-**Du3. Only in worlds played the Full way.** 2027-01-01. The fights to come
+**Du3. Only in worlds played the Full way.** 2027-01-01. The fights
 go by the same rules. At most three come along. The map is in full colour,
 unlike the rest of the app.
 
-**Du4. What is not there yet.** 2027-01-01. Fights on the map, traps, what is
-found going into *Belongings*, dungeons the app makes, and a map editor. There
-is one dungeon, made by hand.
+**Du4. What is not there yet.** 2027-01-01. Traps, what is found going into
+*Belongings*, dungeons the app makes, and a map editor. There is one dungeon,
+made by hand.
+
+**Du5. A fight down there is the same fight, on the dungeon's own squares.**
+2027-01-01. It is the fight screen and every rule it has. Only its map is
+another: what the party has found of the dungeon, with its walls, its heaps to
+hide behind, and everyone drawn as themselves with a ring at their feet. It
+begins where the party stands when it comes into the room, and the way they
+were going ends there. What nobody has seen yet is a wall.
+
+**Du6. How many wait is the book's own count.** 2027-01-01. Three rooms of the
+crypt have somebody in them. As the party comes in, the strongest group is
+taken whose Experience is within the book's moderate budget for them, and the
+high one for the last room, with never more than two to each of the party. They
+are people of the world like any opponent, made when they are met, and out of
+the scene when the party leaves.
+
+**Du7. What a fight leaves behind.** 2027-01-01. The beaten lie where they
+fell. Whoever flees or loses is back at the stairs, and those who still stood
+are waiting in the same room with the wounds they had. Somebody of the party
+who is down is carried, somebody dead stays where they fell, and while the
+player's own character is down nobody goes anywhere. The narrator is told who
+waits, and begins no fight of its own down there.
 
 ## The test scenes
 

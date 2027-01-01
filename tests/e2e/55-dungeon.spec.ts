@@ -81,8 +81,80 @@ test("the crypt is walked with the mouse and the keys, and the map stands still 
   expect(errors).toEqual([]);
 });
 
+const SCORES = { str: 16, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+const sword = { name: "Sword", reach: "melee", span: "reach 5 ft.", bonus: 15, damage: [{ count: 1, sides: 4, plus: 30, kind: "Slashing" }], rider: "" };
+
+/** Into the ossuary, and a fight by the dungeon's own pictures: a walk, a blow that fells one of them, and back to the map, where they lie. */
+async function fightsThere(page: Page, request: APIRequestContext, press: (x: number, y: number) => Promise<void>): Promise<void> {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const story = await openStory(page, request);
+  await json(await request.put(`/api/worlds/${story.worldId}/rulebook`, { data: { mode: "full" } }));
+  const url = `/api/worlds/${story.worldId}/stories/${story.storyId}`;
+  const state = () => request.get(url).then((r) => json<PlayState>(r));
+  const [sam, sarah] = ["Sam Calloway", "Sarah"] as const;
+  const people = (await state()).people;
+  const id = (name: string): number => people.find((p) => p.name === name)!.id;
+  for (const who of [sam, sarah]) {
+    await json(await request.put(`/api/worlds/${story.worldId}/people/${id(who)}/sheet`, { data: { scores: SCORES, proficiency: 2, attacks: [sword], vitals: { hpMax: 200, ac: 20, speed: 30, initiative: 9, resist: [], immune: [], vulnerable: [], deathSaves: false } } }));
+  }
+  const does = async (data: object) => json<PlayState>(await request.post(`${url}/dungeon`, { data }));
+  await does({ do: "enter", dungeon: "crypt", party: [id(sarah)] });
+  await does({ do: "move", to: { x: 17, y: 20 } });
+  await does({ do: "use", id: "hall-door" });
+  await does({ do: "move", to: { x: 11, y: 14 } });
+
+  // A step into their room, and the fight is there.
+  await page.goto(`/#/world/${story.worldId}/story/${story.storyId}/dungeon`);
+  await expect(map(page)).toHaveAttribute("data-ready", "");
+  await page.keyboard.down("a");
+  const fight = page.locator("[data-fight-map='dungeon:crypt']");
+  await expect(fight).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.up("a");
+  await expect(page.locator("canvas[data-fight-ground=ready]")).toBeVisible();
+  await expect(page.locator(".map-foot[data-token^=Skeleton]")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Change the map" })).toHaveCount(0);
+
+  // Passed from here to Sam, so that the screen makes no move of its own.
+  await page.goto("about:blank");
+  let on = (await state()).rulebook!;
+  while (on.fight!.turn !== id(sam)) on = (await json<PlayState>(await request.post(`${url}/book/fight`, { data: { do: "next" } }))).rulebook!;
+  const foe = on.map!.stands.find((s) => s.personId === on.fight!.fighters.find((f) => f.side === "against")!.personId)!;
+  await page.goto(`/#/world/${story.worldId}/story/${story.storyId}/fight`);
+  await expect(page.locator("[data-fight-turn]")).toHaveText("Your turn");
+  await expect(page.locator("canvas[data-fight-ground=ready]")).toBeVisible();
+  const square = async (x: number, y: number, up = 0): Promise<void> => {
+    const [cell, left, top] = await Promise.all(["data-cell", "data-left", "data-top"].map(async (a) => Number(await fight.getAttribute(a))));
+    const box = (await fight.boundingBox())!;
+    await press(box.x + (x + 0.5 - left!) * cell!, box.y + (y + 0.5 - up - top!) * cell!);
+  };
+
+  // Beside one of them, by a square that is lit, and then a press on their chest, which is in the square above.
+  const near = { x: foe.x, y: foe.y + 1 };
+  await square(near.x, near.y);
+  await page.locator("[data-map-go]").click();
+  await expect(page.locator(`[data-token="${sam}"]`)).toHaveAttribute("data-at", `${near.x},${near.y}`);
+  await square(foe.x, foe.y, 0.7);
+  await page.getByRole("button", { name: "Attack Skeleton", exact: true }).click();
+  await expect(page.locator(".map-foot[data-token=Skeleton][data-down]")).toHaveCount(1);
+
+  // Called off, and they are on the dungeon's map again where the fight left them, with the beaten one on the ground.
+  await json(await request.post(`${url}/book/fight`, { data: { do: "end" } }));
+  await expect(map(page)).toHaveAttribute("data-dungeon-at", `${near.x},${near.y}`, { timeout: 15_000 });
+  await expect(map(page)).toHaveAttribute("data-ready", "");
+  expect((await state()).dungeon!.now!.foes).toEqual([expect.objectContaining({ name: "Skeleton", down: true, x: foe.x, y: foe.y })]);
+  expect(errors).toEqual([]);
+}
+
+test("a fight begins where they are met, on the same map", async ({ page, request }) => {
+  await fightsThere(page, request, (x, y) => page.mouse.click(x, y));
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("a fight down there is fought with a thumb", async ({ page, request }) => {
+    await fightsThere(page, request, (x, y) => page.touchscreen.tap(x, y));
+  });
   test("the map is above and the chat below, and the stairs lead back out", async ({ page, request }) => {
     const story = await goIn(page, request);
     const [m, c] = [(await map(page).boundingBox())!, (await page.locator(".dungeon-chat").boundingBox())!];

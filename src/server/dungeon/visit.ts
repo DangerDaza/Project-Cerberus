@@ -5,7 +5,7 @@
 // moves are in dungeon.ts.
 
 import { dungeonOf } from "../../shared/dungeon-crypt.ts";
-import { fightGround, groundNow, isDungeonGround, partyPlaces, roomAt, runOf, walkableNear, wayTo, type Dungeon, type DungeonDeed, type DungeonFoes, type DungeonRun, type FoeSeen } from "../../shared/dungeon.ts";
+import { fightGround, groundNow, isDungeonGround, partyPlaces, roomAt, runOf, walkableNear, wayTo, type Beast, type Dungeon, type DungeonDeed, type DungeonFoes, type DungeonRun, type FoeSeen } from "../../shared/dungeon.ts";
 import { boardReader, standOf, type Board } from "../../shared/rulebook-board.ts";
 import type { Outcome } from "../../shared/rulebook-fight.ts";
 import { canAct } from "../../shared/rulebook-full.ts";
@@ -142,6 +142,9 @@ export function foesIn(world: WorldDb, storyId: number, v: Visit, room: string |
   return last.over && ran(last) && last.deed!.foes.some((f) => isUp(world, storyId, f.personId)) ? foes : null;
 }
 
+/** What every enemy met so far looks like. */
+export const looksOf = (v: Visit): { personId: number; look: Beast }[] => [...new Map(v.fights.flatMap((f) => f.deed?.foes ?? []).map((x) => [x.personId, x])).values()];
+
 /** Everyone met so far, as the map shows them: who still waits, where they wait, and who lies where they fell. */
 export function foesSeen(world: WorldDb, storyId: number, v: Visit): FoeSeen[] {
   const rooms = [...new Set(v.fights.flatMap((f) => (f.deed && f.over ? [f.deed.room] : [])))];
@@ -157,6 +160,16 @@ export function foesSeen(world: WorldDb, storyId: number, v: Visit): FoeSeen[] {
       const at = up ? x.place : (x.fell ?? x.place);
       return [{ personId: x.personId, name, look: x.look, down: !up, x: at.x, y: at.y }];
     });
+  });
+}
+
+/** Whoever of the party died down here: they lie where the fight left them. */
+export function deadOf(world: WorldDb, storyId: number, v: Visit): FoeSeen[] {
+  return v.run.party.flatMap((personId, i): FoeSeen[] => {
+    const name = world.getPerson(personId)?.name;
+    if (!name || standingIn(world, storyId, personId).standing.state !== "dead") return [];
+    const at = v.fights.flatMap((f) => (f.over && f.board ? (standOf(f.board, personId) ?? []) : [])).at(-1);
+    return at ? [{ personId, name, look: v.run.figures[i + 1] ?? "fighter", down: true, x: at.x, y: at.y }] : [];
   });
 }
 

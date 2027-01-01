@@ -5,7 +5,7 @@
 // is worked out from the plan: wall with floor under it shows its bricks, wall beside floor shows its top, and wall with
 // no floor near it is dark.
 
-import { roomAt, squaresOfThing, wallsOf, type Dungeon, type DungeonRun, type Figure, type ThingLook } from "../../shared/dungeon.ts";
+import { BEASTS, roomAt, squaresOfThing, wallsOf, type Dungeon, type DungeonRun, type Beast, type Figure, type ThingLook } from "../../shared/dungeon.ts";
 import { solidAt, type Square } from "../../shared/rulebook-map.ts";
 
 /** Pixels of a square in the pictures. */
@@ -30,7 +30,12 @@ const THINGS: Record<Exclude<ThingLook, "stairs"> | "chest-open" | "tomb-open", 
   blood: [132, 45, 38, 28],
 };
 
-export type Pictures = Record<"crypt" | "things" | Figure, HTMLImageElement>;
+/** Whoever can be drawn: somebody of the party, or an enemy. */
+export type Look = Figure | Beast;
+const isBeast = (look: Look): look is Beast => (BEASTS as readonly string[]).includes(look);
+
+/** The sheets by their names: the ground, the things, and everyone who is down there. */
+export type Pictures = Readonly<Record<string, HTMLImageElement>>;
 
 const load = (name: string): Promise<HTMLImageElement> =>
   new Promise((resolve, reject) => {
@@ -40,9 +45,10 @@ const load = (name: string): Promise<HTMLImageElement> =>
     img.src = `/dungeon/${name}.png`;
   });
 
-export async function loadPictures(figures: readonly Figure[]): Promise<Pictures> {
-  const names = ["crypt", "things", ...new Set(figures)] as const;
-  return Object.fromEntries(await Promise.all(names.map(async (n) => [n, await load(n)]))) as Pictures;
+/** Everything that is needed to draw these people. `fights`: as they strike and fall, too. */
+export async function loadPictures(looks: readonly Look[], fights = false): Promise<Pictures> {
+  const names = ["crypt", "things", ...new Set(looks.flatMap((l) => (fights && !isBeast(l) ? [l, `${l}-fight`] : [l])))];
+  return Object.fromEntries(await Promise.all(names.map(async (n) => [n, await load(n)] as const)));
 }
 
 function sheet(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -134,12 +140,29 @@ export function paintDark(d: Dungeon, light: Float32Array): HTMLCanvasElement {
 /** Somebody on the map, as they are just now. `x` and `y` are in squares and need not be whole while they walk. */
 export interface Walker {
   personId: number;
-  figure: Figure;
+  look: Look;
   x: number;
   y: number;
   /** 0 to us, 1 to the right, 2 away, 3 to the left: the rows of a figure's sheet. */
   facing: 0 | 1 | 2 | 3;
   walking: boolean;
+  /** What they are in the middle of in a fight, and how far into it, from 0 to 1. Whoever fell stays at 1. */
+  does?: { what: "strike" | "fall"; part: number };
+}
+
+/** How many pictures a walk, a blow and a fall have. */
+const STEPS = 6;
+/** Which picture of which sheet somebody is just now: its name, its column and row, how large its cells are, and how far down in one the feet are. */
+function pictureOf(w: Walker, ms: number): { sheet: string; col: number; row: number; cell: number; foot: number } {
+  const beast = isBeast(w.look);
+  if (w.does) {
+    const col = Math.min(STEPS - 1, Math.floor(w.does.part * STEPS));
+    // An enemy has it all on one sheet, under its walk.
+    const row = (beast ? 4 : 0) + (w.does.what === "fall" ? 4 : w.facing);
+    return { sheet: beast ? w.look : `${w.look}-fight`, col, row, cell: 80, foot: 71 };
+  }
+  const col = w.walking ? Math.floor(ms / 105) % STEPS : 0;
+  return beast ? { sheet: w.look, col, row: w.facing, cell: 80, foot: 71 } : { sheet: w.look, col, row: w.facing, cell: 64, foot: 59 };
 }
 
 export interface Frame {
@@ -162,7 +185,7 @@ export interface Frame {
 /** One frame, in the pixels of the pictures, moved and made larger by whoever calls. */
 export function drawFrame(g: CanvasRenderingContext2D, f: Frame): void {
   const { d, pictures, run } = f;
-  const tiles = pictures.crypt;
+  const tiles = pictures.crypt!;
   g.imageSmoothingEnabled = false;
   g.drawImage(f.ground, 0, 0);
   const door = (at: Square, which: number): void => g.drawImage(tiles, which * 40, 136, 34, 51, at.x * TILE - 1, (at.y + 1) * TILE - 51, 34, 51);
@@ -181,7 +204,7 @@ export function drawFrame(g: CanvasRenderingContext2D, f: Frame): void {
     const foot = (t.y + 1) * TILE - 2;
     const draw = (): void => {
       if (!t.flat) shadow(g, mid, foot - 2, w * 0.5, 4);
-      g.drawImage(pictures.things, sx, sy, w, h, Math.round(mid - w / 2), Math.round(t.flat ? t.y * TILE + (TILE - h) / 2 : foot - h), w, h);
+      g.drawImage(pictures.things!, sx, sy, w, h, Math.round(mid - w / 2), Math.round(t.flat ? t.y * TILE + (TILE - h) / 2 : foot - h), w, h);
     };
     if (t.flat) draw();
     else standing.push({ foot, draw });
@@ -192,12 +215,16 @@ export function drawFrame(g: CanvasRenderingContext2D, f: Frame): void {
 
   f.walkers.forEach((w) => {
     const [mid, foot] = [(w.x + 0.5) * TILE, (w.y + 1) * TILE - 5];
-    const step = w.walking ? Math.floor(f.ms / 105) % 6 : 0;
+    const img = pictureOf(w, f.ms);
+    const lies = w.does?.what === "fall" && w.does.part >= 1;
     standing.push({
-      foot,
+      // Whoever lies there is stepped over.
+      foot: lies ? foot - TILE / 2 : foot,
       draw: () => {
-        shadow(g, mid, foot, 10, 4);
-        g.drawImage(pictures[w.figure], step * 64, w.facing * 64, 64, 64, Math.round(mid - 32), Math.round(foot - 59), 64, 64);
+        const sheet = pictures[img.sheet];
+        if (!sheet) return;
+        if (!lies) shadow(g, mid, foot, 10, 4);
+        g.drawImage(sheet, img.col * img.cell, img.row * img.cell, img.cell, img.cell, Math.round(mid - img.cell / 2), Math.round(foot - img.foot), img.cell, img.cell);
       },
     });
   });

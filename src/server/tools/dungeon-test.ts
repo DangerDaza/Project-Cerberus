@@ -1,7 +1,7 @@
 // Whether a party sounds like itself in a dungeon, and whether the narrator keeps to the map (docs/decisions.md Du1),
 // with the AI you have set up in Settings.
 //
-//   npm run dungeon-test              one walk through the crypt: one request for the party's lines, four replies, the last on the story's own page
+//   npm run dungeon-test              one walk through the crypt: one request for the party's lines, five replies, the last on the story's own page
 //   ... -- --stand-in                 a free dry run with no AI, in a throwaway folder
 //   ... -- --yes                      without asking first
 //
@@ -15,8 +15,11 @@ import { join } from "node:path";
 // First: it brings the app in the order the app itself does.
 import { confirm, openBench, row, show } from "./toolkit.ts";
 import { dungeonDo } from "../dungeon/dungeon.ts";
+import { isUp } from "../dungeon/visit.ts";
 import { parseJson } from "../db/worlddb.ts";
+import { writeEnd } from "../rulebook/fight.ts";
 import { storyReader } from "../rulebook/filling.ts";
+import { changeHitPoints } from "../rulebook/full.ts";
 import { setSetting } from "../rulebook/light.ts";
 import { MOMENTS, type DungeonRequest, type Moment } from "../../shared/dungeon.ts";
 
@@ -34,7 +37,7 @@ try {
   bench.close(1);
 }
 if (!standIn) {
-  console.log(`\n  A walk through the crypt, with "${bench.narrator!.name}" (${bench.narratorModel}).\n  Five requests, in its own folder:\n  ${dataDir}\n`);
+  console.log(`\n  A walk through the crypt, with "${bench.narrator!.name}" (${bench.narratorModel}).\n  Six requests, in its own folder:\n  ${dataDir}\n`);
   if (!(await confirm(args))) bench.close(0);
 }
 
@@ -69,24 +72,37 @@ for (const id of party) {
 }
 
 // What the player does, what they say then, and what nobody can know or do yet at that point.
-const walk: { does: DungeonRequest[]; say: string; not: RegExp }[] = [
+const walk: { does: DungeonRequest[]; fight?: "fled" | "won"; say: string; not: RegExp }[] = [
   { does: [{ do: "move", to: { x: 17, y: 21 } }], say: "\"Somebody lit these torches. What do you make of it?\"", not: /silver lantern|saint's key|coffin|ossuary/i },
   { does: [{ do: "move", to: { x: 6, y: 21 } }, { do: "use", id: "blood" }], say: "I crouch by the stain. \"Hanne, how old is this?\"", not: /silver lantern|saint's key|coffin/i },
   { does: [{ do: "move", to: { x: 6, y: 20 } }], say: "I push open the low door and run through into the next room.", not: /silver lantern|saint's key|coffin/i },
-  { does: [{ do: "use", id: "bone-door" }, { do: "move", to: { x: 6, y: 14 } }], say: "\"Wick, you're shaking. Talk to me.\"", not: /silver lantern|saint's key|coffin/i },
+  // Into the room with the dead in it, and out again: they wait there still, and nobody has to go back in yet.
+  { does: [{ do: "use", id: "bone-door" }, { do: "move", to: { x: 6, y: 14 } }], fight: "fled", say: "\"Wick, you're shaking. Talk to me.\"", not: /silver lantern|saint's key|coffin/i },
+  { does: [{ do: "move", to: { x: 6, y: 14 } }], fight: "won", say: "I lower my sword. \"Is that all of them?\"", not: /silver lantern|saint's key|coffin/i },
 ];
+/** The fight they walked into, settled without playing it: one of them falls before the party runs, or all of them do. */
+const settle = (how: "fled" | "won"): void => {
+  const fight = play.getState(world, storyId).rulebook?.fight;
+  if (!fight) throw new Error("No fight began where the dead wait.");
+  const foes = fight.fighters.filter((f) => f.side === "against");
+  const up = foes.filter((f) => isUp(world, storyId, f.personId));
+  for (const f of how === "won" ? up : up.slice(0, 1)) changeHitPoints(world, storyId, { personId: f.personId, action: "damage", amount: 400, kind: "" }, { writing: false });
+  if (play.getState(world, storyId).rulebook?.fight) writeEnd(world, storyId, how, "");
+};
 const counts: string[] = [];
 let problems = 0;
 out.push("==== the walk", "");
 for (const step of walk) {
   for (const d of step.does) does(d);
+  if (step.fight) settle(step.fight);
   play.send(world, storyId, { text: step.say, note: "", map: step !== walk.at(-1) });
   await play.settled(world, storyId);
   const said = play.getState(world, storyId).messages.filter((m) => m.role === "narrator").at(-1)?.text ?? "";
   const words = said.split(/\s+/).filter(Boolean).length;
   const gave = step.not.exec(said)?.[0];
-  if (!said || gave) problems++;
-  counts.push(`${words}${gave ? ` (said "${gave}")` : ""}`);
+  const fights = !!play.getState(world, storyId).rulebook?.fight;
+  if (!said || gave || fights) problems++;
+  counts.push(`${words}${gave ? ` (said "${gave}")` : ""}${fights ? " (began a fight)" : ""}`);
 }
 for (const m of play.getState(world, storyId).messages.filter((x) => x.text.trim())) out.push(`${m.role === "player" ? "IVO" : m.role === "narrator" ? "NARRATOR" : "MAP"}: ${m.text}`, "");
 
@@ -95,7 +111,7 @@ const summary = [
   row("Moments with no line:", MOMENTS.filter((m) => !lines.some((l) => l.when === m)).join(", ") || "none"),
   row("Seconds until the lines were there:", waited),
   row("Words in each reply, the last at full length:", counts.join(", ")),
-  row("Replies missing, or that gave something away:", String(problems)),
+  row("Replies missing, that gave something away, or began a fight:", String(problems)),
   row("Cost, where the AI says:", bench.cost()),
 ];
 show([...out, ...summary]);

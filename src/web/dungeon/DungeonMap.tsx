@@ -52,7 +52,12 @@ interface Moving {
   along: boolean;
   /** How many things are on their way to the server. */
   sent: number;
+  /** They have come where somebody may be waiting, and stand still until the server has said so. */
+  waits: boolean;
 }
+
+/** Somebody on the ground, for as long as they are. */
+const LIES: NonNullable<Walker["does"]> = { what: "fall", part: 1 };
 
 type Side = "over" | "right" | "left" | "under";
 const SIDES: readonly Side[] = ["over", "right", "left", "under"];
@@ -133,19 +138,20 @@ export function DungeonMap({
   live.current = { now, still, onMove, onUse, onTold, onLeave };
   const placed = (at: Square): Square[] => [at, ...placesBeside(groundNow(d, now), at, now.walks.length - 1)];
   const m = useRef<Moving | null>(null);
-  m.current ??= { at: placed(now.at), step: null, facing: now.walks.map(() => 0 as const), way: [], then: null, held: null, camera: null, along: true, sent: 0 };
+  m.current ??= { at: placed(now.at), step: null, facing: now.walks.map(() => 0 as const), way: [], then: null, held: null, camera: null, along: true, sent: 0, waits: false };
 
-  const figures = now.walks.map((w) => w.figure).join(" ");
+  const looks = [...now.walks.map((w) => w.figure), ...now.foes.map((f) => f.look)];
+  const figures = [...new Set(looks)].sort().join(" ");
   useEffect(() => {
     let gone = false;
-    loadPictures(now.walks.map((w) => w.figure)).then(
+    loadPictures(looks, now.foes.some((f) => f.down) || now.walks.some((w) => w.down)).then(
       (p) => !gone && setPictures(p),
       () => !gone && setFailed("The pictures of the dungeon could not be loaded."),
     );
     return () => void (gone = true);
     // The names of the figures say when others are needed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [figures]);
+  }, [figures, now.foes.length]);
 
   // ---- walking ----------------------------------------------------------------------------
 
@@ -156,6 +162,7 @@ export function DungeonMap({
     line.current = line.current.then(ask).then((ok) => {
       const g = m.current!;
       g.sent -= 1;
+      g.waits = false;
       // It would not have it: everyone goes back to where the server has them.
       if (!ok) putAt(live.current.now.at);
     });
@@ -264,9 +271,11 @@ export function DungeonMap({
 
   const walks = useRef(now.walks);
   walks.current = now.walks;
+  const foes = useRef(now.foes);
+  foes.current = now.foes;
   useEffect(() => {
     if (!pictures) return;
-    const ground = paintGround(d, pictures.crypt);
+    const ground = paintGround(d, pictures.crypt!);
     let asked = 0;
     let lit: { key: string; light: Float32Array; dark: HTMLCanvasElement } = { key: "", light: new Float32Array(0), dark: ground };
     let shown = "";
@@ -284,7 +293,9 @@ export function DungeonMap({
         const found = room !== undefined && !run.rooms.includes(room.id) && !told.has(room.id);
         const goesOn = g.way.length > 0 || (g.held !== null && !solidAt(groundNow(d, run), { x: here.x + g.held.x, y: here.y + g.held.y }));
         if (found) told.add(room.id);
-        if (found || !goesOn || waits) send(() => live.current.onMove(here));
+        // Enemies may be in there, and only the server knows: nobody goes on until it has answered.
+        g.waits = room !== undefined && d.foes.some((f) => f.room === room.id) && (found || !run.met.includes(room.id) || foes.current.some((f) => !f.down && roomAt(d, f)?.id === room.id));
+        if (found || g.waits || !goesOn || waits) send(() => live.current.onMove(here));
         if (!goesOn || waits) {
           setStands(here);
           setWalking(false);
@@ -293,8 +304,9 @@ export function DungeonMap({
           if (p && !waits && reaches(p, here)) press(p);
           return;
         }
+        if (g.waits) return;
         begin(ended);
-      } else if (!g.step && !waits && (g.way.length > 0 || g.held)) begin(ms);
+      } else if (!g.step && !waits && !g.waits && (g.way.length > 0 || g.held)) begin(ms);
     };
     const begin = (since: number): void => {
       const g = m.current!;
@@ -327,8 +339,10 @@ export function DungeonMap({
       const walkers: Walker[] = walks.current.map((who, i) => {
         const to = g.at[i] ?? g.at[0]!;
         const from = g.step?.from[i] ?? to;
-        return { personId: who.personId, figure: who.figure, x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part, facing: g.facing[i] ?? 0, walking: g.step !== null && !sameSquare(from, to) };
+        return { personId: who.personId, look: who.figure, x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part, facing: g.facing[i] ?? 0, walking: g.step !== null && !sameSquare(from, to), ...(who.down ? { does: LIES } : {}) };
       });
+      // Whoever is down is carried along, and is seen only where nobody else is left to be.
+      const seen = [...walkers.filter((x, i) => i === 0 || !x.does), ...foes.current.map((f): Walker => ({ personId: f.personId, look: f.look, x: f.x, y: f.y, facing: 0, walking: false, ...(f.down ? { does: LIES } : {}) }))];
       const lead = walkers[0]!;
 
       // The camera: it goes along with whoever is played, and stops where the map does. It opens where it belongs.
@@ -354,7 +368,7 @@ export function DungeonMap({
       const k = (v.cell / TILE) * px;
       const [left, top] = [Math.round((w * px) / 2 - v.x * TILE * k), Math.round((h * px) / 2 - v.y * TILE * k)];
       // Nothing flickers and nobody moves: the same picture is not drawn again.
-      const same = `${key}/${left}/${top}/${k}/${w}/${h}/${run.used.length}/${JSON.stringify(walkers)}/${g.way.length}`;
+      const same = `${key}/${left}/${top}/${k}/${w}/${h}/${run.used.length}/${JSON.stringify(seen)}/${g.way.length}`;
       if (!less || g.step || same !== shown) {
         shown = same;
         c.setTransform(1, 0, 0, 1, 0, 0);
@@ -362,7 +376,7 @@ export function DungeonMap({
         c.fillRect(0, 0, w * px, h * px);
         c.setTransform(k, 0, 0, k, left, top);
         const near = reach && !(reach.kind === "thing" && run.used.includes(reach.thing.id)) ? squaresLit(d, reach.kind === "door" ? reach.door.id : reach.thing.id) : [];
-        drawFrame(c, { d, run, pictures, ground, dark: lit.dark, light: lit.light, walkers, near, goal: g.way.at(-1) ?? null, ms, still: less });
+        drawFrame(c, { d, run, pictures, ground, dark: lit.dark, light: lit.light, walkers: seen, near, goal: g.way.at(-1) ?? null, ms, still: less });
       }
 
       placeBubbles([...overs.current.values()], walkers.map((x) => ({ id: x.personId, x: w / 2 + (x.x + 0.5 - v.x) * v.cell, y: h / 2 + (x.y + 1 - v.y) * v.cell, cell: v.cell })), w, h);

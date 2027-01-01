@@ -45,7 +45,7 @@ import { getSetting, sheetOf } from "../rulebook/light.ts";
 import { takesHold } from "../rulebook/proof.ts";
 import { useOf } from "../used.ts";
 import { buildBanterPrompt, readBanter, type BanterAsk, type BanterLine } from "./stock.ts";
-import { deedOf, foesIn, foesSeen, isUp, keepAt, keptOf, partyOn, standsAt, visitOf, type Visit } from "./visit.ts";
+import { deadOf, deedOf, foesIn, foesSeen, looksOf, isUp, keepAt, keptOf, partyOn, standsAt, visitOf, type Visit } from "./visit.ts";
 
 const BANTER_MS = 120_000;
 /** How many squares are walked in quiet before somebody says something for no reason. */
@@ -111,7 +111,7 @@ export function dungeonView(world: WorldDb, storyId: number): DungeonView | null
       if (!p || (state === "dead" && i > 0)) return [];
       return [{ personId, name: p.name, figure: v.run.figures[i] ?? "fighter", ...(state === "up" ? {} : { down: true as const }) }];
     });
-    return { ready: [], could: [], now: { ...v.run, at: standsAt(world, storyId, v).at, walks, foes: foesSeen(world, storyId, v) } };
+    return { ready: [], could: [], now: { ...v.run, at: standsAt(world, storyId, v).at, walks, foes: [...foesSeen(world, storyId, v), ...deadOf(world, storyId, v)], looks: [...[story.player_id, ...v.run.party].map((personId, i) => ({ personId, look: v.run.figures[i] ?? ("fighter" as const) })), ...looksOf(v)] } };
   }
   const here = partyLike(world, scene.id).filter((id) => id !== story.player_id);
   return { ready: DUNGEONS.map(({ id, name, about }) => ({ id, name, about })), could: walksOf(world, [story.player_id, ...here]).slice(1), now: null };

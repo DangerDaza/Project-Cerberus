@@ -317,11 +317,11 @@ export interface Walks {
   down?: true;
 }
 
-/** An enemy as the map has it out of a fight: it waits, or it lies where it fell. */
+/** Somebody on the map who walks nowhere, out of a fight: an enemy that waits, or anyone who lies where they fell. */
 export interface FoeSeen extends Square {
   personId: number;
   name: string;
-  look: Beast;
+  look: Beast | Figure;
   down: boolean;
 }
 
@@ -330,7 +330,7 @@ export interface DungeonView {
   ready: { id: string; name: string; about: string }[];
   /** Who could come along: everyone in the scene but the player's own character. */
   could: Walks[];
-  now: (DungeonRun & { at: Square; walks: Walks[]; foes: FoeSeen[] }) | null;
+  now: (DungeonRun & { at: Square; walks: Walks[]; foes: FoeSeen[]; /** What everyone of the party and every enemy met so far looks like, for the map of a fight: whoever leads the party first. */ looks: { personId: number; look: Figure | Beast }[] }) | null;
 }
 
 /** How many can come along with the player's own character. */
