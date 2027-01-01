@@ -2358,6 +2358,13 @@ span.cast-state {
   display: contents;
 }
 
+/* The same words on the page that gives one. */
+.conditions-now {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+
 /* A state someone is in: a word you can press to read it or end it. */
 .condition,
 .chip {
