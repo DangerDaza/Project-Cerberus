@@ -9,10 +9,12 @@
 import { blankFields, cleanFields, entryName, LORE_KNOWN, LORE_LIMITS, sameLink, type LoreBook, type LoreEntry, type LoreFields, type LoreKnown, type LoreLink } from "../../shared/lore.ts";
 import type { SibylCard, SibylEdit, SibylKind, SibylRow, SibylState } from "../../shared/sibyl.ts";
 import { withoutEnemies } from "../../shared/enemies.ts";
+import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { loreOf } from "../lore/loredb.ts";
 import { bringBackFolk, byName, deleteFolk, findFolk, folkRows, folkStamp, isDeletedFolk, isDeletedName, keptFromDeleting, label, nameTrouble, nearName, partOf, readPart, sameName, wordsOf, writeFolk, type FolkKind, type FolkPart } from "./folk.ts";
+import { drawSetting, pickSetting, putSetting, readSetting, type Home } from "./settings.ts";
 import { bornOf } from "./takeback.ts";
 
 /** The few things of an entry she may set. Everything else about it stays as it is. */
@@ -40,6 +42,8 @@ export interface StoredCard {
   /** The person or the place it is about. For a new one, once it was kept. */
   folk?: Target;
   folkPart?: FolkPart;
+  /** The setting it changes, and to what. */
+  setting?: { id: string; to: string };
   /** How it read when it was kept. */
   kept?: { title: string; book: string; rows: SibylRow[] };
 }
@@ -112,7 +116,7 @@ const wholeNumber = (v: unknown): number | null => {
  * are the cards of this talk so far: an entry may go in a book she suggested
  * before, and a card may take the place of one that still waits.
  */
-export function cardsFrom(world: WorldDb, raws: readonly Record<string, unknown>[], earlier: readonly StoredCard[], nextId: () => string): { cards: StoredCard[]; refused: string[]; replaced: string[] } {
+export function cardsFrom(world: WorldDb, raws: readonly Record<string, unknown>[], earlier: readonly StoredCard[], nextId: () => string, app: AppDb): { cards: StoredCard[]; refused: string[]; replaced: string[] } {
   const db = loreOf(world);
   const cards: StoredCard[] = [];
   const refused: string[] = [];
@@ -262,6 +266,17 @@ export function cardsFrom(world: WorldDb, raws: readonly Record<string, unknown>
         else card = { ...base, id: nextId(), kind: raw.do, folk: target(label(kind), found.id), folkPart: part };
         break;
       }
+      case "change_setting": {
+        const read = readSetting({ app, world }, raw);
+        if ("why" in read) refuse(read.why);
+        else if (cards.some((c) => c.setting?.id === read.id)) refuse("She suggested the same setting twice. Only the first is here.");
+        else {
+          card = { ...base, id: nextId(), kind: "change_setting", setting: read };
+          // Two that wait for one setting would only undo each other: the newer one stands.
+          for (const c of earlier) if (c.setting?.id === read.id && c.state === "waiting" && c !== old) replaced.push(c.id);
+        }
+        break;
+      }
       default:
         refuse(`Sibyl tried something she can't do here${line(raw.do, 60) ? ` ("${line(raw.do, 60)}")` : ""}.`);
     }
@@ -281,12 +296,13 @@ export function cardsFrom(world: WorldDb, raws: readonly Record<string, unknown>
 const KNOWN: Record<LoreKnown, string> = { all: "Anyone might", some: "Only", none: "Nobody in the story: it is for the narrator alone" };
 
 interface Now {
+  app: AppDb;
   names: Map<number, string>;
   titles: Map<number, string>;
 }
 
-export function namesNow(world: WorldDb): Now {
-  return { names: new Map(world.listPeople().map((p) => [p.id, p.name])), titles: new Map(world.listStories().map((s) => [s.id, s.title])) };
+export function namesNow(world: WorldDb, app: AppDb): Now {
+  return { app, names: new Map(world.listPeople().map((p) => [p.id, p.name])), titles: new Map(world.listStories().map((s) => [s.id, s.title])) };
 }
 
 const knownWords = (known: LoreKnown, ids: readonly number[], now: Now): string => (known === "some" ? ids.map((id) => now.names.get(id)).filter(Boolean).join(", ") || "Nobody named yet" : KNOWN[known]);
@@ -330,6 +346,7 @@ const stampOf = (card: StoredCard, book: LoreBook | undefined, entry: LoreEntry 
 export function viewCard(world: WorldDb, card: StoredCard, all: readonly StoredCard[], now: Now): SibylCard {
   const folk = folkOf(card.kind);
   if (folk) return viewFolk(world, card, folk);
+  if (card.setting) return viewSetting({ app: now.app, world }, card, card.setting);
   const db = loreOf(world);
   const entry = foundEntry(world, card.entry);
   const bookCard = card.bookCard ? all.find((c) => c.id === card.bookCard) : undefined;
@@ -394,6 +411,19 @@ export function viewCard(world: WorldDb, card: StoredCard, all: readonly StoredC
   return out;
 }
 
+/** The same for a setting. */
+function viewSetting(home: Home, card: StoredCard, change: { id: string; to: string }): SibylCard {
+  const { part, edit, ...drawn } = drawSetting(home, change);
+  const out: SibylCard = { id: card.id, kind: card.kind, state: card.state, book: "", needs: null, edit: null, at: null, ...drawn };
+  if (!open(card) && card.kept) {
+    Object.assign(out, card.kept, { note: "", stuck: "", stamp: "" });
+    if (card.state === "kept" && part && part !== "beside a story") out.at = part === "world" ? { page: "about" } : { part };
+    return out;
+  }
+  if (edit) out.edit = { setting: edit };
+  return out;
+}
+
 /** The same for a person or a place. */
 function viewFolk(world: WorldDb, card: StoredCard, kind: FolkKind): SibylCard {
   const out: SibylCard = { id: card.id, kind: card.kind, state: card.state, title: "", book: "", rows: [], note: card.note, stuck: "", needs: null, stamp: "", edit: null, at: null };
@@ -440,13 +470,18 @@ function editOf(p: EntryPart): SibylEdit {
 }
 
 /** The player's own hand in a card that still waits. Only what the card was about can be changed in it. */
-export function editCard(card: StoredCard, raw: unknown): void {
+export function editCard(home: Home, card: StoredCard, raw: unknown): void {
   if (!open(card)) throw new UserError("That card is no longer waiting.", 409);
   const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   if (card.bookPart && typeof r.name === "string") {
     const name = line(r.name, LORE_LIMITS.name);
     if (!name) throw new UserError("A lorebook needs a name.");
     card.bookPart = { ...card.bookPart, name };
+  }
+  if (card.setting && typeof r.setting === "object" && r.setting !== null) {
+    const to = pickSetting(home, card.setting.id, (r.setting as { value?: unknown }).value);
+    if (to === null) throw new UserError("That is not something this setting can be.");
+    card.setting = { ...card.setting, to };
   }
   const folk = folkOf(card.kind);
   if (folk && card.folkPart && Array.isArray(r.words)) {
@@ -490,7 +525,8 @@ export function inKeepingOrder(picked: readonly StoredCard[], all: readonly Stor
     out.push(c);
   };
   for (const c of picked) add(c);
-  return out;
+  // Settings last: most are kept outside the world, so nothing that fails may come after them.
+  return [...out.filter((c) => !c.setting), ...out.filter((c) => c.setting)];
 }
 
 /** Puts one card into the world. `seen` is how the thing stood on the screen the player pressed Keep on. */
@@ -544,6 +580,9 @@ export function keepCard(world: WorldDb, card: StoredCard, all: readonly StoredC
     case "change_place":
       writeFolk(world, folkOf(card.kind)!, card.folk!.id, card.folkPart ?? {});
       break;
+    case "change_setting":
+      if (!putSetting({ app: now.app, world }, card.setting!.id, card.setting!.to)) throw new UserError(`${view.title} can't be set to that any more.`, 409);
+      break;
     case "delete_person":
     case "delete_place":
       deleteFolk(world, folkOf(card.kind)!, card.folk!.id);
@@ -557,7 +596,7 @@ export function keepCard(world: WorldDb, card: StoredCard, all: readonly StoredC
 
 /** A card as she is told of it: in full while it waits, by name once it is settled. */
 export function tellCard(card: SibylCard): string {
-  const what: Record<SibylKind, string> = { make_book: "new book", change_book: "change to the book", delete_book: "deleting the book", make_entry: "new entry", change_entry: "change to the entry", delete_entry: "deleting the entry", make_person: "new person", change_person: "change to the person", delete_person: "deleting the person", make_place: "new place", change_place: "change to the place", delete_place: "deleting the place" };
+  const what: Record<SibylKind, string> = { make_book: "new book", change_book: "change to the book", delete_book: "deleting the book", make_entry: "new entry", change_entry: "change to the entry", delete_entry: "deleting the entry", make_person: "new person", change_person: "change to the person", delete_person: "deleting the person", make_place: "new place", change_place: "change to the place", delete_place: "deleting the place", change_setting: "change to the setting" };
   const state: Record<SibylState, string> = { waiting: "waiting, not in the world", kept: "kept, it is in the world now", undone: "kept and then taken back, not in the world", passed: "they passed it over", replaced: "written anew later" };
   const head = `[card ${card.id}: ${what[card.kind]} ${card.title}${card.book ? ` in ${card.book}` : ""}; ${state[card.state]}]`;
   return card.state === "waiting" && !card.kind.startsWith("delete") ? `${head}\n${card.rows.map((r) => `${r.label}: ${r.now}`).join("\n")}` : head;

@@ -773,6 +773,8 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
   const { app } = useApp();
   const [presetId, setPresetId] = useState(world.presetId ?? "");
   // A preset that has been removed since reads as none.
+  // Sibyl can set it while this page stands beside her: then the page goes by hers.
+  useEffect(() => setPresetId(world.presetId ?? ""), [world.presetId]);
   const known = app.presets.some((p) => p.id === presetId) ? presetId : "";
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);

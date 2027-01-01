@@ -7,6 +7,8 @@ import { createApp } from "../../src/server/app.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { loreOf } from "../../src/server/lore/loredb.ts";
 import { lookUp, readSibyl, SIBYL_RULES_LABEL } from "../../src/server/sibyl/asking.ts";
+import { getSetting, PARTS, putSetting, SETTING_IDS, drawSetting } from "../../src/server/sibyl/settings.ts";
+import { SETTINGS_GROUPS } from "../../src/web/screens/settingsOrder.ts";
 import type { LoreFields } from "../../src/shared/lore.ts";
 import type { SibylCard, SibylUndone, SibylView } from "../../src/shared/sibyl.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
@@ -59,7 +61,7 @@ function book(name: string, entries: Partial<LoreFields>[]): { id: number; entri
 
 describe("reading her answer", () => {
   it("takes an object in a fence, plain words as something said, and nothing that is broken", () => {
-    expect(readSibyl('Sure.\n```json\n{"say":"Hello","changes":[{"do":"make_book"},"stray"]}\n```')).toEqual({ say: "Hello", changes: [{ do: "make_book" }], look: [] });
+    expect(readSibyl('Sure.\n```json\n{"say":"Hello","changes":[{"do":"make_book"},"stray"]}\n```')).toEqual({ say: "Hello", changes: [{ do: "make_book" }], look: [], show: [] });
     expect(readSibyl("Which guild do you mean?")?.say).toBe("Which guild do you mean?");
     expect(readSibyl('{"say": "I have')).toBeNull();
     expect(readSibyl("{ not json }")).toBeNull();
@@ -410,5 +412,112 @@ describe("people and places", () => {
     const at = t.world.listStories()[0]!.id;
     t.world.db.set("Story", at, { sealed: 1 });
     expect(lookUp(t.world, [{ story: title }])).toBe(`There is no story called ${title}.`);
+  });
+});
+
+describe("settings", () => {
+  const home = () => ({ app: t.app, world: t.world });
+  const set = (setting: string, to: unknown) => ({ do: "change_setting", setting, to });
+
+  it("changes a setting only when its card is kept, and Undo sets it back", async () => {
+    t.app.setNarrator({ ...t.app.getNarrator(), replyLength: "long" });
+    const narrator = t.app.getNarrator();
+    const [card] = await suggests([set("reply_length", "short")]);
+    expect(card).toMatchObject({ kind: "change_setting", title: "Length of a reply", rows: [{ label: "In every world", was: "Long: 4 to 7 paragraphs", now: "Short: 1 or 2 paragraphs" }] });
+    expect(t.app.getNarrator()).toEqual(narrator);
+    expect((await keep(card!)).status).toBe(200);
+    expect(t.app.getNarrator()).toEqual({ ...narrator, replyLength: "short" });
+    expect(last().cards[0]).toMatchObject({ state: "kept", at: { part: "narrator" } });
+    expect((await undo(lot())).json).toMatchObject({ clashes: [], left: [] });
+    expect(t.app.getNarrator()).toEqual(narrator);
+    expect(last().cards[0]!.state).toBe("undone");
+  });
+
+  it("can set every setting on her list to everything its page offers, and back", () => {
+    for (const id of SETTING_IDS) {
+      const was = getSetting(home(), id);
+      const edit = drawSetting(home(), { id, to: was }).edit!;
+      const values = edit.options?.map(([v]) => v) ?? [String(edit.min), String(edit.max)];
+      expect(edit.options === undefined || values.includes(was), `${id} is at ${was}`).toBe(true);
+      const others = JSON.stringify(SETTING_IDS.filter((x) => x !== id).map((x) => getSetting(home(), x)));
+      for (const v of values) {
+        expect(putSetting(home(), id, v), `${id} to ${v}`).toBe(true);
+        expect(getSetting(home(), id)).toBe(v);
+      }
+      expect(JSON.stringify(SETTING_IDS.filter((x) => x !== id).map((x) => getSetting(home(), x))), `${id} moved another`).toBe(others);
+      putSetting(home(), id, was);
+      expect(getSetting(home(), id)).toBe(was);
+    }
+  });
+
+  it("refuses what is not on the list, a value the page doesn't offer, and one it already has", async () => {
+    const start = JSON.stringify([t.app.listConnections(), t.app.getNarrator()]);
+    const cards = await suggests([set("api_key", "x"), set("narrator_model", "other"), set("phone_link", "on"), set("reply_length", "endless"), set("evilAt", 1000), set("evilAt", 4.5), set("links", getSetting(home(), "links"))]);
+    expect(cards).toEqual([]);
+    expect(last().refused).toHaveLength(7);
+    expect(last().refused.join(" ")).toContain("already set");
+    expect(JSON.stringify([t.app.listConnections(), t.app.getNarrator()])).toBe(start);
+  });
+
+  it("never tells her a key or an address of a connection", async () => {
+    const made = t.app.listConnections()[0]!;
+    t.app.updateConnection(made.id, { name: made.name, kind: made.kind, defaultModel: "", apiKey: "sk-very-secret-1234", baseUrl: "http://10.9.8.7:1" });
+    await suggests([]);
+    const heard = JSON.stringify(standinHeard.at(-1));
+    expect(heard).toContain("reply_length");
+    expect(heard).not.toMatch(/sk-very|1234|10\.9\.8\.7/);
+  });
+
+  it("will not keep over a change by hand, and asks before Undo loses one", async () => {
+    const [card] = await suggests([set("ideas", true)]);
+    const other = { ...card!, stamp: "on" };
+    expect((await keep(other)).status).toBe(409);
+    expect(getSetting(home(), "ideas")).toBe("off");
+
+    const [length] = await suggests([set("reply_length", "short")]);
+    await keep(length!);
+    putSetting(home(), "reply_length", "long");
+    const asked = await undo(lot());
+    expect(asked.json.clashes).toEqual([{ title: "Length of a reply", now: "Long: 4 to 7 paragraphs", back: "Medium: 2 to 4 paragraphs" }]);
+    expect(getSetting(home(), "reply_length")).toBe("long");
+    expect((await undo(lot(), "leave")).json.left).toEqual(["Length of a reply was left as it is now."]);
+    expect(getSetting(home(), "reply_length")).toBe("long");
+  });
+
+  it("puts settings back when something else in the same lot can't be kept", async () => {
+    const cards = await suggests([set("ideas", "on"), set("left_off", "on")]);
+    // The second was switched on by hand meanwhile, so the whole lot is refused.
+    putSetting(home(), "left_off", "on");
+    expect((await keep(...cards)).status).toBe(409);
+    expect(getSetting(home(), "ideas")).toBe("off");
+    expect(last().cards.every((c) => c.state === "waiting")).toBe(true);
+  });
+
+  it("lets the newer card for a setting stand, and the player pick another value in it", async () => {
+    await suggests([set("evilAt", 30)]);
+    const [card] = await suggests([set("evilAt", 40), set("evilAt", 50)]);
+    expect(view().turns[1]!.cards[0]!.state).toBe("replaced");
+    expect((await call(`/cards/${card!.id}`, { setting: { value: "900" } }, "PATCH")).status).toBe(400);
+    expect((await call(`/cards/${card!.id}`, { setting: { value: "45" } }, "PATCH")).status).toBe(200);
+    await keep(last().cards[0]!);
+    expect(t.app.getTuning().evilAt).toBe(45);
+  });
+
+  it("sets this world's preset and no other's, by its name", async () => {
+    const second = t.worlds.create({ name: "Elsewhere", premise: "", style: "" });
+    const [card] = await suggests([set("preset", "A told tale")]);
+    expect(card!.rows[0]).toMatchObject({ label: "In this world", was: "None", now: "A told tale" });
+    await keep(card!);
+    expect(t.world.getMeta("preset")).toMatch(/^builtin:/);
+    expect(second.getMeta("preset")).toBe("");
+    await undo(lot());
+    expect(t.world.getMeta("preset")).toBe("");
+  });
+
+  it("shows the way to what she can't change, and knows every part of Settings", async () => {
+    expect(PARTS.map(([id]) => id)).toEqual(SETTINGS_GROUPS.flatMap((g) => g.parts.map(([id]) => id)));
+    await call("/ask", { text: JSON.stringify({ say: "That is under Comfort.", changes: [], show: ["comfort", "nowhere"] }) });
+    await t.play.sibyl.settled(t.world);
+    expect(last()).toMatchObject({ text: "That is under Comfort.", parts: ["comfort"], cards: [] });
   });
 });

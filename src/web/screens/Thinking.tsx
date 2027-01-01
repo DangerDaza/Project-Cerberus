@@ -6,7 +6,7 @@ import type { Effort } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { useApp } from "../App.tsx";
 import { Field, Notice } from "../ui.tsx";
-import { EFFORTS } from "./efforts.ts";
+import { EFFORTS } from "../../shared/choices.ts";
 
 export function ThinkingForm() {
   const { app, setApp } = useApp();

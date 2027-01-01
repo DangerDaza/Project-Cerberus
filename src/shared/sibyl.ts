@@ -30,7 +30,7 @@ export interface SibylJob {
   effort: Effort;
 }
 
-export type SibylKind = "make_book" | "change_book" | "delete_book" | "make_entry" | "change_entry" | "delete_entry" | "make_person" | "change_person" | "delete_person" | "make_place" | "change_place" | "delete_place";
+export type SibylKind = "make_book" | "change_book" | "delete_book" | "make_entry" | "change_entry" | "delete_entry" | "make_person" | "change_person" | "delete_person" | "make_place" | "change_place" | "delete_place" | "change_setting";
 
 /**
  * waiting: suggested, and nothing of it is in the world.
@@ -55,6 +55,15 @@ export interface SibylWords {
   long: boolean;
 }
 
+/** What a setting would be set to, and what else the page offers for it: a list, or whole numbers between two. */
+export interface SibylSetting {
+  value: string;
+  options?: [value: string, words: string][];
+  min?: number;
+  max?: number;
+  unit?: string;
+}
+
 /** What of a suggestion the player can change before keeping it. Only what is given is changed. */
 export interface SibylEdit {
   name?: string;
@@ -66,6 +75,7 @@ export interface SibylEdit {
   knowerIds?: number[];
   /** For a person or a place: its lines. */
   words?: SibylWords[];
+  setting?: SibylSetting;
 }
 
 export interface SibylCard {
@@ -88,7 +98,7 @@ export interface SibylCard {
   /** What the player may change in it first. Null where there is nothing to. */
   edit: SibylEdit | null;
   /** Where the kept thing is, for a link to it. */
-  at: { bookId: number; entryId: number | null } | { page: "people" | "places" } | null;
+  at: { bookId: number; entryId: number | null } | { page: "people" | "places" | "about" } | { part: string } | null;
 }
 
 /** What was kept with one press. It is taken back as one, too. */
@@ -106,6 +116,8 @@ export interface SibylTurn {
   /** What she tried to suggest and the app would not have, each with why. */
   refused: string[];
   lots: SibylLot[];
+  /** Parts of Settings she points to, by id. */
+  parts: string[];
   /** Set when the request failed: what went wrong, in plain words. */
   trouble: string;
 }

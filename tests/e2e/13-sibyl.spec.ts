@@ -132,6 +132,27 @@ test("a person is made beside the People page, changed in the card first, and sh
   await expect(page.locator('[data-person-row="Tilda Brack"]')).toHaveCount(0);
 });
 
+test("she changes a setting at once when it is kept, sets it back, and shows the way to the rest", async ({ page, request }) => {
+  const id = await world(request, "Sibyl's settings");
+  const ground = (): Promise<string> => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.goto(`/#/world/${id}/sibyl`);
+  await ask(page, '{"say":"A light one, then. Bigger letters are yours to set.","changes":[{"do":"change_setting","setting":"theme","to":"bone"}],"show":["comfort"]}');
+  const card = sibyl(page).locator('[data-card="change_setting"]');
+  const before = await ground();
+  await expect(card).toContainText("In every world");
+  await card.getByRole("button", { name: "Keep Theme" }).click();
+  await expect.poll(ground).not.toBe(before);
+  await expect(card.getByRole("link", { name: "See it in Settings" })).toHaveAttribute("href", "#/settings/look");
+  await sibyl(page).getByRole("button", { name: "Undo" }).click();
+  await expect.poll(ground).toBe(before);
+  await card.getByRole("button", { name: "Change Theme" }).click();
+  await card.getByLabel("Theme").selectOption({ label: "Ash" });
+  await card.getByRole("button", { name: "Done" }).click();
+  await expect(card).toContainText("Ash");
+  await sibyl(page).getByRole("link", { name: "Settings, Comfort" }).click();
+  await expect(page.locator("#settings-comfort")).toBeVisible();
+});
+
 test("her AI is chosen in Settings", async ({ page, request }) => {
   await page.goto("/#/settings/sibyl");
   const part = page.locator("#settings-sibyl");

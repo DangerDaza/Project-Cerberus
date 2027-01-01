@@ -7536,6 +7536,23 @@ played in a story stays. Keeping the card again brings the same one back.
 of one the player can open, when she asks for it, so that someone from it can
 be written down as they were shown.
 
+**Si12. Settings go by a list of their own.** 2027-01-01. Sibyl can change only
+the settings named in `src/server/sibyl/settings.ts`, each to a value its page
+offers. A new setting is out of her reach until it has a line there. Left out on
+purpose: AI connections and keys, which AI or model does a job, the phone link,
+updates, backups, the wording of prompts, an AI's own switches, pictures, and
+search by meaning, which fetches files.
+
+**Si13. A setting is a card like any other.** 2027-01-01. It shows what is set
+now and what it would be, whether that holds for every world or this one, and
+what it costs or spoils where it does. Undo puts it back, and asks first when it
+was changed by hand since. Most settings are kept outside the world, so they go
+in last, and are put back if anything in the same lot fails.
+
+**Si14. What she can't change she shows the way to.** 2027-01-01. Under her
+answer stands a link to that part of Settings. Bigger letters are the plainest
+case: Comfort is kept on each device by itself, so the PC can't set it.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

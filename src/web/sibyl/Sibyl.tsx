@@ -9,7 +9,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import type { LoreKnown } from "../../shared/lore.ts";
 import { SIBYL_LIMITS, SIBYL_STATE_WORDS, type SibylCard, type SibylClash, type SibylEdit, type SibylTurn, type SibylView } from "../../shared/sibyl.ts";
 import { messageOf } from "../api.ts";
-import { href, useSettingsHref } from "../App.tsx";
+import { href, useApp, useSettingsHref } from "../App.tsx";
+import { SETTINGS_GROUPS } from "../screens/settingsOrder.ts";
 import { useUnsaved } from "../leaving.tsx";
 import { Button, Field, Loading, Modal, Notice, Spinner } from "../ui.tsx";
 import { sibylApi } from "./api.ts";
@@ -37,6 +38,7 @@ const ASKS = [
   "Read through my lorebooks and tell me where two entries disagree.",
   "Add the innkeeper from my last story to People, as the story shows them.",
   "Write an entry on the winter festival, and let only the older people know how it began.",
+  "The narrator goes on too long. Make the replies shorter.",
 ];
 
 const WHAT: Record<SibylCard["kind"], string> = {
@@ -52,6 +54,7 @@ const WHAT: Record<SibylCard["kind"], string> = {
   make_place: "New place",
   change_place: "Change to a place",
   delete_place: "Delete a place",
+  change_setting: "Change to a setting",
 };
 
 const canKeep = (c: SibylCard): boolean => (c.state === "waiting" || c.state === "undone") && !c.stuck;
@@ -59,6 +62,7 @@ const deletes = (c: SibylCard): boolean => c.kind.startsWith("delete");
 
 export function Sibyl({ worldId, onKept }: { worldId: string; onKept: () => void }) {
   const settings = useSettingsHref();
+  const { refreshApp } = useApp();
   const [view, setView] = useState<SibylView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState(() => drafts.get(worldId) ?? "");
@@ -130,6 +134,7 @@ export function Sibyl({ worldId, onKept }: { worldId: string; onKept: () => void
     act(async () => {
       const next = await sibylApi.keep(worldId, cards.map((c) => ({ id: c.id, stamp: c.stamp })));
       onKept();
+      if (cards.some((c) => c.kind === "change_setting")) await refreshApp();
       return next;
     });
   const undo = (lot: number, changed: "ask" | "back" | "leave"): Promise<boolean> =>
@@ -141,6 +146,7 @@ export function Sibyl({ worldId, onKept }: { worldId: string; onKept: () => void
       }
       setClash(null);
       onKept();
+      await refreshApp();
       setView(done.view);
       setSaid(done.left);
     });
@@ -215,7 +221,7 @@ export function Sibyl({ worldId, onKept }: { worldId: string; onKept: () => void
 
       {talks.length === 0 && (
         <div className="section">
-          <p className="muted">She can make people, places and lorebooks for this world, change them and read through them. You see everything before it is saved, and you can take it back after. Things to ask:</p>
+          <p className="muted">She can make people, places and lorebooks for this world, change them and read through them, and change the app's settings. You see everything before it is saved, and you can take it back after. Things to ask:</p>
           <div className="sibyl-asks">
             {ASKS.map((a) => (
               <Button key={a} onClick={() => write(a)}>
@@ -308,6 +314,9 @@ export function Sibyl({ worldId, onKept }: { worldId: string; onKept: () => void
   );
 }
 
+/** What the column in Settings calls a part. */
+const partWord = (id: string): string => SETTINGS_GROUPS.flatMap((g) => g.parts).find(([part]) => part === id)?.[1] ?? id;
+
 function Row({ label, text }: { label: string; text: string }) {
   return (
     <div className="sibyl-row">
@@ -340,6 +349,7 @@ function Turn({
   onPass: (card: SibylCard, back: boolean) => void;
   onEdit: (card: SibylCard, edit: SibylEdit) => Promise<boolean>;
 }) {
+  const settings = useSettingsHref();
   const [editing, setEditing] = useState<string | null>(null);
   if (turn.from === "you") {
     return (
@@ -371,6 +381,15 @@ function Turn({
             ))}
           </ul>
         </div>
+      )}
+      {turn.parts.length > 0 && (
+        <p className="row" data-parts>
+          {turn.parts.map((id) => (
+            <a key={id} href={`${settings}/${id}`}>
+              Settings, {partWord(id)}
+            </a>
+          ))}
+        </p>
       )}
       {together.length > 1 && editing === null && (
         <p>
@@ -486,12 +505,22 @@ function Card({
                 Bring it back
               </Button>
             )}
-            {card.at && <a href={"page" in card.at ? href.world(worldId, card.at.page) : href.lore(worldId, card.at.bookId, card.at.entryId ?? undefined)}>{"page" in card.at ? (card.at.page === "people" ? "See People" : "See Places") : "Open it"}</a>}
+            {card.at && <WayTo at={card.at} worldId={worldId} />}
           </div>
         </>
       )}
     </article>
   );
+}
+
+const PAGE = { people: "See People", places: "See Places", about: "See it in About" } as const;
+
+/** The way to what a card made or changed. */
+function WayTo({ at, worldId }: { at: NonNullable<SibylCard["at"]>; worldId: string }) {
+  const settings = useSettingsHref();
+  if ("part" in at) return <a href={`${settings}/${at.part}`}>See it in Settings</a>;
+  if ("page" in at) return <a href={href.world(worldId, at.page)}>{PAGE[at.page]}</a>;
+  return <a href={href.lore(worldId, at.bookId, at.entryId ?? undefined)}>Open it</a>;
 }
 
 const KNOWN: [LoreKnown, string][] = [
@@ -526,6 +555,21 @@ function EditCard({ card, people, working, onSave, onClose }: { card: SibylCard;
           )}
         </Field>
       ))}
+      {edit.setting && (
+        <Field label={card.title} {...(edit.setting.options ? {} : { hint: `A whole number from ${edit.setting.min} to ${edit.setting.max}.` })}>
+          {edit.setting.options ? (
+            <select value={edit.setting.value} onChange={(e) => set({ setting: { ...edit.setting!, value: e.target.value } })}>
+              {edit.setting.options.map(([id, word]) => (
+                <option key={id} value={id}>
+                  {word}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input type="number" min={edit.setting.min} max={edit.setting.max} value={edit.setting.value} onChange={(e) => set({ setting: { ...edit.setting!, value: e.target.value } })} />
+          )}
+        </Field>
+      )}
       {edit.name !== undefined && (
         <Field label="Name">
           <input type="text" value={edit.name} onChange={(e) => set({ name: e.target.value })} />

@@ -20,9 +20,10 @@ import { AiError } from "../ai/types.ts";
 import { UserError } from "../errors.ts";
 import type { Lore } from "../lore/lore.ts";
 import { loreOf } from "../lore/loredb.ts";
-import { buildSibylPrompt, lookUp, readSibyl, worldText } from "./asking.ts";
+import { buildSibylPrompt, lookUp, readSibyl, worldText, type SibylAnswer } from "./asking.ts";
 import { cardsFrom, editCard, folkOf, inKeepingOrder, keepCard, namesNow, open, tellCard, viewCard, type StoredCard } from "./changes.ts";
 import { findFolk } from "./folk.ts";
+import { backSettings, getSetting, PARTS, putSetting, settingClashes, settingsText, type SettingCopies } from "./settings.ts";
 import { clashesOf, copiesOf, entriesOf, takeBack, type Copies } from "./takeback.ts";
 
 interface StoredTurn {
@@ -32,6 +33,8 @@ interface StoredTurn {
   cards: StoredCard[];
   refused: string[];
   trouble: string;
+  /** Parts of Settings she pointed to. Left out in a talk from before she could. */
+  parts?: string[];
 }
 
 interface StoredLot {
@@ -40,6 +43,8 @@ interface StoredLot {
   undone: boolean;
   before: Copies | null;
   after: Copies | null;
+  /** The settings it changed, as they were and as they were set. */
+  settings?: { before: SettingCopies; after: SettingCopies };
 }
 
 interface Talk {
@@ -83,7 +88,7 @@ export class Sibyl {
     const talk = talkOf(world);
     const lots = lotsOf(world);
     const cards = allCards(talk);
-    const now = namesNow(world);
+    const now = namesNow(world, this.app);
     const busy = this.asking.has(world.id);
     return {
       world: { id: world.id, name: world.getMeta("name") || world.id },
@@ -94,6 +99,7 @@ export class Sibyl {
           text: t.text,
           cards: t.cards.map((c) => viewCard(world, c, cards, now)),
           refused: t.refused,
+          parts: t.parts ?? [],
           // A lot can hold a book of an earlier answer with entries of a later one: it stands under the last of them.
           lots: lots.filter((l) => talk.turns.findLast((x) => x.cards.some((c) => l.cards.includes(c.id))) === t).map((l) => ({ id: l.id, cards: l.cards, state: l.undone ? "undone" : l.before ? "kept" : "old" })),
           // Asked, and nobody at work on it: the app went away in the middle.
@@ -166,13 +172,13 @@ export class Sibyl {
     const talk = talkOf(world);
     const asked = talk.turns.at(-1)!;
     const cards = allCards(talk);
-    const now = namesNow(world);
+    const now = namesNow(world, this.app);
     const before = talk.turns
       .slice(0, -1)
       .slice(-TOLD_TURNS)
       .map((t) => [`${t.from === "you" ? "They said" : "You said"}: ${t.text}`, ...t.cards.map((c) => tellCard(viewCard(world, c, cards, now)))].join("\n"))
       .join("\n\n");
-    const ask = { world: worldText(world), before, now: asked.text };
+    const ask = { world: `${worldText(world)}\n\n${settingsText({ app: this.app, world })}`, before, now: asked.text };
     const looked: { answer: string; shown: string }[] = [];
     let unread = 0;
     for (;;) {
@@ -194,16 +200,16 @@ export class Sibyl {
         looked.push({ answer: result.text, shown: lookUp(world, answer.look) });
         continue;
       }
-      this.write(world, answer.say, answer.changes);
+      this.write(world, answer);
       return;
     }
   }
 
-  private write(world: WorldDb, say: string, changes: Record<string, unknown>[]): void {
+  private write(world: WorldDb, { say, changes, show }: SibylAnswer): void {
     // Read again: cards may have been kept or passed over while she was thinking.
     const talk = talkOf(world);
-    const turn: StoredTurn = { id: talk.next++, from: "sibyl", text: say, cards: [], refused: [], trouble: "" };
-    const made = cardsFrom(world, changes, allCards(talk), () => `c${talk.next++}`);
+    const turn: StoredTurn = { id: talk.next++, from: "sibyl", text: say, cards: [], refused: [], trouble: "", parts: PARTS.map(([id]) => id).filter((id) => show.includes(id)) };
+    const made = cardsFrom(world, changes, allCards(talk), () => `c${talk.next++}`, this.app);
     for (const t of talk.turns) for (const c of t.cards) if (made.replaced.includes(c.id)) c.state = "replaced";
     turn.cards = made.cards;
     turn.refused = made.refused;
@@ -237,7 +243,7 @@ export class Sibyl {
 
   edit(world: WorldDb, id: string, raw: unknown): void {
     const talk = talkOf(world);
-    editCard(this.picked(talk, [id])[0]!, raw);
+    editCard({ app: this.app, world }, this.picked(talk, [id])[0]!, raw);
     this.save(world, talk);
   }
 
@@ -258,8 +264,12 @@ export class Sibyl {
     const lots = lotsOf(world);
     const cards = allCards(talk);
     const order = inKeepingOrder(this.picked(talk, [...new Set(raw.map((r) => r.id))]), cards);
-    const now = namesNow(world);
-    world.db.transaction(() => {
+    const now = namesNow(world, this.app);
+    const home = { app: this.app, world };
+    const changed = order.flatMap((c) => (c.setting ? [c.setting.id] : []));
+    const copySettings = (): SettingCopies => Object.fromEntries(changed.map((id) => [id, getSetting(home, id)]));
+    const settings = copySettings();
+    const write = (): void => world.db.transaction(() => {
       const books = new Set<number>();
       const entries = new Set<number>();
       const folk = { person: new Set<number>(), place: new Set<number>() };
@@ -287,12 +297,19 @@ export class Sibyl {
           before[kind]![c.folk!.id] = null;
         }
       }
-      lots.push({ id: (lots.at(-1)?.id ?? 0) + 1, cards: order.map((c) => c.id), undone: false, before, after: copiesOf(world, { books, entries, ...folk }) });
+      lots.push({ id: (lots.at(-1)?.id ?? 0) + 1, cards: order.map((c) => c.id), undone: false, before, after: copiesOf(world, { books, entries, ...folk }), ...(changed.length > 0 ? { settings: { before: settings, after: copySettings() } } : {}) });
       // The oldest copies go once there are many, and what they were of can no longer be taken back.
       for (const l of lots.slice(0, -SIBYL_LIMITS.lots)) l.before = l.after = null;
       this.save(world, talk);
       world.setMeta(LOTS, JSON.stringify(lots));
     });
+    try {
+      write();
+    } catch (err) {
+      // The world puts itself back. What is kept outside it is put back here.
+      for (const [id, was] of Object.entries(settings)) putSetting(home, id, was);
+      throw err;
+    }
     this.lore.warm(world);
   }
 
@@ -306,7 +323,8 @@ export class Sibyl {
     const lot = lots.find((l) => l.id === lotId);
     if (!lot || lot.undone) throw new UserError("That was already taken back.", 409);
     if (!lot.before || !lot.after) throw new UserError("That is too long ago to be taken back.", 409);
-    const clashes = clashesOf(world, lot.before, lot.after);
+    const home = { app: this.app, world };
+    const clashes = [...clashesOf(world, lot.before, lot.after), ...(lot.settings ? settingClashes(home, lot.settings.before, lot.settings.after) : [])];
     if (clashes.length > 0 && changed === "ask") return { view: this.view(world), clashes, left: [] };
     const { before, after } = lot;
     let left: string[] = [];
@@ -324,6 +342,8 @@ export class Sibyl {
       // What was left in the world is still kept.
       const lore = loreOf(world);
       for (const c of allCards(talk)) if (lot.cards.includes(c.id) && ((folkOf(c.kind) && c.kind.startsWith("make") && c.folk && findFolk(world, folkOf(c.kind)!, c.folk.id)) || (c.kind === "make_book" && c.book && lore.getBook(c.book.id)) || (c.kind === "make_entry" && c.entry && lore.getEntry(c.entry.id)))) c.state = "kept";
+      if (lot.settings) left.push(...backSettings(home, lot.settings.before, lot.settings.after, changed === "leave"));
+      delete lot.settings;
       this.save(world, talk);
       world.setMeta(LOTS, JSON.stringify(lots));
     });

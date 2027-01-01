@@ -33,19 +33,13 @@ import { RemoteSection } from "./Remote.tsx";
 import { ServicesSection } from "./Services.tsx";
 import { UpdateSection } from "./Update.tsx";
 import { PicturesSection } from "./Pictures.tsx";
-import { EFFORTS } from "./efforts.ts";
+import { EFFORTS, FULL_SCENES, LENGTHS } from "../../shared/choices.ts";
 import { ThinkingForm } from "./Thinking.tsx";
 import { VoicesSection } from "./Voices.tsx";
 import { groupsFor, partIn } from "./settingsOrder.ts";
 import { FoundInSettings, showSetting } from "./SettingsSearch.tsx";
 import type { Setting } from "./settingsSearch.ts";
 import { takeToPart } from "../comfort.ts";
-
-const LENGTHS: [ReplyLength, string][] = [
-  ["short", "Short: 1 or 2 paragraphs"],
-  ["medium", "Medium: 2 to 4 paragraphs"],
-  ["long", "Long: 4 to 7 paragraphs"],
-];
 
 /** The part of Settings that is open. Every part stays loaded, so what is half typed in one is still there when you come back to it. */
 const OpenPart = createContext("");
@@ -73,12 +67,6 @@ function usePartInAddress(base: string): string | null {
   }, [base]);
   return part;
 }
-
-const FULL_SCENES: [FullScenes, string][] = [
-  ["previous", "This scene and the one before it"],
-  ["current", "Only the scene being played"],
-  ["all", "Every scene, however long the story gets"],
-];
 
 export function Settings() {
   const { app, setApp, refreshApp } = useApp();
