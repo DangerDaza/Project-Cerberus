@@ -8,13 +8,19 @@
 export const CHAT_LOOKS = ["rows", "cards", "words"] as const;
 export type ChatLook = (typeof CHAT_LOOKS)[number];
 
+/** What moves behind a story. "none" is the page's own plain ground. */
+export const SCENES = ["none", "dungeon"] as const;
+export type SceneName = (typeof SCENES)[number];
+
 export interface StoryLook {
   chat: ChatLook;
   /** Whether the Doom Scroll shows who is in the scene: a column beside the story, or a row of faces over the box on a narrow screen. */
   cast: boolean;
+  /** The moving scene behind the words, which then stand on a dark panel it shows through. */
+  scene: SceneName;
 }
 
-export const STORY_LOOK: StoryLook = { chat: "rows", cast: true };
+export const STORY_LOOK: StoryLook = { chat: "rows", cast: true, scene: "none" };
 
 /** A story look out of whatever was kept: anything that is not one is the one it starts with. */
 export function cleanStoryLook(raw: unknown): StoryLook {
@@ -22,6 +28,7 @@ export function cleanStoryLook(raw: unknown): StoryLook {
   return {
     chat: CHAT_LOOKS.find((c) => c === r.chat) ?? STORY_LOOK.chat,
     cast: typeof r.cast === "boolean" ? r.cast : STORY_LOOK.cast,
+    scene: SCENES.find((s) => s === r.scene) ?? STORY_LOOK.scene,
   };
 }
 

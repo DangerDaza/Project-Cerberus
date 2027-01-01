@@ -7416,6 +7416,31 @@ one exchange, so they go together, and your words go back in the box.
 **Ds5. Not brought over.** 2026-12-29. The triple tap that clears the screen,
 and the pages a swipe brings in from the side.
 
+## A moving scene behind the story
+
+**Sb1. Whole scenes, with a see-through panel under the words.** 2027-01-01.
+The owner asked for "animated backgrounds, like a dungeon or like a cave", "all
+pixel style", behind the text story, and that they "don't interfere with the
+text story". They said yes to full scenes with a dark panel behind the text, in
+place of scenes left empty in the middle. The panel is the theme's own ground,
+four fifths solid. Whatever words slide under (the box, and a phone's top line)
+is wholly solid.
+
+**Sb2. Picked by hand, one for every story, off to begin with.** 2027-01-01.
+My choice. It is kept with the rest of how a story is drawn (Settings, The
+story page). A scene that follows where the story is would need to know what
+kind of place each place is; nothing here stands in its way.
+
+**Sb3. How it is drawn.** 2027-01-01. My choice. The hall and the flames'
+frames are from PixelLab, whose terms leave them the owner's to share. They are
+one sheet, `src/web/scenes/dungeon.png`: the hall, the two pillars cut out of
+it, and sixteen frames of each fire. `scene.ts` puts them together at the
+window's size, so the pillars and their torches stand beside the words however
+wide the window is. The firelight, the far torches, the sparks and the eyes
+that now and then look out of the dark are worked out as it plays, twelve times
+a second, in the picture's own colours. Nothing is drawn while the page is out
+of sight. A scene is one entry like `DUNGEON`, and a sheet.
+
 ## People, as the Character Workshop does it
 
 **Pw1. People is a wall of portraits.** 2026-12-29. The owner: "style the

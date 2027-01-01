@@ -341,6 +341,12 @@ story page, has all of it: rows or cards, Cast View on or off, or **Only the
 words**, the page as it was before, with no colour but the two heads', older
 text dimmer, and no box to write in.
 
+The same page has **Behind the story**: a moving scene, in pixel art, behind
+every story's words. There is one so far, a dungeon hall with burning torches,
+and it is off until you pick it. The words stand on a dark panel that the scene
+shows through. With less motion (Settings, Comfort, or your device's own
+setting) the fire stands still.
+
 A story that has gone on for a long
 time opens at its newest hundred lines, so it stays as quick as a new one:
 "Show earlier" above them brings back a hundred more, and "Show all" the

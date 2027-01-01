@@ -110,6 +110,9 @@
   --doom-round: 6px;
   --doom-tag: 11px;
   --doom-cast: 284px;
+  /* What a story's words stand on when a scene moves behind them. */
+  --panel: color-mix(in srgb, var(--ground) 80%, transparent);
+  --panel-thin: color-mix(in srgb, var(--ground) 78%, transparent);
 
   /* The block that waits where you write, and the mark in the margin beside it. */
   --caret-w: 9px;
@@ -3175,6 +3178,11 @@ select.tension-mark-fixed {
 /* ---- narrow screens, and screens with no keys --------------------------------------- */
 
 @media (max-width: 1020px) {
+  /* Too little beside the words for a fire: the panel is the whole width. */
+  .story[data-scene] {
+    --panel-edge: 40px;
+  }
+
   /* No room in the margin for the key hint, so one word at the top does its job. */
   .story {
     padding-top: 0;
@@ -3364,6 +3372,11 @@ select.tension-mark-fixed {
 
   .story-col {
     padding-bottom: 28px;
+  }
+
+  /* A phone is nearly all panel, so it is a little thinner. The fires stand at the edges, where no word reaches. */
+  .story[data-scene] {
+    --panel: var(--panel-thin);
   }
 
   /* No room for a gutter: a face sits at the start of its row, and the words run beside it and then under it. */
@@ -8556,6 +8569,52 @@ button.track-value:hover {
   bottom: calc(100% + 12px);
 }
 
+/*
+ * A moving scene behind the story (scenes/). It lies under everything on the
+ * page and takes no press. The words stand on a panel of the theme's ground
+ * that it only glimmers through, and whatever the words run under is solid.
+ */
+.scene-behind {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* The page's own ground is html's. body's would lie over the scene. */
+body[data-scene] {
+  background: none;
+}
+
+:where(.story[data-scene]) {
+  --panel-edge: 28px;
+}
+
+/* The key's own word lies on the scene itself, where there is no Cast View. */
+.story[data-scene] .hint {
+  background: var(--ground);
+  box-shadow: 0 0 0 8px var(--ground);
+}
+
+.story[data-scene] .story-col {
+  background: var(--panel);
+  box-shadow: 0 0 0 var(--panel-edge) var(--panel);
+}
+
+/* Its ground runs on past the words' column to both edges. Painted as a border is, so that there is nothing to scroll to. */
+.story[data-scene] .story-top {
+  background: none;
+  border-image: linear-gradient(var(--ground) 62%, transparent) fill 0 / 0 / 0 40px;
+}
+
+.story[data-scene][data-doom] .dock {
+  box-shadow:
+    calc(var(--panel-edge) * -1) 0 0 var(--ground),
+    var(--panel-edge) 0 0 var(--ground);
+}
+
 /* Cast View: a column on a wide screen, a row of faces on a narrow one. */
 .cast-col {
   display: none;
@@ -8704,6 +8763,11 @@ button.track-value:hover {
 
   .story[data-with-cast] {
     padding-left: calc(var(--doom-cast) + 32px);
+  }
+
+  /* Cast View keeps the page's own ground: the scene begins beside it. */
+  .story[data-with-cast] .scene-behind {
+    left: var(--doom-cast);
   }
 
   .cast-col {
