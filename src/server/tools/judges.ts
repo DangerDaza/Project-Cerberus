@@ -13,6 +13,7 @@
 // less than four independent readers. What the panel buys is narrower: one
 // judge's slip no longer decides a run, and where they split it shows.
 
+import type { Usage } from "../../shared/types.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
 import { AiError, type Prompt } from "../ai/types.ts";
 import type { AppDb } from "../db/appdb.ts";
@@ -35,6 +36,8 @@ export interface JudgeReply {
   text: string;
   model: string;
   refused: boolean;
+  /** What the answer took, where the service says. */
+  usage?: Usage | null;
 }
 
 export interface Judge {
@@ -263,7 +266,7 @@ export function judgesFor(app: AppDb, models: readonly string[] = judgeModels())
         messages: [{ role: "user", parts: [{ label: "To mark", text }] }],
       };
       const reply = await connector.stream({ prompt, model, effort: "low", maxTokens: 4000, signal: new AbortController().signal }, () => {});
-      return { text: reply.text, model: reply.model, refused: reply.problem === "refusal" };
+      return { text: reply.text, model: reply.model, refused: reply.problem === "refusal", usage: reply.usage };
     },
   });
   return { judges: models.map(judge), own: judge(resolveModel(row, narrator.model)) };

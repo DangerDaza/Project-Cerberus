@@ -130,6 +130,7 @@ export interface DeathView {
   when: string;
   place: string;
   quote: string;
+  storyId: number | null;
   storyTitle: string;
   avengers: Avenger[];
 }
@@ -142,6 +143,8 @@ export interface WebView {
   /** Everything that holds, and what is over, marked so. */
   bonds: Bond[];
   deaths: DeathView[];
+  /** The stories of this world, and which of its people and listed places each has shown. */
+  stories: { id: number; title: string; people: number[]; places: number[] }[];
   /** Whether links are kept from what stories show. */
   on: boolean;
   /** When the relationships were last worked out from what is written about this world. Empty for never. */

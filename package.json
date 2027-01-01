@@ -36,6 +36,7 @@
     "playthrough": "tsc -p tsconfig.server.json && node dist/server/tools/playthrough-test.js",
     "preset-test": "tsc -p tsconfig.server.json && node dist/server/tools/preset-test.js",
     "rules-test": "tsc -p tsconfig.server.json && node dist/server/tools/rules-test.js",
+    "long-test": "tsc -p tsconfig.server.json && node dist/server/tools/long-test.js",
     "extras-test": "tsc -p tsconfig.server.json && node dist/server/tools/extras-test.js",
     "drawn-test": "tsc -p tsconfig.server.json && node dist/server/tools/drawn-test.js",
     "bargain-test": "tsc -p tsconfig.server.json && node dist/server/tools/bargain-test.js",
