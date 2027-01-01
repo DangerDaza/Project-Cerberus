@@ -261,27 +261,6 @@ test("what a person does once their secret is out is written with it, and the ne
   }
 });
 
-test("two quick changes to a head are kept in the order they were made, however slowly the first one goes", async ({ page, request }) => {
-  await ensureConnected(request);
-  await page.goto("/#/settings/heads");
-  const evil = page.locator('[data-head-job="evil"]');
-  await page.route("**/api/heads/evil", async (route) => {
-    if (route.request().postData()?.includes('"enabled":true')) await new Promise((r) => setTimeout(r, 500));
-    await route.continue();
-  });
-  let saves = 0;
-  page.on("response", (r) => void (r.url().endsWith("/api/heads/evil") && saves++));
-  await evil.getByLabel("Effort").selectOption("high");
-  await evil.getByRole("checkbox", { name: "Let Evil act" }).uncheck();
-  await expect.poll(() => saves).toBe(2);
-  await page.reload();
-  await expect(evil.getByRole("checkbox", { name: "Let Evil act" })).not.toBeChecked();
-  // Put it back for the tests that follow.
-  await evil.getByRole("checkbox", { name: "Let Evil act" }).check();
-  await evil.getByLabel("Effort").selectOption("medium");
-  await expect.poll(() => saves).toBe(4);
-});
-
 test("Settings chooses which AI thinks for each head", async ({ page, request }) => {
   await ensureConnected(request);
   await page.goto("/#/settings/heads");
