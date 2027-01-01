@@ -7408,6 +7408,11 @@ square brackets at its start gives it a row.
 `npm run faces-test` plays one scene among strangers with the rules as they
 were and as they are, after six replies that do it wrong, and counts.
 
+Tried twice with a real AI, on 1 January 2027 (Opus 5.6, 20 replies, $0.33).
+The rules as they were: 2 of 15 lines by strangers stood in the narration, both
+in one of the two runs. As they are: none of 17. The long story did much worse
+than this short scene, so the proof is in longer play.
+
 ## The story page as the Doom Scroll
 
 **Ds1. A story is drawn like the Doom Scroll.** 2026-12-29. The owner: "We
