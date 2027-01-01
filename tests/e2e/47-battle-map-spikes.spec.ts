@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { ensureConnected, finished, json, newStreet } from "./helpers.ts";
+import { ensureConnected, finished, json, newStreet, doorsOpen } from "./helpers.ts";
 
 // Spike Growth on a map (docs/rulebook.md R136): the screen says what a way through the spikes costs before it is
 // walked, every square of them deals its damage as it is stepped onto, and Take it back takes the whole walk.
@@ -51,6 +51,7 @@ async function fight(page: Page, request: APIRequestContext, at: At): Promise<vo
   );
   await page.goto(`/#/world/${at.worldId}/story/${at.storyId}/fight`);
   await expect(screen(page)).toBeVisible({ timeout: 15_000 });
+  await doorsOpen(page);
   await expect(page.locator("[data-fight-turn]")).toHaveText("Your turn");
   await expect(page.locator(".wipe")).toHaveCount(0);
 }
