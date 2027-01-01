@@ -222,7 +222,8 @@ export interface ToldOption<T extends string | number> {
  * One choice among a few, with what each does written beside it, so that every
  * one can be read before any is picked. Use it instead of a drop-down wherever
  * the name of an option does not say all of what it does. It never folds,
- * moves or shortens itself when something is picked.
+ * moves or shortens itself when something is picked. Given `onUnpick`, it may
+ * stand with nothing picked, and a press on the one picked unpicks it.
  */
 export function ToldPick<T extends string | number>({
   label,
@@ -230,14 +231,18 @@ export function ToldPick<T extends string | number>({
   options,
   value,
   onPick,
+  onUnpick,
   disabled,
   ...data
 }: {
   label: string;
   hint?: ReactNode;
   options: readonly ToldOption<T>[];
-  value: T;
+  /** Null when none is picked. */
+  value: T | null;
   onPick: (id: T) => void;
+  /** Only where having none picked makes sense. */
+  onUnpick?: () => void;
   disabled?: boolean;
   [data: `data-${string}`]: string | undefined;
 }) {
@@ -251,7 +256,23 @@ export function ToldPick<T extends string | number>({
           <Fragment key={o.id}>
             {o.under && o.under !== options[i - 1]?.under && <span className="field-label told-under">{o.under}</span>}
             <label className="pick told-option" data-told={o.id}>
-              <input type="radio" name={id} value={o.id} checked={o.id === value} disabled={!!o.why} onChange={() => onPick(o.id)} aria-label={o.name} aria-describedby={o.about || o.why ? `${id}-${i}` : undefined} />
+              <input
+                type="radio"
+                name={id}
+                value={o.id}
+                checked={o.id === value}
+                disabled={!!o.why}
+                onChange={() => onPick(o.id)}
+                // A browser says nothing of a press on a radio that is already on, so it is heard here.
+                onClick={() => o.id === value && onUnpick?.()}
+                onKeyDown={(e) => {
+                  if (e.key !== " " || o.id !== value || !onUnpick) return;
+                  e.preventDefault();
+                  if (!e.repeat) onUnpick();
+                }}
+                aria-label={o.name}
+                aria-describedby={o.about || o.why ? `${id}-${i}` : undefined}
+              />
               <span className="pick-name">
                 {o.name}
                 {(o.about || o.why) && (

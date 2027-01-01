@@ -12,12 +12,32 @@ import { UserError } from "./errors.ts";
 
 const CHOSEN = "look.chosen";
 const OWN = "look.own";
+/** Set once the themes made here before pictures were in colour have been given colour too. */
+const COLOURED = "look.coloured";
 
 export class Look {
   private readonly app: AppDb;
 
   constructor(app: AppDb) {
     this.app = app;
+    this.colourOnce();
+  }
+
+  /**
+   * Every theme made here before pictures were in colour says "grey", because
+   * the theme it was made from did, not because anybody picked it. Those are
+   * turned to colour, once. Greys picked after that stay.
+   */
+  private colourOnce(): void {
+    if (this.app.getSetting<unknown>(COLOURED, false) === true) return;
+    const stored = this.app.getSetting<unknown>(OWN, []);
+    if (Array.isArray(stored) && stored.length > 0) {
+      this.app.setSetting(
+        OWN,
+        stored.map((raw: unknown) => (typeof raw === "object" && raw !== null && !Array.isArray(raw) ? { ...raw, pictures: "colour" } : raw)),
+      );
+    }
+    this.app.setSetting(COLOURED, true);
   }
 
   /** The themes made here, each read afresh, so that nothing an older Cerberus saved can be drawn from unchecked. */
