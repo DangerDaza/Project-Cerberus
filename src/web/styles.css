@@ -128,6 +128,18 @@
   --intro-black: #050202;
   --intro-paper: #f3e7da;
   --intro-red: #dc1810;
+  /* What is laid over the picture of a dungeon in a fight: the picture is the same in every theme, and so are these. */
+  --crypt-now: #ffe9b8;
+  --crypt-ground: #07080c;
+  --crypt-hair: #33384a;
+  --crypt-edge: #737b93;
+  --crypt-k1: #f0e6d0;
+  --crypt-k2: #d8cfbd;
+  --crypt-k3: #b9b2a5;
+  --crypt-k4: #a19cb0;
+  --crypt-lit: #8fc4ff;
+  --crypt-foe: #ff7a5c;
+  --crypt-foe-name: #ffb49f;
   --type-intro: "League Gothic", "Arial Narrow", Impact, sans-serif;
 
   /* A theme dressed in blocks (the last part of this file): a page's name, and the thick red line. */
@@ -5624,14 +5636,14 @@ button.fighter[aria-pressed="true"] {
 /* In a dungeon the ground is a picture with the colours of its own (the same in every theme), and whoever stands on it
    is drawn as themselves. What the map lays over it is light on dark. */
 .fight-map[data-pictured] {
-  --now: #ffe9b8;
-  --ground: #07080c;
-  --hair: #33384a;
-  --edge: #737b93;
-  --k1: #f0e6d0;
-  --k2: #d8cfbd;
-  --k3: #b9b2a5;
-  --k4: #a19cb0;
+  --now: var(--crypt-now);
+  --ground: var(--crypt-ground);
+  --hair: var(--crypt-hair);
+  --edge: var(--crypt-edge);
+  --k1: var(--crypt-k1);
+  --k2: var(--crypt-k2);
+  --k3: var(--crypt-k3);
+  --k4: var(--crypt-k4);
   background: var(--ground);
 }
 .fight-map > canvas {
@@ -5640,11 +5652,11 @@ button.fighter[aria-pressed="true"] {
   display: block;
 }
 [data-pictured] .map-lit {
-  fill: #8fc4ff;
+  fill: var(--crypt-lit);
   opacity: 0.24;
 }
 [data-pictured] .map-far {
-  fill: #8fc4ff;
+  fill: var(--crypt-lit);
   opacity: 0.1;
 }
 [data-pictured] .map-dim {
@@ -5658,7 +5670,7 @@ button.fighter[aria-pressed="true"] {
   stroke: var(--now);
 }
 .map-piece.map-foot[data-side="against"] path {
-  stroke: #ff7a5c;
+  stroke: var(--crypt-foe);
 }
 .map-piece.map-foot[data-side] text {
   fill: var(--now);
@@ -5667,7 +5679,7 @@ button.fighter[aria-pressed="true"] {
   paint-order: stroke;
 }
 .map-piece.map-foot[data-side="against"] text {
-  fill: #ffb49f;
+  fill: var(--crypt-foe-name);
 }
 .map-piece.map-foot[data-marked] > ellipse:first-of-type,
 .map-piece.map-foot[data-marked] > path:first-of-type {
