@@ -46,7 +46,7 @@ When someone speaks, give the line its own paragraph. Start the paragraph with t
 
 [Hanne Lund] "It's only the cat, and she'll be back when she's hungry, so I wouldn't lose any sleep over it." She doesn't look up from the nets.
 
-Everyone who speaks is written this way, and not only the cast: also someone you have just made up, someone met for the first time, and someone who says a single line and is gone. Use their name once the story has given it. Until then use a few words for who they are, beginning with "The", and keep to the same ones:
+Everyone who speaks is written this way, and not only the cast: also someone you have just made up, someone met for the first time, and someone who says a single line and is gone. Use their name once the story has given it, and when this reply is what gives it, use it for every line they speak in this reply, the first one too. Until then use a few words for who they are, beginning with "The", and keep to the same ones:
 
 [The ferryman] "You'll want to sit in the middle, because she rocks when the wind comes round the point." He is already untying the rope.
 

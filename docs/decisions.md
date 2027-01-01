@@ -7406,7 +7406,7 @@ Lines already written stay as they are. Editing one and putting the name in
 square brackets at its start gives it a row.
 
 `npm run faces-test` plays one scene among strangers with the rules as they
-were and as they are, after an opening that does it wrong, and counts.
+were and as they are, after six replies that do it wrong, and counts.
 
 ## The story page as the Doom Scroll
 
