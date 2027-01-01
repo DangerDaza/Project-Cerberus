@@ -547,10 +547,12 @@ export function betweenLines(world: WorldDb, at: { storyId: number; clock: strin
     if (way) bits.push(stop(way));
     if (now.trust <= TRUST_LOW) bits.push(`${name} is guarded with ${other} and double-checks what they say.`);
     else if (now.trust >= TRUST_HIGH) bits.push(`${name} takes ${other} at their word.`);
-    if (now.liking <= TRUST_LOW) bits.push(`${name} is short with ${other}.`);
-    else if (now.liking >= TRUST_HIGH) bits.push(`${name} goes out of their way for ${other}.`);
     const since = (when: string): number | null => (isStoryDate(when) && isStoryDate(at.clock) ? hoursBetween(when, at.clock) : null);
     const last = kept.lasts.get(key);
+    // How they feel cools while they are apart, and the number doesn't move: it says where they stand, not the mood of the day.
+    const cold = last !== undefined && (since(last.body.when) ?? 0) >= COOLED_AFTER;
+    if (now.liking <= TRUST_LOW) bits.push(cold ? `${name} doesn't seek ${other} out, and is civil with them.` : `${name} is short with ${other}.`);
+    else if (now.liking >= TRUST_HIGH) bits.push(`${name} goes out of their way for ${other}.`);
     if (last) {
       const hours = since(last.body.when);
       bits.push(`The last time they met${hours === null || hours < 0 ? "" : `, ${agoWords(hours)}`}: ${stop(last.body.text)} ${faded(hours)}`);
@@ -558,8 +560,11 @@ export function betweenLines(world: WorldDb, at: { storyId: number; clock: strin
     const forgives = speedsOf(world, from).some((s) => s.grudgesFade);
     for (const g of kept.grudges.get(key) ?? []) {
       if (g.body.over || (forgives && (since(g.body.when) ?? 0) > FORGIVEN_AFTER)) continue;
-      const old = (since(g.body.when) ?? 0) >= COOLED_AFTER;
-      bits.push(`${name} has not forgiven ${other}, and time does not change it: ${stop(g.body.text)}${old ? " The heat went out of it long ago. What is left is that it is remembered, not that it is fought over again." : ""}`);
+      bits.push(
+        (since(g.body.when) ?? 0) >= COOLED_AFTER
+          ? `${name} has not forgotten this, and has not forgiven it: ${stop(g.body.text)} It is old, and the anger of that day is over. They have lived with it since and have other things on their mind now. So they talk with ${other} as they would with anyone they once knew well and no longer count on: an ordinary answer to an ordinary question, and what is in front of them comes first. If it comes up, one dry word is enough. They don't ask that day's questions again, set terms, or hold every new thing up against it. What is left of it is what they wouldn't trust ${other} with again.`
+          : `${name} has not forgiven ${other}, and time does not change it: ${stop(g.body.text)}`,
+      );
     }
     if (bits.length > 0) lines.push(`- ${name} with ${other}: ${bits.join(" ")}`);
   };

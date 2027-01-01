@@ -22,7 +22,7 @@ import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { edited } from "../edited.ts";
 import { words } from "../memory/words.ts";
-import { checkClues, checkCovers, listCovers, setCovers, type CoverState } from "./covers.ts";
+import { checkClues, checkCovers, tooLong, listCovers, setCovers, type CoverState } from "./covers.ts";
 import { madeTrue } from "./heads.ts";
 
 const MYSTERY = "mystery";
@@ -160,11 +160,12 @@ Give these:
 - "question": what there is to find out, in one plain sentence the player may read: what happened or is wrong, as anyone there could know it. It names nobody as guilty and gives nothing away.
 - "person": the name of the one who hides it, exactly as listed. Never the player's character.
 - "matter": what they get asked about, in a few words that give nothing away: "where she was on the night of the fire".
-- "truth": what is really so, in at most three plain sentences.
+- "truth": what is really so, in at most three plain sentences and 90 words.
 - "because": what it would cost them if it came out.
 - "story": what they answer when asked about the matter. One or two sentences, an ordinary answer that could be true.
 - "admits": the harmless part they own up to when it can be checked on the spot, or "".
 - "does": what they do once it is out, written as done and not as tried: "He burns the boathouse down with the ledgers inside", never "He plans to" or "He tries to".
+- Every value but "truth" stays under 35 words.
 - "clues": four to six of {"what","where","innocent","comes","proof"}. "what" says what is seen and nothing of what it means. "where" is a place or a person from the lists, with the spot if it helps. "innocent" is the ordinary explanation. Exactly one has "comes": true: it reaches the player's character by itself, early, and is how they first hear that something is wrong; its "where" says who tells them or where they see it. Exactly one, the last, has "proof": true and "innocent": "": whoever finds it knows. The others have both as false.
 
 An example of the size and kind, for another world: a ferryman's strongbox was emptied by his own daughter, who owed her husband's debt and was ashamed to ask; her boots were wet on a dry morning, a pawn ticket is in her sewing box, and the lender's receipt, in her name, is behind the clock.
@@ -299,6 +300,8 @@ export function readMystery(answer: string, ask: MysteryAsk): MysteryCard | { wh
   if (!person) return { why: "It was about somebody who is not on the list." };
   const question = typeof o.question === "string" ? o.question.replace(/\s+/g, " ").trim().slice(0, 240) : "";
   if (!question) return { why: "It had no question." };
+  const long = tooLong(o, Array.isArray(o.clues) ? (o.clues as Record<string, unknown>[]) : []);
+  if (long) return { why: long };
   let cover: CoverInput;
   let clues: ClueInput[];
   try {

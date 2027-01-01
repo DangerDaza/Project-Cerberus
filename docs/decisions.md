@@ -7646,6 +7646,12 @@ makes it a step of one point at most, slower up than down. A score of 1 is a
 betrayal, three points at once, and a grudge that stays until it is let go or
 the person has the tag Forgiving.
 
+**Rl6. An old grudge is kept without its anger.** 2027-01-01. Past sixty days of
+story time the narrator is told that it is neither forgotten nor forgiven, and
+that the anger of the day is over. The notes say both that old moods fade and
+that a grudge does not. Two real-AI plays had someone pick up the same quarrel
+word for word after fifteen months.
+
 **Rl3. Only the steps are kept.** 2027-01-01. A number is worked out from where
 the pair began and every step since, so undoing a scene takes its steps back,
 and the line over time needs no record of its own. A pair begins from what ties

@@ -85,6 +85,8 @@ describe("a plan", () => {
     expect(why({})).toBe("");
     expect(why({ person: ask.playerName })).toContain("not on the list");
     expect(why({ clues: [] })).toContain("four clues");
+    // Nobody would see that the end of an answer was cut off.
+    expect(why({ truth: "He took it. ".repeat(80) })).toContain('"truth" is too long');
     expect(why({ question: `Did ${ask.free[0]!.name} do it?` })).toContain("named the person");
     expect(why({ does: "They are about to leave." })).toContain("Write it as done");
     const clues = (JSON.parse(plan()) as { clues: { where: string; proof: boolean; innocent: string }[] }).clues;

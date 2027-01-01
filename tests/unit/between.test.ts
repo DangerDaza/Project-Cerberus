@@ -134,12 +134,20 @@ describe("how people get on, in a story", () => {
     const s = side("Walter Brask", "Sam Calloway")!;
     expect(s.now.trust).toBe(s.start.trust - 3);
     expect(s.grudges).toMatchObject([{ text: "(Stand-in) They were sold out for forty crowns.", over: false }]);
-    expect(sent()).toContain("has not forgiven Sam Calloway, and time does not change it");
+    expect(sent()).toContain("has not forgotten this, and has not forgiven it: (Stand-in) They were sold out");
+    expect(sent()).not.toContain("is short with Sam Calloway");
     // Two years on it is held, not fought over again.
-    expect(sent()).toContain("The heat went out of it long ago.");
+    expect(sent()).toContain("the anger of that day is over");
     setGrudge(t.world, s.grudges[0]!.id, true);
     await say(storyId, "I wait.");
-    expect(sent()).not.toContain("has not forgiven");
+    expect(sent()).not.toMatch(/has not forgiven|has not forgotten/);
+  });
+
+  it("keeps its anger while it is fresh", async () => {
+    const storyId = await startStory(t, ["Walter Brask"]);
+    await say(storyId, "I sell him out. The scene went 1.");
+    await end(storyId, "2026-03-05T08:00");
+    expect(sent()).toContain("has not forgiven Sam Calloway, and time does not change it");
   });
 
   it("lets a grudge fade for someone who forgives", async () => {
