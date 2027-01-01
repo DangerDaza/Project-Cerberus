@@ -149,6 +149,17 @@ export interface Choice {
 /** What is not worth doing at all. */
 export const LEAST_WORTH = 0.4;
 
+/** How near the best something has to come for the choice between them to be a close call. */
+const CLOSE = 0.75;
+/** The most that are weighed against each other then. */
+const CLOSE_MOST = 4;
+
+/** What is nearly as good as the best of them and takes the same of the turn, the best first. Of two said the same way one is enough. */
+export function closeTo<T extends Choice>(all: readonly T[], best: T): T[] {
+  const near = all.filter((c) => c !== best && !c.first && c.takes === best.takes && c.says !== "" && c.worth >= LEAST_WORTH && c.worth >= best.worth * CLOSE).sort((a, b) => b.worth - a.worth);
+  return [best, ...near].filter((c, i, list) => list.findIndex((o) => o.says === c.says) === i).slice(0, CLOSE_MOST);
+}
+
 /** The one to do next, or nothing worth doing. */
 export function choose<T extends Choice>(all: readonly T[]): T | undefined {
   const worth = all.filter((c) => c.worth >= LEAST_WORTH);
