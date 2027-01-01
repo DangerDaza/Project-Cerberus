@@ -293,8 +293,8 @@ test("two quick changes to a head are saved in the order they were made, however
   await evil.getByLabel("Effort").selectOption("high");
   await evil.getByRole("checkbox", { name: "Let Evil act" }).uncheck();
   await Promise.all([before, after]);
-  const kept = (await (await request.get("/api/state")).json()) as { evil: { enabled: boolean; effort: string; connectionId: number | null; model: string } };
+  const kept = await stateNow(request);
   expect(kept.evil).toMatchObject({ enabled: false, effort: "high" });
   // Put it back for the tests that follow.
-  await request.put("/api/heads/evil", { data: { ...kept.evil, enabled: true, effort: "medium" } });
+  await request.put(`/api/heads/evil?of=${kept.settingsOf}`, { data: { ...kept.evil, enabled: true, effort: "medium" } });
 });

@@ -22,6 +22,8 @@ test("every chapter of a world's Atlas opens, and the Atlas is a press away from
     const to = (await link.getAttribute("href"))!;
     await link.click();
     await expect(page).toHaveURL(new RegExp(`${to.replace(/[/?]/g, "\\$&")}$`));
+    await expect(atlas(page)).toHaveCount(0);
+    await expect(page.locator(".wipe")).toHaveCount(0);
     // The list at the left, or the row above a page that needs the whole width.
     await page.getByRole("link", { name: "Atlas", exact: true }).filter({ visible: true }).first().click();
     await expect(atlas(page)).toBeVisible();
