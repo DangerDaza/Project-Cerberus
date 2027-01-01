@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { CoreView } from "../../src/shared/core.ts";
-import { ensureConnected, json } from "./helpers.ts";
+import { stateNow, ensureConnected, json } from "./helpers.ts";
 
 // Cerberus Core in Settings: each piece with its switch, and a word of what
 // stops before it is turned off. And the bug report.
@@ -11,7 +11,7 @@ test.afterEach(async ({ request }) => void (await request.put("/api/core", { dat
 
 test("a piece is turned off only after its warning, and all of them come back as they were", async ({ page, request }) => {
   await ensureConnected(request);
-  const core = async (): Promise<CoreView> => json<CoreView>(await request.get("/api/core"));
+  const core = async (): Promise<CoreView> => json<CoreView>(await request.get(`/api/core?of=${(await stateNow(request)).settingsOf ?? ""}`));
   await page.goto("/#/settings/core");
   await expect(page.locator(".wipe")).toHaveCount(0);
   const part = page.locator("#settings-core");

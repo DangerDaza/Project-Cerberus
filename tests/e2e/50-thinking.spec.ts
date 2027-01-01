@@ -1,8 +1,7 @@
 // Thinking: its part of Settings, and reading what the narrator thought beside a reply.
 
 import { expect, test } from "@playwright/test";
-import type { AppState } from "../../src/shared/types.ts";
-import { composer, ensureConnected, finished, json, openStory, replies } from "./helpers.ts";
+import { stateNow, composer, ensureConnected, finished, json, openStory, replies } from "./helpers.ts";
 
 const PICTURES = process.env.CERBERUS_PICTURES;
 const THOUGHT = /Who is in the room/;
@@ -17,7 +16,7 @@ test("how hard the narrator thinks is chosen in Settings, and holds", async ({ p
   const hard = page.getByLabel("How hard it thinks");
   await hard.selectOption("high");
   await expect(hard).toHaveValue("high");
-  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).narrator.effort).toBe("high");
+  await expect.poll(async () => (await stateNow(request)).narrator.effort).toBe("high");
   await expect(page.getByLabel("Open it by itself on the newest reply")).toBeDisabled();
   await page.getByLabel(/^Show me the thinking/).check();
   await expect(page.getByLabel("Open it by itself on the newest reply")).toBeEnabled();
@@ -25,7 +24,7 @@ test("how hard the narrator thinks is chosen in Settings, and holds", async ({ p
   const begins = page.getByLabel("Thinking begins with");
   await begins.fill("[hm]");
   await begins.blur();
-  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).thinking.start).toBe("[hm]");
+  await expect.poll(async () => (await stateNow(request)).thinking.start).toBe("[hm]");
   await begins.fill("");
   await begins.blur();
   await expect(begins).toHaveValue("<think>");

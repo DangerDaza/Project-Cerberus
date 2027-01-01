@@ -5,7 +5,7 @@ import {
   type Page,
 } from "@playwright/test";
 import type { AiSwitches, AppState } from "../../src/shared/types.ts";
-import { ensureConnected, json } from "./helpers.ts";
+import { stateNow, ensureConnected, json } from "./helpers.ts";
 
 // The AI's own switches, as Settings shows them: a set for each job, only
 // what the job's service and model take, what is missing with the reason,
@@ -55,7 +55,7 @@ async function usePretend(
 
 test.beforeEach(async ({ request }) => {
   await ensureConnected(request);
-  before = await json<AppState>(await request.get("/api/state"));
+  before = await stateNow(request);
 });
 
 test.afterEach(async ({ request }) => {
@@ -124,7 +124,7 @@ test("a local service is offered every number, and what is set is saved and rest
   await expect(card(page)).toHaveAttribute("data-ai-job-state", "set");
   await expect(section(page)).toContainText("1 of 7 jobs has something set.");
   const saved = (
-    await json<{ jobs: AiSwitches[] }>(await request.get("/api/ai-switches"))
+    await json<{ jobs: AiSwitches[] }>(await request.get(`/api/ai-switches?of=${before.settingsOf}`))
   ).jobs.find((j) => j.id === "pretend")!;
   expect(saved.options).toMatchObject({
     temperature: 0.7,
@@ -139,7 +139,7 @@ test("a local service is offered every number, and what is set is saved and rest
     .click();
   await expect(section(page)).toContainText("Nothing is set");
   const after = await json<{ jobs: AiSwitches[] }>(
-    await request.get("/api/ai-switches"),
+    await request.get(`/api/ai-switches?of=${before.settingsOf}`),
   );
   expect(after.jobs.every((j) => !j.changed)).toBe(true);
 });

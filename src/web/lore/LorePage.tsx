@@ -165,7 +165,7 @@ export function LorePage({
 }: {
   worldId: string;
   /** Sibyl: whether she stands beside the page, and how she is called there. With no room for both the word leads to her own page. */
-  sibyl: { here: boolean; onPick?: () => void };
+  sibyl?: { here: boolean; onPick?: () => void } | undefined;
 }) {
   const place = usePlace();
   const [view, setView] = useState<LoreView | null>(null);
@@ -382,7 +382,7 @@ export function LorePage({
       <div className="lore-top">
         <h1>Lorebooks</h1>
         <p className="muted">What was written about {view.world.name} before any story began. Where a book and a story have come to disagree, the story is right.</p>
-        {!sibyl.here && (
+        {sibyl && !sibyl.here && (
           <p>
             {sibyl.onPick ? (
               <Button onClick={sibyl.onPick}>Have Sibyl write some</Button>

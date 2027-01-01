@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { CHAT_LIMITS } from "../../shared/stchat.ts";
 import type { ChatBrought, ChatLook, OldLines, OldLinesView } from "../../shared/stchat.ts";
 import type { WorldDetail } from "../../shared/types.ts";
-import { go, href, useSettingsHref } from "../App.tsx";
+import { go, href } from "../App.tsx";
 import { messageOf } from "../api.ts";
 import { SceneFields } from "../screens/World.tsx";
 import { Button, Field, Modal, Notice } from "../ui.tsx";
@@ -296,7 +296,7 @@ function BringIn({ world, file, look: firstLook, onClose, onBrought }: { world: 
 
 /** Stories that were brought in and are not in memory yet: one line each, with the way to have them read. */
 function OldLinesList({ world, old, onOld }: { world: WorldDetail; old: OldLinesView; onOld: (next: OldLinesView) => void }) {
-  const settings = useSettingsHref();
+  const settings = href.settings();
   const [asking, setAsking] = useState<OldLines | null>(null);
   const [stopping, setStopping] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { LoreView } from "../../src/shared/lore.ts";
-import { ensureConnected, json } from "./helpers.ts";
+import { ensureConnected, json, openElse, openStory } from "./helpers.ts";
 
 // Sibyl, used the way a player would: she is asked for a book, nothing is in
 // the world until it is kept, one Undo takes it back, and something changed by
@@ -56,7 +56,7 @@ test("on a phone she has a page of her own, and what was asked is still there af
   await page.setViewportSize({ width: 390, height: 844 });
   const id = await world(request, "Sibyl on a phone");
   await page.goto(`/#/world/${id}`);
-  await page.getByRole("link", { name: "All pages" }).click();
+  await page.getByRole("link", { name: "More" }).click();
   await page.getByRole("link", { name: "Sibyl" }).click();
   await expect(page).toHaveURL(new RegExp(`/world/${id}/sibyl`));
   await ask(page, "Make a guild book.");
@@ -175,6 +175,16 @@ test("her AI is chosen in Settings", async ({ page, request }) => {
   await part.getByLabel("Effort").selectOption("low");
   await expect.poll(async () => (await json<{ sibyl: { effort: string } }>(await request.get("/api/state"))).sibyl.effort).toBe("low");
   await request.put("/api/sibyl", { data: before });
+});
+
+test("from a story she opens over it, and Esc goes back to the story", async ({ page, request }) => {
+  const { storyId } = await openStory(page, request);
+  await openElse(page, "Sibyl");
+  await expect(page).toHaveURL(new RegExp(`/story/${storyId}/sibyl$`));
+  await expect(page.getByRole("heading", { name: "Sibyl", level: 1 })).toBeVisible();
+  await expect(sibyl(page).getByLabel("What would you like made or changed?")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(new RegExp(`/story/${storyId}$`));
 });
 
 test("she stands on the box without covering a word, moves, and stands still where less motion is asked for", async ({ page, request }) => {

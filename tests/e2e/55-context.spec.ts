@@ -1,15 +1,14 @@
 // How much goes out with each reply: three sliders under The narrator.
 
 import { expect, test, type Page } from "@playwright/test";
-import type { AppState } from "../../src/shared/types.ts";
-import { ensureConnected, json } from "./helpers.ts";
+import { stateNow, ensureConnected, json } from "./helpers.ts";
 
 const PICTURES = process.env.CERBERUS_PICTURES;
 const atRest = (page: Page) => expect(page.locator(".wipe")).toHaveCount(0);
 const limits = { focusMost: 4, keepMessages: 20, mostTokens: 60000 };
 
 test.afterEach(async ({ request }) => {
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   await json(await request.put("/api/narrator", { data: { ...app.narrator, ...limits } }));
 });
 
@@ -31,7 +30,7 @@ test("the sliders say what they do as they move, and stay as set", async ({ page
   await size.fill("32000");
   await expect(page.getByText("A request may hold about 32,000 tokens", { exact: true })).toBeVisible();
   // Moved one after another without a pause, each is saved and none undoes another.
-  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).narrator).toMatchObject({ focusMost: 1, keepMessages: 0, mostTokens: 32000 });
+  await expect.poll(async () => (await stateNow(request)).narrator).toMatchObject({ focusMost: 1, keepMessages: 0, mostTokens: 32000 });
   await page.reload();
   await expect(cards).toHaveValue("1");
   await expect(messages).toHaveValue("110");

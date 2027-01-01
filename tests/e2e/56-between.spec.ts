@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { BetweenView } from "../../src/shared/between.ts";
 import type { PlayState } from "../../src/shared/types.ts";
-import { ensureConnected, json, newStreet, openPerson } from "./helpers.ts";
+import { stateNow, ensureConnected, json, newStreet, openPerson } from "./helpers.ts";
 
 // How people get on, on a person's page. The stand-in reads every scene as a 6
 // unless the player's line says "The scene went 9.", and a 1 is a betrayal.
@@ -76,7 +76,7 @@ test("how far a scene moves a number is set in Settings", async ({ page, request
   const slider = page.getByRole("slider", { name: /A scene moves a number/ });
   await slider.focus();
   await slider.press("ArrowRight");
-  await expect.poll(async () => (await json<{ between: { step: number } }>(await request.get("/api/state"))).between.step).toBe(1.25);
+  await expect.poll(async () => (await stateNow(request)).between.step).toBe(1.25);
   await page.getByLabel("Keep how people get on").click();
   await expect(slider).toBeDisabled();
   await json(await request.put("/api/between", { data: { on: true, step: 1 } }));
