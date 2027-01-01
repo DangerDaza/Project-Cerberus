@@ -1,5 +1,6 @@
 // Asking for ideas of what to do next, with the AI the app has set up. What is asked, and how the answer is read, is in suggest.ts.
 
+import { logAs } from "./promptlog.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
 import { aiOptions } from "./ai/inforce.ts";
 import { estimateCostUsd } from "./ai/pricing.ts";
@@ -51,7 +52,7 @@ export async function suggestMoves(app: AppDb, play: Play, world: WorldDb, story
   const used = useOf({ world, storyId, as: "ideas" });
   const result = await makeConnector(row)
     .stream(
-      { prompt: buildSuggestPrompt(ask), model, effort: own.effort, maxTokens: 1200, signal: signal ?? new AbortController().signal, options: aiOptions("pretend") },
+      { prompt: buildSuggestPrompt(ask), model, effort: own.effort, maxTokens: 1200, signal: signal ?? new AbortController().signal, options: aiOptions("pretend"), ...logAs(world, storyId, "ideas") },
       () => {},
     )
     .catch((err: unknown) => {

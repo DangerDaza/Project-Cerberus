@@ -80,6 +80,8 @@ test("a companion that is held gets free at a word", async ({ page, request }, i
   await page.setViewportSize({ width: 390, height: 844 });
   const { worldId } = await fighting(page, request);
   const ogre = (await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`))).people.find((p) => p.name === "Ogre")!.id;
+  // By the plain rules the Ogre goes for who struck it last, whoever stands nearer (docs/rulebook.md R210).
+  await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full", foesPlain: true } }));
   const claw = { name: "Claw", reach: "melee", span: "reach 5 ft.", bonus: 9, damage: [{ count: 1, sides: 4, plus: 1, kind: "Slashing" }], rider: "The target has the Grappled condition (escape DC 13)." };
   await json(await request.put(`/api/worlds/${worldId}/people/${ogre}/sheet`, { data: { vitals: { hpMax: 90, ac: 11, speed: 40, initiative: -1, resist: [], immune: [], vulnerable: [], deathSaves: false }, attacks: [claw] } }));
   await page.reload();

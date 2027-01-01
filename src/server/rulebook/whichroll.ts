@@ -17,6 +17,7 @@
 // It is the note-taker's AI, as it is for opponents (filling.ts). One request
 // each time the screen is opened.
 
+import { logAs } from "../promptlog.ts";
 import { readCheckTag } from "../../shared/rulebook-play.ts";
 import type { FilledRoll, WhichRoll } from "../../shared/rulebook-whichroll.ts";
 import { makeConnector } from "../ai/connect.ts";
@@ -135,7 +136,7 @@ export async function askStory<T>(app: AppDb, play: Play, world: WorldDb, storyI
   const { row, model, effort } = storyReader(app, "No AI is set up to read the story. Add a connection in Settings.");
   const used = useOf({ world, storyId, as: "rolls" });
   const result = await makeConnector(row)
-    .stream({ prompt, model, effort, maxTokens: 2000, signal: signal ?? new AbortController().signal, options: aiOptions("noteTaker") }, () => {})
+    .stream({ prompt, model, effort, maxTokens: 2000, signal: signal ?? new AbortController().signal, options: aiOptions("noteTaker"), ...logAs(world, storyId, "rolls") }, () => {})
     .catch((err: unknown) => {
       used(false, model, null);
       throw err;

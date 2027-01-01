@@ -70,7 +70,8 @@ beforeEach(() => {
   t.connect({});
   bookDice.d20 = () => 12;
   bookDice.die = () => 2;
-  setSetting(t.world, { mode: "full" });
+  // Enemies go by the plain rules for a turn here, which are what these tests are about (docs/rulebook.md R210).
+  setSetting(t.world, { mode: "full", foesPlain: true });
   sam = personId(t.world, "Sam Calloway");
   walter = personId(t.world, "Walter Brask");
   sally = personId(t.world, "Sarah");

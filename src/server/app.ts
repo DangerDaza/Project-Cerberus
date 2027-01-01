@@ -1,6 +1,8 @@
 // The web address the screen talks to. Every route is thin: it checks what
 // came in, calls the part of the app that does the work, and sends back JSON.
 
+import { promptLogRoutes } from "./promptlogroutes.ts";
+import type { PromptLog } from "./promptlog.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -25,7 +27,6 @@ import type {
   NoteTakerJob,
   PersonInput,
   PlaceInput,
-  ReplyLength,
   QuestsView,
   SceneInput,
   StreamEvent,
@@ -86,6 +87,7 @@ import { suggestDays } from "./rules/dayplan.ts";
 import { getTellings, setTellings } from "./tellings.ts";
 import { getThinking, setThinking, thoughtOf } from "./thoughts.ts";
 import { useThinking } from "./ai/inforce.ts";
+import { rangeFrom } from "../shared/replylength.ts";
 import { MARK_MAX, type ThinkingState } from "../shared/thinking.ts";
 import { getLeftOff, setLeftOff } from "./leftoff.ts";
 import { Look } from "./look.ts";
@@ -134,6 +136,8 @@ export interface AppDeps {
   welcome?: Welcome;
   /** The backups that make themselves, and the folder all is saved in. Left out in most tests. */
   backups?: { backups: Backups; dataDir: string };
+  /** The prompt log. Left out in most tests, and then nothing is logged. */
+  promptLog?: PromptLog;
   /** Cerberus's own voice: one for both doors. Left out in tests, where there is then none. */
   builtinVoice?: BuiltinVoice;
 }
@@ -235,7 +239,6 @@ function oneOf<T extends string>(b: Body, key: string, allowed: readonly T[], fa
 
 const KINDS: readonly ConnectionKind[] = ["anthropic", "openai", "standin"];
 const EFFORTS: readonly Effort[] = ["default", "low", "medium", "high", "xhigh", "max"];
-const LENGTHS: readonly ReplyLength[] = ["short", "medium", "long"];
 const FULL_SCENES: readonly FullScenes[] = ["current", "previous", "all"];
 
 /** The largest world backup that can be restored. */
@@ -794,6 +797,7 @@ export function createApp(deps: AppDeps): Hono {
           effort: "default",
           maxTokens: 2048,
           signal: AbortSignal.timeout(60_000),
+          log: { job: "test", worldId: null, storyId: null },
         },
         () => {},
       );
@@ -822,12 +826,14 @@ export function createApp(deps: AppDeps): Hono {
     if (connectionId !== null && !appDb.getConnection(connectionId)) {
       throw new UserError("That connection doesn't exist.", 404);
     }
+    const now = appDb.getNarrator();
     const job: NarratorJob = {
       connectionId,
       model: str(b, "model", 200).trim(),
       effort: oneOf(b, "effort", EFFORTS, "medium"),
-      replyLength: oneOf(b, "replyLength", LENGTHS, "medium"),
-      fullScenes: oneOf(b, "fullScenes", FULL_SCENES, appDb.getNarrator().fullScenes),
+      ...rangeFrom({ minWords: b.minWords ?? now.minWords, maxWords: b.maxWords ?? now.maxWords }),
+      cutEchoes: typeof b.cutEchoes === "boolean" ? b.cutEchoes : now.cutEchoes,
+      fullScenes: oneOf(b, "fullScenes", FULL_SCENES, now.fullScenes),
     };
     appDb.setNarrator(job);
     return c.json(state());
@@ -1374,7 +1380,7 @@ export function createApp(deps: AppDeps): Hono {
     const person = w.getPerson(id(c, "id"));
     if (!person) throw new UserError("That person doesn't exist.", 404);
     if (!getFresh(appDb).stock) throw new UserError("Each person's own ways are switched off. Switch them on in Settings.", 409);
-    const stock = await writeStock(appDb, person, c.req.raw.signal);
+    const stock = await writeStock(appDb, w, person, c.req.raw.signal);
     if (!stock) throw new UserError("The AI wrote no ways that could be read. Try again.", 502);
     setStock(w, person.id, stock);
     return c.json(waysView(appDb, w, person.id));
@@ -1505,8 +1511,9 @@ export function createApp(deps: AppDeps): Hono {
     const { backups, dataDir } = deps.backups;
     backupRoutes(hono, { backups, app: appDb, dataDir, fullWorld, folder: async (c) => str(await body(c), "folder", 1000) });
   }
-  deletingRoutes(hono, { worlds, play, forgetBackups: async (gone) => deps.backups?.backups.forget(gone), world, id, fullWorld, title: async (c) => str(await body(c), "title", 200) });
+  deletingRoutes(hono, { worlds, play, forgetBackups: async (gone) => void (await Promise.all([deps.backups?.backups.forget(gone), deps.promptLog?.forget(gone)])), world, id, fullWorld, title: async (c) => str(await body(c), "title", 200) });
   storyFileRoutes(hono, { play, world, id });
+  promptLogRoutes(hono, { log: deps.promptLog, app: appDb, worlds });
 
   // How long a story's replies took and what was sent for them, added up from what each request saved.
   usageRoutes(hono, { world, id });
@@ -2067,8 +2074,8 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(play.getState(w, id(c, "story")));
   });
 
-  hono.get(`${base}/messages/:message/versions/:version/prompt`, (c) =>
-    c.json(play.promptView(world(c), id(c, "story"), id(c, "message"), id(c, "version"))),
+  hono.get(`${base}/messages/:message/versions/:version/prompt`, async (c) =>
+    c.json(await play.promptAsSent(world(c), id(c, "story"), id(c, "message"), id(c, "version"), deps.promptLog)),
   );
 
   hono.get(`${base}/messages/:message/versions/:version/thinking`, (c) =>
