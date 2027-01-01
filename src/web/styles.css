@@ -3647,8 +3647,8 @@ select.tension-mark-fixed {
 }
 
 /*
- * The way past the list of pages, for whoever finds their way by keyboard
- * (Settings, Comfort). It is the first thing Tab reaches, and is out of sight
+ * The way past the list of pages, for whoever finds their way by keyboard.
+ * It is always there. It is the first thing Tab reaches, and is out of sight
  * until then.
  */
 .skip {

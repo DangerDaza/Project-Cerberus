@@ -557,9 +557,9 @@ export function Play({
         </div>
         {withCast && <CastColumn worldId={worldId} state={state} colours={theme} speaking={speaking} onOpen={setCastOpen} />}
         <main className="story-col">
-          {/* For whoever has the page read out (Settings, Comfort): the story's name to arrive at, and a line that says when a reply starts and ends. */}
+          {/* For whoever has the page read out (Settings, Comfort): the story's name to arrive at, where that is switched on, and always a line that says when a reply starts and ends. */}
           {comfort.way && <h1 className="sr-only">{state.story.title}</h1>}
-          {comfort.say !== "nothing" && <Said say={comfort.say} messages={state.messages} live={live} names={names} />}
+          <Said say={comfort.say} messages={state.messages} live={live} names={names} />
           <ReadingScope worldId={worldId} storyId={storyId} busy={busy} messages={state.messages} names={names} asked={play.asked}>
             <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} colours={doom ? theme : null} show={show} />
           </ReadingScope>
