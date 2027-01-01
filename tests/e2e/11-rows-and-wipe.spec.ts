@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { THEMES } from "../../src/shared/theme-list.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
 import { WIPE_COVER_MS, WIPE_REVEAL_MS } from "../../src/web/wipe.ts";
 import { editLast, composer, elseList, ensureConnected, finished, json, newStory, openStory, replies, say, drawnAs } from "./helpers.ts";
@@ -103,6 +104,20 @@ test("a picture chosen on a person's page stands beside what they say, and can b
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   // The Doom Scroll shows it in its own colours.
   expect(await img.evaluate((el) => getComputedStyle(el).filter)).toBe("none");
+  // So does the story as only words, in every theme that ships.
+  await drawnAs(request, "words");
+  for (const t of THEMES) {
+    await request.put("/api/look", { data: { chosen: t.id } });
+    await page.reload();
+    await finished(page);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", t.id);
+    await expect(img).toBeVisible();
+    expect(await img.evaluate((el) => getComputedStyle(el).filter), t.id).toBe("none");
+  }
+  await request.put("/api/look", { data: { chosen: "block" } });
+  await drawnAs(request, "rows");
+  await page.reload();
+  await finished(page);
   // Whoever has no picture keeps their letter.
   await expect(page.locator(".beat-you").last().locator(".face")).toHaveAttribute("data-face", "letter");
 
