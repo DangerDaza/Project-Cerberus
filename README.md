@@ -385,8 +385,8 @@ A person's picture is chosen on their page, under People in their world. It
 is kept in the world's file, so it goes along when the world is saved as one
 file. PNG, JPEG and WebP pictures can be used, and a large one is made
 smaller before it is saved. Until someone has a picture, the first letter of
-their name stands in. Pictures are shown in greys, unless a theme of your own
-says otherwise.
+their name stands in. Pictures are shown in their own colours, unless a theme
+of your own says greys.
 
 Under the line you write on are the words for what can be done next, in
 three groups. The first row is for the story as it stands: Send, and what can

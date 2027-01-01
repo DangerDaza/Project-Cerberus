@@ -261,7 +261,7 @@ const CARET_WORDS: Record<(typeof CARETS)[number], string> = { block: "A block",
 const SHAPE_WORDS: Record<(typeof FACE_SHAPES)[number], string> = { tall: "Tall", square: "Square", round: "Round" };
 const CASE_WORDS: Record<(typeof HEAD_CASES)[number], string> = { none: "As they are written", upper: "All in capitals", lower: "All in small letters" };
 const DRESS_WORDS: Record<(typeof DRESSES)[number], string> = { plain: "Plain: words and thin lines", block: "In blocks, like the front page" };
-const PICTURE_WORDS: Record<(typeof PICTURES)[number], string> = { grey: "In greys, so colour stays what a head did", colour: "In their own colours" };
+const PICTURE_WORDS: Record<(typeof PICTURES)[number], string> = { colour: "In their own colours", grey: "In greys, so colour stays what a head did" };
 
 /** True when a theme's greys and lines are the ones Cerberus would work out from its ground and its strongest words. */
 function workedOut(t: Theme): boolean {
