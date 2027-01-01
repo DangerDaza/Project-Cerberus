@@ -16,10 +16,9 @@ import type { Square, Stand } from "../../shared/rulebook-map.ts";
 import { letsPass } from "../../shared/rulebook-mind.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { READY, READY_ID, deedNow, readiedOf, readyFires, readyOn, readySays, readyWhen, type Readied, type ReadyOn, type ReadyView } from "../../shared/rulebook-ready.ts";
-import { strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { pickSlot, type CastingView, type SpellView } from "../../shared/rulebook-spells.ts";
 import { missing } from "../../shared/rulebook-turn.ts";
-import { classStateOf, type UseRoll } from "../../shared/rulebook-classes.ts";
+import type { UseRoll } from "../../shared/rulebook-classes.ts";
 import { spellArea } from "../../shared/rulebook-zone.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -36,7 +35,6 @@ import { spellNamed, spellText } from "./library.ts";
 import { countedConditions } from "./light.ts";
 import { sheetIn } from "./shape.ts";
 import { lastingNow, linesNow, pay, stanceNow, turnLeftNow } from "./stance.ts";
-import { usesNow } from "./used.ts";
 import { wieldable } from "./wield.ts";
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
@@ -179,11 +177,7 @@ function fire(world: WorldDb, storyId: number, ready: Readied, at: { id: number;
   if (w.kind === "spell") {
     return tries(() => void castSpell(world, storyId, { personId: ready.personId, spell: w.name, targets: [at.id] }, { writing: false, releases: { slot: w.slot, why: readyWhen(at.name, ready.on, w) } }));
   }
-  // What of their class goes with every such blow and costs nothing goes with this one, which nobody is asked about.
-  const extras = strikeTicks(classStateOf(sheetIn(world, storyId, ready.personId)), usesNow(world, storyId, ready.personId)?.state.on ?? [], w.how, { attack: w.name })
-    .filter((t) => t.start)
-    .map((t) => (t.kinds ? `${t.id}:${t.kinds[0]}` : t.id));
-  return tries(() => void attackWith(world, storyId, { personId: ready.personId, targetId: at.id, attack: w.name, how: w.how, ...(extras.length > 0 ? { extras } : {}) }, { writing: false, chance: readyFires(ready, at.name), readied: true }));
+  return tries(() => void attackWith(world, storyId, { personId: ready.personId, targetId: at.id, attack: w.name, how: w.how }, { writing: false, chance: readyFires(ready, at.name), readied: true }));
 }
 
 /** Everybody against somebody who waits for them to do one of these things. */

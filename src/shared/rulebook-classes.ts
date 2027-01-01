@@ -271,7 +271,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   rogue: {
     own: [
       n(1, "Expertise", ["choice", "sheet"], "The Proficiency Bonus counts twice in two of their skills, chosen in the steps."),
-      n(1, "Sneak Attack", ["roll"], "Once a turn, a hit with a Finesse or a Ranged weapon deals extra d6s when they have Advantage, or an ally stands next to the target. It is a tick on the attack, and the app rolls the dice their level gives. In a fight the app holds it to once a turn, leaves it out of an attack rolled with Disadvantage, and does not offer it with a weapon that is neither."),
+      n(1, "Sneak Attack", ["roll"], "Once a turn, a hit with a Finesse or a Ranged weapon deals extra d6s when they have Advantage, or an ally who can act stands next to the target. The app rolls the dice their level gives. In a fight it goes with the first hit that allows it by itself, once a turn, and the line says why when it did not. Outside a fight it is a tick on the attack."),
       n(1, "Thieves' Cant", ["story"], "A secret mix of dialect, jargon and code, and one more language. For the story."),
       mastery("two"),
       n(2, "Cunning Action", ["counted"], "Dash, Disengage or Hide as a Bonus Action. Press it under Features in a fight. Hiding is rolled there, and asks for something to hide behind."),

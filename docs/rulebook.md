@@ -957,11 +957,12 @@ Fully playable classes (R38 to R42):
     the Blade's weapon and Pact of the Tome's spells were added by hand;
     since R87 the steps ask for them.
 86. What a class adds to a hit is a tick on the Attack panel, because each
-    turns on something the app cannot see (an ally beside the target for
-    Sneak Attack). Only the two that follow from something switched on start
-    ticked: Rage Damage for a blow by hand, and Sacred Weapon. Since R60 a
-    tick is held to what the app can see: once a turn, the right weapon, a
-    Reckless Attack before Frenzy, and Rage Damage by the weapon's ability.
+    turns on something the app cannot see outside a fight (an ally beside the
+    target for Sneak Attack). Since R60 a tick is held to what the app can see:
+    once a turn, the right weapon, a Reckless Attack before Frenzy, and Rage
+    Damage by the weapon's ability. What costs nothing starts ticked: Rage
+    Damage for a blow by hand, Sacred Weapon and, since R216, whatever is once
+    a turn, with a Sneak Attack only while a fight is on.
 87. A tick that is sent for someone whose class does not give it is left
     out without a word, so a request cannot give anyone what their class
     does not.
@@ -3681,7 +3682,7 @@ button shows the roll with it before it is made:
 | Reckless Attack | A Barbarian from level 2 (R60) | Advantage, and Advantage for whoever attacks them. |
 | Made with Strength | A Barbarian while raging | Rage Damage by the table: 2, 3 or 4 more. |
 | Frenzy | A Berserker while raging | As many d6 as their Rage Damage. |
-| Sneak Attack | A Rogue | The d6s their level gives. |
+| Sneak Attack | A Rogue, with Advantage or an ally beside the target (R216) | The d6s their level gives. |
 | Cunning Strike | A Rogue from level 5 | One Sneak Attack die fewer. |
 | Colossus Slayer | A Hunter who chose it | 1d8, only against someone already hurt. |
 | With the Sacred Weapon | A Devotion Paladin while it lasts | Their Charisma modifier, at least 1, on the attack roll. |
@@ -4531,8 +4532,8 @@ them. Picks 1063 to 1074. Full worlds only; no new kind of line.
 - **Height is kept in a fight** (1074). Outside one the narrator tells it.
 
 **Not done.** Feather Fall catches nobody by itself. A grip is not broken by
-being lifted. An ally in the air still counts as beside somebody for Sneak
-Attack on a map.
+being lifted. (An ally in the air counted as beside somebody for Sneak Attack
+on a map until R216.)
 
 ## R160. Dimension Door goes its own distance
 
@@ -5034,7 +5035,8 @@ except a Brutal Strike, which is spent on the roll.
 **The right weapon.** Sneak Attack is offered with a Finesse or a Ranged
 weapon and with an attack the book has no name for, and not with any other of
 the book's weapons or an Unarmed Strike. It is left out of an attack rolled
-with Disadvantage (pick 177).
+with Disadvantage (pick 177), and in a fight of one with neither Advantage nor
+an ally beside the target (R216).
 
 **A Barbarian's Reckless Attack** is a tick on the Attack panel and a press
 on the fight's screen, from level 2. "When you make your first attack roll on
@@ -5053,10 +5055,10 @@ Held against the book by `tests/unit/rulebook-hits.test.ts` (the two tables,
 each sentence quoted here, and each rule in a story and in a fight) and
 `tests/e2e/13-rulebook-hits.spec.ts` (desk and phone).
 
-Still the player's, of what an attack's damage holds: whether an ally stands
-beside the target for a Sneak Attack, which the tick says; which creature a
-Hunter marked; whether a Lance is used from a mount; and a stat block's
-damage that comes only under a condition.
+Still the player's, of what an attack's damage holds: outside a fight, whether
+an ally stands beside the target for a Sneak Attack, which the tick says; which
+creature a Hunter marked; whether a Lance is used from a mount; and a stat
+block's damage that comes only under a condition.
 
 ## R61. A Rage as long as the book has it, and two features that know what they answer
 
@@ -13690,3 +13692,50 @@ Code: `src/shared/rulebook-ready.ts` (`readiedOf`, `deedNow`), `src/server/ruleb
 (`readyUp`, `settleReady`, `metComing`, `metOn`). The line of the Ready action carries
 `readied`, and the line of what came of it `fires`. Tests: `tests/unit/rulebook-ready.test.ts`,
 `tests/e2e/13-rulebook-ready.spec.ts`.
+
+## R216. Sneak Attack held to the book, and what goes with a hit by itself
+
+A Rogue could tick Sneak Attack against anybody: only Disadvantage was looked at, and
+the rest stood on the tick for the player to mind. And a blow that nobody ticks
+anything on had none at all: one told in words, one made for an Opportunity Attack, a
+party member's own.
+
+"Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack
+roll if you have Advantage on the roll and the attack uses a Finesse or a Ranged
+weapon." "You don’t need Advantage on the attack roll if at least one of your allies is
+within 5 feet of the target, the ally doesn’t have the Incapacitated condition, and you
+don’t have Disadvantage on the attack roll."
+
+- In a fight the app looks for both itself. With neither, the Sneak Attack is left out
+  with a line that says why, the attack is made all the same, and nothing of the turn is
+  used up (pick 1431). What a Cunning Strike was to be paid with goes with it.
+- An ally is anybody on the same side of the fight who is on their feet and can act: a
+  party member, an animal, something called up. On a map, beside the target is the next
+  square, and not ten feet above it; with no map it is who has stepped up to the target
+  or been struck by hand by it (pick 1432).
+- Advantage and Disadvantage at once are neither, as everywhere (pick 177): then an ally
+  beside the target is enough.
+- Outside a fight nobody keeps who stands where, so the tick stays the player's there,
+  and starts unticked as before.
+- What is once a turn, costs nothing and asks for no choice goes with the first hit it
+  fits, without being asked for: Sneak Attack, a Hunter's Colossus Slayer, a Cleric's
+  Divine Strike and a Druid's Primal Strike, with the first kind of damage they offer
+  (pick 1433). On the fight's screen each starts pressed, for as long as the turn has not
+  had it, and can be pressed off.
+- So does a Berserker's Frenzy: "If you use Reckless Attack while your Rage is active, you
+  deal extra damage to the first target you hit on your turn with a Strength-based
+  attack." It was never a choice, and nothing is said where it does not apply (pick 1434).
+- The same goes with every blow struck without the screen: told to the narrator, an
+  Opportunity Attack, an attack got ready, a party member who plays their own turn.
+- "Once on each of your turns" is not "Once per turn": a Divine Strike, a Primal Strike and
+  a Frenzy go with no blow struck in somebody else's turn. A Sneak Attack and a Colossus
+  Slayer may.
+
+Not done: a subclass of a world's own that gives a Sneak Attack where the book does not
+has no way to say so yet. What an enemy's stat block says of Advantage or an ally beside
+its target stays as it was.
+
+Code: `src/shared/rulebook-sneak.ts` (`sneakWhy`), `allyBeside` in
+`src/server/rulebook/attack.ts`, `freeTicks` in `src/shared/rulebook-strikes.ts` and
+`heldTicks` in `src/shared/rulebook-hits.ts`. Tests: `tests/unit/rulebook-sneak.test.ts`,
+`tests/unit/rulebook-hits.test.ts`, `tests/e2e/13-rulebook-hits.spec.ts`.

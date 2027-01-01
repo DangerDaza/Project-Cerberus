@@ -9,6 +9,8 @@
 import { SIZE_DIE, WITHERS, largerWhy, smallerWhy, witherOf, witherWhy } from "../../shared/rulebook-mind.ts";
 import { inAura, mustReach } from "./wards.ts";
 import { gapOf, tooHigh } from "../../shared/rulebook-aloft.ts";
+import { outside } from "../../shared/rulebook-wards.ts";
+import { fightNow } from "./fight.ts";
 import { rollLean } from "./lean.ts";
 import {
   ATTACK_EFFECTS,
@@ -71,7 +73,8 @@ import { imageKept, imageOn, imageThrow, unfooled, type ImageThrown } from "./im
 import { unfooledWhy } from "../../shared/rulebook-image.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
-import { strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { freeTicks, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { SNEAK, sneakWhy } from "../../shared/rulebook-sneak.ts";
 import { isCrossbow, isRangedWeapon, propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
@@ -107,6 +110,25 @@ export function pressedBy(world: WorldDb, storyId: number, stance: Stance, perso
     // Nor one who cannot see them through fog (docs/rulebook.md R116).
     return unseenNow(world, storyId, id, personId, { close: true }) === undefined;
   });
+}
+
+/** Whether "at least one of your allies is within 5 feet of the target" and "doesn't have the Incapacitated condition", for a Sneak Attack. */
+function allyBeside(world: WorldDb, storyId: number, stance: Stance, personId: number, targetId: number): boolean {
+  const fighters = fightNow(world, storyId)?.fighters ?? [];
+  const side = fighters.find((f) => f.personId === personId)?.side;
+  const events = bookEvents(world, storyId);
+  const on = lastingNow(world, storyId);
+  return fighters.some(
+    (f) =>
+      f.personId !== personId &&
+      f.side === side &&
+      stance.near.get(targetId)?.has(f.personId) === true &&
+      standingNow(world, storyId, f.personId, events).state === "up" &&
+      !countedConditions(world, storyId, f.personId).some((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction) &&
+      // Nor one somewhere else for now, or high above them (docs/rulebook.md R172, R159).
+      !outside(on, f.personId) &&
+      gapOf(on, f.personId, targetId) <= 5,
+  );
 }
 
 /**
@@ -428,19 +450,6 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const lean = leanNow(world, storyId, attacker.id, target.id, target.name, stance);
   // What their class adds: Rage Damage, Sneak Attack and the like, each a tick of the panel.
   const theirs = usesNow(world, storyId, attacker.id);
-  const asked = ticks.filter((t) => !t.startsWith(OWN));
-  // What is once a turn stays once a turn, and a Reckless Attack is decided with the first attack of a turn.
-  const allowed = heldTicks(asked, {
-    fighting: !!turn,
-    // A blow struck back, or at someone who turns to run, is no attack of their own turn, so nothing is decided with it.
-    mine: back ? false : (turn?.mine ?? true),
-    attacked: turn?.left.attacked ?? false,
-    used: turn ? hits.used(attacker.id) : [],
-    reckless: !!turn && hits.reckless.has(attacker.id),
-    strength,
-    raging: classKeyOf(theirs?.cls?.cls) === "barbarian" && (theirs?.state.on ?? []).includes("rage"),
-    known: strengthKnown(sheet, onSheet),
-  });
   // Hex and Hunter's Mark: the creature their held spell is on takes more from every hit of theirs (src/shared/rulebook-held.ts).
   const heldAll = heldNow(world, storyId);
   const mark = markStrike(heldAll, attacker.id, target.id, theirs?.cls);
@@ -450,7 +459,24 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // Their Hit Point Dice that are left: what Lifedrinker's healing is paid with (docs/rulebook.md R93).
   const hitPointDice = vitalsOf(sheetOf(world, attacker.id)).hitDice;
   const hitDice = hitPointDice ? Math.max(0, hitPointDice.count - hitDiceSpentIn(world, storyId, attacker.id)) : 0;
-  const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, hitDice, ...(pactSlot !== undefined ? { pactSlot } : {}), holding: spellsNow.holding, markKnown: markOf(heldAll, attacker.id) !== undefined, trueStrike: knowsTrue, shillelagh, casterLevel: sheet.casting?.level } as const;
+  const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, hitDice, ...(pactSlot !== undefined ? { pactSlot } : {}), holding: spellsNow.holding, markKnown: markOf(heldAll, attacker.id) !== undefined, trueStrike: knowsTrue, shillelagh, casterLevel: sheet.casting?.level, fighting: !!turn } as const;
+  // Where nobody was asked what goes with it, a blow told in words or struck by the app, what is free goes by itself (docs/rulebook.md R216).
+  const usedNow = turn ? hits.used(attacker.id) : [];
+  const offers = strikeTicks(theirs?.cls ?? null, theirs?.state.on ?? [], how, strikeScene);
+  const asked = Array.isArray(r.extras) ? ticks.filter((t) => !t.startsWith(OWN)) : freeTicks(offers.filter((t) => !usedNow.includes(t.id)));
+  // What is once a turn stays once a turn, and a Reckless Attack is decided with the first attack of a turn.
+  const allowed = heldTicks(asked, {
+    fighting: !!turn,
+    // A blow struck back, or at someone who turns to run, is no attack of their own turn, so nothing is decided with it.
+    mine: back ? false : (turn?.mine ?? true),
+    attacked: turn?.left.attacked ?? false,
+    used: usedNow,
+    reckless: !!turn && hits.reckless.has(attacker.id),
+    strength,
+    raging: classKeyOf(theirs?.cls?.cls) === "barbarian" && (theirs?.state.on ?? []).includes("rage"),
+    berserk: offers.some((t) => t.id === "frenzy"),
+    known: strengthKnown(sheet, onSheet),
+  });
   // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
   // equipment/weapons/properties/light and mastery-properties/cleave: "don't add your ability modifier to that damage unless that modifier is negative".
   const barely = paid.spends ? barelyWhy(paid.spends, JSON.stringify(sheet.character ?? {}).includes('"two-weapon-fighting"') || (isCrossbow(onSheet) && ownBolts(classStateOf(sheet), "adds") !== "")) : "";
@@ -508,10 +534,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     return made;
   };
   let plan = planned();
-  // classes/rogue/rogue-class-features/level-1-sneak-attack: with an ally beside the target it needs no Advantage, as long as "you don't have Disadvantage on the attack roll".
-  if (plan.mode === "disadvantage" && ticked.some((t) => t === "sneak-attack")) {
-    ticked = ticked.filter((t) => t !== "sneak-attack" && !t.startsWith("cunning-"));
-    allowed.why.push("Sneak Attack was left out: the attack is rolled with Disadvantage.");
+  // A Sneak Attack needs Advantage, or an ally beside the target and no Disadvantage (src/shared/rulebook-sneak.ts; docs/rulebook.md R216).
+  const noSneak = ticked.includes(SNEAK) ? sneakWhy(plan.mode, turn ? allyBeside(world, storyId, stance, attacker.id, target.id) : undefined, target.name) : "";
+  if (noSneak) {
+    ticked = ticked.filter((t) => t !== SNEAK && !t.startsWith("cunning-"));
+    allowed.why.push(noSneak);
     ({ strike, ownDamage, attack } = withTicks(ticked));
     plan = planned();
   }
@@ -763,7 +790,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     ownWhy.push(`${x.name}: the damage is doubled.`);
   }
   // The ticks that counted, kept with the line: what is once a turn is read back from them.
-  const offered = strikeTicks(theirs?.cls ?? null, theirs?.state.on ?? [], how, strikeScene).map((t) => t.id as string);
+  const offered = offers.map((t) => t.id as string);
   const counted = [...new Set(ticked.map((t) => t.split(":")[0] ?? "").filter((t) => offered.includes(t)))]
     .filter((t) => thrown.hit || t === RECKLESS || t === "brutal-strike" || t === "true-strike")
     // Of a Brutal Strike's effects, the ones that go with it: one, or two from level 17.

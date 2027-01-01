@@ -272,6 +272,8 @@ export interface TickScene {
   strength: boolean;
   /** They are raging. */
   raging?: boolean;
+  /** Frenzy is theirs, and they are raging. */
+  berserk?: boolean;
   /** Whether it is made with Strength, where the sheet can say (`strengthKnown`). */
   known?: boolean;
 }
@@ -308,8 +310,11 @@ export function heldTicks(ticked: readonly string[], scene: TickScene): { ticks:
   }
   const reckless = scene.strength && (scene.reckless || has(RECKLESS));
   // .../barbarian-subclass-path-of-the-berserker/level-3-frenzy: "If you use Reckless Attack while your Rage is active"; level-9-brutal-strike: "If you use Reckless Attack".
+  // Frenzy is nothing to decide: "you deal extra damage to the first target you hit on your turn with a Strength-based attack".
+  if (scene.berserk && reckless && scene.mine && !has("frenzy") && !scene.used.includes("frenzy")) ticks.push("frenzy");
   for (const name of ["frenzy", "brutal-strike"]) {
-    if (has(name) && !reckless) drop(name, `${ONCE_A_TURN[name]} was left out: it follows a Reckless Attack made with Strength.`);
+    // Nobody asks for a Frenzy, so nobody is told that there was none.
+    if (has(name) && !reckless) drop(name, name === "frenzy" ? "" : `${ONCE_A_TURN[name]} was left out: it follows a Reckless Attack made with Strength.`);
   }
   // .../level-9-brutal-strike: "you can cause one Brutal Strike effect of your choice". An effect ticked without the Brutal Strike is
   // nothing, and says so. (One whose Brutal Strike was left out above went with it, under that reason.)
@@ -322,6 +327,11 @@ export function heldTicks(ticked: readonly string[], scene: TickScene): { ticks:
   // Where the weapon says which ability it is made with, the app adds it or leaves it out; an attack by another name goes by the tick.
   if (scene.raging && scene.known === true && !has(RAGE_DAMAGE)) ticks.push(RAGE_DAMAGE);
   if (has(RAGE_DAMAGE) && scene.known === false) drop(RAGE_DAMAGE, "Rage Damage was left out: this attack is not made with Strength.");
+  // .../level-3-frenzy: "on your turn"; classes/cleric/cleric-class-features/level-7-blessed-strikes and
+  // classes/druid/druid-class-features/level-7-elemental-fury: "Once on each of your turns". Not with a blow struck in somebody else's.
+  for (const name of scene.fighting && !scene.mine ? ["frenzy", "divine-strike", "primal-strike"] : []) {
+    if (has(name)) drop(name, `${ONCE_A_TURN[name]} was left out: it is for their own turn.`);
+  }
   if (scene.fighting) {
     for (const [name, words] of Object.entries(ONCE_A_TURN)) {
       if (has(name) && scene.used.includes(name)) drop(name, `${words} was left out: it is once a turn, and this turn has had it.`);

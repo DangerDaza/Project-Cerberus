@@ -40,6 +40,8 @@ import { OWN, SPARE, commandsQuick, strikeOrders, isAnswer, ownAnswers, ownGiven
 import { GAZE_FEET, SPEED_ZERO, gazedBy, givenWords, lastingAmount, lastingOf, lastingSprint, type Given } from "../../shared/rulebook-lasting.ts";
 import { takingHold } from "../../shared/rulebook-proof.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
+import { hitsNow } from "../../shared/rulebook-hits.ts";
+import { SNEAK } from "../../shared/rulebook-sneak.ts";
 import { giftTick, giftsLeft, hitDiceOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { casterScene, honedAttack, honedOn } from "../../shared/rulebook-spell-weapons.ts";
 import { heatedBy, letGoOf } from "../../shared/rulebook-heat-metal.ts";
@@ -273,6 +275,8 @@ export function FightScreen({
     return book.map && last?.cast && last.board?.area && !book.map.zones.some((z) => z.source === last.cast!.spell) ? squaresIn(book.map.ground, last.board.area) : null;
   }, [book.map, state.messages]);
   const stance = stanceOf(lines.map((m) => m.dice));
+  /** What somebody has had of what is once a turn, since the turn that is on began. */
+  const had = hitsNow(lines.map((m) => m.dice)).used;
   /** What a line of this fight left on somebody until a turn comes round. */
   // What a spell left by the minute comes from the server: it may have been cast before this fight began.
   // A condition their own sheet keeps off somebody counts for nothing here either (docs/rulebook.md R115).
@@ -665,8 +669,10 @@ export function FightScreen({
   // What goes with a familiar's attack is the Warlock's to tick, and nothing of their class's own goes with it.
   const ofOwn = pet?.chain ? [] : ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), deals: attack.damage[0]?.kind ?? "", used: usesOfTurn?.used ?? [], opening: fight.round === 1, held: caster?.holding ?? "", ...(pet ? { companion: true } : {}) }).filter((t) => !isAnswer(t.when));
   const ofChain = pet?.chain ? chainTicks(classStateOf(sheet), pet.sheet.familiar, { fighting: true, bonus: left.bonus, attack: (left.attacks > 0 || left.actions > 0) && pet.left.reaction, kinds: attack.damage.map((d) => d.kind) }) : [];
-  const ticks = [...(pet ? [] : strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, ...casterScene(caster), gifts: giftsLeft(usesOfTurn), ...hitDiceOf(book, fight.turn) })), ...ofOwn, ...ofChain];
-  const ticked = ticks.filter((t) => extras[t.id] ?? t.start);
+  const ticks = [...(pet ? [] : strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, fighting: true, ...casterScene(caster), gifts: giftsLeft(usesOfTurn), ...hitDiceOf(book, fight.turn) })), ...ofOwn, ...ofChain];
+  /** Ticked from the start, for as long as this turn has not had it. */
+  const starts = (t: { id: string; start: boolean }): boolean => t.start && !had(fight.turn).includes(t.id);
+  const ticked = ticks.filter((t) => extras[t.id] ?? starts(t));
   const kindOf = (t: { id: string; kinds?: readonly string[] }): string => kinds[t.id] ?? t.kinds?.[0] ?? "";
   const swings = ofOwn.some((t) => t.second && ticked.includes(t));
   const besides = fight.fighters.filter((f) => f.side === "against" && up(f.personId));
@@ -1425,9 +1431,9 @@ export function FightScreen({
             </button>
           )}
           {(grabbing ? [] : ticks).map((t) => (
-            <button key={t.id} type="button" className="fight-choice" title={t.says} aria-pressed={ticked.includes(t)} onClick={() => setExtras({ ...extras, [t.id]: !(extras[t.id] ?? t.start) })}>
+            <button key={t.id} type="button" className="fight-choice" title={t.says} aria-pressed={ticked.includes(t)} onClick={() => setExtras({ ...extras, [t.id]: !(extras[t.id] ?? starts(t)) })}>
               <b>{t.name}</b>
-              <span>{t.kinds ? kindOf(t) : t.id === QUICK_ATTACK ? "For their Bonus Action" : t.id === gift?.id ? "From the giants" : t.id.startsWith(OWN) ? "From their subclass" : "From their class"}</span>
+              <span>{t.kinds ? kindOf(t) : t.id === QUICK_ATTACK ? "For their Bonus Action" : t.id === gift?.id ? "From the giants" : t.id.startsWith(OWN) ? "From their subclass" : t.id === SNEAK ? "Advantage, or an ally beside them" : "From their class"}</span>
             </button>
           ))}
           {(grabbing ? [] : ticks)
@@ -1694,7 +1700,7 @@ export function FightScreen({
 
   const form = ((): ReactNode => {
     if (held) return null;
-    if (move === "attack-form") return <AttackForm book={book} onAttack={actions.attack} onClose={close} />;
+    if (move === "attack-form") return <AttackForm book={book} had={had} onAttack={actions.attack} onClose={close} />;
     if (move === "cast-form") return <CastForm book={book} onCast={actions.cast} onClose={close} />;
     if (move === "features") return <FeaturesForm book={book} onUse={actions.use} onClose={close} />;
     if (move === "ground") return <GroundForm worldId={worldId} ground={map?.ground} own={book.grounds ?? []} onDo={(ground) => actions.fight({ do: "map", ground })} onClose={close} />;

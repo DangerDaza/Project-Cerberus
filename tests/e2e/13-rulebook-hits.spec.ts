@@ -78,6 +78,41 @@ test("a Barbarian presses Reckless Attack on the fight's screen: Advantage for t
   await expect(screen(page).locator("[data-attack]").filter({ hasText: "Reckless Attack: attack rolls against Sam Calloway have Advantage until their next turn begins." })).toHaveCount(1, { timeout: 15_000 });
 });
 
+for (const [name, size] of [["a desk", { width: 1280, height: 800 }], ["a phone", { width: 390, height: 844 }]] as const) {
+  test(`a Rogue's Sneak Attack goes by itself when the book lets it, and the line says when it did not, on ${name}`, async ({ page, request }) => {
+    await page.setViewportSize(size);
+    const light = (weaponName: string, sides: number) => ({ ...weapon(weaponName, 1, sides), damage: [{ count: 1, sides, plus: 2, kind: "Piercing" }] });
+    const at = await ready(page, request, { cls: "class:rogue", level: 1 }, [light("Shortsword", 6), light("Dagger", 4)]);
+    const world = await json<WorldDetail>(await request.get(`/api/worlds/${at.worldId}`));
+    const walter = world.people.find((p) => p.name === "Walter Brask")!.id;
+    await json(await request.put(`/api/worlds/${at.worldId}/people/${walter}/sheet`, { data: { vitals: { ...vitals, hpMax: 90, ac: 13, initiative: 1 }, attacks: [weapon("Fists", 1, 4)] } }));
+    await page.reload();
+    await finished(page);
+    await blows(page, "against Walter Brask; for a brawl in the yard");
+    const sneak = screen(page).getByRole("button", { name: /^Sneak Attack/ });
+    const mine = screen(page).locator("[data-attack]").filter({ hasText: "Sam Calloway" }).last();
+
+    // Nobody stands beside Walter, and nothing gives Advantage: ticked or not, there is none.
+    await button(page, "Attack").click();
+    await expect(sneak).toHaveAttribute("aria-pressed", "true");
+    await expect(sneak).toContainText("Advantage, or an ally beside them");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await card(page, "Walter Brask").click();
+    await expect(mine).toContainText("Sneak Attack was left out: the attack has no Advantage, and no ally who can act is within 5 feet of Walter Brask.");
+    await button(page, "End turn").click();
+    await expect(screen(page).locator(".fight-log")).toContainText("Round 2", { timeout: 15_000 });
+
+    // The Shortsword's Vex gives the next attack Advantage, so it goes with this one and nobody has to ask.
+    await button(page, "Attack").click();
+    await expect(sneak).toHaveAttribute("aria-pressed", "true");
+    await card(page, "Walter Brask").click();
+    await expect(mine).toContainText("Sneak Attack: 1d6 more.");
+    // The turn has had it: the second blade starts without.
+    await button(page, "Attack").click();
+    await expect(sneak).toHaveAttribute("aria-pressed", "false");
+  });
+}
+
 test("on a phone the feats' lines fit the panel, and the Reckless Attack press is big enough for a thumb", async ({ browser, request }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();

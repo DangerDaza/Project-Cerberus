@@ -66,8 +66,11 @@ export function AttackForm({
   onAttack,
   onClose,
   over,
+  had = () => [],
 }: {
   book: RulebookPlay;
+  /** In a fight: what somebody has had this turn of what is once a turn, which starts unticked then. */
+  had?: (personId: number) => readonly string[];
   onAttack: (input: AttackRequest) => Promise<boolean>;
   onClose: () => void;
   /** Set on the screen over the story, which has a way out of its own. */
@@ -136,7 +139,7 @@ export function AttackForm({
   const switchedOn = (book.uses ?? []).find((u) => u.personId === attacker?.personId)?.on.map((o) => o.id) ?? [];
   const usesOf = (book.uses ?? []).find((u) => u.personId === attacker?.personId);
   const caster = (book.casting ?? []).find((c) => c.personId === attacker?.personId);
-  const strikeScene = { gifts: giftsLeft(usesOf), attack: attack.name, ...casterScene(caster), ...(attacker ? hitDiceOf(book, attacker.personId) : {}) };
+  const strikeScene = { fighting: !!book.fight, gifts: giftsLeft(usesOf), attack: attack.name, ...casterScene(caster), ...(attacker ? hitDiceOf(book, attacker.personId) : {}) };
   // What a subclass of the world's own lets go with it, but for what answers a miss, which is not an attack of their turn.
   // What goes with a companion's attack is its holder's, in its holder's turn.
   const keeperId = sheetOf(attacker?.personId).companion?.of ?? attacker?.personId;
@@ -147,7 +150,7 @@ export function AttackForm({
   /** Whom a swing that carries on is for. */
   const [secondId, setSecondId] = useState(0);
   const ticked = ticks
-    .filter((t) => extras[`${attacker?.personId}/${t.id}`] ?? t.start)
+    .filter((t) => extras[`${attacker?.personId}/${t.id}`] ?? (t.start && !had(keeperId ?? 0).includes(t.id)))
     .map((t) => (t.kinds ? `${t.id}:${extraKinds[`${attacker?.personId}/${t.id}`] ?? t.kinds[0]}` : t.id));
   const besides = others.filter((s) => s.personId !== target?.personId);
   const swings = ofOwn.some((t) => t.second && ticked.includes(t.id));
@@ -225,8 +228,8 @@ export function AttackForm({
         return;
       }
       setWorking(false);
-      // Sneak Attack, Frenzy and Colossus Slayer are once a turn: the next attack starts without them.
-      setExtras((was) => Object.fromEntries(Object.entries(was).filter(([key]) => ticks.some((t) => t.start && key.endsWith(`/${t.id}`)))));
+      // Every attack starts with what goes with it by itself, but for what was unticked; what is once a turn and was had is not ticked again.
+      setExtras((was) => Object.fromEntries(Object.entries(was).filter(([key, on]) => !on && ticks.some((t) => t.start && key.endsWith(`/${t.id}`)))));
     });
   }
 
