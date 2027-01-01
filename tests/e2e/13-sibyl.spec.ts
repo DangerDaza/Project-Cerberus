@@ -140,6 +140,7 @@ test("she changes a setting at once when it is kept, sets it back, and shows the
   const card = sibyl(page).locator('[data-card="change_setting"]');
   const before = await ground();
   await expect(card).toContainText("In every world");
+  await expect(card).toContainText("Not set yet");
   await card.getByRole("button", { name: "Keep Theme" }).click();
   await expect.poll(ground).not.toBe(before);
   await expect(card.getByRole("link", { name: "See it in Settings" })).toHaveAttribute("href", "#/settings/look");

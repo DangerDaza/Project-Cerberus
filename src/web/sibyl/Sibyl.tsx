@@ -460,7 +460,7 @@ function Card({
           {card.book && ` in ${card.book}`}
         </span>
         <h4>{card.title}</h4>
-        <span className="badge">{SIBYL_STATE_WORDS[card.state]}</span>
+        <span className="badge">{card.kind === "change_setting" && card.state === "waiting" ? "Not set yet" : SIBYL_STATE_WORDS[card.state]}</span>
       </div>
       {editing ? (
         <EditCard card={card} people={people} working={working} onSave={onEdit} onClose={() => onEditing(false)} />
