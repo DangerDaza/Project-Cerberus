@@ -7514,6 +7514,17 @@ be shown, and a caller that says nothing is not logged. The keeper, a Knife's
 hand and the grapevine are never logged, because that they ran is already a
 hint. A request with something sealed in it is kept as the screen may see it.
 
+## The test scenes
+
+**Ts1. Five scenes, played again after each change.** 2027-01-01. The five are
+the owner's. The player's lines, the questions and the loaded dice are mine.
+A run is compared with the one before and never passes or fails, because the
+same AI writes another scene each time.
+
+**Ts2. The hidden note stands in for a head's.** 2027-01-01. The lying
+innkeeper gets his lie in the note a player may give for one reply. It goes the
+way a head's note goes, and is there every time, where a head may not act.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

@@ -1744,6 +1744,25 @@ nothing the checks find is different either way, the line holds no verdict
 up, and the report counts it under "Lines they were split on that change
 nothing, read either way".
 
+### The test scenes
+
+`npm run scenes` plays five fixed little stories and sets what came of them
+beside the run before: a dull evening in an inn, a player who keeps winning,
+an innkeeper who lies, someone who comes back after a year, and one mystery.
+The player's lines never change and the heads' dice fall the same way, so what
+differs is what was changed in between, or the AI's own mood. That is why each
+is played twice or more.
+
+Code counts the length of the replies, the tension, when a head acted and
+whether the story showed it, and how much was sent. What has to be read goes to
+the judges as a yes or no question. No scene passes or fails. Change one thing
+at a time, give the run a name with `--name`, and read the scenes before
+trusting a number: they are saved whole.
+
+With an AI it is about a hundred replies and twenty questions for the
+judges. `--only tavern --times 1` plays one scene once, and `--stand-in` plays
+for free.
+
 ## The rule book
 
 Cerberus carries the System Reference Document 5.2.1, the 2024 tabletop rules
@@ -2501,6 +2520,7 @@ npm run force-test   the forced rolls test: 13 short turns, counting which uncer
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run talk-test    one scene three ways, counting how long the sentences are that people speak (decisions Ta1 and Ta2)
 npm run reply-test   one scene at two lengths, counting the words of each reply and the openings that were cut (decisions Le1 and Ec1)
+npm run scenes       the five test scenes, set beside the run before (see The test scenes)
 npm run healing-test a short scene of four lines after a fight: is what is healed in the story really cast (see The rule book)
 npm run word-test    the test of "Word of you": who acts as if they had heard what your character did (see Word of you)
 npm run ideas-test   ideas for what to do next, asked for before every line of a short story: are the three really different, and does each keep to what your own character says, does or tries
