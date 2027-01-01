@@ -74,14 +74,32 @@ test("what you are typing is never replaced by what another device wrote", async
   await expect(composer(page)).toHaveValue("From the PC");
 
   // Its line goes up when it can, and the phone, which has not touched its own since, follows.
-  await page.unroute("**/draft");
   const late = goesUp(page);
+  await page.unroute("**/draft");
   await comesBack(page);
   await late;
   await comesBack(other);
   await expect(composer(other)).toHaveValue("From the PC");
   await expect(composer(page)).toHaveValue("From the PC");
   await other.context().close();
+});
+
+test("a line whose sending is still failing when the connection comes back goes up after all", async ({ page, request }) => {
+  await openStory(page, request);
+  // The first try hangs until it is let go, and then fails. Everything after it gets through.
+  let fail = (): void => {};
+  let tries = 0;
+  await page.route("**/draft", async (route) => {
+    if (++tries > 1) return route.continue();
+    await new Promise<void>((done) => (fail = done));
+    await route.abort();
+  });
+  await composer(page).fill("Sam counts the spoons");
+  await expect.poll(() => tries).toBe(1);
+  const up = goesUp(page);
+  await comesBack(page);
+  fail();
+  await up;
 });
 
 test("a line typed while Cerberus could not be reached is kept through a refresh and goes up after it", async ({ page, request }) => {

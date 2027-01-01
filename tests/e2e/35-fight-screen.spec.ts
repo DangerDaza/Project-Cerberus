@@ -40,9 +40,10 @@ async function blows(page: Page, call: string, onMap = false): Promise<void> {
 test("the narrator calls a fight, the red leads to its screen, it is fought there, and one short telling comes back", async ({ page, request }) => {
   await ready(page, request);
   await composer(page).fill("I step into the yard. This comes to blows: against Goblin Warrior x2; beside Sarah; for an ambush in the yard.");
+  // Red, not a jump: the slab is on its way across before the page changes. Waited for frame by frame, since it is soon gone.
+  const across = page.locator(".wipe").waitFor({ state: "visible", timeout: 15_000 });
   await composer(page).press("Enter");
-  // Red, not a jump: the slab is on its way across before the page changes.
-  await expect(page.locator(".wipe")).toBeVisible({ timeout: 15_000 });
+  await across;
   await expect(screen(page)).toBeVisible();
   await offMap(page);
   await expect(page).toHaveURL(/\/fight$/);
