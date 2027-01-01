@@ -8872,7 +8872,7 @@ button.track-value:hover {
 @media (min-width: 1100px) {
   :root:not([data-letters="roomy"]) .frame-main:has(> .page > .section > .people-wall) {
     max-width: none;
-    margin-right: calc(-1 * clamp(0px, (100vw - 1080px) / 2, 420px));
+    margin-right: calc(-1 * clamp(0px, (100vw - var(--beside, 0px) - 1080px) / 2, 420px));
   }
 }
 

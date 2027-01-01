@@ -1,6 +1,7 @@
 // Types shared by the server and the screen. Nothing here may import from
 // either side, so both can depend on it.
 
+import type { SibylJob } from "./sibyl.ts";
 import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
 import type { Preset } from "./presets.ts";
 import type { ThinkingState } from "./thinking.ts";
@@ -161,6 +162,8 @@ export interface AppState {
   chaos: HeadJob;
   /** Which AI plays the pretend player of a second story. */
   pretend: PretendJob;
+  /** Which AI Sibyl is. */
+  sibyl: SibylJob;
   /** True when that would be the very AI that narrates. */
   pretendIsNarrator: boolean;
   /** Whether the play screen offers ideas for what to do next. Off until switched on in Settings. */

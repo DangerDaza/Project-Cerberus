@@ -9,6 +9,8 @@ import { ConfirmDelete, DeletedList } from "../deleting.tsx";
 import { Frame, go, href, PageError, useApp, useSettingsHref, type IndexWord, type WorldSection } from "../App.tsx";
 import { People } from "../people/People.tsx";
 import { LorePage } from "../lore/LorePage.tsx";
+import { Sibyl, useRoomBeside } from "../sibyl/Sibyl.tsx";
+import { sibylChanged } from "../sibyl/api.ts";
 import { Days } from "../days/Days.tsx";
 import { WouldBeHere } from "../days/Would.tsx";
 import { introWords } from "../../shared/stintro.ts";
@@ -45,6 +47,7 @@ const SECTION_WORDS: [WorldSection, string][][] = [
     ["revenge", "Revenge"],
     ["days", "Their days"],
     ["lore", "Lorebooks"],
+    ["sibyl", "Sibyl"],
     ["start", "Material to start from"],
   ],
   [
@@ -94,6 +97,10 @@ export function World({
   const { app } = useApp();
   const [world, setWorld] = useState<WorldDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Sibyl stands beside the page, on a screen with room for both. */
+  const [beside, setBeside] = useState(false);
+  const room = useRoomBeside();
+  const sibylHere = beside && room && section !== "sibyl";
 
   const load = useCallback(async () => {
     try {
@@ -124,7 +131,9 @@ export function World({
     ...SECTION_WORDS.map((group) =>
       group
         .filter(([id]) => (id !== "days" || app.days) && (id !== "start" || app.seeds || section === "start"))
-        .map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id })),
+        .map(([id, word]) =>
+          id === "sibyl" && room && section !== "sibyl" ? { to: href.world(worldId, id), word, current: sibylHere, onPick: () => setBeside(!beside) } : { to: href.world(worldId, id), word, current: section === id },
+        ),
     ),
     [
       ...(left ? [{ to: left, word: "Back to the story" }] : []),
@@ -137,7 +146,13 @@ export function World({
 
   const near = NEAR.map((id) => ({ to: href.world(worldId, id), word: pageWord(id), current: section === id }));
 
+  const kept = (): void => {
+    void load();
+    sibylChanged();
+  };
+
   return (
+    <div className="with-sibyl" data-beside={sibylHere || undefined}>
     <Frame name={world?.name ?? "This world"} indexWord="All pages" words={words} indexAt={href.worldPages(worldId)} atIndex={atIndex} near={near} left={left} wide={section === "lore" || section === "web"}>
       {error ? (
         <PageError message={error} onRetry={() => void load()} />
@@ -148,7 +163,7 @@ export function World({
       ) : section === "memory" ? (
         <Memory worldId={worldId} />
       ) : section === "lore" ? (
-        <LorePage worldId={worldId} />
+        <LorePage worldId={worldId} sibyl={{ here: sibylHere, onPick: room ? () => setBeside(!beside) : undefined }} />
       ) : (
         <main className="page">
           <div className="page-head">
@@ -180,11 +195,24 @@ export function World({
           {section === "talk" && <Rumours world={world} />}
           {section === "material" && <Material world={world} />}
           {section === "rulebook" && <WorldRulebook world={world} />}
+          {section === "sibyl" && <Sibyl worldId={worldId} onKept={kept} />}
           {section === "start" && <Start world={world} onChange={setWorld} />}
           {section === "about" && <About world={world} onChange={setWorld} />}
         </main>
       )}
     </Frame>
+      {sibylHere && (
+        <aside className="sibyl-beside pressable" aria-label="Sibyl">
+          <div className="section-head">
+            <h2>Sibyl</h2>
+            <Button look="quiet" small onClick={() => leaveSafely(() => setBeside(false))}>
+              Close
+            </Button>
+          </div>
+          <Sibyl worldId={worldId} onKept={kept} />
+        </aside>
+      )}
+    </div>
   );
 }
 
@@ -744,6 +772,8 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
   const [style, setStyle] = useState(world.style);
   const { app } = useApp();
   const [presetId, setPresetId] = useState(world.presetId ?? "");
+  // Sibyl can set it while this page stands beside her: then the page goes by hers.
+  useEffect(() => setPresetId(world.presetId ?? ""), [world.presetId]);
   // A preset that has been removed since reads as none.
   const known = app.presets.some((p) => p.id === presetId) ? presetId : "";
   const [busy, setBusy] = useState(false);
