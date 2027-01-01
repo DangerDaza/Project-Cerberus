@@ -26,6 +26,7 @@ import { Memory } from "../screens/Memory.tsx";
 import { askWords, Quests } from "../screens/Quests.tsx";
 import { Settings } from "../screens/Settings.tsx";
 import { Button, Loading, Modal, Notice } from "../ui.tsx";
+import { SceneBehind } from "../scenes/SceneBehind.tsx";
 import { CheckAskCard, RulebookContext } from "../rulebook/Check.tsx";
 import { AttackForm } from "../rulebook/Attack.tsx";
 import { CastForm } from "../rulebook/Cast.tsx";
@@ -640,6 +641,7 @@ function PlayPages({
         data-chat={app.storyLook.chat}
         data-doom={doom ? "" : undefined}
         data-with-cast={withCast ? "" : undefined}
+        data-scene={app.storyLook.scene === "none" ? undefined : app.storyLook.scene}
         data-reading={away ? "" : undefined}
         onScroll={(e) => {
           const el = e.currentTarget;
@@ -649,6 +651,7 @@ function PlayPages({
           setAway(!stick.current && isAway(el.scrollHeight, el.scrollTop, el.clientHeight));
         }}
       >
+        {app.storyLook.scene !== "none" && <SceneBehind />}
         <div className="story-top">
           <FullWord />
           <a className="story-else" href={href.storyElse(worldId, storyId)}>
