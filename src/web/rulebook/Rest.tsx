@@ -6,7 +6,7 @@
 import { useState, type FormEvent } from "react";
 import { fillRest } from "../../shared/rulebook-openings.ts";
 import { signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
-import { KEEPS_LABEL, easedPlan, restNumbers, restPlan, type RestKind, type RestRequest } from "../../shared/rulebook-rest.ts";
+import { KEEPS_LABEL, diceOrder, easedPlan, restNumbers, restPlan, type RestKind, type RestRequest } from "../../shared/rulebook-rest.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { Button } from "../ui.tsx";
 import { Pick } from "./Filled.tsx";
@@ -40,6 +40,17 @@ export function RestForm({
   const able = people.filter((p) => whyNot(p) === "");
   const [resting, setResting] = useState<number[]>(people.filter((p) => p.why === "").map((p) => p.personId));
   const [dice, setDice] = useState<Record<number, number>>(filled.dice);
+  /** Of somebody with more than one size of them, how many of each. */
+  const [sizes, setSizes] = useState<Record<number, Record<string, number>>>(() =>
+    Object.fromEntries(
+      people.flatMap((p) => {
+        const kinds = p.hitDice?.kinds;
+        if (!kinds) return [];
+        const order = diceOrder(kinds, filled.dice[p.personId] ?? 0);
+        return [[p.personId, Object.fromEntries(kinds.map((k) => [String(k.die), order.filter((d) => d === k.die).length]))]];
+      }),
+    ),
+  );
   // Whose Exhaustion comes of hunger or thirst: the rest takes no level of it off.
   const [keeps, setKeeps] = useState<number[]>([]);
   /** Whether this rest takes a level of Exhaustion off them: a Long Rest does, and a Short Rest for a Ranger who is Tireless. */
@@ -53,7 +64,7 @@ export function RestForm({
     e.preventDefault();
     if (working || taking.length === 0 || fighting) return;
     setWorking(true);
-    const asked = taking.map((p) => ({ personId: p.personId, ...(kind === "short" && p.hitDice ? { dice: dice[p.personId] ?? 0 } : {}), ...(eases(p) && keeps.includes(p.personId) ? { keeps: true } : {}) }));
+    const asked = taking.map((p) => ({ personId: p.personId, ...(kind === "short" && p.hitDice ? (p.hitDice.kinds ? { sizes: sizes[p.personId] ?? {} } : { dice: dice[p.personId] ?? 0 }) : {}), ...(eases(p) && keeps.includes(p.personId) ? { keeps: true } : {}) }));
     void onRest({ kind, people: asked }).then((ok) => {
       if (ok) onClose();
       else setWorking(false);
@@ -73,8 +84,10 @@ export function RestForm({
         {people.map((p) => {
           const hd = p.hitDice;
           const on = whyNot(p) === "" && resting.includes(p.personId);
-          const spend = dice[p.personId] ?? 0;
-          const change = (to: number): void => setDice({ ...dice, [p.personId]: to });
+          // One row for each size they have: "If your classes give you Hit Dice of different types, track them separately."
+          const rows = hd?.kinds
+            ? hd.kinds.filter((k) => k.left > 0).map((k) => ({ key: k.die, label: `d${k.die} Hit Point Dice to spend`, left: k.left, spend: sizes[p.personId]?.[k.die] ?? 0, change: (to: number): void => setSizes({ ...sizes, [p.personId]: { ...sizes[p.personId], [k.die]: to } }) }))
+            : [{ key: 0, label: "Hit Point Dice to spend", left: hd?.left ?? 0, spend: dice[p.personId] ?? 0, change: (to: number): void => setDice({ ...dice, [p.personId]: to }) }];
           return (
             <div className="rest-person" key={p.personId} data-rest-of={p.name}>
               <label className="check">
@@ -89,20 +102,20 @@ export function RestForm({
               <span className="fine" data-rest-stands>
                 {whyNot(p) !== ""
                   ? whyNot(p)
-                  : `${p.hp} of ${p.max} Hit Points. ${hd ? `${hd.left} of ${hd.of} Hit Point Dice left, d${hd.die}${hd.con === 0 ? "" : signed(hd.con)} each.` : "No Hit Point Dice on their sheet."}`}
+                  : `${p.hp} of ${p.max} Hit Points. ${hd ? hd.kinds ? `Hit Point Dice left: ${listed(hd.kinds.map((k) => `${k.left} of ${k.of} d${k.die}`))}${hd.con === 0 ? "" : `, ${signed(hd.con)} each`}.` : `${hd.left} of ${hd.of} Hit Point Dice left, d${hd.die}${hd.con === 0 ? "" : signed(hd.con)} each.` : "No Hit Point Dice on their sheet."}`}
               </span>
-              {kind === "short" && hd && hd.left > 0 && p.hp < p.max && on && (
-                <div className="rest-dice" role="group" aria-label={`Hit Point Dice for ${p.name}`}>
-                  <span className="fine">Hit Point Dice to spend</span>
+              {kind === "short" && hd && hd.left > 0 && p.hp < p.max && on && rows.map(({ key, label, left, spend, change }) => (
+                <div className="rest-dice" role="group" aria-label={key ? `d${key} Hit Point Dice for ${p.name}` : `Hit Point Dice for ${p.name}`} key={key}>
+                  <span className="fine">{label}</span>
                   <button type="button" aria-label="One less" disabled={spend <= 0} onClick={() => change(spend - 1)}>
                     {"\u2212"}
                   </button>
                   <output data-rest-dice>{spend}</output>
-                  <button type="button" aria-label="One more" disabled={spend >= hd.left} onClick={() => change(spend + 1)}>
+                  <button type="button" aria-label="One more" disabled={spend >= left} onClick={() => change(spend + 1)}>
                     +
                   </button>
                 </div>
-              )}
+              ))}
               {on && eases(p) && (
                 <div className="rest-tired" data-rest-tired>
                   <span className="fine">{easedPlan(p.exhaustion!, keeps.includes(p.personId))}</span>

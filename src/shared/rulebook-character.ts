@@ -241,7 +241,8 @@ export function readSkillChoice(text: string): SkillChoice | undefined {
   if (!some) return undefined;
   const from = names(some[2] ?? "").map((n) => skillFrom(n));
   const count = countFrom(some[1] ?? "");
-  if (!Number.isInteger(count) || count < 1 || from.some((id) => id === undefined)) return undefined;
+  // None at once, and some of the list at a later level: a class somebody did not begin with (rulebook-multi.ts).
+  if (!Number.isInteger(count) || count < 0 || from.some((id) => id === undefined)) return undefined;
   const ids = from as SkillId[];
   return { count, from: SKILLS.map((s) => s.id).filter((id) => ids.includes(id)), any: false };
 }
@@ -312,6 +313,8 @@ export interface StartedSheet {
 export interface Made {
   /** The six scores as they end up (a class's raise at level 20 included), and a line saying how they were made. */
   scores?: { final: Record<Ability, number>; words: string };
+  /** Skills they have from another class of theirs. */
+  known?: readonly SkillId[] | undefined;
   /** Skills chosen from the class's list. */
   classSkills?: SkillId[];
   /** The one skill a species gives a choice of. */
@@ -337,6 +340,12 @@ export interface Made {
   always?: AlwaysSpell[];
 }
 
+/** The feet a class adds to their Speed in what they wear. */
+export function fasterBy(key: string, level: number, worn: Made["worn"]): number {
+  const free = key === "monk" ? !worn?.armor && !worn?.shield : !/^Heavy/i.test(worn?.armor?.category ?? "");
+  return free ? speedBonus(key, level) : 0;
+}
+
 /** The name the maker gives a Monk's own Unarmed Strike among the attacks. */
 export const UNARMED_STRIKE = "Unarmed Strike";
 
@@ -360,7 +369,7 @@ export function sheetFromClass(
   level: number,
   background?: BackgroundEntry | null,
   species?: SpeciesEntry | null,
-  opts: { full?: boolean; made?: Made } = {},
+  opts: { full?: boolean; made?: Made; /** Their level as a character, where it is one class of several. */ total?: number } = {},
 ): StartedSheet {
   const key = classKey(cls);
   const lvl = Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, Math.round(level)));
@@ -387,7 +396,7 @@ export function sheetFromClass(
   const skills = new Set<SkillId>(background ? readSkills(background.skillProficiencies) : []);
   const backgroundTools = background ? readToolGift(background.toolProficiency) : undefined;
   for (const id of backgroundTools?.given ?? []) tools.add(id);
-  for (const id of made.classSkills ?? []) skills.add(id);
+  for (const id of [...(made.classSkills ?? []), ...(made.known ?? [])]) skills.add(id);
   if (made.speciesSkill) skills.add(made.speciesSkill);
   for (const id of made.tools ?? []) tools.add(id);
   // classes/bard/bard-subclass-college-of-lore/level-3-bonus-proficiencies: three more skills, chosen in the steps.
@@ -414,7 +423,7 @@ export function sheetFromClass(
   }
 
   const choice = readSkillChoice(cls.coreTraits["Skill Proficiencies"] ?? "");
-  if (choice && made.classSkills === undefined) {
+  if (choice && choice.count > 0 && made.classSkills === undefined) {
     const more = extras.skills.filter((s) => lvl >= s.level).reduce((n, s) => n + s.count, 0);
     const count = choice.count + (choice.any ? 0 : more);
     left.push(choice.any ? `${who} chooses any ${times(choice.count, "skill", "skills")}.` : `${who} chooses ${times(count, "skill", "skills")} from ${listed(skillNames(choice.from), "and")}.`);
@@ -460,7 +469,7 @@ export function sheetFromClass(
   }
   const sheet: Sheet = {
     scores,
-    proficiency: proficiencyAtLevel(lvl),
+    proficiency: proficiencyAtLevel(opts.total ?? lvl),
     skills: SKILLS.map((s) => s.id).filter((id) => skills.has(id)),
     expertise: SKILLS.map((s) => s.id).filter((id) => skills.has(id) && (made.expertise ?? []).includes(id)),
     saves: ABILITIES.filter((ability) => saves.has(ability)),
@@ -523,8 +532,7 @@ export function sheetFromClass(
   // A Barbarian's Fast Movement ("while you aren't wearing Heavy armor") and a Monk's Unarmored Movement ("while you
   // aren't wearing armor or wielding a Shield").
   // A Ranger's Roving, from level 6: "Your Speed increases by 10 feet while you aren't wearing Heavy armor."
-  const fast =
-    key === "barbarian" || key === "ranger" ? (/^Heavy/i.test(worn?.armor?.category ?? "") ? 0 : speedBonus(key, lvl)) : key === "monk" ? (worn?.armor || worn?.shield ? 0 : speedBonus(key, lvl)) : 0;
+  const fast = fasterBy(key, lvl, worn);
   // Resistance a choice of the steps gives: a Land Druid's Nature's Ward, a Draconic Sorcerer's Elemental Affinity.
   const resist = [...new Set([...(speciesId === "dwarf" ? (["Poison"] as const) : []), ...(made.gifts?.resist ?? [])])];
   // character-origins/character-species/species-descriptions/dwarf: "Your Hit Point maximum increases by 1, and it

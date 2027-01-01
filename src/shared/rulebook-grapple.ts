@@ -11,11 +11,11 @@
 import { firesOf } from "./rulebook-wield.ts";
 import { martialArtsEnded, type Worn } from "./rulebook-armor.ts";
 import { weaponOf } from "./rulebook-mastery.ts";
-import { classKeyOf } from "./rulebook-classes.ts";
 import { twoHands } from "./rulebook-hits.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { Given } from "./rulebook-lasting.ts";
 import { CREATURE_SIZES, abilityModifier, type CreatureSize, type Sheet } from "./rulebook-play.ts";
+import { classLevel } from "./rulebook-multi.ts";
 
 /** What can be asked for: the three ways an Unarmed Strike does something other than harm, getting out of a grip, and letting go. */
 export const GRABS = [
@@ -68,7 +68,7 @@ export const sizesOver = (a: Pick<Sheet, "size">, b: Pick<Sheet, "size">): numbe
  */
 export function grabDc(sheet: Pick<Sheet, "scores" | "proficiency" | "character" | "worn">): number {
   const str = abilityModifier(sheet.scores.str);
-  const dex = classKeyOf(sheet.character?.cls) === "monk" && !martialArtsEnded(sheet) ? abilityModifier(sheet.scores.dex) : str;
+  const dex = classLevel(sheet.character, "monk") > 0 && !martialArtsEnded(sheet) ? abilityModifier(sheet.scores.dex) : str;
   return 8 + Math.max(str, dex) + sheet.proficiency;
 }
 

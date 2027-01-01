@@ -11,6 +11,7 @@ import { dieOf } from "./dice.ts";
 import { heldNow } from "./hold.ts";
 import { sheetOf } from "./light.ts";
 import { linesNow } from "./stance.ts";
+import { abilityFor } from "../../shared/rulebook-spells.ts";
 
 /**
  * spells/spell-descriptions/resistance: "When the creature takes damage of the chosen type before the spell ends, the
@@ -31,7 +32,8 @@ export function heartenAmount(world: WorldDb, storyId: number, personId: number,
   const by = heartenedBy(heldNow(world, storyId), personId).filter((id) => !but.includes(id));
   return Math.max(0, ...by.map((id) => {
     const sheet = sheetOf(world, id);
-    return sheet.casting ? abilityModifier(sheet.scores[sheet.casting.ability]) : 0;
+    const ability = abilityFor(sheet, "Heroism");
+    return ability ? abilityModifier(sheet.scores[ability]) : 0;
   }));
 }
 

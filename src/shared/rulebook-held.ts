@@ -8,7 +8,7 @@
 // Every entry is held against the spell's sentence in the book by tests/unit/rulebook-held.test.ts.
 
 import type { DamagePart } from "./rulebook-attack.ts";
-import { classKeyOf, markDie, type ClassState } from "./rulebook-classes.ts";
+import { markDie, type ClassState, levelIn } from "./rulebook-classes.ts";
 import type { DamageType } from "./rulebook-full.ts";
 import { ABILITIES, ABILITY_NAME, SKILLS } from "./rulebook-play.ts";
 import type { HeldSpell } from "./rulebook-spells.ts";
@@ -80,7 +80,7 @@ export function markStrike(held: readonly HeldSpell[], by: number, target: numbe
   const mine = markOf(held, by);
   const mark = mine ? MARKS[plainName(mine.spell)] : undefined;
   if (!mine || !mark || !mine.on.includes(target)) return null;
-  const ranger = plainName(mine.spell) === "Hunter's Mark" && cls && classKeyOf(cls.cls) === "ranger" ? cls.level : 0;
+  const ranger = plainName(mine.spell) === "Hunter's Mark" ? levelIn(cls, "ranger") : 0;
   // classes/ranger/ranger-class-features/level-20-foe-slayer: "The damage die of your Hunter's Mark is a d10 rather than a d6."
   const sides = ranger > 0 ? markDie(ranger) : mark.sides;
   return {

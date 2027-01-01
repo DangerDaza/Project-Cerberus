@@ -14,11 +14,13 @@ import { MASTERY_WORDS } from "./rulebook-picks.ts";
 import { masteryWritten, weaponOf } from "./rulebook-mastery.ts";
 import { FEATS_FROM, featsPlayed, levelGifts, trainedBy, trainedOf } from "./rulebook-feats.ts";
 import { withGround, withPath } from "./rulebook-subpath.ts";
+import { isMulti, keyOfClass, partsOf, totalLevel, partOf } from "./rulebook-multi.ts";
 import { classKeyOf, kinOf, speedBonus } from "./rulebook-classes.ts";
 import { INITIATIVE_HIGH, vitalsOf } from "./rulebook-full.ts";
 import { SKILLS, TOOLS, abilityModifier, type Sheet } from "./rulebook-play.ts";
 import type { Ability } from "./rulebook.ts";
-import type { Casting, SheetSpell } from "./rulebook-spells.ts";
+import { slotsFor, type Casting, type SheetSpell } from "./rulebook-spells.ts";
+import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
 
 /** Which of the book's species counts for someone, and what they chose of it. */
 export const bornOf = (sheet: Pick<Sheet, "character"> | undefined): { kin?: string; born?: Born } => {
@@ -37,9 +39,48 @@ export function bornAbility(sheet: Pick<Sheet, "scores">, born: Born | undefined
 const WOOD_SPEED = 35;
 const PLAIN_SPEED = 30;
 
+/**
+ * "Each spell you prepare is associated with one of your classes, and you use the spellcasting ability of that class when
+ * you cast the spell": of somebody with more than one class, each spell on the sheet with its class, and with that class's
+ * ability where the sheet's own is another. One added by hand is the class's that chose it, or the first that casts.
+ */
+export function byClass<S extends Pick<Sheet, "character" | "casting">>(sheet: S): S {
+  const c = sheet.character;
+  if (!c || !isMulti(c) || !sheet.casting) return sheet;
+  const casts = partsOf(c).flatMap((p) => {
+    const key = CLASS_KEYS.find((k) => k === keyOfClass(p.cls));
+    const ability = key && (slotsFor(key, p.level)?.ability ?? (p.level >= 3 ? p.own?.casting?.ability : undefined));
+    return key && ability ? [{ key, ability, chose: [...(p.choices?.cantrips ?? []), ...(p.choices?.spells ?? [])].map((n) => n.toLowerCase()) }] : [];
+  });
+  if (casts.length === 0) return sheet;
+  const { ability: usual } = sheet.casting;
+  return {
+    ...sheet,
+    casting: {
+      ...sheet.casting,
+      spells: sheet.casting.spells.map((s) => {
+        const mine = s.of?.filter((k) => casts.some((x) => x.key === k)) ?? [];
+        const of: ClassKey[] = mine.length > 0 ? mine : [(casts.find((x) => x.chose.includes(s.name.toLowerCase())) ?? casts[0]!).key];
+        const ability = casts.find((x) => x.key === of[0])!.ability;
+        return { ...s, of, ...(!s.ability && ability !== usual ? { ability } : {}) };
+      }),
+    },
+  };
+}
+
+/** A sheet as one class of its character has it: that class alone, and the spells that come of it. Somebody of one class is handed back as they are. */
+export function sheetAs<S extends Pick<Sheet, "character" | "casting">>(sheet: S, cls: string): S {
+  const c = sheet.character;
+  const part = c && isMulti(c) ? partOf(c, cls) : undefined;
+  if (!part) return sheet;
+  const casting = byClass(sheet).casting;
+  const key = keyOfClass(cls);
+  return { ...sheet, character: part, ...(casting ? { casting: { ...casting, spells: casting.spells.filter((s) => s.of?.some((k) => k === key)) } } : {}) };
+}
+
 /** The sheet as it is played. `full`: the world keeps Hit Points, attacks and spells. */
 export function playedSheet(kept: Sheet, full: boolean): Sheet {
-  const sheet = withGround(withPath(kept, full), full);
+  const sheet = byClass(withGround(withPath(kept, full), full));
   const c = sheet.character;
   const { kin, born } = bornOf(sheet);
   // A Human's own feat and those of a background and an invocation are played alike.
@@ -50,13 +91,13 @@ export function playedSheet(kept: Sheet, full: boolean): Sheet {
 
   // feats/feat-descriptions/origin-feats/skilled: "proficiency in any combination of three skills or tools of your choice".
   // What a feat of the world's own has them choose is theirs the same way.
-  const more = [...feats.flatMap((f) => trainedOf(f, c.ownFeats)), ...FEATS_FROM.flatMap((from) => trainedBy(c, from))];
+  const more = [...feats.flatMap((f) => trainedOf(f, c.ownFeats)), ...partsOf(c).flatMap((p) => FEATS_FROM.flatMap((from) => trainedBy(p, from)))];
   if (more.length > 0) {
     out.skills = SKILLS.map((s) => s.id).filter((id) => sheet.skills.includes(id) || more.includes(id));
     out.tools = TOOLS.map((t) => t.id).filter((id) => sheet.tools.includes(id) || more.includes(id));
   }
   // A world's own feat can give every skill, and Expertise in one they have: as Expertise needs it, by then or by the same feat.
-  if (gifts && featFeatures(c).some((f) => f.gives?.every && f.level <= c.level)) out.skills = SKILLS.map((s) => s.id);
+  if (gifts && featFeatures(c).some((f) => f.gives?.every && f.level <= totalLevel(c))) out.skills = SKILLS.map((s) => s.id);
   const expert = [...(gifts?.expert ?? []).filter((id) => out.skills.some((s) => s === id)), ...(gifts?.deepen ?? []).filter((id) => sheet.skills.some((s) => s === id))];
   if (expert.length > 0) out.expertise = SKILLS.map((s) => s.id).filter((id) => sheet.expertise.includes(id) || expert.includes(id));
   if (!full) return out;
@@ -67,7 +108,7 @@ export function playedSheet(kept: Sheet, full: boolean): Sheet {
   const v = vitalsOf(sheet);
   const resist = bornResists(kin, born).filter((kind) => !v.resist.includes(kind));
   // A Speed someone set by hand is left alone: only the plain one, with what the class adds, becomes a Wood Elf's.
-  const faster = lineageOf(kin, born)?.id === "wood" && [PLAIN_SPEED, PLAIN_SPEED + speedBonus(classKeyOf(c.cls) ?? "", c.level)].includes(v.speed) ? WOOD_SPEED - PLAIN_SPEED : 0;
+  const faster = lineageOf(kin, born)?.id === "wood" && [PLAIN_SPEED, PLAIN_SPEED + partsOf(c).reduce((n, p) => n + speedBonus(classKeyOf(p.cls) ?? "", p.level), 0)].includes(v.speed) ? WOOD_SPEED - PLAIN_SPEED : 0;
   // feats/feat-descriptions/origin-feats/alert: "When you roll Initiative, you can add your Proficiency Bonus to the roll."
   const alert = feats.some((f) => f.feat === "alert") && v.initiative < abilityModifier(sheet.scores.dex) + sheet.proficiency ? sheet.proficiency : 0;
   if (resist.length > 0 || faster > 0 || alert > 0) {
@@ -75,12 +116,12 @@ export function playedSheet(kept: Sheet, full: boolean): Sheet {
   }
 
   const gives = [
-    ...bornSpells(kin, born, c.level, sheet.proficiency).map((g) => ({ ...g, ability: bornAbility(sheet, born) })),
+    ...bornSpells(kin, born, totalLevel(c), sheet.proficiency).map((g) => ({ ...g, ability: bornAbility(sheet, born) })),
     ...featsPlayed(c).flatMap((f) => featSpells(f).map((g) => ({ ...g, ability: bornAbility(sheet, f) }))),
     ...(gifts?.spells ?? []),
   ];
   if (gives.length > 0) {
-    const casting: Casting = sheet.casting ?? { ability: gives[0]!.ability, level: c.level, slots: Array.from({ length: 9 }, () => 0), pact: null, dc: null, attack: null, spells: [] };
+    const casting: Casting = sheet.casting ?? { ability: gives[0]!.ability, level: totalLevel(c), slots: Array.from({ length: 9 }, () => 0), pact: null, dc: null, attack: null, spells: [] };
     const spells: SheetSpell[] = [...casting.spells];
     for (const g of gives) {
       const { ability } = g;
@@ -108,7 +149,7 @@ export const sleepless = (sheet: Pick<Sheet, "character" | "shape">): boolean =>
 export function spellOfSpecies(sheet: Sheet, spell: SheetSpell): { only: boolean; free: number } {
   const { kin, born } = bornOf(sheet);
   if (!kin || kin === "human") return { only: false, free: 0 };
-  const given = bornSpells(kin, born, sheet.character?.level ?? 0, sheet.proficiency).find((g) => g.name.toLowerCase() === spell.name.toLowerCase());
+  const given = bornSpells(kin, born, totalLevel(sheet.character), sheet.proficiency).find((g) => g.name.toLowerCase() === spell.name.toLowerCase());
   const taught = sheet.character ? featsPlayed(sheet.character).some((f) => featSpells(f).some((g) => g.name.toLowerCase() === spell.name.toLowerCase())) : false;
   return { only: spell.born === true && !taught, free: given?.free ?? 0 };
 }

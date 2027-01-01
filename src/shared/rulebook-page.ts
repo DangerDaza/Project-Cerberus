@@ -22,7 +22,8 @@ export const PAGE_ERASE = "page-erase";
 export const PAGE_LEVEL = 9;
 
 /** Whether someone has the page: a Warlock of level 9 or more with the invocation and the pact its Book of Shadows comes from. */
-export function hasPage(s: Pick<ClassState, "cls" | "level" | "picks"> | null | undefined): boolean {
+export function hasPage(s: Pick<ClassState, "cls" | "level" | "picks" | "parts"> | null | undefined): boolean {
+  if (s?.parts) return s.parts.some(hasPage);
   const mine = s?.picks?.invocations ?? [];
   return /^(?:class:)?warlock$/i.test((s?.cls ?? "").trim()) && (s?.level ?? 0) >= PAGE_LEVEL && mine.includes(PAGE) && mine.includes("pact-of-the-tome");
 }
