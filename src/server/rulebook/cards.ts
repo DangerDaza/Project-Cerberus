@@ -7,9 +7,12 @@
 // level of Exhaustion off a card gives the card its new name the same way
 // (`named` on the line). Nothing else is kept for it.
 
+import type { BookEvent, Stood } from "../../shared/rulebook-full.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type MessageRow, type WorldDb } from "../db/worlddb.ts";
 import { endCondition, renameCondition, unendCondition, unnameCondition } from "../rules/conditions.ts";
+import { standingIn } from "./full.ts";
+import { allConditions } from "./light.ts";
 
 /** What a line that ended or changed a card says did it: the spell or the feature by its name, or the rest. */
 export const endedBy = (roll: Pick<DiceRoll, "cast" | "use" | "rest">): string =>
@@ -22,6 +25,35 @@ export function cardsOf(line: Pick<MessageRow, "kind" | "data">): { roll: DiceRo
   const cards = roll && Array.isArray(roll.cards) ? roll.cards.filter((id) => Number.isInteger(id)) : [];
   const named = roll && Array.isArray(roll.named) ? roll.named.filter((n) => n && Number.isInteger(n.id) && typeof n.name === "string" && n.name.trim() !== "") : [];
   return roll && cards.length + named.length > 0 ? { roll, cards, named } : null;
+}
+
+/**
+ * The Hurt tags a line about to be written ends, because it brought whoever has one back to all their Hit Points
+ * (docs/rulebook.md R224). Only one the note-taker read from the story: what the player gave by hand is theirs to end.
+ */
+export function healedCards(world: WorldDb, storyId: number, data: DiceRoll): { id: number; who: string }[] {
+  const whole = new Map<number, boolean>();
+  const read = (r: { book?: BookEvent; stood?: Stood }): void => {
+    if (!r.book || !r.stood) return;
+    const { after, max } = r.stood;
+    // The last thing a line does to somebody is how it leaves them.
+    whole.set(r.book.personId, (r.book.type === "heal" || r.book.type === "set") && after.state === "up" && after.hp >= max);
+  };
+  read(data);
+  for (const r of data.cast?.results ?? []) read(r);
+  for (const r of data.use?.results ?? []) read(r);
+  for (const r of data.rest?.results ?? []) {
+    read(r);
+    // A Long Rest finished with no Hit Points to give back heals the wound as well.
+    if (data.rest!.kind !== "long" || data.rest!.broken || r.book) continue;
+    const { standing, max } = standingIn(world, storyId, r.personId);
+    whole.set(r.personId, max > 0 && standing.state === "up" && standing.hp >= max);
+  }
+  return [...whole].flatMap(([personId, is]) =>
+    is
+      ? allConditions(world, storyId, personId).flatMap((c) => (c.id !== undefined && c.origin === "notes" && c.name === "Hurt" ? [{ id: c.id, who: world.getPerson(personId)?.name ?? "Someone" }] : []))
+      : [],
+  );
 }
 
 /**
