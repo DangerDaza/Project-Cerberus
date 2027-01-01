@@ -93,6 +93,7 @@ import type { Intro, IntroInput } from "../shared/stintro.ts";
 import type { OwnSpell } from "../shared/rulebook-own-spell.ts";
 import { haveWorldSpells, ownSection, withOwnEntries, withOwnListed } from "./rulebook/ownSpells.ts";
 import type { SpellListed } from "../shared/rulebook-spell-list.ts";
+import type { PersonExtras } from "../shared/personfile.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
 /** What is chosen to start a story the app plays by itself. */
@@ -313,6 +314,9 @@ export const api = {
   keepSeeds: (worldId: string, keep: SeedKeep) => call<{ kept: SeedKept; world: WorldDetail }>("POST", `/api/worlds/${worldId}/seeds/keep`, keep),
   // Fresh material: the two switches, and one person's own ways of showing a moment.
   setFresh: (input: { trim?: boolean; stock?: boolean }) => call<AppState>("PUT", "/api/fresh", input),
+  /** One person as a file, and what came with one that was brought in. */
+  personFile: (worldId: string, id: number) => call<{ card: Record<string, unknown>; picture: boolean }>("GET", `${worldPath(worldId)}/people/${id}/card`),
+  keepExtras: (worldId: string, id: number, extras: PersonExtras) => call<{ missed: string[] }>("POST", `${worldPath(worldId)}/people/${id}/card`, extras),
   ways: (worldId: string, id: number) => call<WaysView>("GET", `${worldPath(worldId)}/people/${id}/ways`),
   setWays: (worldId: string, id: number, ways: Record<string, string[]>) => call<WaysView>("PUT", `${worldPath(worldId)}/people/${id}/ways`, { ways }),
   writeWays: (worldId: string, id: number) => call<WaysView>("POST", `${worldPath(worldId)}/people/${id}/ways/write`, {}),

@@ -489,11 +489,31 @@ shorter reply, so the narrator does not learn the habit from its own lines.
 
 Three more sliders under *The narrator*. The first says how many people get
 their whole card. Once a story has more than that, the cards go to whoever you
-name, whoever a head is about to use and whoever acted last, and everyone else
+mention, whoever a head is about to use and whoever acted last, and everyone else
 is a line. The second says how many messages go word for word; older ones are
 told by the account of their scene, or by the notes taken from it. The third
 is a size for the whole request, and when it is full the oldest messages go
 first. The prompt log says what was left out.
+
+### How people get on
+
+Each person the narrator plays has three numbers from 1 to 10 for everyone
+they have met: how well they know them, trust and liking. After a scene, one
+request to the links' AI scores how it went for each side, without being told
+what the score is for, and the app turns the scores into steps of at most one
+point. A betrayal takes three and leaves a grudge. The narrator never sees a
+number, only how this person is with a stranger, someone familiar or someone
+close. The numbers, their lines over time and the grudges are on the
+**Relationships** tab of a person's page; Settings has how fast they move.
+
+**A person as a file.** "Export as a file" on a person's page makes a
+character card (`.png` with their picture, `.json` without) that SillyTavern
+can read too. In Cerberus it brings back every box, the three versions above,
+the tags that are always on, the phases and what they hide. The player's own
+notes, a rule book sheet and what a story did to them stay out.
+
+**Is the time wrong?** Under the scene's time, buttons move it by more or less
+time. Going back does not undo what the world did meanwhile.
 
 ## Themes
 

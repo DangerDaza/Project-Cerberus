@@ -9338,3 +9338,10 @@ dialog.modal > .modal-box:has(> .modal-body > .workshop) {
 .between-grudge {
   justify-content: space-between;
 }
+
+/* More or less time passed, under the scene's time. */
+.clock-shift .row {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 0.35rem;
+}

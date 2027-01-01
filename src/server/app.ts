@@ -34,6 +34,7 @@ import type {
   WorldDetail,
   WorldInput,
 } from "../shared/types.ts";
+import { cardOfPerson, type PersonExtras } from "../shared/personfile.ts";
 import { isOnlyEnemy, keptNote } from "../shared/enemies.ts";
 import { cleanPreset, type PresetInput } from "../shared/presets.ts";
 import type { PromptEdit } from "../shared/types.ts";
@@ -76,7 +77,7 @@ import { listCovers, toCover } from "./rules/covers.ts";
 import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
-import { betweenView, draftManners, getBetween, setBetween, setGrudge, setNumbers, setManners } from "./rules/between.ts";
+import { betweenView, draftManners, getBetween, mannersOf, setBetween, setGrudge, setNumbers, setManners } from "./rules/between.ts";
 import { changeFaction, mendBond, removeBond, removeFaction } from "./links/bonds.ts";
 import { removeDeath } from "./links/deaths.ts";
 import { getLinks, linkByHand, personPast, placePast, revengePlot, setLinks, visited, visitedPast, webView, whoHasNow, workOut, workOutOnce } from "./links/web.ts";
@@ -1882,6 +1883,55 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     play.truthBackIn(w, id(c, "id"));
     return c.json(coversOf(w));
+  });
+
+  // a person as a file
+
+  const personFile = (w: WorldDb, personId: number): { card: Record<string, unknown>; picture: boolean } => {
+    const person = w.getPerson(personId);
+    if (!person) throw new UserError("That person doesn't exist.", 404);
+    const extras: PersonExtras = {};
+    const manners = mannersOf(w, personId);
+    if (Object.values(manners).some((m) => m.trim())) extras.manners = manners;
+    // Only what is always true of them: a passing state belongs to the story it began in.
+    const tags = listConditions(w.rules.open).filter((t) => t.personId === personId && t.rank === "always");
+    if (tags.length > 0) extras.tags = tags.map(({ name, rank, must, cant, endsWhen, changes, cause, target, how, strength, seen }) => ({ name, rank, must, cant, endsWhen, changes, cause, target, how, strength, seen }));
+    const phases = listArcs(w, w.rules.open).map(toArc).find((a) => a.personId === personId)?.phases;
+    if (phases?.length) extras.phases = phases.map(({ name, wants, does, ifAsked, movesOnWhen }) => ({ name, wants, does, ifAsked, movesOnWhen }));
+    const covers = listCovers(w.rules.open).map(toCover).filter((x) => x.personId === personId);
+    if (covers.length > 0) {
+      extras.skill = covers[0]!.skill;
+      extras.covers = coversInput({ covers: covers.map(({ id: _id, clues, ...card }) => ({ ...card, clues: clues.map(({ id: _clue, ...clue }) => clue) })) });
+    }
+    return { card: cardOfPerson(person, extras), picture: person.picture !== "" };
+  };
+
+  /** One person as a file to hand on (shared/personfile.ts). The open door only, like everything here. */
+  hono.get("/api/worlds/:world/people/:id/card", (c) => c.json(personFile(world(c), id(c, "id"))));
+
+  /** What came with a person besides the boxes of their page. Anything that cannot be kept is said, and the rest still comes in. */
+  hono.post("/api/worlds/:world/people/:id/card", async (c) => {
+    const w = world(c);
+    const who = id(c, "id");
+    if (!w.getPerson(who)) throw new UserError("That person doesn't exist.", 404);
+    const b = await body(c);
+    const missed: string[] = [];
+    const take = (what: string, keep: () => void): void => {
+      try {
+        keep();
+      } catch (err) {
+        if (!(err instanceof UserError)) throw err;
+        missed.push(`${what}: ${err.message}`);
+      }
+    };
+    if (b.manners && typeof b.manners === "object") take("How they are with strangers and friends", () => setManners(w, who, b.manners as Record<string, unknown>));
+    for (const raw of Array.isArray(b.tags) ? b.tags.slice(0, 8) : []) {
+      const tag = conditionInput((raw && typeof raw === "object" ? raw : {}) as Body);
+      take(`The tag ${tag.name}`, () => void giveCondition(w, { ...tag, rank: "always", storyId: null }, { personId: who, origin: "player", since: "" }));
+    }
+    if (Array.isArray(b.phases) && b.phases.length > 0) take("Their phases", () => play.setPhases(w, who, phasesInput(b)));
+    if (Array.isArray(b.covers) && b.covers.length > 0) take("What they hide", () => play.setCovers(w, who, coversInput(b), b.skill));
+    return c.json({ missed });
   });
 
   // what is going round

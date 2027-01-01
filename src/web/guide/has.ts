@@ -28,7 +28,7 @@ export function partsHere(): Record<Part, boolean> {
     lorebooks: pages(WORLD_SECTIONS, "lore"),
     /** Reading aloud: "Voices" in Settings, a play button on every row of a reply. */
     voices: true,
-    /** SillyTavern character cards: "Bring in a SillyTavern character" on a world's People page. */
+    /** SillyTavern character cards: "Bring in a character" on a world's People page. */
     cards: true,
   };
 }

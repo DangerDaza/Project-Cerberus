@@ -16,7 +16,7 @@ const SLIDERS: Slider[] = [
   {
     key: "focusMost",
     label: (n) => `Whole cards for at most ${n} ${n === 1 ? "person" : "people"}`,
-    hint: "With more people in the story than this, the whole card goes to whoever you name, whoever a head is about to use and whoever acted last. Everyone else is one line: who they are, what they want, and what they never do.",
+    hint: "With more people in the story than this, the whole card goes to whoever you mention, whoever a head is about to use and whoever acted last. Everyone else is one line: who they are, what they want, and what they never do.",
   },
   {
     key: "keepMessages",

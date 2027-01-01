@@ -7595,6 +7595,43 @@ out is written a second time if it is still the newest. Both versions stay.
 For what a head thought up, being told again with the next reply is enough:
 a second telling costs a second reply and a wait.
 
+## How people get on, a person as a file, and the clock set right
+
+From the owner's notes of 31 December: numbers the code keeps, never the AI.
+
+**Rl1. Three numbers a side.** 2027-01-01. Familiarity, trust and liking, 1 to
+10, kept apart for each side of a pair. The player's own character has none:
+how they feel is the player's to say.
+
+**Rl2. A blind score, and steps by code.** 2027-01-01. A reader scores how a
+scene went for each side and is told nothing of what the score is for. The code
+makes it a step of one point at most, slower up than down. A score of 1 is a
+betrayal, three points at once, and a grudge that stays until it is let go or
+the person has the tag Forgiving.
+
+**Rl3. Only the steps are kept.** 2027-01-01. A number is worked out from where
+the pair began and every step since, so undoing a scene takes its steps back,
+and the line over time needs no record of its own. A pair begins from what ties
+them and from scenes they already shared.
+
+**Rl4. The narrator is never told a number.** 2027-01-01. It gets how this
+person is with a stranger, someone familiar or someone close, and a line on the
+last time they met.
+
+**Rl5. Tags change the speed.** 2027-01-01. Seven of them do, each with a line
+saying how, beside its name where it is picked. A tag the player made has none.
+
+**Pf1. A person's file is a SillyTavern card.** 2027-01-01. With a part of
+Cerberus's own in it, and a format number. It opens in both. Secrets go along,
+and the form says so before the person is saved.
+
+**Pf2. What stays behind.** 2027-01-01. The player's own notes, passing tags,
+numbers with other people, and whatever a story did. A rule book sheet stays
+too, for now.
+
+**Ck1. The clock is set right by more or less time.** 2027-01-01. Never by a
+date. Going back does not undo what the world did in between.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

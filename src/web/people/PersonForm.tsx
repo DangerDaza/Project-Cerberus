@@ -4,12 +4,13 @@
 
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { readableOn } from "../../shared/personcolour.ts";
+import { personFileName, pngWithCard } from "../../shared/personfile.ts";
 import type { Arc, Cover } from "../../shared/rules.ts";
 import type { Person, PersonInput } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { PersonWays } from "../fresh/PersonWays.tsx";
 import { PortraitMaker } from "../pictures/PortraitMaker.tsx";
-import { Face, shrinkPicture } from "../pictures.tsx";
+import { asPng, Face, shrinkPicture } from "../pictures.tsx";
 import { CoversEditor } from "../play/Covers.tsx";
 import { PhasesEditor } from "../play/Phases.tsx";
 import { Button, Field, Modal, Notice } from "../ui.tsx";
@@ -207,6 +208,23 @@ export function PersonForm({
     }
   }
 
+  /** Hands them to the browser as a file, as they were last saved. */
+  async function saveFile(person: Person): Promise<void> {
+    setError(null);
+    try {
+      const { card, picture: pictured } = await api.personFile(worldId, person.id);
+      const bytes = pictured ? pngWithCard(await asPng(api.pictureUrl(worldId, person)), card) : new TextEncoder().encode(JSON.stringify(card, null, 2));
+      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: pictured ? "image/png" : "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = personFileName(person.name, pictured);
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  }
+
   const stagePicture = picture === null ? undefined : picture === "none" ? null : picture.shown;
 
   return (
@@ -219,6 +237,11 @@ export function PersonForm({
           <Button look="primary" type="submit" form="person-form" disabled={saving || !p.name.trim()}>
             {saving ? "Saving…" : "Save"}
           </Button>
+          {existing && (
+            <Button onClick={() => void saveFile(existing)} title="A character card with everything on these pages as last saved, secrets too. Your own notes, their rule book sheet and what your stories did to them stay out.">
+              Export as a file
+            </Button>
+          )}
           {existing && onDelete && <Button onClick={onDelete}>Delete this person</Button>}
         </>
       }
