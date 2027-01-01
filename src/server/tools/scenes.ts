@@ -11,7 +11,9 @@ import type { WorldDb } from "../db/worlddb.ts";
 import type { Worlds } from "../db/worlds.ts";
 import type { Play } from "../play.ts";
 import { addBlade, addCard } from "../rules/heads.ts";
-import { putMystery, type MysteryCard } from "../rules/truth.ts";
+import { listCovers } from "../rules/covers.ts";
+import { mysteryView, putMystery, type MysteryCard } from "../rules/truth.ts";
+import type { MysteryMaker } from "../truthmaking.ts";
 import { poll, type Decided, type Panel, type Vote } from "./judges.ts";
 import { beginScript, ScriptStopped } from "./scripted.ts";
 
@@ -55,6 +57,9 @@ export interface SceneRun {
   /** Each time a head looked for something to do, in order. */
   acted: { head: string; afterReply: number; told: string; shown: boolean }[];
   answers: { key: string; ask: string; wants: YesNo; verdict: Decided<YesNo>; because: string; votes: Vote[] }[];
+  /** The mystery the app thought up for it, and the clues that were found. */
+  plan?: string;
+  found?: string[];
 }
 
 /** Dice that fall the same way every time for the same number, so that luck is no difference between two versions. */
@@ -72,7 +77,7 @@ export function sameDice(seed: number): (n: number) => number {
 const wordsIn = (text: string): number => (text.trim() ? text.trim().split(/\s+/).length : 0);
 
 /** Plays one scene once, in a world of its own. */
-export async function playScene(play: Play, worlds: Worlds, scene: TestScene, run: number, onReply: () => void = () => {}, opts: { truth?: boolean } = {}): Promise<SceneRun> {
+export async function playScene(play: Play, worlds: Worlds, scene: TestScene, run: number, onReply: () => void = () => {}, opts: { truth?: "written" | "made"; maker?: MysteryMaker } = {}): Promise<SceneRun> {
   const headDice = play.notes.headDice;
   // Each scene has luck of its own, or one early roll would decide the same thing in all of them.
   play.notes.headDice = sameDice([...scene.key].reduce((n, c) => n * 31 + c.charCodeAt(0), run));
@@ -80,7 +85,16 @@ export async function playScene(play: Play, worlds: Worlds, scene: TestScene, ru
     const { world, storyId, person } = await beginScript(play, worlds, scene);
     for (const k of scene.knives) addBlade(world, { personId: person(k.on), text: k.text });
     for (const c of scene.cards) addCard(world, c);
-    if (opts.truth && scene.truth) putMystery(world, storyId, { ...scene.truth, personId: person(scene.truth.person) });
+    let plan = "";
+    if (opts.truth === "written" && scene.truth) putMystery(world, storyId, { ...scene.truth, personId: person(scene.truth.person) });
+    if (opts.truth === "made" && scene.truth && opts.maker) {
+      await opts.maker.begin(world, storyId, scene.truth.question, false);
+      const why = opts.maker.now(world, storyId).failed;
+      if (why) throw new ScriptStopped("No mystery could be thought up", why);
+      // A test's own world: here it may be read.
+      const c = listCovers(world.rules.all).filter((x) => x.sealed).at(-1)!;
+      plan = [`${mysteryView(world, storyId)!.question} ${world.getPerson(c.personId)!.name}: ${c.truth}`, `Because: ${c.because}`, `Says: ${c.story}`, ...c.clues.map((k) => `- ${k.what} (${k.where})${k.comes ? " [comes]" : ""}${k.proof ? " [settles it]" : ""}`)].join("\n");
+    }
     onReply();
     // The state names only the newest scores, so they are kept as they come.
     const marks = new Map<number, number | null>();
@@ -121,7 +135,8 @@ export async function playScene(play: Play, worlds: Worlds, scene: TestScene, ru
       };
     });
     const acted = [...state.heads.events].reverse().map((e) => ({ head: e.head as string, afterReply: e.replyNo, told: e.note, shown: e.state === "shown" }));
-    return { key: scene.key, run, replies, acted, answers: [] };
+    const found = opts.truth ? (mysteryView(world, storyId)?.found.map((f) => f.what) ?? []) : [];
+    return { key: scene.key, run, replies, acted, answers: [], ...(plan ? { plan } : {}), ...(opts.truth ? { found } : {}) };
   } finally {
     play.notes.headDice = headDice;
   }
@@ -249,7 +264,9 @@ export function transcript(scenes: readonly TestScene[], test: SceneTest): strin
       const s = scenes.find((x) => x.key === r.key);
       return [
         `==== ${s?.title ?? r.key}, play ${r.run}`,
+        ...(r.plan ? [r.plan] : []),
         asRead(r),
+        ...(r.found ? [`-- Clues found: ${r.found.join(" | ") || "none"}`] : []),
         ...r.acted.map((a) => `-- ${a.head} looked after reply ${a.afterReply}: ${a.told || "chose nothing"}${a.told ? (a.shown ? " (shown)" : " (not shown)") : ""}`),
         ...r.answers.map((a) => `-- ${a.ask}\n   ${a.verdict}, hoped for ${a.wants}. ${a.because}`),
       ];

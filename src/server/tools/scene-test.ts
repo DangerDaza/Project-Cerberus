@@ -6,6 +6,7 @@
 //   ... -- --times 3                       how often each is played (1 to 10)
 //   ... -- --against path/to/scenes.json   the run to compare with, in place of the newest
 //   ... -- --truth                         with the truth file on: the mystery has its answer and clues
+//   ... -- --truth-made                    the same, but the app thinks the mystery up, and the file shows what it was
 //   ... -- --unmarked                      plays and counts, and asks no judges
 //   ... -- --stand-in                      a free dry run with no AI, in a throwaway folder
 //   ... -- --yes                           without asking first
@@ -22,6 +23,7 @@ import { confirm, openBench, projectRoot, show } from "./toolkit.ts";
 import { panelFor, panelLines, type Panel } from "./judges.ts";
 import { compareLines, markScene, playScene, transcript, type SceneTest, type TestScene } from "./scenes.ts";
 import { setTruth } from "../rules/truth.ts";
+import { MysteryMaker } from "../truthmaking.ts";
 import { ScriptStopped } from "./scripted.ts";
 
 const argv = process.argv.slice(2);
@@ -39,12 +41,13 @@ if (unknown !== undefined) {
   console.error(`\n  There is no scene called ${unknown}. They are: ${all.map((s) => s.key).join(", ")}.\n`);
   process.exit(1);
 }
-const truth = args.has("--truth");
+const truth = args.has("--truth-made") ? "made" : args.has("--truth") ? "written" : undefined;
 const scenes = all.filter((s) => !only || only.includes(s.key));
 
 const bench = openBench("scenes", { standIn, heads: true });
 const { app, play, worlds, dataDir } = bench;
-setTruth(app, truth);
+setTruth(app, truth !== undefined);
+const maker = new MysteryMaker(app);
 const replies = times * scenes.reduce((n, s) => n + 1 + s.scenes.reduce((m, x) => m + x.turns.length, 0), 0);
 const marks = args.has("--unmarked") || standIn ? 0 : times * scenes.reduce((n, s) => n + s.asks.length, 0);
 if (!standIn) {
@@ -75,7 +78,7 @@ try {
         await playScene(play, worlds, s, run, () => {
           done += 1;
           if (!standIn) process.stdout.write(`\r  ${done} replies   `);
-        }, { truth }),
+        }, { truth, maker }),
       );
     }
   }

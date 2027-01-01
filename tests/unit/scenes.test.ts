@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { seated } from "../../src/server/tools/judges.ts";
+import { setTruth } from "../../src/server/rules/truth.ts";
+import { MysteryMaker } from "../../src/server/truthmaking.ts";
 import { asRead, compareLines, markScene, numbersOf, playScene, sameDice, transcript, type SceneRun, type SceneTest, type TestScene } from "../../src/server/tools/scenes.ts";
 import { makeTestApp, type TestApp } from "../helpers/app.ts";
 
@@ -30,6 +32,15 @@ describe("the test scenes", () => {
       expect(s.asks.length).toBeGreaterThan(0);
       if (s.heads) expect(s.knives.length).toBeGreaterThan(0);
     }
+  });
+
+  it("plays a mystery with its answer written for it, or thought up by the app", async () => {
+    setTruth(t.app, true);
+    const written = await playScene(t.play, t.worlds, scene("mystery"), 1, undefined, { truth: "written" });
+    expect(written.plan).toBeUndefined();
+    expect(written.found).toBeInstanceOf(Array);
+    const made = await playScene(t.play, t.worlds, scene("mystery"), 2, undefined, { truth: "made", maker: new MysteryMaker(t.app) });
+    expect(made.plan).toContain("[settles it]");
   });
 
   it("plays one through, with its line, its hidden note and its scores beside each reply", async () => {
