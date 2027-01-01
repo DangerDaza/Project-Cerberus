@@ -66,9 +66,12 @@ test("the crypt is walked with the mouse and the keys, and the map stands still 
   await expect(line).toHaveAttribute("placeholder", "Answer Sarah");
   await line.fill("Stay close to me.");
   await line.press("Enter");
-  await expect(page.locator(".dungeon-log .msg-narrator")).toContainText("speaker tags are working");
-  await expect(page.locator(".dungeon-bubble")).toContainText("speaker tags are working");
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+  // The stand-in's words change with what was asked before, so the bubble is held to what the reply says.
+  const reply = page.locator(".dungeon-log .msg-narrator");
+  await expect(reply).toContainText(/"[^"]+"/);
+  const said = /"([^"]+)"/.exec(await reply.innerText())![1]!;
+  await expect(page.locator(".dungeon-bubble").first()).toContainText(said.slice(0, 20));
 
   // Out to the story, where all of it stands, and back to the same square.
   await page.getByRole("link", { name: "Into the story" }).click();
