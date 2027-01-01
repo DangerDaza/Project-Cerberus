@@ -2267,11 +2267,11 @@ export function createApp(deps: AppDeps): Hono {
   // The heads, as one story sees them.
 
   /** Set by hand how tense a reply was, or how well it left things. Send no score to give it back to its reader. */
-  for (const of of ["tension", "going"] as const) {
-    hono.put(`${base}/${of}/:turn`, async (c) => {
+  for (const which of ["tension", "going"] as const) {
+    hono.put(`${base}/${which}/:turn`, async (c) => {
       const w = world(c);
       const b = await body(c);
-      play.fixScore(w, id(c, "story"), id(c, "turn"), of, typeof b.score === "number" ? b.score : null);
+      play.fixScore(w, id(c, "story"), id(c, "turn"), which, typeof b.score === "number" ? b.score : null);
       return c.json(play.getState(w, id(c, "story")));
     });
   }

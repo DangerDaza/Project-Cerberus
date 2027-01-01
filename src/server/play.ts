@@ -39,6 +39,7 @@ import { Meaning, type MeaningOptions } from "./memory/fingerprints.ts";
 import { Lore, type LoreForReply } from "./lore/lore.ts";
 import { Notes } from "./memory/notes.ts";
 import { MEMORY_LINES, recall } from "./memory/recall.ts";
+import { isUnreadScene } from "./memory/unread.ts";
 import { words } from "./memory/words.ts";
 import { cutEcho } from "./narrator/echo.ts";
 import { logAs, type PromptLog } from "./promptlog.ts";
@@ -628,8 +629,11 @@ export class Play {
     const allFacts = world.memory.listFacts();
     const nameOf = new Map(people.map((p) => [p.id, p.name]));
     const ownFacts = allFacts.filter((f) => f.source?.storyId === storyId);
+    // A chat brought in and not read yet has only its first and last words for an account. That stands in
+    // for nothing, so such a scene goes whole until the request has no room for it.
+    const accountFor = (id: number, forced: boolean): string => (!forced && isUnreadScene(world, id) ? "" : (world.memory.sceneNoteText(id)?.text ?? ""));
     const cutAfter = (leave: number, forced = false): Cut =>
-      cutStory({ history, scenes, accounts, tails, accountOf: (id) => world.memory.sceneNoteText(id)?.text ?? "", facts: ownFacts, nameOf: (id) => nameOf.get(id) ?? "", leave, forced });
+      cutStory({ history, scenes, accounts, tails, accountOf: (id) => accountFor(id, forced), facts: ownFacts, nameOf: (id) => nameOf.get(id) ?? "", leave, forced });
     const inWords = wordForWord(history, accounts).length;
     let leave = leaving(inWords, job.keepMessages);
     let cut = cutAfter(leave);
