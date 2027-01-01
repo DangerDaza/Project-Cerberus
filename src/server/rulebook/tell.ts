@@ -41,6 +41,7 @@ import { bookDice, countedConditions, ownProof, sheetOf } from "./light.ts";
 import { lastingNow, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
+import { carriedNamed } from "../../shared/rulebook-carried.ts";
 import { healsFor, POTIONS, thrown } from "./potions.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
@@ -307,7 +308,7 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
   const opts = { writing: false };
   const state = fightNow(world, storyId);
   if (!state) throw new UserError("The fight is over.", 409);
-  if (deed.do === "attack" || deed.do === "cast" || deed.do === "grab" || deed.do === "hide" || deed.do === "search" || deed.do === "ready") {
+  if (deed.do === "attack" || deed.do === "cast" || deed.do === "grab" || deed.do === "hide" || deed.do === "search" || deed.do === "ready" || deed.do === "use") {
     if ((deed.who !== state.turn && !((deed.do === "attack" || deed.do === "grab") && ledBy(state, state.turn).some((f) => f.personId === deed.who))) || state.fighters.find((f) => f.personId === deed.who)?.side !== "with") throw new UserError(`It is not ${nameOf(deed.who)}'s turn.`, 409);
   }
   switch (deed.do) {
@@ -376,6 +377,15 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
       // Eaten at the Hit Points door (berries.ts), which takes the Bonus Action of whoever eats it.
       changeHitPoints(world, storyId, { personId: deed.who, action: "berry", ...(deed.from !== undefined ? { from: deed.from } : {}) }, opts);
       return;
+    case "use": {
+      const action = carriedNamed(deed.with);
+      if (!action) throw new UserError(`"${deed.with}" is nothing the app can use for ${nameOf(deed.who)}.`);
+      // Basic Poison goes on a weapon: the one that was named, by its name or a part of it.
+      const on = deed.on?.toLowerCase() ?? "";
+      const blade = on === "" ? undefined : attacksOf(sheetIn(world, storyId, deed.who)).find((a) => a.name.toLowerCase().includes(on) || on.includes(a.name.toLowerCase()));
+      useFeature(world, storyId, { personId: deed.who, action, ...(deed.target === undefined ? {} : { target: deed.target }), ...(blade ? { choice: blade.name } : {}) }, opts);
+      return;
+    }
     case "hurt":
       changeHitPoints(world, storyId, { personId: deed.who, action: "damage", amount: thrown(deed.count, deed.sides, deed.plus), kind: deed.kind }, opts);
       return;

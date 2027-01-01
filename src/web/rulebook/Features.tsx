@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { countWords, type ActionView, type Ask, type UseRequest, type UsesView } from "../../shared/rulebook-classes.ts";
+import { CARRIED } from "../../shared/rulebook-carried.ts";
 import { eventNumbers } from "../../shared/rulebook-full.ts";
 import { heldWords } from "../../shared/rulebook-mend.ts";
 import { fillFeature, fillSlots, fillTarget } from "../../shared/rulebook-openings.ts";
@@ -63,17 +64,23 @@ const number = (v: string): number => Math.floor(Number(v)) || 0;
 export function FeaturesForm({
   book,
   over,
+  only,
   onUse,
   onClose,
 }: {
   book: RulebookPlay;
   /** Set on the screen over the story, which has a way out of its own. */
   over?: { line: string };
+  /** On the fight's screen the two have a button each: what somebody's class gives them, or what they carry. */
+  only?: "own" | "carried";
   onUse: (input: UseRequest) => Promise<boolean>;
   onClose: () => void;
 }) {
   const line = over?.line ?? "";
-  const people = book.uses ?? [];
+  const carried = only === "carried";
+  const people = (book.uses ?? [])
+    .map((u) => (only ? { ...u, actions: u.actions.filter((a) => (a.feature === CARRIED) === carried) } : u))
+    .filter((u) => !carried || u.actions.length > 0);
   const [whoId, setWhoId] = useState<number>((people.find((p) => p.personId === book.fight?.turn) ?? people.find((p) => p.own) ?? people[0])?.personId ?? 0);
   const who: UsesView | undefined = people.find((p) => p.personId === whoId) ?? people[0];
   const [open, setOpen] = useState(() => (over ? fillFeature(who, line) : ""));
@@ -141,7 +148,8 @@ export function FeaturesForm({
     }
     setWorking(true);
     void onUse(input).then((ok) => {
-      if (ok && over) return onClose();
+      // What came of a thing that was used is in the fight's own lines, which stand where this does.
+      if (ok && (over || carried)) return onClose();
       setWorking(false);
       if (ok) {
         setOpen("");
@@ -321,10 +329,10 @@ export function FeaturesForm({
     <>
       {who.actions.length > 0 && (
         <p className="field-label use-head" data-use-head="use">
-          What can be used: press a name to read what it will do. Nothing happens until you press Use.
+          {carried ? "What they carry" : "What can be used"}: press a name to read what it will do. Nothing happens until you press Use.
         </p>
       )}
-      <ul className="use-actions" aria-label="What can be used">
+      <ul className="use-actions" aria-label={carried ? "What they carry" : "What can be used"}>
         {listed.map((a) => {
           const isOpen = open === a.id;
           const v = isOpen && now ? now : null;
@@ -353,7 +361,7 @@ export function FeaturesForm({
   );
 
   return (
-    <div ref={ref} className={shell} role="group" aria-label="Class features" data-uses-of={who.name}>
+    <div ref={ref} className={shell} role="group" aria-label={carried ? "Things carried" : "Class features"} data-uses-of={who.name}>
       {people.length > 1 && (
         <Pick
           label="Whose"
@@ -370,14 +378,14 @@ export function FeaturesForm({
         <b>
           {who.name}, {who.title}
         </b>
-        {who.on.length > 0 && <span data-use-on> On now: {who.on.map((o) => (o.note ? `${o.name} (${o.note})` : o.name)).join(", ")}.</span>}
+        {!carried && who.on.length > 0 && <span data-use-on> On now: {who.on.map((o) => (o.note ? `${o.name} (${o.note})` : o.name)).join(", ")}.</span>}
       </p>
-      {(book.bardic ?? []).map((d) => (
+      {(carried ? [] : (book.bardic ?? [])).map((d) => (
         <p key={d.personId} className="fine" data-bardic-held={d.who}>
           {d.who} holds a Bardic Inspiration die. {heldWords(d)} The app offers it then.
         </p>
       ))}
-      {alone && left}
+      {alone && !carried && left}
       {can}
       {!alone && left}
       {alone ? (

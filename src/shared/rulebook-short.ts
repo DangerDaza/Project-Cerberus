@@ -97,7 +97,7 @@ export function givenShort(g: Given): string {
     fended: "harder to hit",
     rattled: "next saving throw less",
     muddled: "rolls less",
-    charged: "hits harder",
+    charged: g.coat ? "poison on a weapon" : "hits harder",
     barbed: "barbed",
     proofed: "proof against spells",
     hushed: "no Verbal spells",
@@ -115,6 +115,7 @@ export function givenShort(g: Given): string {
     lit: "outlined, easier to hit",
     seared: "seared, burns each turn",
     burning: "on fire",
+    oiled: "covered in oil",
     unhealed: "cannot be healed",
     guarded: "protected from evil and good",
     blurred: "blurred, harder to hit",
@@ -172,4 +173,4 @@ export function castResultWords(r: CastResult): string {
 }
 
 /** A class feature's line without how each saving throw's die fell: "Saving throw for Sarah, Wisdom: Failed." */
-export const withoutDice = (text: string): string => text.replace(/^Class feature\. /, "").replace(/: d20 rolled [^.]*\./g, ":");
+export const withoutDice = (text: string): string => text.replace(/^(?:Class feature|From the pack|First aid)\. /, "").replace(/: d20 rolled [^.]*\./g, ":");

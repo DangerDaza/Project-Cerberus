@@ -28,6 +28,9 @@ export interface BreakRule {
 /** By the spell's name in the book. A spell that is not here is broken free of by whoever it holds, and goes on for the others. */
 export const BREAK_RULES: Readonly<Record<string, BreakRule>> = {
   Entangle: {},
+  // equipment/adventuring-gear/net-1-gp: "the target or a creature within 5 feet of it must take an action to make a DC 10
+  // Strength (Athletics) check, freeing the Restrained creature on a success" (docs/rulebook.md R220).
+  Net: { others: true },
   "Ensnaring Strike": { others: true, ends: true },
   // "A creature Restrained by the webs can take an action to make a Strength (Athletics) check against your spell save
   // DC. If it succeeds, it is no longer Restrained." They stand in the webs still (src/shared/rulebook-area.ts).

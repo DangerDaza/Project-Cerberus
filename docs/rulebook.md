@@ -13877,7 +13877,7 @@ An enemy or a party member who acts alone does not put out a fire on themselves 
 Not done, 28 attacks: what clings (a Stirge, a Darkmantle, a Cloaker, a Rug of Smothering);
 armor eaten away (the oozes); a wound or a curse that grows day by day (a Death Dog, an
 Otyugh, a Mummy, the lycanthropes, a Rakshasa, an Incubus); and a few of one creature alone.
-Nor are the flasks that burn when they are thrown, which the app has no throw for.
+The flasks that burn when they are thrown are R220.
 
 Code: `unhealed`, `burning`, `drained` and what has `rest` in `src/shared/rulebook-lasting.ts`,
 `weakened` in `src/shared/rulebook-hits.ts`, `at0` and `spent` in `src/shared/rulebook-full.ts`,
@@ -13886,3 +13886,66 @@ Code: `unhealed`, `burning`, `drained` and what has `rest` in `src/shared/rulebo
 `src/server/rulebook/attack.ts`. Tests: `tests/unit/rulebook-after-the-blow.test.ts`,
 `tests/e2e/13-rulebook-rider.spec.ts`. With the stand-in only: no real AI has told a fight with
 one of these.
+
+## R220. Things carried, used with a button
+
+What somebody carries was a list, and only a potion of healing and a Healer’s Kit did
+anything, told in words or by the Hit Points panel. The things of the equipment list that a
+level 1 character buys for a fight were words the app could not play.
+
+They have a button each now: "Items" among the moves of a fight, and in with "Features"
+over the story. Only what is in the pack is offered, and using it takes it out of the pack;
+"Take it back" and Undo put it back in.
+
+- **Potions of healing.** "As a Bonus Action, you can drink it or administer it to another
+  creature within 5 feet of yourself." All four kinds, however the pack has them written
+  ("2 healing potions"). On a map only those beside them are offered. It wakes whoever is
+  down.
+- **Antitoxin.** "As a Bonus Action, you can drink a vial of Antitoxin to gain Advantage on
+  saving throws to avoid or end the Poisoned condition for 1 hour." The hour goes by the
+  story’s clock, and past the end of a fight.
+- **Thrown in place of an attack.** "When you take the Attack action, you can replace one of
+  your attacks with throwing a vial of Acid." Alchemist’s Fire, Holy Water, Oil and a Net
+  are the same, so a Fighter of level 5 throws one and still has a blow. The saving throw is
+  a Dexterity one against "DC 8 plus your Dexterity modifier and Proficiency Bonus", and the
+  app rolls it. In a fight they are thrown at somebody who is in it, within 20 feet on a map
+  (a Net 15), and but for the Oil at somebody the thrower can see.
+  - Acid does 2d6, and is over.
+  - Alchemist’s Fire does 1d4, and they burn until it is put out (R219).
+  - Holy Water harms "a Fiend or an Undead", and is only water to anybody else. Whoever has
+    no kind on their sheet is taken at the thrower’s word (pick 1447).
+  - Oil covers them for a minute: "If the target takes Fire damage before the oil dries
+    (after 1 minute), the target takes an extra 5 Fire damage from burning oil." It burns
+    once (pick 1448).
+  - A Net holds them Restrained. "The target succeeds automatically if it is Huge or larger."
+    Getting out is an action and a DC 10 Strength (Athletics) check, by themself or by a
+    friend beside them, under the same button as any other grip.
+- **Basic Poison.** "As a Bonus Action, you can use a vial of Basic Poison to coat one weapon
+  or up to three pieces of ammunition." The next hit with that weapon does 1d4 Poison damage
+  more, and then it is gone; a miss with a blade keeps it. On ammunition it is good for three
+  shots, and a shot that misses is spent (pick 1449). Only a weapon that cuts or pierces is
+  offered, and only once a fight has begun, since it lasts a minute.
+- **First aid.** "You can take the Help action to try to stabilize a creature with 0 Hit
+  Points, which requires a successful DC 10 Wisdom (Medicine) check." It is there while
+  somebody lies dying, for whoever stands beside them, and the app rolls the check. With a
+  Healer’s Kit there is no check, and it takes one of "ten uses"; the tenth takes the kit
+  out of the pack.
+
+Told to the narrator in a fight, *I throw the acid at him* is the same throw, with the same
+cost, and a thing nobody carries is not thrown.
+
+The line of a use begins "From the pack", and of first aid "First aid", so that the narrator
+does not write a flask as something somebody was trained in (pick 1450).
+
+Not done: a thing is offered to somebody with a class and to nobody else; the narrator’s words
+still give them a potion. A net that has held somebody is gone, where the book has it lie
+there to be picked up, and it is not cut apart. Caltrops, Ball Bearings, a Hunting Trap,
+Manacles, Chain, Rope and a Torch have no button. Party members who act by themselves drink
+potions, as they did, and throw nothing yet.
+
+Code: `src/shared/rulebook-carried.ts`, `src/server/rulebook/carried.ts`, `oiled` and `coat` in
+`src/shared/rulebook-lasting.ts`, `src/server/rulebook/uses.ts`, `src/server/rulebook/wards.ts`,
+`src/server/rulebook/tell.ts` and `src/web/rulebook/Features.tsx`. Tests:
+`tests/unit/rulebook-carried.test.ts` (each thing held against the book’s own sentence),
+`tests/e2e/13-rulebook-carried.spec.ts`. With the stand-in only: no real AI has told a fight
+with one of these.

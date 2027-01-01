@@ -68,6 +68,7 @@ import { AttackForm } from "./Attack.tsx";
 import { CastForm } from "./Cast.tsx";
 import { InspireStrip } from "./Inspire.tsx";
 import { mendRequest, mendRows } from "./Mend.tsx";
+import { CARRIED } from "../../shared/rulebook-carried.ts";
 import { FeaturesForm } from "./Features.tsx";
 import { FightForm } from "./Fight.tsx";
 import { FightMap, GroundForm, shortNames, type Lit, type Token } from "./FightMap.tsx";
@@ -108,10 +109,10 @@ export interface FightActions {
   finish: (outcome: Outcome, words: string) => Promise<boolean>;
 }
 
-type Move = "attack" | "cast" | "ready" | "features" | "more" | "end" | "attack-form" | "cast-form" | "ground" | null;
+type Move = "attack" | "cast" | "ready" | "features" | "carried" | "more" | "end" | "attack-form" | "cast-form" | "ground" | null;
 
 /** The moves whose form stands where the log is. */
-const FORMS: readonly Move[] = ["attack-form", "cast-form", "features", "more", "ground"];
+const FORMS: readonly Move[] = ["attack-form", "cast-form", "features", "carried", "more", "ground"];
 
 const SIDE_HEAD: Record<Side, string> = { with: "With you", against: "Against you" };
 
@@ -1240,9 +1241,14 @@ export function FightScreen({
             Cast
           </Button>
         )}
-        {(usesOfTurn?.actions.length ?? 0) > 0 && (
+        {usesOfTurn?.actions.some((a) => a.feature !== CARRIED) && (
           <Button disabled={held} aria-pressed={move === "features"} onClick={pressed("features")}>
             Features
+          </Button>
+        )}
+        {usesOfTurn?.actions.some((a) => a.feature === CARRIED) && (
+          <Button disabled={held} aria-pressed={move === "carried"} onClick={pressed("carried")}>
+            Items
           </Button>
         )}
         {book.hide?.personId === fight.turn && (
@@ -1711,7 +1717,8 @@ export function FightScreen({
     if (held) return null;
     if (move === "attack-form") return <AttackForm book={book} had={had} onAttack={actions.attack} onClose={close} />;
     if (move === "cast-form") return <CastForm book={book} onCast={actions.cast} onClose={close} />;
-    if (move === "features") return <FeaturesForm book={book} onUse={actions.use} onClose={close} />;
+    if (move === "features") return <FeaturesForm key="own" book={book} only="own" onUse={actions.use} onClose={close} />;
+    if (move === "carried") return <FeaturesForm key="carried" book={book} only="carried" onUse={actions.use} onClose={close} />;
     if (move === "ground") return <GroundForm worldId={worldId} ground={map?.ground} own={book.grounds ?? []} onDo={(ground) => actions.fight({ do: "map", ground })} onClose={close} />;
     if (move === "more") return <FightForm book={book} onDo={actions.fight} onOpponents={actions.opponents} onClose={close} />;
     return null;

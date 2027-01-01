@@ -292,6 +292,8 @@ export const GIVEN_IDS = [
   "burning",
   /** Their score of `ability` is `amount` lower, a number under 0 (a Shadow's Draining Swipe). What is made with it goes by the lower one (src/server/rulebook/shape.ts). */
   "drained",
+  /** They are covered in oil: the next Fire damage they take does 5 more, and the oil is gone with it (docs/rulebook.md R220). It is no condition. */
+  "oiled",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -434,6 +436,12 @@ export interface Given {
   upon?: GivenCondition;
   /** For a grip: "Ability checks made to escape this grapple have Disadvantage" (a Mimic's). */
   tight?: true;
+  /**
+   * For "charged": Basic Poison on a weapon, by the name of the attack it is made with. "Once applied, the poison
+   * retains potency for 1 minute or until its damage is dealt": a hit uses it up. `flies`: it is on that many pieces
+   * of ammunition, and each shot takes one of them, hit or miss.
+   */
+  coat?: { with: string; left: number; flies?: true };
   /** For "commanded": the word they follow, one of the book's five. For "honed": the weapon it is on, by the book's name. For "heated": the weapon or the armor. */
   word?: string;
   /**
@@ -534,7 +542,7 @@ const REST_MINUTES: Readonly<Record<string, number>> = { short: 60, long: 480 };
 
 /** A change to someone's Hit Points inside a line, and what became of a spell they held. */
 interface Blow {
-  book?: { type: string; personId?: number; taken?: number; ward?: true };
+  book?: { type: string; personId?: number; taken?: number; ward?: true; kind?: string };
   stood?: { before: { state: string; hp?: number; temp?: number }; after: { state: string; temp?: number } };
   held?: { personId: number; kept: boolean; dice?: readonly number[] };
 }
@@ -565,8 +573,8 @@ export interface LastingLine extends Blow {
     /** Whose turn came and was passed over, because they can take none. */
     skipped?: readonly { personId: number }[];
   };
-  attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean; mastery?: { name: string; save?: unknown } };
-  cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; fizzled?: unknown; results: readonly ({ targetId: number; attack?: unknown; save?: unknown } & Blow)[] };
+  attack?: { personId?: number; targetId?: number; name?: string; how?: string; hit?: boolean; damage?: readonly { kind: string; total: number }[]; mastery?: { name: string; save?: unknown } };
+  cast?: { personId: number; spell?: string; concentration?: boolean; how?: string; fizzled?: unknown; results: readonly ({ targetId: number; attack?: unknown; save?: unknown; damage?: readonly { kind: string; total: number }[] } & Blow)[] };
   spends?: { personId: number; costs?: readonly string[] };
   use?: { personId?: number; action?: string; results?: readonly Blow[]; saves?: readonly { targetId: number; dice?: readonly number[]; skill?: string }[] };
   check?: { personId: number; dice?: readonly number[]; kind?: string; due?: { by: number; source?: string }; dealer?: number };
@@ -798,6 +806,12 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     if (by !== undefined && struck.length > 0) {
       on = on.filter((g) => {
         if (g.what === "hindered" || g.what === "helped") return g.personId !== by;
+        // Basic Poison: a piece of ammunition is gone with its shot, and what is on a blade with the hit that deals it.
+        if (g.what === "charged" && g.coat && g.personId === by && l.attack?.name === g.coat.with) {
+          if (!g.coat.flies) return !l.attack.hit;
+          g.coat = { ...g.coat, left: g.coat.left - 1 };
+          return g.coat.left > 0;
+        }
         if (g.what === "more") return !(g.personId === by && l.attack?.how === "melee" && l.attack.hit);
         if (g.what === "feinted") return !(g.by === by && struck.includes(g.personId));
         if (g.what === "open" || g.what === "sundered") return !(g.by !== by && struck.includes(g.personId));
@@ -845,6 +859,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         for (const b of blowsOf(l)) if (b.book?.personId === g.personId && b.stood?.after.temp !== undefined) g.bare = b.stood.after.temp === 0;
       }
       on = on.filter((g) => !(g.what === "barbed" && g.bare && (g.owed?.length ?? 0) === 0));
+      // The oil burns once: the line that says so is Fire damage as well, and sets off nothing more.
+      if (l.settled?.what === "oiled") on = on.filter((g) => !(g.what === "oiled" && g.personId === l.settled!.personId && g.by === l.settled!.by));
       // Dominate: "Whenever the target takes damage, it repeats the save", once for each time.
       const due = l.check?.due;
       for (const g of on) {
@@ -1234,7 +1250,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   fended: (g) => `attack rolls against ${g.who} are ${diceOf(g)} less`,
   rattled: (g) => `${g.who}'s next saving throw is ${diceOf(g)} less`,
   muddled: (g) => `${g.who}'s attack rolls, ability checks and saving throws to keep Concentration are ${diceOf(g)} less`,
-  charged: (g) => `${g.who}'s ${g.word === "strikes" ? "attacks with weapons and Unarmed Strikes deal" : g.word === "melee" ? "melee attacks deal" : `${g.word ?? "weapon"} deals`} ${diceOf(g)} ${g.kinds?.[0] ?? ""} damage more`,
+  charged: (g) => `${g.who}'s ${g.word === "strikes" ? "attacks with weapons and Unarmed Strikes deal" : g.word === "melee" ? "melee attacks deal" : `${g.word ?? "weapon"} deals`} ${diceOf(g)} ${g.kinds?.[0] ?? ""} damage more${!g.coat ? "" : g.coat.flies ? `, for ${g.coat.left} ${g.coat.left === 1 ? "shot" : "shots"}` : " on the next hit"}`,
   barbed: (g) => `whoever hits ${g.who} with a melee attack takes ${g.amount ?? 0} ${g.kinds?.[0] ?? ""} damage while ${g.who} has Temporary Hit Points`,
   proofed: (g) => `${g.who} has Advantage on saving throws against spells, and takes no damage where a success would leave half`,
   hushed: (g) => `${g.who} casts no spell with a Verbal component`,
@@ -1246,6 +1262,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   "hp-max": (g) => `${g.who}'s Hit Point maximum is ${Math.abs(g.amount ?? 0)} ${(g.amount ?? 0) < 0 ? "lower" : "higher"}`,
   unhealed: (g) => `${g.who} cannot regain Hit Points`,
   burning: (g) => `${g.who} is on fire, and can put it out with an action, going to the ground`,
+  oiled: (g) => `${g.who} is covered in oil, and the next Fire damage they take does 5 more`,
   drained: (g) => `${g.who}'s ${ABILITY_WORDS[g.ability ?? ""] ?? ""} is ${Math.abs(g.amount ?? 0)} lower`,
   berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
   honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,

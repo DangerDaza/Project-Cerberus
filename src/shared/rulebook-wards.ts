@@ -1,6 +1,7 @@
 // The spells that stand between somebody and harm (docs/rulebook.md R168 to R170), and those that take somebody out of
 // reach (R172). Each does what its own words say; what is said here once is only who can get at whom.
 
+import { OIL_BURNS } from "./rulebook-carried.ts";
 import type { Given, LastingLine } from "./rulebook-lasting.ts";
 
 export const DEATH_WARD = "Death Ward";
@@ -33,13 +34,20 @@ export const shieldBurns = (word: string): string => (word === SHIELDS[1] ? "Col
 // ---- what a blow leaves to be settled -----------------------------------------------------------
 
 interface Blow {
-  book?: { type: string; personId?: number; taken?: number; ward?: true };
+  book?: { type: string; personId?: number; taken?: number; ward?: true; kind?: string };
   stood?: { before: { hp?: number; temp?: number }; after: { state: string } };
 }
 const blows = (l: LastingLine): Blow[] => [l, ...(l.cast?.results ?? []), ...(l.use?.results ?? []), ...(l.rest?.results ?? [])];
 
 /** The damage somebody took in a line, once for each time. */
 export const takenIn = (l: LastingLine, personId: number): number[] => blows(l).flatMap((b) => (b.book?.type === "damage" && b.book.personId === personId && (b.book.taken ?? 0) > 0 ? [b.book.taken!] : []));
+
+/** Whether somebody took Fire damage in a line, by itself or beside another kind. */
+export function firedOn(l: LastingLine, personId: number): boolean {
+  const some = (damage: readonly { kind: string; total: number }[] | undefined): boolean => (damage ?? []).some((d) => d.kind === "Fire" && d.total > 0);
+  const taken = (b: Blow): boolean => b.book?.type === "damage" && b.book.personId === personId && (b.book.taken ?? 0) > 0;
+  return blows(l).some((b) => taken(b) && b.book?.kind === "Fire") || (taken(l) && l.attack?.targetId === personId && some(l.attack.damage)) || (l.cast?.results ?? []).some((r) => r.targetId === personId && taken(r) && some(r.damage));
+}
 
 /** Who hit somebody with a melee attack roll in a line, once for each hit. */
 export function meleeOn(l: LastingLine, personId: number): number[] {
@@ -56,7 +64,7 @@ export function meleeOn(l: LastingLine, personId: number): number[] {
 export const wardSpent = (l: LastingLine, personId: number): boolean => blows(l).some((b) => b.book?.type === "damage" && b.book.personId === personId && b.book.ward === true && b.stood?.after.state === "up" && (b.book.taken ?? 0) - (b.stood.before.temp ?? 0) >= (b.stood.before.hp ?? 0));
 
 /** What a line leaves one of these spells owing: the damage its caster takes as well, or whoever struck by hand and has not had the answer yet. */
-export const owesFor = (g: Given, l: LastingLine): number[] => (g.what === "bonded" ? takenIn(l, g.personId) : g.what === "flames" || g.what === "hallowed" || g.what === "barbed" ? meleeOn(l, g.personId) : []);
+export const owesFor = (g: Given, l: LastingLine): number[] => (g.what === "bonded" ? takenIn(l, g.personId) : g.what === "flames" || g.what === "hallowed" || g.what === "barbed" ? meleeOn(l, g.personId) : g.what === "oiled" && firedOn(l, g.personId) ? [OIL_BURNS] : []);
 
 /** The bond between two is over for each of them when either is in a new one: "It also ends if the spell is cast again on either of the connected creatures." */
 export const bondShared = (a: Given, b: Given): boolean => a.what === "bonded" && b.what === "bonded" && [a.by, a.personId].some((x) => x === b.by || x === b.personId);

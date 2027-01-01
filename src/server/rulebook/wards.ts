@@ -10,6 +10,7 @@ import { standOf } from "../../shared/rulebook-board.ts";
 import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
 import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, type Given, type Settled } from "../../shared/rulebook-lasting.ts";
 import { SQUARE_FEET, feetApart } from "../../shared/rulebook-map.ts";
+import { OIL, oilSays } from "../../shared/rulebook-carried.ts";
 import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { AURA, AURA_FEET, AURA_KINDS, BANISH, BLINK, BOND, BOND_FEET, FLAMES, auraSays, blinkSays, bondOver, bondSays, flamesSay, goneFrom, outOfReach, shieldBurns } from "../../shared/rulebook-wards.ts";
@@ -93,6 +94,12 @@ function answers(world: WorldDb, storyId: number, g: Given): void {
     // "each time it takes damage, you take the same amount of damage": of no type, so no Resistance of theirs takes from it.
     if (alive(world, storyId, g.by) && hurts(world, storyId, g.by, owed, "", { why: [bondSays(nameOf(world, g.by))], from: BOND, settled })) return;
     tells(world, storyId, `${nameOf(world, g.by)} takes no harm through the bond.`, { settled });
+    return;
+  }
+  if (g.what === "oiled") {
+    // equipment/adventuring-gear/oil-1-sp: "the target takes an extra 5 Fire damage from burning oil."
+    if (alive(world, storyId, g.personId) && hurts(world, storyId, g.personId, owed, "Fire", { why: [oilSays(g.who)], from: OIL, settled })) return;
+    tells(world, storyId, `The oil on ${g.who} burns away.`, { settled });
     return;
   }
   const attacker = nameOf(world, owed);

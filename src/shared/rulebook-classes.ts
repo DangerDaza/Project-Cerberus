@@ -26,6 +26,7 @@ import { UNARMED } from "./rulebook-attack.ts";
 import { notNow, type Just, type Moment, type Takes, type When } from "./rulebook-takes.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import type { Sheet, SkillId } from "./rulebook-play.ts";
+import { CARRIED_ID, carriedActions, type Carrying } from "./rulebook-carried.ts";
 import type { Thing } from "./rulebook-goods.ts";
 import type { Held } from "./rulebook-spells.ts";
 import type { HitAnswer } from "./rulebook-answers.ts";
@@ -1252,6 +1253,8 @@ export interface UseNow {
   pack?: readonly Thing[];
   /** How often each thing that wears out has been used in this world: a Healer's Kit has ten uses. */
   kits?: Readonly<Record<string, number>>;
+  /** What of their belongings a button uses, and how everyone stands to them for it. Left out where there is nothing of the kind. */
+  carries?: Carrying;
   /** The dice a use of the subclass kept since a Long Rest that nothing has drawn yet, by its id. */
   kept?: Readonly<Record<string, readonly number[]>>;
   /** The newest line is an attack that hit and did damage: whose, at whom, and of what type. */
@@ -1346,12 +1349,14 @@ export interface SaveAsk {
   gives?: Given[];
   /** Who is somewhere else after a failure. */
   away?: Apart[];
+  /** Who lies dying and no longer does after a success: first aid. */
+  aids?: number;
   /** What a failure, and a success, leaves on them while a fight is on. The app keeps it and ends it (src/shared/rulebook-lasting.ts). */
   leaves?: { fail?: readonly Leaves[]; pass?: readonly Leaves[] };
 }
 
 /** "turn": the last blow is another one now. A miss, held against more Armor Class, rolled with Disadvantage, or half of it. */
-export type UseEffect = { type: "turn"; target: number; amount: number; how: "miss" | "armor" | "again" | "half" } | { type: "heal" | "temp" | "back" | "less" | "stand"; target: number; amount: number } | { type: "harm"; target: number; amount: number; /** Resistance does nothing against it. */ pierces?: true; kind: DamageType | "" };
+export type UseEffect = { type: "turn"; target: number; amount: number; how: "miss" | "armor" | "again" | "half" } | { type: "heal" | "temp" | "back" | "less" | "stand" | "aid"; target: number; amount: number } | { type: "harm"; target: number; amount: number; /** Resistance does nothing against it. */ pierces?: true; kind: DamageType | "" };
 
 /** What using something comes to, before the server gives it to the story. */
 export interface UseOutcome {
@@ -1414,6 +1419,8 @@ export interface UseOutcome {
   emptied?: true;
   /** The thing it made, which they carry now. */
   made?: string;
+  /** The thing out of their belongings it used up, by the name it has there: one of it is gone (src/shared/rulebook-carried.ts). */
+  uses?: string;
   /** Whose Reaction it takes, when that is not the one who uses it. */
   reacts?: number;
   /** Whose action it takes, in their own turn: whoever writes their name on a Warlock's page. */
@@ -1446,6 +1453,8 @@ export interface ActionDef {
   when?: When;
   /** What it always takes. A use that takes an amount the player names says so in `run`. */
   cost?: { id: string; by: number };
+  /** What it takes, in words, where that is nothing the app counts for a class: "a Bonus Action". */
+  price?: string;
   says: (s: ClassState, L: number) => string;
   asks?: (s: ClassState, now: UseNow, L: number) => Ask[];
   /** Why it cannot be used now, beyond what it costs. */
@@ -3520,19 +3529,19 @@ export const waitsFor = (id: string): When | undefined => ACTIONS.find((a) => a.
 export function actionsOf(s: ClassState, now: UseNow): ActionView[] {
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
   const resources = resourcesOf(s);
-  return [...ACTIONS.filter((a) => a.has(s, L)), ...ownActions(s, now)].map((a) => {
+  return [...ACTIONS.filter((a) => a.has(s, L)), ...ownActions(s, now), ...carriedActions(s, now)].map((a) => {
     const short = a.cost && (now.left[a.cost.id] ?? 0) < a.cost.by;
     const r = a.cost ? resources.find((x) => x.id === a.cost?.id) : undefined;
     const why = OF_SPECIES.has(a.feature) && now.on.includes("wild-shape") ? NOT_IN_FORM : short && r ? `${r.unit !== "use" ? `Not enough ${r.name}` : `No use of ${r.name}`} left. ${BACK_WORDS[r.back]}` : (notNow(a.when, momentOf(now, a.id)) || (a.blocked?.(s, now, L) ?? ""));
-    return { id: a.id, name: a.name, feature: a.feature, says: a.says(s, L), takes: a.takes, costs: costWords(resources, a.cost), asks: a.asks?.(s, now, L) ?? [], why };
+    return { id: a.id, name: a.name, feature: a.feature, says: a.says(s, L), takes: a.takes, costs: costWords(resources, a.cost) || (a.price ?? ""), asks: a.asks?.(s, now, L) ?? [], why };
   });
 }
 
 /** Uses one. Nothing is changed here: what comes back is for the server to give to the story. */
 export function useAction(s: ClassState, now: UseNow, id: string, input: UseInput, roll: (sides: number) => number, /** It happens by itself, because something else began. */ auto = false): UseOutcome | { problem: string } {
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
-  const a = ACTIONS.find((x) => x.id === id && x.has(s, L)) ?? ownActions(s, now, auto).find((x) => x.id === id);
-  if (!a) return { problem: "That is not something their class and level give them." };
+  const a = ACTIONS.find((x) => x.id === id && x.has(s, L)) ?? ownActions(s, now, auto).find((x) => x.id === id) ?? carriedActions(s, now).find((x) => x.id === id);
+  if (!a) return { problem: id.startsWith(CARRIED_ID) ? "They do not carry that, or nobody needs it now." : "That is not something their class and level give them." };
   const view = actionsOf(s, now).find((x) => x.id === id);
   if (view?.why) return { problem: view.why };
   const ran = a.run({ s, now, input, roll, L });
