@@ -69,7 +69,7 @@ describe("what a class adds to an attack at levels 6 to 20", () => {
     // A Cleric or a Druid who chose the strike, from level 7, with the damage types to choose among.
     const cleric = (level: number, option: string): ClassState => state("cleric", level, { picks: { "blessed-strikes": [option] } });
     expect(ticks(cleric(6, "divine-strike"))).toEqual([]);
-    expect(strikeTicks(cleric(7, "divine-strike"), [], "melee")).toMatchObject([{ id: "divine-strike", start: false, kinds: ["Radiant", "Necrotic"] }]);
+    expect(strikeTicks(cleric(7, "divine-strike"), [], "melee")).toMatchObject([{ id: "divine-strike", start: true, kinds: ["Radiant", "Necrotic"] }]);
     expect(ticks(cleric(7, "potent-spellcasting"))).toEqual([]);
     expect(ticks(state("cleric", 7))).toEqual([]);
     const druid = (level: number, option: string): ClassState => state("druid", level, { picks: { "elemental-fury": [option] } });

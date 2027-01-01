@@ -90,6 +90,7 @@ const SENTENCES: Record<FeatureId, string> = {
   "dwarven-resilience": "You also have Advantage on saving throws you make to avoid or end the Poisoned condition.",
   "powerful-build": "***Powerful Build.*** You have Advantage on any ability check you make to end the Grappled condition.",
   "magic-resistance": "",
+  "pack-tactics": "",
   "true-senses": "A creature is unaffected by this spell if it has the Blinded condition, Blindsight, or Truesight.",
   blindsight: "Within that range, you can see anything that isn't behind Total Cover even if you have the Blinded condition or are in Darkness.",
   "blindsight-close": "If you have Blindsight, you can see within a specific range without relying on physical sight.",
@@ -97,11 +98,12 @@ const SENTENCES: Record<FeatureId, string> = {
 
 describe("what the book says of each feature", () => {
   it("has the sentence the code follows, in the section the feature names", () => {
-    expect(all).toHaveLength(25);
-    expect(FEATURES_MOST).toBe(25);
-    expect(new Set(all.map((f) => f.id)).size).toBe(25);
+    expect(all).toHaveLength(26);
+    expect(FEATURES_MOST).toBe(26);
+    expect(new Set(all.map((f) => f.id)).size).toBe(26);
     for (const f of all) {
-      if (f.id === "magic-resistance") continue;
+      // Printed in each stat block that has it, which the next test but one reads.
+      if (f.id === "magic-resistance" || f.id === "pack-tactics") continue;
       expect(words(f.section), f.name).toContain(SENTENCES[f.id as FeatureId]);
       expect(f.does.length, f.name).toBeGreaterThan(10);
     }
@@ -155,6 +157,21 @@ describe("what the book says of each feature", () => {
     const taken = creatures.map((c) => sheetFromStatBlock(c, book.entry(c.id)?.statBlock ?? undefined).sheet.features ?? []);
     expect(taken.filter((f) => f.includes("magic-resistance"))).toHaveLength(34);
     expect(taken.filter((f) => f.includes("evasion"))).toHaveLength(1);
+  });
+
+  it("finds Pack Tactics in the eighteen stat blocks that print it, all in the same words", () => {
+    const said = creatures.flatMap((c) => {
+      const trait = (book.entry(c.id)?.statBlock?.sections ?? []).flatMap((s) => s.entries).find((e) => e.name === "Pack Tactics");
+      return trait ? [{ c, text: trait.text.replace(/\u2019/g, "'") }] : [];
+    });
+    expect(said).toHaveLength(18);
+    for (const { c, text } of said) {
+      expect(text, c.name).toMatch(/^The ([a-z ]+) has Advantage on (?:an attack roll|attack rolls) against a creature if at least one of the \1's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition\.$/);
+      expect(sheetFromStatBlock(c, book.entry(c.id)!.statBlock!).sheet.features, c.name).toContain("pack-tactics");
+    }
+    expect(said.map((x) => x.c.name)).toEqual(expect.arrayContaining(["Wolf", "Kobold Warrior"]));
+    const all = creatures.map((c) => sheetFromStatBlock(c, book.entry(c.id)?.statBlock ?? undefined).sheet.features ?? []);
+    expect(all.filter((f) => f.includes("pack-tactics"))).toHaveLength(18);
   });
 });
 

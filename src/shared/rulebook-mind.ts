@@ -7,6 +7,7 @@
 
 import type { Given, GivenId } from "./rulebook-lasting.ts";
 import { SPHERE } from "./rulebook-wards.ts";
+import { tiedElsewhere } from "./rulebook-clings.ts";
 import type { Leaves } from "./rulebook-leaves.ts";
 
 const minute = (what: GivenId, more: Partial<Leaves> = {}): Leaves => ({ what, until: "minute", ...more });
@@ -222,6 +223,8 @@ export function sidesNow<F extends { personId: number; side: string }>(on: reado
  * the player's.
  */
 export function atPeace(on: readonly Given[], me: number, other: number, sideOf: (id: number) => string | undefined): boolean {
+  // What clings to somebody, or has closed around them, goes on at that one (docs/rulebook.md R222).
+  if (tiedElsewhere(on, me, other)) return true;
   return on.some(
     (g) =>
       (g.what === "indifferent" && g.personId === me && sideOf(g.by) === sideOf(other)) ||

@@ -2,7 +2,8 @@
 // block that are always on and change a roll.
 //
 // Only features that need no choice in the moment are here: nothing that is
-// spent, and nothing that needs to know where people stand. A feature that
+// spent, and nothing that needs to know where people stand but Pack Tactics,
+// which is there only in a fight, where the app does know. A feature that
 // depends on what a roll is against (a Halfling's Brave) reads the conditions
 // the roll was said to avoid or end. Each is one sentence of the book,
 // named beside it, and a test holds the list against those sentences and
@@ -207,6 +208,14 @@ export const FEATURES = [
     full: true,
   },
   {
+    id: "pack-tactics",
+    name: "Pack Tactics",
+    from: "A stat block's trait",
+    section: "",
+    does: "In a fight, Advantage on an attack roll against somebody who has an ally of theirs who can act within 5 feet.",
+    full: true,
+  },
+  {
     id: "true-senses",
     name: "Blindsight or Truesight",
     from: "A stat block's Senses",
@@ -273,7 +282,7 @@ export function featuresFor(classId: string, level: number, speciesId: string | 
 export const BLINDSIGHT_FAR = 30;
 
 /**
- * The features a stat block's own traits name: Magic Resistance and Evasion are the two the book prints. `senses` is
+ * The features a stat block's own traits name: Magic Resistance, Evasion and Pack Tactics are the three here. `senses` is
  * the stat block's Senses line ("Blindsight 60 ft.; Passive Perception 6"): Blindsight or Truesight there is a
  * feature too. The app keeps no distances, so how far the sense reaches is not kept.
  */
@@ -282,6 +291,7 @@ export function featuresFromStatBlock(block: { sections: readonly { entries: rea
   const out: FeatureId[] = [];
   if (names.has("Evasion")) out.push("evasion");
   if (names.has("Magic Resistance")) out.push("magic-resistance");
+  if (names.has("Pack Tactics")) out.push("pack-tactics");
   if (/\b(?:Blindsight|Truesight)\b/.test(senses)) out.push("true-senses");
   // rules-glossary/rules-definitions/blindsight: "you can see within a specific range". The book's stat blocks have it
   // to 10, 30, 60 or 120 feet: the shortest is for whoever is within their reach (src/shared/rulebook-sight.ts).

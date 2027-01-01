@@ -71,7 +71,7 @@ describe("Countercharm, by itself", () => {
   const test = (more: Partial<Tested>): Tested => ({ who: 1, kind: "save", what: "the Wisdom saving throw", at: 0, count: 1, ok: false, short: 4, ...more });
 
   it("is a Bard's from level 7, and nobody else's", () => {
-    expect(counter).toEqual({ id: "countercharm", name: "Countercharm", kinds: ["save"], anew: true, better: true, reaction: true, against: ["charmed", "frightened"] });
+    expect(counter).toEqual({ id: "countercharm", name: "Countercharm", kinds: ["save"], anew: true, better: true, reaction: true, against: ["charmed", "frightened"], feet: 30 });
     expect(counterCharm({ key: "bard", level: 20 })).not.toBeNull();
     expect(counterCharm({ key: "bard", level: 6 })).toBeNull();
     expect(counterCharm({ key: "cleric", level: 20 })).toBeNull();

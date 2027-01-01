@@ -8,6 +8,7 @@ import { letsPass } from "../../shared/rulebook-mind.ts";
 import { moveFirst, standsIn } from "../../shared/rulebook-area.ts";
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classStateOf, fastHands, levelIn } from "../../shared/rulebook-classes.ts";
+import { clingersOf, clingsTo } from "../../shared/rulebook-clings.ts";
 import { berriesCarried, berriesHeld } from "../../shared/rulebook-berries.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
 import { takesHold } from "./proof.ts";
@@ -25,10 +26,13 @@ import { ownDrags } from "../../shared/rulebook-subplay.ts";
 import { grab, sizedSheet } from "./grapple.ts";
 import { dragCost, handsWhy, heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import { droppedFor } from "../../shared/rulebook-heat-metal.ts";
+import { onFire } from "../../shared/rulebook-fire.ts";
 import { SPEED_ZERO, lastingSprint } from "../../shared/rulebook-lasting.ts";
 import { bookCondition } from "../../shared/rulebook-play.ts";
 import { castSpell } from "./cast.ts";
 import { cannotHide } from "./hide.ts";
+import { readyFor } from "../../shared/rulebook-ready.ts";
+import { cannotReady, readiedNow, readyView } from "./ready.ts";
 import { useFeature } from "./uses.ts";
 import { fightDo, fightNow, fightSoFar, markTell } from "./fight.ts";
 import { alone, ask, fightOn, inPlainWords, newestLine } from "./fightask.ts";
@@ -38,6 +42,7 @@ import { bookDice, countedConditions, ownProof, sheetOf } from "./light.ts";
 import { lastingNow, turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
+import { carriedNamed } from "../../shared/rulebook-carried.ts";
 import { healsFor, POTIONS, thrown } from "./potions.ts";
 import { sheetIn } from "./shape.ts";
 import { wieldable } from "./wield.ts";
@@ -61,6 +66,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const stance = stanceOf(lines.map((l) => l.roll));
   const lasting = lastingNow(world, storyId);
   const begun = lines[0]?.roll.fight;
+  const waits = readiedNow(world, storyId);
   const person = (f: { personId: number; name: string; side: string }): TellPerson => {
     const mine = f.side === "with";
     const sheet = sheetIn(world, storyId, f.personId);
@@ -76,6 +82,11 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       held: heldBy(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
       holds: holding(lasting, f.personId).map((g) => g.who),
       hidden: stance.hidden.has(f.personId),
+      burning: onFire(lasting, f.personId),
+      clung: clingersOf(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
+      clings: clingsTo(lasting, f.personId)?.who ?? "",
+      chokes: lasting.some((g) => g.what === "choking" && g.personId === f.personId),
+      ready: waits.get(f.personId) ? readyFor(waits.get(f.personId)!) : "",
       // The berries of Goodberry they hold are told with what they carry: the narrator needs no other word for them.
       carries: [goods && !noGoods(goods) ? goodsWords(goods) : "", mine && berriesHeld(lasting, f.personId) > 0 ? berriesCarried(berriesHeld(lasting, f.personId)) : ""].filter(Boolean).join(", "),
     };
@@ -301,7 +312,7 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
   const opts = { writing: false };
   const state = fightNow(world, storyId);
   if (!state) throw new UserError("The fight is over.", 409);
-  if (deed.do === "attack" || deed.do === "cast" || deed.do === "grab" || deed.do === "hide" || deed.do === "search") {
+  if (deed.do === "attack" || deed.do === "cast" || deed.do === "grab" || deed.do === "hide" || deed.do === "search" || deed.do === "ready" || deed.do === "use") {
     if ((deed.who !== state.turn && !((deed.do === "attack" || deed.do === "grab") && ledBy(state, state.turn).some((f) => f.personId === deed.who))) || state.fighters.find((f) => f.personId === deed.who)?.side !== "with") throw new UserError(`It is not ${nameOf(deed.who)}'s turn.`, 409);
   }
   switch (deed.do) {
@@ -313,12 +324,31 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
       attackWith(world, storyId, { personId: deed.who, targetId: deed.target, attack: attack.name, how: attack.reach === "ranged" ? "ranged" : "melee" }, opts);
       return;
     }
-    case "grab":
-      grab(world, storyId, { personId: deed.who, targetId: deed.target, does: deed.does }, opts);
+    case "grab": {
+      // What clings to them, or to a friend beside them, is pulled off in the same word (docs/rulebook.md R222).
+      const clung = deed.does === "escape" ? clingsTo(lastingNow(world, storyId), deed.target) : undefined;
+      grab(world, storyId, clung ? { personId: deed.who, targetId: clung.personId, does: "break", by: clung.by, source: clung.source } : { personId: deed.who, targetId: deed.target, does: deed.does }, opts);
       return;
+    }
     case "search":
       grab(world, storyId, { personId: deed.who, targetId: deed.who, does: "search" }, opts);
       return;
+    case "ready": {
+      const who = nameOf(deed.who);
+      const why = cannotReady(world, storyId, { id: deed.who, name: who });
+      if (why) throw new UserError(why, 409);
+      const can = readyView(world, storyId, deed.who);
+      const wanted = deed.with.toLowerCase();
+      const all = [...(can?.attacks ?? []).map((a) => ({ name: a.name, how: a.how as "melee" | "ranged" | "spell" })), ...(can?.spells ?? []).map((s) => ({ name: s.name, how: "spell" as const }))];
+      const named = all.filter((x) => x.name.toLowerCase() === wanted);
+      const meant = named.length > 0 ? named : all.filter((x) => wanted !== "" && (x.name.toLowerCase().includes(wanted) || wanted.includes(x.name.toLowerCase())));
+      // By hand at whoever comes near, and thrown at whoever does something farther off.
+      const pick = meant.find((x) => x.how === (deed.on === "near" ? "melee" : "ranged")) ?? meant[0];
+      if (!pick) throw new UserError(`${who} cannot get "${deed.with}" ready. ${all.length > 0 ? `They can get ready with ${[...new Set(all.map((x) => x.name))].join(", ")}.` : "They have nothing to get ready with."}`);
+      const what = pick.how === "spell" ? { spell: pick.name } : { attack: pick.name, how: pick.how };
+      grab(world, storyId, { personId: deed.who, targetId: deed.who, does: "ready", on: deed.on, ...(deed.target !== undefined ? { of: deed.target } : {}), ...what }, opts);
+      return;
+    }
     case "hide": {
       // classes/rogue/rogue-class-features/level-2-cunning-action: "you can take one of the following actions as a
       // Bonus Action: Dash, Disengage, or Hide." A Rogue who has theirs left hides for it; everyone else, and a Rogue
@@ -354,6 +384,15 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
       // Eaten at the Hit Points door (berries.ts), which takes the Bonus Action of whoever eats it.
       changeHitPoints(world, storyId, { personId: deed.who, action: "berry", ...(deed.from !== undefined ? { from: deed.from } : {}) }, opts);
       return;
+    case "use": {
+      const action = carriedNamed(deed.with);
+      if (!action) throw new UserError(`"${deed.with}" is nothing the app can use for ${nameOf(deed.who)}.`);
+      // Basic Poison goes on a weapon: the one that was named, by its name or a part of it.
+      const on = deed.on?.toLowerCase() ?? "";
+      const blade = on === "" ? undefined : attacksOf(sheetIn(world, storyId, deed.who)).find((a) => a.name.toLowerCase().includes(on) || on.includes(a.name.toLowerCase()));
+      useFeature(world, storyId, { personId: deed.who, action, ...(deed.target === undefined ? {} : { target: deed.target }), ...(blade ? { choice: blade.name } : {}) }, opts);
+      return;
+    }
     case "hurt":
       changeHitPoints(world, storyId, { personId: deed.who, action: "damage", amount: thrown(deed.count, deed.sides, deed.plus), kind: deed.kind }, opts);
       return;

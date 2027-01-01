@@ -6,11 +6,13 @@
 // "If another Paladin is present, a creature can benefit from only one Aura of Protection at a time; the creature
 // chooses which aura while in them."
 //
-// The app keeps no map, so it cannot know who stands within 10 feet of a Paladin. The player says it, under the
-// Paladin's Features, and the saying is kept on that use's line (`aura`): the newest line of the scene is how things
-// stand. From there the app does the rest: the bonus on every saving throw it rolls for those allies, a Death Saving
-// Throw among them, and what the aura keeps off them (Aura of Courage, Aura of Devotion; src/shared/rulebook-proof.ts
-// has the Paladin's own).
+// In a fight on a map the app sees who that is (docs/rulebook.md R221, src/server/rulebook/aura.ts): an ally is in it
+// from the step that takes them near enough to the one that takes them out again. Outside a fight, in one on no map,
+// and for whoever has no place on it, nobody can know who stands within 10 feet of a Paladin. The player says it, under
+// the Paladin's Features, and the saying is kept on that use's line (`aura`): the newest line of the scene is how
+// things stand. From there the app does the rest: the bonus on every saving throw it rolls for those allies, a Death
+// Saving Throw among them, and what the aura keeps off them (Aura of Courage, Aura of Devotion;
+// src/shared/rulebook-proof.ts has the Paladin's own).
 
 import { signed } from "./rulebook-play.ts";
 import type { Proof } from "./rulebook-proof.ts";
@@ -18,6 +20,8 @@ import type { Proof } from "./rulebook-proof.ts";
 /** The uses that say who stands in the aura, and that nobody does. */
 export const AURA = "aura";
 export const AURA_CLEAR = "aura-clear";
+/** Why neither is asked while the fight's map says it. */
+export const AURA_MEASURED = "The app sees on the fight's map who stands in it.";
 
 export const AURA_LEVEL = 6;
 /** classes/paladin/paladin-class-features/level-18-aura-expansion: "Your Aura of Protection is now a 30-foot Emanation." */
@@ -27,7 +31,7 @@ export const auraFeet = (level: number): number => (level >= AURA_WIDE_LEVEL ? 3
 /** "a bonus to saving throws equal to your Charisma modifier (minimum bonus of +1)" */
 export const auraBonus = (cha: number): number => Math.max(1, Math.floor((cha - 10) / 2));
 
-/** An aura that is up: whose, what it adds, what it keeps off, and who is said to stand in it besides the Paladin. */
+/** An aura that is up: whose, what it adds, what it keeps off, and who stands in it besides the Paladin. */
 export interface Aura {
   by: number;
   who: string;

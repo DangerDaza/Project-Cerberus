@@ -29,7 +29,7 @@ export function afterWords(stood: Stood): string {
 
 /** What it took or gave: "6 Slashing damage", "3 Piercing damage from Ensnaring Strike", "no harm", "8 healed". Empty for what is neither. */
 export function didWords(e: BookEvent): string {
-  if (e.type === "heal") return e.raised ? `Hit Points and their maximum ${e.raised} higher` : `${e.amount} healed`;
+  if (e.type === "heal") return e.barred ? "cannot be healed" : e.raised ? `Hit Points and their maximum ${e.raised} higher` : `${e.amount} healed`;
   if (e.type !== "damage") return "";
   return `${e.taken <= 0 ? "no harm" : `${e.taken}${e.kind ? ` ${e.kind}` : ""} damage`}${e.from ? ` from ${e.from}` : ""}`;
 }
@@ -42,6 +42,7 @@ export function givenShort(g: Given): string {
   if (g.what === "ac-base") return g.dex === undefined ? `base Armor Class ${g.amount ?? 0} + Dexterity` : `base Armor Class ${(g.amount ?? 0) + g.dex} (${baseSum(g.amount ?? 0, g.dex)})`;
   if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
   if (g.what === "hp-max") return `Hit Point maximum ${signed(g.amount ?? 0)}`;
+  if (g.what === "drained") return `${ABILITY_NAME[g.ability as Ability] ?? ""} ${signed(g.amount ?? 0)}`;
   if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
   if (g.what === "berries") return `holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"}`;
   if (g.what === "commanded") return commandShort(g.word, g.until !== "turn", g.source);
@@ -96,7 +97,7 @@ export function givenShort(g: Given): string {
     fended: "harder to hit",
     rattled: "next saving throw less",
     muddled: "rolls less",
-    charged: "hits harder",
+    charged: g.coat ? "poison on a weapon" : "hits harder",
     barbed: "barbed",
     proofed: "proof against spells",
     hushed: "no Verbal spells",
@@ -113,6 +114,11 @@ export function givenShort(g: Given): string {
     lays: `keeps ${areaOf(g.source)}`,
     lit: "outlined, easier to hit",
     seared: "seared, burns each turn",
+    burning: "on fire",
+    oiled: "covered in oil",
+    attached: "something clings to them",
+    choking: g.amount ? `cannot breathe, exhaustion ${g.amount}` : "cannot breathe",
+    unhealed: "cannot be healed",
     guarded: "protected from evil and good",
     blurred: "blurred, harder to hit",
     bold: "better at attacks",
@@ -169,4 +175,4 @@ export function castResultWords(r: CastResult): string {
 }
 
 /** A class feature's line without how each saving throw's die fell: "Saving throw for Sarah, Wisdom: Failed." */
-export const withoutDice = (text: string): string => text.replace(/^Class feature\. /, "").replace(/: d20 rolled [^.]*\./g, ":");
+export const withoutDice = (text: string): string => text.replace(/^(?:Class feature|From the pack|First aid)\. /, "").replace(/: d20 rolled [^.]*\./g, ":");
