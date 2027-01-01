@@ -14,6 +14,7 @@ import { SETTINGS_GROUPS } from "../screens/settingsOrder.ts";
 import { useUnsaved } from "../leaving.tsx";
 import { Button, Field, Loading, Modal, Notice, Spinner } from "../ui.tsx";
 import { sibylApi } from "./api.ts";
+import figure from "./figure.webp";
 import "./sibyl.css";
 
 /** From this width on, she fits beside a page. */
@@ -179,6 +180,7 @@ export function Sibyl({ worldId, onKept }: { worldId: string; onKept: () => void
         </Notice>
       )}
       <form className="sibyl-ask" onSubmit={(e) => void ask(e)}>
+        <Figure thinking={busy} />
         <Field label="What would you like made or changed?">
           <textarea
             rows={3}
@@ -312,6 +314,11 @@ export function Sibyl({ worldId, onKept }: { worldId: string; onKept: () => void
       )}
     </div>
   );
+}
+
+/** Herself, standing behind the box. What she is doing is said in words beside the button, so this is only to look at. */
+function Figure({ thinking }: { thinking: boolean }) {
+  return <span className="sibyl-figure" data-doing={thinking ? "thinking" : "idle"} style={{ backgroundImage: `url(${figure})` }} aria-hidden="true" />;
 }
 
 /** What the column in Settings calls a part. */
