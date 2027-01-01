@@ -60,6 +60,9 @@ export async function open(port: number, data = emptyData(), more: Record<string
   const opened = await launch(port, data, more);
   await opened.win.waitForURL(`http://127.0.0.1:${port}/**`);
   await opened.win.getByRole("heading", { name: "Cerberus", level: 1 }).first().waitFor();
+  // Past what a window opens with: the first press sends it on its way, the second ends it.
+  await opened.win.keyboard.press("Escape");
+  await opened.win.keyboard.press("Escape");
   return opened;
 }
 
