@@ -23,7 +23,7 @@ export function LengthField({ range, onPick }: { range: WordRange; onPick: (rang
   return (
     <div>
       <div className="form-two">
-        <Field label={`A reply has at least ${minWords} words`}>{slider(minWords, (n) => setNow({ minWords: n, maxWords: Math.max(n, maxWords) }))}</Field>
+        <Field label={`Length of a reply: at least ${minWords} words`}>{slider(minWords, (n) => setNow({ minWords: n, maxWords: Math.max(n, maxWords) }))}</Field>
         <Field label={`and at most ${maxWords} words`}>{slider(maxWords, (n) => setNow({ minWords: Math.min(n, minWords), maxWords: n }))}</Field>
       </div>
       <p className="fine" data-length-line>
