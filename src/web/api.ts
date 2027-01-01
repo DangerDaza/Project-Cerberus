@@ -378,8 +378,9 @@ export const api = {
   streamUrl: (worldId: string, storyId: number) => `${storyPath(worldId, storyId)}/stream`,
   /** The reply being written right now, for a screen that cannot keep the stream open. */
   live: (worldId: string, storyId: number) => call<LiveNow>("GET", `${storyPath(worldId, storyId)}/live`),
-  send: (worldId: string, storyId: number, text: string, note: string) =>
-    call<PlayState>("POST", `${storyPath(worldId, storyId)}/send`, { text, note }),
+  /** `map` says it was said on a dungeon's map, where the answer is kept short. */
+  send: (worldId: string, storyId: number, text: string, note: string, map = false) =>
+    call<PlayState>("POST", `${storyPath(worldId, storyId)}/send`, { text, note, map }),
   /** Keeps the line being written, so that another device opening the story finds it. */
   keepDraft: (worldId: string, storyId: number, text: string, note: string, outlive = false) =>
     call<KeptDraft>("PUT", `${storyPath(worldId, storyId)}/draft`, { text, note }, { outlive }),

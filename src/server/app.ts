@@ -2028,7 +2028,7 @@ export function createApp(deps: AppDeps): Hono {
     const b = await body(c);
     const said = { text: str(b, "text", 20_000), note: str(b, "note", 4000) };
     await play.prepare(w, id(c, "story"), { action: "send", ...said });
-    play.send(w, id(c, "story"), said);
+    play.send(w, id(c, "story"), { ...said, map: b.map === true });
     return c.json(play.getState(w, id(c, "story")));
   });
 

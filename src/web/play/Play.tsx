@@ -343,10 +343,10 @@ export function Play({
   const send = useCallback((): void => {
     const { text, note } = draftRef.current;
     stick.current = true;
-    void act(() => api.send(worldId, storyId, text, note)).then((ok) => {
+    void act(() => api.send(worldId, storyId, text, note, section === "dungeon")).then((ok) => {
       if (ok) setDraft(EMPTY);
     });
-  }, [act, worldId, storyId, setDraft]);
+  }, [act, worldId, storyId, section, setDraft]);
 
   /** Undo, or Delete when it is given a line. */
   const undoFrom = play.undo;

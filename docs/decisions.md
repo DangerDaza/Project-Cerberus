@@ -7625,7 +7625,9 @@ writes the short things they may say, each for a kind of moment, and the app
 picks from them. That AI is told nothing of what is down there, and nothing
 sealed. If it fails, the party is quiet. Answering somebody goes to the
 narrator as ever, who is told where everybody stands and what is not known
-yet, and moves nobody.
+yet, and moves nobody. On the map the answer is 30 to 90 words, from one or
+two of them. *Into the story* gives the usual length, and that is how a moment
+is told in full.
 
 **Du3. Only in worlds played the Full way.** 2027-01-01. The fights to come
 go by the same rules. At most three come along. The map is in full colour,

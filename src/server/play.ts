@@ -6,7 +6,7 @@
 // phone never stops a reply, and the screen can catch up when it comes back.
 
 import type { DungeonDeed } from "../shared/dungeon.ts";
-import { dungeonLines, dungeonView } from "./dungeon/dungeon.ts";
+import { dungeonLines, dungeonView, saidOnMap, wordsOnMap } from "./dungeon/dungeon.ts";
 import { Sibyl } from "./sibyl/sibyl.ts";
 import { randomInt } from "node:crypto";
 import { speakersIn } from "../shared/blocks.ts";
@@ -777,7 +777,7 @@ export class Play {
       action: opts.action,
       note: opts.note,
       rolls: this.rollsAtOnce ? rollReminder(world, storyId, settledIn(history), spellsSettledIn(world, storyId, history)) : "",
-      length: job,
+      length: saidOnMap(history) ? wordsOnMap(job) : job,
       accounts,
       tails,
       memory,
@@ -1331,7 +1331,8 @@ export class Play {
     }
   }
 
-  send(world: WorldDb, storyId: number, input: { text: string; note: string }): void {
+  /** `map` says the line was said on a dungeon's map, where the answer is kept short. */
+  send(world: WorldDb, storyId: number, input: { text: string; note: string; map?: boolean }): void {
     this.requireStory(world, storyId);
     this.requireIdle(world, storyId);
     const text = input.text.trim();
@@ -1342,7 +1343,7 @@ export class Play {
       this.rollFirst(world, storyId);
       const turn = world.createTurn(storyId, scene.id, "send", note);
       world.adoptPendingEvents(storyId, turn.id);
-      if (text) world.addMessage({ storyId, sceneId: scene.id, turnId: turn.id, role: "player", text });
+      if (text) world.addMessage({ storyId, sceneId: scene.id, turnId: turn.id, role: "player", text, ...(input.map ? { data: { map: true } } : {}) });
       const message = world.addMessage({ storyId, sceneId: scene.id, turnId: turn.id, role: "narrator" });
       // What was being written is in the story now, whichever device it was sent from.
       dropDraft(world, storyId);

@@ -22,6 +22,7 @@ import {
   type Pressed,
   type Walks,
 } from "../../shared/dungeon.ts";
+import type { WordRange } from "../../shared/replylength.ts";
 import { solidAt, type Square } from "../../shared/rulebook-map.ts";
 import { makeConnector } from "../ai/connect.ts";
 import { aiOptions } from "../ai/inforce.ts";
@@ -124,6 +125,17 @@ export function dungeonView(world: WorldDb, storyId: number): DungeonView | null
   return { ready: DUNGEONS.map(({ id, name, about }) => ({ id, name, about })), could: walksOf(world, [story.player_id, ...here]).slice(1), now: null };
 }
 
+/** The words of an answer on the map: what is read beside it, and in bubbles over people's heads. */
+const MAP_WORDS: WordRange = { minWords: 30, maxWords: 90 };
+/** As the map has it, and never more than is asked for anywhere else. */
+export const wordsOnMap = (usual: WordRange): WordRange => ({ minWords: Math.min(MAP_WORDS.minWords, usual.minWords), maxWords: Math.min(MAP_WORDS.maxWords, usual.maxWords) });
+
+/** Whether the reply that comes next answers something said on the map, and not on the story's own page. */
+export function saidOnMap(history: readonly MessageRow[]): boolean {
+  const last = history.findLast((m) => m.role !== "event");
+  return last?.role === "player" && parseJson<{ map?: boolean }>(last.data)?.map === true && visitOf(history) !== null;
+}
+
 /** What the narrator is told for a reply while the party is down there. Empty when it is not. */
 export function dungeonLines(world: WorldDb, storyId: number, history: readonly MessageRow[]): string {
   const v = visitOf(history);
@@ -149,7 +161,8 @@ export function dungeonLines(world: WorldDb, storyId: number, history: readonly 
     things.length > 0 ? `In it: ${things.join(", ")}.` : "",
     ways.length > 0 ? `Ways out of it: ${ways.join("; ")}.` : "",
     run.has.length > 0 ? `Found so far and carried: ${run.has.join(", ")}.` : "",
-    `The map decides where they go and what is there. Do not move anyone to another room, open a door, take or find anything, or make up a room, a creature or a trap. What has not been looked at yet, they do not know. Answer what was said or done in a few short lines, mostly in talk, and leave the next step to the player. Only when the player's own words ask for more, such as a long talk or a moment between two people, write it at full length.`,
+    `The map decides where they go and what is there. Do not move anyone to another room, open a door, take or find anything, or make up a room, a creature or a trap. What has not been looked at yet, they do not know. Leave the next step to the player.`,
+    saidOnMap(history) ? `The player reads this beside the map, so be brief: one or two people answer, in a sentence or two each, and whoever has nothing to add says nothing.` : "",
     `</dungeon>`,
   ]
     .filter(Boolean)

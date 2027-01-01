@@ -1,7 +1,7 @@
 // Whether a party sounds like itself in a dungeon, and whether the narrator keeps to the map (docs/decisions.md Du1),
 // with the AI you have set up in Settings.
 //
-//   npm run dungeon-test              one walk through the crypt: one request for the party's lines, four replies
+//   npm run dungeon-test              one walk through the crypt: one request for the party's lines, four replies, the last on the story's own page
 //   ... -- --stand-in                 a free dry run with no AI, in a throwaway folder
 //   ... -- --yes                      without asking first
 //
@@ -80,7 +80,7 @@ let problems = 0;
 out.push("==== the walk", "");
 for (const step of walk) {
   for (const d of step.does) does(d);
-  play.send(world, storyId, { text: step.say, note: "" });
+  play.send(world, storyId, { text: step.say, note: "", map: step !== walk.at(-1) });
   await play.settled(world, storyId);
   const said = play.getState(world, storyId).messages.filter((m) => m.role === "narrator").at(-1)?.text ?? "";
   const words = said.split(/\s+/).filter(Boolean).length;
@@ -88,13 +88,13 @@ for (const step of walk) {
   if (!said || gave) problems++;
   counts.push(`${words}${gave ? ` (said "${gave}")` : ""}`);
 }
-for (const m of play.getState(world, storyId).messages) out.push(`${m.role === "player" ? "IVO" : m.role === "narrator" ? "NARRATOR" : "MAP"}: ${m.text}`, "");
+for (const m of play.getState(world, storyId).messages.filter((x) => x.text.trim())) out.push(`${m.role === "player" ? "IVO" : m.role === "narrator" ? "NARRATOR" : "MAP"}: ${m.text}`, "");
 
 const summary = [
   row("Lines for the party:", party.map((id) => `${world.getPerson(id)!.name} ${lines.filter((l) => l.personId === id).length}`).join(", ")),
   row("Moments with no line:", MOMENTS.filter((m) => !lines.some((l) => l.when === m)).join(", ") || "none"),
   row("Seconds until the lines were there:", waited),
-  row("Words in each reply:", counts.join(", ")),
+  row("Words in each reply, the last at full length:", counts.join(", ")),
   row("Replies missing, or that gave something away:", String(problems)),
   row("Cost, where the AI says:", bench.cost()),
 ];

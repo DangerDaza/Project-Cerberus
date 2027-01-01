@@ -112,8 +112,8 @@ describe("in a story", () => {
     does({ do: "enter", dungeon: "crypt", party: [sarah] });
     use("hall-door");
     does({ do: "move", to: { x: 17, y: 14 } });
-    const heard = async (): Promise<string> => {
-      t.play.send(t.world, storyId, { text: "What do you make of it?", note: "" });
+    const heard = async (map = false): Promise<string> => {
+      t.play.send(t.world, storyId, { text: "What do you make of it?", note: "", map });
       await t.play.settled(t.world, storyId);
       return standinHeard.findLast((h) => h.all.includes("What do you make of it?") && !h.all.includes("<passage>"))!.all;
     };
@@ -122,8 +122,16 @@ describe("in a story", () => {
     expect(down).toContain("the iron gate, which is shut");
     expect(down).toContain("the first saint (not looked at yet)");
     expect(down).not.toContain("SHE KEEPS THE LIGHT");
+    // Said on the story's page it is a page of the story, and said on the map it is a few words beside it.
+    expect(down).toContain("Write 120 to 220 words");
+    expect(down).not.toContain("beside the map");
+    const beside = await heard(true);
+    expect(beside).toContain("Write 30 to 90 words");
+    expect(beside).toContain("beside the map");
     does({ do: "leave" });
-    expect(await heard()).not.toContain("<dungeon>");
+    const up = await heard(true);
+    expect(up).not.toContain("<dungeon>");
+    expect(up).toContain("Write 120 to 220 words");
   });
 
   it("sends nothing sealed when the lines are asked for", async () => {
