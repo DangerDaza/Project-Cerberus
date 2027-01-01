@@ -49,9 +49,10 @@ import { diceLeft, hitDiceGone, type DiceLeft, type HitDiceLine } from "../../sh
 import { PAGE, pageNames, type PageLine } from "../../shared/rulebook-page.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { eatBerry } from "./berries.ts";
-import { lastingSaves, type Given, type Lift, type Settled } from "../../shared/rulebook-lasting.ts";
+import { lastingSaves, unhealedBy, type Given, type Lift, type Settled } from "../../shared/rulebook-lasting.ts";
 import { BOND_PLUS, bondOf } from "../../shared/rulebook-wards.ts";
 import { lastingNow } from "./stance.ts";
+import { mending } from "./mends.ts";
 import { inAura } from "./wards.ts";
 
 export function requireFull(world: WorldDb): void {
@@ -212,10 +213,10 @@ export function standingView(world: WorldDb, storyId: number): StandingView[] {
  * Test, you can reroll the die, and you must use the new roll"; the app always
  * does, since a 1 here is two failures), and Exhaustion takes its 2 a level
  * off the roll. It is tied to no ability score, so nothing of their own is
- * added. A Paladin's Aura of Protection they are said to stand in is: "You
+ * added. A Paladin's Aura of Protection they stand in is: "You
  * and your allies in the aura gain a bonus to saving throws".
  */
-export function rollDeathSave(world: WorldDb, storyId: number, person: { id: number; name: string }): Extract<BookEvent, { type: "death-save" }> {
+export function rollDeathSave(world: WorldDb, storyId: number, person: { id: number; name: string }, /** The turn that is passing to them, when it is rolled for that: what ends with the one before is over by then. */ passing?: DiceRoll): Extract<BookEvent, { type: "death-save" }> {
   const features = sheetOf(world, person.id).features;
   let lucky = false;
   const d20 = d20For(world, storyId, person.id, []);
@@ -241,9 +242,11 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
     const found = bookCondition(c.name);
     off += found ? (BOOK_EFFECTS[found.key]?.offPerLevel ?? 0) * found.level : 0;
   }
+  // "If you roll a 20 on the d20, you regain 1 Hit Point": not where nothing lets them regain any.
+  const barred = rolled === 20 ? unhealedBy(lastingNow(world, storyId, passing), person.id) : undefined;
   const aura = auraPlus(aurasNow(world, storyId), person.id);
   const bond = bondOf(lastingNow(world, storyId), person.id) ? BOND_PLUS : 0;
-  return { type: "death-save", personId: person.id, who: person.name, rolled, fate: fateOf(world, storyId, person.id), ...(lucky ? { lucky } : {}), ...(off > 0 ? { off } : {}), ...(!defy && better[0] ? { better: better[0].split(":")[0]! } : {}), ...(bond ? { bond } : {}), ...(aura ? { plus: { amount: aura.amount, by: aura.who } } : {}), ...(defy ? { dice } : {}) };
+  return { type: "death-save", personId: person.id, who: person.name, rolled, fate: fateOf(world, storyId, person.id), ...(barred ? { barred } : {}), ...(lucky ? { lucky } : {}), ...(off > 0 ? { off } : {}), ...(!defy && better[0] ? { better: better[0].split(":")[0]! } : {}), ...(bond ? { bond } : {}), ...(aura ? { plus: { amount: aura.amount, by: aura.who } } : {}), ...(defy ? { dice } : {}) };
 }
 
 /**
@@ -425,7 +428,7 @@ export function changeHitPoints(
     }
     case "heal":
       if (!(amount >= 1 && amount <= DAMAGE_HIGH)) throw new UserError(`Healing should be a whole number from 1 to ${DAMAGE_HIGH}.`);
-      event = { type: "heal", personId: person.id, who, amount, max };
+      event = mending(world, storyId, person, amount, max);
       break;
     case "temp":
       if (!(amount >= 0 && amount <= DAMAGE_HIGH)) throw new UserError(`Temporary Hit Points should be a whole number from 0 to ${DAMAGE_HIGH}.`);
@@ -448,7 +451,8 @@ export function changeHitPoints(
       event = { type: "aid", personId: person.id, who };
       break;
     case "dead":
-      event = { type: "dead", personId: person.id, who };
+      // The player's word is the player's. What the app finds somebody dead of spares whoever the world spares.
+      event = { type: "dead", personId: person.id, who, ...(opts.began && fate === "spared" ? { fate } : {}) };
       break;
     case "revive": {
       if (before.state !== "dead") throw new UserError(`${who} is not dead.`, 409);

@@ -427,6 +427,7 @@ import type { Mended } from "./rulebook-mend.ts";
 import type { Apart, FightTell } from "./rulebook-tell.ts";
 import type { OnMap } from "./rulebook-board.ts";
 import type { Spends, Turned } from "./rulebook-turn.ts";
+import type { Readied } from "./rulebook-ready.ts";
 import type { RestRoll } from "./rulebook-rest.ts";
 import type { GoodsChange } from "./rulebook-goods.ts";
 import type { UseRoll } from "./rulebook-classes.ts";
@@ -528,6 +529,10 @@ export interface DiceRoll {
   total: number;
   /** Whose held spell this line ended for them: by a spell of somebody else's (docs/rulebook.md R171), in a rest it did not outlast, or as its time ran out in a fight (R204). */
   stops?: number[];
+  /** What somebody got ready for with the Ready action, on that action's line (src/shared/rulebook-ready.ts; docs/rulebook.md R215). */
+  readied?: Readied;
+  /** Whose readied attack or spell this line is: what it waited for has happened, and it is used up. */
+  fires?: number;
   /** The damage of this line is a spell area's, dealt with no saving throw: whose area it is, and what it is of (docs/rulebook.md R200). */
   harms?: { by: number; source: string };
   /** Set when the roll was a check or a saving throw made by the rule book: how it was worked out and how it came out. */

@@ -1,7 +1,7 @@
 // A fight on a map, played by the server (src/server/rulebook/board.ts, docs/rulebook.md R131).
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { standOf, waysOf, wayTo } from "../../src/shared/rulebook-board.ts";
+import { lastMoved, standOf, waysOf, wayTo } from "../../src/shared/rulebook-board.ts";
 import { feetApart, squaresApart, type Square } from "../../src/shared/rulebook-map.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
@@ -273,5 +273,12 @@ describe("the way the screen shows", () => {
     const way = wayTo(waysOf(v.ground, v.walks[0]!, v.walks[0]!.feet), v.walks[0]!, { x: 5, y: 8 })!;
     walk({ x: 5, y: 8 });
     expect(linesNow(t.world, storyId).at(-1)!.tell!.moved!.path).toEqual(way.path);
+  });
+  it("is drawn from where they stood before they walked", async () => {
+    await ready();
+    walk({ x: 9, y: 8 });
+    expect(lastMoved(linesNow(t.world, storyId))).toEqual([[{ x: 9, y: 11 }, { x: 9, y: 10 }, { x: 9, y: 9 }, { x: 9, y: 8 }]]);
+    put({ walter: { x: 3, y: 3 } });
+    expect(lastMoved(linesNow(t.world, storyId))).toEqual([[{ x: 9, y: 4 }, { x: 3, y: 3 }]]);
   });
 });

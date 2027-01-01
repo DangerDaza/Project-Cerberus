@@ -15,6 +15,7 @@ import { planCheck, type RollLean } from "../../shared/rulebook-play.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
 import { shownIn } from "../../shared/rulebook-lasting.ts";
 import { heldFor, roundsHeld, timeIsUp } from "../../shared/rulebook-minute.ts";
+import { readiedOf } from "../../shared/rulebook-ready.ts";
 import { SMITE } from "../../shared/rulebook-strikes.ts";
 import { castingOf, concentrationDc, heldSpells, type CastingState, type Held, type HeldSpell, type SpellEvent } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -111,8 +112,12 @@ export function heldNow(world: WorldDb, storyId: number, events = spellEvents(wo
 export function timesUp(world: WorldDb, storyId: number, fight: NonNullable<DiceRoll["fight"]>): { personId: number; who: string; spell: string; words: string }[] {
   const held = heldSpells(spellEvents(world, storyId));
   if (held.length === 0) return [];
-  const { by, turn } = roundsHeld([...linesNow(world, storyId), { fight }]);
+  const lines = linesNow(world, storyId);
+  const { by, turn } = roundsHeld([...lines, { fight }]);
+  const waiting = readiedOf(lines);
   return held.flatMap((h) => {
+    // A readied spell has not begun: what it does lasts from when it is let go of (src/shared/rulebook-ready.ts).
+    if (waiting.get(h.by)?.with.kind === "spell") return [];
     const entry = spellNamed(h.spell);
     const length = entry ? heldFor(entry, h.slot, h.extended) : null;
     const rounds = by.get(h.by);

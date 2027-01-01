@@ -168,7 +168,7 @@ export function awayNow(world: WorldDb, storyId: number, personId: number): bool
 }
 
 /** What every one of these asks first: who does it, that they are in the fight, and that they can act. */
-function doer(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }) {
+export function doer(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }) {
   if (!world.getStory(storyId)) throw new UserError("That story doesn't exist in this world.", 404);
   requireFull(world);
   if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);

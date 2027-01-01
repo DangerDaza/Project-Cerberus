@@ -82,6 +82,8 @@ describe("in a story", () => {
     for (let i = 0; i < n; i++) fightDo(t.world, s, { do: "next" }, { writing: false });
   };
   const hit = (s: number, by: number, at: number, attack: string, extras: string[] = [], back = false): AttackRoll => attackWith(t.world, s, { personId: by, targetId: at, attack, extras, ...(back ? { back } : {}) }, { writing: false }).attack!;
+  /** Sam's blow at Walter with Advantage, which is what lets a Sneak Attack be when nobody stands beside him. */
+  const sure = (s: number, attack: string, extras: string[]): AttackRoll => attackWith(t.world, s, { personId: sam(), targetId: walter(), attack, extras, advantage: true }, { writing: false }).attack!;
   const use = (s: number, action: string, more: object = {}): DiceRoll => useFeature(t.world, s, { personId: sam(), action, ...more }, { writing: false });
   const hp = (s: number, who: number): number => standingIn(t.world, s, who).standing.hp;
   const lasts = (s: number): string[] => lastingNow(t.world, s).map((g) => `${g.what} ${g.who}`);
@@ -89,12 +91,13 @@ describe("in a story", () => {
   it("doubles a Sneak Attack in the first round after a failed saving throw, and gives nothing without one", async () => {
     const s = await brawl("rogue", "alley-fox", 3);
     expect(vitalsNow(t.world, s, sam()).speed).toBe(45);
-    hit(s, sam(), walter(), "Shortbow", ["sneak-attack", "own-pounce"]);
+    // In the first round nobody stands beside Walter yet: it is the Advantage that lets a Sneak Attack be.
+    sure(s, "Shortbow", ["sneak-attack", "own-pounce"]);
     // 4 + 3 and 2d6 of Sneak Attack, twice.
     expect(hp(s, walter())).toBe(300 - 30);
     next(s, 3);
     expect(vitalsNow(t.world, s, sam()).speed).toBe(30);
-    hit(s, sam(), walter(), "Shortbow", ["sneak-attack", "own-pounce"]);
+    sure(s, "Shortbow", ["sneak-attack", "own-pounce"]);
     expect(hp(s, walter())).toBe(300 - 45);
   });
 
@@ -113,7 +116,7 @@ describe("in a story", () => {
   it("follows the saving throw of a Cunning Strike, with damage Resistance does nothing against", async () => {
     const s = await brawl("rogue", "alley-fox", 5);
     expect(() => use(s, "own-sting", { target: walter() })).toThrow("goes with something else");
-    hit(s, sam(), walter(), "Shortbow", ["sneak-attack", "cunning-strike"]);
+    sure(s, "Shortbow", ["sneak-attack", "cunning-strike"]);
     use(s, "cunning-strike-save", { target: walter(), choice: "trip" });
     const before = hp(s, walter());
     use(s, "own-sting", { target: walter() });
