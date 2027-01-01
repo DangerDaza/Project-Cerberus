@@ -189,6 +189,18 @@ describe("how people get on, in a story", () => {
     expect(sent()).not.toContain("Walter Brask does not trust Sam Calloway");
   });
 
+  it("does not count a feeling that grew in the first scene twice: once as how they began, once as its score", async () => {
+    const storyId = await startStory(t, ["Walter Brask"]);
+    await say(storyId, "I sell him out. The scene went 1.");
+    const runId = t.world.memory.runsOfTurn(t.world.listTurns(storyId).at(-1)!.id).at(-1)!;
+    for (const kind of ["distrusts", "friend"]) addBond(t.world, { type: "TIE", kind, from: id("Walter Brask"), to: id("Sam Calloway"), origin: "notes", runId, storyId } as never);
+    await end(storyId, "2026-03-05T08:00");
+    const s = side("Walter Brask", "Sam Calloway")!;
+    // That they were friends is how they began. That he trusts them no more is what the scene did.
+    expect(s.start).toMatchObject({ trust: 7, liking: 7 });
+    expect(s.now).toMatchObject({ trust: 4, liking: 4 });
+  });
+
   it("writes the three versions from their page, and saves nothing by itself", async () => {
     const got = await draftManners(t.app, t.world, id("Walter Brask"));
     expect(got.stranger).toContain("Walter Brask calls the other friend");

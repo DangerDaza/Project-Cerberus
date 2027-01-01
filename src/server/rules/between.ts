@@ -84,6 +84,9 @@ const MOST_FROM_BEFORE = 7;
 
 const NEW: Numbers = { knows: 1, trust: 5, liking: 5 };
 
+/** Ties that are a feeling. One that grew in the first scene that was scored is in that score already. */
+const FEELINGS = new Set(["distrusts", "trusts", "loves", "fears", "enemy"]);
+
 /** What a tie says of how someone begins with the other. The first number found for each measure counts, closest tie first. */
 const FROM_TIE: [kind: string, way: "both" | "out" | "in", numbers: Partial<Numbers>][] = [
   ["partner", "both", { knows: 9, trust: 8, liking: 8 }],
@@ -198,13 +201,23 @@ function read(world: WorldDb, at: { storyId: number; clock: string } | null): Re
     }
   }
   const people = new Map(world.listPeople().map((p) => [p.id, p]));
+  /** The first reading of any reply in a story's scene. */
+  const began = new Map<string, number>();
+  const firstRunOf = (storyId: number, seq: number): number => {
+    const key = `${storyId} ${seq}`;
+    const scene = began.has(key) ? undefined : world.listScenes(storyId).find((x) => x.seq === seq);
+    if (!began.has(key)) began.set(key, Math.min(...world.listTurns(storyId).filter((x) => x.scene_id === scene?.id).flatMap((x) => world.memory.runsOfTurn(x.id))));
+    return began.get(key)!;
+  };
   return {
     metBefore: (from, to) => shared.has(keyOf(from, to)),
     starts: (from, to) => {
       const key = keyOf(from, to);
       // A tie that a story showed once steps were being kept is in those steps. One from before that is how they began.
-      const first = steps.get(key)?.find((e) => e.runId !== null)?.runId ?? Infinity;
-      const mine = (ties.get(key) ?? []).filter((t) => t.b.runId === null || t.b.runId < first);
+      const step = steps.get(key)?.find((e) => e.runId !== null);
+      const first = step?.runId ?? Infinity;
+      const scored = step && step.storyId !== null && step.body.scene !== null ? firstRunOf(step.storyId, step.body.scene) : Infinity;
+      const mine = (ties.get(key) ?? []).filter((t) => t.b.runId === null || t.b.runId < (FEELINGS.has(t.b.kind) ? Math.min(first, scored) : first));
       const start = startFrom(mine.map((t) => ({ kind: t.b.kind, out: t.out })));
       const [a, b] = [people.get(from), people.get(to)];
       if (mine.length === 0 && a && b && tiedByCard(a, b)) start.knows = Math.max(start.knows, KNOWN_BY_CARD);

@@ -840,12 +840,21 @@ function NarratorJobForm() {
   const connection = app.connections.find((c) => c.id === job.connectionId);
   const models = useModels(job.connectionId);
 
-  function save(next: NarratorJob): void {
+  // Two sliders may come to rest in the same moment, before the page is drawn
+  // again. Each change goes onto the newest job, and they are sent one by one.
+  const newest = useRef(job);
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
+  const effort = useRef(app.narrator.effort);
+  effort.current = app.narrator.effort;
+
+  function save(change: Partial<NarratorJob>): void {
+    const next = { ...newest.current, ...change };
+    newest.current = next;
     setJob(next);
     setError(null);
-    api
+    sending.current = sending.current
       // How hard it thinks is set in the part after this one, and may have changed since this form was drawn.
-      .setNarrator({ ...next, effort: app.narrator.effort })
+      .then(() => api.setNarrator({ ...next, effort: effort.current }))
       .then(setApp)
       .catch((err: unknown) => setError(messageOf(err)));
   }
@@ -868,7 +877,7 @@ function NarratorJobForm() {
         <Field label="Which AI narrates">
           <select
             value={job.connectionId ?? ""}
-            onChange={(e) => save({ ...job, connectionId: e.target.value === "" ? null : Number(e.target.value), model: "" })}
+            onChange={(e) => save({ connectionId: e.target.value === "" ? null : Number(e.target.value), model: "" })}
           >
             {job.connectionId === null && <option value="">Choose a connection</option>}
             {app.connections.map((c) => (
@@ -882,12 +891,12 @@ function NarratorJobForm() {
           value={job.model}
           models={models}
           usual={fallbackModel}
-          onPick={(model) => save({ ...job, model })}
+          onPick={(model) => save({ model })}
         />
       </div>
-      <LengthField range={job} onPick={(range) => save({ ...job, ...range })} />
+      <LengthField range={job} onPick={(range) => save(range)} />
       <label className="check">
-        <input type="checkbox" checked={job.cutEchoes} onChange={(e) => save({ ...job, cutEchoes: e.target.checked })} />
+        <input type="checkbox" checked={job.cutEchoes} onChange={(e) => save({ cutEchoes: e.target.checked })} />
         <span>
           Cut a first question that only repeats my words{" "}
           <span className="field-hint">
@@ -900,7 +909,7 @@ function NarratorJobForm() {
         label="Scenes sent word for word"
         hint="Scenes further back are sent as the short account written when each one ended, with the facts that matter recalled from memory. A scene that has no account yet is always sent in full."
       >
-        <select value={job.fullScenes} onChange={(e) => save({ ...job, fullScenes: e.target.value as FullScenes })}>
+        <select value={job.fullScenes} onChange={(e) => save({ fullScenes: e.target.value as FullScenes })}>
           {FULL_SCENES.map(([value, label]) => (
             <option key={value} value={value}>
               {label}
@@ -908,7 +917,7 @@ function NarratorJobForm() {
           ))}
         </select>
       </Field>
-      <ContextFields limits={job} onPick={(change) => save({ ...job, ...change })} />
+      <ContextFields limits={job} onPick={(change) => save(change)} />
       {error && <Notice>{error}</Notice>}
       <p className="fine">Changes are saved as you make them and apply from the next reply.</p>
     </div>
