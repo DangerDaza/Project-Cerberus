@@ -206,6 +206,12 @@ export class Backups {
     }
   }
 
+  /** What a world that can't be read was called, and when it was last copied, if it ever was. */
+  lastOf(id: string): { name: string; at: string | null } {
+    const newest = this.files(id)[0];
+    return { name: this.about(id)?.name ?? id, at: newest ? new Date(timeOf(newest)).toISOString() : null };
+  }
+
   /** Every world, now. One that is being written in is left for later. */
   async all(): Promise<BackupsInfo> {
     let busy = 0;

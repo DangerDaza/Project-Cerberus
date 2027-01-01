@@ -17,8 +17,13 @@ type LastPlayed = AppState["lastPlayed"];
 /** "Continue where you left off" must not lead to something that is no longer there. */
 export function lastPlayedStillThere(worlds: Worlds, last: LastPlayed): LastPlayed {
   if (!last) return null;
-  const story = worlds.get(last.worldId)?.getStory(last.storyId);
-  return story && story.sealed !== 1 ? last : null;
+  try {
+    const story = worlds.get(last.worldId)?.getStory(last.storyId);
+    return story && story.sealed !== 1 ? last : null;
+  } catch {
+    // Its world can't be read. The list of worlds says so; every other page must still open.
+    return null;
+  }
 }
 
 /** Whether anything is being written in this world right now: a reply, its notes, or the story the app plays. */

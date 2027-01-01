@@ -54,6 +54,7 @@ export interface MakeOptions {
 /** The feats a draft has from anywhere but its levels. */
 const featsOfDraft = (d: Draft): string[] =>
   featsBeside({
+    cls: d.cls?.id ?? "",
     background: d.background?.id ?? null,
     ...(d.background?.own ? { ground: d.background.own } : {}),
     level: d.level,

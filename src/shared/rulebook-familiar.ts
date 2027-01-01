@@ -56,14 +56,17 @@ export const CHAIN_FORMS: readonly FamiliarForm[] = [
   { id: "creature:venomous-snake", name: "Venomous Snake" },
 ];
 
+/** As much of somebody's classes as the pact goes by. */
+type Chained = Pick<ClassState, "cls" | "picks" | "parts">;
+
 /** Whether someone's class has made the pact that gives the special forms. */
-export const hasChain = (s: Pick<ClassState, "cls" | "picks"> | null | undefined): boolean => /^(?:class:)?warlock$/i.test((s?.cls ?? "").trim()) && (s?.picks?.invocations ?? []).includes("pact-of-the-chain");
+export const hasChain = (s: Chained | null | undefined): boolean => s?.parts ? s.parts.some(hasChain) : /^(?:class:)?warlock$/i.test((s?.cls ?? "").trim()) && (s?.picks?.invocations ?? []).includes("pact-of-the-chain");
 
 /** The forms someone can give their familiar: the special ones last, for whoever has Pact of the Chain. */
-export const familiarForms = (s: Pick<ClassState, "cls" | "picks"> | null | undefined): FamiliarForm[] => [...FAMILIAR_FORMS, ...(hasChain(s) ? CHAIN_FORMS : [])];
+export const familiarForms = (s: Chained | null | undefined): FamiliarForm[] => [...FAMILIAR_FORMS, ...(hasChain(s) ? CHAIN_FORMS : [])];
 
 /** The form asked for, by its name or its stat block, among those someone can choose. */
-export function formAsked(s: Pick<ClassState, "cls" | "picks"> | null | undefined, asked: unknown): FamiliarForm | undefined {
+export function formAsked(s: Chained | null | undefined, asked: unknown): FamiliarForm | undefined {
   const want = typeof asked === "string" ? asked.trim().toLowerCase() : "";
   return want === "" ? undefined : familiarForms(s).find((f) => f.name.toLowerCase() === want || f.id === want);
 }
@@ -72,7 +75,7 @@ export function formAsked(s: Pick<ClassState, "cls" | "picks"> | null | undefine
  * How long the casting takes them. Pact of the Chain: "You learn the Find Familiar spell and can cast it as a Magic
  * action without expending a spell slot." For anyone else it is the spell's own hour.
  */
-export const familiarTime = (s: Pick<ClassState, "cls" | "picks"> | null | undefined, printed: string): string => (hasChain(s) ? "Action" : printed);
+export const familiarTime = (s: Chained | null | undefined, printed: string): string => (hasChain(s) ? "Action" : printed);
 
 /** What is kept of it on a sheet, read from outside. */
 export function readFamiliar(raw: unknown): FamiliarOf | undefined {
@@ -126,14 +129,14 @@ export const familiarGone = (holder: string): string => `gone. The spirit vanish
 // and the familiar's own Reaction, or with their Bonus Action. Which of the two is the Warlock's to choose, a tick.
 
 /** Whether someone has the invocation that gives their familiar more: it needs Pact of the Chain. */
-export const hasInvestment = (s: Pick<ClassState, "cls" | "picks"> | null | undefined): boolean => hasChain(s) && (s?.picks?.invocations ?? []).includes("investment-of-the-chain-master");
+export const hasInvestment = (s: Chained | null | undefined): boolean => hasChain(s) && (s?.picks?.invocations ?? []).includes("investment-of-the-chain-master");
 
 /**
  * Whether a familiar has what the invocation gives it: "When you cast Find Familiar, you infuse the summoned familiar
  * with a measure of your eldritch power, granting the creature the following benefits." So it was called by a casting
  * made with the invocation, which its sheet says, and whoever it serves has the invocation still.
  */
-export const isInvested = (s: Pick<ClassState, "cls" | "picks"> | null | undefined, link: { invested?: true } | null | undefined): boolean => hasInvestment(s) && link?.invested === true;
+export const isInvested = (s: Chained | null | undefined, link: { invested?: true } | null | undefined): boolean => hasInvestment(s) && link?.invested === true;
 
 /** What a Warlock is told whose familiar came before the invocation did. */
 export const castAgain = (holder: string, name: string): string => `${name} was called before ${holder} had Investment of the Chain Master. It has what the invocation gives once Find Familiar is cast again.`;
@@ -170,7 +173,7 @@ export function chainKind(ticks: readonly string[]): ChainKind | undefined {
  * `bonus`: their Bonus Action is still there. `attack`: an attack of theirs is left to give up. `kinds`: the damage
  * types of the attack chosen.
  */
-export function chainTicks(s: Pick<ClassState, "cls" | "picks"> | null | undefined, link: { invested?: true } | null | undefined, scene: { fighting: boolean; bonus: boolean; attack: boolean; kinds: readonly string[] }): ChainTick[] {
+export function chainTicks(s: Chained | null | undefined, link: { invested?: true } | null | undefined, scene: { fighting: boolean; bonus: boolean; attack: boolean; kinds: readonly string[] }): ChainTick[] {
   if (!isInvested(s, link)) return [];
   const out: ChainTick[] = [];
   // Outside a fight there are no turns, and nothing to pay with either way.
