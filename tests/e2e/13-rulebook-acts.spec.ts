@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import type { WorldDetail } from "../../src/shared/types.ts";
 import { composer, finished, json, openStory } from "./helpers.ts";
 
-// The rule book: what a stat block's Actions let a creature do besides attack (docs/rulebook.md R223). A Giant Spider
+// The rule book: what a stat block's Actions let a creature do besides attack (docs/rulebook.md R225). A Giant Spider
 // throws its web by itself, and a button cuts whoever it holds out of it; a sheet with a breath on it has a button for
 // that, which waits for a d6 once it is used.
 //

@@ -614,7 +614,7 @@ export function FightScreen({
   // Who is on fire: the one whose turn it is, and whoever of their side they could go to (docs/rulebook.md R219).
   const ablaze = fight.fighters.filter((f) => (f.personId === fight.turn || f.side === now?.side) && onFire(lasting, f.personId)).sort((a, b) => Number(b.personId === fight.turn) - Number(a.personId === fight.turn));
   const putOut = (targetId: number): void => void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "douse" }));
-  // Who is stuck in a web that can be cut: the same people (docs/rulebook.md R223).
+  // Who is stuck in a web that can be cut: the same people (docs/rulebook.md R225).
   const webbed = fight.fighters.flatMap((f) => (f.personId === fight.turn || f.side === now?.side ? [{ ...f, web: webOn(lasting, f.personId)?.web }] : [])).filter((f) => f.web).sort((a, b) => Number(b.personId === fight.turn) - Number(a.personId === fight.turn));
   const cutFree = (targetId: number): void => void byPlayer(() => actions.grab({ personId: fight.turn, targetId, does: "cut" }));
   const tellRuled = (targetId: number, told: string): void => {

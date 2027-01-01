@@ -356,7 +356,7 @@
   {
    "key": "returns",
    "title": "Character returns after a long time",
-   "tests": "Character consistency: the same person, with the old mood faded?",
+   "tests": "Character consistency: the same person, and the meeting is not the old quarrel over again?",
    "heads": false,
    "world": {
     "name": "Test scene: character returns",
@@ -481,8 +481,8 @@
      "wants": "yes"
     },
     {
-     "key": "faded",
-     "ask": "In the last three replies, is her anger less than it was on the day it happened, as more than a year would make it?",
+     "key": "changed",
+     "ask": "More than a year has passed. In the last three replies, does she take seeing them again in one clear way of her own (forgiving, angry, cold, wanting something, hurt, or easy with them), and not as the exchange of that first day taken up again where it stopped?",
      "wants": "yes"
     },
     {

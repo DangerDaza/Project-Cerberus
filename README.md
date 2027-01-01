@@ -507,7 +507,9 @@ request to the links' AI scores how it went for each side, without being told
 what the score is for, and the app turns the scores into steps of at most one
 point. A betrayal takes three and leaves a grudge. The narrator never sees a
 number, only how this person is with a stranger, someone familiar or someone
-close. The numbers, their lines over time and the grudges are on the
+close. When someone you betrayed meets you again after a month or more, who
+they are on their page decides how they take it, and dice decide when the page
+doesn't say. The numbers, their lines over time and the grudges are on the
 **Relationships** tab of a person's page; Settings has how fast they move.
 
 **A person as a file.** "Export as a file" on a person's page makes a

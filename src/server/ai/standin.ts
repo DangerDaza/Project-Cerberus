@@ -59,6 +59,7 @@ import { MYSTERY_CHECK_LABEL, MYSTERY_RULES_LABEL } from "../rules/truth.ts";
 import { HAND_RULES_LABEL } from "../rules/knife.ts";
 import { GRAPEVINE_RULES_LABEL } from "../rules/rumours.ts";
 import { BETWEEN_RULES_LABEL, MANNERS_RULES_LABEL } from "../rules/between.ts";
+import { RETURN_RULES_LABEL } from "../rules/returns.ts";
 import { STILL_RULES_LABEL } from "../rules/exposed.ts";
 import { BLANK_RULES_LABEL, CHAOS_RULES_LABEL, EVIL_RULES_LABEL, MADE_RULES_LABEL } from "../rules/heads.ts";
 import { DONE_RULES_LABEL } from "../rules/windup.ts";
@@ -968,6 +969,11 @@ export class StandinConnector implements Connector {
       }
       if (job === BETWEEN_RULES_LABEL || job === MANNERS_RULES_LABEL) {
         const answer = req.model === "stand-in-unreadable-notes" ? "Nothing in the form you asked for." : job === MANNERS_RULES_LABEL ? standinManners(req) : standinBetween(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === RETURN_RULES_LABEL) {
+        const said = /Takes a wrong in way (\d)/.exec(req.prompt.messages.at(-1)?.parts.map((x) => x.text).join("\n") ?? "");
+        const answer = JSON.stringify(said ? { way: Number(said[1]), words: said[0] } : { way: 0, words: "" });
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       if (job === MYSTERY_RULES_LABEL || job === MYSTERY_CHECK_LABEL) {

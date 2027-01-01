@@ -14249,7 +14249,7 @@ in `src/shared/rulebook-breakfree.ts`. Tests: `tests/unit/rulebook-clinging.test
 `tests/e2e/13-rulebook-clinging.spec.ts`. With the stand-in only: no real AI has told a fight with
 one of these.
 
-## R223. What a monster does that is no attack
+## R225. What a monster does that is no attack
 
 A stat block’s Actions are not all attack rolls: a dragon breathes, a spider throws a web, a lion
 roars, a snake closes its coils. The app read the attacks and left the rest on the screen for the

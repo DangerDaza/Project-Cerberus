@@ -329,7 +329,7 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
     case "grab": {
       // What clings to them, or to a friend beside them, is pulled off in the same word (docs/rulebook.md R222).
       const clung = deed.does === "escape" ? clingsTo(lastingNow(world, storyId), deed.target) : undefined;
-      // Getting loose from a web is an attack at the web (docs/rulebook.md R223), where nobody has hold of them as well.
+      // Getting loose from a web is an attack at the web (docs/rulebook.md R225), where nobody has hold of them as well.
       if (deed.does === "escape" && !clung && webOn(lastingNow(world, storyId), deed.who) && !heldBy(lastingNow(world, storyId), deed.who).some((g) => g.by === deed.target)) {
         grab(world, storyId, { personId: deed.who, targetId: deed.who, does: "cut" }, opts);
         return;

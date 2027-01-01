@@ -94,7 +94,7 @@ export const GIVEN_IDS = [
   "slowed",
   /** An action or a Bonus Action on their turns, and not both: a Copper Dragon's Slowing Breath, a Chain Devil's Unnerving Gaze (src/shared/rulebook-turn.ts). */
   "either",
-  /** They have stood up to something a creature does by only looking, and it does nothing to them for a day: `source` says what, `by` whose (docs/rulebook.md R223). */
+  /** They have stood up to something a creature does by only looking, and it does nothing to them for a day: `source` says what, `by` whose (docs/rulebook.md R225). */
   "unmoved",
   /**
    * What Haste does besides their Armor Class: Advantage on Dexterity saving throws. Their doubled Speed and the

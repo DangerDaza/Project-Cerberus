@@ -1,4 +1,4 @@
-// Cutting somebody out of a web (docs/rulebook.md R223).
+// Cutting somebody out of a web (docs/rulebook.md R225).
 //
 // A Giant Spider's Web holds whoever fails its saving throw with something that can itself be struck: "The target has the
 // Restrained condition until the web is destroyed (AC 10; HP 5; Vulnerability to Fire damage; Immunity to Poison and

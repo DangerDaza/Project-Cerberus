@@ -267,7 +267,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
     const uses = usesNow(world, storyId, personId, used);
-    // What a stat block lets them do, which the Druid who took a beast's form has as well (acts.ts; docs/rulebook.md R223).
+    // What a stat block lets them do, which the Druid who took a beast's form has as well (acts.ts; docs/rulebook.md R225).
     const acts = person ? actViews(world, storyId, person) : [];
     if (person && !uses && acts.length > 0) out.push({ personId, name: person.name, own: personId === story.player_id, title: "", counted: [], on: [], actions: acts });
     if (!person || !uses) continue;

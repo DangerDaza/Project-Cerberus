@@ -130,34 +130,14 @@ describe("how people get on, in a story", () => {
   it("keeps a betrayal as a grudge that time does not touch, until it is let go", async () => {
     const storyId = await startStory(t, ["Walter Brask"]);
     await say(storyId, "I sell him out. The scene went 1.");
-    await end(storyId, "2028-03-05T08:00");
+    await end(storyId, "2026-03-05T08:00");
     const s = side("Walter Brask", "Sam Calloway")!;
     expect(s.now.trust).toBe(s.start.trust - 3);
     expect(s.grudges).toMatchObject([{ text: "(Stand-in) They were sold out for forty crowns.", over: false }]);
-    expect(sent()).toContain("has not forgotten this, and has not forgiven it: (Stand-in) They were sold out");
-    expect(sent()).not.toContain("is short with Sam Calloway");
-    // Two years on it is held, not fought over again.
-    expect(sent()).toContain("the anger of that day is over");
+    expect(sent()).toContain("has not forgiven Sam Calloway, and time does not change it");
     setGrudge(t.world, s.grudges[0]!.id, true);
     await say(storyId, "I wait.");
-    expect(sent()).not.toMatch(/has not forgiven|has not forgotten/);
-  });
-
-  it("keeps its anger while it is fresh", async () => {
-    const storyId = await startStory(t, ["Walter Brask"]);
-    await say(storyId, "I sell him out. The scene went 1.");
-    await end(storyId, "2026-03-05T08:00");
-    expect(sent()).toContain("has not forgiven Sam Calloway, and time does not change it");
-  });
-
-  it("lets a grudge fade for someone who forgives", async () => {
-    giveCondition(t.world, { name: "Forgiving", rank: "always", must: "", cant: "", endsWhen: "", changes: "Lets it go", cause: "", target: "", how: "", strength: 2, seen: "open" }, { origin: "player", personId: id("Walter Brask"), since: "" });
-    const storyId = await startStory(t, ["Walter Brask"]);
-    await say(storyId, "I sell him out. The scene went 1.");
-    await end(storyId, "2028-03-05T08:00");
-    expect(side("Walter Brask", "Sam Calloway")!.now.trust).toBe(side("Walter Brask", "Sam Calloway")!.start.trust - 1.5);
     expect(sent()).not.toContain("has not forgiven");
-    expect(betweenView(t.app, t.world, id("Walter Brask")).speeds).toEqual(["Forgiving: Drops are cut in half, and grudges fade."]);
   });
 
   it("still counts the scene when the AI gives nothing that can be read, and nothing at all when switched off", async () => {

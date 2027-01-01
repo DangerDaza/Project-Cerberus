@@ -94,8 +94,6 @@ export interface Speed {
   trustDown?: number;
   likingUp?: number;
   likingDown?: number;
-  /** Grudges fade for them as anything else does. */
-  grudgesFade?: boolean;
   /** Others' trust in them drops when something they hide comes out. */
   caught?: boolean;
   words: string;
@@ -108,7 +106,7 @@ export const TAG_SPEEDS: Record<string, Speed> = {
   lonely: { likingUp: 3, words: "Liking climbs 3 times as fast. Trust stays as it is." },
   paranoid: WARY,
   suspicious: WARY,
-  forgiving: { trustDown: 0.5, likingDown: 0.5, grudgesFade: true, words: "Drops are cut in half, and grudges fade." },
+  forgiving: { trustDown: 0.5, likingDown: 0.5, words: "Drops are cut in half, and they are quick to forgive once time has passed." },
   smitten: { likingUp: 2, words: "Liking climbs twice as fast." },
   secretive: { knownUp: 0.5, words: "Others get to know them at half speed." },
   liar: { caught: true, words: "Others trust them less once something they hide comes out." },

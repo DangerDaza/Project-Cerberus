@@ -1,4 +1,4 @@
-// Cutting somebody out of a web, in a fight of a world played the Full way (src/shared/rulebook-web.ts, docs/rulebook.md R223).
+// Cutting somebody out of a web, in a fight of a world played the Full way (src/shared/rulebook-web.ts, docs/rulebook.md R225).
 
 import { PLAIN_ATTACK, attacksOf, conditionsFor, damageTaken, planAttack, rollDamage, type Attack } from "../../shared/rulebook-attack.ts";
 import { hindersOf } from "../../shared/rulebook-armor.ts";
