@@ -23,6 +23,7 @@ import { GRABS, grabWhy, handsWhy, heldBy, holding, type Grab, type GrabRequest 
 import { HELP, HELP_DOES } from "../../shared/rulebook-help.ts";
 import { BERRY_DOES, berryFrom, berryMay } from "../../shared/rulebook-berries.ts";
 import { HIDE, HIDE_DOES } from "../../shared/rulebook-hide.ts";
+import { SEARCH, searchDoes } from "../../shared/rulebook-search.ts";
 import { areaOf, standsIn, walkCosts, walkShort } from "../../shared/rulebook-area.ts";
 import { areaAt, areaWhy, areaWords, bestArea, isAimed, isIn, spellArea, squaresIn } from "../../shared/rulebook-zone.ts";
 import { spellLeaves } from "../../shared/rulebook-spell-leaves.ts";
@@ -530,6 +531,8 @@ export function FightScreen({
   const noHelp = missing(left, true, ["action"]);
   /** The Hide action, for whoever stands where they can hide: their action, or the one Haste gives when theirs is gone (docs/rulebook.md R143). */
   const noHide = missing(left, true, [left.actions <= 0 && left.haste ? "haste" : "action"]);
+  /** The Search action, while somebody against them is hidden: their own action, and not the one Haste gives (docs/rulebook.md R202). */
+  const noSearch = missing(left, true, ["action"]);
   /**
    * A berry of Goodberry, for whoever holds one or has somebody on their side who does: "A creature can take a Bonus
    * Action to eat one berry" (docs/rulebook.md R145).
@@ -559,7 +562,7 @@ export function FightScreen({
   /** Whose grip the one whose turn it is could try to get out of, and whom anyone on the player's side holds and could let go of at any time. */
   const grips = heldBy(lasting, fight.turn);
   const grasped = fight.fighters.filter((f) => f.side === "with").flatMap((f) => holding(lasting, f.personId).map((g) => ({ by: f, g })));
-  const grab = (personId: number, targetId: number, does: Grab | "help" | "hide"): void =>
+  const grab = (personId: number, targetId: number, does: Grab | "help" | "hide" | "search"): void =>
     void byPlayer(() => actions.grab({ personId, targetId, does })).then((ok) => {
       if (!ok) return;
       setMove(null);
@@ -1218,6 +1221,11 @@ export function FightScreen({
         {book.hide?.personId === fight.turn && (
           <Button disabled={held || noHide !== ""} title={noHide || HIDE_DOES} onClick={() => grab(fight.turn, fight.turn, "hide")} data-grab="hide">
             {HIDE}
+          </Button>
+        )}
+        {book.search?.personId === fight.turn && (
+          <Button disabled={held || noSearch !== ""} title={noSearch || searchDoes(book.search.whom)} onClick={() => grab(fight.turn, fight.turn, "search")} data-grab="search">
+            {SEARCH}
           </Button>
         )}
         {berryOf !== null && (

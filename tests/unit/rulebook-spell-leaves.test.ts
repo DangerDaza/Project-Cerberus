@@ -114,6 +114,10 @@ describe("what the book says of each spell on the list", () => {
       "While Poisoned in this way, the creature can't take an action or a Bonus Action.",
     ],
     "Mage Armor": ["Until the spell ends, the target's base AC becomes 13 plus its Dexterity modifier.", "The spell ends early if the target dons armor."],
+    Aid: [
+      "Choose up to three creatures within range. Each target's Hit Point maximum and current Hit Points increase by 5 for the duration.",
+      "Each target's Hit Points increase by 5 for each spell slot level above 2.",
+    ],
     Barkskin: ["Until the spell ends, the target's skin assumes a bark-like appearance, and the target has an Armor Class of 17 if its AC is lower than that."],
     "Ray of Sickness": ["On a hit, the target takes 2d8 Poison damage and has the Poisoned condition until the end of your next turn."],
     Sanctuary: [
@@ -452,8 +456,8 @@ describe("in a story", () => {
   const plain = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
   const vitals = (hpMax: number, initiative: number) => ({ hpMax, ac: 10, speed: 30, initiative, resist: [], immune: [], vulnerable: [], deathSaves: false });
   const fists = { name: "Fists", reach: "melee" as const, span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 4, plus: 2, kind: "Bludgeoning" as const }], rider: "" };
-  // A sheet holds 60 spells at most: the highest are tried in rulebook-power.test.ts, and those that move people in rulebook-aloft.test.ts.
-  const KNOWN = Object.keys(SPELL_LEAVES).filter((name) => entryOf(name).level < 6 && !["Warding Bond", "Beacon of Hope", "Blink", "Banishment", "Death Ward", "Fire Shield", "Freedom of Movement", "Resilient Sphere", "Fly", "Levitate", "Gust of Wind", "Suggestion", "Dominate Beast", "Dominate Person", "Compulsion", "Confusion", "Calm Emotions", "Bestow Curse", "Enlarge/Reduce"].includes(name));
+  // A sheet holds 60 spells at most: the highest are tried in rulebook-power.test.ts, those that move people in rulebook-aloft.test.ts, and Aid in rulebook-aid.test.ts.
+  const KNOWN = Object.keys(SPELL_LEAVES).filter((name) => entryOf(name).level < 6 && !["Aid", "Warding Bond", "Beacon of Hope", "Blink", "Banishment", "Death Ward", "Fire Shield", "Freedom of Movement", "Resilient Sphere", "Fly", "Levitate", "Gust of Wind", "Suggestion", "Dominate Beast", "Dominate Person", "Compulsion", "Confusion", "Calm Emotions", "Bestow Curse", "Enlarge/Reduce"].includes(name));
   /** Sam casts everything on the list, with slots to spare; Sarah and Walter have their fists. Walter has Hit Points to spare. */
   const people = (): void => {
     setSheet(t.world, sam(), {

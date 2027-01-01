@@ -102,6 +102,14 @@ const energyLeaves = (kind = ""): readonly Leaves[] => [long("resists", 60, { ki
 /** What the form says the app keeps of it, before a type is chosen. */
 export const ENERGY_KEEPS = "The target has Resistance to damage of the type chosen with the casting, for an hour at most, while Protection from Energy is held: the app halves that damage by itself.";
 
+/** Aid: "Each target's Hit Point maximum and current Hit Points increase by 5 for the duration." */
+export const AID = "Aid";
+/** The Hit Points it is for: 5, and "Each target's Hit Points increase by 5 for each spell slot level above 2." */
+export const aidAmount = (slot: number): number => 5 + 5 * Math.max(0, slot - 2);
+/** What the form says the app keeps of it. */
+export const AID_KEEPS =
+  "Each target's Hit Point maximum and Hit Points are 5 higher for 8 hours, and 5 more for each spell slot level above 2: the app adds them by itself, and when the spell ends nobody keeps more Hit Points than their maximum. Cast again on somebody who has it, only what the new casting gives beyond the first is added.";
+
 /** Enhance Ability: "You touch a creature and choose Strength, Dexterity, Intelligence, Wisdom, or Charisma." */
 export const ENHANCES = ["Strength", "Dexterity", "Intelligence", "Wisdom", "Charisma"] as const;
 /** What it leaves with the ability chosen: "Concentration, up to 1 hour". */
@@ -189,6 +197,9 @@ export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // "One creature or loose object of your choice that you can see within range rises vertically up to 20 feet and
   // remains suspended there for the duration." It "can move only by pushing or pulling against a fixed object".
   [LEVITATE]: { on: "fail", leaves: [long("aloft", 10, { amount: LIFT_FEET }), long("speed", 10, { amount: "all" })], most: 1, endsSaved: true, says: LEVITATE_KEEPS },
+  // "Choose up to three creatures within range. Each target's Hit Point maximum and current Hit Points increase by 5
+  // for the duration." 8 hours, and nobody concentrates on it. The Hit Points are the casting's own line (cast.ts).
+  Aid: { on: "target", leaves: [long("hp-max", 8 * 60, { amount: 5, amountMore: 5 })], most: 3, says: AID_KEEPS },
   Barkskin: { on: "target", leaves: [long("ac-least", 60, { amount: 17 })], most: 1 },
   "Blindness/Deafness": { on: "fail", leaves: [minute("blinded", { again: true })], most: 1, more: true },
   Blur: { on: "self", leaves: [minute("blurred")] },

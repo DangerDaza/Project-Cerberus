@@ -7,7 +7,9 @@ import { besideOf, boardReader, type BoardLine, type OnMap } from "./rulebook-bo
 import type { Square } from "./rulebook-map.ts";
 import type { AttackRoll, Cover } from "./rulebook-attack.ts";
 import type { GiftDone } from "./rulebook-born.ts";
+import { saveTotal, type UseSave } from "./rulebook-classes.ts";
 import { HELP_ID } from "./rulebook-help.ts";
+import { HIDE, HIDE_DC } from "./rulebook-hide.ts";
 import { blinksWith, lastingOf, pinned, type LastingLine } from "./rulebook-lasting.ts";
 import type { Order } from "./rulebook-subclass.ts";
 
@@ -106,8 +108,11 @@ export interface Stance {
   chilled: Map<number, number>;
   /** Topple: who is on the ground, until they get up as their own turn begins. */
   prone: Set<number>;
-  /** Hide: who is out of sight until they attack or cast, and Steady Aim: whose next attack this turn has Advantage. */
-  hidden: Set<number>;
+  /**
+   * Hide: who is out of sight until they attack, cast or are found, each with the total of the check that hid them,
+   * "which is the DC for a creature to find you" (rulebook-search.ts). Steady Aim: whose next attack this turn has Advantage.
+   */
+  hidden: Map<number, number>;
   aim: Set<number>;
   /** Who stands within reach of whom, both ways round: a blow by hand puts two people there, until one moves away, is pushed or leaves. */
   near: Map<number, Set<number>>;
@@ -119,7 +124,7 @@ export interface Stance {
   ran: Map<number, Set<number>>;
 }
 
-const none = (): Stance => ({ places: new Map(), next: new Map(), guard: new Set(), vex: new Map(), sapped: new Map(), slowed: new Map(), chilled: new Map(), prone: new Set(), hidden: new Set(), aim: new Set(), near: new Map(), slips: new Set(), numb: new Set(), ran: new Map() });
+const none = (): Stance => ({ places: new Map(), next: new Map(), guard: new Set(), vex: new Map(), sapped: new Map(), slowed: new Map(), chilled: new Map(), prone: new Set(), hidden: new Map(), aim: new Set(), near: new Map(), slips: new Set(), numb: new Set(), ran: new Map() });
 
 /** What a companion was told to do in its holder's turn. `helps`: whom it helps. `own`: with its own Bonus Action. */
 export interface CompanionOrder {
@@ -137,7 +142,7 @@ export interface StanceLine {
   cast?: { personId: number; spell?: string; fizzled?: unknown; silent?: true; results: readonly { targetId: number; attack?: unknown }[] };
   tell?: FightTell;
   gift?: Pick<GiftDone, "personId" | "targetId" | "id">;
-  use?: { personId: number; action: string; what?: string; order?: CompanionOrder; saves?: readonly { targetId?: number; success: boolean }[] };
+  use?: { personId: number; action: string; what?: string; order?: CompanionOrder; saves?: readonly ({ targetId?: number; success: boolean } & Partial<Pick<UseSave, "dice" | "mode" | "bonus" | "total">>)[]; found?: readonly { personId: number }[] };
   /** What the line left on somebody: read here only for who did it from beside whom. */
   gives?: readonly { what: string; personId: number; by: number }[];
   away?: readonly Apart[];
@@ -298,7 +303,10 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       for (const n of roll.tell.moved.near) link(roll.tell.moved.personId, n);
     }
     if (roll.use?.action === "steady-aim") s.aim.add(roll.use.personId);
-    if (roll.use?.what === "Hide" && roll.use.saves?.[0]?.success) s.hidden.add(roll.use.personId);
+    const hid = roll.use?.what === HIDE ? roll.use.saves?.[0] : undefined;
+    if (hid?.success) s.hidden.set(roll.use!.personId, Math.max(HIDE_DC, saveTotal({ dice: hid.dice ?? [], mode: hid.mode ?? "normal", bonus: hid.bonus ?? 0, total: hid.total })));
+    // rules-glossary/rules-definitions/hide-action: hidden no longer once "an enemy finds you".
+    for (const f of roll.use?.found ?? []) s.hidden.delete(f.personId);
     for (const p of roll.tell?.places ?? []) {
       // Out from behind what hid them, they are seen.
       if (p.cover !== "three-quarters") s.hidden.delete(p.personId);

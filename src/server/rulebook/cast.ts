@@ -15,7 +15,7 @@ import { COMPULSION, EYEBITE, WITHERS, eyeAgain, lasting, takesWilling, witherOf
 import { rollLean } from "./lean.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import { ATTACK_EFFECTS, COVER_AC, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, lessDamage, planAttack, rollDamage, type Attack, type Cover, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
-import { applyEvent, eventLine, noneEndured, onceEndured, standingOf, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
+import { applyEvent, eventLine, noneEndured, onceEndured, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
 import { DIVINE, FREE_CASTINGS, WISH, divineSpells, divineWaits, freeCastingOf, notDivine, type FreeCasting } from "../../shared/rulebook-free.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
@@ -66,7 +66,7 @@ import { UserError } from "../errors.ts";
 import { bookPartFight, fightNow, playViewFight } from "./fight.ts";
 import { sizedSheet } from "./grapple.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
-import { bookEvents, endureOf, fateOf, hitDiceSpentIn, requireFull, sceneIds, standingIn } from "./full.ts";
+import { bookEvents, endureOf, fateOf, hitDiceSpentIn, requireFull, sceneIds, standingIn, standingNow } from "./full.ts";
 import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { heldNow, holdCheck, spellEvents } from "./hold.ts";
@@ -117,7 +117,7 @@ import {
   type MetaSpell,
   type MetaView,
 } from "../../shared/rulebook-metamagic.ts";
-import { ridersOf, dashesSays, spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
+import { AID, aidAmount, ridersOf, dashesSays, spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
 import { DISPEL, DISPEL_KEEPS, UNCURSE, UNCURSE_KEEPS } from "../../shared/rulebook-dispel.ts";
 import { AURA, BOND, MAZE, SPHERE, UNBOUND, enclosedIn, hopeMore, hopeWhy, outOfReach, outside, wardSays } from "../../shared/rulebook-wards.ts";
 import { exhaustionName } from "../../shared/rulebook-rest.ts";
@@ -133,6 +133,7 @@ import { HEAT_EFFECT, HEAT_KEEPS, HEAT_METAL, ONLY_METAL, canDrop, heatedBy, hea
 import { ONLY_WEAPON, isMagicWeapon, magicWeaponBonus, plainWeapons, weaponFor } from "../../shared/rulebook-spell-weapons.ts";
 import { mapAim, pressedBy } from "./attack.ts";
 import { hideView } from "./hide.ts";
+import { searchView } from "./search.ts";
 import { boardNow } from "./board.ts";
 import { DOOR, DOOR_KEEPS, areaFeet, castWhy, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
 import { SQUARE_FEET, coverFrom, feetApart, type AreaAt, type Stand } from "../../shared/rulebook-map.ts";
@@ -142,7 +143,7 @@ import { familiarArrives, makeFamiliar } from "./familiar.ts";
 import { hitsOf } from "./hits.ts";
 import { wildAgainst } from "../../shared/rulebook-hits.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
-import { isOn, purseNow, useEvents, usesNow, vitalsNow } from "./used.ts";
+import { hpRaised, isOn, purseNow, useEvents, usesNow, vitalsNow } from "./used.ts";
 import { blowOn } from "./blow.ts";
 import { castsNow } from "./casts.ts";
 import { ownFormSpells } from "../../shared/rulebook-subclass.ts";
@@ -308,7 +309,8 @@ export function diedAgo(world: WorldDb, storyId: number, personId: number): Deat
     if (m.kind === "scene") lines.push("scene");
     else if (m.kind === "dice" && m.data) lines.push(JSON.parse(m.data) as DiceRoll);
   }
-  return deathAge(lines, personId, vitalsNow(world, storyId, personId).hpMax);
+  // From the Hit Point maximum they began the story with: what a spell added to it since is in its own line (Aid).
+  return deathAge(lines, personId, vitalsNow(world, storyId, personId).hpMax - hpRaised(world, storyId, personId));
 }
 
 /** Find Familiar asks its form with the casting, as Guidance asks its skill: the forms this caster may choose (src/shared/rulebook-familiar.ts). */
@@ -676,7 +678,8 @@ export function playViewSpells(world: WorldDb, storyId: number): RulebookPlay | 
   const acNow: Record<number, number> = {};
   for (const s of view.standing ?? []) acNow[s.personId] = vitalsNow(world, storyId, s.personId, events).ac;
   const hide = hideView(world, storyId);
-  return { ...view, casting: castingView(world, storyId), lasting, acNow, ...(hide ? { hide } : {}) };
+  const search = view.fight ? searchView(world, storyId, view.fight.turn) : undefined;
+  return { ...view, casting: castingView(world, storyId), lasting, acNow, ...(hide ? { hide } : {}), ...(search ? { search } : {}) };
 }
 
 // ---- one casting ---------------------------------------------------------------------
@@ -731,7 +734,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const events = bookEvents(world, storyId);
   const spellsSoFar = spellEvents(world, storyId);
   const state = castingOf(spellsSoFar, caster.id);
-  const own = standingOf(events, caster.id, vitalsOf(sheet).hpMax);
+  const own = standingNow(world, storyId, caster.id, events);
   const write = (text: string, roll: DiceRoll): DiceRoll => {
     writeRoll(world, { storyId, sceneId: scene.id, text, data: roll });
     return roll;
@@ -1165,7 +1168,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   if (power || entry.name === POWER_STUN) {
     if (r.plain !== true && targets.length === 0) throw new UserError(`Say who ${entry.name} is cast at.`);
     if (POWER_ONE.has(entry.name) && targets.length > 1) throw new UserError(`${entry.name} is for one creature.`);
-    const dead = how === "again" || r.plain === true ? undefined : targets.find((t) => standingOf(events, t.id, vitalsNow(world, storyId, t.id).hpMax).state === "dead");
+    const dead = how === "again" || r.plain === true ? undefined : targets.find((t) => standingNow(world, storyId, t.id, events).state === "dead");
     if (dead) throw new UserError(`${dead.name} is dead, and ${entry.name} does nothing for the dead.`, 409);
   }
   // An area that stays may be put where nobody stands yet, and one that does its work at once may not.
@@ -1173,7 +1176,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   if (effect && targets.length === 0 && !laid && !bead) throw new UserError(`Say who ${entry.name} is cast at.`);
   // The blow it would go with dropped them: its damage is the same blow's, and the app has no second blow to deal.
   if (struckNow && targets[0]) {
-    const theirs = standingOf(events, targets[0].id, vitalsNow(world, storyId, targets[0].id).hpMax);
+    const theirs = standingNow(world, storyId, targets[0].id, events);
     if (theirs.state !== "up" && !its?.onHit?.burst) throw new UserError(hitDropped(entry.name, targets[0].name, theirs.state === "dead"), 409);
   }
   if (effect?.attack && targets.some((t) => t.id === caster.id)) throw new UserError("Nobody attacks themselves.");
@@ -1217,7 +1220,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   if (isSpare(entry.name) && r.plain !== true && how !== "again") {
     if (targets.length === 0) throw new UserError(`Say who ${entry.name} is cast at.`);
     if (targets.length > 1) throw new UserError(`${entry.name} is for one creature.`);
-    const why = spareWhy(targets[0]!.name, standingOf(events, targets[0]!.id, vitalsNow(world, storyId, targets[0]!.id).hpMax).state);
+    const why = spareWhy(targets[0]!.name, standingNow(world, storyId, targets[0]!.id, events).state);
     if (why) throw new UserError(why, 409);
   }
   // spells/spell-descriptions/revivify: "You touch a creature that has died within the last minute." It is for one
@@ -1231,6 +1234,18 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   // What the spell leaves on whom it takes hold of, which a fight's lines keep (src/shared/rulebook-spell-leaves.ts),
   // and the number of creatures its own words give it.
   const kept = r.plain === true ? undefined : spellLeaves(entry.name);
+  // spells/spell-descriptions/aid: "Each target's Hit Point maximum and current Hit Points increase by 5 for the
+  // duration", and by "5 for each spell slot level above 2". The same spell on somebody already is not added to
+  // itself: "the most potent effect ... from those castings applies while their durations overlap".
+  const aiding = entry.name === AID && r.plain !== true && how !== "again";
+  const aidGain = (id: number): number => (aiding ? Math.max(0, aidAmount(slot) - hpRaised(world, storyId, id)) : 0);
+  const aidSays = (name: string, gain: number): string => {
+    const whole = aidAmount(slot);
+    if (gain >= whole) return "";
+    return gain > 0
+      ? `${name} had ${whole - gain} from ${AID} already: the same spell is not added to itself, so this casting gives the ${gain} it has beyond that.`
+      : `${name} has as much from ${AID} already: the same spell is not added to itself, and this casting gives them nothing more.`;
+  };
   // Whom the caster's side is fighting: everyone on the other side of the fight that is on, when the caster is in it.
   const foes = new Set<number>();
   if (kept?.fought || its?.safe?.foes) {
@@ -1356,7 +1371,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     const from = mine.on[0];
     const was = from === undefined ? null : world.getPerson(from);
     if (was && was.id === to.id) throw new UserError(`${entry.name} is on ${to.name} already.`, 409);
-    if (was && standingOf(events, was.id, vitalsNow(world, storyId, was.id).hpMax).hp > 0) {
+    if (was && standingNow(world, storyId, was.id, events).hp > 0) {
       throw new UserError(`${entry.name} moves on only when the creature it is on has dropped to 0 Hit Points, and ${was.name} has not.`, 409);
     }
     // Hex alone: "on a later turn".
@@ -1389,7 +1404,7 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   let dice = effect ? effectDice(effect, { above: entry.level > 0 && !shots ? slot - entry.level : 0, casterLevel: casting.level, modifier }) : { damage: [], heal: null };
   if (its?.effect?.chosen && choice) dice = { ...dice, damage: dice.damage.map((p) => (p.kind === its.effect!.chosen ? { ...p, kind: choice as DamageType } : p)) };
   // Larger dice for somebody who is hurt already.
-  const wounded = its?.effect?.hurtSides && targets.length === 1 ? standingOf(events, targets[0]!.id, vitalsNow(world, storyId, targets[0]!.id).hpMax) : undefined;
+  const wounded = its?.effect?.hurtSides && targets.length === 1 ? standingNow(world, storyId, targets[0]!.id, events) : undefined;
   if (wounded && wounded.hp < vitalsNow(world, storyId, targets[0]!.id).hpMax) dice = { ...dice, damage: dice.damage.map((p) => ({ ...p, sides: its!.effect!.hurtSides! })) };
   if (bead && bead.turns > 0) {
     dice = { ...dice, damage: dice.damage.map((p) => ({ ...p, count: p.count + bead.turns })) };
@@ -1703,7 +1718,10 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     const theirs_ = proof ? { ...plainVitals, resist: [...DAMAGE_TYPES] } : plainVitals;
     const vitals = pierced(classStateOf(sheet), theirs_, [], true).v;
     const max = vitals.hpMax;
-    const before = standingOf(events, target.id, max);
+    const before = standingNow(world, storyId, target.id, events);
+    // playing-the-game/damage-and-healing: "A dead creature has no Hit Points and can't regain them unless it is first
+    // revived." Aid has nothing to add to.
+    if (aiding && before.state === "dead") throw new UserError(`${target.name} is dead: ${AID} has no Hit Points to add to. Leave them out of it.`, 409);
     if (effect && before.state === "dead") {
       // One meant for somebody whom an earlier one of the same casting killed is not thrown.
       if (shots && results.some((x) => x.targetId === target.id)) {
@@ -2010,6 +2028,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     }
 
     let event: BookEvent | undefined;
+    // The Hit Point maximum this casting leaves them with, where it raises it (Aid).
+    let eventMax = max;
     if (deed?.dies && lastingNow(world, storyId).some((g) => g.what === "deathward" && g.personId === target.id)) {
       // spells/spell-descriptions/death-ward: "that effect is negated against the target, and the spell ends."
       warded_.push(target.id);
@@ -2087,10 +2107,21 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
     } else if (isRevivify(entry.name) && r.plain !== true && how !== "again" && before.state === "dead") {
       // spells/spell-descriptions/revivify: "That creature revives with 1 Hit Point."
       event = { type: "revive", personId: target.id, who: target.name, hp: 1, max };
+    } else if (aiding) {
+      // spells/spell-descriptions/aid: "Each target's Hit Point maximum and current Hit Points increase by 5 for the
+      // duration." What the same spell gave them already is not added again: only what this casting gives beyond it.
+      const gain = aidGain(target.id);
+      if (gain > 0) {
+        eventMax = max + gain;
+        event = { type: "heal", personId: target.id, who: target.name, amount: gain, max: eventMax, raised: gain };
+      }
+      const says = aidSays(target.name, gain);
+      if (says) result.more = says;
+      if (gain === 0) saying(result, `${target.name} has as much from it already, and is no hardier for this.`);
     }
     if (event) {
       event = onceEndured(endured, before, event);
-      const stood: Stood = { before, after: applyEvent(before, event), max };
+      const stood: Stood = { before, after: applyEvent(before, event), max: eventMax };
       result.book = event;
       result.stood = stood;
       // Their own Concentration, if this hurt them while they held a spell.
@@ -2112,15 +2143,26 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   let ownStood: Stood | undefined;
   let ownHeld: Held | undefined;
   let use: UseRoll | undefined;
-  const ownMax = vitalsOf(sheet).hpMax;
-  const ownBefore = standingOf(events, caster.id, ownMax);
+  // Their Hit Point maximum as it is now: what a spell added to it counts (Aid).
+  const ownMax = vitalsNow(world, storyId, caster.id).hpMax;
+  const ownBefore = standingNow(world, storyId, caster.id, events);
   // classes/cleric/cleric-subclass-life-domain/level-6-blessed-healer: "Immediately after you cast a spell with a spell
   // slot that restores Hit Points to a creature other than you, you regain Hit Points equal to 2 plus the spell slot's level."
-  const blessed = classKey === "cleric" && hasSub && level >= 6 && (how === "slot" || how === "pact") && results.some((x) => x.targetId !== caster.id && x.book?.type === "heal");
+  const blessed = classKey === "cleric" && hasSub && level >= 6 && (how === "slot" || how === "pact") && results.some((x) => x.targetId !== caster.id && x.book?.type === "heal" && !x.book.raised);
   if (blessed && ownBefore.state === "up" && ownBefore.hp < ownMax) {
     ownEvent = { type: "heal", personId: caster.id, who: caster.name, amount: 2 + slot, max: ownMax };
     ownStood = { before: ownBefore, after: applyEvent(ownBefore, ownEvent), max: ownMax };
     ownWhy.push(`Blessed Healer: ${2 + slot} Hit Points for ${caster.name}, 2 plus the slot's level.`);
+  }
+  // Aid cast on nobody is its caster's own: the same Hit Points, kept beside the casting in its line.
+  if (aiding && targets.length === 0) {
+    const gain = aidGain(caster.id);
+    if (gain > 0) {
+      ownEvent = { type: "heal", personId: caster.id, who: caster.name, amount: gain, max: ownMax + gain, raised: gain };
+      ownStood = { before: ownBefore, after: applyEvent(ownBefore, ownEvent), max: ownMax + gain };
+    }
+    const says = aidSays(caster.name, gain);
+    if (says) ownWhy.push(says);
   }
   // spells/spell-descriptions/false-life: "You gain 2d4 + 4 Temporary Hit Points." "You gain 5 additional Temporary
   // Hit Points for each spell slot level above 1."
