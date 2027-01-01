@@ -58,9 +58,14 @@ export interface StrikeTick {
   says: string;
   /** Ticked when the panel opens. */
   start: boolean;
+  /** Only while this one goes with the blow as well, or has gone with one of this turn: a Frenzy follows a Reckless Attack. */
+  after?: StrikeId;
   /** The damage types to choose among, the first unless another is named: a request says "primal-strike:Fire". */
   kinds?: readonly DamageType[];
 }
+
+/** Whether a tick is ticked before anybody touches it. `had`: what they had of it this turn. `on`: whether another one is ticked. */
+export const startsOn = (t: { id: string; start: boolean; after?: string }, had: readonly string[], on: (id: string) => boolean): boolean => t.start && !had.includes(t.id) && (!t.after || had.includes(t.after) || on(t.after));
 
 /**
  * What goes with a blow by itself, where nobody was asked what should: told to the narrator, or struck by the app. It is
@@ -162,7 +167,7 @@ export function strikeTicks(s: ClassState | null, on: readonly string[], how: "m
     // A weapon the book has made with Dexterity alone gets none, and one made with Strength always does, thrown or swung.
     if (weapon?.with !== "dex") out.push({ id: "rage-damage", name: "Made with Strength", says: `Rage Damage: ${rageDamage(L)} more on a hit with a weapon or an Unarmed Strike that uses Strength.`, start: how === "melee" || weapon?.with === "str" });
     // classes/barbarian/barbarian-subclass-path-of-the-berserker/level-3-frenzy
-    if (sub) out.push({ id: "frenzy", name: "Frenzy", says: `After a Reckless Attack, the first hit of their turn made with Strength deals ${rageDamage(L)}d6 more.`, start: true });
+    if (sub) out.push({ id: "frenzy", name: "Frenzy", says: `After a Reckless Attack, the first hit of their turn made with Strength deals ${rageDamage(L)}d6 more.`, start: true, after: "reckless-attack" });
   }
   if (key === "barbarian" && L >= BRUTAL_LEVEL) {
     // classes/barbarian/barbarian-class-features/level-9-brutal-strike

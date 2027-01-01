@@ -39,7 +39,7 @@ import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { ABILITY_NAME, bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import type { Ability, WeaponEntry } from "../../shared/rulebook.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
-import { giftsLeft, hitDiceOf, strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { giftsLeft, hitDiceOf, startsOn, strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { DIVINE_FAVOR, casterScene, honedOn, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { markStrike } from "../../shared/rulebook-held.ts";
 import { canStrike } from "../../shared/rulebook-openings.ts";
@@ -150,7 +150,7 @@ export function AttackForm({
   /** Whom a swing that carries on is for. */
   const [secondId, setSecondId] = useState(0);
   const ticked = ticks
-    .filter((t) => extras[`${attacker?.personId}/${t.id}`] ?? (t.start && !had(keeperId ?? 0).includes(t.id)))
+    .filter((t) => extras[`${attacker?.personId}/${t.id}`] ?? startsOn(t, had(keeperId ?? 0), (id) => extras[`${attacker?.personId}/${id}`] === true))
     .map((t) => (t.kinds ? `${t.id}:${extraKinds[`${attacker?.personId}/${t.id}`] ?? t.kinds[0]}` : t.id));
   const besides = others.filter((s) => s.personId !== target?.personId);
   const swings = ofOwn.some((t) => t.second && ticked.includes(t.id));

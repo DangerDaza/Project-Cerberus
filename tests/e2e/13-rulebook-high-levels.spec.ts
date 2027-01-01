@@ -57,10 +57,12 @@ test("a Cleric's Divine Strike is a tick on the attack, with the damage type the
   const attack = page.getByRole("form", { name: "Attack" });
   const extras = attack.locator("[data-attack-extras]");
   await expect(extras.locator("[data-attack-extra]")).toHaveCount(1);
-  await expect(extras).toContainText("Once a turn, a hit with a weapon deals 1d8 more Radiant or Necrotic damage.");
+  await expect(extras).toContainText("Once on each of their turns, a hit with a weapon deals 1d8 more Radiant or Necrotic damage.");
   const kind = extras.locator('[data-attack-extra-kind="divine-strike"]');
   await expect(kind.locator("option")).toHaveText(["Radiant", "Necrotic"]);
-  // Choosing the type does not tick it.
+  // It costs nothing, so it is ticked from the start; the type is theirs to choose, and choosing it does not touch the tick.
+  await expect(extras.locator('[data-attack-extra="divine-strike"]')).toBeChecked();
+  await extras.locator('[data-attack-extra="divine-strike"]').uncheck();
   await kind.selectOption("Necrotic");
   await expect(extras.locator('[data-attack-extra="divine-strike"]')).not.toBeChecked();
   await extras.locator('[data-attack-extra="divine-strike"]').check();
@@ -72,9 +74,9 @@ test("a Cleric's Divine Strike is a tick on the attack, with the damage type the
   await expect(blow).toContainText("Divine Strike: 1d8 Necrotic damage more.");
   await expect(blow.locator(".book-numbers")).toContainText("9 damage. 51 of 60 Hit Points.");
   expect(await hpOf(request, worldId, storyId, "Sarah")).toBe(51);
-  // Once a turn: the tick is off again the next time the screen opens.
+  // Outside a fight there are no turns to count: it is ticked again the next time the screen opens.
   await page.getByRole("button", { name: "Attack", exact: true }).click();
-  await expect(extras.locator('[data-attack-extra="divine-strike"]')).not.toBeChecked();
+  await expect(extras.locator('[data-attack-extra="divine-strike"]')).toBeChecked();
 });
 
 test("an Evoker's Overchannel is a tick on the spell: the most it can deal, and from the second time it hurts them", async ({ page, request }) => {

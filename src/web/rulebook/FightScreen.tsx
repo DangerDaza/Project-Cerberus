@@ -42,7 +42,7 @@ import { takingHold } from "../../shared/rulebook-proof.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { hitsNow } from "../../shared/rulebook-hits.ts";
 import { SNEAK } from "../../shared/rulebook-sneak.ts";
-import { giftTick, giftsLeft, hitDiceOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { giftTick, giftsLeft, hitDiceOf, startsOn, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { casterScene, honedAttack, honedOn } from "../../shared/rulebook-spell-weapons.ts";
 import { heatedBy, letGoOf } from "../../shared/rulebook-heat-metal.ts";
 import { droppedThisTurn, plainName } from "../../shared/rulebook-held.ts";
@@ -671,7 +671,7 @@ export function FightScreen({
   const ofChain = pet?.chain ? chainTicks(classStateOf(sheet), pet.sheet.familiar, { fighting: true, bonus: left.bonus, attack: (left.attacks > 0 || left.actions > 0) && pet.left.reaction, kinds: attack.damage.map((d) => d.kind) }) : [];
   const ticks = [...(pet ? [] : strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, fighting: true, ...casterScene(caster), gifts: giftsLeft(usesOfTurn), ...hitDiceOf(book, fight.turn) })), ...ofOwn, ...ofChain];
   /** Ticked from the start, for as long as this turn has not had it. */
-  const starts = (t: { id: string; start: boolean }): boolean => t.start && !had(fight.turn).includes(t.id);
+  const starts = (t: { id: string; start: boolean; after?: string }): boolean => startsOn(t, had(fight.turn), (id) => extras[id] === true);
   const ticked = ticks.filter((t) => extras[t.id] ?? starts(t));
   const kindOf = (t: { id: string; kinds?: readonly string[] }): string => kinds[t.id] ?? t.kinds?.[0] ?? "";
   const swings = ofOwn.some((t) => t.second && ticked.includes(t));

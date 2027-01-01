@@ -405,6 +405,13 @@ test.describe("on a small touch screen", () => {
     await expect(extras.locator('[data-attack-extra="rage-damage"]')).toBeChecked();
     await expect(extras.locator('[data-attack-extra="frenzy"]')).not.toBeChecked();
     await expect(attack.locator("[data-attack-plan]")).toContainText("Rage Damage: 2 more.");
+    await expect(attack.locator("[data-attack-plan]")).not.toContainText("Frenzy");
+    // The Frenzy goes with a Reckless Attack, and is ticked and unticked with it.
+    await extras.locator('[data-attack-extra="reckless-attack"]').check();
+    await expect(extras.locator('[data-attack-extra="frenzy"]')).toBeChecked();
+    await expect(attack.locator("[data-attack-plan]")).toContainText("Frenzy: 2d6 more.");
+    await extras.locator('[data-attack-extra="reckless-attack"]').uncheck();
+    await expect(extras.locator('[data-attack-extra="frenzy"]')).not.toBeChecked();
     const ticks = await measure(extras);
     // A Reckless Attack, Rage Damage and Frenzy.
     expect(ticks.pressed).toBe(3);

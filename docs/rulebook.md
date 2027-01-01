@@ -13725,6 +13725,8 @@ don’t have Disadvantage on the attack roll."
 - So does a Berserker's Frenzy: "If you use Reckless Attack while your Rage is active, you
   deal extra damage to the first target you hit on your turn with a Strength-based
   attack." It was never a choice, and nothing is said where it does not apply (pick 1434).
+  Its tick goes on and off with the Reckless Attack's, so neither screen foretells
+  damage that will not come.
 - The same goes with every blow struck without the screen: told to the narrator, an
   Opportunity Attack, an attack got ready, a party member who plays their own turn.
 - "Once on each of your turns" is not "Once per turn": a Divine Strike, a Primal Strike and
