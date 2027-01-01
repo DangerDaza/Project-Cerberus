@@ -91,6 +91,8 @@ export class Worlds {
   private readonly open = new Map<string, WorldDb>();
   /** Old worlds that could not be brought over at this start, and why. */
   readonly notBrought: NotBrought[] = [];
+  /** Why a world could not be opened, as the log was told, so that it is told once. */
+  private readonly saidUnreadable = new Map<string, string>();
 
   /** `old` is the folder worlds were kept in before the graph, if there may be one. */
   constructor(dir: string, old?: string) {
@@ -218,27 +220,48 @@ export class Worlds {
   }
 
   summaries(): WorldSummary[] {
-    const out: WorldSummary[] = [];
+    return this.list().worlds;
+  }
+
+  /**
+   * Every world, and apart from them the ids of those whose file can't be read.
+   * One of those must not hide the others. It is tried again each time.
+   */
+  list(): { worlds: WorldSummary[]; unreadable: string[] } {
+    const worlds: WorldSummary[] = [];
+    const unreadable: string[] = [];
     for (const id of this.ids()) {
-      const world = this.get(id);
-      if (!world) continue;
-      const stories = world.listStories();
-      const last = stories
-        .map((s) => s.lastPlayedAt ?? s.createdAt)
-        .sort()
-        .at(-1);
-      const meta = world.getWorldInput();
-      out.push({
-        id,
-        name: meta.name || id,
-        premise: meta.premise,
-        storyCount: stories.length,
-        peopleCount: withoutEnemies(world.listPeople()).length,
-        lastPlayedAt: last ?? null,
-        restoredAt: world.getMeta("restored_at") || null,
-      });
+      try {
+        const world = this.get(id);
+        if (world) worlds.push(this.summary(id, world));
+        this.saidUnreadable.delete(id);
+      } catch (err) {
+        unreadable.push(id);
+        const why = err instanceof Error ? err.message : String(err);
+        if (this.saidUnreadable.get(id) === why) continue;
+        this.saidUnreadable.set(id, why);
+        console.error(`The world ${id} could not be opened. Its files were left as they are: ${why}`);
+      }
     }
-    return out;
+    return { worlds, unreadable };
+  }
+
+  private summary(id: string, world: WorldDb): WorldSummary {
+    const stories = world.listStories();
+    const last = stories
+      .map((s) => s.lastPlayedAt ?? s.createdAt)
+      .sort()
+      .at(-1);
+    const meta = world.getWorldInput();
+    return {
+      id,
+      name: meta.name || id,
+      premise: meta.premise,
+      storyCount: stories.length,
+      peopleCount: withoutEnemies(world.listPeople()).length,
+      lastPlayedAt: last ?? null,
+      restoredAt: world.getMeta("restored_at") || null,
+    };
   }
 
   /**

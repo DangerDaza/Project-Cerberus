@@ -43,6 +43,7 @@ import type {
   TrackerJob,
   WorldDetail,
   WorldInput,
+  UnreadableWorld,
   WorldSummary,
   StarterInfo,
 } from "../shared/types.ts";
@@ -269,7 +270,7 @@ export const api = {
   /** Only what is sent changes. */
   setTuning: (change: Partial<HeadsTuning>) => call<AppState>("PUT", "/api/heads", change),
 
-  worlds: () => call<{ worlds: WorldSummary[]; notBrought: string[] }>("GET", "/api/worlds"),
+  worlds: () => call<{ worlds: WorldSummary[]; unreadable: UnreadableWorld[]; notBrought: string[] }>("GET", "/api/worlds"),
   world: (id: string) => call<WorldDetail>("GET", worldPath(id)),
   /** An empty world with a name, or one Cerberus comes with: `starter` is its id. `kept` puts its secrets in sealed. */
   createWorld: (input: WorldInput | { starter: string; kept?: boolean }) => call<WorldDetail>("POST", "/api/worlds", input),

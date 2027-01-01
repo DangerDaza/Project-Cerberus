@@ -6970,6 +6970,13 @@ played since are not in it. The main version itself no longer goes back to
 anything by itself: the old one would have opened without a word on worlds from
 before, so its page offers the newest version and waits.
 
+**G11. A world that can't be read does not hide the others.** 2027-01-01.
+One such world used to make the whole list of worlds fail, and, when it was the
+one played last, every page. Now the others are listed as ever. The one that
+can't be read is named above them, with when it was last backed up and the way to
+bring that back. Nothing touches its files, and it is tried again each time the
+list is opened.
+
 ## The web of a world
 
 Asked for by the owner on 2026-12-26: relationships built before play and
