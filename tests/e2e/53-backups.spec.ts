@@ -68,3 +68,23 @@ test("the connections say whether their keys are encrypted, and offer to clear o
   await page.reload();
   await expect(part.getByRole("alert")).toContainText("My proxy was locked on another PC");
 });
+
+test("a world that can't be opened is named above the others, with the way to its backup", async ({ page, request }) => {
+  const world = await newStreet(request);
+  await page.route("**/api/worlds", async (r) => {
+    if (r.request().method() !== "GET") return r.fallback();
+    const all = (await (await r.fetch()).json()) as { unreadable: unknown[] };
+    const at = new Date(Date.now() - 3 * 3_600_000).toISOString();
+    return r.fulfill({ json: { ...all, unreadable: [{ id: "lost-1a2b", name: "The lost harbour", backedUpAt: at }, { id: "gone-1a2b", name: "The far shore", backedUpAt: null }] } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/");
+  const said = page.getByRole("alert").filter({ hasText: "The lost harbour could not be opened" });
+  await expect(said).toContainText("The last backup was made");
+  await expect(page.getByRole("alert").filter({ hasText: "The far shore could not be opened" })).toContainText("There is no backup of it");
+  await expect(page.locator(`a.world-card[href*="${world.id}"]`)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  if (process.env.CERBERUS_SHOTS) await page.screenshot({ path: join(process.env.CERBERUS_SHOTS, "unreadable-phone.png") });
+  await said.getByRole("link", { name: "Bring it back from Backups" }).click();
+  await expect(page.locator("#settings-backups")).toBeVisible();
+});
