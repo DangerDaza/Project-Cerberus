@@ -43,6 +43,7 @@ import { giftsLeft, hitDiceOf, startsOn, strikeOf, strikeTicks } from "../../sha
 import { DIVINE_FAVOR, casterScene, honedOn, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { markStrike } from "../../shared/rulebook-held.ts";
 import { canStrike } from "../../shared/rulebook-openings.ts";
+import { riderSplit } from "../../shared/rulebook-rider.ts";
 import { isCrossbow, isRangedWeapon, masteryOf, propertiesOf, riderOpen, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { MASTERY_WORDS } from "../../shared/rulebook-picks.ts";
 import { isAnswer, ownShot, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
@@ -152,6 +153,8 @@ export function AttackForm({
   const ticked = ticks
     .filter((t) => extras[`${attacker?.personId}/${t.id}`] ?? startsOn(t, had(keeperId ?? 0), (id) => extras[`${attacker?.personId}/${id}`] === true))
     .map((t) => (t.kinds ? `${t.id}:${extraKinds[`${attacker?.personId}/${t.id}`] ?? t.kinds[0]}` : t.id));
+  // What the book adds to it, and how much of that is left to whoever plays (docs/rulebook.md R218).
+  const adds = riderSplit(riderOpen(attack.rider), { fighting: !!book.fight, map: !!book.map });
   const besides = others.filter((s) => s.personId !== target?.personId);
   const swings = ofOwn.some((t) => t.second && ticked.includes(t.id));
   const second = besides.find((s) => s.personId === secondId) ?? besides[0];
@@ -411,7 +414,8 @@ export function AttackForm({
             </span>
           )}
           {attack.span && <span className="fine">{attack.span[0]!.toUpperCase() + attack.span.slice(1)} </span>}
-          {riderOpen(attack.rider) && <span className="fine">The book adds, for you to see to: {riderOpen(attack.rider)}</span>}
+          {adds.app && <span className="fine" data-rider-app>The book adds, and the app sees to it: {adds.app}</span>}
+          {adds.yours && <span className="fine">The book adds, for you to see to: {adds.yours}</span>}
         </p>
       )}
       <div className={cx("roll-now", alone && "roll-now-still")}>

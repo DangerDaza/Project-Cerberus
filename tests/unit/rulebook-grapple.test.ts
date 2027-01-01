@@ -71,10 +71,14 @@ describe("the book's words", () => {
   });
 
   it("are read from a stat block's own attack, and left alone where they ask for more", () => {
-    expect(riderDone("If the target is a Large or smaller creature, it has the Grappled condition (escape DC 13) from one of two claws.")).toEqual({ does: { what: "grappled", size: "large", escape: 13, most: 2 }, left: "" });
+    expect(riderDone("If the target is a Large or smaller creature, it has the Grappled condition (escape DC 13) from one of two claws.")).toMatchObject({ does: { what: "grappled", size: "large", escape: 13, most: 2 }, left: "" });
     expect(riderDone("The target has the Grappled condition (escape DC 16), and it has the Restrained condition until the grapple ends.")?.does).toEqual({ what: "grappled", escape: 16, restrained: true });
-    expect(riderDone("If the target is a Medium or smaller creature, it has the Prone condition. More.")).toEqual({ does: { what: "prone", size: "medium" }, left: "More." });
+    expect(riderDone("If the target is a Medium or smaller creature, it has the Prone condition. More.")).toEqual({ words: "If the target is a Medium or smaller creature, it has the Prone condition.", does: { what: "prone", size: "medium" }, left: "More." });
     expect(riderDone("If the target is a Medium or smaller creature, it has the Grappled condition (escape DC 13) from all eight tentacles.")?.does.most).toBe(1);
+    // The Crocodile says in a sentence of its own that whoever it holds is held fast; what else it says stays words.
+    expect(riderDone("If the target is a Medium or smaller creature, it has the Grappled condition (escape DC 12). While Grappled, the target has the Restrained condition.")).toMatchObject({ does: { what: "grappled", escape: 12, restrained: true }, left: "" });
+    expect(riderDone("If the target is a Large or smaller creature, it has the Grappled condition (escape DC 15). While Grappled, the target has the Restrained condition and can’t be targeted by the crocodile’s Tail.")).toMatchObject({ does: { restrained: true }, left: "While Grappled, the target can’t be targeted by the crocodile’s Tail." });
+    expect(riderDone("And the target has the Grappled condition (escape DC 20). Until the grapple ends, the target has the Restrained condition and can’t teleport.")).toMatchObject({ does: { what: "grappled", escape: 20, restrained: true }, left: "Until the grapple ends, the target can’t teleport." });
     expect(riderDone("If the boar moved 20+ feet straight toward it immediately before the hit, the target takes an extra 3 (1d6) Piercing damage and has the Prone condition.")).toBeNull();
     expect(riderDone("If the target is a Medium or smaller creature, the rug can give it the Grappled condition (escape DC 13) instead of dealing damage.")).toBeNull();
   });

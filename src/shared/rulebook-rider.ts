@@ -1,0 +1,238 @@
+// What a stat block's attack does beyond the damage it always deals, read from its own words (docs/rulebook.md R218).
+//
+// An attack out of the book keeps what follows its damage as words, its rider: "Plus 2 (1d4) Slashing damage if the
+// attack roll had Advantage." Those the app can do are read here, one part each, and everything else stays words for
+// whoever plays. A grip, and being knocked down with nothing asked, are read in rulebook-grapple.ts.
+//
+// Pure: src/server/rulebook/attack.ts does them, and the Attack panel says beforehand which the app sees to.
+
+import type { Ability } from "./rulebook.ts";
+import type { DamagePart } from "./rulebook-attack.ts";
+import { DAMAGE_TYPES } from "./rulebook-full.ts";
+import { ABILITY_NAME, CREATURE_SIZES, type CreatureSize } from "./rulebook-play.ts";
+import { riderDone } from "./rulebook-grapple.ts";
+import { GIVEN_CONDITIONS, type GivenCondition, type Until } from "./rulebook-lasting.ts";
+
+/** What one of them asks for before it does anything. */
+export type RiderIf =
+  /** The roll had Advantage, and no Disadvantage against it. */
+  | { is: "advantage" }
+  /** Whoever attacks is Bloodied, or whoever is hit is. */
+  | { is: "worn" }
+  | { is: "bloodied" }
+  /** Whoever is hit is missing any of their Hit Points. */
+  | { is: "hurt" }
+  /** Whoever is hit is in the attacker's grip. */
+  | { is: "held" }
+  /** It is the first round of the fight. */
+  | { is: "opening" }
+  /** The attacker came so many feet straight at them right before. Only a map can say. */
+  | { is: "charge"; feet: number };
+
+export type RiderDoes =
+  /** The attack roll has Advantage. */
+  | { does: "better"; if: RiderIf }
+  /** More damage, or that damage in place of the attack's first. */
+  | { does: "more" | "instead"; if: RiderIf; dice: DamagePart }
+  /** A run at somebody: more damage, the ground, or both. `then`: the other attack it may make at once, which stays with whoever plays. */
+  | { does: "charge"; feet: number; size: CreatureSize; dice?: DamagePart; then?: string }
+  /** Conditions on whoever is hit, behind a saving throw or not. `spares`: an Undead is left alone, or an elf as well. */
+  | { does: "leaves"; what: GivenCondition[]; until: Until; save?: { ability: Ability; dc: number }; spares?: ("Undead" | "elf")[] }
+  /** The next attack roll against them has Advantage; they are slower; their own next attack roll has Disadvantage; they can take no Reaction. */
+  | { does: "opens" }
+  | { does: "slows"; feet: number }
+  | { does: "hinders"; feet?: number }
+  | { does: "stills" }
+  /** The attacker's own next attack roll in this turn has Advantage. */
+  | { does: "follows" }
+  /** Driven straight away from the attacker, or drawn straight toward them. */
+  | { does: "push" | "pull"; feet: number; size: CreatureSize; prone?: true }
+  /** Nothing to do: what is thrown is in the thrower's hand again, as the app has it anyway. */
+  | { does: "returns" };
+
+/** One part of a rider: its own words, and what the app does for them. */
+export interface RiderPart {
+  words: string;
+  does?: RiderDoes;
+}
+
+const DICE = String.raw`\d+ \((\d+)d(\d+)(?: ([+\u2212-]) (\d+))?\) (\w+) damage`;
+const WHOSE = String.raw`(its|the [\w ]+?[\u2019']s)`;
+
+const dice = (m: readonly (string | undefined)[], at: number): DamagePart | null => {
+  const kind = DAMAGE_TYPES.find((k) => k === m[at + 4]);
+  return kind ? { count: Number(m[at]), sides: Number(m[at + 1]), plus: Number(m[at + 3] ?? 0) * (m[at + 2] && m[at + 2] !== "+" ? -1 : 1), kind } : null;
+};
+const sizeOf = (word: string | undefined): CreatureSize | undefined => CREATURE_SIZES.find((s) => s === word?.toLowerCase());
+/** "until the start of its next turn" is whoever was hit's own; "the centipede's" is the attacker's. */
+const untilOf = (edge: string | undefined, whose: string | undefined): Until => (whose === "its" ? (edge === "start" ? "their-start" : "their-end") : edge === "start" ? "start" : "end");
+const conditionsOf = (words: string): GivenCondition[] | null => {
+  const all = words.split(" and ").map((w) => GIVEN_CONDITIONS.find((c) => c === w.toLowerCase()));
+  return all.every((c): c is GivenCondition => c !== undefined) ? all : null;
+};
+
+/** Each shape of sentence the book uses, and what it comes to. One that does not come to anything the app knows stays words. */
+const SHAPES: readonly { says: RegExp; reads: (m: RegExpExecArray) => RiderDoes | null }[] = [
+  {
+    says: /With Advantage (?:if the target (doesn[\u2019']t have all its Hit Points|is Grappled by the [\w ]+?)|during the (first round of each combat))\./,
+    reads: (m) => ({ does: "better", if: { is: m[2] ? "opening" : m[1]!.startsWith("doesn") ? "hurt" : "held" } }),
+  },
+  {
+    says: new RegExp(String.raw`Plus ${DICE} if the attack roll had Advantage\.`),
+    reads: (m) => {
+      const more = dice(m, 1);
+      return more && { does: "more", if: { is: "advantage" }, dice: more };
+    },
+  },
+  {
+    says: new RegExp(String.raw`Or ${DICE} if (?:the swarm is (Bloodied)|the target is (Bloodied)|the target is (Grappled) by the [\w ]+?|the [\w ]+? had (Advantage) on the attack roll|the [\w ]+? moved (\d+)\+ feet straight toward the target immediately before the hit)\.`),
+    reads: (m) => {
+      const other = dice(m, 1);
+      return other && { does: "instead", if: m[6] ? { is: "worn" } : m[7] ? { is: "bloodied" } : m[8] ? { is: "held" } : m[9] ? { is: "advantage" } : { is: "charge", feet: Number(m[10]) }, dice: other };
+    },
+  },
+  {
+    says: new RegExp(String.raw`If (?:the )?target is (?:an? )?(\w+) or smaller(?: creature)? and the [\w ]+? moved (\d+)\+ feet straight toward it immediately before the hit, the target (?:takes an extra ${DICE} and )?has the Prone condition(?:, and (the \w+ can make one \w+ attack against it))?\.`),
+    reads: (m) => {
+      const size = sizeOf(m[1]);
+      const more = m[3] ? dice(m, 3) : undefined;
+      return size && more !== null ? { does: "charge", feet: Number(m[2]), size, ...(more ? { dice: more } : {}), ...(m[8] ? { then: `${m[8][0]!.toUpperCase()}${m[8].slice(1)}.` } : {}) } : null;
+    },
+  },
+  {
+    says: new RegExp(String.raw`(?:And the|The) target has the (\w+(?: and \w+)*) conditions? until the (start|end) of ${WHOSE} next turn\.`),
+    reads: (m) => {
+      const what = conditionsOf(m[1]!);
+      return what && { does: "leaves", what, until: untilOf(m[2], m[3]) };
+    },
+  },
+  {
+    // A longer one goes on after this ("Failure by 5 or More: ..."), and is left whole to whoever plays.
+    says: new RegExp(String.raw`If the target is (a creature|a creature that isn[\u2019']t an Undead or elf|a non-Undead creature), it is subjected to the following effect\. (\w+) Saving Throw: DC (\d+)\. Failure: The target has the (\w+) condition until the (start|end) of ${WHOSE} next turn\.(?! (?:Failure|Success|While))`),
+    reads: (m) => {
+      const what = conditionsOf(m[4]!);
+      const ability = (Object.keys(ABILITY_NAME) as Ability[]).find((a) => ABILITY_NAME[a] === m[2]);
+      if (!what || !ability) return null;
+      const spares: ("Undead" | "elf")[] = [...(m[1]!.includes("Undead") ? (["Undead"] as const) : []), ...(m[1]!.includes("elf") ? (["elf"] as const) : [])];
+      return { does: "leaves", what, until: untilOf(m[5], m[6]), save: { ability, dc: Number(m[3]) }, ...(spares.length > 0 ? { spares } : {}) };
+    },
+  },
+  { says: new RegExp(String.raw`And the next attack roll made against the target before the start of ${WHOSE} next turn has Advantage\.`), reads: () => ({ does: "opens" }) },
+  { says: /(?:If the target is a creature, its|And the target[\u2019']s) Speed decreases by (\d+) feet until the end of its next turn\./, reads: (m) => ({ does: "slows", feet: Number(m[1]) }) },
+  {
+    says: /And the target (?:is pushed up to (\d+) feet straight away from the [\w ]+? and )?has Disadvantage on the next attack roll it makes before the end of its next turn\./,
+    reads: (m) => ({ does: "hinders", ...(m[1] ? { feet: Number(m[1]) } : {}) }),
+  },
+  { says: new RegExp(String.raw`And the target can[\u2019']t take Reactions until the start of ${WHOSE} next turn\.`), reads: () => ({ does: "stills" }) },
+  { says: /And the [\w ]+? has Advantage on the next attack roll it makes before the end of this turn\./, reads: () => ({ does: "follows" }) },
+  {
+    says: /If the target is an? (\w+) or smaller creature, the [\w ]+? (pushes|pulls) the target (?:up to )?(\d+) feet straight (?:away from|toward) itself(, and the target has the Prone condition)?\./,
+    reads: (m) => {
+      const size = sizeOf(m[1]);
+      return size ? { does: m[2] === "pushes" ? "push" : "pull", feet: Number(m[3]), size, ...(m[4] ? { prone: true as const } : {}) } : null;
+    },
+  },
+  { says: /Hit or Miss: The \w+ magically returns to the [\w ]+?[\u2019']s hand (?:or hovers within 5 feet of the [\w ]+? )?immediately after a ranged attack\./, reads: () => ({ does: "returns" }) },
+];
+
+/** A rider in its parts, in the order the book has them: what the app does, and between them the words it does not know. */
+export function readRider(rider: string): RiderPart[] {
+  const found: { at: number; to: number; does: RiderDoes }[] = [];
+  for (const s of SHAPES) {
+    const all = new RegExp(s.says.source, "g");
+    for (let m = all.exec(rider); m; m = all.exec(rider)) {
+      // A part is a sentence of its own, and never the end of another's.
+      if (m.index > 0 && !rider.slice(0, m.index).endsWith(". ")) continue;
+      const does = s.reads(m);
+      if (does) found.push({ at: m.index, to: m.index + m[0].length, does });
+    }
+  }
+  found.sort((a, b) => a.at - b.at);
+  const out: RiderPart[] = [];
+  let done = 0;
+  const words = (to: number): void => {
+    const between = rider.slice(done, to).trim();
+    if (between) out.push({ words: between });
+  };
+  for (const f of found) {
+    if (f.at < done) continue;
+    words(f.at);
+    out.push({ words: rider.slice(f.at, f.to), does: f.does });
+    done = f.to;
+  }
+  words(rider.length);
+  return out;
+}
+
+/** What the app knows of an attack that one of them can ask about. Left out is what nobody can say, and that part stays words. */
+export interface RiderScene {
+  advantage?: boolean;
+  /** Whoever attacks is Bloodied. */
+  worn?: boolean;
+  bloodied?: boolean;
+  hurt?: boolean;
+  held?: boolean;
+  opening?: boolean;
+  /** How many feet they came straight at whoever is attacked, right before. */
+  ran?: number;
+}
+
+/** Whether what it asks for is so, or nothing where nobody can say. */
+export function riderHolds(asks: RiderIf, scene: RiderScene): boolean | undefined {
+  if (asks.is !== "charge") return scene[asks.is];
+  return scene.ran === undefined ? undefined : scene.ran >= asks.feet;
+}
+
+/** Whether the app can do a part where the attack is made: what lasts asks for a fight, and a run at somebody for a map. */
+export const riderPlayed = (does: RiderDoes, at: { fighting: boolean; map: boolean }): boolean => {
+  const asks = does.does === "charge" ? { is: "charge" as const } : "if" in does ? does.if : undefined;
+  if (asks) return asks.is === "charge" ? at.fighting && at.map : asks.is === "held" || asks.is === "opening" ? at.fighting : true;
+  return does.does === "returns" || at.fighting;
+};
+
+/** A rider as the Attack panel says it beforehand: what the app sees to by itself, and what it leaves to whoever plays. */
+export function riderSplit(rider: string, at: { fighting: boolean; map: boolean }): { app: string; yours: string } {
+  const parts = readRider(rider);
+  const played = (p: RiderPart): boolean => p.does !== undefined && riderPlayed(p.does, at);
+  const rest = parts.filter((p) => !played(p)).map((p) => p.words).join(" ");
+  const laid = at.fighting ? riderDone(rest) : null;
+  return { app: [...(laid ? [laid.words] : []), ...parts.filter(played).map((p) => p.words)].join(" "), yours: laid ? laid.left : rest };
+}
+
+/** The damage as the book writes it: "1d8 + 2 Piercing". */
+export const partWords = (d: DamagePart): string => `${d.count}d${d.sides}${d.plus > 0 ? ` + ${d.plus}` : d.plus < 0 ? ` \u2212 ${Math.abs(d.plus)}` : ""} ${d.kind}`;
+
+/** Why it did what it did, for the line beside the roll. */
+export function riderWhy(asks: RiderIf, who: string, target: string): string {
+  if (asks.is === "advantage") return "The attack roll had Advantage";
+  if (asks.is === "worn") return `${who} is Bloodied`;
+  if (asks.is === "bloodied") return `${target} is Bloodied`;
+  if (asks.is === "hurt") return `${target} is hurt already`;
+  if (asks.is === "held") return `${who} has hold of ${target}`;
+  if (asks.is === "opening") return "It is the first round of the fight";
+  return `${who} came ${asks.feet} feet or more straight at ${target}`;
+}
+
+const PLAIN: Readonly<Record<GivenCondition, (who: string, by: string) => string>> = {
+  blinded: (who) => `${who} cannot see`,
+  charmed: (who, by) => `${who} is charmed by ${by} and cannot bring themself to attack them`,
+  deafened: (who) => `${who} cannot hear`,
+  frightened: (who, by) => `${who} is afraid of ${by}`,
+  grappled: (who, by) => `${who} is held by ${by}`,
+  incapacitated: (who) => `${who} cannot act`,
+  invisible: (who) => `${who} cannot be seen`,
+  paralyzed: (who) => `${who} cannot move, speak or act`,
+  petrified: (who) => `${who} is turned to stone`,
+  poisoned: (who) => `${who} is sick with poison`,
+  prone: (who) => `${who} is on the ground`,
+  restrained: (who) => `${who} is held fast`,
+  stunned: (who) => `${who} is stunned and cannot act`,
+  unconscious: (who) => `${who} is unconscious`,
+};
+/** What a hit leaves on somebody, in plain words, and until when. */
+export const leavesSays = (what: readonly GivenCondition[], until: Until, who: string, by: string): string => `${what.map((w, i) => (i === 0 ? PLAIN[w](who, by) : PLAIN[w]("", by).trim().replace(/^cannot/, "or"))).join(" ")} ${untilSays(until, who, by)}.`;
+const untilSays = (until: Until, who: string, by: string): string => {
+  if (until === "start" || until === "end") return `until ${by}'s next turn ${until === "start" ? "begins" : "ends"}`;
+  if (until === "their-start" || until === "their-end") return `until ${who}'s own next turn ${until === "their-start" ? "begins" : "ends"}`;
+  return "";
+};

@@ -137,20 +137,26 @@ export interface RiderDone {
   most?: number;
 }
 
-const HOLDS = /(?:If the target is an? (\w+) or smaller creature, it|The target) has the (?:Grappled condition \(escape DC (\d+)\)(, and it has the Restrained condition until the grapple ends)?(?: from (one of|both|all)\b[^.]*?(two|four|eight)?[^.]*)?|Prone condition)\./;
+const HOLDS = /(?:If the target is an? (\w+) or smaller creature, it|(?:And the|The) target) has the (?:Grappled condition \(escape DC (\d+)\)(, and it has the Restrained condition until the grapple ends)?(?: from (one of|both|all)\b[^.]*?(two|four|eight)?[^.]*)?|Prone condition)\./;
 const NUMBERS: Readonly<Record<string, number>> = { two: 2, four: 4, eight: 8 };
+/** The same said in a sentence of its own, the Crocodile's: "While Grappled, the target has the Restrained condition and can't be targeted by the crocodile's Tail." What follows the "and" stays words. */
+const HELD_FAST = /^(While Grappled|Until the grapple ends), the target has the Restrained condition(?: and (can[\u2019']t [^.]+))?\./;
 
 /** Reads one of the two from an attack's rider, and what of the rider is left to the player. Nothing when it says neither plainly. */
-export function riderDone(rider: string): { does: RiderDone; left: string } | null {
+export function riderDone(rider: string): { does: RiderDone; left: string; words: string } | null {
   const m = HOLDS.exec(rider);
   if (!m) return null;
   const size = CREATURE_SIZES.find((s) => s === m[1]?.toLowerCase());
   // A size the app does not know, or a condition before it ("moved 20+ feet straight toward it"), stays with the player.
   if (m[1] && !size) return null;
   const grip = m[2] !== undefined;
+  const after = rider.slice(m.index + m[0].length).trim();
+  const fast = grip ? HELD_FAST.exec(after) : null;
+  const rest = fast ? `${fast[2] ? `${fast[1]}, the target ${fast[2]}.` : ""}${after.slice(fast[0].length)}` : after;
   const count = NUMBERS[/\b(two|four|eight)\b/.exec(m[0].split(" from ")[1] ?? "")?.[1] ?? ""];
   return {
-    does: { what: grip ? "grappled" : "prone", ...(size ? { size } : {}), ...(grip ? { escape: Number(m[2]) } : {}), ...(m[3] ? { restrained: true as const } : {}), ...(m[4] ? { most: m[4] === "one of" ? (count ?? 1) : 1 } : {}) },
-    left: `${rider.slice(0, m.index)}${rider.slice(m.index + m[0].length)}`.replace(/\s+/g, " ").trim(),
+    does: { what: grip ? "grappled" : "prone", ...(size ? { size } : {}), ...(grip ? { escape: Number(m[2]) } : {}), ...(m[3] || fast ? { restrained: true as const } : {}), ...(m[4] ? { most: m[4] === "one of" ? (count ?? 1) : 1 } : {}) },
+    left: `${rider.slice(0, m.index)} ${rest}`.replace(/\s+/g, " ").trim(),
+    words: `${m[0]}${fast ? ` ${fast[1]}, the target has the Restrained condition.` : ""}`,
   };
 }

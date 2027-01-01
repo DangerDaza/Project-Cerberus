@@ -2834,7 +2834,8 @@ sheet, at most twelve. `reach` is melee, ranged, or either (a Dagger, a
 Spear: the panel then asks which way it is made). `damage` is up to four
 parts, each its dice, the number added and one of the book's thirteen types.
 A part with no dice is a fixed amount, which the book has too. `rider` is
-everything else the book prints for the attack, word for word.
+everything else the book prints for the attack, word for word. (Since R218
+the app reads it and does most of what it says.)
 
 **Where attacks come from.** Three ways, and nothing is saved until Save.
 
@@ -13763,3 +13764,67 @@ for, to make the most of it, is the fight's own thinking and was left as it is.
 Code: `pack-tactics` in `src/shared/rulebook-features.ts`, `packWhy` in
 `src/shared/rulebook-sneak.ts`, and `attackWith` in `src/server/rulebook/attack.ts`.
 Tests: `tests/unit/rulebook-sneak.test.ts`, `tests/unit/rulebook-features.test.ts`.
+
+## R218. What a monster’s hit does beyond its damage
+
+A stat block’s attack often goes on after its damage: a goblin deals more with
+Advantage, a boar that ran at somebody throws them down, a centipede’s bite poisons, a
+ghoul’s claw paralyzes. The app kept those words and showed them after the hit as "The
+book adds, for you to see to". Of the 423 attacks it reads, 113 still had something left
+for the player that way, and an opponent’s were as good as never played.
+
+The words are read now, sentence by sentence, and what one says is done as the attack
+is made (`readRider` in `src/shared/rulebook-rider.ts`). Seventy-one of the 113 have
+nothing left.
+
+- **Damage that turns on something.** "plus 2 (1d4) Slashing damage if the attack roll had
+  Advantage." "or 2 (1d4) Piercing damage if the swarm is Bloodied." "or 6 (1d8 + 2)
+  Piercing damage if the target is Bloodied." Its dice are thrown with the attack’s, and
+  twice on a Critical Hit. The line says what it turned on.
+- **Advantage that turns on something.** "with Advantage if the target doesn’t have all its
+  Hit Points", "with Advantage if the target is Grappled by the bugbear", "with Advantage
+  during the first round of each combat".
+- **A run at somebody.** "If the target is a Medium or smaller creature and the boar moved
+  20+ feet straight toward it immediately before the hit, the target takes an extra 3 (1d6)
+  Piercing damage and has the Prone condition." The map says how far somebody came: each
+  step has to have brought them five feet nearer, and another attack between ends it, so
+  only the first blow after a run has anything of it (pick 1436). Where a fight has no map
+  nobody can say, and the sentence stays the player’s.
+- **What is left on them for a while.** "and the target has the Poisoned condition until the
+  start of the centipede’s next turn." Blinded and Deafened, less Speed, Disadvantage on
+  their next attack, Advantage on the next attack against them and no Reactions come the
+  same way, and end at the turn the book names. Somebody who cannot have a condition is
+  left alone, and the line says why.
+- **A saving throw first.** A Ghoul’s: "If the target is a creature that isn’t an Undead or
+  elf, it is subjected to the following effect." What kind of creature somebody is comes
+  from their sheet, and an elf is one by their species (pick 1437).
+- **Driven off or drawn in.** "If the target is a Large or smaller creature, the merrow pulls
+  the target up to 15 feet straight toward itself." On a map they stand where that leaves
+  them. "Up to" goes as far as it can, and ends at whatever is in the way (pick 1438).
+- It is so for everybody whose sheet has the attack: an opponent, an animal or a spirit that
+  fights beside the party, a Druid in a Beast’s form, and somebody a player gave it to.
+- Nobody who was brought down by the blow has any more of it.
+- Outside a fight there are no turns to last by and no ground, so there only the damage and
+  the Advantage are played, and the rest stays words (pick 1439).
+- The attack’s panel says before the roll which sentences the app sees to, and keeps "for you
+  to see to" for the rest.
+
+A saving throw that brings more than one thing is not half done: where the book goes on
+with "Failure by 5 or More", a second saving throw or a curse, all of it stays words (pick
+1440).
+
+Mended with it: the map drew the way somebody came from where they ended and not from where
+they had stood, so its first step was missing.
+
+Not done, 42 attacks: what burns on (a Magmin, a Fire Elemental, two devils); what takes
+away from a Hit Point maximum or a score (a Specter, a Wraith, a Shadow); what clings (a
+Stirge, a Darkmantle, a Cloaker); armor eaten away (the oozes); stone, sickness and curses
+that grow (a Cockatrice, a Death Dog, a Mummy, the lycanthropes); and a few of one creature
+alone.
+
+Code: `src/shared/rulebook-rider.ts`, `ranAt` in `src/shared/rulebook-board.ts`, `drawnTo` in
+`src/shared/rulebook-map.ts`, `attackWith` in `src/server/rulebook/attack.ts`, and the panel in
+`src/web/rulebook/Attack.tsx`. Tests: `tests/unit/rulebook-rider.test.ts` (each sentence held
+against the stat block it is from), `tests/unit/rulebook-board.test.ts`,
+`tests/e2e/13-rulebook-rider.spec.ts`. With the stand-in only: no real AI has told a fight with
+one of these.

@@ -32,10 +32,10 @@ import {
   type AttackRoll,
   type DamageRolled,
 } from "../../shared/rulebook-attack.ts";
-import { applyEvent, damageAgainst, eventLine, vitalsOf, type BookEvent, type DamageType, type Stood, type Standing } from "../../shared/rulebook-full.ts";
+import { applyEvent, bloodied, damageAgainst, eventLine, vitalsOf, type BookEvent, type DamageType, type Stood, type Standing } from "../../shared/rulebook-full.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
-import type { RollLean, Sheet } from "../../shared/rulebook-play.ts";
+import type { CreatureSize, RollLean, Sheet } from "../../shared/rulebook-play.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookEvents, fateOf, hitDiceSpentIn, requireFull, sceneIds, standingNow } from "./full.ts";
@@ -50,6 +50,9 @@ import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { askedOf, lessenedBy, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine, slotsLeft } from "../../shared/rulebook-spells.ts";
+import { leavesSays, partWords, readRider, riderHolds, riderPlayed, riderWhy, type RiderDoes, type RiderScene } from "../../shared/rulebook-rider.ts";
+import { kindOf } from "../../shared/rulebook-kind.ts";
+import { bornOf } from "../../shared/rulebook-played.ts";
 import { GRAPPLE, grabDc, grabWhy, handsWhy, heldBy, holding, riderDone, sizesOver, type RiderDone } from "../../shared/rulebook-grapple.ts";
 import { LIFEDRINKER, LIFEDRINKER_HEAL, SMITE, strikeOf } from "../../shared/rulebook-strikes.ts";
 import { hitDieHeals } from "../../shared/rulebook-rest.ts";
@@ -93,7 +96,7 @@ import { cannotWalkUp } from "../../shared/rulebook-breakfree.ts";
 import { reachFeet, standsIn, walkFirst } from "../../shared/rulebook-area.ts";
 import { shotWhy } from "../../shared/rulebook-wield.ts";
 import { wieldingNow } from "./wield.ts";
-import { aimAt, standOf, type Aim } from "../../shared/rulebook-board.ts";
+import { aimAt, ranAt, standOf, type Aim } from "../../shared/rulebook-board.ts";
 import { feetApart } from "../../shared/rulebook-map.ts";
 import { boardNow } from "./board.ts";
 
@@ -445,6 +448,20 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (hits.fighting && hits.reckless.has(target.id)) wild.push(wildAgainst(target.name));
   // A stat block's Pack Tactics (docs/rulebook.md R217).
   if (turn && hasFeature(sheet.features, "pack-tactics") && allyBeside(world, storyId, stance, attacker.id, target.id)) wild.push(packWhy(target.name));
+  // What a stat block's own words ask about whoever is attacked, and about whoever attacks (docs/rulebook.md R218).
+  const parts = readRider(riderOpen(onSheet.rider));
+  const riding: RiderScene = parts.every((p) => !p.does)
+    ? {}
+    : {
+        worn: bloodied(own, vitalsNow(world, storyId, attacker.id).hpMax),
+        bloodied: bloodied(before, max),
+        hurt: before.hp < max,
+        ...(turn ? { held: holding(lastingHere, attacker.id).some((g) => g.personId === target.id), opening: fightNow(world, storyId)?.round === 1 } : {}),
+      };
+  // How far they came straight at whoever they strike, which a map alone can say. A blow outside their turn follows no run of theirs.
+  const ran = turn && parts.length > 0 ? (boardNow(world, storyId) ? (back || !turn.mine ? 0 : ranAt(linesNow(world, storyId), attacker.id, target.id)) : undefined) : undefined;
+  if (ran !== undefined) riding.ran = ran;
+  for (const p of parts) if (p.does?.does === "better" && riderHolds(p.does.if, riding)) wild.push(`${riderWhy(p.does.if, attacker.name, target.name)}: Advantage.`);
   // On a map the squares say how far it is, what stands in the way and who is beside whom (docs/rulebook.md R131).
   // An Opportunity Attack is made at somebody who was within reach a moment ago.
   const aim = mapAim(world, storyId, attacker.id, target, onSheet, how);
@@ -672,6 +689,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const ownDice: DamagePart[] = [];
   /** What a Critical Hit adds, of which no die is doubled. */
   const critDice: DamagePart[] = [];
+  /** What a stat block's attack deals in place of its first damage. */
+  let instead: DamagePart | undefined;
+  /** Whether they ran at whoever is hit, and that one is not too large for what follows. */
+  const charged = (c: { feet: number; size: CreatureSize }): boolean => riderHolds({ is: "charge", feet: c.feet }, riding) === true && sizesOver(sizedSheet(world, storyId, target.id), { size: c.size }) <= 0;
   if (thrown.hit) {
     if (purse) {
       const spare = riders.some((x) => x.spared);
@@ -690,6 +711,22 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       (x.x.crit ? critDice : ownDice).push(...parts);
       if (parts.length > 0) ownWhy.push(`${x.name}: ${diceShape(parts[0]!)} more damage.`);
     }
+    riding.advantage = plan.mode === "advantage";
+    for (const { does } of parts) {
+      if (does?.does === "more" && riderHolds(does.if, riding)) {
+        ownDice.push(does.dice);
+        ownWhy.push(`${riderWhy(does.if, attacker.name, target.name)}: ${partWords(does.dice)} damage more.`);
+      }
+      if (does?.does === "instead" && riderHolds(does.if, riding)) {
+        // What a spell adds to the attack's own damage is added to this as well.
+        instead = { ...does.dice, plus: does.dice.plus + (ownDamage[0]?.plus ?? 0) - (onSheet.damage[0]?.plus ?? 0) };
+        ownWhy.push(`${riderWhy(does.if, attacker.name, target.name)}: ${partWords(does.dice)} damage in place of ${onSheet.damage[0] ? partWords(onSheet.damage[0]) : "its own"}.`);
+      }
+      if (does?.does === "charge" && does.dice && charged(does)) {
+        ownDice.push(does.dice);
+        ownWhy.push(`${riderWhy({ is: "charge", feet: does.feet }, attacker.name, target.name)}: ${partWords(does.dice)} damage more.`);
+      }
+    }
     for (const g of waiting) {
       ownDice.push({ ...g.dice!, kind: baseKind });
       ownWhy.push(`${g.source}: ${diceShape(g.dice!)} more damage.`);
@@ -707,6 +744,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const chainDid = chainTo !== undefined && thrown.hit && attack.damage.some((d) => chainTurns(d.kind));
   if (chainPaid) ownWhy.push(chainPaid.why);
   if (chainDid) ownWhy.push(chainTurned(chainTo));
+  if (instead) attack = { ...attack, damage: attack.damage.map((d, i) => (i === 0 ? { ...instead!, kind: strike.kind ?? instead!.kind } : d)) };
   const plain = chainDid ? attack.damage.map((d) => (chainTurns(d.kind) ? { ...d, kind: chainTo } : d)) : turnsTo ? attack.damage.map((d, i) => (i < ownDamage.length ? { ...d, kind: turnsTo } : d)) : attack.damage;
   const throwDie = (sides: number): number => dieOf(attacker.id, sides);
   // A feat of the world's own can have a 1 on an Unarmed Strike's own dice thrown again.
@@ -800,7 +838,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     .filter((t) => !isBrutalTick(t) || (t === FOLLOW ? strike.brutal?.follow === true : strike.brutal?.effects.includes(t as BrutalId) === true));
   counted.push(...riders.map((x) => x.id));
   // A stat block's own words that the app sees to: "it has the Grappled condition (escape DC 13)", "it has the Prone condition".
-  const laid = thrown.hit && turn ? riderDone(riderOpen(attack.rider)) : null;
+  const asWords = parts.flatMap((p) => (p.does && riderPlayed(p.does, { fighting: turn !== null, map: ran !== undefined }) ? (p.does.does === "charge" && p.does.then && charged(p.does) ? [p.does.then] : []) : [p.words])).join(" ");
+  const laid = thrown.hit && turn ? riderDone(asWords) : null;
   const made: AttackRoll = {
     personId: attacker.id,
     who: attacker.name,
@@ -838,7 +877,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     ...(counted.length > 0 ? { extras: counted } : {}),
     ...(featsDone.length > 0 ? { feats: featsDone } : {}),
     damage: rolled,
-    rider: thrown.hit ? (laid?.left ?? riderOpen(attack.rider)) : "",
+    rider: thrown.hit ? (laid?.left ?? asWords) : "",
     ...(chance || opts.lashes ? { chance: chance || opts.lashes! } : {}),
     ...(wield.shot ? { shot: wield.shot.thing } : {}),
     ...(image?.image ? { image: image.image } : {}),
@@ -997,10 +1036,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // In a fight the fall is kept like any other the app lays on someone; outside one it is told, as a Topple is.
   const upright = turn ? undefined : keptOff(world, storyId, target.id, "prone");
   const fell = !smote?.prone ? "" : turn ? layOn({ what: "prone", size: "huge" }) : stands && sizesOver(sizedSheet(world, storyId, target.id), { size: "huge" }) <= 0 ? (upright ? keptOffWhy(target.name, "prone", upright) : `${target.name} is knocked to the ground.`) : "";
-  const riderSays = [laid ? layOn(laid.does) : "", fell].filter((x) => x !== "").join(" ");
+  const away: Apart[] = [];
+  const riderSays = [laid ? layOn(laid.does) : "", ...(thrown.hit && turn ? parts.map((p) => (p.does ? bears(p.does) : "")) : []), fell].filter((x) => x !== "").join(" ");
   if (riderSays) made.lays = riderSays;
   const done: OwnDone["done"] = [];
-  const away: Apart[] = [];
   for (const x of riders) {
     const says: string[] = [];
     let save: OwnDone["done"][number]["save"];
@@ -1071,6 +1110,58 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     // Held all the same where only the Restrained condition is kept off them.
     if (does.restrained && !off("restrained")) gives.push({ ...base, what: "restrained", bound: true, escape: does.escape! });
     return `${attacker!.name} has hold of ${target!.name}, who cannot move away.`;
+  }
+  /** Does what a stat block's words add to a hit besides damage, and answers with the sentence for it (docs/rulebook.md R218). */
+  function bears(does: RiderDoes): string {
+    const [me, them] = [attacker!, target!];
+    if (does.does === "follows") {
+      gives.push({ what: "helped", personId: me.id, who: me.name, by: me.id, source: onSheet!.name, until: "turn" });
+      return `${me.name} has Advantage on their next attack of this turn.`;
+    }
+    // Nothing more is done to somebody the blow took from their feet.
+    if (!stands) return "";
+    const base = { personId: them.id, who: them.name, by: me.id, source: onSheet!.name };
+    const fits = (size: CreatureSize): boolean => sizesOver(sizedSheet(world, storyId, them.id), { size }) <= 0;
+    if (does.does === "charge") return charged(does) ? layOn({ what: "prone", size: does.size }) : "";
+    if (does.does === "opens") {
+      gives.push({ ...base, what: "marked", until: "start" });
+      return `The next attack against ${them.name} has Advantage, until ${me.name}'s next turn begins.`;
+    }
+    if (does.does === "slows") {
+      gives.push({ ...base, what: "speed", until: "their-end", amount: -does.feet });
+      return `${them.name} has ${does.feet} feet less Speed until their next turn ends.`;
+    }
+    if (does.does === "stills") {
+      gives.push({ ...base, what: "no-reaction", until: "start" });
+      return `${them.name} can take no Reaction until ${me.name}'s next turn begins.`;
+    }
+    if (does.does === "hinders") {
+      gives.push({ ...base, what: "hindered", until: "their-end" });
+      if (does.feet) away.push({ personId: them.id, feet: does.feet });
+      return `${does.feet ? `${them.name} is driven ${does.feet} feet back. ` : ""}${them.name} has Disadvantage on their next attack, before their next turn ends.`;
+    }
+    if (does.does === "push" && fits(does.size)) {
+      away.push({ personId: them.id, feet: does.feet });
+      return `${them.name} is driven ${does.feet} feet back.`;
+    }
+    if (does.does === "pull" && fits(does.size)) {
+      away.push({ personId: them.id, near: me.id, feet: does.feet });
+      const falls = does.prone ? layOn({ what: "prone", size: does.size }) : "";
+      return `${them.name} is pulled up to ${does.feet} feet toward ${me.name}.${falls ? ` ${falls}` : ""}`;
+    }
+    if (does.does !== "leaves") return "";
+    const theirs_ = sheetIn(world, storyId, them.id);
+    if ((does.spares?.includes("Undead") && kindOf(theirs_) === "Undead") || (does.spares?.includes("elf") && !theirs_.shape && bornOf(theirs_).kin === "elf")) return `${them.name} is ${does.spares.includes("elf") && kindOf(theirs_) !== "Undead" ? "an elf" : "Undead"}, and nothing more comes of it.`;
+    const kept = does.what.map((key) => ({ key, off: keptOff(world, storyId, them.id, key, me.id) }));
+    const takes = kept.filter((k) => !k.off).map((k) => k.key);
+    const not = kept.flatMap((k) => (k.off ? [keptOffWhy(them.name, k.key, k.off)] : []));
+    // Whoever it cannot take hold of makes no saving throw: there is nothing for it to decide (docs/rulebook.md R115).
+    if (takes.length === 0) return not.join(" ");
+    const save = does.save ? grabRoll(world, storyId, them, "save", does.save.dc, takes[0]!, me.id, [{ ability: does.save.ability, skill: "" }]) : undefined;
+    const rolled_ = save ? `${useSaveLine(save, ABILITY_NAME[save.ability])} ` : "";
+    if (save?.success) return `${rolled_}${them.name} shakes it off.`;
+    for (const key of takes) gives.push({ ...base, what: key, until: does.until });
+    return [`${rolled_}${leavesSays(takes, does.until, them.name, me.name)}`, ...not].join(" ");
   }
   /** The saving throw one of them asks of whoever was hit. */
   function savedAgainst(x: Rider, at: Standing): Saved | null {
