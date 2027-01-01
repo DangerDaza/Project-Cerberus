@@ -42,16 +42,23 @@ import { Meaning, type MeaningOptions } from "./memory/fingerprints.ts";
 import { Lore, type LoreForReply } from "./lore/lore.ts";
 import { Notes } from "./memory/notes.ts";
 import { MEMORY_LINES, recall } from "./memory/recall.ts";
+import { isUnreadScene } from "./memory/unread.ts";
 import { words } from "./memory/words.ts";
 import { cutEcho } from "./narrator/echo.ts";
 import { logAs, type PromptLog } from "./promptlog.ts";
 import { ranAway, runawayAt, toLastSentence } from "../shared/replylength.ts";
-import { buildPrompt, diceLine, FOR_THIS_REPLY, type MemoryLine, type RulesAt } from "./narrator/prompt.ts";
+import { cutStory, leaving, LEAST_KEPT, tokensIn, wordForWord, type Cut } from "./narrator/buffer.ts";
+import { inFocus, LOOK_BACK } from "./narrator/focus.ts";
+import { LEAVE_BY } from "../shared/context.ts";
+import { buildPrompt, diceLine, FOR_THIS_REPLY, type MemoryLine, type PromptInput, type RulesAt } from "./narrator/prompt.ts";
 import { conditionLines, countsAt, listConditions } from "./rules/conditions.ts";
 import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc } from "./rules/phases.ts";
+import { getTruth, inStory, truthLines } from "./rules/truth.ts";
 import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
 import { untakeSteps } from "./rules/knife.ts";
-import { addBlade, addCard, answerEarned, fixTension, happensFor, headsNow, listBlades, listCards, recordGiven, removeBlade, removeCard, setVerdict, shownIn, updateBlade, updateCard } from "./rules/heads.ts";
+import { unreturn } from "./rules/returns.ts";
+import { settleMeetings } from "./meetings.ts";
+import { addBlade, addCard, answerEarned, fixScore, happensFor, headsNow, listBlades, listCards, recordGiven, removeBlade, removeCard, setVerdict, shownIn, updateBlade, updateCard, type ScoreOf } from "./rules/heads.ts";
 import { formatStoryTime, hoursBetween, sameStoryDay } from "../shared/time.ts";
 import { containsQuote } from "../shared/quote.ts";
 import type { HeadMark, HeadVerdict, MaterialView } from "../shared/rules.ts";
@@ -68,6 +75,7 @@ import { getWord, recordWordGiven, setSeen, wordFor, wordView, type WordFor } fr
 import type { WordView } from "../shared/wordof.ts";
 import { getDays, hourFor, hourView, recordHourGiven, type HourFor } from "./rules/days.ts";
 import type { HourView } from "../shared/days.ts";
+import { betweenLines, getBetween, STEP } from "./rules/between.ts";
 import { bringLines, getLinks, linkBlock, linkLines, workOutOnce } from "./links/web.ts";
 import { getNewcomers, keepNewcomers } from "./newcomers/keeping.ts";
 import { dealFor, fillStocks, getFresh, settle, trimmedHistory } from "./fresh/freshening.ts";
@@ -213,8 +221,10 @@ function startOf(scene: Scene): SceneInput {
 }
 
 /** What a reply's request went without, in plain words, for the prompt log. */
-function leftOutOf(world: WorldDb, inShort: number, lore: LoreForReply | null): string[] {
+function leftOutOf(world: WorldDb, inShort: number, lore: LoreForReply | null, messages: number, cards: number): string[] {
   const out: string[] = [];
+  if (cards > 0) out.push(cards === 1 ? "1 person of this story was sent as one line, not with their whole card." : `${cards} people of this story were sent as one line each, not with their whole card.`);
+  if (messages > 0) out.push(`${messages} older messages were told in short, not word for word.`);
   if (inShort > 0) out.push(inShort === 1 ? "1 earlier scene was sent as its short account, not word for word." : `${inShort} earlier scenes were sent as their short accounts, not word for word.`);
   for (const h of lore?.held ?? []) {
     if (h.why !== "room") continue;
@@ -223,6 +233,9 @@ function leftOutOf(world: WorldDb, inShort: number, lore: LoreForReply | null): 
   }
   return out;
 }
+
+/** About how many tokens a request is. */
+const sizeOf = (p: Prompt): number => tokensIn([...p.system, ...p.messages.flatMap((m) => m.parts)].reduce((n, x) => n + x.text.length, 0));
 
 /** A prompt as a screen shows it, in the shape a request has. */
 const asPrompt = (view: PromptView): Prompt => {
@@ -291,6 +304,19 @@ export class Play {
       void this.meaning.catchUp(world);
       this.tell(world, storyId, { type: "notes" });
     });
+    // A reply that left out what somebody does now that their secret is out is
+    // written again, if it is still the newest and nobody has gone on from it.
+    this.notes.writeAgain = (world, storyId, turnId) => {
+      const last = this.lastNarrator(world, storyId);
+      if (last?.turn_id !== turnId || this.isWriting(world, storyId)) return false;
+      try {
+        this.regenerate(world, storyId);
+        return true;
+      } catch {
+        // It is told once more with the next reply instead.
+        return false;
+      }
+    };
     this.second = new Second(app, this);
     this.sceneEnded = (world, storyId) => this.second.onSceneEnd(world, storyId);
   }
@@ -610,14 +636,26 @@ export class Play {
       }
     }
 
+    // Within what is left, the newest messages go word for word and older ones in short (narrator/buffer.ts).
+    const allFacts = world.memory.listFacts();
+    const nameOf = new Map(people.map((p) => [p.id, p.name]));
+    const ownFacts = allFacts.filter((f) => f.source?.storyId === storyId);
+    // A chat brought in and not read yet has only its first and last words for an account. That stands in
+    // for nothing, so such a scene goes whole until the request has no room for it.
+    const accountFor = (id: number, forced: boolean): string => (!forced && isUnreadScene(world, id) ? "" : (world.memory.sceneNoteText(id)?.text ?? ""));
+    const cutAfter = (leave: number, forced = false): Cut =>
+      cutStory({ history, scenes, accounts, tails, accountOf: (id) => accountFor(id, forced), facts: ownFacts, nameOf: (id) => nameOf.get(id) ?? "", leave, forced });
+    const inWords = wordForWord(history, accounts).length;
+    let leave = leaving(inWords, job.keepMessages);
+    let cut = cutAfter(leave);
+
     // What memory holds that bears on this moment. Facts whose own message is
-    // about to be reread anyway are left out.
-    const inView = new Set(history.filter((m) => !accounts.has(m.scene_id)).map((m) => m.id));
+    // about to be reread anyway, or that stand in the story in its place, are left out.
+    const inView = new Set(history.filter((m) => !accounts.has(m.scene_id) && !cut.unseen.has(m.id)).map((m) => m.id));
     // The newest message is what recall answers to. The one before it only gives the drift.
     const spoken = history.filter((m) => m.role !== "event");
     const newest = spoken.at(-1)?.text ?? "";
     const justBefore = spoken.at(-2)?.text ?? "";
-    const nameOf = new Map(people.map((p) => [p.id, p.name]));
     // A debt, a promise or a goal that the story has shown over, and that
     // nobody has ruled on yet, is handed over with the line that showed it.
     const maybeOver = waitingProof(world, storyId);
@@ -628,7 +666,6 @@ export class Play {
     // there, with two exceptions: a big change nobody has let through yet
     // stays out, and so does everything when the stories of this world have
     // been cut apart to compare.
-    const allFacts = world.memory.listFacts();
     const sealedStories = world.sealedStoryIds();
     const recentText = [newest, opts.note].join("\n");
     // How close each note is in meaning to what was just said, when search by
@@ -690,7 +727,7 @@ export class Play {
     const now = phaseLines(present, arcs);
     // What some of them answer about one matter. The narrator is given the
     // answer and never what is really so.
-    const hidden = listCovers(opts.forScreen ? world.rules.open : world.rules.all, { includeOut: true });
+    const hidden = inStory(world, storyId, listCovers(opts.forScreen ? world.rules.open : world.rules.all, { includeOut: true }));
     const moment = { place: scene.place, presentIds, player: [newest, opts.note].join("\n"), before: justBefore };
     const talk = { now: new Set(words(moment.player)), before: new Set(words(moment.before)) };
     const says = coverLines(
@@ -725,7 +762,7 @@ export class Play {
     // What the people here could have heard of the player's character, when that is switched on.
     const word = getWord(this.app) ? wordFor(world, storyId, replyTurnId, { facts: allFacts, recentText }) : null;
     // How those who are here hang together, and what they lived through in other stories.
-    const links = getLinks(this.app) ? linkBlock(linkLines(world, storyId, presentIds)) : "";
+    const links = getLinks(this.app) ? linkBlock(linkLines(world, storyId, presentIds, getBetween(this.app).on ? { trustIn: STEP } : {})) : "";
     const brings = bringLines(world, storyId, presentIds, allFacts, new Set(recalled.map((r) => r.fact.id)));
     // Where the people of this world would usually be at this hour, when that is switched on.
     const hour = getDays(this.app) ? hourFor(world, storyId, replyTurnId, { facts: allFacts, recentText }) : null;
@@ -761,7 +798,24 @@ export class Play {
     const fresh = getFresh(this.app);
     const readBack = fresh.trim ? trimmedHistory(world, storyId, history, people) : history;
     const freshWays = fresh.stock ? dealFor(world, storyId, people.filter((p) => presentIds.includes(p.id) && p.id !== story.player_id), { remember: !opts.forScreen }) : "";
-    const prompt = buildPrompt({
+    // With more people in the story than are told in full, the whole cards go to those this moment is about.
+    const others = world.storyCastIds(storyId).filter((id) => id !== story.player_id);
+    const focus =
+      others.length <= job.focusMost
+        ? undefined
+        : inFocus(
+            {
+              present: others.filter((id) => presentIds.includes(id)).flatMap((id) => people.find((p) => p.id === id) ?? []),
+              said: [spoken.at(-1)?.role === "player" ? newest : "", opts.note].join("\n"),
+              happens: happens?.text ?? "",
+              replies: history.filter((m) => m.role === "narrator" && m.text.trim()).slice(-LOOK_BACK).reverse().map((m) => m.text),
+            },
+            job.focusMost,
+          );
+    const between = getBetween(this.app).on
+      ? betweenLines(world, { storyId, clock: scene.storyTime, playerId: story.player_id, focus: focus ?? others.filter((id) => presentIds.includes(id)) })
+      : "";
+    const input: PromptInput = {
       world: world.getWorldInput(),
       ...(preset && (presetWords || presetLast || presetRules.length > 0) ? { preset: { name: preset.name, text: presetWords, people: presetRules, last: presetLast } } : {}),
       people,
@@ -778,8 +832,7 @@ export class Play {
       note: opts.note,
       rolls: this.rollsAtOnce ? rollReminder(world, storyId, settledIn(history), spellsSettledIn(world, storyId, history)) : "",
       length: saidOnMap(history) ? wordsOnMap(job) : job,
-      accounts,
-      tails,
+      ...(focus ? { focus } : {}),
       memory,
       now,
       says,
@@ -788,9 +841,11 @@ export class Play {
       insight,
       conditions,
       happens: happens?.text ?? "",
+      truth: getTruth(this.app) ? truthLines(world, storyId) : "",
       news,
       word: word?.text ?? "",
       links,
+      between,
       brings,
       lore: lore?.prompt,
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
@@ -803,7 +858,15 @@ export class Play {
       dungeon: dungeonLines(world, storyId, history),
       fresh: freshWays,
       spells: spellLines(world, storyId),
-    });
+    };
+    const written = (): Prompt => buildPrompt({ ...input, accounts: cut.accounts, tails: cut.tails, earlier: cut.earlier });
+    let prompt = written();
+    // No room: the oldest of the story goes first, in the same steps, and what tells it in short stays.
+    while (job.mostTokens > 0 && sizeOf(prompt) > job.mostTokens && inWords - leave > LEAST_KEPT) {
+      leave += LEAVE_BY;
+      cut = cutAfter(leave, true);
+      prompt = written();
+    }
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {
       system: prompt.system,
@@ -821,7 +884,7 @@ export class Play {
       newsOffered: opts.forScreen ? [] : news.offered,
       wordOffered: opts.forScreen ? [] : (word?.offered ?? []),
       hourOffered: opts.forScreen ? [] : (hour?.offered ?? []),
-      leftOut: leftOutOf(world, inShort, lore),
+      leftOut: leftOutOf(world, inShort, lore, cut.left, focus ? others.length - focus.length : 0),
       // Whether a turn that only the narrator knows of decided how much of the story was sent word for word.
       hidesTurn: !opts.forScreen && arcs.some((a) => a.sealed && a.movedInScenes.length > 0),
       lore,
@@ -874,6 +937,8 @@ export class Play {
 
     // For the prompt log: where such a turn decided something, the story part is kept as the page that shows a prompt would have it.
     const shown = hidesTurn ? asPrompt(this.promptView(world, storyId, message.id, variant.id)) : undefined;
+    // And so is what was left out of it: the real count could tell of the turn.
+    const leftShown = hidesTurn ? this.buildFor(world, storyId, { beforeMessageId: message.id, action, note: turn.note, forScreen: true }).leftOut : leftOut;
 
     const live: Live = {
       messageId: message.id,
@@ -991,7 +1056,7 @@ export class Play {
       try {
         const connector = makeConnector(row);
         const result = await connector.stream(
-          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal, ...logAs(world, storyId, "reply", { messageId: message.id, variantId: variant.id, leftOut, ...(shown ? { shown } : {}), cuts: (answer) => cutEcho(answer, said).cuts }), ...(sampling ? { sampling } : {}), options: aiOptions("narrator"), showThinking, ...(tools.length > 0 ? { tools } : {}) },
+          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal, ...logAs(world, storyId, "reply", { messageId: message.id, variantId: variant.id, leftOut: leftShown, ...(shown ? { shown } : {}), cuts: (answer) => cutEcho(answer, said).cuts }), ...(sampling ? { sampling } : {}), options: aiOptions("narrator"), showThinking, ...(tools.length > 0 ? { tools } : {}) },
           (e) => {
             if (e.type === "thinking") {
               if (!showThinking) return;
@@ -1174,9 +1239,13 @@ export class Play {
 
   /** Wait for the reply in progress, if any, and for its notes. Used by tests and on shutdown. */
   async settled(world: WorldDb, storyId: number): Promise<void> {
-    // A reply that calls for a roll is followed by another.
-    for (let live = this.live.get(this.key(world, storyId)); live; live = this.live.get(this.key(world, storyId))) await live.done;
-    await this.notes.settled(world, storyId);
+    const key = this.key(world, storyId);
+    do {
+      // A reply that calls for a roll is followed by another.
+      for (let live = this.live.get(key); live; live = this.live.get(key)) await live.done;
+      await this.notes.settled(world, storyId);
+      // And one that left out what it was given is written again once it has been read.
+    } while (this.live.has(key));
   }
 
   stop(world: WorldDb, storyId: number): void {
@@ -1249,6 +1318,7 @@ export class Play {
       // Whatever the app set in motion when that scene began never happened.
       unplant(world.rules.all, data.sceneId);
       untakeSteps(world.rules.all, data.sceneId);
+      unreturn(world, data.sceneId);
       unpass(world.rules.all, data.sceneId);
       // The scene is open again, so the account of it no longer covers it.
       world.memory.clearSceneNote(data.prevSceneId);
@@ -1300,6 +1370,9 @@ export class Play {
    * starts one calls this first and waits for it. It works out what the reply
    * will answer to, exactly as `buildFor` will, and has that fingerprinted.
    *
+   * Before that, someone who meets the player's character again after a long
+   * time is given a way to take it, which is one short request (meetings.ts).
+   *
    * It never throws and never waits long. Skipping it, or it not being done
    * in time, only means that this one reply is chosen by the word search alone.
    */
@@ -1308,6 +1381,7 @@ export class Play {
     storyId: number,
     how: { action: "send"; text: string; note: string } | { action: "continue"; note: string } | { action: "regenerate" },
   ): Promise<void> {
+    await settleMeetings(this.app, world, storyId);
     try {
       if (!this.meaning.job().enabled || !world.getStory(storyId)) return;
       const spoken = world.listMessages(storyId).filter((m) => m.role !== "event");
@@ -1769,6 +1843,7 @@ export class Play {
     const scene = world.currentScene(storyId)!;
     const done = coverOut(world.rules.open, coverId, { quote: "", reason: reason.trim() || "Marked by hand.", at: scene.storyTime, origin: "player" });
     if (!done) throw new UserError("That isn't on record, or its truth is already out.", 409);
+    this.notes.broughtOut(world, storyId, coverId);
   }
 
   /** Take back "the truth is out", if it was said by hand. */
@@ -1993,10 +2068,10 @@ export class Play {
     if (!removeCard(world.rules.open, id)) throw new UserError("That isn't on record.", 404);
   }
 
-  /** Set a reply's tension by hand, or with null give it back to its reader. */
-  fixTension(world: WorldDb, storyId: number, turnId: number, score: number | null): void {
+  /** Set one of a reply's scores by hand, or with null give it back to its reader. */
+  fixScore(world: WorldDb, storyId: number, turnId: number, of: ScoreOf, score: number | null): void {
     this.requireStory(world, storyId);
-    fixTension(world, storyId, turnId, score);
+    fixScore(world, storyId, turnId, of, score);
   }
 
   /** Good, Stale or Too much, or null to take it back. */

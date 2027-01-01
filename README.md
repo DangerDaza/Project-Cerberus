@@ -489,6 +489,71 @@ A tick box there cuts a reply's first question when it only hands your own
 words back to you. It goes before anyone sees it, and the story keeps the
 shorter reply, so the narrator does not learn the habit from its own lines.
 
+### How much goes with each reply
+
+Three more sliders under *The narrator*. The first says how many people get
+their whole card. Once a story has more than that, the cards go to whoever you
+mention, whoever a head is about to use and whoever acted last, and everyone else
+is a line. The second says how many messages go word for word; older ones are
+told by the account of their scene, or by the notes taken from it. The third
+is a size for the whole request, and when it is full the oldest messages go
+first. The prompt log says what was left out.
+
+### How people get on
+
+Each person the narrator plays has three numbers from 1 to 10 for everyone
+they have met: how well they know them, trust and liking. After a scene, one
+request to the links' AI scores how it went for each side, without being told
+what the score is for, and the app turns the scores into steps of at most one
+point. A betrayal takes three and leaves a grudge. The narrator never sees a
+number, only how this person is with a stranger, someone familiar or someone
+close. When someone you betrayed meets you again after a month or more, who
+they are on their page decides how they take it, and dice decide when the page
+doesn't say. The numbers, their lines over time and the grudges are on the
+**Relationships** tab of a person's page; Settings has how fast they move.
+
+**A person as a file.** "Export as a file" on a person's page makes a
+character card (`.png` with their picture, `.json` without) that SillyTavern
+can read too. In Cerberus it brings back every box, the three versions above,
+the tags that are always on, the phases and what they hide. The player's own
+notes, a rule book sheet and what a story did to them stay out.
+
+**Is the time wrong?** Under the scene's time, buttons move it by more or less
+time. Going back does not undo what the world did meanwhile.
+
+### Cerberus Core and the bug report
+
+**Cerberus Core** in Settings lists the pieces that come with Cerberus and are
+on from the start, each with a switch, and one switch for all of them. Before
+anything is turned off it says what will stop. **Report a bug**, also in
+Settings, makes a text file with the version, the switches, the settings and
+any changed files of Cerberus itself, and never a key or anything you wrote.
+
+### Extensions
+
+Small additions made by other people, put in from a GitHub link or from files
+in Settings, Extensions. What one may use is shown before it goes in. Each runs
+in a frame that is closed off from the rest: it can't reach the internet, your
+files or your AI keys. In a story they have a page of their own under
+"Everything else". One that may ask your AI things has a limit a day, and its
+cost is listed beside it. [How to make one](docs/extensions.md).
+
+### A mystery
+
+Off until you tick it, in *Settings*, under *A mystery*. A story's other pages
+then have one called *A mystery*, where the AI that writes the story can think
+one up out of the people and places your world already has.
+
+Its answer is settled before the first clue: who, why, what they say instead,
+and four things to find. Code checks the plan, and a second request looks for
+holes in it; one that doesn't hold goes back to be mended. That takes two to six
+requests.
+
+The page shows the question and what your character has found. The answer shows
+when it comes out in the story, or when you ask for it. It is never in the prompt
+log. `npm run scenes -- --only mystery --truth` plays the mystery test scene with
+the truth file on, and without `--truth` as it was.
+
 ## Themes
 
 Cerberus starts in **Block letters**: the front page carried through the whole
@@ -902,8 +967,7 @@ someone means. Chaos brings in luck, good as often as bad. Neither writes a
 word of the story. Now and then one of them hands the narrator a single thing
 to bring into the next reply, and most of the time they do nothing.
 
-They may not make anything up. They work only from what you give them, on
-a world's "Knives and chance" page:
+They work from what you give them, on a world's "Knives and chance" page:
 
 - **Knives.** One true thing about a person that could turn on them: a debt,
   an enemy, a wrong they did. Evil works from these.
@@ -914,23 +978,40 @@ a world's "Knives and chance" page:
 A debt left unpaid for three scenes, or a promise that was broken, is offered
 to Evil as a Knife too. It is not used until you say yes.
 
+A head with nothing at all left to use makes something up. That is the last
+resort: made-up ideas repeat themselves far more than ideas from material.
+
 When each one acts:
 
-- Every reply gets a tension score from 1 to 10, with the line that earned it.
-  You can correct a score.
-- Evil saves up points while the story is calm and acts when it has enough.
-- Chaos rolls dice after a reply and acts on a low roll. After it has, it
-  stays out for the rest of that scene and the next.
-- After either one has looked, both leave the next few replies alone.
+- Every reply gets two scores from 1 to 10, from a reader who is not told what
+  they are for: how tense it is, and how well things go for your character.
+  You can correct either.
+- Chaos counts while tension is 3 or less. If it stays there for 3 more
+  replies, Chaos acts, and then rests for 6.
+- Evil counts while things go 8 or better. If they stay there for 4 more
+  replies, Evil acts, and then rests for 12. Its dice also give it 2 chances
+  in 100 after every reply outside its rest.
+- When both are due, Evil goes. Anything either one did starts both counts
+  over.
+
+Whatever a head hands the narrator has to be done, not about to be. An idea
+that says "starts to", "about to" or "tries to" goes back once to be written
+as done, and is thrown out if it still is not.
+
+**When a secret comes out.** With each thing a person hides you can write what
+they do once it is out, and a second line in case the story has made the first
+impossible. When the truth comes out, a small yes or no question picks the
+first line that can still happen, and the next reply is to show it done. If
+the reply leaves it out, it is written again, once. Both versions are kept.
 
 The page "The two heads", among a story's other pages, shows all of it: the
-scores, Evil's points,
-the roll, the pieces a head was handed, what it made of each, which ideas
+scores, how far each
+head has counted, the dice, the pieces a head was handed, what it made of each, which ideas
 were thrown out and why, the dice that chose, the note the narrator got and
 the line of the story that showed it. Three words judge each one. **Good**
 is a record. **Stale** puts that piece away for every story in the world.
-**Too much** doubles the quiet after it. On the same page you can change the
-four numbers the heads run on, put both to sleep, or hide what they are doing
+**Too much** doubles that head's rest. On the same page you can change the
+numbers the heads run on, put both to sleep, or hide what they are doing
 to play without knowing what is coming. In the story itself the words a head
 caused are in its colour, and for now they are coloured even while the rest
 is hidden. Settings has a part for each head: which AI thinks for it, and how
@@ -1751,6 +1832,25 @@ nothing the checks find is different either way, the line holds no verdict
 up, and the report counts it under "Lines they were split on that change
 nothing, read either way".
 
+### The test scenes
+
+`npm run scenes` plays five fixed little stories and sets what came of them
+beside the run before: a dull evening in an inn, a player who keeps winning,
+an innkeeper who lies, someone who comes back after a year, and one mystery.
+The player's lines never change and the heads' dice fall the same way, so what
+differs is what was changed in between, or the AI's own mood. That is why each
+is played twice or more.
+
+Code counts the length of the replies, the tension, when a head acted and
+whether the story showed it, and how much was sent. What has to be read goes to
+the judges as a yes or no question. No scene passes or fails. Change one thing
+at a time, give the run a name with `--name`, and read the scenes before
+trusting a number: they are saved whole.
+
+With an AI it is about a hundred replies and twenty questions for the
+judges. `--only tavern --times 1` plays one scene once, and `--stand-in` plays
+for free.
+
 ## The rule book
 
 Cerberus carries the System Reference Document 5.2.1, the 2024 tabletop rules
@@ -2520,6 +2620,7 @@ npm run dungeon-test a walk through the crypt: how the party sounds, and whether
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run talk-test    one scene three ways, counting how long the sentences are that people speak (decisions Ta1 and Ta2)
 npm run reply-test   one scene at two lengths, counting the words of each reply and the openings that were cut (decisions Le1 and Ec1)
+npm run scenes       the five test scenes, set beside the run before (see The test scenes)
 npm run healing-test a short scene of four lines after a fight: is what is healed in the story really cast (see The rule book)
 npm run word-test    the test of "Word of you": who acts as if they had heard what your character did (see Word of you)
 npm run ideas-test   ideas for what to do next, asked for before every line of a short story: are the three really different, and does each keep to what your own character says, does or tries

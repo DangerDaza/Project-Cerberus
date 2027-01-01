@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { RuleBlock } from "../../src/shared/rulebook.ts";
 import type { Attack } from "../../src/shared/rulebook-attack.ts";
 import { rageDamage, sneakDice, type ClassState, type UsesView } from "../../src/shared/rulebook-classes.ts";
-import { STRIKE_IDS, strikeOf, strikeTicks } from "../../src/shared/rulebook-strikes.ts";
+import { STRIKE_IDS, strikeOf, startsOn, strikeTicks } from "../../src/shared/rulebook-strikes.ts";
 import type { CastingView } from "../../src/shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
@@ -49,6 +49,12 @@ describe("what a class adds to an attack", () => {
     expect(ticks(state("barbarian", 3), ["rage"])).toEqual(["reckless-attack", "rage-damage"]);
     expect(ticks(state("barbarian", 2, { sub: true }), ["rage"])).toEqual(["reckless-attack", "rage-damage"]);
     expect(ticks(state("barbarian", 3, { sub: true }), ["rage"])).toEqual(["reckless-attack", "rage-damage", "frenzy"]);
+    // A Frenzy is ticked with the Reckless Attack it follows, or once one of this turn has gone before, and never by itself.
+    const frenzy = strikeTicks(state("barbarian", 3, { sub: true }), ["rage"], "melee").find((t) => t.id === "frenzy")!;
+    expect(startsOn(frenzy, [], () => false)).toBe(false);
+    expect(startsOn(frenzy, [], (id) => id === "reckless-attack")).toBe(true);
+    expect(startsOn(frenzy, ["reckless-attack"], () => false)).toBe(true);
+    expect(startsOn(frenzy, ["reckless-attack", "frenzy"], () => false)).toBe(false);
     // Rage Damage starts ticked for a blow by hand and unticked for a shot, since it asks for Strength.
     expect(strikeTicks(state("barbarian", 1), ["rage"], "melee")[0]!.start).toBe(true);
     expect(strikeTicks(state("barbarian", 1), ["rage"], "ranged")[0]!.start).toBe(false);

@@ -812,6 +812,10 @@ export interface CastRoll {
    * a successful save, the vines shrivel away, and the spell ends"). Nobody concentrates on it.
    */
   over?: true;
+  /** It was cast with the Ready action and nothing of it is done yet: what it is held back for, in words (src/shared/rulebook-ready.ts). */
+  readied?: string;
+  /** It was readied before and is let go of now: why, in words. Nothing is spent on it but the Reaction. */
+  released?: string;
   /** The spell whose Concentration this casting ended, when they held another. */
   dropped: string;
   dc: number;
@@ -919,12 +923,14 @@ const netWords = (net: number): string => (net === 0 ? "" : net > 0 ? `, plus ${
 const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /** The first sentence of a casting's line: "Spell. Mara casts Fireball at Sam Calloway and Sarah." */
-export function castHead(c: Pick<CastRoll, "from" | "who" | "spell" | "results" | "how" | "choice" | "moves" | "steered" | "fizzled" | "turned" | "countered">): string {
+export function castHead(c: Pick<CastRoll, "from" | "who" | "spell" | "results" | "how" | "choice" | "moves" | "steered" | "fizzled" | "turned" | "countered" | "readied" | "released">): string {
   if (c.countered) return `Spell. ${c.who} begins to cast ${c.spell}, and ${c.countered.by}'s Counterspell unmakes it. Nothing comes of it.`;
   if (c.fizzled) return `Spell. ${c.who} makes the gestures of ${c.spell} too slowly, and fails to cast it.`;
+  if (c.readied) return `Spell. ${c.who} casts ${c.spell}, ${c.readied}.`;
   if (c.turned) return `Spell. ${c.who} ${c.how === "again" ? `turns ${c.spell}, cast before, on` : `casts ${c.spell} at`} ${c.turned.target}, and ${c.turned.source} keeps it from them: nothing is done to ${c.turned.target}.`;
   // Someone several rays were thrown at is named once.
   const at = c.results.length > 0 ? ` at ${list([...new Set(c.results.map((r) => r.target))])}` : "";
+  if (c.released) return `Spell. ${c.who} was ready for it, as ${c.released}, and lets go of ${c.spell}${at}.`;
   if (c.moves) return `Spell. ${c.who}'s ${c.spell}, cast before, is now on ${list([...new Set(c.results.map((r) => r.target))])}.`;
   // spells/spell-descriptions/moonbeam: "you can take a Magic action on later turns to move the Cylinder up to 60 feet."
   if (c.steered) return `Spell. ${c.who} moves ${c.spell}, cast before. ${c.steered}`;
@@ -972,7 +978,8 @@ export function castHolds(c: Pick<CastRoll, "personId" | "who" | "spell" | "conc
 }
 
 /** What a casting cost, for the player's screen: "A level 3 spell slot." */
-export function castCost(c: Pick<CastRoll, "how" | "slot" | "level" | "countered">): string {
+export function castCost(c: Pick<CastRoll, "how" | "slot" | "level" | "countered" | "released">): string {
+  if (c.released) return "Cast before, when it was readied: nothing more is spent but the Reaction.";
   if (c.countered && c.how !== "cantrip" && c.how !== "day") return "The spell was countered: no spell slot is spent.";
   switch (c.how) {
     case "cantrip":

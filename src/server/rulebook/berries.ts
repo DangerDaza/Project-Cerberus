@@ -16,6 +16,7 @@ import { fightNow } from "./fight.ts";
 import { bookEvents, sceneIds, standingNow } from "./full.ts";
 import { countedConditions } from "./light.ts";
 import { lastingNow, pay } from "./stance.ts";
+import { mending } from "./mends.ts";
 import { vitalsNow } from "./used.ts";
 
 /**
@@ -52,7 +53,7 @@ export function eatBerry(world: WorldDb, storyId: number, sceneId: number, perso
 
   beginRoll("hp", raw);
   const paid = pay(world, storyId, person, "bonus");
-  const event: BookEvent = { type: "heal", personId: person.id, who: person.name, amount: BERRY_HEALS, max };
+  const event: BookEvent = mending(world, storyId, person, BERRY_HEALS, max);
   const stood = { before, after: applyEvent(before, event), max };
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, book: event, stood, gives: [berryEaten(batch)], ...paid };
   const came = before.hp >= max ? berryWhole(person.name) : eventLine(event, stood);

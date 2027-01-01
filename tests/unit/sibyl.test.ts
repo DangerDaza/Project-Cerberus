@@ -474,7 +474,7 @@ describe("settings", () => {
 
   it("refuses what is not on the list, a value the page doesn't offer, and one it already has", async () => {
     const start = JSON.stringify([t.app.listConnections(), t.app.getNarrator()]);
-    const cards = await suggests([set("api_key", "x"), set("narrator_model", "other"), set("phone_link", "on"), set("reply_length", "endless"), set("reply_length", "90 to 40"), set("reply_length", "5 to 90"), set("reply_length", "90 to 5000"), set("evilAt", 1000), set("evilAt", 4.5), set("links", getSetting(home(), "links"))]);
+    const cards = await suggests([set("api_key", "x"), set("narrator_model", "other"), set("phone_link", "on"), set("reply_length", "endless"), set("reply_length", "90 to 40"), set("reply_length", "5 to 90"), set("reply_length", "90 to 5000"), set("evilRest", 1000), set("evilRest", 4.5), set("links", getSetting(home(), "links"))]);
     expect(cards).toEqual([]);
     expect(last().refused).toHaveLength(10);
     expect(last().refused.join(" ")).toContain("already set");
@@ -517,13 +517,13 @@ describe("settings", () => {
   });
 
   it("lets the newer card for a setting stand, and the player pick another value in it", async () => {
-    await suggests([set("evilAt", 30)]);
-    const [card] = await suggests([set("evilAt", 40), set("evilAt", 50)]);
+    await suggests([set("evilRest", 15)]);
+    const [card] = await suggests([set("evilRest", 20), set("evilRest", 25)]);
     expect(view().turns[1]!.cards[0]!.state).toBe("replaced");
     expect((await call(`/cards/${card!.id}`, { setting: { value: "900" } }, "PATCH")).status).toBe(400);
-    expect((await call(`/cards/${card!.id}`, { setting: { value: "45" } }, "PATCH")).status).toBe(200);
+    expect((await call(`/cards/${card!.id}`, { setting: { value: "22" } }, "PATCH")).status).toBe(200);
     await keep(last().cards[0]!);
-    expect(t.app.getTuning().evilAt).toBe(45);
+    expect(t.app.getTuning().evilRest).toBe(22);
   });
 
   it("sets this world's preset and no other's, by its name", async () => {

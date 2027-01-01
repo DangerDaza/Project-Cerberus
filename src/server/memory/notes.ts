@@ -6,13 +6,14 @@
 // it can stop the story: if the note-taker fails, the reply is already saved and
 // the failure is shown beside the notes with a way to try again.
 
+import { buildBetweenPrompt, caughtIn, getBetween, MOST_SIDES, pairsOf, readBetween, recordScene, type Pair, type SceneFound } from "../rules/between.ts";
 import { buildLinksPrompt, readLinks, type FoundLinks } from "../links/reader.ts";
 import { getLinks, linksInput, recordLinks } from "../links/web.ts";
 import { randomInt } from "node:crypto";
 import type { CastEventData, SceneEventData } from "../../shared/events.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import { foldFights } from "../../shared/rulebook-fight.ts";
-import type { DiceRoll, Effort, Failure, NotesStatus, Usage } from "../../shared/types.ts";
+import type { DiceRoll, Effort, Failure, NotesStatus, Scene, Usage } from "../../shared/types.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
 import { aiOptions } from "../ai/inforce.ts";
 import type { AiJobId } from "../../shared/aioptions.ts";
@@ -22,13 +23,14 @@ import { useOf, type Keep } from "../used.ts";
 import { AiError, type Prompt, type LogAs } from "../ai/types.ts";
 import { plainLine } from "../rulebook/spoken.ts";
 import type { AppDb, ConnectionRow } from "../db/appdb.ts";
-import { parseJson, type MessageRow, type TurnRow, type WorldDb } from "../db/worlddb.ts";
+import { parseJson, type MessageRow, type StoryRow, type TurnRow, type WorldDb } from "../db/worlddb.ts";
 import {
   buildAccountPrompt,
   buildNotesPrompt,
   checkArrived,
   checkBrought,
   checkNotes,
+  checkGoing,
   checkTension,
   forTheList,
   parseNotes,
@@ -41,8 +43,12 @@ import { isUnreadScene, unreadSteps, type OldStep } from "./unread.ts";
 import { UserError } from "../errors.ts";
 import { openedWithIntro } from "../intros.ts";
 import { STARTER_CONDITIONS, type HeadName, type Luck } from "../../shared/rules.ts";
-import { askedOf, buildHeadPrompt, drawIdea, drawMaterial, momentOf, readIdeas, recordEvent, recordResult, recordTension, refreshEarned, whoActs, type HeadAsk } from "../rules/heads.ts";
+import { words } from "./words.ts";
+import { buildStillPrompt, cameOut, exposedOf, firstStill, type Exposed } from "../rules/exposed.ts";
+import { askedOf, buildHeadPrompt, drawIdea, drawMaterial, momentOf, readIdeas, recordEvent, recordExposed, recordGoing, recordResult, recordTension, redoOnce, shownAt, refreshEarned, takeDone, whoActs, WOUND_UP, type HeadAsk } from "../rules/heads.ts";
+import { buildDonePrompt, readDone } from "../rules/windup.ts";
 import { countsAt, endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
+import { inStory } from "../rules/truth.ts";
 import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
 import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
 import { coverOut, coversToCheck, listCovers, offeredCovers, recordDoubt, recordFound, recordTelling, strainFrom } from "../rules/covers.ts";
@@ -168,6 +174,9 @@ export class Notes {
    * that setting is left as it is.
    */
   headsAsleep = false;
+
+  /** Has the reply of a turn written again. Play puts its own in; true if it began. */
+  writeAgain: (world: WorldDb, storyId: number, turnId: number) => boolean = () => false;
 
   constructor(app: AppDb, notify: (world: WorldDb, storyId: number) => void) {
     this.app = app;
@@ -351,7 +360,7 @@ export class Notes {
       // Every matter someone here hides, seen or sealed: only a reader who is
       // told what is really so can tell an answer kept to from one strayed from.
       // Those of people who are away come too when the passage is near them.
-      covers: coversToCheck(listCovers(world.rules.all, { ignoreRuns: earlierRuns }), input.presentIds, {
+      covers: coversToCheck(inStory(world, turn.story_id, listCovers(world.rules.all, { ignoreRuns: earlierRuns })), input.presentIds, {
         text: input.passage.map((p) => p.text).join("\n"),
         nameOf: (id) => input.people.find((p) => p.id === id)?.name ?? "",
         offered: offeredCovers(world.rules.all, turn.id),
@@ -437,6 +446,9 @@ export class Notes {
       this.notify(world, storyId);
     }
     if (notesOnly) return;
+    // What somebody does now that their secret is out was left out of the reply
+    // that should have shown it. That reply is written again, once.
+    if (taken && this.leftOut(world, storyId, taken.turn.id) && redoOnce(world, storyId, taken.turn.id) && this.writeAgain(world, storyId, taken.turn.id)) return;
     // A story nobody may read yet has no keeper: what it found out about the
     // things people hide would show on the world's own pages.
     if (taken && world.getStory(storyId)?.sealed !== 1 && (await this.keep(world, runId, job, taken.turn, taken.keeper))) {
@@ -444,8 +456,16 @@ export class Notes {
       // that touched nothing but sealed things leaves no trace, not even this.
       this.notify(world, storyId);
     }
-    // The heads go last: they count on the score this reading gave the reply.
+    // What follows from a secret that just came out is decided already, and goes ahead of the heads.
+    if (taken) await this.follow(world, storyId, runId, taken.turn, cameOut(world, runId));
+    // The heads go last: they count on the scores this reading gave the reply.
     if (taken) await this.runHeads(world, storyId, runId, taken.turn);
+  }
+
+  /** Whether the reply of this turn was handed something and its reader says it is not there. */
+  private leftOut(world: WorldDb, storyId: number, turnId: number): boolean {
+    const asked = askedOf(world.rules.open, storyId, turnId);
+    return asked !== null && shownAt(world.rules.open, storyId, turnId, asked.eventId) === false;
   }
 
   // ---- the tracker ------------------------------------------------------------------
@@ -685,18 +705,26 @@ export class Notes {
       const luck: Luck | "" = head === "chaos" ? (this.headDice(2) === 0 ? "good" : "bad") : "";
       const pieces = drawMaterial(world, storyId, head, luck, tuning, this.headDice);
       const base = { storyId, turnId: turn.id, runId, sceneId: turn.scene_id, head, luck, pieces };
-      if (pieces.length === 0) {
-        // Nothing to work from. It is written down so the screen can say so, and so the head waits before it looks again.
-        recordEvent(world, { ...base, ideas: [], chosen: null, draw: null });
-        return;
-      }
       const ask: HeadAsk = { head, luck, ...momentOf(world, storyId, tuning), pieces, passage: this.headPassage(world, storyId, turn) };
       this.thinking.add(key);
       this.notify(world, storyId);
       const answer = await this.ask(job, buildHeadPrompt(ask), 3000, { world, storyId, as: "heads" }, logAs(world, storyId, "heads", { words: false }));
       const costUsd = estimateCostUsd(answer.model, answer.usage);
       if (costUsd) this.app.addCost(costUsd);
-      const ideas = readIdeas(answer.text, ask, nameWords(world.listPeople()));
+      const names = nameWords(world.listPeople());
+      const ideas = readIdeas(answer.text, ask, names);
+      // What only leads up to something goes back once, to be written as done.
+      const wound = ideas.filter((i) => i.why === WOUND_UP);
+      if (wound.length > 0) {
+        try {
+          const again = await this.ask(job, buildDonePrompt(wound.map((i) => i.text)), 1500, { world, storyId, as: "heads" }, logAs(world, storyId, "heads", { words: false }));
+          this.app.addCost(estimateCostUsd(again.model, again.usage) ?? 0);
+          const done = readDone(again.text, wound.length);
+          wound.forEach((idea, i) => takeDone(idea, done.get(i) ?? "", ask, names));
+        } catch {
+          // They stay thrown out. The others are still in the draw.
+        }
+      }
       const { chosen, draw } = drawIdea(ideas, this.headDice);
       recordEvent(world, { ...base, ideas, chosen, draw });
     } catch {
@@ -705,6 +733,47 @@ export class Notes {
       this.thinking.delete(key);
       if (changed) this.notify(world, storyId);
     }
+  }
+
+  /**
+   * Somebody's secret is out. What they do was written with it, so nothing is
+   * thought up here: the AI is asked only which of the lines the story has not
+   * made impossible. With no answer the first one stands.
+   */
+  private async follow(world: WorldDb, storyId: number, runId: number | null, turn: TurnRow, exposed: Exposed[]): Promise<void> {
+    const job = this.headJob("evil");
+    if (exposed.length === 0 || !this.app.getTuning().on || this.headsAsleep || !job) return;
+    for (const x of exposed) {
+      let line: number | null = 0;
+      try {
+        const named = new Set(x.lines.flatMap((l) => words(l)));
+        // What bears on the lines, newest first, and no more of it than one short request holds.
+        const facts = world.memory
+          .listFacts({ storyId })
+          .filter((f) => f.live && !f.removed && !f.ended && (f.aboutIds.includes(x.personId) || words(f.text).some((w) => named.has(w))))
+          .slice(-40)
+          .map((f) => f.text);
+        const answer = await this.ask(
+          job,
+          buildStillPrompt(x, { facts, place: world.getScene(turn.scene_id)?.place ?? "", passage: this.headPassage(world, storyId, turn) }),
+          500,
+          { world, storyId, as: "heads" },
+          logAs(world, storyId, "heads", { words: false }),
+        );
+        this.app.addCost(estimateCostUsd(answer.model, answer.usage) ?? 0);
+        line = firstStill(answer.text, x.lines.length);
+      } catch {
+        // What was decided is not dropped because an AI could not be reached.
+      }
+      if (recordExposed(world, { storyId, turnId: turn.id, runId, sceneId: turn.scene_id, exposed: x, line })) this.notify(world, storyId);
+    }
+  }
+
+  /** The truth about one thing was marked as out by hand. */
+  broughtOut(world: WorldDb, storyId: number, coverId: number): void {
+    const x = exposedOf(world, coverId);
+    const turn = world.listTurns(storyId).at(-1);
+    if (x && turn) this.enqueue(world, storyId, () => this.follow(world, storyId, null, turn, [x]));
   }
 
   /** Takes the notes of one reply. Returns what the keeper needs if they were taken. */
@@ -874,6 +943,8 @@ export class Notes {
       // How tense the reply was, and whether it showed what a head had asked for.
       const tension = checkTension(raw, input);
       if (tension) recordTension(world.rules.open, { storyId, turnId: reply.turn.id, runId, ...tension });
+      const going = checkGoing(raw);
+      if (going !== null) recordGoing(world.rules.open, { storyId, turnId: reply.turn.id, runId, score: going });
       const asked = askedOf(world.rules.open, storyId, reply.turn.id);
       const brought = asked ? checkBrought(raw, input) : null;
       if (asked && brought) recordResult(world.rules.open, { storyId, turnId: reply.turn.id, runId, eventId: asked.eventId, ...brought });
@@ -1163,15 +1234,45 @@ export class Notes {
       const costUsd = estimateCostUsd(answer.model, answer.usage);
       if (costUsd) this.app.addCost(costUsd);
       const text = answer.text.trim().slice(0, MAX_ACCOUNT_CHARS);
+      const between = story.sealed === 0 && getBetween(this.app).on ? await this.readBetween(world, story, scene, messages, passage, job) : null;
+      const allCost = (costUsd ?? 0) + (between?.costUsd ?? 0);
       world.db.transaction(() => {
         // If the scene was reopened while the account was being written, it is out of date already.
         if (world.getScene(sceneId)?.status === "ended") world.memory.setSceneNote(sceneId, text, { runId, edited: false });
-        world.memory.finishRun(runId, { status: "done", usage: answer.usage, costUsd });
+        if (between) {
+          const at = world.getScene(sceneId);
+          const readings = new Set(world.listTurns(storyId).filter((t) => t.scene_id === sceneId).flatMap((t) => world.memory.runsOfTurn(t.id)));
+          if (at?.status === "ended") recordScene(world, { storyId, runId, scene: at.seq, when: at.storyTime, playerId: story.player_id, caught: caughtIn(world, readings) }, between.pairs, between.found, getBetween(this.app).step);
+        }
+        world.memory.finishRun(runId, { status: "done", usage: answer.usage, costUsd: costUsd === null && !between?.costUsd ? costUsd : allCost });
       });
     } catch (err) {
       this.fail(world, runId, err);
     } finally {
       this.notify(world, storyId);
+    }
+  }
+
+  /**
+   * How a finished scene went between those who were in it. Null when there was
+   * nobody to be with. When the AI can't be asked or read, they still know each
+   * other a little better for having been there, and the account is kept either way.
+   */
+  private async readBetween(world: WorldDb, story: StoryRow, scene: Scene, messages: readonly MessageRow[], passage: PassagePiece[], job: Job): Promise<{ pairs: Pair[]; found: SceneFound | null; costUsd: number } | null> {
+    const there = new Set(world.listCast(scene.id).map((c) => c.personId)).add(story.player_id);
+    const people = world.listPeople().filter((p) => there.has(p.id)).map((p) => ({ id: p.id, name: p.name }));
+    const player = people.find((p) => p.id === story.player_id);
+    const pairs = pairsOf(people, story.player_id, messages.map((m) => m.text).join("\n"));
+    if (!player || pairs.length === 0) return null;
+    const asked = pairs.slice(0, MOST_SIDES);
+    try {
+      const prompt = buildBetweenPrompt({ pairs: asked, player, passage: renderPassage(passage, player.name) });
+      const answer = await this.ask(job, prompt, 3000, undefined, logAs(world, story.id, "between"));
+      const costUsd = estimateCostUsd(answer.model, answer.usage) ?? 0;
+      if (costUsd) this.app.addCost(costUsd);
+      return { pairs, found: readBetween(answer.text, asked.length), costUsd };
+    } catch {
+      return { pairs, found: null, costUsd: 0 };
     }
   }
 

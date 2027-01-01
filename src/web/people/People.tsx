@@ -4,6 +4,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { isOnlyEnemy, keptNote, withoutEnemies } from "../../shared/enemies.ts";
 import type { RulebookWorldView } from "../../shared/rulebook-play.ts";
+import { hasExtras } from "../../shared/personfile.ts";
 import { readCardFile, type CardRead } from "../../shared/stcard.ts";
 import type { Person, WorldDetail } from "../../shared/types.ts";
 import { href } from "../App.tsx";
@@ -196,7 +197,7 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
         <h3>Everyone in this world</h3>
         <div className="row">
           <Button onClick={() => chooser.current?.click()} disabled={reading}>
-            {reading ? "Reading the card…" : "Bring in a SillyTavern character"}
+            {reading ? "Reading the card…" : "Bring in a character"}
           </Button>
         </div>
         <input
@@ -205,7 +206,7 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
           // The last few can't be read. They can be chosen so that the reason is said, and not left for the person to guess.
           accept=".png,.json,image/png,application/json,.charx,.byaf,.yaml,.yml,.webp,.jpg,.jpeg"
           hidden
-          aria-label="A SillyTavern character card"
+          aria-label="A character's file, from Cerberus or SillyTavern"
           onChange={(e) => void chooseCard(e.target.files?.[0])}
         />
       </div>
@@ -346,7 +347,7 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
           preset={card.read.person}
           presetPicture={card.picture}
           said={[
-            "This is what the card says, laid out as a person. Nothing is saved until you press Save. How they look, how they talk, what they want and what they will not do are left for you: a card keeps all of that in one description, which is under Anything else the narrator should know.",
+            ...(card.read.own ? ["Everything on their pages is filled in from the file. Nothing is saved until you press Save."] : ["This is what the card says, laid out as a person. Nothing is saved until you press Save. How they look, how they talk, what they want and what they will not do are left for you: a card keeps all of that in one description, which is under Anything else the narrator should know."]),
             ...card.read.said,
           ]}
           onClose={() => setCard(null)}
@@ -354,6 +355,14 @@ export function People({ world, onChange, onWorld }: { world: WorldDetail; onCha
             const { file, read } = card;
             setCard(null);
             onChange();
+            if (hasExtras(read.own)) {
+              void api
+                .keepExtras(world.id, person.id, read.own)
+                .then(({ missed }) => {
+                  if (missed.length > 0) setCardError(`${person.name} is saved, but not all of the file could be kept. ${missed.join(" ")}`);
+                })
+                .catch((err: unknown) => setCardError(`${person.name} is saved, but the rest of the file could not be kept. ${messageOf(err)}`));
+            }
             if (read.bookEntries === 0) return;
             // The card's lorebook comes in with them, as a book of its own in use for them.
             setCardBook(null);

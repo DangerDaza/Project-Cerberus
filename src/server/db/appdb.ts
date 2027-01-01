@@ -1,6 +1,7 @@
 // Settings that belong to this PC and never travel with a world:
 // AI connections (with their keys) and which AI does which job.
 
+import { contextFrom, USUAL_CONTEXT } from "../../shared/context.ts";
 import { DEFAULT_TUNING, TUNING_LIMITS, type HeadName, type HeadsTuning } from "../../shared/rules.ts";
 import type { ConnectionInfo, ConnectionInput, HeadJob, MeaningJob, NarratorJob, NoteTakerJob, TrackerJob } from "../../shared/types.ts";
 import { BUILTIN_PRESETS, cleanPreset, PRESET_LIMITS, type Preset, type PresetInput } from "../../shared/presets.ts";
@@ -20,6 +21,7 @@ export const DEFAULT_NARRATOR: NarratorJob = {
   ...USUAL_RANGE,
   cutEchoes: true,
   fullScenes: "previous",
+  ...USUAL_CONTEXT,
 };
 
 /** Search by meaning is off until someone switches it on. */
@@ -163,7 +165,7 @@ export class AppDb {
   getNarrator(): NarratorJob {
     // An earlier version kept a word for the length ("short"), which is read as the range it stood for.
     const { replyLength, ...saved } = this.getSetting<Partial<NarratorJob> & { replyLength?: string }>("job.narrator", {});
-    return { ...DEFAULT_NARRATOR, ...saved, ...rangeFrom({ ...saved, replyLength }) };
+    return { ...DEFAULT_NARRATOR, ...saved, ...rangeFrom({ ...saved, replyLength }), ...contextFrom(saved) };
   }
 
   setNarrator(job: NarratorJob): void {

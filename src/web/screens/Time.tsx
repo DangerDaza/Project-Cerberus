@@ -22,6 +22,7 @@ const HELPERS: Record<HelperJob, string> = {
   heads: "The two heads",
   pretend: "The pretend player",
   ideas: "Ideas for what to do next",
+  mystery: "Thinking up a mystery",
   fights: "Talk and summaries in a fight",
   newcomers: "Newcomers' cards",
   pictures: "Describing scenes to draw",
@@ -217,7 +218,7 @@ export function Time({ worldId, storyId, stamp }: { worldId: string; storyId: nu
 
           <p className="fine" data-left-out>
             Counted here: the narrator's replies; the notes, with everything else that is read from a reply once it is written; scene accounts, with everything else that is done
-            when a scene ends; and the tracker, the keeping of links, the two heads, the pretend player, ideas for what to do next, talk and summaries in a fight, newcomers' cards, describing scenes to draw, opponents filled in from the story and which roll the story calls for, each on a line of its own once it has asked for
+            when a scene ends; and the tracker, the keeping of links, the two heads, the pretend player, ideas for what to do next, thinking up a mystery, talk and summaries in a fight, newcomers' cards, describing scenes to draw, opponents filled in from the story and which roll the story calls for, each on a line of its own once it has asked for
             something. Only replies, notes and scene accounts kept what they used from the start: a story begun before the rest learned to shows less for them than they used. Not
             counted: what belongs to no one story, such as fresh material written for a person, and reading aloud.
           </p>

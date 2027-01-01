@@ -44,7 +44,7 @@ function fightOf(lines: readonly DiceRoll[]): FightState | null {
  * What the lines of the fight left on people until a turn comes round, and what a line of the story left on them by
  * the minute: that is read from every scene, since it outlasts the one it was given in.
  */
-export function lastingNow(world: WorldDb, storyId: number): Given[] {
+export function lastingNow(world: WorldDb, storyId: number, /** A line about to be written: what will be there once it is. */ then?: DiceRoll): Given[] {
   const clock = world.currentScene(storyId)?.storyTime ?? "";
   const messages = world.listMessages(storyId);
   let from = 0;
@@ -68,11 +68,12 @@ export function lastingNow(world: WorldDb, storyId: number): Given[] {
       continue;
     }
     if (m.kind !== "dice" || !m.data) continue;
-    if (i < from && !whole && !m.data.includes('"minutes"') && !(lines.length > 0 && m.data.includes('"rest"'))) continue;
+    if (i < from && !whole && !m.data.includes('"minutes"') && !m.data.includes('"rest":true') && !(lines.length > 0 && m.data.includes('"rest"'))) continue;
     const d = JSON.parse(m.data) as DiceRoll;
     if (i < from && (d.gives ?? []).some(endsByDoing)) whole = true;
     lines.push(d);
   }
+  if (then) lines.push(then);
   return taking(world, lastingOf(lines, hours));
 }
 

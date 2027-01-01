@@ -16,7 +16,7 @@ import { PhaseChip, type PhaseActions } from "./Phases.tsx";
 import { CoverChip, type CoverActions } from "./Covers.tsx";
 import type { PersonNow, SceneNow } from "../../shared/tracker.ts";
 import { href } from "../App.tsx";
-import { OwnFieldsForm, TrackBehindNote, TrackFacts, TrackLines, TrackReadList, type TrackActions } from "./Tracker.tsx";
+import { ClockShift, OwnFieldsForm, TrackBehindNote, TrackFacts, TrackLines, TrackReadList, type TrackActions } from "./Tracker.tsx";
 
 export interface SceneActions {
   updateScene: (scene: SceneInput) => Promise<boolean>;
@@ -47,6 +47,8 @@ export function ScenePanel({ state, busy, actions, said }: { state: PlayState; b
   const absent = withoutEnemies(people).filter((p) => !hereIds.has(p.id));
   const facts = [scene.storyTime ? formatStoryTime(scene.storyTime) : "", scene.weather].filter(Boolean);
 
+  const setClock = (storyTime: string): void => void actions.updateScene({ place: scene.place, weather: scene.weather, storyTime });
+
   async function bringIn(person: Person): Promise<void> {
     const before = cast.find((c) => c.personId === person.id);
     if (await actions.setCast({ personId: person.id, present: true, state: before?.state ?? "" })) setBringing(false);
@@ -74,7 +76,7 @@ export function ScenePanel({ state, busy, actions, said }: { state: PlayState; b
           />
         ) : now ? (
           <>
-            <TrackFacts now={now} busy={busy} actions={actions.track} />
+            <TrackFacts now={now} busy={busy} actions={actions.track} onClock={setClock} />
             <p className="fine">
               The tracker keeps these from what the story shows, after every reply. Fix one and it leaves it alone.{" "}
               <a href={href.now(state.world.id, state.story.id)}>The world now</a> has everyone else.
@@ -90,6 +92,7 @@ export function ScenePanel({ state, busy, actions, said }: { state: PlayState; b
                 ))}
               </div>
             )}
+            <ClockShift at={scene.storyTime} busy={busy} onMove={setClock} />
           </>
         )}
       </section>
