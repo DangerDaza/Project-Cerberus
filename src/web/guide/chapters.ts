@@ -105,6 +105,7 @@ export const GUIDE: GuideGroup[] = [
           { p: "*Where you left off* is off until you switch it on in *Settings*. With it on, a story you open six hours or more after its last line begins with a few quiet lines over your own: how long ago you were here, what the scene before this one came to, your last line, and what is still open." },
           { h: "Under the line" },
           { p: "The words under the line come in three groups. The first row is for the story as it stands: send, or do something to the last reply. After it come what you can add to your own line, and what is rolled." },
+          { p: "On a phone three words stand there: *Roll*, *Fight* and *More*, as far as your world has them. *More* brings up all the others from the bottom of the screen. While a fight is on, *Attack* stands where *Roll* did." },
           {
             list: [
               "*Another version* has the narrator write the last reply again. The earlier versions are kept, and you can go back to one.",

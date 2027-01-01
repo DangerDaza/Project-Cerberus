@@ -395,6 +395,10 @@ come what you can add to your own line (Private note to narrator, and Ideas
 when it is switched on), then what is rolled (Roll, and in a world played by
 the rule book Attack, Cast, Hit Points, Fight, Rest and Belongings).
 
+On a phone (a window 760 pixels wide or less) three of them stay: Roll, Fight
+and More. More opens a sheet from the bottom with all the others under Fight,
+Character and Story. While a fight is on, Attack stands where Roll did.
+
 Everything else is one key away. **Tab** opens the other pages of a story,
 at the one you last used. They are listed in groups: where the story stands
 (who is here, the world now, big changes), what has been kept from it

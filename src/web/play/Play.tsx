@@ -39,7 +39,7 @@ import { HitPointsForm, OwnHitPoints } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { below, follows, glides, isAway, spotOf, type Spot } from "./away.ts";
 import { CastColumn, CastRow, CastSheet, type CastOpen } from "./CastView.tsx";
-import { Composer, type Draft } from "./Composer.tsx";
+import { Composer, type Act, type Draft } from "./Composer.tsx";
 import { OverStory } from "../rulebook/Filled.tsx";
 import { RollScreen } from "../rulebook/Roll.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
@@ -532,6 +532,39 @@ export function Play({
             </svg>
           </button>
         );
+    // What can be done next. On a phone only the ones marked `front` stay beside the line; the Composer puts the rest on a sheet.
+    const inFight = Boolean(book?.standing && book.fight);
+    const opener = (id: Over, word: string, part: Act["part"], more: Partial<Act> = {}): Act => ({ word, part, opens: true, disabled: busy, onPress: () => setOver(id), ...more });
+    const rolls: Act[] = [
+      opener("roll", "Roll", "Fight", { front: !inFight }),
+      ...(book?.standing
+        ? [opener("attack", "Attack", "Fight", { front: inFight }), opener("cast", "Cast", "Fight"), opener("hp", "Hit Points", "Fight"), opener("rest", "Rest", "Character")]
+        : []),
+      ...(book ? partsOf(book) : []).map(({ id, word }) =>
+        opener(id, word, id === "fight" ? "Fight" : "Character", {
+          front: id === "fight",
+          // Experience is kept on the sheet, so it can be added while the narrator writes.
+          disabled: busy && id !== "experience",
+          ...(id === "features" || id === "experience" ? { mark: id } : {}),
+        }),
+      ),
+    ];
+    const acts: Act[] = [];
+    const offer = (on: boolean, word: string, onPress: () => void, more: Partial<Act> = {}): void => {
+      if (on && canAct) acts.push({ word, part: "Story", onPress, ...more });
+    };
+    // In the Doom Scroll these stand under the reply itself.
+    if (!doom && lastNarrator && lastNarrator.variant?.status !== "failed") {
+      offer(state.canRewrite, "Another version", transcriptActions.regenerate);
+      offer(true, "Edit", () => setEditing(lastNarrator.id));
+      offer(true, "Continue", transcriptActions.continueStory);
+    }
+    offer(state.canUndo && state.messages.length > 0, "Undo", transcriptActions.undo);
+    offer(state.canRedo, "Put it back", putBack);
+    offer(state.messages.some((m) => m.role === "narrator"), "End the scene", () => setEnding(true), {
+      title: "Say where and when the next scene opens. The wider world moves when a scene ends.",
+    });
+    offer(state.tellings.length > 0, "Other tellings", () => setTelling(true), { opens: true });
     return (
       <RulebookContext.Provider value={book}>
       <div
@@ -692,82 +725,9 @@ export function Play({
             onStop={play.stop}
             onIdeas={app.ideas ? async () => (await api.ideas(worldId, storyId)).ideas : undefined}
             playerName={playerName}
-            rolls={
-              <>
-                <Button look="quiet" small aria-haspopup="dialog" onClick={() => setOver("roll")} disabled={busy}>
-                  Roll
-                </Button>
-                {book?.standing && (
-                  <>
-                    <Button look="quiet" small aria-haspopup="dialog" onClick={() => setOver("attack")} disabled={busy}>
-                      Attack
-                    </Button>
-                    <Button look="quiet" small aria-haspopup="dialog" onClick={() => setOver("cast")} disabled={busy}>
-                      Cast
-                    </Button>
-                    <Button look="quiet" small aria-haspopup="dialog" onClick={() => setOver("hp")} disabled={busy}>
-                      Hit Points
-                    </Button>
-                    <Button look="quiet" small aria-haspopup="dialog" onClick={() => setOver("rest")} disabled={busy}>
-                      Rest
-                    </Button>
-                  </>
-                )}
-                {book && partsOf(book).map(({ id, word }) => (
-                <Button
-                  key={id}
-                  look="quiet"
-                  small
-                  aria-haspopup="dialog"
-                  onClick={() => setOver(id)}
-                  // Experience is kept on the sheet, so it can be added while the narrator writes.
-                  disabled={busy && id !== "experience"}
-                  data-features-open={id === "features" ? "" : undefined}
-                  data-experience-open={id === "experience" ? "" : undefined}
-                >
-                  {word}
-                </Button>
-              ))}
-              </>
-            }
-          >
-            {/* In the Doom Scroll these stand under the reply itself. */}
-            {!doom && canAct && lastNarrator && lastNarrator.variant?.status !== "failed" && (
-              <>
-                {state.canRewrite && (
-                  <Button look="quiet" small onClick={transcriptActions.regenerate}>
-                    Another version
-                  </Button>
-                )}
-                <Button look="quiet" small onClick={() => setEditing(lastNarrator.id)}>
-                  Edit
-                </Button>
-                <Button look="quiet" small onClick={transcriptActions.continueStory}>
-                  Continue
-                </Button>
-              </>
-            )}
-            {canAct && state.canUndo && state.messages.length > 0 && (
-              <Button look="quiet" small onClick={transcriptActions.undo}>
-                Undo
-              </Button>
-            )}
-            {canAct && state.canRedo && (
-              <Button look="quiet" small onClick={putBack}>
-                Put it back
-              </Button>
-            )}
-            {canAct && state.messages.some((m) => m.role === "narrator") && (
-              <Button look="quiet" small onClick={() => setEnding(true)} title="Say where and when the next scene opens. The wider world moves when a scene ends.">
-                End the scene
-              </Button>
-            )}
-            {canAct && state.tellings.length > 0 && (
-              <Button look="quiet" small aria-haspopup="dialog" onClick={() => setTelling(true)}>
-                Other tellings
-              </Button>
-            )}
-          </Composer>
+            rolls={rolls}
+            acts={acts}
+          />
           {!doom && standing}
         </main>
         {!doom && jump}

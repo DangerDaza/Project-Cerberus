@@ -7480,6 +7480,23 @@ file and the copies from before an update still hold keys as typed. They are
 the way back to an earlier version, which can't read locked keys, so clearing
 them takes a press.
 
+## Fewer buttons on a phone's story page
+
+**Pb1. Three words, and a sheet.** 2027-01-01.
+In a Full world a phone showed ten buttons between the story and the line you
+write on, and with the line they took about four tenths of the screen. Three
+stay: Roll, Fight, More. More opens a sheet from the bottom with all the
+others under Fight, Character and Story, so everything is two presses away at
+most. While a fight is on, Attack stands where Roll did, and Roll is on the
+sheet. Nothing was taken out. Which three stay is my pick: the two that are
+pressed in the middle of a scene.
+
+**Pb2. Only where it is narrow.** 2027-01-01.
+At 760 pixels wide or less, where the stylesheet folds too. A PC keeps every
+word in the row. Each is written once, in `Play.tsx`, with the part of the
+sheet it belongs to; a new one is a line there, and is on the sheet unless it
+is marked `front`.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
