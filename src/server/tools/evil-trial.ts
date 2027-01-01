@@ -4,6 +4,7 @@
 //   ... --url http://localhost:11434/v1     where that service answers (this is the default: Ollama on this PC)
 //   ... --name "What to call it"            how the page names it once you have chosen (default: the model's name)
 //   ... --hands 8                           how many hands of Knives the first part deals
+//   ... --most 4.75                         stops before the run has cost this many dollars, by the public prices
 //   ... -- --stand-in                       a free dry run with no AI, in a throwaway folder
 //   ... -- --yes                            without asking first
 //
@@ -37,7 +38,7 @@ const { realDice } = await import("./headtest.ts");
 const { confirm, openBench, projectRoot, row, show } = await import("./toolkit.ts");
 
 const argv = process.argv.slice(2);
-const valued = new Set(["--model", "--url", "--name", "--hands"]);
+const valued = new Set(["--model", "--url", "--name", "--hands", "--most"]);
 const flags = new Set<string>();
 const values = new Map<string, string>();
 let given: string | undefined;
@@ -59,6 +60,11 @@ const turns = script.scenes.reduce((n, s) => n + s.turns.length, 0);
 const model = (values.get("--model") ?? "").trim();
 const url = (values.get("--url") ?? "http://localhost:11434/v1").trim();
 const handCount = Math.max(2, Math.min(20, Number(values.get("--hands") ?? 8) || 8));
+const most = Number(values.get("--most") ?? 4.75);
+if (!Number.isFinite(most) || most <= 0) {
+  console.error("\n  --most needs a number of dollars, such as 4.75.\n");
+  process.exit(1);
+}
 if (!standIn && !model) {
   console.error("\n  Say which model to try: npm run evil-trial -- --model and its name, as its service names it.\n");
   process.exit(1);
@@ -90,12 +96,30 @@ if (standIn) {
       `  First ${handCount} hands of Knives are put to each of them. If the one on trial cannot do the job, it stops there.\n` +
       `  Then a scripted story of ${turns} turns is played twice. That is about ${requests} requests to "${bench.narrator!.name}",\n` +
       `  and a handful to the AI on trial. Expect about half an hour.\n` +
+      `  It stops before it has cost $${most.toFixed(2)}, by the public prices.\n` +
       `  It works in its own folder:\n  ${dataDir}\n  Cerberus can stay open, and its Settings are not changed.\n`,
   );
   if (!(await confirm(flags))) bench.close(0);
 }
 
+// What the run has cost, and the dearest stretch between two looks, so that a next one that may not fit is never begun.
+const before = app.getSetting<number>("cost.total", 0);
+const spent = (): number => app.getSetting<number>("cost.total", 0) - before;
+let seen = 0;
+let dearest = 0;
+class TooDear extends Error {}
+const watchCost = (): void => {
+  const now = spent();
+  dearest = Math.max(dearest, now - seen);
+  seen = now;
+  if (!standIn && now + dearest > most) throw new TooDear();
+};
+
 const stopped = (error: unknown): never => {
+  if (error instanceof TooDear) {
+    console.error(`\n  Stopped: it had cost $${spent().toFixed(2)}, and the next reply could have taken it past $${most.toFixed(2)}.\n  The story was not played to the end, so there is no page to read.\n`);
+    bench.close(1);
+  }
   if (error instanceof ScriptStopped) {
     console.error(`\n  Stopped: the narrator failed three times in a row.\n  ${error.message}\n  ${error.detail}\n  Open Settings in Cerberus and press Test on the connection, then run this again.\n`);
     bench.close(1);
@@ -149,7 +173,12 @@ const asked = { hands: dealt.hands, fitness: [usualFitness, trialFitness] };
 
 if (!standIn) console.log("\n  Playing the story twice...");
 const turn = tick("reply")(turns * 2);
-const pair = await playTrial(play, worlds, app, script, [usual, onTrial], { standIn, seed, dice: realDice, onTurn: () => turn() }).catch(stopped);
+seen = spent();
+const onTurn = (): void => {
+  turn();
+  watchCost();
+};
+const pair = await playTrial(play, worlds, app, script, [usual, onTrial], { standIn, seed, dice: realDice, onTurn }).catch(stopped);
 const counts = trialCounts(pair);
 const out = join(dataDir, `evil-trial-${bench.stamp}.html`);
 writeFileSync(out, trialPage(pair, asked));
@@ -166,7 +195,7 @@ lines.push(
   row("  Of those, shown in the story:", String(counts.shown)),
   row("  Tellings in which nothing Evil chose reached the story:", `${counts.quietSides} of 2`),
 );
-if (!standIn) lines.push("", `Cost, where the AI reports one: ${bench.cost()}. Time: ${bench.minutes()} min.`);
+if (!standIn) lines.push("", `Cost, where the AI reports one: $${spent().toFixed(2)}. Time: ${bench.minutes()} min.`);
 lines.push(
   "",
   "The two tellings are saved as A and B on one page:",

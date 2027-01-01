@@ -7632,6 +7632,13 @@ The rule book's own, such as Poisoned, stay conditions, because that is the
 book's word. Names in the code, in saved worlds and in the prompt's own marks
 did not change, so no world needs converting.
 
+**Tg2. A tag that was picked can be unpicked.** 2027-01-01. The owner could
+not untoggle a tag on the page that gives one: the first stood picked from the
+start, and a radio button cannot be switched off. Now nothing is picked when
+the page opens, a second press unpicks, and "Give it" waits for a pick. The
+page also lists what the person has now, each to be pressed and ended or taken
+away. That list is my pick. A sealed one is not on it.
+
 **Le1. Length is a range of words.** 2027-01-01. Two sliders, and the
 paragraphs are worked out by code. Short, medium and long are read as ranges,
 so nobody's setting is lost. The start is 120 to 220 words.
