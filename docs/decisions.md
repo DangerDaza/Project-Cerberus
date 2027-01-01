@@ -7666,7 +7666,7 @@ and the form says so before the person is saved.
 numbers with other people, and whatever a story did. A rule book sheet stays
 too, for now.
 
-**Ck1. The clock is set right by more or less time.** 2027-01-01. Never by a
+**Ck6. The clock is set right by more or less time.** 2027-01-01. Never by a
 date. Going back does not undo what the world did in between.
 
 ## Cerberus Core, the bug report, and a saved key that stays
