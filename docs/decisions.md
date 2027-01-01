@@ -7006,6 +7006,20 @@ How each works is a pick made while building.
   who are tied, live or belong together, or have shared a scene.
 - **We8. People the narrator makes up are kept unless switched off.** This
   turns N's switch on to begin with, because the owner asked for it by name.
+- **We9. The picture can be filtered.** 2027-01-01. Asked for by the owner:
+  "a web display of the graph database where you can like filter by things and
+  see linkages between whatever". It is the web page that was there, which
+  nobody could be expected to find: it now stands beside Stories, People and
+  Places. People, factions and places are on it to begin with; things and
+  stories are a press away, because they would bury the rest. Any two can be
+  asked how they are connected, along what the filters leave.
+- **We10. A shape for each sort, and no colour.** Colour means a head acted,
+  so a person is their face, a faction a diamond, a place a square, and bad
+  blood a broken line. The filters carry the same shapes and are the key.
+- **We11. It draws only what other pages already say.** The links, the deaths
+  on Revenge as of the same hour, and who was in which open story. A sealed or
+  deleted story is not there, by name or by number, and neither is anyone
+  known only from it; nothing says that something was left out.
 - **Not yet done.** Never played with a real AI. A feeling that grows slowly
   is only caught when a reply shows it plainly.
 

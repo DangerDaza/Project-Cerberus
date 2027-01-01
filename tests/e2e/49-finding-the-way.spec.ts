@@ -24,7 +24,7 @@ test("on a phone, Stories, People, Places and the rest stand above every page of
     await page.goto(`/#/world/${worldId}${at}`);
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
     const near = page.getByRole("navigation", { name: "Go to" });
-    await expect(near.getByRole("link")).toHaveText(["Stories", "People", "Places", "All pages"]);
+    await expect(near.getByRole("link")).toHaveText(["Stories", "People", "Places", "The web", "All pages"]);
     for (const link of await near.getByRole("link").all()) await expect(link).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   }

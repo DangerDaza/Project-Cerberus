@@ -323,7 +323,8 @@ export const GUIDE: GuideGroup[] = [
           { p: "A world keeps the links between its people, places, factions and things. An AI works out the first ones from what you wrote about the world, before you play, and after each reply it adds what the story showed. Every story in the world shares them." },
           {
             list: [
-              "*The web.* A picture of who is tied to whom. Choose someone to see only what is theirs. A link can be added, put right or taken away by hand.",
+              "*The web.* A picture of who is tied to whom. Choose what is on it: people, factions, places, things and stories. *More filters* leaves out sorts of link, such as family or bad blood, or shows only what one story brought.",
+              "Press anyone or anything on it to see what is theirs, to show only what is around them, or to ask how they are connected to someone else. A link can be added, put right or taken away by hand.",
               "*Who has what.* Everything anyone is known to have. Type *mace* and you see everyone who has one.",
               "*Revenge.* When someone dies, who would want an answer for it and what they are to the one who died. Only people who could have heard are named, and word takes time to travel.",
               "*What happened here*, on the *Places* page. Everything that ever happened in one place, in every story of the world. A person's page has the same for them.",
