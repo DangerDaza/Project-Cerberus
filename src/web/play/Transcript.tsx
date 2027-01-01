@@ -17,7 +17,7 @@ import type { HeadMark } from "../../shared/rules.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { SceneDrawing, ScenePicture } from "../../shared/pictures.ts";
 import type { LiveInfo, Person, PlayState, SceneInput, StoryMessage } from "../../shared/types.ts";
-import { useApp, useSettingsHref } from "../App.tsx";
+import { useApp, href } from "../App.tsx";
 import { api } from "../api.ts";
 import { FailureView } from "../forms.tsx";
 import { count, cx, fitHeight } from "../lib.ts";
@@ -675,7 +675,7 @@ const NarratorMessage = memo(function NarratorMessage({
   /** Whether it can be deleted: the opening of a story stays. */
   canCut: boolean;
 }) {
-  const settings = useSettingsHref();
+  const settings = href.settings();
   const { app } = useApp();
   const [thought, setThought] = useState(isLast && app.thinking.open);
   const onEdit = (): void => setEditing(m.id);

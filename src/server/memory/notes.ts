@@ -85,6 +85,7 @@ function pieceOf(m: MessageRow, opening: string): PassagePiece | null {
   }
   if (m.kind === "dice" && parseJson<DiceRoll>(m.data)?.fight?.type === "end") return text ? { kind: "event", messageId: null, text: `A fight, in short: ${text}` } : null;
   if (m.kind === "dice") return text ? { kind: "event", messageId: null, text: `Dice: ${plainLine(text, parseJson<DiceRoll>(m.data))}` } : null;
+  if (m.kind === "dungeon") return text ? { kind: "event", messageId: null, text } : null;
   if (m.kind === "scene") {
     const data = parseJson<SceneEventData>(m.data);
     const bits: string[] = [];

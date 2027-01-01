@@ -12,6 +12,13 @@
 //
 // It brings in nothing, so any file can ask it without a circle.
 
+/** The versions of the world something is being done for, or null when that is no world. Only the running app says which. */
+let ofWorld: () => Record<string, string> | null = () => null;
+
+export function usePromptEditsOfWorld(source: () => Record<string, string> | null): void {
+  ofWorld = source;
+}
+
 let inForce: ReadonlyMap<string, string> = new Map();
 
 /** Put the person's versions in force. An empty one is not a version. */
@@ -25,5 +32,7 @@ export function usePromptEdits(edits: Record<string, string>): void {
 
 /** The person's version of a prompt if they have one, otherwise the default. */
 export function edited(id: string, theDefault: string): string {
+  const own = ofWorld();
+  if (own) return own[id]?.trim() ? own[id] : theDefault;
   return inForce.get(id) ?? theDefault;
 }

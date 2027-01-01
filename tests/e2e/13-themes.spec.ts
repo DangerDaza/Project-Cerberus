@@ -4,7 +4,7 @@ import { contrast } from "../../src/shared/colour.ts";
 import { THEMES } from "../../src/shared/theme-list.ts";
 import { paled, READABLE, toThemeFile, type Theme } from "../../src/shared/themes.ts";
 import type { AppState } from "../../src/shared/types.ts";
-import { ensureConnected, json, openStory, replies, throwAway, drawnAs } from "./helpers.ts";
+import { stateNow, ensureConnected, json, openStory, replies, throwAway, drawnAs } from "./helpers.ts";
 
 // The look: twelve themes to pick from, your own made on the screen, a theme
 // as a file, and red and blue that stay red and blue in all of them.
@@ -19,7 +19,7 @@ const hex = (rgb: string): string => {
 
 const ground = async (page: Page): Promise<string> => hex(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
 const onPage = (page: Page) => page.locator("html");
-const look = async (request: APIRequestContext): Promise<AppState["look"]> => (await json<AppState>(await request.get("/api/state"))).look;
+const look = async (request: APIRequestContext): Promise<AppState["look"]> => (await stateNow(request)).look;
 
 /** The list of themes in Settings, and one line of it. */
 const list = (page: Page) => page.getByRole("list", { name: "Themes" });

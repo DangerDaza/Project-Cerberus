@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { AppState } from "../../src/shared/types.ts";
-import { backToStory, json, lastNotes, openElse, openStory, say } from "./helpers.ts";
+import { finished, part, chapter, stateNow, backToStory, json, lastNotes, openElse, openStory, say } from "./helpers.ts";
 
 // The stand-in note-taker writes one note for every sentence the player sends,
 // quoting it word for word, so each test knows exactly what should be on record.
@@ -10,7 +10,7 @@ import { backToStory, json, lastNotes, openElse, openStory, say } from "./helper
 const card = (page: Page, text: string) => page.locator(".fact", { hasText: text });
 
 async function setNoteTaker(request: APIRequestContext, change: Partial<AppState["noteTaker"]>): Promise<void> {
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   await json(await request.put("/api/note-taker", { data: { ...app.noteTaker, ...change } }));
 }
 
@@ -25,7 +25,7 @@ async function openMemory(page: Page, worldId: string): Promise<void> {
 test.afterEach(async ({ request }) => {
   // A test that breaks or switches off the note-taker must not leak into the next.
   await setNoteTaker(request, { enabled: true, connectionId: null, model: "", effort: "low" });
-  const app = await json<AppState>(await request.get("/api/state"));
+  const app = await stateNow(request);
   await json(await request.put("/api/narrator", { data: { ...app.narrator, fullScenes: "previous" } }));
 });
 
@@ -212,24 +212,25 @@ test("a finished scene gets an account, which can be rewritten by hand", async (
 });
 
 test("settings: the note-taker can be switched off, and the number of scenes sent in full chosen", async ({ page, request }) => {
-  await openStory(page, request);
+  const story = await openStory(page, request);
   await page.goto("/#/settings/notes");
   const takeNotes = page.getByRole("checkbox", { name: /Take notes/ });
   await expect(takeNotes).toBeChecked();
   await takeNotes.uncheck();
-  await page.getByRole("link", { name: "The narrator", exact: true }).click();
+  await (await part(page, "The narrator")).click();
   await page.getByLabel("Scenes sent word for word").selectOption("current");
-  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).noteTaker.enabled).toBe(false);
-  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).narrator.fullScenes).toBe("current");
+  await expect.poll(async () => (await stateNow(request)).noteTaker.enabled).toBe(false);
+  await expect.poll(async () => (await stateNow(request)).narrator.fullScenes).toBe("current");
 
   await page.reload();
   await expect(page.getByLabel("Scenes sent word for word")).toHaveValue("current");
-  await page.getByRole("link", { name: "The note-taker", exact: true }).click();
+  await (await part(page, "The note-taker")).click();
   await expect(page.getByRole("checkbox", { name: /Take notes/ })).not.toBeChecked();
   await expect(page.getByLabel("Which AI takes the notes")).toBeDisabled();
 
   // With it off, a reply is not read for notes, and the Memory page says why.
-  const story = await openStory(page, request);
+  await page.goto(`/#/world/${story.worldId}/story/${story.storyId}`);
+  await finished(page);
   await say(page, "The spare room is being painted green.");
   await openElse(page, "Memory");
   await expect(lastNotes(page)).toContainText("The note-taker is switched off");
@@ -258,7 +259,7 @@ test("save a world as one file and restore it as a new world, memory included", 
   await expect(page).not.toHaveURL(new RegExp(`${worldId}$`));
   await expect(page).toHaveURL(/#\/world\/tallow-row-[0-9a-f]+$/);
   await expect(page.getByText("A quiet night")).toBeVisible();
-  await page.getByRole("link", { name: "Memory" }).click();
+  await chapter(page, "Memory");
   await expect(card(page, "The well in the yard is forty feet deep.")).toHaveCount(1);
 
   // A file that is not a world is refused in plain words.

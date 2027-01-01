@@ -101,6 +101,8 @@ export interface PromptInput {
   carried?: string;
   /** While a fight is on in such a world: the round, the order and whose turn it is. */
   fight?: string;
+  /** While the party is in a dungeon that is walked on a map: where it stands, and what the map settles. */
+  dungeon?: string;
   /** In such a world: who is concentrating on a spell, and what a spell just cast does, in the rule book's words. */
   spells?: string;
   /** One thing a head has chosen to happen in this reply, with the true thing it rests on. */
@@ -201,6 +203,7 @@ export const FOR_THIS_REPLY = [
   "How they stand",
   "What they carry",
   "Fresh material",
+  "The dungeon",
   "The fight",
   "Spells",
   "Lore to keep in mind",
@@ -375,6 +378,7 @@ function renderMessage(m: MessageRow, input: PromptInput): { role: "user" | "ass
     if (!data || data.auto) return [];
     return [{ role: "user", part: { label: "Event", text: `<event>${m.text.trim()}</event>` } }];
   }
+  if (m.kind === "dungeon") return [{ role: "user", part: { label: "In the dungeon", text: `<event>${m.text.trim()}</event>` } }];
   if (m.kind === "dice") {
     const fight = parseJson<DiceRoll>(m.data)?.fight;
     // A fight that was played out is told in short, and every line it stands for is left out (buildPrompt).
@@ -631,6 +635,7 @@ export function buildPrompt(input: PromptInput): Prompt {
   if (input.hurt?.trim()) push("user", { label: "How they stand", text: input.hurt.trim() });
   if (input.carried?.trim()) push("user", { label: "What they carry", text: input.carried.trim() });
   if (input.fresh?.trim()) push("user", { label: "Fresh material", text: input.fresh.trim() });
+  if (input.dungeon?.trim()) push("user", { label: "The dungeon", text: input.dungeon.trim() });
   if (input.fight?.trim()) push("user", { label: "The fight", text: input.fight.trim() });
   if (input.spells?.trim()) push("user", { label: "Spells", text: input.spells.trim() });
   if (input.lore?.last.trim()) push("user", { label: "Lore to keep in mind", text: input.lore.last.trim() });
