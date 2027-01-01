@@ -85,7 +85,7 @@ import { SNEAK, packWhy, sneakWhy } from "../../shared/rulebook-sneak.ts";
 import { isCrossbow, isRangedWeapon, propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
-import { ENFEEBLED_DIE, chargeWhy, feebleDamageWhy, feebleRollWhy, lastingCharge, lastingFeeble, lastingPlus, type Given, type GivenCondition, type Lift } from "../../shared/rulebook-lasting.ts";
+import { feebleDie, chargeWhy, feebleDamageWhy, feebleRollWhy, lastingCharge, lastingFeeble, lastingPlus, type Given, type GivenCondition, type Lift } from "../../shared/rulebook-lasting.ts";
 import { FOLLOW, STAGGERED_WHY, STAGGERING, brutalDone, isBrutalTick, type BrutalId } from "../../shared/rulebook-brutal.ts";
 import { slowedBy } from "../../shared/rulebook-tell.ts";
 import { ownBolts, ownPoint, ownShot, ownSoaks, ownFury, ownRethrows, pierced, rethrown, rethrownWhy, OWN, strikeOrders, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
@@ -809,9 +809,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // attack's damage dice, and this is none of them. "A fixed damage amount that doesn't use a roll"
   // (playing-the-game/damage-and-healing/damage-rolls) is no damage roll, and nothing comes off it.
   if (enfeebled && rolled.some((d) => d.dice.length > 0)) {
-    const off = dieOf(attacker.id, ENFEEBLED_DIE);
+    const off = dieOf(attacker.id, feebleDie(enfeebled));
     rolled = lessDamage(rolled, off);
-    ownWhy.push(feebleDamageWhy(enfeebled.source, off));
+    ownWhy.push(feebleDamageWhy(enfeebled, off));
   }
   if (thrown.hit && wither) ownWhy.push(witherWhy(wither.source));
   if (thrown.hit && larger) ownWhy.push(largerWhy(larger.source));
@@ -1376,13 +1376,13 @@ function sweep(world: WorldDb, storyId: number, sceneId: number, by: { id: numbe
   const dice = Array.from({ length: x.dice!.count }, () => dieOf(by.id, x.dice!.sides));
   // It is a damage roll of its own: someone enfeebled takes their d8 off it as well.
   const feeble = lastingFeeble(lastingNow(world, storyId), by.id);
-  const off = feeble ? dieOf(by.id, ENFEEBLED_DIE) : 0;
+  const off = feeble ? dieOf(by.id, feebleDie(feeble)) : 0;
   const amount = Math.max(0, dice.reduce((a, b) => a + b, 0) + x.dice!.plus - off);
   const { taken, because } = damageAgainst(v, amount, kind);
   const event: BookEvent = { type: "damage", personId: second.id, who: second.name, amount, kind, taken, crit: false, knockOut: false, max: v.hpMax, fate: fateOf(world, storyId, second.id), because, ...endureOf(world, storyId, second.id) };
   const stood = { before, after: applyEvent(before, event), max: v.hpMax };
   const held = holdCheck(world, storyId, second, taken, stood.after, undefined, [], by.id);
-  start(`${by.name}'s swing carries on into ${second.name}. ${feeble ? `${feebleDamageWhy(feeble.source, off)} ` : ""}${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, [{ book: event, stood, ...(held ? { held } : {}) }], dice, amount);
+  start(`${by.name}'s swing carries on into ${second.name}. ${feeble ? `${feebleDamageWhy(feeble, off)} ` : ""}${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, [{ book: event, stood, ...(held ? { held } : {}) }], dice, amount);
 }
 
 /**

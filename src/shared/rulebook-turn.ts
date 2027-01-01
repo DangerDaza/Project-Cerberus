@@ -12,12 +12,13 @@ import { commandLeft, commandWhy } from "./rulebook-command.ts";
 import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import { isCrossbow, loads, masteryOf, pactWeaponIs, weaponOf } from "./rulebook-mastery.ts";
-import { holds, mostWith, readMultiattack } from "./rulebook-multiattack.ts";
+import { holds, mostWith, readMultiattack, type Combination } from "./rulebook-multiattack.ts";
 import { lastingOf, pinned, type Given, type LastingLine } from "./rulebook-lasting.ts";
 import { takingHold } from "./rulebook-proof.ts";
 import { ownAttacks, ownBolts, ownBonusStrike, ownCantrip, ownWarcast } from "./rulebook-subplay.ts";
 import { turnTakers, type FightEvent } from "./rulebook-fight.ts";
 import type { Sheet } from "./rulebook-play.ts";
+import { actsOf } from "./rulebook-acts.ts";
 import { classLevel } from "./rulebook-multi.ts";
 
 /**
@@ -94,7 +95,8 @@ export interface TurnLeft {
    * They are held to an action or a Bonus Action on their turns, not both, and to one attack with an Attack action
    * (Slow), by what; and the turn as it stood before that was taken out of it.
    */
-  slow?: { source: string; plain: TurnLeft };
+  /** `each`: an Attack action of theirs still holds as many attacks as it does. */
+  slow?: { source: string; plain: TurnLeft; each?: true };
   /**
    * They follow a one-word command this turn (Command), by what and which word; and the turn as it stood before
    * everything was taken out of it.
@@ -228,8 +230,10 @@ export const oneWords = (one: NonNullable<TurnLeft["one"]>): string => `${one.so
  * Multiattack is made "as part of the Attack action"), no Nick, Cleave or Horde Breaker after it. Once they take a
  * Bonus Action there is no action. Their move is theirs either way, and a Reaction is taken from them by the spell itself.
  */
-function heldSlow(plain: TurnLeft, source: string): TurnLeft {
-  const slow = { source, plain };
+function heldSlow(plain: TurnLeft, source: string, each = false): TurnLeft {
+  const slow = { source, plain, ...(each ? { each: true as const } : {}) };
+  // monsters/copper-dragons, Slowing Breath: "and it can take either an action or a Bonus Action on its turn, not both".
+  if (each && plain.acted) return { ...plain, bonus: false, quick: false, slow };
   if (plain.acted) return { ...plain, actions: 0, haste: false, attacks: 0, bonus: false, quick: false, light: "", cleave: null, horde: true, slow };
   if (!plain.bonus) return { ...plain, actions: 0, haste: false, attacks: 0, slow };
   return { ...plain, slow };
@@ -237,7 +241,7 @@ function heldSlow(plain: TurnLeft, source: string): TurnLeft {
 
 /** Why the turn of someone slowed does not hold this. `both`: the line asked for takes an action and a Bonus Action at once. */
 export function slowWhy(slow: NonNullable<TurnLeft["slow"]>, both = false): string {
-  const head = `${slow.source}: on their turn they can take an action or a Bonus Action, not both, and make one attack with an Attack action`;
+  const head = `${slow.source}: on their turn they can take an action or a Bonus Action, not both${slow.each ? "" : ", and make one attack with an Attack action"}`;
   if (both) return `${head}, and this takes both.`;
   return slow.plain.acted ? `${head}, and they have taken their action.` : slow.plain.bonus ? `${head}.` : `${head}, and they have taken their Bonus Action.`;
 }
@@ -249,7 +253,7 @@ export function slowMissing(left: TurnLeft, s: { costs: readonly Cost[] }): stri
 }
 
 /** The same for the screen, in a few words. */
-export const slowWords = (slow: NonNullable<TurnLeft["slow"]>): string => `${slow.source}: the action or the Bonus Action, not both, and one attack`;
+export const slowWords = (slow: NonNullable<TurnLeft["slow"]>): string => `${slow.source}: the action or the Bonus Action, not both${slow.each ? "" : ", and one attack"}`;
 
 // ---- a command ---------------------------------------------------------------------------------
 // spells/spell-descriptions/command: "The target must succeed on a Wisdom saving throw or follow the command on its
@@ -328,6 +332,8 @@ export const limitMissing = (left: TurnLeft, s: { costs: readonly Cost[]; feet?:
 function spend(left: TurnLeft, s: Spends): TurnLeft {
   const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, step: s.gives?.step === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], missedBy: [], late: false };
   if (s.costs.some((c) => ACTION_COSTS.has(c))) now.acted = true;
+  // What takes the place of two attacks of a Multiattack is one thing made in it.
+  let told = false;
   for (const cost of s.costs) {
     if (cost === "action" || cost === "magic") now.actions -= 1;
     if (cost === "magic") now.magic = true;
@@ -342,13 +348,14 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
     if (cost === "attack") {
       if (now.attacks > 0 && !s.fresh) {
         now.attacks -= 1;
-        if (now.multi.length > 0) now.multi = [...now.multi, s.with ?? ""];
+        if (now.multi.length > 0 && !told) now.multi = [...now.multi, s.with ?? ""];
       } else {
         now.shot = [];
         now.multi = s.with ? [s.with] : [];
         now.actions -= 1;
         now.attacks = (s.attacks ?? 1) - 1;
       }
+      told = true;
       now.attacked = true;
       if (s.light) now.light = s.light;
     }
@@ -455,7 +462,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
   // What limits a turn is read from what lasts on them now: held to one of the three (Abjure Foes), slowed (Slow),
   // a Haste that has run out with its minute, which the lines above do not see, a command they follow this turn, and
   // a turn that holds no action and no Bonus Action (Stinking Cloud).
-  const limits: ReadonlySet<string> = new Set(["one-thing", "slowed", "hasted", "commanded", "no-action", "confused", "cowed"]);
+  const limits: ReadonlySet<string> = new Set(["one-thing", "slowed", "either", "hasted", "commanded", "no-action", "confused", "cowed"]);
   const lasting = lines.some((l) => ((l as LastingLine | null)?.gives ?? []).some((g) => limits.has(g.what))) ? lastingIn(lines).filter((g) => limits.has(g.what)) : [];
   const on = (personId: number, what: string): Given | undefined => lasting.find((g) => g.what === what && g.personId === personId);
   return (personId) => {
@@ -466,6 +473,8 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     const had = thingsHad(now);
     const slowed = on(personId, "slowed");
     if (slowed) now = heldSlow(now, slowed.source);
+    const either = on(personId, "either");
+    if (either && !slowed) now = heldSlow(now, either.source, true);
     const one = on(personId, "one-thing");
     if (one) now = heldToOne(now, one.source, had);
     // A command is on them for the one turn it is for: until then it waits, and limits nothing.
@@ -515,7 +524,7 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
     if (own.second && left.last?.name !== own.second) return { problem: `${own.name} comes right after an attack with ${own.second}, in the same turn.` };
     return left.bonus ? { costs: ["bonus"] } : { problem: "Their Bonus Action is used this turn." };
   }
-  const ways = readMultiattack(sheet.multiattack, sheet.attacks ?? []);
+  const ways = readMultiattack(sheet.multiattack, sheet.attacks ?? [], actsOf(sheet));
   if (left.attacks > 0 && left.multi.length > 0) {
     if (holds(ways, [...left.multi, attack.name])) return { costs: ["attack"], with: attack.name };
     return { problem: `Their Multiattack has no ${attack.name} left in it: ${sheet.multiattack}` };
@@ -544,6 +553,25 @@ export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: 
   if (ended) return { problem: `They wear ${ended}, and Martial Arts gives no Unarmed Strike as a Bonus Action in armor or with a Shield.` };
   const each = attacksWith(sheet, attack);
   return { problem: left.attacked ? `Their Attack action holds ${each === 1 ? "one attack" : `${each} attacks`}, and the turn has had ${each === 1 ? "it" : "them"}. End the turn.` : "Their action is used this turn, so there is no attack left in it. End the turn." };
+}
+
+/**
+ * What a stat block's action that is no attack costs (src/shared/rulebook-acts.ts; docs/rulebook.md R223), or why it
+ * cannot be used now. Where the Multiattack "uses" it, it is one of what that holds; else it is an action of its own.
+ */
+export function actCost(left: TurnLeft, mine: boolean, sheet: Sheet, name: string): Omit<Spends, "personId"> | { problem: string } {
+  if (!mine) return { problem: "It is not their turn yet." };
+  const ways = readMultiattack(sheet.multiattack, sheet.attacks ?? [], actsOf(sheet));
+  const fits = ways.filter((c) => holds([c], left.attacks > 0 ? [...left.multi, name] : [name]));
+  const takes = (c: Combination | undefined): Cost[] => Array.from({ length: c?.for.includes(name) ? (c.per ?? 1) : 1 }, () => "attack" as const);
+  if (left.attacks > 0 && left.multi.length > 0) {
+    if (fits.length > 0) return { costs: takes(fits[0]), with: name };
+    // An action more than the one the Multiattack is made with is theirs to use as they like.
+    if (left.actions <= 0) return { problem: `Their Multiattack has no ${name} left in it: ${sheet.multiattack}` };
+  }
+  if (left.actions <= 0) return { problem: "Their action is used this turn." };
+  if (!(left.attacks > 0) && fits.length > 0) return { costs: takes(fits[0]), attacks: mostWith(ways, name), with: name };
+  return { costs: ["action"] };
 }
 
 /**

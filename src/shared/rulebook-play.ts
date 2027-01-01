@@ -9,6 +9,7 @@
 import type { OwnGround } from "./rulebook-own-ground.ts";
 import type { ConditionCard } from "./rules.ts";
 import type { Ability } from "./rulebook.ts";
+import type { ActWords } from "./rulebook-acts.ts";
 import type { OwnSpell } from "./rulebook-own-spell.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { FightState, Side } from "./rulebook-fight.ts";
@@ -304,6 +305,8 @@ export interface Sheet {
   attacks?: Attack[];
   /** A stat block's Multiattack, as the book prints it (src/shared/rulebook-multiattack.ts). */
   multiattack?: string;
+  /** What else a stat block's Actions let it do, in the book's words: a breath, a web, a roar (src/shared/rulebook-acts.ts). Only those the app plays. */
+  acts?: ActWords[];
   /**
    * The armour they wear and whether they carry a Shield
    * (src/shared/rulebook-armor.ts). Used only in a world played the Full way,

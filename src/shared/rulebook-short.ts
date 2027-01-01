@@ -37,6 +37,7 @@ export function didWords(e: BookEvent): string {
 /** What lasts on somebody, in a word or two: for their card in a fight, and for the short line that left it. */
 export function givenShort(g: Given): string {
   if (g.what === "grappled" && g.escape !== undefined) return "held";
+  if (g.web) return `stuck in a web, ${g.web.hp} HP`;
   if (g.what === "ac") return `Armor Class ${signed(g.amount ?? 0)}`;
   if (g.what === "speed") return (g.amount ?? 0) <= -200 ? "cannot move" : `Speed ${signed(g.amount ?? 0)}`;
   if (g.what === "ac-base") return g.dex === undefined ? `base Armor Class ${g.amount ?? 0} + Dexterity` : `base Armor Class ${(g.amount ?? 0) + g.dex} (${baseSum(g.amount ?? 0, g.dex)})`;
@@ -104,6 +105,8 @@ export function givenShort(g: Given): string {
     sundered: "next attack against them +5",
     "one-thing": "one thing a turn",
     slowed: "slowed",
+    either: "an action or a Bonus Action",
+    unmoved: `proof against ${g.source}`,
     hasted: "hasted",
     warded: "warded",
     blessed: "blessed, +1d4",

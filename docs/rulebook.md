@@ -14248,3 +14248,53 @@ Code: `src/shared/rulebook-clings.ts`, `src/server/rulebook/clings.ts`, `attache
 in `src/shared/rulebook-breakfree.ts`. Tests: `tests/unit/rulebook-clinging.test.ts`,
 `tests/e2e/13-rulebook-clinging.spec.ts`. With the stand-in only: no real AI has told a fight with
 one of these.
+
+## R223. What a monster does that is no attack
+
+A stat block’s Actions are not all attack rolls: a dragon breathes, a spider throws a web, a lion
+roars, a snake closes its coils. The app read the attacks and left the rest on the screen for the
+player. Now it reads these as well, and plays them: 118 of the 134 the book has.
+
+- **Read off the words.** The book prints each the same way: “Dexterity Saving Throw: DC 12, each
+  creature in a 15-foot Cone. Failure: 17 (5d6) Fire damage. Success: Half damage.” The sheet keeps
+  the words, and the app makes of them whom it reaches, what it rolls and what a failure leaves. One
+  with a part the app cannot do is left out whole, and the notes of the sheet name it (pick 1461).
+- **A button.** Whoever has one finds it under *Features* in their turn, whether the app plays them
+  or the player does. On a map the area is laid where it catches whoever was pressed, and it catches
+  everybody else in it too; with no map the player says whom.
+- **Used up.** “At the start of each of the monster’s turns, roll 1d6. If the roll is within the
+  number range given in the notation (represented by X–Y), the monster regains the use of that part”.
+  The app rolls that d6 by itself as the turn begins and says so when it comes back. Outside a fight
+  nobody’s turns are counted, and it is there again with the next one (pick 1462). What is printed by
+  the day comes back with a Long Rest.
+- **Part of a Multiattack.** “The lion makes two Rend attacks. It can replace one attack with a use
+  of Roar.” So a roar takes one of the two, and the other is still to be made. Where a Multiattack
+  has no room for it, it takes the action.
+- **What it leaves.** Conditions for as long as the book says, a grip with its escape DC, a shove or
+  a pull, a Hit Point maximum that is lower until a Long Rest, sleep “which ends early if the target
+  takes damage”. Somebody with few enough Hit Points falls at once: “If the target has 20 Hit Points
+  or fewer, it drops to 0 Hit Points.” And “The target is immune to this ghost’s Horrific Visage for
+  24 hours” holds for whoever withstood it.
+- **Enemies use them by themselves.** One that thinks (R210) weighs a breath against its blows by
+  whom it would catch, what it would do to them and what it would keep them from, walks to where it
+  catches the most, and counts its own side against it (pick 1463). In a world where enemies fight
+  plainly they strike and do no more.
+- **Cutting a web.** A Giant Spider’s holds somebody “until the web is destroyed (AC 10; HP 5;
+  Vulnerability to Fire damage; Immunity to Poison and Psychic damage)”. *Cut the web* is an attack
+  roll at the web in place of one at somebody, by whoever is in it, with the Disadvantage of being
+  Restrained, or by a friend beside them. The app takes the attack of theirs that does the most to
+  it, by hand only (pick 1464), and what is left of the web is kept for the next blow. Told to the
+  narrator, “I cut Sarah free” does the same, and the people the app plays do it by themselves.
+
+Not done: what swallows somebody or takes them inside itself (a Gelatinous Cube, a Kraken, a Water
+Elemental), a Harpy’s song, a Ghost’s possession, a Bulette’s leap, a wound that goes on bleeding,
+and a Rust Monster’s antennae; a spell or a shot aimed at a web; Bonus Actions and Reactions that
+are no attack. A fight does not stop for a Reaction to a breath as it does for one to a blow: it is
+there to be pressed until their own turn begins.
+
+Code: `src/shared/rulebook-acts.ts` (reading), `src/server/rulebook/acts.ts` (doing),
+`src/shared/rulebook-web.ts`, `src/server/rulebook/web.ts`, `Sheet.acts`, `DiceRoll.recharged`,
+`web`, `unmoved` and `either` in `src/shared/rulebook-lasting.ts`, `uses` in
+`src/shared/rulebook-multiattack.ts`, the choosing in `src/server/rulebook/think.ts`. Tests:
+`tests/unit/rulebook-acts.test.ts`, `tests/e2e/13-rulebook-acts.spec.ts`. With the stand-in only: no
+real AI has told a fight with one of these.

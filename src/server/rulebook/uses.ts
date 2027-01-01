@@ -46,7 +46,7 @@ import { hasFeature } from "../../shared/rulebook-features.ts";
 import { abilityModifier, ABILITY_NAME, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { rageAtTurnEnd } from "../../shared/rulebook-rage.ts";
-import { ENFEEBLED_DIE, feebleDamageWhy, givenWords, lastingFeeble, gazedBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { feebleDie, feebleDamageWhy, givenWords, lastingFeeble, gazedBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { gapOf } from "../../shared/rulebook-aloft.ts";
 import { boardNow } from "./board.ts";
 import { sideWith } from "./cast.ts";
@@ -67,6 +67,8 @@ import { kitsUsed, packFor } from "./goods.ts";
 import { carriesNow } from "./carried.ts";
 import { reachesNow } from "./reaches.ts";
 import { CARRIED_ID, FIRST_AID_ID } from "../../shared/rulebook-carried.ts";
+import { ACT_ID } from "../../shared/rulebook-acts.ts";
+import { actViews, useAct } from "./acts.ts";
 import { bookEvents, hitDiceLeftIn, endureOf, fateOf, pagesNow, requireFull, sceneIds, standingNow } from "./full.ts";
 import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownWants, ownStates, ownSteady, pierced } from "../../shared/rulebook-subplay.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
@@ -265,6 +267,9 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
     const uses = usesNow(world, storyId, personId, used);
+    // What a stat block lets them do, which the Druid who took a beast's form has as well (acts.ts; docs/rulebook.md R223).
+    const acts = person ? actViews(world, storyId, person) : [];
+    if (person && !uses && acts.length > 0) out.push({ personId, name: person.name, own: personId === story.player_id, title: "", counted: [], on: [], actions: acts });
     if (!person || !uses) continue;
     const sheet = sheetOf(world, personId);
     const now = nowOf(world, storyId, person, sheet, uses, events, lines);
@@ -274,7 +279,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
     const rage = uses.state.on.includes("rage") ? rageNow(world, storyId, fight, personId, levelIn(uses.cls, "barbarian"), lines) : null;
     const rageNote = rage && rageAtTurnEnd(rage, levelIn(uses.cls, "barbarian"), rage.bonus) !== "stays" ? (rage.bonus ? "nothing has kept it up this turn yet, so their Bonus Action goes on it as the turn ends" : "it ends with this turn unless they attack an enemy or make one roll a saving throw") : "";
     // In a fight, what the turn has no room for says so before it is pressed.
-    const actions = actionsOf(uses.cls, now).map((a) => (a.why !== "" || !turn ? a : { ...a, why: turnLacks(world, storyId, personId, a.id, turn, costsOf(uses.cls, a.id, a.takes, turn.left).costs) }));
+    const actions = actionsOf(uses.cls, now).map((a) => (a.why !== "" || !turn ? a : { ...a, why: turnLacks(world, storyId, personId, a.id, turn, costsOf(uses.cls, a.id, a.takes, turn.left).costs) })).concat(acts);
     if (actions.length === 0 && uses.resources.length === 0) continue;
     const shape = uses.state.on.includes("wild-shape") ? shapeNow(world, storyId, personId, used) : null;
     const once = hitsOf(world, storyId).used(personId).filter((id) => id.startsWith(OWN));
@@ -340,7 +345,8 @@ function ordered(world: WorldDb, storyId: number, o: NonNullable<UseOutcome["ord
  */
 export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): DiceRoll {
   // What it writes stands or falls together: a companion who comes with it, and the line that says so.
-  return world.db.transaction(() => useOnce(world, storyId, raw, opts));
+  const act = typeof (raw as { action?: unknown } | null)?.action === "string" && (raw as { action: string }).action.startsWith(ACT_ID);
+  return world.db.transaction(() => (act ? useAct(world, storyId, raw, opts) : useOnce(world, storyId, raw, opts)));
 }
 
 /** What the line of a use begins with: whether it came of somebody's training or out of their pack. */
@@ -530,8 +536,8 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
   // damage, rolled once for everyone it catches, loses one d8 of theirs.
   const asked = [...out.saves, ...(out.foe?.save ? [out.foe.save] : [])];
   const feeble = asked.some((s) => s.damage) ? lastingFeeble(lastingNow(world, storyId), person.id) : undefined;
-  const feebleOff = feeble ? dieOf(person.id, ENFEEBLED_DIE) : 0;
-  if (feeble) said.push(feebleDamageWhy(feeble.source, feebleOff));
+  const feebleOff = feeble ? dieOf(person.id, feebleDie(feeble)) : 0;
+  if (feeble) said.push(feebleDamageWhy(feeble, feebleOff));
   const wholeOf = (amount: number): number => Math.max(0, amount - feebleOff);
   for (const ask of asked) {
     const target = world.getPerson(ask.target);
@@ -812,7 +818,8 @@ A dice line that begins "Class feature" says that someone used something their t
 - Where the line says how a saving throw came out and what follows from it, that is what happened to them. Someone the line does not name is as they were.
 - A line that says something has begun (a rage, a beast's shape, a weapon that shines) means it lasts until another line says it has ended. You do not end it. One thing ends a rage or a beast's shape with no line of its own: the one in it is knocked out.
 - You do not decide that someone uses such a thing, and you never write what it would do before a line says so. If the story reaches a moment where your own people would, have them act in ways that need no line. Healing hands are the exception: you call for those as for a spell.
-- A dice line that begins "From the pack" says that someone used something they carry: a potion, a flask that was thrown, a net, a poisoned blade. One that begins "First aid" says that someone tried to keep a dying person alive with their bare hands. Both are settled in the same way, and written in the same way.`;
+- A dice line that begins "From the pack" says that someone used something they carry: a potion, a flask that was thrown, a net, a poisoned blade. One that begins "First aid" says that someone tried to keep a dying person alive with their bare hands. Both are settled in the same way, and written in the same way.
+- A dice line that begins "Special action" says that someone did what only their own kind can: breathed fire, threw a web, roared, held someone with a look. It is settled and written in the same way.`;
 
 /** The rule book's standing part of the prompt: everything before it, and in a world played the Full way what a class feature is. */
 export function bookPartUses(world: WorldDb): string {

@@ -338,7 +338,15 @@ const PLAIN: Readonly<Record<GivenCondition, (who: string, by: string) => string
   unconscious: (who) => `${who} is unconscious`,
 };
 /** What a hit leaves on somebody, in plain words: "Sam is sick with poison". */
-export const stateSays = (what: readonly GivenCondition[], who: string, by: string): string => what.map((w, i) => (i === 0 ? PLAIN[w](who, by) : PLAIN[w]("", by).trim().replace(/^cannot/, "or"))).join(" ");
+export const stateSays = (what: readonly GivenCondition[], who: string, by: string): string =>
+  what
+    .map((w, i) => {
+      const words = PLAIN[w](i === 0 ? who : "", by).trim();
+      if (i === 0) return words;
+      // "cannot see or hear", and "is sick with poison and cannot act".
+      return words.startsWith("cannot") && PLAIN[what[i - 1]!]("", by).trim().startsWith("cannot") ? words.replace("cannot", "or") : `and ${words}`;
+    })
+    .join(" ");
 /** The same, and until when. */
 export const leavesSays = (what: readonly GivenCondition[], until: Until, who: string, by: string): string => `${stateSays(what, who, by)} ${untilSays(until, who, by)}.`;
 const untilSays = (until: Until, who: string, by: string): string => {

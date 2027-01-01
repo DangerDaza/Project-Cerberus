@@ -90,7 +90,7 @@ import { lessWhy, lessened, type HitAnswer } from "../../shared/rulebook-answers
 import { hiddenWords, hidesWords, isObscured, needsSight, unseenAttackerWhy, unseenSpell, unseenTargetWhy } from "../../shared/rulebook-sight.ts";
 import { kindOf, kindRule, kindSaid, kindSave, wrongKind } from "../../shared/rulebook-kind.ts";
 import { hitDropped, hitFor, noHitWhy, notTheOneHit, onHit, onHitDamage, onHitSays, wrongHit, type Hit } from "../../shared/rulebook-on-hit.ts";
-import { ENFEEBLED_DIE, GIVEN_CONDITIONS, feebleDamageWhy, lastingFeeble, lastingGuardSave, lastingPlus, GAZE_FEET, gazedBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { feebleDie, GIVEN_CONDITIONS, feebleDamageWhy, lastingFeeble, lastingGuardSave, lastingPlus, GAZE_FEET, gazedBy, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { droppedThisTurn, heldMost, heldRule, isMark, markStrike } from "../../shared/rulebook-held.ts";
 import { sizesOver } from "../../shared/rulebook-grapple.ts";
@@ -1642,8 +1642,8 @@ function castOnce(world: WorldDb, storyId: number, raw: unknown, opts: CastOpts)
   const feebleNow = (fell: DamageRolled[]): DamageRolled[] => {
     const thrown = ownTwos(classStateOf(sheet), fell);
     if (!feeble || !thrown.some((d) => d.dice.length > 0)) return thrown;
-    const off = die(ENFEEBLED_DIE);
-    ownWhy.push(feebleDamageWhy(feeble.source, off));
+    const off = die(feebleDie(feeble));
+    ownWhy.push(feebleDamageWhy(feeble, off));
     return lessDamage(thrown, off);
   };
   // classes/cleric/cleric-subclass-life-domain/level-17-supreme-healing: "don't roll those dice for the healing;

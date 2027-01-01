@@ -91,6 +91,10 @@ export const GIVEN_IDS = [
    * Somatic component that fails one time in four (src/shared/rulebook-turn.ts, src/server/rulebook/cast.ts).
    */
   "slowed",
+  /** An action or a Bonus Action on their turns, and not both: a Copper Dragon's Slowing Breath, a Chain Devil's Unnerving Gaze (src/shared/rulebook-turn.ts). */
+  "either",
+  /** They have stood up to something a creature does by only looking, and it does nothing to them for a day: `source` says what, `by` whose (docs/rulebook.md R223). */
+  "unmoved",
   /**
    * What Haste does besides their Armor Class: Advantage on Dexterity saving throws. Their doubled Speed and the
    * action it gives are the turn's (src/shared/rulebook-turn.ts), and go when this goes.
@@ -457,6 +461,8 @@ export interface Given {
   bars?: string;
   /** For a grip: "Ability checks made to escape this grapple have Disadvantage" (a Mimic's). */
   tight?: true;
+  /** What holds them has an Armor Class and Hit Points of its own, and it is over once those are gone: `hp` is what is left of them (a Giant Spider's Web; src/server/rulebook/acts.ts). */
+  web?: { ac: number; hp: number; vulnerable: readonly string[]; immune: readonly string[] };
   /**
    * For "charged": Basic Poison on a weapon, by the name of the attack it is made with. "Once applied, the poison
    * retains potency for 1 minute or until its damage is dealt": a hit uses it up. `flies`: it is on that many pieces
@@ -1147,8 +1153,10 @@ export const ENFEEBLED_DIE = 8;
 export const lastingFeeble = (on: readonly Given[], personId: number): Given | undefined => on.find((g) => g.what === "enfeebled" && g.personId === personId);
 /** Why a roll of theirs made with Strength has Disadvantage. */
 export const feebleRollWhy = (source: string): string => `${source}: Disadvantage on a roll made with Strength.`;
-/** Why their damage roll came to less, with the d8 as it fell. */
-export const feebleDamageWhy = (source: string, off: number): string => `${source}: 1d${ENFEEBLED_DIE} off the damage roll, a ${off}.`;
+/** The die that comes off their damage rolls: the spell's own, or the one a Gold Dragon's Weakening Breath names. */
+export const feebleDie = (g: Pick<Given, "dice">): number => g.dice?.sides ?? ENFEEBLED_DIE;
+/** Why their damage roll came to less, with that die as it fell. */
+export const feebleDamageWhy = (g: Pick<Given, "source" | "dice">, off: number): string => `${g.source}: 1d${feebleDie(g)} off the damage roll, a ${off}.`;
 
 /** What a roll is, for the dice something left on somebody takes off it. `target`: who an attack roll is against. */
 export interface DiceFor {
@@ -1252,7 +1260,9 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   "ac-least": (g) => `${g.who} has an Armor Class of at least ${g.amount ?? 0}`,
   duplicates: (g) => `${g.who} has ${g.amount ?? 0} illusory duplicate${g.amount === 1 ? "" : "s"} (an attack roll that hits them throws a d6 for each, and on a 3 or higher a duplicate is hit instead and is destroyed)`,
   commanded: (g) => commandWords(g.who, g.word, g.until !== "turn", g.source),
-  enfeebled: (g) => `${g.who} has Disadvantage on attack rolls, checks and saving throws made with Strength, and takes 1d${ENFEEBLED_DIE} off every damage roll`,
+  enfeebled: (g) => `${g.who} has Disadvantage on attack rolls, checks and saving throws made with Strength, and takes 1d${feebleDie(g)} off every damage roll`,
+  either: (g) => `${g.who} takes an action or a Bonus Action on their turn, and not both`,
+  unmoved: (g) => `${g.who} has withstood ${g.source}, and it does nothing to them for a day`,
   within: (g) => `${g.who} stands in ${areaOf(g.source)}`,
   emanates: (g) => `${g.who} has ${areaOf(g.source)} around them`,
   lays: (g) => `${areaOf(g.source)} of ${g.who}'s casting ${/s$/.test(areaOf(g.source)) ? "lie" : "lies"} on the map`,
@@ -1365,6 +1375,8 @@ export function givenWords(g: Given): string {
     ].filter(Boolean);
     return [`${what} until they get free, against ${g.escape}, or are let go.`, ...meanwhile].join(" ");
   }
+  // What holds them can be struck itself (rulebook-web.ts), and nothing else ends it.
+  if (g.web) return `${what} until the web is cut away (Armor Class ${g.web.ac}, ${g.web.hp} Hit Point${g.web.hp === 1 ? "" : "s"}).`;
   // A command says its own turn, and what that turn holds.
   if (g.what === "commanded") return what;
   // Where they stand, and what standing there asks of them.

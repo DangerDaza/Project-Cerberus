@@ -11,7 +11,7 @@ import { BREAK_FREE, BREAK_FREE_ID, breakable, breakCame, breakRule, breakTries,
 import { useSaveLine, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { ledBy } from "../../shared/rulebook-fight.ts";
 import { BURNING } from "../../shared/rulebook-fire.ts";
-import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { feebleDie, feebleDamageWhy, lastingFeeble, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition } from "../../shared/rulebook-play.ts";
 import { castingOf, type Held } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -24,6 +24,7 @@ import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, changeHitPoints, requireFull, rollCheckNow, sceneIds, standingIn, standingNow } from "./full.ts";
 import { roll, toldToFree } from "./grapple.ts";
+import { actsBegin } from "./acts.ts";
 import { spellEvents } from "./hold.ts";
 import { mapAim } from "./attack.ts";
 import { countedConditions } from "./light.ts";
@@ -111,6 +112,8 @@ export function turnBegins(world: WorldDb, storyId: number): void {
   const fight = fightNow(world, storyId);
   if (!fight) return;
   for (const personId of [fight.turn, ...ledBy(fight, fight.turn).map((f) => f.personId)]) {
+    // "At the start of each of the monster's turns, roll 1d6": what it used up may be there again (acts.ts; docs/rulebook.md R223).
+    actsBegin(world, storyId, personId);
     // What clings to somebody hurts them as its own turn begins (clings.ts; docs/rulebook.md R222).
     clingsBegins(world, storyId, personId);
     for (const g of lastingNow(world, storyId).filter((x) => x.personId === personId && x.starts !== undefined && !(x.what === "lays" || x.what === "emanates" || x.safe))) {
@@ -202,9 +205,9 @@ function hurtAtStart(world: WorldDb, storyId: number, g: Given): void {
   // A fire's damage is its own, and nobody's who lit it (docs/rulebook.md R219).
   const fire = g.what === "burning";
   const feeble = fire ? undefined : lastingFeeble(lastingNow(world, storyId), g.by);
-  const off = feeble ? dieOf(g.by, ENFEEBLED_DIE) : 0;
+  const off = feeble ? dieOf(g.by, feebleDie(feeble)) : 0;
   const amount = Math.max(0, dice.reduce((a, b) => a + b, starts.plus ?? 0) - off);
-  const why = [startsWhy(fire ? BURNING : g.source, dice, starts.sides, starts.plus), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
+  const why = [startsWhy(fire ? BURNING : g.source, dice, starts.sides, starts.plus), ...(feeble ? [feebleDamageWhy(feeble, off)] : [])];
   try {
     if (amount > 0) changeHitPoints(world, storyId, { personId: g.personId, action: "damage", amount, kind: starts.kind }, { writing: false, why, began: true, from: fire ? BURNING : g.source });
     else writeRoll(world, { storyId, sceneId: scene.id, text: `${why.join(" ")} It does ${g.who} no harm.`, data: { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, began: true, tell: { who: "", you: "", says: `${why.join(" ")} It does ${g.who} no harm.` } } });

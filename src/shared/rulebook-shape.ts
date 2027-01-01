@@ -246,6 +246,7 @@ export function shapedSheet(own: Sheet, form: BeastForm): Sheet {
     vitals: { ...mine, ac: theirs.ac, speed: theirs.speed, initiative: Math.min(INITIATIVE_HIGH, theirs.initiative + more), resist: theirs.resist, immune: theirs.immune, vulnerable: theirs.vulnerable, ...(theirs.proof ? { proof: theirs.proof } : {}) },
     ...(beast.attacks ? { attacks: beast.attacks } : {}),
     ...(beast.multiattack ? { multiattack: beast.multiattack } : {}),
+    ...(beast.acts ? { acts: beast.acts } : {}),
     ...(own.casting ? { casting: own.casting } : {}),
     ...(features.length > 0 ? { features } : {}),
     ...(beast.size ? { size: beast.size } : {}),

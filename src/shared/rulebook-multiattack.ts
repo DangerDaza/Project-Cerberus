@@ -1,16 +1,20 @@
 // Multiattack, as a stat block prints it: "The bandit makes two attacks, using Scimitar and Pistol in any combination."
 // The sentence is kept on the sheet, and read here into what one Multiattack action may hold (docs/rulebook.md R58).
 //
-// Only attack rolls are read from it. A breath, a gaze or a spell that it "uses" beside them, or in place of one, is
-// no attack on the sheet, and is left out.
+// Beside attack rolls it holds what the stat block "uses": a breath, a gaze, a roar (src/shared/rulebook-acts.ts, docs/rulebook.md
+// R223). A spell it casts there, and a use the app does not play, is left out.
 
 import type { Attack } from "./rulebook-attack.ts";
 
-/** One way to make it: each slot is one attack, by the names it may be made with. `swap`: how many of them may be made with one of `for` instead. */
+/**
+ * One way to make it: each slot is one attack or one use, by the names it may be made with. `swap`: how many times one of
+ * `for` may be made instead. `per`: how many attacks each of those takes the place of, where it is more than one.
+ */
 export interface Combination {
   slots: string[][];
   swap: number;
   for: string[];
+  per?: number;
 }
 
 export const MULTIATTACK_MOST = 600;
@@ -24,21 +28,26 @@ function named(piece: string, attacks: readonly Pick<Attack, "name">[]): string[
   return attacks.filter((a) => text.includes(` ${plain(a.name)} `)).map((a) => a.name);
 }
 
-/** What the sentence allows, or nothing when it names no attack of theirs. */
-export function readMultiattack(says: string | undefined, attacks: readonly Pick<Attack, "name">[]): Combination[] {
+/** What the sentence allows, or nothing when it names no attack of theirs. `uses`: what else of their stat block the app plays. */
+export function readMultiattack(says: string | undefined, attacks: readonly Pick<Attack, "name">[], uses: readonly { name: string }[] = []): Combination[] {
   if (!says) return [];
   const [makes = "", ...rest] = says.split(/(?<=\.)\s+/);
   let swap = 0;
   let instead: string[] = [];
+  let per = 1;
   for (const line of rest) {
     const m = /can replace (one|two|three|any|the \w+) attacks? with (.+)/i.exec(line);
-    const names = m ? named(m[2]!, attacks) : [];
+    const used = m ? named(m[2]!, uses) : [];
+    const names = m ? [...named(m[2]!, attacks), ...used] : [];
     if (!m || names.length === 0) continue;
     swap = NUMBERS[m[1]!.toLowerCase()] ?? (m[1]!.toLowerCase() === "any" ? 6 : 1);
+    // "It can replace two attacks with a use of Sleep Breath": one use, in place of both.
+    if (used.length > 0 && swap > 1 && /^a use of/i.test(m[2]!) && !/^any$/i.test(m[1]!)) [swap, per] = [1, swap];
     instead = names;
   }
   return makes
-    .split(/,? or it makes /i)
+    // "The planetar makes three Radiant Sword attacks or uses Holy Burst twice."
+    .split(/,? or it makes |,? or (?=uses )/i)
     // "or it makes three Slam attacks if it used Hasten this turn": the app does not know whether it did.
     .filter((way) => !/ if it /i.test(way))
     .map((way): Combination => {
@@ -50,7 +59,12 @@ export function readMultiattack(says: string | undefined, attacks: readonly Pick
         const names = named(piece!, attacks);
         if (names.length > 0) for (let i = 0; i < NUMBERS[count!.toLowerCase()]!; i++) slots.push(names);
       }
-      return { slots, swap: Math.min(swap, slots.length), for: instead };
+      // "The chuul makes two Pincer attacks and uses Paralyzing Tentacles."
+      for (const m of way.matchAll(/\b(?:uses|can use) (.+?)( twice)?(?=,? and makes |\.|$)/gi)) {
+        const names = named(m[1]!, uses);
+        if (names.length > 0) for (let i = 0; i < (m[2] ? 2 : 1); i++) slots.push(names);
+      }
+      return { slots, swap: Math.min(swap, slots.length), for: instead, ...(per > 1 ? { per } : {}) };
     })
     .filter((c) => c.slots.length > 0);
 }
@@ -61,7 +75,7 @@ export function holds(ways: readonly Combination[], made: readonly string[]): bo
     const [first, ...others] = left;
     if (first === undefined) return true;
     if (slots.length === 0) return false;
-    if (swap > 0 && c.for.includes(first) && fits(slots.slice(1), swap - 1, c, others)) return true;
+    if (swap > 0 && c.for.includes(first) && slots.length >= (c.per ?? 1) && fits(slots.slice(c.per ?? 1), swap - 1, c, others)) return true;
     return slots.some((s, i) => s.includes(first) && fits(slots.filter((_, at) => at !== i), swap, c, others));
   };
   return made.length > 0 && ways.some((c) => fits(c.slots, c.swap, c, made));

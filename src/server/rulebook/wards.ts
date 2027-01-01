@@ -8,7 +8,7 @@
 import { hurtsWhy } from "../../shared/rulebook-area.ts";
 import { standOf } from "../../shared/rulebook-board.ts";
 import { aKind, kindOf } from "../../shared/rulebook-kind.ts";
-import { ENFEEBLED_DIE, feebleDamageWhy, lastingFeeble, type Given, type Settled } from "../../shared/rulebook-lasting.ts";
+import { feebleDie, feebleDamageWhy, lastingFeeble, type Given, type Settled } from "../../shared/rulebook-lasting.ts";
 import { SQUARE_FEET, feetApart } from "../../shared/rulebook-map.ts";
 import { OIL, oilSays } from "../../shared/rulebook-carried.ts";
 import { tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
@@ -118,9 +118,9 @@ function answers(world: WorldDb, storyId: number, g: Given): void {
     if (near && alive(world, storyId, owed)) {
       const dice = [dieOf(g.by, 8), dieOf(g.by, 8)];
       const feeble = lastingFeeble(lastingNow(world, storyId), g.by);
-      const off = feeble ? dieOf(g.by, ENFEEBLED_DIE) : 0;
+      const off = feeble ? dieOf(g.by, feebleDie(feeble)) : 0;
       const amount = Math.max(0, dice[0]! + dice[1]! - off);
-      const why = [flamesSay(g.who, attacker, kind), hurtsWhy(FLAMES, dice, 8, kind), ...(feeble ? [feebleDamageWhy(feeble.source, off)] : [])];
+      const why = [flamesSay(g.who, attacker, kind), hurtsWhy(FLAMES, dice, 8, kind), ...(feeble ? [feebleDamageWhy(feeble, off)] : [])];
       if (amount > 0 && hurts(world, storyId, owed, amount, kind, { why, from: FLAMES, settled })) return;
     }
     tells(world, storyId, `The flames around ${g.who} do not reach ${attacker}.`, { settled });

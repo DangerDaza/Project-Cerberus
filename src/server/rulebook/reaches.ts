@@ -46,10 +46,11 @@ export function reachesNow(world: WorldDb, storyId: number, person: { id: number
       if (!said.has(key)) said.set(key, farOf(id, r));
       return said.get(key)!;
     },
-    caught: (area, most, named) => {
+    caught: (area, most, named, from) => {
       const { board, on } = map();
-      const me = board ? standOf(board, person.id) : undefined;
-      if (!board || !me) return null;
+      const stands = board ? standOf(board, person.id) : undefined;
+      if (!board || !stands) return null;
+      const me = { ...stands, ...(from ? { x: from.x, y: from.y } : {}) };
       const here = sceneIds(world, storyId);
       const bodies = board.stands.filter((s) => s.personId !== person.id && here.includes(s.personId) && standingNow(world, storyId, s.personId).state !== "dead" && !outOfReach(on, person, { id: s.personId, name: "" }));
       // Whoever has no place on the map is where the player says they are.
