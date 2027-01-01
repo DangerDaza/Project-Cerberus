@@ -551,11 +551,11 @@ describe("in a story", () => {
       on(storyId, 11);
       expect(held(storyId, walter())).toEqual([]);
       expect(held(storyId, callum())).toEqual([]);
-      // A round later nobody has made another, and Sam is told to hold it still: letting go is theirs.
+      // Its minute is over for its caster too, and a round later nobody has made another saving throw (docs/rulebook.md R204).
+      expect(holding(storyId, sam())).toBe("");
       on(storyId, 12);
       expect(begins(storyId, walter())).toHaveLength(10);
       expect(begins(storyId, callum())).toHaveLength(10);
-      expect(holding(storyId, sam())).toBe(SC);
     });
 
     it("whoever walked in later has only what was left of it: the cloud is gone for everybody at once", async () => {

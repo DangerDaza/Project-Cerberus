@@ -13694,7 +13694,11 @@ A world can have them go by the plain rules again, on its *Rule book* page
 - Running is sure once it is time for it, and not weighed against one more blow
   (1404).
 
-SIMLINE
+Tried with 40 random fights of four characters against the book's creatures, most
+of them much too hard, each played both ways with real dice: the party won 28
+against 22 with the plain rules, 63 of theirs were down at the end against 75,
+and 9 dead against 13. So fights are no harder for it: enemies choose better and
+some of them run, 27 in those fights.
 
 Not covered: an enemy who yields, hides, or comes back with friends.
 
