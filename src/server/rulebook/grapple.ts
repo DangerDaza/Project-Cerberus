@@ -8,7 +8,7 @@ import { mustReach } from "./wards.ts";
 import { giveOrder, shakeAwake } from "./mind.ts";
 import { sizeNow } from "../../shared/rulebook-mind.ts";
 import { UNARMED, ATTACK_EFFECTS, attacksOf, conditionsFor, PLAIN_ATTACK, planAttack } from "../../shared/rulebook-attack.ts";
-import { classStateOf, useSaveLine, type UseRoll, type UseSave } from "../../shared/rulebook-classes.ts";
+import { classStateOf, saveTotal, useSaveLine, type UseRoll, type UseSave } from "../../shared/rulebook-classes.ts";
 import { noAttack } from "../../shared/rulebook-familiar.ts";
 import { GRABS, GRAPPLE, grabDc, grabWhy, heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
@@ -29,6 +29,7 @@ import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull, sceneIds, standingNow } from "./full.ts";
 import { rollLean } from "./lean.ts";
+import { searchOut } from "./search.ts";
 import { countedConditions, familiarLinks } from "./light.ts";
 import { keptOff, keptOffWhy } from "./proof.ts";
 import { sheetIn } from "./shape.ts";
@@ -85,7 +86,9 @@ export function roll(world: WorldDb, storyId: number, who: { id: number; name: s
     plan.because.push(...d4.because);
   }
   const thrown = checkFor(world, storyId, who.id, plan, dc, { kind, ability, skill });
-  return { targetId: who.id, target: who.name, ability, ...(skill ? { skill } : {}), dc, dice: thrown.dice, mode: plan.mode, bonus: plan.modifier + plan.proficiency + plan.extra - plan.penalty, success: thrown.success, because: [...plan.because, ...thrown.notes] };
+  const made: UseSave = { targetId: who.id, target: who.name, ability, ...(skill ? { skill } : {}), dc, dice: thrown.dice, mode: plan.mode, bonus: plan.modifier + plan.proficiency + plan.extra - plan.penalty, success: thrown.success, because: [...plan.because, ...thrown.notes] };
+  // A die or a total that a feature counts as higher (Reliable Talent, Indomitable Might): the line says what it came to.
+  return thrown.dice.length > 0 && thrown.total !== saveTotal(made) ? { ...made, total: thrown.total } : made;
 }
 
 /** Somebody grabs or shoves somebody in place of a blow, tries to get out of a grip, or lets go of whom they hold. */
@@ -102,6 +105,8 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
   if (r.does === "help") return helpOut(world, storyId, raw, opts);
   // And the Hide action (hide.ts): an action and a Dexterity (Stealth) check, done to nobody.
   if (r.does === "hide") return hideOut(world, storyId, raw, opts);
+  // And the Search action (search.ts): an action and a Wisdom (Perception) check, for whoever is hidden from them.
+  if (r.does === "search") return searchOut(world, storyId, raw, opts);
   // And going up or down in the air (height.ts): feet of movement, with no die in it.
   if (r.does === "order") return giveOrder(world, storyId, raw, opts);
   if (r.does === "wake") return shakeAwake(world, storyId, raw, opts);

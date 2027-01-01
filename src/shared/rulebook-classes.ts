@@ -987,8 +987,15 @@ export interface UseSave {
   dice: number[];
   mode: "normal" | "advantage" | "disadvantage";
   bonus: number;
+  /** What it came to, where that is more than the die and the bonus: a feature counted a low die, or a low total, as higher. */
+  total?: number;
   success: boolean;
   because: string[];
+}
+
+/** What a saving throw or a check came to: the die that counted and what was added, or what a feature counts that as. */
+export function saveTotal(s: Pick<UseSave, "dice" | "mode" | "bonus" | "total">): number {
+  return s.total ?? (s.mode === "advantage" ? Math.max(...s.dice) : s.mode === "disadvantage" ? Math.min(...s.dice) : (s.dice[0] ?? 0)) + s.bonus;
 }
 
 /** A class feature used, kept with the dice line it made. */
@@ -1019,6 +1026,8 @@ export interface UseRoll {
   swaps?: { out: string; into: string };
   /** Saving throws it asked for. */
   saves?: UseSave[];
+  /** Whom a Search found, who are hidden no longer (rulebook-search.ts). */
+  found?: { personId: number; who: string }[];
   /** What it did to Hit Points, person by person. `held`: what became of a spell they were concentrating on. */
   results?: { book: BookEvent; stood: Stood; held?: Held }[];
   /** How many of their Hit Point Dice it spent outside a rest: Lifedrinker's one, on the line of the hit it went with. */
@@ -3597,5 +3606,5 @@ export function useSaveLine(s: UseSave, abilityName: string): string {
   const used = s.mode === "advantage" ? Math.max(...s.dice) : s.mode === "disadvantage" ? Math.min(...s.dice) : (s.dice[0] ?? 0);
   const two = s.dice.length === 2 ? ` (the ${s.mode === "advantage" ? "higher" : "lower"} of ${s.dice[0]} and ${s.dice[1]})` : "";
   const bonus = s.bonus === 0 ? "" : s.bonus > 0 ? `, plus ${s.bonus}` : `, minus ${Math.abs(s.bonus)}`;
-  return `${what}: d20 rolled ${used}${two}${bonus}, total ${used + s.bonus} against ${s.dc}. ${s.success ? "Succeeded" : "Failed"}.`;
+  return `${what}: d20 rolled ${used}${two}${bonus}, total ${saveTotal(s)} against ${s.dc}. ${s.success ? "Succeeded" : "Failed"}.`;
 }

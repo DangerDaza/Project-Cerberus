@@ -2119,7 +2119,9 @@ or not. The Hide action is anybody's: the fight's screen offers it to
 whoever stands behind three-quarters cover from every enemy, or in fog
 or darkness that no enemy sees into. It takes the action and a
 Dexterity (Stealth) check against 15, and whoever is hidden stays so
-until they make an attack roll or cast a spell that is said aloud.
+until they make an attack roll, cast a spell that is said aloud, or are
+found: whoever they are hidden from can search for them with the action
+and a Wisdom (Perception) check against the total they hid with.
 Expeditious Retreat is the Dash action as it is cast, so that turn has
 twice their Speed, and for as long as it is held a walk past their
 Speed takes the Bonus Action and leaves the action. Goodberry leaves

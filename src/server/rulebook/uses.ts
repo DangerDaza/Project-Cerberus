@@ -24,6 +24,7 @@ import {
   usableDown,
   usableStill,
   useAction,
+  saveTotal,
   useSaveLine,
   type Resource,
   type UseNow,
@@ -546,6 +547,8 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       success: thrown.success,
       because: [...plan.because, ...thrown.notes],
     };
+    // A die or a total that a feature counts as higher (Reliable Talent): the line says what it came to.
+    if (thrown.dice.length > 0 && thrown.total !== saveTotal(save)) save.total = thrown.total;
     saves.push(save);
     if (!save.success) {
       gives.push(...(ask.gives ?? []));

@@ -30,6 +30,7 @@ import type { AnswerOffer } from "./rulebook-answers.ts";
 import { hindersOf, strOrDex, type Worn } from "./rulebook-armor.ts";
 import type { UsesView } from "./rulebook-classes.ts";
 import type { RestView } from "./rulebook-rest.ts";
+import type { SearchView } from "./rulebook-search.ts";
 import type { Casting, CastingView } from "./rulebook-spells.ts";
 import type { SpellHold } from "./rulebook-spell-swap.ts";
 import type { PickHold } from "./rulebook-pick-swap.ts";
@@ -1171,6 +1172,11 @@ export interface RulebookPlay {
    * (src/shared/rulebook-hide.ts). Left out otherwise.
    */
   hide?: { personId: number };
+  /**
+   * In a fight: whose turn it is, when somebody against them is hidden and they could take the Search action, with whom
+   * they could find (src/shared/rulebook-search.ts). Left out otherwise.
+   */
+  search?: SearchView;
 }
 
 /** A world's Rule book page. */

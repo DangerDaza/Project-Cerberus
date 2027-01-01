@@ -35,6 +35,7 @@ What the app can do, under "does", three things at most
 - {"do": "grab", "who": "", "target": ""}: takes hold of someone, who then cannot move away. {"do": "shove down", "who": "", "target": ""} puts them on the ground, {"do": "shove back", "who": "", "target": ""} drives them off. Each is in place of a blow, and the app rolls whether it works.
 - {"do": "break free", "who": "", "target": "who holds them"}: someone who is held tries to get loose. The app rolls it. {"do": "let go", "who": "", "target": "whom they hold"} takes no effort.
 - {"do": "hide", "who": ""}: someone tries to get out of sight where they are. Only behind something that covers nearly all of them, which you give under "where" with "cover" three-quarters in the same answer, or in fog or darkness. The app rolls it, and it takes their action.
+- {"do": "search", "who": ""}: someone looks and listens for an enemy who is out of sight. Only when somebody against them is given to you as out of sight. The app rolls it, and it takes their action: never say whether they find anybody.
 - {"do": "help", "who": "", "target": "the enemy"}: someone keeps an enemy beside them busy, so that the next attack a friend makes at that enemy comes easier. It is no blow of their own, and it takes their action. Helping a friend in a fight is always this, with the enemy that friend is up against.
 - {"do": "hurt", "who": "", "dice": "1d6", "kind": "Bludgeoning"}: from a fall, a fire, something thrown over them. Never for an attack.
 - {"do": "leaves", "who": ""}: an enemy who yields or runs. Only when the story gives them reason to.
@@ -47,7 +48,7 @@ What else counts
 
 What it takes of the turn
 A turn holds one action, one Bonus Action when something gives them one, and moving as far as their speed. You are told what is left of it.
-- "uses": "action" for what takes real effort: first aid, lending a hand with a task, searching, guarding, forcing a door, running twice as far. "bonus" for drinking a potion or giving someone one, and for a Rogue or a Monk who runs or slips away. "none" for a few words, a look, a question, picking up or dropping one thing, opening a door, and moving. An attack, a spell, a grab, a shove, breaking free, "hide" or "help" under "does" is counted by itself, so "uses" is "none" for it.
+- "uses": "action" for what takes real effort: first aid, lending a hand with a task, searching for some thing, guarding, forcing a door, running twice as far. "bonus" for drinking a potion or giving someone one, and for a Rogue or a Monk who runs or slips away. "none" for a few words, a look, a question, picking up or dropping one thing, opening a door, and moving. An attack, a spell, a grab, a shove, breaking free, "hide", "search" or "help" under "does" is counted by itself, so "uses" is "none" for it.
 - "near": when the one whose turn it is moves, the names of the enemies they are still within arm's reach of, or now are, where they end up. [] when it is nobody. You are told who is within reach now. Leaving an enemy's reach gives that enemy a blow at them, and the app rolls it: never write of it.
 - "slips": true when they take care to slip away so that nobody gets that blow. It takes the action.
 - "feet": how far the one whose turn it is moves, 0 when they stay. "dash": true when they use the action to run. Someone who is held goes nowhere until they are free, and whoever holds someone drags them along at half the pace.
@@ -74,6 +75,8 @@ export interface TellPerson {
   /** Who holds them, and whom they hold, by name. */
   held: string[];
   holds: string[];
+  /** They are hidden from everybody against them. */
+  hidden: boolean;
 }
 
 export interface TellAsk {
@@ -96,6 +99,7 @@ export interface TellAsk {
 const personLines = (p: TellPerson, own: string): string =>
   [
     `${p.name}${p.name === own ? " (the player's character)" : ""}: ${p.words}${p.place ? `, ${p.place}` : ""}.`,
+    p.hidden ? "Out of sight: nobody against them knows quite where." : "",
     p.near.length > 0 ? `Within reach of: ${p.near.join(", ")}.` : "",
     p.held.length > 0 ? `Held fast by: ${p.held.join(", ")}.` : "",
     p.holds.length > 0 ? `Has hold of: ${p.holds.join(", ")}.` : "",
@@ -128,6 +132,7 @@ export type Deed =
   | { do: "attack"; who: number; target: number; with: string }
   | { do: "grab"; who: number; target: number; does: Grab | "help" }
   | { do: "hide"; who: number }
+  | { do: "search"; who: number }
   | { do: "cast"; who: number; spell: string; at: number[] }
   | { do: "first aid"; who: number }
   | { do: "potion"; who: number; from: number; with: string }
@@ -224,6 +229,9 @@ export function readTell(answer: string, people: readonly { personId: number; na
         return { do: "grab", who: must(d.who), target: must(d.target), does: HANDS[kind]! };
       case "hide":
         return { do: "hide", who: must(d.who) };
+      // The Search action for whoever is hidden from them (src/shared/rulebook-search.ts).
+      case "search":
+        return { do: "search", who: must(d.who) };
       case "cast":
         return { do: "cast", who: must(d.who), spell: flat(d.spell, 80), at: (Array.isArray(d.at) ? d.at : typeof d.at === "string" && d.at.trim() ? [d.at] : []).map(must) };
       case "first aid":
@@ -293,10 +301,10 @@ export function readTell(answer: string, people: readonly { personId: number; na
   const dash = raw.dash === true;
   const slips = raw.slips === true;
   // What the book prices is priced so, whatever was written: first aid, guarding and running take the action, a potion the Bonus Action.
-  // Hiding and helping are priced as they are done: an action written beside one of them is that same action, counted once.
+  // Hiding, searching and helping are priced as they are done: an action written beside one of them is that same action, counted once.
   // So is a berry of Goodberry, which takes the Bonus Action of whoever eats it: what is written beside it for a run
   // is the run's, and stays.
-  const paid = first.does.some((d) => d.do === "hide" || (d.do === "grab" && d.does === "help")) || (first.does.some((d) => d.do === "berry") && !dash && !slips);
+  const paid = first.does.some((d) => d.do === "hide" || d.do === "search" || (d.do === "grab" && d.does === "help")) || (first.does.some((d) => d.do === "berry") && !dash && !slips);
   const uses =
     first.guard.length > 0 || all.some((d) => d.do === "first aid") || ((dash || slips) && raw.uses !== "bonus") ? "action" : all.some((d) => d.do === "potion") && raw.uses !== "action" ? "bonus" : paid ? "none" : raw.uses === "action" || raw.uses === "bonus" ? raw.uses : "none";
   const feet = typeof raw.feet === "number" && Number.isFinite(raw.feet) ? Math.min(500, Math.max(0, Math.round(raw.feet))) : 0;

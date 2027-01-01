@@ -133,6 +133,7 @@ import { HEAT_EFFECT, HEAT_KEEPS, HEAT_METAL, ONLY_METAL, canDrop, heatedBy, hea
 import { ONLY_WEAPON, isMagicWeapon, magicWeaponBonus, plainWeapons, weaponFor } from "../../shared/rulebook-spell-weapons.ts";
 import { mapAim, pressedBy } from "./attack.ts";
 import { hideView } from "./hide.ts";
+import { searchView } from "./search.ts";
 import { boardNow } from "./board.ts";
 import { DOOR, DOOR_KEEPS, areaFeet, castWhy, spellFeet, standOf, type Board } from "../../shared/rulebook-board.ts";
 import { SQUARE_FEET, coverFrom, feetApart, type AreaAt, type Stand } from "../../shared/rulebook-map.ts";
@@ -677,7 +678,8 @@ export function playViewSpells(world: WorldDb, storyId: number): RulebookPlay | 
   const acNow: Record<number, number> = {};
   for (const s of view.standing ?? []) acNow[s.personId] = vitalsNow(world, storyId, s.personId, events).ac;
   const hide = hideView(world, storyId);
-  return { ...view, casting: castingView(world, storyId), lasting, acNow, ...(hide ? { hide } : {}) };
+  const search = view.fight ? searchView(world, storyId, view.fight.turn) : undefined;
+  return { ...view, casting: castingView(world, storyId), lasting, acNow, ...(hide ? { hide } : {}), ...(search ? { search } : {}) };
 }
 
 // ---- one casting ---------------------------------------------------------------------

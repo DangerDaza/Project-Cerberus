@@ -75,6 +75,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
       near: [...(stance.near.get(f.personId) ?? [])].flatMap((id) => state.fighters.find((x) => x.personId === id && x.side !== f.side)?.name ?? []),
       held: heldBy(lasting, f.personId).flatMap((g) => state.fighters.find((x) => x.personId === g.by)?.name ?? []),
       holds: holding(lasting, f.personId).map((g) => g.who),
+      hidden: stance.hidden.has(f.personId),
       // The berries of Goodberry they hold are told with what they carry: the narrator needs no other word for them.
       carries: [goods && !noGoods(goods) ? goodsWords(goods) : "", mine && berriesHeld(lasting, f.personId) > 0 ? berriesCarried(berriesHeld(lasting, f.personId)) : ""].filter(Boolean).join(", "),
     };
@@ -293,7 +294,7 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
   const opts = { writing: false };
   const state = fightNow(world, storyId);
   if (!state) throw new UserError("The fight is over.", 409);
-  if (deed.do === "attack" || deed.do === "cast" || deed.do === "grab" || deed.do === "hide") {
+  if (deed.do === "attack" || deed.do === "cast" || deed.do === "grab" || deed.do === "hide" || deed.do === "search") {
     if ((deed.who !== state.turn && !((deed.do === "attack" || deed.do === "grab") && ledBy(state, state.turn).some((f) => f.personId === deed.who))) || state.fighters.find((f) => f.personId === deed.who)?.side !== "with") throw new UserError(`It is not ${nameOf(deed.who)}'s turn.`, 409);
   }
   switch (deed.do) {
@@ -307,6 +308,9 @@ function perform(world: WorldDb, storyId: number, deed: Deed, nameOf: (id: numbe
     }
     case "grab":
       grab(world, storyId, { personId: deed.who, targetId: deed.target, does: deed.does }, opts);
+      return;
+    case "search":
+      grab(world, storyId, { personId: deed.who, targetId: deed.who, does: "search" }, opts);
       return;
     case "hide": {
       // classes/rogue/rogue-class-features/level-2-cunning-action: "you can take one of the following actions as a

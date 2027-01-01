@@ -10819,9 +10819,8 @@ Rogue's `now.fight.covered` comes from `hideSpot`. The play view may
 carry `hide: { personId }`. A told deed may be `{ do: "hide", who }`.
 Nothing of `gives` or `lifts` changed.
 
-**Not done.** The book's "an enemy finds you": the Search action, a
-Wisdom (Perception) check against the total of the check that hid them. That
-total is on the line, and nothing reads it yet. Coming out into plain
+**Not done.** (The book's "an enemy finds you", the Search action, is
+R202.) Coming out into plain
 sight: off a map a place the narrator gives with less cover ends
 hiding (R56), but walking out from behind cover on a map, or out of
 the fog, does not end it by itself. Whether somebody made "a sound
@@ -13554,3 +13553,40 @@ Code: `hp-max` in `rulebook-lasting.ts`, `raised` on a healing line in
 (`src/server/rulebook`). Whoever asks for a standing goes through `standingIn`
 or `standingNow`. Tests: `tests/unit/rulebook-aid.test.ts`,
 `tests/e2e/13-rulebook-aid.spec.ts`.
+
+## R202. Searching for somebody hidden
+
+Whoever hid (R143) stayed hidden until they gave themselves away: the book's "an
+enemy finds you" could not happen. The book: "When you take the Search action,
+you make a Wisdom check to discern something that isn’t obvious." Of the check
+that hid somebody: "Make note of your check’s total, which is the DC for a
+creature to find you with a Wisdom (Perception) check."
+
+- In a fight, whoever has an enemy hidden from them can search, for their action:
+  one Wisdom (Perception) check, held against the total each hidden enemy hid
+  with. Whoever it reaches is found; the others stay hidden (pick 1313).
+- "You stop being hidden immediately after any of the following occurs: you make
+  a sound louder than a whisper, an enemy finds you". Found by one is hidden from
+  nobody (pick 1314). They can hide again with a new check.
+- The total counts what the check really came to: a die that Reliable Talent
+  counts as a 10, a Bardic Inspiration die added afterwards (pick 1315).
+- Perception is a matter of ears as well as eyes, so somebody Blinded searches as
+  well as before (pick 1316).
+- Haste's action "can be used to take only the Attack (one attack only), Dash,
+  Disengage, Hide, or Utilize action", so it is not for searching. A companion
+  that does only what its holder tells it is not told to search (pick 1317).
+- The fight's screen has "Search" while an enemy is hidden from whoever's turn it
+  is, and says what the check is against. Told to the narrator it is done by the
+  app. The narrator is told who is out of sight, in those words (pick 1318).
+  Looking for a thing is still a roll the narrator asks for.
+
+Not done: whether somebody is noticed without a search (Passive Perception) is the
+book's for whoever runs the game to use, and the app does not. Outside a fight a
+check is rolled as any other.
+
+Code: `rulebook-search.ts` and `hidden` in `rulebook-tell.ts`, which now holds
+each one's total (`src/shared`); `search.ts` (`src/server/rulebook`):
+`searchOut`, `hiddenFrom`, and `searchView`, which says whom somebody could find
+and how likely it is. `GrabRequest.does` may be "search", a told deed may be
+`{ do: "search", who }`, and the line carries `found`. Tests:
+`tests/unit/rulebook-search.test.ts`, `tests/e2e/13-rulebook-search.spec.ts`.
