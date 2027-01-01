@@ -1,5 +1,6 @@
 // Asking for a description to draw, with the AI the app has set up. What is asked, and how the answer is read, is in describe.ts.
 
+import { logAs } from "../promptlog.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
 import { aiOptions } from "../ai/inforce.ts";
 import { estimateCostUsd } from "../ai/pricing.ts";
@@ -19,7 +20,7 @@ export async function describe(app: AppDb, prompt: Prompt, signal: AbortSignal, 
   const model = resolveModel(row, notes.model.trim() || (connectionId === narrator.connectionId ? narrator.model : ""));
   const used = useOf(keep);
   const result = await makeConnector(row)
-    .stream({ prompt, model, effort: notes.effort, maxTokens: 1500, signal, options: aiOptions("noteTaker") }, () => {})
+    .stream({ prompt, model, effort: notes.effort, maxTokens: 1500, signal, options: aiOptions("noteTaker"), ...logAs(keep?.world ?? null, keep?.storyId ?? null, "pictures") }, () => {})
     .catch((err: unknown) => {
       used(false, model, null);
       throw err;

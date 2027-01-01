@@ -2,6 +2,7 @@
 // first links out from the world's own pages, what the narrator is told of
 // them, and what the page shows.
 
+import { logAs } from "../promptlog.ts";
 import { BOND_ENDS, BOND_TYPES, kindInfo, type Bond, type End, type PastLine, type PastView, type WebView } from "../../shared/links.ts";
 import { flatten } from "../../shared/quote.ts";
 import { addHours, formatStoryTime, isLater, isStoryDate } from "../../shared/time.ts";
@@ -207,7 +208,7 @@ export async function workOut(app: AppDb, world: WorldDb): Promise<number> {
   try {
     const pages = pagesOf(world);
     const prompt = buildLinkStartPrompt({ ...pages, standing: allBonds(world).filter((b) => !b.ended).map(listed) });
-    const result = await makeConnector(job.row).stream({ prompt, model: job.model, effort: job.effort, maxTokens: 12_000, signal: new AbortController().signal, options: aiOptions(job.kind) }, () => {});
+    const result = await makeConnector(job.row).stream({ prompt, model: job.model, effort: job.effort, maxTokens: 12_000, signal: new AbortController().signal, options: aiOptions(job.kind), ...logAs(world, null, "world links") }, () => {});
     const costUsd = estimateCostUsd(result.model || job.model, result.usage);
     if (costUsd) app.addCost(costUsd);
     if (result.problem === "refusal") throw new UserError("The AI declined to work out this world's links.", 502);

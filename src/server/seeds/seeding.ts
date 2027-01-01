@@ -5,6 +5,7 @@
 // presses the button, once per press. Nothing is written to the world by a
 // suggestion: only `keepSeeds` writes, and only what it is handed.
 
+import { logAs } from "../promptlog.ts";
 import { isStoryDate } from "../../shared/time.ts";
 import { SEED_LIMITS, type SeedAnswer, type SeedKeep, type SeedKept } from "../../shared/seeds.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
@@ -49,7 +50,7 @@ export async function suggestSeeds(app: AppDb, world: WorldDb, raw: { line: unkn
     letters: dealLetters(SEED_LIMITS.people, people, opts.dice ?? realDice),
     starts,
   });
-  const result = await makeConnector(row).stream({ prompt, model, effort: notes.effort, maxTokens: 4000, signal: opts.signal ?? new AbortController().signal, options: aiOptions("noteTaker") }, () => {});
+  const result = await makeConnector(row).stream({ prompt, model, effort: notes.effort, maxTokens: 4000, signal: opts.signal ?? new AbortController().signal, options: aiOptions("noteTaker"), ...logAs(world, null, "seeds") }, () => {});
   const costUsd = estimateCostUsd(result.model || model, result.usage);
   if (costUsd) app.addCost(costUsd);
   if (result.problem === "refusal") throw new UserError("The AI declined to suggest material for this world.", 502);

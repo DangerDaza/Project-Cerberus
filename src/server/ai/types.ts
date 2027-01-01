@@ -3,6 +3,7 @@
 
 import type { AiOptions } from "../../shared/aioptions.ts";
 import type { Sampling } from "../../shared/presets.ts";
+import type { LogJob } from "../../shared/promptlog.ts";
 import type { Effort, Failure, Usage } from "../../shared/types.ts";
 
 /** One piece of a prompt. `cache` marks the end of a part that rarely changes. */
@@ -61,6 +62,26 @@ export interface AiRequest {
    * write in its place.
    */
   tools?: AiTool[];
+  /** How the prompt log keeps this request (promptlog.ts). Left out, it is not logged. Never sent to an AI. */
+  log?: LogAs;
+}
+
+export interface LogAs {
+  job: LogJob;
+  worldId: string | null;
+  storyId: number | null;
+  messageId?: number;
+  variantId?: number;
+  /** False where the words would tell the player what is coming: then only that it was asked is kept. */
+  words?: boolean;
+  /** What to keep in place of the prompt, where the prompt holds something sealed. */
+  shown?: Prompt;
+  /** What to keep in place of the answer, for the same reason. */
+  answer?: (answer: string) => string;
+  /** What the app cuts from the answer before it is used. */
+  cuts?: (answer: string) => string[];
+  /** What was left out of the request, in plain words. */
+  leftOut?: string[];
 }
 
 /** `text` is the next piece of the thinking, or empty when only the fact of it is known. */
