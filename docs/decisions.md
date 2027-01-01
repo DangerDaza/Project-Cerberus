@@ -1586,6 +1586,7 @@ to read. Someone with no picture has a tile with the first letter of their
 name, drawn as an outline and not a filled box. A name alone still tells
 people apart for anyone who cannot see the pictures: a picture says nothing
 to a screen reader, because the name beside it already does.
+*Since 2027-01-01 pictures are in their own colours: see Th10.*
 
 **C109. Red crosses the screen whenever you go to another page.** 2026-12-25.
 The owner asked for it: every change of page is a red swipe, and then the new
@@ -4924,6 +4925,15 @@ so that colour keeps meaning a head acted. All eleven themes keep that. A
 theme somebody makes may show them in colour; it is their screen, and the
 choice says what it gives up.
 
+*Changed 2027-01-01.* The owner asked why every picture was grey, and said yes
+to colour by default. Every theme that ships now shows people's pictures in
+their own colours, and so does Cerberus wherever C108 had them in greys. A
+theme somebody makes can still say greys. Themes made before this said greys
+only because the theme they came from did, so they are turned to colour once,
+the first time the new version starts; greys picked after that stay (my
+choice). A theme's file from before still says what it says. Evil's red and
+Chaos's blue are on words and lines, never on a picture, and are as they were.
+
 **Th11. What the tests have and have not shown.** 2026-12-25.
 53 unit tests: the colour sums; every shipped theme against the checks; the
 stylesheet against Black; reading a theme from broken and hostile input;
@@ -7249,6 +7259,22 @@ never had a world.
 shapes written as SVG, and the grain is noise made by a small script. No image
 model made any of it. The button and the words at the foot are set in League
 Gothic (SIL Open Font Licence 1.1), which travels with the app.
+
+**Fr4. What it opens with.** 2027-01-01. The owner asked for "an intro
+animation for Cerberus that is Cerberus standing in front of a large gate",
+growling and barking, the gate "attached to like castle walls", and said it
+should be skippable. So a window opened on the front page starts at the gate of
+the Underworld (src/web/opening). The dog and the two gates, one for a screen
+that lies and one for a screen that stands, were drawn with Pixel Lab, as were
+his movements. The dark, the light, the fire and the way the picture melts are
+made by the app, one pixel at a time, without the graphics card.
+
+Picked without the owner: seven and a half seconds; once in each window, not
+at every return to the front page; the gate bursts open at the last roar; the
+first press makes it melt at once and the second ends it; no sound, since a
+browser allows none before the first press; none of it where less motion is
+asked for. The page is under it from the start, so nothing waits for it, and
+it is given up when its pictures have not come in two seconds.
 
 ## Finding the way
 

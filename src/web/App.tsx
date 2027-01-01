@@ -8,6 +8,7 @@ import type { AppState } from "../shared/types.ts";
 import { api, messageOf, setAway, SIGN_IN_EVENT } from "./api.ts";
 import { Play } from "./play/Play.tsx";
 import { RulebookPage } from "./rulebook/RulebookPage.tsx";
+import { Opening, opensAtTheGate } from "./opening/Opening.tsx";
 import { Intro } from "./screens/Intro.tsx";
 import { Login } from "./screens/Login.tsx";
 import { PhoneLink } from "./screens/PhoneLink.tsx";
@@ -396,7 +397,18 @@ export function leaveThen(to: string, then: () => void): void {
   window.setTimeout(then, still() ? 0 : WIPE_COVER_MS + 30);
 }
 
+/** The app, and over it, as a window of it opens, what it opens with. */
 export function App() {
+  const [opening, setOpening] = useState(opensAtTheGate);
+  return (
+    <>
+      <Pages />
+      {opening && <Opening onDone={() => setOpening(false)} />}
+    </>
+  );
+}
+
+function Pages() {
   const { route, wipe } = useRoute();
   const [app, setApp] = useState<AppState | null>(null);
   const [error, setError] = useState<string | null>(null);

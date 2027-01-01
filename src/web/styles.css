@@ -99,7 +99,7 @@
   --face-h-s: 48px;
   --face-ratio: 1.26;
   --face-round: 0;
-  --face-filter: grayscale(1);
+  --face-filter: none;
   --gutter: 66px;
 
   /* The Doom Scroll (Settings, The story page): its own few sizes, the same in every theme. */
@@ -1481,7 +1481,7 @@ details[open] > summary {
   color: var(--floor);
 }
 
-/* A face. Black and white like the rest, so that colour stays what a head did. */
+/* A face, in its own colours unless a theme somebody made says greys. */
 .face {
   display: inline-flex;
   align-items: center;
