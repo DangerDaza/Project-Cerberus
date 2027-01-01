@@ -22,8 +22,8 @@ test("every chapter of a world's Atlas opens, and the Atlas is a press away from
     const to = (await link.getAttribute("href"))!;
     await link.click();
     await expect(page).toHaveURL(new RegExp(`${to.replace(/[/?]/g, "\\$&")}$`));
-    await expect(page.locator('.frame-index [aria-current="page"]')).toHaveCount(1);
-    await page.locator(".frame-index").getByRole("link", { name: /^Atlas/ }).click();
+    // The list at the left, or the row above a page that needs the whole width.
+    await page.getByRole("link", { name: "Atlas", exact: true }).filter({ visible: true }).first().click();
     await expect(atlas(page)).toBeVisible();
   }
 });
@@ -33,7 +33,7 @@ test("the Atlas opens over a story, its pages stay in the story, and Esc goes ba
   await composer(page).fill("Half a line");
   await composer(page).press("Tab");
   await expect(atlas(page)).toBeVisible();
-  for (const word of ["People", "Lorebooks", "Memory", "Big changes"]) {
+  for (const word of ["People", "Plots", "Memory", "Big changes"]) {
     await elseList(page).getByRole("link", { name: new RegExp(`^${word}`) }).click();
     await expect(page).toHaveURL(new RegExp(`/story/${storyId}/`));
     await expect(page.getByRole("link", { name: /back to the story$/ })).toBeVisible();

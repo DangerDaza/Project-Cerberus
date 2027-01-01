@@ -96,7 +96,7 @@ export async function openStory(page: Page, request: APIRequestContext): Promise
 // one key away, listed under "Everything else".
 
 /** The words that name a story's other pages, as the list of everything else reads. */
-export type ElseWord = "Who is here" | "The world now" | "At this hour" | "The last reply" | "Memory" | "Owed and promised" | "What you have heard" | "The two heads" | "Big changes" | "Word of you" | "A mystery" | "Time and cost" | "Extensions" | "Settings";
+export type ElseWord = "Sibyl" | "Who is here" | "The world now" | "At this hour" | "The last reply" | "Memory" | "Owed and promised" | "What you have heard" | "The two heads" | "Big changes" | "Word of you" | "A mystery" | "Time and cost" | "Extensions" | "Settings";
 
 /** The list of everything a story has besides its words. */
 export const elseList = (page: Page) => page.getByRole("navigation", { name: "Everything else" });
@@ -205,7 +205,8 @@ export async function byHand(sheet: Locator): Promise<void> {
 
 /** Someone's own page, opened from their portrait on the People page unless it is up already. */
 export async function openPerson(page: Page, worldId: string, name: string, tab?: string): Promise<Locator> {
-  if (!page.url().endsWith(`#/world/${worldId}/people`)) await page.goto(`/#/world/${worldId}/people`);
+  // From a story the page lies over it, at the story's own address.
+  if (!new RegExp(`#/world/${worldId}(/story/\\d+)?/people$`).test(page.url())) await page.goto(`/#/world/${worldId}/people`);
   const person = page.getByRole("dialog", { name, exact: true });
   if (!(await person.isVisible())) {
     // Somebody else's page is in the way.

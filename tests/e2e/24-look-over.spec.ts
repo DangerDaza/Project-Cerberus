@@ -57,6 +57,7 @@ test("Settings is one list in two halves, shows only its groups at first, and ev
     "Voices",
     "Pictures",
     "Search by meaning",
+    "Sibyl",
     "Extensions",
     "The prompt log",
     "Backups",

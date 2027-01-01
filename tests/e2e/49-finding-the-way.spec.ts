@@ -34,7 +34,8 @@ test("on a phone, Stories, the Atlas, People, Places and the rest stand above ev
   await page.getByRole("link", { name: "More", exact: true }).click();
   // The list is the page now, so the row over it would only say it twice.
   await expect(page.getByRole("navigation", { name: "Go to" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Knives and chance" })).toBeVisible();
+  await page.getByRole("link", { name: "Atlas", exact: true }).click();
+  await expect(page.getByRole("link", { name: /^Knives and chance/ }).filter({ visible: true }).first()).toBeVisible();
 });
 
 for (const [name, size] of [["a phone", PHONE], ["a computer", { width: 1440, height: 900 }]] as const) {
@@ -42,10 +43,12 @@ for (const [name, size] of [["a phone", PHONE], ["a computer", { width: 1440, he
     await page.setViewportSize(size);
     const { worldId, storyId } = await openStory(page, request);
     await page.getByRole("link", { name: /everything else/i }).first().click();
-    await elseList(page).getByRole("link", { name: /^People/ }).click();
+    const atlas = elseList(page).getByRole("link", { name: /^Atlas/ });
+    if ((await atlas.getAttribute("aria-current")) !== "page") await atlas.click();
+    await page.locator('.atlas [data-chapter="people"]').click();
     await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`#/world/${worldId}/people$`));
-    await page.getByRole("link", { name: "Back to the story" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/world/${worldId}/story/${storyId}/people$`));
+    await page.getByRole("link", { name: /^The story$|back to the story$/ }).filter({ visible: true }).first().click();
     await expect(composer(page)).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/story/${storyId}$`));
   });

@@ -961,11 +961,11 @@ function PlayPages({
   const notes = { quests: questNote, changes: changeNote };
   const words: IndexWord[][] = [
     ...atlasWords(app, worldId, storyId, storyId, section ?? "", notes, [...(quests.asking.length > 0 ? ["quests"] : []), "changes"]),
+    [{ to: at("sibyl"), word: "Sibyl", current: section === "sibyl" }],
     [
       word("who", "Who is here"),
       word("find", "Find in the story"),
       { to: at("reply"), word: "Prompt inspector", current: isLeaf(section) },
-      { to: href.world(worldId, "sibyl"), word: "Sibyl", current: worldPageOf(section) === "sibyl", note: "has something made for this world" },
       // Listed only when there is one, so that nobody who never asked for it meets it.
       ...(extensions.list.length > 0 ? [word("extensions", "Extensions")] : []),
     ],

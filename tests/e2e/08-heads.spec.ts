@@ -57,8 +57,8 @@ test("the heads sleep until they are woken from their page", async ({ page, requ
   await openElse(page, "The two heads");
   await expect(panel(page)).toContainText("Both are asleep. The narrator works alone");
   // The switch moves once the server has taken the change.
-  await panel(page).getByRole("checkbox").click();
-  await expect(panel(page).getByRole("checkbox")).toBeChecked();
+  await panel(page).getByRole("checkbox").first().click();
+  await expect(panel(page).getByRole("checkbox").first()).toBeChecked();
   await expect(panel(page)).toContainText("Tension 2 of 10");
   await expect(panel(page)).toContainText("Going well 5 of 10 for your character");
   await expect(row(page, "evil")).toContainText("Starts counting once things go 8 or better.");

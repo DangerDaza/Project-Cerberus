@@ -124,7 +124,7 @@ test("a local service is offered every number, and what is set is saved and rest
   await expect(card(page)).toHaveAttribute("data-ai-job-state", "set");
   await expect(section(page)).toContainText("1 of 7 jobs has something set.");
   const saved = (
-    await json<{ jobs: AiSwitches[] }>(await request.get("/api/ai-switches"))
+    await json<{ jobs: AiSwitches[] }>(await request.get(`/api/ai-switches?of=${before.settingsOf}`))
   ).jobs.find((j) => j.id === "pretend")!;
   expect(saved.options).toMatchObject({
     temperature: 0.7,
@@ -139,7 +139,7 @@ test("a local service is offered every number, and what is set is saved and rest
     .click();
   await expect(section(page)).toContainText("Nothing is set");
   const after = await json<{ jobs: AiSwitches[] }>(
-    await request.get("/api/ai-switches"),
+    await request.get(`/api/ai-switches?of=${before.settingsOf}`),
   );
   expect(after.jobs.every((j) => !j.changed)).toBe(true);
 });

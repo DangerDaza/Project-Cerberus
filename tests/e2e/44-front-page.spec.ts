@@ -22,7 +22,7 @@ test("the words along the bottom lead to the pages as they always were, and one 
   await ensureConnected(request);
   await page.goto("/");
   const words = page.getByRole("navigation", { name: "Cerberus" });
-  await expect(words.getByRole("link")).toHaveText(["Worlds", "Rule book", "Guide", "Phone link", "Settings"]);
+  await expect(words.getByRole("link")).toHaveText(["Worlds", "Atlas", "Rule book", "Guide", "Phone link", "Settings"]);
   await words.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await words.getByRole("link", { name: "Front page" }).click();

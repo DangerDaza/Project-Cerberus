@@ -7929,7 +7929,8 @@ steps of a plot still to come, Knives, and what a person wants.
 
 **At5. Where things went.** Picks. The two heads are a part of Settings, with
 their sliders and what they have been doing in the story Settings was opened
-from. The last reply, everything sent and time and cost are three leaves of
+from. Sibyl has a word of her own after the Atlas, since she is someone to ask
+and not a place where a thing is kept. The last reply, everything sent and time and cost are three leaves of
 one prompt inspector. "Material to start from" is called "Fill in this world"
 and is the last chapter of the Atlas.
 
