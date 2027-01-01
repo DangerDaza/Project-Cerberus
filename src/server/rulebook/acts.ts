@@ -8,8 +8,10 @@
 
 import { ACT_ID, actsOf, type Act } from "../../shared/rulebook-acts.ts";
 import { ATTACK_EFFECTS, conditionsFor, damageTaken, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
+import { armorNamed } from "../../shared/rulebook-armor.ts";
 import { listed } from "../../shared/rulebook-aura.ts";
 import { saveTotal, useSaveLine, type ActionView, type UseRoll, type UseSave } from "../../shared/rulebook-classes.ts";
+import { rustable } from "../../shared/rulebook-eaten.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { applyEvent, eventLine, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
 import { holding, sizesOver } from "../../shared/rulebook-grapple.ts";
@@ -19,6 +21,7 @@ import { givenFrom, type Leaves } from "../../shared/rulebook-leaves.ts";
 import { ABILITY_NAME, abilityModifier, bookCondition, incapacitated, planCheck, type Sheet } from "../../shared/rulebook-play.ts";
 import type { Reach } from "../../shared/rulebook-reach.ts";
 import { leavesSays, stateSays } from "../../shared/rulebook-rider.ts";
+import { honedOn } from "../../shared/rulebook-spell-weapons.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import type { Apart } from "../../shared/rulebook-tell.ts";
 import type { Square } from "../../shared/rulebook-map.ts";
@@ -31,6 +34,7 @@ import { breaksSays, charmersNow, showsSays } from "./charmed.ts";
 import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds, standingNow } from "./full.ts";
+import { eats } from "./goods.ts";
 import { sizedSheet } from "./grapple.ts";
 import { holdCheck, spellEvents } from "./hold.ts";
 import { rollLean } from "./lean.ts";
@@ -127,6 +131,7 @@ export function actSpares(world: WorldDb, storyId: number, person: Person, act: 
     if (who.fresh && on.some((g) => g.what === act.leaves[0]?.what && g.personId === target.id && g.source === act.name)) return `${target.name} is under ${act.name} already.`;
     return "";
   }
+  if (act.rusts && metalNow(world, storyId, target.id, on).length === 0) return `${target.name} wears and wields nothing of metal, or only magic things, and ${act.name} does nothing to them.`;
   if (who.size && sizesOver(sizedSheet(world, storyId, target.id), { size: who.size }) > 0) return `${target.name} is too large for ${act.name}.`;
   if (who.mine && !who.mine.some(from)) return `${act.name} is for somebody who is ${listed(who.mine).replace(" and ", " or ")} by ${person.name}, and ${target.name} is not.`;
   if (who.with && !who.with.some(theirs)) {
@@ -137,6 +142,9 @@ export function actSpares(world: WorldDb, storyId: number, person: Person, act: 
   if (act.grip?.one && on.some((g) => g.what === "grappled" && g.by === person.id && g.source === act.name)) return `${person.name} holds somebody with ${act.name} already, and can hold one at a time.`;
   return "";
 }
+
+/** What of somebody's rust can have now: a weapon that is magic for a while is safe as long. */
+const metalNow = (world: WorldDb, storyId: number, id: number, on: readonly Given[]): string[] => rustable(sheetIn(world, storyId, id), (a) => honedOn(on, id, a) > 0);
 
 /** How far an action that is for one creature reaches, as the map measures it. */
 const reachOf = (act: Act): Reach | null => (act.who.is === "one" ? { feet: act.who.feet, ...(act.who.sees ? { sees: true as const } : {}) } : null);
@@ -163,6 +171,7 @@ export function actViews(world: WorldDb, storyId: number, person: Person): Actio
       (near.length > 0 ? "" : fits.length > 0 && reach ? `Nobody is within ${reach.feet} feet of them${reach.sees ? " where they can see them" : ""}.` : "There is nobody here it does anything to.");
     // Whoever stands in an Emanation, and whoever it has hold of, is in it whether they are named or not.
     const all = act.who.is === "held" || (act.who.is === "area" && act.who.area.shape === "emanation" && mapped);
+    const things = act.rusts ? [...new Set(near.flatMap((id) => metalNow(world, storyId, id, on)))] : [];
     return {
       id: `${ACT_ID}${act.name}`,
       name: act.name,
@@ -170,7 +179,7 @@ export function actViews(world: WorldDb, storyId: number, person: Person): Actio
       says: act.text,
       takes: "action",
       costs: "",
-      asks: all ? [] : act.who.is === "one" ? [{ kind: "target", label: "Who it is for", self: false, others: true, only: near }] : [{ kind: "targets", label: mapped ? "Whom it has to catch. Everybody else in the area is caught with them." : "Whom it catches", only: near }],
+      asks: all ? [] : act.who.is === "one" ? [{ kind: "target", label: "Who it is for", self: false, others: true, only: near }, ...(things.length > 1 ? [{ kind: "choice" as const, label: "What of theirs", options: things.map((t) => ({ id: t, name: t })) }] : [])] : [{ kind: "targets", label: mapped ? "Whom it has to catch. Everybody else in the area is caught with them." : "Whom it catches", only: near }],
       why,
       ...(reach && near.length < fits.length ? { beyond: fits.filter((id) => !near.includes(id)).map(nameOf) } : {}),
     };
@@ -257,6 +266,11 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
     if (dear !== undefined) throw new UserError(`${person.name} is charmed by ${world.getPerson(dear)?.name ?? "them"}, and cannot use ${act.name} to hurt them.`, 409);
   }
   const targets = reached.ids.flatMap((id) => world.getPerson(id) ?? []);
+
+  // What of theirs rust is to have: the one asked for, or else their armor, and a weapon where they wear none.
+  const metal = act.rusts && targets[0] ? metalNow(world, storyId, targets[0].id, lastingNow(world, storyId)) : [];
+  const rusted = typeof r.choice === "string" && r.choice !== "" ? metal.find((t) => t === r.choice) : (metal.find((t) => armorNamed(t)) ?? metal[0]);
+  if (act.rusts && !rusted) throw new UserError(`${targets[0]!.name} has no ${String(r.choice)} that rust can have. ${act.name} can be at their ${listed(metal).replace(" and ", " or ")}.`, 409);
 
   // The app rolls, never the AI and never the browser.
   beginRoll("use", raw);
@@ -429,6 +443,11 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
       const first = act!.leaves.find((l) => l.what === deep?.upon);
       lays([...act!.leaves, ...(deep && first ? [{ what: deep.what, until: first.until, ...(first.minutes !== undefined ? { minutes: first.minutes } : {}), hurt: true as const, with: first.what, upon: deep.upon }] : [])]);
     }
+    if (rusted) {
+      const bit = eats(world, target, rusted, on, person!.id, source);
+      gives.push(bit.given);
+      says.push(bit.says);
+    }
     if (act!.web) {
       const not = off("restrained");
       if (not) says.push(not);
@@ -471,7 +490,8 @@ export function useAct(world: WorldDb, storyId: number, raw: unknown, opts: { wr
   }
 
   if (act.yours) notes.push(`For the story to tell: ${act.yours}`);
-  for (const g of gives) notes.push(givenWords(g));
+  // What rust had of a thing is said with all that was had of it before.
+  for (const g of gives) if (g.what !== "eaten") notes.push(givenWords(g));
   const harmed = [...new Set(results.flatMap((res) => (res.book.type === "damage" && res.book.taken > 0 && res.book.personId !== person.id ? [res.book.personId] : [])))];
   if (harmed.length > 0) said.push(...showsSays(world, storyId, person), ...harmed.flatMap((id) => breaksSays(world, storyId, person.id, { id, name: world.getPerson(id)?.name ?? "" })));
   const use: UseRoll = { personId: person.id, who: person.name, action: `${ACT_ID}${act.name}`, name: act.name, spent: [], ...(saves.length > 0 ? { saves } : {}), ...(results.length > 0 ? { results } : {}), notes };

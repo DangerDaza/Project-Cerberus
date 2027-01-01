@@ -1176,7 +1176,8 @@ export interface RulebookPlay {
   answer?: AnswerOffer;
   /**
    * In a world played the Full way: what a spell left on anyone by the minute and still lasts, in a fight or out of
-   * one (src/shared/rulebook-lasting.ts). A fight's own lines do not hold what was cast before it began.
+   * one (src/shared/rulebook-lasting.ts). A fight's own lines do not hold what was cast before it began. With it, what
+   * acid and rust have had of anybody's armor and weapons (docs/rulebook.md R226).
    */
   lasting?: Given[];
   /** And the Armor Class of everyone in the scene as it stands now, by person id: what an attack against them rolls against. */

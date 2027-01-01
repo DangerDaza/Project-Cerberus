@@ -93,6 +93,8 @@ const IN_HAND: ReadonlySet<string> = new Set(["Produce Flame"]);
 const MASS_MOST = 6;
 /** What of a feature's use is worth keeping for a worse moment. */
 const USE_WORTH = 1.5;
+/** One off somebody's armor or weapon is a small thing by itself, and counts with the next. */
+const RUST_WORTH = 1;
 /** Having had enough is not weighed against one more blow. */
 const HAD_ENOUGH = 1000;
 
@@ -667,7 +669,7 @@ function deedsOf(m: Mind): Deed[] {
       const blows: Blow[] = falls ? [{ chance: fails, deals: w.hp }] : deals > 0 ? [{ chance: act.half ? 1 : fails, deals: act.half ? deals * (fails + (1 - fails) / 2) : deals }] : [];
       const gnaws = [act.grip?.starts, act.grip?.saps].reduce((n, p) => n + (p ? takenOf([p], at) : 0), 0);
       // A web costs whoever is in it a blow to be rid of, besides what it does to them: it counts for all it is worth.
-      return harmWorth(w, blows) + fails * (bindWorth(fresh(bound, at), w, sideDeals) * (isFoe(at) && !act.web ? 0.6 : 1) + gnaws);
+      return harmWorth(w, blows) + fails * (bindWorth(fresh(bound, at), w, sideDeals) * (isFoe(at) && !act.web ? 0.6 : 1) + gnaws + (act.rusts ? RUST_WORTH : 0));
     };
     const held = enemies.filter((f) => heldBy(lasting, f.personId).some((g) => g.by === id));
     for (const at of act.who.is === "held" ? held.slice(0, 1) : targets) {

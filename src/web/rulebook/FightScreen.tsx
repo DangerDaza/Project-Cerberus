@@ -286,7 +286,7 @@ export function FightScreen({
   // A condition their own sheet keeps off somebody counts for nothing here either (docs/rulebook.md R115).
   const sheetKeeps = (id: number): readonly string[] | undefined => book.sheets[id]?.vitals?.proof;
   const fought = takingHold(lastingOf(lines.map((m) => m.dice)), sheetKeeps);
-  const lasting = book.lasting ? [...book.lasting, ...fought.filter((g) => g.minutes === undefined)] : fought;
+  const lasting = book.lasting ? [...book.lasting, ...fought.filter((g) => g.minutes === undefined && g.what !== "eaten")] : fought;
   const held = busy || working !== "";
   const begun = lines[0]?.dice?.fight;
   const why = begun?.type === "start" ? (begun.why ?? "") : "";

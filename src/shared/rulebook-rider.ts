@@ -51,6 +51,8 @@ export type RiderDoes =
   | { does: "drains"; kind?: string }
   /** Their score of an ability is lower by these dice, and they die where that leaves nothing of it. */
   | { does: "weakens"; ability: Ability; dice: { count: number; sides: number } }
+  /** Armor they wear is the worse for it, and gone once it offers no more than none would (docs/rulebook.md R226). */
+  | { does: "eats" }
   /** What becomes of whoever it reduces to 0 Hit Points: dead, or Stable and poisoned for so many minutes, with another condition for as long. */
   | { does: "fells"; at0: "dies" }
   | { does: "fells"; at0: "stable"; what: GivenCondition; minutes: number }
@@ -172,6 +174,10 @@ const SHAPES: readonly { says: RegExp; reads: (m: RegExpExecArray) => RiderDoes 
   {
     says: /(?:If the target is a creature, its|And the target[\u2019']s) Hit Point maximum decreases by an amount equal to the (?:(\w+) )?damage taken\./,
     reads: (m) => ({ does: "drains", ...(m[1] ? { kind: m[1] } : {}) }),
+  },
+  {
+    says: /Nonmagical armor worn by the target takes a [\u2212-]1 penalty to the AC it offers\. The armor is destroyed if the penalty reduces its AC to 10\. The penalty can be removed by casting the \*?Mending\*? spell on the armor\./,
+    reads: () => ({ does: "eats" }),
   },
   {
     says: /And the target[\u2019']s (\w+) score decreases by (\d+)d(\d+)\. The target dies if this reduces that score to 0\./,

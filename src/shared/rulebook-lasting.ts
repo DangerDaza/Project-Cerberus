@@ -10,6 +10,7 @@
 
 import { ownDoes } from "./rulebook-own-now.ts";
 import { DAMAGE_TYPES } from "./rulebook-full.ts";
+import { armorNamed, eatenTo } from "./rulebook-armor.ts";
 import { BOND_PLUS, bondOf, bondShared, outside, owesFor, shieldBurns, takenIn, unboundOf, wardSpent, whereGone } from "./rulebook-wards.ts";
 import { RIDES } from "./rulebook-mind.ts";
 import { breakAsks, breakRule } from "./rulebook-breakfree.ts";
@@ -303,6 +304,11 @@ export const GIVEN_IDS = [
   "attached",
   /** They cannot breathe: a level of Exhaustion as each of their turns ends, `amount` of them so far, all gone when they can breathe again. It is no condition. */
   "choking",
+  // What acid and rust leave (docs/rulebook.md R226).
+  /** Armor of theirs, or a weapon (`word`, by the book's name), is `amount` the worse for it, until it is mended. What is done to the same thing later adds up. It is no condition. */
+  "eaten",
+  /** They hit something by hand that burns whoever does, `dice` of damage of the kind in `kinds`, which the app deals as soon as the blow is done. It is no condition. */
+  "stung",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -471,6 +477,8 @@ export interface Given {
   coat?: { with: string; left: number; flies?: true };
   /** For "commanded": the word they follow, one of the book's five. For "honed": the weapon it is on, by the book's name. For "heated": the weapon or the armor. */
   word?: string;
+  /** For "eaten": nothing is left of it with this, and it was among what they carry, where it is one less from then on. */
+  gone?: true;
   /**
    * They can take an action to make a Strength (Athletics) check against this, the spell save DC of whoever did it,
    * and a success ends it (Entangle, Ensnaring Strike; src/shared/rulebook-breakfree.ts). 0 where no number is known
@@ -550,6 +558,8 @@ export interface Lift {
   what?: GivenId;
   by?: number;
   source?: string;
+  /** For what is on one thing of theirs: that thing. */
+  word?: string;
 }
 
 interface Kept extends Given {
@@ -766,7 +776,7 @@ export const SPEED_ZERO: ReadonlySet<string> = new Set(["grappled", "paralyzed",
 /** Whether something left on somebody holds their Speed at 0. Prone is then not got rid of: "If your Speed is 0, you can't right yourself." */
 export const pinned = (on: readonly Given[], personId: number): boolean => on.some((g) => g.personId === personId && (SPEED_ZERO.has(g.what) || g.what === "gone" || g.what === "enclosed" || (g.what === "speed" && (g.amount ?? 0) <= -200 && !(g.cast && unboundOf(on, personId)))));
 
-const lifted = (g: Given, x: Lift): boolean => g.personId === x.personId && (x.what === undefined || g.what === x.what) && (x.by === undefined || g.by === x.by) && (x.source === undefined || g.source === x.source);
+const lifted = (g: Given, x: Lift): boolean => g.personId === x.personId && (x.what === undefined || g.what === x.what) && (x.by === undefined || g.by === x.by) && (x.source === undefined || g.source === x.source) && (x.word === undefined || g.word === x.word);
 
 /**
  * Everything given that still lasts, the oldest first: what a fight's lines gave while that fight is on, and what
@@ -790,7 +800,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       // where it does not, only what lasts longer than an hour. What has ended stays ended, whatever a later clock says.
       const began = l === "scene" ? "" : l.newScene;
       on = on.filter((g) => {
-        if (g.rest) return true;
+        if (g.rest || g.what === "eaten") return true;
         if (g.minutes === undefined || g.spell !== undefined) return false;
         const gone = hours && g.since && began ? hours(g.since, began) : null;
         return gone === null ? g.minutes > 60 : gone * 60 <= g.minutes;
@@ -802,7 +812,7 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
       continue;
     }
     const f = l.fight;
-    if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = on.filter((g) => g.minutes !== undefined || g.rest);
+    if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = on.filter((g) => g.minutes !== undefined || g.rest || g.what === "eaten");
     if (f?.type === "start") fighting = true;
     if (f?.type === "end" || (f?.type === "leave" && f.over)) fighting = false;
     sidesAfter(sides, f);
@@ -903,8 +913,8 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
         for (const b of blowsOf(l)) if (b.book?.personId === g.personId && b.stood?.after.temp !== undefined) g.bare = b.stood.after.temp === 0;
       }
       on = on.filter((g) => !(((g.what === "barbed" && g.bare) || g.loose) && (g.owed?.length ?? 0) === 0));
-      // The oil burns once: the line that says so is Fire damage as well, and sets off nothing more.
-      if (l.settled?.what === "oiled") on = on.filter((g) => !(g.what === "oiled" && g.personId === l.settled!.personId && g.by === l.settled!.by));
+      // The oil burns once, and so does what burns whoever touched it: the line that says so is Fire damage as well, and sets off nothing more.
+      if (l.settled?.what === "oiled" || l.settled?.what === "stung") on = on.filter((g) => !(g.what === l.settled!.what && g.personId === l.settled!.personId && g.by === l.settled!.by));
       // Dominate: "Whenever the target takes damage, it repeats the save", once for each time.
       const due = l.check?.due;
       for (const g of on) {
@@ -921,9 +931,10 @@ export function lastingOf(lines: readonly (LastingLine | SceneMark | null)[], ho
     // The same thing given again by the same person with the same means takes the place of the first.
     {
       for (const g of l.gives ?? []) {
-        if (!fighting && !FOR_A_ROLL.has(g.what) && g.minutes === undefined && !g.rest) continue;
-        // What only a Long Rest gives back adds up, whoever took it.
-        const before = g.rest ? on.find((x) => x.rest && x.what === g.what && x.personId === g.personId && x.ability === g.ability) : undefined;
+        const adds = g.rest || g.what === "eaten";
+        if (!fighting && !FOR_A_ROLL.has(g.what) && g.what !== "stung" && g.minutes === undefined && !adds) continue;
+        // What only a Long Rest gives back, or only mending, adds up, whoever took it.
+        const before = adds ? on.find((x) => x.rest === g.rest && x.what === g.what && x.personId === g.personId && x.ability === g.ability && x.word === g.word) : undefined;
         if (before) {
           on = on.map((x) => (x === before ? { ...x, by: g.by, source: g.source, amount: (x.amount ?? 0) + (g.amount ?? 0) } : x));
           continue;
@@ -1316,12 +1327,16 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   oiled: (g) => `${g.who} is covered in oil, and the next Fire damage they take does 5 more`,
   attached: (g) => `something clings to ${g.who} and goes where they go`,
   choking: (g) => `${g.who} cannot breathe, and takes a level of Exhaustion as each of their turns ends${g.amount ? ` (${g.amount} so far)` : ""}`,
+  eaten: (g) => (allEaten(g) ? `nothing is left of ${g.who}'s ${g.word}` : `${g.who}'s ${g.word} gives ${eatenTo(g.word ?? "", g.amount ?? 0).by} less to ${armorNamed(g.word ?? "") ? "their Armor Class" : "its attack rolls"}`),
+  stung: (g) => `${g.who} is burned for ${diceOf(g)} ${g.kinds?.[0] ?? ""} damage`,
   drained: (g) => `${g.who}'s ${ABILITY_WORDS[g.ability ?? ""] ?? ""} is ${Math.abs(g.amount ?? 0)} lower`,
   berries: (g) => `${g.who} holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"} (eating one takes a Bonus Action and restores 1 Hit Point)`,
   honed: (g) => `${g.who}'s ${g.word ?? "weapon"} is a magic weapon, with +${g.amount ?? 1} to its attack rolls and damage rolls`,
   guarded: (g) => `${g.who} is protected against ${kindsListed(g.kinds ?? [])}: their attack rolls against ${g.who} have Disadvantage, and they cannot leave ${g.who} Charmed or Frightened`,
   warded: (g) => `${g.who} is warded (an attack roll or a damaging spell aimed at them first takes a Wisdom saving throw against ${g.amount ? g.amount : "the caster's spell save DC"}, or it goes to somebody else or is lost)`,
 };
+/** Acid or rust has had all of it: no spell mends what is not there. */
+export const allEaten = (g: Pick<Given, "what" | "word" | "amount">): boolean => g.what === "eaten" && eatenTo(g.word ?? "", g.amount ?? 0).gone;
 const diceOf = (g: Given): string => `${g.dice?.count ?? 1}d${g.dice?.sides ?? 4}`;
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
   turn: "until this turn ends",
@@ -1405,7 +1420,9 @@ export function givenWords(g: Given): string {
       : "";
     return `${what}${g.spell ? ` while ${g.spell} is held` : ""}${asks}.`;
   }
-  const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.rest ? "until they finish a Long Rest" : g.minutes !== undefined ? minutesWords(g.minutes) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
+  // What is gone altogether is never whole again: whoever had it has to come by another.
+  if (allEaten(g)) return `${what[0]!.toUpperCase()}${what.slice(1)}.`;
+  const s = `${what} ${condition === "prone" ? "until their next turn begins" : g.rest ? "until they finish a Long Rest" : g.what === "eaten" ? "until it is mended" : g.minutes !== undefined ? minutesWords(g.minutes) : UNTIL_WORDS[g.until]}${ends.length > 0 ? `, ${ends.join(", ")}` : ""}.`;
   return s[0]!.toUpperCase() + s.slice(1);
 }
 

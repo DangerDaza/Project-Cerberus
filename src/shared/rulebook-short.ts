@@ -8,7 +8,8 @@ import type { AttackRoll } from "./rulebook-attack.ts";
 import { areaOf } from "./rulebook-area.ts";
 import { commandShort } from "./rulebook-command.ts";
 import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
-import { baseSum, type Given } from "./rulebook-lasting.ts";
+import { eatenTo } from "./rulebook-armor.ts";
+import { allEaten, baseSum, type Given } from "./rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, signed } from "./rulebook-play.ts";
 import { conditionWord, endedShort } from "./rulebook-restore.ts";
 import { SHIELDS } from "./rulebook-wards.ts";
@@ -43,6 +44,7 @@ export function givenShort(g: Given): string {
   if (g.what === "ac-base") return g.dex === undefined ? `base Armor Class ${g.amount ?? 0} + Dexterity` : `base Armor Class ${(g.amount ?? 0) + g.dex} (${baseSum(g.amount ?? 0, g.dex)})`;
   if (g.what === "ac-least") return `Armor Class at least ${g.amount ?? 0}`;
   if (g.what === "hp-max") return `Hit Point maximum ${signed(g.amount ?? 0)}`;
+  if (g.what === "eaten") return allEaten(g) ? `no ${g.word} left` : `${g.word} ${signed(-eatenTo(g.word ?? "", g.amount ?? 0).by)}`;
   if (g.what === "drained") return `${ABILITY_NAME[g.ability as Ability] ?? ""} ${signed(g.amount ?? 0)}`;
   if (g.what === "duplicates") return `${g.amount ?? 0} duplicate${g.amount === 1 ? "" : "s"}`;
   if (g.what === "berries") return `holds ${g.amount ?? 0} ${g.amount === 1 ? "berry" : "berries"}`;

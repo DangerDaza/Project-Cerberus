@@ -850,6 +850,8 @@ export interface AttackRoll {
   step?: string;
   /** The piece of ammunition the shot took, as their belongings name it ("Arrows"). What they carry is one less for every line that has it (docs/rulebook.md R81). */
   shot?: string;
+  /** That piece of ammunition is destroyed by what it hit, and nobody finds it again after the fight (docs/rulebook.md R226). */
+  shotGone?: true;
   /**
    * The attack roll hit, and a duplicate of a Mirror Image was hit instead of the target (docs/rulebook.md R103).
    * `hit` is then false: nothing a hit does was done, and nothing a miss sets off either.

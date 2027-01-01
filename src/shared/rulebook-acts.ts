@@ -86,6 +86,8 @@ export interface Act {
   pull?: { feet: number; size?: CreatureSize };
   /** A saving throw failed by this much leaves another condition for as long as the first, which damage or a shake ends. */
   deep?: { by: number; what: GivenCondition; upon: GivenCondition };
+  /** One thing of metal they wear or wield is the worse for it, and no magic one (docs/rulebook.md R226). */
+  rusts?: true;
   /** A success keeps them from it for a day. */
   immune?: true;
   /** What of it is for the story to tell. */
@@ -250,6 +252,9 @@ const STEPS: readonly Step[] = [
   }),
 ];
 
+/** A Rust Monster's Antennae are aimed at a thing, and the saving throw is made by whoever has it: read as the others are, for that one. */
+const AT_METAL = /^The [\w ]+ targets one nonmagical metal object\u2014armor or a weapon\u2014worn or carried by a creature within (\d+) feet of itself\. (\w+ Saving Throw: DC \d+), the creature with the object\. Failure: The object takes a -1 penalty to the AC it offers \(armor\) or to its attack rolls \(weapon\)\. Armor is destroyed if the penalty reduces its AC to 10, and a weapon is destroyed if its penalty reaches -5\. The penalty can be removed by casting the Mending spell on the armor or weapon\.$/;
+
 function dealt(now: Read, parts: (DamagePart | undefined)[]): boolean {
   if (parts.some((p) => !p)) return false;
   now.damage.push(...(parts as DamagePart[]));
@@ -299,6 +304,11 @@ const LABEL = /(First Failure|Second Failure|Failure by 5 or More|Failure or Suc
 /** An action of a stat block, or nothing when the app cannot play all of it. */
 export function readAct(act: ActWords): Act | undefined {
   const text = words(act.text);
+  const metal = AT_METAL.exec(text);
+  if (metal) {
+    const ability = ABILITIES.find((a) => metal[2]!.startsWith(ABILITY_NAME[a]));
+    return ability && { ...limitOf(act.name), ability, dc: Number(/\d+$/.exec(metal[2]!)![0]), who: { is: "one", feet: Number(metal[1]) }, damage: [], leaves: [], rusts: true, half: false, yours: "", text };
+  }
   const head = new RegExp(`^(?:The devil conjures a fiery chain to bind a creature\\. |The ape hurls a boulder at a point it can see within (\\d+) feet\\. )?(${ABILITIES.map((a) => ABILITY_NAME[a]).join("|")}) Saving Throw: DC (\\d+), (.+?)\\. (?=(?:First )?Failure: )`).exec(text);
   if (!head) return undefined;
   const ability = ABILITIES.find((a) => ABILITY_NAME[a] === head[2])!;

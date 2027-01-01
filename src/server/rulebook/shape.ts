@@ -10,6 +10,9 @@
 
 import type { Sheet } from "../../shared/rulebook-play.ts";
 import { weakened } from "../../shared/rulebook-hits.ts";
+import { armorNamed } from "../../shared/rulebook-armor.ts";
+import { thingKey } from "../../shared/rulebook-goods.ts";
+import { eatenAway, eatenOf } from "../../shared/rulebook-eaten.ts";
 import { drainedOf, type Given } from "../../shared/rulebook-lasting.ts";
 import { formFromStatBlock } from "../../shared/rulebook-sheet.ts";
 import { beastNamed, shapedSheet, type BeastForm } from "../../shared/rulebook-shape.ts";
@@ -17,6 +20,8 @@ import type { UseEvent } from "../../shared/rulebook-classes.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { srd } from "./library.ts";
+import { fightNow } from "./fight.ts";
+import { packFor } from "./goods.ts";
 import { listSheets, sheetOf } from "./light.ts";
 import { lastingNow } from "./stance.ts";
 import { isOn } from "./used.ts";
@@ -60,20 +65,30 @@ const druid = (sheet: Sheet): boolean => classLevel(sheet.character, "druid") >=
 export function sheetIn(world: WorldDb, storyId: number, personId: number, events?: UseEvent[]): Sheet {
   const own = sheetOf(world, personId);
   const form = druid(own) ? shapeNow(world, storyId, personId, events) : null;
-  return weakened(form ? shapedSheet(own, form) : own, drainedOf(drains(world, storyId), personId));
+  // In a Beast's form nothing of what they wear counts, and it is as it was when they have their own again.
+  const taken = takes(world, storyId);
+  return weakened(form ? shapedSheet(own, form) : eatenAway(own, eatenOf(taken, personId, (thing) => hasAnother(world, storyId, personId, thing))), drainedOf(taken, personId));
 }
 
-/** What has taken from somebody's scores in this story, until a Long Rest. Nearly no story has any, so its lines are read only where one does. */
-const drains = (world: WorldDb, storyId: number): Given[] =>
-  world.listMessages(storyId).some((m) => m.kind === "dice" && m.data?.includes('"what":"drained"')) ? lastingNow(world, storyId).filter((g) => g.what === "drained") : [];
+/**
+ * Whether somebody has another of a thing that is gone: then it is that one they wear or wield, and it is whole. Armor
+ * is not put on in the middle of a fight: the lightest takes a minute ("The category determines how long it takes to don
+ * or doff the armor", equipment/armor).
+ */
+export const hasAnother = (world: WorldDb, storyId: number, personId: number, thing: string): boolean =>
+  !(armorNamed(thing) && fightNow(world, storyId)) && packFor(world, personId).things.some((t) => thingKey(t.name) === thingKey(thing));
+
+/** What has taken from somebody's scores in this story until a Long Rest, and from what they wear and wield until it is mended. Nearly no story has any, so its lines are read only where one does. */
+const takes = (world: WorldDb, storyId: number): Given[] =>
+  world.listMessages(storyId).some((m) => m.kind === "dice" && m.data && /"what":"(?:drained|eaten)"/.test(m.data)) ? lastingNow(world, storyId).filter((g) => g.what === "drained" || g.what === "eaten") : [];
 
 /** Everyone's sheets as a story plays them now. */
 export function sheetsIn(world: WorldDb, storyId: number): Record<number, Sheet> {
   const sheets = listSheets(world);
-  const lower = drains(world, storyId);
+  const lower = takes(world, storyId);
   for (const [id, own] of Object.entries(sheets)) {
     const form = druid(own) ? shapeNow(world, storyId, Number(id)) : null;
-    if (form || lower.length > 0) sheets[Number(id)] = weakened(form ? shapedSheet(own, form) : own, drainedOf(lower, Number(id)));
+    if (form || lower.length > 0) sheets[Number(id)] = weakened(form ? shapedSheet(own, form) : eatenAway(own, eatenOf(lower, Number(id), (thing) => hasAnother(world, storyId, Number(id), thing))), drainedOf(lower, Number(id)));
   }
   return sheets;
 }

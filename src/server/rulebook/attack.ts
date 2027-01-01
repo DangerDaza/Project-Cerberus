@@ -46,7 +46,7 @@ import { castingNow, heldNow, holdCheck } from "./hold.ts";
 import { easeNow } from "./heldon.ts";
 import { markOf, markStrike } from "../../shared/rulebook-held.ts";
 import { countedConditions, getSetting, sheetOf, withDice } from "./light.ts";
-import { hindersOf } from "../../shared/rulebook-armor.ts";
+import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
 import { askedOf, lessenedBy, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine, slotsLeft } from "../../shared/rulebook-spells.ts";
@@ -61,6 +61,7 @@ import { hitDieHeals } from "../../shared/rulebook-rest.ts";
 import { QUICK_ATTACK, chainCost, chainForgone, chainFree, chainKind, chainQuick, chainTurned, chainTurns, castAgain, hasChain, hasInvestment, isChainTick, isInvested, noAttack } from "../../shared/rulebook-familiar.ts";
 import { ABILITY_NAME, abilityModifier, bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
 import { droppedFor, droppedWhy, pickedUpWhy } from "../../shared/rulebook-heat-metal.ts";
+import { CORROSIVE, eatable, shotGoneSays, stings } from "../../shared/rulebook-eaten.ts";
 import { DIVINE_FAVOR, honedOn, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import type { Stance } from "../../shared/rulebook-tell.ts";
@@ -99,6 +100,8 @@ import { cannotWalkUp } from "../../shared/rulebook-breakfree.ts";
 import { reachFeet, standsIn, walkFirst } from "../../shared/rulebook-area.ts";
 import { shotWhy } from "../../shared/rulebook-wield.ts";
 import { wieldingNow } from "./wield.ts";
+import { eats } from "./goods.ts";
+import { isMagic } from "../../shared/rulebook-spell-weapons.ts";
 import { aimAt, ranAt, standOf, type Aim } from "../../shared/rulebook-board.ts";
 import { feetApart } from "../../shared/rulebook-map.ts";
 import { boardNow } from "./board.ts";
@@ -1064,8 +1067,17 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const upright = turn ? undefined : keptOff(world, storyId, target.id, "prone");
   const fell = !smote?.prone ? "" : turn ? layOn({ what: "prone", size: "huge" }) : stands && sizesOver(sizedSheet(world, storyId, target.id), { size: "huge" }) <= 0 ? (upright ? keptOffWhy(target.name, "prone", upright) : `${target.name} is knocked to the ground.`) : "";
   const away: Apart[] = [];
-  const riderSays = [laid ? layOn(laid.does) : "", ...(thrown.hit && turn ? parts.map((p) => (p.does ? bears(p.does) : "")) : []), fell].filter((x) => x !== "").join(" ");
-  if (riderSays) made.lays = riderSays;
+  const riderSays = [laid ? layOn(laid.does) : "", ...(thrown.hit ? parts.map((p) => (p.does && (turn || p.does.does === "eats") ? bears(p.does) : "")) : []), fell].filter((x) => x !== "").join(" ");
+  // What the thing it struck does to the weapon, and to whoever came that near (a Gray Ooze, a Black Pudding).
+  const skin = (id: "corrosive" | "stinging"): boolean => thrown.hit && hasFeature(worn.features, id);
+  const metal = skin("corrosive") && dealtAny && !wield.shot ? eatable(onSheet, honedOn(lastingHere, attacker.id, onSheet) > 0) : undefined;
+  const pits = metal ? eats(world, attacker, metal, lastingHere, target.id, CORROSIVE) : undefined;
+  if (pits) gives.push(pits.given);
+  if (skin("stinging") && how === "melee") gives.push(stings(attacker, target.id));
+  const dissolved = skin("corrosive") && dealtAny && wield.shot !== undefined && !isMagic({ name: wield.shot.thing });
+  if (dissolved) made.shotGone = true;
+  const laysSays = [riderSays, pits?.says ?? "", dissolved ? shotGoneSays(target.name) : ""].filter((x) => x !== "").join(" ");
+  if (laysSays) made.lays = laysSays;
   const done: OwnDone["done"] = [];
   for (const x of riders) {
     const says: string[] = [];
@@ -1179,6 +1191,14 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
         if (took <= 0) return "";
         gives.push({ ...base, what: "hp-max", until: "fight", amount: -took, rest: true });
         return `Part of ${them.name}'s life goes with the blow: until they finish a Long Rest they can be healed only so far.`;
+      }
+      if (does.does === "eats") {
+        // Only armor the sheet says they wear, and none of it in a Beast's form (docs/rulebook.md R226).
+        const armor = armorNamed(worn.worn?.armor ?? "");
+        if (!armor) return "";
+        const bit = eats(world, them, armor.name, lastingHere, me.id, onSheet!.name);
+        gives.push(bit.given);
+        return bit.says;
       }
       if (does.does === "weakens" && lower > 0) {
         gives.push({ ...base, what: "drained", until: "fight", ability: does.ability, amount: -lower, rest: true });
@@ -1334,7 +1354,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // What the blow ended, told the same way: a hiding the attack roll gave up, a charm its damage broke (docs/rulebook.md R101).
   const endsSays = [...showsSays(world, storyId, attacker), ...(dealtAny ? breaksSays(world, storyId, attacker.id, target) : [])].join(" ");
   if (endsSays) made.lays = made.lays ? `${made.lays} ${endsSays}` : endsSays;
-  const text = `${chance || opts.lashes ? `${chance || opts.lashes} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${brutalSays ? ` ${brutalSays}` : ""}${drankSays ? ` ${drankSays}` : ""}${made.step ? ` ${made.step}` : ""}${endsSays ? ` ${endsSays}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  const text = `${chance || opts.lashes ? `${chance || opts.lashes} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${laysSays ? ` ${laysSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${brutalSays ? ` ${brutalSays}` : ""}${drankSays ? ` ${drankSays}` : ""}${made.step ? ` ${made.step}` : ""}${endsSays ? ` ${endsSays}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,

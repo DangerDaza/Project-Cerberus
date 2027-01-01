@@ -43,7 +43,7 @@ describe("what is read", () => {
   it("is nearly all of them, and each that is not is named in the notes of the sheet", () => {
     const read = new Map(book.ofKind("creature").map((c) => [c.name, actsOf(beast(c.name))]));
     const all = [...read.values()].reduce((n, acts) => n + acts.length, 0);
-    expect(all).toBe(118);
+    expect(all).toBe(119);
     const left = printed.filter((p) => !read.get(p.creature)!.some((a) => p.name.startsWith(a.name)));
     expect(left.length + all).toBe(printed.length);
     for (const p of left) {
